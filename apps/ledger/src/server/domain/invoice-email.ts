@@ -37,7 +37,8 @@ export function factsOf(doc: InvoiceDocument): InvoiceEmailFacts {
     kind: doc.kind,
     number: doc.number ?? 'draft',
     shopName: doc.shop.name,
-    customerName: doc.customer.billingContactName || doc.customer.name,
+    // Mail goes out now, so it greets the customer's contact of today; the PDF keeps the paper's header.
+    customerName: doc.customer.current.billingContactName || doc.customer.current.name,
     totalCents: doc.totalCents,
     balanceCents: doc.balanceCents,
     dueDate: doc.dueDate,

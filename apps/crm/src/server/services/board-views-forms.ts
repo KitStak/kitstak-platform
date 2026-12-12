@@ -180,9 +180,12 @@ export async function submitPublicForm(
   const settings = parseFormSettings(form.config.form, columns, `${form.boardName} intake`);
   const closed = formClosedReason(settings, todayUtc());
   if (closed) throw new ForbiddenError('This form is no longer accepting responses', { reason: closed });
-  // A public form writes into the org's boards. While the org's plan is view only, or the CRM is
-  // not in its plan, nothing may be written (docs/billing/SPEC.md section 9.4).
-  if ((await orgCrmAccess(form.orgId)) !== 'full') {
+  // A submission is an outside person's act (architecture decision LC-7, owner review OR-46 and
+  // OR-73, docs/architecture/SUBSCRIPTION_LIFECYCLE.md section 5.1): it is recorded while the CRM
+  // is view only and refused only when the CRM is not in the plan. Only published public forms
+  // reach this path; members write through the plan gated API.
+  const access = await orgCrmAccess(form.orgId);
+  if (access === 'locked') {
     throw new ForbiddenError('This form is not accepting responses right now', { reason: 'plan' });
   }
   const result = answersToValues(settings.questions, columns, input.answers);
@@ -200,7 +203,10 @@ export async function submitPublicForm(
       .limit(1);
     groupId = group?.id;
   }
-  await createItem(ctx, form.boardId, {
+  // Below full access the item is stored (its activity line and the board's live update tell the
+  // org) but nothing it would set off runs (LC-2): no automations and no webhook deliveries.
+  const itemCtx: ServiceContext = access === 'full' ? ctx : { ...ctx, skipAutomations: true };
+  await createItem(itemCtx, form.boardId, {
     name: result.name,
     values: result.values as never,
     ...(groupId && { groupId }),

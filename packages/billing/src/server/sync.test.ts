@@ -1,6 +1,13 @@
 /** Against the local dev Postgres (docs/billing/DEV.md). Skipped when it is not reachable. */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type EntitlementsDb, grantModule } from '@kitstak/entitlements';
+import {
+  type EntitlementsDb,
+  getEntitlementsFresh,
+  grantModule,
+  moduleAccess,
+  releaseModule,
+  revokeModule,
+} from '@kitstak/entitlements';
 import { type PlanSelection, isBundledLine, priceKey, quantityFor, unitCents } from '../catalog';
 import type { GatewayInvoice, GatewaySubscription, GatewaySubscriptionStatus } from '../gateway/types';
 import {
@@ -376,6 +383,43 @@ describe.skipIf(!available)('applySubscriptionSnapshot (database)', () => {
       access: 'full',
       source: 'manual',
     });
+  });
+
+  it('a staff revoke sticks while the plan still bills the app, and through a cancel (TR-16)', async () => {
+    const edb = db as unknown as EntitlementsDb;
+    const crm = async () => {
+      const row = (await getEntitlementsFresh(edb, org.orgId)).crm;
+      return { status: row?.status, source: row?.source, access: moduleAccess(row, NOW) };
+    };
+    await apply(snapshot(CART));
+    await revokeModule(edb, org.orgId, 'crm');
+
+    // The next sync still bills CRM: it stays locked, WMS keeps following the plan.
+    await apply(snapshot(CART, { currentPeriodEnd: at(26) }));
+    expect(await crm()).toEqual({ status: 'canceled', source: 'manual', access: 'locked' });
+    expect((await entitlementRows()).find((row) => row.module === 'wms')).toMatchObject({
+      status: 'active',
+      source: 'stripe',
+    });
+
+    // A grant lifts it; a revoke again holds it through a cancel, which would otherwise be view only.
+    await grantModule(edb, org.orgId, 'crm');
+    expect(await crm()).toEqual({ status: 'active', source: 'manual', access: 'full' });
+    await revokeModule(edb, org.orgId, 'crm');
+    await apply(snapshot(CART, { status: 'canceled', endedAt: at(-1) }));
+    expect(await crm()).toEqual({ status: 'canceled', source: 'manual', access: 'locked' });
+  });
+
+  it('a released app follows the plan again on the next sync', async () => {
+    const edb = db as unknown as EntitlementsDb;
+    await apply(snapshot(CART));
+    await revokeModule(edb, org.orgId, 'crm');
+    await apply(snapshot(CART));
+    expect(await releaseModule(edb, org.orgId, 'crm')).toBe(true);
+    await apply(snapshot(CART, { currentPeriodEnd: at(26) }));
+    const row = (await getEntitlementsFresh(edb, org.orgId)).crm;
+    expect(row).toMatchObject({ status: 'active', source: 'stripe' });
+    expect(moduleAccess(row, NOW)).toBe('full');
   });
 
   it('an old object of a replaced subscription cannot undo the live one', async () => {

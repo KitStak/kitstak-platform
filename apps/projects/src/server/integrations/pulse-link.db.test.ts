@@ -36,6 +36,8 @@ describe('the project link picker', () => {
     expect(canLinkPulseJob({ available: true, projectId: 'p-1' }, false)).toBe(false);
     expect(canLinkPulseJob({ available: false, projectId: null }, true)).toBe(false);
     expect(canLinkPulseJob(undefined, true)).toBe(false);
+    // A view only Pulse shows its jobs read only: no linking (CR-4, F-127).
+    expect(canLinkPulseJob({ available: true, projectId: 'p-1', readOnly: true }, true)).toBe(false);
   });
 });
 

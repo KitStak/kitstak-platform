@@ -5,10 +5,12 @@
  * instead of breaking the page.
  */
 import 'server-only';
-import { and, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, sql, type SQL } from 'drizzle-orm';
 import { invitation, member, onboardingProgress } from '@kitstak/db/schema';
 import { findWmsTenantSchema, wmsTable } from '@kitstak/db/wms-tenants';
 import { getSetupSignals as getPulseSetupSignals, type BridgeExecutor } from '@kitstak/pulse-bridge';
+import { visibleProjects } from '@kitstak/pm-bridge';
+import type { OrgRole as ProjectsOrgRole } from '@kitstak/pm-bridge/permissions';
 import { formatDayShort } from '@kitstak/billing/catalog';
 import type { PlanState } from '@kitstak/billing/plan-state';
 import { getPlanState } from '@kitstak/billing/server';
@@ -310,9 +312,11 @@ async function ledgerSignals(
  * Projects installed reads as "no data" quietly instead of logging a failed query. Once
  * `pm.projects.kind` exists (Projects 0006, docs/programs/SPEC.md 6.4) projects and tasks count
  * only `kind = 'project'` and `kind = 'task'`, and programs are counted on their own.
+ * `visible` narrows the project and program counts to what one person may see (the launcher card).
  */
 async function projectsSignals(
   orgId: string,
+  visible: SQL = sql`true`,
 ): Promise<{ projects: number; programs: number; assigned: number; links: number } | null> {
   try {
     const result = await db.execute<{ installed: boolean; kinds: boolean }>(sql`
@@ -332,11 +336,12 @@ async function projectsSignals(
       select
         (select count(*) from pm.projects p
           where p.org_id = ${orgId} and p.deleted_at is null and p.is_template = false ${projectKind}
-            and coalesce(p.settings ->> 'sample', 'false') <> 'true') as projects,
+            and coalesce(p.settings ->> 'sample', 'false') <> 'true' and ${visible}) as projects,
         ${
           kinds
             ? sql`(select count(*) from pm.projects p
-                    where p.org_id = ${orgId} and p.deleted_at is null and p.is_template = false and p.kind = 'program')`
+                    where p.org_id = ${orgId} and p.deleted_at is null and p.is_template = false and p.kind = 'program'
+                      and ${visible})`
             : sql`0`
         } as programs,
         (select count(*) from pm.tasks t join pm.projects p on p.id = t.project_id
@@ -370,13 +375,16 @@ export function projectsCardLabel(counts: {
 }
 
 /**
- * The counts on the Projects card of the app launcher ("9 projects · 4 programs"). Null when
- * Projects is not installed or nothing has been made yet. Never throws.
+ * The counts on the Projects card of the app launcher ("9 projects · 4 programs"), over the
+ * projects this person may see by Projects' own rule (`visibleProjects`): owners and admins count
+ * every project, a member the open ones and their own, a guest only the ones they were added to.
+ * Null when Projects is not installed or nothing they can see has been made yet. Never throws.
  */
 export async function getProjectsCardCounts(
   orgId: string,
+  viewer: { readonly role: ProjectsOrgRole; readonly userId: string },
 ): Promise<{ projects: number; programs: number; label: string } | null> {
-  const signals = await projectsSignals(orgId);
+  const signals = await projectsSignals(orgId, visibleProjects(viewer.role, viewer.userId));
   if (!signals) return null;
   const label = projectsCardLabel(signals);
   return label ? { projects: signals.projects, programs: signals.programs, label } : null;

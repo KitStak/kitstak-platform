@@ -36,6 +36,7 @@
     "@kitstak/db": "workspace:*",
     "@kitstak/entitlements": "workspace:*",
     "@kitstak/ledger-bridge": "workspace:*",
+    "@kitstak/log": "workspace:*",
     "@kitstak/mail": "workspace:*",
     "@kitstak/pm-bridge": "workspace:*",
     "@kitstak/programs-engine": "workspace:*",

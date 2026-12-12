@@ -715,30 +715,42 @@ export interface EntitlementWrite {
   readonly stripePriceId: string | null;
 }
 /**
- * Upsert on (org_id, module) that writes every column. Returns false and writes nothing when the existing row
- * is a live manual grant (source 'manual' and status 'active') and the write is not itself 'manual'.
- * Clears this process's cache for the org.
+ * Upsert on (org_id, module) that writes every column. Returns false and writes nothing when the write is not
+ * itself 'manual' and the existing row is a live manual grant (source 'manual' and status 'active') or a staff
+ * revoke (`revoked_at` set, F-124). Clears this process's cache for the org.
  */
 export function setEntitlement(db: EntitlementsDb, write: EntitlementWrite): Promise<boolean>;
 ```
 
 `moduleAccess` rule table (this is the whole rule):
 
-| Row                                                 | Result                                  |
-| :-------------------------------------------------- | :-------------------------------------- |
-| no row                                              | `locked`                                |
-| `active`                                            | `full`                                  |
-| `trialing`, no period end (old manual rows)         | `full`                                  |
-| `trialing`, period end in the future                | `full`                                  |
-| `trialing`, period end in the past                  | `read_only`                             |
-| `past_due`, no period end                           | `locked` (unchanged, fail closed)       |
-| `past_due`, now within period end plus `GRACE_DAYS` | `full`                                  |
-| `past_due`, later                                   | `read_only`                             |
-| `canceled`, source `manual`                         | `locked` (a manual revoke stays a lock) |
-| `canceled`, period end in the future                | `full` (paid time is never taken away)  |
-| `canceled`, otherwise                               | `read_only`                             |
+| Row                                                 | Result                                   |
+| :-------------------------------------------------- | :--------------------------------------- |
+| no row                                              | `locked`                                 |
+| `active`                                            | `full`                                   |
+| `trialing`, no period end (old manual rows)         | `full`                                   |
+| `trialing`, period end in the future                | `full`                                   |
+| `trialing`, period end in the past                  | `read_only`                              |
+| `past_due`, no period end                           | `read_only` (the `unpaid` phase, F-124)  |
+| `past_due`, now within period end plus `GRACE_DAYS` | `full`                                   |
+| `past_due`, later                                   | `read_only`                              |
+| `canceled`, source `manual`                         | `locked` (a staff revoke or ended grant) |
+| `canceled`, period end in the future                | `full` (paid time is never taken away)   |
+| `canceled`, otherwise                               | `read_only`                              |
 
-`grantModule` and `revokeModule` keep their behavior and signatures. The `grant` CLI keeps working. The cache
+`past_due` with no period end read `locked` before F-124 and now reads `read_only`, the same as the `unpaid` plan
+phase that the same subscription shows. Such an org now passes every check that refuses only `locked`, like any
+other view only org: the app opens with the view only banner instead of the lock screen, Ledger invoice and
+estimate links and Crew kiosk and agency links stay on (today they refuse only `locked`), and once F-121 lands
+Pulse takes a person's role from their WMS user while the WMS is view only (`apps/pulse/src/server/domain/access.ts`
+uses WMS roles unless the WMS is `locked`). Checks for `full` still fail for it: `hasModule`, `isEntitled`,
+writes, background jobs and cross app panels.
+
+`grantModule` and `revokeModule` keep their signatures. A revoke sets `revoked_at`, and the row then sticks:
+trials and the billing sync never change it, also while a subscription still bills the app (TR-16, F-124). A
+grant clears it. `releaseModule` (CLI `release`) hands an app back to billing: a revoked app or an ended manual
+grant becomes `canceled`, source `manual`, with no revoke date, and reads locked until the next trial or billing
+write replaces it. The `grant` CLI keeps working. The cache
 stays 60 seconds per process; the FIX on `hasModule` and `getModuleAccess` means good news (a payment, a new
 trial) shows in every app on the next request, while bad news may take up to 60 seconds. `EntitlementsDb`
 stays `Pick<PgDatabase, 'select' | 'insert'>`. Package description and index comment drop the words "Stripe
@@ -2008,9 +2020,11 @@ CRM, WMS, Projects, Pulse (apps lane). It returns:
 - `organizationHooks.beforeCreateInvitation`, `beforeAddMember`, `beforeAcceptInvitation`,
   `beforeUpdateMemberRole`: call `checkSeatAvailable`. On a miss throw Better Auth `APIError('FORBIDDEN',
 { code: 'SEAT_LIMIT_REACHED', message })`. Skipped when `allowAll()` is true and the org has no paid plan.
-- `organizationHooks.beforeDeleteOrganization`: throws `APIError('FORBIDDEN', { code: 'PLAN_ACTIVE',
-message: 'Cancel your plan before you delete this organization.' })` when the org has a subscription that is
-  not `canceled`.
+- No `beforeDeleteOrganization` hook. Deleting an organization is closed for everyone, owners included, by
+  `@kitstak/auth` itself (F-120): `createAuth` mounts `orgDeleteGuardPlugin`, which answers
+  `/organization/delete` and `auth.api.deleteOrganization` with `APIError('FORBIDDEN', { code:
+'ORGANIZATION_DELETE_CLOSED', message: 'To close this organization, contact KitStak support. Your data is
+kept until then.' })`, and the shared organization plugin sets `disableOrganizationDeletion: true`.
 
 ### 15.3 Portal `auth.ts` (signup lane)
 
@@ -2502,7 +2516,7 @@ lanes reported as different from the sections above. All of it is in the code as
 | apps       | WMS `getPlanView`               | Takes the platform database handle first: `getPlanView(platformDb, input)`.                                                                                                                                                                                                                                                                                                                                                                |
 | apps       | Reads that use POST             | A POST that changes no business data keeps working in view only: `planRead: true` on CRM routes, `read: true` on Projects and Pulse actions, a short path list in WMS.                                                                                                                                                                                                                                                                     |
 | apps       | Error codes                     | "Not in plan" keeps its old codes (`entitlement.missing`, `NOT_ENTITLED`, `ENTITLEMENT_MISSING`) with a plain message. The WMS error envelope has `planUrl` for `PLAN_WAREHOUSE_LIMIT` and `PLAN_SEAT_LIMIT`. CRM seat errors from its own API are 403 `FORBIDDEN` with `details.code: 'SEAT_LIMIT_REACHED'`.                                                                                                                              |
-| apps       | Background writers              | CRM and Projects public forms, the Projects automation sweep and the WMS scheduler stop for organizations without full access. Pulse cron and kiosk links treat view only as locked.                                                                                                                                                                                                                                                       |
+| apps       | Background writers              | CRM and Projects public forms store answers in view only (LC-7, OR-46 and OR-73 in `docs/architecture/`): automations, board webhooks and the Projects default assignee are skipped, not held. They refuse when locked; members only forms refuse in view only. The Projects automation sweep and the WMS scheduler stop without full access. Pulse cron and kiosk links treat view only as locked.                                        |
 | apps       | More shared UI                  | `@kitstak/ui/plan-summary`, `@kitstak/ui/plan-summary-model` and `@kitstak/ui/plan-badges`.                                                                                                                                                                                                                                                                                                                                                |
 | web        | Local links                     | Under `next dev` with no `NEXT_PUBLIC_PORTAL_URL`, the site links to the local dev ports. Builds keep the production default.                                                                                                                                                                                                                                                                                                              |
 | web        | Default period                  | The wizard and the calculator open on monthly.                                                                                                                                                                                                                                                                                                                                                                                             |

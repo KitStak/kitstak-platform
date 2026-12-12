@@ -177,10 +177,10 @@ export async function getEntitlementsFresh(db: EntitlementsDb, orgId: string): P
  *  - `trialing`, no period end (old rows)     -> full
  *  - `trialing`, period end in the future     -> full
  *  - `trialing`, period end in the past       -> read_only
- *  - `past_due`, no period end                -> locked (fail closed)
+ *  - `past_due`, no period end                -> read_only (the plan phase is `unpaid`, SPEC P14)
  *  - `past_due`, within period end + GRACE    -> full
  *  - `past_due`, later                        -> read_only
- *  - `canceled`, source `manual`              -> locked (a manual revoke stays a lock)
+ *  - `canceled`, source `manual`              -> locked (a staff revoke or an ended manual grant)
  *  - `canceled`, period end in the future     -> full (paid time is never taken away)
  *  - `canceled`, otherwise                    -> read_only
  */
@@ -194,7 +194,8 @@ export function moduleAccess(entitlement: ModuleEntitlement | null, now: Date = 
     case 'trialing':
       return end === null || at < end ? 'full' : 'read_only';
     case 'past_due':
-      if (end === null) return 'locked';
+      // No start date: no grace can be counted, so view only, like the `unpaid` plan phase.
+      if (end === null) return 'read_only';
       return at <= end + GRACE_DAYS * DAY_MS ? 'full' : 'read_only';
     case 'canceled':
       if (entitlement.source === 'manual') return 'locked';

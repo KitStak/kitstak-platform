@@ -61,6 +61,10 @@ export const settings = pulseSchema.table('settings', {
   companyCostSpread: text('company_cost_spread').notNull().default('calendar'),
   crmSuggestJobs: boolean('crm_suggest_jobs').notNull().default(true),
   projectsTimeImport: boolean('projects_time_import').notNull().default(true),
+  /** On: approved Crew job hours become Log work lines by themselves (migration 0022, docs/crew/SPEC.md 8.2). Off by default. */
+  crewAutoJobHours: boolean('crew_auto_job_hours').notNull().default(false),
+  /** When `crewAutoJobHours` was last turned on: only Crew weeks approved after it make new lines (0022). */
+  crewAutoJobHoursSince: tstz('crew_auto_job_hours_since'),
   recalcStartedAt: tstz('recalc_started_at'),
   /** When the alert rules were last checked (migration 0021). Pages check again when numbers changed after it. */
   alertsCheckedAt: tstz('alerts_checked_at'),

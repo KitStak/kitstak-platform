@@ -22,7 +22,21 @@
  * Usage: node deploy/push-env.mjs   (from the repo root)
  *
  * Idempotent: removes an existing var before re-adding, for each of
- * production/preview/development. Secrets are added with --sensitive.
+ * production/preview/development.
+ *
+ * Targets (F-118, deploy/env-targets.mjs). Every entry is `[key, value, kind]`. Only a PUBLIC entry
+ * (a public URL, a NEXT_PUBLIC_ value that is not a secret, a flag) reaches preview and development.
+ * A PRODUCTION entry is a live setting that is not a secret and goes to production only. Every other
+ * entry, one with no kind included, is a secret: production only, always with --sensitive. Previews
+ * never get a production secret. They get a database and a sign in secret only from separate keys in
+ * deploy/secrets.env: PREVIEW_DATABASE_URL (DATABASE_URL), PREVIEW_DIRECT_URL (DIRECT_URL and the
+ * CRM's DATABASE_URL_UNPOOLED) and PREVIEW_BETTER_AUTH_SECRET (BETTER_AUTH_SECRET), pushed to preview
+ * with --sensitive. Without one, preview gets a stand in so every app still builds: a database URL
+ * that can never connect, or a sign in secret made at random for this run and never printed. A
+ * preview then has no database (docs/DEPLOYMENT.md, "Preview deployments"). Development gets no secret at all: Vercel cannot store one as sensitive there.
+ * The script refuses to push, before any Vercel call, when a preview value equals a production
+ * secret or names the production Supabase project. PREVIEW_HEALTH_TOKEN is an older name for the
+ * production Crew and Ledger health token, not a preview value.
  *
  * Signup and billing (docs/billing/GO-LIVE.md). The portal is the only app that talks to Stripe
  * and runs the billing mail job, so these go to the portal project only, and only when they are in
@@ -30,9 +44,8 @@
  * STRIPE_AUTOMATIC_TAX, CRON_SECRET, EMAIL_PROVIDER, RESEND_API_KEY, EMAIL_FROM, EMAIL_REPLY_TO,
  * GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, MICROSOFT_CLIENT_ID, MICROSOFT_CLIENT_SECRET,
  * MICROSOFT_TENANT_ID, NEXT_PUBLIC_SITE_URL, NEXT_PUBLIC_TERMS_URL, NEXT_PUBLIC_PRIVACY_URL.
- * The payment, mail and sign in secrets go to the production target ONLY and are removed from
- * preview and development, so a preview build can never charge a card or send real mail. Values
- * are never printed.
+ * These go to the production target ONLY and are removed from preview and development, so a
+ * preview build can never charge a card or send real mail. Values are never printed.
  *
  * Platform mail (packages/mail). RESEND_API_KEY, EMAIL_FROM and EMAIL_REPLY_TO also go to the
  * CRM, WMS, Projects and Pulse projects (production only, when in deploy/secrets.env): invites
@@ -45,16 +58,31 @@
  * this script again: the variable is then removed everywhere. Remove that line to open
  * everything again (the roll back).
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import {
+  PREVIEW_TARGETS,
+  PRODUCTION,
+  PUBLIC,
+  SECRET,
+  TARGETS,
+  checkPreviewListing,
+  makeStandIns,
+  parseEnvLs,
+  planTargets,
+  plannedKeys,
+  previewLeaks,
+  previewNotice,
+  pushOrder,
+  removalsFor,
+} from './env-targets.mjs';
 
 const ROOT = process.cwd();
 const SECRETS_PATH = path.join(ROOT, 'deploy', 'secrets.env');
 
 const SUPABASE_REF = 'uvrcwgyzbtcujcbdwjom';
-const TARGETS = ['production', 'preview', 'development'];
 
 function parseEnvFile(file) {
   const out = {};
@@ -89,6 +117,14 @@ if (!s.SUPABASE_SERVICE_ROLE_KEY || s.SUPABASE_SERVICE_ROLE_KEY.includes('PASTE_
 for (const k of ['BETTER_AUTH_SECRET', 'WEBHOOK_KDF_SECRET', 'INTEGRATION_KEY'])
   if (!s[k]) fail(`${k} missing from deploy/secrets.env`);
 const { BETTER_AUTH_SECRET, WEBHOOK_KDF_SECRET, INTEGRATION_KEY } = s;
+// Key rotation (F-118, docs/DEPLOYMENT.md "Rotating WEBHOOK_KDF_SECRET and INTEGRATION_KEY"): while
+// WEBHOOK_KDF_SECRET_PREVIOUS or INTEGRATION_KEY_PREVIOUS is in deploy/secrets.env it is pushed to
+// production only, so the CRM and WMS still read values under the old key. When the line is gone
+// the script leaves production as it is: remove the variable there by hand (vercel env rm).
+for (const k of ['WEBHOOK_KDF_SECRET', 'INTEGRATION_KEY'])
+  if (s[`${k}_PREVIOUS`] && s[`${k}_PREVIOUS`] === s[k])
+    fail(`${k}_PREVIOUS is the same as ${k} in deploy/secrets.env: it must hold the old value.`);
+const previousKey = (k) => (s[k] ? [[k, s[k], SECRET]] : []);
 
 const pooled = `postgres://postgres.${SUPABASE_REF}:${s.DB_PASSWORD}@aws-1-us-west-1.pooler.supabase.com:6543/postgres`;
 const direct = `postgres://postgres.${SUPABASE_REF}:${s.DB_PASSWORD}@aws-1-us-west-1.pooler.supabase.com:5432/postgres`; // session mode: the db.<ref> direct host is IPv6-only
@@ -115,12 +151,12 @@ const urls = {
   ledger: URL_LEDGER,
 };
 /** Extra entries for the four sibling apps once Pulse is deployed. */
-const pulseUrlVar = withPulse ? [['NEXT_PUBLIC_PULSE_URL', urls.pulse, false]] : [];
+const pulseUrlVar = withPulse ? [['NEXT_PUBLIC_PULSE_URL', urls.pulse, PUBLIC]] : [];
 const pulseOrigin = withPulse ? [urls.pulse] : [];
 /** Crew and Ledger (launched 2026-12-02): every app links to them and trusts them for the shared sign in. */
 const crewLedgerUrlVars = [
-  ['NEXT_PUBLIC_CREW_URL', urls.crew, false],
-  ['NEXT_PUBLIC_LEDGER_URL', urls.ledger, false],
+  ['NEXT_PUBLIC_CREW_URL', urls.crew, PUBLIC],
+  ['NEXT_PUBLIC_LEDGER_URL', urls.ledger, PUBLIC],
 ];
 const crewLedgerOrigins = [urls.crew, urls.ledger];
 const LEGACY = [
@@ -134,14 +170,12 @@ const trusted = (...own) => [...own, ...LEGACY].join(',');
 const COOKIE_DOMAIN = '.kitstak.app';
 const scope = s.VERCEL_TEAM ? ['--scope', s.VERCEL_TEAM] : [];
 
-const PRODUCTION_ONLY = ['production'];
-/** `[key, null, false]` means: make sure the variable is not set in any target. */
+/** `[key, null, kind]` means: make sure the variable is not set in any target. */
 const enforce = s.ENFORCE_ENTITLEMENTS === '1';
-const allowAllVar = [['ENTITLEMENTS_DEV_ALLOW_ALL', enforce ? null : '1', false]];
+const allowAllVar = [['ENTITLEMENTS_DEV_ALLOW_ALL', enforce ? null : '1', PUBLIC]];
 
-/** A portal variable that is pushed only when deploy/secrets.env has it. */
-const optional = (key, sensitive = false, targets = undefined) =>
-  s[key] ? [[key, s[key], sensitive, targets]] : [];
+/** A variable that is pushed only when deploy/secrets.env has it. With no kind it is a secret. */
+const optional = (key, kind = SECRET) => (s[key] ? [[key, s[key], kind]] : []);
 
 if (s.STRIPE_SECRET_KEY && !s.STRIPE_WEBHOOK_SECRET)
   fail(
@@ -158,33 +192,33 @@ if (Boolean(s.MICROSOFT_CLIENT_ID) !== Boolean(s.MICROSOFT_CLIENT_SECRET))
 
 /** Platform mail for every product app (packages/mail). Production target only. */
 const platformMail = [
-  ...optional('RESEND_API_KEY', true, PRODUCTION_ONLY),
-  ...optional('EMAIL_FROM', false, PRODUCTION_ONLY),
-  ...optional('EMAIL_REPLY_TO', false, PRODUCTION_ONLY),
+  ...optional('RESEND_API_KEY', SECRET),
+  ...optional('EMAIL_FROM', PRODUCTION),
+  ...optional('EMAIL_REPLY_TO', PRODUCTION),
   // Customer mail (invoices, statements, reminders, client reports, trial and payment mail) is held
   // until this is on. Account and team mail always goes.
-  ...optional('EMAIL_CUSTOMER_SENDS', false, PRODUCTION_ONLY),
-  ...optional('EMAIL_CUSTOMER_ALLOWLIST', false, PRODUCTION_ONLY),
+  ...optional('EMAIL_CUSTOMER_SENDS', PRODUCTION),
+  ...optional('EMAIL_CUSTOMER_ALLOWLIST', PRODUCTION),
 ];
 
 /** Signup and billing, portal only. Payment, mail and sign in secrets: production target only. */
 const portalBilling = [
-  ...optional('STRIPE_SECRET_KEY', true, PRODUCTION_ONLY),
-  ...optional('STRIPE_WEBHOOK_SECRET', true, PRODUCTION_ONLY),
-  ...optional('STRIPE_PORTAL_CONFIGURATION_ID', false, PRODUCTION_ONLY),
-  ...optional('STRIPE_AUTOMATIC_TAX', false, PRODUCTION_ONLY),
+  ...optional('STRIPE_SECRET_KEY', SECRET),
+  ...optional('STRIPE_WEBHOOK_SECRET', SECRET),
+  ...optional('STRIPE_PORTAL_CONFIGURATION_ID', PRODUCTION),
+  ...optional('STRIPE_AUTOMATIC_TAX', PRODUCTION),
   // Vercel Cron sends it to /api/billing/jobs/tick every minute. Without it the route answers 503.
-  ...optional('CRON_SECRET', true, PRODUCTION_ONLY),
-  ...optional('EMAIL_PROVIDER', false, PRODUCTION_ONLY),
+  ...optional('CRON_SECRET', SECRET),
+  ...optional('EMAIL_PROVIDER', PRODUCTION),
   ...platformMail,
-  ...optional('GOOGLE_CLIENT_ID', false, PRODUCTION_ONLY),
-  ...optional('GOOGLE_CLIENT_SECRET', true, PRODUCTION_ONLY),
-  ...optional('MICROSOFT_CLIENT_ID', false, PRODUCTION_ONLY),
-  ...optional('MICROSOFT_CLIENT_SECRET', true, PRODUCTION_ONLY),
-  ...optional('MICROSOFT_TENANT_ID', false, PRODUCTION_ONLY),
-  ...optional('NEXT_PUBLIC_SITE_URL'),
-  ...optional('NEXT_PUBLIC_TERMS_URL'),
-  ...optional('NEXT_PUBLIC_PRIVACY_URL'),
+  ...optional('GOOGLE_CLIENT_ID', PRODUCTION),
+  ...optional('GOOGLE_CLIENT_SECRET', SECRET),
+  ...optional('MICROSOFT_CLIENT_ID', PRODUCTION),
+  ...optional('MICROSOFT_CLIENT_SECRET', SECRET),
+  ...optional('MICROSOFT_TENANT_ID', PRODUCTION),
+  ...optional('NEXT_PUBLIC_SITE_URL', PUBLIC),
+  ...optional('NEXT_PUBLIC_TERMS_URL', PUBLIC),
+  ...optional('NEXT_PUBLIC_PRIVACY_URL', PUBLIC),
 ];
 
 /** Crew or Ledger: the shared variables, its database guard, the health token and no preview list. */
@@ -198,121 +232,123 @@ function crewLedgerPlan(app, guardFlag) {
     ...crewLedgerOrigins,
   ].filter((url) => url !== urls[app]);
   return [
-    ['DATABASE_URL', pooled, true],
-    ['DIRECT_URL', direct, true],
-    ['BETTER_AUTH_SECRET', BETTER_AUTH_SECRET, true],
-    ['BETTER_AUTH_URL', urls[app], false],
-    ['NEXT_PUBLIC_APP_URL', urls[app], false],
-    ['NEXT_PUBLIC_PORTAL_URL', urls.portal, false],
-    ['NEXT_PUBLIC_CRM_URL', urls.crm, false],
-    ['NEXT_PUBLIC_WMS_URL', urls.wms, false],
-    ['NEXT_PUBLIC_PROJECTS_URL', urls.projects, false],
+    ['DATABASE_URL', pooled, SECRET],
+    ['DIRECT_URL', direct, SECRET],
+    ['BETTER_AUTH_SECRET', BETTER_AUTH_SECRET, SECRET],
+    ['BETTER_AUTH_URL', urls[app], PUBLIC],
+    ['NEXT_PUBLIC_APP_URL', urls[app], PUBLIC],
+    ['NEXT_PUBLIC_PORTAL_URL', urls.portal, PUBLIC],
+    ['NEXT_PUBLIC_CRM_URL', urls.crm, PUBLIC],
+    ['NEXT_PUBLIC_WMS_URL', urls.wms, PUBLIC],
+    ['NEXT_PUBLIC_PROJECTS_URL', urls.projects, PUBLIC],
     ...pulseUrlVar,
     ...crewLedgerUrlVars,
-    ['TRUSTED_ORIGINS', trusted(...siblings), false],
-    ['AUTH_COOKIE_DOMAIN', COOKIE_DOMAIN, false],
+    ['TRUSTED_ORIGINS', trusted(...siblings), PUBLIC],
+    ['AUTH_COOKIE_DOMAIN', COOKIE_DOMAIN, PUBLIC],
     // Production always runs workspace statements as crew_app or ledger_app; this keeps it on in preview builds too.
-    [guardFlag, '1', false],
-    ['HEALTH_TOKEN', HEALTH_TOKEN, true],
+    [guardFlag, '1', PUBLIC],
+    ['HEALTH_TOKEN', HEALTH_TOKEN, SECRET],
     // The preview list is retired: access follows core.entitlements like every other app.
-    ['KITSTAK_PREVIEW_ORGS', null, false],
+    ['KITSTAK_PREVIEW_ORGS', null, PUBLIC],
     ...allowAllVar,
     ...platformMail,
-    ...(s.CRON_SECRET ? [['CRON_SECRET', s.CRON_SECRET, true]] : []),
+    ...(s.CRON_SECRET ? [['CRON_SECRET', s.CRON_SECRET, SECRET]] : []),
   ];
 }
 
-/** [key, value, sensitive] per project */
+/** [key, value, kind] per project. Kind PUBLIC reaches every target; anything else is production only. */
 const PLANS = {
   [s.PROJECT_PORTAL]: [
-    ['DATABASE_URL', pooled, true],
-    ['BETTER_AUTH_SECRET', BETTER_AUTH_SECRET, true],
-    ['BETTER_AUTH_URL', urls.portal, false],
-    ['NEXT_PUBLIC_APP_URL', urls.portal, false],
-    ['NEXT_PUBLIC_CRM_URL', urls.crm, false],
-    ['NEXT_PUBLIC_WMS_URL', urls.wms, false],
-    ['NEXT_PUBLIC_PROJECTS_URL', urls.projects, false],
+    ['DATABASE_URL', pooled, SECRET],
+    ['BETTER_AUTH_SECRET', BETTER_AUTH_SECRET, SECRET],
+    ['BETTER_AUTH_URL', urls.portal, PUBLIC],
+    ['NEXT_PUBLIC_APP_URL', urls.portal, PUBLIC],
+    ['NEXT_PUBLIC_CRM_URL', urls.crm, PUBLIC],
+    ['NEXT_PUBLIC_WMS_URL', urls.wms, PUBLIC],
+    ['NEXT_PUBLIC_PROJECTS_URL', urls.projects, PUBLIC],
     ...pulseUrlVar,
     ...crewLedgerUrlVars,
     [
       'TRUSTED_ORIGINS',
       trusted(urls.crm, urls.wms, urls.projects, ...pulseOrigin, ...crewLedgerOrigins),
-      false,
+      PUBLIC,
     ],
-    ['AUTH_COOKIE_DOMAIN', COOKIE_DOMAIN, false],
+    ['AUTH_COOKIE_DOMAIN', COOKIE_DOMAIN, PUBLIC],
     ...allowAllVar,
     ...portalBilling,
   ],
   [s.PROJECT_CRM]: [
-    ['DATABASE_URL', pooled, true],
-    ['DATABASE_URL_UNPOOLED', direct, true],
-    ['BETTER_AUTH_SECRET', BETTER_AUTH_SECRET, true],
-    ['WEBHOOK_KDF_SECRET', WEBHOOK_KDF_SECRET, true],
-    ['BETTER_AUTH_URL', urls.crm, false],
-    ['NEXT_PUBLIC_APP_URL', urls.crm, false],
-    ['NEXT_PUBLIC_PORTAL_URL', urls.portal, false],
-    ['NEXT_PUBLIC_WMS_URL', urls.wms, false],
-    ['NEXT_PUBLIC_PROJECTS_URL', urls.projects, false],
+    ['DATABASE_URL', pooled, SECRET],
+    ['DATABASE_URL_UNPOOLED', direct, SECRET],
+    ['BETTER_AUTH_SECRET', BETTER_AUTH_SECRET, SECRET],
+    ['WEBHOOK_KDF_SECRET', WEBHOOK_KDF_SECRET, SECRET],
+    ...previousKey('WEBHOOK_KDF_SECRET_PREVIOUS'),
+    ['BETTER_AUTH_URL', urls.crm, PUBLIC],
+    ['NEXT_PUBLIC_APP_URL', urls.crm, PUBLIC],
+    ['NEXT_PUBLIC_PORTAL_URL', urls.portal, PUBLIC],
+    ['NEXT_PUBLIC_WMS_URL', urls.wms, PUBLIC],
+    ['NEXT_PUBLIC_PROJECTS_URL', urls.projects, PUBLIC],
     ...pulseUrlVar,
     ...crewLedgerUrlVars,
     [
       'TRUSTED_ORIGINS',
       trusted(urls.portal, urls.wms, urls.projects, ...pulseOrigin, ...crewLedgerOrigins),
-      false,
+      PUBLIC,
     ],
-    ['AUTH_COOKIE_DOMAIN', COOKIE_DOMAIN, false],
+    ['AUTH_COOKIE_DOMAIN', COOKIE_DOMAIN, PUBLIC],
     ...allowAllVar,
     ...platformMail,
   ],
   [s.PROJECT_WMS]: [
-    ['DATABASE_URL', pooled, true],
-    ['DIRECT_URL', direct, true],
-    ['BETTER_AUTH_SECRET', BETTER_AUTH_SECRET, true],
-    ['INTEGRATION_KEY', INTEGRATION_KEY, true],
-    ['SUPABASE_SERVICE_ROLE_KEY', s.SUPABASE_SERVICE_ROLE_KEY, true],
-    ['SUPABASE_URL', `https://${SUPABASE_REF}.supabase.co`, false],
-    ['BETTER_AUTH_URL', urls.wms, false],
-    ['NEXT_PUBLIC_PORTAL_URL', urls.portal, false],
-    ['NEXT_PUBLIC_CRM_URL', urls.crm, false],
-    ['NEXT_PUBLIC_WMS_URL', urls.wms, false],
-    ['NEXT_PUBLIC_PROJECTS_URL', urls.projects, false],
+    ['DATABASE_URL', pooled, SECRET],
+    ['DIRECT_URL', direct, SECRET],
+    ['BETTER_AUTH_SECRET', BETTER_AUTH_SECRET, SECRET],
+    ['INTEGRATION_KEY', INTEGRATION_KEY, SECRET],
+    ...previousKey('INTEGRATION_KEY_PREVIOUS'),
+    ['SUPABASE_SERVICE_ROLE_KEY', s.SUPABASE_SERVICE_ROLE_KEY, SECRET],
+    ['SUPABASE_URL', `https://${SUPABASE_REF}.supabase.co`, PRODUCTION],
+    ['BETTER_AUTH_URL', urls.wms, PUBLIC],
+    ['NEXT_PUBLIC_PORTAL_URL', urls.portal, PUBLIC],
+    ['NEXT_PUBLIC_CRM_URL', urls.crm, PUBLIC],
+    ['NEXT_PUBLIC_WMS_URL', urls.wms, PUBLIC],
+    ['NEXT_PUBLIC_PROJECTS_URL', urls.projects, PUBLIC],
     ...pulseUrlVar,
     ...crewLedgerUrlVars,
     [
       'TRUSTED_ORIGINS',
       trusted(urls.portal, urls.crm, urls.projects, ...pulseOrigin, ...crewLedgerOrigins),
-      false,
+      PUBLIC,
     ],
-    ['AUTH_COOKIE_DOMAIN', COOKIE_DOMAIN, false],
+    ['AUTH_COOKIE_DOMAIN', COOKIE_DOMAIN, PUBLIC],
     ...allowAllVar,
     ...platformMail,
   ],
   // KitStak Projects (Root Directory apps/projects). Reads CRM/WMS through the shared database;
   // WMS data is offered only to the org that owns the single-tenant WMS install.
   [s.PROJECT_PROJECTS]: [
-    ['DATABASE_URL', pooled, true],
-    ['DIRECT_URL', direct, true],
-    ['BETTER_AUTH_SECRET', BETTER_AUTH_SECRET, true],
-    ['BETTER_AUTH_URL', urls.projects, false],
-    ['NEXT_PUBLIC_APP_URL', urls.projects, false],
-    ['NEXT_PUBLIC_PORTAL_URL', urls.portal, false],
-    ['NEXT_PUBLIC_CRM_URL', urls.crm, false],
-    ['NEXT_PUBLIC_WMS_URL', urls.wms, false],
+    ['DATABASE_URL', pooled, SECRET],
+    ['DIRECT_URL', direct, SECRET],
+    ['BETTER_AUTH_SECRET', BETTER_AUTH_SECRET, SECRET],
+    ['BETTER_AUTH_URL', urls.projects, PUBLIC],
+    ['NEXT_PUBLIC_APP_URL', urls.projects, PUBLIC],
+    ['NEXT_PUBLIC_PORTAL_URL', urls.portal, PUBLIC],
+    ['NEXT_PUBLIC_CRM_URL', urls.crm, PUBLIC],
+    ['NEXT_PUBLIC_WMS_URL', urls.wms, PUBLIC],
     ...pulseUrlVar,
     ...crewLedgerUrlVars,
     [
       'TRUSTED_ORIGINS',
       trusted(urls.portal, urls.crm, urls.wms, ...pulseOrigin, ...crewLedgerOrigins),
-      false,
+      PUBLIC,
     ],
-    ['AUTH_COOKIE_DOMAIN', COOKIE_DOMAIN, false],
-    ['WMS_PLATFORM_ORG_SLUG', s.WMS_PLATFORM_ORG_SLUG || 'kitstak', false],
+    ['AUTH_COOKIE_DOMAIN', COOKIE_DOMAIN, PUBLIC],
+    ['WMS_PLATFORM_ORG_SLUG', s.WMS_PLATFORM_ORG_SLUG || 'kitstak', PUBLIC],
     ...allowAllVar,
     ...platformMail,
     // Vercel Cron authenticates with this (drains CRM/WMS events into Projects automations).
-    ...(s.CRON_SECRET ? [['CRON_SECRET', s.CRON_SECRET, true]] : []),
+    ...(s.CRON_SECRET ? [['CRON_SECRET', s.CRON_SECRET, SECRET]] : []),
     // Attachments go to Vercel Blob when set (else stored in the database).
-    ...(s.BLOB_READ_WRITE_TOKEN ? [['BLOB_READ_WRITE_TOKEN', s.BLOB_READ_WRITE_TOKEN, true]] : []),
+    ...(s.BLOB_READ_WRITE_TOKEN ? [['BLOB_READ_WRITE_TOKEN', s.BLOB_READ_WRITE_TOKEN, SECRET]] : []),
   ],
   // KitStak Pulse (Root Directory apps/pulse). Reads CRM, WMS and Projects through the shared
   // database and works with none of them. Its API is same origin only, so the sibling origins
@@ -320,29 +356,29 @@ const PLANS = {
   ...(withPulse
     ? {
         [s.PROJECT_PULSE]: [
-          ['DATABASE_URL', pooled, true],
-          ['DIRECT_URL', direct, true],
-          ['BETTER_AUTH_SECRET', BETTER_AUTH_SECRET, true],
-          ['BETTER_AUTH_URL', urls.pulse, false],
-          ['NEXT_PUBLIC_APP_URL', urls.pulse, false],
-          ['NEXT_PUBLIC_PULSE_URL', urls.pulse, false],
-          ['NEXT_PUBLIC_PORTAL_URL', urls.portal, false],
-          ['NEXT_PUBLIC_CRM_URL', urls.crm, false],
-          ['NEXT_PUBLIC_WMS_URL', urls.wms, false],
-          ['NEXT_PUBLIC_PROJECTS_URL', urls.projects, false],
+          ['DATABASE_URL', pooled, SECRET],
+          ['DIRECT_URL', direct, SECRET],
+          ['BETTER_AUTH_SECRET', BETTER_AUTH_SECRET, SECRET],
+          ['BETTER_AUTH_URL', urls.pulse, PUBLIC],
+          ['NEXT_PUBLIC_APP_URL', urls.pulse, PUBLIC],
+          ['NEXT_PUBLIC_PULSE_URL', urls.pulse, PUBLIC],
+          ['NEXT_PUBLIC_PORTAL_URL', urls.portal, PUBLIC],
+          ['NEXT_PUBLIC_CRM_URL', urls.crm, PUBLIC],
+          ['NEXT_PUBLIC_WMS_URL', urls.wms, PUBLIC],
+          ['NEXT_PUBLIC_PROJECTS_URL', urls.projects, PUBLIC],
           ...crewLedgerUrlVars,
           [
             'TRUSTED_ORIGINS',
             trusted(urls.portal, urls.crm, urls.wms, urls.projects, ...crewLedgerOrigins),
-            false,
+            PUBLIC,
           ],
-          ['AUTH_COOKIE_DOMAIN', COOKIE_DOMAIN, false],
+          ['AUTH_COOKIE_DOMAIN', COOKIE_DOMAIN, PUBLIC],
           // Same posture as the other apps until billing is enforced (docs/billing/GO-LIVE.md step 11).
           ...allowAllVar,
           ...platformMail,
           // Vercel Cron authenticates with this. Without it the three Pulse crons answer 503:
           // sibling sync and alerts then run only while someone has Pulse open.
-          ...(s.CRON_SECRET ? [['CRON_SECRET', s.CRON_SECRET, true]] : []),
+          ...(s.CRON_SECRET ? [['CRON_SECRET', s.CRON_SECRET, SECRET]] : []),
         ],
       }
     : {}),
@@ -373,6 +409,18 @@ if (!s.RESEND_API_KEY)
   console.log('No RESEND_API_KEY in deploy/secrets.env: emails stay queued in production.');
 if (!s.CRON_SECRET)
   console.log('No CRON_SECRET in deploy/secrets.env: the billing job answers 503 in production.');
+// Made once per run, so every preview gets the same stand in sign in secret.
+const standIns = makeStandIns();
+const notice = previewNotice(s);
+if (notice) console.log(notice);
+
+// Refuse before any Vercel call when a preview value is a production secret or names the
+// production database, so a copy and paste into PREVIEW_DATABASE_URL never reaches a preview.
+const leaks = previewLeaks(PLANS, s, [SUPABASE_REF, s.DB_PASSWORD], standIns);
+if (leaks.length > 0)
+  fail(
+    `Nothing was pushed. A preview must not get production access:\n  ${leaks.join('\n  ')}\nGive previews their own database and sign in secret in deploy/secrets.env.`,
+  );
 
 function vercel(args, opts = {}) {
   return execFileSync('vercel', args, {
@@ -383,29 +431,91 @@ function vercel(args, opts = {}) {
   });
 }
 
+/** Runs the Vercel CLI and returns stdout and stderr together: `env ls` prints its table to either. */
+function vercelOutput(args, opts = {}) {
+  const run = spawnSync('vercel', args, { encoding: 'utf8', shell: true, ...opts });
+  if (run.status !== 0) throw new Error(`vercel ${args.slice(0, 2).join(' ')} failed`);
+  return `${run.stdout ?? ''}\n${run.stderr ?? ''}`;
+}
+
+/** The variable names one target of a linked project holds, from `vercel env ls`. */
+function listKeys(project, cwd, target) {
+  try {
+    return parseEnvLs(vercelOutput(['env', 'ls', target, ...scope], { cwd }));
+  } catch {
+    return fail(`Could not list ${target} on ${project} (vercel env ls failed). Nothing more was pushed.`);
+  }
+}
+
+/** Removes one variable that `vercel env ls` listed. Any failure is real, so the run stops. */
+function remove(project, cwd, key, target) {
+  try {
+    vercel(['env', 'rm', key, target, '--yes', ...scope], { cwd });
+  } catch {
+    fail(
+      `Could not remove ${key} from ${target} on ${project} (vercel env rm failed). Fix that and run again: the push stopped here.`,
+    );
+  }
+}
+
+const links = {};
 for (const [project, vars] of Object.entries(PLANS)) {
   const cwd = path.join(ROOT, 'deploy', '.link', project);
+  links[project] = cwd;
   mkdirSync(cwd, { recursive: true });
   console.log(`\n── ${project} ──`);
   vercel(['link', '--yes', '--project', project, ...scope], { cwd });
-  for (const [key, value, sensitive, only] of vars) {
-    for (const target of TARGETS) {
-      try {
-        vercel(['env', 'rm', key, target, '--yes', ...scope], { cwd });
-      } catch {
-        /* did not exist: fine */
-      }
-      // A null value, or a target this variable is not meant for, stays removed.
-      if (value === null || (only && !only.includes(target))) {
-        process.stdout.write(`  ${key} -> ${target} (not set)\n`);
-        continue;
-      }
-      const flags = sensitive && target === 'production' ? ['--sensitive'] : [];
-      vercel(['env', 'add', key, target, ...flags, ...scope], { cwd, input: value });
-      process.stdout.write(`  ${key} -> ${target}${sensitive ? ' (sensitive)' : ''}\n`);
+  const planned = vars.flatMap((entry) =>
+    planTargets(entry, s, standIns).map((t) => ({ key: entry[0], ...t })),
+  );
+  // Remove what is there: every planned variable on its target, and every secret ever pushed from
+  // preview and development whether or not this run plans it. Then add back only what is planned.
+  // pushOrder does preview and development first and production one key at a time, so a failure
+  // part way never leaves production without its database URL or sign in secret.
+  const listed = Object.fromEntries(TARGETS.map((target) => [target, listKeys(project, cwd, target)]));
+  for (const { key, target, value } of planned)
+    // A null value, or a target this variable is not meant for, stays removed.
+    if (value === null) process.stdout.write(`  ${key} -> ${target} (not set)\n`);
+  for (const step of pushOrder(removalsFor(vars, listed), planned)) {
+    if (step.op === 'rm') {
+      remove(project, cwd, step.key, step.target);
+      continue;
     }
+    const flags = step.sensitive ? ['--sensitive'] : [];
+    vercel(['env', 'add', step.key, step.target, ...flags, ...scope], { cwd, input: step.value });
+    process.stdout.write(`  ${step.key} -> ${step.target}${step.sensitive ? ' (sensitive)' : ''}\n`);
   }
 }
+
+// Check what Vercel now holds on preview and development, whoever put it there: this script, the
+// Supabase integration or a team Shared Environment Variable. Key names only, never values.
+console.log('\nChecking preview and development on every project ...');
+const problems = [];
+const notes = [];
+for (const [project, vars] of Object.entries(PLANS))
+  for (const target of PREVIEW_TARGETS) {
+    let output;
+    try {
+      output = vercelOutput(['env', 'ls', target, ...scope], { cwd: links[project] });
+    } catch {
+      problems.push(`${project} (${target}): vercel env ls failed, so nothing was checked.`);
+      continue;
+    }
+    const check = checkPreviewListing({
+      project,
+      target,
+      listed: parseEnvLs(output),
+      planned: plannedKeys(vars, target, s, standIns),
+    });
+    problems.push(...check.problems);
+    notes.push(...check.notes);
+  }
+if (notes.length > 0) console.log(`  ${notes.join('\n  ')}`);
+if (problems.length > 0)
+  fail(
+    `Preview or development holds variables this script did not plan:\n  ${problems.join('\n  ')}\nRemove them in Vercel (project Settings, Environment Variables). If the Supabase integration or a team Shared Environment Variable adds them, limit it to Production. Then run this script again.`,
+  );
+console.log('Preview and development hold only the planned variables: no production secret.');
 console.log(
   '\n✓ All environment variables pushed. Now redeploy each project, Crew and Ledger included (Deployments -> … -> Redeploy).',
 );

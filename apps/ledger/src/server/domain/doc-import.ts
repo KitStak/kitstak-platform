@@ -39,7 +39,7 @@ import { requireRight } from './access';
 import { logActivity } from './activity';
 import { createBillInTx } from './bills';
 import { createExpenseInTx } from './expenses';
-import { insertDraft, prepareDocument } from './invoice-core';
+import { insertDraft, prepareDocument, takeBillTo } from './invoice-core';
 import { nextNumber } from './numbering';
 import { openingEntryId, readOpening, stableId } from './opening';
 import { recordPaymentInTx } from './payments';
@@ -391,6 +391,7 @@ async function insertOpenInvoice(
         returning id`,
   );
   const id = inserted.rows[0]!.id;
+  await takeBillTo(tx, ctx, id);
   await tx.execute(
     sql`insert into ledger.invoice_lines (org_id, invoice_id, position, description, quantity, unit_price, amount_cents, account_id)
         values (${ctx.orgId}::uuid, ${id}::uuid, 0, 'Still owed from your old books', 1, ${(Number(balance) / 100).toFixed(2)}::numeric, ${balance.toString()}::bigint, ${equity}::uuid)`,

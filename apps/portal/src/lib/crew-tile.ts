@@ -21,8 +21,12 @@ function approveText(count: number): string {
   return count === 1 ? '1 week to approve' : `${count} weeks to approve`;
 }
 
-/** "12 people on site now, 2 weeks to approve". The fallback words when there are no counts. */
-export function crewTileTagline(counts: CrewTileCounts | null): string {
+/**
+ * "12 people on site now, 2 weeks to approve". The fallback words when there are no counts. With
+ * `withWeeks` false (a person who may not approve weeks), only the people on site.
+ */
+export function crewTileTagline(counts: CrewTileCounts | null, withWeeks = true): string {
   if (!counts) return CREW_TILE_FALLBACK;
-  return `${onSiteText(Math.trunc(counts.onSiteNow))}, ${approveText(Math.trunc(counts.weeksToApprove))}`;
+  const onSite = onSiteText(Math.trunc(counts.onSiteNow));
+  return withWeeks ? `${onSite}, ${approveText(Math.trunc(counts.weeksToApprove))}` : onSite;
 }

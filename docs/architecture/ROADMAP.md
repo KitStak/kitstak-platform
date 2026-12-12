@@ -1,0 +1,152 @@
+# Roadmap
+
+**Status: Approved by the owner on 2026-12-10 (ADR-008, B-08 closed).** Prioritized tasks, ordered by dependency under the directive's
+rules (section 4) and the brief's modernization order ([`BRIEF.md`](BRIEF.md) section 15): verification before
+completion, security and data integrity before convenience, shared foundation before individual apps, canonical
+ownership before more integration. Each code task follows the directive's loop (analyze, plan, implement, verify,
+evidence, review, fix) and lands as PRs of one fix or feature each, per `CLAUDE.md`.
+
+Task status: open, in progress, blocked, done (VERIFIED COMPLETE). Current state lives in
+[`EXECUTION_LOG.md`](EXECUTION_LOG.md).
+
+## The approval gate
+
+Brief section 16 (PROC-01, ADR-007): no production code, database schema or migration changes until the audit
+([`CURRENT_STATE.md`](CURRENT_STATE.md)) and this plan are reviewed and approved. The owner approved both on 2026-12-10
+(ADR-008), so the gate is lifted and code tasks run. Before that, only Phase A ran: documents, and characterization tests
+where a document needed proof of current behavior (PROC-02).
+
+## Phase A: architecture deliverables (brief section 16, documents only)
+
+The sixteen deliverables (PROC-06). Three exist: the current-state map is [`CURRENT_STATE.md`](CURRENT_STATE.md), the
+target map is [`TARGET.md`](TARGET.md), and this file is the ordered backlog. Each task below adds a file under
+`docs/architecture/`.
+
+| Task | Deliverable                                                                                                                                                                          | Requirements                   | Depends on |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ | ---------- |
+| T-15 | Canonical entity registry and data ownership matrix: per entity its owner, permitted writers, consumers, validation, lifecycle and history rules; options for each RC row            | ME, DOM, DB-02, RC-01 to RC-06 |            |
+| T-16 | Application dependency graph, application manifest registry and capability registry (proposed names and the apps each requires)                                                      | CAP-01, CAP-05, MOD            | T-15       |
+| T-17 | Cross-application integration matrix and event catalogue: each flow's publisher, consumers, contract and current mechanism                                                           | EVT-01, EVT-06, CORE-13        | T-15       |
+| T-18 | Subscription lifecycle specification and standalone workflow matrix                                                                                                                  | LIFE, FB                       | T-16       |
+| T-19 | Configuration test matrix: what each of the 64 configurations checks, and the role, scope and negative cases                                                                         | CFG, AZ-20                     | T-16       |
+| T-20 | Permission registry (`app.resource.action`), role templates, authorization policy matrix and the role regression test plan, mapped from the seven permission models that exist today | AZ, AZ-21 to AZ-23, CORE-10    | T-16       |
+| T-21 | Technical debt register, data migration and reconciliation strategy, production-readiness assessment                                                                                 | MAINT, DATA, ACC               | T-15       |
+
+## Phase 0: make verification possible (after approval)
+
+Nothing user-facing can be marked complete without real screenshots and automated checks.
+
+| Task | What                                                                                                                                                                                                                                                                                                                             | Findings                   | Unblocks                                        |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ----------------------------------------------- |
+| T-00 | Verification harness: dev DB setup for all seven apps; one command to put an org on any plan state and app set; a per-app seeded role table; `shot.mjs` for Crew and Ledger with route manifests; CI runs builds, then Playwright with screenshot artifacts; missing typecheck and lint scripts; fix the flaky WMS ordering test | AF-21, AF-28, AF-29, AF-30 | Every task's evidence; ACC-02 to ACC-04, ACC-07 |
+| T-22 | Package boundary rules enforced in lint: apps never import each other, domains reach shared data only through packages                                                                                                                                                                                                           |                            | MAINT-09                                        |
+
+## Phase 1: security and data-integrity fixes (no new architecture)
+
+Fix confirmed defects in place. Each is small, isolated and reversible. Each auth change gets `/security-review`.
+
+| Task | What                                                                                                                                                                                              | Findings                          |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| T-01 | Entitlement enforcement correctness: one allow-all rule (explicit flag only) in every app; CRM crons check CRM access. Production go-live of the gate stays an owner decision                     | AF-06, AF-23 (AF-01 via B-02)     |
+| T-02 | Authorization fixes: WMS role editor can grant only what they hold; WMS scope fallback denies; CRM assets scoped to org; API token creation limited and audited; Ledger `sql.raw` uses parameters | AF-07, AF-24, AF-25, AF-26, AF-27 |
+| T-03 | Customer integrity, stage 1: WMS client delete soft-deletes in core instead of cascading; stop the same-code delete in `syncClientToCore`. Stage 2 (one owner) is in T-10                         | AF-02, AF-03                      |
+| T-04 | Cross-app event reliability: Projects inbox uses leases like Pulse and Ledger; Crew to Pulse sync carries the job                                                                                 | AF-04, AF-05                      |
+| T-24 | Issued invoices keep the customer name and billing address they were issued with                                                                                                                  | AF-32 (DB-09)                     |
+
+## Phase 2: shared contracts (design first, coordinated)
+
+These change contracts many apps share. Each starts from its Phase A deliverable and a decision record in
+[`DECISIONS.md`](DECISIONS.md).
+
+| Task | What                                                                                                                                                                                                                                                                                                                           | Findings                          | Depends on                |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- | ------------------------- |
+| T-05 | One sibling-access rule in `@kitstak/entitlements`: integrations show read only when a sibling is view only, hide only when locked; bridges and apps use it                                                                                                                                                                    | AF-18                             | T-01                      |
+| T-06 | Tenant isolation at the database layer: Pulse guard on and fail closed in production; plan RLS for CRM and Projects; a cross-app isolation test suite                                                                                                                                                                          | AF-08                             | T-00                      |
+| T-07 | 64-configuration harness, a permanent CI gate: for every app set, each app's gate, nav, direct URLs, APIs, bridges, search and launcher behave; one owner for the module list CHECK                                                                                                                                            | AF-01, AF-14                      | T-00, T-05, T-19          |
+| T-08 | Central authorization in Core: one permission and role model (templates, custom, multi-role, app roles, scopes, field rules), Portal search calling it                                                                                                                                                                         | AF-10, AF-11                      | T-20                      |
+| T-09 | Capability registry and `canAccess` in Core (CAP-01 to CAP-04): one server check resolving all six layers; org configuration beyond module on or off; move hardcoded rules (1099 threshold, time zone, currency) into configuration                                                                                            | AF-31                             | T-08, T-16                |
+| T-10 | Canonical entities: one owner per master entity (customers, products, vendors, contacts, employees, facilities, addresses); one link mechanism with integrity; uuid ids across apps; bridges instead of reading CRM internals; restore an archived customer under its own code (ADR-009)                                       | AF-02, AF-12, AF-13, AF-15, AF-17 | T-03, T-15, B-07 (closed) |
+| T-23 | Versioned event contracts and a transactional outbox with idempotent, retried consumers and failed-event recovery (EVT-01 to EVT-05)                                                                                                                                                                                           | AF-04, AF-05                      | T-04, T-17                |
+| T-27 | Entitlement enforcement apart from billing (ADR-026, [`ENTITLEMENT_ACTIVATION.md`](ENTITLEMENT_ACTIVATION.md)): a preview-only enforcement switch, T-07's harness in preview with enforcement on, manual entitlements for existing organizations, the activation runbook; production activation only with the owner's approval | AF-01 (B-02)                      | T-07, T-05                |
+
+## Phase 3: platform consolidation
+
+| Task | What                                                                                                                                            | Findings     | Depends on                      |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------- |
+| T-11 | End-to-end flow: close the four gaps (quote, deal to order, project to work order, labor to job); integer money across apps; correct the README | AF-16, AF-22 | T-10, T-23, B-05, B-07 (closed) |
+| T-12 | Central audit service in Core; sign-in and token events audited per org                                                                         | AF-09, AF-25 | T-08                            |
+| T-13 | Move the copied server modules into packages; one API error contract                                                                            | AF-19        | T-08                            |
+| T-14 | UI consolidation: primitives into `@kitstak/ui`, shared 403 and view-only states, declarative Projects nav                                      | AF-20        | T-13                            |
+| T-25 | Universal entity panel for customers, products, employees, facilities, vendors and projects, sections resolved by entitlement and permission    |              | T-08, T-10, T-14                |
+| T-26 | Subscription removal: data export and the contractual retention policy                                                                          |              | T-18, owner policy              |
+
+## Next
+
+T-00, T-01, T-02, T-04 and T-24 are in review (PRs #208 to #213 and #215 to #225). T-15, the canonical entity
+registry and data ownership matrix, is done and in review ([`ENTITY_REGISTRY.md`](ENTITY_REGISTRY.md)); its RC
+decisions are OR-08 to OR-13, decided by the owner on 2026-12-11 (ADR-025, replacing ADR-011) with the readings
+OR-90 to OR-95; B-07 is closed.
+
+The rest of Phase A is written, fact-checked and in review: T-16 ([#228](https://github.com/KitStak/kitstak-platform/pull/228),
+[`CAPABILITY_REGISTRY.md`](CAPABILITY_REGISTRY.md), OR-14 to OR-22), T-17
+([#229](https://github.com/KitStak/kitstak-platform/pull/229), [`INTEGRATION_MATRIX.md`](INTEGRATION_MATRIX.md), OR-23
+to OR-31), T-18 ([#231](https://github.com/KitStak/kitstak-platform/pull/231),
+[`SUBSCRIPTION_LIFECYCLE.md`](SUBSCRIPTION_LIFECYCLE.md), OR-40 to OR-48, OA-09 to OA-14), T-19
+([#232](https://github.com/KitStak/kitstak-platform/pull/232), [`CONFIGURATION_MATRIX.md`](CONFIGURATION_MATRIX.md),
+OR-49 to OR-59), T-20 ([#233](https://github.com/KitStak/kitstak-platform/pull/233),
+[`PERMISSION_REGISTRY.md`](PERMISSION_REGISTRY.md), OR-60 to OR-71) and T-21
+([#227](https://github.com/KitStak/kitstak-platform/pull/227), [`READINESS.md`](READINESS.md), OR-32 to OR-39, OA-15 to
+OA-18). Their gaps are AF-46 to AF-90. That completes the sixteen deliverables (PROC-06) once they merge.
+
+Next: the owner reviews OR-08 to OR-87 (OR-08 to OR-13 decide B-07) and answers OA-06 to OA-18; the four fixes the
+documents raised first land first: F-118 (preview secrets, AF-78, [#230](https://github.com/KitStak/kitstak-platform/pull/230)),
+F-119 (WMS bill changes reach Ledger, AF-54, [#236](https://github.com/KitStak/kitstak-platform/pull/236)), F-120
+(customers cannot delete an org, AF-67, [#234](https://github.com/KitStak/kitstak-platform/pull/234)) and F-121 (WMS
+Owner user type and Pulse role, AF-51, [#237](https://github.com/KitStak/kitstak-platform/pull/237)), all in review.
+The merge order for the architecture documents is in [`EXECUTION_LOG.md`](EXECUTION_LOG.md), Current state. Then Phase 2 starts from the designs: T-05 (CR-4 and LC-2), T-07 with T-19's matrix, T-08 from
+T-20, T-09 from T-16 and T-23 from T-17.
+
+**2026-12-11, owner decisions.** The owner answered B-03 to B-06 and OA-02 to OA-18 (ADR-019 to ADR-024,
+[`OWNER_REVIEW.md`](OWNER_REVIEW.md), Owner answers). What it unblocks:
+
+- T-11's deal to order gap is decided (ADR-020): a configurable "on deal won" workflow, off by default. T-11 still
+  waits on T-10, T-23 and the B-07 rows.
+- T-09 takes the tax threshold table (ADR-021) and T-26 the retention policy table with purge off (ADR-022).
+- Every task reaching VERIFIED COMPLETE gets an independent reviewing agent, and security or financial changes a
+  person's approval (ADR-019).
+- New repository work from ADR-024: a shared structured logger and health routes in all seven apps (GL-6, TD-39).
+  The owner approved it on 2026-12-12 on existing infrastructure; alerting waits for a paid log service, deferred
+  until after the first paying customer.
+
+Unblocked now and next: the retests (OA-18) on the preview database, T-05, and T-07 with T-19's matrix. B-07 is closed (see below), so T-10
+starts with customers and T-11 follows T-10.
+
+**2026-12-11, owner decisions on B-07 and B-02.** The owner decided domain and entity ownership (ADR-025, replacing
+ADR-011) and separated entitlement enforcement from billing (ADR-026). What it changes:
+
+- B-07 is narrowed to one question, Pulse jobs (OR-90). T-10 starts with customers, the first entity in the ADR-025
+  order; its jobs part and T-11 wait. A T-10 step that would change a WMS tenant schema goes to the owner as its own
+  proposal first.
+- T-27 is new: enforcement verified in preview and turned on apart from billing, with the owner's approval.
+- Order of work, from the owner's priorities: verification infrastructure first (T-00's remaining slices, T-07), then
+  tenant isolation (T-06), shared permissions (T-08), capabilities (T-09), canonical entity ownership (T-10) and
+  package boundaries (T-22), before broad consolidation (T-13, T-14, T-25). T-05 runs now next to T-07, because the
+  harness checks the sibling rule it builds. The retests (OA-18) continue on the preview database.
+- Unchanged: one fix or feature per PR, verification with screenshot evidence, an independent review per task, and a
+  person's approval for security and financial changes (ADR-019).
+
+**2026-12-11, owner decisions on OR-90 to OR-95.** The owner approved the recommended readings: Pulse owns job
+performance and costing records and WMS owns production execution jobs, linked when both are on (OR-90); WMS owns
+executable BOMs and kit recipes, Projects material planning (OR-91); Crew is the authoritative writer of worked time
+when on, Pulse's timekeeping the standalone fallback (OR-92); Core owns the shared employee identity, Crew the workforce
+records (OR-93); other master entities stay put until each move is approved (OR-94); CRM owns quotes and Ledger
+estimates, with a governed relationship when both are on (OR-95). What it changes:
+
+- B-07 is closed. ADR-025 is accepted in full. One reading is recorded for review: Pulse's job costing is management
+  costing, posted accounting stays in Ledger (OR-96).
+- T-10's jobs part is unblocked: the Pulse job to WMS work order link, with existing ids and history kept. T-11 builds
+  the quote to estimate relationship after T-10's customers step.
+- B-02 continues: enforcement is prepared and verified in preview (T-27, T-07), the production check is a dated
+  read-only file (`deploy/data-fixes/2026-12-11-b02-entitlement-usage-check.sql`), and the activation and rollback
+  plan waits for the owner's approval ([`ENTITLEMENT_ACTIVATION.md`](ENTITLEMENT_ACTIVATION.md) section 9).
+- Priorities are unchanged: T-05's remaining apps and T-07 first, then T-06, T-08, T-09, T-10 and T-22.

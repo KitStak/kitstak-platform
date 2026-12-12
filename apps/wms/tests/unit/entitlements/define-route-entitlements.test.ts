@@ -61,7 +61,7 @@ describe('defineRoute entitlement gate', () => {
   beforeEach(async () => {
     current = await seededDb();
     clearEntitlementsCache();
-    // NODE_ENV=test defaults to allow-all; the explicit override enforces the gate.
+    // vitest.config sets allow-all for the run; the explicit '0' enforces the gate.
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
   });
 

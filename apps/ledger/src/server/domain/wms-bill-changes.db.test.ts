@@ -997,6 +997,97 @@ describe.skipIf(!ready)('WMS bill changes after Ledger drafted or sent the invoi
     expect(await invoiceFor(shop, byHand.id)).toMatchObject({ status: 'draft', total_cents: '1600' });
   });
 
+  it('drafts of one bill racing each other make one invoice with one set of lines', async () => {
+    const bill = newBill();
+    await writeBill(shop, bill, 'Approved', ['18.00', '7.25']);
+    await note(shop.org.orgId, bill, 'sent');
+    // "Draft invoice" twice from the picker and the tick taking in Send to Ledger, all at once.
+    const results = await Promise.all([
+      draftWmsBillNow(shop.owner, bill.id),
+      draftWmsBillNow(shop.owner, bill.id),
+      takeInWmsBills(shop.automation),
+    ]);
+    const kinds = results.slice(0, 2).map((result) => (result as { kind: string }).kind);
+    const tick = results[2] as { drafted: number };
+    expect(kinds.filter((kind) => kind === 'drafted').length + tick.drafted).toBe(1);
+    const [counts] = await shop.org.query<{ invoices: number; lines: number; sources: number }>(
+      `select (select count(*)::int from ledger.invoices where org_id = $1 and source = 'wms' and source_ref = $2 and deleted_at is null) as invoices,
+              (select count(*)::int from ledger.invoice_lines l join ledger.invoices i on i.org_id = l.org_id and i.id = l.invoice_id
+                where i.org_id = $1 and i.source_ref = $2 and i.deleted_at is null) as lines,
+              (select count(*)::int from ledger.invoice_sources where org_id = $1 and source_type = 'wms_bill' and source_ref = $2 and active) as sources`,
+      [shop.org.orgId, `wms:bill:${bill.id}`],
+    );
+    expect(counts).toEqual({ invoices: 1, lines: 2, sources: 1 });
+    // A later draft by hand finds it on a draft already and makes nothing.
+    expect(await draftWmsBillNow(shop.owner, bill.id)).toMatchObject({ kind: 'unchanged' });
+    const [again] = await shop.org.query<{ n: number }>(
+      `select count(*)::int as n from ledger.invoices where org_id = $1 and source = 'wms' and source_ref = $2 and deleted_at is null`,
+      [shop.org.orgId, `wms:bill:${bill.id}`],
+    );
+    expect(again!.n).toBe(1);
+    // Whatever the timing, the database holds the line: a second live invoice for the bill is refused.
+    const copy = shop.org.query(
+      `insert into ledger.invoices
+       select (jsonb_populate_record(null::ledger.invoices, to_jsonb(i) || jsonb_build_object('id', gen_random_uuid()))).*
+         from ledger.invoices i where i.org_id = $1 and i.source = 'wms' and i.source_ref = $2 and i.deleted_at is null`,
+      [shop.org.orgId, `wms:bill:${bill.id}`],
+    );
+    await expect(copy).rejects.toMatchObject({ code: '23505', constraint: 'invoices_source_ref_key' });
+  });
+
+  it('amounts are whole cents end to end: lines add up to the invoice, and the invoice to the WMS bill', async () => {
+    /** Bill total in WMS, the invoice's stored totals, its line amounts and the drawn source, all in cents. */
+    async function reconcile(bill: { id: string }) {
+      const [wms] = await shop.org.query<{ cents: string }>(
+        `select round(total_price::numeric * 100)::bigint::text as cents from "${shop.schema}".billing_reports where id = $1`,
+        [bill.id],
+      );
+      const [row] = await shop.org.query<{
+        subtotal: string;
+        tax: string;
+        total: string;
+        balance: string;
+        line_sum: string;
+        drawn: string;
+        types: string[];
+      }>(
+        `select i.subtotal_cents::text as subtotal, i.tax_cents::text as tax, i.total_cents::text as total, i.balance_cents::text as balance,
+                (select coalesce(sum(l.amount_cents), 0)::text from ledger.invoice_lines l where l.org_id = i.org_id and l.invoice_id = i.id) as line_sum,
+                (select s.meta ->> 'totalCents' from ledger.invoice_sources s where s.org_id = i.org_id and s.invoice_id = i.id and s.source_type = 'wms_bill' and s.active) as drawn,
+                array(select format_type(case when t.typbasetype = 0 then t.oid else t.typbasetype end, null)
+                        from (values (pg_typeof(i.total_cents)),
+                                     ((select pg_typeof(l.amount_cents) from ledger.invoice_lines l where l.org_id = i.org_id and l.invoice_id = i.id limit 1))) v(oid)
+                        join pg_type t on t.oid = v.oid) as types
+           from ledger.invoices i where i.org_id = $1 and i.source = 'wms' and i.source_ref = $2 and i.deleted_at is null`,
+        [shop.org.orgId, `wms:bill:${bill.id}`],
+      );
+      expect(row!.types).toEqual(['bigint', 'bigint']);
+      expect(row!.tax).toBe('0');
+      expect(row!.line_sum).toBe(row!.subtotal);
+      expect(row!.total).toBe(row!.subtotal);
+      expect(row!.total).toBe(wms!.cents);
+      expect(row!.drawn).toBe(wms!.cents);
+      return row!;
+    }
+    const bill = await drafted(['1234.56', '0.01', '33.33', '999.99']);
+    expect(await reconcile(bill)).toMatchObject({ total: '226789', balance: '226789' });
+
+    // Back to Draft, recalculated to other odd cents, approved again: the redraw reconciles too.
+    await setStatus(shop, bill.id, 'Draft');
+    await note(shop.org.orgId, bill, 'moved_to_draft');
+    await writeBill(shop, bill, 'Draft', ['0.07', '19.99', '100.10']);
+    await note(shop.org.orgId, bill, 'recalculated');
+    await setStatus(shop, bill.id, 'Approved');
+    await note(shop.org.orgId, bill, 'approved');
+    expect(await takeInWmsBills(shop.automation)).toMatchObject({ drafted: 1, failed: 0 });
+    expect(await reconcile(bill)).toMatchObject({ total: '12016', balance: '12016' });
+
+    // Sent, it posts the same cents.
+    const draft = (await invoiceFor(shop, bill.id))!;
+    await sendInvoice(shop.owner, draft.id, { email: false });
+    expect(await reconcile(bill)).toMatchObject({ total: '12016', balance: '12016' });
+  });
+
   it("one org's notes never touch another org's invoices", async () => {
     const other = await makeShop('wms-changes-other');
     try {

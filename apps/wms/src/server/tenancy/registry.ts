@@ -10,6 +10,7 @@
 import { asc, eq, sql } from 'drizzle-orm';
 import { member, organization, wmsTenants } from '@kitstak/db/schema';
 import { assertWmsSchemaName, isWmsSchemaName, WMS_PLATFORM_SCHEMA } from '@kitstak/db/wms-tenants';
+import { isWmsSetupRole, maySetUpWmsWarehouse } from '@kitstak/db/wms-access';
 import type { AppDb } from '@/server/api/db';
 import { wmsAccessForOrg } from '@/server/auth/entitlements';
 import { dbGet } from '@/server/db/sql';
@@ -20,9 +21,6 @@ export const WMS_ORG_COOKIE = 'kitstak.wms_org';
 
 /** The platform org (mirrors PLATFORM_ORG_SLUG in auth/credentials; no import cycle). */
 const PLATFORM_ORG_SLUG = 'kitstak';
-
-/** Org roles allowed to set up an org's warehouse. */
-const SETUP_ROLES: ReadonlySet<string> = new Set(['owner', 'admin']);
 
 export interface WmsOrgChoice {
   readonly orgId: string;
@@ -41,8 +39,8 @@ export interface WmsOrgChoice {
   readonly viewOnly?: boolean;
 }
 
-export const isSetupRole = (memberRole: string): boolean =>
-  memberRole.split(',').some((r) => SETUP_ROLES.has(r.trim()));
+/** Org roles allowed to set up an org's warehouse: the shared rule (`@kitstak/db/wms-access`). */
+export const isSetupRole = isWmsSetupRole;
 
 /** Every org the user belongs to, with its warehouse schema and WMS entitlement. */
 export async function listWmsOrgs(platformDb: AppDb, userId: string): Promise<WmsOrgChoice[]> {
@@ -136,10 +134,11 @@ export function pickWmsOrg(
 
 /**
  * Entitled orgs without a warehouse that this user may set up (org owner/admin). Setting up a
- * warehouse is a change, so a view only org is not offered one.
+ * warehouse is a change, so a view only org is not offered one. The rule is shared with the
+ * Portal's WMS tile (`maySetUpWmsWarehouse` in `@kitstak/db/wms-access`).
  */
 export const setupCandidates = (choices: readonly WmsOrgChoice[]): WmsOrgChoice[] =>
-  choices.filter((c) => c.entitled && !c.viewOnly && c.schemaName === null && isSetupRole(c.memberRole));
+  choices.filter(maySetUpWmsWarehouse);
 
 /** True when a `core.member.role` string is the billing only role and nothing else. */
 export function isBillingOnlyMemberRole(memberRole: string | null): boolean {

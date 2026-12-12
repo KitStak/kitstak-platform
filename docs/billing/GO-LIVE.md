@@ -548,6 +548,66 @@ Pick the smallest step that fixes the problem.
 Nothing in a roll back deletes customer data. A trial ending, a failed payment, a pause and a cancel never
 delete anything either.
 
+## Close an organization on request (staff)
+
+Nobody can delete an organization from inside KitStak (F-120, architecture decision LC-9 and owner review OR-48
+in `docs/architecture/`). An owner asks support instead, as the help page "Export and delete your data" says.
+Closing turns every app off and keeps the data. It is never a delete. Do not delete through Better Auth's
+`/organization/delete` or a hand written `DELETE`: the org's foreign keys cascade, so that removes the data of every
+app at once and leaves the org's WMS warehouse schema behind with no owner, which is what F-120 stopped.
+
+1. **Check the request.** It must come from the email of an owner of the organization. Look it up (read only):
+
+   ```sql
+   SELECT o.id, o.slug, o.name, u.email
+     FROM core.organization o
+     JOIN core.member m ON m.organization_id = o.id
+     JOIN core."user" u ON u.id = m.user_id
+    WHERE o.slug = '<org-slug>' AND m.role = 'owner';
+   ```
+
+   If the sender is not listed, answer that an owner has to ask, and stop.
+
+2. **Stop billing.** Billing has stopped when the organization has no row here or its status is `canceled`:
+
+   ```sql
+   SELECT status, cancel_at_period_end, current_period_end
+     FROM core.billing_subscriptions WHERE org_id = '<org id>';
+   ```
+
+   If the plan is still live, the owner cancels it in **Billing** (two clicks, it runs to the end of the paid
+   period and KitStak does not refund the time left). Close the organization the day after the plan has ended.
+   Staff do not cancel a plan, end it early or refund on their own: that is the owner's call.
+
+3. **Turn every app off** with the grant CLI, then list to check:
+
+   ```bash
+   for app in crm wms projects pulse crew ledger; do
+     node deploy/with-prod-db.mjs pnpm --filter @kitstak/entitlements grant revoke <org-slug> "$app"
+   done
+   node deploy/with-prod-db.mjs pnpm --filter @kitstak/entitlements grant list <org-slug>
+   ```
+
+   Every app must read `BLOCKED`. Until F-124 is deployed a later billing write can replace a revoke, so run
+   `list` again a day later and revoke again if an app opened.
+
+4. **Answer the owner** in plain words: every app is off for everyone in the organization, links they shared
+   (invoices, estimates, kiosks) stop working, and the data is kept. To open an app again, staff lift the
+   revoke with the grant CLI (its usage is at the top of `packages/entitlements/scripts/grant.ts`).
+
+What a revoke does: people see the lock screen in every app, API calls are refused, Ledger invoice and estimate
+links and Crew kiosk and agency links stop. Members, sign ins, every app's rows and the WMS warehouse schema stay.
+Background jobs that do not check access may still run for the org (`docs/architecture/SUBSCRIPTION_LIFECYCLE.md`
+section 3.7; LC-2 gates them).
+
+**Deleting the data is a separate request**, never part of a close. Do not delete anything yet. What must be kept
+by law, how long a closed organization is kept and who may ask are still open (ROADMAP T-26, owner action
+OA-12). Record the request and tell the owner the data is kept, closed to everyone, until then. Once the policy is
+set, a deletion is a data fix like any other (root `CLAUDE.md`, "Production"): a dated SQL file in
+`deploy/data-fixes/` that is idempotent, runs in a transaction, prints a notice for what it removes, drops the
+org's WMS warehouse schema with its rows and has its run command in the header. It is reviewed in a PR, and a person
+runs it with `deploy/with-prod-db.mjs`.
+
 ## Launch checklist
 
 The short form, for the day itself.

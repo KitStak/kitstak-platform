@@ -46,8 +46,8 @@ const envSchema = z.object({
     .optional(),
   TRUST_PROXY: z.string().optional(),
   /**
-   * `1` or `true`: every org can open every app (local default). Unset: allow all except in
-   * production. Read by `entitlementsAllowAll` in `src/server/entitlements.ts`; listed here so it is documented.
+   * `1` or `true`: every org can open every app (local default). Unset or anything else: the plan
+   * gate is enforced in every environment. Read by `entitlementsAllowAll` in `src/server/entitlements.ts`; listed here so it is documented.
    */
   ENTITLEMENTS_DEV_ALLOW_ALL: z.string().optional(),
   /** Bearer token for scheduled routes (Vercel Cron sends `Authorization: Bearer $CRON_SECRET`). */

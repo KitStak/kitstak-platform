@@ -7,23 +7,20 @@
  *   - no role rows yet     → `DEFAULT_ROLE_PERMISSIONS[users.role]` (pre-seed fallback),
  *     but ONLY for users with a `wms.user_profiles` row — a core user without a WMS
  *     profile (e.g. CRM-only) is an explicit DENY: zero permissions (auth review C1).
+ * The rule is `wmsEffectivePermissions` in `@kitstak/db/wms-access`, shared with Portal search;
+ * this file reads the rows for it.
  * Restrictions (carrier cost, carrier account data, rate shopping data) are the union of the
  * assigned roles' `restrictions`, applied by serializers through `redactFor`.
  */
 import { eq, inArray } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
 import { userProfiles } from '@kitstak/db/schema';
+import { isWmsAdminRole, wmsEffectivePermissions } from '@kitstak/db/wms-access';
 import { rolePermissions, roles, userRoles } from '@/server/db/schema';
 import type { ROLE_RESTRICTIONS } from '@/lib/enums';
 import { getAppDb, type AppDb } from '@/server/api/db';
 import { forbiddenError } from '@/server/api/errors';
-import {
-  DEFAULT_ROLE_PERMISSIONS,
-  PERMISSION_KEYS,
-  SELF_SERVICE_PERMISSIONS,
-  isPermissionKey,
-  type PermissionKey,
-} from './permission-catalog';
+import type { PermissionKey } from './permission-catalog';
 import { getSessionUser, type SessionUser } from './session';
 
 export type Restriction = (typeof ROLE_RESTRICTIONS)[number];
@@ -52,34 +49,41 @@ export async function loadPermissions(
   const restrictions = [...new Set(assigned.flatMap((r) => r.restrictions ?? []))];
   const roleKeys = assigned.map((r) => r.key);
 
-  if (user.role === 'admin') {
-    return { permissions: new Set(PERMISSION_KEYS), restrictions, roleKeys };
-  }
-  if (assigned.length === 0) {
-    // Pre-seed fallback applies only to real WMS identities: without a profile row the
-    // grant is empty (C1 — resolveSession already rejects these; this is defence in depth).
-    const [profile] = await db
-      .select({ userId: userProfiles.userId })
-      .from(userProfiles)
-      .where(eq(userProfiles.userId, user.id))
-      .limit(1);
-    if (!profile) return { permissions: new Set<PermissionKey>(), restrictions, roleKeys };
-    return { permissions: new Set(DEFAULT_ROLE_PERMISSIONS[user.role]), restrictions, roleKeys };
-  }
-  const granted = (
-    await db
-      .select({ permission: rolePermissions.permission })
-      .from(rolePermissions)
-      .where(
-        inArray(
-          rolePermissions.roleId,
-          assigned.map((r) => r.id),
-        ),
-      )
-  )
-    .map((r) => r.permission)
-    .filter(isPermissionKey);
-  return { permissions: new Set([...granted, ...SELF_SERVICE_PERMISSIONS]), restrictions, roleKeys };
+  // Each read happens only when the rule looks at it: an admin needs neither, a person with roles
+  // needs their permissions, a person with none needs to have a profile (C1: resolveSession already
+  // rejects those without one; this is defence in depth).
+  const admin = isWmsAdminRole(user.role);
+  const hasProfile =
+    admin || assigned.length > 0
+      ? true
+      : (
+          await db
+            .select({ userId: userProfiles.userId })
+            .from(userProfiles)
+            .where(eq(userProfiles.userId, user.id))
+            .limit(1)
+        ).length > 0;
+  const granted =
+    admin || assigned.length === 0
+      ? []
+      : (
+          await db
+            .select({ permission: rolePermissions.permission })
+            .from(rolePermissions)
+            .where(
+              inArray(
+                rolePermissions.roleId,
+                assigned.map((r) => r.id),
+              ),
+            )
+        ).map((r) => r.permission);
+  const permissions = wmsEffectivePermissions({
+    legacyRole: user.role,
+    hasProfile,
+    roleCount: assigned.length,
+    granted,
+  });
+  return { permissions, restrictions, roleKeys };
 }
 
 export function can(subject: HasPermissions, key: PermissionKey): boolean {

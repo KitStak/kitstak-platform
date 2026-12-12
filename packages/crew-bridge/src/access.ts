@@ -83,6 +83,36 @@ export function crewRoleFromOrgRole(
 export const canSeePay = (role: CrewRole): boolean => crewRoleAtLeast(role, 'payroll');
 /** Emergency contact, home address and phone: supervisor and up (SPEC 3.2). */
 export const canSeePrivate = (role: CrewRole): boolean => crewRoleAtLeast(role, 'supervisor');
+/**
+ * Approving site weeks (`hours:approve`, SPEC 3.3): supervisor and up. The Crew app's action table
+ * (apps/crew/src/lib/permissions.ts) gives the same answer; a Crew test checks the two agree.
+ */
+export const canApproveHours = (role: CrewRole): boolean => crewRoleAtLeast(role, 'supervisor');
+
+/**
+ * Whether this access may open one site (SPEC 3.2): a supervisor tied to sites (`siteIds`) opens
+ * only those; every other role is not limited by site. Crew's own site lists (approvals,
+ * attendance, labor rules) filter with this.
+ */
+export function seesSite(access: Pick<CrewAccess, 'role' | 'siteIds'>, siteId: string): boolean {
+  const sites = siteLimit(access);
+  return sites === null || sites.includes(siteId);
+}
+
+/** The sites a supervisor is tied to, or null when the access is not limited by site. */
+function siteLimit(access: Pick<CrewAccess, 'role' | 'siteIds'>): readonly string[] | null {
+  return access.role === 'supervisor' && access.siteIds ? access.siteIds : null;
+}
+
+/**
+ * Whether this access sees every site of the org (SPEC 3.2): any role but none, except a lead
+ * (their own crew only) and a supervisor tied to sites (those sites only, `seesSite`). Org wide
+ * numbers (the Portal Crew tile) are for these people only.
+ */
+export function seesEverySite(access: Pick<CrewAccess, 'role' | 'siteIds'>): boolean {
+  if (access.role === 'none' || access.role === 'lead') return false;
+  return siteLimit(access) === null;
+}
 
 export interface RoleInputs {
   /** The person's `crew.member_roles` row, when there is one. */
