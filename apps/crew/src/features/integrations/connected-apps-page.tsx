@@ -16,7 +16,8 @@ export async function ConnectedAppsPage() {
   const data = await readConnectedApps(ctx);
   // A stale app refreshes after the page is sent, so opening the page never waits on a sync.
   after(() => syncIfStale(ctx, 'page'));
-  const anyConnected = data.apps.some((app) => app.state === 'connected');
+  // A view only app still shows its site and people links, read only (CR-4).
+  const anyShown = data.apps.some((app) => app.state === 'connected' || app.state === 'view_only');
   return (
     <Page
       title="Connected apps"
@@ -25,14 +26,18 @@ export async function ConnectedAppsPage() {
     >
       <div className="flex flex-col gap-4">
         <AppsPanel apps={data.apps} ledger={data.ledger} />
-        {anyConnected ? (
+        {anyShown ? (
           <SiteLinksPanel
             sites={data.sites}
             pulseSites={data.pulseSites}
             wmsWarehouses={data.wmsWarehouses}
+            pulseReadOnly={data.pulseReadOnly}
+            wmsReadOnly={data.wmsReadOnly}
           />
         ) : null}
-        {data.wmsUsers ? <PeopleLinksPanel people={data.people} wmsUsers={data.wmsUsers} /> : null}
+        {data.wmsUsers ? (
+          <PeopleLinksPanel people={data.people} wmsUsers={data.wmsUsers} readOnly={data.wmsReadOnly} />
+        ) : null}
       </div>
     </Page>
   );
