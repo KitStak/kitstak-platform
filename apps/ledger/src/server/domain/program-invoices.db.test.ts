@@ -283,6 +283,71 @@ describe.skipIf(!base)('Program cadence invoices', () => {
     expect(isDomainError(foreign) && foreign.code).toBe('NOT_FOUND');
   });
 
+  it('bills only a live customer of this workspace (F-129)', async () => {
+    if (!ready) return;
+    const other = await createTestOrg('ledger-program-other');
+    try {
+      const [foreign] = await other.query<{ id: string }>(
+        `insert into core.customers (org_id, code, name) values ($1, 'FAR', 'Faraway Foods') returning id::text as id`,
+        [other.orgId],
+      );
+      const [archived] = await org.query<{ id: string }>(
+        `insert into core.customers (org_id, code, name, deleted_at) values ($1, 'OLDP', 'Old Program Co', now()) returning id::text as id`,
+        [org.orgId],
+      );
+      for (const id of [foreign!.id, archived!.id]) {
+        const refused = await saveProgramBilling(owner, programId, {
+          cadence: 'monthly',
+          weekday: 1,
+          customerId: id,
+          active: false,
+        }).catch((error: unknown) => error);
+        expect(refused).toMatchObject({
+          code: 'VALIDATION',
+          message: 'That customer was deleted or is not in this workspace. Pick another one.',
+        });
+      }
+      await saveProgramBilling(owner, programId, {
+        cadence: 'monthly',
+        weekday: 1,
+        customerId,
+        active: false,
+      });
+      const [saved] = await org.query<{ customer_id: string }>(
+        `select customer_id::text as customer_id from ledger.program_billing where org_id = $1 and program_id = $2`,
+        [org.orgId, programId],
+      );
+      expect(saved?.customer_id).toBe(customerId);
+    } finally {
+      await other.destroy();
+    }
+  });
+
+  it('switches off a program whose saved customer was deleted, but never bills that customer (F-129)', async () => {
+    if (!ready) return;
+    const [gone] = await org.query<{ id: string }>(
+      `insert into core.customers (org_id, code, name) values ($1, 'SOONP', 'Soon Gone Program Co') returning id::text as id`,
+      [org.orgId],
+    );
+    const settings = { cadence: 'monthly' as const, weekday: 1, customerId: gone!.id };
+    await saveProgramBilling(owner, programId, { ...settings, active: true });
+    await org.query(`update core.customers set deleted_at = now() where id = $1`, [gone!.id]);
+    // Off, with the saved customer: allowed, and the weekday can still change.
+    await saveProgramBilling(owner, programId, { ...settings, weekday: 3, active: false });
+    const [saved] = await org.query<{ customer_id: string; weekday: number; active: boolean }>(
+      `select customer_id::text as customer_id, weekday, active from ledger.program_billing where org_id = $1 and program_id = $2`,
+      [org.orgId, programId],
+    );
+    expect(saved).toEqual({ customer_id: gone!.id, weekday: 3, active: false });
+    // On again with that customer: refused.
+    await expect(saveProgramBilling(owner, programId, { ...settings, active: true })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: 'That customer was deleted or is not in this workspace. Pick another one.',
+    });
+    // Put the program back on its live customer for the tests after this one.
+    await saveProgramBilling(owner, programId, { ...settings, customerId, active: false });
+  });
+
   it('without Projects: not available', async () => {
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
     vi.stubEnv('NODE_ENV', 'production');

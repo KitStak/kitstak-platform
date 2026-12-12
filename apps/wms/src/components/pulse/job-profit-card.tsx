@@ -193,6 +193,8 @@ export function JobProfitCard({
   const data = query.data?.data;
   // Hidden while unknown and on any failure: a sibling app must never add noise to this page.
   if (query.isError || (data && !data.available)) return null;
+  // A view only Pulse shows its jobs read only (CR-4, F-127); with no job there is nothing to show.
+  if (data?.readOnly && data.jobs.length === 0) return null;
   const title = (
     <header className="mb-3 flex items-center justify-between gap-2">
       <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">

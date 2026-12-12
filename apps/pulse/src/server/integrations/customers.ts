@@ -7,7 +7,8 @@
  * second, unlinked copy of a customer the workspace already has; and the codes the registry holds,
  * so a new client gets a code no other KitStak customer of the workspace has, archived ones
  * included (ADR-009). Reads for a form fail soft: when the registry cannot be read, Pulse only
- * checks its own clients. The reads that decide a link throw instead, since a link must be checked.
+ * checks its own clients. The reads that decide a link or a write throw instead, since those must
+ * be checked (`getSharedCustomer`, `sharedCustomersNamed`, `isLiveSharedCustomer`, F-129).
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
@@ -187,4 +188,16 @@ export const sharedCustomersNamed = scoped(async function sharedCustomersNamed(
   } catch (error) {
     return registryUnreadable(ctx, 'customers.sharedCustomersNamed', error);
   }
+});
+
+/**
+ * Whether `id` is a live shared customer of this workspace, for a client that is to point at it
+ * (fix list F-129: never another workspace's customer, never a deleted one). It decides a write, so
+ * it does not fail soft: when the registry cannot be read it throws, and nothing is saved.
+ */
+export const isLiveSharedCustomer = scoped(async function isLiveSharedCustomer(
+  ctx: DomainContext,
+  id: string,
+): Promise<boolean> {
+  return (await getSharedCustomer(ctx, id)) !== null;
 });

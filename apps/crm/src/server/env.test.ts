@@ -48,4 +48,50 @@ describe('loadEnv', () => {
     expect(env.DATABASE_URL).toBe(valid.DATABASE_URL);
     expect(env.DATABASE_URL_UNPOOLED).toBeUndefined();
   });
+
+  it('on a Vercel preview signs in on the preview host, with no cookie domain', () => {
+    const env = loadEnv({
+      ...valid,
+      NODE_ENV: 'production',
+      BETTER_AUTH_URL: 'https://crm.kitstak.app',
+      NEXT_PUBLIC_APP_URL: 'https://crm.kitstak.app',
+      AUTH_COOKIE_DOMAIN: '.kitstak.app',
+      VERCEL: '1',
+      VERCEL_ENV: 'preview',
+      VERCEL_URL: 'crm-a1b2c3d4e-kitstakllc.vercel.app',
+      VERCEL_BRANCH_URL: 'crm-git-some-branch-kitstakllc.vercel.app',
+    });
+    expect(env.BETTER_AUTH_URL).toBe('https://crm-git-some-branch-kitstakllc.vercel.app');
+    expect(env.NEXT_PUBLIC_APP_URL).toBe('https://crm-git-some-branch-kitstakllc.vercel.app');
+    expect(env.AUTH_COOKIE_DOMAIN).toBeUndefined();
+    expect(env.TRUSTED_ORIGINS).toEqual([
+      'https://a.example.com',
+      'https://b.example.com',
+      'https://crm-git-some-branch-kitstakllc.vercel.app',
+      'https://crm-a1b2c3d4e-kitstakllc.vercel.app',
+    ]);
+  });
+
+  it('keeps the production sign in settings on a production deployment', () => {
+    const env = loadEnv({
+      ...valid,
+      NODE_ENV: 'production',
+      BETTER_AUTH_URL: 'https://crm.kitstak.app',
+      AUTH_COOKIE_DOMAIN: '.kitstak.app',
+      VERCEL: '1',
+      VERCEL_ENV: 'production',
+      VERCEL_URL: 'crm-a1b2c3d4e-kitstakllc.vercel.app',
+      VERCEL_BRANCH_URL: 'crm-git-main-kitstakllc.vercel.app',
+    });
+    expect(env.BETTER_AUTH_URL).toBe('https://crm.kitstak.app');
+    expect(env.AUTH_COOKIE_DOMAIN).toBe('.kitstak.app');
+    expect(env.TRUSTED_ORIGINS).toEqual(['https://a.example.com', 'https://b.example.com']);
+  });
+
+  it('keeps the settings in local development (no Vercel variables)', () => {
+    const env = loadEnv({ ...valid, AUTH_COOKIE_DOMAIN: '.kitstak.app' });
+    expect(env.BETTER_AUTH_URL).toBe('http://localhost:3100');
+    expect(env.AUTH_COOKIE_DOMAIN).toBe('.kitstak.app');
+    expect(env.TRUSTED_ORIGINS).toEqual(['https://a.example.com', 'https://b.example.com']);
+  });
 });

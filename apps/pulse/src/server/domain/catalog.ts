@@ -12,6 +12,7 @@ import { conflict, invalid, notFound } from '@/server/errors';
 import { clientLookAlikeMessage, matchClientName, nameList } from '@/lib/client-names';
 import {
   getSharedCustomer,
+  isLiveSharedCustomer,
   listSharedCustomers,
   sharedCodeHolder,
   sharedCustomersNamed,
@@ -610,6 +611,21 @@ async function assertTypedClientCodeFree(
   throw invalid(text, { code: text });
 }
 
+const NOT_OUR_CUSTOMER = 'That KitStak customer was deleted or is not in this workspace. Pick another one.';
+
+/**
+ * A client points only at a live shared customer of the session's workspace (fix list F-129). The id
+ * comes from the request, so it is checked before anything uses it, the code check included.
+ */
+async function assertOwnCustomer(
+  ctx: DomainContext,
+  coreCustomerId: string | null | undefined,
+): Promise<void> {
+  if (!coreCustomerId) return;
+  if (!(await isLiveSharedCustomer(ctx, coreCustomerId)))
+    throw invalid(NOT_OUR_CUSTOMER, { coreCustomerId: NOT_OUR_CUSTOMER });
+}
+
 export const insertClient = scoped(async function insertClient(
   tx: Executor,
   ctx: DomainContext,
@@ -617,6 +633,8 @@ export const insertClient = scoped(async function insertClient(
 ): Promise<ClientRow> {
   const name = cleanText(input.name);
   if (!name) throw invalid('Give the client a name.', { name: 'Give the client a name.' });
+  // Every path that makes a client comes through here (fix list F-129).
+  await assertOwnCustomer(ctx, input.coreCustomerId);
   await loadSettings(ctx.orgId, tx);
   const wanted = cleanText(input.code);
   const code = wanted ?? (await freeClientCode(tx, ctx, name));
@@ -680,6 +698,8 @@ export const createClient = scoped(async function createClient(
           { name: `You already have a client called ${name}.` },
         );
     }
+    // The linked customer is checked first: the code check below trusts it (fix list F-129).
+    await assertOwnCustomer(ctx, input.coreCustomerId);
     // A client a person makes links to the shared customer it is (fix list F-29, ADR-025).
     const linked = options.guardLookAlike ? await linkSharedCustomer(tx, ctx, input) : input;
     // A code a person typed is checked here, so the form names the problem (fix list F-29).
@@ -788,6 +808,10 @@ export const updateClient = scoped(async function updateClient(
         }
       }
     }
+    // A new link points only at a live customer of this workspace, checked before the code check
+    // below trusts it (fix list F-129). An unchanged link stays, even when its customer was deleted.
+    if (patch.coreCustomerId && patch.coreCustomerId.toLowerCase() !== before.coreCustomerId?.toLowerCase())
+      await assertOwnCustomer(ctx, patch.coreCustomerId);
     // A new code a person types gets the same check as on a new client (fix list F-29). An unchanged
     // code, or the code of the shared customer this client links to, stays allowed.
     const newCode = patch.code === undefined ? null : cleanText(patch.code);

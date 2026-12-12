@@ -6,6 +6,11 @@
  *
  * Degrades quietly: no `projects` entitlement, no pm schema (PGlite tests, standalone installs)
  * or a non-member user all read as `available: false`; status events never throw.
+ *
+ * The sibling rule (CR-4, F-127): the task panel, the client's projects and the kit's programs are
+ * reads, so a view only Projects still shows them, read only (`readOnly`: no "Create task", no
+ * unlink). The project and people pickers, creating a task and unlinking one are writes into
+ * Projects and need it at full access.
  */
 import { eq, or } from 'drizzle-orm';
 import {
@@ -28,13 +33,13 @@ import {
   type LinkedWork,
   type WritableProject,
 } from '@kitstak/pm-bridge';
-import { hasModule, type EntitlementsDb } from '@kitstak/entitlements';
+import type { SiblingUse } from '@kitstak/entitlements';
 import { sql } from 'drizzle-orm';
 import type { AppDb } from '@/server/api/db';
 import { AppError, notFoundError } from '@/server/api/errors';
 import type { AuthContext } from '@/server/auth/context';
 import { warehouseOrgId } from '@/server/auth/credentials';
-import { entitlementsAllowAll } from '@/server/auth/entitlements';
+import { wmsSiblingLevel } from '@/server/auth/entitlements';
 import { assertInScope } from '@/server/auth/scope';
 import * as schema from '@/server/db/schema';
 import { buildAppOriginOptions, resolveAppOrigin } from '@kitstak/ui/app-urls';
@@ -43,7 +48,10 @@ export type WmsRecordType = 'wms_order' | 'wms_work_order' | 'wms_receipt' | 'wm
 
 export interface RecordProjectsDto {
   readonly available: boolean;
-  readonly reason: 'not_licensed' | 'not_installed' | 'not_member' | null;
+  /** `view_only`: Projects is view only, so a write into it is refused (reads still show). */
+  readonly reason: 'not_licensed' | 'not_installed' | 'not_member' | 'view_only' | null;
+  /** True when Projects is view only: the work shows, with no create or unlink. */
+  readonly readOnly: boolean;
   readonly projectsUrl: string;
   readonly target: BridgeLinkSnapshot | null;
   readonly work: LinkedWork;
@@ -90,22 +98,30 @@ async function isMember(db: AppDb, orgId: string, userId: string): Promise<boole
   return rows[0]?.ok === true;
 }
 
-/** Why Projects can't be used from this install/user right now (null = it can). */
-async function unavailable(
-  db: AppDb,
-  auth: AuthContext,
-): Promise<{ reason: RecordProjectsDto['reason']; orgId: string | null }> {
-  if (!(await pmAvailability(bridgeDb(db))).installed) return { reason: 'not_installed', orgId: null };
+interface Availability {
+  readonly reason: RecordProjectsDto['reason'];
+  readonly orgId: string | null;
+  /** Projects is view only and `use` is `read`: show, never write. */
+  readonly readOnly: boolean;
+}
+
+/**
+ * Why Projects can't be used from this install/user right now for `use` (null = it can). The
+ * default is `write`, full access only; only a display read passes `read` (CR-4).
+ */
+async function unavailable(db: AppDb, auth: AuthContext, use: SiblingUse = 'write'): Promise<Availability> {
+  if (!(await pmAvailability(bridgeDb(db))).installed)
+    return { reason: 'not_installed', orgId: null, readOnly: false };
   const orgId = await platformOrgId(db);
-  if (!orgId) return { reason: 'not_installed', orgId: null };
-  if (
-    !entitlementsAllowAll() &&
-    !(await hasModule(db as unknown as EntitlementsDb, orgId, 'projects').catch(() => false))
-  ) {
-    return { reason: 'not_licensed', orgId };
+  if (!orgId) return { reason: 'not_installed', orgId: null, readOnly: false };
+  const level = await wmsSiblingLevel(db, orgId, 'projects', use);
+  if (level === 'off') {
+    // A write refused only because Projects is view only says so, not "not in your plan".
+    const viewOnly = use !== 'read' && (await wmsSiblingLevel(db, orgId, 'projects', 'read')) === 'read_only';
+    return { reason: viewOnly ? 'view_only' : 'not_licensed', orgId, readOnly: false };
   }
-  if (!(await isMember(db, orgId, auth.user.id))) return { reason: 'not_member', orgId };
-  return { reason: null, orgId };
+  if (!(await isMember(db, orgId, auth.user.id))) return { reason: 'not_member', orgId, readOnly: false };
+  return { reason: null, orgId, readOnly: level === 'read_only' };
 }
 
 /** The record as a link snapshot (scope-checked). Title/status match what Projects resolves. */
@@ -234,18 +250,21 @@ export async function getRecordProjects(
   origin: string,
 ): Promise<RecordProjectsDto> {
   const target = await snapshot(db, auth, type, id, origin);
-  const { reason, orgId } = await unavailable(db, auth);
+  // The panel is a read: a view only Projects still shows the linked work (CR-4, F-127).
+  const { reason, orgId, readOnly } = await unavailable(db, auth, 'read');
   const base = { projectsUrl: projectsUrl() };
-  if (reason || !orgId) return { ...base, available: false, reason, target: null, work: EMPTY };
+  if (reason || !orgId)
+    return { ...base, available: false, reason, readOnly: false, target: null, work: EMPTY };
   const work = await listLinkedWork(
     bridgeDb(db),
     { orgId, userId: auth.user.id },
     [{ type, id: target.id }],
     base,
   );
-  return { ...base, available: true, reason: null, target, work };
+  return { ...base, available: true, reason: null, readOnly, target, work };
 }
 
+/** The project and people pickers of "Create task": a write, so Projects at full access only. */
 export async function getProjectOptions(db: AppDb, auth: AuthContext): Promise<ProjectOptionsDto> {
   const { reason, orgId } = await unavailable(db, auth);
   if (reason || !orgId) return { projects: [], people: [] };
@@ -262,6 +281,11 @@ async function requireOrg(db: AppDb, auth: AuthContext): Promise<string> {
     throw new AppError(
       'ENTITLEMENT_MISSING',
       'KitStak Projects isn’t part of your plan yet. Add it in Portal billing.',
+    );
+  if (reason === 'view_only')
+    throw new AppError(
+      'INVALID_STATE',
+      'KitStak Projects is view only right now, so nothing can be added or unlinked there. Pick a plan in the Portal to make changes.',
     );
   if (reason === 'not_member')
     throw new AppError(
@@ -377,6 +401,8 @@ export function wmsOrigin(request: Request): string {
 
 export interface ClientProjectsDto {
   readonly available: boolean;
+  /** True when Projects is view only: the projects show, with no "Start a project". */
+  readonly readOnly: boolean;
   readonly projectsUrl: string;
   readonly projects: LinkedWork['projects'];
   readonly openTasks: number;
@@ -395,9 +421,10 @@ export async function getClientProjects(
 ): Promise<ClientProjectsDto> {
   const base = projectsUrl();
   const filteredUrl = `${base}/projects?customer=${encodeURIComponent(clientId)}`;
-  const { reason, orgId } = await unavailable(db, auth);
+  // A read: a view only Projects still shows the client's projects (CR-4, F-127).
+  const { reason, orgId, readOnly } = await unavailable(db, auth, 'read');
   if (reason || !orgId)
-    return { available: false, projectsUrl: base, projects: [], openTasks: 0, filteredUrl };
+    return { available: false, readOnly: false, projectsUrl: base, projects: [], openTasks: 0, filteredUrl };
   const work = await listLinkedWork(
     bridgeDb(db),
     { orgId, userId: auth.user.id },
@@ -406,6 +433,7 @@ export async function getClientProjects(
   );
   return {
     available: true,
+    readOnly,
     projectsUrl: base,
     projects: work.projects,
     openTasks: work.openTasks,
@@ -440,7 +468,8 @@ export async function getProductPrograms(
     .limit(1);
   if (!product) throw notFoundError('Product');
   assertInScope(auth.scope, product, 'Product');
-  const { reason, orgId } = await unavailable(db, auth);
+  // Programs using the kit are a read with no actions: a view only Projects still shows them.
+  const { reason, orgId } = await unavailable(db, auth, 'read');
   if (reason || !orgId) return hidden;
   const result = await listProgramsForKit(
     bridgeDb(db),
