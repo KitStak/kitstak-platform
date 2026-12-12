@@ -2,6 +2,7 @@
  * KitStak Ledger inside the CRM (docs/ledger/SPEC.md 9.6) against the dev Postgres: the Money tab
  * read, the header line, the Balance column worked out per reader, the write guard on that column,
  * the "An account is past due by N days" trigger, and failing soft when the preview gate is shut.
+ * A view only Ledger (a real `core.entitlements` row) still shows money, read only (CR-4, F-127).
  *
  * Orgs, boards and automations are throwaway rows removed afterwards. Every Ledger row (customer,
  * link, invoice, role) is written inside a transaction that is rolled back, so the sent invoice
@@ -272,5 +273,77 @@ describe.skipIf(!available)('KitStak Ledger in the CRM (integration)', async () 
     } finally {
       vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
     }
+  });
+  describe('with a real Ledger entitlement (CR-4, F-127)', () => {
+    async function withLedger<T>(status: 'trialing' | 'active', fn: () => Promise<T>): Promise<T> {
+      const { eq, and } = await import('drizzle-orm');
+      const { entitlements } = await import('@kitstak/db/schema');
+      const { clearEntitlementsCache, setEntitlement } = await import('@kitstak/entitlements');
+      const edb = db as unknown as import('@kitstak/entitlements').EntitlementsDb;
+      const where = and(eq(entitlements.orgId, org.orgId), eq(entitlements.module, 'ledger'));
+      await db.delete(entitlements).where(where);
+      // A trial that ended yesterday is view only; an active plan is full access.
+      await setEntitlement(edb, {
+        orgId: org.orgId,
+        module: 'ledger',
+        status,
+        source: status === 'trialing' ? 'trial' : 'manual',
+        periodEnd: status === 'trialing' ? new Date(Date.now() - 24 * 60 * 60 * 1000) : null,
+        seats: null,
+        stripeSubscriptionId: null,
+        stripePriceId: null,
+      });
+      clearEntitlementsCache();
+      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+      try {
+        return await fn();
+      } finally {
+        vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
+        await db.delete(entitlements).where(where);
+        clearEntitlementsCache();
+      }
+    }
+
+    it('a view only Ledger shows the Money tab and balances read only, and refuses every write', async () => {
+      const { orgCrmAccess } = await import('@/server/entitlements');
+      await withLedger('trialing', () =>
+        inLedgerWorld(async (as) => {
+          const dto = await getItemLedger(as('owner'), accountId);
+          expect(dto).toMatchObject({ available: true, readOnly: true, newInvoiceUrl: null });
+          expect(dto.balance?.balanceCents).toBe('1300000');
+          expect(dto.headline).toBe('Owes $13,000 · 40 days past due');
+          expect(dto.balanceColumn.canAdd).toBe(false);
+
+          const notLinked = await getItemLedger(as('owner'), otherAccountId);
+          expect(notLinked).toMatchObject({ available: false, reason: 'not_linked', readOnly: true });
+
+          const values = await ledgerBalanceValues(
+            as('owner'),
+            [accountId],
+            [{ key: 'balance', type: 'currency', settings: { source: 'ledger_balance' } }],
+          );
+          expect(values.get(accountId)).toEqual({ balance: { amount: 13000, currency: 'USD' } });
+
+          await expect(addLedgerBalanceColumn(as('owner'), accountId)).rejects.toThrow(/not open/);
+
+          // The scan runs automations from Ledger data: a view only Ledger runs none.
+          vi.mocked(orgCrmAccess).mockResolvedValueOnce('full');
+          const summary = await runLedgerPastDueScan({ ...as('owner'), userId: null }, today);
+          expect(summary).toMatchObject({ automationsScanned: 0, runs: [] });
+        }),
+      );
+    });
+
+    it('a full Ledger keeps the new invoice link and the Balance column offer', async () => {
+      await withLedger('active', () =>
+        inLedgerWorld(async (as) => {
+          const dto = await getItemLedger(as('owner'), accountId);
+          expect(dto).toMatchObject({ available: true, readOnly: false });
+          expect(dto.newInvoiceUrl).toContain('/invoices/new?customer=');
+          const notLinked = await getItemLedger(as('owner'), otherAccountId);
+          expect(notLinked).toMatchObject({ reason: 'not_linked', readOnly: false });
+        }),
+      );
+    });
   });
 });
