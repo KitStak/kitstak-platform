@@ -114,8 +114,9 @@ T-20, T-09 from T-16 and T-23 from T-17.
 - T-09 takes the tax threshold table (ADR-021) and T-26 the retention policy table with purge off (ADR-022).
 - Every task reaching VERIFIED COMPLETE gets an independent reviewing agent, and security or financial changes a
   person's approval (ADR-019).
-- New repository work from ADR-024: a shared structured logger, health routes in all seven apps and alerting (GL-6,
-  TD-39), once the owner picks the service.
+- New repository work from ADR-024: a shared structured logger and health routes in all seven apps (GL-6, TD-39).
+  The owner approved it on 2026-12-12 on existing infrastructure; alerting waits for a paid log service, deferred
+  until after the first paying customer.
 
 Unblocked now and next: the retests (OA-18) on the preview database, T-05, and T-07 with T-19's matrix. B-07 is closed (see below), so T-10
 starts with customers and T-11 follows T-10.

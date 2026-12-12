@@ -17,12 +17,24 @@ exact state and the next step here before it ends, so the next session can resum
   to OR-95, so B-07 is closed; entitlement enforcement apart from billing (B-02, ADR-026), open until the owner
   approves activation (OA-21, `ENTITLEMENT_ACTIVATION.md` section 9). Remaining owner actions are listed in
   `OWNER_REVIEW.md`, "Remaining owner actions".
+- **Owner decision of 2026-12-12:** ADR-024 accepted for the repository work (shared logger, health routes) on
+  existing Vercel and Supabase logging; every paid logging service waits until after the first paying customer and
+  blocks neither activation nor launch.
 - **Next task:** T-05 for CRM, WMS, Pulse, Crew and Ledger (Projects merged in #255) and T-07 (64-configuration
   harness), then T-27 on top of T-07. In
   parallel, the retests (OA-18) on the preview database: its load from `main` was running on 2026-12-11 (run 48889354020) after two fixes to the loader (#250, #251).
 - **Open blockers:** B-02 (narrowed) in [`BLOCKERS.md`](BLOCKERS.md). B-07 closed 2026-12-11.
 - **Local database:** embedded Postgres on 5544 (`pnpm --filter kitstak-crm db:start`), migrated and seeded by
   `deploy/ci/db-setup.sh`, plus the Crew and Ledger seeds. The CI environment for checks is in V-001.
+
+## 2026-12-12: ADR-024 accepted without paid logging
+
+- The owner approved ADR-024's repository implementation on existing infrastructure and deferred Axiom, Vercel and
+  Supabase log drains and any error tracker until after the first paying customer. Paid logging blocks neither
+  entitlement activation nor the first commercial launch. No recurring expense without the owner's approval. Updated
+  `DECISIONS.md`, `OWNER_REVIEW.md` (new answers section, deferred expenditures), `ROADMAP.md` and this log.
+- Next: the shared logger package from the WMS logger, then each app's console logging and health routes, one PR at a
+  time.
 
 ## 2026-12-12: F-118 key rotation finished
 
