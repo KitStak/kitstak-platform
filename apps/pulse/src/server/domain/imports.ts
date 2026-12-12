@@ -3160,26 +3160,31 @@ export const undoImportBatch = scoped(async function undoImportBatch(
     const pre = await touchedRows(tx, batch.id, stream, handler);
 
     if (stream === 'jobs') {
-      // Putting back a job's old Projects link changes a link the same way an unlink does, so it
-      // needs Projects at full access (CR-4, F-127), checked before anything is written so a
-      // refusal keeps the whole batch as it is. Only a Projects link that actually differs from
-      // the one the job has now counts, its project or its "Count its time": undoing a file that
-      // never touched the link checks nothing.
-      const [projectLinks] = await rows<{ changed: boolean }>(
+      // Putting back a job's old CRM deal, work order or Projects link changes a link the same way
+      // an unlink does, so it needs that link's app at full access (CR-4, F-127), checked before
+      // anything is written so a refusal keeps the whole batch as it is. Only a link that actually
+      // differs from the one the job has now counts, its record or its "Count its time", and each
+      // is checked against its own app: undoing a file that never touched a link checks nothing.
+      const changedLinks = await rows<{ target_type: LinkTargetType }>(
         tx,
         sql`WITH now_links AS (
-              SELECT l.job_id, l.target_id, l.imports_time FROM pulse.job_links l
-               WHERE l.org_id = ${ctx.orgId} AND l.target_type = 'pm_project'
+              SELECT l.job_id, l.target_type, l.target_id, l.imports_time FROM pulse.job_links l
+               WHERE l.org_id = ${ctx.orgId} AND l.target_type IN ('wms_work_order', 'crm_deal', 'pm_project')
                  AND EXISTS (SELECT 1 FROM pulse.import_rows ir JOIN ${table} t ON ${mine('update')} WHERE t.id = l.job_id)),
             old_links AS (
-              SELECT t.id AS job_id, r.target_id, r.imports_time FROM pulse.import_rows ir JOIN ${table} t ON ${mine('update')}
+              SELECT t.id AS job_id, r.target_type, r.target_id, r.imports_time FROM pulse.import_rows ir JOIN ${table} t ON ${mine('update')}
                CROSS JOIN LATERAL jsonb_populate_recordset(NULL::pulse.job_links, ir.before->'extra'->'links') r
-               WHERE r.target_type = 'pm_project')
-            SELECT EXISTS (
+               WHERE r.target_type IN ('wms_work_order', 'crm_deal', 'pm_project')),
+            changed AS (
               (SELECT * FROM now_links EXCEPT SELECT * FROM old_links)
-              UNION ALL (SELECT * FROM old_links EXCEPT SELECT * FROM now_links)) AS changed`,
+              UNION ALL (SELECT * FROM old_links EXCEPT SELECT * FROM now_links))
+            SELECT DISTINCT target_type FROM changed ORDER BY target_type`,
       );
-      if (projectLinks?.changed) await requireLinkWrite(ctx, ['pm_project'], 'change');
+      await requireLinkWrite(
+        ctx,
+        changedLinks.map((link) => link.target_type),
+        'change',
+      );
       await tx.execute(sql`
         UPDATE pulse.job_prices p SET unit_price = r.unit_price, bill_rate_cents = r.bill_rate_cents, material_cost_per_unit = r.material_cost_per_unit, updated_at = now()
           FROM pulse.import_rows ir JOIN ${table} t ON ${mine('update')}

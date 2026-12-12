@@ -454,15 +454,14 @@ export function LinkRow({
   readonly appUrl: string | null;
   readonly canManage: boolean;
   /**
-   * The link's app is at full access. A Projects link's "Count its time" and unlink are link
-   * writes (CR-4, F-127): they show only then, and the server refuses them below it too.
+   * The link's app is at full access. Unlink, and a Projects link's "Count its time", are link
+   * writes into that app (CR-4, F-127): they show only then, and the server refuses them below it.
    */
   readonly appFull: boolean;
   readonly onRemove: () => void;
   readonly onImportsTime: (value: boolean) => void;
 }) {
-  const projectsLink = appOfTarget(link.targetType) === 'projects';
-  const canChange = canManage && (!projectsLink || appFull);
+  const canChange = canManage && appFull;
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:px-5" data-testid="linked-row">
       <Link

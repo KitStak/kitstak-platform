@@ -834,9 +834,9 @@ export type LinkWrite = 'add' | 'change';
 /**
  * Why links of these types may not be written, or null when they may (CR-4, F-127). A new link is
  * a write into the sibling app: it needs full access, whatever the picker or the file offered. A
- * view only or locked app keeps the links it has and takes no new ones. Changing a Projects link a
- * job has (`change`: Count its time, unlink) needs full access too. The import check reads this to
- * mark a row bad; `requireLinkWrite` throws it.
+ * view only or locked app keeps the links it has and takes no new ones. Changing a link a job has
+ * (`change`: Count its time, unlink, the undo of a job file) needs its app at full access too. The
+ * import check reads this to mark a row bad; `requireLinkWrite` throws it.
  */
 export const linkWriteRefusal = scoped(async function linkWriteRefusal(
   ctx: DomainContext,
@@ -860,8 +860,8 @@ export const linkWriteRefusal = scoped(async function linkWriteRefusal(
  * full access (`linkWriteRefusal`), with the same words on each path that writes one: the link
  * dialog, a new job and a job file that updates a job. The import check marks such a row bad first.
  * Program links are gated another way: `attachProgramInTx` needs `programsReady`, which asks
- * Projects for the write use. With `change` it refuses a change to a Projects link a job has
- * (`setLinkImportsTime`, `removeJobLink`) the same way.
+ * Projects for the write use. With `change` it refuses a change to a link a job has
+ * (`setLinkImportsTime`, `removeJobLink`, `undoImportBatch`) the same way, keyed on the link's app.
  */
 export const requireLinkWrite = scoped(async function requireLinkWrite(
   ctx: DomainContext,
@@ -1942,11 +1942,10 @@ export const removeJobLink = scoped(async function removeJobLink(
         `${key ?? 'This program'} bills to this job from Projects. Remove the link in Projects.`,
       );
     }
-    // A project or task link decides whose time counts on the job: changing it needs Projects at
-    // full access (CR-4, F-127), the same as making it. A view only Projects keeps its links.
+    // Removing a link is a link write into its app: it needs that app (CRM, WMS or Projects) at
+    // full access (CR-4, F-127), the same as making it. A view only or locked app keeps its links.
     const mirrorType = mirror?.targetType as LinkTargetType | undefined;
-    if (mirrorType && appOfTarget(mirrorType) === 'projects')
-      await requireLinkWrite(ctx, [mirrorType], 'change');
+    if (mirrorType) await requireLinkWrite(ctx, [mirrorType], 'change');
     const [row] = isUuid(linkId)
       ? await tx
           .delete(jobLinks)

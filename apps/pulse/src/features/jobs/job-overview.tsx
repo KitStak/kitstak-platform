@@ -40,6 +40,7 @@ import { DeltaBadge, MarginPill, marginHealth, statValue } from '@/components/ch
 import { Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/pulse/button-link';
 import { LocalTime } from '@/components/pulse/local-time';
+import { appOfTarget } from '@/features/integrations/types';
 import { useShell } from '@/features/shell/shell-context';
 import { PULSE_STATUS_LABELS } from '@/lib/constants';
 import {
@@ -1078,9 +1079,6 @@ function JobFact({
   );
 }
 
-/** Links into Projects (programs and builds are kept in Projects and never removed here). */
-const PROJECTS_LINKS: ReadonlySet<string> = new Set(['pm_project', 'pm_task']);
-
 function LinkedRecords({
   job,
   canManage,
@@ -1204,8 +1202,8 @@ function LinkedRecords({
                   </span>
                 </Tooltip>
               ) : canManage &&
-                // A project or task link changes only at full access to Projects (CR-4, F-127).
-                (!PROJECTS_LINKS.has(link.targetType) || shell.integrations.projects) ? (
+                // A link changes only at full access to its app, CRM, WMS or Projects (CR-4, F-127).
+                shell.integrations[appOfTarget(link.targetType)] ? (
                 <IconButton
                   label={`Remove the link to ${link.title ?? 'this record'}`}
                   icon={<Unlink aria-hidden />}
