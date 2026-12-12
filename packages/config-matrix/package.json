@@ -21,12 +21,12 @@
   },
   "devDependencies": {
     "@kitstak/config": "workspace:*",
-    "@types/node": "^22.10.0",
+    "@types/node": "^22.20.7",
     "@types/pg": "^8.23.1",
     "eslint": "^9",
-    "eslint-config-next": "16.4.5",
+    "eslint-config-next": "16.5.1",
     "tsx": "^4.23.15",
     "typescript": "^5",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   }
 }
