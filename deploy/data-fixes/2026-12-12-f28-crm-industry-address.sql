@@ -13,11 +13,11 @@
 --      kept and the label's text is only reported. A replaced HQ drops its old coordinates;
 --   3. the label is removed from the Industry column's options.
 -- It stops with an error, changing nothing, if a saved view, automation or saved filter on the
--- board refers to the label.
+-- board, or a dashboard widget in the org, refers to the label.
 --
 -- Read on production on Dec 12, 2026 (read only): the label `l_338fog` on column 2554d941 of board
 -- 1c3f4c64 (org bad3cc44) is on one account, "BG-TEST Glow Co.", whose HQ reads "Austin, TX". No
--- view, automation or saved filter refers to it. Expect three notices: label taken off, HQ replaced,
+-- view, automation, saved filter or dashboard widget refers to it. Expect three notices: label taken off, HQ replaced,
 -- option removed.
 --
 -- Idempotent: once the label is gone it prints "nothing to do". Wrapped in a transaction: review the
@@ -65,9 +65,11 @@ begin
              and (a.trigger::text || a.conditions::text || a.actions::text) like '%' || target_label || '%')
        + (select count(*) from crm.saved_filters f
            where f.board_id = target_board and f.filter::text like '%' || target_label || '%')
+       + (select count(*) from crm.dashboard_widgets w
+           where w.org_id = target_org and w.config::text like '%' || target_label || '%')
     into refs;
   if refs > 0 then
-    raise exception 'F-28: % saved view, automation or filter refers to label %; nothing changed', refs, target_label;
+    raise exception 'F-28: % saved view, automation, filter or dashboard widget refers to label %; nothing changed', refs, target_label;
   end if;
 
   select c.key into hq_col
