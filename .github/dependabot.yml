@@ -15,6 +15,10 @@ updates:
       # Majors are planned by hand: they need code changes across the apps.
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
+      # PGlite is 0.x, so a minor is breaking: 0.6 moves to PostgreSQL 19 and a 0.5 data folder
+      # (.data/pglite) no longer opens. The PG 19 move needs its own PR (PR #265 review, M1).
+      - dependency-name: '@electric-sql/pglite'
+        update-types: ['version-update:semver-minor']
 
   - package-ecosystem: github-actions
     directory: /
