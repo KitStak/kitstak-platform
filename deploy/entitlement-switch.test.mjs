@@ -239,7 +239,8 @@ describe('planSwitch', () => {
   });
 
   it('refuses a PROJECT_* name from secrets.env that is not a plain project name', () => {
-    for (const bad of ['crm;calc', 'crm & calc', '../crm', 'crm/x', 'CRM', 'a..b', '-crm', '$(x)'])
+    assert.equal(isProjectName('x;y'), false);
+    for (const bad of ['x;y', 'crm;calc', 'crm & calc', '../crm', 'crm/x', 'CRM', 'a..b', '-crm', '$(x)'])
       assert.throws(
         () => plan(['--target', 'preview'], { ...WITH_PULSE, PROJECT_CRM: bad }),
         /will not pass to the shell/,

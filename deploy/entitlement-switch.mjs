@@ -131,6 +131,9 @@ export function parseArgs(argv) {
  */
 export function planSwitch(args, secrets) {
   const all = productProjects(secrets);
+  // The PROJECT_* names from deploy/secrets.env reach a shell (`vercel link --project <name>`, run
+  // with shell: true) and a path (deploy/.link/<name>). Checked here, before any Vercel call, with
+  // isProjectName: stricter than SAFE_NAME, which allows `/` and so could leave deploy/.link.
   const unsafe = all.filter((project) => !isProjectName(project));
   if (unsafe.length > 0)
     throw new Error(
