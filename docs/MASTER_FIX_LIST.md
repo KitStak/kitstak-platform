@@ -1894,6 +1894,8 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 - **Suggested fix:** Keep production secrets in production only; previews get stand ins or PREVIEW_ values, every secret is pushed as sensitive, a guard refuses a production secret outside production, and a check after the push confirms it. Owner steps: OA-06 (rotate the secrets, run the script once, redeploy or delete old previews, restrict the Supabase integration to production) and OA-07 (a preview database).
 - **Source / status notes:** Architecture T-21 readiness review, [#227](https://github.com/KitStak/kitstak-platform/pull/227) (finding AF-78). Fixed in [#230](https://github.com/KitStak/kitstak-platform/pull/230), merged Dec 11, 2026; needs a retest live.
 
+- **Key rotation (Dec 11, 2026):** The production secrets were rotated by hand on Dec 11, 2026: the database password, BETTER_AUTH_SECRET, CRON_SECRET, the health token and the Supabase service key (now the new `sb_secret` key; the legacy JWT keys are disabled). WEBHOOK_KDF_SECRET and INTEGRATION_KEY encrypt stored data, so they wait on [#246](https://github.com/KitStak/kitstak-platform/pull/246) (previous key fallback in the CRM and WMS, and `deploy/rekey-secrets.mjs`) and then the rotation in `docs/DEPLOYMENT.md`, "Rotating WEBHOOK_KDF_SECRET and INTEGRATION_KEY". The old preview deployments still need deleting. F-118 is not done until both are.
+
 ### F-119: Ledger kept a WMS bill's old amounts after the bill changed
 
 - [ ] **F-119** · **P1** · Ledger · Bug · status: open
