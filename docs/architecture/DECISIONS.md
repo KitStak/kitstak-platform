@@ -271,18 +271,22 @@ Format: id, date, status (proposed, decided, replaced by ADR-n), context, decisi
   did not implement it and reads the code and evidence, not the implementer's summary. The implementing agent never
   approves its own work. Changes to security (auth, sessions, tokens, permissions, tenancy, secrets) and to money
   (billing, entitlements, invoices, payments, tax) also need a person's approval before they merge or deploy.
-- **Consequences:** `VERIFICATION.md` records the reviewer and the human approver per task. A security or financial
-  PR is not merged on an agent's review alone.
+- **Consequences:** `VERIFICATION.md` records the reviewer and the human approver per task. Until the amendment below,
+  a security or financial PR was not merged on an agent's review alone.
 - **Amended 2026-12-12 (owner):** a person's approval is no longer needed to merge a pull request, security and money
-  changes included. A PR merges when CI is green, the Claude review's findings are answered or fixed, and an
+  changes included. A PR merges when CI is green, every Claude and Codex finding is answered or fixed, and an
   independent reviewing agent (started fresh, not the implementer) has reviewed the code and evidence and found
   nothing open; a change to auth, sessions, tokens, permissions, tenancy or secrets also gets `/security-review`. The
   owner reviews merged work afterwards, in batches. A person's approval is still needed for every production action:
   production migrations and data fixes, production environment changes, entitlement activation (OA-21), live billing
   and real financial transactions. `VERIFICATION.md` records the reviewing agent per task; the human approver column
   applies to those production actions. The `main` ruleset, a repository setting only the owner changes, still asks a
-  person to approve AI-attributed pull requests; until it changes, the owner presses merge on PRs that meet this rule,
-  and sessions never use the administrator bypass.
+  person to approve AI-attributed pull requests; a session merges a PR that meets this rule with the administrator
+  bypass (see Merging below).
+- **Merging, 2026-12-12 (owner):** the owner authorized sessions to merge with the administrator bypass, so work
+  keeps moving. Only a PR that meets the rule above is merged that way: CI green, every Claude and Codex finding
+  answered or fixed, and an independent reviewing agent with no open finding. A PR stacked on an unmerged branch, a
+  draft, or one with a failing check is never merged with the bypass.
 
 ## ADR-020: A won deal does not create a WMS order by default
 
