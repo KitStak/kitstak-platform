@@ -11,7 +11,7 @@ exact state and the next step here before it ends, so the next session can resum
   Ledger 0017 and 0018 by hand), each checked after. No task is VERIFIED COMPLETE: every fix waits for its live
   retest (OA-18) and an independent review (ADR-019).
 - **Open PRs:** #236 (F-119) and #241 (F-125, stacked on #236), billing, need a person's approval; #192 (dependency
-  bump, CRM and packages checks fail). Merged since: #246 (F-118 re-encrypt script; the owner runs the rotation) and
+  bump, CRM and packages checks fail). Merged since: #246 (F-118 re-encrypt script; the owner finished the rotation on 2026-12-12) and
   #255 (F-127, T-05 for Projects).
 - **Owner decisions of 2026-12-11:** domain and entity ownership (ADR-025, replaces ADR-011) with the readings OR-90
   to OR-95, so B-07 is closed; entitlement enforcement apart from billing (B-02, ADR-026), open until the owner
@@ -23,6 +23,15 @@ exact state and the next step here before it ends, so the next session can resum
 - **Open blockers:** B-02 (narrowed) in [`BLOCKERS.md`](BLOCKERS.md). B-07 closed 2026-12-11.
 - **Local database:** embedded Postgres on 5544 (`pnpm --filter kitstak-crm db:start`), migrated and seeded by
   `deploy/ci/db-setup.sh`, plus the Crew and Ledger seeds. The CI environment for checks is in V-001.
+
+## 2026-12-12: F-118 key rotation finished
+
+- The owner rotated `WEBHOOK_KDF_SECRET` and `INTEGRATION_KEY` with the procedure in `docs/DEPLOYMENT.md`. Checked
+  from the session without reading values: both changed in Vercel Production at 02:57 UTC, no `_PREVIOUS` key is
+  left, CRM and WMS redeployed at 03:02 UTC, and `crm.webhooks` has no rows in production (read-only count). The owner
+  confirmed the WMS read a stored credential with only the new key.
+- Every secret on the F-118 list is now rotated. F-118 stays at needs retest: the preview deployments built before the
+  rotation must be gone, and the live retest (OA-18) is still to run.
 
 ## 2026-12-11: owner decisions on OR-90 to OR-95; B-07 closed
 
