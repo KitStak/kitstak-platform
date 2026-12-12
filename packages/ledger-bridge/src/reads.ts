@@ -576,6 +576,9 @@ export async function wmsBillsInLedger(
       );
       if (present?.ok !== true) return unavailable('not_installed');
       if (ids.length === 0) return { available: true, held: {} };
+      // Every Ledger path that invoices a WMS bill makes the invoice with source 'wms' and source_ref
+      // 'wms:bill:<id>' (apps/ledger wms-bills.ts). A new path that ties a bill to an invoice only
+      // through ledger.invoice_sources must be read here too, or it would not stop an export.
       const rows = await query<{ source_ref: string; draft: boolean }>(
         sp,
         sql`select i.source_ref, (i.status = 'draft') as draft from ledger.invoices i
