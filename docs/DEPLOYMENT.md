@@ -34,8 +34,11 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 
 Database (Supabase project `kitstak-platform`, ref `uvrcwgyzbtcujcbdwjom`):
 
-- Pooled (runtime): `postgres://postgres.uvrcwgyzbtcujcbdwjom:<PASSWORD>@aws-0-us-west-1.pooler.supabase.com:6543/postgres`
-- Direct (migrations): `postgres://postgres:<PASSWORD>@db.uvrcwgyzbtcujcbdwjom.supabase.co:5432/postgres`
+- Pooled (runtime, transaction mode): `postgres://postgres.uvrcwgyzbtcujcbdwjom:<PASSWORD>@aws-1-us-west-1.pooler.supabase.com:6543/postgres`
+- Session pooler (migrations, `DIRECT_URL`, the CRM's `DATABASE_URL_UNPOOLED`): `postgres://postgres.uvrcwgyzbtcujcbdwjom:<PASSWORD>@aws-1-us-west-1.pooler.supabase.com:5432/postgres`
+
+Both go through the pooler and log in as `postgres.<project ref>`. The direct host `db.<project ref>.supabase.co` is
+IPv6 only, so it is not used. `deploy/push-env.mjs` and `deploy/with-prod-db.mjs` build exactly these two addresses.
 
 `deploy/push-env.mjs` pushes everything below from `deploy/secrets.env`. Besides the
 existing keys it needs `URL_PROJECTS` (Projects origin) and `PROJECT_PROJECTS` (the Vercel
@@ -69,26 +72,29 @@ script pushes the other four apps exactly as before, so it keeps working until t
 | `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_TERMS_URL`, `NEXT_PUBLIC_PRIVACY_URL`                                             | optional links (marketing site, legal pages)                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 The full list with meanings, and the order to set them in, is `docs/billing/GO-LIVE.md`. The payment, mail
-and sign in secrets are pushed to the production target only and removed from preview and development, so
-a preview build can never charge a card or send real mail.
+and sign in settings are pushed to the production target only and removed from preview and development, so
+a preview build can never charge a card or send real mail. Every other secret is production only too (see
+"Preview deployments").
 
 ### kitstak-crm only
 
-| Var                                                                           | Value                                                                                                     |
-| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_APP_URL`                                                         | CRM origin                                                                                                |
-| `DATABASE_URL_UNPOOLED`                                                       | direct connection string (**required** — realtime LISTEN/NOTIFY cannot go through the transaction pooler) |
-| `WEBHOOK_KDF_SECRET`                                                          | its own random 32+ chars (webhook secret encryption)                                                      |
-| `NEXT_PUBLIC_PORTAL_URL` / `NEXT_PUBLIC_WMS_URL` / `NEXT_PUBLIC_PROJECTS_URL` | sibling origins (app switcher; the item panel's Projects tab links)                                       |
+| Var                                                                           | Value                                                                                                                     |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_APP_URL`                                                         | CRM origin                                                                                                                |
+| `DATABASE_URL_UNPOOLED`                                                       | session pooler connection string (**required**: realtime LISTEN/NOTIFY cannot go through the transaction pooler)          |
+| `WEBHOOK_KDF_SECRET`                                                          | its own random 32+ chars (webhook secret encryption). To change it, see "Rotating WEBHOOK_KDF_SECRET and INTEGRATION_KEY" |
+| `WEBHOOK_KDF_SECRET_PREVIOUS`                                                 | only during a rotation: the old `WEBHOOK_KDF_SECRET`. Production only, removed when the rotation is done                  |
+| `NEXT_PUBLIC_PORTAL_URL` / `NEXT_PUBLIC_WMS_URL` / `NEXT_PUBLIC_PROJECTS_URL` | sibling origins (app switcher; the item panel's Projects tab links)                                                       |
 
 ### kitstak-wms only
 
-| Var                                                                                                   | Value                                                         |
-| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `DIRECT_URL`                                                                                          | direct connection string (deploy-time migrations)             |
-| `INTEGRATION_KEY`                                                                                     | its own random 32+ chars (integration config encryption)      |
-| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`                                                          | from the Supabase dashboard (file storage bucket `wms-files`) |
-| `NEXT_PUBLIC_PORTAL_URL` / `NEXT_PUBLIC_CRM_URL` / `NEXT_PUBLIC_WMS_URL` / `NEXT_PUBLIC_PROJECTS_URL` | the other origins (and its own, for links Projects stores)    |
+| Var                                                                                                   | Value                                                                                                                                                           |
+| ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DIRECT_URL`                                                                                          | session pooler connection string (deploy-time migrations)                                                                                                       |
+| `INTEGRATION_KEY`                                                                                     | its own 32 random bytes as 64 hex characters or base64 (integration credential encryption). To change it, see "Rotating WEBHOOK_KDF_SECRET and INTEGRATION_KEY" |
+| `INTEGRATION_KEY_PREVIOUS`                                                                            | only during a rotation: the old `INTEGRATION_KEY`, same format. Production only, removed when the rotation is done                                              |
+| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`                                                          | from the Supabase dashboard (file storage bucket `wms-files`)                                                                                                   |
+| `NEXT_PUBLIC_PORTAL_URL` / `NEXT_PUBLIC_CRM_URL` / `NEXT_PUBLIC_WMS_URL` / `NEXT_PUBLIC_PROJECTS_URL` | the other origins (and its own, for links Projects stores)                                                                                                      |
 
 ### projects only
 
@@ -113,6 +119,128 @@ a preview build can never charge a card or send real mail.
 The other four apps each need `NEXT_PUBLIC_PULSE_URL` (app switcher row, the Profit tab in CRM, the Job profit card
 in WMS, the Job profit strip in Projects, the Portal tile) and the Pulse origin in `TRUSTED_ORIGINS`.
 `deploy/push-env.mjs` adds both once `URL_PULSE` and `PROJECT_PULSE` are set.
+
+### Preview deployments
+
+Previews never get a production secret (F-118). `deploy/push-env.mjs` sends a variable to preview and development
+only when it is marked public in the script: origins, `NEXT_PUBLIC_*` links, `TRUSTED_ORIGINS`,
+`AUTH_COOKIE_DOMAIN`, `WMS_PLATFORM_ORG_SLUG`, the database guard flags and `ENTITLEMENTS_DEV_ALLOW_ALL`. Every
+other variable goes to production only, and every secret is stored with `--sensitive`. A variable added to the
+script without a kind counts as a secret.
+
+A preview needs its own database to work. The preview database is the Supabase project "KitStak Platform
+Preview" (`umnaggtdhbchktjuqwef`, us-west-1), never the production project. Add these to `deploy/secrets.env` and run the
+script again. A run without them puts the stand ins below back, even over values set by hand in Vercel:
+
+| Key in `deploy/secrets.env`  | Pushed to preview as                                   |
+| ---------------------------- | ------------------------------------------------------ |
+| `PREVIEW_DATABASE_URL`       | `DATABASE_URL`                                         |
+| `PREVIEW_DIRECT_URL`         | `DIRECT_URL`, and `DATABASE_URL_UNPOOLED` on the CRM   |
+| `PREVIEW_BETTER_AUTH_SECRET` | `BETTER_AUTH_SECRET` (its own random value, 32+ chars) |
+
+`PREVIEW_DATABASE_URL` is the preview project's transaction pooler (port 6543) and `PREVIEW_DIRECT_URL` its session
+pooler (port 5432), both on `aws-1-us-west-1.pooler.supabase.com` as user `postgres.umnaggtdhbchktjuqwef`, the same
+shape as production.
+
+**Loading the preview database.** It holds only the CI demo data, and every preview shares it. The "Preview
+database" workflow (`.github/workflows/preview-db.yml`; Actions, Preview database, Run workflow) wipes it and loads
+one branch's migrations and demo data with that branch's `deploy/ci/db-setup.sh`. Run it before walking a pull
+request on its preview: put the branch in "ref" and type `wipe` in "confirm". A load takes 1.5 to 3.5 hours, almost all of it the WMS, Projects and Pulse seeds sending one statement at a time over the network (the WMS seed alone took 2 hours 42 minutes on 2026-12-11; the job stops at 6 hours, the most a hosted runner allows); previews are unusable until it finishes. Supabase's own schemas (auth, storage
+and the rest) are left alone. The workflow reads one secret, `PREVIEW_DATABASE_URL` in the `preview-database`
+environment (Settings, Environments): the session pooler address above, port 5432. `deploy/preview-db.mjs` stops the
+run before anything is dropped unless the address signs in to the preview project on a Supabase pooler host, port
+5432, database `postgres`, with no query parameters (libpq lets `?user=` or `?host=` override the rest), so a wrong
+secret can never wipe production. The branch's own scripts run with that secret set, so the workflow loads only a
+commit on `main` or the head of an open pull request from this repository, and the environment must also have the
+owner as a required reviewer and allow deployments from `main` only. Every run then waits for that approval. The
+recreated `public` schema gives `anon` and `authenticated` no table rights, so Supabase's Data API and its
+publishable key can't read the demo data; the apps sign in as `postgres` and don't need them. The demo sign ins use the password in `apps/crm/src/server/db/seed/index.ts`, which is in the
+repository, so keep Vercel Authentication on for preview deployments.
+
+While a key is missing, previews have no database. So that every app still builds and boots, each missing key gets a stand in on
+preview: `DATABASE_URL`, `DIRECT_URL` and `DATABASE_URL_UNPOOLED` get
+`postgres://no-preview-database:none@preview-has-no-database.invalid:5432/none`, which every app accepts and which can
+never connect, and `BETTER_AUTH_SECRET` gets a random value made for that run, never printed. The script prints one
+line naming the stand ins it used. No other secret is required to boot, so no other secret gets a stand in. The
+script refuses to push anything when a `PREVIEW_` value equals a production secret, the production database
+password or the production Supabase project ref, or contains one of them that is 12 characters or longer. The
+stand ins are made by the script and are not checked. Development gets none of them: Vercel stores sensitive variables
+only for production and preview, so local work uses the local database (`deploy/dev`). No other secret (Stripe,
+mail, sign in providers, cron, health, blob, integration and Supabase service keys) ever reaches a preview. `PREVIEW_HEALTH_TOKEN` is an older name for the production Crew and Ledger
+health token, not a preview value.
+
+On every run the script first lists each project's variables per target (`vercel env ls`). It removes every
+listed planned variable, and every listed secret it has ever pushed or an app reads (`SECRET_KEYS` in
+`deploy/env-targets.mjs`) from preview and development, then adds back only the planned values. Preview and
+development go first; production goes last, one key at a time, each removed and added back before the next
+(`pushOrder`), so a run that stops part way leaves production missing at most one key. It runs
+`vercel env rm` only for a listed variable, so any failed removal stops the run. At the end it lists preview and
+development on every project again and fails, naming keys only, on any key it did not plan and on any `POSTGRES_*`
+or `SUPABASE_*` key. A planned key missing from that listing is only noted: check `vercel env ls` by hand. The Supabase integration for Vercel and team Shared Environment Variables add those
+outside the script: limit them to Production, then run the script again. The printed "no production secret" line
+means exactly this: what this run pushed, plus that check of what Vercel holds.
+
+After the first run with this change:
+
+1. Rotate every secret earlier versions pushed to preview and development, because those copies were stored
+   readable: the database password (`DB_PASSWORD`), `BETTER_AUTH_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, the Crew and
+   Ledger health token, `CRON_SECRET` and `BLOB_READ_WRITE_TOKEN`. Then run the script again so production gets the
+   new values. `WEBHOOK_KDF_SECRET` and `INTEGRATION_KEY` encrypt stored data: never just replace them, or every
+   webhook secret and integration credential becomes unreadable. Rotate them with "Rotating WEBHOOK_KDF_SECRET and
+   INTEGRATION_KEY" below.
+2. Redeploy or delete every existing preview deployment. A deployment keeps the values it was built with, so an old
+   preview still holds the production secrets until it is gone.
+3. Check preview and development by hand once (`vercel env ls preview` and `vercel env ls development` per project).
+   Whether `vercel env ls` pages or cuts short a long list is not verified. If it does, a variable left off the
+   listing is neither removed nor checked, and adding a planned variable that is still there fails the run.
+
+### Rotating WEBHOOK_KDF_SECRET and INTEGRATION_KEY
+
+`WEBHOOK_KDF_SECRET` (CRM) encrypts the webhook signing secrets in `crm.webhooks`. `INTEGRATION_KEY` (WMS) encrypts
+the channel and carrier credentials, the secret app settings and the company SMTP password in every warehouse schema.
+Each app reads with its current key and then with `WEBHOOK_KDF_SECRET_PREVIOUS` or `INTEGRATION_KEY_PREVIOUS` when
+that is set, and always writes with the current key. `deploy/rekey-secrets.mjs` re-encrypts what is stored. So a
+rotation has no downtime:
+
+1. Make the new values: `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` for
+   `WEBHOOK_KDF_SECRET`, `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` for
+   `INTEGRATION_KEY`. Keep the old values until the last step.
+2. Set the new value as `WEBHOOK_KDF_SECRET` and `INTEGRATION_KEY`, and the old one as `WEBHOOK_KDF_SECRET_PREVIOUS`
+   and `INTEGRATION_KEY_PREVIOUS`, in Production only. Either put all four in `deploy/secrets.env` and run
+   `node deploy/push-env.mjs`, or set them in the Vercel dashboard (Production, sensitive). The script pushes a
+   `_PREVIOUS` key to production only and removes it from preview and development. A CRM still on the old shared key
+   (no `WEBHOOK_KDF_SECRET` yet) uses the current `BETTER_AUTH_SECRET` as `WEBHOOK_KDF_SECRET_PREVIOUS`: the key is
+   derived the same way.
+3. Redeploy CRM and WMS so they read both keys (see "Redeploying a commit that has not changed" below). From now on
+   both keys work, and everything written is on the new key.
+4. Dry run, from the repo root of the checkout that holds `deploy/secrets.env` (or set `KITSTAK_SECRETS`). Put the
+   old and new values in your shell as `OLD_WEBHOOK_KDF_SECRET`, `NEW_WEBHOOK_KDF_SECRET`, `OLD_INTEGRATION_KEY` and
+   `NEW_INTEGRATION_KEY` without echoing them (the script header shows how), then:
+   `node deploy/with-prod-db.mjs node deploy/rekey-secrets.mjs --crm --wms`. It prints, per table and warehouse
+   schema, how many values are on the new key, on the old key and unreadable, with row ids only. Nothing changes.
+   An unreadable value opens with neither key: check the keys before going on.
+5. Re-encrypt: the same command with `--apply`. One transaction per app; each new value is checked before it is
+   written, and values already on the new key are skipped, so running it again is safe. It stops before writing
+   anything while a value is unreadable. `--leave-unreadable` re-encrypts the rest and leaves those values as they
+   are (they were already unreadable; the owner of that webhook or connection must enter the secret again).
+6. Check: run the dry run again. Every location must show 0 on the old key. Then send a test delivery from a CRM
+   webhook and open an integration connection in the WMS: both still show their saved secret (`••••` and the last
+   characters).
+7. Remove `WEBHOOK_KDF_SECRET_PREVIOUS` and `INTEGRATION_KEY_PREVIOUS` from Production (`vercel env rm <name>
+production` per project, or the dashboard) and from `deploy/secrets.env`. `push-env.mjs` does not remove a
+   production key it no longer plans. Redeploy CRM and WMS.
+
+Rotate one key alone with `--crm` or `--wms`. The WMS single sign on cookie is encrypted with `INTEGRATION_KEY` too,
+but it lives ten minutes in the browser and is never stored: a sign in that is in progress during the redeploy just
+starts again.
+
+### Redeploying a commit that has not changed
+
+A changed environment variable reaches an app only when it is built again. Every project's Ignored Build Step
+(`deploy/vercel-ignore.sh`, turbo-ignore) skips a build when nothing in that app or its packages changed, and that
+includes a "Redeploy" of the same commit from the dashboard or the API. To force one: set `TURBO_FORCE` to `true` on
+the project (Production), redeploy, then set it back to `false` or delete it. turbo-ignore honours only the exact
+string `true`.
 
 ### How the apps talk to each other
 
@@ -157,6 +285,26 @@ Pulse migrates last: `@kitstak/db` migration `0006_core_pulse_module` must alrea
 (CRM's and WMS's `vercel-build.sh` also run their migrations on every production deploy;
 for WMS that includes each new `TENANT_MIGRATIONS` entry on every warehouse schema. Seeding is optional — `db:seed` in each app for demo data.)
 
+## Core 0020 before the F-124 deploy (staff revokes)
+
+`@kitstak/db` migration `0020_core_entitlement_revokes` adds the nullable column `core.entitlements.revoked_at`
+(F-124: a staff revoke sticks). Core migrations are run by hand, and from F-124 on every insert into
+`core.entitlements` names that column: `setEntitlement` in `packages/entitlements/src/write.ts` (the Portal billing
+sync and trial starts) and `grantModule`, `revokeModule` and `releaseModule` (the grant CLI, the CRM provision
+script, the billing backfill and seeds). Until 0020 has run, those writes fail, so the Portal stops recording
+Stripe changes and new trials. Reads are not affected: they name their columns. Run it before the F-124 code
+deploys:
+
+```bash
+node deploy/with-prod-db.mjs pnpm --filter @kitstak/db db:migrate   # 0020_core_entitlement_revokes
+```
+
+Running it first is safe. The column is nullable with no default, and the code that is live before F-124 does not
+know it: its writes leave it empty and its reads never select it, so nothing changes until the new code ships.
+The WMS mirror `0014_core_entitlement_revokes` adds the same column with `IF NOT EXISTS` on the WMS production
+deploy, so whichever runs first adds it and the other does nothing. Do not count on the WMS deploy to add it in
+time: the Portal and the other apps deploy at the same moment.
+
 ## Programs release (migration and seed order)
 
 The Programs feature (docs/programs/SPEC.md section 2) adds `@kitstak/db` migration `0007_core_record_links`,
@@ -181,8 +329,10 @@ Production status (checked 2026-11-25): all three migrations are already applied
 `0007_core_billing` to `0011_core_sign_in_round4`, because the two were written in parallel. A fresh
 database applies the billing files first, then the link graph. Never edit an applied migration: add a new one.
 
-Preview builds never migrate: every `db:migrate` script exits early when `VERCEL_ENV=preview`, because
-previews share the production database. Only production deploys apply migrations.
+Preview builds never migrate: every `db:migrate` script exits early when `VERCEL_ENV=preview`. Previews get no
+production database only once the steps after the first run in "Preview deployments" are done (the script run,
+the production secrets rotated, old previews redeployed or deleted); until then a preview may still reach
+production. A separate preview database is migrated by hand. Only production deploys apply migrations.
 
 ### Pulse program tracker (0016)
 

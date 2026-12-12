@@ -10,6 +10,7 @@
  *   - write offs above the limit wait for approval; a reversal makes the invoice due again;
  *   - disputes lower the undisputed balance only, and resolve with a credit note or by dropping;
  *   - reminders: never twice for the same offset; a promise pauses them and a missed one resumes them;
+ *   - a promise over several invoices replaces only the pending promises that share one of them;
  *   - Home's write off, missed promise and dispute counts are the lists on Collections, row for row;
  *   - two payments applied to one invoice at once never overpay it;
  *   - aging equals AR for every as of date after a random sequence (a property test), and the
@@ -706,6 +707,45 @@ describe.skipIf(!ready)('collections on the database', () => {
       ]),
     ).toHaveLength(1);
     expect(await failure(sendReminderNow(w.owner, quiet))).toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('a promise over several invoices stores each once and replaces only pending promises that share one', async () => {
+    const cust = await w.customer('PRS');
+    const other = await w.customer('PRO');
+    const [a, b, c, e] = [
+      await sent(simple(cust, '10.00', addDays(today, -20))),
+      await sent(simple(cust, '20.00', addDays(today, -20))),
+      await sent(simple(cust, '30.00', addDays(today, -20))),
+      await sent(simple(cust, '40.00', addDays(today, -20))),
+    ];
+    const elsewhere = await sent(simple(other, '50.00', addDays(today, -20)));
+    const promise = (customerId: string, invoiceIds: string[]) =>
+      makePromise(w.owner, {
+        customerId,
+        invoiceIds,
+        promisedDate: addDays(today, 3),
+        amountCents: null,
+        note: null,
+      });
+    const stored = async (id: string) => {
+      const [row] = await w.org.query<{ status: string; ids: string[] }>(
+        `select status, invoice_ids::text[] as ids from ledger.promises where id = $1`,
+        [id],
+      );
+      return { status: row!.status, ids: [...row!.ids].sort() };
+    };
+
+    const first = await promise(cust, [a!, b!, a!]);
+    const apart = await promise(cust, [e!]);
+    const theirs = await promise(other, [elsewhere]);
+    expect(await stored(first)).toEqual({ status: 'pending', ids: [a!, b!].sort() });
+
+    // b is in the first promise, so it is cancelled; the one over e and the other customer's stay.
+    const second = await promise(cust, [b!, c!]);
+    expect(await stored(second)).toEqual({ status: 'pending', ids: [b!, c!].sort() });
+    expect(await stored(first)).toEqual({ status: 'cancelled', ids: [a!, b!].sort() });
+    expect(await stored(apart)).toEqual({ status: 'pending', ids: [e!] });
+    expect(await stored(theirs)).toEqual({ status: 'pending', ids: [elsewhere] });
   });
 
   it('two payments applied to one invoice at once never overpay it', async () => {

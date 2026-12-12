@@ -29,6 +29,7 @@ import {
   postingLines,
   prepareDocument,
   ratesInUse,
+  takeBillTo,
   takeDocumentNumber,
   writeHeader,
   writeLines,
@@ -149,6 +150,8 @@ export const sendInTx = scoped(async function sendInTx(
                    send_count = ${sendNo}, version = version + 1, updated_at = now()
              where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`,
   );
+  // The header is kept as sent (AF-32): a later customer edit never rewrites this invoice.
+  await takeBillTo(tx, ctx, id);
   const verb =
     head.kind === 'credit_note'
       ? 'credit_note.issued'
@@ -304,6 +307,8 @@ export const editSentInvoice = scoped(async function editSentInvoice(
       await tx.execute(
         sql`update ledger.invoices set send_count = ${sendNo}, sent_at = now() where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`,
       );
+      // A changed invoice that goes out again is new paper: it is made out to the customer as they are now.
+      await takeBillTo(tx, ctx, id);
       await renewPublicLinks(tx, ctx, id);
       const token = await issuePublicLink(tx, ctx, id);
       return { emailId: await queueInvoiceEmail(tx, ctx, id, sendNo), token };

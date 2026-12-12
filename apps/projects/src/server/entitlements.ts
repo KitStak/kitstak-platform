@@ -1,7 +1,8 @@
 /**
- * Projects module entitlement gate (CRM pattern). `ENTITLEMENTS_DEV_ALLOW_ALL` set → that value
- * wins; unset → allow-all everywhere except production. Production fails closed: access comes from
- * a free trial, a paid plan (docs/billing) or a manual grant:
+ * Projects module entitlement gate (CRM pattern). Allow-all only when `ENTITLEMENTS_DEV_ALLOW_ALL`
+ * is `1` or `true` (`isDevAllowAll`, the one rule in every app); unset or anything else enforces the
+ * gate in every environment, whatever `NODE_ENV` says. Access then comes from a free trial, a paid
+ * plan (docs/billing) or a manual grant:
  *   pnpm --filter @kitstak/entitlements grant grant <org-slug> projects
  * Also exposes sibling-module flags for the app switcher and integration feature detection.
  */
@@ -12,16 +13,18 @@ import {
   hasModule,
   isDevAllowAll,
   isEntitled,
+  siblingLevel,
   type EntitlementsDb,
   type Module,
   type ModuleAccess,
+  type SiblingLevel,
+  type SiblingUse,
 } from '@kitstak/entitlements';
 import { db } from '@/server/db';
 
+/** True when the gate is bypassed: only when the flag is `1` or `true`, never by default. */
 export function entitlementsAllowAll(env: NodeJS.ProcessEnv = process.env): boolean {
-  const explicit = env.ENTITLEMENTS_DEV_ALLOW_ALL?.trim();
-  if (explicit) return isDevAllowAll(env);
-  return env.NODE_ENV !== 'production';
+  return isDevAllowAll(env);
 }
 
 const entitlementsDb = (): EntitlementsDb => db as unknown as EntitlementsDb;
@@ -57,4 +60,15 @@ export async function orgModuleFlags(orgId: string): Promise<ModuleFlags> {
     crew: isEntitled(snapshot.crew),
     ledger: isEntitled(snapshot.ledger),
   };
+}
+
+/**
+ * What Projects may do with a sibling app's data (CR-4, F-127): `read` shows it at full access and
+ * read only at view only; `write` (creating links, tasks or records from it, and background jobs)
+ * needs full access. Allow-all answers `full`.
+ */
+export async function orgSiblingLevel(orgId: string, module: Module, use: SiblingUse): Promise<SiblingLevel> {
+  if (entitlementsAllowAll()) return 'full';
+  // getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
+  return siblingLevel(await getModuleAccess(entitlementsDb(), orgId, module), use);
 }

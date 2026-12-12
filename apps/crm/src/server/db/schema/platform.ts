@@ -2,7 +2,17 @@
 import { boolean, index, integer, jsonb, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { crmSchema } from './_schema';
-import { entityTypeEnum, fractionalKey, id, orgId, ownedByUser, timestamps, userRef } from './_shared';
+import { organization } from './auth';
+import {
+  createdAt,
+  entityTypeEnum,
+  fractionalKey,
+  id,
+  orgId,
+  ownedByUser,
+  timestamps,
+  userRef,
+} from './_shared';
 import { boards } from './boards';
 
 export const favorites = crmSchema.table(
@@ -126,4 +136,21 @@ export const webhooks = crmSchema.table(
     ...timestamps(),
   },
   (t) => [index('webhooks_org_idx').on(t.orgId), index('webhooks_board_idx').on(t.boardId)],
+);
+
+/**
+ * Who may see an uploaded image (`/api/v1/assets/<id>`, see `services/admin-assets.ts`). The id is
+ * the stored file name (`<uuid>.<ext>`). With `org_id` set (an organization logo) the members of
+ * that organization may see it; without it (a profile photo) the uploader and everyone who shares
+ * an organization with them may.
+ */
+export const assets = crmSchema.table(
+  'assets',
+  {
+    id: text('id').primaryKey(),
+    orgId: uuid('org_id').references(() => organization.id, { onDelete: 'cascade' }),
+    uploadedBy: userRef('uploaded_by'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('assets_org_idx').on(t.orgId), index('assets_uploaded_by_idx').on(t.uploadedBy)],
 );

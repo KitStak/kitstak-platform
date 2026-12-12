@@ -5,6 +5,7 @@ import type { Module } from '@kitstak/entitlements';
 import { WAREHOUSE_ONLY_APPS, isWarehouseOnlyRole } from '@kitstak/auth/access-control';
 import { formatDayShort } from '@kitstak/billing/catalog';
 import { getPortalSummary, type BridgeExecutor as CrewBridgeExecutor } from '@kitstak/crew-bridge';
+import { parseOrgRole as parseProjectsOrgRole } from '@kitstak/pm-bridge/permissions';
 import { getMoneyTiles, type BridgeExecutor as LedgerBridgeExecutor } from '@kitstak/ledger-bridge';
 import { db } from '@/server/db';
 import { env } from '@/server/env';
@@ -28,6 +29,8 @@ import { firstNameOf, pickGreeting } from '@/lib/greetings';
 import { buildSearchHints } from '@/lib/search-hints';
 import { getSearchHintNames } from '@/server/search-hints';
 import { crewTileTagline } from '@/lib/crew-tile';
+import { crewShowsWeeksToApprove, launcherTileAccess } from '@/lib/launcher-access';
+import { readLauncherAppRoles } from '@/server/app-access';
 import { ledgerTileStat, type LedgerTileCounts } from '@/lib/ledger-tile';
 
 export const metadata: Metadata = { title: 'Apps' };
@@ -65,11 +68,13 @@ function productUrl(module: Module): string {
 
 /**
  * The live words on the Crew tile (docs/crew/SPEC.md 8.7): people on site now and weeks to approve,
- * read through the bridge. null when they cannot be read: the tile keeps its plain tagline.
+ * read through the bridge. The counts are org wide, so they are read only for a person Crew lets
+ * see every site; weeks to approve only for one who may approve them. null when they cannot be
+ * read: the tile keeps its plain tagline.
  */
-async function crewTagline(orgId: string): Promise<string | null> {
+async function crewTagline(orgId: string, withWeeks: boolean): Promise<string | null> {
   const summary = await getPortalSummary(db as unknown as CrewBridgeExecutor, { orgId });
-  return summary.available ? crewTileTagline(summary) : null;
+  return summary.available ? crewTileTagline(summary, withWeeks) : null;
 }
 
 /**
@@ -156,6 +161,24 @@ function NoAppsOnPlan({
   );
 }
 
+/**
+ * The plan opens apps, but this person may open none of them: no role in any yet. Only an owner or
+ * admin of the workspace can give one, so that is who they are told to ask.
+ */
+function NoAppAccess() {
+  return (
+    <div
+      data-testid="launcher-no-access"
+      className="rounded-2xl border border-dashed border-border-default px-6 py-12 text-center"
+    >
+      <p className="text-md font-semibold text-fg">You do not have access to any apps yet</p>
+      <p className="mt-1 text-sm text-fg-secondary">
+        Ask an owner or admin of this workspace to give you a role.
+      </p>
+    </div>
+  );
+}
+
 /** The launcher: the apps this organization can open, and a search box (BLUEPRINT.md §6). */
 export default async function LauncherPage() {
   const session = await requirePageSession('/');
@@ -176,7 +199,7 @@ export default async function LauncherPage() {
   const warehouseApps: readonly Module[] = WAREHOUSE_ONLY_APPS;
 
   // The billing context is cached per request: the shell notices read the same one.
-  const [billing, { modules, state: plan }] = await Promise.all([
+  const [billing, { modules, state: plan, devAllowAll }] = await Promise.all([
     getBillingContext(),
     getOrgPlan(activeOrg.id),
   ]);
@@ -225,30 +248,59 @@ export default async function LauncherPage() {
     }
   };
 
-  // The Projects card says what is in it ("9 projects · 4 programs") once anything is. The Crew and
-  // Ledger tiles carry live numbers, read only when the plan opens that app.
+  // A tile shows only for an app the plan opens and this person may open, by the app's own role
+  // (CFG-01): never a tile that leads to "Ask an admin for access". A role that cannot be read
+  // hides the tile. A warehouse only person sees only the WMS and Crew, whatever else the plan holds.
   const entitledTo = (module: Module): boolean =>
     modules.some((state) => state.module === module && state.entitled);
+  const offered = (module: Module): boolean =>
+    entitledTo(module) && (!warehouseOnly || warehouseApps.includes(module));
+  // View only as the WMS reads it: the dev switch opens it in full (wmsAccessForOrg).
+  const wmsViewOnly =
+    !devAllowAll && modules.some((state) => state.module === 'wms' && state.plan.access === 'read_only');
+  const roles = await readLauncherAppRoles(
+    { orgId: activeOrg.id, userId: session.user.id, roleString: activeOrg.roleString, wmsViewOnly },
+    offered,
+  );
+  const tileFor = (module: Module) =>
+    offered(module) ? launcherTileAccess(module, roles) : ({ opens: false } as const);
+  const live = (module: Module): boolean => {
+    const tile = tileFor(module);
+    return tile.opens && tile.live;
+  };
+
+  // The Projects card says what is in it ("9 projects · 4 programs") once anything is, counting only
+  // the projects this person may see. The Crew and Ledger tiles carry live numbers, read only for a
+  // tile that shows with its numbers.
+  const projectsRole = parseProjectsOrgRole(activeOrg.roleString);
   const [projectsCounts, hintNames, crewLive, ledger] = await Promise.all([
-    entitledTo('projects') ? getProjectsCardCounts(activeOrg.id) : null,
+    live('projects') && projectsRole
+      ? getProjectsCardCounts(activeOrg.id, { role: projectsRole, userId: session.user.id })
+      : null,
     getSearchHintNames(activeOrg.id),
-    entitledTo('crew') ? crewTagline(activeOrg.id) : null,
-    entitledTo('ledger') ? ledgerCounts(activeOrg.id, session.user.id) : null,
+    live('crew') ? crewTagline(activeOrg.id, crewShowsWeeksToApprove(roles)) : null,
+    live('ledger') ? ledgerCounts(activeOrg.id, session.user.id) : null,
   ]);
 
   // Apps that are not on the plan are left out; Billing lists them. A view only app still opens.
-  // A warehouse only person sees only the WMS and Crew, whatever else the plan holds.
-  const apps: readonly LauncherApp[] = modules
-    .filter((state) => state.entitled && (!warehouseOnly || warehouseApps.includes(state.module)))
-    .map((state) => ({
-      module: state.module,
-      ...PRODUCTS[state.module],
-      ...(state.module === 'projects' && projectsCounts ? { tagline: projectsCounts.label } : {}),
-      ...(state.module === 'crew' && crewLive ? { tagline: crewLive } : {}),
-      ...(state.module === 'ledger' ? { stat: ledgerTileStat(ledger) } : {}),
-      href: productUrl(state.module),
-      planNote: planNoteFor(state),
-    }));
+  const apps: readonly LauncherApp[] = modules.flatMap((state) => {
+    const tile = tileFor(state.module);
+    if (!tile.opens) return [];
+    return [
+      {
+        module: state.module,
+        ...PRODUCTS[state.module],
+        ...(state.module === 'projects' && projectsCounts ? { tagline: projectsCounts.label } : {}),
+        ...(state.module === 'crew' && crewLive ? { tagline: crewLive } : {}),
+        ...(state.module === 'ledger' ? { stat: ledgerTileStat(ledger) } : {}),
+        href:
+          tile.path === '/'
+            ? productUrl(state.module)
+            : `${productUrl(state.module).replace(/\/+$/, '')}${tile.path}`,
+        planNote: planNoteFor(state),
+      },
+    ];
+  });
 
   // Quick action pills under the search box. Inviting is for owners and admins; Billing for whoever can see it.
   const canInvite = activeOrg.role === 'owner' || activeOrg.role === 'admin';
@@ -264,6 +316,15 @@ export default async function LauncherPage() {
     warehouseOnly && !access?.canView ? null : { label: 'Add more', href: '/billing' };
 
   if (apps.length === 0) {
+    // The plan opens apps for this person, but they have no role in any of them yet.
+    if (modules.some((state) => offered(state.module))) {
+      return (
+        <section className="mx-auto w-full max-w-[720px]">
+          <h1 className="mb-6 text-2xl font-semibold tracking-[-0.02em] text-fg">Your apps</h1>
+          <NoAppAccess />
+        </section>
+      );
+    }
     return (
       <section className="mx-auto w-full max-w-[720px]">
         <h1 className="mb-6 text-2xl font-semibold tracking-[-0.02em] text-fg">Your apps</h1>

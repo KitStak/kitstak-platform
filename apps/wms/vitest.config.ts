@@ -27,6 +27,9 @@ export default defineConfig({
     include: ['tests/unit/**/*.{test,spec}.{ts,tsx}', 'src/**/*.{test,spec}.{ts,tsx}'],
     exclude: ['node_modules/**', '.next/**', 'tests/e2e/**'],
     setupFiles: ['tests/setup/vitest.setup.ts'],
+    // Every module is open in tests, as in local dev. Only the flag opens the plan gate (never
+    // NODE_ENV), so it is set here; gate tests stub it to '0'.
+    env: { ENTITLEMENTS_DEV_ALLOW_ALL: '1' },
     restoreMocks: true,
     clearMocks: true,
     testTimeout: 15_000,

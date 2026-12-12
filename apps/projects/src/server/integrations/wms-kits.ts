@@ -49,7 +49,8 @@ const rows = async <T>(statement: ReturnType<typeof sql>): Promise<T[]> =>
 
 async function schema(ctx: DomainContext): Promise<string | null> {
   try {
-    return await wmsSchemaFor(ctx);
+    // Kit capacity, shortages and fees are reads: a view only WMS still answers (CR-4, F-127).
+    return await wmsSchemaFor(ctx, 'read');
   } catch {
     return null;
   }

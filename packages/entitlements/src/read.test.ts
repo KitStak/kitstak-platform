@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { billingStamps } from '@kitstak/db/schema';
 import type { EntitlementsDb } from './db';
-import { isDevAllowAll } from './dev';
+import { entitlementsAllowAll, isDevAllowAll } from './dev';
 import {
   GRACE_DAYS,
   clearEntitlementsCache,
@@ -133,7 +133,7 @@ describe('moduleAccess (the one access rule, row by row)', () => {
       entitlement({ status: 'trialing', source: 'trial', periodEnd: past }),
       'read_only',
     ],
-    ['past_due, no period end', entitlement({ status: 'past_due', source: 'stripe' }), 'locked'],
+    ['past_due, no period end', entitlement({ status: 'past_due', source: 'stripe' }), 'read_only'],
     [
       'past_due, inside the grace days',
       entitlement({ status: 'past_due', source: 'stripe', periodEnd: past }),
@@ -221,8 +221,9 @@ describe('isEntitled', () => {
     expect(isEntitled(entitlement({ status: 'past_due', periodEnd }), NOW)).toBe(false);
   });
 
-  it('fails closed when past_due has no recorded period end', () => {
+  it('past_due with no recorded period end is view only, never full (SL-10)', () => {
     expect(isEntitled(entitlement({ status: 'past_due', periodEnd: null }), NOW)).toBe(false);
+    expect(moduleAccess(entitlement({ status: 'past_due', periodEnd: null }), NOW)).toBe('read_only');
   });
 });
 
@@ -297,6 +298,33 @@ describe('isDevAllowAll', () => {
     expect(isDevAllowAll({ ENTITLEMENTS_DEV_ALLOW_ALL: '0' } as NodeJS.ProcessEnv)).toBe(false);
     expect(isDevAllowAll({ ENTITLEMENTS_DEV_ALLOW_ALL: 'yes' } as NodeJS.ProcessEnv)).toBe(false);
     expect(isDevAllowAll({} as NodeJS.ProcessEnv)).toBe(false);
+  });
+
+  it('never opens on NODE_ENV alone (the one rule every app gate follows)', () => {
+    for (const NODE_ENV of ['development', 'test', 'production']) {
+      expect(isDevAllowAll({ NODE_ENV } as unknown as NodeJS.ProcessEnv)).toBe(false);
+    }
+  });
+});
+
+describe('entitlementsAllowAll', () => {
+  const env = (vars: Record<string, string>) => vars as NodeJS.ProcessEnv;
+
+  it('a set switch wins in every environment', () => {
+    for (const NODE_ENV of ['production', 'development', 'test']) {
+      expect(entitlementsAllowAll(env({ NODE_ENV, ENTITLEMENTS_DEV_ALLOW_ALL: '1' }))).toBe(true);
+      expect(entitlementsAllowAll(env({ NODE_ENV, ENTITLEMENTS_DEV_ALLOW_ALL: 'true' }))).toBe(true);
+      expect(entitlementsAllowAll(env({ NODE_ENV, ENTITLEMENTS_DEV_ALLOW_ALL: '0' }))).toBe(false);
+      expect(entitlementsAllowAll(env({ NODE_ENV, ENTITLEMENTS_DEV_ALLOW_ALL: 'no' }))).toBe(false);
+    }
+  });
+
+  it('left unset (or blank), the gate is enforced in every environment (F-108)', () => {
+    for (const NODE_ENV of ['production', 'development', 'test']) {
+      expect(entitlementsAllowAll(env({ NODE_ENV }))).toBe(false);
+      expect(entitlementsAllowAll(env({ NODE_ENV, ENTITLEMENTS_DEV_ALLOW_ALL: '  ' }))).toBe(false);
+    }
+    expect(entitlementsAllowAll(env({}))).toBe(false);
   });
 });
 

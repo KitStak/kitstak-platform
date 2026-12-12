@@ -92,6 +92,8 @@ export interface Customer360Receipt {
 
 export interface Customer360 {
   readonly available: { readonly crm: boolean; readonly wms: boolean };
+  /** True for an app shown read only (view only): no link or setup actions for it. */
+  readonly readOnly: { readonly crm: boolean; readonly wms: boolean };
   /** Sibling app origins, for empty-state actions. `crmTemplates` opens CRM's template gallery. */
   readonly urls: { readonly crm: string; readonly wms: string; readonly crmTemplates: string };
   /** False when CRM is connected but the org has no deals pipeline yet (nothing to link). */
@@ -487,7 +489,7 @@ async function wmsPart(
   options: { readonly recentOrders: boolean },
 ): Promise<Customer360['wms']> {
   try {
-    const schema = await wmsSchemaFor(ctx);
+    const schema = await wmsSchemaFor(ctx, 'read');
     if (!schema) return null;
     const t = (table: string) => wmsTable(schema, table);
     const client = await db.execute<{ id: string }>(
@@ -692,7 +694,8 @@ export async function customer360(
   options: { readonly recentOrders?: boolean } = {},
 ): Promise<Customer360> {
   const checkedAt = new Date().toISOString();
-  const availability = await integrationAvailability(ctx);
+  // A view only CRM or WMS still shows here, read only (CR-4, F-127).
+  const availability = await integrationAvailability(ctx, 'read');
   const links = await db
     .select({ type: integrationLinks.targetType, id: integrationLinks.targetId })
     .from(integrationLinks)
@@ -731,6 +734,7 @@ export async function customer360(
   ]);
   return {
     available: { crm: availability.crm, wms: availability.wms },
+    readOnly: availability.readOnly,
     urls: {
       crm: `${appUrls().crm}/${ctx.orgSlug}`,
       wms: appUrls().wms,

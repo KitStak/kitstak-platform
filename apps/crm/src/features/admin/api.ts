@@ -448,10 +448,11 @@ export function useUpdateProfile() {
   });
 }
 
-export function uploadImage(file: File): Promise<UploadedAssetDto> {
+/** Upload an image. With `orgId` (a logo) only that organization's members can see it. */
+export function uploadImage(file: File, orgId?: string): Promise<UploadedAssetDto> {
   const form = new FormData();
   form.append('file', file);
-  return apiUpload<UploadedAssetDto>('/assets', form);
+  return apiUpload<UploadedAssetDto>('/assets', form, { orgId });
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -1,0 +1,101 @@
+# Load the preview database that Vercel previews use (fix list F-118). Run it by hand from the
+# Actions tab before walking a pull request on its preview: it wipes the database and loads that
+# branch's migrations and the CI demo data, so the schema matches the branch being walked.
+#
+# PREVIEW_DATABASE_URL is a secret of the "preview-database" environment: the session pooler
+# address (port 5432) of the preview Supabase project. deploy/preview-db.mjs refuses anything
+# else, production above all. See "Preview deployments" in docs/DEPLOYMENT.md.
+name: Preview database
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to load. Empty loads the branch picked above.
+        required: false
+        default: ''
+      confirm:
+        description: Type wipe to replace everything in the preview database.
+        required: true
+
+# One load at a time; a second run waits instead of wiping a load in progress.
+concurrency:
+  group: preview-database
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  load:
+    name: load
+    runs-on: ubuntu-latest
+    # Seeding over the network is slow: the WMS demo seed alone took 2 hours 42 minutes against
+    # Supabase on 2026-12-11 (run 48889354020, cancelled at 3 hours in the Projects seed), where CI
+    # seeds everything in 3 minutes. Six hours is the most a hosted runner allows.
+    timeout-minutes: 360
+    environment: preview-database
+    env:
+      TURBO_TELEMETRY_DISABLED: '1'
+      NEXT_TELEMETRY_DISABLED: '1'
+      TZ: UTC
+    steps:
+      - name: Confirm
+        if: ${{ inputs.confirm != 'wipe' }}
+        run: |
+          echo "::error::Type wipe in the confirm box to replace the preview database."
+          exit 1
+
+      # The guard and the wipe come from this workflow's own commit, so an older branch can't
+      # skip them.
+      - uses: actions/checkout@v4
+        with:
+          path: tools
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          path: target
+          fetch-depth: 0
+
+      # The branch's own scripts run with the secret set, so only reviewed code may load: a commit
+      # on main, or the head of an open pull request from this repository (not a fork). The
+      # environment's required reviewers are the other half of this (docs/DEPLOYMENT.md).
+      - name: Check the commit
+        working-directory: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha="$(git rev-parse HEAD)"
+          if git merge-base --is-ancestor "$sha" origin/main; then
+            echo "$sha is on main."
+            exit 0
+          fi
+          heads="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
+            --jq '.[] | select(.head.repo.full_name == env.GITHUB_REPOSITORY) | .head.sha')"
+          if grep -qx "$sha" <<<"$heads"; then
+            echo "$sha is the head of an open pull request."
+            exit 0
+          fi
+          echo "::error::$sha is neither on main nor the head of an open pull request from this repository."
+          exit 1
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: target/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: target/pnpm-lock.yaml
+
+      - name: Install
+        working-directory: target
+        run: pnpm install --frozen-lockfile
+
+      - name: Load the preview database
+        env:
+          PREVIEW_DATABASE_URL: ${{ secrets.PREVIEW_DATABASE_URL }}
+        run: tools/deploy/ci/preview-db.sh "$GITHUB_WORKSPACE/target"

@@ -50,13 +50,13 @@ ESLint and `copy-rules.test.ts`, copied from Pulse.
 
 ### 0.2 Proposed defaults, confirmed by the owner (2026-11-27)
 
-| #   | Open question (reference 9) | Proposed default                                                                                                                                      |
-| --- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Payroll export              | A generic CSV export first (Phase 4), then QuickBooks Payroll (matches Ledger's QuickBooks Online first choice). Gusto, ADP and Paychex later.        |
-| 2   | Kiosk hardware              | Any modern tablet in a browser, installed as a home screen web app. No supported device list.                                                         |
-| 3   | Job time into Pulse         | Clocking onto a job in Crew creates **suggested** Pulse labor hours that a supervisor accepts in Pulse. Crew never writes Pulse labor hours directly. |
-| 4   | Attendance points           | Raw late, early out, no call no show and called out records in the first release. A per org points policy comes later.                                |
-| 5   | Spanish                     | Kiosk and phone clock in English and Spanish at launch. The rest of the app English first.                                                            |
+| #   | Open question (reference 9) | Proposed default                                                                                                                                                                                                                                                                                                                                            |
+| --- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Payroll export              | A generic CSV export first (Phase 4), then QuickBooks Payroll (matches Ledger's QuickBooks Online first choice). Gusto, ADP and Paychex later.                                                                                                                                                                                                              |
+| 2   | Kiosk hardware              | Any modern tablet in a browser, installed as a home screen web app. No supported device list.                                                                                                                                                                                                                                                               |
+| 3   | Job time into Pulse         | Clocking onto a job in Crew creates **suggested** Pulse labor hours that a supervisor accepts in Pulse. Crew never writes Pulse labor hours directly. Owner approved exception (2026-12-10): a Pulse workspace may turn on "Put Crew job hours on Log work" (off by default), and then Pulse itself writes approved Crew job hours as Log work lines (8.2). |
+| 4   | Attendance points           | Raw late, early out, no call no show and called out records in the first release. A per org points policy comes later.                                                                                                                                                                                                                                      |
+| 5   | Spanish                     | Kiosk and phone clock in English and Spanish at launch. The rest of the app English first.                                                                                                                                                                                                                                                                  |
 
 Smaller choices made in this spec are marked **(choice)** where they appear. The owner confirmed all of them on 2026-11-27.
 
@@ -181,7 +181,6 @@ Before launch Crew has no entitlement row to read. One function decides access, 
 ```ts
 previewAccess('crew', orgId, env): 'full' | 'locked'
 // 'full'   when ENTITLEMENTS_DEV_ALLOW_ALL is true (1, true, yes, on)
-// 'full'   when NODE_ENV !== 'production', unless ENTITLEMENTS_DEV_ALLOW_ALL is false (everyone in local dev)
 // 'full'   when the org id is in KITSTAK_PREVIEW_ORGS (comma separated uuids, trimmed, lowercased, anything else dropped)
 //          Ids, not slugs: an owner can change a slug (review, 2026-12-01)
 // 'locked' otherwise. There is no view only state: a preview has no plan to lapse.
@@ -805,6 +804,48 @@ crew:<person_id>:<work_date>:<labor_class_id>`, `employee_code` = Crew number, `
   day and site and shows a chip on each matching row, "Crew: 46.50 labor hours, 6 people", with **Use these hours**, which fills People,
   Hours each and Labor hours for the supervisor to save. Nothing is written until they save. Suggestions come from live segments, so they
   work the same day.
+- **Approved job hours on Log work** (owner approved exception to decision 0.2 item 3, 2026-12-10): a per workspace Pulse switch,
+  "Put Crew job hours on Log work" (`pulse.settings.crew_auto_job_hours`, Pulse migration 0022, off by default, changed by Pulse
+  owners and admins on Settings, Connected apps, Crew card). Suggestions stay the default. With it on, the Pulse Crew reader also
+  writes Log work lines (`pulse.production_entries`, `source = 'crew'`, `source_ref = crew:job:<job_id>:<work_date>:<labor_class_id>`,
+  shift `day`), one per job, day and Pulse labor class, with the people count. Crew still writes nothing in Pulse: `listApprovedHours`
+  also answers each approved day's paid segment minutes (work and paid breaks) in all and per Pulse job, and Pulse does the rest.
+  - **Split**: each approved bucket (regular, overtime, double time, in hundredths) is shared over the day's jobs in proportion to
+    each job's paid segment minutes over all of the day's paid segment minutes. The minutes on no job form one more part, "not on a
+    job", which is never written as a job line and stays "Paid time not on any job". Rounding is largest remainder: each part takes
+    the whole hundredths of its exact share, and the hundredths left go one each to the largest leftover fractions (ties: more
+    minutes, then job id, "not on a job" last), so the parts of each bucket add up to the approved bucket exactly. A job line's
+    overtime is its overtime plus double time (Pulse has one overtime field).
+  - **Jobs**: only a Pulse job of the same workspace counts. Any other id the time clock stored, including a job of another
+    workspace, is time not on a job. A new line goes only on a job that is not deleted, archived or cancelled (planned, active, on
+    hold and completed jobs take one); a line already written stays, and keeps following Crew, when its job is archived or
+    cancelled later.
+  - **A person keeps the day**: a line is the reader's own while nobody changed its hours, people, overtime, setup, job, day, class,
+    shift or task; units and notes typed on it keep it its own. When a job and day hold any live line that is not the reader's own
+    and carries labor (hours, overtime, setup or people above zero: typed in any class, shift or task, "Use these hours", a punch
+    file, Projects, or the reader's line once a person changed it), the reader writes nothing for that job and day and takes its own
+    lines there out. A line with units and no labor, such as the WMS build line ("Built in the warehouse. Add people and hours."),
+    does not: the reader's line sits next to it. When a WMS line with no labor already has the key the reader's line needs
+    (job, day, shift `day`, class, no task), the two cannot both be live, so the reader fills in that line's labor instead (hours,
+    overtime, people; setup 0) and marks it (`crew_job.filled` with the ref). The line keeps its source, units and note; the WMS
+    sync only ever writes its units. The filled labor follows the rules of the reader's own lines: kept up while it equals what the
+    reader last wrote, a person's once they change it, and back to 0 when the Crew hours go (a WMS line is never deleted). A WMS
+    line whose labor a person ever set (a lock on hours, overtime, people or setup, even at 0) is not filled. Any other line with
+    no labor on that key: the reader writes nothing there. When the reader's line came first and the WMS sync then brings its first
+    build for that key, the WMS sync turns the reader's line into that same filled WMS shape (source `wms`, the build ref, units,
+    its note if the line has none, `crew_job.filled` with the Crew ref) and never writes hours, overtime, people or setup, or a
+    lock on them; from then on each sync writes only its own fields. It also takes a line out when its Crew hours
+    are gone (the week was reopened, the labor class moved). Taking out deletes a line with no units, and keeps a line with units
+    typed, with its hours set to 0. Log work shows no "Use these hours" for a job whose day still holds labor the reader wrote (its own line or a filled WMS
+    line, unchanged by a person); once that labor is back to 0 the chip shows again.
+  - **Deleted lines**: a line a person deleted never comes back by itself, so Undo keeps working. A line the reader took out itself
+    comes back, as the same row, when its hours do; once a person restores such a line it is theirs, and deleting it again sticks. Running it twice changes nothing; closed Pulse months are never written.
+  - **No backfill**: Pulse stores when the switch was last turned on (`crew_auto_job_hours_since`). A new line is made only when a
+    Crew week approved after that brings hours to it, or when the reader already wrote hours of one of its people for that day (on
+    a live line or one it took out). So a day the reader covers stays covered, across off and on and a labor class remap, and a day
+    it never covered is not filled in. A line holds every approved Crew hour of its job, day and class. Weeks approved before the
+    switch went on keep their punches without a job (punches never carry one).
+  - **Off again**: no new lines and no changes; the lines already written stay.
 - **Target pace in** (flow in): `getTargetPace` for plan inputs linked to a Pulse job; "Use my last 90 days" reads Pulse indirect share.
 - Pulse sites map to Crew sites by `pulse_site_id`, set by matching `wms_warehouse_id`, then code, then by hand in Connected apps.
 

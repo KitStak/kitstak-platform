@@ -4,6 +4,9 @@
  * `ap:read`. A person with neither gets nothing, as in Ledger. Rows never carry amounts or
  * balances: the box says an invoice exists and for whom, Ledger shows the money.
  *
+ * A sent invoice shows the customer name it was sent with (Ledger 0018, `bill_to_name`) and is found
+ * by that name or the customer's name today; a draft has no copy and shows the customer as it is now.
+ *
  * An approver's own queue (bills sent to them without `ap:read`) is left to Ledger for now.
  */
 import 'server-only';
@@ -29,12 +32,12 @@ async function receivables(ctx: SearchContext, root: string): Promise<SearchResu
   const urls = ledgerUrls(root);
   const [invoices, customers] = await Promise.all([
     ctx.db.execute<Row>(sql`
-      select i.id, i.number, i.kind, i.status, i.po_number, c.name as customer
+      select i.id, i.number, i.kind, i.status, i.po_number, coalesce(i.bill_to_name, c.name) as customer
         from ledger.invoices i
         join core.customers c on c.id = i.customer_id
        where i.org_id = ${ctx.orgId}::uuid
          and i.deleted_at is null
-         and ${matchesQuery(ctx.query, [sql`i.number`, sql`i.po_number`, sql`c.name`])}
+         and ${matchesQuery(ctx.query, [sql`i.number`, sql`i.po_number`, sql`i.bill_to_name`, sql`c.name`])}
        order by ${bestFirst(ctx.query, sql`i.number`)}, i.issue_date desc nulls last, i.created_at desc
        limit ${ROWS_PER_KIND}`),
     ctx.db.execute<Row>(sql`

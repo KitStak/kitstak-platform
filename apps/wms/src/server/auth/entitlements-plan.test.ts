@@ -18,6 +18,7 @@ vi.mock('@kitstak/entitlements', async (original) => ({
 
 const {
   allowedInViewOnly,
+  entitlementsAllowAll,
   PLAN_LOCKED_MESSAGE,
   PLAN_READ_ONLY_MESSAGE,
   requireWmsEntitlement,
@@ -39,7 +40,7 @@ async function caught(run: () => Promise<void>): Promise<unknown> {
 describe('requireWmsEntitlement', () => {
   beforeEach(() => {
     access.current = 'full';
-    // NODE_ENV=test defaults to allow-all; the explicit value turns the gate on.
+    // vitest.config sets allow-all for the run; the explicit '0' turns the gate on.
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
   });
   afterEach(() => {
@@ -112,6 +113,43 @@ describe('requireWmsEntitlement', () => {
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
     expect(await wmsAccessForOrg(db, ORG)).toBe('full');
     await expect(requireWmsEntitlement(db, ORG, '/api/orders', 'POST')).resolves.toBeUndefined();
+  });
+
+  it('enforces the plan in development and test when the switch is unset', async () => {
+    access.current = 'locked';
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', undefined);
+    for (const nodeEnv of ['development', 'test']) {
+      vi.stubEnv('NODE_ENV', nodeEnv);
+      expect(await wmsAccessForOrg(db, ORG)).toBe('locked');
+      expect(await caught(() => requireWmsEntitlement(db, ORG, '/api/orders', 'GET'))).toMatchObject({
+        code: 'ENTITLEMENT_MISSING',
+      });
+    }
+  });
+});
+
+describe('entitlementsAllowAll', () => {
+  const env = (values: Record<string, string>): NodeJS.ProcessEnv => values as unknown as NodeJS.ProcessEnv;
+
+  it('enforces the gate when the flag is unset or empty, whatever NODE_ENV says', () => {
+    expect(entitlementsAllowAll(env({}))).toBe(false);
+    for (const NODE_ENV of ['development', 'test', 'production']) {
+      expect(entitlementsAllowAll(env({ NODE_ENV }))).toBe(false);
+      expect(entitlementsAllowAll(env({ NODE_ENV, ENTITLEMENTS_DEV_ALLOW_ALL: '' }))).toBe(false);
+    }
+  });
+
+  it('opens only on 1 or true', () => {
+    for (const value of ['1', 'true', ' TRUE ']) {
+      expect(entitlementsAllowAll(env({ NODE_ENV: 'production', ENTITLEMENTS_DEV_ALLOW_ALL: value }))).toBe(
+        true,
+      );
+    }
+    for (const value of ['0', 'false', 'yes']) {
+      expect(entitlementsAllowAll(env({ NODE_ENV: 'development', ENTITLEMENTS_DEV_ALLOW_ALL: value }))).toBe(
+        false,
+      );
+    }
   });
 });
 

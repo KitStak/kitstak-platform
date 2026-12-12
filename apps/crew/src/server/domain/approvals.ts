@@ -13,6 +13,7 @@
 import 'server-only';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { vendors } from '@kitstak/db/schema';
+import { seesSite } from '@kitstak/crew-bridge';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import {
@@ -170,12 +171,9 @@ async function sheetSites(ctx: DomainContext, access: CrewAccess) {
     .where(and(eq(sites.orgId, ctx.orgId), isNull(sites.deletedAt), isNull(sites.archivedAt)))
     .orderBy(asc(sites.name));
   return rows
-    .filter((site) => access.role !== 'supervisor' || !access.siteIds || access.siteIds.includes(site.id))
+    .filter((site) => seesSite(access, site.id))
     .sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.name.localeCompare(b.name));
 }
-
-const siteAllowed = (access: CrewAccess, siteId: string) =>
-  access.role !== 'supervisor' || !access.siteIds || access.siteIds.includes(siteId);
 
 function approvalDto(
   row: WeekApprovalRecord | null,
@@ -264,9 +262,9 @@ export const readTimesheet = scoped(async function readTimesheet(
     .where(and(eq(vendors.orgId, ctx.orgId), sql`'temp_agency' = any(${vendors.kinds})`))
     .orderBy(asc(vendors.name));
   const can = {
-    approve: canCrew(access.role, 'hours:approve') && Boolean(chosen && siteAllowed(access, chosen.id)),
+    approve: canCrew(access.role, 'hours:approve') && Boolean(chosen && seesSite(access, chosen.id)),
     reopen: canCrew(access.role, 'week:reopen'),
-    fix: canCrew(access.role, 'punch:edit') && Boolean(chosen && siteAllowed(access, chosen.id)),
+    fix: canCrew(access.role, 'punch:edit') && Boolean(chosen && seesSite(access, chosen.id)),
     export: canCrew(access.role, 'export:payroll'),
   };
   if (!chosen) {
@@ -523,7 +521,7 @@ export const approveWeek = scoped(async function approveWeek(
 ): Promise<ApproveResult> {
   const access = await requireCrew(ctx, 'hours:approve');
   const site = await loadSiteFor(ctx, input.siteId);
-  if (!siteAllowed(access, site.id)) throw forbidden('You can approve weeks only for your own sites.');
+  if (!seesSite(access, site.id)) throw forbidden('You can approve weeks only for your own sites.');
   if (!isRealDate(input.weekStart) || weekStartOf(input.weekStart, site.weekStart) !== input.weekStart)
     throw invalid('Pick a week to approve.');
   const today = todayInZone(site.timezone);

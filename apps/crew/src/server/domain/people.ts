@@ -9,6 +9,7 @@ import 'server-only';
 import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { member, user, vendors } from '@kitstak/db/schema';
+import { seesSite } from '@kitstak/crew-bridge';
 import { db, type Executor, type Transaction } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import {
@@ -72,10 +73,12 @@ export function peopleScope(access: CrewAccess): SQL | undefined {
   return undefined;
 }
 
-/** May this reader act on a person at `siteId`? Supervisors only inside their sites. */
+/**
+ * May this reader act on a person at `siteId`? Supervisors only inside their sites. The rule is
+ * `seesSite` in `@kitstak/crew-bridge`, the one the Portal's `seesEverySite` builds on.
+ */
 export function siteInScope(access: CrewAccess, siteId: string): boolean {
-  if (access.role === 'supervisor' && access.siteIds) return access.siteIds.includes(siteId);
-  return true;
+  return seesSite(access, siteId);
 }
 
 async function requireAction(ctx: DomainContext, action: CrewAction): Promise<CrewAccess> {

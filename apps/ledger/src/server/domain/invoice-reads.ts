@@ -72,7 +72,7 @@ export const listInvoices = scoped(async function listInvoices(
   const today = await orgToday(ctx);
   const q = filter.q?.trim().slice(0, 80) ?? '';
   const search = q
-    ? sql`and (i.number ilike ${`%${q}%`} or c.name ilike ${`%${q}%`} or i.po_number ilike ${`%${q}%`})`
+    ? sql`and (i.number ilike ${`%${q}%`} or c.name ilike ${`%${q}%`} or i.bill_to_name ilike ${`%${q}%`} or i.po_number ilike ${`%${q}%`})`
     : sql``;
   const customer = filter.customerId ? sql`and i.customer_id = ${filter.customerId}::uuid` : sql``;
   const result = await db.execute<{
@@ -88,7 +88,7 @@ export const listInvoices = scoped(async function listInvoices(
     balance: string;
     source: string;
   }>(
-    sql`select i.id, i.kind, i.number, i.status, i.customer_id, c.name as customer_name, i.issue_date::text, i.due_date::text, i.total_cents::text as total,
+    sql`select i.id, i.kind, i.number, i.status, i.customer_id, coalesce(i.bill_to_name, c.name) as customer_name, i.issue_date::text, i.due_date::text, i.total_cents::text as total,
                case when i.status = 'void' then '0' else i.balance_cents::text end as balance, i.source
           from ledger.invoices i join core.customers c on c.id = i.customer_id
          where i.org_id = ${ctx.orgId}::uuid and i.deleted_at is null and ${TAB_WHERE[filter.tab]} ${search} ${customer}

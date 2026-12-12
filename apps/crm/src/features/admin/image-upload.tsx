@@ -24,6 +24,11 @@ export interface ImageUploadProps {
   readonly testId?: string;
   /** Only the image tile (hover overlay changes it); no side buttons or hint. */
   readonly compact?: boolean;
+  /**
+   * The organization the image belongs to (a logo): only its members can see it. Leave it out
+   * for a profile photo, which everyone who shares an organization with its owner can see.
+   */
+  readonly orgId?: string;
 }
 
 export function validateImageFile(file: { type: string; size: number }): string | null {
@@ -42,6 +47,7 @@ export function ImageUpload({
   disabled,
   testId,
   compact = false,
+  orgId,
 }: ImageUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -57,7 +63,7 @@ export function ImageUpload({
     }
     setBusy(true);
     try {
-      const asset = await uploadImage(file);
+      const asset = await uploadImage(file, orgId);
       await onChange(asset.url);
     } catch (error) {
       toast.error('Upload failed', errorMessage(error));
