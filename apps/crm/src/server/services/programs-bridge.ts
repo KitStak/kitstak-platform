@@ -5,8 +5,9 @@
  *
  * Reads go through `@kitstak/pm-bridge` over the CRM's own executor; money comes from the shared
  * program money reader, so the numbers equal Projects and Pulse to the cent. Money is hidden by
- * the Projects rule (an explicit program role, A10). Degrades to `available: false` when the org
- * is not licensed for Projects or the program tables are not installed.
+ * the Projects rule (an explicit program role, A10). Degrades to `available: false` when Projects
+ * is locked for the org or the program tables are not installed. A view only Projects still shows
+ * its programs, read only: no link to start one (CR-4, F-127).
  */
 import 'server-only';
 import { and, eq, isNull, sql } from 'drizzle-orm';
@@ -23,7 +24,8 @@ import { refreshLinkCache, type Executor as LinksExecutor } from '@kitstak/db/re
 import { rowsOf } from '@kitstak/pm-bridge';
 import { customerLinks, customers as coreCustomers } from '@kitstak/db/schema';
 import { env } from '@/server/env';
-import { orgModuleFlags } from '@/server/entitlements';
+import type { SiblingUse } from '@kitstak/entitlements';
+import { orgSiblingLevel } from '@/server/entitlements';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '@/server/http/errors';
 import { logger } from '@/server/logger';
 import { requireItem } from './access';
@@ -43,6 +45,8 @@ export interface ItemProgramsDto {
   /** Projects is licensed, installed and has programs, and this record can have programs. */
   readonly available: boolean;
   readonly reason: ItemProgramsReason | null;
+  /** Projects is view only: programs show, with no link to start one (CR-4). */
+  readonly readOnly: boolean;
   readonly kind: 'deal' | 'account' | null;
   readonly programs: readonly BridgeProgram[];
   /** Opens the new program wizard filled in from this record (null when it cannot start one). */
@@ -80,10 +84,19 @@ export function rethrow(error: unknown): never {
   throw error;
 }
 
-/** Why Programs cannot be used from the CRM for this org right now (null = it can). */
-export async function availability(ctx: ServiceContext): Promise<'not_licensed' | null> {
-  const flags = await orgModuleFlags(ctx.orgId);
-  return flags.projects ? null : 'not_licensed';
+/**
+ * Whether Programs can be used from the CRM for this org for `use` (CR-4): `not_licensed` when
+ * not, else whether it is read only. The default is `write`, full access only; the Programs tab
+ * passes `read`, which also shows a view only Projects, read only.
+ */
+export async function availability(
+  ctx: ServiceContext,
+  use: SiblingUse = 'write',
+): Promise<{ readonly reason: 'not_licensed' | null; readonly readOnly: boolean }> {
+  const level = await orgSiblingLevel(ctx.orgId, 'projects', use);
+  return level === 'off'
+    ? { reason: 'not_licensed', readOnly: false }
+    : { reason: null, readOnly: level === 'read_only' };
 }
 
 /**
@@ -121,6 +134,7 @@ function empty(
   return {
     available: false,
     reason,
+    readOnly: false,
     kind,
     programs: [],
     createProgramUrl: null,
@@ -136,7 +150,9 @@ function empty(
 export async function getItemPrograms(ctx: ServiceContext, itemId: string): Promise<ItemProgramsDto> {
   const { item, kind, targets, customerId } = await targetsFor(ctx, itemId);
   if (!kind || item.parentItemId !== null) return empty('not_applicable', kind);
-  if ((await availability(ctx)) === 'not_licensed') {
+  // Programs are a read: a view only Projects still shows them, read only (CR-4, F-127).
+  const gate = await availability(ctx, 'read');
+  if (gate.reason === 'not_licensed') {
     return empty('not_licensed', kind, { addProjectsUrl: isOrgAdmin(ctx) ? portalBillingUrl() : null });
   }
   if (!ctx.userId) return empty('no_access', kind);
@@ -162,14 +178,19 @@ export async function getItemPrograms(ctx: ServiceContext, itemId: string): Prom
   return {
     available: true,
     reason: null,
+    readOnly: gate.readOnly,
     kind,
     programs: result.programs,
-    createProgramUrl: archived
-      ? null
-      : newProgramUrl(
-          urls,
-          kind === 'deal' ? { crmItem: item.id, name: item.name } : { name: item.name, customer: customerId },
-        ),
+    // Starting a program writes into Projects: never from an archived record or a view only Projects.
+    createProgramUrl:
+      archived || gate.readOnly
+        ? null
+        : newProgramUrl(
+            urls,
+            kind === 'deal'
+              ? { crmItem: item.id, name: item.name }
+              : { name: item.name, customer: customerId },
+          ),
     deal,
     moneyHidden: result.moneyHidden,
     projectsUrl: urls.projectsUrl,

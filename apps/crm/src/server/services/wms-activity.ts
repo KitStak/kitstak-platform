@@ -8,9 +8,10 @@
  * over indexed columns (`shipment_orders.client_id`, `shipments.order_id`). Never writes to WMS
  * tables.
  *
- * Fails soft: an item that is not a deal or account, an org without the WMS entitlement or
+ * Fails soft: an item that is not a deal or account, an org whose WMS is locked or that has no
  * warehouse, an account that is not linked (or, for a deal, one the caller cannot read), or a
- * WMS read error all answer an empty result with a reason, never an error.
+ * WMS read error all answer an empty result with a reason, never an error. A view only WMS still
+ * shows the orders: they are a read (CR-4, F-127).
  *
  * Label cost follows the WMS, not the CRM: it is the carrier rate of active shipping labels
  * (`label_type` 'Shipping Label', `label_status` 'Active'), only when the warehouse pays for the
@@ -24,7 +25,7 @@ import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { customerLinks, customers as coreCustomers } from '@kitstak/db/schema';
 import { assertWmsSchemaName, findWmsTenantSchema, wmsTable } from '@kitstak/db/wms-tenants';
 import { items } from '@/server/db/schema';
-import { orgModuleFlags } from '@/server/entitlements';
+import { orgSiblingLevel } from '@/server/entitlements';
 import { NotFoundError } from '@/server/http/errors';
 import { logger } from '@/server/logger';
 import { requireItem } from './access';
@@ -414,7 +415,8 @@ export async function getItemWmsActivity(ctx: ServiceContext, itemId: string): P
   const { item, board } = await requireItem(ctx, itemId, 'read');
   if ((board.kind !== 'deals' && board.kind !== 'accounts') || item.parentItemId !== null)
     return empty('not_applicable');
-  if (!(await orgModuleFlags(ctx.orgId)).wms) return empty('not_licensed');
+  // Warehouse orders are a read: a view only WMS still shows them (CR-4, F-127).
+  if ((await orgSiblingLevel(ctx.orgId, 'wms', 'read')) === 'off') return empty('not_licensed');
 
   const accountItemId = board.kind === 'accounts' ? item.id : dealAccountId(item.values);
   // A deal shows its account's orders only to a caller who can read that account; otherwise it

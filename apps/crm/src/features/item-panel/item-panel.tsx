@@ -111,7 +111,7 @@ import { useDealWmsClient, WmsClientLine } from './wms/wms-client-line';
 import { AppIcon } from '@kitstak/ui/app-icon';
 import { LedgerHealthLine, LedgerTab } from './ledger/ledger-tab';
 import { useItemLedger } from './ledger/api';
-import { useOptionalOrg } from '@/features/shell/org-context';
+import { siblingReadable, useOptionalOrg } from '@/features/shell/org-context';
 
 // Memoized: switching tabs re-renders the body, not every mounted tab.
 const UpdatesTab = memo(UpdatesTabView);
@@ -756,7 +756,8 @@ function PanelBody({
   const files = useItemFiles(itemId);
   // KitStak Projects tab: only when the org has Projects (and its tables exist). Top-level records only.
   const shellOrg = useOptionalOrg();
-  const projectsEntitled = shellOrg?.apps?.entitled.projects ?? false;
+  // A view only Projects still shows here, read only (CR-4, F-127): the server leaves out its actions.
+  const projectsEntitled = siblingReadable(shellOrg?.apps, 'projects');
   const projectsEligible = projectsEntitled && data.item?.parentItemId === null;
   // Fetched in parallel with the record itself (not after it), so a ?itemTab=projects deep link
   // shows linked work as soon as the panel does. Subitems turn it off once the record is known.
@@ -785,7 +786,7 @@ function PanelBody({
   // Hidden as soon as the server says Pulse is not installed or this person has no Pulse role.
   const pulseKind = data.payload?.board.kind ?? data.detail?.board.kind;
   const pulseEntitled =
-    (shellOrg?.apps?.entitled.pulse ?? false) && (pulseKind === 'deals' || pulseKind === 'accounts');
+    siblingReadable(shellOrg?.apps, 'pulse') && (pulseKind === 'deals' || pulseKind === 'accounts');
   const pulseEligible = pulseEntitled && data.item?.parentItemId === null;
   const pulseQuery = useItemPulse(itemId, pulseEntitled && data.item?.parentItemId == null);
   const pulseAvailable = pulseEligible && pulseQuery.data?.available !== false && !pulseQuery.isError;
@@ -793,12 +794,12 @@ function PanelBody({
   // F-29: a won deal offers to start its WMS client from the account (or shows the linked one).
   const wmsClientQuery = useDealWmsClient(
     itemId,
-    (shellOrg?.apps?.entitled.wms ?? false) && pulseKind === 'deals' && data.item?.parentItemId == null,
+    siblingReadable(shellOrg?.apps, 'wms') && pulseKind === 'deals' && data.item?.parentItemId == null,
   );
   const wmsClientShown = wmsClientQuery.data?.show === true;
   // KitStak Ledger "Money" tab: account items only, org let in by the Ledger preview gate. Shown
   // while the account is not a Ledger customer yet (it says how to add it), hidden otherwise.
-  const ledgerEntitled = (shellOrg?.apps?.entitled.ledger ?? false) && pulseKind === 'accounts';
+  const ledgerEntitled = siblingReadable(shellOrg?.apps, 'ledger') && pulseKind === 'accounts';
   const ledgerQuery = useItemLedger(itemId, ledgerEntitled && data.item?.parentItemId == null);
   const ledgerAvailable =
     ledgerEntitled &&
@@ -806,12 +807,13 @@ function PanelBody({
     !ledgerQuery.isError &&
     (ledgerQuery.data === undefined ||
       ledgerQuery.data.available ||
-      ledgerQuery.data.reason === 'not_linked');
+      // Not a Ledger customer yet: the tab says how to add it, which a view only Ledger cannot do.
+      (ledgerQuery.data.reason === 'not_linked' && !ledgerQuery.data.readOnly));
   const ledgerCount = ledgerQuery.data?.available ? ledgerQuery.data.invoices.length : 0;
   // Warehouse orders of the linked WMS client in the Activity log (fix list F-65): deals and
   // accounts only, top-level records, org licensed for the WMS.
   const wmsEntitled =
-    (shellOrg?.apps?.entitled.wms ?? false) && (boardKind === 'deals' || boardKind === 'accounts');
+    siblingReadable(shellOrg?.apps, 'wms') && (boardKind === 'deals' || boardKind === 'accounts');
   const wmsQuery = useWmsActivity(itemId, wmsEntitled && data.item?.parentItemId == null);
   const warehouseOrders = wmsQuery.data?.available ? wmsQuery.data.orders : undefined;
   const actions = useItemActions(data.boardId, data.term);
