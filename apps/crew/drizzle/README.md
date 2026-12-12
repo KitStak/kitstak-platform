@@ -103,4 +103,8 @@ default privileges of 0000). `src/server/domain/rls.db.test.ts` fails otherwise.
 - **0012_crew_salary**. `person_wages.annual_salary_cents` (int, null, 0 to 1,000,000,000): the yearly amount when a
   salaried person's wage was typed per year. `wage_cents` still holds the hourly equivalent (salary over 2080 hours,
   rounded half away from zero, `salaryToHourlyCents` in `src/lib/money.ts`), so readers of `wage_cents` are unchanged.
-  No new table, so no new RLS or grants. Safe to run again. The next Crew migration is **0013**.
+  No new table, so no new RLS or grants. Safe to run again.
+- **0013_crew_module_check_owner** (AF-14, T-07). Drops the old `core.entitlements_module_check` that
+  0004 and the other launch migrations add back on a fresh database. The list of licensable apps now has one owner,
+  `entitlements_module_known` in `@kitstak/db` 0021; never add a module check here again. Ledger 0019 does the same,
+  whichever of the two runs last. Safe to run again. The next Crew migration is **0014**.
