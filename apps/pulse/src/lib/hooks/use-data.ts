@@ -170,11 +170,14 @@ export const useClientCodeSuggestion = (name: string, opts?: Opts<{ code: string
     ...opts,
     enabled: name.trim().length > 0 && opts?.enabled !== false,
   });
-/** The workspace's live shared customers a new client can link to, with the client that already does (F-29). */
-export const useLinkableCustomers = (opts?: Opts<LinkableCustomerDTO[]>) =>
+/**
+ * The workspace's live shared customers a new client can link to, with the client that already does
+ * (F-29). The server searches (`q`: name or start of code) and sends at most 200. Pass a settled `q`.
+ */
+export const useLinkableCustomers = (q: string, opts?: Opts<LinkableCustomerDTO[]>) =>
   useQuery({
-    queryKey: qk.linkableCustomers(),
-    queryFn: get<LinkableCustomerDTO[]>('clients/shared-customers'),
+    queryKey: qk.linkableCustomers(q.trim()),
+    queryFn: get<LinkableCustomerDTO[]>('clients/shared-customers', { q: q.trim() || undefined }),
     staleTime: SHORT,
     ...opts,
   });

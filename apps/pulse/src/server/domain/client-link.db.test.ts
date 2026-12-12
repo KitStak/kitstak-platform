@@ -7,8 +7,22 @@
  *  - A picked customer links the new client: its code and contact come along. Pulse never keeps two
  *    clients for one customer, and never links a deleted customer or another workspace's.
  *  - A typed name that is exactly a shared customer's links to it too, so no unlinked copy is made.
+ *    Two free customers with that name need a pick. A registry that cannot be read stops the save.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+
+const session = vi.hoisted(() => ({ getApiContext: vi.fn() }));
+vi.mock('@/server/session', async (original) => ({
+  ...(await original<typeof import('@/server/session')>()),
+  getApiContext: session.getApiContext,
+}));
+vi.mock('@/server/plan-gate', async (original) => ({
+  ...(await original<typeof import('@/server/plan-gate')>()),
+  assertPlanAllows: async () => undefined,
+}));
+
+import { GET as sharedCustomersRoute } from '@/app/api/v1/clients/shared-customers/route';
+import { siblingDb } from '@/server/integrations/detect';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
 import { createClient, listLinkableCustomers } from './catalog';
@@ -58,6 +72,22 @@ describe.skipIf(!ready)('a client linked to a shared customer', () => {
     await org?.destroy();
     await other?.destroy();
   });
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Calls GET /api/v1/clients/shared-customers as `ctx`. */
+  const callRoute = async (ctx: DomainContext): Promise<Response> => {
+    session.getApiContext.mockResolvedValueOnce({
+      org: { id: ctx.orgId, slug: ctx.orgSlug },
+      user: { id: ctx.userId, name: ctx.userName },
+      orgRole: ctx.orgRole,
+    });
+    return sharedCustomersRoute(
+      new Request('https://pulse.kitstak.test/api/v1/clients/shared-customers?q=bea'),
+      {
+        params: Promise.resolve({}),
+      },
+    );
+  };
 
   it('lists the live shared customers of this workspace only, to a person who may manage clients', async () => {
     const list = await listLinkableCustomers(owner);
@@ -118,5 +148,87 @@ describe.skipIf(!ready)('a client linked to a shared customer', () => {
     );
     expect(made.coreCustomerId).toBe(ridge);
     expect(made.code).not.toBe('RIDGE');
+  });
+
+  it('serves the route only to a person who may manage clients', async () => {
+    const allowed = await callRoute(owner);
+    expect(allowed.status).toBe(200);
+    expect((await allowed.json()).data.map((customer: { code: string }) => customer.code)).toEqual([
+      'BEACON',
+    ]);
+    const refused = await callRoute(viewer);
+    expect(refused.status).toBe(403);
+    expect((await refused.json()).error.code).toBe('FORBIDDEN');
+  });
+
+  it('stops the save when the registry cannot be read, picked or typed', async () => {
+    const down = new Error('registry down');
+    vi.spyOn(siblingDb, 'execute').mockRejectedValueOnce(down);
+    await expect(
+      createClient(owner, { name: 'Somebody', coreCustomerId: ridge }, GUARD),
+    ).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: 'KitStak customers could not be read. Try again.',
+    });
+    vi.spyOn(siblingDb, 'execute').mockRejectedValueOnce(down);
+    await expect(createClient(owner, { name: 'Registry Down Co' }, GUARD)).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: 'KitStak customers could not be read. Try again.',
+    });
+    const made = await org.query(
+      "select 1 from pulse.clients where org_id = $1 and name in ('Somebody', 'Registry Down Co')",
+      [org.orgId],
+    );
+    expect(made).toHaveLength(0);
+  });
+
+  it('refuses a typed name of a customer that already has a client', async () => {
+    const kelp = await addCustomer(org, 'KELP', 'Kelp Farms');
+    await createClient(owner, { name: 'Kelp Co', coreCustomerId: kelp, confirmNew: true }, GUARD);
+    await expect(createClient(owner, { name: 'kelp farms', confirmNew: true }, GUARD)).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: 'Kelp Farms is already your client Kelp Co. Use that client.',
+      fields: { name: expect.stringContaining('Use that client.') },
+    });
+  });
+
+  it('fills contact from the customer and keeps a typed code when linking by name', async () => {
+    await addCustomer(org, 'MARSH', 'Marsh Freight', { contact: 'Mo Marsh', email: 'mo@marsh.test' });
+    const made = await createClient(owner, { name: 'marsh freight', code: 'MF-1', phone: '555 0100' }, GUARD);
+    expect(made).toMatchObject({
+      name: 'Marsh Freight',
+      code: 'MF-1',
+      contactName: 'Mo Marsh',
+      contactEmail: 'mo@marsh.test',
+      phone: '555 0100',
+      coreCustomerId: expect.any(String),
+    });
+  });
+
+  it('asks for a pick when two free customers share the name, and prefers the free one', async () => {
+    const first = await addCustomer(org, 'ATLAS1', 'Atlas Packaging');
+    const second = await addCustomer(org, 'ATLAS2', 'Atlas Packaging');
+    await expect(createClient(owner, { name: 'Atlas Packaging' }, GUARD)).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message:
+        'More than one KitStak customer is called Atlas Packaging. Pick the one this client stands for.',
+      fields: { coreCustomerId: expect.any(String) },
+    });
+    const linked = await createClient(owner, { name: 'Atlas Packaging', coreCustomerId: first }, GUARD);
+    expect(linked.coreCustomerId).toBe(first);
+    // One of the two has its client now: a typed name links to the other one.
+    await org.query("update pulse.clients set name = 'Atlas East' where id = $1", [linked.id]);
+    const byName = await createClient(owner, { name: 'Atlas Packaging' }, GUARD);
+    expect(byName).toMatchObject({ coreCustomerId: second, code: 'ATLAS2' });
+  });
+
+  it('turns a second link made at the same moment into the same plain refusal', async () => {
+    // Without the guard nothing is read first, so the unique index is what refuses (as in a race).
+    await expect(createClient(owner, { name: 'Beacon Again', coreCustomerId: beacon })).rejects.toMatchObject(
+      {
+        code: 'CONFLICT',
+        message: 'That KitStak customer is already one of your clients. Use that client.',
+      },
+    );
   });
 });

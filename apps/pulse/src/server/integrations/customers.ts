@@ -7,7 +7,7 @@
  * second, unlinked copy of a customer the workspace already has; and the codes the registry holds,
  * so a new client gets a code no other KitStak customer of the workspace has, archived ones
  * included (ADR-009). Reads for a form fail soft: when the registry cannot be read, Pulse only
- * checks its own clients. `getSharedCustomer` throws instead, since a link must be checked.
+ * checks its own clients. The reads that decide a link throw instead, since a link must be checked.
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
@@ -19,6 +19,7 @@ import {
 } from '@kitstak/db/customer-codes';
 import { scoped } from '@/server/db/scope';
 import { rows, type DomainContext } from '@/server/domain/_shared';
+import { conflict } from '@/server/errors';
 import { siblingDb } from './detect';
 import { logSoftFail } from './log';
 
@@ -141,37 +142,49 @@ export const listSharedCustomers = scoped(async function listSharedCustomers(
   }
 });
 
+/**
+ * A link must be checked, so these reads do not fail soft: when the registry cannot be read the
+ * save stops with a plain message, and the cause is logged.
+ */
+function registryUnreadable(ctx: DomainContext, where: string, error: unknown): never {
+  logSoftFail(ctx.orgId, where, error);
+  throw conflict('KitStak customers could not be read. Try again.');
+}
+
 /** One live shared customer of this workspace, or null (another workspace's id finds nothing). */
 export const getSharedCustomer = scoped(async function getSharedCustomer(
   ctx: DomainContext,
   id: string,
 ): Promise<SharedCustomer | null> {
   if (!UUID.test(id)) return null;
-  const [row] = await rows<SharedRow>(
-    siblingDb,
-    sql`SELECT ${SHARED_COLUMNS} FROM core.customers
-         WHERE org_id = ${ctx.orgId}::uuid AND id = ${id}::uuid AND deleted_at IS NULL`,
-  );
-  return row ? toShared(row) : null;
-});
-
-/** The live shared customer with exactly this name (case aside), or null. Fail soft. */
-export const sharedCustomerNamed = scoped(async function sharedCustomerNamed(
-  ctx: DomainContext,
-  name: string,
-): Promise<SharedCustomer | null> {
-  const clean = name.trim().toLowerCase();
-  if (!clean) return null;
   try {
     const [row] = await rows<SharedRow>(
       siblingDb,
       sql`SELECT ${SHARED_COLUMNS} FROM core.customers
-           WHERE org_id = ${ctx.orgId}::uuid AND deleted_at IS NULL AND lower(trim(name)) = ${clean}
-           ORDER BY id LIMIT 1`,
+           WHERE org_id = ${ctx.orgId}::uuid AND id = ${id}::uuid AND deleted_at IS NULL`,
     );
     return row ? toShared(row) : null;
   } catch (error) {
-    logSoftFail(ctx.orgId, 'customers.sharedCustomerNamed', error);
-    return null;
+    return registryUnreadable(ctx, 'customers.getSharedCustomer', error);
+  }
+});
+
+/** The live shared customers with exactly this name (case aside), at most 20. */
+export const sharedCustomersNamed = scoped(async function sharedCustomersNamed(
+  ctx: DomainContext,
+  name: string,
+): Promise<SharedCustomer[]> {
+  const clean = name.trim().toLowerCase();
+  if (!clean) return [];
+  try {
+    const found = await rows<SharedRow>(
+      siblingDb,
+      sql`SELECT ${SHARED_COLUMNS} FROM core.customers
+           WHERE org_id = ${ctx.orgId}::uuid AND deleted_at IS NULL AND lower(trim(name)) = ${clean}
+           ORDER BY id LIMIT 20`,
+    );
+    return found.map(toShared);
+  } catch (error) {
+    return registryUnreadable(ctx, 'customers.sharedCustomersNamed', error);
   }
 });

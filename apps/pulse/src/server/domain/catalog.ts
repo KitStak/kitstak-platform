@@ -14,7 +14,8 @@ import {
   getSharedCustomer,
   listSharedCustomers,
   sharedCodeHolder,
-  sharedCustomerNamed,
+  sharedCustomersNamed,
+  type SharedCustomer,
   suggestSharedCode,
 } from '@/server/integrations/customers';
 import type { PartsOwnerValue, PricingModelValue, StreamSource, VasBilling } from '@/lib/constants';
@@ -477,40 +478,74 @@ export const listLinkableCustomers = scoped(async function listLinkableCustomers
   });
 });
 
-/** The live client that already stands for this shared customer, if any. */
-async function clientLinkedTo(tx: Executor, orgId: string, coreCustomerId: string) {
-  const [row] = await tx
-    .select({ id: clients.id, name: clients.name })
-    .from(clients)
-    .where(
-      and(eq(clients.orgId, orgId), eq(clients.coreCustomerId, coreCustomerId), isNull(clients.deletedAt)),
-    );
-  return row ?? null;
+/** The live clients that already stand for these shared customers, by customer id. */
+async function clientsLinkedTo(
+  tx: Executor,
+  orgId: string,
+  coreCustomerIds: readonly string[],
+): Promise<Map<string, { id: string; name: string }>> {
+  if (coreCustomerIds.length === 0) return new Map();
+  const found = await rows<{ core_customer_id: string; id: string; name: string }>(
+    tx,
+    sql`SELECT core_customer_id::text AS core_customer_id, id::text AS id, name FROM pulse.clients
+         WHERE org_id = ${orgId} AND deleted_at IS NULL
+           AND core_customer_id IN (${sql.join(
+             coreCustomerIds.map((id) => sql`${id}::uuid`),
+             sql`, `,
+           )})`,
+  );
+  return new Map(found.map((row) => [row.core_customer_id, { id: row.id, name: row.name }]));
+}
+
+/**
+ * The shared customer a person's new client stands for: the one picked, or the one with exactly the
+ * typed name that no Pulse client has yet. More than one free customer with that name needs a pick.
+ */
+async function sharedCustomerFor(
+  tx: Executor,
+  ctx: DomainContext,
+  input: ClientInput,
+): Promise<SharedCustomer | null> {
+  const picked = input.coreCustomerId ?? null;
+  const found = picked ? await getSharedCustomer(ctx, picked) : null;
+  if (picked && !found) {
+    const text = 'That KitStak customer was deleted or is not in this workspace. Pick another one.';
+    throw invalid(text, { coreCustomerId: text });
+  }
+  const candidates = found ? [found] : await sharedCustomersNamed(ctx, input.name);
+  if (candidates.length === 0) return null;
+  const linked = await clientsLinkedTo(
+    tx,
+    ctx.orgId,
+    candidates.map((customer) => customer.id),
+  );
+  const free = candidates.filter((customer) => !linked.has(customer.id));
+  if (free.length === 0) {
+    const customer = candidates[0]!;
+    const text = `${customer.name} is already your client ${linked.get(customer.id)!.name}. Use that client.`;
+    throw invalid(text, picked ? { coreCustomerId: text } : { name: text });
+  }
+  if (free.length > 1) {
+    const text = `More than one KitStak customer is called ${free[0]!.name}. Pick the one this client stands for.`;
+    throw invalid(text, { coreCustomerId: text });
+  }
+  return free[0]!;
 }
 
 /**
  * ADR-025: Core owns the customer, so a client a person makes stands for a shared customer when it
- * is one. It links to the customer the person picked, or to the live shared customer with exactly
- * its name; Pulse never makes a second, unlinked copy of it. Without a typed code the client takes
- * the customer's code when no other Pulse client has it. Blank contact fields come from the customer.
+ * is one (see `sharedCustomerFor`); Pulse never makes a second, unlinked copy of it. Without a typed
+ * code the client takes the customer's code when no other Pulse client has it. Blank contact fields
+ * come from the customer. Two saves at once are stopped by the unique index (clients_core_customer_key).
  */
 async function linkSharedCustomer(
   tx: Executor,
   ctx: DomainContext,
   input: ClientInput,
 ): Promise<ClientInput> {
-  const picked = input.coreCustomerId ?? null;
-  const shared = picked ? await getSharedCustomer(ctx, picked) : await sharedCustomerNamed(ctx, input.name);
-  if (picked && !shared) {
-    const text = 'That KitStak customer was deleted or is not in this workspace. Pick another one.';
-    throw invalid(text, { coreCustomerId: text });
-  }
+  const shared = await sharedCustomerFor(tx, ctx, input);
   if (!shared) return input;
-  const mine = await clientLinkedTo(tx, ctx.orgId, shared.id);
-  if (mine) {
-    const text = `${shared.name} is already your client ${mine.name}. Use that client.`;
-    throw invalid(text, picked ? { coreCustomerId: text } : { name: text });
-  }
+  const picked = Boolean(input.coreCustomerId);
   let code = cleanText(input.code);
   if (!code) {
     const [taken] = await rows<{ id: string }>(

@@ -772,18 +772,28 @@ function ClientsCatalog({ canEdit }: { readonly canEdit: boolean }) {
    * The shared KitStak customer a new client stands for (F-29, ADR-025): the one picked, or the one
    * with exactly the typed name. The server links the same way, so Pulse never keeps a second copy.
    */
-  const linkable = useLinkableCustomers({ enabled: editing === 'new' });
-  const [pickedId, setPickedId] = useState<string | null>(null);
-  const customers = linkable.data ?? [];
-  const picked = customers.find((customer) => customer.id === pickedId) ?? null;
-  const sameName =
-    editing === 'new' && !picked
-      ? (customers.find(
+  const [customerQuery, setCustomerQuery] = useState('');
+  const settledCustomerQuery = useDebouncedValue(customerQuery, 300);
+  const linkable = useLinkableCustomers(settledCustomerQuery, { enabled: editing === 'new' });
+  const [picked, setPicked] = useState<LinkableCustomerDTO | null>(null);
+  const found = linkable.data ?? [];
+  /** What the search found, and the pick even when the search no longer finds it. */
+  const customers =
+    picked && !found.some((customer) => customer.id === picked.id) ? [picked, ...found] : found;
+  /** The shared customers called exactly the typed name, asked of the server (the picker shows one search only). */
+  const named = useLinkableCustomers(settledName, {
+    enabled: editing === 'new' && !picked && settledName.trim() !== '',
+  });
+  const freeNamed =
+    editing === 'new' && !picked && settledName === form.name
+      ? (named.data ?? []).filter(
           (customer) =>
             customer.clientId === null &&
             customer.name.trim().toLowerCase() === form.name.trim().toLowerCase(),
-        ) ?? null)
-      : null;
+        )
+      : [];
+  /** Exactly one free customer with the typed name: the server links to it. Two or more need a pick. */
+  const sameName = freeNamed.length === 1 ? freeNamed[0]! : null;
   const shared = editing === 'new' ? (picked ?? sameName) : null;
   /** The shared customer's own code, when no Pulse client has it. */
   const sharedCode =
@@ -807,7 +817,7 @@ function ClientsCatalog({ canEdit }: { readonly canEdit: boolean }) {
   }));
   /** Pick a shared customer: its name and contact fill the form. Clearing the pick empties them again. */
   const pickCustomer = (customer: LinkableCustomerDTO | null): void => {
-    setPickedId(customer?.id ?? null);
+    setPicked(customer);
     setCodeTyped(false);
     setLookAlike(null);
     setErrors({});
@@ -831,7 +841,8 @@ function ClientsCatalog({ canEdit }: { readonly canEdit: boolean }) {
   const open = (client: ClientDTO | 'new'): void => {
     setLookAlike(null);
     setCodeTyped(false);
-    setPickedId(null);
+    setPicked(null);
+    setCustomerQuery('');
     setForm(
       client === 'new'
         ? {
@@ -1066,7 +1077,7 @@ function ClientsCatalog({ canEdit }: { readonly canEdit: boolean }) {
                 void save();
               }}
             >
-              {editing === 'new' && customers.length > 0 ? (
+              {editing === 'new' && (customers.length > 0 || settledCustomerQuery !== '') ? (
                 <Field
                   label="KitStak customer"
                   hint={
@@ -1088,6 +1099,7 @@ function ClientsCatalog({ canEdit }: { readonly canEdit: boolean }) {
                         pickCustomer(customers.find((customer) => customer.id === value) ?? null)
                       }
                       placeholder="A new customer"
+                      onQueryChange={setCustomerQuery}
                       searchPlaceholder="Find a customer by name or code"
                       emptyMessage="No customer matches"
                       data-testid="client-shared-customer"
@@ -1101,7 +1113,9 @@ function ClientsCatalog({ canEdit }: { readonly canEdit: boolean }) {
                 hint={
                   sameName
                     ? `${sameName.name} is already a KitStak customer. This client will stand for it.`
-                    : undefined
+                    : freeNamed.length > 1
+                      ? 'More than one KitStak customer has this name. Pick the one this client stands for.'
+                      : undefined
                 }
                 error={errors.name ?? null}
               >
