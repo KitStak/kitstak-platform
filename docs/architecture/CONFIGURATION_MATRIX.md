@@ -274,13 +274,13 @@ step 4 answers 404 for a page of a capability that is off and 402 for a bridge r
 
 Today, against that table:
 
-- **Projects follows CR-4** (F-127, T-05): its reads of CRM, WMS, Pulse and Crew go through `siblingLevel` in
+- **Every app follows CR-4** (F-127, T-05): on main in every app since 2026-12-12 (#255 to #276), needs retest, with
+  the follow-ups in `docs/MASTER_FIX_LIST.md` under F-127. A sibling read goes through `siblingLevel` in
   `@kitstak/entitlements` with the `read` use, so a view only provider shows read only with its link and setup actions
-  hidden; pickers, prefill and jobs keep the `write` use, full access only.
-- **V on the provider hides the card** in CRM, WMS, Pulse, Crew and Ledger (Projects until F-127), because each checks full access
-  for a sibling (AF-18; for example `apps/projects/src/server/entitlements.ts:48-59` uses `isEntitled`, full only, at
-  `packages/entitlements/src/read.ts:208-210`). Portal uses "not locked" (`apps/portal/src/server/entitlements.ts:88`).
-  The matrix expects CR-4 and marks these rows as known failures under AF-18 until T-05 lands.
+  hidden; pickers, prefill, syncs and jobs keep the `write` use, full access only. Portal uses "not locked"
+  (`apps/portal/src/server/entitlements.ts:88`).
+- **V on the provider still hides two Pulse surfaces:** the Ledger feed and the Programs page and menu ask for full
+  access (AF-18). They are the matrix's 8 known failures until the OR-100 follow-up moves them to the `read` use.
 - **Gates checked by the matrix** (from T-16): Projects detects WMS and CRM (`apps/projects/src/server/integrations/detect.ts:77`,
   `:92`); Crew reads sibling states (`apps/crew/src/server/integrations/sibling.ts:125-147`, Ledger at `:156`); Pulse
   checks entitlement and installed tables (`apps/pulse/src/server/integrations/detect.ts:1-50`); CRM WMS activity checks

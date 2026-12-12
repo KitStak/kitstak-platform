@@ -111,7 +111,7 @@ app. Billing is not needed: a `manual` row is "Included" and never billed.
 | Preview database isolated from production (OR-89, F-118)     | In place; owner steps for F-118 remain (GL-2)                        |
 | Preview-only switch and targeted script (section 3.1)        | Built (T-27); preview rollback rehearsal (section 10) not run yet    |
 | 64-configuration harness (T-07)                              | Not started                                                          |
-| Sibling access rule (T-05): integrations follow access       | Projects merged (#255, F-127); CRM, WMS, Pulse, Crew and Ledger next |
+| Sibling access rule (T-05): integrations follow access       | On main in every app (F-127); needs a retest, follow-ups in fix list |
 | Every used app has a row (section 4)                         | One gap (`team-2` Ledger)                                            |
 
 No database migration is needed to turn enforcement on. The switch is an environment variable and a redeploy.
