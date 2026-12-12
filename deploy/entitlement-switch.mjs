@@ -199,6 +199,38 @@ export function cliSupportsFlags(versionText) {
   return true;
 }
 
+/**
+ * Vercel's answer to `env rm` for a variable that is not there (for example "Environment Variable
+ * ... not found"). Any other failure stays a failure.
+ */
+const NOT_FOUND = /not found|does not exist|no such environment variable/i;
+
+/**
+ * Runs one step through `run(args)`, which runs the Vercel CLI and returns `{ status, output }`
+ * (stdout and stderr together). Returns `{ state: 'done' | 'absent' | 'failed', message }`.
+ *
+ * A branch remove does not list first: `env ls --git-branch` can also show the all-branches
+ * Preview value, so a listing cannot tell whether a branch value exists. It runs `env rm
+ * --git-branch` and reads Vercel's "not found" as already cleared. A whole target remove lists the
+ * target first, as push-env.mjs does, and also reads "not found" as already removed. A set always
+ * runs (`--force` replaces a value that is there).
+ */
+export function applyStep(step, run, scope = []) {
+  const what = describeStep(step);
+  if (step.op === 'remove' && !step.gitBranch) {
+    const listed = run(listCommandFor(step, scope));
+    if (listed.status !== 0)
+      return { state: 'failed', message: `${what}: vercel env ls failed, not changed.` };
+    if (!parseEnvLs(listed.output).includes(ALLOW_ALL_KEY))
+      return { state: 'absent', message: `${what}: already not set` };
+  }
+  const done = run(commandFor(step, scope));
+  if (done.status === 0) return { state: 'done', message: `done: ${what}` };
+  if (step.op === 'remove' && NOT_FOUND.test(done.output ?? ''))
+    return { state: 'absent', message: `${what}: already not set` };
+  return { state: 'failed', message: `${what}: vercel ${step.op === 'set' ? 'env add' : 'env rm'} failed.` };
+}
+
 function parseEnvFile(file) {
   const out = {};
   for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
@@ -220,6 +252,12 @@ function vercel(args, cwd) {
     stdio: ['ignore', 'pipe', 'pipe'],
     shell: true,
   });
+}
+
+/** Runs the Vercel CLI and returns its exit status and stdout and stderr together. Never throws. */
+function runVercel(args, cwd) {
+  const result = spawnSync('vercel', args, { cwd, encoding: 'utf8', shell: true });
+  return { status: result.status ?? 1, output: `${result.stdout ?? ''}\n${result.stderr ?? ''}` };
 }
 
 function vercelOutput(args, cwd) {
@@ -289,28 +327,14 @@ function main() {
       failed.push(`${project}: vercel link failed, nothing changed there.`);
       continue;
     }
+    const run = (cmd) => runVercel(cmd, cwd);
     for (const step of plan.steps.filter((s) => s.project === project)) {
-      if (step.op === 'remove') {
-        let listed;
-        try {
-          listed = parseEnvLs(vercelOutput(listCommandFor(step, scope), cwd));
-        } catch {
-          failed.push(`${describeStep(step)}: vercel env ls failed, not changed.`);
-          continue;
-        }
-        if (!listed.includes(ALLOW_ALL_KEY)) {
-          console.log(`  ${describeStep(step)}: already not set`);
-          continue;
-        }
-      }
-      try {
-        vercel(commandFor(step, scope), cwd);
-        console.log(`  done: ${describeStep(step)}`);
-      } catch {
+      const result = applyStep(step, run, scope);
+      if (result.state === 'failed')
         failed.push(
-          `${describeStep(step)}: vercel ${step.op === 'set' ? 'env add' : 'env rm'} failed. Check with \`vercel ${listCommandFor(step, scope).join(' ')}\` in deploy/.link/${project}.`,
+          `${result.message} Check with \`vercel ${listCommandFor(step, scope).join(' ')}\` in deploy/.link/${project}.`,
         );
-      }
+      else console.log(`  ${result.message}`);
     }
   }
   if (failed.length > 0) fail(`Not every step ran:\n  ${failed.join('\n  ')}`);

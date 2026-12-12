@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
+  applyStep,
   cliSupportsFlags,
   commandFor,
   describeStep,
@@ -290,5 +291,111 @@ describe('cliSupportsFlags', () => {
     assert.equal(cliSupportsFlags('64.5.9'), false);
     assert.equal(cliSupportsFlags('39.1.0'), false);
     assert.equal(cliSupportsFlags('no version'), false);
+  });
+});
+
+/**
+ * A stand in for the Vercel CLI on one project: records of `{ target, gitBranch }` for
+ * ENTITLEMENTS_DEV_ALLOW_ALL. Like the CLI may, `env ls --git-branch` lists the all-branches Preview
+ * value too. `env rm` removes only an exact match and otherwise fails with "not found".
+ */
+function fakeVercel(records) {
+  const calls = [];
+  const flag = (args, name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
+  const run = (args) => {
+    calls.push(args.slice(0, 2).join(' '));
+    const target = flag(args, '--environment');
+    const branch = flag(args, '--git-branch');
+    if (args[1] === 'ls') {
+      const shown = records.filter(
+        (r) => r.target === target && (r.gitBranch === null || r.gitBranch === branch),
+      );
+      return {
+        status: 0,
+        output: `name value environments created\n${shown.map((r) => `${ALLOW_ALL_KEY}  Encrypted  ${target}  1d ago`).join('\n')}`,
+      };
+    }
+    if (args[1] === 'rm') {
+      const at = records.findIndex((r) => r.target === target && r.gitBranch === branch);
+      if (at === -1)
+        return {
+          status: 1,
+          output: `Error: Environment Variable "${ALLOW_ALL_KEY}" not found in Project "crm".`,
+        };
+      records.splice(at, 1);
+      return { status: 0, output: 'Removed Environment Variable' };
+    }
+    if (args[1] === 'add') {
+      if (!records.some((r) => r.target === target && r.gitBranch === branch))
+        records.push({ target, gitBranch: branch });
+      return { status: 0, output: 'Added Environment Variable' };
+    }
+    return { status: 1, output: 'unexpected' };
+  };
+  return { run, calls, records };
+}
+
+describe('applyStep (no network)', () => {
+  const clear = { project: 'crm', target: 'preview', gitBranch: 't27-rehearsal', op: 'remove', value: null };
+  const enforce = { ...clear, op: 'set', value: '0' };
+
+  it('branch --clear with only the all-branches Preview value: already not set, the Preview value stays', () => {
+    const vercel = fakeVercel([{ target: 'preview', gitBranch: null }]);
+    assert.deepEqual(applyStep(clear, vercel.run), {
+      state: 'absent',
+      message:
+        'crm (preview, branch t27-rehearsal): remove the branch value; the branch follows the Preview value again: already not set',
+    });
+    assert.deepEqual(vercel.calls, ['env rm']);
+    assert.deepEqual(vercel.records, [{ target: 'preview', gitBranch: null }]);
+  });
+
+  it('branch --clear with no value at all: already not set', () => {
+    const vercel = fakeVercel([]);
+    assert.equal(applyStep(clear, vercel.run).state, 'absent');
+    assert.deepEqual(vercel.calls, ['env rm']);
+  });
+
+  it('branch --clear with a branch value and the all-branches value: removes only the branch value', () => {
+    const vercel = fakeVercel([
+      { target: 'preview', gitBranch: null },
+      { target: 'preview', gitBranch: 't27-rehearsal' },
+    ]);
+    assert.equal(applyStep(clear, vercel.run).state, 'done');
+    assert.deepEqual(vercel.records, [{ target: 'preview', gitBranch: null }]);
+    assert.equal(applyStep(clear, vercel.run).state, 'absent');
+  });
+
+  it('branch --enforce then --clear round trip', () => {
+    const vercel = fakeVercel([{ target: 'preview', gitBranch: null }]);
+    assert.equal(applyStep(enforce, vercel.run).state, 'done');
+    assert.equal(vercel.records.length, 2);
+    assert.equal(applyStep(clear, vercel.run).state, 'done');
+    assert.deepEqual(vercel.records, [{ target: 'preview', gitBranch: null }]);
+  });
+
+  it('any other env rm error stays a failure', () => {
+    const run = () => ({ status: 1, output: 'Error: You are not authorized to access this project.' });
+    assert.deepEqual(applyStep(clear, run), {
+      state: 'failed',
+      message:
+        'crm (preview, branch t27-rehearsal): remove the branch value; the branch follows the Preview value again: vercel env rm failed.',
+    });
+  });
+
+  it('a whole target remove lists first and skips when the variable is not there', () => {
+    const step = { project: 'crm', target: 'production', gitBranch: null, op: 'remove', value: null };
+    const empty = fakeVercel([]);
+    assert.equal(applyStep(step, empty.run).state, 'absent');
+    assert.deepEqual(empty.calls, ['env ls']);
+    const set = fakeVercel([{ target: 'production', gitBranch: null }]);
+    assert.equal(applyStep(step, set.run).state, 'done');
+    assert.deepEqual(set.calls, ['env ls', 'env rm']);
+    assert.equal(applyStep(step, () => ({ status: 1, output: '' })).state, 'failed');
+  });
+
+  it('a failed env add is a failure, never read as absent', () => {
+    const step = { project: 'crm', target: 'production', gitBranch: null, op: 'set', value: '1' };
+    assert.equal(applyStep(step, () => ({ status: 1, output: 'Error: not found' })).state, 'failed');
   });
 });
