@@ -16,7 +16,8 @@ import { sql, type SQL } from 'drizzle-orm';
 import { findWmsTenantSchema, isWmsSchemaName, wmsTable } from '@kitstak/db/wms-tenants';
 import { db } from '@/server/db';
 import { asSystem, scoped } from '@/server/db/scope';
-import { orgModuleFlags } from '@/server/entitlements';
+import { orgSiblingLevel } from '@/server/entitlements';
+import type { SiblingUse } from '@kitstak/entitlements';
 import { isUuid, type DomainContext } from './_shared';
 
 export interface PoLineOption {
@@ -48,13 +49,17 @@ function softFail(where: string, error: unknown): void {
   console.error(`[ledger] WMS read failed (${where})`, error instanceof Error ? error.message : error);
 }
 
-/** The workspace's warehouse schema when it has the WMS module and purchase orders, else null. Never throws. */
+/**
+ * The workspace's warehouse schema when it has the WMS module and purchase orders, else null. Never
+ * throws. `read` (checking a bill against what was received, and showing its matches) works with a
+ * view only WMS; `write` (matching a line to a new purchase order) needs full access (CR-4).
+ */
 export const wmsPurchaseSchema = scoped(async function wmsPurchaseSchema(
   ctx: DomainContext,
+  use: SiblingUse = 'write',
 ): Promise<string | null> {
   try {
-    const flags = await orgModuleFlags(ctx.orgId);
-    if (!flags.wms) return null;
+    if ((await orgSiblingLevel(ctx.orgId, 'wms', use)) === 'off') return null;
     const exists = await siblingRead<{ ok: boolean }>(
       sql`select to_regclass('core.wms_tenants') is not null as ok`,
     );
@@ -131,7 +136,7 @@ export const poLineFacts = scoped(async function poLineFacts(
   ids: readonly string[],
 ): Promise<Map<string, PoLineFacts> | null> {
   const wanted = [...new Set(ids.filter(isUuid))];
-  const schema = await wmsPurchaseSchema(ctx);
+  const schema = await wmsPurchaseSchema(ctx, 'read');
   if (!schema) return null;
   if (wanted.length === 0) return new Map();
   try {
@@ -180,8 +185,8 @@ export const wmsBillsNotInvoiced = scoped(async function wmsBillsNotInvoiced(
 ): Promise<readonly WmsBillNotInvoiced[] | null> {
   if (!/^\d{4}-\d{2}$/.test(month)) return null;
   try {
-    const flags = await orgModuleFlags(ctx.orgId);
-    if (!flags.wms) return null;
+    // A read: the checklist shows a view only WMS's approved bills too (CR-4).
+    if ((await orgSiblingLevel(ctx.orgId, 'wms', 'read')) === 'off') return null;
     const exists = await siblingRead<{ ok: boolean }>(
       sql`select to_regclass('core.wms_tenants') is not null as ok`,
     );
