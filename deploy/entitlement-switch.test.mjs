@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 
 import {
   applyStep,
+  variableNotFound,
   cliSupportsFlags,
   commandFor,
   describeStep,
@@ -320,7 +321,7 @@ function fakeVercel(records) {
       if (at === -1)
         return {
           status: 1,
-          output: `Error: Environment Variable "${ALLOW_ALL_KEY}" not found in Project "crm".`,
+          output: `Error: Environment Variable ${ALLOW_ALL_KEY} was not found.`,
         };
       records.splice(at, 1);
       return { status: 0, output: 'Removed Environment Variable' };
@@ -397,5 +398,33 @@ describe('applyStep (no network)', () => {
   it('a failed env add is a failure, never read as absent', () => {
     const step = { project: 'crm', target: 'production', gitBranch: null, op: 'set', value: '1' };
     assert.equal(applyStep(step, () => ({ status: 1, output: 'Error: not found' })).state, 'failed');
+  });
+});
+
+describe('variableNotFound', () => {
+  it('reads only the CLI message for a missing variable as already cleared', () => {
+    // The wording of Vercel CLI 65 (`env rm`, reason env_not_found).
+    assert.equal(variableNotFound('Error: Environment Variable was not found.'), true);
+    assert.equal(variableNotFound(`Error: Environment Variable ${ALLOW_ALL_KEY} was not found.`), true);
+    assert.equal(variableNotFound('{"status":"error","reason":"env_not_found"}'), true);
+  });
+
+  it('a missing project, team or scope is a failure, never "already not set"', () => {
+    for (const output of [
+      'Error: Project not found',
+      'Error: Team not found.',
+      'Error: Scope not found',
+      'Error: The specified scope does not exist',
+      'Error: Project "crm" not found. Environment Variable was not found.',
+      'Error: not found',
+      '',
+    ])
+      assert.equal(variableNotFound(output), false, output);
+  });
+
+  it('applyStep reports a missing project, team or scope as failed for a branch --clear', () => {
+    const step = { project: 'crm', target: 'preview', gitBranch: 't27-rehearsal', op: 'remove', value: null };
+    for (const output of ['Error: Project not found', 'Error: Team not found.', 'Error: Scope not found'])
+      assert.equal(applyStep(step, () => ({ status: 1, output })).state, 'failed', output);
   });
 });

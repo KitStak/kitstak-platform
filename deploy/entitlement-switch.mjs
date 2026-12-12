@@ -200,10 +200,20 @@ export function cliSupportsFlags(versionText) {
 }
 
 /**
- * Vercel's answer to `env rm` for a variable that is not there (for example "Environment Variable
- * ... not found"). Any other failure stays a failure.
+ * Vercel's answer to `env rm` for a variable that is not there. The CLI (65.x) prints
+ * `Environment Variable was not found.` or `Environment Variable <NAME> was not found.` (agent reason
+ * `env_not_found`). Only that message counts: a missing project, team or scope (a wrong name or
+ * VERCEL_TEAM) stays a failure, so a rollback never reports success while the value is still set.
  */
-const NOT_FOUND = /not found|does not exist|no such environment variable/i;
+const VARIABLE_NOT_FOUND =
+  /\benv_not_found\b|\bEnvironment Variable (?:"?[A-Z][A-Z0-9_]*"? )?was not found\b/i;
+const OTHER_NOT_FOUND = /\b(project|team|scope|user|deployment)\b[^\n]*?\b(not found|does not exist)/i;
+
+/** True when `env rm` failed only because the variable is not set there. */
+export function variableNotFound(output) {
+  const text = output ?? '';
+  return VARIABLE_NOT_FOUND.test(text) && !OTHER_NOT_FOUND.test(text);
+}
 
 /**
  * Runs one step through `run(args)`, which runs the Vercel CLI and returns `{ status, output }`
@@ -226,7 +236,7 @@ export function applyStep(step, run, scope = []) {
   }
   const done = run(commandFor(step, scope));
   if (done.status === 0) return { state: 'done', message: `done: ${what}` };
-  if (step.op === 'remove' && NOT_FOUND.test(done.output ?? ''))
+  if (step.op === 'remove' && variableNotFound(done.output))
     return { state: 'absent', message: `${what}: already not set` };
   return { state: 'failed', message: `${what}: vercel ${step.op === 'set' ? 'env add' : 'env rm'} failed.` };
 }
