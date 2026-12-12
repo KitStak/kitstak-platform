@@ -48,6 +48,7 @@ import {
   type PlanActivity,
   type PlanCalcResult,
 } from '@/lib/plan';
+import type { SiblingUse } from '@kitstak/entitlements';
 import { addDays } from '@/lib/dates';
 import { readLoadedRate, readPulsePaces } from '@/server/integrations/readers';
 import { weekStartOf } from '@/lib/time/zone';
@@ -145,9 +146,11 @@ async function pulseTempRate(
     .select({ pulseSiteId: sites.pulseSiteId })
     .from(sites)
     .where(and(eq(sites.orgId, orgId), eq(sites.id, siteId)));
+  // Shown beside the plan only and never saved, so a view only Pulse still gives it (CR-4 `read`).
   const answer = await readLoadedRate(
     { orgId, userId },
     { laborClassId: chosen.pulseLaborClassId, pulseSiteId: site?.pulseSiteId ?? null, date },
+    'read',
   ).catch(() => null);
   if (!answer?.available || answer.source === 'none') return null;
   return { classId: chosen.id, className: chosen.name, cents: answer.loadedRateCents, wageOnly: false };
@@ -363,6 +366,12 @@ export interface PlanRunOptions {
   readonly canSeePay: boolean;
   /** The reader, so the temp cost can use the Pulse real cost of an hour when they may see it there. */
   readonly userId?: string | null;
+  /**
+   * How the run uses Pulse job paces (CR-4). `write`, the default, is full access only, for a run
+   * that is saved (the morning snapshot). A page that only shows the plan passes `read`, so a view
+   * only Pulse still gives the paces of the jobs rows are linked to.
+   */
+  readonly pulseUse?: SiblingUse;
 }
 
 export interface PlanRun {
@@ -428,7 +437,7 @@ export async function planDays(
   ];
   const pulsePaces =
     jobIds.length > 0
-      ? await readPulsePaces(orgId, jobIds).catch(
+      ? await readPulsePaces(orgId, jobIds, options.pulseUse ?? 'write').catch(
           () => new Map<string, { unitsPerLaborHour: string | null }>(),
         )
       : new Map<string, { unitsPerLaborHour: string | null }>();

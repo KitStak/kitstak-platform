@@ -9,6 +9,10 @@
  * a user who is not a member of the organization, or a person with no Pulse role all read as
  * `available: false`, and the UI renders nothing. Money is hidden on the server for people who
  * may not see it in Pulse. Change events never throw.
+ *
+ * The sibling rule (CR-4, F-127): both cards are reads, so a view only Pulse still shows its jobs
+ * and profit, read only (`readOnly`): no "Log production", no "Create Pulse job" and no "Link to
+ * Pulse", whatever the person's Pulse role allows. Only a locked Pulse hides them.
  */
 import { eq, or } from 'drizzle-orm';
 import {
@@ -22,12 +26,12 @@ import {
   type PulseJobSummary,
   type PulsePeriodProfit,
 } from '@kitstak/pulse-bridge';
-import { hasModule, type EntitlementsDb } from '@kitstak/entitlements';
+import type { SiblingUse } from '@kitstak/entitlements';
 import type { AppDb } from '@/server/api/db';
 import { notFoundError } from '@/server/api/errors';
 import type { AuthContext } from '@/server/auth/context';
 import { warehouseOrgId } from '@/server/auth/credentials';
-import { entitlementsAllowAll } from '@/server/auth/entitlements';
+import { wmsSiblingLevel } from '@/server/auth/entitlements';
 import { assertInScope } from '@/server/auth/scope';
 import * as schema from '@/server/db/schema';
 import { buildAppOriginOptions, resolveAppOrigin } from '@kitstak/ui/app-urls';
@@ -46,6 +50,8 @@ export interface WorkOrderPulseDto {
   readonly reason: PulseUnavailableReason | null;
   readonly pulseUrl: string;
   readonly moneyHidden: boolean;
+  /** True when Pulse is view only: the jobs show, with no logging and no new job. */
+  readonly readOnly: boolean;
   readonly canLog: boolean;
   readonly canManageJobs: boolean;
   /** The Pulse job tracking this work order (the worst one first when there are several). */
@@ -66,6 +72,8 @@ export interface ClientPulseDto {
   readonly reason: PulseUnavailableReason | null;
   readonly pulseUrl: string;
   readonly moneyHidden: boolean;
+  /** True when Pulse is view only: the profit shows, with no "Link to Pulse". */
+  readonly readOnly: boolean;
   /** Null when Pulse has no client for this warehouse client yet. */
   readonly client: { readonly id: string; readonly name: string; readonly url: string } | null;
   /** The last 30 days. */
@@ -90,20 +98,21 @@ async function ownerOrgId(db: AppDb): Promise<string | null> {
   }
 }
 
-/** Why Pulse cannot be shown from this install right now (null = it can). */
+/**
+ * Why Pulse cannot be used from this install right now for `use` (null = it can). Both cards here
+ * are reads and pass `read`, which also shows a view only Pulse (`readOnly`, CR-4).
+ */
 async function unavailable(
   db: AppDb,
-): Promise<{ reason: PulseUnavailableReason | null; orgId: string | null }> {
-  if (!(await pulseAvailability(bridgeDb(db))).installed) return { reason: 'not_installed', orgId: null };
+  use: SiblingUse,
+): Promise<{ reason: PulseUnavailableReason | null; orgId: string | null; readOnly: boolean }> {
+  if (!(await pulseAvailability(bridgeDb(db))).installed)
+    return { reason: 'not_installed', orgId: null, readOnly: false };
   const orgId = await ownerOrgId(db);
-  if (!orgId) return { reason: 'not_installed', orgId: null };
-  if (
-    !entitlementsAllowAll() &&
-    !(await hasModule(db as unknown as EntitlementsDb, orgId, 'pulse').catch(() => false))
-  ) {
-    return { reason: 'not_licensed', orgId };
-  }
-  return { reason: null, orgId };
+  if (!orgId) return { reason: 'not_installed', orgId: null, readOnly: false };
+  const level = await wmsSiblingLevel(db, orgId, 'pulse', use);
+  if (level === 'off') return { reason: 'not_licensed', orgId, readOnly: false };
+  return { reason: null, orgId, readOnly: level === 'read_only' };
 }
 
 function withUrls(job: PulseJobSummary): WorkOrderPulseJob {
@@ -116,6 +125,7 @@ const OFF_WORK_ORDER = (reason: PulseUnavailableReason): WorkOrderPulseDto => ({
   reason,
   pulseUrl: pulseUrl(),
   moneyHidden: true,
+  readOnly: false,
   canLog: false,
   canManageJobs: false,
   jobs: [],
@@ -146,7 +156,7 @@ export async function getWorkOrderPulse(
   if (!row) throw notFoundError('Work order');
   assertInScope(auth.scope, row, 'Work order');
   try {
-    const { reason, orgId } = await unavailable(db);
+    const { reason, orgId, readOnly } = await unavailable(db, 'read');
     if (reason || !orgId) return OFF_WORK_ORDER(reason ?? 'not_installed');
     const result = await getJobsForRecord(
       bridgeDb(db),
@@ -160,10 +170,12 @@ export async function getWorkOrderPulse(
       reason: null,
       pulseUrl: pulseUrl(),
       moneyHidden: result.moneyHidden,
-      canLog: result.access.canLog,
-      canManageJobs: result.access.canManageJobs,
+      readOnly,
+      canLog: !readOnly && result.access.canLog,
+      canManageJobs: !readOnly && result.access.canManageJobs,
       jobs: result.jobs.map(withUrls),
-      createJobUrl: result.access.canManageJobs ? pulseUrls(pulseUrl()).newJobFromWorkOrder(row.id) : null,
+      createJobUrl:
+        !readOnly && result.access.canManageJobs ? pulseUrls(pulseUrl()).newJobFromWorkOrder(row.id) : null,
       workOrder: {
         id: row.id,
         code: row.code,
@@ -183,6 +195,7 @@ const OFF_CLIENT = (reason: PulseUnavailableReason): ClientPulseDto => ({
   reason,
   pulseUrl: pulseUrl(),
   moneyHidden: true,
+  readOnly: false,
   client: null,
   period: null,
   openJobs: 0,
@@ -205,7 +218,7 @@ export async function getClientPulse(
   if (!row) throw notFoundError('Client');
   assertInScope(auth.scope, { clientId: row.id }, 'Client');
   try {
-    const { reason, orgId } = await unavailable(db);
+    const { reason, orgId, readOnly } = await unavailable(db, 'read');
     if (reason || !orgId) return OFF_CLIENT(reason ?? 'not_installed');
     const range = lastDays(30);
     const result = await getClientProfit(
@@ -221,6 +234,7 @@ export async function getClientPulse(
       reason: null,
       pulseUrl: pulseUrl(),
       moneyHidden: result.moneyHidden,
+      readOnly,
       client: result.client
         ? { id: result.client.id, name: result.client.name, url: urls.path(result.client.path) }
         : null,
