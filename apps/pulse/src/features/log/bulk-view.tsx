@@ -17,9 +17,11 @@ import { addDays, isWorkDay, productivityBp, shortDate, unitsPerHour, weekdayNam
 import { qk } from '@/lib/query-keys';
 import type { ProductionEntryDTO } from '@/lib/types';
 import { deleteProductionEntriesAction, saveProductionBulkAction } from '@/server/actions/log';
+import { lineExtrasRefusal } from '@/lib/line-extras';
 import {
   EMPTY_VALUES,
   applyField,
+  extraCells,
   isBlank,
   isBlockPaste,
   lineProblem,
@@ -128,6 +130,13 @@ export function BulkView({
   };
 
   const filled = rows.filter((row) => row.jobId && !isBlank(row.values));
+  // A job a program feeds takes no Scrap (F-27): the cell hides unless the day already holds some.
+  const fed = (row: BulkRow) => Boolean(jobById.get(row.jobId)?.program);
+  const savedScrap = (row: BulkRow) => tidy(match(row)?.unitsScrap);
+  const scrapShown = (row: BulkRow) =>
+    extraCells(fed(row), row.values, { ...row.values, unitsScrap: savedScrap(row) }).scrap;
+  const scrapRefused = (row: BulkRow) =>
+    fed(row) && (parseTyped(row.values.unitsScrap) ?? 0) > (parseTyped(savedScrap(row)) ?? 0);
   const problems = new Map<string, string>();
   const seen = new Set<string>();
   for (const row of rows) {
@@ -136,6 +145,7 @@ export function BulkView({
     else if (isBlank(row.values))
       problems.set(row.key, 'Type units, or people and hours. Or remove the row.');
     else if (lineProblem(row.values)) problems.set(row.key, lineProblem(row.values)!);
+    else if (scrapRefused(row)) problems.set(row.key, lineExtrasRefusal(['unitsScrap']));
     else if (seen.has(`${row.jobId}:${row.date}`))
       problems.set(row.key, 'This job already has a row for this day above. Add the numbers together.');
     else if (row.date > today) problems.set(row.key, 'This day is in the future.');
@@ -523,7 +533,7 @@ export function BulkView({
                       />
                     </label>
                     {input('unitsGood')}
-                    {input('unitsScrap')}
+                    {scrapShown(row) ? input('unitsScrap') : <span aria-hidden className="hidden lg:block" />}
                     {input('people')}
                     {input('hoursEach')}
                     {input('hours')}

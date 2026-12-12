@@ -614,6 +614,11 @@ export interface ProductionEntryDTO extends StreamRowBase {
   readonly enteredBy: string | null;
   /** Set on a line the program sync owns (a Projects build day or program time). Read only in Pulse. */
   readonly fromProjects?: ProgramLineOriginDTO | null;
+  /**
+   * Where the job's units come from when a program in Projects feeds it, null when units are typed
+   * (F-27). Set by the entry lists, so Edit hides Scrap, Rework and Overtime on such a job.
+   */
+  readonly unitsFrom?: string | null;
 }
 
 /** Where a read only line came from in Projects (docs/programs/SPEC.md 6.1). */
