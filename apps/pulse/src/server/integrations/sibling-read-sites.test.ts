@@ -12,19 +12,39 @@ import { describe, expect, it } from 'vitest';
 
 const SRC = join(__dirname, '..', '..');
 const LOOKUPS =
-  /\b(integrationAvailability|wmsSchemaFor|crmReady|wmsReady|projectsReady|getDeals|getAccounts|listWorkOrders|listRecentShipments|getProjects|tasksOfProjects|orgSiblingLevel|orgSiblingLevels)\b/;
+  /\b(integrationAvailability|wmsSchemaFor|crmReady|wmsReady|projectsReady|programsReady|programDirectory|ledgerReady|getDeals|getAccounts|listWorkOrders|listRecentShipments|getProjects|tasksOfProjects|orgSiblingLevel|orgSiblingLevels)\b/;
 
 /**
- * Reviewed as display only (the PR for the Pulse slice of F-127, and its follow up): each entry is
- * one `read`, named `file#function`. A function with two entries passes `read` twice.
+ * Reviewed as display only (the PR for the Pulse slice of F-127, its follow up, and the OR-100
+ * follow up for the Programs tracker and the Ledger card): each entry is one `read`, named
+ * `file#function`. A function with two entries passes `read` twice. The program sync, "Track in
+ * Pulse", the program picker, Ledger's feed sync, its invoice links and the switch for Pulse's own
+ * repeating costs (`ledgerMakesRepeats`) keep `write` and are not here.
  */
 const DISPLAY_ONLY = [
   'features/clients/client-page.tsx#ClientPage',
   'server/domain/entries.ts#warehouseBase',
+  'server/domain/job-program.ts#getJobProgram',
   'server/domain/job-shipments.ts#getJobShipments',
   'server/domain/job-shipments.ts#getJobShipments',
   'server/domain/job-tasks.ts#getJobTaskCosts',
+  'server/domain/jobs.ts#hidesProgramJobs',
   'server/domain/jobs.ts#linkModules',
+  'server/domain/jobs.ts#listProgramJobLinks',
+  'server/domain/profit.ts#getBadges',
+  'server/domain/profit.ts#getSummary',
+  // The Programs page and menu: shown, read only (`readOnly`, no Track in Pulse), and its reason.
+  'server/domain/programs.ts#availabilityOf',
+  'server/domain/programs.ts#availabilityOf',
+  'server/domain/programs.ts#countTrackedPrograms',
+  'server/domain/programs.ts#listTrackedPrograms',
+  'server/domain/programs.ts#programForJob',
+  'server/domain/programs.ts#programForJob',
+  'server/domain/programs.ts#resolveProgram',
+  'server/domain/programs.ts#resolveProgram',
+  'server/domain/search.ts#searchAll',
+  // The Ledger card on Connected apps: View only, with no Sync now.
+  'server/domain/sync-ledger.ts#getLedgerConnection',
   'server/domain/sync.ts#getConnectedApps',
   ...Array<string>(7).fill('server/integrations/records.ts#resolveRecords'),
 ];

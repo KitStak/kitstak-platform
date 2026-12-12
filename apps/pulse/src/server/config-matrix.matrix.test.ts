@@ -36,7 +36,8 @@ const { orgModuleFlags, orgPulseAccess } = await import('@/server/entitlements')
 const { getPlanView } = await import('@/server/plan');
 const { integrationAvailability } = await import('@/server/integrations/detect');
 const { crewReady } = await import('@/server/integrations/crew');
-const { ledgerReady } = await import('@/server/domain/sync-ledger');
+const { getLedgerConnection } = await import('@/server/domain/sync-ledger');
+const { ledgerMakesRepeats } = await import('@/server/domain/overhead');
 const { getProgramsAvailability } = await import('@/server/domain/programs');
 const { navFor } = await import('@/lib/nav');
 type DomainContext = import('@/server/domain/_shared').DomainContext;
@@ -116,15 +117,33 @@ const checks: MatrixCheck[] = [
     },
   },
   {
+    // The tracker's writes (Track in Pulse, Sync now): offered only at full access, so a view only
+    // Projects shows the Programs page read only.
+    surface: 'cap:pulse.programs#write',
+    expected: (s) => expectedCapability('pulse.programs', s, { use: 'write', answers: 'boolean' }),
+    actual: async (org) => {
+      const programs = await getProgramsAvailability(ctx(org));
+      return programs.available && !programs.readOnly ? 'on' : 'off';
+    },
+  },
+  {
     surface: 'cap:pulse.labor.from_crew',
     expected: (s) =>
       expectedCapability('pulse.labor.from_crew', s, { use: 'closes_fallback', answers: 'boolean' }),
     actual: async (org) => ((await crewReady(ctx(org))) ? 'on' : 'off'),
   },
   {
+    // The Ledger card on Connected apps: shown while Ledger is full or view only.
     surface: 'cap:pulse.ledger.feed',
     expected: (s) => expectedCapability('pulse.ledger.feed', s, { use: 'read', answers: 'boolean' }),
-    actual: async (org) => ((await ledgerReady(ctx(org))) ? 'on' : 'off'),
+    actual: async (org) => ((await getLedgerConnection(ctx(org))).state === 'not_set_up' ? 'off' : 'on'),
+  },
+  {
+    // The switch for Pulse's own repeating costs stays at the write use: a view only Ledger makes
+    // no recurring bills, so Pulse makes them again. A move to `read` fails here.
+    surface: 'cap:pulse.ledger.feed#write',
+    expected: (s) => expectedCapability('pulse.ledger.feed', s, { use: 'write', answers: 'boolean' }),
+    actual: async (org) => ((await ledgerMakesRepeats(ctx(org))) ? 'on' : 'off'),
   },
 ];
 

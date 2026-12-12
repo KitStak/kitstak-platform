@@ -279,8 +279,11 @@ Today, against that table:
   `@kitstak/entitlements` with the `read` use, so a view only provider shows read only with its link and setup actions
   hidden; pickers, prefill, syncs and jobs keep the `write` use, full access only. Portal uses "not locked"
   (`apps/portal/src/server/entitlements.ts:88`).
-- **V on the provider still hides two Pulse surfaces:** the Ledger feed and the Programs page and menu ask for full
-  access (AF-18). They are the matrix's 8 known failures until the OR-100 follow-up moves them to the `read` use.
+- **Pulse's Ledger feed and Programs follow CR-4 too** (OR-100): the Ledger card on Connected apps and the Programs
+  page and menu use the `read` use, so a view only provider shows them read only (no Sync now, no Track in Pulse). The
+  program sync, the Ledger sync and the switch for Pulse's own repeating costs (`ledgerMakesRepeats`) keep `write`; the
+  matrix probes the last two as `cap:pulse.programs#write` and `cap:pulse.ledger.feed#write`. The matrix has no known
+  failures since.
 - **Gates checked by the matrix** (from T-16): Projects detects WMS and CRM (`apps/projects/src/server/integrations/detect.ts:77`,
   `:92`); Crew reads sibling states (`apps/crew/src/server/integrations/sibling.ts:125-147`, Ledger at `:156`); Pulse
   checks entitlement and installed tables (`apps/pulse/src/server/integrations/detect.ts:1-50`); CRM WMS activity checks

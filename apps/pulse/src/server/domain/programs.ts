@@ -125,12 +125,17 @@ export const getProgramsAvailability = scoped(async function getProgramsAvailabi
   return availabilityOf(ctx);
 });
 
+/**
+ * The tracker is a display read of Projects (CR-4 `read`): it shows while Projects is view only,
+ * read only. `readOnly` is true then, because tracking and syncing need full access (`write`).
+ */
 async function availabilityOf(ctx: DomainContext): Promise<ProgramsAvailabilityDTO> {
-  if (await programsReady(ctx)) return { available: true, reason: null };
-  const entitled = await integrationAvailability(ctx)
+  if (await programsReady(ctx, 'read'))
+    return { available: true, readOnly: !(await programsReady(ctx)), reason: null };
+  const entitled = await integrationAvailability(ctx, 'read')
     .then((apps) => apps.projects)
     .catch(() => false);
-  return { available: false, reason: entitled ? 'not_ready' : 'not_entitled' };
+  return { available: false, readOnly: false, reason: entitled ? 'not_ready' : 'not_entitled' };
 }
 
 /* ---------------------------------------------------------------- lookups */
@@ -254,8 +259,9 @@ async function jobsHoldingRows(
  */
 async function resolveProgram(ctx: DomainContext, key: string): Promise<TrackedProgram> {
   const clean = key.trim();
-  if (!KEY_RE.test(clean) || !(await programsReady(ctx))) throw notFound('That program');
-  const candidates = await programDirectory(ctx, { key: clean, throwOnError: true });
+  // Every caller is a page read of the tracker, so a view only Projects still shows it (CR-4).
+  if (!KEY_RE.test(clean) || !(await programsReady(ctx, 'read'))) throw notFound('That program');
+  const candidates = await programDirectory(ctx, { key: clean, throwOnError: true, use: 'read' });
   if (candidates.length === 0) throw notFound('That program');
   const mirrors = await programMirrors(
     db,
@@ -699,7 +705,8 @@ async function parityOf(
     pulseCents: moneyOut(money, pulseCents),
     pendingSince: events.since,
     lastSyncAt: state[0]?.last_ok_at ?? null,
-    canSync: isAdmin(access),
+    // Sync now runs the program sync, a write: not while Projects is view only.
+    canSync: isAdmin(access) && (await programsReady(ctx)),
   };
 }
 
@@ -1224,7 +1231,7 @@ export const listTrackedPrograms = scoped(async function listTrackedPrograms(
       moneyHidden: !money,
     };
   }
-  const directory = await programDirectory(ctx, { throwOnError: true });
+  const directory = await programDirectory(ctx, { throwOnError: true, use: 'read' });
   const mirrors = await programMirrors(
     db,
     ctx,
@@ -1342,7 +1349,8 @@ export const listTrackedPrograms = scoped(async function listTrackedPrograms(
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([unitPlural, units]) => ({ unitPlural, units: fromScaled(units, 3) })),
     },
-    canTrack: canManage(access),
+    // Tracking makes a job from the program, a write: never while Projects is view only.
+    canTrack: canManage(access) && !availability.readOnly,
     moneyHidden: !money,
   };
 });
@@ -1352,7 +1360,7 @@ export const countTrackedPrograms = scoped(async function countTrackedPrograms(
   ctx: DomainContext,
 ): Promise<number> {
   await requirePulse(ctx, 'pulse:read');
-  if (!(await programsReady(ctx))) return 0;
+  if (!(await programsReady(ctx, 'read'))) return 0;
   const [row] = await rows<{ n: number }>(
     db,
     sql`SELECT count(DISTINCT l.target_id)::int AS n FROM pulse.job_links l JOIN pulse.jobs j ON j.id = l.job_id AND j.deleted_at IS NULL
@@ -1371,13 +1379,13 @@ export const programForJob = scoped(async function programForJob(
 ): Promise<JobProgramRefDTO | null> {
   const access = await requirePulse(ctx, 'pulse:read');
   const job = await getJobRowForReader(ctx, jobRef, access);
-  if (!(await programsReady(ctx))) return null;
+  if (!(await programsReady(ctx, 'read'))) return null;
   const [link] = await rows<{ program_id: string }>(
     db,
     sql`SELECT target_id AS program_id FROM pulse.job_links WHERE org_id = ${ctx.orgId} AND job_id = ${job.id} AND target_type = 'pm_program' ORDER BY created_at LIMIT 1`,
   );
   if (!link || !isUuid(link.program_id)) return null;
-  const [program] = await programDirectory(ctx, { ids: [link.program_id] });
+  const [program] = await programDirectory(ctx, { ids: [link.program_id], use: 'read' });
   if (!program) return null;
   return {
     programId: program.id,

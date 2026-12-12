@@ -769,7 +769,7 @@ export const getBadges = scoped(async function getBadges(ctx: DomainContext): Pr
   const access = await requirePulse(ctx, 'pulse:read').catch(() => null);
   if (!access) return { jobsAtRisk: 0, openAlerts: 0, unreadNotifications: 0 };
   // The Jobs badge counts the jobs the Jobs list shows: program jobs live under Programs.
-  const hideProgramJobs = await programsReady(ctx);
+  const hideProgramJobs = await programsReady(ctx, 'read');
   const [row] = await rows<{ risk: number; alerts: number; unread: number }>(
     db,
     sql`SELECT
@@ -802,7 +802,8 @@ export const getSummary = scoped(async function getSummary(
   let workDays = 0;
   for (let day = weekStartDay; day < today; day = addDays(day, 1))
     if (settings.workingDays.includes(new Date(`${day}T00:00:00Z`).getUTCDay())) workDays += 1;
-  const hidePrograms = await programsReady(ctx);
+  // Program jobs live under Programs while it shows (CR-4 `read`, as the Jobs list).
+  const hidePrograms = await programsReady(ctx, 'read');
   const workingDayList = sql`ARRAY[${sql.join(
     settings.workingDays.map((d) => sql`${d}`),
     sql`, `,

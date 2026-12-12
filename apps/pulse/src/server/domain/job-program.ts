@@ -157,7 +157,10 @@ export const getJobProgram = scoped(async function getJobProgram(
     canSync: access.role === 'owner' || access.role === 'admin' || access.role === 'manager',
   };
   const mirrors = await jobProgramMirrors(db, ctx, job.id);
-  if (mirrors.length === 0 || !(await programsReady(ctx))) return empty;
+  // The block only shows what came in, so a view only Projects still shows it (CR-4 `read`).
+  if (mirrors.length === 0 || !(await programsReady(ctx, 'read'))) return empty;
+  // Sync now runs the program sync, a write: full access only.
+  const canSync = empty.canSync && (await programsReady(ctx));
 
   const programIds = [
     ...new Set(mirrors.map((mirror) => mirror.programId).filter((id): id is string => Boolean(id))),
@@ -406,6 +409,6 @@ export const getJobProgram = scoped(async function getJobProgram(
     pendingSync: events.pending > 0,
     pendingSince: events.since,
     lastSyncAt: state?.last_ok_at ?? null,
-    canSync: empty.canSync,
+    canSync,
   };
 });
