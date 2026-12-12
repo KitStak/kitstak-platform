@@ -4,17 +4,19 @@
  * of the database guard cannot read them: a sibling read runs as the owner (`asSystem`) and every reader
  * keeps its own org filter. Never use it for a `crew` table.
  *
- * Feature detection: an app counts as connected for a workspace only when (1) the org may use it and
- * (2) its tables are in this database (`to_regclass`, cached 5 minutes). WMS is one schema per org
+ * Feature detection: an app counts as connected for a workspace only when (1) the org may use it for
+ * the use asked (CR-4: `write`, the default, needs full access; `read`, for display only, also takes a
+ * view only app and marks it read only) and (2) its tables are in this database (`to_regclass`, cached 5 minutes). WMS is one schema per org
  * (`core.wms_tenants`): Crew reads only the request org's own schema and never another org's.
  * Everything here fails soft: an error reads as "not connected", never a thrown error.
  */
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
+import type { SiblingUse } from '@kitstak/entitlements';
 import { findWmsTenantSchema, isWmsSchemaName } from '@kitstak/db/wms-tenants';
 import { db } from '@/server/db';
 import { asSystem } from '@/server/db/scope';
-import { orgSiblingFlags } from '@/server/entitlements';
+import { orgSiblingLevels } from '@/server/entitlements';
 
 /** A Drizzle shaped executor for the bridges: reads only, as the owner, outside any Crew transaction. */
 export interface SiblingExecutor {
@@ -115,48 +117,68 @@ export type SiblingApp = 'pulse' | 'projects' | 'wms' | 'crm';
 export const SIBLING_APPS: readonly SiblingApp[] = ['pulse', 'projects', 'wms', 'crm'];
 
 export interface SiblingState {
-  /** `connected`: on the plan and installed here. `not_set_up`: on the plan, nothing here yet. `not_on_plan`. */
+  /** `connected`: allowed for the use and installed here. `not_set_up`: allowed, nothing here yet. `not_on_plan`. */
   readonly state: 'connected' | 'not_set_up' | 'not_on_plan';
+  /** True when the app is view only and the use was `read`: show its data, change nothing through it. */
+  readonly readOnly: boolean;
   /** The org's WMS schema, for WMS only. */
   readonly wmsSchema: string | null;
 }
 
-/** Each sibling app's state for this workspace. Never throws. */
-export async function siblingStates(orgId: string): Promise<Readonly<Record<SiblingApp, SiblingState>>> {
-  const off: SiblingState = { state: 'not_on_plan', wmsSchema: null };
+const OFF: SiblingState = { state: 'not_on_plan', readOnly: false, wmsSchema: null };
+
+/**
+ * Each sibling app's state for this workspace, for `use` (CR-4). The default is `write`, full access
+ * only: syncs, link pickers and the kiosk job list. Only display code passes `read`, which also
+ * counts a view only app as connected, read only. Never throws.
+ */
+export async function siblingStates(
+  orgId: string,
+  use: SiblingUse = 'write',
+): Promise<Readonly<Record<SiblingApp, SiblingState>>> {
   try {
-    const flags = await orgSiblingFlags(orgId);
+    const levels = await orgSiblingLevels(orgId, SIBLING_APPS, use);
+    const on = (app: SiblingApp): boolean => levels[app] !== 'off';
     const [pulse, projects, crm, wmsSchema] = await Promise.all([
-      flags.pulse ? siblingTableExists('pulse.labor_classes') : Promise.resolve(false),
-      flags.projects ? siblingTableExists('pm.builds') : Promise.resolve(false),
-      flags.crm ? siblingTableExists('crm.items') : Promise.resolve(false),
-      flags.wms ? wmsTenantSchema(orgId) : Promise.resolve(null),
+      on('pulse') ? siblingTableExists('pulse.labor_classes') : Promise.resolve(false),
+      on('projects') ? siblingTableExists('pm.builds') : Promise.resolve(false),
+      on('crm') ? siblingTableExists('crm.items') : Promise.resolve(false),
+      on('wms') ? wmsTenantSchema(orgId) : Promise.resolve(null),
     ]);
-    const state = (on: boolean, here: boolean): SiblingState['state'] =>
-      !on ? 'not_on_plan' : here ? 'connected' : 'not_set_up';
+    const state = (app: SiblingApp, here: boolean, schema: string | null = null): SiblingState => ({
+      state: !on(app) ? 'not_on_plan' : here ? 'connected' : 'not_set_up',
+      readOnly: here && levels[app] === 'read_only',
+      wmsSchema: schema,
+    });
     return {
-      pulse: { state: state(flags.pulse, pulse), wmsSchema: null },
-      projects: { state: state(flags.projects, projects), wmsSchema: null },
-      crm: { state: state(flags.crm, crm), wmsSchema: null },
-      wms: { state: state(flags.wms, wmsSchema !== null), wmsSchema },
+      pulse: state('pulse', pulse),
+      projects: state('projects', projects),
+      crm: state('crm', crm),
+      wms: state('wms', wmsSchema !== null, wmsSchema),
     };
   } catch (error) {
     logSoftFail(orgId, 'detect.siblingStates', error);
-    return { pulse: off, projects: off, wms: off, crm: off };
+    return { pulse: OFF, projects: OFF, wms: OFF, crm: OFF };
   }
 }
 
 /**
  * Ledger reads Crew, not the other way round (SPEC 8.6: an agency bill is checked against the
- * approved hours of that agency). Crew only shows whether that check is live. Never throws.
+ * approved hours of that agency). Crew only shows whether that check is live, so this is a display
+ * read: `read` also answers `connected` for a view only Ledger, with `readOnly`. Never throws.
  */
-export async function ledgerState(orgId: string): Promise<SiblingState['state']> {
+export async function ledgerState(orgId: string, use: SiblingUse = 'write'): Promise<SiblingState> {
   try {
-    const flags = await orgSiblingFlags(orgId);
-    if (!flags.ledger) return 'not_on_plan';
-    return (await siblingTableExists('ledger.bills')) ? 'connected' : 'not_set_up';
+    const level = (await orgSiblingLevels(orgId, ['ledger'], use)).ledger;
+    if (level === 'off') return OFF;
+    const here = await siblingTableExists('ledger.bills');
+    return {
+      state: here ? 'connected' : 'not_set_up',
+      readOnly: here && level === 'read_only',
+      wmsSchema: null,
+    };
   } catch (error) {
     logSoftFail(orgId, 'detect.ledgerState', error);
-    return 'not_on_plan';
+    return OFF;
   }
 }
