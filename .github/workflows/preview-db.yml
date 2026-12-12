@@ -49,11 +49,11 @@ jobs:
 
       # The guard and the wipe come from this workflow's own commit, so an older branch can't
       # skip them.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: tools
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.sha }}
           path: target
@@ -81,11 +81,11 @@ jobs:
           echo "::error::$sha is neither on main nor the head of an open pull request from this repository."
           exit 1
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: target/package.json
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
