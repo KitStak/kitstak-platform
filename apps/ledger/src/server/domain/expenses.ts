@@ -29,7 +29,7 @@ import { expenseApproverCount, expenseSettings, lockExpense, type ExpenseHead } 
 import { orgToday } from './invoices';
 import { nextNumber } from './numbering';
 import { asDomainError } from './posting';
-import { pulseJobLabels } from './pulse-jobs';
+import { pulseJobLabels, pulseJobsAvailable } from './pulse-jobs';
 import { actorUserId, assertSingleLines, isUuid, textOrNull, type DomainContext } from './_shared';
 
 export const MAX_EXPENSE_LINES = 50;
@@ -181,11 +181,17 @@ async function prepareMileage(
   };
 }
 
+/**
+ * `keptJobIds`: the Pulse jobs the expense is already tagged with. They stay while Pulse is view only;
+ * a new or changed job tag writes through Pulse (Pulse counts it as job cost), so it needs Pulse at
+ * full access (CR-4).
+ */
 async function prepare(
   tx: Transaction,
   ctx: DomainContext,
   input: ExpenseInput,
   today: string,
+  keptJobIds: ReadonlySet<string> = new Set(),
 ): Promise<Prepared> {
   if (input.mileage) return prepareMileage(tx, ctx, input, input.mileage, today);
   const kind: ExpenseKind = input.kind === 'card' ? 'card' : 'reimbursement';
@@ -244,6 +250,8 @@ async function prepare(
   if (jobIds.some((id) => !isUuid(id)))
     throw invalid('Pick the job again.', { lines: 'Pick the job again.' });
   const jobs = jobIds.length ? await pulseJobLabels(ctx, jobIds) : new Map<string, string>();
+  const newJob = jobIds.some((id) => !keptJobIds.has(id));
+  const canTagNew = !newJob || (await pulseJobsAvailable(ctx));
 
   const lines = input.lines.map((line, index): PreparedLine => {
     const field = `lines.${index}`;
@@ -268,6 +276,11 @@ async function prepare(
       throw invalid('That job is not in Pulse for this workspace. Pick the client instead.', {
         [`${field}.pulseJobId`]: 'Pick the job again.',
       });
+    if (line.pulseJobId && !canTagNew && !keptJobIds.has(line.pulseJobId))
+      throw invalid(
+        'KitStak Pulse is view only for this workspace, so a new job cannot be tagged. Keep the job it had, or pick the client instead.',
+        { [`${field}.pulseJobId`]: 'Pick the client instead.' },
+      );
     return {
       accountId: line.accountId,
       amountCents: line.amountCents,
@@ -514,7 +527,11 @@ export const updateExpense = scoped(async function updateExpense(
       }
       if (head.version !== version)
         throw conflict('This expense changed since you opened it. Here is the new one.');
-      const doc = await prepare(tx, ctx, input, now);
+      const kept = await tx.execute<{ id: string }>(
+        sql`select distinct pulse_job_id::text as id from ledger.expense_lines
+             where org_id = ${ctx.orgId}::uuid and expense_id = ${id}::uuid and pulse_job_id is not null`,
+      );
+      const doc = await prepare(tx, ctx, input, now, new Set(kept.rows.map((row) => row.id)));
       await tx.execute(
         sql`update ledger.expenses set kind = ${doc.kind}, spent_on = ${doc.spentOn}::date, paid_from_account_id = ${doc.paidFromAccountId}::uuid, merchant = ${doc.merchant},
                    amount_cents = ${doc.amountCents.toString()}::bigint, memo = ${doc.memo},
