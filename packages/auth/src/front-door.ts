@@ -31,6 +31,18 @@ function origin(url: string): string | null {
   }
 }
 
+/**
+ * True when a session the Portal makes can reach the app at all. `vercel.app` is on the public
+ * suffix list, so a sign in cookie set on one `*.vercel.app` host is never sent to any other host.
+ * An app served from such a host (a Vercel preview, `./vercel-preview.ts`) can never use the
+ * Portal's session: sending a person to the Portal would sign them in somewhere the app can not
+ * see, so the app shows its own sign in form instead.
+ */
+function portalSessionReaches(portalOrigin: string, appOrigin: string): boolean {
+  const vercelHost = (value: string) => new URL(value).hostname.toLowerCase().endsWith('.vercel.app');
+  return !vercelHost(portalOrigin) && !vercelHost(appOrigin);
+}
+
 /** Notices an app may hand to the Portal sign in page. Anything else is dropped. */
 export const FRONT_DOOR_NOTICES = ['signed-out', 'password-reset', 'idle'] as const;
 export type FrontDoorNotice = (typeof FRONT_DOOR_NOTICES)[number];
@@ -41,7 +53,8 @@ export function frontDoorNotice(value: string | null | undefined): FrontDoorNoti
 
 /**
  * The Portal sign in page for a person who was on their way to `next` inside the app at `appUrl`.
- * null when the Portal address is missing or is this very app: the app then shows its own form.
+ * null when the Portal address is missing, is this very app, or can not share its session with the
+ * app (a Vercel preview host): the app then shows its own form.
  */
 export function portalSignInUrl(input: {
   readonly portalUrl: string | null | undefined;
@@ -53,7 +66,7 @@ export function portalSignInUrl(input: {
 }): string | null {
   const portal = input.portalUrl ? origin(input.portalUrl) : null;
   const app = origin(input.appUrl);
-  if (!portal || !app || portal === app) return null;
+  if (!portal || !app || portal === app || !portalSessionReaches(portal, app)) return null;
   const path = safeAppPath(input.next) ?? '/';
   const params = new URLSearchParams({ next: `${app}${path}` });
   const notice = frontDoorNotice(input.notice);
@@ -65,7 +78,7 @@ export function portalSignInUrl(input: {
 export function portalForgotPasswordUrl(portalUrl: string | null | undefined, appUrl: string): string | null {
   const portal = portalUrl ? origin(portalUrl) : null;
   const app = origin(appUrl);
-  if (!portal || !app || portal === app) return null;
+  if (!portal || !app || portal === app || !portalSessionReaches(portal, app)) return null;
   return `${portal}/forgot-password`;
 }
 

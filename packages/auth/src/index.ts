@@ -18,4 +18,5 @@ export * from './request-guards';
 export * from './timing';
 export * from './sign-in-block';
 export * from './front-door';
+export * from './vercel-preview';
 export { getKitstakSessionCookie, hasKitstakSessionCookie } from './session-cookie';

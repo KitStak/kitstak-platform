@@ -46,7 +46,8 @@ describe('Projects card counts', () => {
     });
     expect(state.statements.join('\n')).toContain("p.kind = 'project'");
     expect(state.statements.join('\n')).toContain("t.kind = 'task'");
-  });
+    // The first test pays for the cold dynamic import of ./onboarding, which can pass 5 s.
+  }, 30_000);
 
   it('skips the kind filters on a database without the column', async () => {
     state.kinds = false;

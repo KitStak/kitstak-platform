@@ -29,6 +29,7 @@ import {
   createAuth,
   ipAddressFromTrustProxy,
   type KitstakAuth,
+  withVercelPreviewOrigins,
 } from '@kitstak/auth';
 import {
   billingOrganizationOptions,
@@ -129,17 +130,26 @@ export function betterAuthSecret(env: NodeJS.ProcessEnv = process.env): string {
   return devFallbackSecret();
 }
 
-function baseURL(): string {
-  return process.env.BETTER_AUTH_URL?.trim() || 'http://localhost:3000';
+/**
+ * The sign in settings from the environment. On a Vercel preview they are the preview's own
+ * address, its hosts trusted and no cookie domain (`withVercelPreviewOrigins`, docs/DEPLOYMENT.md).
+ */
+export function authEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  return withVercelPreviewOrigins(env);
+}
+
+function baseURL(env: NodeJS.ProcessEnv = process.env): string {
+  return authEnv(env).BETTER_AUTH_URL?.trim() || 'http://localhost:3000';
 }
 
 /** TRUSTED_ORIGINS (comma list of portal + CRM + WMS origins) plus this app's own origin. */
 export function trustedOrigins(env: NodeJS.ProcessEnv = process.env): string[] {
-  const fromEnv = (env.TRUSTED_ORIGINS ?? '')
+  const source = authEnv(env);
+  const fromEnv = (source.TRUSTED_ORIGINS ?? '')
     .split(',')
     .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean);
-  return [...new Set([baseURL().replace(/\/+$/, ''), ...fromEnv])];
+  return [...new Set([baseURL(source).replace(/\/+$/, ''), ...fromEnv])];
 }
 
 function normalizeEmail(value: unknown): string | null {
@@ -249,7 +259,7 @@ function buildAuth(db: AppDb): KitstakAuth {
     baseURL: baseURL(),
     trustedOrigins: trustedOrigins(),
     useSecureCookies: process.env.NODE_ENV === 'production',
-    ...(process.env.AUTH_COOKIE_DOMAIN ? { cookieDomain: process.env.AUTH_COOKIE_DOMAIN } : {}),
+    ...(authEnv().AUTH_COOKIE_DOMAIN ? { cookieDomain: authEnv().AUTH_COOKIE_DOMAIN } : {}),
     // Auth review C1: no self-registration on WMS — admins provision every user.
     disableSignUp: true,
     // NEW-3: Better Auth's rate-limit/session IP resolution mirrors the clientIp()
