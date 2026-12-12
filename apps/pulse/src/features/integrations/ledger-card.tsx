@@ -81,8 +81,8 @@ export function LedgerCard({
           {viewOnly ? (
             <p className="text-fg-secondary" data-testid="ledger-view-only">
               Ledger is view only on your plan right now. What it already sent stays in Pulse and still
-              counts. Nothing new syncs until it is active again, and repeating costs set up in Pulse run
-              again until then.
+              counts. Nothing new syncs until it is active again. Until then, repeating costs set up in Pulse
+              run again from the day Ledger stopped, so a month Ledger already covered is not made again.
             </p>
           ) : null}
           <p className="text-fg-secondary">

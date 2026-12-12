@@ -65,6 +65,10 @@ export const settings = pulseSchema.table('settings', {
   crewAutoJobHours: boolean('crew_auto_job_hours').notNull().default(false),
   /** When `crewAutoJobHours` was last turned on: only Crew weeks approved after it make new lines (0022). */
   crewAutoJobHoursSince: tstz('crew_auto_job_hours_since'),
+  /** Who made repeating company costs at the last run: 'pulse' or 'ledger' (migration 0023, F-130). Null before the first. */
+  repeatsMadeBy: text('repeats_made_by'),
+  /** The day Pulse made repeating costs again after Ledger made them: no run dated before it (0023). */
+  repeatsPulseSince: date('repeats_pulse_since'),
   recalcStartedAt: tstz('recalc_started_at'),
   /** When the alert rules were last checked (migration 0021). Pages check again when numbers changed after it. */
   alertsCheckedAt: tstz('alerts_checked_at'),

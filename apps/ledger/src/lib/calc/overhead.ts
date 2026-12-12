@@ -95,3 +95,38 @@ export function monthlyCents(rule: Pick<CadenceRule, 'cadence'>, perRunCents: Ce
   if (rule.cadence === 'quarterly') return divRound(perRunCents, BigInt(3));
   return perRunCents;
 }
+
+/**
+ * A recurring bill run for a month in which Pulse's own repeating costs already counted a cost of
+ * the same company category (F-130): the run is still made as a draft, so the books stay whole,
+ * and the draft carries this flag so a person decides which one counts before it is approved.
+ */
+export interface PulseRepeatFlag {
+  /** `YYYY-MM`. */
+  readonly month: string;
+  /** The bill's company categories Pulse already counted that month, in report order. */
+  readonly categories: readonly string[];
+  /** What Pulse counted for them that month, whole cents as decimal text. */
+  readonly pulseCents: string;
+}
+
+/**
+ * The flag for a run in `month` whose lines go to `categories`, from what Pulse's repeating costs
+ * counted (`counted`, keyed `YYYY-MM:category`). Null when Pulse counted none of them that month.
+ */
+export function pulseRepeatFlag(
+  month: string,
+  categories: readonly string[],
+  counted: ReadonlyMap<string, { readonly amountCents: string }>,
+): PulseRepeatFlag | null {
+  const order = Object.keys(OVERHEAD_CATEGORY_WORDS);
+  const found = [...new Set(categories)]
+    .filter((category) => counted.has(`${month}:${category}`))
+    .sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  if (found.length === 0) return null;
+  const cents = found.reduce(
+    (sum, category) => sum + BigInt(counted.get(`${month}:${category}`)!.amountCents),
+    ZERO,
+  );
+  return { month, categories: found, pulseCents: cents.toString() };
+}

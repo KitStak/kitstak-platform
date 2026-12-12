@@ -4,8 +4,9 @@
  *
  * Proves: the lock closes the month as closed by Ledger with its snapshot pending and writes Pulse's
  * activity row; a failure after the lock in the caller's transaction leaves the month open; a
- * reopen needs a closed month; the door refuses a workspace other than the one Ledger set; and the
- * reads answer for the seeded org and null for a bad id.
+ * reopen needs a closed month; the door refuses a workspace other than the one Ledger set; the
+ * reads answer for the seeded org and null for a bad id; and the repeating cost months (F-130) count
+ * only this workspace's live rows made by Pulse's own repeating costs.
  */
 import { afterAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
@@ -15,6 +16,7 @@ import {
   getCloseReadiness,
   getEarnedBilled,
   getReadyToBill,
+  getRepeatingCostMonths,
   lockMonthForLedger,
   reopenMonthForLedger,
   rowsOf,
@@ -130,6 +132,44 @@ describe.skipIf(!orgId)('Ledger closes Pulse months on the seeded database', () 
         (failure: { cause?: { code?: string; message?: string } }) => failure.cause ?? null,
       );
     expect(error).toMatchObject({ code: '42501', message: expect.stringMatching(/another workspace/) });
+  });
+
+  it("reads the months Pulse's own repeating costs counted, for this workspace only (F-130)", async () => {
+    await inRolledBack(async (tx) => {
+      const other = '0f8fad5b-d9cb-469f-a165-70867728950e';
+      await tx.execute(
+        sql`insert into core.organization (id, name, slug, created_at) values (${other}::uuid, 'Other F-130', 'other-f130-bridge', now())`,
+      );
+      const add = (
+        org: string,
+        date: string,
+        category: string,
+        cents: number,
+        source: string,
+        ref: string | null,
+        deleted = false,
+      ) =>
+        tx.execute(
+          sql`insert into pulse.cost_entries (org_id, scope, cost_date, category, amount_cents, source, source_ref, deleted_at)
+              values (${org}::uuid, 'company', ${date}::date, ${category}, ${cents}, ${source}, ${ref}, ${deleted ? sql`now()` : sql`null`})`,
+        );
+      const id = '11111111-1111-4111-8111-111111111111';
+      await add(orgId!, '2001-03-01', 'rent', 150000, 'system', `repeat:${id}:2001-03`);
+      await add(orgId!, '2001-04-01', 'rent', 150000, 'system', `repeat:${id}:2001-04`, true);
+      await add(orgId!, '2001-03-15', 'utilities', 4000, 'system', `repeat:${other}:2001-03`);
+      await add(orgId!, '2001-03-02', 'rent', 99, 'manual', null);
+      await add(orgId!, '2001-03-03', 'rent', 98, 'ledger', 'ledger:line:x');
+      await add(other, '2001-03-01', 'rent', 7, 'system', `repeat:${id}:2001-03`);
+      expect(await getRepeatingCostMonths(tx, orgId!, { from: '2001-02', to: '2001-04' })).toEqual([
+        { month: '2001-03', category: 'rent', rows: 1, amountCents: '150000' },
+        { month: '2001-03', category: 'utilities', rows: 1, amountCents: '4000' },
+      ]);
+      expect(await getRepeatingCostMonths(tx, orgId!, { from: '2001-04', to: '2001-05' })).toEqual([]);
+    });
+    expect(await getRepeatingCostMonths(db, 'nope', { from: '2001-03', to: '2001-03' })).toBeNull();
+    expect(await getRepeatingCostMonths(db, orgId!, { from: '2001-3', to: '2001-03' })).toBeNull();
+    expect(await getRepeatingCostMonths(db, orgId!, { from: '2001-04', to: '2001-03' })).toBeNull();
+    expect(await getRepeatingCostMonths(db, orgId!, { from: '2001-01', to: '2004-01' })).toBeNull();
   });
 
   it('reads ready to bill, earned and billed, and close readiness; a bad id reads null', async () => {

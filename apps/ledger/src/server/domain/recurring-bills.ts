@@ -10,9 +10,15 @@
  * or a second tick never makes two (a run already made, even one deleted since, is skipped). A run
  * that would land in a closed month is skipped and counted, never an error. Each template runs in
  * its own transaction with the template row locked, so one bad template never stops the others.
+ *
+ * A run for a month in which Pulse's own repeating costs already counted a cost of the same company
+ * category (made while Ledger was view only, F-130) is still made, so the books stay whole, but its
+ * draft carries `checks.pulseRepeat` and the bill page says so: a person decides which one counts
+ * before approving it, and nothing is counted twice without a warning.
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
+import { COMPANY_COST_CATEGORIES } from '@kitstak/ledger-bridge';
 import { db, type Transaction } from '@/server/db';
 import { recurringBillLines, recurringBills } from '@/server/db/schema';
 import { scoped } from '@/server/db/scope';
@@ -24,14 +30,16 @@ import {
   type Cadence,
   type CadenceRule,
 } from '@/lib/calc/recurring';
-import { monthlyCents } from '@/lib/calc/overhead';
-import { addDays, isIsoDate } from '@/lib/dates';
+import { addMonths } from '@/lib/calc/close';
+import { monthlyCents, pulseRepeatFlag } from '@/lib/calc/overhead';
+import { addDays, isIsoDate, monthOf } from '@/lib/dates';
 import { inCentsBounds, ZERO, type Cents } from '@/lib/money';
 import { requireRight } from './access';
 import { logActivity } from './activity';
 import { createBillInTx, MAX_BILL_LINES } from './bills';
 import { orgToday } from './invoices';
 import { asDomainError } from './posting';
+import { pulseRepeatMonths } from './pulse-jobs';
 import { actorUserId, assertSingleLines, isUuid, textOrNull, type DomainContext } from './_shared';
 
 /** A first run may catch up one quarter, like recurring invoices. */
@@ -428,8 +436,15 @@ export interface RecurringBillRunResult {
   readonly closedMonth: number;
   /** Templates that could not run (an archived vendor or account). The others still ran. */
   readonly failed: number;
+  /** Drafts made for a month Pulse's own repeating costs already counted, flagged for a person (F-130). */
+  readonly pulseCounted: number;
   readonly billIds: readonly string[];
 }
+
+/** How far back the Pulse read reaches (the bridge reads at most 36 months). */
+const PULSE_REPEAT_MONTHS = 36;
+
+type PulseCounted = ReadonlyMap<string, { readonly amountCents: string }>;
 
 /**
  * Makes the draft bills due on or before `today` for every active recurring bill of the workspace,
@@ -440,17 +455,25 @@ export const makeDueRecurringBills = scoped(async function makeDueRecurringBills
   ctx: DomainContext,
   today: string,
 ): Promise<RecurringBillRunResult> {
-  const due = await db.execute<{ id: string }>(
-    sql`select id from ledger.recurring_bills where org_id = ${ctx.orgId}::uuid and active and next_run_date <= ${today}::date
+  const due = await db.execute<{ id: string; next_run_date: string }>(
+    sql`select id, next_run_date::text from ledger.recurring_bills where org_id = ${ctx.orgId}::uuid and active and next_run_date <= ${today}::date
          and (end_date is null or next_run_date <= end_date) order by next_run_date`,
   );
   let made = 0;
   let alreadyMade = 0;
   let closedMonth = 0;
   let failed = 0;
+  let pulseCounted = 0;
   const billIds: string[] = [];
+  // What Pulse already counted over the months these runs fall in: read once, before any template locks.
+  const first = due.rows[0]?.next_run_date;
+  const lastMonth = monthOf(today);
+  const earliest = addMonths(lastMonth, -(PULSE_REPEAT_MONTHS - 1));
+  const counted = first
+    ? await pulseRepeatMonths(ctx, monthOf(first) < earliest ? earliest : monthOf(first), lastMonth)
+    : null;
   for (const { id } of due.rows) {
-    const run = await runOneTemplate(ctx, id, today).catch((error: unknown) => {
+    const run = await runOneTemplate(ctx, id, today, counted).catch((error: unknown) => {
       console.error('[ledger] recurring bill run failed', {
         orgId: ctx.orgId,
         templateId: id,
@@ -465,22 +488,30 @@ export const makeDueRecurringBills = scoped(async function makeDueRecurringBills
     made += run.billIds.length;
     alreadyMade += run.alreadyMade;
     closedMonth += run.closedMonth;
+    pulseCounted += run.pulseCounted;
     billIds.push(...run.billIds);
   }
-  return { made, alreadyMade, closedMonth, failed, billIds };
+  return { made, alreadyMade, closedMonth, failed, pulseCounted, billIds };
 });
 
 type TemplateRun = {
   readonly alreadyMade: number;
   readonly closedMonth: number;
+  readonly pulseCounted: number;
   readonly billIds: readonly string[];
 };
 
 /** One template's due runs, in one transaction with the template locked: its counts only count when it commits. */
-async function runOneTemplate(ctx: DomainContext, id: string, today: string): Promise<TemplateRun> {
+async function runOneTemplate(
+  ctx: DomainContext,
+  id: string,
+  today: string,
+  counted: PulseCounted | null,
+): Promise<TemplateRun> {
   return db.transaction(async (tx) => {
     let alreadyMade = 0;
     let closedMonth = 0;
+    let pulseCounted = 0;
     const billIds: string[] = [];
     const found = await tx.execute<{
       name: string;
@@ -500,7 +531,7 @@ async function runOneTemplate(ctx: DomainContext, id: string, today: string): Pr
             from ledger.recurring_bills where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid and active for update`,
     );
     const template = found.rows[0];
-    if (!template) return { alreadyMade, closedMonth, billIds };
+    if (!template) return { alreadyMade, closedMonth, pulseCounted, billIds };
     const rule: CadenceRule = {
       cadence: template.cadence,
       weekday: template.weekday,
@@ -513,6 +544,22 @@ async function runOneTemplate(ctx: DomainContext, id: string, today: string): Pr
       sql`select description, account_id, amount_cents::text as amount from ledger.recurring_bill_lines
            where org_id = ${ctx.orgId}::uuid and recurring_bill_id = ${id}::uuid order by position`,
     );
+    // The company categories its lines reach Pulse under (the feed sends a bill line on a company
+    // category account as a company cost). A sample template never reaches Pulse.
+    const categories =
+      counted && counted.size > 0 && !template.is_sample
+        ? (
+            await tx.execute<{ category: string }>(
+              sql`select distinct a.pulse_cost_category as category from ledger.recurring_bill_lines l
+                    join ledger.accounts a on a.org_id = l.org_id and a.id = l.account_id
+                   where l.org_id = ${ctx.orgId}::uuid and l.recurring_bill_id = ${id}::uuid
+                     and a.pulse_cost_category in (${sql.join(
+                       COMPANY_COST_CATEGORIES.map((category) => sql`${category}`),
+                       sql`, `,
+                     )})`,
+            )
+          ).rows.map((row) => row.category)
+        : [];
     for (const runDate of runs.dates) {
       const closed = await tx.execute(
         sql`select ledger.closed_month_of(${ctx.orgId}::uuid, ${runDate}::date) is not null as closed`,
@@ -559,18 +606,26 @@ async function runOneTemplate(ctx: DomainContext, id: string, today: string): Pr
           isSample: template.is_sample,
         },
       );
+      const flag = counted ? pulseRepeatFlag(monthOf(runDate), categories, counted) : null;
+      if (flag) {
+        await tx.execute(
+          sql`update ledger.bills set checks = jsonb_set(checks, '{pulseRepeat}', ${JSON.stringify({ ...flag, checkedAt: new Date().toISOString() })}::jsonb)
+               where org_id = ${ctx.orgId}::uuid and id = ${saved.id}::uuid`,
+        );
+        pulseCounted += 1;
+      }
       await logActivity(tx, ctx, {
         verb: 'recurring_bill.ran',
         entityType: 'recurring_bill',
         entityId: id,
-        after: { billId: saved.id, number: saved.number, runDate },
+        after: { billId: saved.id, number: saved.number, runDate, ...(flag ? { pulseCounted: flag } : {}) },
       });
       billIds.push(saved.id);
     }
     await tx.execute(
       sql`update ledger.recurring_bills set next_run_date = ${runs.next}::date, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`,
     );
-    return { alreadyMade, closedMonth, billIds };
+    return { alreadyMade, closedMonth, pulseCounted, billIds };
   });
 }
 

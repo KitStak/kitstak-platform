@@ -18,6 +18,7 @@ import {
   getCloseReadiness,
   getEarnedBilled,
   getReadyToBill,
+  getRepeatingCostMonths,
   type BridgeExecutor,
   type PulseEarnedBilledRow,
   type PulseReadyToBillRow,
@@ -182,6 +183,32 @@ export const pulseEarnedBilled = scoped(async function pulseEarnedBilled(
     'sibling read: this workspace own Pulse earned and billed amounts for the accrual (the Pulse schema has no Ledger policy)',
     () => getEarnedBilled(db as unknown as BridgeExecutor, ctx.orgId, { through }),
   );
+});
+
+/**
+ * What Pulse's own repeating company costs counted, from `from` to `to` (`YYYY-MM`), keyed
+ * `YYYY-MM:category` (F-130). A recurring bill run flags a draft for a month Pulse already counted,
+ * so a person decides which one counts instead of it counting twice. A read that only feeds that
+ * flag on Ledger's own draft: a view only Pulse still answers (CR-4), a locked one answers null, and
+ * any failure answers null (the draft is made unflagged, as before).
+ */
+export const pulseRepeatMonths = scoped(async function pulseRepeatMonths(
+  ctx: DomainContext,
+  from: string,
+  to: string,
+): Promise<ReadonlyMap<string, { readonly amountCents: string }> | null> {
+  try {
+    if ((await orgSiblingLevel(ctx.orgId, 'pulse', 'read')) === 'off') return null;
+    const found = await asSystem(
+      'sibling read: this workspace own Pulse repeating costs by month, to flag a recurring bill draft (the Pulse schema has no Ledger policy)',
+      () => getRepeatingCostMonths(db as unknown as BridgeExecutor, ctx.orgId, { from, to }),
+    );
+    if (!found) return null;
+    return new Map(found.map((row) => [`${row.month}:${row.category}`, { amountCents: row.amountCents }]));
+  } catch (error) {
+    softFail('repeats', error);
+    return null;
+  }
 });
 
 /**

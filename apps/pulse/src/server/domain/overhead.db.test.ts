@@ -385,9 +385,10 @@ describe.skipIf(!ready)('repeating company costs (database)', () => {
     } finally {
       fake.ledger = false;
     }
-    // The tick runs the same step (it also catches up the other repeating costs to today).
+    // The tick runs the same step. Ledger made the months while it was connected, so Pulse makes
+    // only the runs from today on (F-130), never the past months Ledger covered.
     const tick = await domain.tickOrg(org.orgId);
-    expect(tick?.repeatingCosts.made).toBeGreaterThanOrEqual(3);
-    expect(await refsOf(other.id)).toHaveLength(3);
+    expect(tick?.repeatingCosts).toMatchObject({ refused: 0, ledgerConnected: false });
+    expect((await refsOf(other.id)).map((row) => row.date)).toEqual(today === month(0) ? [month(0)] : []);
   }, 120_000);
 });

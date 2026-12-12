@@ -4,8 +4,11 @@ import { COMPANY_COST_CATEGORIES, isCompanyCostCategory } from './constants';
 import {
   averageMonths,
   dueRuns,
+  nextHandover,
   nextRunDate,
   overheadMonths,
+  pulseSchedule,
+  pulseSinceOn,
   repeatRef,
   repeatRefMonth,
   runDateFor,
@@ -139,6 +142,52 @@ describe('next run date', () => {
         none,
       ),
     ).toBeNull();
+  });
+});
+
+describe('the hand over between Pulse and Ledger (F-130)', () => {
+  const never = { madeBy: null, pulseSince: null } as const;
+
+  it('writes only when the maker changes', () => {
+    expect(nextHandover({ madeBy: 'ledger', pulseSince: null }, true, '2026-09-10')).toBeNull();
+    expect(nextHandover({ madeBy: 'pulse', pulseSince: '2026-09-10' }, false, '2026-10-02')).toBeNull();
+  });
+
+  it('takes the repeating costs back on the day Ledger is found stopped, and keeps that day on Ledger', () => {
+    expect(nextHandover({ madeBy: 'ledger', pulseSince: null }, false, '2026-09-10')).toEqual({
+      madeBy: 'pulse',
+      pulseSince: '2026-09-10',
+    });
+    expect(nextHandover({ madeBy: 'pulse', pulseSince: '2026-09-10' }, true, '2026-11-20')).toEqual({
+      madeBy: 'ledger',
+      pulseSince: '2026-09-10',
+    });
+    // A second view only time starts from its own day.
+    expect(nextHandover({ madeBy: 'ledger', pulseSince: '2026-09-10' }, false, '2027-02-03')).toEqual({
+      madeBy: 'pulse',
+      pulseSince: '2027-02-03',
+    });
+  });
+
+  it('never holds back a workspace where Ledger never made them', () => {
+    expect(nextHandover(never, false, '2026-09-10')).toEqual({ madeBy: 'pulse', pulseSince: null });
+    expect(nextHandover(never, true, '2026-09-10')).toEqual({ madeBy: 'ledger', pulseSince: null });
+  });
+
+  it('starts the schedule no earlier than the hand over day', () => {
+    const schedule = { startsOn: '2026-06-01', endsOn: null, dayOfMonth: 1 };
+    expect(pulseSchedule(schedule, null)).toBe(schedule);
+    expect(pulseSchedule(schedule, '2026-05-20')).toBe(schedule);
+    expect(pulseSchedule(schedule, '2026-09-10')).toEqual({ ...schedule, startsOn: '2026-09-10' });
+    // September 1 was Ledger's run; October 1 is the first Pulse makes.
+    const due = dueRuns(pulseSchedule(schedule, '2026-09-10'), '2026-12-12', none, none);
+    expect(due.runs.map((run) => run.runDate)).toEqual(['2026-10-01', '2026-11-01', '2026-12-01']);
+  });
+
+  it('counts the page from today while the last run still found Ledger making them', () => {
+    expect(pulseSinceOn({ madeBy: 'ledger', pulseSince: '2026-01-05' }, '2026-12-12')).toBe('2026-12-12');
+    expect(pulseSinceOn({ madeBy: 'pulse', pulseSince: '2026-09-10' }, '2026-12-12')).toBe('2026-09-10');
+    expect(pulseSinceOn(never, '2026-12-12')).toBeNull();
   });
 });
 

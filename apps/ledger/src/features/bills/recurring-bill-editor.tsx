@@ -446,7 +446,7 @@ export function RunRecurringBillsButton() {
         startTransition(async () => {
           const result = await runRecurringBillsNowAction();
           if (!result.ok) return void toast.error(result.error.message);
-          const { made, closedMonth, failed } = result.data;
+          const { made, closedMonth, failed, pulseCounted } = result.data;
           toast.success(
             made === 0
               ? 'Nothing is due today. Every run due is already made.'
@@ -459,6 +459,10 @@ export function RunRecurringBillsButton() {
           if (closedMonth > 0)
             toast.info(
               `${closedMonth} ${closedMonth === 1 ? 'run was' : 'runs were'} dated in a closed month and skipped.`,
+            );
+          if (pulseCounted > 0)
+            toast.info(
+              `${pulseCounted} ${pulseCounted === 1 ? 'draft is' : 'drafts are'} for a month Pulse already counted with its own repeating cost. Open ${pulseCounted === 1 ? 'it' : 'them'} before you approve, so nothing counts twice.`,
             );
           router.refresh();
         })

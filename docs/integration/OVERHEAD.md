@@ -65,6 +65,12 @@ to change overhead per hour (links to Labor, Rates).
   day of that month, never ahead of today, never in a closed month (counted and skipped), never when Ledger is connected. A run that already made
   its row does nothing, and a month whose row was deleted is not made again. A closed month does not use up the catch up limit of 12 runs per
   tick. Pause logs `repeating_cost.paused`, start again logs `repeating_cost.resumed`.
+- Who makes them (F-130, migration `0023_repeats_handover.sql`): every run records on `pulse.settings` whether Ledger made them
+  (`repeats_made_by`, written only when it changes, with or without a repeating cost). When a run first finds Ledger not making them
+  after it did (Ledger view only or locked), `repeats_pulse_since` becomes that day and Pulse makes no run dated before it, so a month
+  Ledger's recurring bills covered is never made twice, and a repeating cost whose first month is earlier starts at that day. Back at
+  full access Pulse stops again and keeps the months it made; the day stays until the next time Ledger stops. A workspace where
+  Ledger never made them has no day, and Pulse makes every month from the first, as before.
 - `getOverhead(ctx, { months })` (scoped) returns per month and category cost and source counts, absorbed overhead, indirect hours and cost,
   the duplicates, and whether Ledger is connected. `GET /api/v1/overhead`. Months are newest first. A month's covered or not numbers follow the
   whole month rule of `getCompanyBridge` (with no company costs the gap is null).
@@ -89,6 +95,12 @@ and how to put an account in a category (Settings, Chart of accounts).
 - The tick step `makeDueRecurringBills(ctx, today)` makes each due run as a draft bill with `createBillInTx`, `draftOnly: true`, source
   `recurring`, `source_ref = rbill:<id>:<runDate>`; a run already made is skipped (even if its bill was deleted since); a run date in a closed
   month is skipped and counted. Bills tie to their template by that `source_ref` prefix only: no `recurring_bill_id` column on `ledger.bills`.
+- Back at full access after a view only time the run catches up every missed run date (the next run date does not move while view
+  only). A run for a month in which Pulse's own repeating costs already counted a cost of the same company category (read through
+  `@kitstak/pulse-bridge` `getRepeatingCostMonths`, the `read` use) is still made as a draft, so the books stay whole, and is flagged
+  (F-130): `checks.pulseRepeat` on the bill, a warning on the bill page (read live from Pulse, so it goes once Pulse's cost is
+  deleted) and a note after Make due bills now. A draft never reaches Pulse, so each month counts once there until a person approves
+  one of the two or deletes one.
 - No email anywhere on this path. Bills only make in app notifications.
 
 **Feed to Pulse**: `feedForPulse` adds posted payroll lines (`journal_entries.source_type = 'payroll'`) on company category accounts as company
