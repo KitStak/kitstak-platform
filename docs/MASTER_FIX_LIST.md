@@ -10,7 +10,7 @@ Use the checkboxes (`- [ ]`) to track items in GitHub. Recorded status on this l
 
 **9 items are still open (3 open, 1 in progress, 5 partly fixed), and 114 are fixed but need a retest. No P0 is open:** 11 P0 fixes need a live retest, and F-09 is closed. Open P1: F-119 ([#236](https://github.com/KitStak/kitstak-platform/pull/236)) and F-125 ([#241](https://github.com/KitStak/kitstak-platform/pull/241)), both in review with the business behavior approved by the owner on Dec 11, 2026.
 
-The Dec 7 fixes, the P2 pass and the P0 and P1 pass all merged by Dec 8, 2026. Nothing is closed until it is checked live, and many fixes need a production step first (see each Fixed section). Still open: F-33 (needs a live repro). F-102 to F-126 from the architecture audit have fix PRs [#208](https://github.com/KitStak/kitstak-platform/pull/208) to [#213](https://github.com/KitStak/kitstak-platform/pull/213), [#216](https://github.com/KitStak/kitstak-platform/pull/216) to [#225](https://github.com/KitStak/kitstak-platform/pull/225), [#230](https://github.com/KitStak/kitstak-platform/pull/230), [#234](https://github.com/KitStak/kitstak-platform/pull/234), [#236](https://github.com/KitStak/kitstak-platform/pull/236), [#237](https://github.com/KitStak/kitstak-platform/pull/237), [#238](https://github.com/KitStak/kitstak-platform/pull/238), [#239](https://github.com/KitStak/kitstak-platform/pull/239), [#240](https://github.com/KitStak/kitstak-platform/pull/240), [#241](https://github.com/KitStak/kitstak-platform/pull/241) and [#242](https://github.com/KitStak/kitstak-platform/pull/242) open; F-118, F-120 and F-121 merged on Dec 11, 2026 and need a retest live (see [Fixed Dec 11, 2026](#fixed-dec-11-2026)). All 24 items from the Dec 10 bug walk of the WMS (F-78 to F-101) merged on Dec 10, 2026 and need a retest live. F-32 (CI) is closed: [#180](https://github.com/KitStak/kitstak-platform/pull/180) merged with every check green. F-77 is closed: checked live after the deploy, the WMS refuses an org metadata update with 403. Partly fixed: F-24, F-25, F-27, F-28 and F-29. Login drops on Dec 1 were from a deploy in progress, not a product bug, and are left off this list.
+The Dec 7 fixes, the P2 pass and the P0 and P1 pass all merged by Dec 8, 2026. Nothing is closed until it is checked live, and many fixes need a production step first (see each Fixed section). Still open: F-33 (needs a live repro). F-102 to F-126 from the architecture audit merged on Dec 11, 2026 and need a retest live (see [Fixed Dec 11, 2026](#fixed-dec-11-2026)), except F-119 ([#236](https://github.com/KitStak/kitstak-platform/pull/236)) and F-125 ([#241](https://github.com/KitStak/kitstak-platform/pull/241), stacked on #236), still open; F-127 is in progress. All 24 items from the Dec 10 bug walk of the WMS (F-78 to F-101) merged on Dec 10, 2026 and need a retest live. F-32 (CI) is closed: [#180](https://github.com/KitStak/kitstak-platform/pull/180) merged with every check green. F-77 is closed: checked live after the deploy, the WMS refuses an org metadata update with 403. Partly fixed: F-24, F-25, F-27, F-28 and F-29. Login drops on Dec 1 were from a deploy in progress, not a product bug, and are left off this list.
 
 ### Totals
 
@@ -403,7 +403,7 @@ Full detail for F-78 through F-101 is in [Full list](#full-list).
 
 ## Architecture audit (Dec 10, 2026)
 
-Found by the architecture audit of the platform on Dec 10, 2026 (`docs/architecture/CURRENT_STATE.md`, findings named per item); each has a fix PR. F-118 ([#230](https://github.com/KitStak/kitstak-platform/pull/230)), F-120 ([#234](https://github.com/KitStak/kitstak-platform/pull/234)) and F-121 ([#237](https://github.com/KitStak/kitstak-platform/pull/237)) merged on Dec 11, 2026; the rest are open: [#208](https://github.com/KitStak/kitstak-platform/pull/208) to [#213](https://github.com/KitStak/kitstak-platform/pull/213), [#216](https://github.com/KitStak/kitstak-platform/pull/216) to [#225](https://github.com/KitStak/kitstak-platform/pull/225), [#230](https://github.com/KitStak/kitstak-platform/pull/230), [#234](https://github.com/KitStak/kitstak-platform/pull/234), [#236](https://github.com/KitStak/kitstak-platform/pull/236), [#237](https://github.com/KitStak/kitstak-platform/pull/237), [#238](https://github.com/KitStak/kitstak-platform/pull/238), [#239](https://github.com/KitStak/kitstak-platform/pull/239), [#240](https://github.com/KitStak/kitstak-platform/pull/240), [#241](https://github.com/KitStak/kitstak-platform/pull/241) and [#242](https://github.com/KitStak/kitstak-platform/pull/242), not merged yet.
+Found by the architecture audit of the platform on Dec 10, 2026 (`docs/architecture/CURRENT_STATE.md`, findings named per item); each has a fix PR. All merged on Dec 11, 2026 and need a retest live, except F-119 ([#236](https://github.com/KitStak/kitstak-platform/pull/236)) and F-125 ([#241](https://github.com/KitStak/kitstak-platform/pull/241)), not merged yet.
 
 | ID    | Pri | App      | Type    | Status       | Screen                                                                     | What's wrong                                                                                                                                                                                                                                                                                                                                                                          |
 | ----- | --- | -------- | ------- | ------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1753,7 +1753,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 - **What's wrong / repro:** On Windows the local database never started: "Cannot find package '@embedded-postgres/windows-x64'". pnpm links the platform binary package only next to embedded-postgres, not next to the CRM app.
 - **Why it matters:** Nobody on Windows could start the local database, so DB tests and the apps could not run locally.
 - **Suggested fix:** Resolve the platform binary package from embedded-postgres's own folder.
-- **Source / status notes:** Architecture audit, Dec 10, 2026 (roadmap task T-00, `docs/architecture/ROADMAP.md`). Fix in [#208](https://github.com/KitStak/kitstak-platform/pull/208), open and not merged yet.
+- **Source / status notes:** Architecture audit, Dec 10, 2026 (roadmap task T-00, `docs/architecture/ROADMAP.md`). Fix in [#208](https://github.com/KitStak/kitstak-platform/pull/208), merged Dec 11, 2026; needs retest.
 
 ### F-103: The rate card audit test failed some runs
 
@@ -1763,7 +1763,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 - **What's wrong / repro:** The rate card audit test failed some runs: fees made in the same millisecond tied on createdAt and their random ids decided the order. Always failed on one Windows laptop; passed on CI.
 - **Why it matters:** A test that fails at random hides real failures and blocks work on the machines where it fails.
 - **Suggested fix:** Give each test fee its own second, so random ids no longer decide the order.
-- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-30, `docs/architecture/CURRENT_STATE.md`). Fix in [#209](https://github.com/KitStak/kitstak-platform/pull/209), open and not merged yet.
+- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-30, `docs/architecture/CURRENT_STATE.md`). Fix in [#209](https://github.com/KitStak/kitstak-platform/pull/209), merged Dec 11, 2026; needs retest.
 
 ### F-104: The Ledger seed failed on some dates
 
@@ -1773,7 +1773,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 - **What's wrong / repro:** The Ledger seed failed on some dates. Billing runs dated before the opening date (today minus 120 days) were skipped, so that month missed the seed's profit check (on Dec 10, 2026 August came out at -40%). It also broke the Ledger e2e setup, which reseeds dated today.
 - **Why it matters:** Local Ledger data and the Ledger e2e setup broke on some days with no code change.
 - **Suggested fix:** Bill the whole month on the runs after the opening date, leave out months with nothing in them, and never drop a run when a client is missing.
-- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-34, `docs/architecture/CURRENT_STATE.md`). Fix in [#210](https://github.com/KitStak/kitstak-platform/pull/210), open and not merged yet.
+- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-34, `docs/architecture/CURRENT_STATE.md`). Fix in [#210](https://github.com/KitStak/kitstak-platform/pull/210), merged Dec 11, 2026; needs retest.
 
 ### F-105: The dev database setup never migrated or seeded Crew or Ledger
 
@@ -1783,7 +1783,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 - **What's wrong / repro:** The dev database setup never migrated or seeded Crew or Ledger, so both apps were empty locally, and the app scripts did not know their ports.
 - **Why it matters:** Crew and Ledger could not be tried locally without setting them up by hand.
 - **Suggested fix:** Migrate and seed Crew then Ledger, and seed only those two on a database seeded before.
-- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-28, `docs/architecture/CURRENT_STATE.md`). Fix in [#211](https://github.com/KitStak/kitstak-platform/pull/211), open and not merged yet.
+- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-28, `docs/architecture/CURRENT_STATE.md`). Fix in [#211](https://github.com/KitStak/kitstak-platform/pull/211), merged Dec 11, 2026; needs retest.
 
 ### F-106: Saving a WMS client deleted any other shared customer with the same code
 
@@ -1793,7 +1793,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 - **What's wrong / repro:** Saving a WMS client deleted any other shared customer with the same code, for example a Ledger customer with invoices. Deleting a client hard-deleted its shared customer, which removed its items and CRM links and cleared Projects and Pulse pointers.
 - **Why it matters:** Saving or deleting a client could destroy another app's customer, with its invoices, items and links, and nothing said so.
 - **Suggested fix:** Deleting a client archives its shared customer, and a deleted customer's code stays reserved. Saving refuses a code another customer holds, live or archived (the code check shows it taken), a legacy save with the same code fails instead of deleting, and Ledger refuses a code an archived customer holds.
-- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-02, AF-03, `docs/architecture/CURRENT_STATE.md`). Fix in [#212](https://github.com/KitStak/kitstak-platform/pull/212), open and not merged yet. A read-only check (`deploy/data-fixes/2026-12-10-f106-customer-code-conflicts.sql`) runs on production before the merge.
+- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-02, AF-03, `docs/architecture/CURRENT_STATE.md`). Fix in [#212](https://github.com/KitStak/kitstak-platform/pull/212), merged Dec 11, 2026; needs retest. A read-only check (`deploy/data-fixes/2026-12-10-f106-customer-code-conflicts.sql`) runs on production before the merge.
 
 ### F-107: A project could be linked to an archived customer or to another workspace's customer
 
@@ -1803,7 +1803,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 - **What's wrong / repro:** A project could be linked to an archived customer or to another workspace's customer on update or through a customer link; only create checked it.
 - **Why it matters:** A project could point at another workspace's customer, or at one that is no longer in use.
 - **Suggested fix:** Check the customer on create, update and new links: it must be live, in this workspace, and a valid id.
-- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-33, `docs/architecture/CURRENT_STATE.md`). Fix in [#213](https://github.com/KitStak/kitstak-platform/pull/213), open and not merged yet.
+- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-33, `docs/architecture/CURRENT_STATE.md`). Fix in [#213](https://github.com/KitStak/kitstak-platform/pull/213), merged Dec 11, 2026; needs retest.
 
 ### F-108: Every app except Portal skipped the plan gate when the allow-all flag was unset outside production
 
@@ -1813,7 +1813,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 - **What's wrong / repro:** Every app except Portal opened every module when the allow-all flag was unset and NODE_ENV was not production, so scripts and crons run outside Next, or any process without NODE_ENV=production, skipped the plan gate.
 - **Why it matters:** The plan gate must not depend on how a process was started. Once billing goes live, a cron or script started without NODE_ENV=production would have opened every module for every org.
 - **Suggested fix:** One rule in every app: allow all only when the flag is `1` or `true`. Unit tests and local dev set the flag explicitly.
-- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-06, `docs/architecture/CURRENT_STATE.md`). Fix in [#216](https://github.com/KitStak/kitstak-platform/pull/216), open and not merged yet. Production is unchanged: it runs with the flag set until billing go-live.
+- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-06, `docs/architecture/CURRENT_STATE.md`). Fix in [#216](https://github.com/KitStak/kitstak-platform/pull/216), merged Dec 11, 2026; needs retest. Production is unchanged: it runs with the flag set until billing go-live.
 
 ### F-109: The CRM scheduled jobs ran without checking the CRM plan
 
@@ -1823,7 +1823,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 - **What's wrong / repro:** The CRM past due automation ran with only a Ledger check, and notification emails went out with no plan check, so a view only or locked CRM still ran automations and sent emails.
 - **Why it matters:** An org whose CRM is view only or not in its plan should not have automations change its boards, and an org without the CRM should not get CRM emails.
 - **Suggested fix:** Run the past due automation only with full CRM access, like the WMS scheduler and the Projects sweep. Skip emails for an org whose CRM is locked and mark its rows handled; view only still emails.
-- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-23, `docs/architecture/CURRENT_STATE.md`). Fix in [#217](https://github.com/KitStak/kitstak-platform/pull/217), open and not merged yet.
+- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-23, `docs/architecture/CURRENT_STATE.md`). Fix in [#217](https://github.com/KitStak/kitstak-platform/pull/217), merged Dec 11, 2026; needs retest.
 
 ### F-110: A WMS user who can edit roles could grant permissions they do not have
 
@@ -1833,7 +1833,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 - **What's wrong / repro:** A person who can create or edit roles could save a role, or give someone a role, with permissions they do not hold themselves, including their own role, so a Supervisor could raise their own access.
 - **Why it matters:** Role editing is meant to share access a person already has, not to raise anyone above it.
 - **Suggested fix:** A role can only gain permissions the person saving it holds, on create, edit, duplicate and when giving roles to people; a restriction that applies to you cannot be removed. The default Supervisor gets the 5 Warehouse Clerk permissions it lacked, so it can still give the Clerk role.
-- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-07, `docs/architecture/CURRENT_STATE.md`). Fix in [#221](https://github.com/KitStak/kitstak-platform/pull/221), open and not merged yet.
+- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-07, `docs/architecture/CURRENT_STATE.md`). Fix in [#221](https://github.com/KitStak/kitstak-platform/pull/221), merged Dec 11, 2026; needs retest.
 
 ### F-111: A CRM image could be read from any org
 
@@ -1843,7 +1843,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 - **What's wrong / repro:** Any signed in person who had the link to a CRM image (an org logo or a profile photo) could read it, from any org.
 - **Why it matters:** An org's images should be seen only by its members, and a photo only by people who share an org with its owner.
 - **Suggested fix:** Record each image's owner at upload; serve a logo to its org's members and a photo to people who share an org with its owner, and the same 404 as a missing image to anyone else.
-- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-24, `docs/architecture/CURRENT_STATE.md`). Fix in [#218](https://github.com/KitStak/kitstak-platform/pull/218), open and not merged yet.
+- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-24, `docs/architecture/CURRENT_STATE.md`). Fix in [#218](https://github.com/KitStak/kitstak-platform/pull/218), merged Dec 11, 2026; needs retest.
 
 ### F-112: A person with several roles was not always treated as a token manager
 
@@ -1853,7 +1853,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 - **What's wrong / repro:** The API tokens page and Revoke read only the first of a person's roles, so someone stored as "member,admin" could not see or revoke other people's tokens.
 - **Why it matters:** An admin or owner must be able to see and revoke every token in the org, however their roles are stored.
 - **Suggested fix:** Pass the full role list to the token manager check, like the Portal's other role checks.
-- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-25, `docs/architecture/CURRENT_STATE.md`). Fix in [#219](https://github.com/KitStak/kitstak-platform/pull/219), open and not merged yet.
+- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-25, `docs/architecture/CURRENT_STATE.md`). Fix in [#219](https://github.com/KitStak/kitstak-platform/pull/219), merged Dec 11, 2026; needs retest.
 
 ### F-113: The Ledger passed promise invoice ids through raw SQL
 
@@ -1863,7 +1863,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 - **What's wrong / repro:** Promise to pay and the collections seed built the list of invoice ids with `sql.raw`. The ids were checked as uuids first, so it was not exploitable, but values must go through the `sql` template.
 - **Why it matters:** Raw SQL with values is one edit away from an injection; the rule keeps every value a parameter.
 - **Suggested fix:** Pass the ids as one parameter cast to `uuid[]`, the way the bank, close and report reads already do.
-- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-27, `docs/architecture/CURRENT_STATE.md`). Fix in [#220](https://github.com/KitStak/kitstak-platform/pull/220), open and not merged yet.
+- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-27, `docs/architecture/CURRENT_STATE.md`). Fix in [#220](https://github.com/KitStak/kitstak-platform/pull/220), merged Dec 11, 2026; needs retest.
 
 ### F-114: A WMS user with no warehouse links saw every warehouse
 
@@ -1873,7 +1873,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 - **What's wrong / repro:** A WMS user who was not an admin and had no warehouse links saw every warehouse, in the WMS and in Portal search, and could still be given jobs, tasks and counts in any warehouse. It was a stopgap from before the seeds linked users and the user screens required a warehouse.
 - **Why it matters:** Access should come only from what a person is given. A user left without links, for example after the legacy identity migration, got the whole org instead of nothing.
 - **Suggested fix:** Admins see every warehouse; anyone else only their links, and none means none. Portal search and the assignee checks follow the same rule. Run the read-only pre-deploy check for users without a warehouse first.
-- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-26, `docs/architecture/CURRENT_STATE.md`). Fix in [#222](https://github.com/KitStak/kitstak-platform/pull/222), open and not merged yet.
+- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-26, `docs/architecture/CURRENT_STATE.md`). Fix in [#222](https://github.com/KitStak/kitstak-platform/pull/222), merged Dec 11, 2026; needs retest.
 
 ### F-115: Projects lost a cross-app event when its handler failed
 
@@ -1883,7 +1883,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 - **What's wrong / repro:** Projects marked a cross-app event processed when it claimed it. If the handler failed or the process died mid batch, the event was never tried again, so link automations, created task automations and deal won recipes silently did not run. A retried batch could also send assignee notes twice.
 - **Why it matters:** Status changes from the other apps are how linked tasks move; a lost event leaves work out of date with no error anyone sees.
 - **Suggested fix:** Claim with a five minute lease as Pulse and Ledger do, set processed_at only after the event was handled, retry failures up to five times, and write the assignee notes with the processed mark.
-- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-04, `docs/architecture/CURRENT_STATE.md`). Fix in [#223](https://github.com/KitStak/kitstak-platform/pull/223), open and not merged yet.
+- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-04, `docs/architecture/CURRENT_STATE.md`). Fix in [#223](https://github.com/KitStak/kitstak-platform/pull/223), merged Dec 11, 2026; needs retest.
 
 ### F-116: Pulse can put approved Crew hours on the job they were worked on
 
@@ -1893,7 +1893,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 - **What's wrong / repro:** Crew records the job for each punch, but Pulse summed approved Crew hours per person and day and dropped the job, so Pulse job costing never saw that labor.
 - **Why it matters:** Job margin in Pulse left out labor Crew had already approved for the job, so jobs looked more profitable than they were.
 - **Suggested fix:** A Pulse workspace setting, off by default, writes approved Crew job hours into Log work lines. A person's own lines win, deleted lines stay deleted, warehouse placeholder lines are filled, and the WMS sync merges line meta. Pulse migration 0022.
-- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-05, `docs/architecture/CURRENT_STATE.md`). Fix in [#225](https://github.com/KitStak/kitstak-platform/pull/225), open and not merged yet.
+- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-05, `docs/architecture/CURRENT_STATE.md`). Fix in [#225](https://github.com/KitStak/kitstak-platform/pull/225), merged Dec 11, 2026; needs retest.
 
 ### F-117: An issued Ledger invoice keeps the customer header it was sent with
 
@@ -1903,7 +1903,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 - **What's wrong / repro:** Issued invoices read the customer name, contact, emails and billing address live, so editing a customer rewrote invoices already sent, on screen, in PDFs, in email and on the public view link.
 - **Why it matters:** An issued invoice is a record of what the customer was sent; changing it later misstates that record.
 - **Suggested fix:** Copy the header at issue and have every reader of an issued invoice use the copy; Portal search matches both names. Ledger migration 0018.
-- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-32, `docs/architecture/CURRENT_STATE.md`). Fix in [#224](https://github.com/KitStak/kitstak-platform/pull/224), open and not merged yet.
+- **Source / status notes:** Architecture audit, Dec 10, 2026 (finding AF-32, `docs/architecture/CURRENT_STATE.md`). Fix in [#224](https://github.com/KitStak/kitstak-platform/pull/224), merged Dec 11, 2026; needs retest.
 
 ### F-118: Vercel previews held readable production secrets
 
@@ -1956,7 +1956,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 - **What's wrong / repro:** Put an org's Projects or Crew in view only (or locked): Projects program sweeps, event drain automations and notification emails, the Crew tick and page sync, the Crew kiosk and agency link, and CRM board webhooks still wrote, sent mail or called out.
 - **Why it matters:** View only and locked should stop an app from changing data or reaching outside; work that keeps running behind the screens defeats the plan limit.
 - **Suggested fix:** Such work runs only at full access; the kiosk and agency link show a paused message, and webhooks wait until access returns.
-- **Source / status notes:** Architecture T-18 lifecycle review, [#231](https://github.com/KitStak/kitstak-platform/pull/231) (SL-1 to SL-4, findings AF-62 to AF-65; rule LC-2, OR-41). Fix in [#238](https://github.com/KitStak/kitstak-platform/pull/238), open and not merged yet.
+- **Source / status notes:** Architecture T-18 lifecycle review, [#231](https://github.com/KitStak/kitstak-platform/pull/231) (SL-1 to SL-4, findings AF-62 to AF-65; rule LC-2, OR-41). Fix in [#238](https://github.com/KitStak/kitstak-platform/pull/238), merged Dec 11, 2026; needs retest.
 
 ### F-123: A public form refused submissions while the app was view only
 
@@ -1966,7 +1966,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 - **What's wrong / repro:** Put an org's CRM or Projects in view only and submit its public form: the submission is refused, so the outside person's input is lost. Rule LC-7 (OR-46) says a submission is recorded in view only and refused only when locked.
 - **Why it matters:** The person filling in the form is outside the org and cannot see its plan; their input is lost with no way to recover it.
 - **Suggested fix:** Record a public form submission in view only and refuse it only when the app is locked, as rule LC-7 says.
-- **Source / status notes:** Review of the F-122 fix (rule LC-7, OR-46). Fix in [#239](https://github.com/KitStak/kitstak-platform/pull/239), open and not merged yet.
+- **Source / status notes:** Review of the F-122 fix (rule LC-7, OR-46). Fix in [#239](https://github.com/KitStak/kitstak-platform/pull/239), merged Dec 11, 2026; needs retest.
 
 ### F-124: A staff revoke came back on the next billing sync
 
@@ -1976,7 +1976,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 - **What's wrong / repro:** Staff revoke an app for an org whose Stripe subscription still bills it (`grant revoke <org> <app>`); the next billing sync sets it back to active and the org has the app again. Also, a past due subscription row with no start date reads locked while the plan phase says unpaid (view only).
 - **Why it matters:** Staff cannot take an app away from an org while billing keeps giving it back, and a past due org was locked out when it should only be view only.
 - **Suggested fix:** A revoke records revoked_at, and the billing sync and trials skip it until staff grant or release the app; past due without a start date reads view only. Owner step: after the migration, run the read-only audit `deploy/data-fixes/2026-12-11-f124-manual-revoke-audit.sql` and revoke again any real revokes.
-- **Source / status notes:** Architecture T-18 lifecycle review, [#231](https://github.com/KitStak/kitstak-platform/pull/231) (SL-9 and SL-10, findings AF-70 and AF-71). Fix in [#240](https://github.com/KitStak/kitstak-platform/pull/240), open and not merged yet.
+- **Source / status notes:** Architecture T-18 lifecycle review, [#231](https://github.com/KitStak/kitstak-platform/pull/231) (SL-9 and SL-10, findings AF-70 and AF-71). Fix in [#240](https://github.com/KitStak/kitstak-platform/pull/240), merged Dec 11, 2026; needs retest.
 
 ### F-125: A WMS bill could be exported and invoiced in Ledger too
 
@@ -1996,7 +1996,7 @@ Every open item, F-01 through F-127, with priority, app, type, status, screen, r
 - **What's wrong / repro:** Sign in to the Portal as a member whose Pulse role is none (the workspace default): the Pulse tile shows and opens Pulse's no-access screen. The Crew and Projects tiles show org-wide live counts to people those apps scope down.
 - **Why it matters:** A tile that opens to a no-access screen is a dead end, and the counts show people numbers the apps themselves hide from them.
 - **Suggested fix:** A tile shows only for apps the person may open, by each app's own role rule, and counts only what they may see; a person with no app gets a plain message.
-- **Source / status notes:** Architecture T-19 configuration matrix, [#232](https://github.com/KitStak/kitstak-platform/pull/232) (M-4, finding AF-72). Fix in [#242](https://github.com/KitStak/kitstak-platform/pull/242), open and not merged yet.
+- **Source / status notes:** Architecture T-19 configuration matrix, [#232](https://github.com/KitStak/kitstak-platform/pull/232) (M-4, finding AF-72). Fix in [#242](https://github.com/KitStak/kitstak-platform/pull/242), merged Dec 11, 2026; needs retest.
 
 ### F-127: A view only sibling app hid its cards as if it were locked
 
