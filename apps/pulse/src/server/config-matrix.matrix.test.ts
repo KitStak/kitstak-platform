@@ -104,101 +104,192 @@ async function syncGate(org: MatrixOrg): Promise<string> {
   }
 }
 
-/**
- * A Projects link on a job of the matrix workspace (made in `setup`), for the link change probe.
- * An unlink that passes its gate removes it, so the probe makes it again (Projects is full then).
- */
-const MATRIX_PROJECT = '00000000-0000-4000-8000-0000000000b7';
-const matrixLink = { jobId: '', linkId: '' };
-async function makeProjectLink(org: MatrixOrg): Promise<void> {
-  const links = await addJobLink(ctx(org), matrixLink.jobId, {
+/** The apps whose links Pulse changes, and the link of each the probe uses. */
+type LinkApp = 'crm' | 'wms' | 'projects';
+const PROBE: Readonly<
+  Record<
+    LinkApp,
+    {
+      /** The link the probe makes, unlinks and puts back with an undo. */
+      readonly targetType: 'crm_deal' | 'wms_work_order' | 'pm_project';
+      /** The record of the link on the matrix job. */
+      readonly record: string;
+      /** The job file column that changes the link, and the two records the undo job moves between. */
+      readonly column: string;
+      readonly undoRecords: readonly [string, string];
+      /** The refusal of a change below full access, for this app only. */
+      readonly refused: RegExp;
+    }
+  >
+> = {
+  crm: {
+    targetType: 'crm_deal',
+    record: '00000000-0000-4000-8000-0000000000b8',
+    column: 'crm_deal_id',
+    undoRecords: ['MATRIX-DEAL-A', 'MATRIX-DEAL-B'],
+    refused: /^KitStak CRM is not active on your plan right now/,
+  },
+  wms: {
+    targetType: 'wms_work_order',
+    record: 'MATRIX-WO-LINK',
+    column: 'wms_work_order',
+    undoRecords: ['MATRIX-WO-A', 'MATRIX-WO-B'],
+    refused: /^KitStak WMS is not active on your plan right now/,
+  },
+  projects: {
     targetType: 'pm_project',
-    targetId: MATRIX_PROJECT,
-    importsTime: true,
-    title: 'Matrix project',
-  });
-  matrixLink.linkId = links.find((link) => link.targetType === 'pm_project')?.id ?? '';
+    record: '00000000-0000-4000-8000-0000000000b7',
+    column: 'project_key',
+    undoRecords: ['MATRIX-UNDO-A', 'MATRIX-UNDO-B'],
+    refused: /^KitStak Projects is not active on your plan right now/,
+  },
+};
+const LINK_APPS: readonly LinkApp[] = ['crm', 'wms', 'projects'];
+
+/**
+ * Runs with every app open, then puts the plan gate back as it was. Only the probe's own setup
+ * runs this way (making a link or saving a job file again), never a gate it reads.
+ */
+async function allOpen<T>(run: () => Promise<T>): Promise<T> {
+  const before = process.env.ENTITLEMENTS_DEV_ALLOW_ALL ?? '0';
+  vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
+  try {
+    return await run();
+  } finally {
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', before);
+  }
 }
 
 /**
- * "Count its time" and unlink on that Projects link: `off` when the server refuses them for
- * Projects' access, `on` when they pass. Neither changes anything but Pulse's own link row.
+ * One link per app on a job of the matrix workspace (made in `setup`), for the link change probe.
+ * An unlink that passes its gate removes it, so the probe makes it again with every app open: a
+ * gate that leaks then fails only in the configurations it leaks in.
  */
-const LINK_REFUSED = /^KitStak Projects is not active on your plan right now/;
-async function linkChangeGate(org: MatrixOrg): Promise<string> {
+const matrixJob = { id: '' };
+const matrixLinks: Record<LinkApp, string> = { crm: '', wms: '', projects: '' };
+async function makeLink(org: MatrixOrg, app: LinkApp): Promise<void> {
+  const { targetType, record } = PROBE[app];
+  const links = await allOpen(() =>
+    addJobLink(ctx(org), matrixJob.id, {
+      targetType,
+      targetId: record,
+      importsTime: app === 'projects',
+      title: `Matrix ${app} link`,
+    }),
+  );
+  matrixLinks[app] = links.find((link) => link.targetType === targetType)?.id ?? '';
+}
+
+/**
+ * Unlink of the app's link, "Count its time" on the Projects link, and the undo of a job file that
+ * changed the app's link: `off` when the server refuses them for that app's access, `on` when they
+ * pass. A refusal in another app's words is an error. None changes anything but Pulse's own rows.
+ */
+async function linkChangeGate(org: MatrixOrg, app: LinkApp): Promise<string> {
   const gate = async (run: () => Promise<unknown>): Promise<string> => {
     try {
       await run();
       return 'on';
     } catch (error) {
-      if (error instanceof Error && LINK_REFUSED.test(error.message)) return 'off';
+      if (error instanceof Error && PROBE[app].refused.test(error.message)) return 'off';
       throw error;
     }
   };
-  const time = await gate(() => setLinkImportsTime(ctx(org), matrixLink.linkId, true));
-  const unlink = await gate(() => removeJobLink(ctx(org), matrixLink.linkId));
-  if (unlink === 'on') await makeProjectLink(org);
-  const undo = await undoGate(org);
-  return time === unlink && unlink === undo
-    ? time
-    : `setLinkImportsTime ${time}, removeJobLink ${unlink}, undoImportBatch ${undo}`;
+  const answers: [string, string][] = [];
+  if (app === 'projects')
+    answers.push([
+      'setLinkImportsTime',
+      await gate(() => setLinkImportsTime(ctx(org), matrixLinks.projects, true)),
+    ]);
+  const unlink = await gate(() => removeJobLink(ctx(org), matrixLinks[app]));
+  if (unlink === 'on') await makeLink(org, app);
+  answers.push(['removeJobLink', unlink]);
+  answers.push(['undoImportBatch', await undoGate(org, app)]);
+  const first = answers[0]![1];
+  return answers.every(([, answer]) => answer === first)
+    ? first
+    : answers.map(([name, answer]) => `${name} ${answer}`).join(', ');
 }
 
 /**
- * Undoing a saved job file that changed a job's Projects link puts the old link back, a link change
- * like an unlink. The probe keeps one such batch on a second job (made in `setup`): an undo that
- * passes its gate uses it up, so the probe saves the next one then (Projects is full then).
+ * Undoing a saved job file that changed a job's link puts the old link back, a link change like an
+ * unlink. The probe keeps one such batch per app, each on its own job (made in `setup`), so each
+ * undo changes only its own app's link: an undo that passes its gate uses it up, so the probe saves
+ * the next one then, with every app open.
  */
-const undoJob = { id: '', number: '', clientCode: '', project: 'MATRIX-UNDO-A', batchId: '' };
-async function saveUndoBatch(org: MatrixOrg): Promise<void> {
-  const next = undoJob.project === 'MATRIX-UNDO-A' ? 'MATRIX-UNDO-B' : 'MATRIX-UNDO-A';
-  const csv = `job_number,name,client_code,project_key\n${undoJob.number},Matrix undo job,${undoJob.clientCode},${next}`;
+const undoClient = { code: '' };
+const undoJobs: Record<LinkApp, { id: string; number: string; record: string; batchId: string }> = {
+  crm: { id: '', number: '', record: PROBE.crm.undoRecords[0], batchId: '' },
+  wms: { id: '', number: '', record: PROBE.wms.undoRecords[0], batchId: '' },
+  projects: { id: '', number: '', record: PROBE.projects.undoRecords[0], batchId: '' },
+};
+const otherRecord = (app: LinkApp, record: string): string => {
+  const [a, b] = PROBE[app].undoRecords;
+  return record === a ? b : a;
+};
+async function saveUndoBatch(org: MatrixOrg, app: LinkApp): Promise<void> {
+  const job = undoJobs[app];
+  const next = otherRecord(app, job.record);
+  const csv = `job_number,name,client_code,${PROBE[app].column}\n${job.number},Matrix undo job,${undoClient.code},${next}`;
   const parsed = parseCsv(csv);
-  const start = await createImportBatch(ctx(org), {
-    stream: 'jobs',
-    fileName: 'matrix-jobs.csv',
-    fileSize: csv.length,
-    headers: parsed.headers,
-    delimiter: parsed.delimiter,
-  });
-  await appendImportRows(
-    ctx(org),
-    start.batch.id,
-    parsed.rows.map((cells, index) => ({ n: parsed.rowNumbers[index] as number, cells })),
-    { done: true },
-  );
-  try {
-    await checkImportBatch(ctx(org), start.batch.id, { options: { mode: 'all_or_nothing' } });
-    await commitImportBatch(ctx(org), start.batch.id);
-  } catch (error) {
-    // Refused below full access: the batch is dropped so the workspace stays under its open limit.
-    await discardImportBatch(ctx(org), start.batch.id);
-    throw error;
-  }
-  undoJob.batchId = start.batch.id;
-  undoJob.project = next;
-}
-async function undoGate(org: MatrixOrg): Promise<string> {
-  // A batch is missing only after an undo passed where the next one could not be saved (Projects
-  // below full access, so that undo should have been refused). Saving one works again at full.
-  if (!undoJob.batchId) {
+  await allOpen(async () => {
+    const start = await createImportBatch(ctx(org), {
+      stream: 'jobs',
+      fileName: 'matrix-jobs.csv',
+      fileSize: csv.length,
+      headers: parsed.headers,
+      delimiter: parsed.delimiter,
+    });
     try {
-      await saveUndoBatch(org);
-    } catch {
-      return 'not probed (no batch since an earlier undo passed below full access)';
+      await appendImportRows(
+        ctx(org),
+        start.batch.id,
+        parsed.rows.map((cells, index) => ({ n: parsed.rowNumbers[index] as number, cells })),
+        { done: true },
+      );
+      await checkImportBatch(ctx(org), start.batch.id, { options: { mode: 'all_or_nothing' } });
+      await commitImportBatch(ctx(org), start.batch.id);
+    } catch (error) {
+      // The batch is dropped so the workspace stays under its open limit.
+      await discardImportBatch(ctx(org), start.batch.id);
+      throw error;
     }
-  }
+    job.batchId = start.batch.id;
+    job.record = next;
+  });
+}
+async function undoGate(org: MatrixOrg, app: LinkApp): Promise<string> {
+  const job = undoJobs[app];
   try {
-    await undoImportBatch(ctx(org), undoJob.batchId);
+    await undoImportBatch(ctx(org), job.batchId);
   } catch (error) {
-    if (error instanceof Error && LINK_REFUSED.test(error.message)) return 'off';
+    if (error instanceof Error && PROBE[app].refused.test(error.message)) return 'off';
     throw error;
   }
-  undoJob.batchId = '';
-  undoJob.project = undoJob.project === 'MATRIX-UNDO-A' ? 'MATRIX-UNDO-B' : 'MATRIX-UNDO-A';
-  await saveUndoBatch(org).catch(() => undefined);
+  // The undo put the old record back. The next configuration needs a batch of its own to undo.
+  job.batchId = '';
+  job.record = otherRecord(app, job.record);
+  await saveUndoBatch(org, app);
   return 'on';
 }
+
+/**
+ * An app at the write use, two ways: what `integrationAvailability` answers (syncs, pickers,
+ * Connected apps), and the server gates of a change to a link a job has in that app (unlink,
+ * Projects' "Count its time", the undo of a job file that changed it). A gate dropped, moved below
+ * full access or keyed on another app answers `on` (or another app's refusal) while the app is view
+ * only or locked.
+ */
+const linkWrites = (id: string, app: LinkApp): MatrixCheck => ({
+  surface: `cap:${id}#write`,
+  expected: (s) => expectedCapability(id, s, { use: 'write', answers: 'level' }),
+  actual: async (org) => {
+    const found = await integrationAvailability(ctx(org), 'write');
+    const level = levelOf(found[app], found.readOnly[app]);
+    const links = await linkChangeGate(org, app);
+    return links === (level === 'full' ? 'on' : 'off') ? level : `${level}, but the link changes ${links}`;
+  },
+});
 
 const sibling = (id: string, app: 'crm' | 'wms' | 'projects', use: 'read' | 'write'): MatrixCheck => ({
   surface: use === 'read' ? `cap:${id}` : `cap:${id}#write`,
@@ -246,24 +337,11 @@ const checks: MatrixCheck[] = [
     },
   },
   sibling('pulse.crm.deals', 'crm', 'read'),
-  sibling('pulse.crm.deals', 'crm', 'write'),
+  linkWrites('pulse.crm.deals', 'crm'),
   sibling('pulse.wms.jobs', 'wms', 'read'),
-  sibling('pulse.wms.jobs', 'wms', 'write'),
+  linkWrites('pulse.wms.jobs', 'wms'),
   sibling('pulse.projects.time', 'projects', 'read'),
-  {
-    // Projects at the write use, two ways: what `integrationAvailability` answers (syncs, pickers,
-    // Connected apps), and the server gates of a Projects link's "Count its time", unlink, and the
-    // undo of a job file that changed it. A
-    // gate dropped or moved below full access answers `on` while Projects is view only.
-    surface: 'cap:pulse.projects.time#write',
-    expected: (s) => expectedCapability('pulse.projects.time', s, { use: 'write', answers: 'level' }),
-    actual: async (org) => {
-      const found = await integrationAvailability(ctx(org), 'write');
-      const level = levelOf(found.projects, found.readOnly.projects);
-      const links = await linkChangeGate(org);
-      return links === (level === 'full' ? 'on' : 'off') ? level : `${level}, but the link changes ${links}`;
-    },
-  },
+  linkWrites('pulse.projects.time', 'projects'),
   {
     // The Programs entry of the menu, as the shell builds it.
     surface: 'cap:pulse.programs',
@@ -315,26 +393,32 @@ await describeMatrix(vitest, {
   warehouse: true,
   checks,
   setup: async (org) => {
-    // The job and its Projects link are made with every app open, then the gate goes back on.
-    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
-    try {
+    // The jobs, their links and the saved job files are made with every app open, then the gate
+    // goes back on.
+    await allOpen(async () => {
       const client = await createClient(ctx(org), { name: 'Matrix client' });
+      undoClient.code = client.code;
       const job = await createJob(ctx(org), { name: 'Matrix job', clientId: client.id, status: 'active' });
-      matrixLink.jobId = job.id;
-      await makeProjectLink(org);
-      const other = await createJob(ctx(org), {
-        name: 'Matrix undo job',
-        clientId: client.id,
-        status: 'active',
-        links: [{ targetType: 'pm_project', targetId: undoJob.project, title: 'Matrix undo project' }],
-      });
-      Object.assign(undoJob, { id: other.id, number: other.number, clientCode: client.code });
-      await saveUndoBatch(org);
-    } finally {
-      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+      matrixJob.id = job.id;
+      for (const app of LINK_APPS) {
+        await makeLink(org, app);
+        const undoJob = undoJobs[app];
+        const other = await createJob(ctx(org), {
+          name: 'Matrix undo job',
+          clientId: client.id,
+          status: 'active',
+          links: [
+            { targetType: PROBE[app].targetType, targetId: undoJob.record, title: `Matrix undo ${app}` },
+          ],
+        });
+        Object.assign(undoJob, { id: other.id, number: other.number });
+        await saveUndoBatch(org, app);
+      }
+    });
+    for (const app of LINK_APPS) {
+      if (!matrixLinks[app]) throw new Error(`The matrix job has no ${app} link.`);
+      if (!undoJobs[app].batchId) throw new Error(`The matrix undo job for ${app} has no saved batch.`);
     }
-    if (!matrixLink.linkId) throw new Error('The matrix job has no Projects link.');
-    if (!undoJob.batchId) throw new Error('The matrix undo job has no saved batch.');
   },
   beforeEach: (org) => {
     session.current = ownerContext(org);
