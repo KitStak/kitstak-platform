@@ -14,11 +14,23 @@ finds it already on.
 
 - **The switch.** `ENTITLEMENTS_DEV_ALLOW_ALL=1` makes every organization entitled to every app
   (`packages/entitlements/src/dev.ts:26`, `isDevAllowAll`). Since F-108 that flag is the only allow-all rule in every
-  app. `deploy/push-env.mjs:166-167` sets it to `1` in all five product projects unless `deploy/secrets.env` holds
-  `ENFORCE_ENTITLEMENTS=1`, in which case it removes it everywhere.
-- **The same value reaches preview.** The flag is a PUBLIC entry, so it goes to the production, preview and
-  development targets alike (`push-env.mjs:27-28`, `:167`). Preview cannot enforce while production does not. Section 3
-  changes that.
+  app; any other value, or none, enforces. `deploy/push-env.mjs` gives it to all seven app projects (portal, CRM, WMS,
+  Projects, Pulse, Crew, Ledger) by one rule, `allowAllEntry` in `deploy/env-targets.mjs`, read from
+  `deploy/secrets.env`:
+
+  | `deploy/secrets.env`             | Production | Preview and development |
+  | -------------------------------- | ---------- | ----------------------- |
+  | neither line                     | `1` (open) | `1` (open)              |
+  | `PREVIEW_ENFORCE_ENTITLEMENTS=1` | `1` (open) | removed (enforces)      |
+  | `ENFORCE_ENTITLEMENTS=1`         | removed    | removed                 |
+
+  Both scripts print which targets enforce.
+
+- **Two ways to change it.** A full `node deploy/push-env.mjs` pushes every variable. The targeted
+  `node deploy/entitlement-switch.mjs` changes only `ENTITLEMENTS_DEV_ALLOW_ALL`, only on the target or preview branch
+  it names, and nothing else (OA-21). It is a dry run that prints the plan and the exact Vercel commands unless
+  `--apply` is given, and needs the Vercel CLI 64.6.0 or later. Activation, rollback and the rehearsal use the targeted
+  script. Both read the same rule, so a later full push agrees with what the targeted script set.
 - **With the switch off,** access follows `core.entitlements`, one row per organization and app: `manual` rows are
   granted by staff and never billed, `trial` rows end on their date, `stripe` rows follow the subscription. Background
   jobs follow the same rule (`packages/entitlements/src/jobs.ts`, F-122). A staff revoke holds against billing
@@ -46,16 +58,27 @@ the check errs toward granting.
 
 ## 3. Prepare and verify in preview
 
-1. **A preview-only switch** (code, one PR): `push-env.mjs` gains `PREVIEW_ENFORCE_ENTITLEMENTS=1`, which removes
+1. **A preview-only switch** (T-27): `PREVIEW_ENFORCE_ENTITLEMENTS=1` in `deploy/secrets.env` removes
    `ENTITLEMENTS_DEV_ALLOW_ALL` from the preview and development targets only and keeps `1` in production. Production
-   enforcement still needs `ENFORCE_ENTITLEMENTS=1`. The script prints which targets enforce.
-2. **Preview data.** The preview database (OR-89, `deploy/ci/preview-db.sh`) is seeded with organizations on known app
+   enforcement still needs `ENFORCE_ENTITLEMENTS=1`. To turn preview enforcement on, add the line, then:
+
+   ```bash
+   node deploy/entitlement-switch.mjs --target preview,development           # dry run: read the plan
+   node deploy/entitlement-switch.mjs --target preview,development --apply   # 14 removals, production untouched
+   ```
+
+   Then redeploy the previews to walk. To turn it off, remove the line and run the same two commands (they set `1`
+   again). Clear any rehearsal branch value (section 10) before a whole target change.
+
+2. **The rollback rehearsal** of section 10 passes on one preview branch before any production step.
+3. **Preview data.** The preview database (OR-89, `deploy/ci/preview-db.sh`) is seeded with organizations on known app
    sets. T-00's plan state command puts an organization on any app set and plan state.
-3. **Verification** is T-07's 64-configuration harness run against preview with enforcement on: for each app set, each
+4. **Verification** is T-07's 64-configuration harness run against preview with enforcement on: for each app set, each
    app's gate, navigation, direct URLs, APIs, bridges, search and launcher, with the role and negative cases of
    [`CONFIGURATION_MATRIX.md`](CONFIGURATION_MATRIX.md). Screenshot evidence per ADR-023, and an independent review
    (ADR-019).
-4. **Exit for this section:** every configuration passes in preview with enforcement on, and the review signs off.
+5. **Exit for this section:** the rehearsal passed, every configuration passes in preview with enforcement on, and the
+   review signs off.
 
 ## 4. Existing organizations: manual entitlements before billing
 
@@ -81,7 +104,7 @@ app. Billing is not needed: a `manual` row is "Included" and never billed.
 | One allow-all rule, background jobs follow it (F-108, F-122) | Merged; awaiting live retest (OA-18)                                 |
 | Staff revokes hold against billing (F-124, core 0020)        | Merged and migrated; audit found no rows to re-revoke                |
 | Preview database isolated from production (OR-89, F-118)     | In place; owner steps for F-118 remain (GL-2)                        |
-| Preview-only switch (section 3.1)                            | Not started                                                          |
+| Preview-only switch and targeted script (section 3.1)        | Built (T-27); preview rollback rehearsal (section 10) not run yet    |
 | 64-configuration harness (T-07)                              | Not started                                                          |
 | Sibling access rule (T-05): integrations follow access       | Projects merged (#255, F-127); CRM, WMS, Pulse, Crew and Ledger next |
 | Every used app has a row (section 4)                         | One gap (`team-2` Ledger)                                            |
@@ -93,9 +116,20 @@ No database migration is needed to turn enforcement on. The switch is an environ
 Run by a person, after sections 3 and 4 are done and the owner approves in writing.
 
 1. Re-run the checks of section 4. Every organization holds a row for every app it uses.
-2. Add `ENFORCE_ENTITLEMENTS=1` to `deploy/secrets.env`. Leave `STRIPE_SECRET_KEY` out: billing stays off.
-3. `node deploy/push-env.mjs`. It prints `removing ENTITLEMENTS_DEV_ALLOW_ALL everywhere`.
-4. Redeploy all product projects.
+2. Add `ENFORCE_ENTITLEMENTS=1` to `deploy/secrets.env`, so a later full push keeps enforcement. Leave
+   `STRIPE_SECRET_KEY` out: billing stays off.
+3. Change only the flag, only in production:
+
+   ```bash
+   node deploy/entitlement-switch.mjs --target production           # dry run: 7 lines "remove ...; enforces"
+   node deploy/entitlement-switch.mjs --target production --apply
+   ```
+
+   It prints `Entitlements enforced on production, preview, development` and changes no other variable. Preview
+   already enforces from section 3.
+
+4. Redeploy the seven app projects in production (a variable reaches a deployment only when it is built). Note the
+   time from step 3 to the last deployment ready.
 5. **Access validation**, the same day:
    - As a member of each existing organization, open every app it holds. Each opens as before.
    - As an organization without an app, open that app's URL. The lock screen shows and its APIs return the locked
@@ -116,9 +150,16 @@ Run by a person, after sections 3 and 4 are done and the owner approves in writi
 
 ## 8. Rollback
 
-Remove `ENFORCE_ENTITLEMENTS=1` from `deploy/secrets.env`, run `node deploy/push-env.mjs` (it sets
-`ENTITLEMENTS_DEV_ALLOW_ALL=1` again in every product project) and redeploy. Every app opens for every organization
-again. For one organization with wrong access, a manual grant fixes it without a rollback. Nothing in a rollback
+Remove `ENFORCE_ENTITLEMENTS=1` from `deploy/secrets.env` (keep `PREVIEW_ENFORCE_ENTITLEMENTS=1`, so preview keeps
+enforcing), then change only the flag, only in production:
+
+```bash
+node deploy/entitlement-switch.mjs --target production           # dry run: 7 lines "ENTITLEMENTS_DEV_ALLOW_ALL=1"
+node deploy/entitlement-switch.mjs --target production --apply
+```
+
+and redeploy the seven app projects in production. Every app opens for every organization again. No other variable
+changes, so nothing else can drift. The same steps on one preview branch are rehearsed in section 10 first. For one organization with wrong access, a manual grant fixes it without a rollback. Nothing in a rollback
 deletes data: entitlement rows are never deleted, and a locked app keeps its data.
 
 ## 9. For the owner's approval (OA-21)
@@ -128,7 +169,8 @@ it does not turn on live billing, buy a service or run a migration.
 
 **Go criteria**, all true on the day:
 
-1. Section 3 is done: T-27's preview-only switch is merged, T-07's harness passes every configuration in preview with
+1. Section 3 is done: T-27's preview-only switch and targeted script are merged, the preview rollback rehearsal of
+   section 10 passed with its timings recorded, and T-07's harness passes every configuration in preview with
    enforcement on, with screenshot evidence and an independent review.
 2. T-05 is merged for every app (F-127), so a view only sibling reads the same in every app.
 3. Section 4 is done: the usage check prints `0 app(s) used without an entitlement row`, `team-2` holds its Ledger
@@ -146,8 +188,83 @@ rest of the day.
   organization.
 - Vercel runtime errors rise on any app after the redeploy and trace to the entitlement gate.
 
-**Rollback** is section 8: remove one line from `deploy/secrets.env`, run `push-env.mjs`, redeploy. About as long as a
-deploy of the seven projects. It deletes no data and changes no entitlement row.
+**Rollback** is section 8: remove one line from `deploy/secrets.env`, run
+`node deploy/entitlement-switch.mjs --target production --apply`, redeploy. It changes only
+`ENTITLEMENTS_DEV_ALLOW_ALL`. About as long as a deploy of the seven projects; section 10 measures it on preview. It
+deletes no data and changes no entitlement row.
 
-**Owner decision requested:** approve, or approve with changes, sections 6 and 8 as the activation and rollback plan,
-to run once the go criteria hold. The go criteria themselves are checked and reported before the switch.
+**Owner decision (OA-21):** sections 6 and 8 are approved as the activation and rollback plan on two conditions, both
+now part of the plan: a successful preview rollback rehearsal (section 10, go criterion 1), and targeted changes, so
+activation and rollback change only the entitlement flag (`deploy/entitlement-switch.mjs`). Production activation
+still needs the owner's final approval once every go criterion holds. The go criteria are checked and reported before
+the switch.
+
+## 10. Preview rollback rehearsal
+
+Proves on one preview branch that enforcement turns on and back off with the targeted script, and how long each takes.
+Run by a person after the T-27 switch PR is merged. It changes `ENTITLEMENTS_DEV_ALLOW_ALL` for one branch's previews
+only: Vercel gives a branch value precedence over the all-branches Preview value, and `isDevAllowAll` reads `0` as
+enforce, so every other pull request preview stays open (step 4 checks both). Nothing in production changes.
+
+**Before you start**
+
+- The previews have the preview database: `PREVIEW_DATABASE_URL`, `PREVIEW_DIRECT_URL` and
+  `PREVIEW_BETTER_AUTH_SECRET` are in `deploy/secrets.env` and pushed (`docs/DEPLOYMENT.md`, "Preview deployments";
+  F-118, GL-2). Without them a preview has no database and cannot sign in.
+- The preview database is loaded with `main`'s demo data (Actions, "Preview database", ref `main`, confirm `wipe`;
+  OR-89, `deploy/ci/preview-db.sh`). There `northwind-robotics` holds CRM, Projects and Pulse as manual grants and
+  nothing else (checked on a local load of the same seed). Demo sign ins are in `docs/billing/DEV.md`.
+- A session sticks on a `*.vercel.app` preview. Previews get `AUTH_COOKIE_DOMAIN=.kitstak.app`, which a browser does
+  not store for a `vercel.app` host; if sign in on the branch preview does not hold, stop and report it: the rehearsal
+  cannot verify enforcement until that is solved, and it is not solved by changing more variables here.
+- Vercel CLI 64.6.0 or later, signed in (`vercel login`). Vercel Authentication stays on for previews.
+
+**Steps** (branch `t27-rehearsal`; write down the clock time at each step)
+
+1. Make the branch. Every app depends on `@kitstak/entitlements`, so a comment there makes all seven previews build
+   (the ignored build step, `deploy/vercel-ignore.sh`, skips apps with no change):
+
+   ```bash
+   git switch -c t27-rehearsal origin/main
+   echo "// T-27 rehearsal $(date -u +%FT%TZ)" >> packages/entitlements/src/dev.ts
+   git commit -am "T-27 rehearsal: enforce on this branch only"
+   ```
+
+2. Enforce on that branch only, then push. **Time A** is the `--apply`:
+
+   ```bash
+   node deploy/entitlement-switch.mjs --git-branch t27-rehearsal --enforce           # dry run: 7 lines "=0; enforces"
+   node deploy/entitlement-switch.mjs --git-branch t27-rehearsal --enforce --apply
+   git push -u origin t27-rehearsal
+   ```
+
+3. Wait until the seven previews of the branch are Ready (Vercel dashboard, or `vercel ls` in each
+   `deploy/.link/<project>`). **Time B.** Enforce time is B minus A.
+4. **Verify enforcement**, signed in as `maya@northwind-robotics.example` on the branch previews:
+   - Ledger, an app the organization does not hold: the page shows the lock screen, and an API call answers 402 with
+     the locked error (`NOT_ENTITLED` in Ledger; `entitlement.missing` in CRM for an organization without CRM).
+   - CRM, an app it holds: it opens and works as before.
+   - The launcher and Portal search show CRM, Projects and Pulse only.
+   - Another open pull request's preview (or a preview of `main`) still opens Ledger for the same user: the branch value
+     did not leak.
+5. **Roll back** that branch, then redeploy it. **Time C** is the `--apply`:
+
+   ```bash
+   node deploy/entitlement-switch.mjs --git-branch t27-rehearsal --clear --apply
+   echo "// T-27 rehearsal rollback $(date -u +%FT%TZ)" >> packages/entitlements/src/dev.ts
+   git commit -am "T-27 rehearsal: back to allow all" && git push
+   ```
+
+6. Wait until the seven previews are Ready again. **Time D.** Rollback time is D minus C.
+7. **Verify allow all again** as the same user: Ledger opens, its API answers 200, the launcher shows every app.
+8. **Clean up.** `node deploy/entitlement-switch.mjs --git-branch t27-rehearsal --clear --apply` prints
+   `already not set` for all seven; delete the branch (`git push origin --delete t27-rehearsal`). Its previews expire
+   after a day. Leave no branch value behind: a full `push-env.mjs` run does not know about branch values.
+
+**Pass:** steps 4 and 7 hold on all seven projects, no other preview changed, and both times are written down. If any
+check fails, roll back (step 5) and report; the rehearsal is run again after the fix.
+
+**Evidence** (ADR-023, kept 12 months; ADR-002, no binaries in the repository): screenshots of the lock screen, the
+402 answer and the open app after rollback, and the four clock times, attached to a comment on the T-27 switch pull
+request. A text entry per check goes in `docs/architecture/evidence/cross-application/T-27.md` with the revision of
+`main` and the link to that comment, and `VERIFICATION.md` links it.
