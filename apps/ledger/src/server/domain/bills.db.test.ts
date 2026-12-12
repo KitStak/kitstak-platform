@@ -819,18 +819,19 @@ describe.skipIf(!ready)('purchase order matches with WMS view only (CR-4, F-127)
   let vendor: string;
   const PO_LINE = ['6a6a6a6a-7777-4888-9999-aaaaaaaaaaa1', '6a6a6a6a-7777-4888-9999-aaaaaaaaaaa2'];
 
-  /** WMS's entitlement row: a trial that ended yesterday is view only, an active plan is full. */
-  const setWms = async (level: 'view_only' | 'full') => {
+  /** WMS's entitlement row: none is locked, a trial that ended yesterday is view only, an active plan is full. */
+  const setWms = async (level: 'locked' | 'view_only' | 'full') => {
     await w.org.query(`delete from core.entitlements where org_id = $1 and module = 'wms'`, [w.org.orgId]);
-    await w.org.query(
-      `insert into core.entitlements (org_id, module, status, source, current_period_end)
+    if (level !== 'locked')
+      await w.org.query(
+        `insert into core.entitlements (org_id, module, status, source, current_period_end)
        values ($1, 'wms', $2, $3, case when $2 = 'trialing' then now() - interval '1 day' end)`,
-      [
-        w.org.orgId,
-        level === 'view_only' ? 'trialing' : 'active',
-        level === 'view_only' ? 'trial' : 'manual',
-      ],
-    );
+        [
+          w.org.orgId,
+          level === 'view_only' ? 'trialing' : 'active',
+          level === 'view_only' ? 'trial' : 'manual',
+        ],
+      );
     const { clearEntitlementsCache } = await import('@kitstak/entitlements');
     clearEntitlementsCache();
   };
@@ -890,6 +891,15 @@ describe.skipIf(!ready)('purchase order matches with WMS view only (CR-4, F-127)
       draftOnly: true,
     });
     expect(await matchesOf(saved.id)).toEqual([PO_LINE[0]]);
+    // The same line sent in upper case is still the match it had.
+    await updateBill(
+      w.roles.bookkeeper,
+      saved.id,
+      matched(PO_LINE[0]!.toUpperCase(), 5300),
+      await versionOf(saved.id),
+      { draftOnly: true },
+    );
+    expect(await matchesOf(saved.id)).toEqual([PO_LINE[0]]);
     // Removing the match and entering a bill with none both stay open.
     await updateBill(w.roles.bookkeeper, saved.id, matched(null, 5200), await versionOf(saved.id), {
       draftOnly: true,
@@ -897,6 +907,28 @@ describe.skipIf(!ready)('purchase order matches with WMS view only (CR-4, F-127)
     expect(await matchesOf(saved.id)).toEqual([null]);
     const plain = await createBill(w.roles.bookkeeper, matched(null), { draftOnly: true });
     expect(await matchesOf(plain.id)).toEqual([null]);
+  });
+
+  it('refuses a new match while WMS is locked, and keeps the match a bill already has', async () => {
+    await setWms('full');
+    const saved = await createBill(w.roles.bookkeeper, matched(PO_LINE[0]!, 7100), { draftOnly: true });
+    await setWms('locked');
+    expect(
+      (await failure(createBill(w.roles.bookkeeper, matched(PO_LINE[1]!, 7200), { draftOnly: true })))?.code,
+    ).toBe('VALIDATION');
+    expect(
+      (
+        await failure(
+          updateBill(w.roles.bookkeeper, saved.id, matched(PO_LINE[1]!, 7100), await versionOf(saved.id), {
+            draftOnly: true,
+          }),
+        )
+      )?.code,
+    ).toBe('VALIDATION');
+    await updateBill(w.roles.bookkeeper, saved.id, matched(PO_LINE[0]!, 7300), await versionOf(saved.id), {
+      draftOnly: true,
+    });
+    expect(await matchesOf(saved.id)).toEqual([PO_LINE[0]]);
   });
 
   it('saves a new or changed match with WMS at full access', async () => {

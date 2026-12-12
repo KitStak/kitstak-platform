@@ -451,8 +451,11 @@ async function assertNewPoMatchesAllowed(
   billId: string | null,
   lines: readonly { readonly wmsPoLineId: string | null }[],
 ): Promise<void> {
+  // Postgres returns ids in lower case; a uuid sent in upper case is the same line.
   const wanted = [
-    ...new Set(lines.map((line) => line.wmsPoLineId).filter((id): id is string => Boolean(id))),
+    ...new Set(
+      lines.map((line) => line.wmsPoLineId?.toLowerCase()).filter((id): id is string => Boolean(id)),
+    ),
   ];
   if (wanted.length === 0) return;
   const kept = billId

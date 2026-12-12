@@ -580,6 +580,14 @@ describe.skipIf(!ready)('expense job tags with Pulse view only (CR-4, F-127)', (
       await versionOf(saved.id),
     );
     expect(await tagsOf(saved.id)).toEqual([jobs[0]]);
+    // The same job sent in upper case is still the job it had.
+    await updateExpense(
+      w.roles.submitter,
+      saved.id,
+      tagged(jobs[0]!.toUpperCase()),
+      await versionOf(saved.id),
+    );
+    expect(await tagsOf(saved.id)).toEqual([jobs[0]]);
     const untagged = await createExpense(w.roles.submitter, reimbursement(w, 400));
     expect(await tagsOf(untagged.id)).toEqual([null]);
   });

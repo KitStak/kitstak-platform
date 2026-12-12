@@ -245,7 +245,9 @@ async function prepare(
       )
     : new Set<string>();
   const jobIds = [
-    ...new Set(input.lines.map((line) => line.pulseJobId).filter((id): id is string => Boolean(id))),
+    ...new Set(
+      input.lines.map((line) => line.pulseJobId?.toLowerCase()).filter((id): id is string => Boolean(id)),
+    ),
   ];
   if (jobIds.some((id) => !isUuid(id)))
     throw invalid('Pick the job again.', { lines: 'Pick the job again.' });
@@ -272,11 +274,13 @@ async function prepare(
       throw invalid('That client is not in this workspace.', {
         [`${field}.customerId`]: 'Pick the client again.',
       });
-    if (line.pulseJobId && !jobs.has(line.pulseJobId))
+    // Ids come back from Postgres in lower case, so compare in lower case (a uuid is the same either way).
+    const jobId = line.pulseJobId ? line.pulseJobId.toLowerCase() : null;
+    if (jobId && !jobs.has(jobId))
       throw invalid('That job is not in Pulse for this workspace. Pick the client instead.', {
         [`${field}.pulseJobId`]: 'Pick the job again.',
       });
-    if (line.pulseJobId && !canTagNew && !keptJobIds.has(line.pulseJobId))
+    if (jobId && !canTagNew && !keptJobIds.has(jobId))
       throw invalid(
         'KitStak Pulse is view only for this workspace, so a new job cannot be tagged. Keep the job it had, or pick the client instead.',
         { [`${field}.pulseJobId`]: 'Pick the client instead.' },
@@ -285,7 +289,7 @@ async function prepare(
       accountId: line.accountId,
       amountCents: line.amountCents,
       customerId: line.customerId ?? null,
-      pulseJobId: line.pulseJobId ?? null,
+      pulseJobId: jobId,
       memo: textOrNull(line.memo)?.slice(0, 500) ?? null,
     };
   });
