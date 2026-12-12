@@ -1,0 +1,30 @@
+signed in, at http://localhost:3517/settings/apps
+full: unlink of the throwaway CRM link from Connected apps removed it
+1-full: cards {"crm":"Connected","wms":"Connected"}
+1-full: Connected apps rows by kind {"work order":{"rows":1,"unlink":1},"program":{"rows":3,"unlink":3},"CRM deal":{"rows":21,"unlink":21},"project":{"rows":10,"unlink":10}}
+1-full: J-1001 unlink buttons ["Remove the link to Frontier Aerospace pick-assist rollout","Remove the link to Frontier Aerospace: Pick-assist robots pilot (phase 2)","Remove the link to WO-20418 · Pick-assist install kits"]
+set crm viewonly; waiting 66s for the caches
+2-crm-viewonly: cards {"crm":"View only","wms":"Connected"}
+2-crm-viewonly: Connected apps rows by kind {"work order":{"rows":1,"unlink":1},"program":{"rows":3,"unlink":3},"CRM deal":{"rows":21,"unlink":0},"project":{"rows":10,"unlink":10}}
+2-crm-viewonly: J-1001 unlink buttons ["Remove the link to Frontier Aerospace pick-assist rollout","Remove the link to WO-20418 · Pick-assist install kits"]
+2-crm-viewonly: direct unlink of J-1001's CRM deal {"status":200,"refusal":"KitStak CRM is not active on your plan right now, so its links cannot be changed.","linkStillThere":true,"tail":"0:{\"a\":\"$@1\",\"q\":\"\",\"i\":true,\"b\":\"development\"}\n1:D\"$2\"\n1:{\"ok\":false,\"error\":{\"code\":\"VALIDATION\",\"message\":\"KitStak CRM is not active on your plan right now, so its links cannot be changed.\",\"fields\":\"$undefined\"}}\n"}
+set crm locked; waiting 66s for the caches
+3-crm-locked: cards {"crm":"Not on your plan","wms":"Connected"}
+3-crm-locked: Connected apps rows by kind {"work order":{"rows":1,"unlink":1},"program":{"rows":3,"unlink":3},"CRM deal":{"rows":21,"unlink":0},"project":{"rows":10,"unlink":10}}
+3-crm-locked: J-1001 unlink buttons ["Remove the link to Frontier Aerospace pick-assist rollout","Remove the link to WO-20418 · Pick-assist install kits"]
+3-crm-locked: direct unlink of J-1001's CRM deal {"status":200,"refusal":"KitStak CRM is not active on your plan right now, so its links cannot be changed.","linkStillThere":true,"tail":"0:{\"a\":\"$@1\",\"q\":\"\",\"i\":true,\"b\":\"development\"}\n1:D\"$2\"\n1:{\"ok\":false,\"error\":{\"code\":\"VALIDATION\",\"message\":\"KitStak CRM is not active on your plan right now, so its links cannot be changed.\",\"fields\":\"$undefined\"}}\n"}
+set crm full; waiting 66s for the caches
+set wms viewonly; waiting 66s for the caches
+4-wms-viewonly: cards {"crm":"Connected","wms":"View only"}
+4-wms-viewonly: Connected apps rows by kind {"work order":{"rows":1,"unlink":0},"program":{"rows":3,"unlink":3},"CRM deal":{"rows":21,"unlink":21},"project":{"rows":10,"unlink":10}}
+4-wms-viewonly: J-1001 unlink buttons ["Remove the link to Frontier Aerospace: Pick-assist robots pilot (phase 2)","Remove the link to Frontier Aerospace pick-assist rollout"]
+4-wms-viewonly: direct unlink of J-1001's work order {"status":200,"refusal":"KitStak WMS is not active on your plan right now, so its links cannot be changed.","linkStillThere":true,"tail":"0:{\"a\":\"$@1\",\"q\":\"\",\"i\":true,\"b\":\"development\"}\n1:D\"$2\"\n1:{\"ok\":false,\"error\":{\"code\":\"VALIDATION\",\"message\":\"KitStak WMS is not active on your plan right now, so its links cannot be changed.\",\"fields\":\"$undefined\"}}\n"}
+set wms locked; waiting 66s for the caches
+5-wms-locked: cards {"crm":"Connected","wms":"Not on your plan"}
+5-wms-locked: Connected apps rows by kind {"work order":{"rows":1,"unlink":0},"program":{"rows":3,"unlink":3},"CRM deal":{"rows":21,"unlink":21},"project":{"rows":10,"unlink":10}}
+5-wms-locked: J-1001 unlink buttons ["Remove the link to Frontier Aerospace: Pick-assist robots pilot (phase 2)","Remove the link to Frontier Aerospace pick-assist rollout"]
+5-wms-locked: direct unlink of J-1001's work order {"status":200,"refusal":"KitStak WMS is not active on your plan right now, so its links cannot be changed.","linkStillThere":true,"tail":"0:{\"a\":\"$@1\",\"q\":\"\",\"i\":true,\"b\":\"development\"}\n1:D\"$2\"\n1:{\"ok\":false,\"error\":{\"code\":\"VALIDATION\",\"message\":\"KitStak WMS is not active on your plan right now, so its links cannot be changed.\",\"fields\":\"$undefined\"}}\n"}
+set wms full; waiting 66s for the caches
+6-full-again: cards {"crm":"Connected","wms":"Connected"}
+6-full-again: Connected apps rows by kind {"work order":{"rows":1,"unlink":1},"program":{"rows":3,"unlink":3},"CRM deal":{"rows":21,"unlink":21},"project":{"rows":10,"unlink":10}}
+6-full-again: J-1001 unlink buttons ["Remove the link to Frontier Aerospace: Pick-assist robots pilot (phase 2)","Remove the link to Frontier Aerospace pick-assist rollout","Remove the link to WO-20418 · Pick-assist install kits"]
