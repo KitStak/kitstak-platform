@@ -16,6 +16,7 @@ import {
   provisionWarehouse,
   type MatrixOrg,
 } from './fixtures';
+import { matrixOrgProblem, readMatrixOrgFacts } from './preview-safety';
 
 const pool = matrixPool();
 const ready = await matrixDatabaseReady(pool);
@@ -64,6 +65,44 @@ describe.skipIf(!ready)('matrix data setup (database)', () => {
           `${configuration.id} ${module} ${configuration.states[module]}`,
         ).toBe(accessFor(configuration.states[module]));
       }
+    }
+  });
+
+  it('the preview runner accepts the fixture org and refuses a customer named Matrix Foods', async () => {
+    const facts = await readMatrixOrgFacts(pool, org.orgId);
+    expect(facts).toMatchObject({ slug: org.slug, ownerEmails: [org.userEmail] });
+    expect(matrixOrgProblem(facts!)).toBeNull();
+
+    // What a sign up of "Matrix Foods" makes: slug matrix-foods, a real owner, no marker.
+    const customer = await pool.query<{ id: string }>(
+      `insert into core.organization (name, slug, created_at) values ('Matrix Foods', 'matrix-foods', now()) returning id`,
+    );
+    const customerId = customer.rows[0]!.id;
+    const owner = await pool.query<{ id: string }>(
+      `insert into core."user" (name, email, email_verified, created_at, updated_at)
+       values ('Matrix Foods Owner', 'owner@matrix-foods.example.test', true, now(), now()) returning id`,
+    );
+    const ownerId = owner.rows[0]!.id;
+    try {
+      await pool.query(
+        `insert into core.member (organization_id, user_id, role, created_at) values ($1, $2, 'owner', now())`,
+        [customerId, ownerId],
+      );
+      const customerFacts = await readMatrixOrgFacts(pool, customerId);
+      expect(customerFacts).toMatchObject({ slug: 'matrix-foods', metadata: null });
+      expect(matrixOrgProblem(customerFacts!)).toMatch(/not a matrix test org/);
+      // Even with the fixture's slug shape and owner address, no marker means no.
+      await pool.query(`update core.organization set slug = 'matrix-foods-0123456789' where id = $1`, [
+        customerId,
+      ]);
+      await pool.query(
+        `update core."user" set email = 'matrix-foods-0123456789@example.test' where id = $1`,
+        [ownerId],
+      );
+      expect(matrixOrgProblem((await readMatrixOrgFacts(pool, customerId))!)).toMatch(/marker/);
+    } finally {
+      await pool.query('delete from core.organization where id = $1', [customerId]);
+      await pool.query('delete from core."user" where id = $1', [ownerId]);
     }
   });
 

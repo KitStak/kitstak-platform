@@ -538,8 +538,11 @@ and the `config-matrix` CI job.
 - **Where it runs.** In process, against each app's own gate, plan view, API wrapper (`apiRoute`, `withApi`,
   `requireWmsEntitlement`), switcher model and sibling gates, with the session mocked. Over HTTP, against a deployed
   environment, `pnpm --filter @kitstak/config-matrix preview` (header of `packages/config-matrix/scripts/preview.ts`)
-  sets a `matrix-` test org's rows per configuration and checks one read and one write per app; T-27 runs it on the
-  preview with enforcement on.
+  sets a test org's rows per configuration and checks one read and one write per app; T-27 runs it on the preview with
+  enforcement on. It refuses any database but the preview one (`checkPreviewDatabaseUrl` of `deploy/preview-db.mjs`,
+  refusing also when that check cannot run) and any org that `--create-org` did not make (slug
+  `matrix-<label>-<10 hex digits>`, owner `<slug>@example.test`, the matrix marker under the private `kitstak` metadata
+  key). It puts the org's rows back when it ends, also on SIGINT and SIGTERM, and exits non-zero when it cannot.
 - **Surfaces.** Gate, lock decision, API read and write, switcher, Programs menu (Pulse) and every org level sibling
   gate in Projects, Pulse, Crew and Ledger; gate, lock decision, API, switcher and two sibling gates in the CRM; gate,
   lock decision and route guard in the WMS; launcher tiles and search sources in the Portal. Not yet: the CRM cards that
@@ -547,8 +550,9 @@ and the `config-matrix` CI job.
 - **Results.** One JSON file per app (configuration, surface, expected, actual, status, fix) in the CI artifact
   `config-matrix-results`; no JUnit files. The evidence index is
   [`evidence/subscription-configurations/T-07.md`](evidence/subscription-configurations/T-07.md).
-- **Known mismatches** are listed in `packages/config-matrix/src/known-failures.ts`, matched by app, surface, expected,
-  actual and a condition on the configuration. An entry that no longer happens fails the run.
+- **Known mismatches** are listed in `packages/config-matrix/src/known-failures.ts`, matched by app, the surfaces named
+  one by one (no patterns), expected, actual and a condition on the configuration. An entry fails the run when a named
+  surface no longer shows it, or has no case it applies to (the check was removed or renamed).
 - **CI seeds.** `deploy/ci/db-setup.sh` is unchanged: the server layer needs no Crew or Ledger seed.
 
 ## 6. Decisions

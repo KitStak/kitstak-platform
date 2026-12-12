@@ -8,6 +8,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "lint": "eslint src scripts",
     "test": "vitest run",
     "test:matrix": "vitest run --config vitest.matrix.config.mts",
     "preview": "tsx scripts/preview.ts"
@@ -22,6 +23,8 @@
     "@kitstak/config": "workspace:*",
     "@types/node": "^22.10.0",
     "@types/pg": "^8.23.1",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.5",
     "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.1.0"

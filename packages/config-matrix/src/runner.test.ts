@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { configurationById } from './configurations';
-import { providerViewOnly, type KnownFailure } from './known-failures';
+import { KNOWN_FAILURES, providerViewOnly, type KnownFailure } from './known-failures';
 import { NOT_APPLICABLE } from './oracle';
 import type { MatrixResult } from './results';
 import { classify, staleKnownFailures } from './runner';
@@ -13,7 +13,7 @@ const HIDES_VIEW_ONLY: KnownFailure = {
   finding: 'AF-18',
   fix: 'F-127',
   app: 'ledger',
-  surface: /^cap:/,
+  surface: ['cap:ledger.wms.purchase_orders'],
   expected: ['on', 'read_only'],
   actual: ['off'],
   when: providerViewOnly,
@@ -53,6 +53,13 @@ describe('classify', () => {
     expect(classify('ledger', surface, 'off', 'on', P02, [HIDES_VIEW_ONLY]).status).toBe('fail');
     expect(classify('crm', surface, 'on', 'off', P02, [HIDES_VIEW_ONLY]).status).toBe('fail');
   });
+
+  it('never covers a surface the entry does not name', () => {
+    // A new Ledger capability with the same wrong answer is a new failure.
+    expect(classify('ledger', 'cap:ledger.wms.receipts', 'on', 'off', P02, [HIDES_VIEW_ONLY]).status).toBe(
+      'fail',
+    );
+  });
 });
 
 describe('staleKnownFailures', () => {
@@ -63,7 +70,7 @@ describe('staleKnownFailures', () => {
   it('names an entry whose every case now passes', () => {
     const fixed = result({ actual: 'on', status: 'pass', knownFailure: null, fix: null });
     expect(staleKnownFailures('ledger', [fixed], [HIDES_VIEW_ONLY])).toEqual([
-      { entry: HIDES_VIEW_ONLY, surface: 'cap:ledger.wms.purchase_orders', cases: 1 },
+      { entry: HIDES_VIEW_ONLY, surface: 'cap:ledger.wms.purchase_orders', cases: 1, reason: 'passes' },
     ]);
   });
 
@@ -76,5 +83,61 @@ describe('staleKnownFailures', () => {
       knownFailure: null,
     });
     expect(staleKnownFailures('ledger', [fullProvider, result({})], [HIDES_VIEW_ONLY])).toEqual([]);
+  });
+
+  it('names a surface that no check reads any more', () => {
+    const renamed = result({
+      surface: 'cap:ledger.wms.purchase_orders_v2',
+      status: 'fail',
+      knownFailure: null,
+    });
+    expect(staleKnownFailures('ledger', [renamed], [HIDES_VIEW_ONLY])).toEqual([
+      { entry: HIDES_VIEW_ONLY, surface: 'cap:ledger.wms.purchase_orders', cases: 0, reason: 'no_cases' },
+    ]);
+    expect(staleKnownFailures('ledger', [], [HIDES_VIEW_ONLY])).toHaveLength(1);
+  });
+
+  it('names a surface whose condition never holds', () => {
+    // Only full providers: the entry applies to no case at all.
+    const onlyFull = result({
+      configuration: 'C-63',
+      states: C63,
+      actual: 'on',
+      status: 'pass',
+      knownFailure: null,
+    });
+    expect(staleKnownFailures('ledger', [onlyFull], [HIDES_VIEW_ONLY])).toEqual([
+      { entry: HIDES_VIEW_ONLY, surface: 'cap:ledger.wms.purchase_orders', cases: 0, reason: 'no_cases' },
+    ]);
+  });
+
+  it('checks each named surface on its own', () => {
+    const two: KnownFailure = {
+      ...HIDES_VIEW_ONLY,
+      surface: ['cap:ledger.wms.purchase_orders', 'cap:ledger.crew.agency_hours'],
+    };
+    const fixedHours = result({
+      surface: 'cap:ledger.crew.agency_hours',
+      states: configurationById('V-crew').states,
+      configuration: 'V-crew',
+      actual: 'on',
+      status: 'pass',
+      knownFailure: null,
+    });
+    expect(staleKnownFailures('ledger', [result({}), fixedHours], [two])).toEqual([
+      { entry: two, surface: 'cap:ledger.crew.agency_hours', cases: 1, reason: 'passes' },
+    ]);
+  });
+});
+
+describe('KNOWN_FAILURES', () => {
+  it('has unique ids and names every surface (no patterns)', () => {
+    const ids = KNOWN_FAILURES.map((entry) => entry.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const entry of KNOWN_FAILURES) {
+      const surfaces = typeof entry.surface === 'string' ? [entry.surface] : entry.surface;
+      expect(surfaces.length, entry.id).toBeGreaterThan(0);
+      for (const surface of surfaces) expect(surface, entry.id).toMatch(/^[a-z]+(\.[a-z]+)?$|^cap:[a-z._]+$/);
+    }
   });
 });

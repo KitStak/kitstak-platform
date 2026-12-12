@@ -69,22 +69,50 @@ export interface MatrixOrg {
 
 const UUID_HEX = /^[0-9a-f]{32}$/;
 
+/** The label of a matrix org: lower case letters only (an app name, `fixtures`, `preview`). */
+const MATRIX_LABEL = /^[a-z]+$/;
+
+/**
+ * The slug every matrix org gets: `matrix-<label>-<10 hex digits>`. A sign up can reach a slug of
+ * this shape too ("Matrix Foods 0123456789"), so the preview runner also wants the owner's email
+ * and the marker below before it touches an org.
+ */
+export const MATRIX_SLUG = /^matrix-[a-z]+-[0-9a-f]{10}$/;
+
+/** The owner's email of a matrix org: its slug at the reserved `example.test` domain. */
+export function matrixOwnerEmail(slug: string): string {
+  return `${slug}@example.test`;
+}
+
+/**
+ * The marker a matrix org carries in `core.organization.metadata`, under the private `kitstak` key.
+ * No product path writes that key from a request (the org metadata guard of `@kitstak/auth` refuses
+ * it on create and update), so only this code and a direct database write can set it.
+ */
+export const MATRIX_MARKER = { key: 'configMatrix', value: 'T-07' } as const;
+
+export function matrixOrgMetadata(): string {
+  return JSON.stringify({ kitstak: { [MATRIX_MARKER.key]: MATRIX_MARKER.value } });
+}
+
 /**
  * A new organization with one owner. The slug and email carry the label and a random suffix, so
- * two runs on one database never meet.
+ * two runs on one database never meet; the metadata carries the matrix marker.
  */
 export async function createMatrixOrg(pool: pg.Pool, label: string): Promise<MatrixOrg> {
+  if (!MATRIX_LABEL.test(label))
+    throw new Error(`A matrix org label is lower case letters only, got ${label}`);
   const suffix = randomBytes(5).toString('hex');
   const slug = `matrix-${label}-${suffix}`;
   const name = `Matrix ${label} ${suffix}`;
   const userName = `Matrix Owner ${suffix}`;
-  const userEmail = `matrix-${label}-${suffix}@example.test`;
+  const userEmail = matrixOwnerEmail(slug);
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     const org = await client.query<{ id: string }>(
-      'insert into core.organization (name, slug, created_at) values ($1, $2, now()) returning id',
-      [name, slug],
+      'insert into core.organization (name, slug, metadata, created_at) values ($1, $2, $3, now()) returning id',
+      [name, slug, matrixOrgMetadata()],
     );
     const user = await client.query<{ id: string }>(
       `insert into core."user" (name, email, email_verified, created_at, updated_at)
@@ -163,7 +191,8 @@ export async function provisionWarehouse(pool: pg.Pool, org: MatrixOrg): Promise
 export async function deleteMatrixOrg(pool: pg.Pool, org: MatrixOrg): Promise<void> {
   if (org.warehouseSchema) {
     const hex = org.warehouseSchema.slice('wms_'.length);
-    if (UUID_HEX.test(hex)) {
+    // Only the schema provisionWarehouse made for this org: its own id's hex.
+    if (UUID_HEX.test(hex) && hex === org.orgId.replace(/-/g, '').toLowerCase()) {
       // One client: the setting lives on its connection, so the drop must run on the same one.
       const client = await pool.connect();
       try {

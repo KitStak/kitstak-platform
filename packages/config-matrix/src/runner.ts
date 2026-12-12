@@ -23,7 +23,12 @@ import {
   provisionWarehouse,
   type MatrixOrg,
 } from './fixtures';
-import { KNOWN_FAILURES, knownFailureMatches, type KnownFailure } from './known-failures';
+import {
+  KNOWN_FAILURES,
+  knownFailureMatches,
+  knownFailureSurfaces,
+  type KnownFailure,
+} from './known-failures';
 import { NOT_APPLICABLE } from './oracle';
 import { writeResults, type MatrixResult } from './results';
 
@@ -84,34 +89,41 @@ export function classify(
   return entry ? { status: 'known_failure', knownFailure: entry } : { status: 'fail', knownFailure: null };
 }
 
+/** A known failure that no longer happens on one of its surfaces, and why. */
+export interface StaleKnownFailure {
+  readonly entry: KnownFailure;
+  readonly surface: string;
+  /** The cases the entry applies to on that surface. */
+  readonly cases: number;
+  /** `passes`: every one of those cases is answered correctly now. `no_cases`: there are none. */
+  readonly reason: 'passes' | 'no_cases';
+}
+
 /**
- * Known failures that no longer happen: every case they apply to (same app, surface and expected
- * answer, `when` true) was answered correctly. Pure, so it is unit tested.
+ * Known failures that no longer happen, per surface the entry names. A surface is stale when every
+ * case the entry applies to there (same app, surface and expected answer, `when` true) was answered
+ * correctly, or when there is no such case at all: no check reads that surface any more, it was
+ * renamed, or the entry's condition never holds. Pure, so it is unit tested.
  */
 export function staleKnownFailures(
   app: MatrixApp,
   results: readonly MatrixResult[],
   known: readonly KnownFailure[],
-): readonly { entry: KnownFailure; surface: string; cases: number }[] {
-  const stale: { entry: KnownFailure; surface: string; cases: number }[] = [];
+): readonly StaleKnownFailure[] {
+  const stale: StaleKnownFailure[] = [];
   for (const entry of known) {
     if (entry.app !== app) continue;
-    const bySurface = new Map<string, { applicable: number; matched: number }>();
-    for (const result of results) {
-      const surfaceMatches =
-        typeof entry.surface === 'string'
-          ? entry.surface === result.surface
-          : entry.surface.test(result.surface);
-      if (!surfaceMatches || !entry.expected.includes(result.expected)) continue;
-      if (entry.when && !entry.when(result.states, result.surface)) continue;
-      const counts = bySurface.get(result.surface) ?? { applicable: 0, matched: 0 };
-      counts.applicable += 1;
-      if (result.knownFailure === entry.id) counts.matched += 1;
-      bySurface.set(result.surface, counts);
-    }
-    for (const [surface, counts] of bySurface) {
-      if (counts.applicable > 0 && counts.matched === 0)
-        stale.push({ entry, surface, cases: counts.applicable });
+    for (const surface of knownFailureSurfaces(entry)) {
+      let applicable = 0;
+      let matched = 0;
+      for (const result of results) {
+        if (result.surface !== surface || !entry.expected.includes(result.expected)) continue;
+        if (entry.when && !entry.when(result.states, result.surface)) continue;
+        applicable += 1;
+        if (result.knownFailure === entry.id) matched += 1;
+      }
+      if (applicable === 0) stale.push({ entry, surface, cases: 0, reason: 'no_cases' });
+      else if (matched === 0) stale.push({ entry, surface, cases: applicable, reason: 'passes' });
     }
   }
   return stale;
@@ -209,7 +221,11 @@ export async function describeMatrix(t: VitestApi, suite: MatrixSuite): Promise<
       if (stale.length > 0)
         throw new Error(
           `These known failures no longer happen. Remove them from KNOWN_FAILURES in @kitstak/config-matrix:\n  ${stale
-            .map((item) => `${item.entry.id} on ${item.surface} (${item.cases} cases, ${item.entry.fix})`)
+            .map((item) =>
+              item.reason === 'no_cases'
+                ? `${item.entry.id} on ${item.surface} (no case it applies to: no check reads that surface, or its condition never holds; ${item.entry.fix})`
+                : `${item.entry.id} on ${item.surface} (${item.cases} cases now pass, ${item.entry.fix})`,
+            )
             .join('\n  ')}`,
         );
     });

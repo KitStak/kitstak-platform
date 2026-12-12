@@ -4,9 +4,10 @@
  * run as expected failures, never as skips. A listed case that the app now answers correctly fails
  * the run ("no longer happens"), so the fix PR removes its entry here.
  *
- * An entry matches one kind of wrong answer, not one configuration: the app, the surface, the
+ * An entry matches one kind of wrong answer, not one configuration: the app, the surfaces, the
  * expected and the actual answer, and the states it happens in. Any other wrong answer on the same
- * surface still fails.
+ * surface still fails. Surfaces are named one by one, never by a pattern: a new surface is never a
+ * known failure by accident, and a named surface that no check reads any more makes the entry stale.
  */
 import type { MatrixApp, StateVector } from './configurations';
 import { capability } from './capabilities';
@@ -19,8 +20,8 @@ export interface KnownFailure {
   /** The fix list id, or a candidate id when the fix list has none yet. */
   readonly fix: string;
   readonly app: MatrixApp;
-  /** The surface name, or a pattern over surface names. */
-  readonly surface: string | RegExp;
+  /** The surface, or the surfaces, by name. */
+  readonly surface: string | readonly string[];
   readonly expected: readonly string[];
   readonly actual: readonly string[];
   /** Further condition on the configuration (for example "a provider is view only"). */
@@ -59,13 +60,19 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     when: providerViewOnly,
     why: 'programsReady asks projectsReady with the write use, so a view only Projects hides the Programs page and menu entry; the registry lists the page as a read',
   },
-  // Crew: the F-127 slice for Crew is still to come (T-05).
+  // Crew: the F-127 slice for Crew is still to come (T-05). Each sibling state Crew shows, by name.
   {
     id: 'AF-18-crew',
     finding: 'AF-18',
     fix: 'F-127',
     app: 'crew',
-    surface: /^cap:crew\./,
+    surface: [
+      'cap:crew.sites.from_wms',
+      'cap:crew.jobs.from_pulse',
+      'cap:crew.builds.from_projects',
+      'cap:crew.crm.won_deals',
+      'cap:crew.ledger.agency_check',
+    ],
     expected: ['on'],
     actual: ['off'],
     when: providerViewOnly,
@@ -77,25 +84,19 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     finding: 'AF-18',
     fix: 'F-127',
     app: 'ledger',
-    surface: /^cap:ledger\.(wms\.purchase_orders|crew\.agency_hours)$/,
+    surface: ['cap:ledger.wms.purchase_orders', 'cap:ledger.crew.agency_hours'],
     expected: ['on'],
     actual: ['off'],
     when: providerViewOnly,
     why: 'wmsPurchaseSchema and crewAvailability ask orgModuleFlags (full only), so a view only WMS or Crew hides purchase orders and the agency hours check',
   },
-  // CRM: its F-127 slice is open as #268; that PR removes this entry.
-  {
-    id: 'AF-18-crm',
-    finding: 'AF-18',
-    fix: 'F-127',
-    app: 'crm',
-    surface: /^cap:crm\.(projects\.programs|ledger\.balances)$/,
-    expected: ['on'],
-    actual: ['off'],
-    when: providerViewOnly,
-    why: 'the programs bridge asks orgModuleFlags and ledgerOpen asks hasModule (both full only), so a view only Projects or Ledger hides its card',
-  },
+  // CRM: none since its F-127 slice (#268).
 ];
+
+/** The surfaces an entry names. */
+export function knownFailureSurfaces(entry: KnownFailure): readonly string[] {
+  return typeof entry.surface === 'string' ? [entry.surface] : entry.surface;
+}
 
 /** True when the entry describes this wrong answer. */
 export function knownFailureMatches(
@@ -107,8 +108,7 @@ export function knownFailureMatches(
   states: StateVector,
 ): boolean {
   if (entry.app !== app) return false;
-  if (typeof entry.surface === 'string' ? entry.surface !== surface : !entry.surface.test(surface))
-    return false;
+  if (!knownFailureSurfaces(entry).includes(surface)) return false;
   if (!entry.expected.includes(expected) || !entry.actual.includes(actual)) return false;
   return entry.when ? entry.when(states, surface) : true;
 }
