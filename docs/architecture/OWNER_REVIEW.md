@@ -200,13 +200,16 @@ the file named.
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
 | OA-20      | Let both test trials expire naturally (`test-walker-co` CRM on 2026-12-17, `veda-test` Projects on 2026-12-18). Verify the expiry, the view only behavior, that the data is kept, and restoration                                                                                                | T-27; `ENTITLEMENT_ACTIVATION.md` section 4; a dated read-only check after both dates |
 | OA-21      | Activation and rollback plan approved, on two conditions: a successful rollback rehearsal in preview, and targeted environment changes (only the entitlement flag changes). Every prerequisite done first. Production activation needs the owner's final approval once every go criterion passes | ADR-026; `ENTITLEMENT_ACTIVATION.md` sections 6, 8 and 9; B-02                        |
-| #236, #241 | The business behavior of F-119 and F-125 is approved. Resolve the conflicts, verify the financial workflows independently, finish testing and meet the human review requirement. #236 first, then #241                                                                                           | ADR-019 still applies: a person approves the code before the merge                    |
+| #236, #241 | The business behavior of F-119 and F-125 is approved. Resolve the conflicts, verify the financial workflows independently, finish testing and meet the review requirement. #236 first, then #241                                                                                                 | ADR-019 as amended the same day: independent agent review, CI and the Claude review   |
 | GL-B       | Live billing is deferred until the owner explicitly authorizes the commercial launch                                                                                                                                                                                                             | `docs/billing/GO-LIVE.md`; Deferred expenditures below                                |
 | OR         | The batch review of OR-01 to OR-89 and OR-96 is deferred. Work continues under the provisional decisions                                                                                                                                                                                         | Decisions to review, above                                                            |
 | ADR-024    | Confirmed: approved on existing infrastructure, no paid logging service until after the first paying customer and a separate approval                                                                                                                                                            | ADR-024; Owner answers, 2026-12-12: ADR-024                                           |
 
-**Merging.** The `main` ruleset asks for a person's approval on changes not attributed to a person, so every pull
-request a session opens is approved and merged by the owner. Sessions never use the administrator bypass.
+| ADR-019 | Amended: an independent reviewing agent, green CI and an answered Claude review are enough to merge any PR, security and money included; the owner reviews in batches afterwards. Production actions still need the owner's approval | ADR-019; B-04 |
+
+**Merging.** The `main` ruleset still asks for a person's approval on changes not attributed to a person, a
+repository setting. Until the owner changes it (OA-22), the owner presses merge on pull requests that meet ADR-019 as
+amended. Sessions never use the administrator bypass.
 
 ## Remaining owner actions, 2026-12-12
 
@@ -214,13 +217,14 @@ Everything still waiting on the owner, in three kinds. Nothing here is done from
 
 **Decisions**
 
-| Item  | What                                                                                                                                                                                               | Blocks                        |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| OA-21 | Final approval of production entitlement enforcement, once every go criterion of [`ENTITLEMENT_ACTIVATION.md`](ENTITLEMENT_ACTIVATION.md) section 9 passes                                         | B-02                          |
-| GL-B  | Authorize the commercial launch and live billing (`docs/billing/GO-LIVE.md`), after OA-21                                                                                                          | Commercial launch             |
-| OA-01 | Approve and merge each open pull request after its review (the `main` ruleset needs a person for AI-attributed changes). Financial and security PRs need a person's approval in any case (ADR-019) | Every open PR                 |
-| OR    | Batch review of OR-01 to OR-89 and OR-96, deferred by the owner; the provisional decisions stand                                                                                                   | Nothing; each can be reversed |
-| Each  | Approve each production migration before it runs (standing rule from OA-03); approve any WMS tenant schema change as its own proposal (ADR-025)                                                    | Deploys with migrations       |
+| Item  | What                                                                                                                                                                            | Blocks                        |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| OA-21 | Final approval of production entitlement enforcement, once every go criterion of [`ENTITLEMENT_ACTIVATION.md`](ENTITLEMENT_ACTIVATION.md) section 9 passes                      | B-02                          |
+| GL-B  | Authorize the commercial launch and live billing (`docs/billing/GO-LIVE.md`), after OA-21                                                                                       | Commercial launch             |
+| OA-01 | Press merge on each PR that meets ADR-019 as amended (independent agent review, CI, Claude review answered), while the `main` ruleset needs a person for AI-attributed changes  | Every open PR                 |
+| OA-22 | Optional: change the `main` ruleset's extra approval for AI-attributed changes, so PRs that meet ADR-019 can merge without you. A repository setting; sessions do not change it | Merging without the owner     |
+| OR    | Batch review of OR-01 to OR-89 and OR-96, deferred by the owner; the provisional decisions stand                                                                                | Nothing; each can be reversed |
+| Each  | Approve each production migration before it runs (standing rule from OA-03); approve any WMS tenant schema change as its own proposal (ADR-025)                                 | Deploys with migrations       |
 
 **Operational tasks (a person runs them)**
 

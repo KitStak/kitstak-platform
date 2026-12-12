@@ -273,6 +273,16 @@ Format: id, date, status (proposed, decided, replaced by ADR-n), context, decisi
   (billing, entitlements, invoices, payments, tax) also need a person's approval before they merge or deploy.
 - **Consequences:** `VERIFICATION.md` records the reviewer and the human approver per task. A security or financial
   PR is not merged on an agent's review alone.
+- **Amended 2026-12-12 (owner):** a person's approval is no longer needed to merge a pull request, security and money
+  changes included. A PR merges when CI is green, the Claude review's findings are answered or fixed, and an
+  independent reviewing agent (started fresh, not the implementer) has reviewed the code and evidence and found
+  nothing open; a change to auth, sessions, tokens, permissions, tenancy or secrets also gets `/security-review`. The
+  owner reviews merged work afterwards, in batches. A person's approval is still needed for every production action:
+  production migrations and data fixes, production environment changes, entitlement activation (OA-21), live billing
+  and real financial transactions. `VERIFICATION.md` records the reviewing agent per task; the human approver column
+  applies to those production actions. The `main` ruleset, a repository setting only the owner changes, still asks a
+  person to approve AI-attributed pull requests; until it changes, the owner presses merge on PRs that meet this rule,
+  and sessions never use the administrator bypass.
 
 ## ADR-020: A won deal does not create a WMS order by default
 
