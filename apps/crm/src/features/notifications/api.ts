@@ -109,6 +109,7 @@ export function usePrefetchNotificationTabs() {
         queryKey: feedKey(orgId, params),
         queryFn: ({ pageParam, signal }) => fetchFeed(orgId, params, pageParam, signal),
         initialPageParam: null as string | null,
+        getNextPageParam: (last: FeedPage) => last.nextCursor,
         staleTime: 15_000,
       });
     }

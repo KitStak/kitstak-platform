@@ -94,7 +94,7 @@
     "@kitstak/config-matrix": "workspace:*",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/turbopack": "^4",
-    "@types/node": "^22.20.7",
+    "@types/node": "^24.19.2",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
