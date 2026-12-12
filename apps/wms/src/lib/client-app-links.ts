@@ -2,7 +2,9 @@
  * The "Connected apps" row on a WMS client (fix list F-68): one entry per KitStak app the client
  * can be connected to. A linked app shows a chip that opens the record there; an app that is
  * available but not linked yet shows a prompt to link it. An app this organization or person
- * cannot use is left out. Pure, so the rules are tested without a page.
+ * cannot use is left out. An app that is view only (`readOnly`, CR-4, F-127) keeps its chips and
+ * gets no prompt, since every prompt makes a link or a record there. Pure, so the rules are
+ * tested without a page.
  */
 import { pulseUrls } from '@kitstak/pulse-bridge/urls';
 
@@ -23,16 +25,19 @@ export interface ClientAppLinksInput {
   readonly client: { readonly id: string; readonly name: string };
   readonly crm?: {
     readonly available: boolean;
+    readonly readOnly?: boolean;
     readonly accounts: readonly { readonly name: string; readonly url: string }[];
   } | null;
   readonly projects?: {
     readonly available: boolean;
+    readonly readOnly?: boolean;
     readonly projectsUrl: string;
     readonly filteredUrl: string;
     readonly projects: readonly { readonly archived?: boolean; readonly status?: string }[];
   } | null;
   readonly pulse?: {
     readonly available: boolean;
+    readonly readOnly?: boolean;
     readonly pulseUrl: string;
     readonly client: { readonly name: string; readonly url: string } | null;
   } | null;
@@ -45,7 +50,7 @@ export function clientAppLinks(input: ClientAppLinksInput): readonly ClientAppLi
     if (crm.accounts.length > 0) {
       for (const account of crm.accounts)
         out.push({ app: 'crm', state: 'linked', appLabel: 'CRM', label: account.name, href: account.url });
-    } else {
+    } else if (!crm.readOnly) {
       out.push({ app: 'crm', state: 'prompt', appLabel: 'CRM', label: 'Link to CRM', href: null });
     }
   }
@@ -61,7 +66,7 @@ export function clientAppLinks(input: ClientAppLinksInput): readonly ClientAppLi
         label: `${count} ${noun ? `${noun} ` : ''}${count === 1 ? 'project' : 'projects'}`,
         href: projects.filteredUrl,
       });
-    } else {
+    } else if (!projects.readOnly) {
       const params = new URLSearchParams({ customer: client.id, name: client.name });
       out.push({
         app: 'projects',
@@ -72,7 +77,7 @@ export function clientAppLinks(input: ClientAppLinksInput): readonly ClientAppLi
       });
     }
   }
-  if (pulse?.available) {
+  if (pulse?.available && (pulse.client || !pulse.readOnly)) {
     out.push(
       pulse.client
         ? {

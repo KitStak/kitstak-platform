@@ -103,6 +103,7 @@ import { entryDateProblem, type EntryDateKind } from '@/lib/entry-dates';
 import { pulseAccessFor, type PulseAccess } from './access';
 import { logActivity } from './activity';
 import { insertClient, insertItem, insertJobType } from './catalog';
+import { sharedCustomerCodes, type SharedCodeHolder } from '@/server/integrations/customers';
 import { countStreamRows, loadStreamRows, type StreamRow } from './exports';
 import { insertJob, linkWriteRefusal, requireLinkWrite, type JobInput } from './jobs';
 import { recomputeJobs } from './job-stats';
@@ -193,6 +194,8 @@ interface Env {
   readonly batchId: string;
   /** Production files: the Projects tasks each job may be tagged with (0014), by job id. */
   readonly tasksByJob: ReadonlyMap<string, Lookup>;
+  /** The codes of the workspace's shared customers, archived ones too, by lower case code (F-29). */
+  readonly sharedCodes: ReadonlyMap<string, SharedCodeHolder>;
 }
 
 async function loadEnv(
@@ -325,7 +328,26 @@ async function loadEnv(
     stream,
     batchId,
     tasksByJob,
+    sharedCodes:
+      stream === 'clients' || stream === null || options.createMissing
+        ? await sharedCustomerCodes(ctx)
+        : new Map(),
   };
+}
+
+/**
+ * Why a file may not give a new client this code, or null (fix list F-29). A code another KitStak
+ * app uses for the same customer (same name, or no name in the file) is fine: the file names that
+ * customer. A code a different customer uses, or a deleted customer's code (ADR-009), is not.
+ */
+function sharedCodeProblem(env: Env, code: string, name: string | null): string | null {
+  const holder = env.sharedCodes.get(code.trim().toLowerCase());
+  if (!holder) return null;
+  if (holder.archived)
+    return `The code ${holder.code} belonged to ${holder.name}, which was deleted. Use another code.`;
+  if (name === null || name.trim() === '' || name.trim().toLowerCase() === holder.name.trim().toLowerCase())
+    return null;
+  return `The code ${holder.code} is already used by ${holder.name} in another KitStak app. Use another code.`;
 }
 
 /**
@@ -395,6 +417,13 @@ function ref(
   }
   if (CREATABLE.has(kind) && env.options.createMissing) {
     const code = text.trim();
+    if (kind === 'client') {
+      const problem = sharedCodeProblem(env, code, typeof data.name === 'string' ? data.name : null);
+      if (problem) {
+        issues.push({ level: 'error', column, message: problem });
+        return null;
+      }
+    }
     const ent: Ent = {
       id: null,
       code,
@@ -574,7 +603,17 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
     softDelete: true,
     keying: { cols: ['client_code'], alt: ['name'] },
     recalc: 'org',
-    canon: () => ({}),
+    // A code no live client has yet (a new client, or a new code for one found by name) is checked
+    // against the shared customers, like a code typed in Settings (F-29).
+    canon: (rec, env, issues) => {
+      const code = typeof rec.clientCode === 'string' ? rec.clientCode.trim() : '';
+      const mine = code ? env.lookups.client.find(code) : null;
+      if (code && !(mine && mine.code.trim().toLowerCase() === code.toLowerCase())) {
+        const problem = sharedCodeProblem(env, code, typeof rec.name === 'string' ? rec.name : null);
+        if (problem) issues.push({ level: 'error', column: 'client_code', message: problem });
+      }
+      return {};
+    },
     values: ({ rec }) =>
       drop({
         code: rec.clientCode,

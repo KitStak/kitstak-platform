@@ -4,7 +4,9 @@
  *
  * Only when the workspace has Pulse and the database has its schema. An org without Pulse, or a
  * database without the `pulse` schema, reads as "no Pulse": the job picker is hidden and the client
- * tag still works. The Pulse schema has no Ledger policy, so the plain role of the database guard
+ * tag still works. A view only Pulse (CR-4) still shows what is already tagged and its earned and
+ * billed amounts (`read`); billing jobs, tagging a new job, change notes and the month lock write
+ * through Pulse, so they need full access (`write`, the default). The Pulse schema has no Ledger policy, so the plain role of the database guard
  * cannot read it: each read runs `asSystem` with this workspace's own org filter.
  */
 import 'server-only';
@@ -20,7 +22,8 @@ import {
   type PulseEarnedBilledRow,
   type PulseReadyToBillRow,
 } from '@kitstak/pulse-bridge';
-import { orgModuleFlags } from '@/server/entitlements';
+import { orgSiblingLevel } from '@/server/entitlements';
+import type { SiblingUse } from '@kitstak/entitlements';
 import { isUuid, type DomainContext } from './_shared';
 
 export interface PulseJobOption {
@@ -43,13 +46,13 @@ function softFail(where: string, error: unknown): void {
   console.error(`[ledger] Pulse read failed (${where})`, error instanceof Error ? error.message : error);
 }
 
-/** True when the workspace has Pulse and the database has its jobs. Never throws. */
+/** True when the workspace may use Pulse this way and the database has its jobs. Never throws. */
 export const pulseJobsAvailable = scoped(async function pulseJobsAvailable(
   ctx: DomainContext,
+  use: SiblingUse = 'write',
 ): Promise<boolean> {
   try {
-    const flags = await orgModuleFlags(ctx.orgId);
-    if (!flags.pulse) return false;
+    if ((await orgSiblingLevel(ctx.orgId, 'pulse', use)) === 'off') return false;
     const found = await pulseRead<{ ok: boolean }>(
       sql`select (to_regclass('pulse.jobs') is not null and to_regclass('pulse.clients') is not null) as ok`,
     );
@@ -98,7 +101,7 @@ export const pulseJobLabels = scoped(async function pulseJobLabels(
   ids: readonly string[],
 ): Promise<Map<string, string>> {
   const wanted = [...new Set(ids.filter(isUuid))];
-  if (wanted.length === 0 || !(await pulseJobsAvailable(ctx))) return new Map();
+  if (wanted.length === 0 || !(await pulseJobsAvailable(ctx, 'read'))) return new Map();
   try {
     const result = await pulseRead<{ id: string; label: string }>(
       sql`select id, number || ' ' || name as label from pulse.jobs where org_id = ${ctx.orgId}::uuid and id in (${sql.join(
@@ -116,7 +119,8 @@ export const pulseJobLabels = scoped(async function pulseJobLabels(
 /**
  * Pulse's own close state for a month (SPEC 4.11 `pulse_checks`): null when the workspace has no
  * Pulse; else whether Pulse has closed the month itself and how many of its days are not reviewed.
- * Read only, fail soft (a failure reads as "no Pulse").
+ * Read only, fail soft (a failure reads as "no Pulse"). It decides whether Ledger's close locks the
+ * Pulse month, a write, so a view only Pulse reads as null and Ledger closes alone (CR-4).
  */
 export interface PulseMonthState {
   readonly closed: boolean;
@@ -133,8 +137,7 @@ export const pulseMonthState = scoped(async function pulseMonthState(
 ): Promise<PulseMonthState | null> {
   if (!/^\d{4}-\d{2}$/.test(month)) return null;
   try {
-    const flags = await orgModuleFlags(ctx.orgId);
-    if (!flags.pulse) return null;
+    if ((await orgSiblingLevel(ctx.orgId, 'pulse', 'write')) !== 'full') return null;
     const ready = await asSystem(
       'sibling read: this workspace own Pulse close checks for the month (the Pulse schema has no Ledger policy)',
       () => getCloseReadiness(db as unknown as BridgeExecutor, ctx.orgId, { month }),
@@ -166,12 +169,15 @@ export const pulseReadyToBill = scoped(async function pulseReadyToBill(
   );
 });
 
-/** Earned and billed per Pulse job through a date, for the month end accrual. Null without Pulse. */
+/**
+ * Earned and billed per Pulse job through a date, for the month end accrual and the report. Null
+ * without Pulse. A read, so a view only Pulse still fills them in (CR-4).
+ */
 export const pulseEarnedBilled = scoped(async function pulseEarnedBilled(
   ctx: DomainContext,
   through: string,
 ): Promise<readonly PulseEarnedBilledRow[] | null> {
-  if (!(await pulseJobsAvailable(ctx))) return null;
+  if (!(await pulseJobsAvailable(ctx, 'read'))) return null;
   return asSystem(
     'sibling read: this workspace own Pulse earned and billed amounts for the accrual (the Pulse schema has no Ledger policy)',
     () => getEarnedBilled(db as unknown as BridgeExecutor, ctx.orgId, { through }),

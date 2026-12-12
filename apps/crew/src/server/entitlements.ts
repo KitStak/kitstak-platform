@@ -7,7 +7,7 @@
  *   pnpm --filter @kitstak/entitlements grant grant <org-slug> crew
  * `orgCrewAccess` is the one access check in this app; every gate (the (app) layout,
  * `assertPlanAllows`, route handlers, actions, device and agency links) goes through it.
- * Also exposes sibling module flags for the app switcher.
+ * Also exposes sibling module flags for the app switcher and the sibling rule (`orgSiblingLevels`).
  */
 import 'server-only';
 import {
@@ -15,9 +15,13 @@ import {
   getModuleAccess,
   isDevAllowAll,
   isEntitled,
+  moduleAccess,
+  siblingLevel,
   type EntitlementsDb,
   type Module,
   type ModuleAccess,
+  type SiblingLevel,
+  type SiblingUse,
 } from '@kitstak/entitlements';
 import { db } from '@/server/db';
 import { asSystem } from '@/server/db/scope';
@@ -86,4 +90,30 @@ export async function orgSiblingFlags(orgId: string): Promise<SiblingFlags> {
   } catch {
     return ALL_LOCKED;
   }
+}
+
+export type SiblingLevels<M extends Module> = Readonly<Record<M, SiblingLevel>>;
+
+/**
+ * What Crew may do with sibling apps' data (CR-4, F-127), from one read of the org's entitlement
+ * rows (the cached snapshot, as `orgSiblingFlags` reads): `read` shows an app at full access and
+ * read only at view only; `write` (syncs into Crew, link pickers, prefill, kiosk job picks) needs
+ * full access. Allow all answers `full`. Same rule as `orgSiblingLevels` in Pulse. Throws on a
+ * failed read; every caller fails soft to "not connected".
+ */
+export async function orgSiblingLevels<M extends Module>(
+  orgId: string,
+  modules: readonly M[],
+  use: SiblingUse,
+): Promise<SiblingLevels<M>> {
+  const levels = {} as Record<M, SiblingLevel>;
+  if (entitlementsAllowAll()) {
+    for (const app of modules) levels[app] = 'full';
+    return levels;
+  }
+  const snapshot = await asSystem('entitlement check (core.entitlements)', () =>
+    getEntitlements(entitlementsDb(), orgId),
+  );
+  for (const app of modules) levels[app] = siblingLevel(moduleAccess(snapshot[app]), use);
+  return levels;
 }
