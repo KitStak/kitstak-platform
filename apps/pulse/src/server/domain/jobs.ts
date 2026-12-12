@@ -819,6 +819,41 @@ function safePath(url: string | null | undefined): string | null {
   return path && path.startsWith('/') && !path.startsWith('//') ? path : null;
 }
 
+/**
+ * Why new links of these types may not be written, or null when they may (CR-4, F-127). A new
+ * link is a write into the sibling app: it needs full access, whatever the picker or the file
+ * offered. A view only or locked app keeps the links it has and takes no new ones. The import
+ * check reads this to mark a row bad; `requireLinkWrite` throws it.
+ */
+export const linkWriteRefusal = scoped(async function linkWriteRefusal(
+  ctx: DomainContext,
+  targetTypes: readonly LinkTargetType[],
+): Promise<string | null> {
+  if (targetTypes.length === 0) return null;
+  const levels = await orgSiblingLevels(ctx.orgId, ['crm', 'wms', 'projects'], 'write', { recheck: true });
+  for (const type of targetTypes) {
+    const app = appOfTarget(type);
+    if (levels[app] !== 'full')
+      return `${SIBLING_APP_NAMES[app]} is not active on your plan right now, so nothing new can be linked to it.`;
+  }
+  return null;
+});
+
+/**
+ * Refuses new CRM deal, WMS work order, WMS client and Projects project links unless their app has
+ * full access (`linkWriteRefusal`), with the same words on each path that writes one: the link
+ * dialog, a new job and a job file that updates a job. The import check marks such a row bad first.
+ * Program links are gated another way: `attachProgramInTx` needs `programsReady`, which asks
+ * Projects for the write use.
+ */
+export const requireLinkWrite = scoped(async function requireLinkWrite(
+  ctx: DomainContext,
+  targetTypes: readonly LinkTargetType[],
+): Promise<void> {
+  const refusal = await linkWriteRefusal(ctx, targetTypes);
+  if (refusal) throw invalid(refusal);
+});
+
 async function insertLinks(
   tx: Executor,
   ctx: DomainContext,
@@ -826,17 +861,14 @@ async function insertLinks(
   links: readonly JobLinkInput[],
 ): Promise<void> {
   if (links.length === 0) return;
-  // A new link is a write into the sibling app (CR-4, F-127): it needs full access, whatever the
-  // picker offered. A view only or locked app keeps the links it has and takes no new ones.
-  const levels = await orgSiblingLevels(ctx.orgId, ['crm', 'wms', 'projects'], 'write', { recheck: true });
+  // Every link is checked before the first one is written, so a refusal leaves nothing behind.
+  await requireLinkWrite(
+    ctx,
+    links.filter((link) => cleanText(link.targetId)).map((link) => link.targetType),
+  );
   for (const link of links) {
     const targetId = cleanText(link.targetId);
     if (!targetId) continue;
-    const app = appOfTarget(link.targetType);
-    if (levels[app] !== 'full')
-      throw invalid(
-        `${SIBLING_APP_NAMES[app]} is not active on your plan right now, so nothing new can be linked to it.`,
-      );
     // A deleted job must not keep a work order (or a project's time) to itself: the record is
     // freed first, so it can be tied to a live job. Otherwise the link fails with "another job
     // is already linked" and the other job is one nobody can open.

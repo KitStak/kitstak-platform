@@ -1,26 +1,32 @@
 /**
  * Guard for the sibling rule (CR-4, F-127): only display code may ask for the `read` use, which
  * shows a view only app. A shared lookup that also feeds a link, a sync or a job must keep the
- * default `write`. A new file that passes `read` to a sibling lookup fails here until it is
- * reviewed as display only and added to the list.
+ * default `write`. Every `read` in a file that calls a sibling lookup is listed here by the
+ * function it sits in, so a new one fails until it is reviewed as display only and added, even in
+ * a file such as `jobs.ts` or `sync.ts` that also writes.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(__dirname, '..', '..');
 const LOOKUPS =
   /\b(integrationAvailability|wmsSchemaFor|crmReady|wmsReady|projectsReady|getDeals|getAccounts|listWorkOrders|listRecentShipments|getProjects|tasksOfProjects|orgSiblingLevel|orgSiblingLevels)\b/;
 
-/** Reviewed as display only (the PR for the Pulse slice of F-127). */
+/**
+ * Reviewed as display only (the PR for the Pulse slice of F-127, and its follow up): each entry is
+ * one `read`, named `file#function`. A function with two entries passes `read` twice.
+ */
 const DISPLAY_ONLY = [
-  'features/clients/client-page.tsx',
-  'server/domain/entries.ts',
-  'server/domain/job-shipments.ts',
-  'server/domain/job-tasks.ts',
-  'server/domain/jobs.ts',
-  'server/domain/sync.ts',
-  'server/integrations/records.ts',
+  'features/clients/client-page.tsx#ClientPage',
+  'server/domain/entries.ts#warehouseBase',
+  'server/domain/job-shipments.ts#getJobShipments',
+  'server/domain/job-shipments.ts#getJobShipments',
+  'server/domain/job-tasks.ts#getJobTaskCosts',
+  'server/domain/jobs.ts#linkModules',
+  'server/domain/sync.ts#getConnectedApps',
+  ...Array<string>(7).fill('server/integrations/records.ts#resolveRecords'),
 ];
 /** Where the lookups are defined: they take `use` and pass it on. */
 const DEFINITIONS = [
@@ -30,6 +36,38 @@ const DEFINITIONS = [
   'server/integrations/projects.ts',
   'server/integrations/wms.ts',
 ];
+
+/** The name of the function a node sits in: a declaration, a method, or the variable it is assigned to. */
+function enclosingName(node: ts.Node): string {
+  for (let at: ts.Node | undefined = node.parent; at; at = at.parent) {
+    if (
+      (ts.isFunctionDeclaration(at) || ts.isFunctionExpression(at) || ts.isMethodDeclaration(at)) &&
+      at.name
+    )
+      return at.name.getText();
+    if (
+      ts.isVariableDeclaration(at) &&
+      ts.isIdentifier(at.name) &&
+      at.initializer &&
+      ts.isFunctionLike(at.initializer)
+    )
+      return at.name.text;
+  }
+  return '(top level)';
+}
+
+/** Every `read` string in a file, named by the function it sits in. */
+function readSites(path: string, name: string): string[] {
+  const source = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true);
+  const out: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && node.text === 'read')
+      out.push(`${name}#${enclosingName(node)}`);
+    node.forEachChild(visit);
+  };
+  visit(source);
+  return out;
+}
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -44,10 +82,11 @@ describe('sibling read sites', () => {
     const found = files(SRC)
       .filter((path) => {
         const text = readFileSync(path, 'utf8');
-        return /['"]read['"]/.test(text) && LOOKUPS.test(text);
+        return /['"`]read['"`]/.test(text) && LOOKUPS.test(text);
       })
-      .map((path) => relative(SRC, path).split(sep).join('/'))
-      .filter((path) => !DEFINITIONS.includes(path))
+      .map((path) => ({ path, name: relative(SRC, path).split(sep).join('/') }))
+      .filter(({ name }) => !DEFINITIONS.includes(name))
+      .flatMap(({ path, name }) => readSites(path, name))
       .sort();
     expect(found).toEqual([...DISPLAY_ONLY].sort());
   });
