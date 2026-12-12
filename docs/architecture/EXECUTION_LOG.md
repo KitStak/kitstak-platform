@@ -12,10 +12,11 @@ exact state and the next step here before it ends, so the next session can resum
   retest (OA-18) and an independent review (ADR-019).
 - **Open PRs:** #236 (F-119) and #241 (F-125, stacked on #236), billing: business behavior approved by the owner on
   2026-12-12, conflicts and independent financial verification in progress, then an independent agent review (ADR-019 as
-  amended; no person approves the code); #257
-  (F-127, Pulse); #192 (dependency bump, CRM and packages checks fail). The `main` ruleset asks a person to approve
-  AI-attributed changes; sessions merge PRs that meet ADR-019 with the administrator bypass (OA-22). Merged since: #246 (F-118 re-encrypt script; the owner finished the rotation on 2026-12-12) and
-  #255 (F-127, T-05 for Projects).
+  amended; no person approves the code). The F-127 follow-ups (#268, #270, #273, #274, #276) and the other session PRs
+  are listed with their state on GitHub. #192 (dependency bump) is closed. The `main` ruleset asks a person to approve
+  AI-attributed changes; sessions merge PRs that meet ADR-019 with the administrator bypass (OA-22). Merged since: #246 (F-118 re-encrypt script; the owner finished the rotation on 2026-12-12),
+  #255 (F-127, T-05 for Projects), #257 (F-127, Pulse), #262, #263, #264 and #267 on 2026-12-12, and #272 (F-28,
+  the data fix pinned to one label, for the owner to run).
 - **Owner decisions of 2026-12-11:** domain and entity ownership (ADR-025, replaces ADR-011) with the readings OR-90
   to OR-95, so B-07 is closed; entitlement enforcement apart from billing (B-02, ADR-026), open until the owner
   approves activation (OA-21, `ENTITLEMENT_ACTIVATION.md` section 9). Remaining owner actions are listed in

@@ -274,7 +274,7 @@ Format: id, date, status (proposed, decided, replaced by ADR-n), context, decisi
 - **Consequences:** `VERIFICATION.md` records the reviewer and the human approver per task. Until the amendment below,
   a security or financial PR was not merged on an agent's review alone.
 - **Amended 2026-12-12 (owner):** a person's approval is no longer needed to merge a pull request, security and money
-  changes included. A PR merges when CI is green, the Claude review's findings are answered or fixed, and an
+  changes included. A PR merges when CI is green, every Claude and Codex finding is answered or fixed, and an
   independent reviewing agent (started fresh, not the implementer) has reviewed the code and evidence and found
   nothing open; a change to auth, sessions, tokens, permissions, tenancy or secrets also gets `/security-review`. The
   owner reviews merged work afterwards, in batches. A person's approval is still needed for every production action:
