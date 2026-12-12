@@ -506,7 +506,9 @@ function DealView({
         description={
           data.createJobUrl
             ? `A Pulse job tracks what ${displayText(recordName)} really earns: units made, hours worked and cost, day by day. Creating it from here fills in the client, the name and the deal value for you.`
-            : 'A Pulse job tracks what this deal really earns. Your Pulse role cannot add jobs, so ask a manager to create one from this deal.'
+            : data.readOnly
+              ? 'A Pulse job tracks what this deal really earns. KitStak Pulse is view only for this workspace, so new jobs wait until it has full access again.'
+              : 'A Pulse job tracks what this deal really earns. Your Pulse role cannot add jobs, so ask a manager to create one from this deal.'
         }
         actions={
           data.createJobUrl ? (
@@ -610,7 +612,9 @@ function AccountView({
         description={
           data.createJobUrl
             ? `Add the first job for ${displayText(recordName)} and this tab shows what the account earns you after labor, materials and shared costs.`
-            : 'Once a manager adds a Pulse job for this account, its profit shows here.'
+            : data.readOnly
+              ? 'KitStak Pulse is view only for this workspace. Once it has full access again and a job is added for this account, its profit shows here.'
+              : 'Once a manager adds a Pulse job for this account, its profit shows here.'
         }
         actions={
           data.createJobUrl ? (

@@ -809,4 +809,73 @@ describe.skipIf(!ready)('month end close on the database', () => {
       expect(tb.balanced).toBe(true);
     });
   });
+
+  describe('with Pulse view only (CR-4, F-127)', () => {
+    let w: World;
+    const last = addMonths(THIS_MONTH, -1);
+    const pulsePeriod = async (month: string) =>
+      (
+        await w.org.query<{ status: string; closed_via: string | null }>(
+          'select status, closed_via from pulse.periods where org_id = $1 and period_month = $2::date',
+          [w.org.orgId, `${month}-01`],
+        )
+      )[0] ?? null;
+    /** Pulse's entitlement row: a trial that ended yesterday is view only, an active plan is full. */
+    const setPulse = async (status: 'trialing' | 'active') => {
+      await w.org.query(`delete from core.entitlements where org_id = $1 and module = 'pulse'`, [
+        w.org.orgId,
+      ]);
+      await w.org.query(
+        `insert into core.entitlements (org_id, module, status, source, current_period_end)
+         values ($1, 'pulse', $2, $3, case when $2 = 'trialing' then now() - interval '1 day' end)`,
+        [w.org.orgId, status, status === 'trialing' ? 'trial' : 'manual'],
+      );
+      const { clearEntitlementsCache } = await import('@kitstak/entitlements');
+      clearEntitlementsCache();
+    };
+    const readyToClose = async (month: string) => {
+      const view = await closeMonthView(w.owner, month);
+      for (const step of view.steps)
+        if (step.status === 'warning' && !step.ticked) await tickCloseStep(w.owner, month, step.key, true);
+      for (const task of view.tasks) if (!task.doneAt) await setCloseTaskDone(w.owner, task.id, true);
+      await saveAccrualReview(w.owner, month, { rows: [], note: null });
+    };
+
+    beforeAll(async () => {
+      w = await makeWorld('close-pulse-view-only');
+      const invoice = await createInvoiceDraft(
+        w.roles.bookkeeper,
+        'invoice',
+        invoiceInput(w, inM(4), '700.00'),
+      );
+      await sendInvoice(w.roles.bookkeeper, invoice, { email: false });
+      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+    }, 120_000);
+    afterAll(async () => {
+      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
+      const { clearEntitlementsCache } = await import('@kitstak/entitlements');
+      clearEntitlementsCache();
+      await w?.org.destroy();
+    });
+
+    it('closes the month in Ledger alone and leaves the Pulse month as it is', async () => {
+      await setPulse('trialing');
+      const step = (await closeMonthView(w.owner, M)).steps.find((s) => s.key === 'pulse_checks');
+      expect(step).toMatchObject({ status: 'na', summary: expect.stringMatching(/view only.*Ledger alone/) });
+      await readyToClose(M);
+      await closeMonth(w.owner, M);
+      expect((await closeMonthView(w.owner, M)).state).toBe('closed');
+      if (await pulseHereIn(w.org)) expect((await pulsePeriod(M))?.status ?? 'open').toBe('open');
+    });
+
+    it('with Pulse at full access again, the next close locks the Pulse month too', async () => {
+      await setPulse('active');
+      const step = (await closeMonthView(w.owner, last)).steps.find((s) => s.key === 'pulse_checks');
+      expect(step?.summary).not.toMatch(/view only/);
+      await readyToClose(last);
+      await closeMonth(w.owner, last);
+      if (await pulseHereIn(w.org))
+        expect(await pulsePeriod(last)).toMatchObject({ status: 'closed', closed_via: 'ledger' });
+    });
+  });
 });

@@ -160,6 +160,15 @@ export const useClientByRef = (
     staleTime: MEDIUM,
     ...opts,
   });
+/** The code a new client called `name` would get: free in Pulse and among the shared customers (F-29). Pass a settled name. */
+export const useClientCodeSuggestion = (name: string, opts?: Opts<{ code: string }>) =>
+  useQuery({
+    queryKey: qk.clientCodeSuggestion(name.trim()),
+    queryFn: get<{ code: string }>('clients/code-suggestion', { name: name.trim() }),
+    staleTime: SHORT,
+    ...opts,
+    enabled: name.trim().length > 0 && opts?.enabled !== false,
+  });
 export const useJobTypes = (params: { includeArchived?: boolean } = {}, opts?: Opts<JobTypeDTO[]>) =>
   useQuery({
     queryKey: qk.jobTypes(params),
