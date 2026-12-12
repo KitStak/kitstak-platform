@@ -164,6 +164,7 @@ const nextConfig: NextConfig = {
     '@kitstak/billing',
     '@kitstak/db',
     '@kitstak/entitlements',
+    '@kitstak/log',
     '@kitstak/mail',
     '@kitstak/pm-bridge',
     '@kitstak/programs-engine',
