@@ -91,7 +91,7 @@ export const searchAll = scoped(async function searchAll(
   const numberPrefix = `${likeEscape(phrase)}%`;
 
   // Programs show only where the tracker is on; otherwise a program job is a normal job (spec 7.5).
-  const programs = await programsReady(ctx);
+  const programs = await programsReady(ctx, 'read');
   // The program a job holds (its `pm_program` mirror), so its key and name find the job too.
   const heldProgram = sql`LEFT JOIN LATERAL (
           SELECT pl.target_id AS program_id, pl.meta ->> 'key' AS key, pl.meta ->> 'name' AS name FROM pulse.job_links pl

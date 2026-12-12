@@ -3,10 +3,11 @@
  * The KitStak Ledger card on Settings, Connected apps (docs/ledger/SPEC.md 9.4). Sent Ledger
  * invoices come in as billed per job; approved bills and expenses with a Pulse cost category come in
  * as costs. Once Ledger has sent an invoice, billed comes from Ledger and no longer from WMS bills,
- * so a bill and its invoice never both count. Rows from Ledger are changed in Ledger.
+ * so a bill and its invoice never both count. Rows from Ledger are changed in Ledger. While Ledger
+ * is view only (CR-4 `read`) the card still shows what came in, with no Sync now.
  */
 import { useState } from 'react';
-import { ArrowDownToLine, ArrowUpRight, CircleCheck, RefreshCw } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpRight, CircleCheck, Eye, RefreshCw } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { AppIcon } from '@kitstak/ui/app-icon';
 import { Button, toast } from '@/components/ui';
@@ -26,6 +27,7 @@ export function LedgerCard({
   const router = useRouter();
   const [data, setData] = useState(initial);
   const sync = useServerAction(syncLedgerNowAction, { errorTitle: "Couldn't sync with Ledger" });
+  const viewOnly = data.state === 'view_only';
 
   const runSync = async () => {
     const result = await sync.run({});
@@ -45,7 +47,7 @@ export function LedgerCard({
     <Panel
       title="KitStak Ledger"
       action={
-        canManage ? (
+        canManage && !viewOnly ? (
           <Button
             size="sm"
             variant="ghost"
@@ -59,12 +61,30 @@ export function LedgerCard({
         ) : null
       }
     >
-      <div className="flex items-start gap-3" id="ledger" data-testid="ledger-card">
+      <div
+        className="flex items-start gap-3"
+        id="ledger"
+        data-testid="ledger-card"
+        data-state={viewOnly ? 'view-only' : 'connected'}
+      >
         <AppIcon app="ledger" size={32} />
         <div className="flex min-w-0 flex-col gap-1 text-sm">
-          <p className="flex items-center gap-1.5 font-semibold text-fg">
-            <CircleCheck aria-hidden className="size-4 text-success-text" /> Connected
-          </p>
+          {viewOnly ? (
+            <p className="flex items-center gap-1.5 font-semibold text-fg">
+              <Eye aria-hidden className="size-4 text-fg-muted" /> View only
+            </p>
+          ) : (
+            <p className="flex items-center gap-1.5 font-semibold text-fg">
+              <CircleCheck aria-hidden className="size-4 text-success-text" /> Connected
+            </p>
+          )}
+          {viewOnly ? (
+            <p className="text-fg-secondary" data-testid="ledger-view-only">
+              Ledger is view only on your plan right now. What it already sent stays in Pulse and still
+              counts. Nothing new syncs until it is active again, and repeating costs set up in Pulse run
+              again until then.
+            </p>
+          ) : null}
           <p className="text-fg-secondary">
             <ArrowDownToLine aria-hidden className="mr-1 inline size-3.5" />
             Invoices sent in Ledger count here as billed, job by job. Bills and expenses approved in Ledger

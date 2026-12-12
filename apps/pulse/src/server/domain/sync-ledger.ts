@@ -27,7 +27,8 @@ import {
   type BridgeExecutor,
   type PulseFeedRow,
 } from '@kitstak/ledger-bridge';
-import { orgModuleFlags } from '@/server/entitlements';
+import type { SiblingUse } from '@kitstak/entitlements';
+import { orgSiblingLevels } from '@/server/entitlements';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { siblingDb, tableExists } from '@/server/integrations/detect';
@@ -69,10 +70,18 @@ export interface LedgerSyncResultDTO {
   readonly message: string;
 }
 
-/** Ledger is in this workspace's plan and its tables are in this database. Never throws. */
-export const ledgerReady = scoped(async function ledgerReady(ctx: DomainContext): Promise<boolean> {
+/**
+ * Ledger allows the use (CR-4) and its tables are in this database. Never throws. The default is
+ * `write`, full access only: the feed sync, the invoice links and the switch that stops Pulse
+ * making its own repeating costs (`ledgerMakesRepeats` in overhead.ts) all need Ledger active.
+ * Only a pure display read passes `read`, which also answers true while Ledger is view only.
+ */
+export const ledgerReady = scoped(async function ledgerReady(
+  ctx: DomainContext,
+  use: SiblingUse = 'write',
+): Promise<boolean> {
   try {
-    if (!(await orgModuleFlags(ctx.orgId)).ledger) return false;
+    if ((await orgSiblingLevels(ctx.orgId, ['ledger'], use)).ledger === 'off') return false;
     return (await ledgerAvailability(ledgerDb())).available;
   } catch (error) {
     logSoftFail(ctx.orgId, 'ledger.ready', error);
@@ -454,7 +463,11 @@ export const ledgerSyncIfStale = scoped(async function ledgerSyncIfStale(
 });
 
 export interface LedgerConnectionDTO {
-  readonly state: 'connected' | 'not_set_up';
+  /**
+   * `view_only`: Ledger is view only (CR-4 `read`): what it already sent stays in Pulse and the
+   * card shows, but nothing syncs and Sync now is gone until Ledger is active again.
+   */
+  readonly state: 'connected' | 'view_only' | 'not_set_up';
   readonly url: string;
   readonly lastSyncedAt: string | null;
   readonly lastStatus: string | null;
@@ -475,7 +488,8 @@ export const getLedgerConnection = scoped(async function getLedgerConnection(
   ctx: DomainContext,
 ): Promise<LedgerConnectionDTO> {
   await requirePulse(ctx, 'pulse:read');
-  const ready = await ledgerReady(ctx);
+  // `ready` (write) is what syncs; `shown` (read) also finds a view only Ledger, for the card only.
+  const [ready, shown] = await Promise.all([ledgerReady(ctx), ledgerReady(ctx, 'read')]);
   const [state] = await rows<{
     last_ok_at: string | null;
     last_status: string | null;
@@ -492,7 +506,7 @@ export const getLedgerConnection = scoped(async function getLedgerConnection(
                (SELECT billed_source FROM pulse.settings WHERE org_id = ${ctx.orgId}) AS billed_source`,
   );
   return {
-    state: ready ? 'connected' : 'not_set_up',
+    state: ready ? 'connected' : shown ? 'view_only' : 'not_set_up',
     url: ledgerUrl(),
     lastSyncedAt: state?.last_ok_at ?? null,
     lastStatus: state?.last_status ?? null,

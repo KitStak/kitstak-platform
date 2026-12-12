@@ -373,11 +373,13 @@ export const listJobs = scoped(async function listJobs(
 });
 
 /**
- * Whether lists leave program jobs out: true while programs can be shown here (`programsReady`,
- * cached). When Projects goes away, program jobs show as normal jobs again (spec 7.5).
+ * Whether lists leave program jobs out: true while programs can be shown here (`programsReady`
+ * with the `read` use, cached), the same answer as the Programs page and menu, so a view only
+ * Projects keeps program jobs under Programs. When Projects is locked or goes away, program jobs
+ * show as normal jobs again (spec 7.5). Display only: it never gates a write.
  */
 export const hidesProgramJobs = scoped(async function hidesProgramJobs(ctx: DomainContext): Promise<boolean> {
-  return programsReady(ctx);
+  return programsReady(ctx, 'read');
 });
 
 /**
@@ -411,7 +413,7 @@ export const listProgramJobLinks = scoped(async function listProgramJobLinks(
   ctx: DomainContext,
 ): Promise<ProgramJobLink[]> {
   await requirePulse(ctx, 'pulse:read');
-  if (!(await programsReady(ctx))) return [];
+  if (!(await programsReady(ctx, 'read'))) return [];
   const found = await rows<{
     program_id: string;
     key: string | null;

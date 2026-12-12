@@ -51,8 +51,13 @@ export function needsALook(health: ProgramHealth): boolean {
 export type ProgramsUnavailableReason = 'not_entitled' | 'not_ready';
 
 export interface ProgramsAvailabilityDTO {
-  /** Programs can be shown: Projects is on, and the program tables and `core.record_links` exist. Hide the nav item and pages when false. */
+  /** Programs can be shown: Projects is on (full access or view only), and the program tables and `core.record_links` exist. Hide the nav item and pages when false. */
   readonly available: boolean;
+  /**
+   * Projects is view only (CR-4): the tracker shows what came in, read only, with no Track in Pulse
+   * and no Sync now until Projects is active again. False when not available.
+   */
+  readonly readOnly: boolean;
   /** `not_entitled`: Projects is not part of this plan or not connected. `not_ready`: Projects is on but its program tables are missing. */
   readonly reason: ProgramsUnavailableReason | null;
 }
