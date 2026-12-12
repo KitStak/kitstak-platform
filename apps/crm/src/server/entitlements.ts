@@ -19,9 +19,12 @@ import {
   getModuleAccess,
   hasModule,
   isDevAllowAll,
+  siblingLevel,
   type EntitlementsDb,
   type Module,
   type ModuleAccess,
+  type SiblingLevel,
+  type SiblingUse,
 } from '@kitstak/entitlements';
 import { db } from '@/server/db';
 
@@ -55,15 +58,17 @@ export interface OrgModuleFlags {
   readonly ledger: boolean;
 }
 
+export type OrgModuleAccess = Readonly<Record<keyof OrgModuleFlags, ModuleAccess>>;
+
 /**
- * Every KitStak module's unlock state for the org (app switcher, sibling-app panels). Fails
- * closed per module on read errors so a billing hiccup only hides integrations.
+ * Every KitStak module's access level for the org (the shell: app switcher and sibling panels).
+ * Fails closed per module on read errors (`locked`), so a billing hiccup only hides integrations.
  */
-export async function orgModuleFlags(orgId: string): Promise<OrgModuleFlags> {
+export async function orgModuleAccess(orgId: string): Promise<OrgModuleAccess> {
   if (entitlementsAllowAll())
-    return { crm: true, wms: true, projects: true, pulse: true, crew: true, ledger: true };
-  const read = (module: Module) =>
-    hasModule(db as unknown as EntitlementsDb, orgId, module).catch(() => false);
+    return { crm: 'full', wms: 'full', projects: 'full', pulse: 'full', crew: 'full', ledger: 'full' };
+  const read = (module: Module): Promise<ModuleAccess> =>
+    getModuleAccess(db as unknown as EntitlementsDb, orgId, module).catch(() => 'locked' as const);
   const [crm, wms, projects, pulse, crew, ledger] = await Promise.all([
     read('crm'),
     read('wms'),
@@ -73,4 +78,34 @@ export async function orgModuleFlags(orgId: string): Promise<OrgModuleFlags> {
     read('ledger'),
   ]);
   return { crm, wms, projects, pulse, crew, ledger };
+}
+
+/** Every KitStak module's unlock state for the org: full access only (`orgModuleAccess`). */
+export async function orgModuleFlags(orgId: string): Promise<OrgModuleFlags> {
+  const access = await orgModuleAccess(orgId);
+  return {
+    crm: access.crm === 'full',
+    wms: access.wms === 'full',
+    projects: access.projects === 'full',
+    pulse: access.pulse === 'full',
+    crew: access.crew === 'full',
+    ledger: access.ledger === 'full',
+  };
+}
+
+/**
+ * What the CRM may do with a sibling app's data (CR-4, F-127), the same rule as Projects and
+ * Pulse: `read` shows it at full access and read only at view only; `write` (creating tasks,
+ * links or jobs in it, stage events and automations that write into it, background scans)
+ * needs full access. A locked sibling is `off` for both. Allow-all answers `full`; a failed read
+ * answers `off`, so a billing hiccup only hides the integration.
+ */
+export async function orgSiblingLevel(orgId: string, module: Module, use: SiblingUse): Promise<SiblingLevel> {
+  if (entitlementsAllowAll()) return 'full';
+  try {
+    // getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
+    return siblingLevel(await getModuleAccess(db as unknown as EntitlementsDb, orgId, module), use);
+  } catch {
+    return 'off';
+  }
 }

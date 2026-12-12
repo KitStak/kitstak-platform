@@ -270,6 +270,64 @@ export function previewLeaks(plans, secrets, productionMarkers = [], standIns = 
   return [...problems];
 }
 
+/** The one allow-all switch every app gates with (`packages/entitlements/src/dev.ts`). */
+export const ALLOW_ALL_KEY = 'ENTITLEMENTS_DEV_ALLOW_ALL';
+
+/**
+ * Which targets enforce entitlements, from deploy/secrets.env (T-27). `ENFORCE_ENTITLEMENTS=1`
+ * enforces everywhere, production included. `PREVIEW_ENFORCE_ENTITLEMENTS=1` alone enforces in
+ * preview and development and keeps every app open in production. Any other value is off.
+ */
+export function enforcementFor(secrets) {
+  const production = secrets.ENFORCE_ENTITLEMENTS === '1';
+  const preview = production || secrets.PREVIEW_ENFORCE_ENTITLEMENTS === '1';
+  return { production, preview, development: preview };
+}
+
+/**
+ * The push-env entry for the allow-all switch. Enforcing a target means the variable is absent
+ * there: a null value removes it everywhere, a PRODUCTION entry keeps `1` in production only.
+ */
+export function allowAllEntry(secrets) {
+  const enforced = enforcementFor(secrets);
+  if (enforced.production) return [ALLOW_ALL_KEY, null, PUBLIC];
+  if (enforced.preview) return [ALLOW_ALL_KEY, '1', PRODUCTION];
+  return [ALLOW_ALL_KEY, '1', PUBLIC];
+}
+
+/** The line push-env.mjs and entitlement-switch.mjs print about which targets enforce. */
+export function enforcementSummary(secrets) {
+  const enforced = enforcementFor(secrets);
+  const on = TARGETS.filter((target) => enforced[target]);
+  const off = TARGETS.filter((target) => !enforced[target]);
+  if (off.length === 0)
+    return `Entitlements enforced on ${on.join(', ')}: ${ALLOW_ALL_KEY} is removed everywhere. Access follows core.entitlements.`;
+  if (on.length === 0)
+    return `Entitlements not enforced: ${ALLOW_ALL_KEY}=1 on ${off.join(', ')} (every organization can open every app).`;
+  return `Entitlements enforced on ${on.join(', ')} (${ALLOW_ALL_KEY} removed there); not enforced on ${off.join(', ')} (${ALLOW_ALL_KEY}=1).`;
+}
+
+/**
+ * The Vercel projects that get the allow-all switch, in push-env.mjs's order: portal, CRM, WMS,
+ * Projects, Pulse (only with both URL_PULSE and PROJECT_PULSE), Crew and Ledger. Names come from
+ * deploy/secrets.env with the same defaults push-env.mjs uses. Throws when a required name is missing.
+ */
+export function productProjects(secrets) {
+  const missing = ['PROJECT_PORTAL', 'PROJECT_CRM', 'PROJECT_WMS', 'PROJECT_PROJECTS'].filter(
+    (key) => !secrets[key],
+  );
+  if (missing.length > 0) throw new Error(`${missing.join(', ')} missing from deploy/secrets.env`);
+  return [
+    secrets.PROJECT_PORTAL,
+    secrets.PROJECT_CRM,
+    secrets.PROJECT_WMS,
+    secrets.PROJECT_PROJECTS,
+    ...(secrets.URL_PULSE && secrets.PROJECT_PULSE ? [secrets.PROJECT_PULSE] : []),
+    secrets.PROJECT_CREW || 'crew',
+    secrets.PROJECT_LEDGER || 'ledger',
+  ];
+}
+
 /** The variables that get a stand in on preview this run: those whose PREVIEW_ key is absent. */
 export function standInsUsed(secrets) {
   return STAND_IN_KEYS.filter((key) => !secrets[PREVIEW_KEYS[key]]);

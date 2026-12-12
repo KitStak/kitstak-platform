@@ -103,11 +103,13 @@ function SectionTitle({
 function ProjectCard({
   project,
   canUnlink,
+  canAddTask,
   onAddTask,
   onUnlink,
 }: {
   readonly project: BridgeProject;
   readonly canUnlink: boolean;
+  readonly canAddTask: boolean;
   readonly onAddTask: () => void;
   readonly onUnlink: () => void;
 }) {
@@ -182,7 +184,7 @@ function ProjectCard({
               >
                 Open in Projects
               </DropdownMenuItem>
-              {!finished ? (
+              {canAddTask && !finished ? (
                 <DropdownMenuItem icon={<Plus aria-hidden />} onSelect={onAddTask}>
                   Add a task here
                 </DropdownMenuItem>
@@ -225,7 +227,14 @@ function labelStyle(color: string) {
   } as CSSProperties;
 }
 
-function TaskRow({ task, onUnlink }: { readonly task: BridgeTask; readonly onUnlink: () => void }) {
+function TaskRow({
+  task,
+  onUnlink,
+}: {
+  readonly task: BridgeTask;
+  /** Null when the link cannot be changed (Projects is view only). */
+  readonly onUnlink: (() => void) | null;
+}) {
   const priority = PRIORITY_LABEL[task.priority];
   return (
     <li className="group/task flex min-h-11 items-center gap-2.5 px-3 py-2" data-testid="crm-linked-task">
@@ -312,10 +321,14 @@ function TaskRow({ task, onUnlink }: { readonly task: BridgeTask; readonly onUnl
           >
             Open {task.key}
           </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem icon={<Unlink aria-hidden />} variant="danger" onSelect={onUnlink}>
-            Unlink from this record
-          </DropdownMenuItem>
+          {onUnlink ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem icon={<Unlink aria-hidden />} variant="danger" onSelect={onUnlink}>
+                Unlink from this record
+              </DropdownMenuItem>
+            </>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
     </li>
@@ -399,6 +412,21 @@ function TabSkeleton() {
   );
 }
 
+/** "Open KitStak Projects", the one action a view only Projects keeps. */
+function OpenProjects({ href }: { readonly href: string }) {
+  return (
+    <a
+      href={href}
+      {...EXTERNAL}
+      data-testid="crm-projects-open"
+      className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border-input bg-panel px-2.5 text-xs font-medium text-fg hover:bg-muted [&_svg]:size-4"
+    >
+      <ArrowUpRight aria-hidden />
+      Open KitStak Projects
+    </a>
+  );
+}
+
 export interface ProjectsTabProps {
   readonly itemId: string;
   readonly recordName: string;
@@ -438,13 +466,17 @@ export function ProjectsTab({ itemId, recordName, term }: ProjectsTabProps) {
   if (!data || !data.available) return null;
   const projects = data.work.projects;
   const empty = projects.length === 0 && tasks.length === 0;
+  // A view only Projects shows its linked work with no task, link or project actions (CR-4, F-127).
+  const readOnly = data.readOnly;
 
   const doUnlink = (linkId: string, name: string) =>
     unlink.mutate(linkId, {
       onSuccess: () => toast.success(`${name} unlinked`, 'It’s still in KitStak Projects.'),
     });
 
-  const actions = (
+  const actions = readOnly ? (
+    <OpenProjects href={data.projectsUrl} />
+  ) : (
     <div className="flex items-center gap-1.5">
       <Button
         size="sm"
@@ -518,7 +550,15 @@ export function ProjectsTab({ itemId, recordName, term }: ProjectsTabProps) {
         {empty ? null : actions}
       </div>
 
-      {empty ? (
+      {empty && readOnly ? (
+        <EmptyState
+          size="sm"
+          illustration="board"
+          title={`No projects or tasks for this ${term.toLowerCase()}`}
+          description="KitStak Projects is view only for this workspace, so new tasks and links wait until it has full access again."
+          actions={<OpenProjects href={data.projectsUrl} />}
+        />
+      ) : empty ? (
         <EmptyState
           size="sm"
           illustration="board"
@@ -566,7 +606,8 @@ export function ProjectsTab({ itemId, recordName, term }: ProjectsTabProps) {
               <ProjectCard
                 key={project.id}
                 project={project}
-                canUnlink={project.linkId !== null}
+                canUnlink={!readOnly && project.linkId !== null}
+                canAddTask={!readOnly}
                 onAddTask={() => setCreating({ projectId: project.id })}
                 onUnlink={() => project.linkId && doUnlink(project.linkId, project.name)}
               />
@@ -600,7 +641,11 @@ export function ProjectsTab({ itemId, recordName, term }: ProjectsTabProps) {
             ) : (
               <ul className="divide-y divide-border-subtle">
                 {visibleTasks.map((task) => (
-                  <TaskRow key={task.id} task={task} onUnlink={() => doUnlink(task.linkId, task.key)} />
+                  <TaskRow
+                    key={task.id}
+                    task={task}
+                    onUnlink={readOnly ? null : () => doUnlink(task.linkId, task.key)}
+                  />
                 ))}
               </ul>
             )}

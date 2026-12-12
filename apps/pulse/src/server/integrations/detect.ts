@@ -13,7 +13,8 @@ import { sql } from 'drizzle-orm';
 import { findWmsTenantSchema, isWmsSchemaName } from '@kitstak/db/wms-tenants';
 import { db, type Database } from '@/server/db';
 import { asSystem, scoped } from '@/server/db/scope';
-import { orgModuleFlags } from '@/server/entitlements';
+import type { SiblingUse } from '@kitstak/entitlements';
+import { orgSiblingLevels } from '@/server/entitlements';
 import type { DomainContext } from '@/server/domain/_shared';
 import { logSoftFail } from './log';
 
@@ -90,13 +91,18 @@ export const wmsTenantSchemaFor = scoped(async function wmsTenantSchemaFor(
 });
 
 /**
- * The WMS schema Pulse may read for this request's org: the WMS module is on AND the org has an
- * active warehouse. Null means "WMS not installed" for this org (never the platform schema).
+ * The WMS schema Pulse may use for this request's org: WMS allows the use (CR-4: `read` at full
+ * or view only, `write` at full only) AND the org has an active warehouse. Null means "WMS not
+ * installed" for this org (never the platform schema). The default is `write`, the stricter use:
+ * only a pure display read passes `read`.
  */
-export const wmsSchemaFor = scoped(async function wmsSchemaFor(ctx: DomainContext): Promise<string | null> {
+export const wmsSchemaFor = scoped(async function wmsSchemaFor(
+  ctx: DomainContext,
+  use: SiblingUse = 'write',
+): Promise<string | null> {
   try {
-    const flags = await orgModuleFlags(ctx.orgId);
-    return flags.wms ? await wmsTenantSchemaFor(ctx.orgId) : null;
+    const level = (await orgSiblingLevels(ctx.orgId, ['wms'], use)).wms;
+    return level !== 'off' ? await wmsTenantSchemaFor(ctx.orgId) : null;
   } catch (error) {
     logSoftFail(ctx.orgId, 'detect.wmsSchemaFor', error);
     return null;
@@ -107,21 +113,52 @@ export interface IntegrationAvailability {
   readonly crm: boolean;
   readonly wms: boolean;
   readonly projects: boolean;
+  /** True when the app is shown read only: view only, so `read` is on and every write is off. */
+  readonly readOnly: { readonly crm: boolean; readonly wms: boolean; readonly projects: boolean };
 }
 
+const NOT_AVAILABLE: IntegrationAvailability = {
+  crm: false,
+  wms: false,
+  projects: false,
+  readOnly: { crm: false, wms: false, projects: false },
+};
+
+/**
+ * Which siblings Pulse may use for this org, for `use` (CR-4). The default is `write`, full access
+ * only, for link pickers, job sources, syncs and the shell; a pure display read passes `read` and
+ * also shows a view only app, read only.
+ */
 export const integrationAvailability = scoped(async function integrationAvailability(
   ctx: DomainContext,
+  use: SiblingUse = 'write',
 ): Promise<IntegrationAvailability> {
   try {
-    const flags = await orgModuleFlags(ctx.orgId);
+    // One read of the entitlement rows for all three apps (the cached snapshot, as before).
+    const levels = await orgSiblingLevels(ctx.orgId, ['crm', 'wms', 'projects'], use);
+    const crmLevel = levels.crm;
+    const wmsLevel = levels.wms;
+    const projectsLevel = levels.projects;
     const [crmTables, wmsSchema, projectsTables] = await Promise.all([
-      flags.crm ? tableExists('crm.items') : Promise.resolve(false),
-      flags.wms ? wmsTenantSchemaFor(ctx.orgId) : Promise.resolve(null),
-      flags.projects ? tableExists('pm.projects') : Promise.resolve(false),
+      crmLevel !== 'off' ? tableExists('crm.items') : Promise.resolve(false),
+      wmsLevel !== 'off' ? wmsTenantSchemaFor(ctx.orgId) : Promise.resolve(null),
+      projectsLevel !== 'off' ? tableExists('pm.projects') : Promise.resolve(false),
     ]);
-    return { crm: crmTables, wms: wmsSchema !== null, projects: projectsTables };
+    const crm = crmTables;
+    const wms = wmsSchema !== null;
+    const projects = projectsTables;
+    return {
+      crm,
+      wms,
+      projects,
+      readOnly: {
+        crm: crm && crmLevel === 'read_only',
+        wms: wms && wmsLevel === 'read_only',
+        projects: projects && projectsLevel === 'read_only',
+      },
+    };
   } catch (error) {
     logSoftFail(ctx.orgId, 'detect.integrationAvailability', error);
-    return { crm: false, wms: false, projects: false };
+    return NOT_AVAILABLE;
   }
 });

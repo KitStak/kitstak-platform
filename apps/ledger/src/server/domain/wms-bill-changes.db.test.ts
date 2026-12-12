@@ -36,7 +36,13 @@ import { sendInvoice } from '@/server/domain/invoice-posting';
 import { needsYou } from '@/server/domain/home';
 import { isDomainError } from '@/server/errors';
 import { updateInvoiceDraft } from '@/server/domain/invoices';
-import { draftWmsBillNow, markWmsChangeHandled, takeInWmsBills, wmsChangesAfterSending } from './wms-bills';
+import {
+  draftWmsBillNow,
+  markWmsChangeHandled,
+  takeInWmsBills,
+  wmsBillSchema,
+  wmsChangesAfterSending,
+} from './wms-bills';
 import type { DomainContext } from './_shared';
 import { createTestOrg, databaseReady, TEST_DATABASE_URL, type TestOrg } from '@/test/db';
 
@@ -803,6 +809,30 @@ describe.skipIf(!ready)('WMS bill changes after Ledger drafted or sent the invoi
     expect(await invoiceFor(shop, bill.id)).toMatchObject({ status: 'draft', number: null });
     await sendInvoice(shop.owner, draft.id, { email: false });
     expect(await invoiceFor(shop, bill.id)).toMatchObject({ status: 'sent' });
+  });
+
+  it('WMS in view only (CR-4): Connected apps still finds it, but no bill is drafted and no draft from one is sent', async () => {
+    const bill = await drafted(['52.00']);
+    const draft = (await invoiceFor(shop, bill.id))!;
+    const other = newBill();
+    await writeBill(shop, other, 'Approved', ['9.00']);
+    await withPlan(shop, { ledger: 'full', wms: 'view_only' }, async () => {
+      // A display read finds a view only WMS; anything that writes into Ledger from a bill does not.
+      expect(await wmsBillSchema(shop.owner, 'read')).toBe(shop.schema);
+      expect(await wmsBillSchema(shop.owner)).toBeNull();
+      expect(await wmsBillSchema(shop.owner, 'write')).toBeNull();
+      expect(await draftWmsBillNow(shop.owner, other.id)).toMatchObject({ kind: 'deferred' });
+      expect(await invoiceFor(shop, other.id)).toBeUndefined();
+      expect(await refusal(sendInvoice(shop.owner, draft.id, { email: false }))).toBe(
+        'This draft was made from a WMS bill, and KitStak WMS is not in full access for this workspace now (view only or not in the plan), so Ledger does not send it. Send it once WMS is back in full access, or delete the draft and make the invoice by hand.',
+      );
+      expect(await invoiceFor(shop, bill.id)).toMatchObject({ status: 'draft', number: null });
+    });
+    await withPlan(shop, { ledger: 'full', wms: 'full' }, async () => {
+      expect(await wmsBillSchema(shop.owner)).toBe(shop.schema);
+      await sendInvoice(shop.owner, draft.id, { email: false });
+    });
+    expect(await invoiceFor(shop, bill.id)).toMatchObject({ status: 'sent', total_cents: '5200' });
   });
 
   it('drafts of one bill racing each other make one invoice with one set of lines', async () => {

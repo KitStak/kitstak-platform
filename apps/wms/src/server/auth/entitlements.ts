@@ -21,8 +21,12 @@ import {
   getModuleAccess,
   hasModule,
   isDevAllowAll,
+  siblingLevel,
   type EntitlementsDb,
+  type Module,
   type ModuleAccess,
+  type SiblingLevel,
+  type SiblingUse,
 } from '@kitstak/entitlements';
 import type { AppDb } from '@/server/api/db';
 import { AppError } from '@/server/api/errors';
@@ -51,6 +55,35 @@ export async function wmsModuleEntitledForOrg(db: AppDb, orgId: string): Promise
 export async function wmsAccessForOrg(db: AppDb, orgId: string): Promise<ModuleAccess> {
   if (entitlementsAllowAll()) return 'full';
   return getModuleAccess(db as unknown as EntitlementsDb, orgId, 'wms');
+}
+
+/**
+ * The org's access level to a sibling app (CRM, Projects, Pulse, Crew, Ledger). Allow-all answers
+ * `full`. A failed read answers `locked`, so a sibling never shows or takes a write on an error.
+ * `db` is any handle that reaches `core.entitlements` (the warehouse handle or the platform one).
+ */
+export async function siblingAccessForOrg(db: unknown, orgId: string, module: Module): Promise<ModuleAccess> {
+  if (entitlementsAllowAll()) return 'full';
+  try {
+    // getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
+    return await getModuleAccess(db as EntitlementsDb, orgId, module);
+  } catch {
+    return 'locked';
+  }
+}
+
+/**
+ * What the WMS may do with a sibling app's data (CR-4, F-127): `read` shows it at full access and
+ * read only at view only; `write` (links, tasks, pickers and prefill from it) needs full access; a
+ * locked sibling is off for both. The rule itself is `siblingLevel` in `@kitstak/entitlements`.
+ */
+export async function wmsSiblingLevel(
+  db: unknown,
+  orgId: string,
+  module: Module,
+  use: SiblingUse,
+): Promise<SiblingLevel> {
+  return siblingLevel(await siblingAccessForOrg(db, orgId, module), use);
 }
 
 /** The one sentence every refused write shows in view only (SPEC 9.4). */

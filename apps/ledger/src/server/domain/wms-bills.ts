@@ -34,9 +34,11 @@
  * change Ledger has not taken in yet still stops the send and a send uses one connection.
  *
  * Where the bills are (`findWarehouse`): a workspace with no warehouse (no `core.wms_tenants` row)
- * has none, and a note for it is done. A warehouse Ledger may not read now (WMS in view only or not in
- * the plan, or its entitlement could not be read) leaves the note pending without spending a try, so
- * it runs when WMS is back. Any other failed read throws: the note is tried again and parked after
+ * has none, and a note for it is done. Drafting, redrawing and sending from a bill are writes into
+ * Ledger from WMS, so each asks for the CR-4 `write` use (F-127): WMS in full access. A warehouse
+ * below that (view only, not in the plan, or its entitlement could not be read) leaves the note
+ * pending without spending a try, so it runs when WMS is back, and stops the send of a draft from
+ * it. Display reads (Connected apps) use `read`, which also finds a view only WMS. Any other failed read throws: the note is tried again and parked after
  * five tries. Only take in runs, and only with Ledger itself in full access (view only changes
  * nothing).
  *
@@ -50,13 +52,14 @@ import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
 import { findWmsTenantSchema, isWmsSchemaName, wmsTable } from '@kitstak/db/wms-tenants';
 import { readWmsBillRecord, wmsBillTablesExist } from '@kitstak/db/wms-bills';
+import type { SiblingUse } from '@kitstak/entitlements';
 import { db, narrowToWorkspace, type Executor, type Transaction } from '@/server/db';
 import { asSystem, scoped, withOrg } from '@/server/db/scope';
 import { currentUnitOfWork } from '@/server/db/unit-of-work';
 import { notFound } from '@/server/errors';
 import { formatCents, mulQuantityPrice } from '@/lib/money';
 import { discountFromRef } from '@/lib/calc/discount';
-import { orgLedgerAccess, orgWmsAccess } from '@/server/entitlements';
+import { orgLedgerAccess, orgSiblingLevel } from '@/server/entitlements';
 import { requireRight } from './access';
 import { logActivity } from './activity';
 import {
@@ -95,13 +98,14 @@ export interface WmsBill {
 
 /**
  * A bill as Ledger finds it: there, gone from a warehouse that is there, no warehouse at all, or a
- * warehouse Ledger may not read now (WMS view only or not in the plan).
+ * warehouse Ledger may not draft or send from now (WMS view only or not in the plan, or no bill
+ * tables yet).
  */
 type WmsBillState =
   | { readonly kind: 'found'; readonly bill: WmsBill }
   | { readonly kind: 'missing' }
   | { readonly kind: 'no_wms' }
-  | { readonly kind: 'unavailable' };
+  | { readonly kind: 'unavailable'; readonly why: Unavailable };
 
 export type DraftResult =
   | { readonly kind: 'drafted'; readonly invoiceId: string }
@@ -169,17 +173,21 @@ function siblingRead<T extends Record<string, unknown>>(query: SQL, on?: Executo
 /** Where this workspace's warehouse bills are. */
 type Warehouse =
   | { readonly kind: 'none' }
-  | { readonly kind: 'unavailable' }
+  | { readonly kind: 'unavailable'; readonly why: Unavailable }
   | { readonly kind: 'ready'; readonly schema: string };
 
+/** Why a warehouse is there but not open: WMS below full access (`plan`), or no bill tables yet. */
+type Unavailable = 'plan' | 'tables';
+
 /**
- * The workspace's warehouse: `none` without a `core.wms_tenants` row, `unavailable` when `access`
- * is asked for and WMS is not in full access (view only, not in the plan, or the entitlement read
- * failed) or its bill tables are not there yet, else its schema. Throws when a read fails. The send
- * check reads the bill without `access`: a draft from a WMS that went view only still goes out only
- * as the bill says. `on` is a system transaction to read on (the send's own), else the pool.
+ * The workspace's warehouse: `none` without a `core.wms_tenants` row, `unavailable` when `write` is
+ * asked for and WMS is not open to writes from its bills (the CR-4 `write` use, full access only:
+ * view only, not in the plan, or the entitlement read failed) or its bill tables are not there yet,
+ * else its schema. Every path that drafts, redraws or sends from a bill asks for `write`, so a view
+ * only WMS never puts a bill into Ledger. Throws when a read fails. `on` is a system transaction to
+ * read on (the send's own), else the pool.
  */
-async function findWarehouse(ctx: DomainContext, access: boolean, on?: Executor): Promise<Warehouse> {
+async function findWarehouse(ctx: DomainContext, write: boolean, on?: Executor): Promise<Warehouse> {
   const exists = await siblingRead<{ ok: boolean }>(
     sql`select to_regclass('core.wms_tenants') is not null as ok`,
     on,
@@ -190,35 +198,37 @@ async function findWarehouse(ctx: DomainContext, access: boolean, on?: Executor)
     () => findWmsTenantSchema(on ?? db, ctx.orgId),
   );
   if (!schema || !isWmsSchemaName(schema)) return { kind: 'none' };
-  if (access) {
-    let level: string;
-    try {
-      level = await orgWmsAccess({ id: ctx.orgId });
-    } catch (error) {
-      console.error('[ledger] WMS entitlement read failed', error instanceof Error ? error.message : error);
-      return { kind: 'unavailable' };
-    }
-    if (level !== 'full') return { kind: 'unavailable' };
-  }
+  if (write && (await orgSiblingLevel(ctx.orgId, 'wms', 'write')) !== 'full')
+    return { kind: 'unavailable', why: 'plan' };
   const tables = await asSystem(
     'sibling read: whether this workspace own warehouse has its bill tables yet (@kitstak/db/wms-bills)',
     () => wmsBillTablesExist(on ?? db, schema),
   );
-  return tables ? { kind: 'ready', schema } : { kind: 'unavailable' };
+  return tables ? { kind: 'ready', schema } : { kind: 'unavailable', why: 'tables' };
 }
 
 /**
- * The workspace's warehouse schema when it has a warehouse with bills and WMS in full access, else
- * null. Throws when a read fails.
+ * The workspace's warehouse schema when it has a warehouse with bills that Ledger may use this way
+ * (CR-4, F-127), else null. `write` (the default: the From WMS picker, drafting) needs WMS in full
+ * access; `read` (Connected apps and other display reads) also finds a view only WMS. A locked WMS is
+ * null for both, before anything is read. Never throws.
  */
-export const wmsBillSchema = scoped(async function wmsBillSchema(ctx: DomainContext): Promise<string | null> {
-  const found = await findWarehouse(ctx, true);
-  return found.kind === 'ready' ? found.schema : null;
+export const wmsBillSchema = scoped(async function wmsBillSchema(
+  ctx: DomainContext,
+  use: SiblingUse = 'write',
+): Promise<string | null> {
+  try {
+    const level = await orgSiblingLevel(ctx.orgId, 'wms', use);
+    if (level === 'off' || (use !== 'read' && level !== 'full')) return null;
+    const found = await findWarehouse(ctx, false);
+    return found.kind === 'ready' ? found.schema : null;
+  } catch (error) {
+    console.error('[ledger] WMS bill schema read failed', error instanceof Error ? error.message : error);
+    return null;
+  }
 });
 
 interface LoadOptions {
-  /** Ask for WMS in full access (take in, drafting); the send check reads without it. */
-  readonly access: boolean;
   /**
    * A system transaction to do every read on, with the bill row held `FOR SHARE` until it ends (the
    * send's own transaction). Left out, the reads use the pool and hold nothing.
@@ -236,11 +246,11 @@ interface LoadOptions {
 const loadWmsBill = scoped(async function loadWmsBill(
   ctx: DomainContext,
   billId: string,
-  options: LoadOptions = { access: true },
+  options: LoadOptions = {},
 ): Promise<WmsBillState> {
-  const warehouse = await findWarehouse(ctx, options.access, options.holdOn);
+  const warehouse = await findWarehouse(ctx, true, options.holdOn);
   if (warehouse.kind === 'none') return { kind: 'no_wms' };
-  if (warehouse.kind === 'unavailable') return { kind: 'unavailable' };
+  if (warehouse.kind === 'unavailable') return { kind: 'unavailable', why: warehouse.why };
   if (!isUuid(billId)) return { kind: 'missing' };
   const found = await asSystem(
     'sibling read: this workspace own warehouse bill and its lines (@kitstak/db/wms-bills)',
@@ -911,6 +921,8 @@ export const draftWmsBillNow = scoped(async function draftWmsBillNow(
 
 const cannotRead = (label: string) =>
   `Ledger could not read ${label} in WMS just now, so this draft is not sent. Try again in a minute.`;
+const WMS_NOT_FULL =
+  'This draft was made from a WMS bill, and KitStak WMS is not in full access for this workspace now (view only or not in the plan), so Ledger does not send it. Send it once WMS is back in full access, or delete the draft and make the invoice by hand.';
 
 /** The WMS bill a draft was made from, with what it was drawn from, or null. */
 async function draftBillOf(
@@ -978,9 +990,7 @@ export const holdWmsBillForSend = scoped(async function holdWmsBillForSend<T>(
       let state: WmsBillState | null;
       try {
         // A savepoint: a failed read leaves the transaction usable, and the send refuses with words.
-        state = await hold.transaction((read) =>
-          loadWmsBill(ctx, draft.billId, { access: false, holdOn: read }),
-        );
+        state = await hold.transaction((read) => loadWmsBill(ctx, draft.billId, { holdOn: read }));
       } catch (error) {
         console.error('[ledger] WMS bill read failed', error instanceof Error ? error.message : error);
         state = null;
@@ -1013,7 +1023,7 @@ export const wmsSendBlock = scoped(async function wmsSendBlock(
   if (!held || held.billId !== draft.billId || held.state === null) return cannotRead(label0);
   const state = held.state;
   if (state.kind === 'no_wms') return null;
-  if (state.kind === 'unavailable') return cannotRead(label0);
+  if (state.kind === 'unavailable') return state.why === 'plan' ? WMS_NOT_FULL : cannotRead(label0);
   const label = billLabel(state.kind === 'found' ? state.bill.billNumber : draft.drawn.billNumber);
   if (state.kind === 'missing')
     return `${label} was deleted in WMS, so this draft is not sent. Delete the draft, or make the invoice by hand.`;

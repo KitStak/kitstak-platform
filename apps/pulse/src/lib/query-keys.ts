@@ -21,6 +21,7 @@ export const qk = {
   clients: (params?: Params) => ['clients', 'list', params ?? {}] as const,
   client: (id: string) => ['clients', 'one', id] as const,
   clientByRef: (params: Params) => ['clients', 'by-ref', params ?? {}] as const,
+  clientCodeSuggestion: (name: string) => ['clients', 'code-suggestion', name] as const,
   jobTypes: (params?: Params) => ['job-types', params ?? {}] as const,
   laborClasses: (params?: Params) => ['labor-classes', params ?? {}] as const,
   laborRates: (params?: Params) => ['labor-rates', params ?? {}] as const,

@@ -8,10 +8,14 @@
  * database without the ledger schema, a person with no Ledger role or an account that is not a
  * Ledger customer answers `available: false` and the CRM shows nothing about money. Amounts are
  * hidden on the server for people without the money right; they still see days and counts.
+ *
+ * Sibling rule (CR-4, F-127): a view only Ledger still shows the Money tab, the header line and the
+ * Balance column, read only (`readOnly`: no new invoice link, no new Balance column). Adding the
+ * column and the past due scan, which runs automations, need full access.
  */
 import 'server-only';
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import { hasModule, type EntitlementsDb } from '@kitstak/entitlements';
+import type { SiblingUse } from '@kitstak/entitlements';
 import {
   getCustomerBalance,
   getCustomerBalances,
@@ -27,8 +31,7 @@ import {
 } from '@kitstak/ledger-bridge';
 import { automationRuns, automations, items } from '@/server/db/schema';
 import { parseAutomation, runAutomation, type RunResult } from '@/server/automations-engine/engine';
-import { db as appDb } from '@/server/db';
-import { entitlementsAllowAll, orgCrmAccess } from '@/server/entitlements';
+import { orgCrmAccess, orgSiblingLevel } from '@/server/entitlements';
 import { env } from '@/server/env';
 import { logger } from '@/server/logger';
 import { isLedgerBalanceColumn, LEDGER_BALANCE_SOURCE, ledgerHeadline } from '@/lib/ledger-balance';
@@ -58,6 +61,8 @@ export interface ItemLedgerDto {
   /** Ledger origin, for "Open Ledger". */
   readonly ledgerUrl: string;
   readonly moneyHidden: boolean;
+  /** Ledger is view only: money shows, with no new invoice link or new Balance column (CR-4). */
+  readonly readOnly: boolean;
   /** "Owes $12,400 · 34 days past due", or days and counts only. Null when nothing is open. */
   readonly headline: string | null;
   readonly balance: Omit<CustomerBalance, 'available' | 'coreCustomerId' | 'moneyHidden'> | null;
@@ -78,22 +83,30 @@ export function ledgerBase(): string {
 }
 
 /**
- * May this org see any Ledger UI at all? Ledger is a paid app since the launch (docs/ledger/SPEC.md 3.1):
- * the org's `ledger` entitlement, the same flag the app switcher uses, and the ledger schema being here.
+ * May this org use Ledger from the CRM for `use`? Ledger is a paid app since the launch
+ * (docs/ledger/SPEC.md 3.1): the org's `ledger` entitlement and the ledger schema being here. By the
+ * sibling rule (CR-4, F-127) `write`, the default, needs full access; `read` (the Money tab, the
+ * header line, the Balance column values) also opens a view only Ledger, with `readOnly` set.
  * Never throws.
  */
 export async function ledgerOpen(
   ctx: Pick<ServiceContext, 'db' | 'orgId'>,
-): Promise<{ readonly open: boolean; readonly reason: 'open' | 'locked' | 'not_installed' | 'error' }> {
-  if (!UUID.test(ctx.orgId)) return { open: false, reason: 'error' };
+  use: SiblingUse = 'write',
+): Promise<{
+  readonly open: boolean;
+  readonly readOnly: boolean;
+  readonly reason: 'open' | 'locked' | 'not_installed' | 'error';
+}> {
+  if (!UUID.test(ctx.orgId)) return { open: false, readOnly: false, reason: 'error' };
   try {
     const availability = await ledgerAvailability(bridgeDb(ctx));
-    if (!availability.available) return { open: false, reason: availability.reason };
-    const entitled =
-      entitlementsAllowAll() || (await hasModule(appDb as unknown as EntitlementsDb, ctx.orgId, 'ledger'));
-    return entitled ? { open: true, reason: 'open' } : { open: false, reason: 'locked' };
+    if (!availability.available) return { open: false, readOnly: false, reason: availability.reason };
+    const level = await orgSiblingLevel(ctx.orgId, 'ledger', use);
+    return level === 'off'
+      ? { open: false, readOnly: false, reason: 'locked' }
+      : { open: true, readOnly: level === 'read_only', reason: 'open' };
   } catch {
-    return { open: false, reason: 'error' };
+    return { open: false, readOnly: false, reason: 'error' };
   }
 }
 
@@ -106,6 +119,7 @@ function unavailable(
     reason,
     ledgerUrl: ledgerBase(),
     moneyHidden: true,
+    readOnly: false,
     headline: null,
     balance: null,
     invoices: [],
@@ -137,18 +151,25 @@ async function balanceColumnState(
 export async function getItemLedger(ctx: ServiceContext, itemId: string): Promise<ItemLedgerDto> {
   const { item, board } = await requireItem(ctx, itemId, 'read');
   if (board.kind !== 'accounts' || item.parentItemId !== null) return unavailable('not_applicable');
-  const gate = await ledgerOpen(ctx);
+  // The Money tab is a read: a view only Ledger still shows it, read only (CR-4, F-127).
+  const gate = await ledgerOpen(ctx, 'read');
   if (!gate.open) return unavailable(gate.reason === 'open' ? 'error' : gate.reason);
   if (!ctx.userId) return unavailable('no_access');
-  const canEdit = await requireBoard(ctx, board.id, 'write').then(
-    () => true,
-    () => false,
-  );
+  // Adding the Balance column sets up a Ledger integration: not while Ledger is view only.
+  const canEdit =
+    !gate.readOnly &&
+    (await requireBoard(ctx, board.id, 'write').then(
+      () => true,
+      () => false,
+    ));
   const columnState = await balanceColumnState(ctx, board.id, canEdit);
   const who = { orgId: ctx.orgId, userId: ctx.userId };
   const balance = await getCustomerBalance(bridgeDb(ctx), who, { crmAccountItemId: item.id });
   if (!balance.available)
-    return unavailable(balance.reason, balance.reason === 'not_linked' ? columnState : undefined);
+    return {
+      ...unavailable(balance.reason, balance.reason === 'not_linked' ? columnState : undefined),
+      readOnly: gate.readOnly,
+    };
   const open = await listOpenInvoices(bridgeDb(ctx), who, {
     coreCustomerId: balance.coreCustomerId,
     limit: 10,
@@ -168,6 +189,7 @@ export async function getItemLedger(ctx: ServiceContext, itemId: string): Promis
     reason: null,
     ledgerUrl: ledgerBase(),
     moneyHidden,
+    readOnly: gate.readOnly,
     headline: ledgerHeadline({
       moneyHidden,
       balanceCents: balance.balanceCents,
@@ -188,9 +210,10 @@ export async function getItemLedger(ctx: ServiceContext, itemId: string): Promis
         }))
       : [],
     customerUrl: urls.customer(coreCustomerId),
-    newInvoiceUrl: moneyHidden
-      ? null
-      : `${ledgerBase()}/invoices/new?${new URLSearchParams({ customer: coreCustomerId }).toString()}`,
+    newInvoiceUrl:
+      moneyHidden || gate.readOnly
+        ? null
+        : `${ledgerBase()}/invoices/new?${new URLSearchParams({ customer: coreCustomerId }).toString()}`,
     customersUrl: `${ledgerBase()}/customers`,
     balanceColumn: columnState,
   };
@@ -256,7 +279,8 @@ export async function ledgerBalanceValues(
   if (keys.length === 0 || itemIds.length === 0) return out;
   const blank = (id: string) => out.set(id, Object.fromEntries(keys.map((key) => [key, null])));
   try {
-    const gate = await ledgerOpen(ctx);
+    // Balances are a read: a view only Ledger still fills the column (CR-4, F-127).
+    const gate = await ledgerOpen(ctx, 'read');
     if (!gate.open || !ctx.userId) {
       itemIds.forEach(blank);
       return out;
@@ -317,6 +341,7 @@ export async function runLedgerPastDueScan(
   if (rows.length === 0) return { date: today, automationsScanned: 0, runs: [] };
   // Automations write to the CRM, so they run only with full CRM access, like every other scheduled job.
   if ((await orgCrmAccess(ctx.orgId)) !== 'full') return { date: today, automationsScanned: 0, runs: [] };
+  // A scan that runs automations from Ledger data is a background job: full Ledger access only (CR-4).
   const gate = await ledgerOpen(ctx);
   if (!gate.open) return { date: today, automationsScanned: 0, runs: [] };
   const runs: RunResult[] = [];

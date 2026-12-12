@@ -74,7 +74,11 @@ function projectStatus(project: PmProject): { status: string; tone: RecordTone }
 const workOrderDetail = (order: WmsWorkOrder): string =>
   `${order.finishedQty} of ${order.requestedQty} kits built`;
 
-/** The linked records as they are right now, in the order asked. */
+/**
+ * The linked records as they are right now, in the order asked. Display only (CR-4 `read`): a view
+ * only app still shows its records. Nothing here writes, links or refreshes a stored copy; the link
+ * dialog (`searchRecords`) and the syncs keep the `write` use.
+ */
 export const resolveRecords = scoped(async function resolveRecords(
   ctx: DomainContext,
   targets: readonly RecordTarget[],
@@ -82,15 +86,15 @@ export const resolveRecords = scoped(async function resolveRecords(
   const of = (type: LinkTargetType): string[] =>
     targets.filter((target) => target.type === type).map((target) => target.id);
   const [crm, wms, projects] = await Promise.all([
-    crmReady(ctx),
-    wmsReady(ctx).then((schema) => schema !== null),
-    projectsReady(ctx),
+    crmReady(ctx, 'read'),
+    wmsReady(ctx, 'read').then((schema) => schema !== null),
+    projectsReady(ctx, 'read'),
   ]);
   const [deals, accounts, orders, found] = await Promise.all([
-    crm ? getDeals(ctx, of('crm_deal')) : Promise.resolve([]),
-    crm ? getAccounts(ctx, of('crm_account')) : Promise.resolve([]),
-    wms ? listWorkOrders(ctx, { ids: of('wms_work_order') }) : Promise.resolve([]),
-    projects ? getProjects(ctx, of('pm_project')) : Promise.resolve([]),
+    crm ? getDeals(ctx, of('crm_deal'), 'read') : Promise.resolve([]),
+    crm ? getAccounts(ctx, of('crm_account'), 'read') : Promise.resolve([]),
+    wms ? listWorkOrders(ctx, { ids: of('wms_work_order'), use: 'read' }) : Promise.resolve([]),
+    projects ? getProjects(ctx, of('pm_project'), 'read') : Promise.resolve([]),
   ]);
   const ready = { crm, wms, projects };
   return targets.map((target): LiveRecordDTO => {
@@ -180,7 +184,10 @@ async function linkedJobs(
   return out;
 }
 
-/** Records of one kind that match the text, for the link dialog. Empty when the app cannot be read. */
+/**
+ * Records of one kind that match the text, for the link dialog. Empty when the app cannot be read.
+ * A pick becomes a link, so this keeps the `write` use: a view only app offers nothing (CR-4).
+ */
 export const searchRecords = scoped(async function searchRecords(
   ctx: DomainContext,
   type: LinkableType,

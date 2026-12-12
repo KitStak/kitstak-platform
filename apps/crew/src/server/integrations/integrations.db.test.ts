@@ -18,10 +18,10 @@ vi.mock('@/server/entitlements', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/server/entitlements')>();
   return {
     ...real,
-    orgSiblingFlags: async (orgId: string) =>
-      flags.crewOnly.has(orgId)
-        ? { crm: false, wms: false, projects: false, pulse: false }
-        : real.orgSiblingFlags(orgId),
+    orgSiblingLevels: async (...args: Parameters<typeof real.orgSiblingLevels>) =>
+      flags.crewOnly.has(args[0])
+        ? Object.fromEntries(args[1].map((app) => [app, 'off']))
+        : real.orgSiblingLevels(...args),
   };
 });
 

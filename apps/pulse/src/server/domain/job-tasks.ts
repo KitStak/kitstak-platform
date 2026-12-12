@@ -159,7 +159,10 @@ export const getJobTaskCosts = scoped(async function getJobTaskCosts(
     ),
   ];
   const [tasks, programs, prepNames] = await Promise.all([
-    projectIds.length > 0 ? tasksOfProjects(ctx, projectIds, taggedIds) : Promise.resolve([] as PmTask[]),
+    // Display only (CR-4 `read`): a view only Projects still names the tasks behind the hours.
+    projectIds.length > 0
+      ? tasksOfProjects(ctx, projectIds, taggedIds, { use: 'read' })
+      : Promise.resolve([] as PmTask[]),
     programIds.length > 0 ? readPrograms(ctx, programIds) : Promise.resolve(new Map<string, ProgramFeed>()),
     taskIdsOf('prep').length > 0
       ? programTaskNames(ctx, taskIdsOf('prep'))

@@ -9,6 +9,7 @@
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
+import type { SiblingUse } from '@kitstak/entitlements';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { orgModuleFlags } from '@/server/entitlements';
@@ -21,8 +22,12 @@ import { wmsBillSchema } from './wms-bills';
 
 export type ConnectedAppKey = 'wms' | 'pulse' | 'projects' | 'crm' | 'crew' | 'portal';
 
-/** `on`: Ledger uses it. `not_in_plan`: the app is not in this workspace's plan. `not_set_up`: in the plan, but its data is not here yet. */
-export type ConnectedAppStatus = 'on' | 'not_in_plan' | 'not_set_up';
+/**
+ * `on`: Ledger uses it. `view_only`: in the plan but view only (CR-4): what it sent stays readable in
+ * Ledger, nothing new comes across. `not_in_plan`: the app is not in this workspace's plan.
+ * `not_set_up`: in the plan, but its data is not here yet.
+ */
+export type ConnectedAppStatus = 'on' | 'view_only' | 'not_in_plan' | 'not_set_up';
 
 export interface ConnectedApp {
   readonly key: ConnectedAppKey;
@@ -163,6 +168,23 @@ async function lastDays(
   };
 }
 
+type SiblingKey = Exclude<ConnectedAppKey, 'portal'>;
+
+/** Can Ledger use the app's data this way here (its access level, then its tables)? */
+const USABLE: Readonly<Record<SiblingKey, (ctx: DomainContext, use: SiblingUse) => Promise<boolean>>> = {
+  wms: async (ctx, use) => (await wmsBillSchema(ctx, use)) !== null,
+  pulse: (ctx, use) => pulseJobsAvailable(ctx, use),
+  projects: (ctx, use) => projectsAvailable(ctx, use),
+  crm: (ctx, use) => crmIsReady(ctx, use),
+  crew: async (ctx, use) => (await crewAvailability(ctx, use)).available,
+};
+
+/** `on` at full access, `view_only` when only reading works (CR-4), else false. */
+async function usableAs(ctx: DomainContext, key: SiblingKey): Promise<'on' | 'view_only' | false> {
+  if (await safely(key, () => USABLE[key](ctx, 'write'), false)) return 'on';
+  return (await safely(key, () => USABLE[key](ctx, 'read'), false)) ? 'view_only' : false;
+}
+
 /** Every sibling app, in the order of the spec, with its status, flows and last activity. Never throws. */
 export const connectedApps = scoped(async function connectedApps(
   ctx: DomainContext,
@@ -170,23 +192,23 @@ export const connectedApps = scoped(async function connectedApps(
   const off = { wms: false, pulse: false, projects: false, crm: false, crew: false, ledger: false } as const;
   const [flags, wms, pulse, projects, crm, crew, last] = await Promise.all([
     safely('plan', () => orgModuleFlags(ctx.orgId), { ...off }),
-    safely('wms', async () => (await wmsBillSchema(ctx)) !== null, false),
-    safely('pulse', () => pulseJobsAvailable(ctx), false),
-    safely('projects', () => projectsAvailable(ctx), false),
-    safely('crm', () => crmIsReady(ctx), false),
-    safely('crew', async () => (await crewAvailability(ctx)).available, false),
+    usableAs(ctx, 'wms'),
+    usableAs(ctx, 'pulse'),
+    usableAs(ctx, 'projects'),
+    usableAs(ctx, 'crm'),
+    usableAs(ctx, 'crew'),
     safely('last', () => lastDays(ctx), { wms: null, pulse: null, projects: null, crm: null, crew: null }),
   ]);
-  const ready: Readonly<Record<Exclude<ConnectedAppKey, 'portal'>, boolean>> = {
+  const ready: Readonly<Record<SiblingKey, 'on' | 'view_only' | false>> = {
     wms,
     pulse,
     projects,
     crm,
     crew,
   };
-  const status = (key: Exclude<ConnectedAppKey, 'portal'>): ConnectedAppStatus =>
-    ready[key] ? 'on' : flags[key] ? 'not_set_up' : 'not_in_plan';
-  const keys: readonly Exclude<ConnectedAppKey, 'portal'>[] = ['wms', 'pulse', 'projects', 'crm', 'crew'];
+  const status = (key: SiblingKey): ConnectedAppStatus =>
+    ready[key] || (flags[key] ? 'not_set_up' : 'not_in_plan');
+  const keys: readonly SiblingKey[] = ['wms', 'pulse', 'projects', 'crm', 'crew'];
   const apps: ConnectedApp[] = keys.map((key) => ({
     key,
     name: FLOWS[key].name,

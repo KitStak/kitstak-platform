@@ -21,6 +21,7 @@ import {
 } from '@/lib/calc/bill-checks';
 import { daysBetween, formatIsoDate, weekdayOf } from '@/lib/dates';
 import type { BillStatus, TermsKind } from '@/lib/ledger-enums';
+import { orgSiblingLevel } from '@/server/entitlements';
 import { ledgerAccessFor } from './access';
 import { listBillFiles, type AttachmentRow } from './attachments';
 import { approverCount, approverOptions, billSettings } from './bill-core';
@@ -226,7 +227,8 @@ export const agencyRowFor = scoped(async function agencyRowFor(
   toleranceHours: string,
 ): Promise<BillAgencyRow | null> {
   if (!bill.isAgency || bill.kind !== 'bill') return null;
-  if (!(await crewAvailability(ctx)).available) return { crewConnected: false };
+  // A read: a view only Crew still checks the bill against the hours it approved (CR-4).
+  if (!(await crewAvailability(ctx, 'read')).available) return { crewConnected: false };
   if (!bill.billedHours || !bill.weekStart) {
     return {
       crewConnected: true,
@@ -432,7 +434,7 @@ export const getBillDetail = scoped(async function getBillDetail(
     listBillFiles(ctx, row.id),
     billSettings(db, ctx),
     approverCount(ctx),
-    wmsPurchaseSchema(ctx),
+    wmsPurchaseSchema(ctx, 'read'),
     ledgerAccessFor(ctx),
   ]);
   const receiptLines = new Map<string, ReceiptLineCheck>(
@@ -634,7 +636,10 @@ export interface BillFormData {
   }[];
   readonly customers: readonly { readonly id: string; readonly name: string }[];
   readonly approvers: readonly { readonly userId: string; readonly name: string }[];
+  /** The warehouse can be read: a line's purchase order match shows (full or view only WMS). */
   readonly wmsConnected: boolean;
+  /** A line can be matched to a new purchase order: WMS at full access (CR-4). */
+  readonly wmsCanMatch: boolean;
   readonly autoApproveBelowCents: string | null;
   readonly ruleWords: string;
 }
@@ -684,10 +689,12 @@ export const billFormData = scoped(async function billFormData(ctx: DomainContex
       sql`select id, name from core.customers where org_id = ${ctx.orgId}::uuid and deleted_at is null order by lower(name)`,
     ),
     approverOptions(ctx),
-    wmsPurchaseSchema(ctx),
+    wmsPurchaseSchema(ctx, 'read'),
     billSettings(db, ctx),
     approverCount(ctx),
   ]);
+  // A view only WMS keeps the matches a bill has; a new match needs full access (CR-4).
+  const wmsCanMatch = wms !== null && (await orgSiblingLevel(ctx.orgId, 'wms', 'write')) === 'full';
   return {
     today,
     vendors: vendors.rows.map((row) => ({
@@ -715,6 +722,7 @@ export const billFormData = scoped(async function billFormData(ctx: DomainContex
     customers: customers.rows,
     approvers,
     wmsConnected: wms !== null,
+    wmsCanMatch,
     autoApproveBelowCents:
       settings.autoApproveBelowCents === null ? null : settings.autoApproveBelowCents.toString(),
     ruleWords: approvalRuleWords({ separateApproval: settings.separateApproval, approverCount: count }),

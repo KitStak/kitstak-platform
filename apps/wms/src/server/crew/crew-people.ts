@@ -12,8 +12,7 @@ import {
   type BridgeExecutor,
   type CrewOnSitePerson,
 } from '@kitstak/crew-bridge';
-import { hasModule, type EntitlementsDb } from '@kitstak/entitlements';
-import { entitlementsAllowAll } from '@/server/auth/entitlements';
+import { wmsSiblingLevel } from '@/server/auth/entitlements';
 
 /** Where the bridge reads run. Tests hand a fake; the app hands the platform handle. */
 export type CrewDbSource = () => Promise<BridgeExecutor>;
@@ -23,10 +22,13 @@ const platformSource: CrewDbSource = async () => {
   return (await getPlatformDb()) as unknown as BridgeExecutor;
 };
 
-/** Crew is in this org's plan (the `crew` entitlement; allow-all under ENTITLEMENTS_DEV_ALLOW_ALL). Never throws. */
+/**
+ * Crew may be read for this org (allow-all under ENTITLEMENTS_DEV_ALLOW_ALL). Names and who is on
+ * site are display reads, so a view only Crew still answers; only a locked Crew is off (CR-4,
+ * F-127). Never throws.
+ */
 async function crewOpen(orgId: string, db: BridgeExecutor): Promise<boolean> {
-  if (entitlementsAllowAll()) return true;
-  return hasModule(db as unknown as EntitlementsDb, orgId, 'crew').catch(() => false);
+  return (await wmsSiblingLevel(db, orgId, 'crew', 'read')) !== 'off';
 }
 
 /**
