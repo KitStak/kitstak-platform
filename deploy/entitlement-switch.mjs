@@ -305,12 +305,16 @@ export function applyStep(step, run, { projectId, scope = [] }) {
   }
   const own = recordsFor(step, before);
   if (own.length > 1) return failed(`${own.length} records match this target and branch; fix it by hand.`);
+  // A record made in the dashboard can cover several targets. Setting or deleting it here would
+  // change the other targets too (production among them), so neither op touches it.
+  if (own.length === 1 && own[0].targets.length > 1)
+    return failed(
+      `the record covers ${own[0].targets.join(', ')}, not ${step.target} alone; not changed. Split it by hand (one record per target) and run again.`,
+    );
 
   let state = 'done';
   if (step.op === 'remove') {
     if (own.length === 0) state = 'absent';
-    else if (own[0].targets.length > 1)
-      return failed(`the record also covers ${own[0].targets.join(', ')}; change it by hand.`);
     else if (run(deleteCommandFor(projectId, own[0].id, scope)).status !== 0)
       return failed('deleting the record through the Vercel API failed.');
   } else if (run(commandFor(step, scope)).status !== 0) return failed('vercel env add failed.');
@@ -322,9 +326,8 @@ export function applyStep(step, run, { projectId, scope = [] }) {
     return failed(`${error.message} after the change; check it by hand.`);
   }
   const ownAfter = recordsFor(step, after);
-  if (step.op === 'remove' && ownAfter.length !== 0)
-    return failed('the record is still there after the delete.');
-  if (step.op === 'set' && ownAfter.length !== 1) return failed('the value is not there after env add.');
+  // The other records first: a changed or missing all-branches Preview value is the failure the
+  // operator must see, even when the step's own record is wrong as well.
   const others = (records, mine) =>
     records
       .filter((record) => !mine.some((m) => m.id === record.id))
@@ -332,13 +335,18 @@ export function applyStep(step, run, { projectId, scope = [] }) {
       .sort()
       .join(' ');
   if (others(before, own) !== others(after, ownAfter)) {
-    const shared = (records) => records.some((r) => r.gitBranch === null && r.targets.includes('preview'));
-    return failed(
-      step.gitBranch && shared(before) && !shared(after)
-        ? 'the all-branches Preview value is gone. Every preview now enforces: put it back at once (node deploy/entitlement-switch.mjs --target preview,development --apply, or the dashboard).'
-        : `another ${ALLOW_ALL_KEY} record changed during this step; check every target by hand.`,
-    );
+    const shared = (records) => records.find((r) => r.gitBranch === null && r.targets.includes('preview'));
+    const was = shared(before);
+    const now = shared(after);
+    if (step.gitBranch && was && (!now || now.id !== was.id || now.updatedAt !== was.updatedAt))
+      return failed(
+        `the all-branches Preview value is ${now ? 'changed' : 'gone'}. Every preview may now enforce: put it back at once (node deploy/entitlement-switch.mjs --target preview,development --apply, or the dashboard).`,
+      );
+    return failed(`another ${ALLOW_ALL_KEY} record changed during this step; check every target by hand.`);
   }
+  if (step.op === 'remove' && ownAfter.length !== 0)
+    return failed('the record is still there after the delete.');
+  if (step.op === 'set' && ownAfter.length !== 1) return failed('the value is not there after env add.');
   return { state, message: state === 'absent' ? `${what}: already not set` : `done: ${what}` };
 }
 

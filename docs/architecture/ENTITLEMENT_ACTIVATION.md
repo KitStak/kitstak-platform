@@ -15,7 +15,8 @@ finds it already on.
 - **The switch.** `ENTITLEMENTS_DEV_ALLOW_ALL=1` makes every organization entitled to every app
   (`packages/entitlements/src/dev.ts:26`, `isDevAllowAll`). Since F-108 that flag is the only allow-all rule in every
   app; any other value, or none, enforces. `deploy/push-env.mjs` gives it to all seven app projects (portal, CRM, WMS,
-  Projects, Pulse, Crew, Ledger) by one rule, `allowAllEntry` in `deploy/env-targets.mjs`, read from
+  Projects, Pulse, Crew, Ledger; Pulse only while `URL_PULSE` and `PROJECT_PULSE` are set, so six without it, and the
+  counts in this document assume seven) by one rule, `allowAllEntry` in `deploy/env-targets.mjs`, read from
   `deploy/secrets.env`:
 
   | `deploy/secrets.env`             | Production | Preview and development |
@@ -64,7 +65,7 @@ the check errs toward granting.
 
    ```bash
    node deploy/entitlement-switch.mjs --target preview,development           # dry run: read the plan
-   node deploy/entitlement-switch.mjs --target preview,development --apply   # 14 removals, production untouched
+   node deploy/entitlement-switch.mjs --target preview,development --apply   # two removals per project, production untouched
    ```
 
    Then redeploy the previews to walk. To turn it off, remove the line and run the same two commands (they set `1`
@@ -218,6 +219,9 @@ enforce, so every other pull request preview stays open (step 4 checks both). No
   not store for a `vercel.app` host; if sign in on the branch preview does not hold, stop and report it: the rehearsal
   cannot verify enforcement until that is solved, and it is not solved by changing more variables here.
 - Vercel CLI 64.6.0 or later, signed in (`vercel login`). Vercel Authentication stays on for previews.
+- The script adds the value with `--no-sensitive`. If the team requires sensitive variables on Production and Preview
+  (Vercel team setting), `env add` fails and the run stops at the first project with nothing changed for that step;
+  report it rather than turning the team rule off.
 
 **Steps** (branch `t27-rehearsal`; write down the clock time at each step)
 
@@ -245,7 +249,7 @@ enforce, so every other pull request preview stays open (step 4 checks both). No
    ```
 
    Each step lists the project's records afterwards and stops the run if anything but the branch record changed. A
-   `Stopped` line about the all-branches Preview value means every preview now enforces: put it back at once with
+   `Stopped` line about the all-branches Preview value means every preview may now enforce: put it back at once with
    `node deploy/entitlement-switch.mjs --target preview,development --apply` and report it.
 
 3. Wait until the seven previews of the new commit are Ready (Vercel dashboard, or `vercel ls` in each

@@ -512,10 +512,10 @@ describe('applyStep (no network)', () => {
     };
     const result = applyStep(clear, run, opts);
     assert.equal(result.state, 'failed');
-    assert.match(result.message, /all-branches Preview value is gone\. Every preview now enforces/);
+    assert.match(result.message, /all-branches Preview value is gone\. Every preview may now enforce/);
   });
 
-  it('fails when another switch record changed during the step (its value rewritten)', () => {
+  it('fails with the all-branches Preview message when a branch set rewrites the shared value', () => {
     const vercel = fakeVercel([shared()]);
     const run = (args) => {
       const result = vercel.run(args);
@@ -524,7 +524,33 @@ describe('applyStep (no network)', () => {
     };
     const result = applyStep(enforce, run, opts);
     assert.equal(result.state, 'failed');
-    assert.match(result.message, /another ENTITLEMENTS_DEV_ALLOW_ALL record changed/);
+    assert.match(result.message, /all-branches Preview value is changed/);
+  });
+
+  it('checks the shared value before its own record: a branch set that overwrote the shared value instead of adding its own', () => {
+    // The API upserts onto the all-branches record: the branch record never appears and the
+    // shared value is rewritten. The operator must see the Preview message, not "not there".
+    const vercel = fakeVercel([shared()]);
+    const run = (args) => {
+      if (args[1] !== 'add') return vercel.run(args);
+      Object.assign(vercel.records[0], { value: '0', updatedAt: 500 });
+      return { status: 0, stdout: '', output: 'Added' };
+    };
+    const result = applyStep(enforce, run, opts);
+    assert.equal(result.state, 'failed');
+    assert.match(result.message, /all-branches Preview value is changed\. Every preview may now enforce/);
+    assert.doesNotMatch(result.message, /not there after env add/);
+  });
+
+  it('fails when a switch record on another target changed during the step', () => {
+    const prod = { ...shared(), id: 'env_prod', target: ['production'] };
+    const vercel = fakeVercel([shared(), prod]);
+    const run = (args) => {
+      const result = vercel.run(args);
+      if (args[1] === 'add') vercel.records[1].updatedAt = 999;
+      return result;
+    };
+    assert.match(applyStep(enforce, run, opts).message, /another ENTITLEMENTS_DEV_ALLOW_ALL record changed/);
   });
 
   it('branch --enforce then --clear round trip leaves the shared value as it was', () => {
@@ -560,8 +586,23 @@ describe('applyStep (no network)', () => {
     const vercel = fakeVercel([{ ...shared(), target: ['preview', 'development'] }]);
     const result = applyStep(step, vercel.run, opts);
     assert.equal(result.state, 'failed');
-    assert.match(result.message, /also covers preview, development/);
+    assert.match(result.message, /covers preview, development, not preview alone; not changed/);
     assert.equal(vercel.records.length, 1);
+    assert.deepEqual(vercel.calls, ['api GET']);
+  });
+
+  it('refuses to set a record that covers several targets, and changes nothing', () => {
+    // Recreated in the dashboard with all three environments ticked.
+    const all = { ...shared(), id: 'env_all', target: ['production', 'preview', 'development'] };
+    for (const target of ['preview', 'development']) {
+      const step = { project: 'crm', target, gitBranch: null, op: 'set', value: '1' };
+      const vercel = fakeVercel([{ ...all }]);
+      const result = applyStep(step, vercel.run, opts);
+      assert.equal(result.state, 'failed', target);
+      assert.match(result.message, /covers production, preview, development, not .* alone; not changed/);
+      assert.deepEqual(vercel.records, [all]);
+      assert.deepEqual(vercel.calls, ['api GET'], 'no env add ran');
+    }
   });
 
   it('refuses when two records match the target and branch', () => {
