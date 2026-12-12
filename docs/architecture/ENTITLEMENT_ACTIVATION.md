@@ -221,24 +221,34 @@ enforce, so every other pull request preview stays open (step 4 checks both). No
 
 **Steps** (branch `t27-rehearsal`; write down the clock time at each step)
 
-1. Make the branch. Every app depends on `@kitstak/entitlements`, so a comment there makes all seven previews build
-   (the ignored build step, `deploy/vercel-ignore.sh`, skips apps with no change):
+1. Make the branch and push it first: Vercel refuses a branch value for a branch it does not know. Every app depends
+   on `@kitstak/entitlements`, so a comment there makes all seven previews build (the ignored build step,
+   `deploy/vercel-ignore.sh`, skips apps with no change since their last deployment):
 
    ```bash
    git switch -c t27-rehearsal origin/main
    echo "// T-27 rehearsal $(date -u +%FT%TZ)" >> packages/entitlements/src/dev.ts
-   git commit -am "T-27 rehearsal: enforce on this branch only"
+   git commit -am "T-27 rehearsal: branch for the rehearsal"
+   git push -u origin t27-rehearsal
    ```
 
-2. Enforce on that branch only, then push. **Time A** is the `--apply`:
+   Wait until the seven previews are Ready. They still allow all (the branch has no value of its own yet): Ledger opens
+   for the user in step 4. That is the baseline.
+
+2. Enforce on that branch only, then build it again. **Time A** is the `--apply`:
 
    ```bash
    node deploy/entitlement-switch.mjs --git-branch t27-rehearsal --enforce           # dry run: 7 lines "=0; enforces"
    node deploy/entitlement-switch.mjs --git-branch t27-rehearsal --enforce --apply
-   git push -u origin t27-rehearsal
+   echo "// T-27 rehearsal enforce $(date -u +%FT%TZ)" >> packages/entitlements/src/dev.ts
+   git commit -am "T-27 rehearsal: enforce on this branch only" && git push
    ```
 
-3. Wait until the seven previews of the branch are Ready (Vercel dashboard, or `vercel ls` in each
+   Each step lists the project's records afterwards and stops the run if anything but the branch record changed. A
+   `Stopped` line about the all-branches Preview value means every preview now enforces: put it back at once with
+   `node deploy/entitlement-switch.mjs --target preview,development --apply` and report it.
+
+3. Wait until the seven previews of the new commit are Ready (Vercel dashboard, or `vercel ls` in each
    `deploy/.link/<project>`). **Time B.** Enforce time is B minus A.
 4. **Verify enforcement**, signed in as `maya@northwind-robotics.example` on the branch previews:
    - Ledger, an app the organization does not hold: the page shows the lock screen, and an API call answers 402 with

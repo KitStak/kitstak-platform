@@ -3,7 +3,9 @@
  * Targeted entitlement switch (T-27, docs/architecture/ENTITLEMENT_ACTIVATION.md). Changes ONLY
  * ENTITLEMENTS_DEV_ALLOW_ALL, on the named Vercel target(s) of every product project that
  * deploy/push-env.mjs gives the switch (portal, CRM, WMS, Projects, Pulse when listed, Crew and
- * Ledger). No other variable is read from Vercel, changed or removed.
+ * Ledger). No other variable is changed or removed. To find its records the script lists the project's
+ * variables through the API without decrypting them, and keeps only the ENTITLEMENTS_DEV_ALLOW_ALL
+ * records (id, targets, Git branch); nothing from that list is printed.
  *
  * A dry run unless --apply is given: it prints the plan and the exact Vercel commands, and makes no
  * Vercel call.
@@ -19,8 +21,10 @@
  *   node deploy/entitlement-switch.mjs --git-branch <branch> --clear [--apply]
  * --enforce adds a Preview value of 0 scoped to that Git branch: Vercel gives a branch value
  * precedence over the all-branches Preview value, and isDevAllowAll reads anything but 1 or true as
- * enforce, so only that branch's previews enforce. --clear removes the branch value, so the branch
- * follows the all-branches Preview value again.
+ * enforce, so only that branch's previews enforce. --clear deletes that branch record by its id, so
+ * the branch follows the all-branches Preview value again. `vercel env rm` is never used (see
+ * applyStep), and every step checks afterwards that no other switch record, the all-branches Preview
+ * value above all, changed. The run stops at the first failed step.
  *
  * --project <name> (repeatable) limits the run to some of the projects.
  *
@@ -38,7 +42,6 @@ import {
   TARGETS,
   allowAllEntry,
   enforcementSummary,
-  parseEnvLs,
   planTargets,
   productProjects,
 } from './env-targets.mjs';
@@ -54,7 +57,18 @@ const PRODUCTION_BRANCHES = new Set(['main', 'master']);
 /** Names passed to the Vercel CLI. Checked, so nothing reaches the shell but plain names. */
 const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/;
 
-/** The first Vercel CLI with `--environment` and `--git-branch` on `env add`, `env rm` and `env ls`. */
+/**
+ * Vercel project names: lowercase letters, digits, `.`, `_` and `-`, up to 100. A name becomes a CLI
+ * argument and the folder deploy/.link/<name>, so no slash and no `..` gets through.
+ */
+const PROJECT_NAME = /^[a-z0-9][a-z0-9._-]{0,99}$/;
+
+/** True for a name this script passes to the shell and uses as a folder name. */
+export function isProjectName(name) {
+  return typeof name === 'string' && PROJECT_NAME.test(name) && !name.includes('..');
+}
+
+/** The first Vercel CLI with `--environment` and `--git-branch` on `env add`. */
 export const MIN_CLI = [64, 6, 0];
 
 /**
@@ -106,7 +120,7 @@ export function parseArgs(argv) {
       throw bad(`'${out.gitBranch}' is the production branch. Use --target production instead.`);
   }
   for (const project of out.projects)
-    if (!SAFE_NAME.test(project)) throw bad(`'${project}' is not a project name this script accepts.`);
+    if (!isProjectName(project)) throw bad(`'${project}' is not a project name this script accepts.`);
   return out;
 }
 
@@ -117,6 +131,11 @@ export function parseArgs(argv) {
  */
 export function planSwitch(args, secrets) {
   const all = productProjects(secrets);
+  const unsafe = all.filter((project) => !isProjectName(project));
+  if (unsafe.length > 0)
+    throw new Error(
+      `deploy/secrets.env names a project this script will not pass to the shell: ${unsafe.map((p) => JSON.stringify(p)).join(', ')}. A project name is lowercase letters, digits, '.', '_' and '-'.`,
+    );
   const unknown = args.projects.filter((project) => !all.includes(project));
   if (unknown.length > 0)
     throw new Error(
@@ -149,35 +168,54 @@ export function planSwitch(args, secrets) {
   return { projects, steps };
 }
 
-/** The Vercel CLI arguments for one step (`env add` or `env rm`), run in the project's link folder. */
+/**
+ * The Vercel CLI arguments that set the value of one step (`env add --force`, run in the project's
+ * link folder). The API matches an existing record by key, target and Git branch exactly, so a
+ * branch value never replaces the all-branches Preview value. applyStep checks that afterwards.
+ */
 export function commandFor(step, scope = []) {
-  const where = ['--environment', step.target, ...(step.gitBranch ? ['--git-branch', step.gitBranch] : [])];
-  if (step.op === 'set')
-    return [
-      'env',
-      'add',
-      ALLOW_ALL_KEY,
-      ...where,
-      '--value',
-      step.value,
-      '--no-sensitive',
-      '--force',
-      '--yes',
-      ...scope,
-    ];
-  return ['env', 'rm', ALLOW_ALL_KEY, ...where, '--yes', ...scope];
-}
-
-/** The Vercel CLI arguments that list one target (and branch) of the linked project. Names only are read. */
-export function listCommandFor(step, scope = []) {
   return [
     'env',
-    'ls',
+    'add',
+    ALLOW_ALL_KEY,
     '--environment',
     step.target,
     ...(step.gitBranch ? ['--git-branch', step.gitBranch] : []),
+    '--value',
+    step.value,
+    '--no-sensitive',
+    '--force',
+    '--yes',
     ...scope,
   ];
+}
+
+/**
+ * Lists every variable record of a project through the REST API (`GET /v10/projects/{id}/env`, no
+ * decrypt, so values stay encrypted and are never printed). Records carry their id, targets and Git
+ * branch, which `vercel env ls` output does not.
+ */
+export function listCommandFor(projectId, scope = []) {
+  return ['api', `/v10/projects/${projectId}/env`, '--raw', ...scope];
+}
+
+/** Deletes exactly one record by id (`DELETE /v9/projects/{id}/env/{envId}`). */
+export function deleteCommandFor(projectId, envId, scope = []) {
+  return [
+    'api',
+    `/v9/projects/${projectId}/env/${envId}`,
+    '-X',
+    'DELETE',
+    '--dangerously-skip-permissions',
+    '--silent',
+    ...scope,
+  ];
+}
+
+/** The commands the dry run prints for one step. */
+export function plannedCommands(step, scope = []) {
+  if (step.op === 'set') return [commandFor(step, scope)];
+  return [listCommandFor('<project id>', scope), deleteCommandFor('<project id>', '<record id>', scope)];
 }
 
 /** What one step means for the apps, in words. */
@@ -199,46 +237,106 @@ export function cliSupportsFlags(versionText) {
   return true;
 }
 
-/**
- * Vercel's answer to `env rm` for a variable that is not there. The CLI (65.x) prints
- * `Environment Variable was not found.` or `Environment Variable <NAME> was not found.` (agent reason
- * `env_not_found`). Only that message counts: a missing project, team or scope (a wrong name or
- * VERCEL_TEAM) stays a failure, so a rollback never reports success while the value is still set.
- */
-const VARIABLE_NOT_FOUND =
-  /\benv_not_found\b|\bEnvironment Variable (?:"?[A-Z][A-Z0-9_]*"? )?was not found\b/i;
-const OTHER_NOT_FOUND = /\b(project|team|scope|user|deployment)\b[^\n]*?\b(not found|does not exist)/i;
+/** Ids Vercel gives env records and projects. Checked before one reaches the shell. */
+const RECORD_ID = /^[A-Za-z0-9_-]{1,100}$/;
 
-/** True when `env rm` failed only because the variable is not set there. */
-export function variableNotFound(output) {
-  const text = output ?? '';
-  return VARIABLE_NOT_FOUND.test(text) && !OTHER_NOT_FOUND.test(text);
+/**
+ * The ENTITLEMENTS_DEV_ALLOW_ALL records in a `GET /v10/projects/{id}/env` answer, as
+ * `{ id, targets, gitBranch, updatedAt }` with gitBranch null for a value that covers every branch.
+ * Values are never read. Throws when the answer is not that JSON (`vercel api` exits 0 on a JSON
+ * error answer, so the shape is what tells a list from an error).
+ */
+export function allowAllRecords(stdout) {
+  const body = JSON.parse(stdout);
+  if (!body || !Array.isArray(body.envs)) throw new Error('no envs list in the answer');
+  if (body.pagination && body.pagination.next) throw new Error('the answer is paged');
+  return body.envs
+    .filter((env) => env && env.key === ALLOW_ALL_KEY)
+    .map((env) => {
+      if (typeof env.id !== 'string' || !RECORD_ID.test(env.id))
+        throw new Error('a record without a usable id');
+      const targets = Array.isArray(env.target) ? env.target : env.target ? [env.target] : [];
+      return {
+        id: env.id,
+        targets,
+        gitBranch: env.gitBranch ? String(env.gitBranch) : null,
+        updatedAt: env.updatedAt ?? null,
+      };
+    });
+}
+
+/** The records a step is about: its target and exactly its branch (null: the all-branches value). */
+export function recordsFor(step, records) {
+  const branch = step.gitBranch ?? null;
+  return records.filter((record) => record.targets.includes(step.target) && record.gitBranch === branch);
 }
 
 /**
- * Runs one step through `run(args)`, which runs the Vercel CLI and returns `{ status, output }`
- * (stdout and stderr together). Returns `{ state: 'done' | 'absent' | 'failed', message }`.
+ * Runs one step through `run(args)`, which runs the Vercel CLI and returns `{ status, stdout,
+ * output }`. Returns `{ state: 'done' | 'absent' | 'failed', message }`.
  *
- * A branch remove does not list first: `env ls --git-branch` can also show the all-branches
- * Preview value, so a listing cannot tell whether a branch value exists. It runs `env rm
- * --git-branch` and reads Vercel's "not found" as already cleared. A whole target remove lists the
- * target first, as push-env.mjs does, and also reads "not found" as already removed. A set always
- * runs (`--force` replaces a value that is there).
+ * `vercel env rm` is never used: in CLI 65 `env rm --git-branch` queries with the branch, gets the
+ * all-branches Preview value back as well, and removes the one match without checking its branch,
+ * so on a branch with no value of its own it would delete the shared Preview value. Instead the
+ * step lists the records through the API, picks only the one whose target and Git branch match
+ * exactly, and deletes that record by id. A set uses `env add --force`. Either way the records are
+ * listed again afterwards: the step's own record must be there (set) or gone (remove), and every
+ * other ENTITLEMENTS_DEV_ALLOW_ALL record, the all-branches Preview value above all, must be exactly
+ * as before (same id, targets, branch and updatedAt), or the step fails loudly and the run stops.
  */
-export function applyStep(step, run, scope = []) {
+export function applyStep(step, run, { projectId, scope = [] }) {
   const what = describeStep(step);
-  if (step.op === 'remove' && !step.gitBranch) {
-    const listed = run(listCommandFor(step, scope));
-    if (listed.status !== 0)
-      return { state: 'failed', message: `${what}: vercel env ls failed, not changed.` };
-    if (!parseEnvLs(listed.output).includes(ALLOW_ALL_KEY))
-      return { state: 'absent', message: `${what}: already not set` };
+  const failed = (reason) => ({ state: 'failed', message: `${what}: ${reason}` });
+  if (!RECORD_ID.test(projectId ?? '')) return failed('no usable project id, not changed.');
+  const list = () => {
+    const answer = run(listCommandFor(projectId, scope));
+    if (answer.status !== 0) throw new Error('listing the variables through the Vercel API failed');
+    return allowAllRecords(answer.stdout);
+  };
+
+  let before;
+  try {
+    before = list();
+  } catch (error) {
+    return failed(`${error.message}, not changed.`);
   }
-  const done = run(commandFor(step, scope));
-  if (done.status === 0) return { state: 'done', message: `done: ${what}` };
-  if (step.op === 'remove' && variableNotFound(done.output))
-    return { state: 'absent', message: `${what}: already not set` };
-  return { state: 'failed', message: `${what}: vercel ${step.op === 'set' ? 'env add' : 'env rm'} failed.` };
+  const own = recordsFor(step, before);
+  if (own.length > 1) return failed(`${own.length} records match this target and branch; fix it by hand.`);
+
+  let state = 'done';
+  if (step.op === 'remove') {
+    if (own.length === 0) state = 'absent';
+    else if (own[0].targets.length > 1)
+      return failed(`the record also covers ${own[0].targets.join(', ')}; change it by hand.`);
+    else if (run(deleteCommandFor(projectId, own[0].id, scope)).status !== 0)
+      return failed('deleting the record through the Vercel API failed.');
+  } else if (run(commandFor(step, scope)).status !== 0) return failed('vercel env add failed.');
+
+  let after;
+  try {
+    after = list();
+  } catch (error) {
+    return failed(`${error.message} after the change; check it by hand.`);
+  }
+  const ownAfter = recordsFor(step, after);
+  if (step.op === 'remove' && ownAfter.length !== 0)
+    return failed('the record is still there after the delete.');
+  if (step.op === 'set' && ownAfter.length !== 1) return failed('the value is not there after env add.');
+  const others = (records, mine) =>
+    records
+      .filter((record) => !mine.some((m) => m.id === record.id))
+      .map((r) => `${r.id}:${r.targets.join(',')}:${r.gitBranch ?? ''}:${r.updatedAt ?? ''}`)
+      .sort()
+      .join(' ');
+  if (others(before, own) !== others(after, ownAfter)) {
+    const shared = (records) => records.some((r) => r.gitBranch === null && r.targets.includes('preview'));
+    return failed(
+      step.gitBranch && shared(before) && !shared(after)
+        ? 'the all-branches Preview value is gone. Every preview now enforces: put it back at once (node deploy/entitlement-switch.mjs --target preview,development --apply, or the dashboard).'
+        : `another ${ALLOW_ALL_KEY} record changed during this step; check every target by hand.`,
+    );
+  }
+  return { state, message: state === 'absent' ? `${what}: already not set` : `done: ${what}` };
 }
 
 function parseEnvFile(file) {
@@ -264,10 +362,20 @@ function vercel(args, cwd) {
   });
 }
 
-/** Runs the Vercel CLI and returns its exit status and stdout and stderr together. Never throws. */
+/** Runs the Vercel CLI and returns its exit status, its stdout, and stdout and stderr together. Never throws. */
 function runVercel(args, cwd) {
   const result = spawnSync('vercel', args, { cwd, encoding: 'utf8', shell: true });
-  return { status: result.status ?? 1, output: `${result.stdout ?? ''}\n${result.stderr ?? ''}` };
+  const stdout = result.stdout ?? '';
+  return { status: result.status ?? 1, stdout, output: `${stdout}\n${result.stderr ?? ''}` };
+}
+
+/** The project id `vercel link` wrote into the link folder. */
+function linkedProjectId(cwd) {
+  try {
+    return JSON.parse(readFileSync(path.join(cwd, '.vercel', 'project.json'), 'utf8')).projectId ?? null;
+  } catch {
+    return null;
+  }
 }
 
 function vercelOutput(args, cwd) {
@@ -310,7 +418,7 @@ function main() {
   console.log(`Only ${ALLOW_ALL_KEY} is touched. Plan:`);
   for (const step of plan.steps) {
     console.log(`  ${describeStep(step)}`);
-    console.log(`      vercel ${commandFor(step, scope).join(' ')}`);
+    for (const command of plannedCommands(step, scope)) console.log(`      vercel ${command.join(' ')}`);
   }
 
   if (!args.apply) {
@@ -338,13 +446,17 @@ function main() {
       continue;
     }
     const run = (cmd) => runVercel(cmd, cwd);
+    const projectId = linkedProjectId(cwd);
     for (const step of plan.steps.filter((s) => s.project === project)) {
-      const result = applyStep(step, run, scope);
-      if (result.state === 'failed')
-        failed.push(
-          `${result.message} Check with \`vercel ${listCommandFor(step, scope).join(' ')}\` in deploy/.link/${project}.`,
+      const result = applyStep(step, run, { projectId, scope });
+      if (result.state === 'failed') {
+        // Stop at the first failure: nothing more is changed until a person has looked.
+        failed.push(result.message);
+        fail(
+          `Stopped, nothing after this step was changed:\n  ${failed.join('\n  ')}\nCheck with \`vercel api /v10/projects/<id>/env\` (the id is in deploy/.link/${project}/.vercel/project.json).`,
         );
-      else console.log(`  ${result.message}`);
+      }
+      console.log(`  ${result.message}`);
     }
   }
   if (failed.length > 0) fail(`Not every step ran:\n  ${failed.join('\n  ')}`);
