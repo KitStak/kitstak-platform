@@ -1,9 +1,10 @@
 'use client';
 
 import * as React from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react';
 import Link from 'next/link';
+import { safeAppPath } from '@kitstak/auth/front-door';
 import { HandoffScreen } from '@kitstak/ui/handoff';
 import { Button } from '@/components/ui/button';
 import { SsoButton } from './sso-sign-in';
@@ -16,14 +17,6 @@ import { validateLogin, type LoginField, type LoginFieldErrors } from './login-s
 const PORTAL_URL = (process.env.NEXT_PUBLIC_PORTAL_URL ?? '').trim().replace(/\/+$/, '');
 
 const INVALID_INPUT = 'border-danger focus:border-danger focus:ring-danger/20';
-
-/** Only allow same-origin relative paths as a post-login destination. */
-function safeNextPath(raw: string | null): string {
-  if (raw && raw.startsWith('/') && !raw.startsWith('//')) {
-    return raw;
-  }
-  return '/dashboard';
-}
 
 const noopSubscribe = (): (() => void) => () => undefined;
 
@@ -72,8 +65,7 @@ export interface LoginFormProps {
 }
 
 export function LoginForm({ showDemoCredentials = false }: LoginFormProps): React.ReactElement {
-  const router = useRouter();
-  const searchParams = useSearchParams();
+  const destination = safeAppPath(useSearchParams().get('next')) ?? '/dashboard';
 
   const hydrated = useHydrated();
   const [email, setEmail] = React.useState('');
@@ -106,8 +98,8 @@ export function LoginForm({ showDemoCredentials = false }: LoginFormProps): Reac
       // Shared Better Auth sign-in (blueprint §1.4): sets the kitstak.* session cookies.
       const result = await authClient.signIn.email({ email, password });
       if (!result.error) {
-        router.push(safeNextPath(searchParams.get('next')));
-        router.refresh();
+        // Start a new document with the session cookie, discarding pre-login router state.
+        window.location.replace(destination);
         return;
       }
       setError(result.error.message || 'Unable to sign in. Please try again.');
@@ -239,7 +231,7 @@ export function LoginForm({ showDemoCredentials = false }: LoginFormProps): Reac
         {hydrated && PORTAL_URL ? (
           <p className="mt-4 text-center text-xs text-secondary">
             <a
-              href={`${PORTAL_URL}/login?next=${encodeURIComponent(`${window.location.origin}${safeNextPath(searchParams.get('next'))}`)}`}
+              href={`${PORTAL_URL}/login?next=${encodeURIComponent(`${window.location.origin}${destination}`)}`}
               className="font-medium text-primary transition-colors hover:text-primary-hover hover:underline"
               data-testid="login-other-ways"
             >
