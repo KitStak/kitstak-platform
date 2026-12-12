@@ -33,13 +33,18 @@ const scopeStore = (globalSlot.__kitstakPulseScope ??= new AsyncLocalStorage<DbS
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** True when `PULSE_DB_GUARD` is 1, true or on. Read on every call, so a test can flip it. */
+// Includes production builds deployed to preview. A flag can only opt local development in.
+export function dbGuardRequired(): boolean {
+  return process.env.NODE_ENV === 'production';
+}
+
 export function dbGuardOn(): boolean {
+  if (dbGuardRequired()) return true;
   const flag = process.env.PULSE_DB_GUARD?.trim().toLowerCase();
   return flag === '1' || flag === 'true' || flag === 'on';
 }
 
-/** A statement reached the database with no org scope and no `asSystem`. */
+/** The scope or the required database role could not be established. */
 export class DbGuardError extends Error {
   constructor(message: string) {
     super(message);

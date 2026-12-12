@@ -151,3 +151,4 @@ estimates, with a governed relationship when both are on (OR-95). What it change
   read-only file (`deploy/data-fixes/2026-12-11-b02-entitlement-usage-check.sql`), and the activation and rollback
   plan waits for the owner's approval ([`ENTITLEMENT_ACTIVATION.md`](ENTITLEMENT_ACTIVATION.md) section 9).
 - Priorities are unchanged: T-05's remaining apps and T-07 first, then T-06, T-08, T-09, T-10 and T-22.
+- [T-06 implementation and rollout](TENANT_ISOLATION.md) covers Pulse enforcement, the cross-app CI suite and the CRM and Projects migration plan.

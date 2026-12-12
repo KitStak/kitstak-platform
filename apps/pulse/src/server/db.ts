@@ -3,10 +3,10 @@
  * customers, entitlements) merged with this app's `pulse` schema. Single pool per process, reused
  * across dev hot reloads via a global slot (portal/CRM pattern).
  *
- * THE DATABASE GUARD (`PULSE_DB_GUARD=1`, CONTRACTS section 12, rule 13)
+ * THE DATABASE GUARD (required in production, CONTRACTS section 12, rule 13)
  *
- * The login role owns the `pulse` tables, and an owner skips row level security. With the guard
- * on, `db` never runs a statement as the owner. Every statement and every transaction opens with
+ * The login role owns the `pulse` tables, and an owner skips row level security. In production,
+ * every workspace statement and transaction opens with
  *
  *   SET LOCAL ROLE pulse_app; SELECT set_config('pulse.org_id', '<org uuid>', true)
  *
@@ -18,14 +18,8 @@
  * A statement with no scope at all is refused (`DbGuardError`), so a forgotten scope is an error,
  * never a query as the owner. With the guard off, `db` is the plain pool and nothing changes.
  *
- * WHEN THE PLAIN ROLE CANNOT BE USED. Before the first guarded statement, and again after a
- * refusal, the app tries what it is about to do (`checkGuardRole`: SET LOCAL ROLE pulse_app, the
- * workspace setting, a read of pulse.jobs and core.member, then ROLLBACK). If that fails, the
- * flag is on but the guard is not in force: statements run as the login role, the same as with
- * the flag off, and every failed check writes a loud error line with the reason. It checks again
- * every 30 seconds, so a grant made by hand takes effect without a redeploy. This keeps the app up
- * (the org filter in every domain query is still the first guard) instead of failing every
- * request. `GET /api/health` answers 503 "degraded" while this lasts.
+ * Production refuses workspace work if the role check fails or cannot finish. Only development
+ * and tests can fall back to the owner on a definite failure. Health reports 503 when degraded.
  *
  * TWO LOGINS (optional, CONTRACTS section 12, rule 13). With `PULSE_OWNER_DATABASE_URL` set,
  * guarded statements use `DATABASE_URL` (a login that owns nothing and may only become pulse_app)
@@ -42,6 +36,7 @@ import {
   DB_GUARD_ROLE,
   DbGuardError,
   dbGuardOn,
+  dbGuardRequired,
   guardSetup,
   notePermissionDenied,
 } from '@/server/db/scope';
@@ -171,17 +166,27 @@ export async function checkGuardRole(pool: pg.Pool, role: string = DB_GUARD_ROLE
           );
         throw error;
       }
-      const writes = await client.query<{ ok: boolean }>(
-        `select has_table_privilege('pulse.jobs', 'INSERT, UPDATE, DELETE') and has_schema_privilege('pulse', 'USAGE') as ok`,
+      const writes = await client.query<{ ok: boolean; protected: boolean }>(
+        `select has_table_privilege('pulse.jobs', 'INSERT')
+            and has_table_privilege('pulse.jobs', 'UPDATE')
+            and has_table_privilege('pulse.jobs', 'DELETE') as ok,
+            row_security_active('pulse.jobs') and not exists (
+              select from pg_class c join pg_namespace n on n.oid=c.relnamespace
+              join pg_attribute a on a.attrelid=c.oid and a.attname='org_id' and not a.attisdropped
+              where n.nspname='pulse' and c.relkind in ('r','p') and not row_security_active(c.oid)
+            ) as protected`,
       );
       if (!writes.rows[0]?.ok)
         return no(
           `The role ${role} cannot add, change or remove rows in the pulse tables. Apply drizzle/0009_db_guard_role.sql again as the owner of the tables.`,
         );
+      if (!writes.rows[0].protected)
+        return no(`Row security is inactive on a Pulse workspace table for ${role}.`);
       return { ready: true, definite: true, reason: null, login, loginCanStepOut };
     } finally {
       await client.query('ROLLBACK').catch((error: unknown) => {
         broken = error instanceof Error ? error : new Error(String(error));
+        throw broken;
       });
     }
   } catch (error) {
@@ -197,7 +202,7 @@ export async function checkGuardRole(pool: pg.Pool, role: string = DB_GUARD_ROLE
   }
 }
 
-/** How long a failed check is trusted before the next statement checks again. */
+/** How long a definite check is trusted before the next statement checks again. */
 const GUARD_RECHECK_MS = 30_000;
 
 interface GuardRoleState {
@@ -219,8 +224,8 @@ function guardRoleState(pool: pg.Pool): GuardRoleState {
 
 function logGuardNotInForce(check: GuardRoleCheck): void {
   console.error(
-    `[pulse] THE DATABASE GUARD IS NOT IN FORCE. PULSE_DB_GUARD is on, but ${check.reason ?? 'the plain role cannot be used.'} ` +
-      'Until this is fixed every query runs as the login role, the same as with the flag off. ' +
+    `[pulse] THE DATABASE GUARD IS NOT IN FORCE. ${check.reason ?? 'the plain role cannot be used.'} ` +
+      (dbGuardRequired() ? 'Workspace queries are blocked. ' : 'Local owner fallback is enabled. ') +
       'Pulse checks again every 30 seconds. GET /api/health with the health token shows the reason.',
   );
 }
@@ -229,37 +234,21 @@ function logGuardNotInForce(check: GuardRoleCheck): void {
 export async function refreshGuardRole(pool: pg.Pool = getPool()): Promise<GuardRoleCheck> {
   const state = guardRoleState(pool);
   const found = await checkGuardRole(pool);
-  if (found.definite) {
-    state.check = found;
-    state.at = Date.now();
-  }
+  state.check = found.definite ? found : null;
+  state.at = Date.now();
   if (!found.ready && dbGuardOn()) logGuardNotInForce(found);
   return found;
 }
 
-/**
- * True when guarded statements may use the plain role. A ready answer is kept until a statement
- * is refused the role; a failed one for 30 seconds. An unsure answer (the database did not
- * answer) is not kept, and the statement goes ahead guarded, where it fails the same way.
- */
+/** Share one probe across concurrent requests. Retry inconclusive checks on the next call. */
 async function guardRoleUsable(pool: pg.Pool): Promise<boolean> {
   const state = guardRoleState(pool);
-  if (state.check?.ready) return true;
-  if (state.check && Date.now() - state.at < GUARD_RECHECK_MS) return false;
-  state.pending ??= checkGuardRole(pool)
-    .then((found) => {
-      if (found.definite) {
-        state.check = found;
-        state.at = Date.now();
-      }
-      if (!found.ready && found.definite) logGuardNotInForce(found);
-      return found;
-    })
-    .finally(() => {
-      state.pending = null;
-    });
+  if (state.check && Date.now() - state.at < GUARD_RECHECK_MS) return state.check.ready;
+  state.pending ??= refreshGuardRole(pool).finally(() => {
+    state.pending = null;
+  });
   const found = await state.pending;
-  return found.ready || !found.definite;
+  return found.ready || (!dbGuardRequired() && !found.definite);
 }
 
 /** A guarded statement was refused the plain role itself: check again before the next one. */
@@ -269,7 +258,7 @@ function noteGuardFailure(pool: pg.Pool, error: unknown): void {
     guardRoleState(pool).check = null;
 }
 
-/** Is the guard in force right now? `requested`: the flag. `active`: the last check passed. */
+/** Is the guard in force right now? `requested`: the guard is enabled. `active`: the last check passed. */
 export function dbGuardInForce(pool: pg.Pool = getPool()): {
   requested: boolean;
   active: boolean;
@@ -286,7 +275,7 @@ export function dbGuardInForce(pool: pg.Pool = getPool()): {
  * What Drizzle gets in place of the pool. A single statement runs inside its own short
  * transaction (it was its own transaction before, too). `connect()` is what Drizzle calls to
  * start `db.transaction`: the setup runs right after its `begin`. Statements that may run as the
- * owner (guard off, `asSystem`, the plain role not usable) go to the owner pool.
+ * owner (guard off, `asSystem`, local fallback) go to the owner pool.
  */
 class GuardedPool extends pg.Pool {
   readonly #inner: pg.Pool;
@@ -302,7 +291,9 @@ class GuardedPool extends pg.Pool {
   async #setup(): Promise<string | null> {
     const setup = guardSetup();
     if (setup === null) return null;
-    return (await guardRoleUsable(this.#inner)) ? setup : null;
+    if (await guardRoleUsable(this.#inner)) return setup;
+    if (dbGuardRequired()) throw new DbGuardError('Pulse cannot verify the workspace database role.');
+    return null;
   }
 
   /** One promise based signature stands in for the overloads of pg.Pool.query (Drizzle only uses this form). */
@@ -400,7 +391,7 @@ export function getPool(): pg.Pool {
 
 /**
  * The pool for work that runs as the owner: `asSystem`, better auth, and everything while the
- * guard is off or not in force. The same pool as `getPool()` unless `PULSE_OWNER_DATABASE_URL`
+ * guard is off or using local fallback. The same pool as `getPool()` unless `PULSE_OWNER_DATABASE_URL`
  * is set (the two login setup, CONTRACTS section 12, rule 13).
  */
 export function getOwnerPool(): pg.Pool {

@@ -514,10 +514,10 @@ E2E_BASE_URL=http://localhost:35xx E2E_CHROMIUM=/opt/pw-browsers/chromium_headle
     session setting `pulse.org_id` (migration `0007_rls_policies.sql`). What that means in plain words:
     - The app signs in as the role that owns the tables, and an owner skips RLS. So the app does not run its queries
       as the owner: **the database guard** makes it run them as the plain role `pulse_app`, with the workspace set.
-      With `PULSE_DB_GUARD=1` every statement and every transaction on `db` opens with
+      In production builds (including preview), or locally with `PULSE_DB_GUARD=1`, scoped work opens with
       `SET LOCAL ROLE pulse_app; SELECT set_config('pulse.org_id', '<org uuid>', true)` (`src/server/db.ts`), so the
       policies apply to the app itself. A query that forgets its `org_id` filter, or is handed an id from another
-      workspace, gets nothing back and can change nothing. With the flag off the app runs as the owner, as before.
+      workspace, gets nothing back and can change nothing. Only local development and tests can disable this guard.
       Workspace scoping in the domain layer (`org_id` in every query) is still the first guard.
     - Where the workspace comes from (`src/server/db/scope.ts`): every exported function in `src/server/domain`,
       `src/server/integrations` and `src/features/*/server` that is handed a `DomainContext` or an org id is declared
@@ -560,43 +560,41 @@ E2E_BASE_URL=http://localhost:35xx E2E_CHROMIUM=/opt/pw-browsers/chromium_headle
       statement does, then rolls back: `BEGIN; SET LOCAL ROLE pulse_app; SELECT set_config('pulse.org_id', ...)`, a read
       of `pulse.jobs` and `core.member`, and a look at the write grants. It also checks that `pulse_app` is not a
       superuser and cannot skip RLS. `ready` is true only when all of that works.
-    - **When the flag is on and the role cannot be used**, the app does not fail every request. It checks before the
-      first guarded statement; if the check fails, statements run as the login role, the same as with the flag off,
-      and every failed check writes one error line that starts `[pulse] THE DATABASE GUARD IS NOT IN FORCE` with the
-      reason. It checks again every 30 seconds (and at once after a statement is refused the role), so a grant made by
-      hand takes effect without a redeploy. `GET /api/health` answers 503 `degraded` while this lasts. Why not refuse to
-      start: the guard is the second wall (the org filter in every domain query is the first), production runs this way
-      today with the flag off, and failing closed would take every page down over a grant. The 503 and the log line
-      make it loud. The test suite fails if the guard is not in force (`db-guard.db.test.ts`).
+    - **Production requires the guard (T-06).** Missing, false or zero flag values cannot turn it off.
+      A failed or inconclusive probe blocks workspace queries and transactions before they reach the owner
+      pool. Only explicit system work and authentication retain owner access. Development and test builds
+      keep the owner fallback on a definite failure. The app logs the reason and health answers 503
+      `degraded`. Definite probe results expire after 30 seconds. An inconclusive probe or a refused role
+      switch forces another check at the next request. The health endpoint always probes afresh.
     - **Reading `GET /api/health`.** Without a token it answers `{ "status", "app", "database" }` only: 200 `ok`
-      (the database answers, and the guard is off or in force), 503 `degraded` (the flag is on and the guard is NOT in
+      (the database answers, and the guard is off or in force), 503 `degraded` (the guard is enabled and the guard is NOT in
       force), 503 `down` (no database). Set `HEALTH_TOKEN` (24 characters or more) on the Pulse project and send it as
       the header `x-health-token` to see the detail: `migration` (the newest applied Pulse migration) and
-      `guard { on, active, ready, reason, role, login, loginCanStepOut }`. `on`: the flag is set. `ready`: the check
-      above passed just now. `active`: the flag is on and statements run as `pulse_app` right now. `reason`: why
+      `guard { on, active, ready, reason, role, login, loginCanStepOut }`. `on`: the guard is enabled. `ready`: the check
+      above passed just now. `active`: the guard is enabled and statements run as `pulse_app` right now. `reason`: why
       `ready` is false, with the SQL to run. `login`: the role the app signs in as. `loginCanStepOut`: true when that
       login skips RLS by itself (a superuser, BYPASSRLS, or the owner of the tables), so SQL that runs `RESET ROLE`
       would see every workspace.
-    - **Turning the guard on in production** (it is OFF there until someone does this):
+    - **Production rollout and recovery**
       1. Run the migrations with the direct database URL: `pnpm --filter kitstak-pulse db:migrate`. `0009` makes the
          role and the grants, `0012` gives the migration role the SET right. A step the migration role may not do is
          skipped with a NOTICE, and the run still passes. Read the NOTICE lines.
-      2. Set `HEALTH_TOKEN` on the Pulse project and redeploy. Then
+      2. Before rollout, check the existing deployment using its health token. Run
          `curl -s -H "x-health-token: $HEALTH_TOKEN" https://pulse.kitstak.app/api/health`. It must answer
-         `"guard": { "on": false, "active": false, "ready": true, ... }`. If `ready` is false, `reason` says what is
+         `"guard": { "ready": true, ... }`. If `ready` is false, `reason` says what is
          missing. Run as a database admin, with the app's login role (`login` in the answer) in place of `<login>`:
          `CREATE ROLE pulse_app NOLOGIN NOINHERIT NOBYPASSRLS;` (skip if it exists),
          `GRANT pulse_app TO <login> WITH INHERIT FALSE, SET TRUE;` (PostgreSQL 15 and older: `GRANT pulse_app TO
 <login>;`), then apply `drizzle/0009_db_guard_role.sql` again by hand as the owner of the tables (every step in
          it is safe to repeat). Check again until `ready` is true.
-      3. Set the environment variable `PULSE_DB_GUARD=1` on the Pulse project and redeploy.
+      3. Verify a production build against the isolated preview database first. Deploy only after both probes pass.
       4. Check it is on: the health check answers 200 and `"guard": { "on": true, "active": true, "ready": true }`.
          Sign in, open Home, Jobs and a job, and log one work row. In the database,
          `select usename, application_name, query from pg_stat_activity where application_name = 'kitstak-pulse'`
          shows statements that start with `BEGIN; SET LOCAL ROLE "pulse_app"`. If it answers 503 `degraded`, the guard
          is not in force: read `reason`, fix the grant, and it turns itself on within 30 seconds.
-      5. To turn it off: remove `PULSE_DB_GUARD` (or set it to `0`) and redeploy. The role and the grants can stay:
-         they do nothing while the flag is off. To remove them as well: `DROP OWNED BY pulse_app; DROP ROLE pulse_app;`.
+      5. If verification fails, pause traffic and repair the grants or revert to a verified guarded build.
+         Changing the flag cannot disable enforcement in production.
     - **The two login setup (stronger, optional).** The app signs in for guarded work as a login that owns nothing
       and may only become `pulse_app`, so `RESET ROLE` leaves it with no rights at all. The work that must run as the
       owner (`asSystem`, better auth sign in, migrations) uses a second URL. The default (one login) does not change.
@@ -610,9 +608,9 @@ E2E_BASE_URL=http://localhost:35xx E2E_CHROMIUM=/opt/pw-browsers/chromium_headle
       On PostgreSQL 15 and older the last line is `GRANT pulse_app TO pulse_login;`.
       Then on the Pulse project: `DATABASE_URL` = the URL with `pulse_login`, `PULSE_OWNER_DATABASE_URL` = the URL
       with the owner role (the old `DATABASE_URL`), `DIRECT_URL` = the owner's direct URL (migrations run as the
-      owner), and `PULSE_DB_GUARD=1`. Redeploy. The health check then answers `"login": "pulse_login"`,
+      owner). Set `PULSE_DB_GUARD=1` for local tests. Redeploy. The health check then answers `"login": "pulse_login"`,
       `"loginCanStepOut": false`. Guarded statements use the `pulse_login` pool; everything that runs as the owner
-      (`asSystem`, `systemDb`, the flag off or the guard not in force) uses the owner pool, named `kitstak-pulse-owner`
+      (`asSystem`, `systemDb`, local fallback or local guard off) uses the owner pool, named `kitstak-pulse-owner`
       in `pg_stat_activity`. Two pools, each up to `DB_POOL_MAX` connections. To go back: set `DATABASE_URL` to the
       owner URL again and remove `PULSE_OWNER_DATABASE_URL`. `guard-role.db.test.ts` proves with probe roles that
       such a login, after `RESET ROLE`, is refused on `pulse.jobs`.
@@ -1241,10 +1239,10 @@ deferred.
   Profit, the reports, the popover and `GET /api/v1/company-bridge` agree. The screen says "Company costs for 18 of 30
   days." for a part month and never says "after overhead" when none was counted. A whole month, and so month close,
   did not change by a cent. A range of several whole months now equals the sum of its months.
-- **The database guard.** With `PULSE_DB_GUARD=1` every query runs as the plain role `pulse_app` with the workspace
+- **The database guard.** Each guarded query runs as the plain role `pulse_app` with the workspace
   set, so the row level security policies apply to the running app. Work that must cross workspaces goes through
-  `asSystem`, and `db-guard.test.ts` lists every caller. On in tests and local dev. Off in production until the flag
-  is set there: the steps are in section 12, rule 13. It does not protect against SQL injection, and it was not tried
+  `asSystem`, and `db-guard.test.ts` lists every caller. Mandatory in production builds. See section 12, rule 13
+  for deployment checks. It does not protect against SQL injection, and it was not tried
   through a transaction pooler.
 - **A day is never overwritten by accident.** The Work log form saves a whole day through `PUT /api/v1/log/days`. A
   day that already has work is shown before anything is saved, with a button to open it. The server refuses a new day
@@ -1299,7 +1297,7 @@ Every major and minor issue from `docs/archive/pulse-reviews/round-4-critics.jso
   "Not known" for cost and profit, and its CSV row has a "Cost known" column.
 - **Guard readiness.** The health check now really switches to `pulse_app` in a transaction it rolls back, so it can
   no longer say ready when the switch fails (PostgreSQL 16 with a CREATEROLE migration role). Migration 0012 grants
-  the switch right. If the flag is on and the role cannot be used, Pulse keeps working as the login role, logs a loud
+  the switch right. If the guard is enabled and the role cannot be used, Pulse keeps working as the login role, logs a loud
   error, answers 503 "degraded" on the health check, and turns the guard on by itself within 30 seconds of a fix.
 - **Health check.** `/api/health` shows only status in public. The migration and the guard state need the
   `x-health-token` header (`HEALTH_TOKEN`), as in CRM. A stronger setup, a login that owns nothing plus
