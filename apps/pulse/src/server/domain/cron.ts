@@ -71,7 +71,7 @@ export const tickOrg = scoped(async function tickOrg(orgId: string): Promise<{
       orgId,
       error: error instanceof Error ? error.message : String(error),
     });
-    return { made: 0, skippedClosed: 0, refused: 1, ledgerConnected: false };
+    return { made: 0, skippedClosed: 0, refused: 1, ledgerConnected: false, ledgerUnknown: false };
   });
   if (jobs.length > 0)
     await db.transaction((tx) =>

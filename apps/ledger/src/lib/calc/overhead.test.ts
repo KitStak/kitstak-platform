@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { averageMonths, monthlyCents, overheadMonths, overheadRows, overheadTotals } from './overhead';
+import {
+  averageMonths,
+  monthlyCents,
+  overheadMonths,
+  overheadRows,
+  overheadTotals,
+  pulseRepeatFlag,
+} from './overhead';
 
 const B = (value: number) => BigInt(value);
 
@@ -72,5 +79,24 @@ describe('monthly amount of a recurring bill', () => {
     expect(monthlyCents({ cadence: 'weekly' }, B(10000))).toBe(B(43333));
     expect(monthlyCents({ cadence: 'quarterly' }, B(100000))).toBe(B(33333));
     expect(monthlyCents({ cadence: 'quarterly' }, B(5))).toBe(B(2));
+  });
+});
+
+describe('a recurring bill run for a month Pulse already counted (F-130)', () => {
+  const counted = new Map([
+    ['2026-11:rent', { amountCents: '150000' }],
+    ['2026-11:utilities', { amountCents: '4000' }],
+    ['2026-10:insurance', { amountCents: '30000' }],
+  ]);
+
+  it('flags only the categories Pulse counted that month, in report order, with what it counted', () => {
+    expect(pulseRepeatFlag('2026-11', ['utilities', 'rent', 'rent'], counted)).toEqual({
+      month: '2026-11',
+      categories: ['rent', 'utilities'],
+      pulseCents: '154000',
+    });
+    expect(pulseRepeatFlag('2026-11', ['insurance'], counted)).toBeNull();
+    expect(pulseRepeatFlag('2026-12', ['rent'], counted)).toBeNull();
+    expect(pulseRepeatFlag('2026-11', [], counted)).toBeNull();
   });
 });

@@ -3,7 +3,8 @@
  * which months the page shows, which months count in the 3 month average, the day a repeating
  * cost falls on in a month, and which months a repeating cost still has to make. Dates are
  * `YYYY-MM-DD` strings and months are their first day (`YYYY-MM-01`). Shared by the server and
- * the page, so the run dates on screen are the ones the tick uses.
+ * the page, so the run dates on screen are the ones the tick uses. Also the hand over between Pulse
+ * and KitStak Ledger (F-130): who makes repeating costs, and the day Pulse took them back.
  */
 import { addMonths, endOfMonth, startOfMonth } from './profit/calendar';
 
@@ -105,4 +106,79 @@ export function nextRunDate(
     if (runDate > today && runDate >= schedule.startsOn) return runDate;
   }
   return null;
+}
+
+/** Which app made the repeating costs at the last run: Pulse itself, or Ledger's recurring bills. */
+export type RepeatsMadeBy = 'pulse' | 'ledger';
+
+export interface RepeatHandover {
+  /** Who made them at the last run. Null before the first run that looked. */
+  readonly madeBy: RepeatsMadeBy | null;
+  /**
+   * The first day Pulse made them again after Ledger made them. Pulse makes no month before the one
+   * this day falls in (the takeover month), so a month Ledger's recurring bill covered is never made
+   * by Pulse too; in the takeover month itself Pulse makes its run only when no Ledger cost of the
+   * same category counts there (`takeoverSkips`). Null when Ledger never made them: then Pulse makes
+   * every month from each repeating cost's first month.
+   */
+  readonly pulseSince: string | null;
+}
+
+/**
+ * The hand over after a run that found Ledger making the repeating costs (`ledgerMakes`) or not,
+ * on `today`. Null when nothing changes, so a run writes only when the maker changes. When Pulse
+ * takes over from Ledger, `pulseSince` becomes today: the runs Ledger had made stay Ledger's. When
+ * Ledger takes over, `pulseSince` is kept, so the months Pulse made meanwhile stay counted as Pulse's.
+ */
+export function nextHandover(
+  current: RepeatHandover,
+  ledgerMakes: boolean,
+  today: string,
+): RepeatHandover | null {
+  if (ledgerMakes)
+    return current.madeBy === 'ledger' ? null : { madeBy: 'ledger', pulseSince: current.pulseSince };
+  if (current.madeBy === 'pulse') return null;
+  if (current.madeBy === 'ledger') return { madeBy: 'pulse', pulseSince: today };
+  return { madeBy: 'pulse', pulseSince: current.pulseSince };
+}
+
+/** The month the hand over day falls in (`YYYY-MM-01`), or null with no hand over day. */
+export function takeoverMonth(pulseSince: string | null): string | null {
+  return pulseSince ? startOfMonth(pulseSince) : null;
+}
+
+/**
+ * The schedule Pulse runs: the repeating cost's own, starting no earlier than the first day of the
+ * takeover month. Whether Ledger covered that month depends on Ledger's own run day, not Pulse's, so
+ * the month is decided by what counts in it (`takeoverSkips`), not by comparing run days.
+ */
+export function pulseSchedule(schedule: RepeatSchedule, pulseSince: string | null): RepeatSchedule {
+  const from = takeoverMonth(pulseSince);
+  if (!from || from <= schedule.startsOn) return schedule;
+  return { ...schedule, startsOn: from };
+}
+
+/**
+ * The months a repeating cost of `category` must not make: the ones already made, plus the takeover
+ * month when a live Ledger cost of the same category counts in it (`ledgerCategories`, read from that
+ * month only). Kept to that one month so a different bill in the same category cannot hold back any
+ * other month.
+ */
+export function takeoverSkips(
+  made: ReadonlySet<string>,
+  pulseSince: string | null,
+  category: string,
+  ledgerCategories: ReadonlySet<string>,
+): ReadonlySet<string> {
+  const month = takeoverMonth(pulseSince);
+  if (!month || !ledgerCategories.has(category) || made.has(month)) return made;
+  return new Set([...made, month]);
+}
+
+/**
+ * The day the page counts Pulse's runs from: the stored day, or today while the last run still found
+ * Ledger making them (the next run that finds Ledger stopped takes them back from that day).
+ */
+export function pulseSinceOn(handover: RepeatHandover, today: string): string | null {
+  return handover.madeBy === 'ledger' ? today : handover.pulseSince;
 }

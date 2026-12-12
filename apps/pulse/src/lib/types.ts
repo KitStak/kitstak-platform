@@ -1070,6 +1070,12 @@ export interface OverheadDTO {
   readonly duplicates: readonly OverheadDuplicateDTO[];
   /** KitStak Ledger is connected: its recurring bills make the repeating costs, and Pulse makes none. */
   readonly ledgerConnected: boolean;
+  /**
+   * The day Pulse took the repeating costs back from KitStak Ledger (F-130), or today while Ledger
+   * still made them at the last run. Pulse makes no month before the one it falls in. Null when
+   * Ledger never made them.
+   */
+  readonly repeatsPulseSince: string | null;
   readonly recurring: readonly RecurringCostDTO[];
   readonly moneyHidden: boolean;
 }

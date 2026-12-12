@@ -80,12 +80,30 @@ export const ledgerReady = scoped(async function ledgerReady(
   ctx: DomainContext,
   use: SiblingUse = 'write',
 ): Promise<boolean> {
+  return (await ledgerReadiness(ctx, use)) === true;
+});
+
+/**
+ * Like `ledgerReady`, but says when it could not tell: `null` when the access check threw (logged) or
+ * the table check answered with an error (`ledgerAvailability` never throws; it answers
+ * `reason: 'error'`). A caller that saves what it decides (the repeating cost hand over, F-130) must
+ * not read a passing error as "Ledger is off". Never throws.
+ */
+export const ledgerReadiness = scoped(async function ledgerReadiness(
+  ctx: DomainContext,
+  use: SiblingUse = 'write',
+): Promise<boolean | null> {
   try {
     if ((await orgSiblingLevels(ctx.orgId, ['ledger'], use)).ledger === 'off') return false;
-    return (await ledgerAvailability(ledgerDb())).available;
+    const availability = await ledgerAvailability(ledgerDb());
+    if (!availability.available && availability.reason === 'error') {
+      logSoftFail(ctx.orgId, 'ledger.ready', new Error('The Ledger table check failed.'));
+      return null;
+    }
+    return availability.available;
   } catch (error) {
     logSoftFail(ctx.orgId, 'ledger.ready', error);
-    return false;
+    return null;
   }
 });
 

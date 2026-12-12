@@ -17,6 +17,7 @@
     { "idx": 19, "version": "7", "when": 1796774400000, "tag": "0019_overhead", "breakpoints": true },
     { "idx": 20, "version": "7", "when": 1796860800000, "tag": "0020_revenue_source", "breakpoints": true },
     { "idx": 21, "version": "7", "when": 1796947200000, "tag": "0021_alerts_checked_at", "breakpoints": true },
-    { "idx": 22, "version": "7", "when": 1797033600000, "tag": "0022_crew_job_hours", "breakpoints": true }
+    { "idx": 22, "version": "7", "when": 1797033600000, "tag": "0022_crew_job_hours", "breakpoints": true },
+    { "idx": 23, "version": "7", "when": 1797120000000, "tag": "0023_repeats_handover", "breakpoints": true }
   ]
 }

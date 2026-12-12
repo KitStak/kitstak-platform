@@ -4,6 +4,7 @@
  *   getReadyToBill      jobs with work done and not on an invoice yet, by customer (Ledger "From Pulse")
  *   getEarnedBilled     earned and billed per job through a date, for the month end accrual (SPEC 4.10)
  *   getCloseReadiness   Pulse's side of Ledger's close checklist for one month
+ *   getRepeatingCostMonths  months and categories Pulse's own repeating costs already counted (F-130)
  *   lockMonthForLedger  closes the Pulse month inside Ledger's own transaction
  *   reopenMonthForLedger  opens it again, with the reason, inside Ledger's transaction
  *
@@ -152,6 +153,57 @@ export async function getEarnedBilled(
       coreCustomerId: row.core_customer_id,
       earnedCents: row.earned ?? '0',
       billedCents: row.billed,
+    }));
+  } catch {
+    return null;
+  }
+}
+
+export interface PulseRepeatMonth {
+  /** `YYYY-MM`. */
+  readonly month: string;
+  /** A company cost category (`rent`, `utilities`, `equipment`, `salaried_staff`, `insurance`, `other`). */
+  readonly category: string;
+  /** Live rows Pulse's repeating costs made for that month and category. */
+  readonly rows: number;
+  readonly amountCents: string;
+}
+
+/**
+ * The months, from `from` to `to` (`YYYY-MM`, inclusive, at most 36), in which Pulse's own repeating
+ * company costs made a cost that still counts (`source = 'system'`, `source_ref = repeat:<id>:<YYYY-MM>`,
+ * not deleted), by category. Ledger asks before a recurring bill run, so a draft for a month Pulse
+ * already counted is flagged for a person instead of counted twice (F-130). Null without Pulse or
+ * on any error.
+ */
+export async function getRepeatingCostMonths(
+  db: BridgeExecutor,
+  orgId: string,
+  input: { readonly from: string; readonly to: string },
+): Promise<readonly PulseRepeatMonth[] | null> {
+  if (!isUuid(orgId) || !MONTH.test(input.from) || !MONTH.test(input.to) || input.from > input.to)
+    return null;
+  const [fromYear, fromMonth] = input.from.split('-').map(Number) as [number, number];
+  const [toYear, toMonth] = input.to.split('-').map(Number) as [number, number];
+  if ((toYear - fromYear) * 12 + (toMonth - fromMonth) >= 36) return null;
+  try {
+    const availability = await pulseAvailability(db);
+    if (!availability.installed) return null;
+    const rows = await query<{ month: string; category: string; rows: number; cents: string }>(
+      db,
+      sql`select to_char(date_trunc('month', c.cost_date), 'YYYY-MM') as month, c.category, count(*)::int as rows,
+                 sum(c.amount_cents)::text as cents
+            from pulse.cost_entries c
+           where c.org_id = ${orgId}::uuid and c.source = 'system' and c.source_ref like 'repeat:%' and c.deleted_at is null
+             and c.cost_date >= ${firstOf(input.from)}::date and c.cost_date < (${firstOf(input.to)}::date + interval '1 month')
+           group by 1, 2
+           order by 1, 2`,
+    );
+    return rows.map((row) => ({
+      month: row.month,
+      category: row.category,
+      rows: toCount(row.rows),
+      amountCents: row.cents ?? '0',
     }));
   } catch {
     return null;

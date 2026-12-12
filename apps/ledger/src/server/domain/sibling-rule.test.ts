@@ -66,6 +66,9 @@ vi.mock('@kitstak/pulse-bridge', () => {
     }),
     getEarnedBilled: async () => [{ jobId: 'j1' }],
     getReadyToBill: async () => [{ jobId: 'j1' }],
+    getRepeatingCostMonths: async () => [
+      { month: '2026-11', category: 'rent', rows: 1, amountCents: '150000' },
+    ],
     lockMonthForLedger: vi.fn(),
     reopenMonthForLedger: vi.fn(),
   };
@@ -116,6 +119,10 @@ describe('Pulse', () => {
     expect(await pulse.pulseJobsAvailable(ctx)).toBe(false);
     expect(await pulse.pulseJobOptions(ctx)).toEqual([]);
     expect(await pulse.pulseEarnedBilled(ctx, '2026-11-30')).toEqual([{ jobId: 'j1' }]);
+    // What Pulse's repeating costs counted still flags a recurring bill draft (F-130): a read.
+    expect(await pulse.pulseRepeatMonths(ctx, '2026-10', '2026-12')).toEqual(
+      new Map([['2026-11:rent', { amountCents: '150000' }]]),
+    );
     expect(await pulse.pulseReadyToBill(ctx, null)).toBeNull();
     expect(await pulse.pulseMonthState(ctx, '2026-11')).toBeNull();
     await pulse.notePulseLedgerChange(ctx, 'doc-1');
@@ -128,6 +135,7 @@ describe('Pulse', () => {
     mocks.access.pulse = 'locked';
     expect(await pulse.pulseJobsAvailable(ctx, 'read')).toBe(false);
     expect(await pulse.pulseEarnedBilled(ctx, '2026-11-30')).toBeNull();
+    expect(await pulse.pulseRepeatMonths(ctx, '2026-10', '2026-12')).toBeNull();
     expect(await pulse.pulseJobLabels(ctx, [TASK])).toEqual(new Map());
     expect(await siblingFacts(ctx, '2026-11', 'http://pulse.test')).toMatchObject({
       pulse: null,
@@ -140,6 +148,7 @@ describe('Pulse', () => {
     expect(await pulse.pulseJobsAvailable(ctx)).toBe(true);
     expect(await pulse.pulseReadyToBill(ctx, null)).toEqual([{ jobId: 'j1' }]);
     expect(await pulse.pulseMonthState(ctx, '2026-11')).toMatchObject({ closed: false });
+    expect((await pulse.pulseRepeatMonths(ctx, '2026-10', '2026-12'))?.size).toBe(1);
     await pulse.notePulseLedgerChange(ctx, 'doc-1');
     expect(mocks.emit).toHaveBeenCalledTimes(1);
     expect(await siblingFacts(ctx, '2026-11', 'http://pulse.test')).toMatchObject({ pulseViewOnly: false });

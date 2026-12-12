@@ -678,7 +678,9 @@ function HowWeGotThis({ data }: { readonly data: OverheadDTO }) {
         </p>
         <p>
           A repeating cost makes one company cost a month, on its day. It never makes one for a closed month,
-          and never one dated after today.
+          never one dated after today, and never one for a month before KitStak Ledger stopped making them. In
+          the month Ledger stopped, it makes one only when Ledger has not already counted that kind of cost
+          there.
           {data.ledgerConnected
             ? ' With Ledger connected, Ledger makes them from its recurring bills instead.'
             : ''}

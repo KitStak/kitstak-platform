@@ -19,7 +19,10 @@ import {
   type ReceiptCheck,
   type ReceiptLineCheck,
 } from '@/lib/calc/bill-checks';
-import { daysBetween, formatIsoDate, weekdayOf } from '@/lib/dates';
+import { COMPANY_COST_CATEGORIES } from '@kitstak/ledger-bridge';
+import { OVERHEAD_CATEGORY_WORDS, pulseRepeatFlag, type PulseRepeatFlag } from '@/lib/calc/overhead';
+import { daysBetween, formatIsoDate, monthOf, weekdayOf } from '@/lib/dates';
+import { monthLabel } from '@/features/close/months';
 import type { BillStatus, TermsKind } from '@/lib/ledger-enums';
 import { orgSiblingLevel } from '@/server/entitlements';
 import { ledgerAccessFor } from './access';
@@ -27,6 +30,7 @@ import { listBillFiles, type AttachmentRow } from './attachments';
 import { approverCount, approverOptions, billSettings } from './bill-core';
 import { crewAvailability, readAgencyHours } from './crew-hours';
 import { orgToday } from './invoices';
+import { pulseRepeatMonths } from './pulse-jobs';
 import { findRecord } from './records';
 import { wmsPurchaseSchema } from './wms-purchase-orders';
 import { actorUserId, isUuid, type DomainContext } from './_shared';
@@ -280,6 +284,11 @@ export interface BillDetail {
     readonly toleranceBp: number;
   } | null;
   readonly wmsConnected: boolean;
+  /**
+   * A recurring bill for a month Pulse's own repeating costs also counted (F-130): the words the page
+   * shows, so a person decides which one counts. Null otherwise.
+   */
+  readonly pulseRepeat: { readonly month: string; readonly words: string } | null;
   /** The temp agency hours row (4.7.3). Null when the bill is not a temp agency bill. */
   readonly agency: BillAgencyRow | null;
   readonly approval: {
@@ -351,7 +360,12 @@ type DetailRow = {
   agency_week_start: string | null;
   billed_hours: string | null;
   version: number;
-  checks: { receipt?: ReceiptCheck & { checkedAt?: string; toleranceBp?: number } } | null;
+  checks: {
+    receipt?: ReceiptCheck & { checkedAt?: string; toleranceBp?: number };
+    pulseRepeat?: PulseRepeatFlag & { checkedAt?: string };
+  } | null;
+  source: string;
+  is_sample: boolean;
   approver_id: string | null;
   approver_name: string | null;
   approval_requested_at: string | null;
@@ -388,6 +402,45 @@ const VERB_WORDS: Readonly<Record<string, string>> = {
   'attachment.removed': 'File removed',
 };
 
+const COMPANY = new Set<string>(COMPANY_COST_CATEGORIES);
+
+/** "rent", "rent and utilities", "rent, utilities and insurance". */
+function categoryWords(categories: readonly string[]): string {
+  const words = categories.map((category) => (OVERHEAD_CATEGORY_WORDS[category] ?? category).toLowerCase());
+  return words.length <= 1 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+}
+
+/** What the page says about a recurring bill whose month Pulse's own repeating costs also counted (F-130). */
+export function pulseRepeatWords(flag: PulseRepeatFlag, draft: boolean): string {
+  const what = `${categoryWords(flag.categories)} for ${monthLabel(flag.month)}`;
+  return draft
+    ? `Pulse already counted ${what} with its own repeating cost. If you approve this bill, that month counts twice in Pulse unless you delete Pulse's cost on its Overhead page. If Pulse's cost is the right one, delete this draft instead.`
+    : `Pulse also counted ${what} with its own repeating cost, so that month counts twice in Pulse. Delete Pulse's cost on its Overhead page.`;
+}
+
+/**
+ * The F-130 flag of a recurring bill: read live from Pulse, so it goes away once Pulse's cost is
+ * deleted and shows for a draft made just before Pulse counted the month. When Pulse cannot be read
+ * (locked, or a failed read) the flag stored when the draft was made stands.
+ */
+async function pulseRepeatOf(
+  ctx: DomainContext,
+  row: Pick<DetailRow, 'kind' | 'source' | 'is_sample' | 'status' | 'bill_date' | 'checks'>,
+  lineCategories: readonly (string | null)[],
+): Promise<{ readonly month: string; readonly words: string } | null> {
+  if (row.kind !== 'bill' || row.source !== 'recurring' || row.is_sample || row.status === 'void')
+    return null;
+  const month = monthOf(row.bill_date);
+  const categories = lineCategories.filter((category): category is string =>
+    category === null ? false : COMPANY.has(category),
+  );
+  // No line reaches Pulse as a company cost (any more): nothing can count twice.
+  if (categories.length === 0) return null;
+  const live = await pulseRepeatMonths(ctx, month, month);
+  const flag = live ? pulseRepeatFlag(month, categories, live) : (row.checks?.pulseRepeat ?? null);
+  return flag ? { month: flag.month, words: pulseRepeatWords(flag, row.status === 'draft') } : null;
+}
+
 /** One bill by number or id, with everything its page shows. Null when it is not there for this reader. */
 export const getBillDetail = scoped(async function getBillDetail(
   ctx: DomainContext,
@@ -400,7 +453,7 @@ export const getBillDetail = scoped(async function getBillDetail(
   const result = await db.execute<DetailRow>(
     sql`select b.id, b.kind, b.number, b.status, b.vendor_id, v.name as vendor_name, v.kinds as vendor_kinds, b.vendor_ref, b.bill_date::text, b.due_date::text,
                b.terms_id, t.name as terms_name, b.pay_on::text, b.memo, b.total_cents::text as total, b.paid_cents::text as paid, b.credited_cents::text as credited,
-               b.balance_cents::text as balance, b.agency_week_start::text, b.billed_hours::text, b.version, b.checks,
+               b.balance_cents::text as balance, b.agency_week_start::text, b.billed_hours::text, b.version, b.checks, b.source, b.is_sample,
                b.approver_id, ua.name as approver_name, b.approval_requested_at::text, b.approved_at::text, b.approved_by, ub.name as approved_by_name, b.auto_approved,
                b.created_by, uc.name as entered_by_name, b.sent_back_note, us.name as sent_back_by_name, b.sent_back_at::text, b.voided_at::text, b.void_reason
           from ledger.bills b join core.vendors v on v.id = b.vendor_id
@@ -425,9 +478,10 @@ export const getBillDetail = scoped(async function getBillDetail(
       customer_name: string | null;
       wms_po_line_id: string | null;
       wms_po_code: string | null;
+      category: string | null;
     }>(
       sql`select l.id, l.description, l.account_id, a.number || ' ' || a.name as account_label, l.quantity::text, l.unit_price::text, l.unit_label, l.amount_cents::text as amount,
-                 l.customer_id, c.name as customer_name, l.wms_po_line_id, l.wms_po_code
+                 l.customer_id, c.name as customer_name, l.wms_po_line_id, l.wms_po_code, a.pulse_cost_category as category
             from ledger.bill_lines l join ledger.accounts a on a.org_id = l.org_id and a.id = l.account_id left join core.customers c on c.id = l.customer_id
            where l.org_id = ${ctx.orgId}::uuid and l.bill_id = ${row.id}::uuid order by l.position`,
     ),
@@ -511,6 +565,11 @@ export const getBillDetail = scoped(async function getBillDetail(
     ),
   ]);
   const receipt = row.checks?.receipt ?? null;
+  const pulseRepeat = await pulseRepeatOf(
+    ctx,
+    row,
+    lineRows.rows.map((line) => line.category),
+  );
   return {
     id: row.id,
     kind: row.kind,
@@ -566,6 +625,7 @@ export const getBillDetail = scoped(async function getBillDetail(
         }
       : null,
     wmsConnected: wms !== null,
+    pulseRepeat,
     agency,
     approval: {
       approverId: row.approver_id,

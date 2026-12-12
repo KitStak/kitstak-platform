@@ -238,6 +238,16 @@ async function BillView({ page, detail }: { readonly page: LedgerPage; readonly 
             />
           )}
           {draft ? <ApprovalCallout detail={detail} canEnter={page.can('bill:enter')} /> : null}
+          {detail.pulseRepeat ? (
+            <div
+              role="status"
+              className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning-subtle px-4 py-3 text-sm text-fg"
+              data-testid="bill-pulse-repeat"
+            >
+              <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-warning-text" />
+              <span>{detail.pulseRepeat.words}</span>
+            </div>
+          ) : null}
           {detail.voided ? (
             <div
               role="status"
