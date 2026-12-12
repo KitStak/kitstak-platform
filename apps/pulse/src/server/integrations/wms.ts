@@ -16,6 +16,7 @@
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
 import { wmsTable } from '@kitstak/db/wms-tenants';
+import type { SiblingUse } from '@kitstak/entitlements';
 import { scoped } from '@/server/db/scope';
 import { rows, type DomainContext } from '@/server/domain/_shared';
 import { wmsSchemaFor, wmsTableExists, siblingDb } from './detect';
@@ -142,10 +143,17 @@ const cents = (value: unknown): number => {
 const day = (value: string | null): string | null =>
   value && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : null;
 
-/** The org's own warehouse schema when WMS is licensed and has work orders, else null. */
-export const wmsReady = scoped(async function wmsReady(ctx: DomainContext): Promise<string | null> {
+/**
+ * The org's own warehouse schema when WMS allows the use and has work orders, else null (CR-4).
+ * The default is `write`: syncs, pulls and the link dialog need full access. Only a pure display
+ * read passes `read`.
+ */
+export const wmsReady = scoped(async function wmsReady(
+  ctx: DomainContext,
+  use: SiblingUse = 'write',
+): Promise<string | null> {
   try {
-    const schema = await wmsSchemaFor(ctx);
+    const schema = await wmsSchemaFor(ctx, use);
     if (!schema) return null;
     return (await wmsTableExists(schema, 'work_orders')) &&
       (await wmsTableExists(schema, 'work_order_components'))
@@ -222,9 +230,16 @@ const cleanIds = (ids: readonly string[]): string[] => [
  */
 export const listWorkOrders = scoped(async function listWorkOrders(
   ctx: DomainContext,
-  options: { ids?: readonly string[]; query?: string; openOnly?: boolean; limit?: number } = {},
+  options: {
+    ids?: readonly string[];
+    query?: string;
+    openOnly?: boolean;
+    limit?: number;
+    /** `write` (syncs, the link dialog) unless the caller only shows the orders. */
+    use?: SiblingUse;
+  } = {},
 ): Promise<WmsWorkOrder[]> {
-  const schema = await wmsReady(ctx);
+  const schema = await wmsReady(ctx, options.use);
   if (!schema) return [];
   if (options.ids && cleanIds(options.ids).length === 0) return [];
   try {
@@ -786,16 +801,20 @@ export const listShippedByDay = scoped(async function listShippedByDay(
   }
 });
 
-/** The newest shipped orders of one warehouse client, with tracking (read only, newest first). Null when the warehouse cannot be read. */
+/**
+ * The newest shipped orders of one warehouse client, with tracking (read only, newest first). Null
+ * when the warehouse cannot be read. `use` is `write` unless the caller only shows the orders.
+ */
 export const listRecentShipments = scoped(async function listRecentShipments(
   ctx: DomainContext,
   clientId: string,
   limit = 20,
+  use: SiblingUse = 'write',
 ): Promise<WmsShipment[] | null> {
   const ids = cleanIds([clientId]);
   if (ids.length === 0) return [];
   try {
-    const schema = await wmsSchemaFor(ctx);
+    const schema = await wmsSchemaFor(ctx, use);
     if (!schema) return null;
     const orders = await shippedOrders(schema, ids, null);
     if (!orders) return null;

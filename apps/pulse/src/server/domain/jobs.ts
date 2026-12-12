@@ -22,8 +22,9 @@ import {
   type UsualCrewLine,
 } from '@/server/db/schema';
 import { appUrls } from '@/server/env';
-import { orgModuleFlags, type ModuleFlags } from '@/server/entitlements';
+import { orgSiblingLevels, type ModuleFlags } from '@/server/entitlements';
 import { conflict, invalid, notFound } from '@/server/errors';
+import { appOfTarget, SIBLING_APP_NAMES } from '@/features/integrations/types';
 import {
   PULSE_STATUSES,
   type ConfidenceValue,
@@ -507,10 +508,14 @@ export function siblingLinkUrl(
   return `${hosts[app].replace(/\/+$/, '')}${path}`;
 }
 
-/** Which sibling apps the workspace may open. On any error: none, so no link is ever dead. */
+/**
+ * Which sibling apps the workspace may open: full or view only (CR-4 `read`), since a link out
+ * only shows the record. On any error: none, so no link is ever dead.
+ */
 async function linkModules(ctx: DomainContext): Promise<Pick<ModuleFlags, 'crm' | 'wms' | 'projects'>> {
   try {
-    return await orgModuleFlags(ctx.orgId);
+    const levels = await orgSiblingLevels(ctx.orgId, ['crm', 'wms', 'projects'], 'read');
+    return { crm: levels.crm !== 'off', wms: levels.wms !== 'off', projects: levels.projects !== 'off' };
   } catch {
     return { crm: false, wms: false, projects: false };
   }
@@ -820,9 +825,18 @@ async function insertLinks(
   jobId: string,
   links: readonly JobLinkInput[],
 ): Promise<void> {
+  if (links.length === 0) return;
+  // A new link is a write into the sibling app (CR-4, F-127): it needs full access, whatever the
+  // picker offered. A view only or locked app keeps the links it has and takes no new ones.
+  const levels = await orgSiblingLevels(ctx.orgId, ['crm', 'wms', 'projects'], 'write', { recheck: true });
   for (const link of links) {
     const targetId = cleanText(link.targetId);
     if (!targetId) continue;
+    const app = appOfTarget(link.targetType);
+    if (levels[app] !== 'full')
+      throw invalid(
+        `${SIBLING_APP_NAMES[app]} is not active on your plan right now, so nothing new can be linked to it.`,
+      );
     // A deleted job must not keep a work order (or a project's time) to itself: the record is
     // freed first, so it can be tied to a live job. Otherwise the link fails with "another job
     // is already linked" and the other job is one nobody can open.
