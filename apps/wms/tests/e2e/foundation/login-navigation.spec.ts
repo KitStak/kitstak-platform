@@ -26,5 +26,33 @@ for (const [next, destination] of [
     expect(response.ok()).toBe(true);
     await expect(page).toHaveURL(target);
     await expect(page.locator('#login-password')).toHaveCount(0);
+    if (!next) {
+      // Purchase orders loads fields alongside the grid. A transient rejection must not
+      // send the dashboard session back to login, even when the first check also fails.
+      const denied = {
+        status: 401,
+        json: { success: false, code: 'UNAUTHENTICATED', error: 'Authentication required' },
+      };
+      let checks = 0;
+      await page.route(
+        '**/api/custom-fields**',
+        async (route) => {
+          await page.route('**/api/me', async (probe) => {
+            checks++;
+            if (checks === 1) await probe.fulfill(denied);
+            else await probe.continue();
+          });
+          await route.fulfill(denied);
+        },
+        { times: 1 },
+      );
+      const recovered = page.waitForResponse(
+        (r) => checks >= 2 && new URL(r.url()).pathname === '/api/me' && r.ok(),
+      );
+      await page.goto('/receiving');
+      await recovered;
+      await expect(page.getByRole('heading', { name: 'Purchase orders', exact: true }).first()).toBeVisible();
+      await expect(page).toHaveURL(/\/receiving(\?|$)/);
+    }
   });
 }

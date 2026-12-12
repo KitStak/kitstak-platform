@@ -35,7 +35,12 @@ describe('resolveSession when the session store cannot answer', () => {
     await expect(resolveSession(db, headers)).rejects.toBeInstanceOf(SessionUnavailableError);
   });
 
-  it('still answers unauthenticated when Better Auth rejects the session (4xx)', async () => {
+  it('does not turn a rate limited session lookup into a sign out', async () => {
+    getSession.mockRejectedValue(new APIError('TOO_MANY_REQUESTS', { message: 'Try again' }));
+    await expect(resolveSession(db, headers)).rejects.toBeInstanceOf(SessionUnavailableError);
+  });
+
+  it('still answers unauthenticated when Better Auth rejects the session', async () => {
     getSession.mockRejectedValue(new APIError('UNAUTHORIZED', { message: 'Failed to get session' }));
     expect(await resolveSession(db, headers)).toEqual({ ok: false, reason: 'unauthenticated' });
   });

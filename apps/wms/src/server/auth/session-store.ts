@@ -108,10 +108,10 @@ export class SessionUnavailableError extends Error {
   }
 }
 
-/** True when Better Auth rejected the session itself (a 4xx), not when it failed to look it up. */
+/** True when Better Auth rejected the session itself, not when it failed to look it up. */
 function isSessionRejection(error: unknown): boolean {
   const status = (error as { statusCode?: unknown } | null)?.statusCode;
-  return typeof status === 'number' && status >= 400 && status < 500;
+  return status === 401 || status === 403;
 }
 
 /**

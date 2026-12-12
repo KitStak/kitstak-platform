@@ -5,7 +5,7 @@
  *
  * CSRF: the double-submit token is retired (blueprint §1.4) — cookies are SameSite=Lax
  * and `defineRoute` enforces a same-origin check on every mutation, so requests carry no
- * `x-csrf-token` header any more. A 401 sends the browser to `/login?next=<current path>`.
+ * `x-csrf-token` header any more. A confirmed session expiry sends the browser to `/login?next=<current path>`.
  */
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -193,31 +193,37 @@ export function redirectToLogin(): void {
 const SESSION_RECHECK_MS = 5000;
 let sessionRecheck: Promise<boolean> | null = null;
 
-/**
- * True when `GET /api/me` also answers 401 (the session really ended). One slow or garbled
- * 401 under load must not log the user out; concurrent 401s share one re-check.
- */
+// A burst of requests can all hit the same transient auth failure. Confirm twice, across
+// a short pause, using fresh reads. Never replay a business request or reuse a past verdict.
+async function sessionRejected(signal: AbortSignal): Promise<boolean> {
+  const res = await fetch('/api/me', {
+    headers: { accept: 'application/json' },
+    signal,
+    credentials: 'same-origin',
+    cache: 'no-store',
+  });
+  if (res.status !== 401) return false;
+  const body = await readBody(res);
+  return isRecord(body) && body.success === false && body.code === 'UNAUTHENTICATED';
+}
+
 export function sessionReallyEnded(): Promise<boolean> {
   if (sessionRecheck) return sessionRecheck;
   sessionRecheck = (async () => {
-    const controller = typeof AbortController === 'undefined' ? null : new AbortController();
-    const timer = controller ? setTimeout(() => controller.abort(), SESSION_RECHECK_MS) : null;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), SESSION_RECHECK_MS);
     try {
-      const res = await fetch('/api/me', {
-        headers: { accept: 'application/json' },
-        signal: controller?.signal,
-        credentials: 'same-origin',
-      });
-      return res.status === 401;
+      if (!(await sessionRejected(controller.signal))) return false;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return await sessionRejected(controller.signal);
     } catch {
       return false;
     } finally {
-      if (timer) clearTimeout(timer);
-      setTimeout(() => {
-        sessionRecheck = null;
-      }, 1000);
+      clearTimeout(timer);
     }
-  })();
+  })().finally(() => {
+    sessionRecheck = null;
+  });
   return sessionRecheck;
 }
 
@@ -230,12 +236,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   const body = await readBody(res);
 
   // Confirm with /api/me before leaving: redirect only when the session is really gone.
-  if (
-    res.status === 401 &&
-    !options.skipAuthRedirect &&
-    (path.startsWith('/api/me') || (await sessionReallyEnded()))
-  )
-    redirectToLogin();
+  if (res.status === 401 && !options.skipAuthRedirect && (await sessionReallyEnded())) redirectToLogin();
 
   if (!res.ok || !isRecord(body) || body.success !== true) {
     if (res.ok && body === null) return { data: undefined as T };
