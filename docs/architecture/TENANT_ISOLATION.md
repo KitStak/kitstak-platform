@@ -1,0 +1,64 @@
+# T-06 tenant isolation and rollout
+
+## Current scope
+
+Production builds of Pulse, including previews, require the restricted role for scoped work.
+See [Pulse contracts, rule 13](../pulse/CONTRACTS.md) for the preflight, health check and recovery.
+Verify role readiness on each target before promotion. A missing grant blocks workspace operations.
+Keep explicit org filters, authenticated membership checks and the reviewed system access list.
+A login able to reset to owner still requires the separate login hardening described in rule 13.
+
+The CI configuration matrix runs
+[`tenant-isolation.matrix.test.ts`](../../packages/config-matrix/src/tenant-isolation.matrix.test.ts)
+against the migrated test database. Run locally with `REQUIRE_DB=1 pnpm --filter @kitstak/config-matrix test:matrix`
+on a disposable migrated database. It inventories every base or partitioned table with an
+`org_id` under the three app roles, requires active row security and policies for reads and writes,
+and exercises one representative table per app with two independent organizations. A savepoint
+rollback clears the workspace before reusing the same connection. The suite checks missing scope,
+visibility, foreign updates, deletes and inserts, and an authorized delete. Policy presence alone
+cannot establish that every predicate is correct.
+
+## CRM and Projects rollout plan
+
+The migrated local schema at `320b9713` has RLS enabled on the CRM and Projects tables but no
+workspace policies in either schema. Owners can bypass RLS. Application filters remain essential.
+This change adds no database migration. Rebuild the table list on the target before each rollout.
+
+```sql
+select n.nspname, c.relname, c.relrowsecurity,
+       a.attname is not null as has_org, a.attnotnull as org_required,
+       (select count(*) from pg_policy where polrelid = c.oid) as policies
+from pg_class c join pg_namespace n on n.oid = c.relnamespace
+left join pg_attribute a on a.attrelid = c.oid and a.attname = 'org_id' and not a.attisdropped
+where n.nspname in ('crm','pm','pulse','crew','ledger') and c.relkind in ('r','p')
+order by 1,2;
+```
+
+1. Start with Projects (`pm`, 52 of 52 tables have an org column), then CRM (28 of 29).
+   Audit null orgs and cross-org references first. Quarantine ambiguous rows. For
+   `crm.core_item_links`, verify both parents belong to the same organization before backfilling
+   a required org column and adding composite foreign keys. Withhold app grants until verified.
+   Classify any new tables without org columns explicitly. Audit views, functions and sequences.
+2. Add independent, repeatable migrations per schema. Create non-owner roles `pm_app` and
+   `crm_app` with NOLOGIN, NOSUPERUSER and NOBYPASSRLS. Grant only required schema usage,
+   DML and sequence privileges. Keep migration credentials separate. Grant the runtime login
+   permission to set its own app role. Require identical USING and WITH CHECK predicates such as
+   `org_id = nullif(current_setting('pm.org_id', true), '')::uuid`, using `crm.org_id` for CRM.
+   Missing settings deny access. Require security-invoker views and review additional permissive
+   policies, which can widen access.
+3. Wrap `apps/projects/src/server/db.ts` and `apps/crm/src/server/db/index.ts` in turn.
+   Bind verified membership to a request scope. Use SET LOCAL ROLE and transaction-local
+   set_config on the same checked-out connection for single statements and transactions.
+   Reject missing scope, nested org changes and failed probes. Preserve the unit of work.
+   Keep auth bootstrap and cron enumeration on audited handles. Reenter scope per org for jobs,
+   exports and webhooks. Give sibling readers narrowly scoped interfaces with org checks on
+   both sides. Review core grants separately. WMS keeps its per-org schemas.
+4. Extend the CI inventory and behavioral fixtures with each new role before enabling it.
+   Exercise CRM assets, Projects customer links and each sibling reader through their application
+   paths. For foreign IDs require 404 and unchanged data. Test pooled connection reuse after
+   commit and rollback, missing grants, background jobs, and both direct and pooled URLs.
+5. Validate on an isolated preview with two synthetic workspaces. Check role, health and
+   successful same-org operations, then promote one app at a time. Monitor guard refusals,
+   permission failures and latency. On failure pause affected traffic, restore scoped grants or
+   revert to a verified guarded build. Keep policies in place. Require production evidence
+   before closing the corresponding release checks.

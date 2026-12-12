@@ -1,0 +1,82 @@
+/** T-06. Exercise real app roles against the migrated CI database. No customer fixtures. */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  createMatrixOrg,
+  deleteMatrixOrg,
+  matrixDatabaseReady,
+  matrixPool,
+  type MatrixOrg,
+} from './fixtures';
+
+const pool = matrixPool();
+const ready = await matrixDatabaseReady(pool);
+if (!ready) await pool.end();
+
+const guards = [
+  { schema: 'pulse', table: 'pulse.settings', columns: 'org_id', values: '$1' },
+  { schema: 'crew', table: 'crew.settings', columns: 'org_id', values: '$1' },
+  {
+    schema: 'ledger',
+    table: 'ledger.close_task_templates',
+    columns: 'org_id, title',
+    values: "$1, 'Isolation probe'",
+  },
+];
+
+describe.skipIf(!ready)('tenant isolation across guarded apps', () => {
+  const orgs: MatrixOrg[] = [];
+  beforeAll(async () => {
+    for (const label of ['alpha', 'beta']) orgs.push(await createMatrixOrg(pool, label));
+  });
+  afterAll(async () => {
+    try {
+      for (const org of orgs) await deleteMatrixOrg(pool, org);
+    } finally {
+      await pool.end();
+    }
+  });
+
+  for (const { schema, table, columns, values } of guards) {
+    it(`${schema} enforces the workspace on reads and writes and clears it on reuse`, async () => {
+      const [a, b] = orgs.map((org) => org.orgId);
+      const client = await pool.connect();
+      const insert = `insert into ${table} (${columns}) values (${values})`;
+      const read = async () =>
+        (await client.query(`select org_id from ${table} where org_id in ($1,$2)`, [a, b])).rows;
+      try {
+        await client.query('begin');
+        await client.query(insert, [a]);
+        await client.query(insert, [b]);
+        await client.query(`set local role ${schema}_app`);
+        // Discover every table, including new migrations, under the actual restricted role.
+        const inventory = await client.query(
+          `
+          select c.relname, row_security_active(c.oid) as active,
+            exists (select from pg_policy p where p.polrelid=c.oid and p.polcmd='*'
+              and p.polqual is not null and p.polwithcheck is not null) as covered
+          from pg_class c join pg_namespace n on n.oid=c.relnamespace
+          where n.nspname=$1 and c.relkind in ('r','p') and exists
+            (select from pg_attribute where attrelid=c.oid and attname='org_id' and not attisdropped)
+        `,
+          [schema],
+        );
+        expect(inventory.rows.length).toBeGreaterThan(0);
+        expect(inventory.rows.filter((row) => !row.active || !row.covered)).toEqual([]);
+        expect(await read()).toEqual([]);
+        await client.query('savepoint workspace');
+        await client.query(`select set_config('${schema}.org_id',$1,true)`, [a]);
+        expect(await read()).toEqual([{ org_id: a }]);
+        expect((await client.query(`update ${table} set org_id=$1 where org_id=$1`, [b])).rowCount).toBe(0);
+        expect((await client.query(`delete from ${table} where org_id=$1`, [b])).rowCount).toBe(0);
+        await expect(client.query(insert, [b])).rejects.toMatchObject({ code: '42501' });
+        await client.query('rollback to workspace');
+        expect(await read()).toEqual([]);
+        await client.query(`select set_config('${schema}.org_id',$1,true)`, [b]);
+        expect(await read()).toEqual([{ org_id: b }]);
+        expect((await client.query(`delete from ${table} where org_id=$1`, [b])).rowCount).toBe(1);
+      } finally {
+        await client.query('rollback').finally(() => client.release());
+      }
+    });
+  }
+});

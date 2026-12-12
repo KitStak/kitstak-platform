@@ -3,11 +3,11 @@
  * for better auth only. Better auth keeps its own tables in `core` and runs before any workspace
  * is known. Nothing else may import this file (`src/server/db-guard.test.ts`).
  *
- * Also the health check of the guard: is the flag on, can this login become the plain role, and
+ * Also the health check of the guard: is the guard enabled, can this login become the plain role, and
  * is the guard in force right now?
  */
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { dbGuardInForce, getOwnerPool, refreshGuardRole, schema, type Database } from '@/server/db';
+import { getOwnerPool, refreshGuardRole, schema, type Database } from '@/server/db';
 import { DB_GUARD_ROLE, dbGuardOn } from '@/server/db/scope';
 
 interface SystemGlobal {
@@ -26,9 +26,9 @@ export const systemDb: Database = new Proxy({} as Database, {
 });
 
 export interface DbGuardStatus {
-  /** PULSE_DB_GUARD is set. */
+  /** Production or local opt in. */
   readonly on: boolean;
-  /** The flag is on and the plain role works: statements run as `pulse_app` right now. */
+  /** The guard is enabled and the plain role works: statements run as `pulse_app` right now. */
   readonly active: boolean;
   /**
    * The app's login can do what a guarded statement does (it really switches to pulse_app in a
@@ -51,7 +51,7 @@ export async function dbGuardStatus(): Promise<DbGuardStatus> {
   const on = dbGuardOn();
   return {
     on,
-    active: on && dbGuardInForce().active,
+    active: on && check.ready,
     ready: check.ready,
     reason: check.reason,
     role: DB_GUARD_ROLE,

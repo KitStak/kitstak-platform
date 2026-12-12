@@ -8,7 +8,7 @@
  *   - a plain owner with no CREATEROLE (the grant is skipped with a NOTICE, an admin grants by hand),
  *   - the two login setup: a login that owns nothing and may only become the plain role.
  *
- * And the fallback: with the flag on and a login that cannot use the role, statements run as the
+ * Development fallback only: with the flag on and a login that cannot use the role, statements run as the
  * owner and a loud line is logged, instead of every request failing.
  *
  * Needs a superuser on DATABASE_URL (the local database). Skipped otherwise.
@@ -20,7 +20,7 @@ import pg from 'pg';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { checkGuardRole, createGuardedDb, dbGuardInForce } from '@/server/db';
-import { withOrg } from '@/server/db/scope';
+import { dbGuardRefusals, dbGuardOn, DbGuardError, withOrg } from '@/server/db/scope';
 import { databaseReady, TEST_DATABASE_URL } from '@/test/db';
 
 const MIGRATION_0012 = fs.readFileSync(
@@ -205,6 +205,9 @@ describe.skipIf(!ready)('the plain role check and migration 0012, with probe rol
     expect((await checkGuardRole(admin, bypass)).reason).toContain('can skip row level security');
     await admin.query(`create role ${bare} nologin noinherit`);
     expect((await checkGuardRole(admin, bare)).reason).toContain('has no read grant');
+    await grantLikePulseApp(bare);
+    await admin.query(`revoke delete on pulse.jobs from ${bare}`);
+    expect((await checkGuardRole(admin, bare)).reason).toContain('cannot add, change or remove');
     expect(await checkGuardRole(admin, 'Robert"; drop')).toMatchObject({
       ready: false,
       reason: 'The role name is not valid.',
@@ -236,6 +239,67 @@ describe.skipIf(!ready)('the plain role check and migration 0012, with probe rol
     } finally {
       await client.query('rollback').catch(() => undefined);
       client.release();
+    }
+  });
+
+  it('blocks production queries and transactions until the role works, even with an explicit opt out', async () => {
+    const login = `${tag}_prod`;
+    roles.push(login);
+    await admin.query(`create role ${login} login password '${password}' nosuperuser nocreaterole`);
+    const pool = poolAs(login);
+    const owner = vi.fn(() => admin);
+    const guarded = createGuardedDb(pool, owner);
+    const org = '00000000-0000-4000-8000-000000000001';
+    const run = () => withOrg(org, () => guarded.execute(sql`select current_user as who`));
+    const work = vi.fn(async () => undefined);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      vi.stubEnv('NODE_ENV', 'production');
+      vi.stubEnv('PULSE_DB_GUARD', undefined);
+      expect(dbGuardOn()).toBe(true);
+      await expect(run()).rejects.toThrow();
+      vi.stubEnv('PULSE_DB_GUARD', '0');
+      await expect(withOrg(org, () => guarded.transaction(work))).rejects.toBeInstanceOf(DbGuardError);
+      await expect(guarded.transaction(work)).rejects.toBeInstanceOf(DbGuardError);
+      expect(dbGuardRefusals(true)).toHaveLength(1);
+      expect(dbGuardInForce(pool)).toMatchObject({ requested: true, active: false });
+      expect(work).not.toHaveBeenCalled();
+      expect(owner).not.toHaveBeenCalled();
+      await admin.query(`grant pulse_app to ${login} with set true`);
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(Date.now() + 31_000);
+      expect((await run()).rows[0]).toEqual({ who: 'pulse_app' });
+      await admin.query(`revoke pulse_app from ${login}`);
+      vi.setSystemTime(Date.now() + 31_000);
+      await expect(withOrg(org, () => guarded.transaction(work))).rejects.toBeInstanceOf(DbGuardError);
+      expect(owner).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      logged.mockRestore();
+      vi.unstubAllEnvs();
+      await admin.query(`revoke pulse_app from ${login}`).catch(() => undefined);
+    }
+  });
+
+  it('refuses an inconclusive production probe and retries on the next call', async () => {
+    const pool = new pg.Pool({ connectionString: TEST_DATABASE_URL, max: 1 });
+    pools.push(pool);
+    const owner = vi.fn(() => admin);
+    const guarded = createGuardedDb(pool, owner);
+    const run = () =>
+      withOrg('00000000-0000-4000-8000-000000000001', () => guarded.transaction(async () => true));
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      vi.stubEnv('NODE_ENV', 'production');
+      vi.spyOn(pool, 'connect').mockImplementationOnce(() => {
+        throw new Error('probe unavailable');
+      });
+      await expect(run()).rejects.toBeInstanceOf(DbGuardError);
+      await expect(run()).resolves.toBe(true);
+      expect(owner).not.toHaveBeenCalled();
+    } finally {
+      logged.mockRestore();
+      vi.unstubAllEnvs();
     }
   });
 

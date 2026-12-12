@@ -66,7 +66,7 @@ two warehouses, no CRM boards) and `maya@northwind-robotics.example` / `Northwin
 
 Env (`src/server/env.ts`, lazy): `DATABASE_URL`, `DIRECT_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL`,
 `NEXT_PUBLIC_PORTAL_URL`, `NEXT_PUBLIC_CRM_URL`, `NEXT_PUBLIC_WMS_URL`, `NEXT_PUBLIC_PROJECTS_URL`, `TRUSTED_ORIGINS`,
-`AUTH_COOKIE_DOMAIN`, `ENTITLEMENTS_DEV_ALLOW_ALL`, `CRON_SECRET`, `PULSE_DB_GUARD` (1 turns the database guard on: the app runs its queries as the plain role `pulse_app` with the workspace set, CONTRACTS section 12 rule 13; off in production until it is set there, on in tests and in local dev), `HEALTH_TOKEN` (unlocks the detail of `GET /api/health`), `PULSE_OWNER_DATABASE_URL` (optional, the two login setup of rule 13). `appUrls()` returns `{portal, crm, wms, projects, pulse}`.
+`AUTH_COOKIE_DOMAIN`, `ENTITLEMENTS_DEV_ALLOW_ALL`, `CRON_SECRET`, `PULSE_DB_GUARD` (1 turns the database guard on: the app runs its queries as the plain role `pulse_app` with the workspace set, CONTRACTS section 12 rule 13; mandatory in production builds regardless of this flag, with no workspace access on a failed check), `HEALTH_TOKEN` (unlocks the detail of `GET /api/health`), `PULSE_OWNER_DATABASE_URL` (optional, the two login setup of rule 13). `appUrls()` returns `{portal, crm, wms, projects, pulse}`.
 `trustedOrigins()` adds the four sibling URLs, and dev ports 3500 to 3520 only when `NODE_ENV !== 'production'`.
 
 Ops surface, same as the siblings: `GET /api/health` (database ping; the migration version and the guard state only with the health token), structured error logs with org id and

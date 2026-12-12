@@ -45,11 +45,8 @@ const envSchema = z.object({
   CRON_SECRET: z.string().min(16).optional(),
   DB_POOL_MAX: z.coerce.number().int().min(1).max(200).default(5),
   /**
-   * `1` turns the database guard on: every query runs as the plain role `pulse_app` with the
-   * workspace set, so row level security applies to the app (CONTRACTS section 12, rule 13).
-   * Off when unset. Needs migrations 0009 and 0012. `GET /api/health` with the health token shows
-   * `guard: { on, active, ready, reason }`. If the login cannot use the role, the app keeps
-   * running as the login role and logs a loud error (see `src/server/db.ts`).
+   * Mandatory in production. Set to 1 elsewhere to use pulse_app. Requires 0009 and 0012.
+   * A failed role check blocks production workspace queries and degrades GET /api/health.
    * Read straight from `process.env` in `src/server/db/scope.ts`; listed here so it is documented.
    */
   PULSE_DB_GUARD: z.string().optional(),
