@@ -159,7 +159,7 @@ export function createLogger(options: LoggerOptions = {}): Logger {
     if (levelRank(level) < levelRank(minLevel)) return;
     const record = build(level, msg, fields);
     emit(level, record);
-    if (level === 'error' && fields && ('err' in fields || 'error' in fields)) report(record);
+    if (level === 'error' && ('err' in record || 'error' in record)) report(record);
   };
 
   return {

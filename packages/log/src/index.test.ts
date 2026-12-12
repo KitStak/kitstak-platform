@@ -139,6 +139,16 @@ describe('error reporter', () => {
     });
   });
 
+  it('reports an error bound through child() too', () => {
+    const seen: LogRecord[] = [];
+    setErrorReporter((record) => seen.push(record));
+    const { logger } = capture();
+    logger.child({ err: new Error('bound') }).error('operation failed');
+    logger.child({ error: 'plain text' }).warn('not error level');
+    expect(seen.map((r) => r.msg)).toEqual(['operation failed']);
+    expect(seen[0]).toMatchObject({ err: { message: 'bound' } });
+  });
+
   it('gets reportError calls even below the minimum level', () => {
     const seen: LogRecord[] = [];
     setErrorReporter((record) => seen.push(record));
