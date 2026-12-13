@@ -100,11 +100,12 @@ whole rule as one SQL statement plus one pure function, and both `apps/pulse` an
 A person's Pulse role is the first of these that applies:
 
 1. Their row in `pulse.member_roles` (explicit, set by an admin or by the claim step below).
-2. If the org has a WMS tenant and a `users` row for the person (matched by email, `is_api_user = false`):
-   `user_type = 'Owner'` or role `admin` gives **admin**, `manager` gives **manager**, `operator` gives **supervisor** (no money),
-   `viewer` with `user_type = 'Operation'` gives **viewer** (no money), `user_type = 'Client'` gives **none**. API users get none.
-3. Their org role (`core.member.role`): `owner` gives **owner**, `admin` gives **admin**, `member` gives
+2. Their org role (`core.member.role`): `owner` gives **owner**, `admin` gives **admin**, `member` gives
    `settings.default_member_role` (default **`none`**), `viewer` and `guest` give **none**.
+
+A role in another app never gives a Pulse role (T-08, `PERMISSION_REGISTRY.md` PR-5). Until Dec 2026 a WMS `users` row gave one
+(Owner or admin gave **admin**); that step was removed by the owner's choice, closing drift #237. What each role may do comes from
+the `pulse.<role>` templates in `@kitstak/permissions`, plus `pulse.sees_money` for the per person switch.
 
 "None" shows a friendly "Ask an admin for access" screen. WMS client portal users and floor operators never see margins by default.
 
@@ -1467,7 +1468,7 @@ Typecheck and lint clean (the no dash rule covers `src/features`, `src/component
 - `calc/risk`: one test per rule L1 to W8, the two day gate on L1 and R4, R3 and R4 stepping down to heads up when margin is fine, `pm` null, group order, D rules blocking On track, headline by impact (the 4.14 example), Actuals mode.
 - `calc/bridge`: the $39,900 example, no company costs, negative overhead gap, the `full` rule.
 - `calc/explain` and `render-reason`: money and no money text for every rule and metric, data quality lines, no wage for a manager, no dashes.
-- `csv`: delimiters, quotes, BOM, dates, money, header aliases, limits, formula guard both ways. `permissions`: action table, money and wage rules. `access`: the role resolver table (core roles, WMS roles, API user, claim step). `copy-rules`: no em dash, en dash or double dash in UI strings.
+- `csv`: delimiters, quotes, BOM, dates, money, header aliases, limits, formula guard both ways. `permissions`: action table, money and wage rules. `access`: the role resolver table (core roles, the explicit row, claim step). `copy-rules`: no em dash, en dash or double dash in UI strings.
 
 **Database tests (against local Postgres, throwaway orgs)**
 
