@@ -378,7 +378,7 @@ export function CancelOrdersModal({
   readonly rows: readonly OrderRow[];
   readonly open: boolean;
   readonly onOpenChange: (o: boolean) => void;
-  readonly onDone: (r: BulkOutcome) => void;
+  readonly onDone: (r: BulkOutcome) => void | Promise<void>;
 }) {
   const clientId =
     rows.length > 0 && rows.every((r) => r.clientId === rows[0]?.clientId) ? rows[0]?.clientId : undefined;
