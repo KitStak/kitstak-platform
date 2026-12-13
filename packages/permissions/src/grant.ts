@@ -4,7 +4,7 @@
  * makes an owner; a sensitive (H) permission is granted only by an org owner or admin with a fresh session, never
  * by a token, and never through the default role new members get.
  */
-import { effectivePermissions } from './authorize';
+import { effectivePermissions } from './effective';
 import { isSensitive } from './registry';
 import type { App, Principal } from './types';
 
