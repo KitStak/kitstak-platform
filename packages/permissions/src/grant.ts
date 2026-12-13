@@ -5,6 +5,7 @@
  * by a token, and never through the default role new members get.
  */
 import { effectivePermissions } from './effective';
+import { homeApp } from './ids';
 import { isSensitive } from './registry';
 import type { App, Principal } from './types';
 
@@ -47,7 +48,9 @@ export function grantRefusal(grantor: Grantor, request: GrantRequest): GrantRefu
   const notHeld = request.permissions.filter((p) => !held.has(p));
   if (notHeld.length) return { code: 'not_held', permissions: notHeld };
   const ownDenies = new Set(
-    grantor.principal.assignments.filter((a) => a.app === request.app).flatMap((a) => a.denies ?? []),
+    grantor.principal.assignments
+      .filter((a) => homeApp(a.app) === homeApp(request.app))
+      .flatMap((a) => a.denies ?? []),
   );
   const lifted = (request.liftsDenies ?? []).filter((d) => ownDenies.has(d));
   if (lifted.length) return { code: 'restriction_held', denies: lifted };
