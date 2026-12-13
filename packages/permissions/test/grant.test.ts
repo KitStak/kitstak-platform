@@ -73,4 +73,23 @@ describe('grantRefusal', () => {
       grantRefusal(restricted, { app: 'wms', permissions: [], liftsDenies: ['wms.carrier_cost'] }),
     ).toMatchObject({ code: 'restriction_held' });
   });
+
+  it('counts a restriction held on a Portal assignment for a Core grant, and the reverse', () => {
+    const grantor = (app: 'portal' | 'core'): Grantor => ({
+      ...as('ledger.owner'),
+      principal: {
+        kind: 'session',
+        userId: 'u',
+        orgId: 'o',
+        assignments: [{ app, role: 'custom', permissions: [], denies: ['core.billing'] }],
+      },
+    });
+    for (const [held, asked] of [
+      ['portal', 'core'],
+      ['core', 'portal'],
+    ] as const)
+      expect(
+        grantRefusal(grantor(held), { app: asked, permissions: [], liftsDenies: ['core.billing'] }),
+      ).toMatchObject({ code: 'restriction_held' });
+  });
 });

@@ -62,8 +62,8 @@ export function authorize(
     return deny(permission, 'token', 403, 'token_scope');
   if (principal.kind === 'kiosk') {
     if (!KIOSK_PERMISSIONS.includes(permission)) return deny(permission, 'kiosk', 403, 'kiosk');
-    const site = resource?.scope?.site;
-    if (site !== undefined && site !== principal.siteId) return deny(permission, 'kiosk', 403, 'kiosk');
+    // Deny by default: a kiosk acts only on a record that names its own site.
+    if (resource?.scope?.site !== principal.siteId) return deny(permission, 'kiosk', 403, 'kiosk');
   }
 
   // Step 6: scope (layer 5). Out of scope reads as missing, so existence does not leak.
