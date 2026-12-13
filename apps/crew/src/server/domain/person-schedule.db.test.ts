@@ -9,7 +9,7 @@ import { dbGuardStatus } from '@/server/db/system';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import { addDays } from '@/lib/dates';
 import { weekStartOf } from '@/lib/time/zone';
-import type { DomainContext } from './_shared';
+import { todayInZone, type DomainContext } from './_shared';
 import { createPerson } from './people';
 import { findPeople } from './people-search';
 import { PERSON_SCHEDULE_WEEKS, readPersonSchedule } from './person-schedule';
@@ -68,7 +68,8 @@ describe.skipIf(!ready)('Crew person schedule and people search', { timeout: 60_
         isDefault: true,
       })
     ).id;
-    const today = new Date().toISOString().slice(0, 10);
+    // The schedule reads today in the site's zone, so the test must too (not the UTC date).
+    const today = todayInZone(TZ);
     thisWeek = weekStartOf(today, 0);
     nextWeek = addDays(thisWeek, 7);
     // Next week: two shifts, then sent. The week after: one shift, left as a draft.
