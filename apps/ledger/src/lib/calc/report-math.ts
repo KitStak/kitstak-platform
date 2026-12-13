@@ -118,9 +118,6 @@ export function taxByRate(movements: readonly TaxMovement[]): TaxRow[] {
     .filter((row) => row.collectedCents !== ZERO || row.taxableCents !== ZERO);
 }
 
-/** The 1099 line: a vendor paid this much or more in a calendar year gets a form (600.00). */
-export const FORM_1099_THRESHOLD_CENTS = BigInt(60000);
-
-export function needs1099(paidCents: bigint): boolean {
-  return paidCents >= FORM_1099_THRESHOLD_CENTS;
+export function needs1099(paidCents: bigint, thresholdCents: bigint): boolean {
+  return paidCents >= thresholdCents;
 }

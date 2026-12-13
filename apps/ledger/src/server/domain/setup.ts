@@ -24,12 +24,21 @@ export type LedgerSettings = typeof settings.$inferSelect;
 export const writeDefaults = scoped(async function writeDefaults(
   tx: Executor,
   orgId: string,
-  timezone: string = FALLBACK_TIMEZONE,
+  timezone?: string,
 ): Promise<boolean> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`ledger:setup:${orgId}`}))`);
+  const defaults = (
+    await tx.execute<{ timezone: string; currency: string }>(sql`
+    select d.timezone, d.currency from core.organization_defaults d
+    join pg_timezone_names tz on tz.name=d.timezone where d.org_id=${orgId}::uuid`)
+  ).rows[0];
   const made = await tx
     .insert(settings)
-    .values({ orgId, timezone })
+    .values({
+      orgId,
+      timezone: timezone ?? defaults?.timezone ?? FALLBACK_TIMEZONE,
+      currency: defaults?.currency,
+    })
     .onConflictDoNothing()
     .returning({ orgId: settings.orgId });
   await tx

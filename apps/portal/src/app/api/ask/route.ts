@@ -8,6 +8,7 @@
  * body, never the address. Every question is written to `core.ask_log` with how it ended, so the
  * ones the box could not answer say what to teach it next.
  */
+import { providers, type Tenant } from '@kitstak/capabilities';
 import { sql } from 'drizzle-orm';
 import { enforceRateLimit } from '@kitstak/billing/server';
 import type { AskIntent } from '@/lib/ask/parse';
@@ -95,8 +96,26 @@ export async function POST(request: Request): Promise<Response> {
     log = { orgId: activeOrg.id, userId: session.user.id, question: asked.question };
 
     const plan = await getOrgPlan(activeOrg.id);
-    const hasPulse = plan.modules.some((state) => state.module === 'pulse' && state.entitled);
-    const hasLedger = plan.modules.some((state) => state.module === 'ledger' && state.entitled);
+    const setting = await db.execute<{ enabled: boolean }>(sql`select enabled from core.capability_settings
+    where org_id=${activeOrg.id}::uuid and capability='portal.ask'`);
+    const tenant: Tenant = {
+      orgId: activeOrg.id,
+      settings: { 'portal.ask': setting.rows[0]?.enabled ?? true },
+      entitlements: Object.fromEntries(
+        plan.modules.map((m) => [
+          m.module,
+          !m.entitled ? 'locked' : m.plan.access === 'read_only' ? 'view_only' : 'full',
+        ]),
+      ),
+    };
+    // Plan exposure only. Each bridge still checks the reader's rights before returning any figures.
+    const sources = providers(
+      tenant,
+      plan.modules.map((m) => m.module),
+      'portal.ask',
+    );
+    const hasPulse = sources.includes('pulse');
+    const hasLedger = sources.includes('ledger');
     const { outcome, intent } = await limitedRead(getSearchDb(), (tx) =>
       answerQuestion({
         db: tx,

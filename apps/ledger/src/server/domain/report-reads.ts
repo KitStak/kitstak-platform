@@ -8,7 +8,9 @@ import 'server-only';
 import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
-import { invalid } from '@/server/errors';
+import { canAccess } from '@kitstak/capabilities';
+import { orgLedgerAccess } from '@/server/entitlements';
+import { forbidden, invalid } from '@/server/errors';
 import { addDays, isIsoDate } from '@/lib/dates';
 import { exportFileName, toCsv } from '@/lib/csv';
 import {
@@ -19,7 +21,7 @@ import {
   taxByRate,
   type CashWeek,
 } from '@/lib/calc/report-math';
-import { requireRight } from './access';
+import { ledgerAccessFor, requireRight } from './access';
 import { logActivity } from './activity';
 import { orgToday } from './invoices';
 import { pulseEarnedBilled } from './pulse-jobs';
@@ -356,13 +358,53 @@ export interface Vendor1099Row {
   readonly needsForm: boolean;
 }
 
+export const vendor1099Access = scoped(async function vendor1099Access(ctx: DomainContext) {
+  const capability = 'ledger.reports.vendor1099';
+  const [access, plan, setting] = await Promise.all([
+    ledgerAccessFor(ctx),
+    orgLedgerAccess({ id: ctx.orgId }),
+    db.execute<{ enabled: boolean }>(
+      sql`select enabled from core.capability_settings where org_id=${ctx.orgId}::uuid and capability=${capability}`,
+    ),
+  ]);
+  const decision = canAccess(
+    {
+      orgId: ctx.orgId,
+      entitlements: { ledger: plan === 'read_only' ? 'view_only' : plan },
+      settings: { [capability]: setting.rows[0]?.enabled ?? true },
+    },
+    {
+      principal: { kind: 'session', userId: ctx.userId, orgId: ctx.orgId, assignments: access.assignments },
+      apps: access.role === 'none' ? [] : ['ledger'],
+    },
+    { capability, permission: 'ledger.payables.read' },
+    { orgId: ctx.orgId },
+  );
+  return decision;
+});
+
 /** Vendors marked "Tracks 1099": what was paid to each in a calendar year (bill payments not voided). */
 export const vendor1099 = scoped(async function vendor1099(
   ctx: DomainContext,
   input: { readonly year?: string | null },
-): Promise<{ readonly year: number; readonly rows: readonly Vendor1099Row[] }> {
-  await requireRight(ctx, 'ap:read');
+): Promise<{
+  readonly year: number;
+  readonly threshold: string;
+  readonly source: string;
+  readonly confirmed: boolean;
+  readonly rows: readonly Vendor1099Row[];
+}> {
+  const decision = await vendor1099Access(ctx);
+  if (!decision.allow) throw forbidden('Vendor reporting is unavailable for this workspace.');
   const year = yearOf(input.year, await orgToday(ctx));
+  const rule = (
+    await db.execute<{ threshold: string; source: string; confirmed: boolean }>(sql`
+    select t.threshold_cents::text as threshold,t.source,t.confirmed from core.tax_thresholds t
+    join ledger.settings s on s.org_id=${ctx.orgId}::uuid and s.currency='USD'
+    where t.tax_year=${year} and t.jurisdiction='US-federal' and t.form_type='1099-NEC'`)
+  ).rows[0];
+  if (!rule) throw invalid('This report requires a USD workspace and a reporting threshold for that year.');
+  const threshold = BigInt(rule.threshold);
   const result = await db.execute<{
     vendor_id: string;
     name: string;
@@ -380,13 +422,14 @@ export const vendor1099 = scoped(async function vendor1099(
   );
   return {
     year,
+    ...rule,
     rows: result.rows.map((row) => ({
       vendorId: row.vendor_id,
       name: row.name,
       w9OnFile: row.w9,
       paidCents: row.paid,
       payments: row.payments,
-      needsForm: needs1099(BigInt(row.paid)),
+      needsForm: needs1099(BigInt(row.paid), threshold),
     })),
   };
 });
@@ -401,13 +444,27 @@ export const vendor1099Csv = scoped(async function vendor1099Csv(
   return {
     fileName: exportFileName('vendor-1099', ctx.orgSlug, `${report.year}-01-01`, `${report.year}-12-31`),
     csv: toCsv(
-      ['vendor', 'w9_on_file', 'payments', 'paid', 'needs_1099'],
+      [
+        'vendor',
+        'w9_on_file',
+        'payments',
+        'paid',
+        'needs_1099',
+        'tax_year',
+        'US_federal_1099_NEC_threshold_USD',
+        'confirmation',
+        'source',
+      ],
       report.rows.map((row) => [
         row.name,
         row.w9OnFile ? 'yes' : 'no',
         row.payments,
         centsCsv(row.paidCents),
         row.needsForm ? 'yes' : 'no',
+        report.year,
+        centsCsv(report.threshold),
+        report.confirmed ? 'confirmed' : 'unconfirmed',
+        report.source,
       ]),
     ),
   };

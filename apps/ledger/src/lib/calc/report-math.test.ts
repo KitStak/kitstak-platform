@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   cashByWeek,
   centsCsv,
-  FORM_1099_THRESHOLD_CENTS,
   needs1099,
   runningBalances,
   taxByRate,
@@ -86,9 +85,9 @@ describe('taxByRate', () => {
 });
 
 describe('needs1099', () => {
-  it('flags vendors paid $600 or more', () => {
-    expect(FORM_1099_THRESHOLD_CENTS).toBe(B(60000));
-    expect(needs1099(B(59999))).toBe(false);
-    expect(needs1099(B(60000))).toBe(true);
+  it('uses the selected year threshold including the exact boundary', () => {
+    expect(needs1099(B(59999), B(60000))).toBe(false);
+    expect(needs1099(B(60000), B(60000))).toBe(true);
+    expect(needs1099(B(60000), B(123456))).toBe(false);
   });
 });

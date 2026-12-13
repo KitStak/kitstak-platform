@@ -305,7 +305,7 @@ export async function Vendor1099Page({ page, query }: { readonly page: LedgerPag
   return (
     <Page
       title="Vendor totals for 1099"
-      subtitle={`What you paid in ${report.year} to each vendor marked Tracks 1099. A vendor paid $600.00 or more usually gets a form; your accountant decides.`}
+      subtitle={`What you paid in ${report.year} to each vendor marked Tracks 1099. US federal 1099-NEC threshold ${formatCents(report.threshold)} (${report.confirmed ? 'confirmed' : 'unconfirmed, check with your accountant'}). Source ${report.source}.`}
       actions={
         <Actions
           page={page}
@@ -366,7 +366,7 @@ export async function Vendor1099Page({ page, query }: { readonly page: LedgerPag
                     {row.needsForm ? (
                       <Badge tone="info">Likely needs a 1099</Badge>
                     ) : (
-                      <span className="text-fg-muted">Under $600.00</span>
+                      <span className="text-fg-muted">Under {formatCents(report.threshold)}</span>
                     )}
                   </TableCell>
                 </TableRow>

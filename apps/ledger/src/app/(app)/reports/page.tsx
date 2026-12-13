@@ -1,3 +1,4 @@
+import { vendor1099Access } from '@/server/domain/report-reads';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Page } from '@/components/layout/page';
@@ -11,10 +12,11 @@ export default async function RoutePage() {
   const page = await ledgerPage('/reports', 'reports');
   if (page.locked) return null;
   if (page.blocked) return <PageBlocked title="Reports" role={page.access.role} />;
+  const show1099 = (await vendor1099Access(page.ctx)).allow;
   return (
     <Page title="Reports" subtitle="Each report keeps its filters in the address, prints and exports to CSV.">
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="reports-list">
-        {REPORTS.map((report) => (
+        {REPORTS.filter((r) => r.slug !== 'vendor-1099' || show1099).map((report) => (
           <li key={report.slug}>
             <Link
               href={`/reports/${report.slug}`}
