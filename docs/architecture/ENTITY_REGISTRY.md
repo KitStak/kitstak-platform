@@ -707,5 +707,9 @@ Recorded in [`CURRENT_STATE.md`](CURRENT_STATE.md) as AF-36 to AF-45; P-1 and P-
 Ledger imports and WMS client links now use the same transaction helper in the db package.
 It locks the account, rechecks organization and board membership and refuses archived records.
 Ledger cannot replace an existing link. WMS can replace one after its normal authorization checks.
-This is a first step. The CRM writer, historical duplicates, database uniqueness and other master entities
+This is a first step. Historical duplicates, database uniqueness and other master entities
 remain separate work.
+
+CRM now uses the same writer for account links. Its remove operation locks the same account before
+clearing a link. Five CRM service tests passed against local PostgreSQL, including two concurrent
+replacements that left one link. The demo seed writer is separate. No production data was reconciled.

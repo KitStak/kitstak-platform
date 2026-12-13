@@ -39,3 +39,18 @@ export async function linkCrmCustomer(
     values(${orgId}::uuid,${boardId}::uuid,${itemId}::uuid,${customerId}::uuid)`);
   return true;
 }
+
+/** Serialize idempotent removal with create and replace. Caller checks write permission. */
+export async function unlinkCrmCustomer(
+  tx: Executor,
+  { orgId, boardId, itemId }: { orgId: string; boardId: string; itemId: string },
+): Promise<void> {
+  const item = await queryFirst(
+    tx,
+    sql`select id from crm.items where id=${itemId}::uuid and org_id=${orgId}::uuid and board_id=${boardId}::uuid for update`,
+  );
+  if (item)
+    await tx.execute(
+      sql`delete from crm.customer_links where org_id=${orgId}::uuid and item_id=${itemId}::uuid`,
+    );
+}

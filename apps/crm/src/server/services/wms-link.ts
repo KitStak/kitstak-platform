@@ -4,6 +4,7 @@
  * Drizzle objects from `@kitstak/db`, queried over the app's own executor — both apps share
  * one Postgres, so no cross-service calls are involved.
  */
+import { linkCrmCustomer, unlinkCrmCustomer } from '@kitstak/db/crm-customer-links';
 import { integration } from '@kitstak/capabilities/registry';
 import { and, asc, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { customerLinks, customers as coreCustomers } from '@kitstak/db/schema';
@@ -135,10 +136,10 @@ export async function setCustomerLink(
   input: SetCustomerLinkInput,
 ): Promise<WmsLinkDto> {
   const { item, board } = await requireItem(ctx, itemId, 'write');
-  const unlinkScope = and(eq(customerLinks.itemId, itemId), eq(customerLinks.orgId, ctx.orgId));
+  const account = { orgId: ctx.orgId, boardId: item.boardId, itemId };
 
   if (input.coreCustomerId === null) {
-    await ctx.db.delete(customerLinks).where(unlinkScope);
+    await inTransaction(ctx, (tx) => unlinkCrmCustomer(tx.db, account));
     return { customer: null, ops: null };
   }
 
@@ -162,13 +163,8 @@ export async function setCustomerLink(
   if (!customer) throw new NotFoundError('Customer');
 
   await inTransaction(ctx, async (tx) => {
-    await tx.db.delete(customerLinks).where(unlinkScope);
-    await tx.db.insert(customerLinks).values({
-      coreCustomerId: customer.id,
-      orgId: ctx.orgId,
-      boardId: item.boardId,
-      itemId,
-    });
+    const linked = await linkCrmCustomer(tx.db, { ...account, customerId: customer.id, mode: 'replace' });
+    if (!linked) throw new NotFoundError('Customer');
   });
   return { customer, ops: await loadOpsPeek(ctx, customer.id) };
 }
