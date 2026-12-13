@@ -1,0 +1,697 @@
+/**
+ * The shared role tables against the live database (drizzle/0022_core_roles.sql): the constraints (one role per
+ * row, scopes an object, ids of the row's app, a custom role of the same organization and app, no role twice),
+ * the cascades (organization, role, person, leaving the organization), and the store end to end: what
+ * loadAssignments returns, and every write refused by the grant rule (F-110) before anything is written.
+ */
+import { randomUUID } from 'node:crypto';
+import { assignTemplate, type Grantor, type RoleAssignment } from '@kitstak/permissions';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  assignRole,
+  createCustomRole,
+  getCustomRole,
+  listMemberRoles,
+  loadAssignments,
+  removeRole,
+  RoleStoreError,
+  setRolePermissions,
+} from './member-roles';
+import { createTestOrg, databaseReady, pgCode, type TestOrg } from './programs/test-support';
+
+const ready = await databaseReady([
+  'core.organization',
+  'core.roles',
+  'core.role_permissions',
+  'core.member_roles',
+]);
+
+const grantorOf = (
+  org: TestOrg,
+  assignments: readonly RoleAssignment[],
+  extra: Partial<Grantor> = {},
+): Grantor => ({
+  principal: { kind: 'session', userId: org.userId, orgId: org.orgId, assignments },
+  orgOwnerOrAdmin: true,
+  appOwner: false,
+  freshSession: true,
+  ...extra,
+});
+
+async function refusal(promise: Promise<unknown>): Promise<RoleStoreError> {
+  const error = await promise.then(
+    () => null,
+    (e: unknown) => e,
+  );
+  expect(error).toBeInstanceOf(RoleStoreError);
+  return error as RoleStoreError;
+}
+
+describe.skipIf(!ready)('core role tables (database)', () => {
+  let org: TestOrg;
+  let other: TestOrg;
+  let owner: Grantor;
+
+  beforeAll(async () => {
+    org = await createTestOrg('roles');
+    other = await createTestOrg('roles-other');
+    owner = grantorOf(
+      org,
+      [
+        assignTemplate('core.owner'),
+        assignTemplate('ledger.owner'),
+        assignTemplate('crew.owner'),
+        assignTemplate('wms.admin'),
+      ],
+      { appOwner: true },
+    );
+  });
+  afterAll(async () => {
+    await org?.destroy();
+    await other?.destroy();
+  });
+
+  const insertAssignment = (values: {
+    org?: string;
+    user?: string;
+    app: string;
+    template?: string | null;
+    role?: string | null;
+    scopes?: string;
+  }) =>
+    org.query(
+      `insert into core.member_roles (org_id, user_id, app, template, role_id, scopes)
+       values ($1, $2, $3, $4, $5, coalesce($6::jsonb, '{}'::jsonb)) returning id`,
+      [
+        values.org ?? org.orgId,
+        values.user ?? org.userId,
+        values.app,
+        values.template ?? null,
+        values.role ?? null,
+        values.scopes ?? null,
+      ],
+    );
+  const insertRole = async (orgId: string, app: string, label: string) =>
+    (
+      await org.query<{ id: string }>(
+        'insert into core.roles (org_id, app, label) values ($1, $2, $3) returning id',
+        [orgId, app, label],
+      )
+    )[0]!.id;
+  /** The Postgres error code of a failed statement, or null when it succeeded. */
+  const code = async (promise: Promise<unknown>): Promise<string | null> => {
+    try {
+      await promise;
+      return null;
+    } catch (error) {
+      return pgCode(error) ?? 'unknown';
+    }
+  };
+
+  describe('constraints', () => {
+    it('holds exactly one of a template and a custom role', async () => {
+      const user = await org.addUser('member');
+      const role = await insertRole(org.orgId, 'ledger', `Both ${randomUUID()}`);
+      expect(await code(insertAssignment({ user, app: 'ledger' }))).toBe('23514');
+      expect(await code(insertAssignment({ user, app: 'ledger', template: 'ledger.viewer', role }))).toBe(
+        '23514',
+      );
+      expect(await code(insertAssignment({ user, app: 'ledger', template: 'ledger.viewer' }))).toBeNull();
+      expect(await code(insertAssignment({ user, app: 'ledger', role }))).toBeNull();
+    });
+
+    it('keeps scopes an object', async () => {
+      const user = await org.addUser('member');
+      for (const scopes of ['[]', '"all"', 'null', '1'])
+        expect(await code(insertAssignment({ user, app: 'crew', template: 'crew.viewer', scopes }))).toBe(
+          '23514',
+        );
+      expect(
+        await code(
+          insertAssignment({ user, app: 'crew', template: 'crew.viewer', scopes: '{"site":["a"]}' }),
+        ),
+      ).toBeNull();
+    });
+
+    it('keeps a template id in the row app and the app list closed', async () => {
+      const user = await org.addUser('member');
+      expect(await code(insertAssignment({ user, app: 'crew', template: 'ledger.viewer' }))).toBe('23514');
+      expect(await code(insertAssignment({ user, app: 'portal', template: 'portal.viewer' }))).toBe('23514');
+      expect(await code(insertRole(org.orgId, 'billing', 'Nope'))).toBe('23514');
+      expect(
+        await code(
+          org.query(
+            "insert into core.roles (org_id, app, label, based_on) values ($1, 'crew', 'X', 'ledger.viewer')",
+            [org.orgId],
+          ),
+        ),
+      ).toBe('23514');
+    });
+
+    it('refuses a custom role of another organization or another app', async () => {
+      const user = await org.addUser('member');
+      const foreign = await insertRole(other.orgId, 'ledger', `Foreign ${randomUUID()}`);
+      const crewRole = await insertRole(org.orgId, 'crew', `Crew ${randomUUID()}`);
+      expect(await code(insertAssignment({ user, app: 'ledger', role: foreign }))).toBe('23503');
+      expect(await code(insertAssignment({ user, app: 'ledger', role: crewRole }))).toBe('23503');
+    });
+
+    it('never holds the same role twice for a person in an app', async () => {
+      const user = await org.addUser('member');
+      const role = await insertRole(org.orgId, 'ledger', `Twice ${randomUUID()}`);
+      await insertAssignment({ user, app: 'ledger', template: 'ledger.viewer' });
+      await insertAssignment({ user, app: 'ledger', role });
+      expect(await code(insertAssignment({ user, app: 'ledger', template: 'ledger.viewer' }))).toBe('23505');
+      expect(await code(insertAssignment({ user, app: 'ledger', role }))).toBe('23505');
+    });
+
+    it('keeps role labels unique per organization and app, ignoring case', async () => {
+      const label = `Shift lead ${randomUUID().slice(0, 8)}`;
+      await insertRole(org.orgId, 'crew', label);
+      expect(await code(insertRole(org.orgId, 'crew', label.toUpperCase()))).toBe('23505');
+      expect(await code(insertRole(org.orgId, 'pulse', label))).toBeNull();
+      expect(await code(insertRole(other.orgId, 'crew', label))).toBeNull();
+      expect(await code(insertRole(org.orgId, 'crew', ' padded '))).toBe('23514');
+      expect(await code(insertRole(org.orgId, 'crew', ''))).toBe('23514');
+    });
+
+    it('checks the effect and the shape of a role permission', async () => {
+      const role = await insertRole(org.orgId, 'wms', `Shapes ${randomUUID()}`);
+      const add = (permission: string, effect: string) =>
+        org.query('insert into core.role_permissions (role_id, permission, effect) values ($1, $2, $3)', [
+          role,
+          permission,
+          effect,
+        ]);
+      expect(await code(add('wms.orders.read', 'allow'))).toBe('23514');
+      expect(await code(add('wms.carrier_cost', 'grant'))).toBe('23514');
+      expect(await code(add('wms.orders.read', 'deny'))).toBe('23514');
+      expect(await code(add('wms.orders.read', 'grant'))).toBeNull();
+      expect(await code(add('wms.carrier_cost', 'deny'))).toBeNull();
+      expect(await code(add('wms.carrier_cost', 'deny'))).toBe('23505');
+    });
+
+    it('has row level security on, with no policies', async () => {
+      const rows = await org.query<{ relname: string; relrowsecurity: boolean; policies: number }>(
+        `select c.relname, c.relrowsecurity, (select count(*)::int from pg_policy p where p.polrelid = c.oid) as policies
+           from pg_class c where c.relnamespace = 'core'::regnamespace
+            and c.relname in ('roles', 'role_permissions', 'member_roles') order by c.relname`,
+      );
+      expect(rows).toEqual([
+        { relname: 'member_roles', relrowsecurity: true, policies: 0 },
+        { relname: 'role_permissions', relrowsecurity: true, policies: 0 },
+        { relname: 'roles', relrowsecurity: true, policies: 0 },
+      ]);
+    });
+  });
+
+  describe('cascades', () => {
+    it('removes every row with the organization', async () => {
+      const gone = await createTestOrg('roles-gone');
+      const role = await insertRole(gone.orgId, 'ledger', 'Gone');
+      await gone.query(
+        "insert into core.role_permissions (role_id, permission) values ($1, 'ledger.money.read')",
+        [role],
+      );
+      await gone.query(
+        "insert into core.member_roles (org_id, user_id, app, role_id) values ($1, $2, 'ledger', $3)",
+        [gone.orgId, gone.userId, role],
+      );
+      await gone.query(
+        "insert into core.member_roles (org_id, user_id, app, template) values ($1, $2, 'core', 'core.owner')",
+        [gone.orgId, gone.userId],
+      );
+      await gone.destroy();
+      const [left] = await org.query<{ roles: number; perms: number; members: number }>(
+        `select (select count(*)::int from core.roles where org_id = $1) as roles,
+                (select count(*)::int from core.role_permissions where role_id = $2) as perms,
+                (select count(*)::int from core.member_roles where org_id = $1) as members`,
+        [gone.orgId, role],
+      );
+      expect(left).toEqual({ roles: 0, perms: 0, members: 0 });
+    });
+
+    it('removes assignments with their role, and with the person', async () => {
+      const user = await org.addUser('member');
+      const role = await insertRole(org.orgId, 'ledger', `Cascade ${randomUUID()}`);
+      await insertAssignment({ user, app: 'ledger', role });
+      await insertAssignment({ user, app: 'ledger', template: 'ledger.viewer' });
+      await org.query('delete from core.roles where id = $1', [role]);
+      expect((await listMemberRoles(org.db, org.orgId, user)).map((r) => r.template)).toEqual([
+        'ledger.viewer',
+      ]);
+      await org.query('delete from core."user" where id = $1', [user]);
+      expect(await listMemberRoles(org.db, org.orgId, user)).toEqual([]);
+    });
+
+    it('removes a person assignments when they leave the organization, not when deactivated', async () => {
+      const user = await org.addUser('member');
+      await insertAssignment({ user, app: 'crew', template: 'crew.viewer' });
+      await org.query(
+        "update core.member set role = 'deactivated:member' where organization_id = $1 and user_id = $2",
+        [org.orgId, user],
+      );
+      expect(await listMemberRoles(org.db, org.orgId, user)).toHaveLength(1);
+      expect(await loadAssignments(org.db, { orgId: org.orgId, userId: user })).toEqual([]);
+      await org.query('delete from core.member where organization_id = $1 and user_id = $2', [
+        org.orgId,
+        user,
+      ]);
+      expect(await listMemberRoles(org.db, org.orgId, user)).toEqual([]);
+    });
+  });
+
+  describe('loadAssignments', () => {
+    it('reads templates and custom roles with their scopes, and drops what the app may not hold', async () => {
+      const user = await org.addUser('member');
+      const role = await insertRole(org.orgId, 'wms', `Packer ${randomUUID()}`);
+      for (const [permission, effect] of [
+        ['wms.carrier_cost', 'deny'],
+        ['crew.people.read', 'grant'],
+        ['wms.no_such.thing', 'grant'],
+      ] as const)
+        await org.query(
+          'insert into core.role_permissions (role_id, permission, effect) values ($1, $2, $3)',
+          [role, permission, effect],
+        );
+      const [someWms] = assignTemplate('wms.viewer').permissions;
+      await org.query('insert into core.role_permissions (role_id, permission) values ($1, $2)', [
+        role,
+        someWms,
+      ]);
+      await insertAssignment({ user, app: 'wms', role, scopes: '{"warehouse":["w1"],"client":"all"}' });
+      await insertAssignment({ user, app: 'crew', template: 'crew.supervisor', scopes: '{"site":"all"}' });
+      await insertAssignment({ user, app: 'ledger', template: 'ledger.retired' });
+      await insertAssignment({ user, app: 'projects', template: 'projects.project_owner' });
+      await insertAssignment({ user, app: 'core', template: 'core.member' });
+      await insertAssignment({ user, app: 'ledger', template: 'ledger.viewer', scopes: '{"customer":[1]}' });
+
+      const all = await loadAssignments(org.db, { orgId: org.orgId, userId: user });
+      expect(all.map((a) => a.role)).toEqual([
+        'core.member',
+        'crew.supervisor',
+        'ledger.viewer',
+        'custom:' + role,
+      ]);
+      const custom = all.find((a) => a.role === 'custom:' + role)!;
+      expect(custom).toEqual({
+        app: 'wms',
+        role: 'custom:' + role,
+        permissions: [someWms],
+        denies: ['wms.carrier_cost'],
+        scopes: { warehouse: ['w1'], client: 'all' },
+      });
+      expect(all.find((a) => a.role === 'crew.supervisor')!.scopes).toEqual({ site: 'all' });
+      expect(all.find((a) => a.role === 'ledger.viewer')!.scopes).toEqual({ customer: [] });
+      expect(all.find((a) => a.role === 'core.member')!.scopes).toBeUndefined();
+      for (const a of all) for (const p of a.permissions) expect(p.split('.')[0]).toBe(a.app);
+
+      expect(
+        (await loadAssignments(org.db, { orgId: org.orgId, userId: user, app: 'crew' })).map((a) => a.role),
+      ).toEqual(['crew.supervisor']);
+      expect(
+        (await loadAssignments(org.db, { orgId: org.orgId, userId: user, app: 'portal' })).map((a) => a.role),
+      ).toEqual(['core.member']);
+      expect(await loadAssignments(org.db, { orgId: other.orgId, userId: user })).toEqual([]);
+      expect(await loadAssignments(org.db, { orgId: 'nope', userId: user })).toEqual([]);
+    });
+
+    it('returns nothing for a person who is not a member of the organization', async () => {
+      const stranger = await other.addUser('member');
+      await insertAssignment({ user: stranger, app: 'core', template: 'core.member' });
+      expect(await loadAssignments(org.db, { orgId: org.orgId, userId: stranger })).toEqual([]);
+    });
+  });
+
+  describe('writes and the grant rule', () => {
+    it('assigns, lists and removes a template role', async () => {
+      const user = await org.addUser('member');
+      const row = await assignRole(org.db, {
+        orgId: org.orgId,
+        userId: user,
+        app: 'crew',
+        template: 'crew.supervisor',
+        scopes: { site: ['s1', 's1'] },
+        grantor: owner,
+      });
+      expect(row).toMatchObject({
+        app: 'crew',
+        template: 'crew.supervisor',
+        roleId: null,
+        scopes: { site: ['s1'] },
+      });
+      expect(row.grantedBy).toBe(org.userId);
+      const again = await refusal(
+        assignRole(org.db, {
+          orgId: org.orgId,
+          userId: user,
+          app: 'crew',
+          template: 'crew.supervisor',
+          grantor: owner,
+        }),
+      );
+      expect(again.code).toBe('TAKEN');
+      expect(await removeRole(org.db, { orgId: org.orgId, id: row.id, grantor: owner })).toBe(true);
+      expect(await removeRole(org.db, { orgId: org.orgId, id: row.id, grantor: owner })).toBe(false);
+    });
+
+    it('refuses to grant what the grantor does not hold, and writes nothing', async () => {
+      const user = await org.addUser('member');
+      const bookkeeper = grantorOf(org, [assignTemplate('ledger.bookkeeper')]);
+      const error = await refusal(
+        assignRole(org.db, {
+          orgId: org.orgId,
+          userId: user,
+          app: 'ledger',
+          template: 'ledger.admin',
+          grantor: bookkeeper,
+        }),
+      );
+      expect(error.code).toBe('REFUSED');
+      expect(error.refusal?.code).toBe('not_held');
+      expect(error.message).toBe('You can only give permissions you have yourself.');
+      const created = await refusal(
+        createCustomRole(org.db, {
+          orgId: org.orgId,
+          app: 'ledger',
+          label: 'Too much',
+          permissions: ['ledger.periods.close'],
+          grantor: bookkeeper,
+        }),
+      );
+      expect(created.refusal?.code).toBe('not_held');
+      expect(await listMemberRoles(org.db, org.orgId, user)).toEqual([]);
+      const [{ n }] = (await org.query<{ n: number }>(
+        "select count(*)::int as n from core.roles where org_id = $1 and label = 'Too much'",
+        [org.orgId],
+      )) as [{ n: number }];
+      expect(n).toBe(0);
+    });
+
+    it('lets only an owner give or take away an owner role', async () => {
+      const user = await org.addUser('member');
+      const admin = grantorOf(org, [assignTemplate('ledger.owner')], { appOwner: false });
+      const error = await refusal(
+        assignRole(org.db, {
+          orgId: org.orgId,
+          userId: user,
+          app: 'ledger',
+          template: 'ledger.owner',
+          grantor: admin,
+        }),
+      );
+      expect(error.refusal?.code).toBe('owner_only');
+      const row = await assignRole(org.db, {
+        orgId: org.orgId,
+        userId: user,
+        app: 'ledger',
+        template: 'ledger.owner',
+        grantor: owner,
+      });
+      expect(
+        (await refusal(removeRole(org.db, { orgId: org.orgId, id: row.id, grantor: admin }))).refusal?.code,
+      ).toBe('owner_only');
+      expect(await removeRole(org.db, { orgId: org.orgId, id: row.id, grantor: owner })).toBe(true);
+    });
+
+    it('refuses sensitive grants without an owner or admin and a fresh session, and every token', async () => {
+      const user = await org.addUser('member');
+      const ask = (grantor: Grantor) =>
+        refusal(
+          assignRole(org.db, {
+            orgId: org.orgId,
+            userId: user,
+            app: 'ledger',
+            template: 'ledger.viewer',
+            grantor,
+          }),
+        );
+      expect((await ask({ ...owner, freshSession: false })).refusal?.code).toBe(
+        'sensitive_needs_fresh_session',
+      );
+      expect((await ask({ ...owner, orgOwnerOrAdmin: false })).refusal?.code).toBe(
+        'sensitive_needs_owner_or_admin',
+      );
+      const token: Grantor = {
+        ...owner,
+        principal: { ...owner.principal, kind: 'token', tokenAllows: [] } as Grantor['principal'],
+      };
+      expect((await ask(token)).refusal?.code).toBe('token');
+      // A role with no sensitive permission needs neither.
+      const row = await assignRole(org.db, {
+        orgId: org.orgId,
+        userId: user,
+        app: 'ledger',
+        template: 'ledger.submitter',
+        grantor: { ...owner, freshSession: false, orgOwnerOrAdmin: false },
+      });
+      expect(row.template).toBe('ledger.submitter');
+    });
+
+    it('finds nothing for a grantor of another organization or a person outside it', async () => {
+      const user = await org.addUser('member');
+      const outsider = grantorOf(other, [assignTemplate('ledger.owner')], { appOwner: true });
+      expect(
+        (
+          await refusal(
+            assignRole(org.db, {
+              orgId: org.orgId,
+              userId: user,
+              app: 'ledger',
+              template: 'ledger.viewer',
+              grantor: outsider,
+            }),
+          )
+        ).code,
+      ).toBe('NOT_FOUND');
+      const stranger = await other.addUser('member');
+      expect(
+        (
+          await refusal(
+            assignRole(org.db, {
+              orgId: org.orgId,
+              userId: stranger,
+              app: 'ledger',
+              template: 'ledger.viewer',
+              grantor: owner,
+            }),
+          )
+        ).code,
+      ).toBe('NOT_FOUND');
+    });
+
+    it('refuses an unknown, record or cross app template, and a custom role of another app', async () => {
+      const user = await org.addUser('member');
+      for (const [app, template] of [
+        ['ledger', 'ledger.nope'],
+        ['projects', 'projects.project_owner'],
+        ['crew', 'ledger.viewer'],
+      ] as const)
+        expect(
+          (
+            await refusal(
+              assignRole(org.db, { orgId: org.orgId, userId: user, app, template, grantor: owner }),
+            )
+          ).code,
+        ).toBe('INVALID');
+      const crewRole = await createCustomRole(org.db, {
+        orgId: org.orgId,
+        app: 'crew',
+        label: `Crew only ${randomUUID().slice(0, 8)}`,
+        permissions: [],
+        grantor: owner,
+      });
+      expect(
+        (
+          await refusal(
+            assignRole(org.db, {
+              orgId: org.orgId,
+              userId: user,
+              app: 'ledger',
+              roleId: crewRole.id,
+              grantor: owner,
+            }),
+          )
+        ).code,
+      ).toBe('NOT_FOUND');
+    });
+
+    it('makes, edits and assigns a custom role end to end', async () => {
+      const user = await org.addUser('member');
+      const label = `Night bookkeeper ${randomUUID().slice(0, 8)}`;
+      const role = await createCustomRole(org.db, {
+        orgId: org.orgId,
+        app: 'ledger',
+        label: `  ${label}  `,
+        basedOn: 'ledger.bookkeeper',
+        permissions: ['ledger.invoices.write', 'ledger.money.read', 'ledger.money.read'],
+        grantor: owner,
+      });
+      expect(role).toMatchObject({
+        app: 'ledger',
+        label,
+        basedOn: 'ledger.bookkeeper',
+        permissions: ['ledger.invoices.write', 'ledger.money.read'],
+        denies: [],
+        createdBy: org.userId,
+      });
+      expect(
+        (
+          await refusal(
+            createCustomRole(org.db, {
+              orgId: org.orgId,
+              app: 'ledger',
+              label: label.toLowerCase(),
+              permissions: [],
+              grantor: owner,
+            }),
+          )
+        ).code,
+      ).toBe('TAKEN');
+      expect(
+        (
+          await refusal(
+            createCustomRole(org.db, {
+              orgId: org.orgId,
+              app: 'ledger',
+              label: 'Bad',
+              permissions: ['crew.people.read'],
+              grantor: owner,
+            }),
+          )
+        ).code,
+      ).toBe('INVALID');
+
+      const row = await assignRole(org.db, {
+        orgId: org.orgId,
+        userId: user,
+        app: 'ledger',
+        roleId: role.id,
+        grantor: owner,
+      });
+      expect(row.roleId).toBe(role.id);
+      const edited = await setRolePermissions(org.db, {
+        orgId: org.orgId,
+        roleId: role.id,
+        permissions: ['ledger.money.read', 'ledger.payments.record'],
+        grantor: owner,
+      });
+      expect(edited.permissions).toEqual(['ledger.money.read', 'ledger.payments.record']);
+      expect(await loadAssignments(org.db, { orgId: org.orgId, userId: user, app: 'ledger' })).toEqual([
+        {
+          app: 'ledger',
+          role: 'custom:' + role.id,
+          permissions: ['ledger.money.read', 'ledger.payments.record'],
+        },
+      ]);
+      expect(await getCustomRole(org.db, other.orgId, role.id)).toBeNull();
+      const outsider = grantorOf(other, [assignTemplate('ledger.owner')], { appOwner: true });
+      expect(
+        (
+          await refusal(
+            setRolePermissions(org.db, {
+              orgId: other.orgId,
+              roleId: role.id,
+              permissions: [],
+              grantor: outsider,
+            }),
+          )
+        ).code,
+      ).toBe('NOT_FOUND');
+    });
+
+    it('lets an edit gain only what the grantor holds (own role included)', async () => {
+      const role = await createCustomRole(org.db, {
+        orgId: org.orgId,
+        app: 'ledger',
+        label: `Mine ${randomUUID().slice(0, 8)}`,
+        permissions: ['ledger.expenses.submit'],
+        grantor: owner,
+      });
+      const holder = grantorOf(org, [
+        { app: 'ledger', role: 'custom:' + role.id, permissions: role.permissions },
+      ]);
+      const error = await refusal(
+        setRolePermissions(org.db, {
+          orgId: org.orgId,
+          roleId: role.id,
+          permissions: ['ledger.expenses.submit', 'ledger.periods.close'],
+          grantor: holder,
+        }),
+      );
+      expect(error.refusal).toEqual({ code: 'not_held', permissions: ['ledger.periods.close'] });
+      expect((await getCustomRole(org.db, org.orgId, role.id))!.permissions).toEqual([
+        'ledger.expenses.submit',
+      ]);
+      // Dropping a permission is always allowed.
+      expect(
+        (
+          await setRolePermissions(org.db, {
+            orgId: org.orgId,
+            roleId: role.id,
+            permissions: [],
+            grantor: holder,
+          })
+        ).permissions,
+      ).toEqual([]);
+    });
+
+    it('carries the creator restrictions and never lets a restricted grantor lift one', async () => {
+      const restricted = grantorOf(org, [{ ...assignTemplate('wms.admin'), denies: ['wms.carrier_cost'] }]);
+      const [somePermission] = assignTemplate('wms.viewer').permissions;
+      const role = await createCustomRole(org.db, {
+        orgId: org.orgId,
+        app: 'wms',
+        label: `Restricted ${randomUUID().slice(0, 8)}`,
+        permissions: [somePermission!],
+        denies: ['wms.rate_shopping_data'],
+        grantor: restricted,
+      });
+      expect(role.denies).toEqual(['wms.carrier_cost', 'wms.rate_shopping_data']);
+      const lift = await refusal(
+        setRolePermissions(org.db, {
+          orgId: org.orgId,
+          roleId: role.id,
+          permissions: role.permissions,
+          denies: ['wms.rate_shopping_data'],
+          grantor: restricted,
+        }),
+      );
+      expect(lift.refusal).toEqual({ code: 'restriction_held', denies: ['wms.carrier_cost'] });
+      // An unrestricted grantor may lift it.
+      const lifted = await setRolePermissions(org.db, {
+        orgId: org.orgId,
+        roleId: role.id,
+        permissions: role.permissions,
+        denies: [],
+        grantor: owner,
+      });
+      expect(lifted.denies).toEqual([]);
+
+      // Removing the only role that restricts a person is lifting the restriction too.
+      const user = await org.addUser('member');
+      const again = await setRolePermissions(org.db, {
+        orgId: org.orgId,
+        roleId: role.id,
+        permissions: role.permissions,
+        denies: ['wms.carrier_cost'],
+        grantor: owner,
+      });
+      expect(again.denies).toEqual(['wms.carrier_cost']);
+      const row = await assignRole(org.db, {
+        orgId: org.orgId,
+        userId: user,
+        app: 'wms',
+        roleId: role.id,
+        grantor: restricted,
+      });
+      expect(
+        (await refusal(removeRole(org.db, { orgId: org.orgId, id: row.id, grantor: restricted }))).refusal,
+      ).toEqual({
+        code: 'restriction_held',
+        denies: ['wms.carrier_cost'],
+      });
+      expect(await removeRole(org.db, { orgId: org.orgId, id: row.id, grantor: owner })).toBe(true);
+    });
+  });
+});
