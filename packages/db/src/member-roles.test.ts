@@ -16,18 +16,24 @@ import {
 import { describe, expect, it } from 'vitest';
 import {
   FIELD_DENY_ID,
+  FIELD_DENY_ID_MAX,
   ROLE_APPS,
+  ROLE_DENIES_MAX,
   RoleStoreError,
+  assignmentCovers,
+  createCustomRole,
   customAssignment,
   deniesFor,
   grantsFor,
   isOwnerTemplate,
   normalizeScopes,
   parseScopes,
+  permissionsNotReached,
+  removeRole,
   roleAppOf,
-  scopesNotHeld,
   templateAssignment,
   templateFor,
+  type Executor,
 } from './member-roles';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -160,38 +166,151 @@ describe('scopes (PR-6)', () => {
   });
 });
 
-describe('scopesNotHeld', () => {
+describe('permissionsNotReached', () => {
   const grantor = (assignments: readonly RoleAssignment[], appOwner = false): Grantor => ({
     principal: { kind: 'session', userId: 'u', orgId: 'o', assignments },
     orgOwnerOrAdmin: true,
     appOwner,
     freshSession: true,
   });
+  const lead = assignTemplate('crew.lead').permissions;
   const siteA = grantor([assignTemplate('crew.supervisor', { site: ['a'] })]);
+  const operator = assignTemplate('wms.operator').permissions;
+  const viewer = new Set(assignTemplate('wms.viewer').permissions);
+  const operatorOnly = operator.filter((p) => !viewer.has(p));
 
-  it('lets a grantor give a role only at places they reach', () => {
-    expect(scopesNotHeld(siteA, 'crew', { site: ['a'] })).toEqual([]);
-    expect(scopesNotHeld(siteA, 'crew', { site: [] })).toEqual([]);
-    expect(scopesNotHeld(siteA, 'crew', { site: ['a', 'b'] })).toEqual(['site']);
-    expect(scopesNotHeld(siteA, 'crew', { site: 'all' })).toEqual(['site']);
-    expect(scopesNotHeld(siteA, 'crew', { facility: ['a'] })).toEqual(['facility']);
+  it('lets a grantor give a permission only at places they reach', () => {
+    expect(permissionsNotReached(siteA, 'crew', lead, { site: ['a'] })).toEqual([]);
+    expect(permissionsNotReached(siteA, 'crew', lead, { site: [] })).toEqual([]);
+    expect(permissionsNotReached(siteA, 'crew', lead, {})).toEqual([]);
+    expect(permissionsNotReached(siteA, 'crew', lead, { site: ['a', 'b'] })).toEqual([...lead]);
+    expect(permissionsNotReached(siteA, 'crew', lead, { site: 'all' })).toEqual([...lead]);
+    // A kind the grantor's assignment does not name covers nothing, as in inScope().
+    expect(permissionsNotReached(siteA, 'crew', lead, { facility: ['a'] })).toEqual([...lead]);
+    expect(permissionsNotReached(siteA, 'crew', lead, { facility: [] })).toEqual([]);
   });
 
-  it('adds up every assignment in the app, and ignores other apps', () => {
+  it('never adds up scopes across assignments', () => {
     const two = grantor([
       assignTemplate('crew.supervisor', { site: ['a'] }),
-      assignTemplate('crew.lead', { site: ['b'] }),
+      assignTemplate('crew.supervisor', { site: ['b'] }),
       assignTemplate('wms.admin', { site: 'all' }),
     ]);
-    expect(scopesNotHeld(two, 'crew', { site: ['a', 'b'] })).toEqual([]);
-    expect(scopesNotHeld(two, 'crew', { site: 'all' })).toEqual(['site']);
+    expect(permissionsNotReached(two, 'crew', lead, { site: ['a'] })).toEqual([]);
+    expect(permissionsNotReached(two, 'crew', lead, { site: ['b'] })).toEqual([]);
+    expect(permissionsNotReached(two, 'crew', lead, { site: ['a', 'b'] })).toEqual([...lead]);
+    expect(permissionsNotReached(two, 'crew', lead, { site: 'all' })).toEqual([...lead]);
     expect(
-      scopesNotHeld(grantor([assignTemplate('crew.admin', { site: 'all' })]), 'crew', { site: 'all' }),
+      permissionsNotReached(grantor([assignTemplate('crew.admin', { site: 'all' })]), 'crew', lead, {
+        site: 'all',
+      }),
     ).toEqual([]);
   });
 
-  it('lets an app owner give any scope, and a role with no scope needs none', () => {
-    expect(scopesNotHeld(grantor([], true), 'crew', { site: 'all' })).toEqual([]);
-    expect(scopesNotHeld(grantor([]), 'crew', {})).toEqual([]);
+  it('takes each permission from an assignment that grants it, not from a wider one that does not', () => {
+    // A manager at W1 who is a viewer at every warehouse gives operator permissions at W1 only.
+    const managerAtW1 = grantor([
+      assignTemplate('wms.manager', { warehouse: ['w1'] }),
+      assignTemplate('wms.viewer', { warehouse: 'all' }),
+    ]);
+    expect(operatorOnly.length).toBeGreaterThan(0);
+    expect(permissionsNotReached(managerAtW1, 'wms', operator, { warehouse: ['w1'] })).toEqual([]);
+    expect(permissionsNotReached(managerAtW1, 'wms', operator, { warehouse: 'all' })).toEqual([
+      ...new Set(operatorOnly),
+    ]);
+    // The viewer permissions themselves are reached everywhere.
+    expect(permissionsNotReached(managerAtW1, 'wms', [...viewer], { warehouse: 'all' })).toEqual([]);
+  });
+
+  it('needs one assignment that covers every kind at once', () => {
+    const split = grantor([
+      assignTemplate('wms.manager', { warehouse: ['w1'], client: 'all' }),
+      assignTemplate('wms.manager', { warehouse: 'all', client: ['c1'] }),
+    ]);
+    expect(permissionsNotReached(split, 'wms', operator, { warehouse: 'all', client: 'all' })).toEqual([
+      ...new Set(operator),
+    ]);
+    expect(permissionsNotReached(split, 'wms', operator, { warehouse: ['w1'], client: 'all' })).toEqual([]);
+    expect(permissionsNotReached(split, 'wms', operator, { warehouse: 'all', client: ['c1'] })).toEqual([]);
+    expect(permissionsNotReached(split, 'wms', operator, { warehouse: ['w2'], client: ['c2'] })).toEqual([
+      ...new Set(operator),
+    ]);
+  });
+
+  it('ignores other apps, and lets an app owner reach everything', () => {
+    const otherApp = grantor([assignTemplate('wms.admin', { site: 'all' })]);
+    expect(permissionsNotReached(otherApp, 'crew', lead, {})).toEqual([...lead]);
+    expect(permissionsNotReached(grantor([], true), 'crew', lead, { site: 'all' })).toEqual([]);
+    expect(permissionsNotReached(grantor([]), 'crew', [], { site: 'all' })).toEqual([]);
+  });
+
+  it('reads one assignment the way covers() does', () => {
+    const a = assignTemplate('crew.lead', { site: ['a', 'b'], crew: 'all', facility: [] });
+    expect(assignmentCovers(a, { site: ['b'], crew: ['x'] })).toBe(true);
+    expect(assignmentCovers(a, { crew: 'all', facility: [] })).toBe(true);
+    expect(assignmentCovers(a, { facility: ['f'] })).toBe(false);
+    expect(assignmentCovers(a, { site: 'all' })).toBe(false);
+    // An inherited property is not a scope the assignment names.
+    expect(assignmentCovers(a, { constructor: ['x'] })).toBe(false);
+  });
+});
+
+describe('writes before the database', () => {
+  const owner: Grantor = {
+    principal: {
+      kind: 'session',
+      userId: '00000000-0000-4000-8000-000000000001',
+      orgId: '00000000-0000-4000-8000-000000000002',
+      assignments: [assignTemplate('wms.admin')],
+    },
+    orgOwnerOrAdmin: true,
+    appOwner: true,
+    freshSession: true,
+  };
+  const failing = (error: unknown): Executor => ({
+    execute: () => Promise.reject(error),
+    transaction: () => Promise.reject(error),
+  });
+  const untouched: Executor = {
+    execute: () => {
+      throw new Error('no query expected');
+    },
+    transaction: () => {
+      throw new Error('no transaction expected');
+    },
+  };
+  const create = (denies: string[]) =>
+    createCustomRole(untouched, {
+      orgId: owner.principal.orgId,
+      app: 'wms',
+      label: 'Capped',
+      permissions: [],
+      denies,
+      grantor: owner,
+    });
+
+  it('caps the restrictions a role can carry, and their length', async () => {
+    const many = Array.from({ length: ROLE_DENIES_MAX + 1 }, (_, i) => `wms.field_${i}`);
+    await expect(create(many)).rejects.toMatchObject({ code: 'INVALID' });
+    await expect(create(['wms.' + 'a'.repeat(FIELD_DENY_ID_MAX)])).rejects.toMatchObject({ code: 'INVALID' });
+    // Duplicates count once.
+    await expect(
+      create(Array.from({ length: ROLE_DENIES_MAX + 5 }, () => 'wms.carrier_cost')),
+    ).rejects.toThrow('no transaction expected');
+  });
+
+  it('turns a deadlock into a readable error', async () => {
+    for (const code of ['40P01', '40001']) {
+      const error = await removeRole(failing(Object.assign(new Error('deadlock detected'), { code })), {
+        orgId: owner.principal.orgId,
+        id: '00000000-0000-4000-8000-000000000003',
+        grantor: owner,
+      }).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(error).toBeInstanceOf(RoleStoreError);
+      expect(error).toMatchObject({ code: 'BUSY' });
+    }
   });
 });

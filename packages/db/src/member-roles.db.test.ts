@@ -5,7 +5,9 @@
  * loadAssignments returns, and every write refused by the grant rule (F-110) before anything is written.
  */
 import { randomUUID } from 'node:crypto';
-import { assignTemplate, type Grantor, type RoleAssignment } from '@kitstak/permissions';
+import { assignTemplate, type Grantor, type RoleAssignment, type Scopes } from '@kitstak/permissions';
+import type { SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   assignRole,
@@ -16,6 +18,7 @@ import {
   removeRole,
   RoleStoreError,
   setRolePermissions,
+  type Executor,
 } from './member-roles';
 import { createTestOrg, databaseReady, pgCode, type TestOrg } from './programs/test-support';
 
@@ -417,6 +420,200 @@ describe.skipIf(!ready)('core role tables (database)', () => {
       expect(row.scopes).toEqual({ site: ['site-a'] });
     });
 
+    it('takes each permission from one assignment that covers every scope given', async () => {
+      const user = await org.addUser('member');
+      const assign = (grantor: Grantor, scopes: Scopes) =>
+        assignRole(org.db, {
+          orgId: org.orgId,
+          userId: user,
+          app: 'wms',
+          template: 'wms.operator',
+          scopes,
+          grantor,
+        });
+      // A manager at one warehouse who is a viewer at every warehouse.
+      const managerAtW1 = grantorOf(org, [
+        assignTemplate('wms.manager', { warehouse: ['w1'], client: 'all' }),
+        assignTemplate('wms.viewer', { warehouse: 'all', client: 'all' }),
+      ]);
+      // A manager at one warehouse for every client, and at every warehouse for one client.
+      const split = grantorOf(org, [
+        assignTemplate('wms.manager', { warehouse: ['w1'], client: 'all' }),
+        assignTemplate('wms.manager', { warehouse: 'all', client: ['c1'] }),
+      ]);
+      for (const [grantor, scopes] of [
+        [managerAtW1, { warehouse: 'all', client: 'all' }],
+        [split, { warehouse: 'all', client: 'all' }],
+        [split, { warehouse: ['w1', 'w2'], client: ['c1', 'c2'] }],
+      ] as const) {
+        const error = await refusal(assign(grantor, scopes));
+        expect(error.code).toBe('REFUSED');
+        expect(error.message).toBe('You can only give a role where you have access yourself.');
+      }
+      expect(await listMemberRoles(org.db, org.orgId, user)).toEqual([]);
+      expect((await assign(split, { warehouse: 'all', client: ['c1'] })).scopes).toEqual({
+        warehouse: 'all',
+        client: ['c1'],
+      });
+    });
+
+    it('refuses an edit that adds a permission a holder gets where the grantor does not reach', async () => {
+      const supervisor = grantorOf(org, [assignTemplate('crew.supervisor', { site: ['site-a'] })]);
+      const [leadPermission] = assignTemplate('crew.lead').permissions;
+      const role = await createCustomRole(org.db, {
+        orgId: org.orgId,
+        app: 'crew',
+        label: `Holders ${randomUUID().slice(0, 8)}`,
+        permissions: [],
+        grantor: owner,
+      });
+      const atA = await org.addUser('member');
+      const atB = await org.addUser('member');
+      await assignRole(org.db, {
+        orgId: org.orgId,
+        userId: atA,
+        app: 'crew',
+        roleId: role.id,
+        scopes: { site: ['site-a'] },
+        grantor: owner,
+      });
+      const rowB = await assignRole(org.db, {
+        orgId: org.orgId,
+        userId: atB,
+        app: 'crew',
+        roleId: role.id,
+        scopes: { site: ['site-b'] },
+        grantor: owner,
+      });
+      const edit = (grantor: Grantor) =>
+        setRolePermissions(org.db, {
+          orgId: org.orgId,
+          roleId: role.id,
+          permissions: [leadPermission!],
+          grantor,
+        });
+      const error = await refusal(edit(supervisor));
+      expect(error.code).toBe('REFUSED');
+      expect(error.message).toBe(
+        'You can only add permissions to a role where you have them yourself, for everyone who holds it.',
+      );
+      expect((await getCustomRole(org.db, org.orgId, role.id))!.permissions).toEqual([]);
+      // A deactivated holder still counts: the role comes back with them.
+      await org.query(
+        "update core.member set role = 'deactivated:member' where organization_id = $1 and user_id = $2",
+        [org.orgId, atB],
+      );
+      expect((await refusal(edit(supervisor))).code).toBe('REFUSED');
+      // Once the holder at site B is gone, the supervisor reaches every holder.
+      expect(await removeRole(org.db, { orgId: org.orgId, id: rowB.id, grantor: owner })).toBe(true);
+      expect((await edit(supervisor)).permissions).toEqual([leadPermission]);
+    });
+
+    it('refuses to take away a role the grantor does not reach', async () => {
+      const user = await org.addUser('member');
+      const supervisor = grantorOf(org, [assignTemplate('crew.supervisor', { site: ['site-a'] })]);
+      const give = (scopes: Scopes) =>
+        assignRole(org.db, {
+          orgId: org.orgId,
+          userId: user,
+          app: 'crew',
+          template: 'crew.lead',
+          scopes,
+          grantor: owner,
+        });
+      for (const scopes of [{ site: 'all' as const }, { site: ['site-a', 'site-b'] }]) {
+        const row = await give(scopes);
+        const error = await refusal(
+          removeRole(org.db, { orgId: org.orgId, id: row.id, grantor: supervisor }),
+        );
+        expect(error.code).toBe('REFUSED');
+        expect(error.message).toBe('You can only take away a role where you have access yourself.');
+        expect(await removeRole(org.db, { orgId: org.orgId, id: row.id, grantor: owner })).toBe(true);
+      }
+      const reached = await give({ site: ['site-a'] });
+      expect(await removeRole(org.db, { orgId: org.orgId, id: reached.id, grantor: supervisor })).toBe(true);
+    });
+
+    it('refuses every write by a grantor who is no longer an active member', async () => {
+      const user = await org.addUser('member');
+      const role = await createCustomRole(org.db, {
+        orgId: org.orgId,
+        app: 'crew',
+        label: `Gone grantor ${randomUUID().slice(0, 8)}`,
+        permissions: [],
+        grantor: owner,
+      });
+      const row = await assignRole(org.db, {
+        orgId: org.orgId,
+        userId: user,
+        app: 'crew',
+        template: 'crew.viewer',
+        grantor: owner,
+      });
+      const leaver = await org.addUser('admin');
+      const gone: Grantor = { ...owner, principal: { ...owner.principal, userId: leaver } };
+      const writes = [
+        () =>
+          createCustomRole(org.db, {
+            orgId: org.orgId,
+            app: 'crew',
+            label: `Never ${randomUUID().slice(0, 8)}`,
+            permissions: [],
+            grantor: gone,
+          }),
+        () =>
+          setRolePermissions(org.db, { orgId: org.orgId, roleId: role.id, permissions: [], grantor: gone }),
+        () =>
+          assignRole(org.db, { orgId: org.orgId, userId: user, app: 'crew', roleId: role.id, grantor: gone }),
+        () => removeRole(org.db, { orgId: org.orgId, id: row.id, grantor: gone }),
+      ];
+      for (const memberRole of [' Deactivated:admin', null] as const) {
+        if (memberRole === null)
+          await org.query('delete from core.member where organization_id = $1 and user_id = $2', [
+            org.orgId,
+            leaver,
+          ]);
+        else
+          await org.query('update core.member set role = $3 where organization_id = $1 and user_id = $2', [
+            org.orgId,
+            leaver,
+            memberRole,
+          ]);
+        for (const write of writes) {
+          const error = await refusal(write());
+          expect(error.code).toBe('REFUSED');
+          expect(error.message).toBe('You are no longer an active member of this organization.');
+        }
+      }
+      expect((await listMemberRoles(org.db, org.orgId, user)).map((r) => r.template)).toEqual([
+        'crew.viewer',
+      ]);
+    });
+
+    it('reads a deactivated member with any case or spacing as deactivated', async () => {
+      const user = await org.addUser('member');
+      await insertAssignment({ user, app: 'crew', template: 'crew.viewer' });
+      await org.query('update core.member set role = $3 where organization_id = $1 and user_id = $2', [
+        org.orgId,
+        user,
+        '  DEACTIVATED:member',
+      ]);
+      expect(await loadAssignments(org.db, { orgId: org.orgId, userId: user })).toEqual([]);
+      expect(
+        (
+          await refusal(
+            assignRole(org.db, {
+              orgId: org.orgId,
+              userId: user,
+              app: 'crew',
+              template: 'crew.lead',
+              grantor: owner,
+            }),
+          )
+        ).code,
+      ).toBe('NOT_FOUND');
+    });
+
     it('lets only an owner give or take away an owner role', async () => {
       const user = await org.addUser('member');
       const admin = grantorOf(org, [assignTemplate('ledger.owner')], { appOwner: false });
@@ -721,6 +918,93 @@ describe.skipIf(!ready)('core role tables (database)', () => {
         denies: ['wms.carrier_cost'],
       });
       expect(await removeRole(org.db, { orgId: org.orgId, id: row.id, grantor: owner })).toBe(true);
+    });
+  });
+
+  describe('concurrent writes', () => {
+    const dialect = new PgDialect();
+    /**
+     * An executor whose transactions wait at a shared barrier right after their first locking read of
+     * core.member_roles, until both have arrived or a short timeout passes. Two removals that each lock their own
+     * row first would both arrive, then wait on each other's row.
+     */
+    function barrierExecutor(): Executor {
+      let arrived = 0;
+      let release: () => void = () => undefined;
+      const allIn = new Promise<void>((resolve) => (release = resolve));
+      const wait = async () => {
+        arrived += 1;
+        if (arrived >= 2) release();
+        await Promise.race([allIn, new Promise((resolve) => setTimeout(resolve, 500))]);
+      };
+      const wrap = (tx: Executor): Executor => {
+        let waited = false;
+        return {
+          execute: async (query: SQL) => {
+            const result = await tx.execute(query);
+            const text = dialect.sqlToQuery(query).sql;
+            if (!waited && text.includes('core.member_roles') && text.includes('FOR UPDATE')) {
+              waited = true;
+              await wait();
+            }
+            return result;
+          },
+          transaction: (fn) => tx.transaction((inner) => fn(wrap(inner))),
+        };
+      };
+      return {
+        execute: (q) => org.db.execute(q),
+        transaction: (fn) => org.db.transaction((tx) => fn(wrap(tx))),
+      };
+    }
+
+    it('removes two roles of one person at the same time without a deadlock', async () => {
+      const user = await org.addUser('member');
+      const give = (template: string) =>
+        assignRole(org.db, { orgId: org.orgId, userId: user, app: 'crew', template, grantor: owner });
+      const first = await give('crew.viewer');
+      const second = await give('crew.lead');
+      const db = barrierExecutor();
+      const results = await Promise.allSettled([
+        removeRole(db, { orgId: org.orgId, id: first.id, grantor: owner }),
+        removeRole(db, { orgId: org.orgId, id: second.id, grantor: owner }),
+      ]);
+      expect(results).toEqual([
+        { status: 'fulfilled', value: true },
+        { status: 'fulfilled', value: true },
+      ]);
+      expect(await listMemberRoles(org.db, org.orgId, user)).toEqual([]);
+    });
+
+    it('never leaves a role behind for a person removed from the organization at the same time', async () => {
+      const user = await org.addUser('member');
+      const client = await org.pool.connect();
+      try {
+        await client.query('begin');
+        // The removal runs its cleanup trigger now and commits only after the assignment has started.
+        await client.query('delete from core.member where organization_id = $1 and user_id = $2', [
+          org.orgId,
+          user,
+        ]);
+        const assigning = assignRole(org.db, {
+          orgId: org.orgId,
+          userId: user,
+          app: 'crew',
+          template: 'crew.viewer',
+          grantor: owner,
+        }).then(
+          (row) => row,
+          (e: unknown) => e,
+        );
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await client.query('commit');
+        const outcome = await assigning;
+        expect(outcome).toBeInstanceOf(RoleStoreError);
+        expect((outcome as RoleStoreError).code).toBe('NOT_FOUND');
+      } finally {
+        client.release();
+      }
+      expect(await listMemberRoles(org.db, org.orgId, user)).toEqual([]);
     });
   });
 });

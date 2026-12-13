@@ -10,9 +10,13 @@
  *
  * Writes refuse with `grantRefusal()` (F-110, PR-8, PR-9) before anything is written: you grant only what you
  * hold, lift only restrictions you do not carry, and only an app owner hands out or takes away an owner role. A
- * new custom role also carries the creator's own restrictions in that app, as WMS roles do today. The caller
- * still checks that the grantor may manage roles at all (`<app>.roles.*` through `authorize()`) and that the
- * grantor's assignments were loaded for this request.
+ * new custom role also carries the creator's own restrictions in that app, as WMS roles do today. Reach is checked
+ * per permission (`permissionsNotReached`): each permission a write gives, adds to a role's holders or takes away
+ * must come from one of the grantor's own assignments that grants it and covers every place the row covers, as
+ * `authorize()` reads scopes. Every write runs in a transaction that first locks the grantor's own membership row
+ * and refuses a grantor who is no longer an active member. The caller still checks that the grantor may manage
+ * roles at all (`<app>.roles.*` through `authorize()`) and that the grantor's assignments were loaded for this
+ * request.
  *
  * Every query is scoped to the organization, and every value is a parameter. Raw `sql` over a structural
  * executor (like `record-links.ts`), so any app's driver or transaction can call it. No app calls it yet.
@@ -23,6 +27,7 @@ import {
   fieldDenies,
   getTemplate,
   grantRefusal,
+  grantsHere,
   homeApp,
   isPermission,
   type App,
@@ -41,15 +46,22 @@ export type { Executor } from './programs/executor';
 
 /** A field deny rule: `app.field` (`wms.carrier_cost`). */
 export const FIELD_DENY_ID = /^[a-z]+\.[a-z0-9_]+$/;
+/**
+ * Write side caps on field deny rules. @kitstak/permissions has no list of known field restrictions yet (WMS keeps
+ * its three in the app), so a write takes any well formed id of the role's app, up to these limits.
+ */
+export const FIELD_DENY_ID_MAX = 100;
+export const ROLE_DENIES_MAX = 50;
 const SCOPE_KIND = /^[a-z][a-z_]{0,39}$/;
 export const ROLE_LABEL_MAX = 80;
 export const SCOPE_KINDS_MAX = 10;
 export const SCOPE_IDS_MAX = 500;
 const SCOPE_ID_MAX = 200;
+/** Read as `lower(btrim(m.role))`, like `access-control.ts` and `sign-in-block.ts` in @kitstak/auth. */
 const DEACTIVATED = 'deactivated:%';
 const CUSTOM_PREFIX = 'custom:';
 
-export type RoleStoreErrorCode = 'INVALID' | 'NOT_FOUND' | 'TAKEN' | 'REFUSED';
+export type RoleStoreErrorCode = 'INVALID' | 'NOT_FOUND' | 'TAKEN' | 'REFUSED' | 'BUSY';
 
 /** Errors carry plain words people can read; `refusal` says which grant rule refused (REFUSED only). */
 export class RoleStoreError extends Error {
@@ -268,7 +280,8 @@ async function assignmentRows(
              activeOnly
                ? sql`AND EXISTS (
                    SELECT 1 FROM core.member m
-                    WHERE m.organization_id = mr.org_id AND m.user_id = mr.user_id AND m.role NOT LIKE ${DEACTIVATED}
+                    WHERE m.organization_id = mr.org_id AND m.user_id = mr.user_id
+                      AND lower(btrim(m.role)) NOT LIKE ${DEACTIVATED}
                  )`
                : sql``
            }
@@ -389,10 +402,18 @@ function checkedGrants(app: RoleApp, ids: readonly string[]): string[] {
   return grantsFor(app, ids);
 }
 
+/** Denies to write: well formed, of the role's app, short, and at most `ROLE_DENIES_MAX` of them. */
 function checkedDenies(app: RoleApp, ids: readonly string[]): string[] {
-  const bad = ids.filter((id) => typeof id !== 'string' || !FIELD_DENY_ID.test(id) || !sameApp(id, app));
+  if (!Array.isArray(ids)) throw new RoleStoreError('INVALID', 'Some restrictions are not part of this app.');
+  const bad = ids.filter(
+    (id) =>
+      typeof id !== 'string' || id.length > FIELD_DENY_ID_MAX || !FIELD_DENY_ID.test(id) || !sameApp(id, app),
+  );
   if (bad.length) throw new RoleStoreError('INVALID', 'Some restrictions are not part of this app.');
-  return deniesFor(app, ids);
+  const denies = deniesFor(app, ids);
+  if (denies.length > ROLE_DENIES_MAX)
+    throw new RoleStoreError('INVALID', `A role can carry at most ${ROLE_DENIES_MAX} restrictions.`);
+  return denies;
 }
 
 function checkedLabel(label: string): string {
@@ -409,18 +430,39 @@ function mapWriteError(error: unknown, taken: string): never {
   if (pg?.code === '23503') throw new RoleStoreError('NOT_FOUND', 'That person or role was not found.');
   if (pg?.code === '23514' || pg?.code === '22P02')
     throw new RoleStoreError('INVALID', 'That role is not valid.');
+  if (pg?.code === '40P01' || pg?.code === '40001')
+    throw new RoleStoreError('BUSY', 'Someone else changed these roles at the same time. Try again.');
   throw error;
 }
 
-async function isActiveMember(db: Executor, orgId: string, userId: string): Promise<boolean> {
+/**
+ * Whether the person is an active member, locking their membership row (FOR SHARE) until the transaction ends. Call
+ * it inside the write transaction: a concurrent removal from the organization then waits for this write, so its
+ * cleanup trigger sees the row written here, and a concurrent deactivation waits too. If the removal or the
+ * deactivation came first, the locked read no longer finds an active row.
+ */
+async function lockActiveMember(tx: Executor, orgId: string, userId: string): Promise<boolean> {
   const row = await queryFirst<{ ok: boolean }>(
-    db,
+    tx,
     sql`SELECT true AS ok FROM core.member m
          WHERE m.organization_id = CAST(${orgId} AS uuid) AND m.user_id = CAST(${userId} AS uuid)
-           AND m.role NOT LIKE ${DEACTIVATED}
-         LIMIT 1`,
+           AND lower(btrim(m.role)) NOT LIKE ${DEACTIVATED}
+         LIMIT 1
+         FOR SHARE OF m`,
   );
   return row?.ok === true;
+}
+
+/**
+ * The first step of every write transaction: the grantor is still an active member of the organization, and stays
+ * one until the write commits. The grantor's assignments still come from the caller's snapshot for this request
+ * (`Grantor.principal`): apps do not store their roles in these tables yet, so there is nothing here to reload them
+ * from. Locking the grantor first in every write also keeps the lock order the same across writes.
+ */
+async function lockActiveGrantor(tx: Executor, grantor: Grantor, orgId: string): Promise<void> {
+  const userId = grantor.principal.userId;
+  if (!isUuid(userId) || !(await lockActiveMember(tx, orgId, userId)))
+    throw new RoleStoreError('REFUSED', 'You are no longer an active member of this organization.');
 }
 
 async function writePermissionRows(
@@ -469,6 +511,7 @@ export async function createCustomRole(db: Executor, input: CreateCustomRoleInpu
   const createdBy = isUuid(input.grantor.principal.userId) ? input.grantor.principal.userId : null;
   try {
     return await db.transaction(async (tx) => {
+      await lockActiveGrantor(tx, input.grantor, input.orgId);
       const row = await queryFirst<{ id: string }>(
         tx,
         sql`INSERT INTO core.roles (org_id, app, label, based_on, created_by)
@@ -497,13 +540,16 @@ export interface SetRolePermissionsInput {
 
 /**
  * Replaces what a custom role holds. Refused when the role would gain a permission the grantor does not hold, or
- * lose a restriction that applies to the grantor (F-110: the same rule covers editing your own role).
+ * lose a restriction that applies to the grantor (F-110: the same rule covers editing your own role). A permission
+ * the role gains reaches every holder at the holder's own scopes, so unless the grantor is the app's owner each one
+ * must be reached at the scopes of every assignment of the role (`permissionsNotReached`).
  */
 export async function setRolePermissions(db: Executor, input: SetRolePermissionsInput): Promise<CustomRole> {
   assertGrantorOrg(input.grantor, input.orgId);
   if (!isUuid(input.roleId)) throw new RoleStoreError('NOT_FOUND', 'That role was not found.');
   try {
     return await db.transaction(async (tx) => {
+      await lockActiveGrantor(tx, input.grantor, input.orgId);
       const locked = await queryFirst<{ app: string }>(
         tx,
         sql`SELECT r.app FROM core.roles r
@@ -521,6 +567,25 @@ export async function setRolePermissions(db: Executor, input: SetRolePermissions
       const lifted = current.denies.filter((d) => !kept.has(d));
       const refusal = grantRefusal(input.grantor, { app, permissions: gained, liftsDenies: lifted });
       if (refusal) refuse(refusal);
+      if (gained.length && !input.grantor.appOwner) {
+        // The role row is locked FOR UPDATE above, so no new holder can be assigned until this commits
+        // (assignRole takes it FOR SHARE), and this read sees every holder, deactivated ones included.
+        const holders = await queryRows<{ scopes: unknown }>(
+          tx,
+          sql`SELECT mr.scopes FROM core.member_roles mr
+               WHERE mr.org_id = CAST(${input.orgId} AS uuid) AND mr.role_id = CAST(${input.roleId} AS uuid)`,
+        );
+        const notReached = new Set(
+          holders.flatMap((h) =>
+            permissionsNotReached(input.grantor, app, gained, parseScopes(h.scopes) ?? {}),
+          ),
+        );
+        if (notReached.size)
+          throw new RoleStoreError(
+            'REFUSED',
+            'You can only add permissions to a role where you have them yourself, for everyone who holds it.',
+          );
+      }
       await tx.execute(sql`DELETE FROM core.role_permissions WHERE role_id = CAST(${input.roleId} AS uuid)`);
       await writePermissionRows(tx, input.roleId, grants, denies);
       await tx.execute(
@@ -579,23 +644,44 @@ function toMemberRole(raw: RawMemberRole): MemberRoleRow {
 }
 
 /**
- * The scope kinds of `scopes` the grantor may not give: a grantor gives a role only where they reach themselves in
- * that app, so a supervisor of site A cannot give a role at site B or at every site. A value is covered when one of
- * the grantor's assignments in the app has `all` for that kind, or the union of their lists holds every id. An app
+ * Whether a held scope value covers every place a wanted one covers, read the way `covers()` in @kitstak/permissions
+ * reads them: `all` covers every place (and a record with no place of that kind), a list covers its ids, and a kind
+ * not named covers nothing. A wanted empty list covers nothing, so anything covers it.
+ */
+function scopeValueCovered(held: ScopeValue | undefined, wanted: ScopeValue): boolean {
+  if (wanted !== 'all' && wanted.length === 0) return true;
+  if (held === 'all') return true;
+  if (wanted === 'all' || !Array.isArray(held)) return false;
+  return wanted.every((id) => held.includes(id));
+}
+
+/** Whether one assignment covers every kind of `scopes`, each kind on its own value (no adding up across rows). */
+export function assignmentCovers(assignment: RoleAssignment, scopes: Scopes): boolean {
+  const own = assignment.scopes ?? {};
+  return Object.entries(scopes).every(([kind, wanted]) =>
+    scopeValueCovered(Object.hasOwn(own, kind) ? own[kind] : undefined, wanted),
+  );
+}
+
+/**
+ * The permissions of `permissions` the grantor does not reach at `scopes` in the app: a grantor gives a permission
+ * only where they hold it themselves. Each permission needs ONE of the grantor's assignments in the app that grants
+ * it (`grantsHere`, as `authorize()` reads it) and covers every kind of `scopes` (`assignmentCovers`). Scopes are
+ * never added up across assignments, and kinds are never checked apart from the permission: a manager at one
+ * warehouse who is a viewer at every warehouse reaches the manager permissions at that one warehouse only. An app
  * owner reaches the whole app.
  */
-export function scopesNotHeld(grantor: Grantor, app: RoleApp, scopes: StoredScopes): string[] {
+export function permissionsNotReached(
+  grantor: Grantor,
+  app: RoleApp,
+  permissions: readonly string[],
+  scopes: Scopes,
+): string[] {
   if (grantor.appOwner) return [];
   const own = grantor.principal.assignments.filter((a) => homeApp(a.app) === app);
-  return Object.entries(scopes)
-    .filter(([kind, value]) => {
-      const held = own.map((a) => a.scopes?.[kind]);
-      if (held.includes('all')) return false;
-      if (value === 'all') return true;
-      const ids = new Set(held.flatMap((v) => (Array.isArray(v) ? v : [])));
-      return value.some((id) => !ids.has(id));
-    })
-    .map(([kind]) => kind);
+  return [...new Set(permissions)].filter(
+    (permission) => !own.some((a) => grantsHere(a, permission) && assignmentCovers(a, scopes)),
+  );
 }
 
 export interface AssignRoleInput {
@@ -611,7 +697,10 @@ export interface AssignRoleInput {
   readonly grantor: Grantor;
 }
 
-/** Gives a member one role in one app. Refused unless the grantor holds every permission the role grants. */
+/**
+ * Gives a member one role in one app. Refused unless the grantor holds every permission the role grants, and holds
+ * each one on a single assignment that covers the scopes given (`permissionsNotReached`).
+ */
 export async function assignRole(db: Executor, input: AssignRoleInput): Promise<MemberRoleRow> {
   assertGrantorOrg(input.grantor, input.orgId);
   if (!isUuid(input.userId)) throw new RoleStoreError('NOT_FOUND', 'That person was not found.');
@@ -622,6 +711,7 @@ export async function assignRole(db: Executor, input: AssignRoleInput): Promise<
   const scopes = normalizeScopes(input.scopes);
   try {
     return await db.transaction(async (tx) => {
+      await lockActiveGrantor(tx, input.grantor, input.orgId);
       let permissions: readonly string[];
       let makesOwner = false;
       if (hasTemplate) {
@@ -641,11 +731,11 @@ export async function assignRole(db: Executor, input: AssignRoleInput): Promise<
         if (!role || role.app !== app) throw new RoleStoreError('NOT_FOUND', 'That role was not found.');
         permissions = role.permissions;
       }
-      if (!(await isActiveMember(tx, input.orgId, input.userId)))
+      if (!(await lockActiveMember(tx, input.orgId, input.userId)))
         throw new RoleStoreError('NOT_FOUND', 'That person was not found.');
       const refusal = grantRefusal(input.grantor, { app, permissions, makesOwner });
       if (refusal) refuse(refusal);
-      if (scopesNotHeld(input.grantor, app, scopes).length)
+      if (permissionsNotReached(input.grantor, app, permissions, scopes).length)
         throw new RoleStoreError('REFUSED', 'You can only give a role where you have access yourself.');
       const grantedBy = isUuid(input.grantor.principal.userId) ? input.grantor.principal.userId : null;
       const row = await queryFirst<RawMemberRole>(
@@ -673,46 +763,59 @@ export interface RemoveRoleInput {
 
 /**
  * Takes one role away from a member. Refused when the person would lose a restriction that applies to the grantor,
- * or when the role is an owner role and the grantor is not the app's owner. True when a row was removed.
+ * when the role is an owner role and the grantor is not the app's owner, or when the grantor does not reach the
+ * assignment: each of its permissions held on one of the grantor's own assignments that covers its scopes
+ * (`permissionsNotReached`). True when a row was removed.
  */
 export async function removeRole(db: Executor, input: RemoveRoleInput): Promise<boolean> {
   assertGrantorOrg(input.grantor, input.orgId);
   if (!isUuid(input.id)) return false;
-  return db.transaction(async (tx) => {
-    const target = await queryFirst<RawMemberRole>(
-      tx,
-      sql`SELECT ${MEMBER_ROLE_COLUMNS} FROM core.member_roles
-           WHERE org_id = CAST(${input.orgId} AS uuid) AND id = CAST(${input.id} AS uuid)
-           FOR UPDATE`,
-    );
-    if (!target) return false;
-    const app = roleAppOf(target.app);
-    if (!app) return false;
-    // Lock the person's other rows in the app too, so two removals cannot each think a restriction stays.
-    await tx.execute(
-      sql`SELECT 1 FROM core.member_roles
-           WHERE org_id = CAST(${input.orgId} AS uuid) AND user_id = CAST(${target.user_id} AS uuid)
-             AND app = ${app}
-           FOR UPDATE`,
-    );
-    // Whether or not the person is active now: a restriction lost while deactivated is lost on return too.
-    const held = assignmentsOf(await assignmentRows(tx, input.orgId, target.user_id, app, false));
-    const removed = held.get(target.id);
-    const stillDenied = new Set(
-      [...held.entries()].filter(([id]) => id !== target.id).flatMap(([, a]) => a.denies ?? []),
-    );
-    const lifted = (removed?.denies ?? []).filter((d) => !stillDenied.has(d));
-    const makesOwner = target.template !== null && isOwnerTemplate(target.template);
-    const refusal = grantRefusal(input.grantor, { app, permissions: [], liftsDenies: lifted, makesOwner });
-    if (refusal) refuse(refusal);
-    const rows = await queryRows<{ id: string }>(
-      tx,
-      sql`DELETE FROM core.member_roles
-           WHERE org_id = CAST(${input.orgId} AS uuid) AND id = CAST(${input.id} AS uuid)
-           RETURNING id::text AS id`,
-    );
-    return rows.length > 0;
-  });
+  try {
+    return await db.transaction(async (tx) => {
+      await lockActiveGrantor(tx, input.grantor, input.orgId);
+      const found = await queryFirst<{ user_id: string; app: string }>(
+        tx,
+        sql`SELECT user_id::text AS user_id, app FROM core.member_roles
+             WHERE org_id = CAST(${input.orgId} AS uuid) AND id = CAST(${input.id} AS uuid)`,
+      );
+      if (!found) return false;
+      const app = roleAppOf(found.app);
+      if (!app) return false;
+      // Lock every row of the person in the app, the target among them, in one statement in id order, so two
+      // removals take the locks in the same order and cannot each think a restriction stays.
+      const locked = await queryRows<RawMemberRole>(
+        tx,
+        sql`SELECT ${MEMBER_ROLE_COLUMNS} FROM core.member_roles
+             WHERE org_id = CAST(${input.orgId} AS uuid) AND user_id = CAST(${found.user_id} AS uuid)
+               AND app = ${app}
+             ORDER BY id
+             FOR UPDATE`,
+      );
+      const target = locked.find((row) => row.id === input.id);
+      if (!target) return false;
+      // Whether or not the person is active now: a restriction lost while deactivated is lost on return too.
+      const held = assignmentsOf(await assignmentRows(tx, input.orgId, target.user_id, app, false));
+      const removed = held.get(target.id);
+      const stillDenied = new Set(
+        [...held.entries()].filter(([id]) => id !== target.id).flatMap(([, a]) => a.denies ?? []),
+      );
+      const lifted = (removed?.denies ?? []).filter((d) => !stillDenied.has(d));
+      const makesOwner = target.template !== null && isOwnerTemplate(target.template);
+      const refusal = grantRefusal(input.grantor, { app, permissions: [], liftsDenies: lifted, makesOwner });
+      if (refusal) refuse(refusal);
+      if (permissionsNotReached(input.grantor, app, removed?.permissions ?? [], removed?.scopes ?? {}).length)
+        throw new RoleStoreError('REFUSED', 'You can only take away a role where you have access yourself.');
+      const rows = await queryRows<{ id: string }>(
+        tx,
+        sql`DELETE FROM core.member_roles
+             WHERE org_id = CAST(${input.orgId} AS uuid) AND id = CAST(${input.id} AS uuid)
+             RETURNING id::text AS id`,
+      );
+      return rows.length > 0;
+    });
+  } catch (error) {
+    mapWriteError(error, 'That role was changed at the same time. Try again.');
+  }
 }
 
 /** Every assignment row of the organization for one person, as stored (for a role editor). */

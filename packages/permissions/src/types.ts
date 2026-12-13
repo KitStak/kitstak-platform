@@ -47,7 +47,11 @@ export interface RoleAssignment {
   readonly permissions: readonly string[];
   /** Field deny rules the role carries (PR-7), for example `wms.carrier_cost`. */
   readonly denies?: readonly string[];
-  /** Where the grant applies. Missing kinds mean `all` for that kind (no scope of that kind is modelled). */
+  /**
+   * Where the grant applies (PR-6, `inScope`). A kind the assignment does not name covers no record that has a place
+   * of that kind, like an empty list; only an explicit `all` covers every place. A record with no scope at all is in
+   * scope for any assignment.
+   */
   readonly scopes?: Scopes;
 }
 
