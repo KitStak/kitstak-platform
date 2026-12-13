@@ -165,6 +165,10 @@ describe.skipIf(!available)('setEntitlement (database)', () => {
       vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
       expect(await getModuleAccess(db, orgId, 'wms', 'crm.wms.client_link')).toBe('full');
       expect(await getModuleAccess(db, orgId, 'wms')).toBe('full');
+      expect(await moduleFlags(db, orgId)).toMatchObject({ wms: true, ledger: false });
+      await grantModule(db, orgId, 'crm', 'manual');
+      await client.query("insert into core.capability_settings values ($1,'wms.app',false)", [orgId]);
+      expect(await moduleFlags(db, orgId)).toMatchObject({ wms: false, crm: true });
       await client.query('update core.capability_settings set enabled=true where org_id=$1', [orgId]);
       expect(await read()).toBe('full');
     } finally {
