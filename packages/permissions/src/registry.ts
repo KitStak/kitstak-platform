@@ -4,7 +4,7 @@ import { appOf } from './ids';
 import type { App, PermissionDef } from './types';
 
 export { PERMISSIONS };
-export { appOf, PERMISSION_ID } from './ids';
+export { appOf, homeApp, PERMISSION_ID } from './ids';
 
 const BY_ID: ReadonlyMap<string, PermissionDef> = new Map(PERMISSIONS.map((p) => [p.id, p]));
 

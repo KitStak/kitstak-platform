@@ -16,6 +16,7 @@
     "./wms-access": "./src/wms-access.ts",
     "./wms-permission-catalog": "./src/wms-permission-catalog.ts",
     "./record-links": "./src/record-links.ts",
+    "./member-roles": "./src/member-roles.ts",
     "./agent-endpoint": "./src/agent/endpoint.ts",
     "./unit-of-work": "./src/agent/unit-of-work.ts",
     "./login-role": "./src/agent/login-role.ts",

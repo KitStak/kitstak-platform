@@ -344,6 +344,21 @@ The WMS mirror `0014_core_entitlement_revokes` adds the same column with `IF NOT
 deploy, so whichever runs first adds it and the other does nothing. Do not count on the WMS deploy to add it in
 time: the Portal and the other apps deploy at the same moment.
 
+## Core 0022 (shared role tables, T-08)
+
+`@kitstak/db` migration `0022_core_roles` adds three new tables: `core.roles`, `core.role_permissions` and
+`core.member_roles` (`docs/architecture/PERMISSION_REGISTRY.md` section 7.2). They start empty, and no app reads or
+writes them yet, so the code that is live before and after this merge does not notice them. Run it by hand after the
+merge, in the usual order: core migrates after CRM and WMS and before Projects, Pulse, Crew and Ledger.
+
+```bash
+node deploy/with-prod-db.mjs pnpm --filter @kitstak/db db:migrate   # 0022_core_roles
+```
+
+It must have run before the first app PR that reads these tables deploys: until then such code would meet a missing
+table. The migration writes no assignments; the PR-4 backfill of today's roles is a later data fix in
+`deploy/data-fixes/`. Safe to run again: every statement is `IF NOT EXISTS`, `OR REPLACE` or guarded.
+
 ## Programs release (migration and seed order)
 
 The Programs feature (docs/programs/SPEC.md section 2) adds `@kitstak/db` migration `0007_core_record_links`,

@@ -821,6 +821,8 @@ the brief, least risk to working software, no change to what a person can do unt
 - **Recommended: (b).** Permissions are reviewed in PRs like capabilities, but they change for different reasons; a
   separate package keeps the CR-3 test simple (it imports both). Assignments are per org data, so they are rows
   (`core.roles`, `core.role_permissions`, `core.member_roles` with scope columns; names proposed, T-08 designs them).
+- **Built:** core migration `0022_core_roles` adds the three tables, with the design in section 7.2. No app reads
+  them yet.
 
 **PR-3: several roles.** Decided 2026-12-10 under autonomous execution, pending owner review (OR-62).
 
@@ -940,6 +942,57 @@ proposed for `DECISIONS.md`; the number is given when it is logged there.
   everyone `all` for the new facility and customer kinds and rewrites warehouse and site ids to facility ids one to one
   (D14). Existing defaults that hold H permissions become explicit assignments (D11, D12). The token lists stay as
   they are (D13). T-06 builds the org policies; T-08 the scope policies and `authorize()`; T-15 the facility master.
+
+### 7.2 Role tables in Core (T-08)
+
+Core migration `packages/db/drizzle/0022_core_roles.sql` adds the rows PR-2 asks for. The typed mirror is
+`packages/db/src/schema/core/roles.ts`; reads and writes go through `@kitstak/db/member-roles`.
+
+| Table                   | Column                                   | Meaning                                                                                                                                                                            |
+| ----------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core.roles`            | `id`, `org_id`                           | A custom role of one organization (AZ-07). Goes with the organization                                                                                                              |
+|                         | `app`                                    | The app the role belongs to, by home app: `core`, `crm`, `wms`, `projects`, `pulse`, `crew`, `ledger` (a Portal role is a Core role)                                               |
+|                         | `label`                                  | The name people see, 1 to 80 characters, unique per organization and app ignoring case                                                                                             |
+|                         | `based_on`                               | The template it was copied from (`ledger.bookkeeper`), or empty. It must be a template id of the same app                                                                          |
+|                         | `created_by`, `created_at`, `updated_at` | Who made it and when; `created_by` is emptied when that person is deleted                                                                                                          |
+| `core.role_permissions` | `role_id`, `permission`                  | One permission of a custom role. Goes with the role                                                                                                                                |
+|                         | `effect`                                 | `grant` for a registry id (`ledger.invoices.write`), `deny` for a field deny rule (`wms.carrier_cost`, PR-7). The database checks only the shape of the id                         |
+| `core.member_roles`     | `org_id`, `user_id`, `app`               | One role a person holds in one app of one organization (AZ-08, AZ-09). Goes with the organization and the person, and when the person leaves the organization                      |
+|                         | `template` or `role_id`                  | Exactly one: a template id that starts with the row's app, or a custom role of the same organization and app                                                                       |
+|                         | `scopes`                                 | Where it applies (PR-6): an object of scope kind to `"all"` or a list of ids. An empty list means none, and a kind the row does not name covers no record of that kind (`inScope`) |
+|                         | `granted_by`, `created_at`               | Who gave it and when                                                                                                                                                               |
+
+- **Uniqueness.** A person holds the same template or custom role at most once per organization and app.
+- **Permission ids** are checked in code against the registry (section 5.6), not in SQL. `loadAssignments` drops an
+  unknown template, a template held through a record (a Projects project role), an id that is not in the registry
+  and any id of another app (PR-5), and returns nothing for a person who is not an active member. A deny rule is kept
+  whenever it is well formed for the app, since dropping one would show a field.
+- **Writes** (`assignRole`, `removeRole`, `createCustomRole`, `setRolePermissions`) refuse with `grantRefusal()` before
+  they write (PR-8, PR-9). A new custom role carries the creator's own restrictions in that app, as WMS roles do today,
+  and removing a role refuses when the person would lose a restriction the grantor carries. Reach is checked per
+  permission (`permissionsNotReached`): each permission must come from ONE of the grantor's own assignments in the app
+  that grants it (`grantsHere`) and covers every scope kind of the row at once. Per kind, the grantor's assignment has
+  `all`, or a list that holds every id asked for; `all` asked for needs `all`, an empty list asked for needs nothing,
+  and a kind the grantor's assignment does not name covers nothing. Scopes are never added up across assignments, so
+  a manager at one warehouse who is a viewer at every warehouse gives manager permissions at that warehouse only. An
+  app owner reaches the whole app.
+  - **Assign:** every permission of the role is reached at the scopes given.
+  - **Edit:** every permission the role gains or loses is reached at the scopes of every assignment of the role,
+    deactivated holders included, since the change reaches each holder where they hold it.
+  - **Remove:** every permission of the removed assignment is reached at its scopes; an owner role, and a row the
+    reader drops (a template no longer shipped), are removed only by an app owner.
+  - Each write runs in one transaction that first locks the grantor's membership row and refuses a grantor who is no
+    longer an active member. Assigning locks the person's membership row too, so a concurrent removal from the
+    organization cannot miss the new row, and removing locks all of the person's rows in the app in one statement in
+    id order. The grantor's assignments still come from the caller, since no app stores its roles here yet. A role
+    carries at most 50 field deny rules of at most 100 characters each, counting the restrictions a new role takes from
+    its creator. The caller still checks that the grantor may
+    manage roles at all.
+- **Database layer.** RLS is on with no policies, like every Core table. An app's guard role gets its grant and its
+  org policy in that app's own migration when it starts to read the tables.
+- **Not yet.** No app reads the tables: Core migrations are run by hand after the merge (`docs/DEPLOYMENT.md`), and
+  each app moves in its own PR after 0022 has run in production. The PR-4 backfill, which writes each person's role
+  of the day as rows, is a later data fix in `deploy/data-fixes/`, checked against the golden snapshot.
 
 ## 8. Consequences for later tasks
 

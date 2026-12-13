@@ -169,6 +169,13 @@
       "when": 1796428800000,
       "tag": "0021_core_entitlement_module_owner",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796515200000,
+      "tag": "0022_core_roles",
+      "breakpoints": true
     }
   ]
 }
