@@ -1,4 +1,5 @@
 /** Role templates as data, and the assignment a template grants. Pure. */
+import { assignmentOf } from './effective';
 import { TEMPLATES } from './templates.data';
 import type { App, RoleAssignment, RoleTemplate, Scopes } from './types';
 

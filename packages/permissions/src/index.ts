@@ -7,5 +7,6 @@
 export * from './types';
 export * from './registry';
 export * from './templates';
+export * from './effective';
 export * from './authorize';
 export * from './grant';

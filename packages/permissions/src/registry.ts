@@ -1,8 +1,10 @@
 /** Lookups over the permission registry. Pure. */
 import { PERMISSIONS } from './registry.data';
+import { appOf } from './ids';
 import type { App, PermissionDef } from './types';
 
 export { PERMISSIONS };
+export { appOf, PERMISSION_ID } from './ids';
 
 const BY_ID: ReadonlyMap<string, PermissionDef> = new Map(PERMISSIONS.map((p) => [p.id, p]));
 
@@ -12,18 +14,12 @@ const BY_TODAY: ReadonlyMap<string, readonly string[]> = (() => {
   return map;
 })();
 
-export const PERMISSION_ID = /^[a-z]+\.[a-z0-9_]+\.[a-z0-9_]+$/;
-
 export function getPermission(id: string): PermissionDef | undefined {
   return BY_ID.get(id);
 }
 
 export function isPermission(id: unknown): id is string {
   return typeof id === 'string' && BY_ID.has(id);
-}
-
-export function appOf(id: string): App {
-  return id.slice(0, id.indexOf('.')) as App;
 }
 
 /** Every H permission is sensitive (PR-8): granted by an owner or admin with a fresh session, audited. */

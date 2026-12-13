@@ -18,6 +18,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./registry": "./src/registry.ts",
-    "./types": "./src/types.ts"
+    "./types": "./src/types.ts",
+    "./effective": "./src/effective.ts",
+    "./apps/*": "./src/apps/*.ts"
   }
 }
