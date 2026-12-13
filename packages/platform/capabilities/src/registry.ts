@@ -708,3 +708,12 @@ export type SingleProvider = {
 export function providerFor<K extends SingleProvider>(capability: K): Inventory[K]['requires'][1] {
   return CAPABILITIES[capability].requires[1];
 }
+
+/** Keep qualified names here. The WMS tenant SQL guard reserves quoted schema prefixes in app sources. */
+export const WMS_PROVIDERS = {
+  people: providerFor('wms.people.from_crew'),
+  accounts: providerFor('wms.crm.accounts'),
+  billing: providerFor('wms.billing.to_ledger'),
+  tasks: providerFor('wms.projects.tasks'),
+  profit: providerFor('wms.pulse.profit'),
+} as const;

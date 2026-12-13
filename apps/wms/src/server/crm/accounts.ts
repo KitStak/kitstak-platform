@@ -16,7 +16,7 @@
  * them, read only (`readOnly`, no "Link to CRM"). The pickers, the "start from" prefill and the link
  * itself are writes and need CRM at full access.
  */
-import { providerFor } from '@kitstak/capabilities/registry';
+import { WMS_PROVIDERS } from '@kitstak/capabilities/registry';
 import { eq, sql } from 'drizzle-orm';
 import type { SiblingUse } from '@kitstak/entitlements';
 import { buildAppOriginOptions, resolveAppOrigin } from '@kitstak/ui/app-urls';
@@ -91,7 +91,7 @@ async function crmAccess(db: AppDb, auth: AuthContext, use: SiblingUse = 'write'
     if (installed?.ok !== true) return null;
     const orgId = await warehouseOrgId(db);
     if (!orgId) return null;
-    const level = await wmsSiblingLevel(db, orgId, providerFor('wms.crm.accounts'), use);
+    const level = await wmsSiblingLevel(db, orgId, WMS_PROVIDERS.accounts, use);
     if (level === 'off') return null;
     const [org] = rowsOf<{ slug: string | null; member: boolean }>(
       await db.execute(
