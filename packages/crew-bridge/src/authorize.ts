@@ -1,0 +1,23 @@
+/**
+ * Crew's server check through the central `authorize()` (T-08), deny by default. Server only in practice: it reads
+ * the whole permission registry. Layer 1 is the plan gate each request runs first, so it is passed as gated. Site
+ * and crew scope are still checked with the data they guard (`seesSite`, a lead's crew).
+ */
+import { authorize } from '@kitstak/permissions';
+import { crewAssignments, crewPermission } from './permissions';
+import type { CrewAccess } from './types';
+
+/** Does this person hold the Crew action (`punch:edit`, `self:read`)? */
+export function crewAllows(
+  reader: { readonly orgId: string; readonly userId: string },
+  access: Pick<CrewAccess, 'role' | 'siteIds' | 'linkedPersonId'>,
+  action: string,
+): boolean {
+  const who = {
+    kind: 'session',
+    orgId: reader.orgId,
+    userId: reader.userId,
+    assignments: crewAssignments(access),
+  } as const;
+  return authorize(who, crewPermission(action), { orgId: reader.orgId }, { entitlements: 'gated' }).allow;
+}

@@ -8,14 +8,8 @@
  *     (crew.member_roles, then the org role) lives in `@kitstak/crew-bridge` (`resolveRole`).
  * Site and crew scope checks (supervisor sites, a lead's crew) come with the data they guard.
  */
-import {
-  CREW_ROLES,
-  crewRoleAtLeast,
-  isCrewRole,
-  parseOrgRole,
-  type CrewRole,
-  type OrgRole,
-} from '@kitstak/crew-bridge';
+import { CREW_ROLES, isCrewRole, parseOrgRole, type CrewRole, type OrgRole } from '@kitstak/crew-bridge';
+import { crewRoleCan } from '@kitstak/crew-bridge/permissions';
 
 export { CREW_ROLES, isCrewRole, parseOrgRole, type CrewRole, type OrgRole };
 
@@ -113,8 +107,8 @@ export const CREW_ACTION_MIN: Readonly<Record<CrewAction, CrewRole>> = {
  * therefore allowed for both; the crew scope narrows a lead's rows on the server.
  */
 export function canCrew(role: CrewRole | null | undefined, action: CrewAction): boolean {
-  if (!role || role === 'none') return false;
-  return crewRoleAtLeast(role, CREW_ACTION_MIN[action]);
+  // The central role template decides (T-08); `CREW_ACTION_MIN` documents it, and a test keeps the two equal.
+  return crewRoleCan(role, action);
 }
 
 /** Self rights (SPEC 3.3): any signed in user linked to a live person, any role including none. */
