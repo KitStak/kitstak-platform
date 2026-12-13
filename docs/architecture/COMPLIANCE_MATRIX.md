@@ -9,7 +9,7 @@ COMPLETE only through the completion gate, with its evidence listed in [`VERIFIC
 Owner decisions of 2026-12-11 (ADR-019 to ADR-024) add notes to LIFE-05, MAINT-04, ACC-02 and ACC-08 and change no status: a decision is not an implementation.
 The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 in `TARGET.md` and add notes to DOM-01 to DOM-05, ME-02, ME-05, MOD-01 and AZ-04; no status changes for the same reason.
 
-**Totals (2026-12-11, 182 rows, after T-16 to T-21 and the review of #235):** IMPLEMENTED 17 · PARTIALLY IMPLEMENTED 92 · INCONSISTENT 21 · MISSING 39 · NOT REVIEWED 13 · ARCHITECTURALLY INCOMPATIBLE 0 · BLOCKED 0 · VERIFIED COMPLETE 0. At the first baseline (97 rows, before the brief): IMPLEMENTED 10 · PARTIALLY IMPLEMENTED 57 · INCONSISTENT 14 · MISSING 9 · NOT REVIEWED 7.
+**Totals (2026-12-13, 182 rows, including changes in review):** IMPLEMENTED 17 · PARTIALLY IMPLEMENTED 102 · INCONSISTENT 21 · MISSING 29 · NOT REVIEWED 13 · ARCHITECTURALLY INCOMPATIBLE 0 · BLOCKED 0 · VERIFIED COMPLETE 0. At the first baseline (97 rows, before the brief): IMPLEMENTED 10 · PARTIALLY IMPLEMENTED 57 · INCONSISTENT 14 · MISSING 9 · NOT REVIEWED 7.
 
 ## MOD
 
@@ -132,18 +132,18 @@ The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 i
 
 ## MAINT
 
-| Id       | Status                | Evidence and note                                                                                                                                     | Findings                   | Tasks |
-| -------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ----- |
-| MAINT-01 | PARTIALLY IMPLEMENTED | Direct reads of CRM internals from Projects and Pulse                                                                                                 | AF-17, AF-50               | T-10  |
-| MAINT-02 | IMPLEMENTED           | No package cycles                                                                                                                                     |                            |       |
-| MAINT-03 | INCONSISTENT          | About 20 server modules copied with drift                                                                                                             | AF-19                      | T-13  |
-| MAINT-04 | PARTIALLY IMPLEMENTED | 1099 threshold, time zone and currency defaults hardcoded; thresholds to become configuration by tax year, jurisdiction and form (ADR-021), not built | AF-31                      | T-09  |
-| MAINT-05 | PARTIALLY IMPLEMENTED | Runtime boundaries clean; build-time app imports; shared CHECK redefined                                                                              | AF-14, AF-82, AF-83        | T-07  |
-| MAINT-06 | INCONSISTENT          | Three error formats                                                                                                                                   | AF-19                      | T-13  |
-| MAINT-07 | PARTIALLY IMPLEMENTED | Consistent within each app family                                                                                                                     | AF-19, AF-80, AF-81, AF-89 | T-13  |
-| MAINT-08 | PARTIALLY IMPLEMENTED | Adding Crew and Ledger needed edits in five migration runners                                                                                         | AF-14                      | T-07  |
-| MAINT-09 | MISSING               | No dependency-cruiser, boundaries plugin or import restriction rules found                                                                            | AF-49                      | T-22  |
-| MAINT-10 | PARTIALLY IMPLEMENTED | Packages per concern and per bridge; domain logic stays in apps                                                                                       |                            | T-15  |
+| Id       | Status                | Evidence and note                                                                             | Findings                   | Tasks |
+| -------- | --------------------- | --------------------------------------------------------------------------------------------- | -------------------------- | ----- |
+| MAINT-01 | PARTIALLY IMPLEMENTED | Direct reads of CRM internals from Projects and Pulse                                         | AF-17, AF-50               | T-10  |
+| MAINT-02 | IMPLEMENTED           | No package cycles                                                                             |                            |       |
+| MAINT-03 | INCONSISTENT          | About 20 server modules copied with drift                                                     | AF-19                      | T-13  |
+| MAINT-04 | PARTIALLY IMPLEMENTED | Organization defaults and threshold lookup implemented. Accountant confirmation remains open. | AF-31                      | T-09  |
+| MAINT-05 | PARTIALLY IMPLEMENTED | Runtime boundaries clean; build-time app imports; shared CHECK redefined                      | AF-14, AF-82, AF-83        | T-07  |
+| MAINT-06 | INCONSISTENT          | Three error formats                                                                           | AF-19                      | T-13  |
+| MAINT-07 | PARTIALLY IMPLEMENTED | Consistent within each app family                                                             | AF-19, AF-80, AF-81, AF-89 | T-13  |
+| MAINT-08 | PARTIALLY IMPLEMENTED | Adding Crew and Ledger needed edits in five migration runners                                 | AF-14                      | T-07  |
+| MAINT-09 | MISSING               | No dependency-cruiser, boundaries plugin or import restriction rules found                    | AF-49                      | T-22  |
+| MAINT-10 | PARTIALLY IMPLEMENTED | Packages per concern and per bridge; domain logic stays in apps                               |                            | T-15  |
 
 ## ME
 
@@ -183,13 +183,13 @@ Domain ownership and single writer.
 
 Capability registry and application manifests.
 
-| Id     | Status  | Evidence and note                                                               | Findings     | Tasks      |
-| ------ | ------- | ------------------------------------------------------------------------------- | ------------ | ---------- |
-| CAP-01 | MISSING | No capability registry; integrations check entitlements and tables case by case | AF-18, AF-48 | T-16, T-09 |
-| CAP-02 | MISSING | App combinations are written by hand in each app and bridge                     | AF-53        | T-09       |
-| CAP-03 | MISSING | Nav and pages filter by module and role only                                    |              | T-09       |
-| CAP-04 | MISSING | Seven permission checks plus per-app plan gates; no single server check         | AF-10        | T-08, T-09 |
-| CAP-05 | MISSING | No manifests; app lists repeated in billing, entitlements and migration CHECKs  | AF-14        | T-16       |
+| Id     | Status                | Evidence and note                                                                             | Findings     | Tasks      |
+| ------ | --------------------- | --------------------------------------------------------------------------------------------- | ------------ | ---------- |
+| CAP-01 | PARTIALLY IMPLEMENTED | The shared typed registry declares providers. Verify the inventory against all app surfaces.  | AF-18, AF-48 | T-16, T-09 |
+| CAP-02 | PARTIALLY IMPLEMENTED | Named provider resolution covers 35 integrations. Check remaining consumers.                  | AF-53        | T-09       |
+| CAP-03 | PARTIALLY IMPLEMENTED | Portal Ask and Ledger reporting use the registry. Field and automation coverage remains open. |              | T-09       |
+| CAP-04 | PARTIALLY IMPLEMENTED | Shared canAccess resolves six layers. Domain adapters still rely on upstream gates.           | AF-10        | T-08, T-09 |
+| CAP-05 | PARTIALLY IMPLEMENTED | Seven application manifests exist. Lifecycle coverage needs verification.                     | AF-14        | T-16       |
 
 ## EVT
 
@@ -256,18 +256,18 @@ Subscription lifecycle.
 
 Configuration tests (a permanent CI gate).
 
-| Id     | Status                | Evidence and note                                                      | Findings            | Tasks |
-| ------ | --------------------- | ---------------------------------------------------------------------- | ------------------- | ----- |
-| CFG-01 | MISSING               | No configuration harness                                               | AF-01, AF-72        | T-07  |
-| CFG-02 | MISSING               | No configuration harness                                               | AF-01               | T-07  |
-| CFG-03 | MISSING               | No configuration harness                                               | AF-01               | T-07  |
-| CFG-04 | MISSING               | No configuration harness                                               | AF-01               | T-07  |
-| CFG-05 | PARTIALLY IMPLEMENTED | Standalone tests for Pulse and Ledger only; Ledger's not in CI         | AF-28               | T-07  |
-| CFG-06 | MISSING               | No configuration harness                                               | AF-01, AF-47, AF-52 | T-07  |
-| CFG-07 | MISSING               | No configuration harness                                               | AF-10, AF-73        | T-07  |
-| CFG-08 | MISSING               | Billing handoff tests only                                             | AF-65               | T-07  |
-| CFG-09 | PARTIALLY IMPLEMENTED | RLS tests in Pulse, Crew, Ledger; WMS tenant tests; no cross-app suite | AF-08               | T-06  |
-| CFG-10 | PARTIALLY IMPLEMENTED | WMS per-role e2e logins; no permission contract tests                  |                     | T-19  |
+| Id     | Status                | Evidence and note                                                                  | Findings            | Tasks |
+| ------ | --------------------- | ---------------------------------------------------------------------------------- | ------------------- | ----- |
+| CFG-01 | PARTIALLY IMPLEMENTED | Portal launcher matrix covers 98 configurations. Expand role coverage.             | AF-01, AF-72        | T-07  |
+| CFG-02 | PARTIALLY IMPLEMENTED | Server gates covered. Complete browser route coverage remains open.                | AF-01               | T-07  |
+| CFG-03 | PARTIALLY IMPLEMENTED | Plan checks run in CI. Endpoint coverage is incomplete.                            | AF-01               | T-07  |
+| CFG-04 | MISSING               | No configuration harness                                                           | AF-01               | T-07  |
+| CFG-05 | PARTIALLY IMPLEMENTED | All seven apps run the server matrix in CI. Standalone workflows need live checks. | AF-28               | T-07  |
+| CFG-06 | PARTIALLY IMPLEMENTED | The matrix probes integration eligibility. Full workflows remain open.             | AF-01, AF-47, AF-52 | T-07  |
+| CFG-07 | PARTIALLY IMPLEMENTED | Portal search checks owner and billing roles plus disable and restore.             | AF-10, AF-73        | T-07  |
+| CFG-08 | MISSING               | Billing handoff tests only                                                         | AF-65               | T-07  |
+| CFG-09 | PARTIALLY IMPLEMENTED | Restricted roles tested in CI. CRM and Projects policies rehearsed only.           | AF-08               | T-06  |
+| CFG-10 | PARTIALLY IMPLEMENTED | WMS per-role e2e logins; no permission contract tests                              |                     | T-19  |
 
 ## PROC
 

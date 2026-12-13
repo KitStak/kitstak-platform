@@ -82,6 +82,13 @@ These change contracts many apps share. Each starts from its Phase A deliverable
 
 ## Next
 
+See the [December 13 execution record](EXECUTION_LOG.md#current-state) for the tested scope of T-06,
+T-07, T-09, F-25 and F-33. Finish the browser coverage and capability consumer review alongside
+T-10. Start with CRM customer links, duplicates and archive restoration. Keep the separate B-02
+production activation decision with the owner.
+
+## Prior plan and owner decisions
+
 T-00, T-01, T-02, T-04 and T-24 are in review (PRs #208 to #213 and #215 to #225). T-15, the canonical entity
 registry and data ownership matrix, is done and in review ([`ENTITY_REGISTRY.md`](ENTITY_REGISTRY.md)); its RC
 decisions are OR-08 to OR-13, decided by the owner on 2026-12-11 (ADR-025, replacing ADR-011) with the readings

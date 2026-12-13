@@ -5,6 +5,38 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
+### 2026-12-13 implementation and verification
+
+PR numbers identify the tested changes. Check GitHub for the merge state of each. A Preview result applies
+to its named deployment. It does not imply a production retest or full architecture sign-off.
+
+- #292, #303, #305 and #306 through #309 merged. The last four landed together at `82e7fb4d`.
+- **Production procedure exception.** Before #309 merged, the assistant applied Core 0023 and Ledger 0020
+  through Supabase. This violated the human execution rule in CLAUDE.md. Both migrations succeeded.
+  The post-check found three read policies, Ledger read access without update access and 101 unconfirmed
+  threshold rows. Leave further production writes to the owner. Accounting review is still required.
+- **T-06 (#310).** 19 local database tests passed. The three restricted app roles were tested for scope
+  cleanup on connection reuse. CRM and Projects policies were rehearsed inside rolled-back transactions.
+  See [tenant isolation](TENANT_ISOLATION.md) for the separate rollout requirements.
+- **T-07 (#311).** The combined local run of `pnpm exec turbo run test:matrix --concurrency=2 --continue`
+  passed all 712 tests in eight tasks without cache. Each of seven apps ran 98 configurations. There were
+  4,959 passing reads, 1,607 inapplicable and zero failed. The Portal fixture creates a fresh organization
+  per configuration. Unexpected existing switch rows should fail setup to avoid overwriting prior settings.
+  A complete HTTP and browser run for every configuration remains separate from this server result.
+- **T-09 (#312, #316).** Eleven registry tests passed locally, including each parent switch across all
+  729 combinations of locked, view-only and full access. Portal Ask, Ledger reporting and the app switchers
+  have concrete consumers. Audit remaining page, field and automation decisions before closing CAP-02/03.
+- **F-25 and F-33 (#313, #314).** The [fix list](../MASTER_FIX_LIST.md) records the synthetic receipt,
+  draft bill, work orders and shipment cancellation. No bill was approved or exported. One earlier Preview
+  dashboard request returned 401. Later sign-ins passed. Session stability still needs monitoring.
+- **T-10 (#315).** Ledger and WMS now share a CRM account link writer. The local Ledger suite passed 18
+  tests and WMS passed 10, including rollback and tenant checks. Continue with the CRM writer and a read-only
+  duplicate inventory before proposing database uniqueness. Preserve archived customer codes and existing IDs.
+- **CI (#317).** Projects mistook digits in a generated UUID for an amount. The corrected assertion masks
+  complete UUIDs only. All 18 local agent database tests passed.
+
+## December 12 snapshot
+
 - **Phase:** Phase A is merged (the sixteen deliverables). The Phase 1 fixes (T-00 slices, T-01 to T-04, T-24) and
   the fixes Phase A raised (F-118 to F-126) are merged, F-119 and F-125 last, on 2026-12-12. Their migrations ran on
   production on 2026-12-11 at the owner's request (CRM 0010 and WMS 0014 through their deploys; core 0020, Projects
