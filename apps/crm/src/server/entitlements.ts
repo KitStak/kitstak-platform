@@ -67,10 +67,12 @@ export type OrgModuleAccess = Readonly<Record<keyof OrgModuleFlags, ModuleAccess
  * Fails closed per module on read errors (`locked`), so a billing hiccup only hides integrations.
  */
 export async function orgModuleAccess(orgId: string): Promise<OrgModuleAccess> {
-  if (entitlementsAllowAll())
+  if (offlineEntitlements())
     return { crm: 'full', wms: 'full', projects: 'full', pulse: 'full', crew: 'full', ledger: 'full' };
   const read = (module: Module): Promise<ModuleAccess> =>
-    getModuleAccess(db as unknown as EntitlementsDb, orgId, module).catch(() => 'locked' as const);
+    getModuleAccess(db as unknown as EntitlementsDb, orgId, module, module + '.app').catch(
+      () => 'locked' as const,
+    );
   const [crm, wms, projects, pulse, crew, ledger] = await Promise.all([
     read('crm'),
     read('wms'),

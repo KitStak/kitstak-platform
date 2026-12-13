@@ -24,7 +24,7 @@ import {
 } from '@kitstak/db/schema';
 import type { EntitlementsDb } from './db';
 import { isDevAllowAll } from './dev';
-import type { Module } from './modules';
+import { MODULES, type Module } from './modules';
 
 /** Days past `current_period_end` during which a `past_due` org keeps access. */
 export const GRACE_DAYS = 7;
@@ -272,4 +272,16 @@ export async function getModuleAccess(
  */
 export async function hasModule(db: EntitlementsDb, orgId: string, module: Module): Promise<boolean> {
   return (await getModuleAccess(db, orgId, module)) === 'full';
+}
+
+/** One settings query per shell, including hosted environments with billing bypassed. */
+export async function moduleFlags(db: EntitlementsDb, orgId: string): Promise<Record<Module, boolean>> {
+  const [disabled, snapshot] = await Promise.all([
+    disabledFeatures(db, orgId),
+    isDevAllowAll() ? null : getEntitlements(db, orgId),
+  ]);
+  const flags = {} as Record<Module, boolean>;
+  for (const module of MODULES)
+    flags[module] = !disabled.has(module + '.app') && (!snapshot || isEntitled(snapshot[module]));
+  return flags;
 }

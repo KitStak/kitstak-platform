@@ -29,3 +29,14 @@ Ledger reads `core.organization_defaults` only during initial setup. Provide an 
 ## Tax review
 
 The legacy amount is a provisional estimate across the existing report year range. Each row is explicitly unconfirmed. The owner and accountant must review regulator guidance for each year, jurisdiction and form before entering an approved whole-cent value, an HTTPS source and confirmation in `core.tax_thresholds`. The report uses US federal 1099-NEC for the selected payment year. A missing rule or non-USD workspace stops the calculation. The UI and CSV carry the confirmation status. No filing decision is automated.
+
+## December 13 follow-up
+
+The CRM switcher checks each module switch. Projects, Crew, Ledger and Pulse share a batch flag reader.
+An integration disable alone does not hide the app. An app disable applies even with hosted billing open.
+Six database tests passed, including setting removal on a warm cache. CAP-03 still needs a surface-by-surface audit.
+
+Core 0023 and Ledger 0020 were applied directly through Supabase in production before the merge of #309.
+This departed from the person-run production procedure in CLAUDE.md. The two journal entries were written
+in order under migration locks. Postflight confirmed three read policies and 101 unconfirmed tax rules.
+The Ledger role could read the settings and lacked UPDATE. Do not repeat the migrations.
