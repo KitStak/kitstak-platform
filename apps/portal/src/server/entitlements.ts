@@ -90,7 +90,7 @@ export const getOrgPlan = cache(async (orgId: string): Promise<OrgPlan> => {
     return {
       module,
       entitlement,
-      entitled: devAllowAll || (plan.access !== 'locked' && !disabled.has(module + '.app')),
+      entitled: (devAllowAll || plan.access !== 'locked') && !disabled.has(module + '.app'),
       access: legacyAccess(entitlement, plan, devAllowAll),
       badge: shownBadge(state, module, devAllowAll),
       plan,

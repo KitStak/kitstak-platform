@@ -14,6 +14,7 @@
  *
  * Read per call (not cached at import) so tests can toggle the switch.
  */
+import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import 'server-only';
 import {
   getModuleAccess,
@@ -35,6 +36,7 @@ export function entitlementsAllowAll(env: NodeJS.ProcessEnv = process.env): bool
 
 /** Whether the org may use the CRM module (allow-all short-circuits to true). */
 export async function orgHasCrmModule(orgId: string): Promise<boolean> {
+  if (process.env.VERCEL_ENV) return (await orgCrmAccess(orgId)) === 'full';
   if (entitlementsAllowAll()) return true;
   return hasModule(db as unknown as EntitlementsDb, orgId, 'crm');
 }
@@ -45,7 +47,7 @@ export async function orgHasCrmModule(orgId: string): Promise<boolean> {
  * `full`. A cached answer that is not `full` is read again, so a payment shows on the next request.
  */
 export async function orgCrmAccess(orgId: string): Promise<ModuleAccess> {
-  if (entitlementsAllowAll()) return 'full';
+  if (offlineEntitlements()) return 'full';
   return getModuleAccess(db as unknown as EntitlementsDb, orgId, 'crm', 'crm.app');
 }
 
@@ -106,7 +108,7 @@ export async function orgSiblingLevel(
   use: SiblingUse,
   capability?: string,
 ): Promise<SiblingLevel> {
-  if (entitlementsAllowAll()) return 'full';
+  if (offlineEntitlements()) return 'full';
   try {
     // getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
     return siblingLevel(

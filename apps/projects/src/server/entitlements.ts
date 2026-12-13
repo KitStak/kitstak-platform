@@ -6,6 +6,7 @@
  *   pnpm --filter @kitstak/entitlements grant grant <org-slug> projects
  * Also exposes sibling-module flags for the app switcher and integration feature detection.
  */
+import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import 'server-only';
 import {
   getEntitlements,
@@ -31,6 +32,7 @@ const entitlementsDb = (): EntitlementsDb => db as unknown as EntitlementsDb;
 
 /** Whether the org may use KitStak Projects. */
 export async function orgHasProjectsModule(orgId: string): Promise<boolean> {
+  if (process.env.VERCEL_ENV) return (await orgProjectsAccess(orgId)) === 'full';
   if (entitlementsAllowAll()) return true;
   return hasModule(entitlementsDb(), orgId, 'projects');
 }
@@ -41,7 +43,7 @@ export async function orgHasProjectsModule(orgId: string): Promise<boolean> {
  * `full`. A cached answer that is not `full` is read again, so a payment shows on the next request.
  */
 export async function orgProjectsAccess(orgId: string): Promise<ModuleAccess> {
-  if (entitlementsAllowAll()) return 'full';
+  if (offlineEntitlements()) return 'full';
   return getModuleAccess(entitlementsDb(), orgId, 'projects', 'projects.app');
 }
 
@@ -73,7 +75,7 @@ export async function orgSiblingLevel(
   use: SiblingUse,
   capability?: string,
 ): Promise<SiblingLevel> {
-  if (entitlementsAllowAll()) return 'full';
+  if (offlineEntitlements()) return 'full';
   // getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
   return siblingLevel(await getModuleAccess(entitlementsDb(), orgId, module, capability), use);
 }

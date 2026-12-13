@@ -11,6 +11,7 @@
  * Also exposes sibling module flags for the app switcher, and `orgSiblingLevel` for what Ledger may do
  * with a sibling app's data (CR-4).
  */
+import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import 'server-only';
 import {
   getEntitlements,
@@ -44,7 +45,8 @@ export async function orgLedgerAccess(
   org: { readonly id: string | null | undefined },
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<ModuleAccess> {
-  if (entitlementsAllowAll(env)) return 'full';
+  if (entitlementsAllowAll(env) && !process.env.VERCEL_ENV && process.env.NODE_ENV !== 'production')
+    return 'full';
   if (!org.id) return 'locked';
   const orgId = org.id;
   return asSystem('entitlement check (core.entitlements)', () =>
@@ -117,7 +119,7 @@ export async function orgSiblingLevelOrThrow(
   use: SiblingUse,
   capability?: string,
 ): Promise<SiblingLevel> {
-  if (entitlementsAllowAll()) return 'full';
+  if (offlineEntitlements()) return 'full';
   // getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
   const access = await asSystem('entitlement check (core.entitlements)', () =>
     getModuleAccess(entitlementsDb(), orgId, module, capability),

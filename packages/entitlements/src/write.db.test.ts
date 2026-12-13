@@ -152,6 +152,10 @@ describe.skipIf(!available)('setEntitlement (database)', () => {
         orgId,
       ]);
       expect(await read()).toBe('locked');
+      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
+      expect(await read()).toBe('locked');
+      expect(await getModuleAccess(db, orgId, 'wms', 'crm.wms.client_link')).toBe('full');
+      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
       expect(await getModuleAccess(db, orgId, 'wms', 'crm.wms.client_link')).toBe('full');
       expect(await getModuleAccess(db, orgId, 'wms')).toBe('full');
       await client.query('update core.capability_settings set enabled=true where org_id=$1', [orgId]);

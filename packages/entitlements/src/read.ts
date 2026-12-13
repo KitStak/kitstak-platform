@@ -171,17 +171,21 @@ export async function getEntitlements(
 
 // Settings are read per gate, outside the billing cache. Never write an org override into that cache.
 type FeatureMap = Partial<Record<Module, string>>;
+export async function disabledFeatures(db: EntitlementsDb, orgId: string) {
+  const rows = await db
+    .select({ capability: sql<string>`capability` })
+    .from(sql`core.capability_settings`)
+    .where(sql`org_id=${orgId}::uuid and enabled=false`);
+  const disabled = new Set(rows.map((row) => row.capability));
+  return disabled;
+}
 async function applySwitches(
   db: EntitlementsDb,
   orgId: string,
   snapshot: EntitlementSnapshot,
   features: FeatureMap,
 ) {
-  const rows = await db
-    .select({ capability: sql<string>`capability` })
-    .from(sql`core.capability_settings`)
-    .where(sql`org_id=${orgId}::uuid and enabled=false`);
-  const disabled = new Set(rows.map((row) => row.capability));
+  const disabled = await disabledFeatures(db, orgId);
   if (!disabled.size) return snapshot;
   const result = { ...snapshot };
   for (const module of Object.keys(features) as Module[]) {
@@ -242,8 +246,7 @@ export function isEntitled(entitlement: ModuleEntitlement | null, now: Date = ne
 }
 
 /**
- * The org's access to one module. `ENTITLEMENTS_DEV_ALLOW_ALL=1` short-circuits to `full` without
- * touching the database. A cached answer that is not `full` is read again before it is returned.
+ * The org's access to one module. `ENTITLEMENTS_DEV_ALLOW_ALL=1` opens the billing layer only. Named features still check organization settings. A cached answer that is not `full` is read again before it is returned.
  */
 export async function getModuleAccess(
   db: EntitlementsDb,
@@ -251,7 +254,11 @@ export async function getModuleAccess(
   module: Module,
   capability?: string,
 ): Promise<ModuleAccess> {
-  if (isDevAllowAll()) return 'full';
+  if (isDevAllowAll()) {
+    if (!capability) return 'full';
+    const disabled = await disabledFeatures(db, orgId);
+    return disabled.has(module + '.app') || disabled.has(capability) ? 'locked' : 'full';
+  }
   const { snapshot, fromCache } = await loadSnapshot(db, orgId);
   const current =
     fromCache && moduleAccess(snapshot[module]) !== 'full' ? await readSnapshot(db, orgId) : snapshot;

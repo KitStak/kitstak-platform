@@ -1,3 +1,4 @@
+import { disabledFeatures } from '@kitstak/entitlements/read';
 /**
  * Pulse module entitlement gate (CRM pattern). Allow-all only when `ENTITLEMENTS_DEV_ALLOW_ALL` is
  * `1` or `true` (`isDevAllowAll`, the one rule in every app); unset or anything else enforces the
@@ -6,6 +7,7 @@
  *   pnpm --filter @kitstak/entitlements grant grant <org-slug> pulse
  * Also exposes sibling-module flags for the app switcher and integration feature detection.
  */
+import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import 'server-only';
 import {
   entitlementsAllowAll,
@@ -36,6 +38,7 @@ const entitlementsDb = (): EntitlementsDb => db as unknown as EntitlementsDb;
 
 /** Whether the org may use KitStak Pulse. */
 export async function orgHasPulseModule(orgId: string): Promise<boolean> {
+  if (process.env.VERCEL_ENV) return (await orgPulseAccess(orgId)) === 'full';
   if (entitlementsAllowAll()) return true;
   return asSystem('entitlement check (core.entitlements)', () => hasModule(entitlementsDb(), orgId, 'pulse'));
 }
@@ -55,7 +58,7 @@ export async function orgModuleAccess(
   module: Module,
   capability?: string,
 ): Promise<ModuleAccess> {
-  if (entitlementsAllowAll()) return 'full';
+  if (offlineEntitlements()) return 'full';
   return asSystem('entitlement check (core.entitlements)', () =>
     getModuleAccess(entitlementsDb(), orgId, module, capability),
   );
@@ -92,7 +95,7 @@ export async function orgSiblingLevel(
   use: SiblingUse,
   capability?: string,
 ): Promise<SiblingLevel> {
-  if (entitlementsAllowAll()) return 'full';
+  if (offlineEntitlements()) return 'full';
   // orgModuleAccess reads a cached answer below full again, so a payment shows on the next request.
   return siblingLevel(await orgModuleAccess(orgId, module, capability), use);
 }
@@ -119,7 +122,15 @@ export async function orgSiblingLevels<M extends Module>(
   } as const;
   const levels = {} as Record<M, SiblingLevel>;
   if (entitlementsAllowAll()) {
-    for (const app of modules) levels[app] = 'full';
+    const disabled = offlineEntitlements()
+      ? new Set<string>()
+      : await asSystem('entitlement check (core.entitlements)', () =>
+          disabledFeatures(entitlementsDb(), orgId),
+        );
+    for (const app of modules) {
+      const feature = (features as Partial<Record<Module, string>>)[app];
+      levels[app] = disabled.has(app + '.app') || (feature && disabled.has(feature)) ? 'off' : 'full';
+    }
     return levels;
   }
   let snapshot = await asSystem('entitlement check (core.entitlements)', () =>
