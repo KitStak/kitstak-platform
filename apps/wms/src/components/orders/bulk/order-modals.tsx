@@ -420,6 +420,7 @@ export function CancelOrdersModal({
         await onDone(result);
         bulkToast(result, 'cancelled', codesOf(rows));
       } catch {
+        if (result.failed.length) bulkToast(result, 'cancelled', codesOf(rows));
         toast.warning('Order update received', 'Refresh the page to confirm the latest order status.');
       }
       close(false);

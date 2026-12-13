@@ -10,8 +10,8 @@ Use the checkboxes (`- [ ]`) to track items in GitHub. Recorded status on this l
 
 Protected Preview 9264814c displayed QA-F33-1 and QA-F33-2 in order, without the prior creation notice.
 Both work orders changed from Open to Cancelled without navigation. API reads confirmed the two cancellations.
-The cancellation path now separates refresh warnings from mutation errors. Shipment order cancellation
-remains a separate scenario. The December 12 counts below are the historical baseline.
+Shipment QA-F33-SHIP on dbad2df3 also changed from Open to Cancelled at the success message.
+The API confirmed the change and the browser recorded no navigation. Refresh warnings preserve partial failures.
 
 ## What's still open
 
