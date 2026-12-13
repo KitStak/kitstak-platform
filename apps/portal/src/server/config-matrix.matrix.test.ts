@@ -6,6 +6,7 @@
  *
  * Runs with `pnpm --filter kitstak-portal test:matrix` against DATABASE_URL.
  */
+import { searchModules } from '@/lib/org-permissions';
 import * as vitest from 'vitest';
 import { MODULES, type Module } from '@kitstak/entitlements';
 import {
@@ -46,7 +47,7 @@ const checks: MatrixCheck[] = [
     actual: async (org) => {
       // As apps/portal/src/app/api/search/route.ts: the apps handed to runSearch.
       const plan = await getOrgPlan(org.orgId);
-      return appList(plan.modules.filter((state) => state.entitled).map((state) => state.module));
+      return appList(searchModules('owner', plan.modules));
     },
   },
   {
@@ -61,7 +62,7 @@ const checks: MatrixCheck[] = [
       );
       try {
         const plan = await getOrgPlan(org.orgId);
-        return appList(plan.modules.filter((m) => m.entitled).map((m) => m.module));
+        return appList(searchModules('owner', plan.modules));
       } finally {
         await pool.query(
           'delete from core.capability_settings where org_id=$1 and capability=any($2::text[])',
@@ -75,7 +76,7 @@ const checks: MatrixCheck[] = [
     expected: expectedSearchSources,
     actual: async (org) => {
       const plan = await getOrgPlan(org.orgId);
-      return appList(plan.modules.filter((m) => m.entitled).map((m) => m.module));
+      return appList(searchModules('owner', plan.modules));
     },
   },
 ];
