@@ -13,6 +13,18 @@ const ready = await matrixDatabaseReady(pool);
 if (!ready) await pool.end();
 
 const guards = [
+  {
+    schema: 'pm',
+    table: 'pm.projects',
+    columns: 'org_id,key,name,position',
+    values: "$1,'QA1','Isolation probe',1",
+  },
+  {
+    schema: 'crm',
+    table: 'crm.workspaces',
+    columns: 'org_id,name,position',
+    values: "$1,'Isolation probe',1",
+  },
   { schema: 'pulse', table: 'pulse.settings', columns: 'org_id', values: '$1' },
   { schema: 'crew', table: 'crew.settings', columns: 'org_id', values: '$1' },
   {
@@ -37,6 +49,23 @@ describe.skipIf(!ready)('tenant isolation across guarded apps', () => {
   });
 
   for (const { schema, table, columns, values } of guards) {
+    for (const end of ['commit', 'rollback']) {
+      it(`${schema} clears scope after ${end} on the same connection`, async () => {
+        const client = await pool.connect();
+        try {
+          await client.query('begin');
+          await client.query(`select set_config('${schema}.org_id',$1,true)`, [orgs[0].orgId]);
+          await client.query(end);
+          const probe = await client.query(
+            `select nullif(current_setting('${schema}.org_id',true),'') as scope`,
+          );
+          expect(probe.rows[0].scope).toBeNull();
+        } finally {
+          await client.query('rollback').finally(() => client.release());
+        }
+      });
+    }
+
     it(`${schema} enforces the workspace on reads and writes and clears it on reuse`, async () => {
       const [a, b] = orgs.map((org) => org.orgId);
       const client = await pool.connect();
@@ -47,7 +76,30 @@ describe.skipIf(!ready)('tenant isolation across guarded apps', () => {
         await client.query('begin');
         await client.query(insert, [a]);
         await client.query(insert, [b]);
-        await client.query(`set local role ${schema}_app`);
+        // Rehearse the next two roles only in this rolled-back test transaction.
+        // Never grant access to a table without a direct tenant key.
+        const staged = schema === 'crm' || schema === 'pm';
+        const role = staged ? `matrix_${schema}_${process.pid}` : `${schema}_app`;
+        if (staged) {
+          await client.query(`create role ${role} nologin nosuperuser nobypassrls`);
+          await client.query(`grant usage on schema ${schema} to ${role}`);
+          const tables = await client.query<{ name: string }>(
+            `
+            select format('%I.%I',n.nspname,c.relname) as name
+            from pg_class c join pg_namespace n on n.oid=c.relnamespace
+            join pg_attribute a on a.attrelid=c.oid
+            where n.nspname=$1 and c.relkind in ('r','p') and a.attname='org_id' and not a.attisdropped`,
+            [schema],
+          );
+          for (const { name } of tables.rows) {
+            const predicate = `org_id=nullif(current_setting('${schema}.org_id',true),'')::uuid`;
+            await client.query(
+              `create policy ${role} on ${name} to ${role} using (${predicate}) with check (${predicate})`,
+            );
+          }
+          await client.query(`grant select,insert,update,delete on ${table} to ${role}`);
+        }
+        await client.query(`set local role ${role}`);
         // Discover every table, including new migrations, under the actual restricted role.
         const inventory = await client.query(
           `
