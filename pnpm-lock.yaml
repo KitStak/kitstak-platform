@@ -234,6 +234,9 @@ importers:
       '@kitstak/mail':
         specifier: workspace:*
         version: link:../../packages/mail
+      '@kitstak/permissions':
+        specifier: workspace:*
+        version: link:../../packages/permissions
       '@kitstak/pm-bridge':
         specifier: workspace:*
         version: link:../../packages/pm-bridge

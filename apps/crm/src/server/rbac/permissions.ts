@@ -5,9 +5,20 @@
  * `resource:action` strings checked by `withApi({ permission })`. Board-level privacy
  * (private / shareable boards, board owners) is enforced additionally in services.
  *
+ * What each role holds comes from KitStak's central role templates (T-08, `@kitstak/permissions`): the
+ * `crm.<role>` template for CRM's own permissions and the `core.<role>` template for the organization ones.
+ *
  * Pure module: safe to import from client code (e.g. to hide UI affordances), but the
- * server check in `withApi` is the only authoritative one.
+ * server check in `withApi` (through `authorize()`) is the only authoritative one.
  */
+
+import { TEMPLATES as CORE_TEMPLATES } from '@kitstak/permissions/apps/core';
+import {
+  MANY_NAMES as CRM_MANY_NAMES,
+  NAMES as CRM_NAMES,
+  TEMPLATES as CRM_TEMPLATES,
+} from '@kitstak/permissions/apps/crm';
+import type { RoleTemplate } from '@kitstak/permissions/types';
 
 export const ORG_ROLES = ['owner', 'admin', 'member', 'viewer', 'guest'] as const;
 export type OrgRole = (typeof ORG_ROLES)[number];
@@ -62,64 +73,37 @@ export const PERMISSIONS = [
 
 export type Permission = (typeof PERMISSIONS)[number];
 
-const ALL: readonly Permission[] = PERMISSIONS;
+/**
+ * The registry ids a CRM permission stands for (T-08, `@kitstak/permissions`). Usually one; `team:write` stands
+ * for three Core ones and is held only when all three are.
+ */
+export function permissionIds(permission: Permission): readonly string[] {
+  const many = CRM_MANY_NAMES[permission];
+  if (many) return many;
+  const id = CRM_NAMES[permission];
+  if (!id) throw new Error('No registry permission for CRM ' + permission);
+  return [id];
+}
 
-const READ_ONLY: readonly Permission[] = [
-  'org:read',
-  'member:read',
-  'team:read',
-  'workspace:read',
-  'board:read',
-  'item:read',
-  'update:read',
-  'file:read',
-  'dashboard:read',
-  'automation:read',
-];
+/** The central templates an org role holds in CRM: its CRM role and its organization role (PR-5). */
+export function roleTemplates(role: OrgRole): readonly RoleTemplate[] {
+  return [...CRM_TEMPLATES, ...CORE_TEMPLATES].filter(
+    (t) => t.id === 'crm.' + role || t.id === 'core.' + role,
+  );
+}
 
-const MEMBER: readonly Permission[] = [
-  ...READ_ONLY,
-  'workspace:write',
-  'board:create',
-  'board:write',
-  'board:delete',
-  'board:share',
-  'item:write',
-  'item:delete',
-  'update:write',
-  'file:write',
-  'dashboard:write',
-  'automation:write',
-  'data:import',
-  'data:export',
-  'api_token:manage',
-];
+function permissionsOfRole(role: OrgRole): ReadonlySet<Permission> {
+  const held = new Set(roleTemplates(role).flatMap((t) => t.permissions));
+  return new Set(PERMISSIONS.filter((permission) => permissionIds(permission).every((id) => held.has(id))));
+}
 
-/** Viewers can read and comment; guests can read, comment and edit items on boards shared with them. */
-const VIEWER: readonly Permission[] = [...READ_ONLY, 'update:write'];
-
-const GUEST: readonly Permission[] = [
-  'org:read',
-  'board:read',
-  'item:read',
-  'item:write',
-  'update:read',
-  'update:write',
-  'file:read',
-  'file:write',
-];
-
-const ADMIN: readonly Permission[] = ALL.filter(
-  (permission) => permission !== 'org:delete' && permission !== 'org:billing',
+/** What each org role may do in CRM, read from the central role templates (T-08). */
+export const ROLE_PERMISSIONS: Readonly<Record<OrgRole, ReadonlySet<Permission>>> = Object.freeze(
+  Object.fromEntries(ORG_ROLES.map((role) => [role, permissionsOfRole(role)])) as Record<
+    OrgRole,
+    ReadonlySet<Permission>
+  >,
 );
-
-export const ROLE_PERMISSIONS: Readonly<Record<OrgRole, ReadonlySet<Permission>>> = Object.freeze({
-  owner: new Set(ALL),
-  admin: new Set(ADMIN),
-  member: new Set(MEMBER),
-  viewer: new Set(VIEWER),
-  guest: new Set(GUEST),
-});
 
 export function isOrgRole(value: unknown): value is OrgRole {
   return typeof value === 'string' && (ORG_ROLES as readonly string[]).includes(value);
