@@ -11,6 +11,7 @@
 import { providers, type Tenant } from '@kitstak/capabilities';
 import { sql } from 'drizzle-orm';
 import { enforceRateLimit } from '@kitstak/billing/server';
+import { canSearch } from '@/lib/org-permissions';
 import type { AskIntent } from '@/lib/ask/parse';
 import { parseAskRequest } from '@/lib/ask/request';
 import type { AskResponse, AskStatus } from '@/lib/ask/types';
@@ -90,8 +91,11 @@ export async function POST(request: Request): Promise<Response> {
       return answer({ ok: false, error: 'Too many questions. Wait a minute and try again.' }, 429);
 
     const activeOrg = await resolveActiveOrg(session, await listUserOrgs(session.user.id));
-    // No organization, or a person who only manages billing: there is nothing to ask about.
-    if (!activeOrg || activeOrg.role === 'billing')
+    // Ask only serves Pulse and Ledger. Both exclude billing-only and warehouse-only members.
+    if (
+      !activeOrg ||
+      (!canSearch(activeOrg.roleString, 'pulse') && !canSearch(activeOrg.roleString, 'ledger'))
+    )
       return answer({ ok: false, error: 'There is no organization to ask about.' }, 403);
     log = { orgId: activeOrg.id, userId: session.user.id, question: asked.question };
 
@@ -114,8 +118,8 @@ export async function POST(request: Request): Promise<Response> {
       plan.modules.map((m) => m.module),
       'portal.ask',
     );
-    const hasPulse = sources.includes('pulse');
-    const hasLedger = sources.includes('ledger');
+    const hasPulse = canSearch(activeOrg.roleString, 'pulse') && sources.includes('pulse');
+    const hasLedger = canSearch(activeOrg.roleString, 'ledger') && sources.includes('ledger');
     const { outcome, intent } = await limitedRead(getSearchDb(), (tx) =>
       answerQuestion({
         db: tx,

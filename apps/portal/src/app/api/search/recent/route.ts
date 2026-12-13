@@ -7,6 +7,7 @@
  * the organization still has. A row is a link to a record the person once opened: the app checks their access again
  * when it is opened. Nothing is cached.
  */
+import { canSearch } from '@/lib/org-permissions';
 import { enforceRateLimit } from '@kitstak/billing/server';
 import { homeLists } from '@/lib/search/affinity';
 import type { HomeListsResponse } from '@/lib/search/types';
@@ -46,10 +47,12 @@ export async function GET(request: Request): Promise<Response> {
     if (!allowed) return answer({ ok: false, results: [], error: 'Too many requests.' }, 429);
 
     const activeOrg = await resolveActiveOrg(session, await listUserOrgs(session.user.id));
-    if (!activeOrg || activeOrg.role === 'billing') return answer({ ok: true, results: [] }, 200);
+    if (!activeOrg || !canSearch(activeOrg.roleString)) return answer({ ok: true, results: [] }, 200);
 
     const plan = await getOrgPlan(activeOrg.id);
-    const entitled = plan.modules.filter((state) => state.entitled).map((state) => state.module);
+    const entitled = plan.modules
+      .filter((state) => state.entitled && canSearch(activeOrg.roleString, state.module))
+      .map((state) => state.module);
     const rows = await rememberedRows(db, {
       orgId: activeOrg.id,
       userId: session.user.id,

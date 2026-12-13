@@ -6,7 +6,8 @@
  * (user_id IS NULL) against the partial unique index from 0002_core_onboarding.
  */
 import { canAccess } from '@kitstak/capabilities';
-import { assignTemplate, getTemplate } from '@kitstak/permissions';
+import { membershipRoles } from '@/lib/org-permissions';
+import { assignTemplate } from '@kitstak/permissions';
 import { revalidatePath } from 'next/cache';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -46,8 +47,8 @@ async function requireManager(): Promise<ActiveOrgContext | null> {
   const orgs = await listUserOrgs(session.user.id);
   const activeOrg = await resolveActiveOrg(session, orgs);
   if (!activeOrg) return null;
-  const role = 'core.' + activeOrg.role;
-  if (!getTemplate(role)) return null;
+  const assignments = membershipRoles(activeOrg.roleString).map((role) => assignTemplate('core.' + role));
+  if (!assignments.length) return null;
   const orgId = activeOrg.id;
   const setting = await db.execute<{ enabled: boolean }>(
     sql`select enabled from core.capability_settings where org_id=${orgId}::uuid and capability='portal.setup_guide'`,
@@ -56,7 +57,7 @@ async function requireManager(): Promise<ActiveOrgContext | null> {
     { orgId, entitlements: {}, settings: { 'portal.setup_guide': setting.rows[0]?.enabled ?? true } },
     {
       apps: [],
-      principal: { kind: 'session', userId: session.user.id, orgId, assignments: [assignTemplate(role)] },
+      principal: { kind: 'session', userId: session.user.id, orgId, assignments },
     },
     { capability: 'portal.setup_guide', permission: 'portal.setup.manage' },
     { orgId },

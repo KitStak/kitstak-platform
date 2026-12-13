@@ -650,6 +650,9 @@ importers:
 
   apps/portal:
     dependencies:
+      '@kitstak/permissions':
+        specifier: workspace:*
+        version: link:../../packages/permissions
       '@kitstak/auth':
         specifier: workspace:*
         version: link:../../packages/auth

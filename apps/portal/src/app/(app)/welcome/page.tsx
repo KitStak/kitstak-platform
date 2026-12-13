@@ -1,3 +1,4 @@
+import { orgAllows } from '@/lib/org-permissions';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -13,8 +14,6 @@ import { requirePageSession } from '@/server/session';
 import { getSignupResume, stepHref } from '@/server/signup';
 
 export const metadata: Metadata = { title: 'Welcome' };
-
-const MANAGER_ROLES = new Set(['owner', 'admin']);
 
 /**
  * The welcome wizard after signup (docs/billing/SPEC.md section 5.7). It shows the apps in the
@@ -38,7 +37,7 @@ export default async function WelcomePage() {
   if (!context) redirect(resume.step === '/' ? '/' : '/signup/company');
 
   // Members without a managing role (and already profiled orgs) go straight to the launcher.
-  if (!MANAGER_ROLES.has(context.org.role)) redirect('/');
+  if (!orgAllows(context.org.roleString, 'portal.setup.manage')) redirect('/');
   const [setup, intent] = await Promise.all([
     getSetupState(context.org, { timeZone: context.timeZone }),
     resume.intent ? Promise.resolve(resume.intent) : getOpenSignupIntent(db, session.user.id),

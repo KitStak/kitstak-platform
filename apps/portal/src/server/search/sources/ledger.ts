@@ -9,6 +9,8 @@
  *
  * An approver's own queue (bills sent to them without `ap:read`) is left to Ledger for now.
  */
+import { NAMES } from '@kitstak/permissions/apps/ledger';
+import { searchChecker } from '../permissions';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { ledgerUrls, resolveLedgerAccess, type BridgeExecutor } from '@kitstak/ledger-bridge';
@@ -128,11 +130,18 @@ export const searchLedger: SearchSource = async (ctx) => {
   });
   if (access.role === 'none') return [];
   const rights = new Set<string>(access.rights);
+  const can = searchChecker(ctx, 'ledger', [
+    { app: 'ledger', role: access.role, permissions: [...rights].flatMap((key) => NAMES[key] ?? []) },
+  ]);
   const root = ctx.appUrl.ledger;
-  const pages = pagesFor('ledger', rights, (path) => `${root}${path}`);
+  const pages = pagesFor(
+    'ledger',
+    new Set([...rights].filter((key) => can(NAMES[key]))),
+    (path) => `${root}${path}`,
+  );
   const [money, ap] = await Promise.all([
-    rights.has('money:read') ? receivables(ctx, root) : [],
-    rights.has('ap:read') ? payables(ctx, root) : [],
+    can('ledger.money.read') ? receivables(ctx, root) : [],
+    can('ledger.payables.read') ? payables(ctx, root) : [],
   ]);
   return [...pages, ...money, ...ap];
 };

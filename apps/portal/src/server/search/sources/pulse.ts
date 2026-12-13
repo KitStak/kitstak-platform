@@ -3,6 +3,7 @@
  * (`resolvePulseAccess`): a person with no Pulse role gets nothing, a person who does not see money
  * gets no client pages or money pages. Rows never carry prices, costs or margins.
  */
+import { searchChecker, searchRoles } from '../permissions';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { pulseUrls, resolvePulseAccess, type BridgeExecutor } from '@kitstak/pulse-bridge';
@@ -40,17 +41,22 @@ export const searchPulse: SearchSource = async (ctx) => {
     orgId: ctx.orgId,
     userId: ctx.userId,
   });
-  if (access.role === 'none') return [];
+  const can = searchChecker(
+    ctx,
+    'pulse',
+    searchRoles(['pulse.' + access.role, ...(access.seesMoney ? ['pulse.sees_money'] : [])]),
+  );
+  if (!can('pulse.workspace.read')) return [];
   const urls = pulseUrls(ctx.appUrl.pulse);
   const office = access.role !== 'supervisor';
   // Pulse's own search calls this "sees the catalog": money, and a role that has the Profit page.
-  const seesCatalog = access.seesMoney && office;
+  const seesCatalog = can('pulse.money.read') && office;
 
   const gates = new Set<string>();
   if (office) gates.add('office');
   if (seesCatalog) gates.add('money');
-  if (access.canLog) gates.add('log');
-  if (access.canManageJobs) gates.add('manage');
+  if (can('pulse.production.log')) gates.add('log');
+  if (can('pulse.jobs.manage')) gates.add('manage');
   const pages = pagesFor('pulse', gates, (path) => urls.path(path));
 
   const [jobs, clients] = await Promise.all([

@@ -4,9 +4,10 @@
  * a lead finds only their own crew, a supervisor tied to sites finds only people of those sites.
  * Only names, numbers and the home site are read. Email, phone and pay never are.
  */
+import { searchChecker, searchRoles } from '../permissions';
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
-import { crewUrls, resolveCrewAccess, type BridgeExecutor, type CrewRole } from '@kitstak/crew-bridge';
+import { crewUrls, resolveCrewAccess, type BridgeExecutor } from '@kitstak/crew-bridge';
 import { pagesFor } from '@/lib/search/pages';
 import type { SearchResult } from '@/lib/search/types';
 import {
@@ -20,9 +21,6 @@ import {
   type SearchSource,
 } from '../context';
 
-const DESK_ROLES: readonly CrewRole[] = ['owner', 'admin', 'payroll', 'supervisor'];
-const ADMIN_ROLES: readonly CrewRole[] = ['owner', 'admin'];
-
 type PersonRow = Record<string, unknown> & { readonly id: string };
 
 export const searchCrew: SearchSource = async (ctx) => {
@@ -30,15 +28,16 @@ export const searchCrew: SearchSource = async (ctx) => {
     orgId: ctx.orgId,
     userId: ctx.userId,
   });
-  if (access.role === 'none') return [];
+  const can = searchChecker(ctx, 'crew', searchRoles(['crew.' + access.role]));
+  if (!can('crew.workspace.read')) return [];
   const urls = crewUrls(ctx.appUrl.crew);
   const root = ctx.appUrl.crew;
 
   const gates = new Set<string>();
-  if (DESK_ROLES.includes(access.role)) gates.add('desk');
-  if (ADMIN_ROLES.includes(access.role)) gates.add('admin');
+  if (can('crew.people.manage')) gates.add('desk');
+  if (can('crew.settings.manage')) gates.add('admin');
   // Plan is for a lead and up; a viewer ranks below a lead. Skills is for everyone but a lead.
-  if (access.role !== 'viewer') gates.add('plan');
+  if (can('crew.plan.read')) gates.add('plan');
   if (access.role !== 'lead') gates.add('all-crew');
   const pages = pagesFor('crew', gates, (path) => `${root}${path}`);
 

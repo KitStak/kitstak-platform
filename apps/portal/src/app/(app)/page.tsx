@@ -1,3 +1,5 @@
+import { isBillingOnlyRole } from '@kitstak/billing/server';
+import { orgAllows } from '@/lib/org-permissions';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -192,7 +194,7 @@ export default async function LauncherPage() {
   }
 
   // A person who only manages billing has no apps to open (review round 2). Billing is their home.
-  if (activeOrg.role === 'billing') redirect('/billing');
+  if (isBillingOnlyRole(activeOrg.roleString)) redirect('/billing');
   // A person who only works in the warehouse opens the WMS and Crew, nothing else (pricing 2026-12).
   // With `billing` as well (`warehouse,billing`) they also see Billing, like any billing manager.
   const warehouseOnly = isWarehouseOnlyRole(activeOrg.roleString);
@@ -303,7 +305,7 @@ export default async function LauncherPage() {
   });
 
   // Quick action pills under the search box. Inviting is for owners and admins; Billing for whoever can see it.
-  const canInvite = activeOrg.role === 'owner' || activeOrg.role === 'admin';
+  const canInvite = orgAllows(activeOrg.roleString, 'core.invitations.create');
   const actions: readonly LauncherAction[] = [
     ...(canInvite ? [{ id: 'invite', label: 'Invite a teammate', href: '/settings/organization' }] : []),
     ...(access?.canView ? [{ id: 'billing', label: 'Plan and billing', href: '/billing' }] : []),
