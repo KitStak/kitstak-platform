@@ -167,3 +167,39 @@ it('requires matching tenant, app, and grants after the request gate for all six
     expect(domainAccess(app === 'crm' ? 'wms' : 'crm', principal, id, { orgId: 'a' }).allow).toBe(false);
   }
 });
+
+it('applies parent switches to feature reads and any-of providers without granting a seat', () => {
+  const settings = { 'ledger.app': false } as const;
+  const org: Tenant = { ...tenant, entitlements: { ledger: 'full', pulse: 'full', crm: 'full' }, settings };
+  expect(providers(org, MODULES, 'portal.ask')).toEqual(['pulse']);
+  expect(providers(org, ['ledger'], 'portal.ask')).toEqual([]);
+  expect(availability(org, MODULES, 'crm.ledger.balances')).toBe('off');
+  expect(canAccess(org, actor, action)).toMatchObject({ allow: false, layer: 'configuration' });
+});
+
+it('checks each capability across all 729 absent, view-only and full state vectors', () => {
+  const levels = ['locked', 'view_only', 'full'] as const;
+  expect(MODULES).toHaveLength(6);
+  for (let i = 0; i < 3 ** MODULES.length; i++) {
+    const entitlements = Object.fromEntries(
+      MODULES.map((m, k) => [m, levels[Math.floor(i / 3 ** k) % 3]]),
+    ) as Tenant['entitlements'];
+    const org = { ...tenant, entitlements };
+    for (const [id, d] of Object.entries<Capability>(CAPABILITIES)) {
+      let expected = 'full';
+      for (const requirement of d.requires) {
+        const options = typeof requirement === 'string' ? [requirement] : requirement;
+        if (options.some((m) => entitlements[m] === 'full')) continue;
+        if (!d.closesFallback && options.some((m) => entitlements[m] === 'view_only' && m !== d.writes))
+          expected = 'read_only';
+        else {
+          expected = 'off';
+          break;
+        }
+      }
+      if (d.planned || d.optIn) expected = 'off';
+      const actual = availability(org, MODULES, id as CapabilityId);
+      if (actual !== expected) throw Error(`vector ${i}, ${id}: expected ${expected}, received ${actual}`);
+    }
+  }
+});
