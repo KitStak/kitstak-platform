@@ -51,8 +51,8 @@ const checks: MatrixCheck[] = [
     },
   },
   {
-    surface: 'search.organization-disable',
-    expected: () => appList([]),
+    surface: 'search.disable-and-restore',
+    expected: expectedSearchSources,
     actual: async (org) => {
       const pool = getPool();
       const keys = MODULES.map((m) => m + '.app');
@@ -62,21 +62,23 @@ const checks: MatrixCheck[] = [
       );
       try {
         const plan = await getOrgPlan(org.orgId);
-        return appList(searchModules('owner', plan.modules));
+        vitest.expect(searchModules('owner', plan.modules)).toEqual([]);
       } finally {
         await pool.query(
           'delete from core.capability_settings where org_id=$1 and capability=any($2::text[])',
           [org.orgId, keys],
         );
       }
+      const restored = await getOrgPlan(org.orgId);
+      return appList(searchModules('owner', restored.modules));
     },
   },
   {
-    surface: 'search.restored',
-    expected: expectedSearchSources,
+    surface: 'search.billing-only',
+    expected: () => appList([]),
     actual: async (org) => {
       const plan = await getOrgPlan(org.orgId);
-      return appList(searchModules('owner', plan.modules));
+      return appList(searchModules('billing', plan.modules));
     },
   },
 ];
