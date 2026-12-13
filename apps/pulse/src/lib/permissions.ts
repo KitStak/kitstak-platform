@@ -5,10 +5,12 @@
  * Two layers:
  *  1. Org role (Better Auth member role in core.member): who belongs to the workspace.
  *  2. Pulse role: owner, admin, manager, supervisor, viewer or none. Seeing money is opt in.
- *     The full resolver (pulse.member_roles, then the WMS role, then the org role) lives in
- *     `@kitstak/pulse-bridge` (`resolvePulseAccess`). `pulseRoleFromOrgRole` here is only its
- *     last step, used until a person has an explicit Pulse role.
+ *     The full resolver (pulse.member_roles, then the org role) lives in `@kitstak/pulse-bridge`
+ *     (`resolvePulseAccess`). `pulseRoleFromOrgRole` here is only its last step, used until a
+ *     person has an explicit Pulse role. What each role may do comes from the central role
+ *     templates (T-08, `@kitstak/permissions`), read through `@kitstak/pulse-bridge/permissions`.
  */
+import { pulsePermission, pulsePermissions } from '@kitstak/pulse-bridge/permissions';
 
 export const ORG_ROLES = ['owner', 'admin', 'member', 'viewer', 'guest'] as const;
 export type OrgRole = (typeof ORG_ROLES)[number];
@@ -112,8 +114,8 @@ export const PULSE_ACTION_MIN: Readonly<Record<PulseAction, PulseRole>> = {
 };
 
 export function canPulse(role: PulseRole | null | undefined, action: PulseAction): boolean {
-  if (!role || role === 'none') return false;
-  return PULSE_ROLE_RANK[role] >= PULSE_ROLE_RANK[PULSE_ACTION_MIN[action]];
+  // The central role template decides (T-08); `PULSE_ACTION_MIN` documents it, and a test keeps the two equal.
+  return pulsePermissions(role).has(pulsePermission(action));
 }
 
 /** Import streams a supervisor may run even though `import:run` needs a manager. */
@@ -126,18 +128,20 @@ export const SUPERVISOR_IMPORT_STREAMS = [
 
 export function canImportStream(role: PulseRole | null | undefined, stream: string): boolean {
   if (canPulse(role, 'import:run')) return true;
-  return role === 'supervisor' && (SUPERVISOR_IMPORT_STREAMS as readonly string[]).includes(stream);
+  return (
+    pulsePermissions(role).has(pulsePermission('canImportStream')) &&
+    (SUPERVISOR_IMPORT_STREAMS as readonly string[]).includes(stream)
+  );
 }
 
 /** `money:read`: owner, admin and manager always; anyone else only with the per person switch. */
 export function canSeeMoney(role: PulseRole | null | undefined, seesMoneySwitch = false): boolean {
-  if (!role || role === 'none') return false;
-  return PULSE_ROLE_RANK[role] >= PULSE_ROLE_RANK.manager || seesMoneySwitch;
+  return pulsePermissions(role, seesMoneySwitch).has(pulsePermission('canSeeMoney'));
 }
 
 /** `wage:read`: wage, tax and benefit detail of a labor rate. Same people as `rate:manage`. */
 export function canSeeWages(role: PulseRole | null | undefined): boolean {
-  return canPulse(role, 'rate:manage');
+  return pulsePermissions(role).has(pulsePermission('canSeeWages'));
 }
 
 /**

@@ -1,11 +1,9 @@
 /**
- * F-121: the Pulse role that comes from a warehouse user row, against the local database. The
- * throwaway org gets a tiny warehouse schema (`wms_<org hex>`, only `users` and the
+ * T-08 (drift #237): a warehouse user row never gives a Pulse role, against the local database.
+ * The throwaway org gets a tiny warehouse schema (`wms_<org hex>`, only `users` and the
  * `shipment_orders` table that marks a usable warehouse). Skipped when no database answers.
  *
- *  - An org member whose warehouse row says Owner keeps today's role (Pulse admin) while the org
- *    has the warehouse app, view only included.
- *  - With the warehouse app locked or never bought, the warehouse row is not honored.
+ *  - An org member whose warehouse row says Owner keeps their org role, whatever the warehouse plan.
  *  - An org guest or viewer whose warehouse row says Owner is not a Pulse admin.
  *  - People and roles reads the same rule.
  *  - `@kitstak/pulse-bridge` (the Portal launcher and search) answers what Pulse answers, in every
@@ -22,7 +20,7 @@ import { freshPulseAccess, listMemberRoles, requirePulse, setMemberRole } from '
 
 const ready = await databaseReady();
 
-describe.skipIf(!ready)('F-121: the warehouse role in Pulse', () => {
+describe.skipIf(!ready)('T-08: a warehouse row never gives a Pulse role', () => {
   let org: TestOrg;
   let schema: string;
   let owner: DomainContext;
@@ -81,20 +79,18 @@ describe.skipIf(!ready)('F-121: the warehouse role in Pulse', () => {
     }
   });
 
-  it('keeps a member whose warehouse row says Owner a Pulse admin while the warehouse app is on', async () => {
-    await entitle('active');
-    expect(await freshPulseAccess(member)).toMatchObject({ role: 'admin', source: 'wms', seesWages: true });
-    // View only (a plan that ended) is enough.
-    await entitle('canceled', 'stripe', '2001-01-01T00:00:00Z');
-    expect(await freshPulseAccess(member)).toMatchObject({ role: 'admin', source: 'wms', seesWages: true });
-  });
-
-  it('does not honor the warehouse row when the warehouse app is locked or was never bought', async () => {
-    await entitle(null);
-    expect(await freshPulseAccess(member)).toMatchObject({ role: 'none', source: 'org', seesWages: false });
-    await entitle('canceled', 'manual');
-    expect(await freshPulseAccess(member)).toMatchObject({ role: 'none', source: 'org', seesWages: false });
-    await expect(requirePulse(member, 'roles:manage')).rejects.toThrow();
+  it('keeps a member whose warehouse row says Owner at their org role, whatever the warehouse plan', async () => {
+    const plans: [string | null, string?, string?][] = [
+      ['active'],
+      ['canceled', 'stripe', '2001-01-01T00:00:00Z'],
+      ['canceled', 'manual'],
+      [null],
+    ];
+    for (const [status, source, periodEnd] of plans) {
+      await entitle(status, source, periodEnd);
+      expect(await freshPulseAccess(member)).toMatchObject({ role: 'none', source: 'org', seesWages: false });
+      await expect(requirePulse(member, 'roles:manage')).rejects.toThrow();
+    }
   });
 
   it('never makes an org guest or viewer a Pulse admin from a warehouse row', async () => {
@@ -108,20 +104,18 @@ describe.skipIf(!ready)('F-121: the warehouse role in Pulse', () => {
   it('People and roles reads the same rule, and an explicit row stays as it is', async () => {
     await entitle('active');
     const byId = async () => new Map((await listMemberRoles(owner)).map((row) => [row.id, row]));
-    let rows = await byId();
-    expect(rows.get(member.userId)).toMatchObject({ role: 'admin', source: 'wms' });
+    const rows = await byId();
+    expect(rows.get(member.userId)).toMatchObject({ role: 'none', source: 'org' });
     expect(rows.get(guest.userId)).toMatchObject({ role: 'none', source: 'org' });
     expect(rows.get(viewer.userId)).toMatchObject({ role: 'none', source: 'org' });
-    await entitle(null);
-    rows = await byId();
-    expect(rows.get(member.userId)).toMatchObject({ role: 'none', source: 'org' });
 
     await setMemberRole(owner, member.userId, { role: 'manager' });
     expect(await freshPulseAccess(member)).toMatchObject({ role: 'manager', source: 'explicit' });
   });
 
   it('the bridge resolves the same role as Pulse, whatever the allow-all switch and the environment say', async () => {
-    // No warehouse entitlement row: only the allow-all rule can let the warehouse row count.
+    // No warehouse entitlement row. The allow-all switch used to let the warehouse row count; now
+    // nothing does, in Pulse or in the bridge.
     await entitle(null);
     const person = await org.member('member', 'Warehouse Owner Parity');
     await org.query(`insert into "${schema}".users (email, user_type, role) values ($1, 'Owner', 'admin')`, [
@@ -134,7 +128,7 @@ describe.skipIf(!ready)('F-121: the warehouse role in Pulse', () => {
       { switch: undefined, nodeEnv: 'test', role: 'none', source: 'org' },
       { switch: undefined, nodeEnv: 'development', role: 'none', source: 'org' },
       { switch: undefined, nodeEnv: 'production', role: 'none', source: 'org' },
-      { switch: '1', nodeEnv: 'production', role: 'admin', source: 'wms' },
+      { switch: '1', nodeEnv: 'production', role: 'none', source: 'org' },
       { switch: '0', nodeEnv: 'test', role: 'none', source: 'org' },
     ];
     for (const one of cases) {

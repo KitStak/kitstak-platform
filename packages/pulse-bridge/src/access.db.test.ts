@@ -3,9 +3,8 @@
  * transaction that is rolled back: a throwaway organization, its warehouse schema and users table,
  * and its warehouse entitlement. Skipped when the database or the pulse schema is not available.
  *
- * Proves that a warehouse row that says Owner makes a Pulse admin only while the organization has
- * the warehouse app (view only is enough), and never for an org guest or viewer, and that the
- * warehouse app's access is read by the allow-all rule Pulse reads it with.
+ * T-08 (drift #237): a warehouse row that says Owner never gives a Pulse role, whatever the
+ * warehouse app's plan and the allow-all switch say. The person keeps their org role.
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -98,7 +97,7 @@ async function inWorld(body: (world: World) => Promise<void>): Promise<void> {
     });
 }
 
-describe.skipIf(!available)('F-121: the warehouse role in Pulse (database)', () => {
+describe.skipIf(!available)('T-08: a warehouse row never gives a Pulse role (database)', () => {
   beforeEach(() => {
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
   });
@@ -106,25 +105,19 @@ describe.skipIf(!available)('F-121: the warehouse role in Pulse (database)', () 
     vi.unstubAllEnvs();
   });
 
-  it('an org member whose warehouse row says Owner stays a Pulse admin while the warehouse app is on', async () => {
+  it('an org member whose warehouse row says Owner keeps their org role, whatever the warehouse plan', async () => {
     await inWorld(async (w) => {
       const owner = await w.person('member', 'Owner');
-      await w.entitle('active');
-      expect(await w.access(owner)).toMatchObject({ role: 'admin', source: 'wms', seesWages: true });
-      // View only (a plan that ended) still counts.
-      await w.entitle('canceled', 'stripe', '2001-01-01T00:00:00Z');
-      expect(await w.access(owner)).toMatchObject({ role: 'admin', source: 'wms' });
-    });
-  });
-
-  it('the warehouse row is not honored when the warehouse app is locked or absent', async () => {
-    await inWorld(async (w) => {
-      const owner = await w.person('member', 'Owner');
-      await w.entitle(null);
-      expect(await w.access(owner)).toMatchObject({ role: 'none', source: 'org', seesWages: false });
-      // A manual revoke stays a lock.
-      await w.entitle('canceled', 'manual');
-      expect(await w.access(owner)).toMatchObject({ role: 'none', source: 'org', seesWages: false });
+      const plans: [string | null, string?, string?][] = [
+        ['active'],
+        ['canceled', 'stripe', '2001-01-01T00:00:00Z'],
+        ['canceled', 'manual'],
+        [null],
+      ];
+      for (const [status, source, periodEnd] of plans) {
+        await w.entitle(status, source, periodEnd);
+        expect(await w.access(owner)).toMatchObject({ role: 'none', source: 'org', seesWages: false });
+      }
     });
   });
 
@@ -138,17 +131,19 @@ describe.skipIf(!available)('F-121: the warehouse role in Pulse (database)', () 
     });
   });
 
-  it('reads the allow-all switch by the rule Pulse uses: only an explicit 1 or true lets everything through (F-108)', async () => {
+  it('the allow-all switch does not bring the warehouse row back', async () => {
     await inWorld(async (w) => {
       const owner = await w.person('member', 'Owner');
       await w.entitle(null);
-      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', undefined);
-      vi.stubEnv('NODE_ENV', 'test');
-      expect(await w.access(owner)).toMatchObject({ role: 'none', source: 'org' });
-      vi.stubEnv('NODE_ENV', 'production');
-      expect(await w.access(owner)).toMatchObject({ role: 'none', source: 'org' });
-      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
-      expect(await w.access(owner)).toMatchObject({ role: 'admin', source: 'wms' });
+      for (const [flag, env] of [
+        [undefined, 'test'],
+        [undefined, 'production'],
+        ['1', 'production'],
+      ] as const) {
+        vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', flag);
+        vi.stubEnv('NODE_ENV', env);
+        expect(await w.access(owner)).toMatchObject({ role: 'none', source: 'org' });
+      }
     });
   });
 

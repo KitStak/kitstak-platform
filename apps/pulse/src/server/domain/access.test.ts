@@ -8,70 +8,35 @@ import {
   type PulseAction,
   type PulseRole,
 } from '@/lib/permissions';
-import { pulseRoleFromWmsUser, resolveAccess, wmsRoleCounts } from './access';
+import { resolveAccess } from './access';
 import { ACTIVITY_SAFE_FIELDS } from './activity';
 
 const base = {
   explicit: null,
-  wmsRole: null,
-  wmsAccess: 'full' as const,
   orgRole: 'member' as const,
   defaultMemberRole: 'none' as const,
 };
 
 describe('resolveAccess (SPEC section 3)', () => {
-  it('uses the explicit row first, even over a warehouse role and the org role', () => {
+  it('uses the explicit row first, even over the org role', () => {
     const access = resolveAccess({
       explicit: { role: 'viewer', seesMoney: false },
-      wmsRole: 'admin',
-      wmsAccess: 'full',
       orgRole: 'owner',
       defaultMemberRole: 'manager',
     });
     expect(access).toMatchObject({ role: 'viewer', source: 'explicit', seesMoney: false, seesWages: false });
   });
 
-  it('uses the warehouse role before the org role', () => {
-    expect(resolveAccess({ ...base, wmsRole: 'supervisor', orgRole: 'owner' })).toMatchObject({
-      role: 'supervisor',
-      source: 'wms',
-      seesMoney: false,
-    });
-  });
-
-  it('F-121: uses the warehouse role only while the warehouse app is on, view only included', () => {
-    const owner = { ...base, wmsRole: 'admin' as const };
-    expect(resolveAccess({ ...owner, wmsAccess: 'full' })).toMatchObject({
-      role: 'admin',
-      source: 'wms',
-      seesWages: true,
-    });
-    expect(resolveAccess({ ...owner, wmsAccess: 'read_only' })).toMatchObject({
-      role: 'admin',
-      source: 'wms',
-    });
-    expect(resolveAccess({ ...owner, wmsAccess: 'locked' })).toMatchObject({
-      role: 'none',
-      source: 'org',
-      seesWages: false,
-    });
-  });
-
-  it('F-121: a warehouse row never lifts an org viewer or guest above their org role', () => {
-    for (const orgRole of ['viewer', 'guest'] as const) {
-      expect(
-        resolveAccess({ ...base, wmsRole: 'admin', orgRole, defaultMemberRole: 'manager' }),
-      ).toMatchObject({ role: 'none', source: 'org', seesMoney: false, seesWages: false });
+  it('T-08: a warehouse user row never gives or raises a Pulse role (drift #237)', () => {
+    // The warehouse inputs are gone; passing them anyway changes nothing.
+    for (const orgRole of ['member', 'viewer', 'guest'] as const) {
+      expect(resolveAccess({ ...base, orgRole, wmsRole: 'admin', wmsAccess: 'full' } as never)).toMatchObject(
+        { role: 'none', source: 'org', seesMoney: false, seesWages: false },
+      );
     }
-    expect(wmsRoleCounts({ wmsRole: 'admin', wmsAccess: 'full', orgRole: null })).toBe(false);
     // An explicit row is kept as it is.
     expect(
-      resolveAccess({
-        ...base,
-        explicit: { role: 'manager', seesMoney: false },
-        wmsRole: 'admin',
-        orgRole: 'guest',
-      }),
+      resolveAccess({ ...base, explicit: { role: 'manager', seesMoney: false }, orgRole: 'guest' }),
     ).toMatchObject({ role: 'manager', source: 'explicit' });
   });
 
@@ -113,23 +78,6 @@ describe('resolveAccess (SPEC section 3)', () => {
     expect(wages('manager')).toBe(false);
     expect(wages('supervisor')).toBe(false);
     expect(wages('viewer')).toBe(false);
-  });
-});
-
-describe('pulseRoleFromWmsUser', () => {
-  it('follows the warehouse role table', () => {
-    expect(pulseRoleFromWmsUser({ userType: 'Owner', role: 'viewer', isApiUser: false })).toBe('admin');
-    expect(pulseRoleFromWmsUser({ userType: 'Operation', role: 'admin', isApiUser: false })).toBe('admin');
-    expect(pulseRoleFromWmsUser({ userType: 'Operation', role: 'manager', isApiUser: false })).toBe(
-      'manager',
-    );
-    expect(pulseRoleFromWmsUser({ userType: 'Operation', role: 'operator', isApiUser: false })).toBe(
-      'supervisor',
-    );
-    expect(pulseRoleFromWmsUser({ userType: 'Operation', role: 'viewer', isApiUser: false })).toBe('viewer');
-    expect(pulseRoleFromWmsUser({ userType: 'Client', role: 'admin', isApiUser: false })).toBe('none');
-    expect(pulseRoleFromWmsUser({ userType: 'Owner', role: 'admin', isApiUser: true })).toBe('none');
-    expect(pulseRoleFromWmsUser({ userType: null, role: null, isApiUser: false })).toBeNull();
   });
 });
 

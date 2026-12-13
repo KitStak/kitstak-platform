@@ -40,8 +40,8 @@ export interface PulseAccess {
   /** Revenue, cost, profit and margin fields are filled in for this person. */
   readonly seesMoney: boolean;
   readonly seesWages: boolean;
-  /** Which step decided the role: an explicit Pulse role, the warehouse role, or the workspace role. */
-  readonly source: 'explicit' | 'wms' | 'org';
+  /** Which step decided the role: an explicit Pulse role, or the workspace role. */
+  readonly source: 'explicit' | 'org';
   /** May type production into the daily log. */
   readonly canLog: boolean;
   /** May create and change jobs. */

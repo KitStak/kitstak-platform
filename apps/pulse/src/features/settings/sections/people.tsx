@@ -1,8 +1,8 @@
 'use client';
 /**
  * People and roles: who can use Pulse, what each person can do, and who can see money. Seeing
- * money is opt in. A role set here wins over the role a person gets from the warehouse or from
- * the workspace.
+ * money is opt in. A role set here wins over the role a person gets from the workspace. A role in
+ * another KitStak app never gives a Pulse role.
  */
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -48,7 +48,6 @@ const ROLE_HELP: Readonly<Record<PulseRole, string>> = {
 
 const SOURCE_WORDS: Readonly<Record<MemberRoleDTO['source'], string>> = {
   explicit: 'Set here',
-  wms: 'From the warehouse app',
   org: 'From the workspace role',
 };
 

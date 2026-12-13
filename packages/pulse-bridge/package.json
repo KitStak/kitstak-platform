@@ -8,7 +8,9 @@
     "./types": "./src/types.ts",
     "./urls": "./src/urls.ts",
     "./format": "./src/format.ts",
-    "./programs": "./src/programs.ts"
+    "./programs": "./src/programs.ts",
+    "./permissions": "./src/permissions.ts",
+    "./authorize": "./src/authorize.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -17,6 +19,7 @@
   },
   "dependencies": {
     "@kitstak/entitlements": "workspace:*",
+    "@kitstak/permissions": "workspace:*",
     "@kitstak/programs-engine": "workspace:*"
   },
   "peerDependencies": {

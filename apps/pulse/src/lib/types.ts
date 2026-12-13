@@ -157,7 +157,7 @@ export interface MemberRoleDTO extends PersonRef {
   readonly orgRole: OrgRole;
   readonly role: PulseRole;
   /** Which step of the resolver decided the role. `explicit` is a row an admin set. */
-  readonly source: 'explicit' | 'wms' | 'org';
+  readonly source: 'explicit' | 'org';
   /** The per person switch (only matters for supervisors and viewers). */
   readonly seesMoneySwitch: boolean;
   readonly seesMoney: boolean;

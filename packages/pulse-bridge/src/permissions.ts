@@ -1,0 +1,42 @@
+/**
+ * Pulse roles through KitStak's central permissions (T-08, `@kitstak/permissions`). A Pulse role is the
+ * `pulse.<role>` role template; the per person "sees money" switch adds `pulse.sees_money`. Pure and safe in
+ * client components: it reads Pulse's templates only, never the whole registry. The server check is
+ * `./authorize`.
+ */
+import { NAMES, TEMPLATES } from '@kitstak/permissions/apps/pulse';
+import { assignmentOf, effectivePermissions } from '@kitstak/permissions/effective';
+import type { RoleAssignment } from '@kitstak/permissions/types';
+import type { PulseRole } from './types';
+
+/** Today's Pulse name (`job:manage`, `canSeeMoney`) to its registry id. */
+export function pulsePermission(name: string): string {
+  const id = NAMES[name];
+  if (!id) throw new Error('No Pulse permission for ' + name);
+  return id;
+}
+
+const template = (id: string): RoleAssignment => {
+  const found = TEMPLATES.find((t) => t.id === id);
+  if (!found) throw new Error('Unknown Pulse template ' + id);
+  return assignmentOf(found);
+};
+
+/** The central role assignments of one person in Pulse. */
+export function pulseAssignments(
+  role: PulseRole | null | undefined,
+  seesMoneySwitch = false,
+): readonly RoleAssignment[] {
+  if (!role || role === 'none') return [];
+  return seesMoneySwitch
+    ? [template('pulse.' + role), template('pulse.sees_money')]
+    : [template('pulse.' + role)];
+}
+
+/** Every registry permission the role (and switch) holds in Pulse. */
+export function pulsePermissions(
+  role: PulseRole | null | undefined,
+  seesMoneySwitch = false,
+): ReadonlySet<string> {
+  return effectivePermissions({ assignments: pulseAssignments(role, seesMoneySwitch) }, 'pulse');
+}

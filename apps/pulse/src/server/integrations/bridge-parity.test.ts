@@ -1,40 +1,35 @@
 /**
  * Pulse and @kitstak/pulse-bridge must agree on who a person is in Pulse and on the five
  * status words, because sibling apps show Pulse numbers through the bridge. This walks every
- * combination of inputs through both resolvers and fails on the first difference. The warehouse
- * half of the rule and the allow-all rule are not copies: Pulse imports the bridge's and the
- * shared package's, and this checks that it still does. src/server/domain/wms-role.db.test.ts
- * runs both resolvers against the database in each environment.
+ * combination of inputs through both resolvers and fails on the first difference. The allow-all
+ * rule is not a copy: Pulse imports the shared package's, and this checks that it still does.
+ * src/server/domain/wms-role.db.test.ts runs both resolvers against the database in each
+ * environment.
  */
 import { describe, expect, it } from 'vitest';
 import { entitlementsAllowAll as sharedAllowAll } from '@kitstak/entitlements/dev';
 import {
   PULSE_STATUS_LABELS as BRIDGE_LABELS,
   PULSE_ROLES as BRIDGE_ROLES,
-  WMS_ORG_ROLES as BRIDGE_WMS_ORG_ROLES,
   parseOrgRole as bridgeParseOrgRole,
-  pulseRoleFromWmsUser as bridgeWmsRole,
   resolveAccess as bridgeResolve,
-  wmsRoleCounts as bridgeWmsRoleCounts,
 } from '@kitstak/pulse-bridge';
+import { pulseAllows } from '@kitstak/pulse-bridge/authorize';
 import { PULSE_STATUS_LABELS } from '@/lib/constants';
 import {
   ORG_ROLES,
+  PULSE_ACTION_MIN,
   PULSE_ROLES,
   canPulse,
   parseOrgRole,
   type OrgRole,
-  type PulseRole,
+  type PulseAction,
 } from '@/lib/permissions';
-import { WMS_ORG_ROLES, pulseRoleFromWmsUser, resolveAccess, wmsRoleCounts } from '@/server/domain/access';
+import { resolveAccess } from '@/server/domain/access';
 import { entitlementsAllowAll } from '@/server/entitlements';
 
 describe('bridge parity', () => {
-  it('takes the warehouse rule from the bridge and the allow-all rule from @kitstak/entitlements', () => {
-    expect(pulseRoleFromWmsUser).toBe(bridgeWmsRole);
-    expect(wmsRoleCounts).toBe(bridgeWmsRoleCounts);
-    expect(WMS_ORG_ROLES).toBe(BRIDGE_WMS_ORG_ROLES);
-    expect([...WMS_ORG_ROLES].sort()).toEqual(['admin', 'member', 'owner']);
+  it('takes the allow-all rule from @kitstak/entitlements', () => {
     expect(entitlementsAllowAll).toBe(sharedAllowAll);
   });
 
@@ -45,20 +40,16 @@ describe('bridge parity', () => {
 
   it('resolves the same role and the same money rights for every combination', () => {
     const explicitRoles: (string | null)[] = [null, ...PULSE_ROLES, 'not-a-role'];
-    const wmsRoles: (PulseRole | null)[] = [null, ...PULSE_ROLES];
     const orgRoles: (OrgRole | null)[] = [null, ...ORG_ROLES];
-    const WMS_ACCESS = ['full', 'read_only', 'locked'] as const;
     let checked = 0;
     for (const explicitRole of explicitRoles) {
       for (const seesMoney of [false, true]) {
-        for (const wmsRole of wmsRoles) {
+        {
           for (const orgRole of orgRoles) {
             for (const defaultMemberRole of PULSE_ROLES) {
-              for (const wmsAccess of WMS_ACCESS) {
+              {
                 const input = {
                   explicit: explicitRole === null ? null : { role: explicitRole, seesMoney },
-                  wmsRole,
-                  wmsAccess,
                   orgRole,
                   defaultMemberRole,
                 };
@@ -84,19 +75,10 @@ describe('bridge parity', () => {
         }
       }
     }
-    expect(checked).toBeGreaterThan(9000);
+    expect(checked).toBe(8 * 2 * 6 * 6);
   });
 
-  it('reads warehouse users and org role lists the same way', () => {
-    for (const userType of [null, 'Owner', 'Operation', 'Client', 'owner']) {
-      for (const role of [null, 'Admin', 'Manager', 'Operator', 'Viewer', 'other']) {
-        for (const isApiUser of [false, true]) {
-          expect(bridgeWmsRole({ userType, role, isApiUser })).toBe(
-            pulseRoleFromWmsUser({ userType, role, isApiUser }),
-          );
-        }
-      }
-    }
+  it('reads org role lists the same way', () => {
     for (const raw of [
       null,
       '',
@@ -108,6 +90,19 @@ describe('bridge parity', () => {
       'nonsense',
     ]) {
       expect(bridgeParseOrgRole(raw)).toBe(parseOrgRole(raw));
+    }
+  });
+
+  it('T-08: the central authorize() answers what canPulse answers, for every role and action', () => {
+    const reader = { orgId: 'org-1', userId: 'user-1' };
+    for (const role of PULSE_ROLES) {
+      for (const action of Object.keys(PULSE_ACTION_MIN) as PulseAction[]) {
+        expect({ role, action, allow: pulseAllows(reader, role, false, action) }).toEqual({
+          role,
+          action,
+          allow: canPulse(role, action),
+        });
+      }
     }
   });
 });
