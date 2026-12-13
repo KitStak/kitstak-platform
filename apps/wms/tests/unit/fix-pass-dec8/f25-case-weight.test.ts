@@ -179,6 +179,13 @@ describe('F-25 case weight at receive', () => {
       .set({ caseWeightLb: 40 })
       .where(eq(schema.receipts.purchaseOrderId, created.id));
     expect(await collect(w.db, scope, fee, 'Rates')).toHaveLength(0);
+    await w.db
+      .update(schema.receipts)
+      .set({ caseWeightLb: null })
+      .where(eq(schema.receipts.purchaseOrderId, created.id));
+    expect(await collect(w.db, scope, fee, 'Rates')).toHaveLength(0);
+    const light = { ...fee, conditions: [{ field: 'caseWeight', comparator: 'lt', value: lbToOz(40) }] };
+    expect(await collect(w.db, scope, light, 'Rates')).toHaveLength(0);
   });
 
   it('keeps the case weight on the receipt, and saves a typed weight where the product has none', async () => {
