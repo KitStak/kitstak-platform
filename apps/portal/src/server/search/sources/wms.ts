@@ -14,6 +14,8 @@
  * The WMS picks the warehouse from a cookie, not from the link. A person who works in more than
  * one organization may land in the other one's warehouse and get "not found" there.
  */
+import { NAMES } from '@kitstak/permissions/apps/wms';
+import { searchChecker } from '../permissions';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { findWmsTenantSchema, wmsTable } from '@kitstak/db/wms-tenants';
@@ -157,11 +159,19 @@ export const searchWms: SearchSource = async (ctx) => {
   const access = await resolveWmsAccess(ctx, schema);
   if (!access) return [];
   const root = ctx.appUrl.wms;
-  const can = (key: string): boolean => access.permissions.has(key);
-  const pages = pagesFor('wms', access.permissions, (path) => `${root}${path}`);
+  const check = searchChecker(ctx, 'wms', [
+    {
+      app: 'wms',
+      role: 'warehouse',
+      permissions: [...access.permissions].flatMap((key) => NAMES[key] ?? []),
+    },
+  ]);
+  const can = (key: string) => check(NAMES[key]);
+  const permissions = new Set([...access.permissions].filter(can));
+  const pages = pagesFor('wms', permissions, (path) => `${root}${path}`);
   const groups = await Promise.all([
     can(VIEW_ORDERS) ? orders(ctx, schema, access, root) : [],
-    can(VIEW_WORK_ORDERS) ? workOrders(ctx, schema, access, root) : [],
+    can(VIEW_WORK_ORDERS) ? workOrders(ctx, schema, { ...access, permissions }, root) : [],
     can(VIEW_PRODUCTS) ? products(ctx, schema, access, root) : [],
     can(VIEW_CLIENTS) ? clients(ctx, schema, access, root) : [],
   ]);

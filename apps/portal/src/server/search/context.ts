@@ -16,7 +16,7 @@ export interface SearchContext {
   readonly orgId: string;
   readonly orgSlug: string;
   readonly userId: string;
-  /** The person's first organization role, as the Portal reads it ('owner', 'admin', 'member', ...). */
+  /** The person's full organization role list ('owner', 'admin', 'member', ...). */
   readonly orgRoleRaw: string;
   /** The cleaned query (lib/search/query.ts). */
   readonly query: string;

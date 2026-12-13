@@ -1,3 +1,4 @@
+import { orgAllows } from '../../lib/org-permissions';
 /**
  * Pure words and rules for Settings, API tokens. Safe on the client: no Node imports.
  */
@@ -17,14 +18,8 @@ export const TOKEN_APP_LABELS: Readonly<Record<TokenApp, string>> = {
 export const TOKEN_DAY_CHOICES: readonly number[] = [7, 30, 60, 90];
 export const DEFAULT_TOKEN_DAYS = 30;
 
-const MANAGER_ROLES = new Set(['owner', 'admin']);
-
-/** Org owners and admins see and can revoke every member's tokens. */
 export function isTokenManager(role: string): boolean {
-  return role
-    .split(',')
-    .map((part) => part.trim())
-    .some((part) => MANAGER_ROLES.has(part));
+  return orgAllows(role, 'core.api_tokens.manage_all');
 }
 
 /** The scopes for the picked apps: `app:read`, plus `app:write` for "Read and change". */

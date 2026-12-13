@@ -1,3 +1,5 @@
+import { isBillingOnlyRole } from '@kitstak/billing/server';
+import { orgAllows, membershipRoles } from '@/lib/org-permissions';
 import type { Metadata } from 'next';
 import { and, asc, eq } from 'drizzle-orm';
 import { invitation, member, organization, user } from '@kitstak/db/schema';
@@ -19,8 +21,6 @@ import { SetupGuide } from '@/features/setup/setup-guide';
 import { getSetupState } from '@/server/onboarding';
 
 export const metadata: Metadata = { title: 'Organization' };
-
-const MANAGER_ROLES = new Set(['owner', 'admin']);
 
 const inviteDateFormat = new Intl.DateTimeFormat('en-US', {
   month: 'short',
@@ -75,7 +75,7 @@ export default async function OrganizationSettingsPage() {
     );
   }
 
-  const canManage = MANAGER_ROLES.has(activeOrg.role);
+  const canManage = orgAllows(activeOrg.roleString, 'core.members.update');
 
   const members = await db
     .select({
@@ -105,16 +105,15 @@ export default async function OrganizationSettingsPage() {
 
   // Non-admins get a named contact instead of a silently missing invite form.
   const orgAdminName =
-    members.find(
-      (row) => row.userId !== session.user.id && MANAGER_ROLES.has(row.role.split(',')[0]?.trim() ?? ''),
-    )?.name ?? null;
+    members.find((row) => row.userId !== session.user.id && orgAllows(row.role, 'core.members.update'))
+      ?.name ?? null;
 
   // Seat facts for the invite form (docs/billing/SPEC.md 6.9). Limits apply on paid plans only.
   const [billing, plan] = await Promise.all([getBillingContext(), getOrgPlan(activeOrg.id)]);
   // A person who only manages billing sets up no app: no guide for them (review round 3).
-  const billingOnly = activeOrg.role === 'billing';
+  const billingOnly = isBillingOnlyRole(activeOrg.roleString);
   // A guest sets nothing up either: they see what the team adds them to (review round 5).
-  const roleParts = activeOrg.role
+  const roleParts = activeOrg.roleString
     .split(',')
     .map((part) => part.trim().toLowerCase())
     .filter(Boolean);
@@ -176,8 +175,8 @@ export default async function OrganizationSettingsPage() {
     .select({ createdAt: organization.createdAt })
     .from(organization)
     .where(eq(organization.id, activeOrg.id));
-  const ownersCount = members.filter((row) => (row.role.split(',')[0]?.trim() ?? '') === 'owner').length;
-  const isSoleOwner = activeOrg.role === 'owner' && ownersCount <= 1;
+  const ownersCount = members.filter((row) => membershipRoles(row.role).includes('owner')).length;
+  const isSoleOwner = membershipRoles(activeOrg.roleString).includes('owner') && ownersCount <= 1;
 
   return (
     <div className="mx-auto grid w-full max-w-[1020px] gap-8 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">

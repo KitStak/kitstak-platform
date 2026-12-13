@@ -1,3 +1,4 @@
+import { isBillingOnlyRole } from '@kitstak/billing/server';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Settings } from 'lucide-react';
@@ -43,7 +44,7 @@ export default async function AppLayout({ children }: { readonly children: React
   };
   // A person who only manages billing has no seat in any app (review round 3). Their Portal has no
   // "Apps" tab and no link into an app: Billing is their home.
-  const billingOnly = activeOrg?.role === 'billing';
+  const billingOnly = isBillingOnlyRole(activeOrg?.roleString);
   // A person who only works in the warehouse opens the WMS and Crew, and no other app (pricing
   // 2026-12). The palette leaves the other apps out instead of showing them locked.
   const warehouseOnly = isWarehouseOnlyRole(activeOrg?.roleString);
