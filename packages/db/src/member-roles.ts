@@ -502,10 +502,9 @@ export async function createCustomRole(db: Executor, input: CreateCustomRoleInpu
   if (basedOn !== null && !templateFor(app, basedOn))
     throw new RoleStoreError('INVALID', 'That role template is not part of this app.');
   const grants = checkedGrants(app, input.permissions);
-  const denies = deniesFor(app, [
-    ...checkedDenies(app, input.denies ?? []),
-    ...fieldDenies(input.grantor.principal, app),
-  ]);
+  // The creator's own restrictions are added, and the whole set is checked (caps included), so a role is never
+  // saved that the same denies would be refused for on an edit.
+  const denies = checkedDenies(app, [...(input.denies ?? []), ...fieldDenies(input.grantor.principal, app)]);
   const refusal = grantRefusal(input.grantor, { app, permissions: grants });
   if (refusal) refuse(refusal);
   const createdBy = isUuid(input.grantor.principal.userId) ? input.grantor.principal.userId : null;
@@ -541,8 +540,9 @@ export interface SetRolePermissionsInput {
 /**
  * Replaces what a custom role holds. Refused when the role would gain a permission the grantor does not hold, or
  * lose a restriction that applies to the grantor (F-110: the same rule covers editing your own role). A permission
- * the role gains reaches every holder at the holder's own scopes, so unless the grantor is the app's owner each one
- * must be reached at the scopes of every assignment of the role (`permissionsNotReached`).
+ * the role gains or loses changes what every holder has at the holder's own scopes, so unless the grantor is the
+ * app's owner each one must be reached at the scopes of every assignment of the role (`permissionsNotReached`), the
+ * same rule as giving or taking away the role itself.
  */
 export async function setRolePermissions(db: Executor, input: SetRolePermissionsInput): Promise<CustomRole> {
   assertGrantorOrg(input.grantor, input.orgId);
@@ -563,11 +563,14 @@ export async function setRolePermissions(db: Executor, input: SetRolePermissions
       const denies = input.denies === undefined ? [...current.denies] : checkedDenies(app, input.denies);
       const held = new Set(current.permissions);
       const gained = grants.filter((p) => !held.has(p));
+      const granted = new Set(grants);
+      const lost = current.permissions.filter((p) => !granted.has(p));
+      const changed = [...gained, ...lost];
       const kept = new Set(denies);
       const lifted = current.denies.filter((d) => !kept.has(d));
       const refusal = grantRefusal(input.grantor, { app, permissions: gained, liftsDenies: lifted });
       if (refusal) refuse(refusal);
-      if (gained.length && !input.grantor.appOwner) {
+      if (changed.length && !input.grantor.appOwner) {
         // The role row is locked FOR UPDATE above, so no new holder can be assigned until this commits
         // (assignRole takes it FOR SHARE), and this read sees every holder, deactivated ones included.
         const holders = await queryRows<{ scopes: unknown }>(
@@ -577,13 +580,13 @@ export async function setRolePermissions(db: Executor, input: SetRolePermissions
         );
         const notReached = new Set(
           holders.flatMap((h) =>
-            permissionsNotReached(input.grantor, app, gained, parseScopes(h.scopes) ?? {}),
+            permissionsNotReached(input.grantor, app, changed, parseScopes(h.scopes) ?? {}),
           ),
         );
         if (notReached.size)
           throw new RoleStoreError(
             'REFUSED',
-            'You can only add permissions to a role where you have them yourself, for everyone who holds it.',
+            'You can only change permissions of a role where you have them yourself, for everyone who holds it.',
           );
       }
       await tx.execute(sql`DELETE FROM core.role_permissions WHERE role_id = CAST(${input.roleId} AS uuid)`);
@@ -803,6 +806,10 @@ export async function removeRole(db: Executor, input: RemoveRoleInput): Promise<
       const makesOwner = target.template !== null && isOwnerTemplate(target.template);
       const refusal = grantRefusal(input.grantor, { app, permissions: [], liftsDenies: lifted, makesOwner });
       if (refusal) refuse(refusal);
+      // A row the reader drops (a template no longer shipped, a record role, another app) has nothing to check
+      // reach against, so only the app's owner may take it away.
+      if (!removed && !input.grantor.appOwner)
+        throw new RoleStoreError('REFUSED', 'You can only take away a role where you have access yourself.');
       if (permissionsNotReached(input.grantor, app, removed?.permissions ?? [], removed?.scopes ?? {}).length)
         throw new RoleStoreError('REFUSED', 'You can only take away a role where you have access yourself.');
       const rows = await queryRows<{ id: string }>(

@@ -977,15 +977,16 @@ Core migration `packages/db/drizzle/0022_core_roles.sql` adds the rows PR-2 asks
   a manager at one warehouse who is a viewer at every warehouse gives manager permissions at that warehouse only. An
   app owner reaches the whole app.
   - **Assign:** every permission of the role is reached at the scopes given.
-  - **Edit:** every permission the role gains is reached at the scopes of every assignment of the role, deactivated
-    holders included, since the role reaches each holder where they hold it.
-  - **Remove:** every permission of the removed assignment is reached at its scopes; an owner role is still removed
-    only by an app owner.
+  - **Edit:** every permission the role gains or loses is reached at the scopes of every assignment of the role,
+    deactivated holders included, since the change reaches each holder where they hold it.
+  - **Remove:** every permission of the removed assignment is reached at its scopes; an owner role, and a row the
+    reader drops (a template no longer shipped), are removed only by an app owner.
   - Each write runs in one transaction that first locks the grantor's membership row and refuses a grantor who is no
     longer an active member. Assigning locks the person's membership row too, so a concurrent removal from the
     organization cannot miss the new row, and removing locks all of the person's rows in the app in one statement in
     id order. The grantor's assignments still come from the caller, since no app stores its roles here yet. A role
-    carries at most 50 field deny rules of at most 100 characters each. The caller still checks that the grantor may
+    carries at most 50 field deny rules of at most 100 characters each, counting the restrictions a new role takes from
+    its creator. The caller still checks that the grantor may
     manage roles at all.
 - **Database layer.** RLS is on with no policies, like every Core table. An app's guard role gets its grant and its
   org policy in that app's own migration when it starts to read the tables.

@@ -16,6 +16,7 @@ import {
   listMemberRoles,
   loadAssignments,
   removeRole,
+  ROLE_DENIES_MAX,
   RoleStoreError,
   setRolePermissions,
   type Executor,
@@ -495,7 +496,7 @@ describe.skipIf(!ready)('core role tables (database)', () => {
       const error = await refusal(edit(supervisor));
       expect(error.code).toBe('REFUSED');
       expect(error.message).toBe(
-        'You can only add permissions to a role where you have them yourself, for everyone who holds it.',
+        'You can only change permissions of a role where you have them yourself, for everyone who holds it.',
       );
       expect((await getCustomRole(org.db, org.orgId, role.id))!.permissions).toEqual([]);
       // A deactivated holder still counts: the role comes back with them.
@@ -507,6 +508,88 @@ describe.skipIf(!ready)('core role tables (database)', () => {
       // Once the holder at site B is gone, the supervisor reaches every holder.
       expect(await removeRole(org.db, { orgId: org.orgId, id: rowB.id, grantor: owner })).toBe(true);
       expect((await edit(supervisor)).permissions).toEqual([leadPermission]);
+    });
+
+    it('refuses an edit that takes a permission away from a holder the grantor does not reach', async () => {
+      const supervisor = grantorOf(org, [assignTemplate('crew.supervisor', { site: ['site-a'] })]);
+      const [leadPermission] = assignTemplate('crew.lead').permissions;
+      const role = await createCustomRole(org.db, {
+        orgId: org.orgId,
+        app: 'crew',
+        label: `Losing ${randomUUID().slice(0, 8)}`,
+        permissions: [leadPermission!],
+        grantor: owner,
+      });
+      const atB = await org.addUser('member');
+      await assignRole(org.db, {
+        orgId: org.orgId,
+        userId: atB,
+        app: 'crew',
+        roleId: role.id,
+        scopes: { site: ['site-b'] },
+        grantor: owner,
+      });
+      const error = await refusal(
+        setRolePermissions(org.db, {
+          orgId: org.orgId,
+          roleId: role.id,
+          permissions: [],
+          grantor: supervisor,
+        }),
+      );
+      expect(error.code).toBe('REFUSED');
+      expect((await getCustomRole(org.db, org.orgId, role.id))!.permissions).toEqual([leadPermission]);
+      expect(
+        (
+          await setRolePermissions(org.db, {
+            orgId: org.orgId,
+            roleId: role.id,
+            permissions: [],
+            grantor: owner,
+          })
+        ).permissions,
+      ).toEqual([]);
+    });
+
+    it('lets only the app owner take away a row the reader drops', async () => {
+      const user = await org.addUser('member');
+      const [{ id }] = (await org.query<{ id: string }>(
+        "insert into core.member_roles (org_id, user_id, app, template) values ($1, $2, 'crew', 'crew.retired_role') returning id::text as id",
+        [org.orgId, user],
+      )) as [{ id: string }];
+      const supervisor = grantorOf(org, [assignTemplate('crew.supervisor', { site: 'all' })]);
+      const error = await refusal(removeRole(org.db, { orgId: org.orgId, id, grantor: supervisor }));
+      expect(error.code).toBe('REFUSED');
+      expect(error.message).toBe('You can only take away a role where you have access yourself.');
+      expect(await removeRole(org.db, { orgId: org.orgId, id, grantor: owner })).toBe(true);
+    });
+
+    it('checks the cap on the whole set of restrictions a new role carries', async () => {
+      const restricted = grantorOf(org, [
+        { ...assignTemplate('crew.admin', { site: 'all' }), denies: ['crew.inherited_field'] },
+      ]);
+      const explicit = Array.from({ length: ROLE_DENIES_MAX }, (_, i) => `crew.field_${i}`);
+      const error = await refusal(
+        createCustomRole(org.db, {
+          orgId: org.orgId,
+          app: 'crew',
+          label: `Capped ${randomUUID().slice(0, 8)}`,
+          permissions: [],
+          denies: explicit,
+          grantor: restricted,
+        }),
+      );
+      expect(error.code).toBe('INVALID');
+      const role = await createCustomRole(org.db, {
+        orgId: org.orgId,
+        app: 'crew',
+        label: `Capped ${randomUUID().slice(0, 8)}`,
+        permissions: [],
+        denies: explicit.slice(1),
+        grantor: restricted,
+      });
+      expect(role.denies).toContain('crew.inherited_field');
+      expect(role.denies).toHaveLength(ROLE_DENIES_MAX);
     });
 
     it('refuses to take away a role the grantor does not reach', async () => {
