@@ -6,6 +6,7 @@ import { Building2 } from 'lucide-react';
 import { BrandLogo } from '@/components/layout/brand-logo';
 import { buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { getSessionResolution } from '@/server/auth/session';
 import { loadLockView } from '@/server/tenancy/lock-view';
 import { LockedSwitcher } from './locked-switcher';
 import { buildAppOriginOptions, resolveAppOrigin } from '@kitstak/ui/app-urls';
@@ -23,17 +24,22 @@ export const metadata: Metadata = {
 async function LockedContent() {
   const view = await loadLockView();
   if (view.kind === 'signed_out') redirect('/login?next=/locked');
-  if (view.kind === 'open') redirect('/');
+  // A provisioned organization alone does not mean this person can open its warehouse.
+  const resolution = view.kind === 'open' ? await getSessionResolution() : null;
+  const missingProfile = resolution?.ok === false && resolution.reason === 'no_profile';
+  if (view.kind === 'open' && !missingProfile) redirect('/');
   // Only when the setup page has something to show (see lock-view.ts): it can not bounce back here.
   if (view.kind === 'setup') redirect('/setup-warehouse');
-  if (view.kind === 'no_org' || view.kind === 'no_warehouse') {
+  if (view.kind === 'open' || view.kind === 'no_org' || view.kind === 'no_warehouse') {
     // One calm screen with one button to the Portal, the same answer Projects and Pulse give.
     const portal = resolveAppOrigin('portal', process.env.NEXT_PUBLIC_PORTAL_URL, buildAppOriginOptions());
     const noOrg = view.kind === 'no_org';
     return (
       <main
         className="flex flex-1 items-center justify-center px-4 py-10"
-        data-testid={noOrg ? 'wms-no-organization' : 'wms-no-warehouse'}
+        data-testid={
+          missingProfile ? 'wms-missing-profile' : noOrg ? 'wms-no-organization' : 'wms-no-warehouse'
+        }
       >
         <div className="w-full max-w-md rounded-2xl border border-border-subtle bg-panel p-8 text-center shadow-sm">
           <div className="flex justify-center">
@@ -43,12 +49,18 @@ async function LockedContent() {
             <Building2 aria-hidden className="size-6 text-icon" />
           </div>
           <h1 className="mt-4 text-xl font-semibold text-fg">
-            {noOrg ? 'You are not in an organization yet' : 'There is no warehouse for you to open yet'}
+            {missingProfile
+              ? 'Ask an admin for warehouse access'
+              : noOrg
+                ? 'You are not in an organization yet'
+                : 'There is no warehouse for you to open yet'}
           </h1>
           <p className="mt-2 text-base text-fg-secondary">
-            {noOrg
-              ? 'Create one in the Portal, or ask a teammate to invite you.'
-              : 'Go to the Portal to see your apps and your plan.'}
+            {missingProfile
+              ? 'You are signed in to KitStak. Ask a warehouse admin to add your WMS profile and assign you a warehouse. You can keep using your other apps.'
+              : noOrg
+                ? 'Create one in the Portal, or ask a teammate to invite you.'
+                : 'Go to the Portal to see your apps and your plan.'}
           </p>
           <a
             href={portal}

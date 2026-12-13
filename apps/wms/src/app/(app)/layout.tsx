@@ -16,6 +16,7 @@ async function AuthedShell({ children }: Readonly<{ children: React.ReactNode }>
   if (!shell) {
     // Signed in, but no org of theirs has a warehouse yet: set one up (or explain who can).
     const resolution = await getSessionResolution();
+    if (!resolution.ok && resolution.reason === 'no_profile') redirect('/locked');
     // A person who only manages billing has no seat here. The proxy sends them to the lock screen
     // first; this is the backstop for a move inside the app, so they never see the sign in form.
     if (
