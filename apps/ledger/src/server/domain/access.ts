@@ -12,6 +12,7 @@ import {
   type BridgeExecutor,
   type ResolvedMember,
 } from '@kitstak/ledger-bridge';
+import { ledgerAllows } from '@kitstak/ledger-bridge/rights';
 import type { LedgerAccess } from '@kitstak/ledger-bridge/types';
 import { db } from '@/server/db';
 import { memberRoles } from '@/server/db/schema';
@@ -52,7 +53,8 @@ export const requireRight = scoped(async function requireRight(
   ...rights: LedgerRight[]
 ): Promise<LedgerAccess> {
   const access = await ledgerAccessFor(ctx);
-  if (!rights.some((right) => access.rights.includes(right)))
+  // The central check (T-08): deny by default, through `authorize()` in @kitstak/permissions.
+  if (!ledgerAllows(ctx, access.assignments, ...rights))
     throw forbidden("Your Ledger role doesn't include this.");
   return access;
 });

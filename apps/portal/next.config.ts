@@ -44,6 +44,7 @@ const nextConfig: NextConfig = {
     '@kitstak/log',
     '@kitstak/pulse-bridge',
     '@kitstak/ledger-bridge',
+    '@kitstak/permissions',
     '@kitstak/crew-bridge',
     '@kitstak/pm-bridge',
     '@kitstak/ui',

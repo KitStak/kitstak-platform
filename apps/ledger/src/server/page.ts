@@ -13,6 +13,7 @@
  */
 import 'server-only';
 import { NO_ACCESS } from '@kitstak/ledger-bridge';
+import { ledgerAllows } from '@kitstak/ledger-bridge/rights';
 import type { LedgerAccess } from '@kitstak/ledger-bridge/types';
 import { ledgerAccessFor } from '@/server/domain/access';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
@@ -40,5 +41,12 @@ export async function ledgerPage(returnTo: string, nav?: NavId): Promise<LedgerP
   const access = await ledgerAccessFor(ctx);
   const entry = nav ? NAV.find((item) => item.id === nav) : undefined;
   const blocked = access.role === 'none' || Boolean(entry && !canSee(entry, access.rights));
-  return { ctx, context, access, locked, blocked, can: (right) => access.rights.includes(right) };
+  return {
+    ctx,
+    context,
+    access,
+    locked,
+    blocked,
+    can: (right) => ledgerAllows(ctx, access.assignments, right),
+  };
 }
