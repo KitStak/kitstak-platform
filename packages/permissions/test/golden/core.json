@@ -1,0 +1,400 @@
+{
+  "statements": {
+    "owner": {
+      "organization": ["update", "delete"],
+      "member": ["create", "update", "delete"],
+      "invitation": ["create", "cancel"],
+      "team": ["create", "update", "delete"],
+      "ac": ["create", "read", "update", "delete"]
+    },
+    "admin": {
+      "organization": ["update"],
+      "invitation": ["create", "cancel"],
+      "member": ["create", "update", "delete"],
+      "team": ["create", "update", "delete"],
+      "ac": ["create", "read", "update", "delete"]
+    },
+    "member": {
+      "organization": [],
+      "member": [],
+      "invitation": [],
+      "team": [],
+      "ac": ["read"]
+    },
+    "viewer": {
+      "organization": [],
+      "member": [],
+      "invitation": [],
+      "team": [],
+      "ac": ["read"]
+    },
+    "guest": {
+      "organization": [],
+      "member": [],
+      "invitation": [],
+      "team": [],
+      "ac": []
+    },
+    "billing": {
+      "organization": [],
+      "member": [],
+      "invitation": [],
+      "team": [],
+      "ac": []
+    },
+    "warehouse": {
+      "organization": [],
+      "member": [],
+      "invitation": [],
+      "team": [],
+      "ac": []
+    }
+  },
+  "access": {
+    "": [
+      false,
+      {
+        "isOwner": false,
+        "isAdmin": false,
+        "isBillingManager": true,
+        "canView": true,
+        "canManage": true,
+        "canStartTrial": true,
+        "canAssignManagers": false,
+        "ownerName": null
+      },
+      {
+        "isOwner": false,
+        "isAdmin": false,
+        "isBillingManager": false,
+        "canView": false,
+        "canManage": false,
+        "canStartTrial": false,
+        "canAssignManagers": false,
+        "ownerName": null
+      }
+    ],
+    "unknown": [
+      false,
+      {
+        "isOwner": false,
+        "isAdmin": false,
+        "isBillingManager": true,
+        "canView": true,
+        "canManage": true,
+        "canStartTrial": true,
+        "canAssignManagers": false,
+        "ownerName": null
+      },
+      {
+        "isOwner": false,
+        "isAdmin": false,
+        "isBillingManager": false,
+        "canView": false,
+        "canManage": false,
+        "canStartTrial": false,
+        "canAssignManagers": false,
+        "ownerName": null
+      }
+    ],
+    "owner": [
+      true,
+      {
+        "isOwner": true,
+        "isAdmin": false,
+        "isBillingManager": true,
+        "canView": true,
+        "canManage": true,
+        "canStartTrial": true,
+        "canAssignManagers": true,
+        "ownerName": null
+      },
+      {
+        "isOwner": true,
+        "isAdmin": false,
+        "isBillingManager": false,
+        "canView": true,
+        "canManage": true,
+        "canStartTrial": true,
+        "canAssignManagers": true,
+        "ownerName": null
+      }
+    ],
+    "admin": [
+      true,
+      {
+        "isOwner": false,
+        "isAdmin": true,
+        "isBillingManager": true,
+        "canView": true,
+        "canManage": true,
+        "canStartTrial": true,
+        "canAssignManagers": false,
+        "ownerName": null
+      },
+      {
+        "isOwner": false,
+        "isAdmin": true,
+        "isBillingManager": false,
+        "canView": true,
+        "canManage": false,
+        "canStartTrial": true,
+        "canAssignManagers": false,
+        "ownerName": null
+      }
+    ],
+    "member": [
+      false,
+      {
+        "isOwner": false,
+        "isAdmin": false,
+        "isBillingManager": true,
+        "canView": true,
+        "canManage": true,
+        "canStartTrial": true,
+        "canAssignManagers": false,
+        "ownerName": null
+      },
+      {
+        "isOwner": false,
+        "isAdmin": false,
+        "isBillingManager": false,
+        "canView": false,
+        "canManage": false,
+        "canStartTrial": false,
+        "canAssignManagers": false,
+        "ownerName": null
+      }
+    ],
+    "viewer": [
+      false,
+      {
+        "isOwner": false,
+        "isAdmin": false,
+        "isBillingManager": true,
+        "canView": true,
+        "canManage": true,
+        "canStartTrial": true,
+        "canAssignManagers": false,
+        "ownerName": null
+      },
+      {
+        "isOwner": false,
+        "isAdmin": false,
+        "isBillingManager": false,
+        "canView": false,
+        "canManage": false,
+        "canStartTrial": false,
+        "canAssignManagers": false,
+        "ownerName": null
+      }
+    ],
+    "guest": [
+      false,
+      {
+        "isOwner": false,
+        "isAdmin": false,
+        "isBillingManager": true,
+        "canView": true,
+        "canManage": true,
+        "canStartTrial": true,
+        "canAssignManagers": false,
+        "ownerName": null
+      },
+      {
+        "isOwner": false,
+        "isAdmin": false,
+        "isBillingManager": false,
+        "canView": false,
+        "canManage": false,
+        "canStartTrial": false,
+        "canAssignManagers": false,
+        "ownerName": null
+      }
+    ],
+    "billing": [
+      false,
+      {
+        "isOwner": false,
+        "isAdmin": false,
+        "isBillingManager": true,
+        "canView": true,
+        "canManage": true,
+        "canStartTrial": true,
+        "canAssignManagers": false,
+        "ownerName": null
+      },
+      {
+        "isOwner": false,
+        "isAdmin": false,
+        "isBillingManager": true,
+        "canView": true,
+        "canManage": true,
+        "canStartTrial": true,
+        "canAssignManagers": false,
+        "ownerName": null
+      }
+    ],
+    "warehouse": [
+      false,
+      {
+        "isOwner": false,
+        "isAdmin": false,
+        "isBillingManager": true,
+        "canView": true,
+        "canManage": true,
+        "canStartTrial": true,
+        "canAssignManagers": false,
+        "ownerName": null
+      },
+      {
+        "isOwner": false,
+        "isAdmin": false,
+        "isBillingManager": false,
+        "canView": false,
+        "canManage": false,
+        "canStartTrial": false,
+        "canAssignManagers": false,
+        "ownerName": null
+      }
+    ],
+    "member,admin": [
+      true,
+      {
+        "isOwner": false,
+        "isAdmin": true,
+        "isBillingManager": true,
+        "canView": true,
+        "canManage": true,
+        "canStartTrial": true,
+        "canAssignManagers": false,
+        "ownerName": null
+      },
+      {
+        "isOwner": false,
+        "isAdmin": true,
+        "isBillingManager": false,
+        "canView": true,
+        "canManage": false,
+        "canStartTrial": true,
+        "canAssignManagers": false,
+        "ownerName": null
+      }
+    ],
+    "admin,member": [
+      true,
+      {
+        "isOwner": false,
+        "isAdmin": true,
+        "isBillingManager": true,
+        "canView": true,
+        "canManage": true,
+        "canStartTrial": true,
+        "canAssignManagers": false,
+        "ownerName": null
+      },
+      {
+        "isOwner": false,
+        "isAdmin": true,
+        "isBillingManager": false,
+        "canView": true,
+        "canManage": false,
+        "canStartTrial": true,
+        "canAssignManagers": false,
+        "ownerName": null
+      }
+    ],
+    "billing,member": [
+      false,
+      {
+        "isOwner": false,
+        "isAdmin": false,
+        "isBillingManager": true,
+        "canView": true,
+        "canManage": true,
+        "canStartTrial": true,
+        "canAssignManagers": false,
+        "ownerName": null
+      },
+      {
+        "isOwner": false,
+        "isAdmin": false,
+        "isBillingManager": true,
+        "canView": true,
+        "canManage": true,
+        "canStartTrial": true,
+        "canAssignManagers": false,
+        "ownerName": null
+      }
+    ],
+    "guest,viewer": [
+      false,
+      {
+        "isOwner": false,
+        "isAdmin": false,
+        "isBillingManager": true,
+        "canView": true,
+        "canManage": true,
+        "canStartTrial": true,
+        "canAssignManagers": false,
+        "ownerName": null
+      },
+      {
+        "isOwner": false,
+        "isAdmin": false,
+        "isBillingManager": false,
+        "canView": false,
+        "canManage": false,
+        "canStartTrial": false,
+        "canAssignManagers": false,
+        "ownerName": null
+      }
+    ],
+    "warehouse,admin": [
+      true,
+      {
+        "isOwner": false,
+        "isAdmin": true,
+        "isBillingManager": true,
+        "canView": true,
+        "canManage": true,
+        "canStartTrial": true,
+        "canAssignManagers": false,
+        "ownerName": null
+      },
+      {
+        "isOwner": false,
+        "isAdmin": true,
+        "isBillingManager": false,
+        "canView": true,
+        "canManage": false,
+        "canStartTrial": true,
+        "canAssignManagers": false,
+        "ownerName": null
+      }
+    ],
+    "deactivated:owner": [
+      false,
+      {
+        "isOwner": false,
+        "isAdmin": false,
+        "isBillingManager": false,
+        "canView": false,
+        "canManage": false,
+        "canStartTrial": false,
+        "canAssignManagers": false,
+        "ownerName": null
+      },
+      {
+        "isOwner": false,
+        "isAdmin": false,
+        "isBillingManager": false,
+        "canView": false,
+        "canManage": false,
+        "canStartTrial": false,
+        "canAssignManagers": false,
+        "ownerName": null
+      }
+    ]
+  }
+}

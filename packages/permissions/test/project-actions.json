@@ -1,0 +1,35 @@
+{
+  "OrgAction": [
+    "workspace:manage",
+    "space:manage",
+    "project:create",
+    "template:manage",
+    "goal:manage",
+    "dashboard:manage",
+    "automation:manage_global",
+    "member:read"
+  ],
+  "ProjectAction": [
+    "project:read",
+    "project:update",
+    "project:delete",
+    "project:manage_members",
+    "structure:manage",
+    "task:create",
+    "task:update",
+    "task:delete",
+    "comment:create",
+    "time:log",
+    "view:save_shared",
+    "automation:manage",
+    "form:manage",
+    "file:upload",
+    "money:read",
+    "pricing:propose",
+    "pricing:manage",
+    "output:log",
+    "build:plan",
+    "schedule:manage",
+    "program:close"
+  ]
+}
