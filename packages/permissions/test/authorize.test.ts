@@ -176,6 +176,9 @@ describe('authorize', () => {
     expect(authorize(kiosk, 'crew.self.clock', { orgId: ORG, scope: { site: 's2' } }, full)).toMatchObject({
       code: 'kiosk',
     });
+    // A record with no site, or no record at all, is refused too.
+    expect(authorize(kiosk, 'crew.self.clock', { orgId: ORG }, full)).toMatchObject({ code: 'kiosk' });
+    expect(authorize(kiosk, 'crew.self.clock', undefined, full)).toMatchObject({ code: 'kiosk' });
     expect(authorize(kiosk, 'crew.punches.edit', here, full)).toMatchObject({ code: 'kiosk' });
   });
 
