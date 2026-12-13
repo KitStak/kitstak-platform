@@ -415,8 +415,13 @@ export function CancelOrdersModal({
         runBulk('cancel', { ids: rows.map((r) => r.id), reasonId, note: note.trim() || null }),
         30_000,
       );
-      bulkToast(result, 'cancelled', codesOf(rows));
-      onDone(result);
+      // A completed cancellation must never be retried because a refresh failed.
+      try {
+        await onDone(result);
+        bulkToast(result, 'cancelled', codesOf(rows));
+      } catch {
+        toast.warning('Order update received', 'Refresh the page to confirm the latest order status.');
+      }
       close(false);
     } catch (error) {
       const message = errorMessage(error, 'The server did not respond. Nothing was cancelled; try again.');

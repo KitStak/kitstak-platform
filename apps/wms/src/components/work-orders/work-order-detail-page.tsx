@@ -306,12 +306,12 @@ function Loaded({ data }: { readonly data: WorkOrderDetail }) {
       }
       const path = confirm === 'cancel' ? '/api/work-orders/cancel' : '/api/work-orders/cancel-picking';
       const res = await postBulk(path, [wo.id]);
+      await invalidate();
       bulkToast(res, () => wo.code, {
         done: confirm === 'cancel' ? 'cancelled' : 'reset to Open; picking cancelled',
       });
     } catch (error) {
       toast.error('Error', errorMessage(error));
-    } finally {
       await invalidate();
     }
   };

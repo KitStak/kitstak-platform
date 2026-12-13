@@ -2104,3 +2104,9 @@ Also excluded: login drops during the Dec 1 deploy, including mid-trial session 
 - [KitStak UI Noise Audit · Nov 28, 2026](https://cursor.com/canvas/store-cf298bf4-302f-44b8-834a-ff9a9a8c2241/72e2bd3e-7c0c-4de3-aff9-8b08b7e1d410): Sixty pages scored for UI noise
 - [KitStak Full-Depth E2E Test · Nov 28, 2026](https://cursor.com/canvas/store-cf298bf4-302f-44b8-834a-ff9a9a8c2241/f69407c7-4927-4415-806a-f89a0bea39ef): KS-01 to KS-31; still-relevant items marked not re-verified
 - [PR #87](https://github.com/KitStak/kitstak-platform/pull/87) · feat: quiet pages across CRM, WMS, Projects and Pulse
+
+## December 13 follow-up for F-33
+
+The create flow now replaces its prior notification and clears the old banner when the wizard reopens.
+Cancellation waits for the detail refresh before displaying success. The shipment order page also cancels
+pre-mutation reads. Keep this open for a live two-create and cancel test without manual refresh.

@@ -529,6 +529,7 @@ function Body({
         isNew ? 'Work order created successfully' : 'Work order updated successfully',
         `${saved.code} · ${saved.kitSku} × ${saved.requestedQty}`,
         {
+          id: isNew ? 'wo-created' : undefined,
           action: { label: 'Open', onClick: () => router.push(`/work-orders/${saved.id}`) },
         },
       );

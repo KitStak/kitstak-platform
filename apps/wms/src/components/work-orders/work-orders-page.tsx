@@ -271,6 +271,12 @@ export function WorkOrdersPage() {
   // record is announced in place with an Open link, and the grid refetches behind it.
   const [justCreated, setJustCreated] = React.useState<WorkOrderRow | null>(null);
   React.useEffect(() => {
+    if (wizard?.mode === 'create') {
+      toast.dismiss('wo-created');
+      setJustCreated(null);
+    }
+  }, [wizard]);
+  React.useEffect(() => {
     if (!justCreated) return;
     const t = window.setTimeout(() => setJustCreated(null), 12_000);
     return () => window.clearTimeout(t);
