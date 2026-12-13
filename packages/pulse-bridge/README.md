@@ -10,8 +10,8 @@ only, peer dependency `drizzle-orm` only, plain JSON results. Modelled on `@kits
   `{ available: false, reason: 'not_installed' }`. When the person has no Pulse role it is
   `{ available: false, reason: 'no_access' }`. The host shows nothing in both cases.
 - **Answers for one person.** Every read takes `{ orgId, userId }` and resolves that person's
-  Pulse role with `resolvePulseAccess` (an explicit Pulse role, else their warehouse role, else
-  their workspace role). The same rule as Pulse itself: `apps/pulse` has a test that walks every
+  Pulse role with `resolvePulseAccess` (an explicit Pulse role, else
+  their workspace role; a warehouse user row never gives one). The same rule as Pulse itself: `apps/pulse` has a test that walks every
   input through both resolvers.
 - **Hides money on the server.** Without the right to see money every `*Cents` and margin field
   is `null` and the result carries `moneyHidden: true`.
