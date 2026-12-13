@@ -66,6 +66,10 @@ function template(migrationsFolder: string): Promise<Template> {
         await migrate(db, { migrationsFolder });
         // Then the tenant stream, as `db:migrate` does (WMS table changes after the frozen drizzle/ stream).
         if (migrationsFolder === MIGRATIONS_DIR) {
+          // The frozen WMS stream predates the shared Core organization switches.
+          await pg.exec(
+            fs.readFileSync(path.resolve('../../packages/db/drizzle/0023_core_capabilities.sql'), 'utf8'),
+          );
           const { applyTenantMigrations } = await import('@/server/tenancy/migrations');
           await applyTenantMigrations(db as unknown as Parameters<typeof applyTenantMigrations>[0]);
         }

@@ -14,6 +14,7 @@
  *
  * Read per call (not cached at import) so tests can toggle the switch.
  */
+import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import 'server-only';
 import {
   getModuleAccess,
@@ -35,6 +36,7 @@ export function entitlementsAllowAll(env: NodeJS.ProcessEnv = process.env): bool
 
 /** Whether the org may use the CRM module (allow-all short-circuits to true). */
 export async function orgHasCrmModule(orgId: string): Promise<boolean> {
+  if (process.env.VERCEL_ENV) return (await orgCrmAccess(orgId)) === 'full';
   if (entitlementsAllowAll()) return true;
   return hasModule(db as unknown as EntitlementsDb, orgId, 'crm');
 }
@@ -45,8 +47,8 @@ export async function orgHasCrmModule(orgId: string): Promise<boolean> {
  * `full`. A cached answer that is not `full` is read again, so a payment shows on the next request.
  */
 export async function orgCrmAccess(orgId: string): Promise<ModuleAccess> {
-  if (entitlementsAllowAll()) return 'full';
-  return getModuleAccess(db as unknown as EntitlementsDb, orgId, 'crm');
+  if (offlineEntitlements()) return 'full';
+  return getModuleAccess(db as unknown as EntitlementsDb, orgId, 'crm', 'crm.app');
 }
 
 export interface OrgModuleFlags {
@@ -100,11 +102,19 @@ export async function orgModuleFlags(orgId: string): Promise<OrgModuleFlags> {
  * needs full access. A locked sibling is `off` for both. Allow-all answers `full`; a failed read
  * answers `off`, so a billing hiccup only hides the integration.
  */
-export async function orgSiblingLevel(orgId: string, module: Module, use: SiblingUse): Promise<SiblingLevel> {
-  if (entitlementsAllowAll()) return 'full';
+export async function orgSiblingLevel(
+  orgId: string,
+  module: Module,
+  use: SiblingUse,
+  capability?: string,
+): Promise<SiblingLevel> {
+  if (offlineEntitlements()) return 'full';
   try {
     // getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
-    return siblingLevel(await getModuleAccess(db as unknown as EntitlementsDb, orgId, module), use);
+    return siblingLevel(
+      await getModuleAccess(db as unknown as EntitlementsDb, orgId, module, capability),
+      use,
+    );
   } catch {
     return 'off';
   }

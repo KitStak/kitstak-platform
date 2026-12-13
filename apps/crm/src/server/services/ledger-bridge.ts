@@ -13,6 +13,7 @@
  * Balance column, read only (`readOnly`: no new invoice link, no new Balance column). Adding the
  * column and the past due scan, which runs automations, need full access.
  */
+import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { SiblingUse } from '@kitstak/entitlements';
@@ -101,7 +102,7 @@ export async function ledgerOpen(
   try {
     const availability = await ledgerAvailability(bridgeDb(ctx));
     if (!availability.available) return { open: false, readOnly: false, reason: availability.reason };
-    const level = await orgSiblingLevel(ctx.orgId, 'ledger', use);
+    const level = await orgSiblingLevel(ctx.orgId, ...integration('crm.ledger.balances', use));
     return level === 'off'
       ? { open: false, readOnly: false, reason: 'locked' }
       : { open: true, readOnly: level === 'read_only', reason: 'open' };

@@ -9,6 +9,7 @@ import {
   findWarehouseOnlyOrg,
   getSession,
 } from '@/server/auth/session';
+import { orgCrmAccess } from '@/server/entitlements';
 import { getPlanView, portalUrl } from '@/server/plan';
 import { LockedSwitcher } from './locked-switcher';
 
@@ -76,8 +77,20 @@ export default async function LockedPage({ params }: LockedPageProps) {
     userId: session.user.id,
     role: membership.roleString,
   });
-  // The CRM is in the plan (again): nothing to lock, back into the app.
-  if (!plan.lock) redirect(`/${membership.organization.slug}`);
+  // The app layout checks effective access. A billing override or paid plan
+  // can coexist with an organization disable, so mirror that gate on return.
+  if ((await orgCrmAccess(membership.organization.id)) !== 'locked') {
+    redirect(`/${membership.organization.slug}`);
+  }
+  const lock = plan.lock ?? {
+    kind: 'not_in_plan' as const,
+    title: 'CRM is turned off for this organization',
+    body: 'Contact your organization owner if you need access.',
+    priceLine: null,
+    primary: null,
+    secondary: { label: 'Back to Portal', href: portalUrl() },
+    testId: 'plan-lock' as const,
+  };
 
   // The same frame as the WMS, Projects and Pulse lock screens (`PlanLockFrame`).
   return (
@@ -90,7 +103,7 @@ export default async function LockedPage({ params }: LockedPageProps) {
       orgName={membership.organization.name}
       switcher={<LockedSwitcher badges={plan.badges} />}
     >
-      <PlanLockScreen app="crm" lock={plan.lock} />
+      <PlanLockScreen app="crm" lock={lock} hidePoints={!plan.lock} />
     </PlanLockFrame>
   );
 }

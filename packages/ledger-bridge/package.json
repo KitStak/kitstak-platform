@@ -16,6 +16,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@kitstak/capabilities": "workspace:*",
     "@kitstak/permissions": "workspace:*"
   },
   "peerDependencies": {

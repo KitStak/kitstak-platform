@@ -18,6 +18,7 @@
  * Ledger is optional: when Ledger is not in this workspace's plan, or the ledger schema is
  * not in this database, the sync is skipped quietly and Pulse works as before.
  */
+import { providerFor } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import {
@@ -94,7 +95,8 @@ export const ledgerReadiness = scoped(async function ledgerReadiness(
   use: SiblingUse = 'write',
 ): Promise<boolean | null> {
   try {
-    if ((await orgSiblingLevels(ctx.orgId, ['ledger'], use)).ledger === 'off') return false;
+    if ((await orgSiblingLevels(ctx.orgId, [providerFor('pulse.ledger.feed')], use)).ledger === 'off')
+      return false;
     const availability = await ledgerAvailability(ledgerDb());
     if (!availability.available && availability.reason === 'error') {
       logSoftFail(ctx.orgId, 'ledger.ready', new Error('The Ledger table check failed.'));

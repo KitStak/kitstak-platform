@@ -16,6 +16,7 @@ import { eq, inArray } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
 import { userProfiles } from '@kitstak/db/schema';
 import { isWmsAdminRole, wmsAssignments, wmsEffectivePermissions } from '@kitstak/db/wms-access';
+import { domainAccess } from '@kitstak/capabilities';
 import { authorize } from '@kitstak/permissions';
 import { NAMES as WMS_NAMES } from '@kitstak/permissions/apps/wms';
 import type { RoleAssignment } from '@kitstak/permissions/types';
@@ -101,20 +102,32 @@ export function canAny(subject: HasPermissions, keys: readonly PermissionKey[]):
  * gated. A subject built in code with no assignments (a system actor) is read from its permission set.
  */
 export function allows(
-  subject: HasPermissions & { readonly assignments?: readonly RoleAssignment[] },
+  subject: HasPermissions & {
+    readonly assignments?: readonly RoleAssignment[];
+    readonly user?: Pick<SessionUser, 'id' | 'orgId'>;
+  },
   keys: readonly PermissionKey[],
 ): boolean {
   if (!subject.assignments) return canAny(subject, keys);
-  const who = { kind: 'session', orgId: '', userId: '', assignments: subject.assignments } as const;
+  const who = {
+    kind: 'session',
+    orgId: subject.user?.orgId ?? '',
+    userId: subject.user?.id ?? '',
+    assignments: subject.assignments,
+  } as const;
   return keys.some((key) => {
     const id = WMS_NAMES[key];
+    if (subject.user) return Boolean(id && domainAccess('wms', who, id, { orgId: subject.user.orgId }).allow);
     return Boolean(id && authorize(who, id, undefined, { entitlements: 'gated' }).allow);
   });
 }
 
 /** Throws FORBIDDEN unless the subject holds `key` (or any of `key[]`). */
 export function requirePermission(
-  subject: HasPermissions & { readonly assignments?: readonly RoleAssignment[] },
+  subject: HasPermissions & {
+    readonly assignments?: readonly RoleAssignment[];
+    readonly user?: Pick<SessionUser, 'id' | 'orgId'>;
+  },
   key: PermissionKey | readonly PermissionKey[],
 ): void {
   const keys = typeof key === 'string' ? [key] : key;
@@ -139,7 +152,7 @@ export async function requirePagePermission(
   if (!user) redirect(from ? `/login?next=${encodeURIComponent(from)}` : '/login');
   const grant = await loadPermissions(await getAppDb(), user);
   const keys = typeof key === 'string' ? [key] : key;
-  if (!allows(grant, keys))
+  if (!allows({ ...grant, user }, keys))
     redirect(from ? `${FORBIDDEN_PATH}?from=${encodeURIComponent(from)}` : FORBIDDEN_PATH);
   return { user, ...grant };
 }

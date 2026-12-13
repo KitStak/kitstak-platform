@@ -11,6 +11,7 @@
  * The warehouse schemas have no Ledger policy, so the plain role of the database guard cannot read
  * them: each read runs `asSystem` with its own org filter (the schema is the org's own).
  */
+import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
 import { findWmsTenantSchema, isWmsSchemaName, wmsTable } from '@kitstak/db/wms-tenants';
@@ -60,7 +61,8 @@ export const wmsPurchaseSchema = scoped(async function wmsPurchaseSchema(
   use: SiblingUse = 'write',
 ): Promise<string | null> {
   try {
-    if ((await orgSiblingLevel(ctx.orgId, 'wms', use)) === 'off') return null;
+    if ((await orgSiblingLevel(ctx.orgId, ...integration('ledger.wms.purchase_orders', use))) === 'off')
+      return null;
     const exists = await siblingRead<{ ok: boolean }>(
       sql`select to_regclass('core.wms_tenants') is not null as ok`,
     );
@@ -189,7 +191,8 @@ export const wmsBillsNotInvoiced = scoped(async function wmsBillsNotInvoiced(
   if (!/^\d{4}-\d{2}$/.test(month)) return null;
   try {
     // A read: the checklist shows a view only WMS's approved bills too (CR-4).
-    if ((await orgSiblingLevel(ctx.orgId, 'wms', 'read')) === 'off') return null;
+    if ((await orgSiblingLevel(ctx.orgId, ...integration('ledger.wms.purchase_orders', 'read'))) === 'off')
+      return null;
     const exists = await siblingRead<{ ok: boolean }>(
       sql`select to_regclass('core.wms_tenants') is not null as ok`,
     );

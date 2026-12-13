@@ -5,7 +5,9 @@
  * org id), requires an owner/admin membership, and upserts org-level rows
  * (user_id IS NULL) against the partial unique index from 0002_core_onboarding.
  */
-import { orgAllows } from '@/lib/org-permissions';
+import { canAccess } from '@kitstak/capabilities';
+import { membershipRoles } from '@/lib/org-permissions';
+import { assignTemplate } from '@kitstak/permissions';
 import { revalidatePath } from 'next/cache';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -44,7 +46,23 @@ async function requireManager(): Promise<ActiveOrgContext | null> {
   if (!session) return null;
   const orgs = await listUserOrgs(session.user.id);
   const activeOrg = await resolveActiveOrg(session, orgs);
-  if (!activeOrg || !orgAllows(activeOrg.roleString, 'portal.setup.manage')) return null;
+  if (!activeOrg) return null;
+  const assignments = membershipRoles(activeOrg.roleString).map((role) => assignTemplate('core.' + role));
+  if (!assignments.length) return null;
+  const orgId = activeOrg.id;
+  const setting = await db.execute<{ enabled: boolean }>(
+    sql`select enabled from core.capability_settings where org_id=${orgId}::uuid and capability='portal.setup_guide'`,
+  );
+  const decision = canAccess(
+    { orgId, entitlements: {}, settings: { 'portal.setup_guide': setting.rows[0]?.enabled ?? true } },
+    {
+      apps: [],
+      principal: { kind: 'session', userId: session.user.id, orgId, assignments },
+    },
+    { capability: 'portal.setup_guide', permission: 'portal.setup.manage' },
+    { orgId },
+  );
+  if (!decision.allow) return null;
   return { orgId: activeOrg.id, userId: session.user.id };
 }
 

@@ -17,6 +17,8 @@
  * over, payment late, paused, plan ended) and `locked` (WMS is not in the plan). View only is
  * never a wall: pages open and read, exports work, and every change is refused here.
  */
+import { offlineEntitlements } from '@kitstak/entitlements/dev';
+import { WMS_APP } from '@kitstak/capabilities/registry';
 import {
   getModuleAccess,
   hasModule,
@@ -44,6 +46,7 @@ export function entitlementsAllowAll(env: NodeJS.ProcessEnv = process.env): bool
 
 /** Whether an organization has FULL access to the WMS module (allow-all short-circuits to true). */
 export async function wmsModuleEntitledForOrg(db: AppDb, orgId: string): Promise<boolean> {
+  if (process.env.VERCEL_ENV) return (await wmsAccessForOrg(db, orgId)) === 'full';
   if (entitlementsAllowAll()) return true;
   return hasModule(db as unknown as EntitlementsDb, orgId, 'wms');
 }
@@ -53,8 +56,8 @@ export async function wmsModuleEntitledForOrg(db: AppDb, orgId: string): Promise
  * `full` is read again, so a payment or a new trial shows on the next request.
  */
 export async function wmsAccessForOrg(db: AppDb, orgId: string): Promise<ModuleAccess> {
-  if (entitlementsAllowAll()) return 'full';
-  return getModuleAccess(db as unknown as EntitlementsDb, orgId, 'wms');
+  if (offlineEntitlements()) return 'full';
+  return getModuleAccess(db as unknown as EntitlementsDb, orgId, 'wms', WMS_APP);
 }
 
 /**
@@ -62,11 +65,16 @@ export async function wmsAccessForOrg(db: AppDb, orgId: string): Promise<ModuleA
  * `full`. A failed read answers `locked`, so a sibling never shows or takes a write on an error.
  * `db` is any handle that reaches `core.entitlements` (the warehouse handle or the platform one).
  */
-export async function siblingAccessForOrg(db: unknown, orgId: string, module: Module): Promise<ModuleAccess> {
-  if (entitlementsAllowAll()) return 'full';
+export async function siblingAccessForOrg(
+  db: unknown,
+  orgId: string,
+  module: Module,
+  capability?: string,
+): Promise<ModuleAccess> {
+  if (offlineEntitlements()) return 'full';
   try {
     // getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
-    return await getModuleAccess(db as EntitlementsDb, orgId, module);
+    return await getModuleAccess(db as EntitlementsDb, orgId, module, capability);
   } catch {
     return 'locked';
   }
@@ -82,8 +90,9 @@ export async function wmsSiblingLevel(
   orgId: string,
   module: Module,
   use: SiblingUse,
+  capability?: string,
 ): Promise<SiblingLevel> {
-  return siblingLevel(await siblingAccessForOrg(db, orgId, module), use);
+  return siblingLevel(await siblingAccessForOrg(db, orgId, module, capability), use);
 }
 
 /** The one sentence every refused write shows in view only (SPEC 9.4). */

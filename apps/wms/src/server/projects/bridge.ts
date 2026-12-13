@@ -12,6 +12,7 @@
  * unlink). The project and people pickers, creating a task and unlinking one are writes into
  * Projects and need it at full access.
  */
+import { integration, WMS_PROVIDERS } from '@kitstak/capabilities/registry';
 import { eq, or } from 'drizzle-orm';
 import {
   createTaskFromExternal,
@@ -114,10 +115,12 @@ async function unavailable(db: AppDb, auth: AuthContext, use: SiblingUse = 'writ
     return { reason: 'not_installed', orgId: null, readOnly: false };
   const orgId = await platformOrgId(db);
   if (!orgId) return { reason: 'not_installed', orgId: null, readOnly: false };
-  const level = await wmsSiblingLevel(db, orgId, 'projects', use);
+  const level = await wmsSiblingLevel(db, orgId, ...integration(WMS_PROVIDERS.tasks, use));
   if (level === 'off') {
     // A write refused only because Projects is view only says so, not "not in your plan".
-    const viewOnly = use !== 'read' && (await wmsSiblingLevel(db, orgId, 'projects', 'read')) === 'read_only';
+    const viewOnly =
+      use !== 'read' &&
+      (await wmsSiblingLevel(db, orgId, ...integration(WMS_PROVIDERS.tasks, 'read'))) === 'read_only';
     return { reason: viewOnly ? 'view_only' : 'not_licensed', orgId, readOnly: false };
   }
   if (!(await isMember(db, orgId, auth.user.id))) return { reason: 'not_member', orgId, readOnly: false };

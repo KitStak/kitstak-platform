@@ -133,6 +133,25 @@ describe.skipIf(!ready)('Crew Phase 1: people and import', () => {
     await org?.destroy();
   });
 
+  it('makes the first site default and accepts a selected site even in a legacy org with no default', async () => {
+    const fresh = await createTestOrg('crew-first-site');
+    try {
+      const actor = await fresh.member('owner', 'First site owner');
+      const site = { name: 'North', code: 'N1', timezone: 'America/Chicago', weekStart: 0, isDefault: false };
+      const first = await createSite(actor, site);
+      const second = await createSite(actor, { ...site, name: 'South', code: 'S1' });
+      const person = { firstName: 'Alex', lastName: 'Test', number: 'QA1' };
+      const added = await createPerson(actor, person);
+      expect((await getPerson(actor, added.id)).person.homeSiteId).toBe(first.id);
+      await fresh.query('update crew.sites set is_default=false where org_id=$1', [actor.orgId]);
+      const selected = await createPerson(actor, { ...person, number: 'QA2', homeSiteId: second.id });
+      expect((await getPerson(actor, selected.id)).person.homeSiteId).toBe(second.id);
+      await expect(createPerson(actor, { ...person, number: 'QA3', homeSiteId: mainSite })).rejects.toThrow();
+    } finally {
+      await fresh.destroy();
+    }
+  });
+
   describe('people rules (SPEC 5.2)', () => {
     it('makes numbers for temps, keeps numbers and badges unique, and needs an end date to end someone', async () => {
       const temp = await createPerson(owner, { firstName: 'Tess', lastName: 'Temp', kind: 'temp' });

@@ -10,6 +10,7 @@
  * (`core.wms_tenants`): Crew reads only the request org's own schema and never another org's.
  * Everything here fails soft: an error reads as "not connected", never a thrown error.
  */
+import { providerFor } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
 import type { SiblingUse } from '@kitstak/entitlements';
@@ -114,7 +115,12 @@ export function wmsTableSql(schema: string, table: string): SQL {
 }
 
 export type SiblingApp = 'pulse' | 'projects' | 'wms' | 'crm';
-export const SIBLING_APPS: readonly SiblingApp[] = ['pulse', 'projects', 'wms', 'crm'];
+export const SIBLING_APPS: readonly SiblingApp[] = [
+  providerFor('crew.jobs.from_pulse'),
+  providerFor('crew.builds.from_projects'),
+  providerFor('crew.sites.from_wms'),
+  providerFor('crew.crm.won_deals'),
+];
 
 export interface SiblingState {
   /** `connected`: allowed for the use and installed here. `not_set_up`: allowed, nothing here yet. `not_on_plan`. */
@@ -169,7 +175,7 @@ export async function siblingStates(
  */
 export async function ledgerState(orgId: string, use: SiblingUse = 'write'): Promise<SiblingState> {
   try {
-    const level = (await orgSiblingLevels(orgId, ['ledger'], use)).ledger;
+    const level = (await orgSiblingLevels(orgId, [providerFor('crew.ledger.agency_check')], use)).ledger;
     if (level === 'off') return OFF;
     const here = await siblingTableExists('ledger.bills');
     return {

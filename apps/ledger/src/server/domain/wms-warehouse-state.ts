@@ -11,6 +11,7 @@
  * warehouse schemas and `core.wms_tenants` have no Ledger policy, so the reads run `asSystem` for
  * this workspace's own org id only.
  */
+import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { findWmsTenantSchema, isWmsSchemaName } from '@kitstak/db/wms-tenants';
@@ -27,7 +28,10 @@ export const wmsWarehouseState = scoped(async function wmsWarehouseState(
   try {
     // The same access as the reader (`read`: full or view only, as in `poLineFacts`). A failed read
     // throws here instead of reading as locked.
-    const level = await orgSiblingLevelOrThrow(ctx.orgId, 'wms', 'read');
+    const level = await orgSiblingLevelOrThrow(
+      ctx.orgId,
+      ...integration('ledger.wms.purchase_orders', 'read'),
+    );
     return await asSystem(
       'sibling read: whether this workspace own warehouse has purchase orders, for a bill line that points at one (WMS schemas have no Ledger policy)',
       async (): Promise<WmsWarehouseState> => {

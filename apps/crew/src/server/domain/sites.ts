@@ -179,7 +179,19 @@ export const createSite = scoped(async function createSite(
   await requireCrew(ctx, 'settings:manage');
   const clean = cleanSite(input);
   return inTx(async (tx) => {
-    if (clean.isDefault)
+    // Serialize the first-site choice for this organization only.
+    await loadSettings(ctx.orgId, tx);
+    await tx
+      .select({ orgId: settings.orgId })
+      .from(settings)
+      .where(eq(settings.orgId, ctx.orgId))
+      .for('update');
+    const [currentDefault] = await tx
+      .select({ id: sites.id })
+      .from(sites)
+      .where(and(eq(sites.orgId, ctx.orgId), eq(sites.isDefault, true), isNull(sites.deletedAt)))
+      .limit(1);
+    if (clean.isDefault && currentDefault)
       await tx
         .update(sites)
         .set({ isDefault: false })
@@ -192,7 +204,7 @@ export const createSite = scoped(async function createSite(
         name: clean.name,
         timezone: clean.timezone,
         weekStart: clean.weekStart,
-        isDefault: clean.isDefault ?? false,
+        isDefault: !currentDefault || !!clean.isDefault,
       })
       .returning({ id: sites.id });
     await logActivity(tx, ctx, {

@@ -6,6 +6,7 @@
  * The crew tables live in the shared database beside `core`, so the reads go through the platform
  * handle, not the warehouse (tenant) handle, and every bridge query filters by the org id.
  */
+import { integration, WMS_PROVIDERS } from '@kitstak/capabilities/registry';
 import {
   getPeopleForWmsUsers,
   getWhoIsOnSite,
@@ -28,7 +29,7 @@ const platformSource: CrewDbSource = async () => {
  * F-127). Never throws.
  */
 async function crewOpen(orgId: string, db: BridgeExecutor): Promise<boolean> {
-  return (await wmsSiblingLevel(db, orgId, 'crew', 'read')) !== 'off';
+  return (await wmsSiblingLevel(db, orgId, ...integration(WMS_PROVIDERS.people, 'read'))) !== 'off';
 }
 
 /**

@@ -1,3 +1,4 @@
+import { disabledFeatures } from '@kitstak/entitlements/read';
 /**
  * Crew module entitlement gate (docs/crew/SPEC.md 3.4, launched 2026-12-02), a copy of Pulse's.
  * Allow all only when `ENTITLEMENTS_DEV_ALLOW_ALL` is `1` or `true` (`isDevAllowAll`, the one rule
@@ -9,6 +10,7 @@
  * `assertPlanAllows`, route handlers, actions, device and agency links) goes through it.
  * Also exposes sibling module flags for the app switcher and the sibling rule (`orgSiblingLevels`).
  */
+import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import 'server-only';
 import {
   getEntitlements,
@@ -47,9 +49,10 @@ export async function orgCrewAccess(
   org: AccessOrg,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<ModuleAccess> {
-  if (entitlementsAllowAll(env)) return 'full';
+  if (entitlementsAllowAll(env) && !process.env.VERCEL_ENV && process.env.NODE_ENV !== 'production')
+    return 'full';
   return asSystem('entitlement check (core.entitlements)', () =>
-    getModuleAccess(entitlementsDb(), org.id, 'crew'),
+    getModuleAccess(entitlementsDb(), org.id, 'crew', 'crew.app'),
   );
 }
 
@@ -106,13 +109,28 @@ export async function orgSiblingLevels<M extends Module>(
   modules: readonly M[],
   use: SiblingUse,
 ): Promise<SiblingLevels<M>> {
+  const features = {
+    pulse: 'crew.jobs.from_pulse',
+    projects: 'crew.builds.from_projects',
+    wms: 'crew.sites.from_wms',
+    crm: 'crew.crm.won_deals',
+    ledger: 'crew.ledger.agency_check',
+  } as const;
   const levels = {} as Record<M, SiblingLevel>;
   if (entitlementsAllowAll()) {
-    for (const app of modules) levels[app] = 'full';
+    const disabled = offlineEntitlements()
+      ? new Set<string>()
+      : await asSystem('entitlement check (core.entitlements)', () =>
+          disabledFeatures(entitlementsDb(), orgId),
+        );
+    for (const app of modules) {
+      const feature = (features as Partial<Record<Module, string>>)[app];
+      levels[app] = disabled.has(app + '.app') || (feature && disabled.has(feature)) ? 'off' : 'full';
+    }
     return levels;
   }
   const snapshot = await asSystem('entitlement check (core.entitlements)', () =>
-    getEntitlements(entitlementsDb(), orgId),
+    getEntitlements(entitlementsDb(), orgId, features),
   );
   for (const app of modules) levels[app] = siblingLevel(moduleAccess(snapshot[app]), use);
   return levels;

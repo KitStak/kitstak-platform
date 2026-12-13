@@ -40,6 +40,8 @@ import { scoped } from '@/server/db/scope';
 import { rows, type DomainContext } from '@/server/domain/_shared';
 import { siblingDb, tableExists } from './detect';
 import { logSoftFail } from './log';
+import { integration } from '@kitstak/capabilities/registry';
+import { orgSiblingLevel } from '@/server/entitlements';
 import { projectsReady } from './projects';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -71,6 +73,7 @@ export const programsReady = scoped(async function programsReady(
   ctx: DomainContext,
   use: SiblingUse = 'write',
 ): Promise<boolean> {
+  if ((await orgSiblingLevel(ctx.orgId, ...integration('pulse.programs', use))) === 'off') return false;
   const cacheKey = `${ctx.orgId}:${use}`;
   const hit = readyCache.get(cacheKey);
   if (hit && Date.now() - hit.at < READY_TTL_MS) return hit.ready;

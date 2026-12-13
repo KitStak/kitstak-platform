@@ -37,3 +37,8 @@ export function isDevAllowAll(env: NodeJS.ProcessEnv = process.env): boolean {
 export function entitlementsAllowAll(env: NodeJS.ProcessEnv = process.env): boolean {
   return isDevAllowAll(env);
 }
+
+/** Local builds can run without a database. Hosted billing overrides never override organization switches. */
+export function offlineEntitlements(env: NodeJS.ProcessEnv = process.env): boolean {
+  return isDevAllowAll(env) && !env.VERCEL_ENV && env.NODE_ENV !== 'production';
+}

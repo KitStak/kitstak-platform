@@ -3,7 +3,7 @@
  * the whole permission registry. Layer 1 is the plan gate each request runs first, so it is passed as gated. Site
  * and crew scope are still checked with the data they guard (`seesSite`, a lead's crew).
  */
-import { authorize } from '@kitstak/permissions';
+import { domainAccess } from '@kitstak/capabilities';
 import { crewAssignments, crewPermission } from './permissions';
 import type { CrewAccess } from './types';
 
@@ -19,5 +19,5 @@ export function crewAllows(
     userId: reader.userId,
     assignments: crewAssignments(access),
   } as const;
-  return authorize(who, crewPermission(action), { orgId: reader.orgId }, { entitlements: 'gated' }).allow;
+  return domainAccess('crew', who, crewPermission(action), { orgId: reader.orgId }).allow;
 }

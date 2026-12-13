@@ -1,3 +1,4 @@
+import { vendor1099Access } from '@/server/domain/report-reads';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { PageBlocked } from '@/features/access/page-blocked';
@@ -32,7 +33,8 @@ export default async function RoutePage({
   if (!report) notFound();
   const page = await ledgerPage(`/reports/${slug}`, 'reports');
   if (page.locked) return null;
-  if (page.blocked) return <PageBlocked title={report.title} role={page.access.role} />;
+  if (page.blocked || (slug === 'vendor-1099' && !(await vendor1099Access(page.ctx)).allow))
+    return <PageBlocked title={report.title} role={page.access.role} />;
   const one = (value: string | string[] | undefined) => (typeof value === 'string' ? value : undefined);
   if (slug === 'profit-and-loss')
     return (

@@ -576,7 +576,6 @@ async function cleanPerson(
   ctx: DomainContext,
   input: PersonInput,
   personId: string | null,
-  defaultSiteId: string,
 ): Promise<CleanPerson> {
   const fields: Record<string, string> = {};
   const firstName = cleanText(input.firstName);
@@ -595,7 +594,7 @@ async function cleanPerson(
   if (startDate && endDate && endDate < startDate) fields.endDate = 'The end date is before the start date.';
   if (status === 'ended' && !endDate) fields.endDate = 'An ended person needs an end date.';
   if (agencyVendorId && kind !== 'temp') fields.agencyVendorId = 'Only temps come from an agency.';
-  const homeSiteId = cleanText(input.homeSiteId) ?? defaultSiteId;
+  const homeSiteId = cleanText(input.homeSiteId) ?? (await defaultSiteId(tx, ctx.orgId));
   const usualAreaId = cleanText(input.usualAreaId);
   const laborClassId = cleanText(input.laborClassId);
   const leadPersonId = cleanText(input.leadPersonId);
@@ -905,8 +904,7 @@ export async function writePerson(
     readonly options?: WriteOptions;
   } = {},
 ): Promise<WriteResult> {
-  const fallbackSite = await defaultSiteId(tx, ctx.orgId);
-  const clean = await cleanPerson(tx, ctx, input, existing?.id ?? null, fallbackSite);
+  const clean = await cleanPerson(tx, ctx, input, existing?.id ?? null);
   const actor = ctx.actorKind === 'user' ? ctx.userId : null;
   const badgeHash = input.badge === undefined ? undefined : hashBadge(input.badge);
   let id: string;

@@ -6,6 +6,7 @@
  * `getOrgModuleStates` stays as a thin wrapper with its old shape, because the setup guide reads it.
  */
 import 'server-only';
+import { sql } from 'drizzle-orm';
 import { cache } from 'react';
 import {
   MODULES,
@@ -75,17 +76,21 @@ function shownBadge(state: PlanState, module: Module, devAllowAll: boolean): Pla
 /** The plan of an org with one UI ready row per app. Read once per request. */
 export const getOrgPlan = cache(async (orgId: string): Promise<OrgPlan> => {
   const devAllowAll = isDevAllowAll();
-  const [state, snapshot] = await Promise.all([
+  const [state, snapshot, overrides] = await Promise.all([
     getPlanState(billingRuntime(), orgId),
     getEntitlements(db, orgId),
+    db.execute<{ capability: string }>(
+      sql`select capability from core.capability_settings where org_id=${orgId}::uuid and enabled=false`,
+    ),
   ]);
+  const disabled = new Set(overrides.rows.map((r) => r.capability));
   const modules = MODULES.map((module): ModuleState => {
     const plan = state.modules[module];
     const entitlement = snapshot[module];
     return {
       module,
       entitlement,
-      entitled: devAllowAll || plan.access !== 'locked',
+      entitled: (devAllowAll || plan.access !== 'locked') && !disabled.has(module + '.app'),
       access: legacyAccess(entitlement, plan, devAllowAll),
       badge: shownBadge(state, module, devAllowAll),
       plan,

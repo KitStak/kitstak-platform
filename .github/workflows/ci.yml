@@ -45,6 +45,7 @@ jobs:
           - { name: ledger, filter: kitstak-ledger, db: true, timeout: 30 }
           - { name: web, filter: kitstak-web, db: false, timeout: 20 }
           - { name: packages, filter: './packages/*', db: true, timeout: 20 }
+          - { name: capabilities, filter: '@kitstak/capabilities', db: false, timeout: 10 }
     services:
       postgres:
         image: postgres:16

@@ -8,6 +8,7 @@
  * active warehouse is treated as "WMS not installed" and never falls back to another org's data.
  * Every read here fails soft: on any error the integration reports "unavailable", never throws.
  */
+import { providerFor } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { findWmsTenantSchema, isWmsSchemaName } from '@kitstak/db/wms-tenants';
@@ -101,7 +102,7 @@ export const wmsSchemaFor = scoped(async function wmsSchemaFor(
   use: SiblingUse = 'write',
 ): Promise<string | null> {
   try {
-    const level = (await orgSiblingLevels(ctx.orgId, ['wms'], use)).wms;
+    const level = (await orgSiblingLevels(ctx.orgId, [providerFor('pulse.wms.jobs')], use)).wms;
     return level !== 'off' ? await wmsTenantSchemaFor(ctx.orgId) : null;
   } catch (error) {
     logSoftFail(ctx.orgId, 'detect.wmsSchemaFor', error);
@@ -135,7 +136,11 @@ export const integrationAvailability = scoped(async function integrationAvailabi
 ): Promise<IntegrationAvailability> {
   try {
     // One read of the entitlement rows for all three apps (the cached snapshot, as before).
-    const levels = await orgSiblingLevels(ctx.orgId, ['crm', 'wms', 'projects'], use);
+    const levels = await orgSiblingLevels(
+      ctx.orgId,
+      [providerFor('pulse.crm.deals'), providerFor('pulse.wms.jobs'), providerFor('pulse.projects.time')],
+      use,
+    );
     const crmLevel = levels.crm;
     const wmsLevel = levels.wms;
     const projectsLevel = levels.projects;

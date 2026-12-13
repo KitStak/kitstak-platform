@@ -10,6 +10,7 @@
  * The crew tables have no Ledger policy, so the reads run `asSystem`; every bridge query filters by
  * this workspace's org id.
  */
+import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
 import {
   crewAvailability as bridgeCrewAvailability,
@@ -56,7 +57,8 @@ export const crewAvailability = scoped(async function crewAvailability(
   use: SiblingUse = 'write',
 ): Promise<{ readonly available: boolean }> {
   try {
-    if ((await orgSiblingLevel(ctx.orgId, 'crew', use)) === 'off') return OFF;
+    if ((await orgSiblingLevel(ctx.orgId, ...integration('ledger.crew.agency_hours', use))) === 'off')
+      return OFF;
     const state = await asSystem('sibling read: is the crew schema installed (agency hours check)', () =>
       bridgeCrewAvailability(bridgeDb()),
     );

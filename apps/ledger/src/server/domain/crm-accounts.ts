@@ -13,6 +13,7 @@
  * this workspace's own org id. Fails soft: without the CRM module or its tables the picker is not
  * offered and nothing is read.
  */
+import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { db, type Transaction } from '@/server/db';
@@ -59,7 +60,8 @@ export function parseTermsText(
  */
 async function crmReady(ctx: DomainContext, use: SiblingUse = 'write'): Promise<boolean> {
   try {
-    if ((await orgSiblingLevel(ctx.orgId, 'crm', use)) === 'off') return false;
+    if ((await orgSiblingLevel(ctx.orgId, ...integration('ledger.crm.accounts', use))) === 'off')
+      return false;
     const found = await asSystem(
       'sibling read: this workspace own CRM accounts, their email and payment terms (the crm schema has no Ledger policy)',
       () =>

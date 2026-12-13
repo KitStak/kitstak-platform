@@ -3,6 +3,7 @@
  * dated prices and links to sibling records. List and detail DTOs carry the cached rollup
  * (`job_stats`) with the status reasons rendered for the reader.
  */
+import { providerFor } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
@@ -518,7 +519,11 @@ export function siblingLinkUrl(
  */
 async function linkModules(ctx: DomainContext): Promise<Pick<ModuleFlags, 'crm' | 'wms' | 'projects'>> {
   try {
-    const levels = await orgSiblingLevels(ctx.orgId, ['crm', 'wms', 'projects'], 'read');
+    const levels = await orgSiblingLevels(
+      ctx.orgId,
+      [providerFor('pulse.crm.deals'), providerFor('pulse.wms.jobs'), providerFor('pulse.projects.time')],
+      'read',
+    );
     return { crm: levels.crm !== 'off', wms: levels.wms !== 'off', projects: levels.projects !== 'off' };
   } catch {
     return { crm: false, wms: false, projects: false };
@@ -844,7 +849,12 @@ export const linkWriteRefusal = scoped(async function linkWriteRefusal(
   write: LinkWrite = 'add',
 ): Promise<string | null> {
   if (targetTypes.length === 0) return null;
-  const levels = await orgSiblingLevels(ctx.orgId, ['crm', 'wms', 'projects'], 'write', { recheck: true });
+  const levels = await orgSiblingLevels(
+    ctx.orgId,
+    [providerFor('pulse.crm.deals'), providerFor('pulse.wms.jobs'), providerFor('pulse.projects.time')],
+    'write',
+    { recheck: true },
+  );
   for (const type of targetTypes) {
     const app = appOfTarget(type);
     if (levels[app] !== 'full')

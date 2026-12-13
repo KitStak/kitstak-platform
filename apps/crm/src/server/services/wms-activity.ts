@@ -20,6 +20,7 @@
  * caller the org's WMS would show carrier cost to (`canSeeCarrierCost`); for everyone else the
  * cost keys are left out of the response and the rate is never read.
  */
+import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { customerLinks, customers as coreCustomers } from '@kitstak/db/schema';
@@ -416,7 +417,8 @@ export async function getItemWmsActivity(ctx: ServiceContext, itemId: string): P
   if ((board.kind !== 'deals' && board.kind !== 'accounts') || item.parentItemId !== null)
     return empty('not_applicable');
   // Warehouse orders are a read: a view only WMS still shows them (CR-4, F-127).
-  if ((await orgSiblingLevel(ctx.orgId, 'wms', 'read')) === 'off') return empty('not_licensed');
+  if ((await orgSiblingLevel(ctx.orgId, ...integration('crm.wms.activity', 'read'))) === 'off')
+    return empty('not_licensed');
 
   const accountItemId = board.kind === 'accounts' ? item.id : dealAccountId(item.values);
   // A deal shows its account's orders only to a caller who can read that account; otherwise it

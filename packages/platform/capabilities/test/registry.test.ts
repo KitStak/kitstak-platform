@@ -1,0 +1,169 @@
+import { describe, expect, it } from 'vitest';
+import { MODULES } from '@kitstak/entitlements';
+import { getPermission, permissionsOf, APPS } from '@kitstak/permissions';
+import {
+  availability,
+  providerFor,
+  type SingleProvider,
+  can,
+  canAccess,
+  domainAccess,
+  CAPABILITIES,
+  MANIFESTS,
+  providers,
+  type Actor,
+  type Tenant,
+  type CapabilityId,
+  type Capability,
+} from '../src';
+const tenant: Tenant = { orgId: 'a', entitlements: { ledger: 'full' }, settings: {} };
+const action = { permission: 'ledger.payables.read', capability: 'ledger.reports.vendor1099' } as const;
+const actor: Actor = {
+  apps: ['ledger'],
+  principal: {
+    orgId: 'a',
+    kind: 'session',
+    userId: 'u',
+    assignments: [
+      {
+        app: 'ledger',
+        role: 'custom:test',
+        permissions: [action.permission, 'ledger.invoices.write'],
+        scopes: { site: ['one'] },
+      },
+    ],
+  },
+};
+describe('T-09 inventory', () => {
+  it('keeps permissions and manifests consistent without hard dependencies on sibling apps', () => {
+    for (const app of APPS)
+      for (const p of permissionsOf(app)) expect(Object.hasOwn(CAPABILITIES, p.capability), p.id).toBe(true);
+    for (const [app, m] of Object.entries(MANIFESTS)) {
+      expect(m.requires.every((id) => id.startsWith('core.'))).toBe(true);
+      expect(new Set(m.provides)).toEqual(
+        new Set(Object.keys(CAPABILITIES).filter((id) => id.startsWith(app + '.'))),
+      );
+    }
+    for (const [id, d] of Object.entries<Capability>(CAPABILITIES)) {
+      expect(getPermission(id)).toBeUndefined();
+      if (d.permission) expect(getPermission(d.permission)).toBeDefined();
+      if (d.mode === 'write') expect(d.requires).toContain(d.writes);
+      if (!/^(core|portal)\./.test(id)) expect(d.requires).toContain(id.split('.')[0]);
+    }
+  });
+  it('evaluates every capability under all 64 module combinations', () => {
+    for (let mask = 0; mask < 64; mask++) {
+      const on = MODULES.filter((_, i) => mask & (1 << i));
+      const org = { ...tenant, entitlements: Object.fromEntries(on.map((m) => [m, 'full'])) };
+      for (const [id, d] of Object.entries<Capability>(CAPABILITIES)) {
+        const enabled =
+          !d.planned &&
+          !d.optIn &&
+          d.requires.every((g) => (typeof g === 'string' ? on.includes(g) : g.some((m) => on.includes(m))));
+        expect(availability(org, MODULES, id as CapabilityId), id).toBe(enabled ? 'full' : 'off');
+      }
+    }
+  });
+  it('handles any-of, read only, fallback and opt-in rules', () => {
+    const org: Tenant = {
+      ...tenant,
+      entitlements: { pulse: 'full', ledger: 'view_only', crew: 'view_only', crm: 'full' },
+    };
+    expect(providers(org, ['ledger'], 'portal.ask')).toEqual(['ledger']);
+    expect(providers({ ...org, settings: { 'portal.ask': false } }, MODULES, 'portal.ask')).toEqual([]);
+    expect(availability(org, MODULES, 'crm.ledger.balances')).toBe('read_only');
+    expect(availability(org, MODULES, 'pulse.labor.from_crew')).toBe('off');
+    expect(availability(org, MODULES, 'pulse.labor.from_crew.by_job')).toBe('off');
+    expect(
+      availability(
+        { ...org, settings: { 'pulse.labor.from_crew.by_job': true } },
+        MODULES,
+        'pulse.labor.from_crew.by_job',
+      ),
+    ).toBe('read_only');
+  });
+});
+it('checks tenant and all six layers in order, retaining scope and state', () => {
+  expect(canAccess(tenant, actor, action)).toMatchObject({ allow: true });
+  expect(canAccess(tenant, actor, action, { orgId: 'other' })).toMatchObject({ status: 404 });
+  expect(canAccess({ ...tenant, entitlements: {} }, actor, action)).toMatchObject({ layer: 'entitlement' });
+  expect(canAccess({ ...tenant, settings: { [action.capability]: false } }, actor, action)).toMatchObject({
+    layer: 'configuration',
+  });
+  expect(canAccess(tenant, { ...actor, apps: [] }, action)).toMatchObject({ layer: 'app' });
+  expect(
+    canAccess(tenant, { ...actor, principal: { ...actor.principal, assignments: [] } }, action),
+  ).toMatchObject({ layer: 'permission' });
+  expect(
+    canAccess(
+      tenant,
+      actor,
+      {
+        ...action,
+        state: () => {
+          throw Error();
+        },
+      },
+      { orgId: 'a', scope: { site: 'two' } },
+    ),
+  ).toMatchObject({ layer: 'scope' });
+  expect(canAccess(tenant, actor, { ...action, state: () => 'closed' })).toMatchObject({ status: 409 });
+  expect(canAccess(tenant, actor, { ...action, permission: 'ledger.invoices.write' })).toMatchObject({
+    layer: 'unknown',
+  });
+  expect(
+    canAccess({ ...tenant, entitlements: { ledger: 'view_only' } }, actor, {
+      permission: 'ledger.invoices.write',
+    }),
+  ).toMatchObject({ status: 402 });
+});
+
+it('never turns an exposure check into a record authorization or a grant for another tenant', () => {
+  const ctx = { tenant, user: actor };
+  expect(can(ctx, { capability: 'ledger.app' })).toBe(true);
+  expect(can(ctx, { permission: 'ledger.payables.read' })).toBe(true);
+  expect(can({ ...ctx, resource: { orgId: tenant.orgId } }, { capability: 'ledger.app' })).toBe(false);
+  expect(can({ ...ctx, tenant: { ...tenant, orgId: 'b' } }, { capability: 'ledger.app' })).toBe(false);
+  expect(
+    can(
+      { ...ctx, user: { ...actor, principal: { ...actor.principal, assignments: [] } } },
+      { capability: action.capability },
+    ),
+  ).toBe(false);
+});
+it('keeps token restrictions and checks the written app on a cross-app action', () => {
+  const principal = { ...actor.principal, kind: 'token', userId: 'u', tokenAllows: [] } as const;
+  expect(canAccess(tenant, { ...actor, principal }, action)).toMatchObject({ layer: 'token' });
+  const org: Tenant = { ...tenant, entitlements: { crm: 'full', projects: 'view_only' } };
+  expect(availability(org, MODULES, 'crm.projects.tasks')).toBe('off');
+  expect(availability(org, MODULES, 'crm.projects.programs')).toBe('read_only');
+});
+
+it('resolves each live single-provider bridge and keeps its host separate', () => {
+  const entries = Object.entries<Capability>(CAPABILITIES).filter(
+    ([, d]) => !d.planned && !d.inReview && d.requires.length === 2,
+  );
+  expect(entries.length).toBe(35);
+  for (const [id, d] of entries) {
+    const [host, provider] = d.requires;
+    expect(host).toBe(id.split('.')[0]);
+    expect(providerFor(id as SingleProvider)).toBe(provider);
+    expect(provider).not.toBe(host);
+  }
+});
+
+it('requires matching tenant, app, and grants after the request gate for all six domains', () => {
+  for (const app of MODULES) {
+    const id = permissionsOf(app).find((p) => p.capability === app + '.app')!.id;
+    const principal = {
+      kind: 'session',
+      orgId: 'a',
+      userId: 'u',
+      assignments: [{ app, role: 'custom:test', permissions: [id] }],
+    } as const;
+    expect(domainAccess(app, principal, id, { orgId: 'a' }).allow, app).toBe(true);
+    expect(domainAccess(app, principal, id, { orgId: 'b' })).toMatchObject({ status: 404 });
+    expect(domainAccess(app, { ...principal, assignments: [] }, id, { orgId: 'a' }).allow).toBe(false);
+    expect(domainAccess(app === 'crm' ? 'wms' : 'crm', principal, id, { orgId: 'a' }).allow).toBe(false);
+  }
+});

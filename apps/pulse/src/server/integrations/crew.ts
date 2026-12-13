@@ -5,6 +5,7 @@
  * Pulse never writes into `crew.*` itself: the one stamp after "Bring labor classes and wages from Crew"
  * goes through the bridge (`markWagesSentToPulse`), which checks the person's pay right in Crew.
  */
+import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
 import {
   crewAvailability,
@@ -34,7 +35,11 @@ const crewDb = (): BridgeExecutor => siblingDb as unknown as BridgeExecutor;
  */
 export const crewReady = scoped(async function crewReady(ctx: DomainContext): Promise<boolean> {
   try {
-    if ((await orgSiblingLevel(ctx.orgId, 'crew', 'closes_fallback')) !== 'full') return false;
+    if (
+      (await orgSiblingLevel(ctx.orgId, ...integration('pulse.labor.from_crew', 'closes_fallback'))) !==
+      'full'
+    )
+      return false;
     if (!(await crewAvailability(crewDb())).installed) return false;
     return await crewTableExists(crewDb(), 'crew.week_approvals');
   } catch (error) {
