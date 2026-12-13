@@ -452,6 +452,7 @@ export interface PurchaseOrderDetail extends PurchaseOrderRow {
   readonly defaultReceivingLocation: { readonly id: string; readonly code: string } | null;
   readonly attachmentCount: number;
   /** Product Weight breaks (pounds) on the client's receiving fees, for the band at receive (F-25). */
+  readonly caseWeightBreaksLb?: readonly number[];
   readonly receivingWeightBreaksLb: readonly number[];
   /** Status machine targets for the manual status pencil. */
   readonly allowedStatuses: readonly string[];
@@ -545,7 +546,7 @@ export async function getPurchaseOrder(db: AppDb, scope: Scope, id: string): Pro
     cancelledAt: base.cancelledAt,
     customFields: base.customFields ?? {},
     lines: await linesFor(db, id),
-    receivingWeightBreaksLb: await receivingWeightBreaksLb(db, base.clientId, base.warehouseId),
+    ...(await receivingWeightBreaksLb(db, base.clientId, base.warehouseId)),
     vendor,
     warehouseCode: wh?.code ?? '',
     clientCode,

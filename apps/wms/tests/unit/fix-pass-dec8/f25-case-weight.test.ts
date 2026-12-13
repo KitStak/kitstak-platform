@@ -5,6 +5,8 @@
  * for a pack with none is saved to the pack type, and for a one-unit pack to the product weight the
  * receiving fee reads.
  */
+import { collect, loadEngineFees, localDayIn } from '@/server/repositories/billing-engine';
+import { chargeIfFieldsFor, lbToOz } from '@/lib/grid-defs/organization/billing';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '@/server/db/schema';
@@ -137,10 +139,46 @@ describe('F-25 case weight at receive', () => {
       chargeBy: 'Product (Pack Quantity)',
       conditions: [{ field: 'productWeight', comparator: 'Greater Than', value: 640 }] as never,
     });
+    await w.db.insert(schema.billingFees).values({
+      contractId: contract.id,
+      name: 'Heavy case',
+      operationType: 'Receiving',
+      feeBy: 'Per Receiving Line',
+      chargeBy: 'Receiving Line',
+      conditions: [{ field: 'caseWeight', comparator: 'gt', value: lbToOz(40) }] as never,
+    });
     const created = await po([{ productId: w.productId, packType: 'Case', qty: 2 }]);
     const detail = await getPurchaseOrder(w.db, auth.scope, created.id);
     expect(detail.lines[0]).toMatchObject({ caseWeightLb: 48, productWeightLb: 0.5 });
     expect(detail.receivingWeightBreaksLb).toEqual([40]);
+    expect(detail.caseWeightBreaksLb).toEqual([40]);
+    expect(chargeIfFieldsFor('Receiving').some((f) => f.key === 'caseWeight')).toBe(true);
+    expect(chargeIfFieldsFor('Shipment').some((f) => f.key === 'caseWeight')).toBe(false);
+    await receivePurchaseOrder(
+      w.db,
+      w.ctx,
+      auth.scope,
+      created.id,
+      receiveBodySchema.parse({
+        lines: [{ lineId: created.lines[0]!.id, quantity: 2, locationId: w.loc.receiving, caseWeightLb: 41 }],
+      }),
+    );
+    const fees = await loadEngineFees(w.db, contract.id);
+    const fee = fees.find((f) => f.name === 'Heavy case')!;
+    const scope = {
+      clientId: w.clientId,
+      warehouseId: w.warehouseId,
+      from: '2000-01-01',
+      to: '2100-01-01',
+      startDay: '2000-01-01',
+      localDay: localDayIn('UTC'),
+    };
+    expect(await collect(w.db, scope, fee, 'Rates')).toHaveLength(1);
+    await w.db
+      .update(schema.receipts)
+      .set({ caseWeightLb: 40 })
+      .where(eq(schema.receipts.purchaseOrderId, created.id));
+    expect(await collect(w.db, scope, fee, 'Rates')).toHaveLength(0);
   });
 
   it('keeps the case weight on the receipt, and saves a typed weight where the product has none', async () => {

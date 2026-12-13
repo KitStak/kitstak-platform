@@ -2104,3 +2104,10 @@ Also excluded: login drops during the Dec 1 deploy, including mid-trial session 
 - [KitStak UI Noise Audit · Nov 28, 2026](https://cursor.com/canvas/store-cf298bf4-302f-44b8-834a-ff9a9a8c2241/72e2bd3e-7c0c-4de3-aff9-8b08b7e1d410): Sixty pages scored for UI noise
 - [KitStak Full-Depth E2E Test · Nov 28, 2026](https://cursor.com/canvas/store-cf298bf4-302f-44b8-834a-ff9a9a8c2241/f69407c7-4927-4415-806a-f89a0bea39ef): KS-01 to KS-31; still-relevant items marked not re-verified
 - [PR #87](https://github.com/KitStak/kitstak-platform/pull/87) · feat: quiet pages across CRM, WMS, Projects and Pulse
+
+## December 13 follow-up for F-25
+
+Case Weight is now a receiving condition. It uses the weight recorded at receipt, in pounds converted to
+condition ounces. Product Weight remains independent. Existing contracts are unchanged. The local billing
+test matched 41 lb and excluded 40 lb for a strict over-40 rule. The targeted suite passed 15 tests.
+Keep the live retest open until a Preview receipt and recalculated bill confirm the configured fee.
