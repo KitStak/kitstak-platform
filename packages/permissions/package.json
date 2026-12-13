@@ -5,7 +5,8 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "snapshot": "tsx scripts/snapshot.ts"
+    "snapshot": "tsx scripts/snapshot.ts",
+    "templates": "tsx scripts/templates.ts"
   },
   "devDependencies": {
     "@kitstak/config": "workspace:*",
@@ -13,5 +14,12 @@
     "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.1.2"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./registry": "./src/registry.ts",
+    "./types": "./src/types.ts",
+    "./effective": "./src/effective.ts",
+    "./apps/*": "./src/apps/*.ts"
   }
 }
