@@ -5,6 +5,7 @@
  * org id), requires an owner/admin membership, and upserts org-level rows
  * (user_id IS NULL) against the partial unique index from 0002_core_onboarding.
  */
+import { orgAllows } from '@/lib/org-permissions';
 import { revalidatePath } from 'next/cache';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -27,8 +28,6 @@ import { listUserOrgs, resolveActiveOrg } from '@/server/orgs';
 /** The setup guide lives in Organization settings. */
 const SETUP_GUIDE_PATH = '/settings/organization';
 
-const MANAGER_ROLES = new Set(['owner', 'admin']);
-
 export interface ActionResult {
   readonly ok: boolean;
   readonly error?: string;
@@ -45,7 +44,7 @@ async function requireManager(): Promise<ActiveOrgContext | null> {
   if (!session) return null;
   const orgs = await listUserOrgs(session.user.id);
   const activeOrg = await resolveActiveOrg(session, orgs);
-  if (!activeOrg || !MANAGER_ROLES.has(activeOrg.role)) return null;
+  if (!activeOrg || !orgAllows(activeOrg.roleString, 'portal.setup.manage')) return null;
   return { orgId: activeOrg.id, userId: session.user.id };
 }
 

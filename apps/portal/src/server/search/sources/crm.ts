@@ -1,3 +1,4 @@
+import { membershipRoles } from '@/lib/org-permissions';
 /**
  * CRM rows for the home page search: boards, items and pages. A person finds an item when they can
  * see its board, by the CRM's own rule (`visibleBoardsPredicate` in
@@ -8,6 +9,7 @@
  *     that they belong to.
  * Only an item's name is matched and shown. Its other cells (emails, amounts, notes) are not read.
  */
+import { searchChecker, searchRoles } from '../permissions';
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
 import { parseOrgRole, type OrgRole } from '@kitstak/pm-bridge/permissions';
@@ -26,15 +28,15 @@ import {
 type Row = Record<string, unknown> & { readonly id: string };
 
 /** WHERE fragment for boards (alias `b`) the person can see. */
-export function visibleBoards(role: OrgRole, orgId: string, userId: string): SQL {
+function visibleBoards(role: OrgRole, orgId: string, userId: string, readAll: boolean): SQL {
   const base = sql`b.org_id = ${orgId}::uuid and b.deleted_at is null`;
-  if (role === 'owner' || role === 'admin') return base;
-  const boardMember = sql`exists (select 1 from crm.board_members bm where bm.board_id = b.id and bm.user_id = ${userId}::uuid)`;
+  if (readAll) return base;
+  const boardMember = sql`exists (select 1 from crm.board_members bm where bm.board_id = b.id and bm.org_id = b.org_id and bm.user_id = ${userId}::uuid)`;
   if (role === 'guest') return sql`${base} and ${boardMember}`;
   const workspaceVisible = sql`exists (
     select 1 from crm.workspaces w
-     where w.id = b.workspace_id
-       and (w.kind = 'open' or exists (select 1 from crm.workspace_members wm where wm.workspace_id = w.id and wm.user_id = ${userId}::uuid)))`;
+     where w.id = b.workspace_id and w.org_id = b.org_id
+       and (w.kind = 'open' or exists (select 1 from crm.workspace_members wm where wm.workspace_id = w.id and wm.org_id = w.org_id and wm.user_id = ${userId}::uuid)))`;
   return sql`${base} and (${boardMember} or (b.privacy = 'main' and ${workspaceVisible}))`;
 }
 
@@ -48,14 +50,17 @@ function itemKind(boardKind: unknown): SearchKind {
 export const searchCrm: SearchSource = async (ctx) => {
   const role = parseOrgRole(ctx.orgRoleRaw);
   if (!role) return [];
+  const can = searchChecker(ctx, 'crm', searchRoles(membershipRoles(ctx.orgRoleRaw).map((r) => 'crm.' + r)));
+  const readAll = can('crm.boards.read_all');
+  if (!can('crm.boards.read') || !can('crm.items.read')) return [];
   const root = `${ctx.appUrl.crm}/${encodeURIComponent(ctx.orgSlug)}`;
-  const visible = visibleBoards(role, ctx.orgId, ctx.userId);
+  const visible = visibleBoards(role, ctx.orgId, ctx.userId, readAll);
 
   const [boards, items, deals] = await Promise.all([
     ctx.db.execute<Row>(sql`
       select b.id, b.name, b.kind::text as kind, w.name as workspace
         from crm.boards b
-        left join crm.workspaces w on w.id = b.workspace_id
+        left join crm.workspaces w on w.id = b.workspace_id and w.org_id = b.org_id
        where ${visible}
          and b.archived_at is null
          and ${matchesQuery(ctx.query, [sql`b.name`])}
@@ -64,8 +69,8 @@ export const searchCrm: SearchSource = async (ctx) => {
     ctx.db.execute<Row>(sql`
       select i.id, i.name, i.board_id, b.name as board, b.kind::text as board_kind, g.title as group_title
         from crm.items i
-        join crm.boards b on b.id = i.board_id
-        left join crm.groups g on g.id = i.group_id
+        join crm.boards b on b.id = i.board_id and b.org_id=i.org_id
+        left join crm.groups g on g.id = i.group_id and g.org_id=i.org_id
        where i.org_id = ${ctx.orgId}::uuid
          and i.deleted_at is null
          and i.archived_at is null
@@ -81,7 +86,7 @@ export const searchCrm: SearchSource = async (ctx) => {
 
   const gates = new Set<string>();
   if (role !== 'guest') gates.add('member');
-  if (role === 'owner' || role === 'admin') gates.add('admin');
+  if (readAll) gates.add('admin');
   if (role !== 'guest' && deals.rows[0]?.live) gates.add('deals');
   const pages = pagesFor('crm', gates, (path) => `${root}${path}`);
 

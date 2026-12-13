@@ -10,6 +10,7 @@
  * token here. The KitStak apps themselves may read it (their app switcher searches from here), and
  * only they: see `@/server/search/cors`. Nothing is cached.
  */
+import { canSearch, orgAllows } from '@/lib/org-permissions';
 import { enforceRateLimit } from '@kitstak/billing/server';
 import { recordQuery } from '@/lib/search/query';
 import type { SearchResponse } from '@/lib/search/types';
@@ -96,7 +97,7 @@ async function search(request: Request): Promise<Response> {
 
     const activeOrg = await resolveActiveOrg(session, await listUserOrgs(session.user.id));
     // No organization, or a person who only manages billing: there are no apps to search.
-    if (!activeOrg || activeOrg.role === 'billing') return answer({ ok: true, results: [] }, 200);
+    if (!activeOrg || !canSearch(activeOrg.roleString)) return answer({ ok: true, results: [] }, 200);
 
     const [plan, billing, picks, shortcuts, completion] = await Promise.all([
       getOrgPlan(activeOrg.id),
@@ -115,7 +116,7 @@ async function search(request: Request): Promise<Response> {
         return null;
       }),
     ]);
-    const isAdmin = activeOrg.role === 'owner' || activeOrg.role === 'admin';
+    const isAdmin = orgAllows(activeOrg.roleString, 'core.invitations.create');
     const portalGates = new Set<string>([
       ...(billing?.access.canView ? ['billing'] : []),
       ...(isAdmin ? ['invite'] : []),
@@ -130,11 +131,13 @@ async function search(request: Request): Promise<Response> {
         orgId: activeOrg.id,
         orgSlug: activeOrg.slug,
         userId: session.user.id,
-        orgRoleRaw: activeOrg.role,
+        orgRoleRaw: activeOrg.roleString,
         query,
         appUrl: appUrls(),
       },
-      entitled: plan.modules.filter((state) => state.entitled).map((state) => state.module),
+      entitled: plan.modules
+        .filter((state) => state.entitled && canSearch(activeOrg.roleString, state.module))
+        .map((state) => state.module),
       portalGates,
       picks,
       shortcuts,

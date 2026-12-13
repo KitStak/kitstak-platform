@@ -998,8 +998,9 @@ Core migration `packages/db/drizzle/0022_core_roles.sql` adds the rows PR-2 asks
 
 - **F-121 (in progress):** PG-1 (Pulse role from WMS) is high and does not wait for T-08. PG-2 and PG-5 are as the
   specs say; the owner confirms them.
-- **T-08:** build `@kitstak/permissions` and `authorize()` per PR-2 and PR-12; tests of section 6; Portal search calls
-  it (AF-10).
+- **T-08:** Portal search uses `@kitstak/permissions` through `apps/portal/src/server/search/permissions.ts` (AF-10).
+  The route checks entitlements, each source resolves existing assignments and calls `authorize()`, and SQL limits
+  record visibility. See section 6 for regression coverage and section 7.2 for the separate role storage rollout.
 - **T-09:** `canAccess` calls `authorize()` for layer 4 and 5 and fills `permission` on each capability from section 3.9.
 - **T-12:** audit every grant of an H permission (PR-8) and every 403.
 - **T-19 and T-07:** add the negative cases of test 5 to each configuration.

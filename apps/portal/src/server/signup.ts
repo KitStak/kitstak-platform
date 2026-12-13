@@ -1,3 +1,4 @@
+import { orgAllows } from '@/lib/org-permissions';
 /**
  * Signup reads (docs/billing/CONTRACTS.md section 16.4, SPEC section 5.6): where a person should be
  * right now, what the invite page shows, and which sign in buttons exist. Server only. The rule for
@@ -33,8 +34,6 @@ export interface SignupResume {
   readonly step: SignupStep;
   readonly intent: SignupIntent | null;
 }
-
-const MANAGER_ROLES = new Set(['owner', 'admin']);
 
 async function profileSaved(orgId: string): Promise<boolean> {
   const rows = await db
@@ -109,7 +108,7 @@ export async function getSignupResume(session: Session | null): Promise<SignupRe
     signedIn: true,
     hasOrg: true,
     canStartTrial: context.access.canStartTrial,
-    isManager: MANAGER_ROLES.has(context.org.role),
+    isManager: orgAllows(context.org.roleString, 'portal.setup.manage'),
     planUntouched: isPlanUntouched(state),
     hasOpenIntent: true,
     emailVerified: context.emailVerified,

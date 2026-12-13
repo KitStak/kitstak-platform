@@ -4,10 +4,11 @@
  * projects only for their members and owner, and a guest only the projects they were added to. A
  * task is found when its project is.
  */
+import { searchChecker, searchRoles } from '../permissions';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { visibleProjects } from '@kitstak/pm-bridge';
-import { parseOrgRole } from '@kitstak/pm-bridge/permissions';
+import { parseOrgRole, effectiveProjectRole, isProjectRole } from '@kitstak/pm-bridge/permissions';
 import { pagesFor } from '@/lib/search/pages';
 import type { SearchResult } from '@/lib/search/types';
 import {
@@ -27,12 +28,27 @@ const key = (value: unknown): string => encodeURIComponent(text(value) ?? '');
 export const searchProjects: SearchSource = async (ctx) => {
   const role = parseOrgRole(ctx.orgRoleRaw);
   if (!role) return [];
+  // Keep the SQL visibility predicate for ranking, then check the effective role on the actual project.
+  const relationship = sql`p.visibility, p.owner_id,
+    (select m.role from pm.project_members m where m.project_id = p.id and m.org_id = p.org_id and m.user_id = ${ctx.userId}::uuid) as member_role`;
+  const mayRead = (row: Row) => {
+    const effective = effectiveProjectRole({
+      orgRole: role,
+      memberRole: isProjectRole(row.member_role) ? row.member_role : null,
+      visibility: String(row.visibility),
+      isProjectOwner: row.owner_id === ctx.userId,
+    });
+    return (
+      !!effective &&
+      searchChecker(ctx, 'projects', searchRoles(['projects.project_' + effective]))('projects.projects.read')
+    );
+  };
   const root = ctx.appUrl.projects;
   const visible = visibleProjects(role, ctx.userId);
 
   const [projects, tasks, programs] = await Promise.all([
     ctx.db.execute<Row>(sql`
-      select p.id, p.key, p.name, p.kind, p.status
+      select ${relationship}, p.id, p.key, p.name, p.kind, p.status
         from pm.projects p
        where p.org_id = ${ctx.orgId}::uuid
          and ${visible}
@@ -42,10 +58,10 @@ export const searchProjects: SearchSource = async (ctx) => {
        order by ${bestFirst(ctx.query, sql`p.name`)}, (p.status = 'active') desc, p.name
        limit ${ROWS_PER_KIND}`),
     ctx.db.execute<Row>(sql`
-      select t.id, t.number, t.title, t.kind, p.key, p.name as project, p.kind as project_kind, s.name as status
+      select ${relationship}, t.id, t.number, t.title, t.kind, p.key, p.name as project, p.kind as project_kind, s.name as status
         from pm.tasks t
-        join pm.projects p on p.id = t.project_id
-        left join pm.statuses s on s.id = t.status_id
+        join pm.projects p on p.id = t.project_id and p.org_id = t.org_id
+        left join pm.statuses s on s.id = t.status_id and s.org_id = t.org_id
        where t.org_id = ${ctx.orgId}::uuid
          and t.deleted_at is null
          and ${visible}
@@ -64,7 +80,7 @@ export const searchProjects: SearchSource = async (ctx) => {
   const gates = new Set<string>(programs.rows[0]?.live ? ['programs'] : []);
   const pages = pagesFor('projects', gates, (path) => `${root}${path}`);
 
-  const projectRows: SearchResult[] = projects.rows.map((row) => {
+  const projectRows: SearchResult[] = projects.rows.filter(mayRead).map((row) => {
     const isProgram = row.kind === 'program';
     return {
       id: row.id,
@@ -77,7 +93,7 @@ export const searchProjects: SearchSource = async (ctx) => {
     };
   });
 
-  const taskRows: SearchResult[] = tasks.rows.map((row) => {
+  const taskRows: SearchResult[] = tasks.rows.filter(mayRead).map((row) => {
     const ref = `${text(row.key) ?? ''}-${text(row.number) ?? ''}`;
     return {
       id: row.id,
