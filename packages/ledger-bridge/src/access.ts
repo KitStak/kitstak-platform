@@ -9,7 +9,8 @@
  */
 import { sql } from 'drizzle-orm';
 import { isUuid, query, queryOne, type BridgeExecutor } from './executor';
-import { rightsFor } from './rights';
+import { holds } from '@kitstak/permissions/effective';
+import { BALANCES_PERMISSION, ledgerAssignments, rightsOf } from './rights';
 import { isLedgerRole, type LedgerAccess, type LedgerReader, type LedgerRole } from './types';
 
 export type OrgRole = 'owner' | 'admin' | 'member' | 'viewer' | 'guest';
@@ -39,7 +40,13 @@ export interface AccessInputs {
   readonly defaultMemberRole: string | null;
 }
 
-export const NO_ACCESS: LedgerAccess = { role: 'none', source: 'org', rights: [], seesBalances: false };
+export const NO_ACCESS: LedgerAccess = {
+  role: 'none',
+  source: 'org',
+  rights: [],
+  seesBalances: false,
+  assignments: [],
+};
 
 /** Step 2 alone: the organization role. */
 export function ledgerRoleFromOrgRole(orgRole: OrgRole | null, defaultMemberRole: string | null): LedgerRole {
@@ -54,12 +61,18 @@ export function resolveAccess(input: AccessInputs): LedgerAccess {
   if (input.orgRole === null) return NO_ACCESS;
   const explicitRole = input.explicit && isLedgerRole(input.explicit.role) ? input.explicit.role : null;
   const role = explicitRole ?? ledgerRoleFromOrgRole(input.orgRole, input.defaultMemberRole);
-  const rights = rightsFor(role, Boolean(explicitRole && input.explicit?.canApproveBills));
+  const assignments = ledgerAssignments({
+    role,
+    canApproveBills: Boolean(explicitRole && input.explicit?.canApproveBills),
+    seesBalances: Boolean(input.explicit?.seesBalances),
+  });
   return {
     role,
     source: explicitRole ? 'explicit' : 'org',
-    rights,
-    seesBalances: rights.includes('money:read') || Boolean(input.explicit?.seesBalances),
+    rights: rightsOf(assignments),
+    // `ledger.balances.read`: every role with `money:read` holds it, and the switch adds it (T-20 section 3.8).
+    seesBalances: holds({ assignments }, BALANCES_PERMISSION),
+    assignments,
   };
 }
 

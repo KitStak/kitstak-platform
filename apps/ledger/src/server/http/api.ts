@@ -20,6 +20,7 @@ import { ledgerAccessFor } from '@/server/domain/access';
 import { asDomainError } from '@/server/domain/posting';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { assertPlanAllows, isPlanSafeMethod } from '@/server/plan-gate';
+import { ledgerAllows } from '@kitstak/ledger-bridge/authorize';
 import { trustedOrigins } from '@/server/env';
 import {
   CROSS_SITE_WRITE_MESSAGE,
@@ -118,7 +119,7 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
       const data = await withOrg(context.org.id, async () => {
         const access = await ledgerAccessFor(ctx);
         if (access.role === 'none') throw new DomainError('FORBIDDEN', 'Ask an admin for access to Ledger.');
-        if (options.rights && !options.rights.some((right) => access.rights.includes(right))) {
+        if (options.rights && !ledgerAllows(ctx, access.assignments, ...options.rights)) {
           throw new DomainError('FORBIDDEN', "Your Ledger role doesn't include this.");
         }
         return handler({ ctx, context, access, request, params, searchParams });
@@ -150,7 +151,7 @@ export function apiCsvRoute<P = Record<string, never>>(
       const file = await withOrg(context.org.id, async () => {
         const access = await ledgerAccessFor(ctx);
         if (access.role === 'none') throw new DomainError('FORBIDDEN', 'Ask an admin for access to Ledger.');
-        if (options.rights && !options.rights.some((right) => access.rights.includes(right))) {
+        if (options.rights && !ledgerAllows(ctx, access.assignments, ...options.rights)) {
           throw new DomainError('FORBIDDEN', "Your Ledger role doesn't include this.");
         }
         return handler({ ctx, context, access, request, params, searchParams });
@@ -243,7 +244,7 @@ export function apiFileRoute<P = Record<string, never>>(
       const file = await withOrg(context.org.id, async () => {
         const access = await ledgerAccessFor(ctx);
         if (access.role === 'none') throw new DomainError('FORBIDDEN', 'Ask an admin for access to Ledger.');
-        if (options.rights && !options.rights.some((right) => access.rights.includes(right))) {
+        if (options.rights && !ledgerAllows(ctx, access.assignments, ...options.rights)) {
           throw new DomainError('FORBIDDEN', "Your Ledger role doesn't include this.");
         }
         return handler({ ctx, context, access, request, params, searchParams });
@@ -290,7 +291,7 @@ export function apiUploadRoute<P = Record<string, never>, T = unknown>(
       const data = await withOrg(context.org.id, async () => {
         const access = await ledgerAccessFor(ctx);
         if (access.role === 'none') throw new DomainError('FORBIDDEN', 'Ask an admin for access to Ledger.');
-        if (options.rights && !options.rights.some((right) => access.rights.includes(right))) {
+        if (options.rights && !ledgerAllows(ctx, access.assignments, ...options.rights)) {
           throw new DomainError('FORBIDDEN', "Your Ledger role doesn't include this.");
         }
         return handler({ ctx, context, access, request, params, searchParams, form });

@@ -6,6 +6,7 @@
  * (docs/ledger/SPEC.md 2). A money field the reader may not see is `null` and the result carries
  * `moneyHidden: true`.
  */
+import type { RoleAssignment } from '@kitstak/permissions/types';
 
 /** Ledger roles, most to least powerful (SPEC 3.2). `none` means no access to Ledger. */
 export const LEDGER_ROLES = [
@@ -68,6 +69,8 @@ export interface LedgerAccess {
   readonly rights: readonly LedgerRight[];
   /** May see a customer's balance outside Ledger (CRM, Portal): `money:read` or the per person switch. */
   readonly seesBalances: boolean;
+  /** The central role assignments (`@kitstak/permissions`) the rights come from (T-08). */
+  readonly assignments: readonly RoleAssignment[];
 }
 
 export interface LedgerReader {
