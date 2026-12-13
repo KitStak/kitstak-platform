@@ -6,10 +6,11 @@
 import 'server-only';
 import { cache } from 'react';
 import { resolveCrewAccess, type CrewAccess } from '@kitstak/crew-bridge';
+import { crewAllows } from '@kitstak/crew-bridge/authorize';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { forbidden } from '@/server/errors';
-import { canCrew, canSelf, type CrewAction, type CrewRole } from '@/lib/permissions';
+import type { CrewAction, CrewRole } from '@/lib/permissions';
 import type { DomainContext } from './_shared';
 
 export type { CrewAccess };
@@ -53,7 +54,8 @@ export const requireCrew = scoped(async function requireCrew(
   action: CrewAction,
 ): Promise<CrewAccess> {
   const access = await crewAccessFor(ctx);
-  if (!canCrew(access.role, action)) throw accessDenied(access.role);
+  // The central check (T-08): deny by default, through `authorize()` in @kitstak/permissions.
+  if (!crewAllows(ctx, access, action)) throw accessDenied(access.role);
   return access;
 });
 
@@ -63,7 +65,7 @@ export const requireSelf = scoped(async function requireSelf(
   ctx: DomainContext,
 ): Promise<CrewAccess & { readonly linkedPersonId: string }> {
   const access = await crewAccessFor(ctx);
-  if (!canSelf(access.linkedPersonId) || !access.linkedPersonId)
+  if (!crewAllows(ctx, access, 'self:read') || !access.linkedPersonId)
     throw forbidden('Your login is not linked to a person in Crew yet. Ask your supervisor to link it.');
   return { ...access, linkedPersonId: access.linkedPersonId };
 });

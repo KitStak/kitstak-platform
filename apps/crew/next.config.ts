@@ -47,6 +47,7 @@ const nextConfig: NextConfig = {
     '@kitstak/auth',
     '@kitstak/billing',
     '@kitstak/crew-bridge',
+    '@kitstak/permissions',
     '@kitstak/db',
     '@kitstak/entitlements',
     '@kitstak/mail',
