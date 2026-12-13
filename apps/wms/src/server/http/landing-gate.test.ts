@@ -35,6 +35,13 @@ describe('landingDecision', () => {
     expect(landingDecision('/dashboard', { kind: 'other' })).toBeNull();
   });
 
+  it('keeps signed-in people without a profile out of the login loop and preserves setup', () => {
+    const missing = { kind: 'no_profile' } as const;
+    for (const path of ['/', '/dashboard', '/receiving'])
+      expect(landingDecision(path, missing)).toBe('/locked');
+    for (const path of ['/locked', '/setup-warehouse']) expect(landingDecision(path, missing)).toBeNull();
+  });
+
   it('never gates the lock screen itself', () => {
     expect(isLandingGated('/locked')).toBe(false);
     expect(isLandingGated('/dashboard')).toBe(true);

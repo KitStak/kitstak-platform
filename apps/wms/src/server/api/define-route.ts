@@ -165,6 +165,8 @@ async function guard(
   const required = (config.auth ?? 'required') === 'required';
   if (required && !session.ok) {
     // Signed in, but no org of theirs has a warehouse: not a sign-in problem.
+    if (session.reason === 'no_profile')
+      throw forbiddenError('Ask a warehouse admin to add your WMS profile and assign a warehouse');
     if (session.reason === 'no_warehouse')
       throw forbiddenError('Your organization does not have a KitStak WMS warehouse yet');
     throw unauthenticatedError();

@@ -28,8 +28,13 @@ export function landingDecision(
   found:
     | { readonly kind: 'open'; readonly locked: boolean }
     | { readonly kind: 'no_warehouse'; readonly canSetUp: boolean; readonly anyEntitled: boolean }
+    | { readonly kind: 'no_profile' }
     | { readonly kind: 'other' },
 ): string | null {
+  if (found.kind === 'no_profile') {
+    // Setup can still be valid for a different organization. Never bounce the lock page.
+    return pathname === SETUP_PATH || pathname === LOCKED_PATH ? null : LOCKED_PATH;
+  }
   if (found.kind === 'other') return null;
   if (found.kind === 'open') {
     if (pathname === SETUP_PATH) return null;
@@ -83,6 +88,7 @@ export async function landingRedirectFor(pathname: string, headers: Headers): Pr
     // would land on the sign in form while signed in. The lock screen tells them, with a way back.
     const preferred = [cookieOf(headers, WMS_ORG_COOKIE), activeOrgId];
     if (billingOnlyOrg(choices, preferred)) return LOCKED_PATH;
+    if (session.reason === 'no_profile') return landingDecision(pathname, { kind: 'no_profile' });
     if (session.reason !== 'no_warehouse') return landingDecision(pathname, { kind: 'other' });
     const canSetUp = (session.setup?.length ?? 0) > 0;
     const anyEntitled = canSetUp || choices.some((choice) => choice.entitled);
