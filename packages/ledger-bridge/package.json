@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./types": "./src/types.ts",
     "./urls": "./src/urls.ts",
-    "./rights": "./src/rights.ts"
+    "./rights": "./src/rights.ts",
+    "./authorize": "./src/authorize.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

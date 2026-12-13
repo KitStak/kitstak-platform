@@ -1,8 +1,10 @@
 // T-08: Ledger's server check goes through the central `authorize()` and agrees with the rights Ledger lists.
 // The pre-migration snapshot (packages/permissions/test/golden/ledger.json) pins the rights themselves.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { resolveAccess } from './access';
-import { ledgerAllows, ledgerAssignments, rightsFor } from './rights';
+import { ledgerAllows } from './authorize';
+import { ledgerAssignments, rightsFor } from './rights';
 import { LEDGER_RIGHTS, LEDGER_ROLES } from './types';
 
 const reader = { orgId: 'org', userId: 'user' };
@@ -35,5 +37,12 @@ describe('Ledger rights through the central model', () => {
     expect(resolveAccess({ explicit: null, orgRole: 'member', defaultMemberRole: null }).seesBalances).toBe(
       false,
     );
+  });
+});
+
+describe('client safety', () => {
+  it('keeps the registry out of the rights module that client components import', () => {
+    const src = readFileSync(new URL('./rights.ts', import.meta.url), 'utf8');
+    expect(src).not.toMatch(/from '@kitstak\/permissions'/);
   });
 });

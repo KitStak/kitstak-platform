@@ -9,7 +9,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { isUuid, query, queryOne, type BridgeExecutor } from './executor';
-import { holds } from '@kitstak/permissions';
+import { holds } from '@kitstak/permissions/effective';
 import { BALANCES_PERMISSION, ledgerAssignments, rightsOf } from './rights';
 import { isLedgerRole, type LedgerAccess, type LedgerReader, type LedgerRole } from './types';
 
@@ -71,7 +71,7 @@ export function resolveAccess(input: AccessInputs): LedgerAccess {
     source: explicitRole ? 'explicit' : 'org',
     rights: rightsOf(assignments),
     // `ledger.balances.read`: every role with `money:read` holds it, and the switch adds it (T-20 section 3.8).
-    seesBalances: holds({ kind: 'session', orgId: '', userId: '', assignments }, BALANCES_PERMISSION),
+    seesBalances: holds({ assignments }, BALANCES_PERMISSION),
     assignments,
   };
 }

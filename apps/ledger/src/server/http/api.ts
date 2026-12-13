@@ -20,7 +20,7 @@ import { ledgerAccessFor } from '@/server/domain/access';
 import { asDomainError } from '@/server/domain/posting';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { assertPlanAllows, isPlanSafeMethod } from '@/server/plan-gate';
-import { ledgerAllows } from '@kitstak/ledger-bridge/rights';
+import { ledgerAllows } from '@kitstak/ledger-bridge/authorize';
 import { trustedOrigins } from '@/server/env';
 import {
   CROSS_SITE_WRITE_MESSAGE,

@@ -13,7 +13,7 @@
  */
 import 'server-only';
 import { NO_ACCESS } from '@kitstak/ledger-bridge';
-import { ledgerAllows } from '@kitstak/ledger-bridge/rights';
+import { ledgerAllows } from '@kitstak/ledger-bridge/authorize';
 import type { LedgerAccess } from '@kitstak/ledger-bridge/types';
 import { ledgerAccessFor } from '@/server/domain/access';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';

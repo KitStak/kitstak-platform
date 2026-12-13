@@ -12,7 +12,7 @@ import {
   type BridgeExecutor,
   type ResolvedMember,
 } from '@kitstak/ledger-bridge';
-import { ledgerAllows } from '@kitstak/ledger-bridge/rights';
+import { ledgerAllows } from '@kitstak/ledger-bridge/authorize';
 import type { LedgerAccess } from '@kitstak/ledger-bridge/types';
 import { db } from '@/server/db';
 import { memberRoles } from '@/server/db/schema';
