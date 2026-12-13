@@ -15,7 +15,10 @@
 import { eq, inArray } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
 import { userProfiles } from '@kitstak/db/schema';
-import { isWmsAdminRole, wmsEffectivePermissions } from '@kitstak/db/wms-access';
+import { isWmsAdminRole, wmsAssignments, wmsEffectivePermissions } from '@kitstak/db/wms-access';
+import { authorize } from '@kitstak/permissions';
+import { NAMES as WMS_NAMES } from '@kitstak/permissions/apps/wms';
+import type { RoleAssignment } from '@kitstak/permissions/types';
 import { rolePermissions, roles, userRoles } from '@/server/db/schema';
 import type { ROLE_RESTRICTIONS } from '@/lib/enums';
 import { getAppDb, type AppDb } from '@/server/api/db';
@@ -29,6 +32,8 @@ export interface PermissionGrant {
   readonly permissions: ReadonlySet<PermissionKey>;
   readonly restrictions: readonly Restriction[];
   readonly roleKeys: readonly string[];
+  /** The central role assignments the permissions come from (T-08). Set for every signed-in person. */
+  readonly assignments?: readonly RoleAssignment[];
 }
 
 /** Anything that carries a permission set (an AuthContext, a principal, a test double). */
@@ -77,13 +82,9 @@ export async function loadPermissions(
               ),
             )
         ).map((r) => r.permission);
-  const permissions = wmsEffectivePermissions({
-    legacyRole: user.role,
-    hasProfile,
-    roleCount: assigned.length,
-    granted,
-  });
-  return { permissions, restrictions, roleKeys };
+  const inputs = { legacyRole: user.role, hasProfile, roleCount: assigned.length, granted, restrictions };
+  const permissions = wmsEffectivePermissions(inputs);
+  return { permissions, restrictions, roleKeys, assignments: wmsAssignments(inputs) };
 }
 
 export function can(subject: HasPermissions, key: PermissionKey): boolean {
@@ -94,13 +95,30 @@ export function canAny(subject: HasPermissions, keys: readonly PermissionKey[]):
   return keys.some((k) => subject.permissions.has(k));
 }
 
+/**
+ * The server check (T-08): a signed-in person's role assignments go through `authorize()` in
+ * @kitstak/permissions, deny by default. Layer 1 is the plan gate each request runs first, so it is passed as
+ * gated. A subject built in code with no assignments (a system actor) is read from its permission set.
+ */
+export function allows(
+  subject: HasPermissions & { readonly assignments?: readonly RoleAssignment[] },
+  keys: readonly PermissionKey[],
+): boolean {
+  if (!subject.assignments) return canAny(subject, keys);
+  const who = { kind: 'session', orgId: '', userId: '', assignments: subject.assignments } as const;
+  return keys.some((key) => {
+    const id = WMS_NAMES[key];
+    return Boolean(id && authorize(who, id, undefined, { entitlements: 'gated' }).allow);
+  });
+}
+
 /** Throws FORBIDDEN unless the subject holds `key` (or any of `key[]`). */
 export function requirePermission(
-  subject: HasPermissions,
+  subject: HasPermissions & { readonly assignments?: readonly RoleAssignment[] },
   key: PermissionKey | readonly PermissionKey[],
 ): void {
   const keys = typeof key === 'string' ? [key] : key;
-  if (!canAny(subject, keys)) throw forbiddenError();
+  if (!allows(subject, keys)) throw forbiddenError();
 }
 
 export const FORBIDDEN_PATH = '/forbidden';
@@ -121,7 +139,7 @@ export async function requirePagePermission(
   if (!user) redirect(from ? `/login?next=${encodeURIComponent(from)}` : '/login');
   const grant = await loadPermissions(await getAppDb(), user);
   const keys = typeof key === 'string' ? [key] : key;
-  if (!canAny(grant, keys))
+  if (!allows(grant, keys))
     redirect(from ? `${FORBIDDEN_PATH}?from=${encodeURIComponent(from)}` : FORBIDDEN_PATH);
   return { user, ...grant };
 }

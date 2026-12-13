@@ -39,6 +39,7 @@
     "@kitstak/ledger-bridge": "workspace:*",
     "@kitstak/log": "workspace:*",
     "@kitstak/mail": "workspace:*",
+    "@kitstak/permissions": "workspace:*",
     "@kitstak/pm-bridge": "workspace:*",
     "@kitstak/programs-engine": "workspace:*",
     "@kitstak/pulse-bridge": "workspace:*",
