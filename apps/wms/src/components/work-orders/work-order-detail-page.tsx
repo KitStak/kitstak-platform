@@ -300,19 +300,25 @@ function Loaded({ data }: { readonly data: WorkOrderDetail }) {
       if (confirm === 'delete') {
         await apiFetch(`/api/work-orders/${encodeURIComponent(wo.id)}`, { method: 'DELETE' });
         toast.success('Success', `Work order ${wo.code} deleted.`);
-        await invalidate();
+        await invalidate().catch(() =>
+          toast.warning('Refresh needed', 'Reload to see the latest work order status.'),
+        );
         router.push('/work-orders');
         return;
       }
       const path = confirm === 'cancel' ? '/api/work-orders/cancel' : '/api/work-orders/cancel-picking';
       const res = await postBulk(path, [wo.id]);
-      await invalidate();
+      await invalidate().catch(() =>
+        toast.warning('Refresh needed', 'Reload to see the latest work order status.'),
+      );
       bulkToast(res, () => wo.code, {
         done: confirm === 'cancel' ? 'cancelled' : 'reset to Open; picking cancelled',
       });
     } catch (error) {
       toast.error('Error', errorMessage(error));
-      await invalidate();
+      await invalidate().catch(() =>
+        toast.warning('Refresh needed', 'Reload to see the latest work order status.'),
+      );
     }
   };
 
