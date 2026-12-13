@@ -795,6 +795,9 @@ importers:
       '@kitstak/mail':
         specifier: workspace:*
         version: link:../../packages/mail
+      '@kitstak/permissions':
+        specifier: workspace:*
+        version: link:../../packages/permissions
       '@kitstak/programs-engine':
         specifier: workspace:*
         version: link:../../packages/programs-engine
