@@ -1,7 +1,7 @@
 /**
- * A linked record on Connected apps (CR-4, F-127): a Projects link's "Count its time" and unlink
- * are link writes, so they show only while Projects is at full access. View only and locked show
- * the link read only. A link to another app keeps its unlink. The server refuses the same writes
+ * A linked record on Connected apps (CR-4, F-127): unlink, and a Projects link's "Count its time",
+ * are link writes into the link's app, so they show only while that app (CRM, WMS or Projects) is
+ * at full access. View only and locked show the link read only. The server refuses the same writes
  * (`job-link-change-sibling.db.test.ts`).
  */
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -70,8 +70,14 @@ describe('a linked record on Connected apps', () => {
     }
   });
 
-  it('keeps the unlink of a record in another app', () => {
-    expect(row('crm_deal', false)).toContain('data-testid="unlink"');
+  it('offers unlink on a CRM deal or a work order only while its app is at full access', () => {
+    for (const type of ['crm_deal', 'wms_work_order'] as const) {
+      expect(row(type, true)).toContain('data-testid="unlink"');
+      const html = row(type, false);
+      expect(html).toContain('Spring launch');
+      expect(html).not.toContain('data-testid="unlink"');
+      expect(html).not.toContain('data-testid="imports-time"');
+    }
   });
 
   it('offers no unlink to someone who cannot manage jobs', () => {
