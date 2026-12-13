@@ -226,6 +226,16 @@ it('removes each disabled app across all 729 entitlement vectors', () => {
           throw Error(`vector ${i}: disabling ${app} did not remove it from ${id}`);
       }
       if (entitlements[app] === 'full') {
+        // The child remains configured. Only the parent switch can deny this valid report read.
+        if (app === 'ledger') {
+          const report = canAccess(disabled, actor, action);
+          if (
+            !canAccess(baseline, actor, action).allow ||
+            report.allow ||
+            report.code !== 'capability.disabled'
+          )
+            throw Error(`vector ${i}: the parent switch must block the enabled 1099 report`);
+        }
         const result = canAccess(disabled, { ...actor, apps: MODULES }, { capability, permission });
         if (result.allow || result.code !== 'capability.disabled')
           throw Error(`vector ${i}: ${app} must fail at configuration`);
