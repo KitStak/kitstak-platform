@@ -63,13 +63,26 @@ describe('defineRoute entitlement gate', () => {
     clearEntitlementsCache();
     // vitest.config sets allow-all for the run; the explicit '0' enforces the gate.
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
-  });
+  }, 30_000);
 
   afterEach(async () => {
     vi.unstubAllEnvs();
     clearEntitlementsCache();
     forgetSignInCookies(current.db);
     await current.close();
+  });
+
+  it('honors organization switches on Preview even with billing bypassed', async () => {
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
+    const orgId = await ensurePlatformOrg(current.db);
+    const cookie = await signInCookieForUser(current.db, current.ids.admin);
+    const ping = () => authedRoute(request('/api/ping', cookie));
+    expect((await ping()).status).toBe(200);
+    await current.pg.query("INSERT INTO core.capability_settings VALUES ($1, 'wms.app', false)", [orgId]);
+    expect((await ping()).status).toBe(402);
+    await current.pg.query('DELETE FROM core.capability_settings WHERE org_id=$1', [orgId]);
+    expect((await ping()).status).toBe(200);
   });
 
   it('402s authed routes when the wms entitlement is revoked; a grant restores access', async () => {

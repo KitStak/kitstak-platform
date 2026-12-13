@@ -8,7 +8,13 @@ Use `availability` or `providers` for exposure. The inputs must come from the cu
 
 - Portal Ask resolves available sources through `portal.ask`. Each source still checks access through its bridge.
 - Ledger uses `ledger.reports.vendor1099` for report navigation, the page, the server read and CSV. The report requires `ledger.payables.read`. CSV also requires export rights.
-- The six licensed apps use `providerFor` to resolve all 35 built single-provider integrations by capability ID. They retain the existing operation-specific read, write and fallback restrictions. Provider selection alone never grants access. Migrate remaining domain checks and surfaces to settings and `canAccess` with role, scope, removal and standalone tests before closing CAP-02 and CAP-03. Provider installation checks and event execution remain in the owning bridges.
+- The six licensed apps use `providerFor` to resolve all 35 built single-provider integrations by capability ID. They retain the existing operation-specific read, write and fallback restrictions. Provider selection alone never grants access. The domain adapters feed their access decision into `canAccess`. Portal onboarding actions use the server-side Core role. Continue to test each consumer separately before closing CAP-02 and CAP-03. Provider installation checks and event execution remain in the owning bridges.
+
+## Hosted organization switches
+
+For CRM, Projects, Crew, Pulse, Ledger and WMS, the module access check consults the matching `<module>.app` setting. Bridge requests can also name the exact integration capability. Hosted billing overrides still enforce explicit disables. Only offline development with the override set can skip the database. Switches are read separately from the cached entitlement snapshot so restoring a switch does not require restarting the app.
+
+To check a Preview deployment, use a disposable organization and a control organization. Verify authorized reads in both before adding a temporary disable to the disposable organization. Recheck the same signed-in sessions while disabled and again after deleting only the temporary setting. Check that the control organization retains access throughout. A login redirect or rate limit is inconclusive.
 
 ## Deployment order
 
