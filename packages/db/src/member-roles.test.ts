@@ -5,7 +5,14 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { APPS, TEMPLATES, homeApp } from '@kitstak/permissions';
+import {
+  APPS,
+  TEMPLATES,
+  assignTemplate,
+  homeApp,
+  type Grantor,
+  type RoleAssignment,
+} from '@kitstak/permissions';
 import { describe, expect, it } from 'vitest';
 import {
   FIELD_DENY_ID,
@@ -18,6 +25,7 @@ import {
   normalizeScopes,
   parseScopes,
   roleAppOf,
+  scopesNotHeld,
   templateAssignment,
   templateFor,
 } from './member-roles';
@@ -149,5 +157,41 @@ describe('scopes (PR-6)', () => {
       [] as unknown,
     ] as unknown[])
       expect(() => normalizeScopes(bad as never)).toThrow(RoleStoreError);
+  });
+});
+
+describe('scopesNotHeld', () => {
+  const grantor = (assignments: readonly RoleAssignment[], appOwner = false): Grantor => ({
+    principal: { kind: 'session', userId: 'u', orgId: 'o', assignments },
+    orgOwnerOrAdmin: true,
+    appOwner,
+    freshSession: true,
+  });
+  const siteA = grantor([assignTemplate('crew.supervisor', { site: ['a'] })]);
+
+  it('lets a grantor give a role only at places they reach', () => {
+    expect(scopesNotHeld(siteA, 'crew', { site: ['a'] })).toEqual([]);
+    expect(scopesNotHeld(siteA, 'crew', { site: [] })).toEqual([]);
+    expect(scopesNotHeld(siteA, 'crew', { site: ['a', 'b'] })).toEqual(['site']);
+    expect(scopesNotHeld(siteA, 'crew', { site: 'all' })).toEqual(['site']);
+    expect(scopesNotHeld(siteA, 'crew', { facility: ['a'] })).toEqual(['facility']);
+  });
+
+  it('adds up every assignment in the app, and ignores other apps', () => {
+    const two = grantor([
+      assignTemplate('crew.supervisor', { site: ['a'] }),
+      assignTemplate('crew.lead', { site: ['b'] }),
+      assignTemplate('wms.admin', { site: 'all' }),
+    ]);
+    expect(scopesNotHeld(two, 'crew', { site: ['a', 'b'] })).toEqual([]);
+    expect(scopesNotHeld(two, 'crew', { site: 'all' })).toEqual(['site']);
+    expect(
+      scopesNotHeld(grantor([assignTemplate('crew.admin', { site: 'all' })]), 'crew', { site: 'all' }),
+    ).toEqual([]);
+  });
+
+  it('lets an app owner give any scope, and a role with no scope needs none', () => {
+    expect(scopesNotHeld(grantor([], true), 'crew', { site: 'all' })).toEqual([]);
+    expect(scopesNotHeld(grantor([]), 'crew', {})).toEqual([]);
   });
 });

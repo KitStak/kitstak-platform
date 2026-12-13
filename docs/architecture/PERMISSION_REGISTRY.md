@@ -969,7 +969,8 @@ Core migration `packages/db/drizzle/0022_core_roles.sql` adds the rows PR-2 asks
   whenever it is well formed for the app, since dropping one would show a field.
 - **Writes** (`assignRole`, `removeRole`, `createCustomRole`, `setRolePermissions`) refuse with `grantRefusal()` before
   they write (PR-8, PR-9). A new custom role carries the creator's own restrictions in that app, as WMS roles do today,
-  and removing a role refuses when the person would lose a restriction the grantor carries. The caller still checks
+  removing a role refuses when the person would lose a restriction the grantor carries, and an assignment may not
+  reach places the grantor does not reach in that app (`scopesNotHeld`; an app owner reaches all). The caller still checks
   that the grantor may manage roles at all.
 - **Database layer.** RLS is on with no policies, like every Core table. An app's guard role gets its grant and its
   org policy in that app's own migration when it starts to read the tables.

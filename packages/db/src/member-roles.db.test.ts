@@ -388,6 +388,35 @@ describe.skipIf(!ready)('core role tables (database)', () => {
       expect(n).toBe(0);
     });
 
+    it('refuses a scope wider than the grantor reaches, and writes nothing', async () => {
+      const user = await org.addUser('member');
+      const supervisor = grantorOf(org, [assignTemplate('crew.supervisor', { site: ['site-a'] })]);
+      for (const scopes of [{ site: 'all' as const }, { site: ['site-a', 'site-b'] }]) {
+        const error = await refusal(
+          assignRole(org.db, {
+            orgId: org.orgId,
+            userId: user,
+            app: 'crew',
+            template: 'crew.lead',
+            scopes,
+            grantor: supervisor,
+          }),
+        );
+        expect(error.code).toBe('REFUSED');
+        expect(error.message).toBe('You can only give a role where you have access yourself.');
+      }
+      expect(await listMemberRoles(org.db, org.orgId, user)).toEqual([]);
+      const row = await assignRole(org.db, {
+        orgId: org.orgId,
+        userId: user,
+        app: 'crew',
+        template: 'crew.lead',
+        scopes: { site: ['site-a'] },
+        grantor: supervisor,
+      });
+      expect(row.scopes).toEqual({ site: ['site-a'] });
+    });
+
     it('lets only an owner give or take away an owner role', async () => {
       const user = await org.addUser('member');
       const admin = grantorOf(org, [assignTemplate('ledger.owner')], { appOwner: false });

@@ -578,6 +578,26 @@ function toMemberRole(raw: RawMemberRole): MemberRoleRow {
   };
 }
 
+/**
+ * The scope kinds of `scopes` the grantor may not give: a grantor gives a role only where they reach themselves in
+ * that app, so a supervisor of site A cannot give a role at site B or at every site. A value is covered when one of
+ * the grantor's assignments in the app has `all` for that kind, or the union of their lists holds every id. An app
+ * owner reaches the whole app.
+ */
+export function scopesNotHeld(grantor: Grantor, app: RoleApp, scopes: StoredScopes): string[] {
+  if (grantor.appOwner) return [];
+  const own = grantor.principal.assignments.filter((a) => homeApp(a.app) === app);
+  return Object.entries(scopes)
+    .filter(([kind, value]) => {
+      const held = own.map((a) => a.scopes?.[kind]);
+      if (held.includes('all')) return false;
+      if (value === 'all') return true;
+      const ids = new Set(held.flatMap((v) => (Array.isArray(v) ? v : [])));
+      return value.some((id) => !ids.has(id));
+    })
+    .map(([kind]) => kind);
+}
+
 export interface AssignRoleInput {
   readonly orgId: string;
   readonly userId: string;
@@ -625,6 +645,8 @@ export async function assignRole(db: Executor, input: AssignRoleInput): Promise<
         throw new RoleStoreError('NOT_FOUND', 'That person was not found.');
       const refusal = grantRefusal(input.grantor, { app, permissions, makesOwner });
       if (refusal) refuse(refusal);
+      if (scopesNotHeld(input.grantor, app, scopes).length)
+        throw new RoleStoreError('REFUSED', 'You can only give a role where you have access yourself.');
       const grantedBy = isUuid(input.grantor.principal.userId) ? input.grantor.principal.userId : null;
       const row = await queryFirst<RawMemberRole>(
         tx,
