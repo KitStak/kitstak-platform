@@ -309,6 +309,6 @@ Statuses read from the Phase A documents but not settled; T-07 verifies them.
 The capability unit suite exercises all 729 combinations of full, view-only and locked access
 across six licensed applications. It also verifies that disabling the parent application
 removes its dependent features and providers, including in a group where one remaining provider
-suffices. A disabled provider cannot supply an absent seat. The ten local registry tests and
+suffices. A disabled provider cannot supply an absent seat. The eleven local registry tests and
 package type check passed. This covers resolver behavior only. Track individual consumers
 separately before closing CAP-02 and CAP-03.

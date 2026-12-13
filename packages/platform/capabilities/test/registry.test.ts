@@ -203,3 +203,33 @@ it('checks each capability across all 729 absent, view-only and full state vecto
     }
   }
 });
+
+it('removes each disabled app across all 729 entitlement vectors', () => {
+  const levels = ['locked', 'view_only', 'full'] as const;
+  const ids = Object.keys(CAPABILITIES) as CapabilityId[];
+  for (const app of MODULES) {
+    const remaining = MODULES.filter((m) => m !== app);
+    const capability = `${app}.app` as const;
+    const permission = permissionsOf(app).find((p) => p.capability === capability)!.id;
+    for (let i = 0; i < 729; i++) {
+      const entitlements = Object.fromEntries(
+        MODULES.map((m, k) => [m, levels[Math.floor(i / 3 ** k) % 3]]),
+      ) as Tenant['entitlements'];
+      const baseline = { ...tenant, entitlements };
+      const disabled = { ...baseline, settings: { [capability]: false } };
+      for (const id of ids) {
+        // Removing the seat gives a reference result independent of the switch.
+        if (
+          availability(disabled, MODULES, id) !== availability(baseline, remaining, id) ||
+          providers(disabled, MODULES, id).join(',') !== providers(baseline, remaining, id).join(',')
+        )
+          throw Error(`vector ${i}: disabling ${app} did not remove it from ${id}`);
+      }
+      if (entitlements[app] === 'full') {
+        const result = canAccess(disabled, { ...actor, apps: MODULES }, { capability, permission });
+        if (result.allow || result.code !== 'capability.disabled')
+          throw Error(`vector ${i}: ${app} must fail at configuration`);
+      }
+    }
+  }
+}, 20000);
