@@ -18,6 +18,7 @@
  * Never throws, and every read runs in a savepoint, so the WMS change never fails or aborts because
  * of Ledger.
  */
+import { providerFor } from '@kitstak/capabilities/registry';
 import {
   emitLedgerEvent,
   ledgerAvailability,
@@ -70,7 +71,7 @@ export async function ledgerLevel(db: AppDb, use: SiblingUse): Promise<LedgerRea
     return await db.transaction(async (sp) => {
       if (!(await ledgerAvailability(bridgeDb(sp))).available) return null;
       const orgId = await warehouseOrgId(sp);
-      const access = await siblingAccessForOrg(sp, orgId, 'ledger');
+      const access = await siblingAccessForOrg(sp, orgId, providerFor('wms.billing.to_ledger'));
       return { orgId, level: siblingLevel(access, use), viewOnly: access === 'read_only' };
     });
   } catch {

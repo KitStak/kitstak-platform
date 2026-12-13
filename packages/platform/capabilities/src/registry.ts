@@ -694,3 +694,17 @@ export const MANIFESTS = {
     [key: string]: unknown;
   }
 >;
+
+/** Only live, single-provider integrations can use the existing per-provider bridge gates.
+ * Any-of and multi-provider features must resolve the whole group through providers(). */
+type Inventory = typeof CAPABILITIES;
+export type SingleProvider = {
+  [K in CapabilityId]: Inventory[K] extends { planned: true } | { inReview: true }
+    ? never
+    : Inventory[K]['requires'] extends readonly [Module, Module]
+      ? K
+      : never;
+}[CapabilityId];
+export function providerFor<K extends SingleProvider>(capability: K): Inventory[K]['requires'][1] {
+  return CAPABILITIES[capability].requires[1];
+}

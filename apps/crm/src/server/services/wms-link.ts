@@ -4,6 +4,7 @@
  * Drizzle objects from `@kitstak/db`, queried over the app's own executor — both apps share
  * one Postgres, so no cross-service calls are involved.
  */
+import { providerFor } from '@kitstak/capabilities/registry';
 import { and, asc, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { customerLinks, customers as coreCustomers } from '@kitstak/db/schema';
 import { findWmsTenantSchema, wmsTable } from '@kitstak/db/wms-tenants';
@@ -56,7 +57,7 @@ const CLOSED_SO_STATUSES = ['Shipped', 'Delivered', 'Cancelled'];
  */
 async function loadOpsPeek(ctx: ServiceContext, coreCustomerId: string): Promise<WmsOpsPeekDto | null> {
   try {
-    if ((await orgSiblingLevel(ctx.orgId, 'wms', 'read')) === 'off') return null;
+    if ((await orgSiblingLevel(ctx.orgId, providerFor('crm.wms.client_link'), 'read')) === 'off') return null;
     const schema = await findWmsTenantSchema(ctx.db, ctx.orgId);
     if (!schema) return null;
     const closed = sql.join(

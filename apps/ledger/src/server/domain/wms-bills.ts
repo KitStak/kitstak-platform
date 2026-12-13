@@ -56,6 +56,7 @@
  * writes a warehouse schema. WMS leaves its notes for any org that has or had Ledger, so notes left
  * while Ledger was view only or lapsed are taken in once it is back in full.
  */
+import { providerFor } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
 import { findWmsTenantSchema, isWmsSchemaName } from '@kitstak/db/wms-tenants';
@@ -232,7 +233,7 @@ async function findWarehouse(
  * Never throws.
  */
 function wmsWriteLevel(ctx: DomainContext): Promise<SiblingLevel> {
-  return orgSiblingLevel(ctx.orgId, 'wms', 'write');
+  return orgSiblingLevel(ctx.orgId, providerFor('ledger.wms.bills'), 'write');
 }
 
 /**
@@ -246,7 +247,7 @@ export const wmsBillSchema = scoped(async function wmsBillSchema(
   use: SiblingUse = 'write',
 ): Promise<string | null> {
   try {
-    const level = await orgSiblingLevel(ctx.orgId, 'wms', use);
+    const level = await orgSiblingLevel(ctx.orgId, providerFor('ledger.wms.bills'), use);
     if (level === 'off' || (use !== 'read' && level !== 'full')) return null;
     const found = await findWarehouse(ctx, false);
     return found.kind === 'ready' ? found.schema : null;

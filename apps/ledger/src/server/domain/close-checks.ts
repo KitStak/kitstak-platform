@@ -9,6 +9,7 @@
  * with no statement at all is a warning to look at, so a shop that never brings statements in can
  * still close once someone says they checked.
  */
+import { providerFor } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import type { Executor } from '@/server/db';
@@ -101,7 +102,7 @@ export const siblingFacts = scoped(async function siblingFacts(
   const [wms, pulse, pulseRead] = await Promise.all([
     wmsBillsNotInvoiced(ctx, month),
     pulseMonthState(ctx, month),
-    orgSiblingLevel(ctx.orgId, 'pulse', 'read'),
+    orgSiblingLevel(ctx.orgId, providerFor('ledger.pulse.close'), 'read'),
   ]);
   return { wms, pulse, pulseUrl, pulseViewOnly: pulse === null && pulseRead === 'read_only' };
 });

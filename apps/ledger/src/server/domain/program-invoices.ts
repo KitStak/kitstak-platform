@@ -12,6 +12,7 @@
  *
  * Fail soft: without Projects or the program tables, `programsToBill` answers `available: false`.
  */
+import { providerFor } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import {
@@ -149,7 +150,7 @@ async function settingsFor(
 /** Billing programs reads Projects to write invoices from it, so it needs Projects at full access (CR-4). */
 async function programsAvailable(ctx: DomainContext): Promise<boolean> {
   try {
-    return (await orgSiblingLevel(ctx.orgId, 'projects', 'write')) === 'full';
+    return (await orgSiblingLevel(ctx.orgId, providerFor('ledger.projects.programs'), 'write')) === 'full';
   } catch (error) {
     console.error(
       '[ledger] program billing availability failed',

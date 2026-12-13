@@ -22,6 +22,7 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@kitstak/capabilities": "workspace:*",
     "@kitstak/auth": "workspace:*",
     "@kitstak/billing": "workspace:*",
     "@kitstak/crew-bridge": "workspace:*",

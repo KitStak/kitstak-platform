@@ -8,6 +8,7 @@
  * `available: false` and the strip is not shown. Money is hidden on the server for people who
  * may not see it in Pulse.
  */
+import { providerFor } from '@kitstak/capabilities/registry';
 import 'server-only';
 import {
   emitBridgeEvent,
@@ -77,7 +78,7 @@ export async function pulseProfit(
 ): Promise<PulseProfit> {
   try {
     // A view only Pulse still shows its jobs here, read only: no logging or new jobs (CR-4, F-127).
-    const level = await orgSiblingLevel(ctx.orgId, 'pulse', 'read');
+    const level = await orgSiblingLevel(ctx.orgId, providerFor('projects.pulse.profit'), 'read');
     if (level === 'off') return off('not_licensed');
     const readOnly = level === 'read_only';
     if (!(await pulseAvailability(bridgeDb())).installed) return off('not_installed');

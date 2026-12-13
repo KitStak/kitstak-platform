@@ -17,6 +17,7 @@
  *
  * Approval, sending back, voiding, scheduling and vendor credits are in bill-approval.ts.
  */
+import { providerFor } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { db, type Transaction } from '@/server/db';
@@ -576,7 +577,8 @@ async function assertNewPoMatchesAllowed(
       )
     : new Set<string>();
   if (wanted.every((id) => kept.has(id))) return;
-  if ((await orgSiblingLevel(ctx.orgId, 'wms', 'write')) === 'full') return;
+  if ((await orgSiblingLevel(ctx.orgId, providerFor('ledger.wms.purchase_orders'), 'write')) === 'full')
+    return;
   throw invalid(
     'KitStak WMS is view only for this workspace, so a line cannot be matched to a new purchase order. Keep the match it had, or remove it.',
     { lines: 'Remove the new purchase order match.' },

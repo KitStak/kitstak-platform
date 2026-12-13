@@ -17,6 +17,7 @@
  * units per hour and planned units, never cents or margins, and only the P6 and P7 alerts.
  */
 import 'server-only';
+import { providerFor } from '@kitstak/capabilities/registry';
 import { sql } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -133,7 +134,7 @@ async function availabilityOf(ctx: DomainContext): Promise<ProgramsAvailabilityD
   if (await programsReady(ctx, 'read'))
     return { available: true, readOnly: !(await programsReady(ctx)), reason: null };
   const entitled = await integrationAvailability(ctx, 'read')
-    .then((apps) => apps.projects)
+    .then((apps) => apps[providerFor('pulse.programs')])
     .catch(() => false);
   return { available: false, readOnly: false, reason: entitled ? 'not_ready' : 'not_entitled' };
 }

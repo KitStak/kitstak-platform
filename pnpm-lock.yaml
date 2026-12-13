@@ -26,6 +26,9 @@ importers:
 
   apps/crew:
     dependencies:
+      '@kitstak/capabilities':
+        specifier: workspace:*
+        version: link:../../packages/platform/capabilities
       '@kitstak/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -207,6 +210,9 @@ importers:
 
   apps/crm:
     dependencies:
+      '@kitstak/capabilities':
+        specifier: workspace:*
+        version: link:../../packages/platform/capabilities
       '@dnd-kit/core':
         specifier: ^6.3.1
         version: 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -771,6 +777,9 @@ importers:
 
   apps/projects:
     dependencies:
+      '@kitstak/capabilities':
+        specifier: workspace:*
+        version: link:../../packages/platform/capabilities
       '@dnd-kit/core':
         specifier: ^6.3.1
         version: 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1012,6 +1021,9 @@ importers:
 
   apps/pulse:
     dependencies:
+      '@kitstak/capabilities':
+        specifier: workspace:*
+        version: link:../../packages/platform/capabilities
       '@kitstak/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -1236,6 +1248,9 @@ importers:
 
   apps/wms:
     dependencies:
+      '@kitstak/capabilities':
+        specifier: workspace:*
+        version: link:../../packages/platform/capabilities
       '@dnd-kit/core':
         specifier: 6.3.1
         version: 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

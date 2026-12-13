@@ -6,6 +6,7 @@
  * the answer is `available: false` with no days and the workload shows no marks. Only the user ids,
  * dates and full or part day leave Crew: never a time off type or a reason.
  */
+import { providerFor } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { getTimeOff, type BridgeExecutor } from '@kitstak/crew-bridge';
 import { orgSiblingLevel } from '@/server/entitlements';
@@ -40,7 +41,8 @@ export async function readCrewTimeOff(
   if (userIds.length === 0) return NONE;
   try {
     // Time off is a read: a view only Crew still shows it (CR-4, F-127).
-    if ((await orgSiblingLevel(ctx.orgId, 'crew', 'read')) === 'off') return NONE;
+    if ((await orgSiblingLevel(ctx.orgId, providerFor('projects.crew.time_off'), 'read')) === 'off')
+      return NONE;
     const answer = await getTimeOff(executor as unknown as BridgeExecutor, {
       orgId: ctx.orgId,
       userIds,

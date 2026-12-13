@@ -8,6 +8,7 @@
  * active warehouse is treated as "WMS not installed" and never falls back to another org's data.
  * Every read here fails soft: on any error the integration reports "unavailable", never throws.
  */
+import { providerFor } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { findWmsTenantSchema, isWmsSchemaName } from '@kitstak/db/wms-tenants';
@@ -75,7 +76,7 @@ export async function wmsTenantSchemaFor(orgId: string): Promise<string | null> 
  */
 export async function wmsSchemaFor(ctx: DomainContext, use: SiblingUse = 'write'): Promise<string | null> {
   try {
-    const level = await orgSiblingLevel(ctx.orgId, 'wms', use);
+    const level = await orgSiblingLevel(ctx.orgId, providerFor('projects.inventory.availability'), use);
     return level !== 'off' ? await wmsTenantSchemaFor(ctx.orgId) : null;
   } catch {
     return null;
@@ -105,8 +106,8 @@ export async function integrationAvailability(
 ): Promise<IntegrationAvailability> {
   try {
     const [crmLevel, wmsLevel] = await Promise.all([
-      orgSiblingLevel(ctx.orgId, 'crm', use),
-      orgSiblingLevel(ctx.orgId, 'wms', use),
+      orgSiblingLevel(ctx.orgId, providerFor('projects.crm.deals'), use),
+      orgSiblingLevel(ctx.orgId, providerFor('projects.inventory.availability'), use),
     ]);
     const [crmTables, wmsSchema] = await Promise.all([
       crmLevel !== 'off' ? tableExists('crm.items') : Promise.resolve(false),

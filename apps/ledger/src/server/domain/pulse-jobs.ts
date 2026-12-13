@@ -9,6 +9,7 @@
  * through Pulse, so they need full access (`write`, the default). The Pulse schema has no Ledger policy, so the plain role of the database guard
  * cannot read it: each read runs `asSystem` with this workspace's own org filter.
  */
+import { providerFor } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
 import { db } from '@/server/db';
@@ -53,7 +54,7 @@ export const pulseJobsAvailable = scoped(async function pulseJobsAvailable(
   use: SiblingUse = 'write',
 ): Promise<boolean> {
   try {
-    if ((await orgSiblingLevel(ctx.orgId, 'pulse', use)) === 'off') return false;
+    if ((await orgSiblingLevel(ctx.orgId, providerFor('ledger.pulse.billing'), use)) === 'off') return false;
     const found = await pulseRead<{ ok: boolean }>(
       sql`select (to_regclass('pulse.jobs') is not null and to_regclass('pulse.clients') is not null) as ok`,
     );
@@ -138,7 +139,8 @@ export const pulseMonthState = scoped(async function pulseMonthState(
 ): Promise<PulseMonthState | null> {
   if (!/^\d{4}-\d{2}$/.test(month)) return null;
   try {
-    if ((await orgSiblingLevel(ctx.orgId, 'pulse', 'write')) !== 'full') return null;
+    if ((await orgSiblingLevel(ctx.orgId, providerFor('ledger.pulse.close'), 'write')) !== 'full')
+      return null;
     const ready = await asSystem(
       'sibling read: this workspace own Pulse close checks for the month (the Pulse schema has no Ledger policy)',
       () => getCloseReadiness(db as unknown as BridgeExecutor, ctx.orgId, { month }),

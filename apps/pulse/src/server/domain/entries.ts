@@ -4,6 +4,7 @@
  * and extra service entries. Each write is stamped, logged and rolled up in one transaction;
  * deletes are soft and can be restored.
  */
+import { providerFor } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { and, asc, desc, eq, gte, isNull, lte, sql, type SQL } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
@@ -862,7 +863,9 @@ export const restoreRevenue = scoped((ctx: DomainContext, id: string): Promise<R
  */
 async function warehouseBase(ctx: DomainContext): Promise<string | null> {
   try {
-    return (await orgSiblingLevel(ctx.orgId, 'wms', 'read')) !== 'off' ? appUrls().wms : null;
+    return (await orgSiblingLevel(ctx.orgId, providerFor('pulse.wms.jobs'), 'read')) !== 'off'
+      ? appUrls().wms
+      : null;
   } catch {
     return null;
   }

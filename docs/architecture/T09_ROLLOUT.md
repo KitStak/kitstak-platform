@@ -8,7 +8,7 @@ Use `availability` or `providers` for exposure. The inputs must come from the cu
 
 - Portal Ask resolves available sources through `portal.ask`. Each source still checks access through its bridge.
 - Ledger uses `ledger.reports.vendor1099` for report navigation, the page, the server read and CSV. The report requires `ledger.payables.read`. CSV also requires export rights.
-- The remaining app integrations still use their existing domain and plan checks. Migrate them individually with role, scope, removal and standalone tests before closing CAP-02 and CAP-03. Provider installation checks and event execution remain in the owning bridges.
+- The six licensed apps use `providerFor` to resolve all 35 built single-provider integrations by capability ID. They retain the existing operation-specific read, write and fallback restrictions. Provider selection alone never grants access. Migrate remaining domain checks and surfaces to settings and `canAccess` with role, scope, removal and standalone tests before closing CAP-02 and CAP-03. Provider installation checks and event execution remain in the owning bridges.
 
 ## Deployment order
 

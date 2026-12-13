@@ -3,6 +3,8 @@ import { MODULES } from '@kitstak/entitlements';
 import { getPermission, permissionsOf, APPS } from '@kitstak/permissions';
 import {
   availability,
+  providerFor,
+  type SingleProvider,
   can,
   canAccess,
   CAPABILITIES,
@@ -134,4 +136,17 @@ it('keeps token restrictions and checks the written app on a cross-app action', 
   const org: Tenant = { ...tenant, entitlements: { crm: 'full', projects: 'view_only' } };
   expect(availability(org, MODULES, 'crm.projects.tasks')).toBe('off');
   expect(availability(org, MODULES, 'crm.projects.programs')).toBe('read_only');
+});
+
+it('resolves each live single-provider bridge and keeps its host separate', () => {
+  const entries = Object.entries<Capability>(CAPABILITIES).filter(
+    ([, d]) => !d.planned && !d.inReview && d.requires.length === 2,
+  );
+  expect(entries.length).toBe(35);
+  for (const [id, d] of entries) {
+    const [host, provider] = d.requires;
+    expect(host).toBe(id.split('.')[0]);
+    expect(providerFor(id as SingleProvider)).toBe(provider);
+    expect(provider).not.toBe(host);
+  }
 });
