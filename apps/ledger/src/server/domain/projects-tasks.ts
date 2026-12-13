@@ -11,7 +11,7 @@
  * and the write run `asSystem`, always with this workspace's org id and the signed in person as the
  * actor (the bridge checks they may add tasks to the project they picked).
  */
-import { providerFor } from '@kitstak/capabilities/registry';
+import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import {
@@ -72,7 +72,8 @@ export const projectsAvailable = scoped(async function projectsAvailable(
   use: SiblingUse = 'write',
 ): Promise<boolean> {
   try {
-    if ((await orgSiblingLevel(ctx.orgId, providerFor('ledger.projects.tasks'), use)) === 'off') return false;
+    if ((await orgSiblingLevel(ctx.orgId, ...integration('ledger.projects.tasks', use))) === 'off')
+      return false;
     const state = await asSystem('sibling read: is the pm schema installed (Ledger tasks in Projects)', () =>
       pmAvailability(bridgeDb()),
     );

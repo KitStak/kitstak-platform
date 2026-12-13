@@ -15,7 +15,7 @@
  * request, also when both the old and the new state are full access. A database without that table
  * (migration 0010 not applied yet) falls back to the plain 60 second rule.
  */
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import {
   billingStamps,
   entitlements,
@@ -160,13 +160,44 @@ async function loadSnapshot(
  * Always queries the database (never short-circuited by the dev switch) so admin surfaces
  * can render the real state.
  */
-export async function getEntitlements(db: EntitlementsDb, orgId: string): Promise<EntitlementSnapshot> {
-  return (await loadSnapshot(db, orgId)).snapshot;
+export async function getEntitlements(
+  db: EntitlementsDb,
+  orgId: string,
+  features?: FeatureMap,
+): Promise<EntitlementSnapshot> {
+  const snapshot = (await loadSnapshot(db, orgId)).snapshot;
+  return features ? applySwitches(db, orgId, snapshot, features) : snapshot;
+}
+
+// Settings are read per gate, outside the billing cache. Never write an org override into that cache.
+type FeatureMap = Partial<Record<Module, string>>;
+async function applySwitches(
+  db: EntitlementsDb,
+  orgId: string,
+  snapshot: EntitlementSnapshot,
+  features: FeatureMap,
+) {
+  const rows = await db
+    .select({ capability: sql<string>`capability` })
+    .from(sql`core.capability_settings`)
+    .where(sql`org_id=${orgId}::uuid and enabled=false`);
+  const disabled = new Set(rows.map((row) => row.capability));
+  if (!disabled.size) return snapshot;
+  const result = { ...snapshot };
+  for (const module of Object.keys(features) as Module[]) {
+    if (disabled.has(module + '.app') || disabled.has(features[module] ?? '')) result[module] = null;
+  }
+  return result;
 }
 
 /** The org's entitlement rows read straight from the database. Refreshes the cache. */
-export async function getEntitlementsFresh(db: EntitlementsDb, orgId: string): Promise<EntitlementSnapshot> {
-  return readSnapshot(db, orgId);
+export async function getEntitlementsFresh(
+  db: EntitlementsDb,
+  orgId: string,
+  features?: FeatureMap,
+): Promise<EntitlementSnapshot> {
+  const snapshot = await readSnapshot(db, orgId);
+  return features ? applySwitches(db, orgId, snapshot, features) : snapshot;
 }
 
 /**
@@ -218,12 +249,14 @@ export async function getModuleAccess(
   db: EntitlementsDb,
   orgId: string,
   module: Module,
+  capability?: string,
 ): Promise<ModuleAccess> {
   if (isDevAllowAll()) return 'full';
   const { snapshot, fromCache } = await loadSnapshot(db, orgId);
-  const access = moduleAccess(snapshot[module]);
-  if (access === 'full' || !fromCache) return access;
-  return moduleAccess((await readSnapshot(db, orgId))[module]);
+  const current =
+    fromCache && moduleAccess(snapshot[module]) !== 'full' ? await readSnapshot(db, orgId) : snapshot;
+  const effective = capability ? await applySwitches(db, orgId, current, { [module]: capability }) : current;
+  return moduleAccess(effective[module]);
 }
 
 /**

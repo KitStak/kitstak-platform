@@ -49,7 +49,7 @@ export async function orgCrewAccess(
 ): Promise<ModuleAccess> {
   if (entitlementsAllowAll(env)) return 'full';
   return asSystem('entitlement check (core.entitlements)', () =>
-    getModuleAccess(entitlementsDb(), org.id, 'crew'),
+    getModuleAccess(entitlementsDb(), org.id, 'crew', 'crew.app'),
   );
 }
 
@@ -106,13 +106,20 @@ export async function orgSiblingLevels<M extends Module>(
   modules: readonly M[],
   use: SiblingUse,
 ): Promise<SiblingLevels<M>> {
+  const features = {
+    pulse: 'crew.jobs.from_pulse',
+    projects: 'crew.builds.from_projects',
+    wms: 'crew.sites.from_wms',
+    crm: 'crew.crm.won_deals',
+    ledger: 'crew.ledger.agency_check',
+  } as const;
   const levels = {} as Record<M, SiblingLevel>;
   if (entitlementsAllowAll()) {
     for (const app of modules) levels[app] = 'full';
     return levels;
   }
   const snapshot = await asSystem('entitlement check (core.entitlements)', () =>
-    getEntitlements(entitlementsDb(), orgId),
+    getEntitlements(entitlementsDb(), orgId, features),
   );
   for (const app of modules) levels[app] = siblingLevel(moduleAccess(snapshot[app]), use);
   return levels;

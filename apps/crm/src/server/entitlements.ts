@@ -46,7 +46,7 @@ export async function orgHasCrmModule(orgId: string): Promise<boolean> {
  */
 export async function orgCrmAccess(orgId: string): Promise<ModuleAccess> {
   if (entitlementsAllowAll()) return 'full';
-  return getModuleAccess(db as unknown as EntitlementsDb, orgId, 'crm');
+  return getModuleAccess(db as unknown as EntitlementsDb, orgId, 'crm', 'crm.app');
 }
 
 export interface OrgModuleFlags {
@@ -100,11 +100,19 @@ export async function orgModuleFlags(orgId: string): Promise<OrgModuleFlags> {
  * needs full access. A locked sibling is `off` for both. Allow-all answers `full`; a failed read
  * answers `off`, so a billing hiccup only hides the integration.
  */
-export async function orgSiblingLevel(orgId: string, module: Module, use: SiblingUse): Promise<SiblingLevel> {
+export async function orgSiblingLevel(
+  orgId: string,
+  module: Module,
+  use: SiblingUse,
+  capability?: string,
+): Promise<SiblingLevel> {
   if (entitlementsAllowAll()) return 'full';
   try {
     // getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
-    return siblingLevel(await getModuleAccess(db as unknown as EntitlementsDb, orgId, module), use);
+    return siblingLevel(
+      await getModuleAccess(db as unknown as EntitlementsDb, orgId, module, capability),
+      use,
+    );
   } catch {
     return 'off';
   }

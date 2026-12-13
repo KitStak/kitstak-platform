@@ -710,10 +710,17 @@ export function providerFor<K extends SingleProvider>(capability: K): Inventory[
 }
 
 /** Keep qualified names here. The WMS tenant SQL guard reserves quoted schema prefixes in app sources. */
+export function integration<K extends SingleProvider, U extends 'read' | 'write' | 'closes_fallback'>(
+  id: K,
+  use: U,
+) {
+  return [providerFor(id), use, id] as const;
+}
+export const WMS_APP = 'wms.app' as const;
 export const WMS_PROVIDERS = {
-  people: providerFor('wms.people.from_crew'),
-  accounts: providerFor('wms.crm.accounts'),
-  billing: providerFor('wms.billing.to_ledger'),
-  tasks: providerFor('wms.projects.tasks'),
-  profit: providerFor('wms.pulse.profit'),
+  people: 'wms.people.from_crew',
+  accounts: 'wms.crm.accounts',
+  billing: 'wms.billing.to_ledger',
+  tasks: 'wms.projects.tasks',
+  profit: 'wms.pulse.profit',
 } as const;

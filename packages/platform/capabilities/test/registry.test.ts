@@ -7,6 +7,7 @@ import {
   type SingleProvider,
   can,
   canAccess,
+  domainAccess,
   CAPABILITIES,
   MANIFESTS,
   providers,
@@ -148,5 +149,21 @@ it('resolves each live single-provider bridge and keeps its host separate', () =
     expect(host).toBe(id.split('.')[0]);
     expect(providerFor(id as SingleProvider)).toBe(provider);
     expect(provider).not.toBe(host);
+  }
+});
+
+it('requires matching tenant, app, and grants after the request gate for all six domains', () => {
+  for (const app of MODULES) {
+    const id = permissionsOf(app).find((p) => p.capability === app + '.app')!.id;
+    const principal = {
+      kind: 'session',
+      orgId: 'a',
+      userId: 'u',
+      assignments: [{ app, role: 'custom:test', permissions: [id] }],
+    } as const;
+    expect(domainAccess(app, principal, id, { orgId: 'a' }).allow, app).toBe(true);
+    expect(domainAccess(app, principal, id, { orgId: 'b' })).toMatchObject({ status: 404 });
+    expect(domainAccess(app, { ...principal, assignments: [] }, id, { orgId: 'a' }).allow).toBe(false);
+    expect(domainAccess(app === 'crm' ? 'wms' : 'crm', principal, id, { orgId: 'a' }).allow).toBe(false);
   }
 });

@@ -6,7 +6,7 @@
  * bills sent to them and nothing else of payables: no payments, no vendor balances, and never an
  * invoice field (a DTO test walks the approver's answer). Cents leave as decimal strings.
  */
-import { providerFor } from '@kitstak/capabilities/registry';
+import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
 import { db } from '@/server/db';
@@ -757,7 +757,7 @@ export const billFormData = scoped(async function billFormData(ctx: DomainContex
   // A view only WMS keeps the matches a bill has; a new match needs full access (CR-4).
   const wmsCanMatch =
     wms !== null &&
-    (await orgSiblingLevel(ctx.orgId, providerFor('ledger.wms.purchase_orders'), 'write')) === 'full';
+    (await orgSiblingLevel(ctx.orgId, ...integration('ledger.wms.purchase_orders', 'write'))) === 'full';
   return {
     today,
     vendors: vendors.rows.map((row) => ({

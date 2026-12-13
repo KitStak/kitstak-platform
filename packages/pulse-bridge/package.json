@@ -18,6 +18,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@kitstak/capabilities": "workspace:*",
     "@kitstak/entitlements": "workspace:*",
     "@kitstak/permissions": "workspace:*",
     "@kitstak/programs-engine": "workspace:*"

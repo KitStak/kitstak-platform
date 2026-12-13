@@ -12,7 +12,7 @@
  * (`readOnly`: no new job, link or log actions). Linking a job and the stage event write into
  * Pulse, so they need full access.
  */
-import { providerFor } from '@kitstak/capabilities/registry';
+import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import {
@@ -176,7 +176,7 @@ export async function getItemPulse(ctx: ServiceContext, itemId: string): Promise
   if (board.kind !== 'deals' && board.kind !== 'accounts') return unavailable('not_applicable');
   if (item.parentItemId !== null) return unavailable('not_applicable');
   // Jobs and profit are a read: a view only Pulse still shows them, read only (CR-4, F-127).
-  const level = await orgSiblingLevel(ctx.orgId, providerFor('crm.pulse.profit'), 'read');
+  const level = await orgSiblingLevel(ctx.orgId, ...integration('crm.pulse.profit', 'read'));
   if (level === 'off') return unavailable('not_licensed');
   const readOnly = level === 'read_only';
   if (!ctx.userId) return unavailable('no_access');
@@ -310,10 +310,10 @@ export async function linkDealPulseJob(
   if (board.kind !== 'deals' || item.parentItemId !== null)
     throw new NotFoundError('Deal', 'Only a deal can be linked to a Pulse job.');
   // A link writes into Pulse's records: full access only (CR-4, F-127).
-  const level = await orgSiblingLevel(ctx.orgId, providerFor('crm.pulse.profit'), 'write');
+  const level = await orgSiblingLevel(ctx.orgId, ...integration('crm.pulse.profit', 'write'));
   if (level !== 'full' || !ctx.userId) {
     const viewOnly =
-      (await orgSiblingLevel(ctx.orgId, providerFor('crm.pulse.profit'), 'read')) === 'read_only';
+      (await orgSiblingLevel(ctx.orgId, ...integration('crm.pulse.profit', 'read'))) === 'read_only';
     throw new ForbiddenError(
       viewOnly
         ? 'KitStak Pulse is view only for this workspace, so jobs can’t be linked from here.'
@@ -362,7 +362,7 @@ export async function notifyPulseOfStageChange(
   stageLabelId: string | null,
 ): Promise<void> {
   try {
-    if ((await orgSiblingLevel(ctx.orgId, providerFor('crm.pulse.profit'), 'write')) !== 'full') return;
+    if ((await orgSiblingLevel(ctx.orgId, ...integration('crm.pulse.profit', 'write'))) !== 'full') return;
     await emitBridgeEvent(
       bridgeDb(ctx),
       { orgId: ctx.orgId },

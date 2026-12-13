@@ -2,7 +2,7 @@
  * Pulse's server check through the central `authorize()` (T-08), deny by default. Server only in practice: it
  * reads the whole permission registry. Layer 1 is the plan gate each request runs first, so it is passed as gated.
  */
-import { authorize } from '@kitstak/permissions';
+import { domainAccess } from '@kitstak/capabilities';
 import { pulseAssignments, pulsePermission } from './permissions';
 import type { PulseRole } from './types';
 
@@ -19,5 +19,5 @@ export function pulseAllows(
     userId: reader.userId,
     assignments: pulseAssignments(role, seesMoneySwitch),
   } as const;
-  return authorize(who, pulsePermission(action), { orgId: reader.orgId }, { entitlements: 'gated' }).allow;
+  return domainAccess('pulse', who, pulsePermission(action), { orgId: reader.orgId }).allow;
 }

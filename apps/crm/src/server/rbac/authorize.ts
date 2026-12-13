@@ -4,7 +4,7 @@
  * Layer 1 is the plan gate `withApi` runs first, so it is passed as gated. Board privacy stays in the services.
  */
 import 'server-only';
-import { authorize } from '@kitstak/permissions';
+import { domainAccess } from '@kitstak/capabilities';
 import { assignmentOf } from '@kitstak/permissions/effective';
 import { permissionIds, roleTemplates, type OrgRole, type Permission } from './permissions';
 
@@ -15,7 +15,5 @@ export function crmAllows(
 ): boolean {
   const assignments = roles.flatMap((role) => roleTemplates(role).map((t) => assignmentOf(t)));
   const who = { kind: 'session', orgId: reader.orgId, userId: reader.userId, assignments } as const;
-  return permissionIds(permission).every(
-    (id) => authorize(who, id, { orgId: reader.orgId }, { entitlements: 'gated' }).allow,
-  );
+  return permissionIds(permission).every((id) => domainAccess('crm', who, id, { orgId: reader.orgId }).allow);
 }

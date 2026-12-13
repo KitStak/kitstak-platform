@@ -5,7 +5,7 @@
  * so it is passed as gated. Money on a program stays its own rule (`canReadMoney`).
  */
 import 'server-only';
-import { authorize } from '@kitstak/permissions';
+import { domainAccess } from '@kitstak/capabilities';
 import { NAMES, TEMPLATES } from '@kitstak/permissions/apps/projects';
 import { assignmentOf } from '@kitstak/permissions/effective';
 import type { RoleAssignment, Scopes } from '@kitstak/permissions/types';
@@ -26,8 +26,7 @@ function allows(
   const id = NAMES[action];
   if (!id) return false;
   const who = { kind: 'session', orgId: reader.orgId, userId: reader.userId, assignments } as const;
-  return authorize(who, id, { orgId: reader.orgId, ...(scope ? { scope } : {}) }, { entitlements: 'gated' })
-    .allow;
+  return domainAccess('projects', who, id, { orgId: reader.orgId, ...(scope ? { scope } : {}) }).allow;
 }
 
 /** May this org role do this workspace action? */

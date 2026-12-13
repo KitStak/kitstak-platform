@@ -12,7 +12,7 @@ import pg from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { EntitlementsDb } from './db';
 import { grantModule, releaseModule, revokeModule } from './grant';
-import { getEntitlementsFresh, moduleAccess } from './read';
+import { getModuleAccess, getEntitlementsFresh, moduleAccess } from './read';
 import { setEntitlement } from './write';
 
 const url = process.env.DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:5544/kitstak';
@@ -141,6 +141,25 @@ describe.skipIf(!available)('setEntitlement (database)', () => {
     });
   const access = async (module: 'projects' | 'pulse' | 'crew' | 'ledger') =>
     moduleAccess((await getEntitlementsFresh(db, orgId))[module]);
+
+  it('reads capability changes immediately without mutating the cached plan', async () => {
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+    try {
+      await grantModule(db, orgId, 'wms', 'manual');
+      const read = () => getModuleAccess(db, orgId, 'wms', 'crm.wms.activity');
+      expect(await read()).toBe('full');
+      await client.query("insert into core.capability_settings values ($1,'crm.wms.activity',false)", [
+        orgId,
+      ]);
+      expect(await read()).toBe('locked');
+      expect(await getModuleAccess(db, orgId, 'wms', 'crm.wms.client_link')).toBe('full');
+      expect(await getModuleAccess(db, orgId, 'wms')).toBe('full');
+      await client.query('update core.capability_settings set enabled=true where org_id=$1', [orgId]);
+      expect(await read()).toBe('full');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 
   it('a staff revoke sticks: neither a Stripe sync that still bills the app nor a trial opens it', async () => {
     await expect(billed('pulse')).resolves.toBe(true);

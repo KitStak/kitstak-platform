@@ -24,6 +24,7 @@
     "@kitstak/entitlements": "workspace:*",
     "@kitstak/log": "workspace:*",
     "@kitstak/ledger-bridge": "workspace:*",
+    "@kitstak/permissions": "workspace:*",
     "@kitstak/pm-bridge": "workspace:*",
     "@kitstak/pulse-bridge": "workspace:*",
     "@kitstak/ui": "workspace:*",

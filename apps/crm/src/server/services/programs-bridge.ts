@@ -9,7 +9,7 @@
  * is locked for the org or the program tables are not installed. A view only Projects still shows
  * its programs, read only: no link to start one (CR-4, F-127).
  */
-import { providerFor } from '@kitstak/capabilities/registry';
+import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import {
@@ -94,7 +94,7 @@ export async function availability(
   ctx: ServiceContext,
   use: SiblingUse = 'write',
 ): Promise<{ readonly reason: 'not_licensed' | null; readonly readOnly: boolean }> {
-  const level = await orgSiblingLevel(ctx.orgId, providerFor('crm.projects.programs'), use);
+  const level = await orgSiblingLevel(ctx.orgId, ...integration('crm.projects.programs', use));
   return level === 'off'
     ? { reason: 'not_licensed', readOnly: false }
     : { reason: null, readOnly: level === 'read_only' };

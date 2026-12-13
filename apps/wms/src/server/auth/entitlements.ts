@@ -17,6 +17,7 @@
  * over, payment late, paused, plan ended) and `locked` (WMS is not in the plan). View only is
  * never a wall: pages open and read, exports work, and every change is refused here.
  */
+import { WMS_APP } from '@kitstak/capabilities/registry';
 import {
   getModuleAccess,
   hasModule,
@@ -54,7 +55,7 @@ export async function wmsModuleEntitledForOrg(db: AppDb, orgId: string): Promise
  */
 export async function wmsAccessForOrg(db: AppDb, orgId: string): Promise<ModuleAccess> {
   if (entitlementsAllowAll()) return 'full';
-  return getModuleAccess(db as unknown as EntitlementsDb, orgId, 'wms');
+  return getModuleAccess(db as unknown as EntitlementsDb, orgId, 'wms', WMS_APP);
 }
 
 /**
@@ -62,11 +63,16 @@ export async function wmsAccessForOrg(db: AppDb, orgId: string): Promise<ModuleA
  * `full`. A failed read answers `locked`, so a sibling never shows or takes a write on an error.
  * `db` is any handle that reaches `core.entitlements` (the warehouse handle or the platform one).
  */
-export async function siblingAccessForOrg(db: unknown, orgId: string, module: Module): Promise<ModuleAccess> {
+export async function siblingAccessForOrg(
+  db: unknown,
+  orgId: string,
+  module: Module,
+  capability?: string,
+): Promise<ModuleAccess> {
   if (entitlementsAllowAll()) return 'full';
   try {
     // getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
-    return await getModuleAccess(db as EntitlementsDb, orgId, module);
+    return await getModuleAccess(db as EntitlementsDb, orgId, module, capability);
   } catch {
     return 'locked';
   }
@@ -82,8 +88,9 @@ export async function wmsSiblingLevel(
   orgId: string,
   module: Module,
   use: SiblingUse,
+  capability?: string,
 ): Promise<SiblingLevel> {
-  return siblingLevel(await siblingAccessForOrg(db, orgId, module), use);
+  return siblingLevel(await siblingAccessForOrg(db, orgId, module, capability), use);
 }
 
 /** The one sentence every refused write shows in view only (SPEC 9.4). */

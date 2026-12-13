@@ -42,7 +42,7 @@ export async function orgHasProjectsModule(orgId: string): Promise<boolean> {
  */
 export async function orgProjectsAccess(orgId: string): Promise<ModuleAccess> {
   if (entitlementsAllowAll()) return 'full';
-  return getModuleAccess(entitlementsDb(), orgId, 'projects');
+  return getModuleAccess(entitlementsDb(), orgId, 'projects', 'projects.app');
 }
 
 export type ModuleFlags = Readonly<Record<Module, boolean>>;
@@ -67,8 +67,13 @@ export async function orgModuleFlags(orgId: string): Promise<ModuleFlags> {
  * read only at view only; `write` (creating links, tasks or records from it, and background jobs)
  * needs full access. Allow-all answers `full`.
  */
-export async function orgSiblingLevel(orgId: string, module: Module, use: SiblingUse): Promise<SiblingLevel> {
+export async function orgSiblingLevel(
+  orgId: string,
+  module: Module,
+  use: SiblingUse,
+  capability?: string,
+): Promise<SiblingLevel> {
   if (entitlementsAllowAll()) return 'full';
   // getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
-  return siblingLevel(await getModuleAccess(entitlementsDb(), orgId, module), use);
+  return siblingLevel(await getModuleAccess(entitlementsDb(), orgId, module, capability), use);
 }

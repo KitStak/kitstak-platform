@@ -3,7 +3,7 @@
  * reads the whole permission registry. Layer 1 is the plan gate each request runs first (`assertPlanAllows`,
  * `orgLedgerAccess`), so it is passed as gated.
  */
-import { authorize } from '@kitstak/permissions';
+import { domainAccess } from '@kitstak/capabilities';
 import type { RoleAssignment } from '@kitstak/permissions/types';
 import { LEDGER_PERMISSION } from './rights';
 import type { LedgerRight } from './types';
@@ -16,7 +16,6 @@ export function ledgerAllows(
 ): boolean {
   const who = { kind: 'session', orgId: reader.orgId, userId: reader.userId, assignments } as const;
   return rights.some(
-    (right) =>
-      authorize(who, LEDGER_PERMISSION[right], { orgId: reader.orgId }, { entitlements: 'gated' }).allow,
+    (right) => domainAccess('ledger', who, LEDGER_PERMISSION[right], { orgId: reader.orgId }).allow,
   );
 }

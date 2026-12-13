@@ -11,7 +11,7 @@
  * (`readOnly`, no task, link or project actions). Creating tasks, linking, unlinking, the picker
  * options and stage events write into Projects, so they need full access.
  */
-import { providerFor } from '@kitstak/capabilities/registry';
+import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { after } from 'next/server';
 import { EVENT_WAKE_HEADER, eventWakeToken } from '@kitstak/pm-bridge/wake';
@@ -157,7 +157,7 @@ interface ProjectsGate {
  * only; the Projects tab's read passes `read`, which also shows a view only Projects, read only.
  */
 async function availability(ctx: ServiceContext, use: SiblingUse = 'write'): Promise<ProjectsGate> {
-  const level = await orgSiblingLevel(ctx.orgId, providerFor('crm.projects.tasks'), use);
+  const level = await orgSiblingLevel(ctx.orgId, ...integration('crm.projects.tasks', use));
   if (level === 'off') return { reason: 'not_licensed', readOnly: false };
   if (!(await pmAvailability(bridgeDb(ctx))).installed) return { reason: 'not_installed', readOnly: false };
   return { reason: null, readOnly: level === 'read_only' };
@@ -284,7 +284,7 @@ async function requireAvailable(ctx: ServiceContext): Promise<void> {
   const { reason } = await availability(ctx);
   if (
     reason === 'not_licensed' &&
-    (await orgSiblingLevel(ctx.orgId, providerFor('crm.projects.tasks'), 'read')) === 'read_only'
+    (await orgSiblingLevel(ctx.orgId, ...integration('crm.projects.tasks', 'read'))) === 'read_only'
   )
     throw new ForbiddenError(
       'KitStak Projects is view only for this workspace, so tasks and links can’t be changed from here.',
@@ -368,7 +368,8 @@ export async function notifyProjectsOfStageChange(
   if (change.columnType !== 'status' || !(STAGE_KEYS as readonly string[]).includes(change.columnKey)) return;
   try {
     // Refreshing link caches and queueing automations writes into Projects: full access only (CR-4).
-    if ((await orgSiblingLevel(ctx.orgId, providerFor('crm.projects.deal_won'), 'write')) !== 'full') return;
+    if ((await orgSiblingLevel(ctx.orgId, ...integration('crm.projects.deal_won', 'write'))) !== 'full')
+      return;
     const db = bridgeDb(ctx);
     if (!(await pmAvailability(db)).installed) return;
     const rows = rowsOf<{ name: string; board_id: string; kind: string; slug: string }>(

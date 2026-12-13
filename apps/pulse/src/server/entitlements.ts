@@ -46,14 +46,18 @@ export async function orgHasPulseModule(orgId: string): Promise<boolean> {
  * `full`. A cached answer that is not `full` is read again, so a payment shows on the next request.
  */
 export async function orgPulseAccess(orgId: string): Promise<ModuleAccess> {
-  return orgModuleAccess(orgId, 'pulse');
+  return orgModuleAccess(orgId, 'pulse', 'pulse.app');
 }
 
 /** The org's access level to any module, by the same rule as `orgPulseAccess`. */
-export async function orgModuleAccess(orgId: string, module: Module): Promise<ModuleAccess> {
+export async function orgModuleAccess(
+  orgId: string,
+  module: Module,
+  capability?: string,
+): Promise<ModuleAccess> {
   if (entitlementsAllowAll()) return 'full';
   return asSystem('entitlement check (core.entitlements)', () =>
-    getModuleAccess(entitlementsDb(), orgId, module),
+    getModuleAccess(entitlementsDb(), orgId, module, capability),
   );
 }
 
@@ -82,10 +86,15 @@ export async function orgModuleFlags(orgId: string): Promise<ModuleFlags> {
  * `closes_fallback` (Crew hours closing manual punches, Ledger closing repeating costs) need full
  * access. Allow-all answers `full`. Same rule as `orgSiblingLevel` in Projects.
  */
-export async function orgSiblingLevel(orgId: string, module: Module, use: SiblingUse): Promise<SiblingLevel> {
+export async function orgSiblingLevel(
+  orgId: string,
+  module: Module,
+  use: SiblingUse,
+  capability?: string,
+): Promise<SiblingLevel> {
   if (entitlementsAllowAll()) return 'full';
   // orgModuleAccess reads a cached answer below full again, so a payment shows on the next request.
-  return siblingLevel(await orgModuleAccess(orgId, module), use);
+  return siblingLevel(await orgModuleAccess(orgId, module, capability), use);
 }
 
 export type SiblingLevels<M extends Module> = Readonly<Record<M, SiblingLevel>>;
@@ -102,17 +111,23 @@ export async function orgSiblingLevels<M extends Module>(
   use: SiblingUse,
   options: { readonly recheck?: boolean } = {},
 ): Promise<SiblingLevels<M>> {
+  const features = {
+    crm: 'pulse.crm.deals',
+    wms: 'pulse.wms.jobs',
+    projects: 'pulse.projects.time',
+    ledger: 'pulse.ledger.feed',
+  } as const;
   const levels = {} as Record<M, SiblingLevel>;
   if (entitlementsAllowAll()) {
     for (const app of modules) levels[app] = 'full';
     return levels;
   }
   let snapshot = await asSystem('entitlement check (core.entitlements)', () =>
-    getEntitlements(entitlementsDb(), orgId),
+    getEntitlements(entitlementsDb(), orgId, features),
   );
   if (options.recheck && modules.some((app) => moduleAccess(snapshot[app]) !== 'full'))
     snapshot = await asSystem('entitlement check (core.entitlements)', () =>
-      getEntitlementsFresh(entitlementsDb(), orgId),
+      getEntitlementsFresh(entitlementsDb(), orgId, features),
     );
   for (const app of modules) levels[app] = siblingLevel(moduleAccess(snapshot[app]), use);
   return levels;

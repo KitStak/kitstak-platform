@@ -4,7 +4,7 @@
  * a `wms_client` link. Units shipped per day and the label cost the warehouse paid come in through
  * the warehouse sync (`sync.ts`, step 7); this read shows the orders behind them.
  */
-import { providerFor } from '@kitstak/capabilities/registry';
+import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
@@ -32,7 +32,7 @@ export const getJobShipments = scoped(async function getJobShipments(
   // Display only (CR-4 `read`): a view only warehouse still shows its shipments, read only.
   let wmsOn = false;
   try {
-    wmsOn = (await orgSiblingLevel(ctx.orgId, providerFor('pulse.wms.jobs'), 'read')) !== 'off';
+    wmsOn = (await orgSiblingLevel(ctx.orgId, ...integration('pulse.wms.jobs', 'read'))) !== 'off';
   } catch {
     wmsOn = false;
   }

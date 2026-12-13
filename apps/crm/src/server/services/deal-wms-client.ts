@@ -6,7 +6,7 @@
  * Sibling rule (CR-4, F-127): a view only WMS still shows the linked client; the offer to start a
  * new one is a write into the WMS, so it shows only while the WMS has full access.
  */
-import { providerFor } from '@kitstak/capabilities/registry';
+import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { dealFacts, type Executor as DealFactsExecutor } from '@kitstak/db/crm-deal-facts';
 import { orgSiblingLevel } from '@/server/entitlements';
@@ -19,7 +19,7 @@ export async function getDealWmsClient(ctx: ServiceContext, itemId: string): Pro
   const { item, board } = await requireItem(ctx, itemId, 'read');
   if (board.kind !== 'deals' || item.parentItemId !== null || item.deletedAt !== null)
     return HIDDEN_DEAL_WMS_CLIENT;
-  const level = await orgSiblingLevel(ctx.orgId, providerFor('crm.wms.client_link'), 'read');
+  const level = await orgSiblingLevel(ctx.orgId, ...integration('crm.wms.client_link', 'read'));
   if (level === 'off') return HIDDEN_DEAL_WMS_CLIENT;
   const facts = await dealFacts(ctx.db as unknown as DealFactsExecutor, ctx.orgId, item.id).catch(() => null);
   if (!facts?.won) return HIDDEN_DEAL_WMS_CLIENT;

@@ -14,7 +14,7 @@
  * and profit, read only (`readOnly`): no "Log production", no "Create Pulse job" and no "Link to
  * Pulse", whatever the person's Pulse role allows. Only a locked Pulse hides them.
  */
-import { WMS_PROVIDERS } from '@kitstak/capabilities/registry';
+import { integration, WMS_PROVIDERS } from '@kitstak/capabilities/registry';
 import { eq, or } from 'drizzle-orm';
 import {
   emitBridgeEvent,
@@ -111,7 +111,7 @@ async function unavailable(
     return { reason: 'not_installed', orgId: null, readOnly: false };
   const orgId = await ownerOrgId(db);
   if (!orgId) return { reason: 'not_installed', orgId: null, readOnly: false };
-  const level = await wmsSiblingLevel(db, orgId, WMS_PROVIDERS.profit, use);
+  const level = await wmsSiblingLevel(db, orgId, ...integration(WMS_PROVIDERS.profit, use));
   if (level === 'off') return { reason: 'not_licensed', orgId, readOnly: false };
   return { reason: null, orgId, readOnly: level === 'read_only' };
 }

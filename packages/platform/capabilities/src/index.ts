@@ -64,7 +64,12 @@ export interface Action {
   readonly state?: () => string | null;
 }
 /** T-08 owns permission bindings. Unmapped actions fail closed until an explicit binding exists. */
-export function canAccess(tenant: Tenant, user: Actor, action: Action, resource?: ResourceRef): Access {
+export function canAccess(
+  tenant: Tenant | { orgId: string; checkedApp: Module },
+  user: Actor,
+  action: Action,
+  resource?: ResourceRef,
+): Access {
   const { permission, state } = action;
   const principal = user.principal;
   if (!tenant.orgId || tenant.orgId !== principal.orgId || (resource && resource.orgId !== tenant.orgId))
@@ -74,6 +79,18 @@ export function canAccess(tenant: Tenant, user: Actor, action: Action, resource?
   const def = id && definition(id);
   if (!def || (def.permission ? permission !== def.permission : id !== binding))
     return { allow: false, permission, status: 403, layer: 'unknown', code: 'permission.unknown' };
+  // The synchronous domain adapters run after the request's plan and configuration gate.
+  // A host gate cannot substitute for a different application's permission.
+  if ('checkedApp' in tenant) {
+    const owner = permission.split('.')[0];
+    if (
+      action.capability ||
+      (owner !== tenant.checkedApp && owner !== 'core') ||
+      !user.apps.includes(tenant.checkedApp)
+    )
+      return { allow: false, permission, status: 403, layer: 'app', code: 'app.denied' };
+    return authorize(principal, permission, resource, { entitlements: 'gated', ...(state ? { state } : {}) });
+  }
   const required = groups(def);
   if (required.some((g) => !g.some((m) => entitled(tenant, def, m))))
     return { allow: false, permission, status: 402, layer: 'entitlement', code: 'plan.locked' };
@@ -99,4 +116,19 @@ export function can(
   const permission = definition(action.capability)?.permission;
   if (permission) return canAccess(ctx.tenant, ctx.user, { ...action, permission }).allow;
   return availability(ctx.tenant, ctx.user.apps, action.capability) !== 'off';
+}
+
+/** Preserve per-request plan enforcement and the server-loaded role scopes at synchronous domain boundaries. */
+export function domainAccess(app: Module, principal: Principal, permission: string, resource: ResourceRef) {
+  const apps = principal.assignments.some(
+    (a) => a.app === app || (a.app === 'core' && permission.startsWith('core.')),
+  )
+    ? [app]
+    : [];
+  return canAccess(
+    { orgId: principal.orgId, checkedApp: app },
+    { principal, apps },
+    { permission },
+    resource,
+  );
 }
