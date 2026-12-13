@@ -14,7 +14,7 @@ import { billingAccessFor } from '../../billing/src/server/access';
 import { orgRoles } from '../../auth/src/access-control';
 import { isTokenManager } from '../../../apps/portal/src/features/api-tokens/token-model';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const rawRoles = [
   '',
@@ -39,7 +39,7 @@ const by = <T extends string>(keys: readonly T[], fn: (key: T) => unknown) =>
 const keys = <T extends string>(map: Record<T, unknown>) => Object.keys(map) as T[];
 // Freeze the original action names separately from the new registry.
 function projectActions(name: 'OrgAction' | 'ProjectAction') {
-  const src = readFileSync(resolve('test/project-actions.json'), 'utf8');
+  const src = readFileSync(fileURLToPath(new URL('../test/project-actions.json', import.meta.url)), 'utf8');
   return JSON.parse(src)[name];
 }
 export function effective() {

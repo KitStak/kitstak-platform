@@ -84,7 +84,10 @@ export interface ResourceRef {
 }
 
 export interface AuthorizeContext {
-  /** Layer 1 for each app the permission needs: its own app, and any provider app of a cross-app read. */
+  /**
+   * Layer 1 for the permission's own app. A cross-app read also needs the provider app's entitlement;
+   * the caller checks that one (the bridges do), `authorize()` does not.
+   */
   readonly entitlements: Readonly<Partial<Record<App, Entitlement>>> | 'gated';
   /** True when the permission writes (anything but a safe read). Defaults from the registry risk and name. */
   readonly write?: boolean;
