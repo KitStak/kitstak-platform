@@ -8,9 +8,8 @@ import { and, eq, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { projectMembers, projects, tasks, type Project, type Task } from '@/server/db/schema';
 import { forbidden, notFound } from '@/server/errors';
+import { orgAllows, projectAllows } from './authz';
 import {
-  canOrg,
-  canProject,
   effectiveProjectRole,
   projectCapabilities,
   type OrgAction,
@@ -41,7 +40,8 @@ export interface RequireProjectOptions {
 }
 
 export function requireOrg(ctx: DomainContext, action: OrgAction): void {
-  if (!canOrg(ctx.orgRole, action)) throw forbidden();
+  // The central check (T-08): deny by default, through `authorize()` in @kitstak/permissions.
+  if (!orgAllows(ctx, ctx.orgRole, action)) throw forbidden();
 }
 
 async function memberRole(
@@ -106,7 +106,7 @@ export async function requireProject(
   if (!project) throw notFound(kind === 'program' ? 'That program' : 'That project');
   const role = await roleForProject(ctx, project, executor);
   if (!role) throw notFound('That project');
-  if (!canProject(role, action)) throw forbidden(forbiddenMessage(action));
+  if (!projectAllows(ctx, project.id, role, action)) throw forbidden(forbiddenMessage(action));
   return { project, role, capabilities: projectCapabilities(role) };
 }
 

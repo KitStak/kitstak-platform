@@ -9,7 +9,18 @@
  *     give non-members an implicit role derived from their org role; private projects only
  *     admit explicit members (org owners/admins always get owner).
  */
+import { NAMES as PROJECTS_NAMES, TEMPLATES as PROJECTS_TEMPLATES } from '@kitstak/permissions/apps/projects';
 import type { ProjectRole, ProjectVisibility } from './constants';
+
+/**
+ * Whether a role template of `@kitstak/permissions` (T-08) holds one of today's Projects actions. Reads Projects'
+ * templates only, so this module stays safe in client code.
+ */
+function templateHolds(templateId: string, action: OrgAction | ProjectAction): boolean {
+  const id = PROJECTS_NAMES[action];
+  const template = PROJECTS_TEMPLATES.find((t) => t.id === templateId);
+  return Boolean(id && template?.permissions.includes(id));
+}
 
 export const ORG_ROLES = ['owner', 'admin', 'member', 'viewer', 'guest'] as const;
 export type OrgRole = (typeof ORG_ROLES)[number];
@@ -50,7 +61,8 @@ export type OrgAction =
   | 'automation:manage_global'
   | 'member:read';
 
-const ORG_ACTION_MIN: Readonly<Record<OrgAction, OrgRole>> = {
+/** The lowest org role for each action. It documents the `projects.<role>` templates; a test keeps them equal. */
+export const ORG_ACTION_MIN: Readonly<Record<OrgAction, OrgRole>> = {
   'workspace:manage': 'admin',
   'space:manage': 'member',
   'project:create': 'member',
@@ -63,7 +75,8 @@ const ORG_ACTION_MIN: Readonly<Record<OrgAction, OrgRole>> = {
 
 export function canOrg(role: OrgRole | null, action: OrgAction): boolean {
   if (!role) return false;
-  return ORG_ROLE_RANK[role] >= ORG_ROLE_RANK[ORG_ACTION_MIN[action]];
+  // The central role template decides (T-08, @kitstak/permissions).
+  return templateHolds('projects.' + role, action);
 }
 
 export interface ProjectAccessInput {
@@ -121,7 +134,8 @@ export type ProjectAction =
 /** Actions a project role answers by rank. `money:read` is not one of them (see `canReadMoney`). */
 type RankedProjectAction = Exclude<ProjectAction, 'money:read'>;
 
-const PROJECT_ACTION_MIN: Readonly<Record<RankedProjectAction, ProjectRole>> = {
+/** The lowest project role for each action, documenting the `projects.project_<role>` templates. */
+export const PROJECT_ACTION_MIN: Readonly<Record<RankedProjectAction, ProjectRole>> = {
   'project:read': 'viewer',
   'project:update': 'editor',
   'project:delete': 'owner',
@@ -154,7 +168,7 @@ const PROJECT_ACTION_MIN: Readonly<Record<RankedProjectAction, ProjectRole>> = {
  */
 export function canProject(role: ProjectRole | null, action: ProjectAction): boolean {
   if (!role || action === 'money:read') return false;
-  return PROJECT_ROLE_RANK[role] >= PROJECT_ROLE_RANK[PROJECT_ACTION_MIN[action]];
+  return templateHolds('projects.project_' + role, action);
 }
 
 export interface MoneyAccessInput {

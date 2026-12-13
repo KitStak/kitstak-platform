@@ -30,6 +30,7 @@
     "@kitstak/log": "workspace:*",
     "@kitstak/ledger-bridge": "workspace:*",
     "@kitstak/mail": "workspace:*",
+    "@kitstak/permissions": "workspace:*",
     "@kitstak/programs-engine": "workspace:*",
     "@kitstak/pulse-bridge": "workspace:*",
     "@kitstak/ui": "workspace:*",
