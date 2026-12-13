@@ -693,3 +693,10 @@ OR-51. The text below is proposed for `DECISIONS.md`; the number is given when i
 - The runtime figures in 5.3 are targets. Only the server layer is timed (5.5); the API over HTTP and browser layers are not.
 - T-16 citations reused here were spot-checked (`detect.ts`, `sibling.ts`, `wms-link.ts`, `wms-activity.ts:417`,
   `crm-accounts.ts:58`), not each re-read.
+
+## December 13 verification
+
+The Portal server matrix checks the launcher and search sources, disables all six modules for the fixture
+organization, and verifies the restored search sources. Each of the 98 configurations now has four assertions.
+The local run passed all 392. This covers the server plan used for search. It does not measure browser behavior
+or network responses for every configuration.
