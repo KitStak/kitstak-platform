@@ -87,8 +87,6 @@ export function effective() {
               explicit: null,
               orgRole: pa.parseOrgRole(r),
               defaultMemberRole,
-              wmsRole: null,
-              wmsAccess: 'locked',
             }).role,
         ),
       ),

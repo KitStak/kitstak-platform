@@ -1,32 +1,23 @@
 /**
  * Authoritative permission checks. Every domain read and write starts with `requirePulse`.
- * Rules live in src/lib/permissions.ts (pure, unit tested).
  *
  * `pulseAccessFor` is the single place that turns an actor into a Pulse role (SPEC section 3).
  * A person's role is the first of these that applies:
  *   1. their explicit row in `pulse.member_roles`,
- *   2. their role in the org's own warehouse (WMS users, matched by email),
- *   3. their org role (members get `settings.default_member_role`).
- * Step 2 counts only while the org has the warehouse app (view only is enough) and only for org
- * owners, admins and members: a warehouse row never lifts a viewer or a guest (F-121).
- * `resolveAccess` is the pure half, so sibling apps and tests share the exact rule. The warehouse
- * half (`pulseRoleFromWmsUser`, `WMS_ORG_ROLES`, `wmsRoleCounts`) is imported from
- * `@kitstak/pulse-bridge`, the one copy the Portal and the other apps resolve with too.
+ *   2. their org role (members get `settings.default_member_role`).
+ * A role in another app never gives a Pulse role (T-08, PR-5): the warehouse user row step is gone,
+ * closing #237. What a role may do comes from the central role templates (`@kitstak/permissions`)
+ * through `src/lib/permissions.ts`, and `requirePulse` checks it with `authorize()`.
+ * `resolveAccess` is the pure half, so sibling apps and tests share the exact rule.
  */
 import 'server-only';
 import { cache } from 'react';
-import { eq, sql } from 'drizzle-orm';
-import { user } from '@kitstak/db/schema';
-import type { ModuleAccess } from '@kitstak/entitlements';
-import { wmsTable } from '@kitstak/db/wms-tenants';
-import { pulseRoleFromWmsUser, WMS_ORG_ROLES, wmsRoleCounts } from '@kitstak/pulse-bridge';
+import { sql } from 'drizzle-orm';
+import { pulseAllows } from '@kitstak/pulse-bridge/authorize';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
-import { orgModuleAccess } from '@/server/entitlements';
 import { forbidden } from '@/server/errors';
-import { siblingDb, wmsTableExists, wmsTenantSchemaFor } from '@/server/integrations/detect';
 import {
-  canPulse,
   canSeeMoney,
   canSeeWages,
   isPulseRole,
@@ -44,7 +35,7 @@ export interface PulseAccess {
   /** `wage:read`: wage, tax and benefit detail of a labor rate. */
   readonly seesWages: boolean;
   /** Which step of the resolver decided the role (shown on People and roles). */
-  readonly source: 'system' | 'explicit' | 'wms' | 'org';
+  readonly source: 'system' | 'explicit' | 'org';
   /** The per person "sees money" switch on the explicit row. */
   readonly seesMoneySwitch: boolean;
 }
@@ -57,108 +48,26 @@ export const SYSTEM_ACCESS: PulseAccess = {
   seesMoneySwitch: true,
 };
 
-export { pulseRoleFromWmsUser, WMS_ORG_ROLES, wmsRoleCounts };
-
 export interface AccessInputs {
   /** The person's `pulse.member_roles` row, when there is one. */
   readonly explicit: { readonly role: string; readonly seesMoney: boolean } | null;
-  /** The role their warehouse user row gives, or null for "no opinion". */
-  readonly wmsRole: PulseRole | null;
-  /** The org's access to the warehouse app (`@kitstak/entitlements`). */
-  readonly wmsAccess: ModuleAccess;
   readonly orgRole: OrgRole | null;
   readonly defaultMemberRole: PulseRole;
 }
-
-/** The org's access to the warehouse app. Fails soft to locked, so a warehouse row is not trusted. */
-export const wmsAccessFor = scoped(async function wmsAccessFor(orgId: string): Promise<ModuleAccess> {
-  try {
-    return await orgModuleAccess(orgId, 'wms');
-  } catch {
-    return 'locked';
-  }
-});
 
 /** The whole resolver as one pure function (SPEC section 3). */
 export function resolveAccess(input: AccessInputs): PulseAccess {
   const explicitRole = input.explicit && isPulseRole(input.explicit.role) ? input.explicit.role : null;
   const seesMoneySwitch = Boolean(input.explicit?.seesMoney);
-  let role: PulseRole;
-  let source: PulseAccess['source'];
-  if (explicitRole) {
-    role = explicitRole;
-    source = 'explicit';
-  } else if (input.wmsRole && wmsRoleCounts(input)) {
-    role = input.wmsRole;
-    source = 'wms';
-  } else {
-    role = pulseRoleFromOrgRole(input.orgRole, input.defaultMemberRole);
-    source = 'org';
-  }
+  const role = explicitRole ?? pulseRoleFromOrgRole(input.orgRole, input.defaultMemberRole);
   return {
     role,
-    source,
+    source: explicitRole ? 'explicit' : 'org',
     seesMoneySwitch,
     seesMoney: canSeeMoney(role, seesMoneySwitch),
     seesWages: canSeeWages(role),
   };
 }
-
-/** Step 2: the person's active user row in the org's own warehouse. Fails soft to "no opinion". */
-async function wmsRole(orgId: string, userId: string): Promise<PulseRole | null> {
-  try {
-    const schema = await wmsTenantSchemaFor(orgId);
-    if (!schema || !(await wmsTableExists(schema, 'users'))) return null;
-    const [person] = await db.select({ email: user.email }).from(user).where(eq(user.id, userId));
-    if (!person) return null;
-    const result = await siblingDb.execute<{
-      user_type: string | null;
-      role: string | null;
-      is_api_user: boolean;
-    }>(
-      sql`select user_type, role, is_api_user from ${wmsTable(schema, 'users')} where lower(email) = ${person.email.toLowerCase()} and is_active = true limit 1`,
-    );
-    const row = result.rows[0];
-    if (!row) return null;
-    return pulseRoleFromWmsUser({
-      userType: row.user_type,
-      role: row.role,
-      isApiUser: Boolean(row.is_api_user),
-    });
-  } catch {
-    return null;
-  }
-}
-
-/** Warehouse roles of everyone in the org, by lowercased email (People and roles). Fails soft to empty. */
-export const wmsRolesByEmail = scoped(async function wmsRolesByEmail(
-  orgId: string,
-): Promise<Map<string, PulseRole>> {
-  const out = new Map<string, PulseRole>();
-  try {
-    const schema = await wmsTenantSchemaFor(orgId);
-    if (!schema || !(await wmsTableExists(schema, 'users'))) return out;
-    const result = await siblingDb.execute<{
-      email: string;
-      user_type: string | null;
-      role: string | null;
-      is_api_user: boolean;
-    }>(
-      sql`select lower(email) as email, user_type, role, is_api_user from ${wmsTable(schema, 'users')} where is_active = true`,
-    );
-    for (const row of result.rows) {
-      const role = pulseRoleFromWmsUser({
-        userType: row.user_type,
-        role: row.role,
-        isApiUser: Boolean(row.is_api_user),
-      });
-      if (role) out.set(row.email, role);
-    }
-  } catch {
-    return out;
-  }
-  return out;
-});
 
 async function explicitRow(
   orgId: string,
@@ -184,11 +93,7 @@ async function explicitRow(
 
 async function resolveNow(orgId: string, userId: string, orgRole: OrgRole): Promise<PulseAccess> {
   const { explicit, defaultMemberRole } = await explicitRow(orgId, userId);
-  // The warehouse is only asked when no explicit row decides and its answer could count.
-  const wmsAccess: ModuleAccess =
-    explicit || !WMS_ORG_ROLES.has(orgRole) ? 'locked' : await wmsAccessFor(orgId);
-  const fromWms = wmsAccess === 'locked' ? null : await wmsRole(orgId, userId);
-  return resolveAccess({ explicit, wmsRole: fromWms, wmsAccess, orgRole, defaultMemberRole });
+  return resolveAccess({ explicit, orgRole, defaultMemberRole });
 }
 
 const resolve = cache(resolveNow);
@@ -220,7 +125,8 @@ export const requirePulse = scoped(async function requirePulse(
   action: PulseAction,
 ): Promise<PulseAccess> {
   const access = await pulseAccessFor(ctx);
-  if (!canPulse(access.role, action)) throw accessDenied(access.role);
+  // The central check (T-08): deny by default, through `authorize()` in @kitstak/permissions.
+  if (!pulseAllows(ctx, access.role, access.seesMoneySwitch, action)) throw accessDenied(access.role);
   return access;
 });
 

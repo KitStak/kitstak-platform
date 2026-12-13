@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseOrgRole, pulseRoleFromWmsUser, resolveAccess, wmsRoleCounts } from './access';
+import { parseOrgRole, pulseRoleFromWmsUser, resolveAccess } from './access';
 import { formatCents, formatMarginBp, statusTone } from './format';
 import { getOverheadSummary, lastDays, thisMonth } from './read';
 import type { BridgeExecutor } from './executor';
@@ -7,11 +7,9 @@ import { PULSE_STATUSES, PULSE_STATUS_LABELS } from './types';
 import { pulseUrls } from './urls';
 
 describe('resolveAccess', () => {
-  it('an explicit Pulse role wins over the warehouse and the workspace role', () => {
+  it('an explicit Pulse role wins over the workspace role', () => {
     const access = resolveAccess({
       explicit: { role: 'viewer', seesMoney: false },
-      wmsRole: 'admin',
-      wmsAccess: 'full',
       orgRole: 'owner',
       defaultMemberRole: 'manager',
     });
@@ -28,8 +26,6 @@ describe('resolveAccess', () => {
     expect(
       resolveAccess({
         explicit: { role: 'supervisor', seesMoney: true },
-        wmsRole: null,
-        wmsAccess: 'full',
         orgRole: 'member',
         defaultMemberRole: 'none',
       }).seesMoney,
@@ -37,8 +33,6 @@ describe('resolveAccess', () => {
     expect(
       resolveAccess({
         explicit: { role: 'supervisor', seesMoney: false },
-        wmsRole: null,
-        wmsAccess: 'full',
         orgRole: 'member',
         defaultMemberRole: 'none',
       }).seesMoney,
@@ -49,96 +43,38 @@ describe('resolveAccess', () => {
     expect(
       resolveAccess({
         explicit: { role: 'none', seesMoney: true },
-        wmsRole: null,
-        wmsAccess: 'full',
         orgRole: 'owner',
         defaultMemberRole: 'none',
       }).seesMoney,
     ).toBe(false);
   });
 
-  it('falls to the warehouse role, then to the workspace role', () => {
-    expect(
-      resolveAccess({
-        explicit: null,
-        wmsRole: 'supervisor',
-        wmsAccess: 'full',
-        orgRole: 'owner',
-        defaultMemberRole: 'none',
-      }),
-    ).toMatchObject({ role: 'supervisor', source: 'wms', canLog: true });
-    expect(
-      resolveAccess({
-        explicit: null,
-        wmsRole: null,
-        wmsAccess: 'full',
-        orgRole: 'owner',
-        defaultMemberRole: 'none',
-      }),
-    ).toMatchObject({ role: 'owner', source: 'org', seesWages: true });
-    expect(
-      resolveAccess({
-        explicit: null,
-        wmsRole: null,
-        wmsAccess: 'full',
-        orgRole: 'member',
-        defaultMemberRole: 'viewer',
-      }).role,
-    ).toBe('viewer');
-    expect(
-      resolveAccess({
-        explicit: null,
-        wmsRole: null,
-        wmsAccess: 'full',
-        orgRole: 'guest',
-        defaultMemberRole: 'manager',
-      }).role,
-    ).toBe('none');
-  });
-
-  it('F-121: a warehouse role counts only while the warehouse app is on, view only included', () => {
-    const owner = {
-      explicit: null,
-      wmsRole: 'admin' as const,
-      orgRole: 'member' as const,
-      defaultMemberRole: 'none' as const,
-    };
-    expect(resolveAccess({ ...owner, wmsAccess: 'full' })).toMatchObject({
-      role: 'admin',
-      source: 'wms',
+  it('falls to the workspace role when there is no explicit row', () => {
+    expect(resolveAccess({ explicit: null, orgRole: 'owner', defaultMemberRole: 'none' })).toMatchObject({
+      role: 'owner',
+      source: 'org',
       seesWages: true,
     });
-    expect(resolveAccess({ ...owner, wmsAccess: 'read_only' })).toMatchObject({
-      role: 'admin',
-      source: 'wms',
-    });
-    expect(resolveAccess({ ...owner, wmsAccess: 'locked' })).toMatchObject({
+    expect(resolveAccess({ explicit: null, orgRole: 'member', defaultMemberRole: 'viewer' }).role).toBe(
+      'viewer',
+    );
+    expect(resolveAccess({ explicit: null, orgRole: 'guest', defaultMemberRole: 'manager' }).role).toBe(
+      'none',
+    );
+  });
+
+  it('T-08: a warehouse user row is no longer an input, so it never gives or raises a Pulse role', () => {
+    // A member whose warehouse row says Owner used to become a Pulse admin (drift #237). Now the
+    // only inputs are the explicit Pulse row and the workspace role.
+    const input = { explicit: null, orgRole: 'member' as const, defaultMemberRole: 'none' as const };
+    expect(resolveAccess({ ...input, wmsRole: 'admin', wmsAccess: 'full' } as never)).toMatchObject({
       role: 'none',
       source: 'org',
       seesWages: false,
     });
-    expect(resolveAccess({ ...owner, wmsAccess: 'locked', defaultMemberRole: 'viewer' }).role).toBe('viewer');
-  });
-
-  it('F-121: a warehouse row never lifts an org viewer or guest above their org role', () => {
-    for (const orgRole of ['viewer', 'guest'] as const) {
-      const access = resolveAccess({
-        explicit: null,
-        wmsRole: 'admin',
-        wmsAccess: 'full',
-        orgRole,
-        defaultMemberRole: 'manager',
-      });
-      expect(access).toMatchObject({ role: 'none', source: 'org', seesMoney: false, seesWages: false });
-    }
-    expect(wmsRoleCounts({ wmsRole: 'admin', wmsAccess: 'full', orgRole: null })).toBe(false);
-    expect(wmsRoleCounts({ wmsRole: 'admin', wmsAccess: 'full', orgRole: 'admin' })).toBe(true);
-    // An explicit Pulse row is kept as it is.
     expect(
       resolveAccess({
         explicit: { role: 'manager', seesMoney: false },
-        wmsRole: 'admin',
-        wmsAccess: 'locked',
         orgRole: 'viewer',
         defaultMemberRole: 'none',
       }),
@@ -149,8 +85,6 @@ describe('resolveAccess', () => {
     expect(
       resolveAccess({
         explicit: { role: 'boss', seesMoney: true },
-        wmsRole: null,
-        wmsAccess: 'full',
         orgRole: 'admin',
         defaultMemberRole: 'none',
       }),
@@ -165,7 +99,7 @@ describe('role helpers', () => {
     expect(parseOrgRole(null)).toBeNull();
   });
 
-  it('maps warehouse users', () => {
+  it('still suggests a role from a warehouse user, for the People screen only', () => {
     expect(pulseRoleFromWmsUser({ userType: 'Owner', role: 'Viewer', isApiUser: false })).toBe('admin');
     expect(pulseRoleFromWmsUser({ userType: 'Operation', role: 'Operator', isApiUser: false })).toBe(
       'supervisor',

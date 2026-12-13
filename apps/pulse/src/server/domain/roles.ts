@@ -12,15 +12,7 @@ import { conflict, forbidden, invalid, notFound } from '@/server/errors';
 import { isPulseRole, type PulseRole } from '@/lib/permissions';
 import type { MemberRoleDTO, OrgPerson, RunPulseDTO } from '@/lib/types';
 import { inTx, type DomainContext } from './_shared';
-import {
-  freshPulseAccess,
-  pulseAccessFor,
-  requirePulse,
-  resolveAccess,
-  wmsAccessFor,
-  wmsRolesByEmail,
-  type PulseAccess,
-} from './access';
+import { freshPulseAccess, pulseAccessFor, requirePulse, resolveAccess, type PulseAccess } from './access';
 import { logActivity } from './activity';
 import { listOrgPeople } from './people';
 import { loadSettings } from './settings';
@@ -39,17 +31,12 @@ export const resolveAllAccess = scoped(async function resolveAllAccess(
   const settings = await loadSettings(ctx.orgId, executor);
   const people = await listOrgPeople(ctx, executor);
   const explicit = await executor.select().from(memberRoles).where(eq(memberRoles.orgId, ctx.orgId));
-  // F-121: warehouse roles count only while the org has the warehouse app (view only is enough).
-  const wmsAccess = await wmsAccessFor(ctx.orgId);
-  const wms = wmsAccess === 'locked' ? new Map<string, PulseRole>() : await wmsRolesByEmail(ctx.orgId);
   const byUser = new Map(explicit.map((row) => [row.userId, row]));
   const fallback = isPulseRole(settings.defaultMemberRole) ? settings.defaultMemberRole : 'none';
   return people.map((person) => {
     const row = byUser.get(person.id);
     const access = resolveAccess({
       explicit: row ? { role: row.role, seesMoney: row.seesMoney } : null,
-      wmsRole: row ? null : (wms.get(person.email.toLowerCase()) ?? null),
-      wmsAccess,
       orgRole: person.orgRole,
       defaultMemberRole: fallback,
     });

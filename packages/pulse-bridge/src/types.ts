@@ -41,7 +41,7 @@ export interface PulseAccess {
   readonly seesMoney: boolean;
   readonly seesWages: boolean;
   /** Which step decided the role: an explicit Pulse role, the warehouse role, or the workspace role. */
-  readonly source: 'explicit' | 'wms' | 'org';
+  readonly source: 'explicit' | 'org';
   /** May type production into the daily log. */
   readonly canLog: boolean;
   /** May create and change jobs. */

@@ -1809,6 +1809,9 @@ importers:
       '@kitstak/entitlements':
         specifier: workspace:*
         version: link:../entitlements
+      '@kitstak/permissions':
+        specifier: workspace:*
+        version: link:../permissions
       '@kitstak/programs-engine':
         specifier: workspace:*
         version: link:../programs-engine
