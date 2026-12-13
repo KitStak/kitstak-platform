@@ -195,3 +195,6 @@ export const NAMES: Readonly<Record<string, string>> = {
   'timeoff:decide': 'crew.time_off.decide',
   'week:reopen': 'crew.weeks.reopen',
 };
+
+/** Today's names that stand for several permissions, held only when every one is held. */
+export const MANY_NAMES: Readonly<Record<string, readonly string[]>> = {};

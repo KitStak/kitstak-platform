@@ -1,4 +1,5 @@
 // Reads today's role tables through the same public entry points as `effective.ts`.
+import * as crm from '../../../apps/crm/src/server/rbac/permissions';
 import * as crew from '../../../apps/crew/src/lib/permissions';
 import * as pulse from '../../../apps/pulse/src/lib/permissions';
 import * as pm from '../../../apps/projects/src/lib/permissions';
@@ -6,9 +7,12 @@ import * as ledger from '../../ledger-bridge/src/rights';
 import { LEDGER_ROLES, LEDGER_ROLE_LABELS } from '../../ledger-bridge/src/types';
 import { DEFAULT_ROLE_KEYS } from '../../db/src/wms-permission-catalog';
 import { wmsEffectivePermissions } from '../../db/src/wms-access';
+import { billingAccessFor } from '../../billing/src/server/access';
+import { orgRoles } from '../../auth/src/access-control';
+import { isTokenManager } from '../../../apps/portal/src/features/api-tokens/token-model';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { idFor } from '../src/registry';
+import { fromToday, idFor } from '../src/registry';
 import type { RoleTemplate } from '../src/types';
 
 const ids = (model: string, keys: Iterable<string>) =>
@@ -144,5 +148,55 @@ export function templatesFromToday(): RoleTemplate[] {
         wmsEffectivePermissions({ legacyRole: role, hasProfile: true, granted: [], roleCount: 0 }),
       ),
     });
+  // Organization (T-20 section 4.2): what Better Auth grants, the organization checks CRM makes under the org role,
+  // billing, token management and the Portal setup guide, for each org role string.
+  const coreRoles = ['owner', 'admin', 'member', 'viewer', 'guest', 'billing', 'warehouse'] as const;
+  for (const role of coreRoles) {
+    const statements = orgRoles[role].statements as Readonly<Record<string, readonly string[]>>;
+    const held = new Set<string>(
+      Object.entries(statements).flatMap(([resource, actions]) =>
+        actions.flatMap((action) => fromToday('better_auth', resource + ':' + action)),
+      ),
+    );
+    if (crm.isOrgRole(role))
+      for (const key of crm.permissionsFor([role]))
+        for (const id of fromToday('crm', key)) if (id.startsWith('core.')) held.add(id);
+    const billing = billingAccessFor(role, false, null);
+    if (billing.canView) held.add(idFor('fn', 'canView'));
+    if (billing.canManage) held.add(idFor('fn', 'canManage'));
+    if (billing.canStartTrial) held.add(idFor('fn', 'canStartTrial'));
+    if (billing.canAssignManagers) held.add(idFor('fn', 'canAssignManagers'));
+    if (isTokenManager(role)) held.add(idFor('fn', 'isTokenManager'));
+    // Any member may make a token for themselves (AF-25); owners and admins run the setup guide (MANAGER_ROLES).
+    held.add('core.api_tokens.create');
+    if (role === 'owner' || role === 'admin') held.add(idFor('fn', 'requireManager'));
+    out.push({
+      id: 'core.' + role,
+      app: 'core',
+      label: role[0]!.toUpperCase() + role.slice(1),
+      today: role,
+      permissions: [...held].sort(),
+    });
+  }
+
+  // CRM (section 4.3): CRM's own permissions of each org role; its organization ones are in the core templates.
+  for (const role of crm.ORG_ROLES) {
+    const held = new Set(
+      crm
+        .permissionsFor([role])
+        .flatMap((key) => fromToday('crm', key))
+        .filter((id) => id.startsWith('crm.')),
+    );
+    // The owner and admin bypasses in CRM's services, named (section 3.4).
+    if (role === 'owner' || role === 'admin')
+      for (const id of ['crm.boards.read_all', 'crm.api_tokens.read_all', 'crm.trash.purge']) held.add(id);
+    out.push({
+      id: 'crm.' + role,
+      app: 'crm',
+      label: 'CRM ' + role[0]!.toUpperCase() + role.slice(1),
+      today: role,
+      permissions: [...held].sort(),
+    });
+  }
   return out;
 }

@@ -54,7 +54,8 @@ import {
 } from '@/server/http/request';
 import { logger } from '@/server/logger';
 import { enforceRateLimit, rateLimitHeaders, type RateLimitPolicyName } from '@/server/rate-limit';
-import { hasPermission, type Permission } from '@/server/rbac';
+import type { Permission } from '@/server/rbac';
+import { crmAllows } from '@/server/rbac/authorize';
 import { enforceNetworkPolicy } from '@/server/services/admin-org';
 import { authenticateApiToken, type TokenPrincipal } from '@/server/services/admin-token-auth';
 import {
@@ -312,7 +313,13 @@ export function withApi<const O extends ApiOptions, T>(
       if (
         options.permission &&
         membership &&
-        (tokenDenied || !hasPermission(membership.roles, options.permission))
+        (tokenDenied ||
+          // The central check (T-08): deny by default, through `authorize()` in @kitstak/permissions.
+          !crmAllows(
+            { orgId: membership.organization.id, userId: actorId ?? '' },
+            membership.roles,
+            options.permission,
+          ))
       ) {
         // AWAITED: fire-and-forget left the audit INSERT in flight when the 403 ended the
         // response; a serverless suspend then freezes it mid-query and wedges the pooled

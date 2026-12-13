@@ -156,3 +156,6 @@ export const NAMES: Readonly<Record<string, string>> = {
   'target:manage': 'pulse.targets.manage',
   'vas:manage': 'pulse.vas.manage',
 };
+
+/** Today's names that stand for several permissions, held only when every one is held. */
+export const MANY_NAMES: Readonly<Record<string, readonly string[]>> = {};

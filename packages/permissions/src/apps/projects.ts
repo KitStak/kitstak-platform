@@ -164,3 +164,6 @@ export const NAMES: Readonly<Record<string, string>> = {
   'view:save_shared': 'projects.views.save_shared',
   'workspace:manage': 'projects.workspace.manage',
 };
+
+/** Today's names that stand for several permissions, held only when every one is held. */
+export const MANY_NAMES: Readonly<Record<string, readonly string[]>> = {};

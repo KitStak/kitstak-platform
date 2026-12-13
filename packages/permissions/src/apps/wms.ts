@@ -1451,3 +1451,6 @@ export const NAMES: Readonly<Record<string, string>> = {
   'settings.warehouse.edit': 'wms.warehouse.edit',
   'settings.warehouse.view': 'wms.warehouse.view',
 };
+
+/** Today's names that stand for several permissions, held only when every one is held. */
+export const MANY_NAMES: Readonly<Record<string, readonly string[]>> = {};
