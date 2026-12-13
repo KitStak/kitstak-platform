@@ -451,8 +451,9 @@ export interface PurchaseOrderDetail extends PurchaseOrderRow {
   readonly clientCode: string;
   readonly defaultReceivingLocation: { readonly id: string; readonly code: string } | null;
   readonly attachmentCount: number;
-  /** Product Weight breaks (pounds) on the client's receiving fees, for the band at receive (F-25). */
+  /** Receipt case weight thresholds in pounds. */
   readonly caseWeightBreaksLb?: readonly number[];
+  /** Product Weight breaks (pounds) on the client's receiving fees, for the band at receive (F-25). */
   readonly receivingWeightBreaksLb: readonly number[];
   /** Status machine targets for the manual status pencil. */
   readonly allowedStatuses: readonly string[];

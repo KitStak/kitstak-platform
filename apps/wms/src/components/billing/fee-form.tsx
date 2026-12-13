@@ -299,8 +299,10 @@ function ConditionModal({
                   </div>
                   {weight ? (
                     <span className="text-2xs font-normal text-faint">
-                      Enter pounds; use decimals for ounces (8 oz = 0.5 lb). The condition is saved in ounces,
-                      the unit {def.label.toLowerCase()} is stored in.
+                      Enter pounds. Use decimals for ounces (8 oz = 0.5 lb). The condition is saved in ounces.
+                      {def.key === 'caseWeight'
+                        ? ' Receipts without a recorded case weight do not match numeric weight comparisons.'
+                        : null}
                     </span>
                   ) : null}
                 </div>
