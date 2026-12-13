@@ -13,6 +13,7 @@
  * this workspace's own org id. Fails soft: without the CRM module or its tables the picker is not
  * offered and nothing is read.
  */
+import { linkCrmCustomer } from '@kitstak/db/crm-customer-links';
 import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { sql } from 'drizzle-orm';
@@ -244,11 +245,19 @@ export const addCustomerFromCrm = scoped(async function addCustomerFromCrm(
         await tx.execute(
           sql`update ledger.customer_profiles set crm_account_item_id = ${account.itemId}::uuid, updated_at = now() where org_id = ${ctx.orgId}::uuid and customer_id = ${id}::uuid`,
         );
-        await tx.execute(
-          sql`insert into crm.customer_links (org_id, board_id, item_id, core_customer_id)
-            values (${ctx.orgId}::uuid, ${row.board_id}::uuid, ${account.itemId}::uuid, ${id}::uuid)
-            on conflict do nothing`,
-        );
+        if (
+          !(await linkCrmCustomer(tx, {
+            orgId: ctx.orgId,
+            boardId: row.board_id,
+            itemId: account.itemId,
+            customerId: id,
+            mode: 'create',
+          }))
+        )
+          throw new DomainError(
+            'CONFLICT',
+            'That CRM account is already linked or unavailable. Refresh the list.',
+          );
         return id;
       }),
   );
