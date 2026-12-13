@@ -22,7 +22,7 @@ import { z } from 'zod';
 import { writeAudit, type AuditEntry } from '@/server/auth/audit';
 import { buildAuthContext, type AuthContext } from '@/server/auth/context';
 import { isSafeMethod, verifyOrigin } from '@/server/auth/origin';
-import { canAny } from '@/server/auth/permissions';
+import { allows } from '@/server/auth/permissions';
 import { auditIp, clientIp, hitRateLimit, RATE_LIMITS, type RateLimitPolicy } from '@/server/auth/rate-limit';
 import { requireWmsEntitlement } from '@/server/auth/entitlements';
 import { CONTEXT_CLIENT_COOKIE, CONTEXT_WAREHOUSE_COOKIE } from '@/server/auth/scope';
@@ -216,7 +216,8 @@ async function guard(
 
   if (config.permission) {
     const keys = typeof config.permission === 'string' ? [config.permission] : config.permission;
-    if (!auth || !canAny(auth, keys)) {
+    // The central check (T-08): deny by default, through `authorize()` in @kitstak/permissions.
+    if (!auth || !allows(auth, keys)) {
       await audit('security.permission_denied', { permission: keys, method: request.method });
       throw forbiddenError();
     }

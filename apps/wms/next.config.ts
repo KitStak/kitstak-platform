@@ -166,6 +166,7 @@ const nextConfig: NextConfig = {
     '@kitstak/entitlements',
     '@kitstak/log',
     '@kitstak/mail',
+    '@kitstak/permissions',
     '@kitstak/pm-bridge',
     '@kitstak/programs-engine',
     '@kitstak/pulse-bridge',

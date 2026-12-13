@@ -17,9 +17,11 @@
  *
  * Pure: no database, no server imports.
  */
+import { NAMES as WMS_NAMES, TEMPLATES as WMS_TEMPLATES } from '@kitstak/permissions/apps/wms';
+import { assignmentOf, effectivePermissions } from '@kitstak/permissions/effective';
+import type { RoleAssignment } from '@kitstak/permissions/types';
 import {
   DEFAULT_ROLE_KEYS,
-  DEFAULT_ROLE_PERMISSIONS,
   PERMISSION_KEYS,
   SELF_SERVICE_PERMISSIONS,
   isPermissionKey,
@@ -69,13 +71,38 @@ const isDefaultRoleKey = (value: string): value is DefaultRoleKey =>
 
 /** A person's effective WMS permissions in one warehouse. */
 export function wmsEffectivePermissions(input: WmsPermissionInputs): ReadonlySet<string> {
-  if (isWmsAdminRole(input.legacyRole)) return new Set(PERMISSION_KEYS);
+  const held = effectivePermissions({ assignments: wmsAssignments(input) }, 'wms');
+  return new Set(PERMISSION_KEYS.filter((key) => held.has(WMS_NAMES[key] ?? '')));
+}
+
+const wmsTemplate = (id: string): RoleAssignment => {
+  const template = WMS_TEMPLATES.find((t) => t.id === id);
+  if (!template) throw new Error('Unknown WMS template ' + id);
+  return assignmentOf(template);
+};
+
+const toIds = (keys: readonly (string | null)[]): string[] =>
+  keys.flatMap((key) => (key && isPermissionKey(key) && WMS_NAMES[key] ? [WMS_NAMES[key]] : []));
+
+/**
+ * A person's WMS roles as central role assignments (T-08, `@kitstak/permissions`): legacy `admin` is the
+ * `wms.admin` template; no roles yet, the template of their legacy role (pre-seed fallback, real WMS identities
+ * only, C1); roles assigned, one custom assignment with the union of their keys and their restrictions as field
+ * denies (PR-7), plus the self service pages. Unknown keys are dropped.
+ */
+export function wmsAssignments(
+  input: WmsPermissionInputs & { readonly restrictions?: readonly string[] },
+): readonly RoleAssignment[] {
+  if (isWmsAdminRole(input.legacyRole)) return [wmsTemplate('wms.admin')];
   if (input.roleCount === 0) {
-    // The pre-seed fallback applies only to real WMS identities (C1).
-    if (!input.hasProfile || !isDefaultRoleKey(input.legacyRole)) return new Set<string>();
-    return new Set(DEFAULT_ROLE_PERMISSIONS[input.legacyRole]);
+    if (!input.hasProfile || !isDefaultRoleKey(input.legacyRole)) return [];
+    return [wmsTemplate('wms.' + input.legacyRole)];
   }
-  return new Set([...input.granted.filter(isPermissionKey), ...SELF_SERVICE_PERMISSIONS]);
+  const denies = (input.restrictions ?? []).map((restriction) => 'wms.' + restriction);
+  return [
+    { app: 'wms', role: 'custom', permissions: toIds(input.granted), ...(denies.length ? { denies } : {}) },
+    { app: 'wms', role: 'self_service', permissions: toIds(SELF_SERVICE_PERMISSIONS) },
+  ];
 }
 
 /* ------------------------------ Which warehouses they see ------------------------------ */
