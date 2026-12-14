@@ -37,13 +37,17 @@ export function requestOrder(db: Executor, r: Request) {
   return db.transaction(async (tx) => {
     if ((r.source === 'build' && !r.containerId) || !(await eligible(tx, r))) return null;
     const key = sql`org_id=${r.orgId} and source=${r.source} and source_id=${r.sourceId}`;
-    await tx.execute(sql`insert into core.order_requests(org_id,source,source_id,customer_id,requested_by,container_id)
+    const issued = await queryFirst<RequestRow>(
+      tx,
+      sql`insert into core.order_requests(org_id,source,source_id,customer_id,requested_by,container_id)
  values(${r.orgId},${r.source},${r.sourceId},${r.customerId},${r.userId},${r.containerId ?? null})
  on conflict(org_id,source,source_id) do update set id=gen_random_uuid(),container_id=excluded.container_id,requested_by=excluded.requested_by,customer_id=excluded.customer_id,expires_at=excluded.expires_at
- where core.order_requests.target_id is null and core.order_requests.expires_at<=now()`);
-    return queryFirst<RequestRow>(
+ where core.order_requests.target_id is null and core.order_requests.expires_at<=now() returning id,source_id,target_id,container_id`,
+    );
+    if (issued) return { ...issued, issued: true };
+    return queryFirst<RequestRow & { issued: boolean }>(
       tx,
-      sql`select id,source_id,target_id,container_id from core.order_requests where ${key} and container_id is not distinct from ${r.containerId ?? null}::uuid and customer_id=${r.customerId} and requested_by=${r.userId}`,
+      sql`select id,source_id,target_id,container_id,false as issued from core.order_requests where ${key} and container_id is not distinct from ${r.containerId ?? null}::uuid and customer_id=${r.customerId} and requested_by=${r.userId}`,
     );
   });
 }

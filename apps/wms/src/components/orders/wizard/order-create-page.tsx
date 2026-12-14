@@ -39,10 +39,16 @@ interface Created {
 }
 
 export function OrderCreatePage() {
+  const params = useSearchParams();
+  return <ShipmentWizard key={params.get('orderRequest')} />;
+}
+
+function ShipmentWizard() {
   const router = useRouter();
   const invalidate = useInvalidateOrders();
   const search = useSearchParams();
   const orderRequest = search.get('orderRequest');
+  const draftScope = orderRequest ? ORDER_CREATE_DRAFT_SCOPE + ':' + orderRequest : ORDER_CREATE_DRAFT_SCOPE;
   const [defaults] = React.useState<OrderFormValues>(() => ({
     ...defaultOrderValues(),
     ...(orderRequest ? { clientId: search.get('clientId') ?? '' } : {}),
@@ -64,7 +70,7 @@ export function OrderCreatePage() {
   /** Cancel order: the session draft is discarded (no "Draft restored" on the next visit), then back to the list. */
   const leaveWithoutSaving = () => {
     wizardRef.current?.restart();
-    clearDraft(sessionStorageOrNull(), ORDER_CREATE_DRAFT_SCOPE);
+    clearDraft(sessionStorageOrNull(), draftScope);
     setDirty(false);
     // Navigate after the guard has re-rendered with the clean form.
     window.setTimeout(() => router.push('/orders'), 0);
@@ -122,9 +128,7 @@ export function OrderCreatePage() {
             steps={steps}
             mode="linear"
             defaultValues={defaults}
-            draftScope={
-              orderRequest ? ORDER_CREATE_DRAFT_SCOPE + ':' + orderRequest : ORDER_CREATE_DRAFT_SCOPE
-            }
+            draftScope={draftScope}
             onDirtyChange={setDirty}
             onComplete={submit}
             onController={(w) => {
@@ -171,6 +175,11 @@ export function OrderCreatePage() {
                         title: 'Create another order',
                         icon: PlusCircle,
                         onClick: () => {
+                          // A consumed deal request cannot authorize the next standalone order.
+                          if (orderRequest) {
+                            router.replace('/orders/new');
+                            return;
+                          }
                           setCreated(null);
                           setRun((n) => n + 1);
                         },
