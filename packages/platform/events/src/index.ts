@@ -19,7 +19,7 @@ export async function publishBill(
   tx: Pick<Executor, 'execute'>,
   input: Pick<BillSent, 'tenantId' | 'actorId' | 'entityVersion' | 'payload'>,
 ) {
-  const body: BillSent = {
+  const body: BillSent = contract.schema.parse({
     ...input,
     type: kind,
     source: contract.source,
@@ -27,7 +27,7 @@ export async function publishBill(
     entityType: 'warehouse_bill',
     entityId: input.payload.billId,
     occurredAt: new Date().toISOString(),
-  };
+  });
   await tx.execute(sql`with event as (
  insert into core.event_outbox(id,org_id,kind,source,entity_id,body)
  values(${body.eventId}::uuid,${body.tenantId}::uuid,${kind},${body.source},${body.entityId},${JSON.stringify(body)}::jsonb)

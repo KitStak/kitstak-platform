@@ -84,6 +84,21 @@ describe('the bill Ledger line and Send to Ledger by Ledger access', () => {
     ]);
   });
 
+  it('keeps a view only Ledger out of the outbox', async () => {
+    vi.stubEnv('KITSTAK_BILL_OUTBOX', '1');
+    mocks.access = 'read_only';
+    const execute = vi.fn();
+    try {
+      await expect(sendBillToLedger({ ...db, execute } as unknown as typeof db, auth, BILL)).rejects.toThrow(
+        LEDGER_VIEW_ONLY_MESSAGE,
+      );
+      expect(execute).not.toHaveBeenCalled();
+      expect(mocks.sent).toHaveLength(0);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('publishes inside the authorized transaction and propagates a failed insert', async () => {
     vi.stubEnv('KITSTAK_BILL_OUTBOX', '1');
     const execute = vi
