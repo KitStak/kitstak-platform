@@ -7,7 +7,8 @@
  * new one is a write into the WMS, so it shows only while the WMS has full access.
  */
 import { requestOrder } from '@kitstak/db/order-requests';
-import { BadRequestError } from '@/server/http/errors';
+import { BadRequestError, ForbiddenError, NotFoundError } from '@/server/http/errors';
+import { crmAllows } from '@/server/rbac/authorize';
 import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { dealFacts, type Executor as DealFactsExecutor } from '@kitstak/db/crm-deal-facts';
@@ -17,7 +18,27 @@ import { requireItem } from './access';
 import type { ServiceContext } from './context';
 import { canReadItem, linkedCustomer, wmsBase } from './wms-activity';
 
+async function canEditDeal(ctx: ServiceContext, itemId: string): Promise<boolean> {
+  if (!ctx.userId || !crmAllows({ orgId: ctx.orgId, userId: ctx.userId }, ctx.roles, 'item:write'))
+    return false;
+  try {
+    await requireItem(ctx, itemId, 'write');
+    return true;
+  } catch (error) {
+    if (error instanceof ForbiddenError || error instanceof NotFoundError) return false;
+    throw error;
+  }
+}
+
 export async function getDealWmsClient(ctx: ServiceContext, itemId: string): Promise<DealWmsClientDto> {
+  const { matchedCustomerId: _internal, ...dto } = await resolveDealWmsClient(ctx, itemId);
+  return dto;
+}
+
+async function resolveDealWmsClient(
+  ctx: ServiceContext,
+  itemId: string,
+): Promise<DealWmsClientDto & { matchedCustomerId?: string }> {
   const { item, board } = await requireItem(ctx, itemId, 'read');
   if (board.kind !== 'deals' || item.parentItemId !== null || item.deletedAt !== null)
     return HIDDEN_DEAL_WMS_CLIENT;
@@ -32,9 +53,12 @@ export async function getDealWmsClient(ctx: ServiceContext, itemId: string): Pro
   const client = accountId ? await linkedCustomer(ctx, accountId) : null;
   if (client) {
     return {
+      matchedCustomerId: client.id,
       show: true,
       canOrder:
         level === 'full' &&
+        facts.coreCustomerId === client.id &&
+        (await canEditDeal(ctx, itemId)) &&
         (await orgSiblingLevel(ctx.orgId, ...integration('crm.wms.order_request', 'write'))) === 'full',
       client: {
         code: client.code,
@@ -47,7 +71,8 @@ export async function getDealWmsClient(ctx: ServiceContext, itemId: string): Pro
   }
   // With no account there is nothing to start the client from: the account comes first. A view
   // only WMS cannot start one, so there is nothing to offer.
-  if (!accountId || level !== 'full') return HIDDEN_DEAL_WMS_CLIENT;
+  if (!accountId || level !== 'full' || facts.coreCustomerId || !(await canEditDeal(ctx, itemId)))
+    return HIDDEN_DEAL_WMS_CLIENT;
   return {
     show: true,
     client: null,
@@ -58,12 +83,17 @@ export async function getDealWmsClient(ctx: ServiceContext, itemId: string): Pro
 
 export async function startShipment(ctx: ServiceContext, itemId: string) {
   await requireItem(ctx, itemId, 'write');
-  const state = await getDealWmsClient(ctx, itemId);
+  const state = await resolveDealWmsClient(ctx, itemId);
   if (!ctx.userId || !state.client || !state.canOrder)
     throw new BadRequestError('Check the won deal, customer and WMS access.');
   const facts = await dealFacts(ctx.db as unknown as DealFactsExecutor, ctx.orgId, itemId);
   const customerId = facts?.coreCustomerId;
-  if (!customerId || !facts?.accountItemId || !(await canReadItem(ctx, facts.accountItemId)))
+  if (
+    !customerId ||
+    customerId !== state.matchedCustomerId ||
+    !facts?.accountItemId ||
+    !(await canReadItem(ctx, facts.accountItemId))
+  )
     throw new BadRequestError('Link a customer first.');
   const req = await requestOrder(ctx.db, {
     orgId: ctx.orgId,

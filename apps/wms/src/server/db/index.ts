@@ -17,6 +17,7 @@
  * Relative imports only: tsx scripts and drizzle-kit load this without the `@/` alias.
  */
 import fs from 'node:fs';
+import { assertPreviewPool } from '@kitstak/auth/vercel-preview';
 import path from 'node:path';
 import * as schema from './schema';
 import type { AppDb } from '../api/db';
@@ -46,6 +47,7 @@ type Env = Readonly<Record<string, string | undefined>>;
  */
 export function databaseUrl(env: Env = process.env): string | null {
   const url = env.DATABASE_URL?.trim() || env.POSTGRES_URL?.trim();
+  assertPreviewPool(env, url);
   return url ? sanitizeDatabaseUrl(url) : null;
 }
 

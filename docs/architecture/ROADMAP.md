@@ -1,5 +1,9 @@
 # Roadmap
 
+See [V-016](VERIFICATION.md#v-016-recovery-and-tenant-drills) for completed database, offline Storage and scoped isolation drills. Production deployment remains on hold.
+
+See [V-015](VERIFICATION.md#v-015-preview-isolation-and-order-permissions) for Preview tenant reads, WMS sessions, CRM order permissions, retention and shared access screens. T-06, T-09, T-10, T-11, T-23, T-13 and T-14 remain open.
+
 See [V-014](VERIFICATION.md#v-014-protected-preview-and-navigation) for the seven-app Preview retest, Projects navigation and remaining rollout work.
 
 See [V-013](VERIFICATION.md#v-013-source-revisions-and-access-review) for the live handoff replay and updated role inventory.

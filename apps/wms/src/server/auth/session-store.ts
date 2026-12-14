@@ -25,6 +25,7 @@ import { desc } from '@/server/db/order';
 import { users } from '@/server/db/schema';
 import { WMS_PLATFORM_SCHEMA } from '@kitstak/db/wms-tenants';
 import { wmsWarehouseAccess } from '@kitstak/db/wms-access';
+import { SESSION_COOKIE_NAMES } from '@kitstak/auth/options';
 import { getTenantDbFor, type AppDb } from '@/server/api/db';
 import {
   listWmsOrgs,
@@ -127,6 +128,15 @@ export async function resolveSession(db: AppDb, headers: Headers): Promise<Sessi
       headers,
       query: { disableCookieCache: true },
     });
+    // An empty adapter lookup is indistinguishable from a missing session.
+    // Confirm once with the same signed cookie, without refreshing or replaying
+    // the route. Never reuse an earlier success or retry an explicit rejection.
+    if (!resolved && SESSION_COOKIE_NAMES.some((name) => cookieFrom(headers, name))) {
+      resolved = await auth.api.getSession({
+        headers,
+        query: { disableCookieCache: true, disableRefresh: true },
+      });
+    }
   } catch (error: unknown) {
     if (isSessionRejection(error)) return { ok: false, reason: 'unauthenticated' };
     throw new SessionUnavailableError(error);

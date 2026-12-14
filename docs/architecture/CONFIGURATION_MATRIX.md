@@ -1,5 +1,7 @@
 # Configuration test matrix: the 64 subscription configurations
 
+[V-015](VERIFICATION.md#v-015-preview-isolation-and-order-permissions) adds 246 restricted-role read comparisons across two QA organizations and empty scope. These supplement the subscription matrix. Runtime login and write coverage remain open.
+
 **Status: Live.** Roadmap task T-19 ([`ROADMAP.md`](ROADMAP.md) line 31). This file says what the configuration tests
 must check: for every set of apps an organization can subscribe to, what each app's gate, navigation, direct URLs, APIs,
 bridges, Portal search, launcher, crons and integration cards must do, and which roles, scopes and negative cases run

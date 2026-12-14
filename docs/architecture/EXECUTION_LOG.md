@@ -5,6 +5,20 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
+### December 14, 2026. Recovery drills complete
+
+[V-016](VERIFICATION.md#v-016-recovery-and-tenant-drills) supersedes the earlier pending
+recovery note. Database, offline Storage and scoped tenant drills passed separately.
+Keep production deployment on hold. Do not repeat the recovery drills.
+
+### December 14, 2026. Preview tenant reads and CRM handoffs
+
+[V-015](VERIFICATION.md#v-015-preview-isolation-and-order-permissions) records PR 374.
+Preview has the scoped item bridge. Keep production paused. Next, isolate
+the CRM and Projects runtime pools and test write paths with per-service grants.
+Continue field checks, native entity use, department exceptions, opt-in work orders,
+labor cost reconciliation, event consumers, sustained scheduling and live view-only tests.
+
 ### December 14, 2026. Protected Preview and navigation
 
 [V-014](VERIFICATION.md#v-014-protected-preview-and-navigation) covers #371 and #372. Recheck the combined revision, investigate intermittent WMS reads and continue scoped role adoption. Production and recovery remain on hold.

@@ -279,6 +279,22 @@ describe('Ledger gate (crm.ledger.balances)', () => {
 describe('WMS client on a won deal (F-29)', () => {
   const client = { id: CUSTOMER, code: 'GRIP', name: 'Gripwell', status: 'active' };
 
+  it('offers orders only to writers with the same canonical customer', async () => {
+    setAccess('wms', 'full');
+    mocks.rows = [client];
+    const facts = { won: true, accountItemId: ACCOUNT, accountName: 'Gripwell', coreCustomerId: CUSTOMER };
+    mocks.dealFacts.mockResolvedValue(facts);
+    const linked = await getDealWmsClient(ctx, DEAL);
+    expect(linked).toMatchObject({ canOrder: true });
+    expect(linked).not.toHaveProperty('matchedCustomerId');
+    const viewer = { ...ctx, roles: ['viewer'] as const };
+    expect(await getDealWmsClient(viewer, DEAL)).toMatchObject({ canOrder: false, show: true });
+    mocks.dealFacts.mockResolvedValue({ ...facts, coreCustomerId: null });
+    expect(await getDealWmsClient(ctx, DEAL)).toMatchObject({ canOrder: false });
+    mocks.rows = [];
+    expect(await getDealWmsClient(viewer, DEAL)).toMatchObject({ show: false });
+  });
+
   it('a view only WMS still shows the linked client', async () => {
     setAccess('wms', 'read_only');
     mocks.rows = [client];

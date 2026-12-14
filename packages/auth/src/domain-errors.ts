@@ -57,11 +57,23 @@ export function domainErrorHelpers<E>(
   };
 }
 
+/** Select only public properties from a normalized app error. Legacy adapters
+ * keep their own field formats and request metadata outside this projection. */
+export function publicError<Code extends string>({
+  code,
+  message,
+}: {
+  readonly code: Code;
+  readonly message: string;
+}) {
+  return { code, message };
+}
+
 /** Call after the app's own domain error check. Only expose safe fields. */
 export function apiErrorBody(error?: BaseDomainError<string>) {
   if (!error)
     return { error: { code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.' } };
   return {
-    error: { code: error.code, message: error.message, ...(error.fields ? { fields: error.fields } : {}) },
+    error: { ...publicError(error), ...(error.fields ? { fields: error.fields } : {}) },
   };
 }

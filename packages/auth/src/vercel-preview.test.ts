@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { portalForgotPasswordUrl, portalSignInUrl } from './front-door';
-import { vercelPreviewOrigins, withVercelPreviewOrigins, type VercelPreviewSource } from './vercel-preview';
+import {
+  assertPreviewPool,
+  vercelPreviewOrigins,
+  withVercelPreviewOrigins,
+  type VercelPreviewSource,
+} from './vercel-preview';
 
 /** What push-env.mjs gives a CRM preview, plus what Vercel sets on a preview deployment. */
 const crmPreview = {
@@ -14,6 +19,20 @@ const crmPreview = {
   AUTH_COOKIE_DOMAIN: '.kitstak.app',
   DATABASE_URL: 'postgres://x:y@host:5432/db',
 };
+
+it('accepts the normalized CRM pool fallback without permitting connection overrides', () => {
+  const pool = 'postgresql://postgres.umnaggtdhbchktjuqwef@aws-1-us-west-1.pooler.supabase.com:6543/postgres';
+  const normalized = pool + '?sslmode=require&uselibpqcompat=true';
+  expect(() => assertPreviewPool(crmPreview, normalized)).not.toThrow();
+  for (const invalid of [
+    pool + '?uselibpqcompat=true',
+    normalized + '&host=elsewhere',
+    normalized + '&uselibpqcompat=false',
+    normalized + '&user=other',
+  ]) {
+    expect(() => assertPreviewPool(crmPreview, invalid)).toThrow('isolated Preview');
+  }
+});
 
 describe('vercelPreviewOrigins', () => {
   it('gives the branch address first, then the deployment address', () => {

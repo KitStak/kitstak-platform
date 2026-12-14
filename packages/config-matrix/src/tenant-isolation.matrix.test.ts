@@ -60,14 +60,27 @@ describe.skipIf(!ready)('tenant isolation across guarded apps', () => {
         ).rows[0];
       const x = await seed(a),
         y = await seed(b);
+      const migrate = readFileSync(
+        new URL('../../db/drizzle/0038_scope_item_links.sql', import.meta.url),
+        'utf8',
+      );
+      // CI migrated the real table already. Exercise the upgrade against an empty
+      // pre-0038 copy in this rollback-only transaction, preserving the original.
+      await client.query('select org_id from crm.core_item_links limit 0');
+      await client.query(`
+        alter table crm.core_item_links rename to v015_scoped_links;
+        create table crm.core_item_links(core_item_id uuid not null, item_id uuid not null,
+          column_key text, primary key(core_item_id,item_id));
+        alter table crm.core_item_links enable row level security`);
       const link = 'insert into crm.core_item_links(core_item_id,item_id) values ($1,$2)';
       await client.query(link, [x.master, x.crm]);
       await client.query(link, [y.master, y.crm]);
       await client.query('savepoint bad');
       await client.query(link, [x.master, y.crm]);
-      await expect(client.query(script('item-links'))).rejects.toMatchObject({ code: '23514' });
+      await expect(client.query(migrate)).rejects.toMatchObject({ code: '23514' });
       await client.query('rollback to bad');
-      await client.query(script('item-links'));
+      await client.query(migrate);
+      await client.query(migrate);
       await client.query(script('stage'));
       await client.query(
         'grant usage on schema crm to crm_app; grant select,insert,update on crm.core_item_links to crm_app; set local role crm_app',

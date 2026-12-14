@@ -4,12 +4,14 @@
  * Anything that is not an `AppError` becomes a generic 500 with no internals leaked.
  */
 
+import { publicError, BASE_ERROR_STATUS } from '@kitstak/auth/domain-errors';
+
 export const ERROR_CODES = {
   BAD_REQUEST: 400,
   ORG_REQUIRED: 400,
   VALIDATION_FAILED: 422,
-  UNAUTHENTICATED: 401,
-  FORBIDDEN: 403,
+  UNAUTHENTICATED: BASE_ERROR_STATUS.UNAUTHENTICATED,
+  FORBIDDEN: BASE_ERROR_STATUS.FORBIDDEN,
   NOT_FOUND: 404,
   METHOD_NOT_ALLOWED: 405,
   CONFLICT: 409,
@@ -49,9 +51,7 @@ export class AppError extends Error {
   }
 
   toBody(): ErrorBody {
-    return this.details === undefined
-      ? { code: this.code, message: this.message }
-      : { code: this.code, message: this.message, details: this.details };
+    return { ...publicError(this), ...(this.details === undefined ? {} : { details: this.details }) };
   }
 }
 

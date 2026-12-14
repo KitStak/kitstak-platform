@@ -34,6 +34,7 @@ export const customerLinks = crmSchema.table(
 export const itemLinks = crmSchema.table(
   'core_item_links',
   {
+    orgId: uuid('org_id').notNull(),
     coreItemId: uuid('core_item_id')
       .notNull()
       .references(() => items.id, { onDelete: 'cascade' }),
@@ -41,7 +42,15 @@ export const itemLinks = crmSchema.table(
     itemId: uuid('item_id').notNull(),
     columnKey: text('column_key'),
   },
-  (t) => [primaryKey({ name: 'core_item_links_pkey', columns: [t.coreItemId, t.itemId] })],
+  (t) => [
+    primaryKey({ name: 'core_item_links_pkey', columns: [t.coreItemId, t.itemId] }),
+    foreignKey({
+      name: 'bridge_core_org_fk',
+      columns: [t.orgId, t.coreItemId],
+      foreignColumns: [items.orgId, items.id],
+    }).onDelete('cascade'),
+    // Core 0038 adds the second composite FK against the CRM-owned board items.
+  ],
 );
 
 export type CustomerLink = typeof customerLinks.$inferSelect;
