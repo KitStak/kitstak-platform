@@ -13,6 +13,7 @@
  * this workspace's own org id. Fails soft: without the CRM module or its tables the picker is not
  * offered and nothing is read.
  */
+import { crmRead } from '@kitstak/db/crm-read';
 import { linkCrmCustomer } from '@kitstak/db/crm-customer-links';
 import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
@@ -95,31 +96,31 @@ async function readAccounts(ctx: DomainContext, itemId: string | null): Promise<
       db.execute<AccountRow>(
         sql`select i.id::text as item_id, i.board_id::text as board_id, i.name,
                  coalesce(
-                   (select nullif(trim(i.values -> c.key ->> 'email'), '') from crm.columns c
+                   (select nullif(trim(i.values -> c.key ->> 'email'), '') from ${crmRead.columns(ctx.orgId)} c
                      where c.board_id = i.board_id and c.org_id = i.org_id and c.type = 'email' and c.deleted_at is null order by c.position limit 1),
                    (select nullif(trim(ct.values -> cc.key ->> 'email'), '')
-                      from jsonb_array_elements_text(coalesce((select i.values -> c.key -> 'itemIds' from crm.columns c
+                      from jsonb_array_elements_text(coalesce((select i.values -> c.key -> 'itemIds' from ${crmRead.columns(ctx.orgId)} c
                                                              where c.board_id = i.board_id and c.org_id = i.org_id and c.type = 'connect_boards' and c.key = 'contacts' and c.deleted_at is null limit 1), '[]'::jsonb)) as link(id)
-                      join crm.items ct on ct.org_id = i.org_id and ct.id::text = link.id and ct.deleted_at is null
-                      join crm.columns cc on cc.board_id = ct.board_id and cc.org_id = ct.org_id and cc.type = 'email' and cc.deleted_at is null
+                      join ${crmRead.items(ctx.orgId)} ct on ct.org_id = i.org_id and ct.id::text = link.id and ct.deleted_at is null
+                      join ${crmRead.columns(ctx.orgId)} cc on cc.board_id = ct.board_id and cc.org_id = ct.org_id and cc.type = 'email' and cc.deleted_at is null
                      where nullif(trim(ct.values -> cc.key ->> 'email'), '') is not null
                      limit 1)
                  ) as email,
-                 (select nullif(trim(i.values ->> c.key), '') from crm.columns c
+                 (select nullif(trim(i.values ->> c.key), '') from ${crmRead.columns(ctx.orgId)} c
                    where c.board_id = i.board_id and c.org_id = i.org_id and c.deleted_at is null and c.type in ('text', 'dropdown')
                      and (c.key = 'payment_terms' or lower(c.title) = 'payment terms') limit 1) as terms,
                  (select nullif(trim(d.values ->> dc.key), '')
-                    from jsonb_array_elements_text(coalesce((select i.values -> c.key -> 'itemIds' from crm.columns c
+                    from jsonb_array_elements_text(coalesce((select i.values -> c.key -> 'itemIds' from ${crmRead.columns(ctx.orgId)} c
                                                            where c.board_id = i.board_id and c.org_id = i.org_id and c.type = 'connect_boards' and c.key = 'deals' and c.deleted_at is null limit 1), '[]'::jsonb)) as link(id)
-                    join crm.items d on d.org_id = i.org_id and d.id::text = link.id and d.deleted_at is null and d.values -> 'stage' ->> 'labelId' = 'won'
-                    join crm.columns dc on dc.board_id = d.board_id and dc.org_id = d.org_id and dc.deleted_at is null and (dc.key = 'payment_terms' or lower(dc.title) = 'payment terms')
+                    join ${crmRead.items(ctx.orgId)} d on d.org_id = i.org_id and d.id::text = link.id and d.deleted_at is null and d.values -> 'stage' ->> 'labelId' = 'won'
+                    join ${crmRead.columns(ctx.orgId)} dc on dc.board_id = d.board_id and dc.org_id = d.org_id and dc.deleted_at is null and (dc.key = 'payment_terms' or lower(dc.title) = 'payment terms')
                    where nullif(trim(d.values ->> dc.key), '') is not null
                    limit 1) as deal_terms
-            from crm.items i
-            join crm.boards b on b.id = i.board_id and b.org_id = i.org_id and b.kind = 'accounts' and b.deleted_at is null
+            from ${crmRead.items(ctx.orgId)} i
+            join ${crmRead.boards(ctx.orgId)} b on b.id = i.board_id and b.org_id = i.org_id and b.kind = 'accounts' and b.deleted_at is null
            where i.org_id = ${ctx.orgId}::uuid and i.parent_item_id is null and i.deleted_at is null and i.archived_at is null
              ${itemId ? sql`and i.id = ${itemId}::uuid` : sql``}
-             and not exists (select 1 from crm.customer_links cl where cl.org_id = i.org_id and cl.item_id = i.id)
+             and not exists (select 1 from ${crmRead.customer_links(ctx.orgId)} cl where cl.org_id = i.org_id and cl.item_id = i.id)
              and not exists (select 1 from ledger.customer_profiles p where p.org_id = i.org_id and p.crm_account_item_id = i.id)
            order by lower(i.name), i.id
            limit ${MAX_ACCOUNTS}`,

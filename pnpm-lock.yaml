@@ -1708,6 +1708,9 @@ importers:
       '@kitstak/capabilities':
         specifier: workspace:*
         version: link:../platform/capabilities
+      '@kitstak/db':
+        specifier: workspace:*
+        version: link:../db
       '@kitstak/permissions':
         specifier: workspace:*
         version: link:../permissions

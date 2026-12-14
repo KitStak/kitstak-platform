@@ -2,6 +2,7 @@
  * Links from a Pulse client to its CRM account and its WMS client. Fail soft: when the sibling
  * app is not installed, not licensed, or the record is gone, the link is simply left out.
  */
+import { crmRead } from '@kitstak/db/crm-read';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { scoped } from '@/server/db/scope';
@@ -32,7 +33,7 @@ export const clientSiblingLinks = scoped(async function clientSiblingLinks(
       if (await tableExists('crm.items')) {
         const [item] = await rows<{ board_id: string }>(
           siblingDb,
-          sql`SELECT board_id FROM crm.items WHERE id = ${client.crmAccountItemId} AND org_id = ${ctx.orgId} AND deleted_at IS NULL`,
+          sql`SELECT board_id FROM ${crmRead.items(ctx.orgId)} scoped_items WHERE id = ${client.crmAccountItemId} AND org_id = ${ctx.orgId} AND deleted_at IS NULL`,
         );
         if (item?.board_id)
           links.push({

@@ -10,6 +10,7 @@
  * database without Ledger, a person with no Ledger role, or an error answers `{ available: false }`.
  * Dates use the workspace's own time zone from `ledger.settings`.
  */
+import { crmRead } from '@kitstak/db/crm-read';
 import { sql } from 'drizzle-orm';
 import { ledgerAvailability } from './availability';
 import { resolveLedgerAccess } from './access';
@@ -131,7 +132,7 @@ async function customerForCrmItem(db: BridgeExecutor, orgId: string, itemId: str
   if (crm?.ok) {
     const linked = await queryOne<{ id: string }>(
       db,
-      sql`select core_customer_id::text as id from crm.customer_links where org_id = ${orgId}::uuid and item_id = ${itemId}::uuid limit 1`,
+      sql`select core_customer_id::text as id from ${crmRead.customer_links(orgId)} scoped_customer_links where org_id = ${orgId}::uuid and item_id = ${itemId}::uuid limit 1`,
     );
     if (linked) return linked.id;
   }

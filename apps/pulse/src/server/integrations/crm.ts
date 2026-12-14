@@ -6,6 +6,7 @@
  * Won means the deal's stage label is marked done on its own board (`isDone`), the same rule
  * CRM's dashboards use. Deal value is stored in whole currency units, so cents = amount x 100.
  */
+import { crmRead } from '@kitstak/db/crm-read';
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
 import type { SiblingUse } from '@kitstak/entitlements';
@@ -81,19 +82,19 @@ interface DealRow {
 }
 
 /** The stage label object of deal `i` on its own board. */
-const STAGE_LABEL = sql`(select l from crm.columns c,
+const STAGE_LABEL = (orgId: string) => sql`(select l from ${crmRead.columns(orgId)} c,
     jsonb_array_elements(case when jsonb_typeof(c.settings -> 'labels') = 'array' then c.settings -> 'labels' else '[]'::jsonb end) l
    where c.board_id = i.board_id and c.key = 'stage' and c.deleted_at is null and l ->> 'id' = i.values #>> '{stage,labelId}' limit 1)`;
 
 async function dealRows(ctx: DomainContext, where: SQL, order: SQL, limit: number): Promise<CrmDeal[]> {
   const customer = (await tableExists('crm.customer_links'))
-    ? sql`(select cl.core_customer_id::text from crm.customer_links cl where cl.item_id = a.id limit 1)`
+    ? sql`(select cl.core_customer_id::text from ${crmRead.customer_links(ctx.orgId)} cl where cl.item_id = a.id limit 1)`
     : sql`null::text`;
   const found = await rows<DealRow>(
     siblingDb,
     sql`select d.*, d.label ->> 'name' as stage_name, coalesce(d.label ->> 'isDone', 'false') = 'true' as won
           from (
-            select i.id::text as id, i.name, i.board_id::text as board_id, i.values #>> '{stage,labelId}' as stage_id, ${STAGE_LABEL} as label,
+            select i.id::text as id, i.name, i.board_id::text as board_id, i.values #>> '{stage,labelId}' as stage_id, ${STAGE_LABEL(ctx.orgId)} as label,
                    case when (i.values #>> '{deal_value,amount}') ~ '^-?[0-9]+(\\.[0-9]+)?$' then round((i.values #>> '{deal_value,amount}')::numeric * 100)::bigint::text end as value_cents,
                    i.values #>> '{deal_value,currency}' as currency,
                    left(i.values #>> '{close_date,date}', 10) as close_date,
@@ -101,9 +102,9 @@ async function dealRows(ctx: DomainContext, where: SQL, order: SQL, limit: numbe
                    a.name as account_name,
                    ${customer} as core_customer_id,
                    i.updated_at
-              from crm.items i
-              join crm.boards b on b.id = i.board_id
-              left join crm.items a on a.id::text = i.values #>> '{account,itemIds,0}' and a.org_id = i.org_id and a.deleted_at is null
+              from ${crmRead.items(ctx.orgId)} i
+              join ${crmRead.boards(ctx.orgId)} b on b.id = i.board_id
+              left join ${crmRead.items(ctx.orgId)} a on a.id::text = i.values #>> '{account,itemIds,0}' and a.org_id = i.org_id and a.deleted_at is null
              where i.org_id = ${ctx.orgId} and b.kind::text = 'deals'
                and b.deleted_at is null and b.archived_at is null
                and i.deleted_at is null and i.archived_at is null and i.parent_item_id is null
@@ -176,7 +177,7 @@ export const listWonDeals = scoped(async function listWonDeals(
       : sql``;
     return await dealRows(
       ctx,
-      sql`coalesce(${STAGE_LABEL} ->> 'isDone', 'false') = 'true' ${since}`,
+      sql`coalesce(${STAGE_LABEL(ctx.orgId)} ->> 'isDone', 'false') = 'true' ${since}`,
       sql`d.close_date desc nulls last, d.updated_at desc`,
       Math.min(options.limit ?? 50, 500),
     );
@@ -216,7 +217,7 @@ export const getAccounts = scoped(async function getAccounts(
   if (clean.length === 0 || !(await crmReady(ctx, use))) return [];
   try {
     const customer = (await tableExists('crm.customer_links'))
-      ? sql`(select cl.core_customer_id::text from crm.customer_links cl where cl.item_id = i.id limit 1)`
+      ? sql`(select cl.core_customer_id::text from ${crmRead.customer_links(ctx.orgId)} cl where cl.item_id = i.id limit 1)`
       : sql`null::text`;
     const found = await rows<{
       id: string;
@@ -227,10 +228,10 @@ export const getAccounts = scoped(async function getAccounts(
     }>(
       siblingDb,
       sql`select i.id::text as id, i.name, i.board_id::text as board_id, ${customer} as core_customer_id,
-                 (select l ->> 'name' from crm.columns c,
+                 (select l ->> 'name' from ${crmRead.columns(ctx.orgId)} c,
                     jsonb_array_elements(case when jsonb_typeof(c.settings -> 'labels') = 'array' then c.settings -> 'labels' else '[]'::jsonb end) l
                    where c.board_id = i.board_id and c.key = 'health' and c.deleted_at is null and l ->> 'id' = i.values #>> '{health,labelId}' limit 1) as health
-            from crm.items i
+            from ${crmRead.items(ctx.orgId)} i
            where i.org_id = ${ctx.orgId} and i.deleted_at is null and i.id in ${idList(clean)}`,
     );
     return found.map((row) => ({

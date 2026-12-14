@@ -3,6 +3,7 @@
  * variant's kit, shortages for a build, the planner capacity tint, and the Link kit picker
  * (only the program client's kits). Read only, fail soft.
  */
+import { crmRead } from '@kitstak/db/crm-read';
 import 'server-only';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { listRecordLinks } from '@kitstak/db/record-links';
@@ -58,7 +59,7 @@ export async function programClientId(
   const accountId = other('crm_account');
   if (!accountId || !(await tableExists('crm.customer_links'))) return null;
   const found = await db.execute<{ id: string }>(
-    sql`select core_customer_id::text as id from crm.customer_links where org_id = ${ctx.orgId}::uuid and item_id = ${accountId}::uuid limit 1`,
+    sql`select core_customer_id::text as id from ${crmRead.customer_links(ctx.orgId)} scoped_customer_links where org_id = ${ctx.orgId}::uuid and item_id = ${accountId}::uuid limit 1`,
   );
   return found.rows[0]?.id ?? null;
 }

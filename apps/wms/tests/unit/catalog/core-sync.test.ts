@@ -356,7 +356,7 @@ it('replaces a WMS customer link and preserves it when another organization owns
   await pg.exec(`
  create schema if not exists crm;
  create table crm.boards(id uuid primary key,org_id uuid,kind text,deleted_at timestamptz);
- create table crm.items(id uuid primary key,org_id uuid,board_id uuid,name text,deleted_at timestamptz,archived_at timestamptz,parent_item_id uuid);
+ create table crm.items(id uuid primary key,org_id uuid,board_id uuid,name text,deleted_at timestamptz,archived_at timestamptz,parent_item_id uuid,updated_at timestamptz);
  create table crm.customer_links(org_id uuid,board_id uuid,item_id uuid,core_customer_id uuid);
  `);
   const item = crypto.randomUUID(),
