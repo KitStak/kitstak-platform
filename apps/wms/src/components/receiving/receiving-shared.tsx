@@ -148,6 +148,8 @@ export interface PoDetail extends PoRow {
   readonly clientCode: string;
   readonly defaultReceivingLocation: { readonly id: string; readonly code: string } | null;
   readonly attachmentCount: number;
+  /** Receipt case weight thresholds in pounds. */
+  readonly caseWeightBreaksLb?: readonly number[];
   /** Product Weight breaks (pounds) on the client's receiving fees (F-25). */
   readonly receivingWeightBreaksLb?: readonly number[];
   readonly allowedStatuses: readonly string[];

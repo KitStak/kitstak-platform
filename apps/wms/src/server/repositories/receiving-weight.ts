@@ -19,23 +19,34 @@ export async function receivingWeightBreaksLb(
   db: AppDb,
   clientId: string,
   warehouseId: string,
-): Promise<number[]> {
+): Promise<{ receivingWeightBreaksLb: number[]; caseWeightBreaksLb: number[] }> {
   const rows = await dbAll<{ conditions: unknown }>(
     db,
     sql`SELECT f.conditions AS conditions FROM billing_fees f JOIN billing_contracts c ON c.id = f.contract_id
         WHERE c.client_id = ${clientId} AND c.warehouse_id = ${warehouseId} AND f.operation_type = 'Receiving'`,
   );
   const breaks = new Set<number>();
+  const cases = new Set<number>();
   for (const r of rows) {
     const list = typeof r.conditions === 'string' ? (JSON.parse(r.conditions) as unknown) : r.conditions;
     if (!Array.isArray(list)) continue;
     for (const c of list as { field?: unknown; value?: unknown }[]) {
+      if (c?.field === 'caseWeight') {
+        for (const raw of Array.isArray(c.value) ? c.value : [c.value]) {
+          const value = Number(raw);
+          if (Number.isFinite(value) && value > 0) cases.add(value / OZ_PER_LB);
+        }
+        continue;
+      }
       const oz = Number(c?.value);
       if (c?.field === 'productWeight' && Number.isFinite(oz) && oz > 0)
         breaks.add(Math.round((oz / OZ_PER_LB) * 100) / 100);
     }
   }
-  return [...breaks].sort((a, b) => a - b);
+  return {
+    receivingWeightBreaksLb: [...breaks].sort((a, b) => a - b),
+    caseWeightBreaksLb: [...cases].sort((a, b) => a - b),
+  };
 }
 
 /**
