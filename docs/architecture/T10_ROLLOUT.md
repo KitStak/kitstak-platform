@@ -10,7 +10,7 @@
 3. Run [the backfill](../../deploy/data-fixes/2026-12-13-t10-identity-backfill.sql) as one transaction
    with an administrative PostgreSQL connection. It rolls back by default. Review the counts in Preview first.
    Stop if a source is inconsistent. After review, change only the final ROLLBACK to COMMIT in the running copy.
-   Repeating the dry run against unchanged data must return zero new mappings.
+   After commit, a dry run against unchanged data must return zero new mappings.
 4. Check unlinked records per org. Only an authorized reviewer can resolve ambiguous supplier names or missing
    customer mappings. For established vendors use an approved wms_vendor_id in external_refs. Ledger catalog
    records need an explicit core_item_id in external_refs. A service line does not imply a stock item.

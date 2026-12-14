@@ -5,7 +5,7 @@ SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='45s';
 SELECT pg_advisory_xact_lock(7202611503);
 CREATE TEMP TABLE t10_sites(
- org_id uuid, source text, source_id text, target uuid NOT NULL, name text, timezone text,
+ org_id uuid, source text, source_id text, target uuid, name text, timezone text,
  PRIMARY KEY(org_id,source,source_id)
 ) ON COMMIT DROP;
 CREATE TEMP TABLE t10_alias(
@@ -61,6 +61,12 @@ INSERT INTO t10_sites
  LEFT JOIN t10_sites c ON c.org_id=p.org_id AND c.source='crew.sites' AND c.source_id=s.id::text
  LEFT JOIN t10_sites w ON w.org_id=p.org_id AND w.source='wms.warehouses' AND w.source_id=p.wms_warehouse_id
  WHERE p.deleted_at IS NULL AND p.archived_at IS NULL;
+DO $sites$
+BEGIN
+ IF EXISTS (SELECT 1 FROM t10_sites WHERE target IS NULL) THEN
+   RAISE EXCEPTION 'Site references a missing, inactive or conflicting warehouse. Review explicit site links before import.';
+ END IF;
+END $sites$;
 INSERT INTO t10_alias SELECT org_id,source,source_id,target FROM t10_sites;
 INSERT INTO t10_alias SELECT org_id,'crew.people',id::text,id FROM crew.people WHERE deleted_at IS NULL;
 INSERT INTO t10_alias
