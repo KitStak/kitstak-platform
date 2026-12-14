@@ -91,10 +91,10 @@ describe('the bill Ledger line and Send to Ledger by Ledger access', () => {
       .mockResolvedValueOnce({ rows: [] })
       .mockRejectedValueOnce(Error('outbox unavailable'));
     try {
-      expect(await sendBillToLedger({ execute } as unknown as typeof db, auth, BILL)).toMatchObject({
+      expect(await sendBillToLedger({ ...db, execute } as unknown as typeof db, auth, BILL)).toMatchObject({
         sent: true,
       });
-      await expect(sendBillToLedger({ execute } as unknown as typeof db, auth, BILL)).rejects.toThrow(
+      await expect(sendBillToLedger({ ...db, execute } as unknown as typeof db, auth, BILL)).rejects.toThrow(
         'outbox unavailable',
       );
       expect(mocks.sent).toHaveLength(0);
