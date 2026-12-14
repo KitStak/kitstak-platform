@@ -5,6 +5,8 @@
  * MAX_AUTOMATION_DEPTH. A failing action records a failed run; it never breaks the user's change.
  */
 import 'server-only';
+import { projectFeatureEnabled } from '@/server/entitlements';
+import { forbidden as featureDenied } from '@/server/errors';
 import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import {
@@ -105,6 +107,8 @@ export interface AutomationInput {
 }
 
 async function assertCanManage(ctx: DomainContext, projectId: string | null): Promise<void> {
+  if (!(await projectFeatureEnabled(ctx.orgId, 'projects.automations')))
+    throw featureDenied('Automations are disabled for this workspace.');
   if (projectId) await requireProject(ctx, { id: projectId }, 'automation:manage');
   else requireOrg(ctx, 'automation:manage_global');
 }
@@ -581,6 +585,7 @@ export async function runAutomationsForEvents(
 ): Promise<void> {
   const depth = ctx.automationDepth ?? 0;
   if (depth >= MAX_AUTOMATION_DEPTH || events.length === 0) return;
+  if (!(await projectFeatureEnabled(ctx.orgId, 'projects.automations'))) return;
   const rules = await rulesFor(ctx, [...new Set(events.map((event) => event.task.projectId))]);
   if (rules.length === 0) return;
   const today = todayIso();

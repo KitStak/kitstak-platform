@@ -94,6 +94,18 @@ export const CAPABILITIES = {
     description: 'Open wms',
     mode: 'read',
   },
+  'projects.automations': {
+    requires: ['projects'],
+    description: 'Manage and run task automation rules',
+    mode: 'write',
+    writes: 'projects',
+  },
+  'projects.custom_fields.manage': {
+    requires: ['projects'],
+    description: 'Manage project field definitions',
+    mode: 'write',
+    writes: 'projects',
+  },
   'projects.app': {
     requires: ['projects'],
     description: 'Open projects',
@@ -516,6 +528,8 @@ export const MANIFESTS = {
     requires: ['core.identity', 'core.org', 'core.customers', 'core.links', 'core.billing'],
     provides: [
       'projects.app',
+      'projects.automations',
+      'projects.custom_fields.manage',
       'projects.crm.deals',
       'projects.inventory.availability',
       'projects.inventory.allocate',
