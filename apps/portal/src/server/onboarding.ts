@@ -4,6 +4,7 @@
  * Cross-schema counts are defensive raw SQL: any failure → null, so the guide degrades
  * instead of breaking the page.
  */
+import { availability } from '@kitstak/capabilities';
 import { crmRead } from '@kitstak/db/crm-read';
 import 'server-only';
 import { and, eq, gt, isNull, sql, type SQL } from 'drizzle-orm';
@@ -122,42 +123,54 @@ async function planStateOrNull(orgId: string): Promise<PlanState | null> {
 async function getSetupSignals(
   orgId: string,
   orgSlug: string,
+  disabled: ReadonlySet<string>,
   timeZone?: string,
 ): Promise<{ signals: SetupSignals; products: readonly SetupProduct[]; plan: PlanState | null }> {
+  const plan = await planStateOrNull(orgId);
+  const dev = isDevAllowAll();
+  const products = chosenProducts(plan, orgSlug, dev).filter((product) => !disabled.has(product + '.app'));
+  const has = (product: SetupProduct): boolean => products.includes(product);
+  // Keep plan selection for setup and renewal, but never query a locked application's data.
+  const readable = (product: SetupProduct) => {
+    const access = plan?.modules[product]?.access;
+    return has(product) && (dev || access === 'full' || access === 'read_only');
+  };
   // One separate warehouse per organization: count THIS org's warehouse (none yet → 0).
-  const wmsSchema = await findWmsTenantSchema(db, orgId).catch(() => null);
+  const wmsSchema = readable('wms') ? await findWmsTenantSchema(db, orgId).catch(() => null) : null;
   const wmsCount = (table: string, label: string): Promise<number | null> =>
     wmsSchema
       ? countOrNull(sql`select count(*) as n from ${wmsTable(wmsSchema, table)}`, label)
       : Promise.resolve(0);
-  const [team, plan, crmBoards, crmDeals, wmsWarehouses, wmsProducts, wmsOrders, pm, pulse, crew, ledger] =
+  const [team, crmBoards, crmDeals, wmsWarehouses, wmsProducts, wmsOrders, pm, pulse, crew, ledger] =
     await Promise.all([
       teamSignals(orgId),
-      planStateOrNull(orgId),
-      countOrNull(
-        sql`select count(*) as n from ${crmRead.boards(orgId)} b
+      readable('crm')
+        ? countOrNull(
+            sql`select count(*) as n from ${crmRead.boards(orgId)} b
             where b.org_id = ${orgId} and b.deleted_at is null and b.archived_at is null`,
-        'crm boards',
-      ),
-      countOrNull(
-        sql`select count(*) as n from ${crmRead.items(orgId)} i
+            'crm boards',
+          )
+        : null,
+      readable('crm')
+        ? countOrNull(
+            sql`select count(*) as n from ${crmRead.items(orgId)} i
             join ${crmRead.boards(orgId)} b on b.id = i.board_id
             where i.org_id = ${orgId} and b.kind = 'deals'
               and b.deleted_at is null and b.archived_at is null
               and i.deleted_at is null and i.parent_item_id is null`,
-        'crm deals',
-      ),
+            'crm deals',
+          )
+        : null,
       wmsCount('warehouses', 'wms warehouses'),
       wmsCount('products', 'wms products'),
       wmsCount('shipment_orders', 'wms orders'),
-      projectsSignals(orgId),
+      readable('projects') ? projectsSignals(orgId) : null,
       // to_regclass guarded inside the bridge: null when Pulse is not installed here.
-      getPulseSetupSignals(db as unknown as BridgeExecutor, orgId),
-      crewSignals(orgId),
-      ledgerSignals(orgId),
+      readable('pulse') ? getPulseSetupSignals(db as unknown as BridgeExecutor, orgId) : null,
+      readable('crew') ? crewSignals(orgId) : null,
+      readable('ledger') ? ledgerSignals(orgId) : null,
     ]);
-  const products = chosenProducts(plan, orgSlug, isDevAllowAll());
-  const has = (product: SetupProduct): boolean => products.includes(product);
+
   const signals: SetupSignals = {
     memberCount: team.memberCount,
     pendingInvites: team.pendingInvites,
@@ -165,9 +178,9 @@ async function getSetupSignals(
     wmsEntitled: has('wms'),
     crmBoards,
     crmDeals,
-    wmsWarehouses,
-    wmsProducts,
-    wmsOrders,
+    wmsWarehouses: readable('wms') ? wmsWarehouses : null,
+    wmsProducts: readable('wms') ? wmsProducts : null,
+    wmsOrders: readable('wms') ? wmsOrders : null,
     projectsEntitled: has('projects'),
     pmProjects: pm?.projects ?? null,
     pmAssignedTasks: pm?.assigned ?? null,
@@ -534,9 +547,28 @@ export async function getSetupState(
      */
     readonly canManageOrg?: boolean;
   } = {},
-): Promise<SetupState> {
+): Promise<SetupState | null> {
+  const overrides = await db
+    .execute<{ capability: string }>(
+      sql`select capability from core.capability_settings where org_id=${org.id}::uuid and enabled=false`,
+    )
+    .catch(() => null);
+  if (!overrides) return null;
+  const disabled = new Set(overrides.rows.map((row) => row.capability));
+  if (
+    availability(
+      {
+        orgId: org.id,
+        entitlements: {},
+        settings: { 'portal.setup_guide': !disabled.has('portal.setup_guide') },
+      },
+      [],
+      'portal.setup_guide',
+    ) === 'off'
+  )
+    return null;
   const [{ signals: liveSignals, products, plan }, progress] = await Promise.all([
-    getSetupSignals(org.id, org.slug, options.timeZone),
+    getSetupSignals(org.id, org.slug, disabled, options.timeZone),
     getProgressRows(org.id),
   ]);
   const signals: SetupSignals =

@@ -42,6 +42,7 @@ export default async function WelcomePage() {
     getSetupState(context.org, { timeZone: context.timeZone }),
     resume.intent ? Promise.resolve(resume.intent) : getOpenSignupIntent(db, session.user.id),
   ]);
+  if (!setup) redirect('/');
   // The wizard saves the answers the moment its last screen (the plan) opens, so "Done" there is
   // true. Its cookie says the person is still reading that screen: they stay on it, with the saved
   // answers, until they press "Looks good". Without it a saved profile means the launcher.
