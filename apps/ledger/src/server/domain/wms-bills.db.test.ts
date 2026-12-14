@@ -187,6 +187,33 @@ describe.skipIf(!seed)('warehouse bills become invoice drafts on the kitstak see
   });
 
   it('a second send or a change with nothing new keeps the one draft as it is, never a second', async () => {
+    const { drizzle } = await import('drizzle-orm/node-postgres');
+    const { publishBill } = await import('@kitstak/events');
+    const eventId = await publishBill(drizzle(pool), {
+      tenantId: seed!.orgId,
+      actorId: null,
+      entityVersion: 1,
+      payload: {
+        billId: BILL,
+        billNumber: 'QA',
+        customerId: 'client',
+        periodStart: '2026-10-01',
+        periodEnd: '2026-10-31',
+        totalCents: Number(seed!.billCents),
+      },
+    });
+    vi.stubEnv('KITSTAK_BILL_OUTBOX', '1');
+    try {
+      expect(await takeInWmsBills(automation)).toMatchObject({ drafted: 0, failed: 0 });
+      expect(
+        await q('select processed_at is not null as done from core.event_deliveries where event_id=$1', [
+          eventId,
+        ]),
+      ).toEqual([{ done: true }]);
+    } finally {
+      vi.unstubAllEnvs();
+      await q('delete from core.event_outbox where id=$1', [eventId]);
+    }
     await sendFromWms('wms_bill_sent');
     expect(await takeInWmsBills(automation)).toMatchObject({ drafted: 0, failed: 0 });
     await sendFromWms('wms_bill_changed');

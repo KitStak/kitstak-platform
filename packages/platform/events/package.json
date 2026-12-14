@@ -1,0 +1,25 @@
+{
+  "name": "@kitstak/events",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@kitstak/config": "workspace:*",
+    "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
+    "typescript": "^5",
+    "vitest": "^5.1.2",
+    "pg": "^8.23.1",
+    "@types/pg": "^8.23.1"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@kitstak/contracts": "workspace:*",
+    "drizzle-orm": "^0.45.4"
+  }
+}
