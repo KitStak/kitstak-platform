@@ -1,3 +1,4 @@
+import { canAccess } from '@kitstak/capabilities';
 import { fulfillOrder, type OrderOrigin } from '@kitstak/db/order-requests';
 import { validationError } from '@/server/api/errors';
 import type { AppDb } from '@/server/api/db';
@@ -25,6 +26,24 @@ export async function fromRequest<T extends { id: string }>(
     (await siblingAccessForOrg(db, orgId, app, cap)) !== 'full' ||
     (await siblingAccessForOrg(db, orgId, 'wms', source === 'build' ? 'wms.workorders.request' : cap)) !==
       'full'
+  )
+    throw validationError('This order request is unavailable.');
+  // The native source session issued this request. Both plan and capability switches
+  // have just been re-read. WMS owns the create right and validates line and site scope.
+  if (
+    !auth.assignments ||
+    !canAccess(
+      { orgId, entitlements: { [app]: 'full', wms: 'full' }, settings: {} },
+      {
+        apps: [app, 'wms'],
+        principal: { kind: 'session', orgId, userId: auth.user.id, assignments: auth.assignments },
+      },
+      {
+        capability: cap,
+        permission: source === 'build' ? 'wms.work_orders.create' : 'wms.shipment_orders.create',
+      },
+      { orgId },
+    ).allow
   )
     throw validationError('This order request is unavailable.');
   const row = await fulfillOrder(db, { orgId, userId: auth.user.id }, source, id, clientId, create);

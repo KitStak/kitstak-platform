@@ -172,6 +172,7 @@ export const CAPABILITIES = {
     fallback: 'Not shown',
   },
   'crm.wms.order_request': {
+    permission: 'wms.shipment_orders.create',
     requires: ['crm', 'wms'],
     description: 'Request a shipment order from a won deal',
     mode: 'write',
@@ -185,6 +186,7 @@ export const CAPABILITIES = {
     fallback: 'Identity only card',
   },
   'crm.quotes.priced': {
+    permission: 'ledger.invoices.write',
     requires: ['crm', 'ledger'],
     description: 'A CRM quote priced by a Ledger estimate',
     mode: 'write',
@@ -225,6 +227,7 @@ export const CAPABILITIES = {
     fallback: 'WMS user list (FB-05)',
   },
   'wms.workorders.request': {
+    permission: 'wms.work_orders.create',
     requires: ['wms', 'projects'],
     description: 'Accept a work order request from Projects',
     mode: 'write',
@@ -252,6 +255,7 @@ export const CAPABILITIES = {
     planned: true,
   },
   'projects.workorders.request': {
+    permission: 'wms.work_orders.create',
     requires: ['projects', 'wms'],
     description: 'Ask WMS for a work order from a build',
     mode: 'write',
