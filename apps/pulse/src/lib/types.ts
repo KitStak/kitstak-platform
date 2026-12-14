@@ -296,6 +296,7 @@ export interface ItemDTO {
 }
 
 export interface VasServiceDTO {
+  readonly sharedCode?: string | null;
   readonly id: string;
   readonly code: string;
   readonly name: string;

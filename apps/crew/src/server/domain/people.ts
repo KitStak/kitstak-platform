@@ -25,6 +25,7 @@ import {
   shiftAssignments,
   sites,
 } from '@/server/db/schema';
+import { nativeCodes, setNativeCode } from '@kitstak/db/native-catalog';
 import { conflict, invalid, notFound } from '@/server/errors';
 import { assertPeopleAvailable } from '@/server/plan';
 import { canCrew, type CrewAction } from '@/lib/permissions';
@@ -349,7 +350,13 @@ export const getPerson = scoped(async function getPerson(
     );
     if (dto) entries.push(dto);
   }
-  return { person: toPersonDto(record, { private: priv, pay, today }, sight), activity: entries };
+  const departmentCode = canCrew(access.role, 'person:manage')
+    ? ((await nativeCodes(db, ctx.orgId, 'department', [record.id])).get(record.id) ?? null)
+    : undefined;
+  return {
+    person: { ...toPersonDto(record, { private: priv, pay, today }, sight), departmentCode },
+    activity: entries,
+  };
 });
 
 export interface Option {
@@ -468,6 +475,8 @@ export const personFormOptions = scoped(async function personFormOptions(
 /* Writing --------------------------------------------------------------------------------------- */
 
 export interface PersonInput {
+  readonly departmentCode?: string | null;
+  readonly previousDepartmentCode?: string | null;
   readonly number?: string | null;
   readonly firstName: string;
   readonly lastName: string;
@@ -983,6 +992,18 @@ export async function writePerson(
       meta: { source: extra.options?.source ?? 'manual' },
     });
   }
+  if (
+    input.departmentCode !== undefined &&
+    !(await setNativeCode(
+      tx,
+      ctx,
+      'department',
+      id,
+      input.departmentCode,
+      input.previousDepartmentCode ?? null,
+    ))
+  )
+    throw invalid('Check the department code or refresh this person.');
   if (extra.private) await writePrivate(tx, ctx, id, extra.private);
   if (extra.pay) await writePay(tx, ctx, id, clean.homeSiteId, extra.pay);
   return { id, number, created: !existing };

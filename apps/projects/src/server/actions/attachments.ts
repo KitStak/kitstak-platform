@@ -1,6 +1,6 @@
 'use server';
 import { z } from 'zod';
-import { deleteAttachment, restoreAttachment, uploadAttachment } from '@/server/domain';
+import { linkDocument, deleteAttachment, restoreAttachment, uploadAttachment } from '@/server/domain';
 import { MAX_ATTACHMENT_BYTES } from '@/lib/constants';
 import { runAction } from './_action';
 import { uuid } from './schemas';
@@ -37,4 +37,13 @@ export async function deleteAttachmentAction(input: z.input<typeof idSchema>) {
 }
 export async function restoreAttachmentAction(input: z.input<typeof idSchema>) {
   return runAction(idSchema, input, (data, ctx) => restoreAttachment(ctx, data.attachmentId));
+}
+
+const linkSchema = z.object({
+  id: uuid,
+  next: z.string().trim().max(64).nullable(),
+  previous: z.string().max(64).nullable(),
+});
+export async function linkDocumentAction(input: z.input<typeof linkSchema>) {
+  return runAction(linkSchema, input, (data, ctx) => linkDocument(ctx, data.id, data.next, data.previous));
 }

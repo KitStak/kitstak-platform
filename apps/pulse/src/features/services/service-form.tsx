@@ -21,6 +21,7 @@ import { BILLING_LABELS, serviceLine, unitWord } from './services-model';
 
 interface FormState {
   name: string;
+  sharedCode: string;
   code: string;
   unitLabel: string;
   billing: VasBilling;
@@ -32,6 +33,7 @@ interface FormState {
 
 const blank: FormState = {
   name: '',
+  sharedCode: '',
   code: '',
   unitLabel: 'units',
   billing: 'per_unit',
@@ -43,6 +45,7 @@ const blank: FormState = {
 
 const fromService = (service: VasServiceDTO): FormState => ({
   name: service.name,
+  sharedCode: service.sharedCode ?? '',
   code: service.code,
   unitLabel: service.unitLabel,
   billing: service.billing,
@@ -148,6 +151,9 @@ function ServiceForm({ onOpenChange, service, rateCents, targetMarginBp, onSaved
     setServerError(null);
     if (Object.keys(errors).length > 0) return;
     const patch = {
+      ...(form.sharedCode !== (service?.sharedCode ?? '')
+        ? { sharedCode: form.sharedCode.trim() || null, previousSharedCode: service?.sharedCode ?? null }
+        : {}),
       name: form.name.trim(),
       code: form.code.trim() || null,
       unitLabel: form.unitLabel.trim(),
@@ -236,6 +242,20 @@ function ServiceForm({ onOpenChange, service, rateCents, targetMarginBp, onSaved
                 placeholder="labels"
                 maxLength={30}
                 data-testid="service-unit"
+              />
+            )}
+          </Field>
+          <Field
+            label="Shared service code"
+            hint="Optional code from the Portal catalog. Prices stay in Pulse."
+          >
+            {({ inputId, describedBy }) => (
+              <Input
+                id={inputId}
+                aria-describedby={describedBy}
+                value={form.sharedCode}
+                onChange={(e) => set('sharedCode', e.target.value.toUpperCase())}
+                maxLength={64}
               />
             )}
           </Field>

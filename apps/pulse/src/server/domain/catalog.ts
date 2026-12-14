@@ -6,6 +6,7 @@
 import { unitCode } from '@kitstak/db/units';
 import 'server-only';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { nativeCodes, setNativeCode } from '@kitstak/db/native-catalog';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { clients, items, jobTypes, sites, vasServices } from '@/server/db/schema';
@@ -1303,7 +1304,13 @@ export const listVasServices = scoped(async function listVasServices(
       ),
     )
     .orderBy(sql`lower(${vasServices.name})`);
-  return found.map((row) => toVasServiceDTO(row, access));
+  const codes = await nativeCodes(
+    db,
+    ctx.orgId,
+    'service',
+    found.map((r) => r.id),
+  );
+  return found.map((row) => ({ ...toVasServiceDTO(row, access), sharedCode: codes.get(row.id) ?? null }));
 });
 
 export const getVasServiceRow = scoped(async function getVasServiceRow(
@@ -1328,10 +1335,16 @@ export const getVasService = scoped(async function getVasService(
   serviceId: string,
 ): Promise<VasServiceDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
-  return toVasServiceDTO(await getVasServiceRow(ctx, serviceId), access);
+  const row = await getVasServiceRow(ctx, serviceId);
+  return {
+    ...toVasServiceDTO(row, access),
+    sharedCode: (await nativeCodes(db, ctx.orgId, 'service', [row.id])).get(row.id) ?? null,
+  };
 });
 
 export interface VasServiceInput {
+  sharedCode?: string | null;
+  previousSharedCode?: string | null;
   code?: string | null;
   name: string;
   unitLabel?: string;
@@ -1370,6 +1383,8 @@ export const insertVasService = scoped(async function insertVasService(
       updatedBy: ctx.userId,
     })
     .returning();
+  if (input.sharedCode && !(await setNativeCode(tx, ctx, 'service', row!.id, input.sharedCode, null)))
+    throw invalid('Check the shared service code.');
   await logActivity(tx, ctx, {
     verb: 'service.created',
     entityType: 'service',
@@ -1410,7 +1425,19 @@ export const updateVasService = scoped(async function updateVasService(
       active: patch.active,
     });
     const change = diff(before as unknown as Record<string, unknown>, values as Record<string, unknown>);
-    if (!change) return toVasServiceDTO(before, access);
+    if (
+      patch.sharedCode !== undefined &&
+      !(await setNativeCode(
+        tx,
+        ctx,
+        'service',
+        before.id,
+        patch.sharedCode,
+        patch.previousSharedCode ?? null,
+      ))
+    )
+      throw invalid('Check the shared service code or refresh this service.');
+    if (!change && patch.sharedCode === undefined) return toVasServiceDTO(before, access);
     const [row] = await tx
       .update(vasServices)
       .set({ ...values, version: bump, updatedBy: ctx.userId, updatedAt: new Date() })
@@ -1420,7 +1447,10 @@ export const updateVasService = scoped(async function updateVasService(
       verb: 'service.updated',
       entityType: 'service',
       entityId: before.id,
-      ...change,
+      ...(change ?? {
+        before: { sharedCode: patch.previousSharedCode ?? null },
+        after: { sharedCode: patch.sharedCode },
+      }),
     });
     return toVasServiceDTO(row!, access);
   });

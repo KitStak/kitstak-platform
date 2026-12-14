@@ -28,6 +28,7 @@ import { countOf } from '@/lib/noise';
 import { qk } from '@/lib/query-keys';
 import type { AttachmentDTO } from '@/lib/types';
 import {
+  linkDocumentAction,
   deleteAttachmentAction,
   restoreAttachmentAction,
   uploadAttachmentAction,
@@ -162,6 +163,7 @@ export function ProjectFiles() {
     );
   };
 
+  const [editing, setEditing] = useState<string | null>(null);
   const actions = (file: AttachmentDTO) => (
     <>
       <a
@@ -172,6 +174,46 @@ export function ProjectFiles() {
       >
         <Download aria-hidden className="size-4" />
       </a>
+      {file.documentCode && <span className="text-xs">{file.documentCode}</span>}
+      {capabilities['task:delete'] &&
+        (editing === file.id ? (
+          <form
+            className="flex gap-1"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              const next = String(new FormData(e.currentTarget).get('code') ?? '').trim() || null;
+              const result = await linkDocumentAction({
+                id: file.id,
+                previous: file.documentCode ?? null,
+                next,
+              });
+              if (!result.ok) {
+                toast.error('Could not link document', result.error.message);
+                return;
+              }
+              setEditing(null);
+              refresh();
+            }}
+          >
+            <input
+              name="code"
+              aria-label="Portal document code"
+              className="w-32 rounded border bg-panel p-1"
+              maxLength={64}
+              defaultValue={file.documentCode ?? ''}
+              placeholder="Portal code"
+            />
+            <button type="submit">Save</button>
+            <button type="button" onClick={() => setEditing(null)}>
+              Cancel
+            </button>
+          </form>
+        ) : (
+          <button className="text-xs underline" type="button" onClick={() => setEditing(file.id)}>
+            Document code
+          </button>
+        ))}
       {capabilities['task:delete'] ? (
         <IconButton
           label={`Delete ${file.name}`}

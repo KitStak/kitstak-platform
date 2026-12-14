@@ -5,6 +5,7 @@
  */
 import 'server-only';
 import { and, desc, eq, isNull } from 'drizzle-orm';
+import { nativeCodes, setNativeCode } from '@kitstak/db/native-catalog';
 import { db } from '@/server/db';
 import { attachments } from '@/server/db/schema';
 import { env } from '@/server/env';
@@ -141,7 +142,13 @@ export async function listProjectAttachments(
     .where(and(eq(attachments.projectId, projectId), isNull(attachments.deletedAt)))
     .orderBy(desc(attachments.createdAt))
     .limit(1000);
-  return rows.map(toAttachmentDTO);
+  const codes = await nativeCodes(
+    db,
+    ctx.orgId,
+    'document',
+    rows.map((r) => r.id),
+  );
+  return rows.map((row) => ({ ...toAttachmentDTO(row), documentCode: codes.get(row.id) ?? null }));
 }
 
 export interface AttachmentContent {
@@ -210,4 +217,22 @@ export async function restoreAttachment(ctx: DomainContext, attachmentId: string
     .where(eq(attachments.id, attachmentId))
     .returning(META);
   return toAttachmentDTO(restored);
+}
+
+export async function linkDocument(
+  ctx: DomainContext,
+  id: string,
+  next: string | null,
+  previous: string | null,
+) {
+  const [row] = await db
+    .select(META)
+    .from(attachments)
+    .where(and(eq(attachments.id, id), eq(attachments.orgId, ctx.orgId), isNull(attachments.deletedAt)));
+  if (!row) throw notFound('That file');
+  await requireProject(ctx, { id: row.projectId }, 'task:delete');
+  await db.transaction(async (tx) => {
+    if (!(await setNativeCode(tx, ctx, 'document', id, next, previous)))
+      throw invalid('Check the document code or refresh the file.');
+  });
 }

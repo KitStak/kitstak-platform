@@ -61,3 +61,23 @@ export const catalogHistory = coreSchema
     ],
   )
   .enableRLS();
+export const catalogBindings = coreSchema
+  .table(
+    'catalog_bindings',
+    {
+      orgId: uuid('org_id').notNull(),
+      kind: text('kind').notNull(),
+      nativeId: uuid('native_id').notNull(),
+      code: text('code').notNull(),
+      actorId: uuid('actor_id').notNull(),
+      linkedAt: timestamp('linked_at', { withTimezone: true }).defaultNow().notNull(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.orgId, t.kind, t.nativeId] }),
+      foreignKey({
+        columns: [t.orgId, t.kind, t.code],
+        foreignColumns: [catalogEntries.orgId, catalogEntries.kind, catalogEntries.code],
+      }).onDelete('cascade'),
+    ],
+  )
+  .enableRLS();
