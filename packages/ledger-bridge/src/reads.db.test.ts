@@ -14,6 +14,7 @@ import pg from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { sql } from 'drizzle-orm';
 import {
+  acceptedPricing,
   emitLedgerEvent,
   feedForPulse,
   getAttentionCount,
@@ -87,6 +88,39 @@ afterAll(async () => {
 });
 
 describe.skipIf(!seed)('ledger bridge money reads on the seeded database', () => {
+  it('binds quote pricing to an accepted unexpired estimate, customer, exact cents and authorized reader', async () => {
+    const { orgId, owner, customerId, submitter } = seed!;
+    const who = { orgId, userId: owner };
+    const proposal = {
+      number: 'QA-' + crypto.randomUUID(),
+      currency: 'USD',
+      customerId,
+      totalCents: BigInt(57250),
+    };
+    await expect(
+      db.transaction(async (tx) => {
+        const id = crypto.randomUUID();
+        await tx.execute(sql`insert into ledger.estimates(id,org_id,number,status,customer_id,issue_date,total_cents,subtotal_cents)
+       values(${id},${orgId},${proposal.number},'accepted',${customerId},current_date-2,57250,57250)`);
+        expect(await acceptedPricing(tx, who, proposal)).toBe(id);
+        for (const change of [
+          { currency: 'CAD' },
+          { totalCents: BigInt(57251) },
+          { customerId: crypto.randomUUID() },
+        ]) {
+          expect(await acceptedPricing(tx, who, { ...proposal, ...change })).toBeNull();
+        }
+        expect(await acceptedPricing(tx, { orgId, userId: submitter }, proposal)).toBeNull();
+        expect(await acceptedPricing(tx, { ...who, orgId: crypto.randomUUID() }, proposal)).toBeNull();
+        await tx.execute(sql`update ledger.estimates set expires_on=current_date-1 where id=${id}`);
+        expect(await acceptedPricing(tx, who, proposal)).toBeNull();
+        await tx.execute(sql`update ledger.estimates set expires_on=null,status='sent' where id=${id}`);
+        expect(await acceptedPricing(tx, who, proposal)).toBeNull();
+        throw new Error('rollback');
+      }),
+    ).rejects.toThrow('rollback');
+  });
+
   it('a balance is open invoices less open credits less unapplied money', async () => {
     const balance = await getCustomerBalance(
       db,

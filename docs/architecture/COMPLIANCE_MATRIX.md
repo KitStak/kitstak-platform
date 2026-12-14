@@ -9,7 +9,7 @@ COMPLETE only through the completion gate, with its evidence listed in [`VERIFIC
 Owner decisions of 2026-12-11 (ADR-019 to ADR-024) add notes to LIFE-05, MAINT-04, ACC-02 and ACC-08 and change no status: a decision is not an implementation.
 The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 in `TARGET.md` and add notes to DOM-01 to DOM-05, ME-02, ME-05, MOD-01 and AZ-04; no status changes for the same reason.
 
-**Totals (2026-12-14, 182 rows, including changes in review):** IMPLEMENTED 18 · PARTIALLY IMPLEMENTED 113 · INCONSISTENT 19 · MISSING 19 · NOT REVIEWED 13 · ARCHITECTURALLY INCOMPATIBLE 0 · BLOCKED 0 · VERIFIED COMPLETE 0. At the first baseline (97 rows, before the brief): IMPLEMENTED 10 · PARTIALLY IMPLEMENTED 57 · INCONSISTENT 14 · MISSING 9 · NOT REVIEWED 7.
+**Totals (2026-12-14, 182 rows, including changes in review):** IMPLEMENTED 18 · PARTIALLY IMPLEMENTED 114 · INCONSISTENT 19 · MISSING 18 · NOT REVIEWED 13 · ARCHITECTURALLY INCOMPATIBLE 0 · BLOCKED 0 · VERIFIED COMPLETE 0. At the first baseline (97 rows, before the brief): IMPLEMENTED 10 · PARTIALLY IMPLEMENTED 57 · INCONSISTENT 14 · MISSING 9 · NOT REVIEWED 7.
 
 ## MOD
 
@@ -185,10 +185,10 @@ Capability registry and application manifests.
 
 | Id     | Status                | Evidence and note                                                                                  | Findings     | Tasks      |
 | ------ | --------------------- | -------------------------------------------------------------------------------------------------- | ------------ | ---------- |
-| CAP-01 | PARTIALLY IMPLEMENTED | The shared typed registry declares providers. Verify the inventory against all app surfaces.       | AF-18, AF-48 | T-16, T-09 |
+| CAP-01 | PARTIALLY IMPLEMENTED | 40 live cross-app definitions. Surface review open (V-008).                                        | AF-18, AF-48 | T-16, T-09 |
 | CAP-02 | PARTIALLY IMPLEMENTED | Named integration checks include the Ledger repeat comparison in #341. Review remaining consumers. | AF-53        | T-09       |
 | CAP-03 | PARTIALLY IMPLEMENTED | Projects enforces field definitions, task rules and templates. Surface audit remains open.         |              | T-09       |
-| CAP-04 | PARTIALLY IMPLEMENTED | Shared canAccess resolves six layers. Domain adapters still rely on upstream gates.                | AF-10        | T-08, T-09 |
+| CAP-04 | PARTIALLY IMPLEMENTED | WMS handoffs enforce named create permissions through canAccess (#353). Audit other consumers.     | AF-10        | T-08, T-09 |
 | CAP-05 | PARTIALLY IMPLEMENTED | Seven application manifests exist. Lifecycle coverage needs verification.                          | AF-14        | T-16       |
 
 ## EVT
@@ -198,7 +198,7 @@ Event-driven integration.
 | Id     | Status                | Evidence and note                                                                                   | Findings                          | Tasks      |
 | ------ | --------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------- | ---------- |
 | EVT-01 | PARTIALLY IMPLEMENTED | Bill send and seven lifecycle contracts in #338 and #351. Other families remain separate.           |                                   | T-17, T-23 |
-| EVT-02 | PARTIALLY IMPLEMENTED | Ordered bill deliveries and bounded retention in #351. Activation is per environment.               | AF-54                             | T-23       |
+| EVT-02 | PARTIALLY IMPLEMENTED | V-008 proves two WMS renumber events processed in Ledger. Activation remains environment specific.  | AF-54                             | T-23       |
 | EVT-03 | PARTIALLY IMPLEMENTED | Unique `source_ref` indexes in Pulse and Ledger                                                     | AF-05, AF-55                      | T-04, T-23 |
 | EVT-04 | PARTIALLY IMPLEMENTED | Portal recovery records the actor and prevents completed replay (#351). Other inboxes still differ. | AF-05, AF-55, AF-56, AF-58, AF-59 | T-04       |
 | EVT-05 | PARTIALLY IMPLEMENTED | Bridges check the sibling module; two CRM crons skip the check                                      | AF-23, AF-57, AF-60               | T-01, T-05 |
@@ -290,8 +290,8 @@ How the work is done.
 | ACC-02 | MISSING               | `shot.mjs` exists, omits Crew and Ledger; no evidence captured; evidence retention decided (ADR-023)                 | T-00  |
 | ACC-03 | MISSING               | No plan-state or role switch harness                                                                                 | T-00  |
 | ACC-04 | MISSING               |                                                                                                                      | T-00  |
-| ACC-05 | MISSING               | Flow breaks at four hops                                                                                             | T-11  |
-| ACC-06 | PARTIALLY IMPLEMENTED | RLS tests in Pulse, Crew, Ledger; WMS tenant tests; no cross-app isolation suite                                     | T-06  |
+| ACC-05 | PARTIALLY IMPLEMENTED | V-008 proves quote approval and two explicit order handoffs. Live labor and automated routing remain open.           | T-11  |
+| ACC-06 | PARTIALLY IMPLEMENTED | V-008 covers the five-schema isolation matrix and protected requests. Two runtime role changes remain.               | T-06  |
 | ACC-07 | PARTIALLY IMPLEMENTED | Typecheck, lint, unit tests green in CI; no build or e2e in CI                                                       | T-00  |
 | ACC-08 | PARTIALLY IMPLEMENTED | Claude reviews every PR; no evidence review yet; who reviews decided 2026-12-11 (ADR-019), not yet done for any task |       |
 | ACC-09 | PARTIALLY IMPLEMENTED | This matrix and its ids                                                                                              |       |

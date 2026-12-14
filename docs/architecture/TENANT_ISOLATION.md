@@ -1,5 +1,19 @@
 # T-06 tenant isolation and rollout
 
+## December 14 staging
+
+[stage.sql](../../deploy/tenant-guards/stage.sql) installs non-login roles and matching
+permissive and restrictive policies on direct UUID org keys. Run it separately as the schema
+owner in a transaction with a short lock timeout. The script refuses incompatible roles,
+policy collisions and unguarded tables. It grants no table rights, role memberships or login
+access. Rehearse it again after new tables are added. The CI matrix runs it twice inside
+rollback. Staging was verified in Preview only. The December 13 notes below are historical.
+
+Before runtime cutover, review CRUD grants per service, indirect links and personal assets
+with no organization. Keep CRM core_item_links inaccessible through the new role.
+Check all background jobs and sibling readers with the intended service login. The broad
+owner connection must never be a fallback for failed scoped work.
+
 ## Current scope
 
 Production builds of Pulse, including previews, require the restricted role for scoped work.

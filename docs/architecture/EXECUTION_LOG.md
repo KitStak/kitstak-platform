@@ -5,6 +5,13 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
+### December 14, 2026. Cross-application workflows and tenant policies
+
+[V-008](VERIFICATION.md#v-008-workflow-and-tenant-checks) records the corrected Projects
+destination, the quote and warehouse records, two WMS change deliveries and the policy
+rehearsal. Staging creates no login or runtime switch. Retest the live role on cutover.
+Keep T-06, T-09, T-10, T-11 and T-23 open until the outstanding checks are recorded.
+
 ### December 14, 2026. Catalog adoption and bill delivery operations
 
 [V-007](VERIFICATION.md#v-007-native-codes-and-ordered-bill-changes) covers #351 and #352.
