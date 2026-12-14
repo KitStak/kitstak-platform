@@ -6,6 +6,13 @@ Every still-open item across CRM, WMS, Projects, and Pulse, deduplicated from th
 
 Use the checkboxes (`- [ ]`) to track items in GitHub. Recorded status on this list is not a live checklist; update an item when it is fixed.
 
+## December 13 follow-up for F-33
+
+Protected Preview 9264814c displayed QA-F33-1 and QA-F33-2 in order, without the prior creation notice.
+Both work orders changed from Open to Cancelled without navigation. API reads confirmed the two cancellations.
+Shipment QA-F33-SHIP on dbad2df3 also changed from Open to Cancelled at the success message.
+The API confirmed the change and the browser recorded no navigation. Refresh warnings preserve partial failures.
+
 ## What's still open
 
 **4 items are still open (1 open, 3 partly fixed), and 122 are fixed but need a retest. No P0 is open:** 11 P0 fixes need a live retest, and F-09 is closed. The open P1 fixes F-119 ([#236](https://github.com/KitStak/kitstak-platform/pull/236)), F-125 ([#241](https://github.com/KitStak/kitstak-platform/pull/241)) and F-128 ([#280](https://github.com/KitStak/kitstak-platform/pull/280)) merged on Dec 12, 2026, with F-127 (the sibling rule, now in every app) and F-129 ([#284](https://github.com/KitStak/kitstak-platform/pull/284)); each needs a retest live (see [Fixed Dec 12, 2026](#fixed-dec-12-2026)). F-130 (P1, repeating costs counted twice when Ledger moves between full access and view only) is fixed in [#287](https://github.com/KitStak/kitstak-platform/pull/287) and needs a retest live once it merges (see [Fixed Dec 12, 2026](#fixed-dec-12-2026)).

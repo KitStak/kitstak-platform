@@ -163,7 +163,7 @@ export function CopyWarehouse({ label }: { readonly label: string }) {
 
 export interface OrderDetailRailProps {
   readonly detail: OrderDetail;
-  readonly onChanged: () => void;
+  readonly onChanged: () => void | Promise<void>;
 }
 
 export function OrderActionsMenu({ detail, onChanged }: OrderDetailRailProps) {
