@@ -121,7 +121,7 @@ const SHARED_COLUMNS = sql`id::text AS id, code, name, contact_name, contact_ema
 
 /**
  * Live shared customers of the workspace, by name, at most 200. `q` matches the name or the start of
- * the code. A failed read stops the import.
+ * the code. Empty when the registry cannot be read.
  */
 export const listSharedCustomers = scoped(async function listSharedCustomers(
   ctx: DomainContext,

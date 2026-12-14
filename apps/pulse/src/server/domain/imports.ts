@@ -159,10 +159,13 @@ interface Ent {
 }
 
 class Lookup {
+  readonly linkedCustomers = new Map<string, Ent>();
   private readonly byCode = new Map<string, Ent>();
   private readonly byName = new Map<string, Ent>();
   private readonly byId = new Map<string, Ent>();
   add(ent: Ent): void {
+    if (typeof ent.data.core_customer_id === 'string')
+      this.linkedCustomers.set(ent.data.core_customer_id, ent);
     this.byCode.set(ent.code.trim().toLowerCase(), ent);
     const name = ent.name.trim().toLowerCase();
     if (name && !this.byName.has(name)) this.byName.set(name, ent);
@@ -196,8 +199,9 @@ interface Env {
   /** Production files: the Projects tasks each job may be tagged with (0014), by job id. */
   readonly tasksByJob: ReadonlyMap<string, Lookup>;
   /** The codes of the workspace's shared customers, archived ones too, by lower case code (F-29). */
-  readonly byCustomerName: ReadonlyMap<string, SharedCodeHolder | null>;
   readonly sharedCodes: ReadonlyMap<string, SharedCodeHolder>;
+  /** A null entry means multiple live matches. */
+  readonly byCustomerName: ReadonlyMap<string, SharedCodeHolder | null>;
 }
 
 async function loadEnv(
@@ -234,7 +238,7 @@ async function loadEnv(
   );
   await simple(
     'client',
-    sql`SELECT id, code, name FROM pulse.clients WHERE org_id = ${org} AND deleted_at IS NULL`,
+    sql`SELECT id, code, name, core_customer_id FROM pulse.clients WHERE org_id = ${org} AND deleted_at IS NULL`,
   );
   await simple(
     'job_type',
@@ -425,6 +429,11 @@ function ref(
   if (typeof text !== 'string' || text.trim() === '') return null;
   const found = env.lookups[kind].find(text);
   if (found) return found;
+  if (kind === 'client') {
+    const holder = importCustomer(env, text, data.name);
+    const linked = holder && env.lookups.client.linkedCustomers.get(holder.id);
+    if (linked) return linked;
+  }
   const word = KIND_WORDS[kind];
   if (kind === 'labor_class' && !mayAddLaborClass(env)) {
     env.missingLaborClasses.add(text.trim());
@@ -1952,11 +1961,7 @@ async function planBatch(
   // referenced by many jobs, but two distinct creates cannot claim one customer.
   if (stream === 'clients' || env.pending.some((p) => p.kind === 'client')) {
     const claims = new Map<string, Ent | null>();
-    for (const row of await rows<{ id: string }>(
-      executor,
-      sql`SELECT core_customer_id AS id FROM pulse.clients WHERE org_id=${ctx.orgId} AND deleted_at IS NULL AND core_customer_id IS NOT NULL`,
-    ))
-      claims.set(row.id, null);
+    for (const id of env.lookups.client.linkedCustomers.keys()) claims.set(id, null);
     const pendingClients = new Set(env.pending.filter((p) => p.kind === 'client').map((p) => p.ent));
     for (const plan of plans) {
       if (plan.action !== 'create' && plan.action !== 'update') continue;
@@ -1978,7 +1983,11 @@ async function planBatch(
         column: 'client_code',
         text: customer
           ? 'This customer already has a client in Pulse or this file. Use that client code.'
-          : 'Several customers have that name. Enter the matching KitStak customer code.',
+          : (sharedCodeProblem(
+              env,
+              String(pending?.code ?? rec.clientCode ?? ''),
+              String(pending?.data.name ?? rec.name ?? ''),
+            ) ?? 'Several customers have that name. Enter the matching KitStak customer code.'),
       });
     }
   }

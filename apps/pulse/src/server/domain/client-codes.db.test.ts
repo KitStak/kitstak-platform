@@ -139,6 +139,16 @@ describe.skipIf(!ready)('client codes and shared customers', () => {
   it('reports duplicate claims before commit, including an existing client with a different name', async () => {
     const id = await addCustomer('BASIN', 'Basin Goods');
     await createClient(owner, { name: 'Local Basin', code: 'LOCALB', coreCustomerId: id });
+    const jobs = await upload(owner, 'jobs', 'job_number,name,client_code\nJ-9981,Existing client,BASIN', {
+      createMissing: true,
+    });
+    expect(jobs.willCreate).toEqual([]);
+    await commitImportBatch(owner, jobs.id);
+    const rows = await org.query(
+      "select 1 from pulse.jobs j join pulse.clients c on c.id=j.client_id where j.org_id=$1 and j.number='J-9981' and c.core_customer_id=$2",
+      [org.orgId, id],
+    );
+    expect(rows).toHaveLength(1);
     await addCustomer('RIVER', 'River Goods');
     const batch = await upload(
       owner,
