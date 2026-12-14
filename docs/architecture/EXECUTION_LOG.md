@@ -7,7 +7,7 @@ exact state and the next step here before it ends, so the next session can resum
 
 ### 2026-12-13 implementation and verification
 
-PR numbers identify the tested changes. Check GitHub for the merge state of each. A Preview result applies
+PRs #310 through #317 and #319 merged after green checks. See [V-002](VERIFICATION.md#v-002-december-13-follow-up). A Preview result applies
 to its named deployment. It does not imply a production retest or full architecture sign-off.
 
 - #292, #303, #305 and #306 through #309 merged. The last four landed together at `82e7fb4d`.
@@ -29,9 +29,10 @@ to its named deployment. It does not imply a production retest or full architect
 - **F-25 and F-33 (#313, #314).** The [fix list](../MASTER_FIX_LIST.md) records the synthetic receipt,
   draft bill, work orders and shipment cancellation. No bill was approved or exported. One earlier Preview
   dashboard request returned 401. Later sign-ins passed. Session stability still needs monitoring.
-- **T-10 (#315).** Ledger and WMS now share a CRM account link writer. The local Ledger suite passed 18
-  tests and WMS passed 10, including rollback and tenant checks. Continue with the CRM writer and a read-only
-  duplicate inventory before proposing database uniqueness. Preserve archived customer codes and existing IDs.
+- **T-10 (#315, #319).** Ledger, WMS and CRM share a customer link writer. The local Ledger suite passed
+  18 tests, WMS passed 10 plus five sibling access tests, and CRM passed five including simultaneous
+  replacements. Inventory duplicates before proposing database uniqueness. Preserve archived customer codes
+  and existing IDs.
 - **CI (#317).** Projects mistook digits in a generated UUID for an amount. The corrected assertion masks
   complete UUIDs only. All 18 local agent database tests passed.
 
