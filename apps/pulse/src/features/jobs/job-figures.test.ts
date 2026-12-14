@@ -8,7 +8,14 @@ import { formatMoney, formatPace } from '@/lib/format';
 import { assessRisk, projectJob, riskSentence, type ProjectionInput, type RiskReason } from '@/lib/profit';
 import type { JobStatsDTO } from '@/lib/types';
 import { liveJobAlert, renderAlertWords } from '@/server/domain/alert-words';
-import { headlineMoney, jobHeadlineFigures, paceWords, paceYardsticks, planPace } from './job-figures';
+import {
+  plannedJobWords,
+  headlineMoney,
+  jobHeadlineFigures,
+  paceWords,
+  paceYardsticks,
+  planPace,
+} from './job-figures';
 
 const b = (n: number): bigint => BigInt(n);
 
@@ -196,4 +203,10 @@ describe('pace yardsticks', () => {
       }),
     ).toBeNull();
   });
+});
+
+it('keeps the planned status but acknowledges hours or output recorded before a manual start', () => {
+  expect(plannedJobWords('1.00', 0).headline).toContain('Work is logged');
+  expect(plannedJobWords(0, '3').label).toBe('Planned');
+  expect(plannedJobWords('0.00', null).label).toBe('Not started');
 });

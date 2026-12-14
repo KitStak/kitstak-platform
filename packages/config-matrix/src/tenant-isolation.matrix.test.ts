@@ -1,4 +1,5 @@
 /** T-06. Exercise real app roles against the migrated CI database. No customer fixtures. */
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createMatrixOrg,
@@ -76,27 +77,16 @@ describe.skipIf(!ready)('tenant isolation across guarded apps', () => {
         await client.query('begin');
         await client.query(insert, [a]);
         await client.query(insert, [b]);
-        // Rehearse the next two roles only in this rolled-back test transaction.
-        // Never grant access to a table without a direct tenant key.
-        const staged = schema === 'crm' || schema === 'pm';
-        const role = staged ? `matrix_${schema}_${process.pid}` : `${schema}_app`;
-        if (staged) {
-          await client.query(`create role ${role} nologin nosuperuser nobypassrls`);
-          await client.query(`grant usage on schema ${schema} to ${role}`);
-          const tables = await client.query<{ name: string }>(
-            `
-            select format('%I.%I',n.nspname,c.relname) as name
-            from pg_class c join pg_namespace n on n.oid=c.relnamespace
-            join pg_attribute a on a.attrelid=c.oid
-            where n.nspname=$1 and c.relkind in ('r','p') and a.attname='org_id' and not a.attisdropped`,
-            [schema],
+        const role = `${schema}_app`;
+        if (schema === 'pm' || schema === 'crm') {
+          const stage = readFileSync(
+            new URL('../../../deploy/tenant-guards/stage.sql', import.meta.url),
+            'utf8',
           );
-          for (const { name } of tables.rows) {
-            const predicate = `org_id=nullif(current_setting('${schema}.org_id',true),'')::uuid`;
-            await client.query(
-              `create policy ${role} on ${name} to ${role} using (${predicate}) with check (${predicate})`,
-            );
-          }
+          // Rehearse the actual deployment script, including a second run and rollback.
+          await client.query(stage);
+          await client.query(stage);
+          await client.query(`grant usage on schema ${schema} to ${role}`);
           await client.query(`grant select,insert,update,delete on ${table} to ${role}`);
         }
         await client.query(`set local role ${role}`);
