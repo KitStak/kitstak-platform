@@ -43,7 +43,7 @@ The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 i
 | CORE-02 | PARTIALLY IMPLEMENTED | Shared `createAuth`; CRM, WMS and Portal keep their own session layers                                                |                            | T-08       |
 | CORE-03 | MISSING               | Seven app permission models; Portal search copies them                                                                | AF-10                      | T-08       |
 | CORE-04 | PARTIALLY IMPLEMENTED | Org endpoints shared; org security policy and IP allow-list CRM only                                                  |                            | T-08       |
-| CORE-05 | INCONSISTENT          | Three isolation mechanisms                                                                                            | AF-08                      | T-06       |
+| CORE-05 | INCONSISTENT          | Three isolation mechanisms. CRM link backfill rehearsed in V-012.                                                     | AF-08                      | T-06       |
 | CORE-06 | PARTIALLY IMPLEMENTED | Rule shared; wrappers copied; production ungated                                                                      | AF-01, AF-06, AF-70, AF-71 | T-01, T-02 |
 | CORE-07 | PARTIALLY IMPLEMENTED | App roles per app schema; warehouse-only role limits apps                                                             |                            | T-08       |
 | CORE-08 | PARTIALLY IMPLEMENTED | Module on or off plus three levels; no capabilities beyond that                                                       |                            | T-09       |
@@ -195,15 +195,15 @@ Capability registry and application manifests.
 
 Event-driven integration.
 
-| Id     | Status                | Evidence and note                                                                                   | Findings                          | Tasks      |
-| ------ | --------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------- | ---------- |
-| EVT-01 | PARTIALLY IMPLEMENTED | Bill send and seven lifecycle contracts in #338 and #351. Other families remain separate.           |                                   | T-17, T-23 |
-| EVT-02 | PARTIALLY IMPLEMENTED | V-008 proves two WMS renumber events processed in Ledger. Activation remains environment specific.  | AF-54                             | T-23       |
-| EVT-03 | PARTIALLY IMPLEMENTED | Unique `source_ref` indexes in Pulse and Ledger                                                     | AF-05, AF-55                      | T-04, T-23 |
-| EVT-04 | PARTIALLY IMPLEMENTED | Portal recovery records the actor and prevents completed replay (#351). Other inboxes still differ. | AF-05, AF-55, AF-56, AF-58, AF-59 | T-04       |
-| EVT-05 | PARTIALLY IMPLEMENTED | Bridges check the sibling module; two CRM crons skip the check                                      | AF-23, AF-57, AF-60               | T-01, T-05 |
-| EVT-06 | PARTIALLY IMPLEMENTED | Quote approval delivered (V-009). Six required event families remain.                               | AF-22, AF-46                      | T-17       |
-| EVT-07 | IMPLEMENTED           | Bridges take the caller's database handle, so cross-app writes join its transaction                 |                                   |            |
+| Id     | Status                | Evidence and note                                                                                                                             | Findings                          | Tasks      |
+| ------ | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ---------- |
+| EVT-01 | PARTIALLY IMPLEMENTED | Bill send and seven lifecycle contracts in #338 and #351. Other families remain separate.                                                     |                                   | T-17, T-23 |
+| EVT-02 | PARTIALLY IMPLEMENTED | V-008 proves two WMS renumber events processed in Ledger. Activation remains environment specific.                                            | AF-54                             | T-23       |
+| EVT-03 | PARTIALLY IMPLEMENTED | Unique `source_ref` indexes in Pulse and Ledger                                                                                               | AF-05, AF-55                      | T-04, T-23 |
+| EVT-04 | PARTIALLY IMPLEMENTED | Portal recovery records the actor and prevents completed replay (#351). V-012 removes the unaudited retry helper. Other inboxes still differ. | AF-05, AF-55, AF-56, AF-58, AF-59 | T-04       |
+| EVT-05 | PARTIALLY IMPLEMENTED | Bridges check the sibling module; two CRM crons skip the check                                                                                | AF-23, AF-57, AF-60               | T-01, T-05 |
+| EVT-06 | PARTIALLY IMPLEMENTED | Quote approval delivered (V-009). Six more contracts tested in V-012. Runtime routes pending.                                                 | AF-22, AF-46                      | T-17       |
+| EVT-07 | IMPLEMENTED           | Bridges take the caller's database handle, so cross-app writes join its transaction                                                           |                                   |            |
 
 ## DB
 
@@ -211,7 +211,7 @@ Database rules.
 
 | Id    | Status                | Evidence and note                                                                                                              | Findings     | Tasks |
 | ----- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------ | ----- |
-| DB-01 | INCONSISTENT          | Three isolation mechanisms (per-org WMS schemas, RLS guards, app filters)                                                      | AF-08, AF-78 | T-06  |
+| DB-01 | INCONSISTENT          | Three isolation mechanisms. CRM link backfill rehearsed in V-012. (per-org WMS schemas, RLS guards, app filters)               | AF-08, AF-78 | T-06  |
 | DB-02 | INCONSISTENT          | WMS stores uuids as text; customers and items have several ids across apps                                                     | AF-13        | T-10  |
 | DB-03 | PARTIALLY IMPLEMENTED | Organization-scoped FKs cover CRM customer targets, product owners and canonical targets. Generic links remain.                | AF-13, AF-15 | T-10  |
 | DB-04 | PARTIALLY IMPLEMENTED | Core 0024 enforces one customer link per CRM account and 0026 reserves each source identity. Generic links remain.             | AF-12        | T-10  |

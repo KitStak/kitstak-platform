@@ -5,6 +5,13 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
+### December 14, 2026. Protected workflow checks
+
+[V-012](VERIFICATION.md#v-012-protected-workflow-verification) covers #364–366 and the
+additional contract checks. Keep production on hold. Test new event publishers
+and consumers independently before enabling a route. Recheck the identity and
+source permissions when a handoff is accepted. No task was closed on schema tests alone.
+
 ### December 14, 2026. Production preflight and protected scheduler
 
 [V-011](VERIFICATION.md#v-011-scheduler-and-rollout-checks) records the observed behavior.

@@ -4,6 +4,44 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-012 Protected workflow verification
+
+December 14, 2026. Production deployment held. No financial transaction, customer
+communication or inferred assignment. The production and Preview dashboards showed
+healthy databases. A backup timestamp does not verify restoration.
+
+- T-06 and T-10. [#364](https://github.com/KitStak/kitstak-platform/pull/364)
+  3d38e513 passed 16 local isolation cases. A Preview transaction with zero existing
+  CRM item links installed two foreign keys and two role policies and rolled back.
+  See [tenant isolation](TENANT_ISOLATION.md) before enabling any grants.
+- T-09 and T-11. [#365](https://github.com/KitStak/kitstak-platform/pull/365)
+  106ad701 passed eight WMS authorization checks for CRM and Projects. Protected WMS
+  Preview returned 400 for duplicate orderRequest and previous shipment request
+  submissions by the owner and isolation account. Viewer received 403 twice.
+  The owner list returned 200 and showed QA19-SHIP. QA22-REFUSE was absent.
+  No new order was submitted successfully in this check.
+- T-10. [#366](https://github.com/KitStak/kitstak-platform/pull/366)
+  6ab787ff. Driftwood owner and admin saw one Pulse service, three Crew people and
+  one Projects attachment. Two people lacked department codes. Isolation saw
+  zero services, one person and zero attachments in its separate organization.
+  The viewer saw the Portal 404 screen on both catalog and delivery pages
+  (HTTP 200 with streamed error UI). No codes were assigned.
+- T-23. #365 removed the unaudited recovery export. #366 separated pending and
+  scheduled Ledger work from parked failures. Owner, admin and the separate
+  organization's operator could open the queue. Three local event tests and three
+  database tests passed across recovery, native codes and order requests.
+- T-23 and T-11. Nine workflow contract tests cover six additional brief event
+  types and deal.won.v1. [Contract definitions](../../packages/contracts/src/events/registry.ts)
+  are deliberately separate from active bill routing. No new event consumer was enabled.
+  A Crew aggregate uses site plus week as its identity and hundredths of hours.
+  Monetary values use decimal strings for integer cents. Production completion
+  currently lists only Ledger and Pulse pending confirmation of the WMS receipt use case.
+
+Open work includes CRM and Projects runtime scope and grants, capability review,
+unconfirmed historical assignments, opt-in deal automation, supervision and money
+checks, wiring and replaying the new families, and activation under the recovery gate.
+Keep accountant-dependent rules unchanged. T-13 and T-14 remain sequenced after verification.
+
 ## V-011 Scheduler and rollout checks
 
 December 14, 2026. Owner approval recorded in ADR-028. All production SQL was read only.
