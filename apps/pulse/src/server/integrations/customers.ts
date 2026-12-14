@@ -67,7 +67,7 @@ export const sharedCodeHolder = scoped(async function sharedCodeHolder(
 
 /**
  * Every code the registry holds for the workspace, by lower case code, live customers before
- * archived ones. For an import, which checks many codes at once. Empty when the registry cannot be read.
+ * archived ones. For an import, which checks many codes at once. A failed read stops the import.
  */
 export const sharedCustomerCodes = scoped(async function sharedCustomerCodes(
   ctx: DomainContext,
@@ -121,7 +121,7 @@ const SHARED_COLUMNS = sql`id::text AS id, code, name, contact_name, contact_ema
 
 /**
  * Live shared customers of the workspace, by name, at most 200. `q` matches the name or the start of
- * the code. Empty when the registry cannot be read.
+ * the code. A failed read stops the import.
  */
 export const listSharedCustomers = scoped(async function listSharedCustomers(
   ctx: DomainContext,

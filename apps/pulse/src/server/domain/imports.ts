@@ -630,13 +630,6 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
     canon: (rec, env, issues) => {
       const code = typeof rec.clientCode === 'string' ? rec.clientCode.trim() : '';
       const mine = code ? env.lookups.client.find(code) : null;
-      if (!mine && importCustomer(env, code, rec.name) === null && !env.sharedCodes.has(code.toLowerCase())) {
-        issues.push({
-          level: 'error',
-          column: 'client_code',
-          message: 'Several customers have that name. Enter the matching KitStak customer code.',
-        });
-      }
       if (code && !(mine && mine.code.trim().toLowerCase() === code.toLowerCase())) {
         const problem = sharedCodeProblem(env, code, typeof rec.name === 'string' ? rec.name : null);
         if (problem) issues.push({ level: 'error', column: 'client_code', message: problem });
@@ -1954,6 +1947,41 @@ async function planBatch(
   // full access. The check marks such a row bad here, so the preview names it and "Skip bad rows"
   // leaves it out instead of the whole file being refused.
   if (stream === 'jobs') await planLinkWrites(ctx, plans);
+
+  // Validate only creates after alternate-name matching. A pending client may be
+  // referenced by many jobs, but two distinct creates cannot claim one customer.
+  if (stream === 'clients' || env.pending.some((p) => p.kind === 'client')) {
+    const claims = new Map<string, Ent | null>();
+    for (const row of await rows<{ id: string }>(
+      executor,
+      sql`SELECT core_customer_id AS id FROM pulse.clients WHERE org_id=${ctx.orgId} AND deleted_at IS NULL AND core_customer_id IS NOT NULL`,
+    ))
+      claims.set(row.id, null);
+    const pendingClients = new Set(env.pending.filter((p) => p.kind === 'client').map((p) => p.ent));
+    for (const plan of plans) {
+      if (plan.action !== 'create' && plan.action !== 'update') continue;
+      const { rec, refs } = plan.planned as Planned;
+      const pending = Object.values(refs).find((ent): ent is Ent => !!ent && pendingClients.has(ent));
+      const customer = pending
+        ? importCustomer(env, pending.code, pending.data.name)
+        : stream === 'clients' && plan.action === 'create'
+          ? importCustomer(env, rec.clientCode, rec.name)
+          : undefined;
+      if (customer === undefined) continue;
+      if (customer && (!claims.has(customer.id) || (pending && claims.get(customer.id) === pending))) {
+        claims.set(customer.id, pending ?? null);
+        continue;
+      }
+      plan.action = 'error';
+      plan.messages.push({
+        level: 'error',
+        column: 'client_code',
+        text: customer
+          ? 'This customer already has a client in Pulse or this file. Use that client code.'
+          : 'Several customers have that name. Enter the matching KitStak customer code.',
+      });
+    }
+  }
 
   // 5. Say which missing records would be added, on the rows that use them.
   const used = new Set<Ent>();

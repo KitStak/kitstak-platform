@@ -136,6 +136,19 @@ describe.skipIf(!ready)('client codes and shared customers', () => {
     expect(made?.code).toBe('HARBOR-5');
   });
 
+  it('reports duplicate claims before commit, including an existing client with a different name', async () => {
+    const id = await addCustomer('BASIN', 'Basin Goods');
+    await createClient(owner, { name: 'Local Basin', code: 'LOCALB', coreCustomerId: id });
+    await addCustomer('RIVER', 'River Goods');
+    const batch = await upload(
+      owner,
+      'clients',
+      'client_code,name\nBASIN,Basin Goods\nRIV1,River Goods\nRIV2,River Goods',
+    );
+    expect(batch.counts).toMatchObject({ create: 1, error: 2 });
+    await discardImportBatch(owner, batch.id);
+  });
+
   it('links a clients file by unique name and a missing job client by code', async () => {
     const id = await addCustomer('JETTY', 'Jetty Supply');
     const other = await addCustomer('INLET', 'Inlet Warehouse');
