@@ -31,6 +31,14 @@ async function canEditDeal(ctx: ServiceContext, itemId: string): Promise<boolean
 }
 
 export async function getDealWmsClient(ctx: ServiceContext, itemId: string): Promise<DealWmsClientDto> {
+  const { matchedCustomerId: _internal, ...dto } = await resolveDealWmsClient(ctx, itemId);
+  return dto;
+}
+
+async function resolveDealWmsClient(
+  ctx: ServiceContext,
+  itemId: string,
+): Promise<DealWmsClientDto & { matchedCustomerId?: string }> {
   const { item, board } = await requireItem(ctx, itemId, 'read');
   if (board.kind !== 'deals' || item.parentItemId !== null || item.deletedAt !== null)
     return HIDDEN_DEAL_WMS_CLIENT;
@@ -45,6 +53,7 @@ export async function getDealWmsClient(ctx: ServiceContext, itemId: string): Pro
   const client = accountId ? await linkedCustomer(ctx, accountId) : null;
   if (client) {
     return {
+      matchedCustomerId: client.id,
       show: true,
       canOrder:
         level === 'full' &&
@@ -74,14 +83,14 @@ export async function getDealWmsClient(ctx: ServiceContext, itemId: string): Pro
 
 export async function startShipment(ctx: ServiceContext, itemId: string) {
   await requireItem(ctx, itemId, 'write');
-  const state = await getDealWmsClient(ctx, itemId);
+  const state = await resolveDealWmsClient(ctx, itemId);
   if (!ctx.userId || !state.client || !state.canOrder)
     throw new BadRequestError('Check the won deal, customer and WMS access.');
   const facts = await dealFacts(ctx.db as unknown as DealFactsExecutor, ctx.orgId, itemId);
   const customerId = facts?.coreCustomerId;
   if (
     !customerId ||
-    customerId !== state.client.id ||
+    customerId !== state.matchedCustomerId ||
     !facts?.accountItemId ||
     !(await canReadItem(ctx, facts.accountItemId))
   )

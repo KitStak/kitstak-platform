@@ -284,7 +284,9 @@ describe('WMS client on a won deal (F-29)', () => {
     mocks.rows = [client];
     const facts = { won: true, accountItemId: ACCOUNT, accountName: 'Gripwell', coreCustomerId: CUSTOMER };
     mocks.dealFacts.mockResolvedValue(facts);
-    expect(await getDealWmsClient(ctx, DEAL)).toMatchObject({ canOrder: true });
+    const linked = await getDealWmsClient(ctx, DEAL);
+    expect(linked).toMatchObject({ canOrder: true });
+    expect(linked).not.toHaveProperty('matchedCustomerId');
     const viewer = { ...ctx, roles: ['viewer'] as const };
     expect(await getDealWmsClient(viewer, DEAL)).toMatchObject({ canOrder: false, show: true });
     mocks.dealFacts.mockResolvedValue({ ...facts, coreCustomerId: null });
