@@ -1,5 +1,10 @@
 # T-06 tenant isolation and rollout
 
+December 14 update. [V-015](VERIFICATION.md#v-015-preview-isolation-and-order-permissions)
+supersedes the link rehearsal for Preview only. The two scripts have already run there.
+Do not repeat the one-time ALTER. The shared schema now requires orgId. Other environments
+must install the composite keys before enabling bridge writers. Service grants remain staged.
+
 ## December 14 staging
 
 [stage.sql](../../deploy/tenant-guards/stage.sql) installs non-login roles and matching

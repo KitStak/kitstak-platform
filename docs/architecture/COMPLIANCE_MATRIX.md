@@ -43,7 +43,7 @@ The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 i
 | CORE-02 | PARTIALLY IMPLEMENTED | Shared `createAuth`; CRM, WMS and Portal keep their own session layers                                                |                            | T-08       |
 | CORE-03 | MISSING               | Seven app permission models; Portal search copies them                                                                | AF-10                      | T-08       |
 | CORE-04 | PARTIALLY IMPLEMENTED | Org endpoints shared; org security policy and IP allow-list CRM only                                                  |                            | T-08       |
-| CORE-05 | INCONSISTENT          | Three isolation mechanisms. CRM link backfill rehearsed in V-012.                                                     | AF-08                      | T-06       |
+| CORE-05 | INCONSISTENT          | Preview item link scoped. Restricted runtime logins pending (V-015).                                                  | AF-08                      | T-06       |
 | CORE-06 | PARTIALLY IMPLEMENTED | Rule shared; wrappers copied; production ungated                                                                      | AF-01, AF-06, AF-70, AF-71 | T-01, T-02 |
 | CORE-07 | PARTIALLY IMPLEMENTED | App roles per app schema; warehouse-only role limits apps                                                             |                            | T-08       |
 | CORE-08 | PARTIALLY IMPLEMENTED | Module on or off plus three levels; no capabilities beyond that                                                       |                            | T-09       |
@@ -124,7 +124,7 @@ The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 i
 | UX-02 | INCONSISTENT          | Primitives copied and drifted                                                                     | AF-20    | T-14  |
 | UX-03 | PARTIALLY IMPLEMENTED | WMS nav Title Case vs sentence case elsewhere                                                     |          | T-14  |
 | UX-04 | PARTIALLY IMPLEMENTED | Nav filtered by role and plan                                                                     |          | T-14  |
-| UX-05 | INCONSISTENT          | Shared 403 pending. Crew and Ledger mount `ViewOnlyGuard` (V-014).                                | AF-20    | T-14  |
+| UX-05 | INCONSISTENT          | Shared CRM and WMS denial screen. Live view-only tests pending (V-015).                           | AF-20    | T-14  |
 | UX-06 | PARTIALLY IMPLEMENTED | Mobile drawers everywhere; scanner screens in WMS                                                 |          | T-14  |
 | UX-07 | IMPLEMENTED           | Shared tokens, switcher and dashboard                                                             |          |       |
 | UX-08 | NOT REVIEWED          | Not swept for disabled features and upsell messages                                               |          | T-14  |
@@ -139,7 +139,7 @@ The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 i
 | MAINT-03 | INCONSISTENT          | About 20 server modules copied with drift                                                                     | AF-19                      | T-13  |
 | MAINT-04 | PARTIALLY IMPLEMENTED | Organization defaults and threshold lookup implemented. Accountant confirmation remains open.                 | AF-31                      | T-09  |
 | MAINT-05 | PARTIALLY IMPLEMENTED | Runtime boundaries clean; build-time app imports; shared CHECK redefined                                      | AF-14, AF-82, AF-83        | T-07  |
-| MAINT-06 | INCONSISTENT          | Four wrappers share an error body. Other formats remain (V-014).                                              | AF-19                      | T-13  |
+| MAINT-06 | INCONSISTENT          | Six apps share public error fields. Wire formats differ (V-015).                                              | AF-19                      | T-13  |
 | MAINT-07 | PARTIALLY IMPLEMENTED | Consistent within each app family                                                                             | AF-19, AF-80, AF-81, AF-89 | T-13  |
 | MAINT-08 | PARTIALLY IMPLEMENTED | Adding Crew and Ledger needed edits in five migration runners                                                 | AF-14                      | T-07  |
 | MAINT-09 | IMPLEMENTED           | Uncached package lint guards runtime imports and domain SQL counts. Tool exceptions in PACKAGE_BOUNDARIES.md. | AF-49                      | T-22  |
@@ -211,7 +211,7 @@ Database rules.
 
 | Id    | Status                | Evidence and note                                                                                                              | Findings     | Tasks |
 | ----- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------ | ----- |
-| DB-01 | INCONSISTENT          | Three isolation mechanisms. CRM link backfill rehearsed in V-012. (per-org WMS schemas, RLS guards, app filters)               | AF-08, AF-78 | T-06  |
+| DB-01 | INCONSISTENT          | Scoped bridge and 82 Preview tables checked under staged roles (V-015). Runtime migration open.                                | AF-08, AF-78 | T-06  |
 | DB-02 | INCONSISTENT          | WMS stores uuids as text; customers and items have several ids across apps                                                     | AF-13        | T-10  |
 | DB-03 | PARTIALLY IMPLEMENTED | Organization-scoped FKs cover CRM customer targets, product owners and canonical targets. Generic links remain.                | AF-13, AF-15 | T-10  |
 | DB-04 | PARTIALLY IMPLEMENTED | Core 0024 enforces one customer link per CRM account and 0026 reserves each source identity. Generic links remain.             | AF-12        | T-10  |
@@ -266,7 +266,7 @@ Configuration tests (a permanent CI gate).
 | CFG-06 | PARTIALLY IMPLEMENTED | The matrix probes integration eligibility. Full workflows remain open.             | AF-01, AF-47, AF-52 | T-07  |
 | CFG-07 | PARTIALLY IMPLEMENTED | Portal search checks owner and billing roles plus disable and restore.             | AF-10, AF-73        | T-07  |
 | CFG-08 | MISSING               | Billing handoff tests only                                                         | AF-65               | T-07  |
-| CFG-09 | PARTIALLY IMPLEMENTED | Restricted roles tested in CI. CRM and Projects policies rehearsed only.           | AF-08               | T-06  |
+| CFG-09 | PARTIALLY IMPLEMENTED | 246 Preview role reads passed. App connections pending (V-015).                    | AF-08               | T-06  |
 | CFG-10 | PARTIALLY IMPLEMENTED | WMS per-role e2e logins; no permission contract tests                              |                     | T-19  |
 
 ## PROC

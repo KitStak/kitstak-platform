@@ -1,5 +1,11 @@
 # KitStak Master Fix List
 
+December 14 review · [V-015](architecture/VERIFICATION.md#v-015-preview-isolation-and-order-permissions).
+F-25, F-28, F-29 and F-33 remain closed in the tracker. F-29 replay kept one order link.
+F-125, F-128 and F-130 still need independent retests. Keep OR-103 and OR-104 provisional.
+OA-19 remains a production prerequisite. For OA-20, let the December 17 and 18 trials
+expire naturally before checking access, retention and restoration. No accounting policy changes.
+
 **Statuses updated through Dec 13, 2026 (F-25 and F-33 verified in Preview, P0 and P1 pass, F-32 closed, F-77 closed after a live check, F-78 to F-101 merged, F-102 to F-129 merged, F-130 fixed in #287)**, America/Chicago. The list was built on Dec 1, 2026, F-71 to F-75 were added Dec 7, 2026, F-76 and F-77 on Dec 10, 2026, F-78 to F-101 from a bug walk of the WMS on Dec 10, 2026, F-102 to F-126 from the architecture audit on Dec 10, 2026, F-127 from the T-05 sibling rule work on Dec 11, 2026, F-128 and F-129 from independent reviews of #273 and #275 on Dec 12, 2026, and F-130 from the independent review of #286 on Dec 12, 2026. Fixes are listed by day in [Fixed Dec 12, 2026](#fixed-dec-12-2026), [Fixed Dec 11, 2026](#fixed-dec-11-2026), [Fixed Dec 10, 2026](#fixed-dec-10-2026), [Fixed Dec 8, 2026: P0 and P1 pass](#fixed-dec-8-2026-p0-and-p1-pass), [Fixed Dec 8, 2026: P2 pass](#fixed-dec-8-2026-p2-pass) and [Fixed Dec 7, 2026](#fixed-dec-7-2026).
 
 Every still-open item across CRM, WMS, Projects, and Pulse, deduplicated from the Glow Co. trial, the Nov 28 E2E, the noise audit, the PR #87 review plus live check, the live Shopify order-inflow test, and the Dec 1 cross-app check after linking. Verified fixes are marked closed. Status is a snapshot as of Dec 13, 2026, America/Chicago.

@@ -4,6 +4,63 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-015 Preview isolation and order permissions
+
+December 14, 2026. [PR 374](https://github.com/KitStak/kitstak-platform/pull/374).
+WMS `9d58f0b9` and CRM `3a9ae674`. The latter changed only the CRM service and test.
+Protected hosts redirected unauthenticated probes with 302. The two runtime pools
+check the Preview project and transaction port. Each login used a secure cookie scoped
+to its deployment. Production deployment, production data changes and recovery remain on hold.
+
+### Database
+
+- T-06. Preview migration `preview_scope_crm_item_links` applied the item link script
+  followed by staging. Zero bridge rows before migration. Both composite keys validated.
+  All 30 CRM and 52 Projects tables now have org keys and both workspace policies.
+  With temporary SELECT grants under the staged roles, compare visible counts to owner
+  counts for each Driftwood org and empty scope. Require zero foreign rows independently.
+  All 246 comparisons passed, 46 with nonempty results. The remaining cases include empty
+  tables. A separate check saw 948 scoped CRM items and 13 projects with zero unscoped reads.
+  All test grants rolled back. This exercises SET LOCAL ROLE, not separate app logins.
+- T-10. Provisions had one shared contact with an owner and current history version and
+  one address with exactly one owner column and current history version. Isolation had
+  neither. Neither org had customer links missing a same-org customer or board item.
+  No historical merges or department assignments.
+- T-23. Ran the three retention statements from `packages/db/src/delivery-operations.ts`
+  in a repeatable-read rollback transaction on empty Isolation queues. For both quote
+  approval and bill sent, 91-day completions expired. The exact 90-day boundary, parked,
+  pending and incomplete second-consumer cases survived. Recovery history at 366 days
+  expired, 365 survived. Post-rollback queues were empty. A separate rolled-back SQL
+  replay of the quote requeue operation twice reset five attempts to zero and left
+  one pending delivery and one audit record with the original count and matching actor.
+  This tests SQL only. No scheduler activation, worker execution or financial document.
+
+### Protected browser and API checks
+
+- WMS. Playwright with Edge on `wms-oe24jmsbv-kitstakllc.vercel.app`. Owner, Admin,
+  Warehouse, Manager and Isolation reached Dashboard, Inventory and Purchase orders.
+  Viewer reached the locked screen on all three. No sampled foreign org markers.
+  Four simultaneous reads each of users grid preferences, dashboard layout preferences,
+  notifications and me per login yielded 80 HTTP 200 and 16 Viewer 403. No background
+  401 during navigation. All six sign-outs returned 200 then me returned 401.
+  Earlier `e1960348` passed the same checks without Manager. The original transient
+  cause remains unconfirmed. A fresh database confirmation covers empty session reads
+  without replaying a route or accepting stale credentials.
+- T-09, T-10 and T-11. On `crm-1wxowy6ob-kitstakllc.vercel.app`, a synthetic won deal
+  returned 200 to Viewer with canOrder false and POST returned 403. Isolation read
+  returned 404. Owner saw canOrder true and POST returned the existing order. Database
+  readback showed one request, one target and one matching edge. No new order or shipment.
+  The first CRM build failed type checking. The fix keeps the matched customer ID internal.
+- T-13 and T-14. CRM and WMS share the error field projection and forbidden screen.
+  CRM Viewer admin denial was visible without horizontal overflow at 1280 and 390 pixels.
+  Six WMS and two CRM screenshots retained locally outside Git. Active plans only.
+  Local focused suites passed 36 WMS, 33 CRM, 21 UI and five error tests.
+  See [PR checks](https://github.com/KitStak/kitstak-platform/pull/374/checks) for CI on the combined revision.
+
+Release gates remain open for restricted runtime pools, full role and field coverage,
+native entity adoption, opt-in workflow and money checks, remaining event routes,
+sustained scheduling and live view-only plans. No production readiness claim.
+
 ## V-014 Protected Preview and navigation
 
 December 14, 2026 · [#371](https://github.com/KitStak/kitstak-platform/pull/371) at `615f4139`
