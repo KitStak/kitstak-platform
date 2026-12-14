@@ -25,6 +25,10 @@ it.skipIf(!process.env.DATABASE_URL && !process.env.REQUIRE_DB)(
         totalCents: 123,
       },
     };
+    await expect(
+      publishBill(db, { ...input, payload: { ...input.payload, totalCents: 1.5 } }),
+    ).rejects.toThrow();
+    expect((await pool.query('select 1 from core.event_outbox where org_id=$1', [org])).rowCount).toBe(0);
     const yes = async () => true;
     const handle = async () => {};
     try {
