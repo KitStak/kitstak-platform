@@ -12,6 +12,7 @@
  * (`readOnly`: no new job, link or log actions). Linking a job and the stage event write into
  * Pulse, so they need full access.
  */
+import { handoffOrigin } from './handoff-origin';
 import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { sql } from 'drizzle-orm';
@@ -100,7 +101,7 @@ export interface ItemPulseDto {
 }
 
 function pulseBase(): string {
-  return env.NEXT_PUBLIC_PULSE_URL.replace(/\/+$/, '');
+  return handoffOrigin('pulse', env.NEXT_PUBLIC_PULSE_URL.replace(/\/+$/, ''));
 }
 
 const bridgeDb = (ctx: ServiceContext) => ctx.db as unknown as BridgeExecutor;

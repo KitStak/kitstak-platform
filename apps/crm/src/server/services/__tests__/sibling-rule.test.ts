@@ -120,7 +120,7 @@ const { getItemProjects, createItemTask, notifyProjectsOfStageChange } = await i
 const { getItemPulse, linkDealPulseJob, notifyPulseOfStageChange } = await import('../pulse-bridge');
 const { ledgerOpen } = await import('../ledger-bridge');
 const { getDealWmsClient } = await import('../deal-wms-client');
-const { getItemWmsActivity } = await import('../wms-activity');
+const { getItemWmsActivity, wmsBase } = await import('../wms-activity');
 const { getCustomerLink } = await import('../wms-link');
 
 function setAccess(module: string, access: Access) {
@@ -341,4 +341,22 @@ describe('WMS reads (crm.wms.activity, crm.wms.client_link)', () => {
     expect(await getCustomerLink(ctx, ACCOUNT)).toMatchObject({ customer: { code: 'GRIP' }, ops: null });
     expect(mocks.findWmsTenantSchema).not.toHaveBeenCalled();
   });
+});
+
+it('keeps all won deal destinations on the same protected Preview branch', async () => {
+  vi.stubEnv('VERCEL_ENV', 'preview');
+  vi.stubEnv('VERCEL_BRANCH_URL', 'crm-git-qa-won-routing-kitstakllc.vercel.app');
+  try {
+    setAccess('projects', 'full');
+    setAccess('pulse', 'full');
+    const suffix = '-git-qa-won-routing-kitstakllc.vercel.app';
+    expect((await getItemProjects(ctx, DEAL)).createProjectUrl).toContain(
+      'https://projects' + suffix + '/projects/new',
+    );
+    expect((await getItemPulse(ctx, DEAL)).createJobUrl).toContain('https://pulse' + suffix + '/');
+    expect(wmsBase()).toBe('https://wms' + suffix);
+    expect((await import('../programs-bridge')).projectsUrl()).toBe('https://projects' + suffix);
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
