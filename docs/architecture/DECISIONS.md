@@ -436,3 +436,22 @@ Format: id, date, status (proposed, decided, replaced by ADR-n), context, decisi
   shipment snapshots remain unchanged. No existing private data is automatically published.
 - **Recovery.** Preserve history and source keys. Disable the directory entry point before investigating
   a failed rollout. Do not copy historical contact or address snapshots back over live app data.
+
+## ADR-028: Owner approval for shared records, workflow defaults and event retention
+
+December 14, 2026. Accepted by the owner. This records policy. Implementation and deployment evidence remain separate.
+
+- Core owns customers, products, vendors, shared contacts and addresses, employee identity,
+  facilities, departments, service definitions and document references. Keep private context,
+  payroll, pricing, document content and permissions in the source application. Preserve issued
+  transaction snapshots. ADR-027 still applies. Never combine ambiguous records automatically.
+- Organizations opt into downstream creation. Recheck tenant, entitlement, permissions,
+  source version and required business fields before writing. A won deal may request a WMS order
+  or Projects project. Quote approval may record the approval in Ledger. A Projects build may
+  request WMS work. Approved Crew time may feed Pulse. Approved WMS billing may create a draft
+  invoice. Deduplicate retries. No automatic sending, shipping, payment or posting.
+- Retain completed event envelopes for 90 days after all consumers complete. Hold unfinished
+  and parked deliveries until resolved. Keep recovery history 365 days. These windows do not
+  authorize deleting source documents, financial records or business history.
+- Production rollout requires verified backups, rollback procedures and successful Preview tests.
+  No live financial transactions during verification.

@@ -4,6 +4,62 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-011 Scheduler and rollout checks
+
+December 14, 2026. Owner approval recorded in ADR-028. All production SQL was read only.
+No ambiguous historical records were combined. No payment, posting, email or shipment.
+
+### T-06 and T-09
+
+[Role inventory](../../deploy/tenant-guards/preflight.sql) counted 47 Pulse, 53 Crew and
+67 Ledger UUID organization tables in both environments. Each had row security and a
+policy applicable to the restricted role. This is a catalog check. Runtime scope still
+requires separate behavioral tests. Preview CRM and Projects had 29 and 52 such tables
+with staged policies and no role SELECT grants. Production lacked both roles and the
+corresponding policies. Do not activate until [recovery](RECOVERY_GATE.md), service grants
+and connection scope have been verified.
+
+The registry suite passed 11 tests. All 40 active multi-app entries had named runtime
+references, including the WMS handoff mapping. A reference does not prove denial at
+every entry point. Remaining capability review and annual tax confirmation stay open.
+
+### T-10 and T-23
+
+[Portal candidate](https://github.com/KitStak/kitstak-platform/pull/361) 0fd4e90a.
+A dedicated Preview branch used a separate sensitive cron secret. Authentication was
+checked behind Vercel protection. Missing authorization returned 401. An authorized GET
+processed four organizations with no failures. One synthetic bill and one synthetic
+quote completed 91 days earlier and one synthetic 366-day recovery audit were removed.
+Seven recent deliveries remained. The next call removed zero. On 294104bd the retest
+also processed four and expired zero. Seven local route tests and four database tests
+passed. The retention switches apply to this Preview branch only.
+
+Two read-only checks of production identity run timestamps recorded nine successful
+organizations in each interval. All attempts advanced from 17:10 UTC to 17:20 UTC.
+No production endpoint was invoked manually. This verifies the existing schedule,
+without certifying the candidate release or production retention.
+
+Production read-only audit covered 28 Crew people, 1 Crew site, 3 Pulse sites, 208 WMS
+products, 26 active WMS vendors and 7 active warehouses. Each of 273 source records
+resolved to a same-organization master without soft deletion. Separately, 28 people
+lacked department codes and 13 Projects attachments lacked document codes. Preview had
+3 unassigned people, 5 attachments and 22 services. Do not infer a code from a name.
+
+### T-11
+
+[CRM candidate](https://github.com/KitStak/kitstak-platform/pull/362) 3eac6086.
+24 warehouse activity tests passed, including half-cent ties, credits, missing rates,
+overflow and mixed currencies. In protected Preview the owner saw QA19-SHIP in deal
+history. Owner and viewer both received 200 for the warehouse read. The cost keys
+were absent for the viewer. The isolation account received 404. No carrier purchase.
+Exact-rate values were exercised locally. No paid label was created in Preview.
+
+An organization-scoped read linked the same CRM account and customer to QJ1 and the
+Pulse client of J-1006. One active Crew production entry fed job statistics showing
+1.00 hour and 2000 cents in labor and total cost. This verifies continuity, excluding
+automatic deal routing and supervisor approval. Complete those paths and review the
+remaining money boundaries before closure.
+
 ## V-010 Pulse-first enrollment and Preview retest
 
 December 14, 2026. Protected Driftwood Preview only. [Core 0035 checks](https://github.com/KitStak/kitstak-platform/pull/357/checks)
