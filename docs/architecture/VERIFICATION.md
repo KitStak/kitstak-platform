@@ -76,6 +76,26 @@ One audit record kept five attempts. WMS and the deliberately invalid Ledger
 destination stayed parked. This rehearsal used a synthetic organization owner
 for the audit column and tested the update independently of the Portal form.
 
+On b1a741cd the protected Portal at portal-m3nlqsovq-kitstakllc.vercel.app
+displayed two parked destinations to the Isolation owner at both 1280 and 390
+pixels. The other organization's Owner saw neither record. Viewer saw no
+delivery heading or control. After retrying Projects and reloading, only WMS
+remained parked. Database readback confirmed zero attempts for Projects, five
+for WMS and one Projects audit. Removed the synthetic event and confirmed
+zero event or delivery rows left for that ID. Retained the audit. Neither
+business handler ran.
+
+The original 854374f6 browser run sampled 70 sessions across seven applications.
+All retained identity. Sixteen directory calls failed certificate validation as
+described above. A separate readback matched two distinct Crew job references
+(December 1 and 8) to Pulse job statistics of 2.00 hours and 4,000 cents labor
+and total cost. No new time, payroll or financial action.
+
+Review follow-up. Changing the Core kit alone now clears the old warehouse
+product ID and its uses_kit edge in the same transaction. A replacement supplied
+explicitly must still match. See kit-picker.db.test.ts for the paired-link case.
+The earlier browser check exercised an initially unlinked variant.
+
 ### T-13 and T-14
 
 Crew, Ledger, Projects and Pulse share JSON body validation and toast positioning.

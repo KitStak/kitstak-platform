@@ -508,7 +508,14 @@ export async function linkVariantKit(
 ): Promise<VariantDTO> {
   const { row, access } = await loadVariant(ctx, id);
   const coreItemId = input.coreItemId === undefined ? row.coreItemId : input.coreItemId;
-  const wmsProductId = input.wmsProductId === undefined ? row.wmsProductId : input.wmsProductId;
+  // The picker submits only the new Core item. A warehouse link belongs to the old kit.
+  const change =
+    input.wmsProductId === undefined &&
+    input.coreItemId !== undefined &&
+    (coreItemId === null || coreItemId !== row.coreItemId)
+      ? { ...input, wmsProductId: null }
+      : input;
+  const wmsProductId = change.wmsProductId === undefined ? row.wmsProductId : change.wmsProductId;
   const kit = coreItemId ? await programClientKit(ctx, access.program, coreItemId) : null;
   if ((coreItemId || wmsProductId) && !kit)
     throw invalid("Pick a kit that belongs to this program's client.");
@@ -525,7 +532,7 @@ export async function linkVariantKit(
       ['coreItemId', 'core_item'],
       ['wmsProductId', 'wms_product'],
     ] as const) {
-      const value = input[field];
+      const value = change[field];
       if (value === undefined) continue;
       for (const edge of edges.filter((e) => e.to.type === type))
         await unlinkRecords(shared(tx), ctx.orgId, edge.id);
@@ -545,7 +552,7 @@ export async function linkVariantKit(
       .update(programVariants)
       .set({
         ...(input.coreItemId !== undefined ? { coreItemId: input.coreItemId } : {}),
-        ...(input.wmsProductId !== undefined ? { wmsProductId: input.wmsProductId } : {}),
+        ...(change.wmsProductId !== undefined ? { wmsProductId: change.wmsProductId } : {}),
         version: row.version + 1,
         updatedAt: new Date(),
       })
@@ -564,7 +571,7 @@ export async function linkVariantKit(
       entityType: 'variant',
       entityId: id,
       projectId: row.programId,
-      after: { coreItemId: input.coreItemId ?? null, wmsProductId: input.wmsProductId ?? null },
+      after: { coreItemId, wmsProductId },
     });
   });
   const [fresh] = await db.select().from(programVariants).where(eq(programVariants.id, id));
