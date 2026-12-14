@@ -126,7 +126,7 @@ describe.skipIf(!ready)('customers, vendors and the setup lists on the database'
       accountId: null,
       agency: 'Texas Comptroller',
     });
-    await createItem(owner, {
+    const storage = await createItem(owner, {
       code: 'STOR',
       name: 'Storage, pallet months',
       description: null,
@@ -135,15 +135,17 @@ describe.skipIf(!ready)('customers, vendors and the setup lists on the database'
       accountId: revenueId,
       taxRateId: null,
     });
-    await createItem(owner, {
+    expect((await listItems(owner)).find((x) => x.id === storage)?.unitLabel).toBe('pallet month');
+    const label = await createItem(owner, {
       code: 'LABEL',
       name: 'Labels',
       description: 'Printed, applied',
-      unitLabel: 'label',
+      unitLabel: 'EaCh',
       defaultPrice: '0.0350',
       accountId: revenueId,
       taxRateId: rate,
     });
+    expect((await listItems(owner)).find((x) => x.id === label)?.unitLabel).toBe('each');
   });
 
   afterAll(async () => {

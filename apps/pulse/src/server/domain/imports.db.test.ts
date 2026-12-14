@@ -24,6 +24,7 @@ import {
   listImportRows,
   undoImportBatch,
 } from './imports';
+import { createItem, updateItem } from './catalog';
 import { getJobProfit } from './test-exports';
 
 const ready = await databaseReady();
@@ -234,6 +235,26 @@ describe.skipIf(!ready)('imports and exports', () => {
     expect(after.costCents).toBe(before.costCents);
     expect(after.profitCents).toBe(before.profitCents);
     await expect(undoImportBatch(owner, checked.id)).rejects.toThrow(/already undone/);
+  });
+
+  it('normalizes item units while preserving the casing of an imported legacy label', async () => {
+    const item = await createItem(owner, { sku: 'UQA29', name: 'Unit probe', uom: 'EACH' });
+    expect(item.uom).toBe('each');
+    expect((await updateItem(owner, item.id, { uom: 'BoX' })).uom).toBe('box');
+    await org.query("update pulse.items set uom='Box' where org_id=$1 and id=$2", [org.orgId, item.id]);
+    const review = await upload(
+      owner,
+      'items',
+      'item_sku,name,uom\nUQA29,Unit probe,box\nUQA30,Second probe,Each',
+    );
+    expect(review.counts).toMatchObject({ create: 1, update: 0, error: 0 });
+    await commitImportBatch(owner, review.id);
+    expect(
+      await org.query(
+        "select uom from pulse.items where org_id=$1 and sku in ('UQA29','UQA30') order by sku",
+        [org.orgId],
+      ),
+    ).toEqual([{ uom: 'Box' }, { uom: 'each' }]);
   });
 
   it('leaves a row alone on undo when somebody changed it after the import', async () => {

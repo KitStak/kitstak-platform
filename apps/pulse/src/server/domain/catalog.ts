@@ -3,6 +3,7 @@
  * Labor classes and rates live in labor.ts. Every write: permission check, one transaction,
  * one activity row. Parents are soft deleted, never hard deleted.
  */
+import { unitCode } from '@kitstak/db/units';
 import 'server-only';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
@@ -1172,7 +1173,7 @@ export const insertItem = scoped(async function insertItem(
       orgId: ctx.orgId,
       sku,
       name,
-      uom: cleanText(input.uom) ?? 'each',
+      uom: unitCode(cleanText(input.uom) ?? 'each'),
       unitCost: input.unitCost ?? '0',
       costUpdatedAt: new Date(),
       suppliedBy: input.suppliedBy ?? null,
@@ -1211,7 +1212,7 @@ export const updateItem = scoped(async function updateItem(
     const values = defined({
       sku: patch.sku === undefined ? undefined : (cleanText(patch.sku) ?? before.sku),
       name: patch.name === undefined ? undefined : (cleanText(patch.name) ?? before.name),
-      uom: patch.uom === undefined ? undefined : (cleanText(patch.uom) ?? 'each'),
+      uom: patch.uom === undefined ? undefined : unitCode(cleanText(patch.uom) ?? 'each'),
       unitCost: patch.unitCost,
       suppliedBy: patch.suppliedBy,
       clientId: patch.clientId,

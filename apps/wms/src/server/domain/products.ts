@@ -2,6 +2,7 @@
  * Minimal product creation (BUILD_PLAN F5 `products.ts`): used by imports and channel
  * downloads ("Create Nonexistent Products"). M09 owns the full wizard and API on top.
  */
+import { warehouseUnit } from '@kitstak/db/units';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { PRODUCT_CATEGORIES } from '@/lib/enums';
@@ -19,7 +20,7 @@ export const createProductSchema = z.object({
   barcode: z.string().trim().max(100).optional(),
   category: z.string().trim().max(100).default('General'),
   productCategory: z.enum(PRODUCT_CATEGORIES).default('Product'),
-  uom: z.string().trim().min(1).max(50).default('Each'),
+  uom: z.string().trim().min(1).max(50).default('Each').transform(warehouseUnit),
   weightOz: z.number().min(0).default(0),
   lengthIn: z.number().min(0).default(0),
   widthIn: z.number().min(0).default(0),

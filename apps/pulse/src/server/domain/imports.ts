@@ -17,6 +17,7 @@
  * "no change" for every row.
  */
 import 'server-only';
+import { unitCode } from '@kitstak/db/units';
 import { and, desc, eq, getTableColumns, getTableName, sql, type SQL } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 import { db, type Executor } from '@/server/db';
@@ -1188,9 +1189,17 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
     softDelete: true,
     keying: { cols: ['item_sku'] },
     recalc: 'org',
-    canon: (rec, env, issues) => ({
-      client: codeRef(env, 'client', rec, 'clientCode', 'client_code', issues),
-    }),
+    canon: (rec, env, issues) => {
+      if (typeof rec.uom === 'string') {
+        const existing =
+          typeof rec.itemSku === 'string' ? env.lookups.item.find(rec.itemSku)?.data.uom : null;
+        rec.uom =
+          typeof existing === 'string' && unitCode(existing) === unitCode(rec.uom)
+            ? existing
+            : unitCode(rec.uom);
+      }
+      return { client: codeRef(env, 'client', rec, 'clientCode', 'client_code', issues) };
+    },
     values: ({ rec, refs }) =>
       drop({
         sku: rec.itemSku,
