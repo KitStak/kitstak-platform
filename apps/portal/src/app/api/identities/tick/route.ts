@@ -39,6 +39,7 @@ export async function GET(request: Request): Promise<Response> {
       await client.query("set local statement_timeout='10s'");
       await client.query("set local lock_timeout='2s'");
       const result = await client.query<{ n: number }>('select core.reconcile_identities($1::uuid) n', [id]);
+      await client.query('select core.complete_extension_links($1::uuid)', [id]);
       await client.query('update core.identity_sync_runs set succeeded_at=now() where org_id=$1', [id]);
       await client.query('commit');
       added += result.rows[0]!.n;

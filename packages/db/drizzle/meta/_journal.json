@@ -218,6 +218,13 @@
       "when": 1797120005000,
       "tag": "0028_shared_directory",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797120006000,
+      "tag": "0029_extension_links",
+      "breakpoints": true
     }
   ]
 }
