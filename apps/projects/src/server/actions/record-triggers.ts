@@ -39,6 +39,6 @@ export async function deleteRecordTriggerAction(input: z.input<typeof idSchema>)
 /** "Check now": looks at CRM and WMS for new matches right away (all recipes, or one). */
 export async function runRecordTriggersAction(input: { readonly triggerId?: string } = {}) {
   return runAction(z.object({ triggerId: uuid.optional() }), input, async (data, ctx) => ({
-    started: await runRecordTriggers(ctx, { force: true, triggerId: data.triggerId }),
+    started: await runRecordTriggers(ctx, { force: true, manual: true, triggerId: data.triggerId }),
   }));
 }
