@@ -13,6 +13,7 @@
  */
 import { crmRead } from '@kitstak/db/crm-read';
 import 'server-only';
+import { recipeActor } from './recipe-actor';
 import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { wmsTable } from '@kitstak/db/wms-tenants';
 import { isWonStage } from '@kitstak/programs-engine/deal';
@@ -369,7 +370,7 @@ export async function deleteRecordTrigger(ctx: DomainContext, id: string): Promi
  * narrows to labels that could be won; `isWonStage` makes the final call so CRM, Projects and
  * Pulse agree on every label.
  */
-async function wonDeals(ctx: DomainContext, since: Date): Promise<Candidate[]> {
+async function wonDeals(ctx: DomainContext, since: Date, triggerId: string): Promise<Candidate[]> {
   const hasLinks = await tableExists('crm.customer_links');
   const result = await db.execute<{
     id: string;
@@ -401,7 +402,9 @@ async function wonDeals(ctx: DomainContext, since: Date): Promise<Candidate[]> {
     where i.org_id = ${ctx.orgId} and b.kind::text = 'deals' and i.deleted_at is null and i.archived_at is null
       and i.parent_item_id is null and i.updated_at >= ${since.toISOString()}::timestamptz
       and (stage.done is true or (stage.done is null and stage.name ~* '\\mwon\\M'))
-    order by i.updated_at limit 50`);
+      and b.deleted_at is null and b.archived_at is null
+      and not exists(select from pm.record_trigger_runs r where r.org_id=i.org_id and r.trigger_id=${triggerId} and r.record_type='crm_item' and r.record_id=i.id::text)
+    order by i.updated_at,i.id limit 50`);
   return result.rows
     .filter((row) => isWonStage({ isDone: row.label_done, name: row.label_name }))
     .map((row) => {
@@ -807,10 +810,12 @@ async function wmsCandidates(
 }
 
 async function runTrigger(ctx: DomainContext, trigger: TriggerRow): Promise<number> {
+  const actor = await recipeActor(ctx, trigger);
+  if (!actor) return 0;
   const config = trigger.config as unknown as RecordTriggerConfig;
   const candidates =
     trigger.kind === 'crm_deal_won'
-      ? await wonDeals(ctx, trigger.since)
+      ? await wonDeals(ctx, trigger.since, trigger.id)
       : await wmsCandidates(ctx, trigger.kind, config as WmsTaskConfig, trigger.since);
   if (candidates.length === 0) return 0;
   const done = new Set(
@@ -830,15 +835,6 @@ async function runTrigger(ctx: DomainContext, trigger: TriggerRow): Promise<numb
     ).map((row) => row.recordId),
   );
   let fired = 0;
-  // Act as the person who set the recipe up (project owner, task reporter), labelled "Automation".
-  const actor: DomainContext = {
-    ...ctx,
-    userId: trigger.createdBy ?? ctx.userId,
-    userName: 'Automation',
-    orgRole: 'owner',
-    actorKind: 'automation',
-    automationDepth: 1,
-  };
   for (const candidate of candidates) {
     if (fired >= MAX_PER_CHECK) break;
     if (done.has(candidate.id)) continue;
