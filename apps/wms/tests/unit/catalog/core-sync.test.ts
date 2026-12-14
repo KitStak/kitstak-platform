@@ -275,6 +275,21 @@ describe('client core sync with customers other apps made (AF-02, AF-03)', () =>
 });
 
 describe('product core sync (wms.products → core.items)', () => {
+  it('refuses renaming onto an archived identity or rebinding a stale pointer', async () => {
+    const original = await createProductFromWizard(w.db, ctx(), productInput('RESERVED'));
+    await deleteProduct(w.db, ctx(), original.id);
+    const other = await createProductFromWizard(w.db, ctx(), productInput('CURRENT'));
+    await expect(
+      w.db.transaction(async (tx) => updateProductFromWizard(tx, ctx(), other.id, productInput('RESERVED'))),
+    ).rejects.toMatchObject({ code: 'DUPLICATE' });
+    expect((await coreItem(original.coreItemId!)).deletedAt).toBeTruthy();
+    expect((await coreItem(other.coreItemId!)).sku).toBe('CURRENT');
+    await w.db.delete(coreItems).where(eq(coreItems.id, other.coreItemId!));
+    await expect(
+      w.db.transaction(async (tx) => updateProductFromWizard(tx, ctx(), other.id, productInput('CURRENT'))),
+    ).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    await expect(deleteProduct(w.db, ctx(), other.id)).rejects.toMatchObject({ code: 'INVALID_STATE' });
+  });
   it('create, update, status change and delete round-trip into core.items', async () => {
     const row = await createProductFromWizard(w.db, ctx(), productInput('CORE-SKU-1'));
     expect(row.coreItemId).toBeTruthy();

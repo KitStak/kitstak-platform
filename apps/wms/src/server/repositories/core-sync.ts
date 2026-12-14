@@ -181,6 +181,24 @@ export async function syncProductToCore(
     category: opt(row.category),
   };
   if (row.coreItemId) {
+    const [reserved] = await tx
+      .select({ id: coreItems.id })
+      .from(coreItems)
+      .where(
+        and(
+          eq(coreItems.orgId, orgId),
+          eq(coreItems.customerId, row.clientId),
+          eq(coreItems.sku, row.sku),
+          ne(coreItems.id, row.coreItemId),
+        ),
+      )
+      .limit(1);
+    if (reserved)
+      throw new AppError(
+        'DUPLICATE',
+        'This SKU belongs to another current or archived product. Choose a different SKU.',
+      );
+    // Never silently rebind a stale pointer to a different identity based on SKU.
     const updated = await tx
       .update(coreItems)
       .set({ ...identity, deletedAt: null, version: sql`${coreItems.version}+1`, updatedAt: new Date() })
