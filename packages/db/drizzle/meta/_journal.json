@@ -267,6 +267,13 @@
       "when": 1797465608000,
       "tag": "0035_pulse_first",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797465609000,
+      "tag": "0036_preserve_site_binding",
+      "breakpoints": true
     }
   ]
 }

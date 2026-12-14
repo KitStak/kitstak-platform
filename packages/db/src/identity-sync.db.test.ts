@@ -114,7 +114,15 @@ it.skipIf(!(await databaseReady(['crew.sites', 'pulse.sites', 'core.identity_syn
           [a.orgId, pulse],
         ),
       ).toEqual([{ source: 'crew.sites' }, { source: 'pulse.sites' }]);
-      await a.query("update crew.sites set pulse_site_id=null where org_id=$1 and code='A'", [a.orgId]);
+      await a.query('update pulse.sites set archived_at=now() where org_id=$1', [a.orgId]);
+      await a.query("insert into pulse.items(org_id,sku,name) values($1,'NEW','Part')", [a.orgId]);
+      expect(await sync()).toEqual([{ n: 1 }]);
+      expect(await sync()).toEqual([{ n: 0 }]);
+      await a.query(
+        "update crew.sites set archived_at=now(),pulse_site_id=null where org_id=$1 and code='A'",
+        [a.orgId],
+      );
+      await a.query('update pulse.sites set archived_at=null where org_id=$1', [a.orgId]);
       await a.query("update crew.sites set pulse_site_id=$2 where org_id=$1 and code='B'", [a.orgId, pulse]);
       await expect(sync()).rejects.toThrow(/Different canonical ID/);
     } finally {
