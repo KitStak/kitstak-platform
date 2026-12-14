@@ -24,6 +24,7 @@ import { assertPlanAllows, isPlanSafeMethod } from '@/server/plan-gate';
 import { ledgerAllows } from '@kitstak/ledger-bridge/authorize';
 import { trustedOrigins } from '@/server/env';
 import {
+  jsonReader,
   CROSS_SITE_WRITE_MESSAGE,
   corsHeaders as trustedCorsHeaders,
   isAllowedOrigin,
@@ -159,13 +160,7 @@ export function corsPreflight() {
 }
 
 /** Parses a JSON body; throws VALIDATION on bad JSON. */
-export async function readJson(request: Request): Promise<unknown> {
-  try {
-    return await request.json();
-  } catch {
-    throw new DomainError('VALIDATION', 'The request body must be valid JSON.');
-  }
-}
+export const readJson = jsonReader((message) => new DomainError('VALIDATION', message));
 
 /** Safe file name part: letters, digits, dot, dash and underscore only. */
 function safeFileName(name: string): string {
@@ -190,10 +185,7 @@ export function csvResponse(fileName: string, body: string): NextResponse {
   });
 }
 
-export function boolParam(value: string | null, fallback: boolean): boolean {
-  if (value === null) return fallback;
-  return value === '1' || value === 'true';
-}
+export { boolParam } from '@kitstak/auth/request-guards';
 
 export interface FileAnswer {
   readonly fileName: string;

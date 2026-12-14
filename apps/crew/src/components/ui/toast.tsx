@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useContentLeft } from '@kitstak/ui/content-left';
 import { Toaster as SonnerToaster, toast as sonnerToast } from 'sonner';
 import { CircleAlert, CircleCheck, Info, TriangleAlert } from 'lucide-react';
 import { answerViewOnly } from '@kitstak/ui/view-only';
@@ -10,30 +10,6 @@ export interface ToasterProps {
 }
 
 const EDGE = 20;
-
-/**
- * Left edge of the page content (`#main-content`), so toasts sit over the content and never over
- * the sidebar, and stay clear of the task drawer on the right. Follows sidebar collapse and resizes.
- */
-function useContentLeft(): number {
-  const [left, setLeft] = useState(0);
-  useEffect(() => {
-    const measure = () => {
-      const main = document.getElementById('main-content');
-      setLeft(main ? Math.max(0, Math.round(main.getBoundingClientRect().left)) : 0);
-    };
-    measure();
-    const main = document.getElementById('main-content');
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
-    if (main && observer) observer.observe(main);
-    window.addEventListener('resize', measure);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  }, []);
-  return left;
-}
 
 /** App-wide toaster, themed with KitStak tokens. Mount once (in Providers). */
 export function Toaster({ theme = 'system' }: ToasterProps) {

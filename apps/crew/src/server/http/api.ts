@@ -16,7 +16,7 @@ import { withOrg } from '@/server/db/scope';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { assertPlanAllows, isPlanSafeMethod } from '@/server/plan-gate';
 import { trustedOrigins } from '@/server/env';
-import { CROSS_SITE_WRITE_MESSAGE, isAllowedWriteOrigin } from '@kitstak/auth/request-guards';
+import { jsonReader, CROSS_SITE_WRITE_MESSAGE, isAllowedWriteOrigin } from '@kitstak/auth/request-guards';
 import { DomainError, forbidden, isDomainError } from '@/server/errors';
 import { getApiContext, type CrewContext } from '@/server/session';
 
@@ -75,13 +75,7 @@ export function apiRoute<P = Record<string, never>, T = unknown>(handler: (args:
 }
 
 /** Parses a JSON body; throws VALIDATION on bad JSON. */
-export async function readJson(request: Request): Promise<unknown> {
-  try {
-    return await request.json();
-  } catch {
-    throw new DomainError('VALIDATION', 'The request body must be valid JSON.');
-  }
-}
+export const readJson = jsonReader((message) => new DomainError('VALIDATION', message));
 
 /** A CSV download for a signed in reader (SPEC 8.8 `GET /api/v1/export/<stream>.csv`): same checks as `apiRoute`, a file instead of JSON. */
 export function csvRoute<P = Record<string, never>>(
