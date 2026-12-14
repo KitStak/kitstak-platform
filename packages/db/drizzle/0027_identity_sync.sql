@@ -61,11 +61,12 @@ INSERT INTO t10_sites
  WHERE s.org_id=tenant AND s.deleted_at IS NULL AND s.archived_at IS NULL;
 INSERT INTO t10_sites
  SELECT p.org_id,'pulse.sites',p.id::text,
- CASE WHEN p.wms_warehouse_id IS NULL THEN coalesce(c.target,p.id)
+ CASE WHEN p.wms_warehouse_id IS NULL THEN coalesce(c.target,prior.facility_id,p.id)
       WHEN c.target IS NULL OR c.target=w.target THEN w.target END,
  p.name,p.timezone
  FROM pulse.sites p
- LEFT JOIN crew.sites s ON s.org_id=p.org_id AND s.pulse_site_id=p.id
+ LEFT JOIN core.entity_sources prior ON prior.org_id=p.org_id AND prior.source='pulse.sites' AND prior.source_id=p.id::text
+ LEFT JOIN crew.sites s ON s.org_id=p.org_id AND s.pulse_site_id=p.id AND s.deleted_at IS NULL AND s.archived_at IS NULL
  LEFT JOIN t10_sites c ON c.org_id=p.org_id AND c.source='crew.sites' AND c.source_id=s.id::text
  LEFT JOIN t10_sites w ON w.org_id=p.org_id AND w.source='wms.warehouses' AND w.source_id=p.wms_warehouse_id
  WHERE p.org_id=tenant AND p.deleted_at IS NULL AND p.archived_at IS NULL;

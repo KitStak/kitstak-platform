@@ -25,13 +25,16 @@ export async function GET(request: Request): Promise<Response> {
  order by r.attempted_at nulls first,o.id limit 100`);
   for (const { id } of batch.rows) {
     if (Date.now() >= until) break;
-    await pool.query(
-      `insert into core.identity_sync_runs(org_id,attempted_at) values($1,now())
- on conflict(org_id) do update set attempted_at=excluded.attempted_at`,
-      [id],
-    );
-    const client = await pool.connect();
+    // A conflicting dependency rolls back the entire org. Never publish a partial identity graph.
+    let client: import('pg').PoolClient | undefined;
+    let discard = false;
     try {
+      await pool.query(
+        `insert into core.identity_sync_runs(org_id,attempted_at) values($1,now())
+ on conflict(org_id) do update set attempted_at=excluded.attempted_at`,
+        [id],
+      );
+      client = await pool.connect();
       await client.query('begin isolation level repeatable read');
       await client.query("set local statement_timeout='10s'");
       await client.query("set local lock_timeout='2s'");
@@ -40,11 +43,24 @@ export async function GET(request: Request): Promise<Response> {
       await client.query('commit');
       added += result.rows[0]!.n;
       processed++;
-    } catch {
-      await client.query('rollback');
+    } catch (error) {
       failed++;
+      const code =
+        error &&
+        typeof error === 'object' &&
+        'code' in error &&
+        typeof error.code === 'string' &&
+        /^[A-Z0-9]{5}$/.test(error.code)
+          ? error.code
+          : 'unknown';
+      console.error('[portal] Identity reconciliation failed', { organization: id, code });
+      try {
+        await client?.query('rollback');
+      } catch {
+        discard = true;
+      }
     } finally {
-      client.release();
+      client?.release(discard);
     }
   }
   return Response.json(
