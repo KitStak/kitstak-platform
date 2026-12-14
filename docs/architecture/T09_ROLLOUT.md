@@ -48,3 +48,10 @@ Set `projects.custom_fields.manage` to false to freeze field definitions. Existi
 and definitions remain readable under the usual permissions. Both changes require full
 Projects access and preserve the existing workspace and project authorization checks.
 Neither switch changes a subscription. Remove the setting to resume normal operation.
+
+### Ledger recurring bill review
+
+`ledger.pulse.repeating_costs` controls the read used to flag costs already counted in Pulse.
+A read-only Pulse can answer. When the read is unavailable, Ledger continues to draft and
+the cross-app warning is unavailable. Keep the default enabled and check drafts manually if
+the feed is unavailable. The switch does not change an existing payment or invoice.

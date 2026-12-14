@@ -37,7 +37,7 @@ const { getPlanView } = await import('@/server/plan');
 const { crmIsReady } = await import('@/server/domain/crm-accounts');
 const { wmsBillSchema } = await import('@/server/domain/wms-bills');
 const { wmsPurchaseSchema } = await import('@/server/domain/wms-purchase-orders');
-const { pulseJobsAvailable, pulseMonthState } = await import('@/server/domain/pulse-jobs');
+const { pulseJobsAvailable, pulseMonthState, pulseRepeatMonths } = await import('@/server/domain/pulse-jobs');
 const { projectsAvailable } = await import('@/server/domain/projects-tasks');
 const { programsToBill } = await import('@/server/domain/program-invoices');
 const { crewAvailability } = await import('@/server/domain/crew-hours');
@@ -107,6 +107,9 @@ const checks: MatrixCheck[] = [
   cap('ledger.wms.bills', WRITE, async (org) => on(await wmsBillSchema(ctx(org), 'write'))),
   cap('ledger.wms.purchase_orders', READ, async (org) => on(await wmsPurchaseSchema(ctx(org), 'read'))),
   cap('ledger.pulse.billing', WRITE, async (org) => on(await pulseJobsAvailable(ctx(org), 'write'))),
+  cap('ledger.pulse.repeating_costs', READ, async (org) =>
+    on((await pulseRepeatMonths(ctx(org), '2026-11', '2026-11')) !== null),
+  ),
   cap('ledger.pulse.close', WRITE, async (org) => on(await pulseMonthState(ctx(org), '2026-11'))),
   cap('ledger.projects.tasks', WRITE, async (org) => on(await projectsAvailable(ctx(org), 'write'))),
   cap('ledger.projects.programs', WRITE, async (org) => on((await programsToBill(ctx(org))).available)),

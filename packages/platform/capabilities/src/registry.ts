@@ -391,6 +391,12 @@ export const CAPABILITIES = {
     fallback: 'Invoices typed in Ledger',
     writes: 'ledger',
   },
+  'ledger.pulse.repeating_costs': {
+    requires: ['ledger', 'pulse'],
+    description: 'Compare recurring bill drafts with repeating costs in Pulse',
+    mode: 'read',
+    fallback: 'Review recurring bill drafts manually',
+  },
   'ledger.pulse.close': {
     requires: ['ledger', 'pulse'],
     description: 'Ledger month close locks the Pulse month in one transaction',
@@ -649,6 +655,7 @@ export const MANIFESTS = {
       'ledger.wms.bills',
       'ledger.wms.purchase_orders',
       'ledger.pulse.billing',
+      'ledger.pulse.repeating_costs',
       'ledger.pulse.close',
       'ledger.projects.tasks',
       'ledger.projects.programs',
@@ -661,6 +668,7 @@ export const MANIFESTS = {
       'ledger.wms.bills',
       'ledger.wms.purchase_orders',
       'ledger.pulse.billing',
+      'ledger.pulse.repeating_costs',
       'ledger.pulse.close',
       'ledger.projects.tasks',
       'ledger.projects.programs',
