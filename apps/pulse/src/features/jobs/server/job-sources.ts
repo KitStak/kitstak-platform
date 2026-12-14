@@ -9,6 +9,7 @@
 import { dealFactsMany, type Executor } from '@kitstak/db/crm-deal-facts';
 import { crmRead } from '@kitstak/db/crm-read';
 import 'server-only';
+import { dealPricing } from './deal-pricing';
 import { sql } from 'drizzle-orm';
 import { wmsTable } from '@kitstak/db/wms-tenants';
 import { scoped } from '@/server/db/scope';
@@ -120,17 +121,7 @@ async function wonDeals(ctx: DomainContext, currency: string | null): Promise<Wo
     available.map((d) => d.id),
   ).catch(() => []);
   const byId = new Map(facts.map((row) => [row.itemId, row]));
-  return available.map((deal) => {
-    const fact = byId.get(deal.id);
-    if (!fact?.won) return { ...deal, valueCents: null };
-    const same = !fact.currency || fact.currency === currency;
-    const cents = Number(fact.valueCents);
-    return {
-      ...deal,
-      valueCents: same && fact.valueCents != null && Number.isSafeInteger(cents) ? cents : null,
-      ...(same && fact.rates.unitPrice ? { unitPrice: fact.rates.unitPrice } : {}),
-    };
-  });
+  return available.map((deal) => ({ ...deal, ...dealPricing(byId.get(deal.id), currency) }));
 }
 
 async function openWorkOrders(ctx: DomainContext): Promise<WorkOrderSource[]> {

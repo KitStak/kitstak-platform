@@ -276,7 +276,8 @@ export function NewJobWizard(props: NewJobWizardProps) {
       dealValueCents: fields.dealValueCents,
       unitPrice:
         seesMoney && base.pricingModel === 'per_unit' && !base.program
-          ? (deal.unitPrice ?? '')
+          ? (deal.unitPrice ??
+            (base.origin === 'crm_deal' && base.originRef !== deal.id ? '' : base.unitPrice))
           : base.unitPrice,
       client:
         clients.find(
