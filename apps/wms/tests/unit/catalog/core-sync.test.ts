@@ -25,7 +25,11 @@ import {
   updateClient,
   updateClientSettings,
 } from '@/server/repositories/clients';
-import { syncClientToCore, syncAllClientsToCore } from '@/server/repositories/core-sync';
+import {
+  archiveProductInCore,
+  syncClientToCore,
+  syncAllClientsToCore,
+} from '@/server/repositories/core-sync';
 import {
   createProductFromWizard,
   deleteProduct,
@@ -271,6 +275,21 @@ describe('client core sync with customers other apps made (AF-02, AF-03)', () =>
 });
 
 describe('product core sync (wms.products → core.items)', () => {
+  it('refuses renaming onto an archived identity or rebinding a stale pointer', async () => {
+    const original = await createProductFromWizard(w.db, ctx(), productInput('RESERVED'));
+    await deleteProduct(w.db, ctx(), original.id);
+    const other = await createProductFromWizard(w.db, ctx(), productInput('CURRENT'));
+    await expect(
+      w.db.transaction(async (tx) => updateProductFromWizard(tx, ctx(), other.id, productInput('RESERVED'))),
+    ).rejects.toMatchObject({ code: 'DUPLICATE' });
+    expect((await coreItem(original.coreItemId!)).deletedAt).toBeTruthy();
+    expect((await coreItem(other.coreItemId!)).sku).toBe('CURRENT');
+    await w.db.delete(coreItems).where(eq(coreItems.id, other.coreItemId!));
+    await expect(
+      w.db.transaction(async (tx) => updateProductFromWizard(tx, ctx(), other.id, productInput('CURRENT'))),
+    ).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    await expect(deleteProduct(w.db, ctx(), other.id)).rejects.toMatchObject({ code: 'INVALID_STATE' });
+  });
   it('create, update, status change and delete round-trip into core.items', async () => {
     const row = await createProductFromWizard(w.db, ctx(), productInput('CORE-SKU-1'));
     expect(row.coreItemId).toBeTruthy();
@@ -308,8 +327,15 @@ describe('product core sync (wms.products → core.items)', () => {
     await setProductStatus(w.db, ctx(), row.id, 'Inactive');
     expect((await coreItem(coreItemId)).status).toBe('Inactive');
 
+    await expect(archiveProductInCore(w.db, coreItemId, crypto.randomUUID())).rejects.toMatchObject({
+      code: 'INVALID_STATE',
+    });
+    expect((await coreItem(coreItemId)).deletedAt).toBeNull();
     await deleteProduct(w.db, ctx(), row.id);
-    expect(await coreItem(coreItemId)).toBeUndefined();
+    expect((await coreItem(coreItemId)).deletedAt).toBeInstanceOf(Date);
+    const again = await createProductFromWizard(w.db, ctx(), productInput(item.sku));
+    expect(again.coreItemId).toBe(coreItemId);
+    expect((await coreItem(coreItemId)).deletedAt).toBeNull();
   });
 });
 

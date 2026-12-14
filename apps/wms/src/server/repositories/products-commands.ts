@@ -30,7 +30,7 @@ import {
   type ProductValue,
 } from '@/lib/grid-defs/products/product-form';
 import { fillDerivedPackWeights } from '@/lib/grid-defs/products/pack-derivation';
-import { removeProductFromCore, syncProductToCore } from './core-sync';
+import { archiveProductInCore, syncProductToCore } from './core-sync';
 import { getProductForm } from './products-detail';
 import { productSnapshot } from './products-snapshot';
 import { dbGet, mapSeq } from '@/server/db/sql';
@@ -725,7 +725,7 @@ export async function deleteProduct(tx: AppDb, ctx: ScopedCtx, id: string): Prom
     .update(schema.productListings)
     .set({ productId: null, linkedAt: null })
     .where(eq(schema.productListings.productId, id));
+  await archiveProductInCore(tx, existing.coreItemId, existing.clientId);
   await tx.delete(p).where(eq(p.id, id));
-  await removeProductFromCore(tx, existing.coreItemId);
   await recordDelete(tx, ctx, { entityType: ENTITY, entityId: id, entityCode: existing.sku });
 }
