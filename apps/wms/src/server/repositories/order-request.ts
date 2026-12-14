@@ -1,4 +1,4 @@
-import { canAccess } from '@kitstak/capabilities';
+import { canAccess, CAPABILITIES, ORDER_HANDOFFS } from '@kitstak/capabilities';
 import { fulfillOrder, type OrderOrigin } from '@kitstak/db/order-requests';
 import { validationError } from '@/server/api/errors';
 import type { AppDb } from '@/server/api/db';
@@ -17,15 +17,11 @@ export async function fromRequest<T extends { id: string }>(
   const id = query.get('orderRequest');
   if (id === null) return create();
   const orgId = await warehouseOrgId(db);
-  const [app, cap] =
-    source === 'build'
-      ? (['projects', 'projects.workorders.request'] as const)
-      : (['crm', 'crm.wms.order_request'] as const);
+  const { app, source: cap, target } = ORDER_HANDOFFS[source];
   if (
     orgId !== auth.user.orgId ||
     (await siblingAccessForOrg(db, orgId, app, cap)) !== 'full' ||
-    (await siblingAccessForOrg(db, orgId, 'wms', source === 'build' ? 'wms.workorders.request' : cap)) !==
-      'full'
+    (await siblingAccessForOrg(db, orgId, 'wms', target)) !== 'full'
   )
     throw validationError('This order request is unavailable.');
   // The native source session issued this request. Both plan and capability switches
@@ -40,7 +36,7 @@ export async function fromRequest<T extends { id: string }>(
       },
       {
         capability: cap,
-        permission: source === 'build' ? 'wms.work_orders.create' : 'wms.shipment_orders.create',
+        permission: CAPABILITIES[cap].permission,
       },
       { orgId },
     ).allow

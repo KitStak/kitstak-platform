@@ -756,3 +756,9 @@ export const WMS_PROVIDERS = {
   tasks: 'wms.projects.tasks',
   profit: 'wms.pulse.profit',
 } as const;
+
+/** Both ends of each handoff use the same target permission. */
+export const ORDER_HANDOFFS = {
+  deal: { app: 'crm', source: 'crm.wms.order_request', target: 'crm.wms.order_request' },
+  build: { app: 'projects', source: 'projects.workorders.request', target: 'wms.workorders.request' },
+} as const satisfies Record<'deal' | 'build', { app: Module; source: CapabilityId; target: CapabilityId }>;
