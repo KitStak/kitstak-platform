@@ -143,7 +143,7 @@ it('resolves each live single-provider bridge and keeps its host separate', () =
   const entries = Object.entries<Capability>(CAPABILITIES).filter(
     ([, d]) => !d.planned && !d.inReview && d.requires.length === 2,
   );
-  expect(entries.length).toBe(35);
+  expect(entries.length).toBe(36);
   for (const [id, d] of entries) {
     const [host, provider] = d.requires;
     expect(host).toBe(id.split('.')[0]);

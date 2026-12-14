@@ -201,7 +201,8 @@ export const pulseRepeatMonths = scoped(async function pulseRepeatMonths(
   to: string,
 ): Promise<ReadonlyMap<string, { readonly amountCents: string }> | null> {
   try {
-    if ((await orgSiblingLevel(ctx.orgId, 'pulse', 'read')) === 'off') return null;
+    if ((await orgSiblingLevel(ctx.orgId, ...integration('ledger.pulse.repeating_costs', 'read'))) === 'off')
+      return null;
     const found = await asSystem(
       'sibling read: this workspace own Pulse repeating costs by month, to flag a recurring bill draft (the Pulse schema has no Ledger policy)',
       () => getRepeatingCostMonths(db as unknown as BridgeExecutor, ctx.orgId, { from, to }),

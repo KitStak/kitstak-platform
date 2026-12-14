@@ -24,7 +24,7 @@ import {
  */
 const CAPS_ON = [
   0, 0, 0, 3, 0, 4, 2, 9, 0, 2, 2, 7, 3, 9, 7, 16, 0, 1, 2, 6, 2, 7, 6, 14, 2, 5, 6, 12, 7, 14, 13, 23, 0, 2,
-  3, 8, 2, 8, 7, 16, 3, 7, 8, 15, 8, 16, 15, 26, 2, 5, 7, 13, 6, 13, 13, 23, 7, 12, 14, 22, 14, 23, 23, 35,
+  3, 8, 2, 8, 7, 16, 4, 8, 9, 16, 9, 17, 16, 27, 2, 5, 7, 13, 6, 13, 13, 23, 8, 13, 15, 23, 15, 24, 24, 36,
 ];
 
 describe('the 64 app sets', () => {
@@ -55,7 +55,7 @@ describe('the 64 app sets', () => {
         ).length,
     );
     expect(counted).toEqual(CAPS_ON);
-    expect(CROSS_APP_CAPABILITIES).toHaveLength(35);
+    expect(CROSS_APP_CAPABILITIES).toHaveLength(36);
   });
 });
 
