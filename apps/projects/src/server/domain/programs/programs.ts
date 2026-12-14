@@ -453,7 +453,8 @@ export async function createProgram(
     if (payload.links.crmAccountId && payload.links.crmAccountId !== selected.id)
       throw invalid('The deal and client do not match. Choose the client again.');
     const account = await crmRecordPrefill(ctx, selected.id);
-    customerId = account?.customer?.id ?? null;
+    if (!account) throw invalid('The CRM account could not be checked. Refresh before saving.');
+    customerId = account.customer?.id ?? null;
   }
   const created = await db.transaction(async (tx) => {
     const project = await insertProject(tx, ctx, {

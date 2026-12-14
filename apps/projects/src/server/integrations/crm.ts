@@ -146,8 +146,10 @@ export async function crmRecordPrefill(ctx: DomainContext, itemId: string): Prom
       );
       const name = result.rows[0]?.name;
       if (name) customer = { id: facts.coreCustomerId, title: name };
+      else return null;
     } catch (error) {
       console.error('[projects] CRM client lookup failed', error);
+      return null;
     }
   }
   return { name: facts.name, customer };

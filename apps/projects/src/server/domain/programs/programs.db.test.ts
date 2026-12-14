@@ -76,8 +76,16 @@ describe.skipIf(!ready)('programs: create, isolation and guards', () => {
         .spyOn(crm, 'crmRecordPrefill')
         .mockResolvedValue({ name: 'Cypress', customer: { id, title: 'Cypress' } });
       try {
+        lookup.mockResolvedValueOnce(null);
+        await expect(programs.createProgram(owner, payload)).rejects.toThrow(/could not be checked/);
+        await expect(
+          programs.createProgram(owner, {
+            ...payload,
+            links: { ...payload.links, crmAccountId: crypto.randomUUID() },
+          }),
+        ).rejects.toThrow(/do not match/);
         await programs.createProgram(owner, payload);
-        await expect(programs.createProgram(owner, payload)).rejects.toThrow();
+        await expect(programs.createProgram(owner, payload)).rejects.toThrow(/key CY14 is already used/);
         expect(
           await org.query("select crm_customer_id from pm.projects where org_id=$1 and key='CY14'", [
             owner.orgId,
