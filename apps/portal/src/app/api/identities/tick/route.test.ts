@@ -103,3 +103,40 @@ it('allows the pinned Preview pool and rejects redirected connections', async ()
   ])
     expect(isPreviewTarget(bad)).toBe(false);
 });
+
+it('reports only committed cleanup counts across tenants', async () => {
+  vi.stubEnv('KITSTAK_BILL_RETENTION', '1');
+  vi.stubEnv('KITSTAK_QUOTE_RETENTION', '1');
+  try {
+    m.env.CRON_SECRET = 'test-only';
+    m.query.mockResolvedValueOnce({ rows: [{ id: 'a' }, { id: 'b' }] });
+    for (const fail of [false, true]) {
+      let commits = 0;
+      m.connect.mockResolvedValueOnce({
+        release: vi.fn(),
+        query: async (s: string) => {
+          if (s === 'commit' && ++commits === 2 && fail) throw Error('commit failed');
+          return {
+            rows: [{ n: 0 }],
+            rowCount: s.includes('delete from core.event_recoveries')
+              ? 3
+              : s.includes('quote.approved')
+                ? 2
+                : 1,
+          };
+        },
+      });
+    }
+    const r = await GET(
+      new Request('https://example.invalid', { headers: { authorization: 'Bearer test-only' } }),
+    );
+    expect(await r.json()).toMatchObject({
+      ok: false,
+      processed: 2,
+      retentionFailures: 1,
+      expired: { bills: 1, quotes: 2, recoveries: 3 },
+    });
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
