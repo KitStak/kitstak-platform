@@ -86,3 +86,39 @@ it.skipIf(!(await databaseReady(['crew.sites', 'pulse.sites', 'core.identity_syn
     }
   },
 );
+
+it.skipIf(!(await databaseReady(['crew.sites', 'pulse.sites', 'core.identity_sync_runs'])))(
+  'keeps a Pulse-first facility and rejects merging an already mapped Crew site',
+  async () => {
+    const a = await createTestOrg('sync-pulse-first');
+    try {
+      const pulse = crypto.randomUUID();
+      const sync = () => a.query('select core.reconcile_identities($1) n', [a.orgId]);
+      await a.query(
+        "insert into pulse.sites(id,org_id,code,name,timezone) values($1,$2,'MAIN','Main','UTC')",
+        [pulse, a.orgId],
+      );
+      expect(await sync()).toEqual([{ n: 1 }]);
+      await a.query(
+        "insert into crew.sites(org_id,code,name,timezone,week_start,pulse_site_id) values($1,'A','Annex','UTC',1,$2),($1,'B','Shop','UTC',1,null)",
+        [a.orgId, pulse],
+      );
+      expect(await sync()).toEqual([{ n: 2 }]);
+      expect(await sync()).toEqual([{ n: 0 }]);
+      expect(
+        await a.query('select name from core.facilities where org_id=$1 and id=$2', [a.orgId, pulse]),
+      ).toEqual([{ name: 'Main' }]);
+      expect(
+        await a.query(
+          'select source from core.entity_sources where org_id=$1 and facility_id=$2 order by source',
+          [a.orgId, pulse],
+        ),
+      ).toEqual([{ source: 'crew.sites' }, { source: 'pulse.sites' }]);
+      await a.query("update crew.sites set pulse_site_id=null where org_id=$1 and code='A'", [a.orgId]);
+      await a.query("update crew.sites set pulse_site_id=$2 where org_id=$1 and code='B'", [a.orgId, pulse]);
+      await expect(sync()).rejects.toThrow(/Different canonical ID/);
+    } finally {
+      await a.destroy();
+    }
+  },
+);
