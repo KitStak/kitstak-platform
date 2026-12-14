@@ -161,6 +161,18 @@ describe.skipIf(!ready)('tenant isolation across guarded apps', () => {
           // Rehearse the actual deployment script, including a second run and rollback.
           await client.query(stage);
           await client.query(stage);
+          // A later permissive policy must not widen the staged role's scope.
+          await client.query(
+            `create policy matrix_allow_all on ${table} for all to ${role} using (true) with check (true)`,
+          );
+          const summary = await client.query(
+            readFileSync(new URL('../../../deploy/tenant-guards/preflight.sql', import.meta.url), 'utf8'),
+          );
+          expect(summary.rows.find((r) => r.app === schema)).toMatchObject({
+            missing_staged_limit: '0',
+            no_app_policy: '0',
+            writable: '0',
+          });
           await client.query(`grant usage on schema ${schema} to ${role}`);
           await client.query(`grant select,insert,update,delete on ${table} to ${role}`);
         }
@@ -170,6 +182,7 @@ describe.skipIf(!ready)('tenant isolation across guarded apps', () => {
           `
           select c.relname, row_security_active(c.oid) as active,
             exists (select from pg_policy p where p.polrelid=c.oid and p.polcmd='*'
+              and p.polpermissive and (0=any(p.polroles) or current_user::regrole::oid=any(p.polroles))
               and p.polqual is not null and p.polwithcheck is not null) as covered
           from pg_class c join pg_namespace n on n.oid=c.relnamespace
           where n.nspname=$1 and c.relkind in ('r','p') and exists

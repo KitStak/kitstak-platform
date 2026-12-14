@@ -5,6 +5,12 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
+### December 14, 2026. Source revision and role review
+
+[V-013](VERIFICATION.md#v-013-source-revisions-and-access-review) records the protected
+replay test on #368 and the stronger access audit. Keep deployment held. Remaining
+work includes scoped connections, consumer adoption and automated opt-in workflows.
+
 ### December 14, 2026. Protected workflow checks
 
 [V-012](VERIFICATION.md#v-012-protected-workflow-verification) covers #364–366 and the
