@@ -1,5 +1,4 @@
-
-### Projects recipe execution
+# Projects recipe execution
 
 December 14. Replaced the unconditional owner role on CRM and WMS recipes with
 the creator's current membership and project creation check. Disabled automations,
