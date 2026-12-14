@@ -4,6 +4,32 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-005 Preview and data checks
+
+December 13, 2026. Each entry links to its tested revision and CI run. PR checks establish the merge result separately.
+Local database tests used disposable PostgreSQL fixtures. Protected Preview used Driftwood with six modules and a separate isolation organization.
+CRM (#339), Projects (#334), Pulse (#333), WMS (#336), Portal and Crew (6f7c89505c, #340) and Ledger (ff5f85507c, #338) each passed ten authenticated sessions
+(Owner, Admin, Manager, Employee, Warehouse, Accountant, Billing, Guest, Viewer and Isolation).
+Across seven apps, the [role matrix](evidence/cross-application/preview-matrix.md) shows 210 page responses returned 200. The 220 API checks matched the expected statuses (128 OK, 22 unauthorized, 42 forbidden and 28 missing). No foreign test markers appeared. Rate-limited logins were retried before scoring.
+The role matrix combines separate protected revisions. Extra Owner and Isolation checks passed on WMS at ff5f85507c, Pulse and WMS at 4e95a1f2f4, Ledger at d8a3e3bd4e and CRM at 681c5eb61b.
+The last changes to #338 and #340 adjusted tests only.
+These checks cover selected routes and session persistence. They do not verify every business workflow.
+The Preview migrations below were checked against their journals. Production checks were read only.
+
+- [T-06 Tenant isolation](evidence/platform-core/T-06.md). All 15 database matrix tests passed, including SQLSTATE 42501 in CRM, Projects, Pulse, Crew and Ledger. Projects Preview passed the access matrix. Keep CRM and Projects role enforcement staged. These tests exercise restricted roles and do not attest to the live production runtime role.
+
+- [T-09 Capability enforcement](evidence/platform-core/T-09.md). Projects tests passed including denied materialization. The Ledger change passed 40 configuration tests, 11 registry tests and 99 Ledger matrix tests. Audit remaining field, dashboard and onboarding decisions against the registry. Confirm annual tax rules before relying on provisional estimates.
+
+- [T-10 Job links and units](evidence/cross-application/T-10.md). Pulse 0024 in Preview matched all 8 source links including tenant and endpoints, with zero orphans. Both databases had zero generic job execution edges before migration. Local link suites passed 18 Pulse and 12 Core tests. Unit and adapter suites passed 34 tests. Production migration, historical reconciliation, service, department and document ownership remain open.
+
+- [F-28 Connected records](evidence/crm/F-28.md). Three local tests passed. The Preview owner saw one contact and one deal for four reciprocal links. Removed all three fixture records. A production read found zero targeted stale Industry options or assignments and the expected HQ on the intended account. Closed in the fix list. No corrective production write was needed.
+
+- [F-29 Client handoff](evidence/cross-application/F-29.md). 52 Pulse tests passed. Preview owner import and undo returned 200, with one correct association and zero active clients after undo. Archived the temporary Core customer. WMS returned no connected stores. A simulated response in the live browser produced one prompt with the expected destination and none for an unknown ID. Partial. Verify actual Shopify authorization, downstream saves, repeated submission and pricing after save.
+
+- [T-22 Package boundaries](evidence/platform-core/T-22.md). Boundary lint scanned 7,673 files and passed against the recorded inventory. It checks static imports, reexports and literal dynamic imports. Move 225 preexisting SQL references behind packages. Computed SQL needs separate review.
+
+- [T-23 Warehouse bill delivery](evidence/cross-application/T-23.md). Local bridge, rollback, concurrent claim and restricted role tests passed. Preview Core 0030 and Ledger 0021 matched journal hashes. In a rolled back probe ledger_app locked and updated its own delivery only and could neither see nor update the other tenant. Off by default. Verify deployed WMS insert privileges, enable Ledger before WMS, then prove a real Preview delivery and replay. Other event families, retention and recovery UI remain open.
+
 ## V-004 T-10 reconciliation and directory
 
 December 13, 2026 (Chicago). This entry supersedes the open snapshot counts in V-003.

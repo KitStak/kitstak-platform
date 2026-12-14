@@ -9,7 +9,7 @@ COMPLETE only through the completion gate, with its evidence listed in [`VERIFIC
 Owner decisions of 2026-12-11 (ADR-019 to ADR-024) add notes to LIFE-05, MAINT-04, ACC-02 and ACC-08 and change no status: a decision is not an implementation.
 The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 in `TARGET.md` and add notes to DOM-01 to DOM-05, ME-02, ME-05, MOD-01 and AZ-04; no status changes for the same reason.
 
-**Totals (2026-12-13, 182 rows, including changes in review):** IMPLEMENTED 17 · PARTIALLY IMPLEMENTED 108 · INCONSISTENT 19 · MISSING 25 · NOT REVIEWED 13 · ARCHITECTURALLY INCOMPATIBLE 0 · BLOCKED 0 · VERIFIED COMPLETE 0. At the first baseline (97 rows, before the brief): IMPLEMENTED 10 · PARTIALLY IMPLEMENTED 57 · INCONSISTENT 14 · MISSING 9 · NOT REVIEWED 7.
+**Totals (2026-12-13, 182 rows, including changes in review):** IMPLEMENTED 18 · PARTIALLY IMPLEMENTED 110 · INCONSISTENT 19 · MISSING 22 · NOT REVIEWED 13 · ARCHITECTURALLY INCOMPATIBLE 0 · BLOCKED 0 · VERIFIED COMPLETE 0. At the first baseline (97 rows, before the brief): IMPLEMENTED 10 · PARTIALLY IMPLEMENTED 57 · INCONSISTENT 14 · MISSING 9 · NOT REVIEWED 7.
 
 ## MOD
 
@@ -37,26 +37,26 @@ The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 i
 
 ## CORE
 
-| Id      | Status                | Evidence and note                                                                         | Findings                   | Tasks      |
-| ------- | --------------------- | ----------------------------------------------------------------------------------------- | -------------------------- | ---------- |
-| CORE-01 | IMPLEMENTED           | Better Auth over `core.user`; one cookie                                                  |                            |            |
-| CORE-02 | PARTIALLY IMPLEMENTED | Shared `createAuth`; CRM, WMS and Portal keep their own session layers                    |                            | T-08       |
-| CORE-03 | MISSING               | Seven app permission models; Portal search copies them                                    | AF-10                      | T-08       |
-| CORE-04 | PARTIALLY IMPLEMENTED | Org endpoints shared; org security policy and IP allow-list CRM only                      |                            | T-08       |
-| CORE-05 | INCONSISTENT          | Three isolation mechanisms                                                                | AF-08                      | T-06       |
-| CORE-06 | PARTIALLY IMPLEMENTED | Rule shared; wrappers copied; production ungated                                          | AF-01, AF-06, AF-70, AF-71 | T-01, T-02 |
-| CORE-07 | PARTIALLY IMPLEMENTED | App roles per app schema; warehouse-only role limits apps                                 |                            | T-08       |
-| CORE-08 | PARTIALLY IMPLEMENTED | Module on or off plus three levels; no capabilities beyond that                           |                            | T-09       |
-| CORE-09 | NOT REVIEWED          | Org settings exist per app; not audited as a whole                                        |                            | T-09       |
-| CORE-10 | MISSING               | Role management per app; custom roles WMS only                                            | AF-07                      | T-08       |
-| CORE-11 | PARTIALLY IMPLEMENTED | `core.customers`, `items`, `vendors`; ownership unclear                                   | AF-02                      | T-03, T-10 |
-| CORE-12 | MISSING               | Eight audit sinks; sign-in audit only via WMS                                             | AF-09, AF-25               | T-12       |
-| CORE-13 | PARTIALLY IMPLEMENTED | Bridges and three inboxes; five link mechanisms                                           | AF-04, AF-13               | T-04, T-10 |
-| CORE-14 | PARTIALLY IMPLEMENTED | Shared mail, db, ui, billing; about 20 server modules copied                              | AF-19                      | T-13       |
-| CORE-15 | MISSING               | No shared workflow engine; automation lives in each app (for example WMS `automation.ts`) |                            | T-16       |
-| CORE-16 | MISSING               | No shared documents service; attachments are per app                                      |                            | T-15       |
-| CORE-17 | MISSING               | Notification tables per app (CRM, Projects, Pulse, Crew); no shared service               |                            | T-16       |
-| CORE-18 | PARTIALLY IMPLEMENTED | Portal search exists but re-implements each app's authorization                           | AF-10                      | T-08       |
+| Id      | Status                | Evidence and note                                                                                                     | Findings                   | Tasks      |
+| ------- | --------------------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------- | ---------- |
+| CORE-01 | IMPLEMENTED           | Better Auth over `core.user`; one cookie                                                                              |                            |            |
+| CORE-02 | PARTIALLY IMPLEMENTED | Shared `createAuth`; CRM, WMS and Portal keep their own session layers                                                |                            | T-08       |
+| CORE-03 | MISSING               | Seven app permission models; Portal search copies them                                                                | AF-10                      | T-08       |
+| CORE-04 | PARTIALLY IMPLEMENTED | Org endpoints shared; org security policy and IP allow-list CRM only                                                  |                            | T-08       |
+| CORE-05 | INCONSISTENT          | Three isolation mechanisms                                                                                            | AF-08                      | T-06       |
+| CORE-06 | PARTIALLY IMPLEMENTED | Rule shared; wrappers copied; production ungated                                                                      | AF-01, AF-06, AF-70, AF-71 | T-01, T-02 |
+| CORE-07 | PARTIALLY IMPLEMENTED | App roles per app schema; warehouse-only role limits apps                                                             |                            | T-08       |
+| CORE-08 | PARTIALLY IMPLEMENTED | Module on or off plus three levels; no capabilities beyond that                                                       |                            | T-09       |
+| CORE-09 | NOT REVIEWED          | Org settings exist per app; not audited as a whole                                                                    |                            | T-09       |
+| CORE-10 | MISSING               | Role management per app; custom roles WMS only                                                                        | AF-07                      | T-08       |
+| CORE-11 | PARTIALLY IMPLEMENTED | `core.customers`, `items`, `vendors`; ownership unclear                                                               | AF-02                      | T-03, T-10 |
+| CORE-12 | MISSING               | Eight audit sinks; sign-in audit only via WMS                                                                         | AF-09, AF-25               | T-12       |
+| CORE-13 | PARTIALLY IMPLEMENTED | Pulse work orders projected atomically in Core, with eight Preview identities verified. Other link mechanisms remain. | AF-04, AF-13               | T-04, T-10 |
+| CORE-14 | PARTIALLY IMPLEMENTED | Shared mail, db, ui, billing; about 20 server modules copied                                                          | AF-19                      | T-13       |
+| CORE-15 | MISSING               | No shared workflow engine; automation lives in each app (for example WMS `automation.ts`)                             |                            | T-16       |
+| CORE-16 | MISSING               | No shared documents service; attachments are per app                                                                  |                            | T-15       |
+| CORE-17 | MISSING               | Notification tables per app (CRM, Projects, Pulse, Crew); no shared service                                           |                            | T-16       |
+| CORE-18 | PARTIALLY IMPLEMENTED | Portal search exists but re-implements each app's authorization                                                       | AF-10                      | T-08       |
 
 ## DYN
 
@@ -109,7 +109,7 @@ The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 i
 | AZ-15 | PARTIALLY IMPLEMENTED | Projects only                                                                                                                                                                                       |                                          | T-08       |
 | AZ-16 | PARTIALLY IMPLEMENTED | Ledger bills, WMS counts; role editor can grant beyond own rights                                                                                                                                   | AF-07                                    | T-02       |
 | AZ-17 | PARTIALLY IMPLEMENTED | Money, wages and balances hidden server side                                                                                                                                                        |                                          | T-08       |
-| AZ-18 | INCONSISTENT          | Three isolation mechanisms; Pulse RLS opt-in                                                                                                                                                        | AF-08, AF-24, AF-78                      | T-06       |
+| AZ-18 | INCONSISTENT          | Pulse enforced. CRM and Projects use staged roles in isolation tests. WMS uses tenant schemas.                                                                                                      | AF-08, AF-24, AF-78                      | T-06       |
 | AZ-19 | INCONSISTENT          | API and service layers enforced; DB layer only Crew and Ledger                                                                                                                                      | AF-08, AF-27                             | T-06       |
 | AZ-20 | PARTIALLY IMPLEMENTED | `permission` optional in CRM and WMS wrappers; WMS scope fallback                                                                                                                                   | AF-26, AF-72, AF-73, AF-74, AF-75, AF-77 | T-02, T-08 |
 | AZ-21 | PARTIALLY IMPLEMENTED | WMS catalog uses `area.resource.action` (`settings.roles.create`); the other six models name permissions differently                                                                                |                                          | T-20       |
@@ -132,18 +132,18 @@ The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 i
 
 ## MAINT
 
-| Id       | Status                | Evidence and note                                                                             | Findings                   | Tasks |
-| -------- | --------------------- | --------------------------------------------------------------------------------------------- | -------------------------- | ----- |
-| MAINT-01 | PARTIALLY IMPLEMENTED | Direct reads of CRM internals from Projects and Pulse                                         | AF-17, AF-50               | T-10  |
-| MAINT-02 | IMPLEMENTED           | No package cycles                                                                             |                            |       |
-| MAINT-03 | INCONSISTENT          | About 20 server modules copied with drift                                                     | AF-19                      | T-13  |
-| MAINT-04 | PARTIALLY IMPLEMENTED | Organization defaults and threshold lookup implemented. Accountant confirmation remains open. | AF-31                      | T-09  |
-| MAINT-05 | PARTIALLY IMPLEMENTED | Runtime boundaries clean; build-time app imports; shared CHECK redefined                      | AF-14, AF-82, AF-83        | T-07  |
-| MAINT-06 | INCONSISTENT          | Three error formats                                                                           | AF-19                      | T-13  |
-| MAINT-07 | PARTIALLY IMPLEMENTED | Consistent within each app family                                                             | AF-19, AF-80, AF-81, AF-89 | T-13  |
-| MAINT-08 | PARTIALLY IMPLEMENTED | Adding Crew and Ledger needed edits in five migration runners                                 | AF-14                      | T-07  |
-| MAINT-09 | MISSING               | No dependency-cruiser, boundaries plugin or import restriction rules found                    | AF-49                      | T-22  |
-| MAINT-10 | PARTIALLY IMPLEMENTED | Packages per concern and per bridge; domain logic stays in apps                               |                            | T-15  |
+| Id       | Status                | Evidence and note                                                                                             | Findings                   | Tasks |
+| -------- | --------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------- | ----- |
+| MAINT-01 | PARTIALLY IMPLEMENTED | Direct reads of CRM internals from Projects and Pulse                                                         | AF-17, AF-50               | T-10  |
+| MAINT-02 | IMPLEMENTED           | No package cycles                                                                                             |                            |       |
+| MAINT-03 | INCONSISTENT          | About 20 server modules copied with drift                                                                     | AF-19                      | T-13  |
+| MAINT-04 | PARTIALLY IMPLEMENTED | Organization defaults and threshold lookup implemented. Accountant confirmation remains open.                 | AF-31                      | T-09  |
+| MAINT-05 | PARTIALLY IMPLEMENTED | Runtime boundaries clean; build-time app imports; shared CHECK redefined                                      | AF-14, AF-82, AF-83        | T-07  |
+| MAINT-06 | INCONSISTENT          | Three error formats                                                                                           | AF-19                      | T-13  |
+| MAINT-07 | PARTIALLY IMPLEMENTED | Consistent within each app family                                                                             | AF-19, AF-80, AF-81, AF-89 | T-13  |
+| MAINT-08 | PARTIALLY IMPLEMENTED | Adding Crew and Ledger needed edits in five migration runners                                                 | AF-14                      | T-07  |
+| MAINT-09 | IMPLEMENTED           | Uncached package lint guards runtime imports and domain SQL counts. Tool exceptions in PACKAGE_BOUNDARIES.md. | AF-49                      | T-22  |
+| MAINT-10 | PARTIALLY IMPLEMENTED | Packages per concern and per bridge; domain logic stays in apps                                               |                            | T-15  |
 
 ## ME
 
@@ -159,7 +159,7 @@ Shared master data. Owner, writers and consumers per entity are T-15.
 | ME-06 | PARTIALLY IMPLEMENTED | Pulse pointers checked against customer ownership, WMS products retain identity, Ledger uses explicit catalog links.            | AF-37                      | T-10       |
 | ME-07 | PARTIALLY IMPLEMENTED | Scheduled facility enrollment and native updates preserve existing site links through Crew archive.                             | AF-43                      | T-10       |
 | ME-08 | PARTIALLY IMPLEMENTED | Core defaults by owner and purpose with address history. Issued documents and shipment recipients stay local.                   |                            | T-10       |
-| ME-09 | MISSING               | No core unit list; free text per table with different case (`Each`, `each`) (`ENTITY_REGISTRY.md`)                              | AF-42                      | T-10       |
+| ME-09 | PARTIALLY IMPLEMENTED | Core catalog unit codes and native labels in #340. Custom labels and existing documents retain their spelling.                  | AF-42                      | T-10       |
 | ME-10 | MISSING               | No core service list; Pulse `vas_services`, WMS `vas_operations` and Ledger items joined by mapping keys (`ENTITY_REGISTRY.md`) |                            | T-10       |
 | ME-11 | MISSING               | No departments; nearest are Crew areas and labor classes kept in both Crew and Pulse (`ENTITY_REGISTRY.md`)                     | AF-42                      | T-10       |
 | ME-12 | MISSING               | Same as CORE-16                                                                                                                 |                            | T-10       |
@@ -183,27 +183,27 @@ Domain ownership and single writer.
 
 Capability registry and application manifests.
 
-| Id     | Status                | Evidence and note                                                                             | Findings     | Tasks      |
-| ------ | --------------------- | --------------------------------------------------------------------------------------------- | ------------ | ---------- |
-| CAP-01 | PARTIALLY IMPLEMENTED | The shared typed registry declares providers. Verify the inventory against all app surfaces.  | AF-18, AF-48 | T-16, T-09 |
-| CAP-02 | PARTIALLY IMPLEMENTED | Named provider resolution covers 35 integrations. Check remaining consumers.                  | AF-53        | T-09       |
-| CAP-03 | PARTIALLY IMPLEMENTED | Portal Ask and Ledger reporting use the registry. Field and automation coverage remains open. |              | T-09       |
-| CAP-04 | PARTIALLY IMPLEMENTED | Shared canAccess resolves six layers. Domain adapters still rely on upstream gates.           | AF-10        | T-08, T-09 |
-| CAP-05 | PARTIALLY IMPLEMENTED | Seven application manifests exist. Lifecycle coverage needs verification.                     | AF-14        | T-16       |
+| Id     | Status                | Evidence and note                                                                                  | Findings     | Tasks      |
+| ------ | --------------------- | -------------------------------------------------------------------------------------------------- | ------------ | ---------- |
+| CAP-01 | PARTIALLY IMPLEMENTED | The shared typed registry declares providers. Verify the inventory against all app surfaces.       | AF-18, AF-48 | T-16, T-09 |
+| CAP-02 | PARTIALLY IMPLEMENTED | Named integration checks include the Ledger repeat comparison in #341. Review remaining consumers. | AF-53        | T-09       |
+| CAP-03 | PARTIALLY IMPLEMENTED | Projects enforces field definitions, task rules and templates. Surface audit remains open.         |              | T-09       |
+| CAP-04 | PARTIALLY IMPLEMENTED | Shared canAccess resolves six layers. Domain adapters still rely on upstream gates.                | AF-10        | T-08, T-09 |
+| CAP-05 | PARTIALLY IMPLEMENTED | Seven application manifests exist. Lifecycle coverage needs verification.                          | AF-14        | T-16       |
 
 ## EVT
 
 Event-driven integration.
 
-| Id     | Status                | Evidence and note                                                                                              | Findings                          | Tasks      |
-| ------ | --------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------- | ---------- |
-| EVT-01 | MISSING               | No versioned event contracts; payloads are per bridge                                                          |                                   | T-17, T-23 |
-| EVT-02 | PARTIALLY IMPLEMENTED | Inboxes in Projects, Pulse and Ledger; billing email outbox; producers not checked for same-transaction writes | AF-54                             | T-23       |
-| EVT-03 | PARTIALLY IMPLEMENTED | Unique `source_ref` indexes in Pulse and Ledger                                                                | AF-05, AF-55                      | T-04, T-23 |
-| EVT-04 | PARTIALLY IMPLEMENTED | Leased, retried inboxes in Pulse and Ledger; Projects marks an event processed when it claims it               | AF-05, AF-55, AF-56, AF-58, AF-59 | T-04       |
-| EVT-05 | PARTIALLY IMPLEMENTED | Bridges check the sibling module; two CRM crons skip the check                                                 | AF-23, AF-57, AF-60               | T-01, T-05 |
-| EVT-06 | MISSING               | None of the seven exist as events; some flows run as bridge calls or crons, and there is no quote              | AF-22, AF-46                      | T-17       |
-| EVT-07 | IMPLEMENTED           | Bridges take the caller's database handle, so cross-app writes join its transaction                            |                                   |            |
+| Id     | Status                | Evidence and note                                                                                                  | Findings                          | Tasks      |
+| ------ | --------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------- | ---------- |
+| EVT-01 | PARTIALLY IMPLEMENTED | Warehouse bill send contract v1 in #338. Other event types pending.                                                |                                   | T-17, T-23 |
+| EVT-02 | PARTIALLY IMPLEMENTED | Core outbox and per-consumer receipts in #338. WMS send pilot is opt-in.                                           | AF-54                             | T-23       |
+| EVT-03 | PARTIALLY IMPLEMENTED | Unique `source_ref` indexes in Pulse and Ledger                                                                    | AF-05, AF-55                      | T-04, T-23 |
+| EVT-04 | PARTIALLY IMPLEMENTED | Bill pilot locks deliveries, retries and parks failures with scoped operator recovery. Other inboxes still differ. | AF-05, AF-55, AF-56, AF-58, AF-59 | T-04       |
+| EVT-05 | PARTIALLY IMPLEMENTED | Bridges check the sibling module; two CRM crons skip the check                                                     | AF-23, AF-57, AF-60               | T-01, T-05 |
+| EVT-06 | MISSING               | None of the seven exist as events; some flows run as bridge calls or crons, and there is no quote                  | AF-22, AF-46                      | T-17       |
+| EVT-07 | IMPLEMENTED           | Bridges take the caller's database handle, so cross-app writes join its transaction                                |                                   |            |
 
 ## DB
 

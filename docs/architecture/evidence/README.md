@@ -27,4 +27,10 @@ Each file lists, for every verification scenario:
 | Status               | Pending review, verified, rejected                     |
 | Reviewer             | The independent reviewer (never the implementer)       |
 
-No evidence has been captured yet.
+- [T-06 Tenant isolation](platform-core/T-06.md)
+- [T-09 Capability enforcement](platform-core/T-09.md)
+- [T-10 Job links and units](cross-application/T-10.md)
+- [F-28 Connected records](crm/F-28.md)
+- [F-29 Client handoff](cross-application/F-29.md)
+- [T-22 Package boundaries](platform-core/T-22.md)
+- [T-23 Warehouse bill delivery](cross-application/T-23.md)
