@@ -46,7 +46,9 @@ function violations(file, source, legacy = {}) {
     if (
       owner &&
       !tests &&
-      file.includes('/src/server/domain/') &&
+      (file.includes('/src/server/domain/') ||
+        file.startsWith('apps/crm/src/server/services/') ||
+        file.startsWith('apps/wms/src/server/repositories/')) &&
       (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node))
     ) {
       for (const [, schema, table] of node.text
