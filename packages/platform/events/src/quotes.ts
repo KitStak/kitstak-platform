@@ -74,3 +74,10 @@ export async function receivePricing(
     return 'delivered';
   });
 }
+
+export async function hasPendingPricing(db: Executor, orgId: string, estimate: string) {
+  const result = await db.execute(
+    sql`select 1 from core.event_outbox e join core.event_deliveries d on e.org_id=d.org_id and e.id=d.event_id where e.org_id=${orgId} and e.kind='quote.approved.v1' and e.source='crm' and e.body#>>'{payload,ledgerEstimateId}'=${estimate} and d.consumer='ledger' and d.processed_at is null and d.parked_at is null and d.available_at<=now() limit 1`,
+  );
+  return (result as { rows: unknown[] }).rows.length > 0;
+}

@@ -128,4 +128,4 @@ export async function retryParkedBill(db: Executor, org: string, eventId: string
     ).length === 1
   );
 }
-export { publishPricing, receivePricing } from './quotes';
+export { hasPendingPricing, publishPricing, receivePricing } from './quotes';

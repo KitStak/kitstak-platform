@@ -3,12 +3,12 @@ import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { requireRight } from './access';
 import { sql } from 'drizzle-orm';
-import { receivePricing, type Executor } from '@kitstak/events';
+import { hasPendingPricing, receivePricing, type Executor } from '@kitstak/events';
 import { orgLedgerAccess, orgSiblingLevel } from '@/server/entitlements';
 import type { DomainContext } from './_shared';
 
 /** Only record the already accepted terms. No estimate revision, email, invoice or posting. */
-export function recordQuoteApproval(
+export const recordQuoteApproval = scoped(function recordQuoteApproval(
   db: Executor,
   orgId: string,
   estimate: string,
@@ -24,8 +24,8 @@ export function recordQuoteApproval(
  values(${orgId},${estimate},'estimate','integration','estimate.quote_approved',${JSON.stringify({ quoteId: p.quoteId, eventId: event.eventId })}::jsonb)
  on conflict(org_id,entity_id) where verb='estimate.quote_approved' and entity_type='estimate' do nothing`);
   });
-}
-export async function mayRecordPricing(ctx: DomainContext) {
+}, 1);
+async function mayRecordPricing(ctx: DomainContext) {
   return (
     ctx.actorKind === 'user' &&
     (await orgLedgerAccess({ id: ctx.orgId })) === 'full' &&
@@ -37,10 +37,7 @@ export const pricingPending = scoped(async function pricingPending(ctx: DomainCo
   if (process.env.KITSTAK_QUOTE_OUTBOX !== '1' || !(await mayRecordPricing(ctx))) return false;
   const access = await requireRight(ctx, 'money:read');
   if (!access.rights.includes('invoice:write')) return false;
-  const result = await db.execute(
-    sql`select 1 from core.event_outbox e join core.event_deliveries d on e.org_id=d.org_id and e.id=d.event_id where e.org_id=${ctx.orgId} and e.kind='quote.approved.v1' and e.source='crm' and e.body#>>'{payload,ledgerEstimateId}'=${estimate} and d.consumer='ledger' and d.processed_at is null and d.parked_at is null and d.available_at<=now() limit 1`,
-  );
-  return result.rows.length > 0;
+  return hasPendingPricing(db, ctx.orgId, estimate);
 });
 export const collectPricing = scoped(async function collectPricing(ctx: DomainContext, estimate: string) {
   await requireRight(ctx, 'money:read');
