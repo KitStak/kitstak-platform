@@ -9,6 +9,7 @@
  * (Portal/CRM/WMS) call with credentials; every other origin gets no CORS headers.
  */
 import 'server-only';
+import { apiErrorBody } from '@kitstak/auth/domain-errors';
 import { NextResponse } from 'next/server';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { trustedOrigins } from '@/server/env';
@@ -51,22 +52,10 @@ function assertSafeOrigin(request: Request): void {
 
 export function errorResponse(error: unknown, headers: Record<string, string> = {}): NextResponse {
   if (isDomainError(error)) {
-    return NextResponse.json(
-      {
-        error: {
-          code: error.code,
-          message: error.message,
-          ...(error.fields ? { fields: error.fields } : {}),
-        },
-      },
-      { status: error.status, headers },
-    );
+    return NextResponse.json(apiErrorBody(error), { status: error.status, headers });
   }
   console.error('[projects] api error', error);
-  return NextResponse.json(
-    { error: { code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.' } },
-    { status: 500, headers },
-  );
+  return NextResponse.json(apiErrorBody(), { status: 500, headers });
 }
 
 type RouteContext<P> = { params: Promise<P> };

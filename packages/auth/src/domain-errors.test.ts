@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BASE_ERROR_STATUS, BaseDomainError, domainErrorHelpers } from './domain-errors';
+import { apiErrorBody, BASE_ERROR_STATUS, BaseDomainError, domainErrorHelpers } from './domain-errors';
 
 const STATUS = { ...BASE_ERROR_STATUS, LOCKED: 423 } as const;
 type Code = keyof typeof STATUS;
@@ -51,5 +51,20 @@ describe('domainErrorHelpers', () => {
     });
     expect(helpers.conflict('Taken.')).toMatchObject({ code: 'CONFLICT', status: 409 });
     expect(helpers.invalid('Fix it.', { a: 'b' })).toMatchObject({ code: 'VALIDATION', fields: { a: 'b' } });
+  });
+});
+
+it('keeps safe fields and excludes exception metadata from API failures', () => {
+  const error = Object.assign(new AppError('VALIDATION', 'Correct it', { name: 'Required' }), {
+    detail: 'private',
+  });
+  expect(apiErrorBody(error)).toEqual({
+    error: { code: 'VALIDATION', message: 'Correct it', fields: { name: 'Required' } },
+  });
+  expect(apiErrorBody(new AppError('LOCKED', 'Held'))).toEqual({
+    error: { code: 'LOCKED', message: 'Held' },
+  });
+  expect(apiErrorBody()).toEqual({
+    error: { code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.' },
   });
 });

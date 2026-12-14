@@ -14,6 +14,7 @@
  * CSV downloads use `csvResponse` (the JSON envelope does not apply to files).
  */
 import 'server-only';
+import { apiErrorBody } from '@kitstak/auth/domain-errors';
 import { NextResponse } from 'next/server';
 import { withOrg } from '@/server/db/scope';
 import { ledgerAccessFor } from '@/server/domain/access';
@@ -65,22 +66,10 @@ function assertSafeOrigin(request: Request): void {
 export function errorResponse(caught: unknown, headers: Record<string, string> = {}): NextResponse {
   const error = asDomainError(caught);
   if (isDomainError(error)) {
-    return NextResponse.json(
-      {
-        error: {
-          code: error.code,
-          message: error.message,
-          ...(error.fields ? { fields: error.fields } : {}),
-        },
-      },
-      { status: error.status, headers },
-    );
+    return NextResponse.json(apiErrorBody(error), { status: error.status, headers });
   }
   console.error('[ledger] api error', error);
-  return NextResponse.json(
-    { error: { code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.' } },
-    { status: 500, headers },
-  );
+  return NextResponse.json(apiErrorBody(), { status: 500, headers });
 }
 
 type RouteContext<P> = { params: Promise<P> };

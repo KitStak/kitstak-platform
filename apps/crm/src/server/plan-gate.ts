@@ -14,7 +14,4 @@ export const PLAN_READ_ONLY_CODE = 'plan.read_only';
 export const PLAN_LOCKED_CODE = 'entitlement.missing';
 
 /** Methods that never change data. Everything else is a write. */
-export function isPlanSafeMethod(method: string): boolean {
-  const upper = method.toUpperCase();
-  return upper === 'GET' || upper === 'HEAD' || upper === 'OPTIONS';
-}
+export { isSafeMethod as isPlanSafeMethod } from '@kitstak/auth/request-guards';
