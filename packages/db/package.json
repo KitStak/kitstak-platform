@@ -23,6 +23,7 @@
     "./native-catalog": "./src/native-catalog.ts",
     "./order-requests": "./src/order-requests.ts",
     "./delivery-operations": "./src/delivery-operations.ts",
+    "./workspace-reader": "./src/workspace-reader.ts",
     "./member-roles": "./src/member-roles.ts",
     "./agent-endpoint": "./src/agent/endpoint.ts",
     "./unit-of-work": "./src/agent/unit-of-work.ts",

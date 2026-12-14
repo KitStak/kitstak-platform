@@ -5,7 +5,9 @@
 import 'server-only';
 import { and, asc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { customers } from '@kitstak/db/schema';
-import { db, type Executor } from '@/server/db';
+import { db, schema, type Executor } from '@/server/db';
+import { readerUrl, scopedRead } from '@kitstak/db/workspace-reader';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import {
   customFields,
   favorites,
@@ -102,9 +104,9 @@ function progressOf(row: ProgressRow | undefined) {
   };
 }
 
-async function memberCounts(projectIds: readonly string[]): Promise<Map<string, number>> {
+async function memberCounts(projectIds: readonly string[], executor: Executor): Promise<Map<string, number>> {
   if (projectIds.length === 0) return new Map();
-  const rows = await db
+  const rows = await executor
     .select({ projectId: projectMembers.projectId, n: sql<number>`count(*)::int` })
     .from(projectMembers)
     .where(inArray(projectMembers.projectId, [...projectIds]))
@@ -112,8 +114,8 @@ async function memberCounts(projectIds: readonly string[]): Promise<Map<string, 
   return new Map(rows.map((row) => [row.projectId, Number(row.n)]));
 }
 
-async function starredSet(ctx: DomainContext): Promise<Set<string>> {
-  const rows = await db
+async function starredSet(ctx: DomainContext, executor: Executor = db): Promise<Set<string>> {
+  const rows = await executor
     .select({ id: favorites.entityId })
     .from(favorites)
     .where(
@@ -171,10 +173,19 @@ export interface ListProjectsOptions {
   readonly kind?: KindFilter;
 }
 
+export function listDirectoryProjects(ctx: DomainContext, options: ListProjectsOptions) {
+  const url = readerUrl('pm', process.env);
+  if (!url) return listProjects(ctx, options);
+  return scopedRead('pm', ctx.orgId, url, (client) =>
+    listProjects(ctx, options, drizzle(client, { schema })),
+  );
+}
+
 /** Every project the actor can see (directory, sidebar, pickers). */
 export async function listProjects(
   ctx: DomainContext,
   options: ListProjectsOptions = {},
+  executor: Executor = db,
 ): Promise<ProjectSummary[]> {
   const conditions: SQL[] = [
     visibleProjectsWhere(ctx, { kind: options.kind ?? 'project' }),
@@ -192,17 +203,17 @@ export async function listProjects(
     const term = `%${options.search.trim().replace(/[%_]/g, (m) => `\\${m}`)}%`;
     conditions.push(sql`(${projects.name} ilike ${term} or ${projects.key} ilike ${term})`);
   }
-  const rows = await db
+  const rows = await executor
     .select()
     .from(projects)
     .where(and(...conditions))
     .orderBy(sql`${projects.position} COLLATE "C"`, asc(projects.name));
   const ids = rows.map((row) => row.id);
   const [progress, counts, starred, roles] = await Promise.all([
-    progressFor(ids),
-    memberCounts(ids),
-    starredSet(ctx),
-    explicitRoles(ctx, ids),
+    progressFor(ids, executor),
+    memberCounts(ids, executor),
+    starredSet(ctx, executor),
+    explicitRoles(ctx, ids, executor),
   ]);
   return rows.map((row) =>
     toSummary(row, {
@@ -217,9 +228,10 @@ export async function listProjects(
 async function explicitRoles(
   ctx: DomainContext,
   projectIds: readonly string[],
+  executor: Executor,
 ): Promise<Map<string, ProjectRole>> {
   if (projectIds.length === 0) return new Map();
-  const rows = await db
+  const rows = await executor
     .select({ projectId: projectMembers.projectId, role: projectMembers.role })
     .from(projectMembers)
     .where(and(eq(projectMembers.userId, ctx.userId), inArray(projectMembers.projectId, [...projectIds])));
