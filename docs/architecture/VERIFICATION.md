@@ -19,6 +19,12 @@ with staged policies and no role SELECT grants. Production lacked both roles and
 corresponding policies. Do not activate until [recovery](RECOVERY_GATE.md), service grants
 and connection scope have been verified.
 
+Read-only production transactions tested one table per role. With no organization set,
+each returned zero. Scoped Ledger accounts and Pulse settings returned only the selected
+organization's rows from baselines of two and three organizations. Crew people had only
+one organization, so that read verifies empty and positive scope but cannot prove foreign
+exclusion. No production application login or write was exercised.
+
 The registry suite passed 11 tests. All 40 active multi-app entries had named runtime
 references, including the WMS handoff mapping. A reference does not prove denial at
 every entry point. Remaining capability review and annual tax confirmation stay open.
@@ -33,6 +39,10 @@ quote completed 91 days earlier and one synthetic 366-day recovery audit were re
 Seven recent deliveries remained. The next call removed zero. On 294104bd the retest
 also processed four and expired zero. Seven local route tests and four database tests
 passed. The retention switches apply to this Preview branch only.
+
+An external timer repeated the authorized Preview request at 17:11:54 and 17:21:56 UTC.
+Both processed four organizations without failure or additional cleanup. All four success
+timestamps advanced. Preview uses an external test timer, separate from native Vercel Cron.
 
 Two read-only checks of production identity run timestamps recorded nine successful
 organizations in each interval. All attempts advanced from 17:10 UTC to 17:20 UTC.
@@ -53,6 +63,10 @@ overflow and mixed currencies. In protected Preview the owner saw QA19-SHIP in d
 history. Owner and viewer both received 200 for the warehouse read. The cost keys
 were absent for the viewer. The isolation account received 404. No carrier purchase.
 Exact-rate values were exercised locally. No paid label was created in Preview.
+
+Ten local Projects trigger and integration tests passed, including concurrent won-deal
+notifications creating one program and a retry skipping it. This covers the existing
+Projects recipe. ADR-020 still requires the versioned event path.
 
 An organization-scoped read linked the same CRM account and customer to QJ1 and the
 Pulse client of J-1006. One active Crew production entry fed job statistics showing

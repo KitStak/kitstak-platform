@@ -24,16 +24,16 @@ The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 i
 
 ## DATA
 
-| Id      | Status                | Evidence and note                                                                            | Findings                                 | Tasks      |
-| ------- | --------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------- | ---------- |
-| DATA-01 | INCONSISTENT          | `core.customers` has two writers; sites have no owner                                        | AF-02                                    | T-03       |
-| DATA-02 | PARTIALLY IMPLEMENTED | Vendors shared; items, sites and people copied per app                                       |                                          | T-10       |
-| DATA-03 | PARTIALLY IMPLEMENTED | Ownership clear for org, user, vendor, worker, invoice; not for customer, item, site         |                                          | T-10       |
-| DATA-04 | INCONSISTENT          | Text vs uuid ids; joins by cast                                                              | AF-13                                    | T-10       |
-| DATA-05 | PARTIALLY IMPLEMENTED | Ledger and Projects read `core.customers`; `core.items` mostly unused; flow breaks at 4 hops | AF-05, AF-22                             | T-04, T-11 |
+| Id      | Status                | Evidence and note                                                                                        | Findings                                 | Tasks      |
+| ------- | --------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ---------- |
+| DATA-01 | INCONSISTENT          | `core.customers` has two writers; sites have no owner                                                    | AF-02                                    | T-03       |
+| DATA-02 | PARTIALLY IMPLEMENTED | Vendors shared; items, sites and people copied per app                                                   |                                          | T-10       |
+| DATA-03 | PARTIALLY IMPLEMENTED | Ownership clear for org, user, vendor, worker, invoice; not for customer, item, site                     |                                          | T-10       |
+| DATA-04 | INCONSISTENT          | Text vs uuid ids; joins by cast                                                                          | AF-13                                    | T-10       |
+| DATA-05 | PARTIALLY IMPLEMENTED | Ledger and Projects read `core.customers`; `core.items` mostly unused; flow breaks at 4 hops             | AF-05, AF-22                             | T-04, T-11 |
 | DATA-06 | PARTIALLY IMPLEMENTED | Immutable journal and Crew punches. WMS carrier cost precision tested in V-011. Other paths remain open. | AF-16, AF-67, AF-79, AF-87               | T-11       |
-| DATA-07 | PARTIALLY IMPLEMENTED | Pulse and Ledger inboxes leased and idempotent; Projects can lose events                     | AF-04, AF-05, AF-46, AF-54, AF-58, AF-61 | T-04       |
-| DATA-08 | MISSING               | Dead links never cleaned; cascade deletes through core; no unique link rule                  | AF-03, AF-12, AF-13, AF-15, AF-86        | T-03, T-10 |
+| DATA-07 | PARTIALLY IMPLEMENTED | Pulse and Ledger inboxes leased and idempotent; Projects can lose events                                 | AF-04, AF-05, AF-46, AF-54, AF-58, AF-61 | T-04       |
+| DATA-08 | MISSING               | Dead links never cleaned; cascade deletes through core; no unique link rule                              | AF-03, AF-12, AF-13, AF-15, AF-86        | T-03, T-10 |
 
 ## CORE
 
@@ -171,7 +171,7 @@ Domain ownership and single writer.
 | Id     | Status                | Evidence and note                                                                                                                                                                                                  | Findings                          | Tasks      |
 | ------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- | ---------- |
 | DOM-01 | IMPLEMENTED           | WMS owns inventory, receipts, movements, shipments and work orders. Pulse keeps job performance and costing records (`pulse.jobs`), decided in OR-90; the link to WMS execution is T-10                            |                                   |            |
-| DOM-02 | PARTIALLY IMPLEMENTED | CRM commercial approval and matched Ledger estimate were exercised (V-009). | AF-22                             | T-11       |
+| DOM-02 | PARTIALLY IMPLEMENTED | CRM commercial approval and matched Ledger estimate were exercised (V-009).                                                                                                                                        | AF-22                             | T-11       |
 | DOM-03 | INCONSISTENT          | Projects owns projects, programs and planning. ADR-025 decided that WMS keeps work orders and Projects asks WMS for them (RC-01); the bridge command is not built                                                  |                                   | T-10, T-11 |
 | DOM-04 | INCONSISTENT          | Pulse owns metrics, reports and dashboards, and also jobs, job costing and its own punches and kiosk. ADR-025 decided: Pulse owns job performance and costing (OR-90); punches are the standalone fallback (OR-92) |                                   | T-10       |
 | DOM-05 | PARTIALLY IMPLEMENTED | Crew owns timekeeping, scheduling and attendance; Pulse keeps a second timekeeping path while Crew is off. ADR-025 decided: Crew is the only writer of worked time when on (OR-92)                                 | AF-04                             | T-10       |
@@ -202,7 +202,7 @@ Event-driven integration.
 | EVT-03 | PARTIALLY IMPLEMENTED | Unique `source_ref` indexes in Pulse and Ledger                                                     | AF-05, AF-55                      | T-04, T-23 |
 | EVT-04 | PARTIALLY IMPLEMENTED | Portal recovery records the actor and prevents completed replay (#351). Other inboxes still differ. | AF-05, AF-55, AF-56, AF-58, AF-59 | T-04       |
 | EVT-05 | PARTIALLY IMPLEMENTED | Bridges check the sibling module; two CRM crons skip the check                                      | AF-23, AF-57, AF-60               | T-01, T-05 |
-| EVT-06 | PARTIALLY IMPLEMENTED | Quote approval delivered (V-009). Six required event families remain. | AF-22, AF-46                      | T-17       |
+| EVT-06 | PARTIALLY IMPLEMENTED | Quote approval delivered (V-009). Six required event families remain.                               | AF-22, AF-46                      | T-17       |
 | EVT-07 | IMPLEMENTED           | Bridges take the caller's database handle, so cross-app writes join its transaction                 |                                   |            |
 
 ## DB
@@ -220,7 +220,7 @@ Database rules.
 | DB-07 | PARTIALLY IMPLEMENTED | Archive and soft-delete columns in about 45 schema files; WMS hard-deletes core customers                                      | AF-02        | T-03  |
 | DB-08 | PARTIALLY IMPLEMENTED | Version columns in WMS, Pulse, Crew, Ledger and Projects programs; CRM not checked                                             |              | T-21  |
 | DB-09 | PARTIALLY IMPLEMENTED | Ledger journal and Crew punches immutable; invoice lines copy description and price; invoices keep no address or name snapshot | AF-32        | T-24  |
-| DB-10 | PARTIALLY IMPLEMENTED | Ledger integer cents and draft receipt verified. Cross-app money audit remains open. | AF-16        | T-11  |
+| DB-10 | PARTIALLY IMPLEMENTED | Ledger integer cents and draft receipt verified. Cross-app money audit remains open.                                           | AF-16        | T-11  |
 | DB-11 | IMPLEMENTED           | One Postgres with `core` and per-app schemas                                                                                   |              |       |
 
 ## FB
@@ -235,7 +235,7 @@ Standalone fallbacks. Each row is checked in T-18.
 | FB-04 | PARTIALLY IMPLEMENTED | WMS billing reports exist; WMS bill to Ledger draft is by hand                                                                                                                                              | AF-16    | T-18  |
 | FB-05 | IMPLEMENTED           | Without Crew, WMS shows its own user list as the directory; with Crew it shows Crew names (`SUBSCRIPTION_LIFECYCLE.md` 4.2)                                                                                 |          |       |
 | FB-06 | NOT REVIEWED          | Not audited                                                                                                                                                                                                 |          | T-18  |
-| FB-07 | PARTIALLY IMPLEMENTED | CRM approval offers export (V-008). Projects conversion remains open. | AF-22    | T-11  |
+| FB-07 | PARTIALLY IMPLEMENTED | CRM approval offers export (V-008). Projects conversion remains open.                                                                                                                                       | AF-22    | T-11  |
 | FB-08 | IMPLEMENTED           | WMS takes orders by hand or by API and links CRM and Projects records when present (`SUBSCRIPTION_LIFECYCLE.md` 4.2)                                                                                        |          |       |
 | FB-09 | PARTIALLY IMPLEMENTED | Checked for one fallback only: WMS lists its users, not Crew schedules (`SUBSCRIPTION_LIFECYCLE.md` 4.2). Not judged for the others; Pulse keeps its own punches and kiosk beside Crew (RC-02, provisional) |          | T-18  |
 
@@ -290,7 +290,7 @@ How the work is done.
 | ACC-02 | MISSING               | `shot.mjs` exists, omits Crew and Ledger; no evidence captured; evidence retention decided (ADR-023)                 | T-00  |
 | ACC-03 | MISSING               | No plan-state or role switch harness                                                                                 | T-00  |
 | ACC-04 | MISSING               |                                                                                                                      | T-00  |
-| ACC-05 | PARTIALLY IMPLEMENTED | CRM, QJ1 and Pulse shared customer verified through labor reporting (V-011). Automation remains open. | T-11  |
+| ACC-05 | PARTIALLY IMPLEMENTED | CRM, QJ1 and Pulse shared customer verified through labor reporting (V-011). Automation remains open.                | T-11  |
 | ACC-06 | PARTIALLY IMPLEMENTED | V-008 covers the five-schema isolation matrix and protected requests. Two runtime role changes remain.               | T-06  |
 | ACC-07 | PARTIALLY IMPLEMENTED | Typecheck, lint, unit tests green in CI; no build or e2e in CI                                                       | T-00  |
 | ACC-08 | PARTIALLY IMPLEMENTED | Claude reviews every PR; no evidence review yet; who reviews decided 2026-12-11 (ADR-019), not yet done for any task |       |
