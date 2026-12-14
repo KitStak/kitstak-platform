@@ -14,10 +14,9 @@
 import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import 'server-only';
 import {
-  getEntitlements,
   getModuleAccess,
   isDevAllowAll,
-  isEntitled,
+  moduleFlags,
   siblingLevel,
   type EntitlementsDb,
   type Module,
@@ -68,19 +67,11 @@ const ALL_LOCKED: ModuleFlags = {
 
 /** Every module's entitlement for the org (app switcher). Fails soft to locked rows. */
 export async function orgModuleFlags(orgId: string): Promise<ModuleFlags> {
-  if (entitlementsAllowAll()) return ALL_OPEN;
+  if (offlineEntitlements()) return ALL_OPEN;
   try {
-    const snapshot = await asSystem('entitlement check (core.entitlements)', () =>
-      getEntitlements(entitlementsDb(), orgId),
+    return await asSystem('entitlement check (core.entitlements)', () =>
+      moduleFlags(entitlementsDb(), orgId),
     );
-    return {
-      crm: isEntitled(snapshot.crm),
-      wms: isEntitled(snapshot.wms),
-      projects: isEntitled(snapshot.projects),
-      pulse: isEntitled(snapshot.pulse),
-      crew: isEntitled(snapshot.crew),
-      ledger: isEntitled(snapshot.ledger),
-    };
   } catch (error) {
     console.error('[ledger] module flags read failed', error instanceof Error ? error.message : error);
     return ALL_LOCKED;

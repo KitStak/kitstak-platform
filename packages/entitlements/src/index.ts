@@ -14,6 +14,7 @@ export {
   getEntitlements,
   getEntitlementsFresh,
   getModuleAccess,
+  moduleFlags,
   hasModule,
   isEntitled,
   moduleAccess,

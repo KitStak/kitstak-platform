@@ -16,7 +16,7 @@ import {
   getEntitlements,
   getModuleAccess,
   isDevAllowAll,
-  isEntitled,
+  moduleFlags,
   moduleAccess,
   siblingLevel,
   type EntitlementsDb,
@@ -77,19 +77,11 @@ const ALL_LOCKED: SiblingFlags = {
 
 /** Every module's entitlement for the org (app switcher locks). Fails soft to all locked. */
 export async function orgSiblingFlags(orgId: string): Promise<SiblingFlags> {
-  if (entitlementsAllowAll()) return ALL_OPEN;
+  if (offlineEntitlements()) return ALL_OPEN;
   try {
-    const snapshot = await asSystem('entitlement check (core.entitlements)', () =>
-      getEntitlements(entitlementsDb(), orgId),
+    return await asSystem('entitlement check (core.entitlements)', () =>
+      moduleFlags(entitlementsDb(), orgId),
     );
-    return {
-      crm: isEntitled(snapshot.crm),
-      wms: isEntitled(snapshot.wms),
-      projects: isEntitled(snapshot.projects),
-      pulse: isEntitled(snapshot.pulse),
-      crew: isEntitled(snapshot.crew),
-      ledger: isEntitled(snapshot.ledger),
-    };
   } catch {
     return ALL_LOCKED;
   }
