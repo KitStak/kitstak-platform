@@ -382,6 +382,14 @@ export async function unlinkRecords(db: Executor, orgId: string, linkId: string)
     sql`delete from core.record_links where org_id = ${orgId}::uuid and id = ${linkId}::uuid
        and not (from_type='pulse_job' and to_type='wms_work_order' and relation='related') returning id::text as id`,
   );
+  if (
+    !rows.length &&
+    (await queryFirst(
+      db,
+      sql`select 1 from core.record_links where org_id=${orgId}::uuid and id=${linkId}::uuid and from_type='pulse_job' and to_type='wms_work_order' and relation='related'`,
+    ))
+  )
+    throw new RecordLinkError('INVALID', 'Change work order links from the Pulse job.');
   return rows.length > 0;
 }
 

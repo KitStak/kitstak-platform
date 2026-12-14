@@ -131,6 +131,17 @@ describe.skipIf(!ready)('links on a job follow the plan', () => {
     );
     expect(await graph()).toEqual(ids);
     await org.query(
+      "update pulse.job_links set cached_title='Updated' where org_id=$1 and job_id=$2 and target_type='wms_work_order' and target_id='wo-probe'",
+      probe,
+    );
+    expect(await graph()).toEqual(ids);
+    expect(
+      await org.query(
+        "select cached_title from core.record_links where org_id=$1 and from_id=$2 and to_type='wms_work_order' and to_id='wo-probe'",
+        probe,
+      ),
+    ).toEqual([{ cached_title: 'Updated' }]);
+    await org.query(
       "delete from pulse.job_links where org_id=$1 and job_id=$2 and target_type='wms_work_order' and target_id='wo-probe'",
       probe,
     );
