@@ -37,6 +37,7 @@ import { toStatusDTO, type DomainContext } from '../_shared';
 import { requireOrg, visibleProjectsWhere } from '../access';
 import { logActivity } from '../activity';
 import { getPeople } from '../people';
+import { crmRecordPrefill } from '@/server/integrations/crm';
 import { insertProject, listProjectMembers, takenProjectKeys } from '../projects';
 import {
   calendarFor,
@@ -445,6 +446,19 @@ export async function createProgram(
     throw invalid('The end date has to be on or after the start date.', {
       'basics.endDate': 'End is before the start.',
     });
+  // WMS may have linked the account while this wizard was open. Never infer ownership by name.
+  const selected = basics.customer;
+  let customerId = selected?.kind === 'core' ? selected.id : null;
+  if (selected?.kind === 'crm_account' && payload.links.crmDealId) {
+    if (payload.links.crmAccountId && payload.links.crmAccountId !== selected.id)
+      throw invalid('The deal and client do not match. Choose the client again.');
+    const account = await crmRecordPrefill(ctx, selected.id);
+    if (account?.customerIssue === 'inactive')
+      throw invalid('The linked client is inactive. Restore it or choose another client.');
+    if (!account || account.customerIssue)
+      throw invalid('The CRM account could not be checked. Refresh before saving.');
+    customerId = account.customer?.id ?? null;
+  }
   const created = await db.transaction(async (tx) => {
     const project = await insertProject(tx, ctx, {
       kind: 'program',
@@ -457,7 +471,7 @@ export async function createProgram(
       color: basics.color,
       icon: basics.icon,
       status: 'active',
-      crmCustomerId: basics.customer?.kind === 'core' ? basics.customer.id : null,
+      crmCustomerId: customerId,
       crmItemId: payload.links.crmDealId ?? null,
       members: payload.links.members,
       program: {
@@ -620,11 +634,11 @@ export async function createProgram(
         createdBy: ctx.userId,
       }).catch(() => undefined);
     }
-    if (basics.customer?.kind === 'core') {
+    if (customerId) {
       await linkRecords(shared(tx), {
         orgId: ctx.orgId,
         from: ref,
-        to: { type: 'core_customer', id: basics.customer.id },
+        to: { type: 'core_customer', id: customerId },
         relation: 'belongs_to',
         createdBy: ctx.userId,
       }).catch(() => undefined);

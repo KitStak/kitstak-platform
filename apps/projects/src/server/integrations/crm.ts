@@ -123,6 +123,7 @@ export async function dealFactsFor(
 
 /** What a new project can take from a CRM deal or account (fix list F-29). */
 export interface CrmRecordPrefill {
+  readonly customerIssue?: 'inactive' | 'unavailable';
   /** The deal or account name. */
   readonly name: string;
   /** The client (core customer) the account is linked to, with its name. Null when it has none. */
@@ -146,8 +147,10 @@ export async function crmRecordPrefill(ctx: DomainContext, itemId: string): Prom
       );
       const name = result.rows[0]?.name;
       if (name) customer = { id: facts.coreCustomerId, title: name };
+      else return { name: facts.name, customer: null, customerIssue: 'inactive' };
     } catch (error) {
       console.error('[projects] CRM client lookup failed', error);
+      return { name: facts.name, customer: null, customerIssue: 'unavailable' };
     }
   }
   return { name: facts.name, customer };

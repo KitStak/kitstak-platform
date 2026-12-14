@@ -1130,6 +1130,25 @@ export const createJob = scoped(async function createJob(
   const access = await requirePulse(ctx, 'job:manage');
   const account = await dealAccountFor(ctx, input);
   return inTx(async (tx) => {
+    // A repeated Won form must not create a second job or a second client. Different
+    // jobs on the same deal remain possible with distinct names.
+    const deal = input.links?.find((link) => link.targetType === 'crm_deal')?.targetId.trim();
+    if (deal) {
+      await requireLinkWrite(ctx, ['crm_deal']);
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${'pulse:won:' + ctx.orgId + ':' + deal},0))`,
+      );
+      const prior = await rows<{ id: string }>(
+        tx,
+        sql`select j.id from pulse.jobs j join pulse.job_links l on l.job_id=j.id and l.org_id=j.org_id
+        where j.org_id=${ctx.orgId} and l.target_type='crm_deal' and l.target_id=${deal}
+          and j.deleted_at is null and lower(trim(j.name))=lower(${input.name.trim()}) limit 1`,
+      );
+      if (prior.length)
+        throw conflict(
+          'This deal already has a job with that name. Open the existing job or choose a different name.',
+        );
+    }
     // A typed client name close to a client you have is refused, never made quietly (the wizard, the calculator).
     if (options.guardLookAlike && !input.clientId && !input.createClient)
       await assertClientNameNotLookAlike(tx, ctx, input.clientName, ['clientId', 'clientName']);
