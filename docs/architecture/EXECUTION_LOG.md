@@ -5,6 +5,12 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
+### December 14, 2026. Quote receipts
+
+[V-009](VERIFICATION.md#v-009-priced-quote-delivery) covers #356 and the merged workflow
+and guard changes. No production flags were enabled. Keep the Portal scheduler proof,
+runtime role cutover, consumer review and remaining event families visible.
+
 ### December 14, 2026. Cross-application workflows and tenant policies
 
 [V-008](VERIFICATION.md#v-008-workflow-and-tenant-checks) records the corrected Projects

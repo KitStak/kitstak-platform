@@ -1,4 +1,5 @@
 'use server';
+import { collectPricing } from '@/server/domain/quote-delivery';
 /**
  * Estimate actions. The domain checks the Ledger right of each. A send queues its email in the send
  * transaction; the email itself (PDF, Resend or the local outbox) goes out after the response.
@@ -96,5 +97,11 @@ export async function turnEstimateIntoInvoiceAction(input: {
 }): Promise<ActionResult<{ invoiceId: string }>> {
   return runAction(z.object({ id: z.uuid() }), input, async (data, ctx) => ({
     invoiceId: await turnEstimateIntoInvoice(ctx, data.id, await orgToday(ctx)),
+  }));
+}
+
+export async function collectPricingAction(input: { id: string }) {
+  return runAction(z.object({ id: z.uuid() }), input, async (data, ctx) => ({
+    outcome: await collectPricing(ctx, data.id),
   }));
 }

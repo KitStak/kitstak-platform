@@ -1,3 +1,4 @@
+import { pricingPending } from '@/server/domain/quote-delivery';
 import 'server-only';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -59,6 +60,7 @@ const VERB_WORDS: Readonly<Record<string, string>> = {
   'estimate.sent': 'Sent',
   'estimate.resent': 'Sent again',
   'estimate.viewed': 'Viewed by the customer',
+  'estimate.quote_approved': 'CRM quote approved',
   'estimate.accepted': 'Accepted',
   'estimate.declined': 'Turned down',
   'estimate.invoiced': 'Turned into an invoice',
@@ -260,6 +262,7 @@ export async function EstimatePage({ reference }: { readonly reference: string }
           </ButtonLink>
           {canWrite && doc.number ? (
             <EstimateActions
+              pricingPending={await pricingPending(page.ctx, doc.id).catch(() => false)}
               id={doc.id}
               number={doc.number}
               status={detail.shown}

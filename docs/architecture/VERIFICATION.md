@@ -4,6 +4,23 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-009 Priced quote delivery
+
+December 14, 2026. [PR #356 checks](https://github.com/KitStak/kitstak-platform/pull/356/checks)
+and [activation procedure](QUOTE_DELIVERY.md). Ledger 0023 applied to Preview only.
+On protected build 460eed62, the Driftwood owner approved a synthetic CRM deal against
+accepted estimate QA17-EST. A pending quote.approved.v1 had zero attempts and no timeline
+entry. The viewer saw an access restriction, the other organization got 404. The owner
+chose Record CRM approval. A reload still showed a single entry. The database had one
+processed receipt, zero failed attempts, one activity row and no new invoice.
+The workspace wrapper and shared query adapter follow that build. Local tests cover the
+role boundary, transactional rollback, concurrent delivery, five failures and retention.
+Recheck the final merged revision before enabling production.
+
+PR #353 merged at 3fa7777b and #355 at 63ffc135. On 2814e371 Pulse showed that J-1006
+had work logged while still planned. Cost remained USD 20.00 after turning off automatic
+Crew imports. Status changes remain a supervisor decision.
+
 ## V-008 Workflow and tenant checks
 
 December 14, 2026. [Workflow checks](https://github.com/KitStak/kitstak-platform/pull/353/checks).

@@ -1,5 +1,7 @@
 # Roadmap
 
+See [V-009](VERIFICATION.md#v-009-priced-quote-delivery) for the CRM approval and Ledger timeline receipt.
+
 See [V-008](VERIFICATION.md#v-008-workflow-and-tenant-checks) for the December 14 protected Preview evidence and remaining T-06, T-09, T-10, T-11 and T-23 work.
 
 See [V-007](VERIFICATION.md#v-007-native-codes-and-ordered-bill-changes) for the native code links, scheduled database checks and recovery test.

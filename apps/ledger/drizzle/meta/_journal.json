@@ -162,6 +162,13 @@
       "when": 1797465603000,
       "tag": "0022_bill_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797465612000,
+      "tag": "0023_quote_delivery",
+      "breakpoints": true
     }
   ]
 }

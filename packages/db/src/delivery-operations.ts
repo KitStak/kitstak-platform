@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { authorizeDirectory, type DirectoryActor } from './shared-directory';
 import { queryRows, type Executor } from './programs/executor';
 
-const bill = sql`e.source='wms' and e.kind ~ '^warehouse_bill[.](sent|approved|moved_to_draft|recalculated|renumbered|canceled|deleted|exported)[.]v1$'`;
+const ledgerEvent = sql`((e.source='wms' and e.kind ~ '^warehouse_bill[.](sent|approved|moved_to_draft|recalculated|renumbered|canceled|deleted|exported)[.]v1$') or (e.source='crm' and e.kind='quote.approved.v1'))`;
 export function failedBills(db: Executor, actor: DirectoryActor) {
   return db.transaction(async (tx) => {
     await authorizeDirectory(tx, actor);
@@ -11,7 +11,7 @@ export function failedBills(db: Executor, actor: DirectoryActor) {
       sql`
 select e.id,e.kind,d.attempts,d.reason,d.parked_at::text parked from core.event_outbox e
 join core.event_deliveries d on (e.org_id,e.id)=(d.org_id,d.event_id)
-where e.org_id=${actor.orgId} and ${bill} and d.consumer='ledger'
+where e.org_id=${actor.orgId} and ${ledgerEvent} and d.consumer='ledger'
 and d.parked_at is not null and d.processed_at is null
 order by d.parked_at,e.id`,
     );
@@ -28,7 +28,7 @@ export function recoverBill(db: Executor, actor: DirectoryActor, id: string, par
           sql`with failed as (
 select d.org_id,d.event_id,d.attempts,d.reason from core.event_deliveries d join core.event_outbox e
 on (e.org_id,e.id)=(d.org_id,d.event_id)
-where d.org_id=${actor.orgId} and d.event_id=${id}::uuid and ${bill} and d.consumer='ledger'
+where d.org_id=${actor.orgId} and d.event_id=${id}::uuid and ${ledgerEvent} and d.consumer='ledger'
 and d.parked_at=${parked}::timestamptz and d.processed_at is null and d.reason='handler_failed' for update of d
 ), reset as (
 update core.event_deliveries d set attempts=0,available_at=now(),parked_at=null,reason=null from failed f
@@ -45,6 +45,13 @@ select org_id,event_id,${actor.userId},attempts,reason from reset returning id`,
 export const expireBillsSql = `with eligible as (
 select e.id from core.event_outbox e where e.org_id=$1 and e.source='wms'
 and e.kind ~ '^warehouse_bill[.](sent|approved|moved_to_draft|recalculated|renumbered|canceled|deleted|exported)[.]v1$'
+and exists (select from core.event_deliveries d where d.org_id=e.org_id and d.event_id=e.id and d.consumer='ledger')
+and not exists(select from core.event_deliveries d where d.org_id=e.org_id and d.event_id=e.id
+and (d.processed_at is null or d.processed_at >= now()-interval '90 days'))
+order by e.sequence_no limit 100 for update skip locked)
+delete from core.event_outbox e using eligible where e.id=eligible.id and e.org_id=$1`;
+export const expireQuotesSql = `with eligible as (
+select e.id from core.event_outbox e where e.org_id=$1 and e.source='crm' and e.kind='quote.approved.v1'
 and exists (select from core.event_deliveries d where d.org_id=e.org_id and d.event_id=e.id and d.consumer='ledger')
 and not exists(select from core.event_deliveries d where d.org_id=e.org_id and d.event_id=e.id
 and (d.processed_at is null or d.processed_at >= now()-interval '90 days'))
