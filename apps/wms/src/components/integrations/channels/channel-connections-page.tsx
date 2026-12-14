@@ -267,6 +267,8 @@ export function ChannelConnectionsPage({ provider }: { readonly provider: string
   const [connect, setConnect] = React.useState(params.get('connect') === '1');
   // Back from the Shopify Public App install: ?connected=<id> opens Warehouse mapping; ?oauthError= explains what failed.
   const connectedId = params.get('connected');
+  const clientAccess = usePagePerms('settings.clients', LOG_PERMS);
+  const [reviewId, setReviewId] = React.useState(connectedId);
   const [oauthError, setOauthError] = React.useState(params.get('oauthError'));
   const [editing, setEditing] = React.useState<{
     id: string;
@@ -288,6 +290,11 @@ export function ChannelConnectionsPage({ provider }: { readonly provider: string
   const [running, setRunning] = React.useState<string | null>(null);
   const name = entry?.name ?? provider;
   const rows = list.data?.data ?? [];
+  // Only a connection returned for this workspace can supply the client link.
+  const review =
+    provider === 'shopify' && clientAccess.view && reviewId
+      ? rows.find((row) => row.id === reviewId && row.provider === 'shopify')
+      : null;
   const refresh = () => {
     void list.refetch();
     void catalog.refetch();
@@ -365,6 +372,15 @@ export function ChannelConnectionsPage({ provider }: { readonly provider: string
         }
       />
       <div className="flex flex-col gap-3 px-6 pb-6">
+        {review?.clientId ? (
+          <Callout variant="info" title="Review client links" onDismiss={() => setReviewId(null)}>
+            After mapping the warehouse,{' '}
+            <Link className="underline" href={`/clients/${encodeURIComponent(review.clientId)}`}>
+              open {review.clientName}
+            </Link>{' '}
+            to check which KitStak records are linked to this store’s client.
+          </Callout>
+        ) : null}
         {oauthError ? (
           <Callout
             variant="error"
@@ -599,6 +615,7 @@ export function ChannelConnectionsPage({ provider }: { readonly provider: string
         hasLiveApi={card?.hasLiveApi ?? false}
         publicAppEnabled={card?.publicApp ?? false}
         onConnected={(d) => {
+          setReviewId(d.id);
           setConnect(false);
           refresh();
           setEditing({ id: d.id, tab: 'warehouse' });
