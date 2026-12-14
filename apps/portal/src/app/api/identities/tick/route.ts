@@ -1,3 +1,4 @@
+import { expireBillsSql, expireRecoveriesSql } from '@kitstak/db/delivery-operations';
 import { completeProgramCustomers } from '@kitstak/db/program-customers';
 import { getPool } from '@/server/db';
 import { env } from '@/server/env';
@@ -20,6 +21,7 @@ export async function GET(request: Request): Promise<Response> {
     added = 0,
     failed = 0,
     processed = 0;
+  let retentionFailures = 0;
   const until = Date.now() + 40000;
   // A failed tenant goes to the end of the queue. A retry never changes a verified binding.
   const batch = await pool.query<{ id: string }>(`select o.id from core.organization o
@@ -48,6 +50,23 @@ export async function GET(request: Request): Promise<Response> {
       added += result.rows[0]!.n;
       programsLinked += linked;
       processed++;
+      if (process.env.KITSTAK_BILL_RETENTION === '1' && Date.now() < until) {
+        try {
+          await client.query('begin');
+          await client.query("set local statement_timeout='3s'");
+          await client.query("set local lock_timeout='1s'");
+          await client.query(expireBillsSql, [id]);
+          await client.query(expireRecoveriesSql, [id]);
+          await client.query('commit');
+        } catch {
+          retentionFailures++;
+          try {
+            await client.query('rollback');
+          } catch {
+            discard = true;
+          }
+        }
+      }
     } catch (error) {
       failed++;
       const code =
@@ -69,7 +88,14 @@ export async function GET(request: Request): Promise<Response> {
     }
   }
   return Response.json(
-    { ok: failed === 0, processed, failed, added, programsLinked },
-    { status: failed ? 500 : 200, headers },
+    {
+      ok: failed === 0 && !retentionFailures,
+      processed,
+      failed,
+      added,
+      programsLinked,
+      ...(retentionFailures ? { retentionFailures } : {}),
+    },
+    { status: failed || retentionFailures ? 500 : 200, headers },
   );
 }

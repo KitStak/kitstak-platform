@@ -49,3 +49,29 @@ it('rolls back both steps when a verified extension cannot be saved', async () =
   expect(client.query).not.toHaveBeenCalledWith('commit');
   expect(client.query.mock.calls.some(([sql]) => sql.includes('succeeded_at'))).toBe(false);
 });
+
+it('commits identity work before opt-in retention and reports cleanup failure separately', async () => {
+  vi.stubEnv('KITSTAK_BILL_RETENTION', '1');
+  try {
+    m.env.CRON_SECRET = 'test-only';
+    const client = {
+      query: vi.fn(async (statement: string) => {
+        if (statement.includes('delete from core.event_outbox')) throw Error('retention failed');
+        return { rows: [{ n: 2 }] };
+      }),
+      release: vi.fn(),
+    };
+    m.query.mockResolvedValueOnce({ rows: [{ id: 'a' }] });
+    m.connect.mockResolvedValueOnce(client);
+    const res = await GET(
+      new Request('https://example.invalid', { headers: { authorization: 'Bearer test-only' } }),
+    );
+    expect(res.status).toBe(500);
+    expect(await res.json()).toMatchObject({ processed: 1, added: 2, failed: 0, retentionFailures: 1 });
+    const order = client.query.mock.calls.map(([s]) => s);
+    expect(order.indexOf('commit')).toBeGreaterThan(0);
+    expect(order.indexOf('commit')).toBeLessThan(order.indexOf('rollback'));
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

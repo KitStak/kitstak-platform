@@ -1191,9 +1191,18 @@ export const takeInWmsBills = scoped(async function takeInWmsBills(ctx: DomainCo
         async (tx, event) => {
           const queued = await emitLedgerEvent(tx, {
             orgId: ctx.orgId,
-            kind: 'wms_bill_sent',
+            kind: event.type === 'warehouse_bill.sent.v1' ? 'wms_bill_sent' : 'wms_bill_changed',
             targetId: event.entityId,
-            payload: { billNumber: event.payload.billNumber, eventId: event.eventId },
+            payload: {
+              billNumber: event.payload.billNumber,
+              eventId: event.eventId,
+              ...('change' in event.payload
+                ? {
+                    change: event.payload.change,
+                    changes: [{ change: event.payload.change, at: event.occurredAt }],
+                  }
+                : {}),
+            },
           });
           if (!queued) throw new Error('Ledger inbox unavailable');
         },

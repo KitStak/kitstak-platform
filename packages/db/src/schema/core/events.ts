@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   check,
+  bigint,
   foreignKey,
   index,
   integer,
@@ -25,10 +26,12 @@ export const eventOutbox = coreSchema
       source: text('source').notNull(),
       entityId: text('entity_id').notNull(),
       body: jsonb('body').notNull(),
+      sequenceNo: bigint('sequence_no', { mode: 'bigint' }).generatedAlwaysAsIdentity(),
       createdAt: createdAt(),
     },
     (t) => [
       unique().on(t.orgId, t.id),
+      index('event_order').on(t.orgId, t.source, t.entityId, t.sequenceNo),
       check('event_outbox_kind_check', sql`${t.kind} ~ '^[a-z_]+[.][a-z_]+[.]v[1-9][0-9]*$'`),
     ],
   )
@@ -59,4 +62,17 @@ export const eventDeliveries = coreSchema
         .where(sql`${t.processedAt} is null and ${t.parkedAt} is null`),
     ],
   )
+  .enableRLS();
+export const eventRecoveries = coreSchema
+  .table('event_recoveries', {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    eventId: uuid('event_id').notNull(),
+    actorId: uuid('actor_id').notNull(),
+    attempts: integer('attempts').notNull(),
+    reason: text('reason'),
+    recoveredAt: timestamp('recovered_at', { withTimezone: true }).notNull().defaultNow(),
+  })
   .enableRLS();

@@ -2,7 +2,7 @@ import { it, expect } from 'vitest';
 import { Pool } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { sql } from 'drizzle-orm';
-import { deliverBill, publishBill } from '@kitstak/events';
+import { deliverBill, publishBill, publishBillChange } from '@kitstak/events';
 import { emitLedgerEvent } from '@kitstak/ledger-bridge';
 import { createTestOrg, databaseReady, TEST_DATABASE_URL } from '@/test/db';
 
@@ -26,6 +26,12 @@ it.skipIf(!(await databaseReady()))(
           totalCents: 123,
         },
       });
+      const next = await publishBillChange(
+        db,
+        org.orgId,
+        { id: 'probe', billNumber: 'B1', change: 'approved' },
+        new Date(),
+      );
       await db.transaction(async (tx) => {
         await tx.execute(sql`set local role ledger_app`);
         expect(
@@ -41,7 +47,7 @@ it.skipIf(!(await databaseReady()))(
               if (
                 !(await emitLedgerEvent(inner, {
                   orgId: org.orgId,
-                  kind: 'wms_bill_sent',
+                  kind: event.type === 'warehouse_bill.sent.v1' ? 'wms_bill_sent' : 'wms_bill_changed',
                   targetId: event.entityId,
                   payload: { eventId: event.eventId },
                 }))
@@ -50,7 +56,11 @@ it.skipIf(!(await databaseReady()))(
             },
           );
         expect(await run()).toBe('delivered');
+        expect(await run()).toBe('delivered');
         expect(await run()).toBe('empty');
+        expect(
+          (await tx.execute(sql`select id from core.event_outbox where id=${next}::uuid`)).rows,
+        ).toHaveLength(1);
       });
       expect(
         await org.query(

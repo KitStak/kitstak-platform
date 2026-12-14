@@ -185,9 +185,14 @@ export default async function OrganizationSettingsPage() {
         <p className="text-sm font-medium text-fg-muted">{activeOrg.name}</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-fg">Organization</h1>
         {canManageDirectory(activeOrg.roleString) && (
-          <Link className="text-sm underline" href="/settings/organization/directory">
-            Shared directory
-          </Link>
+          <div className="flex gap-4">
+            <Link className="text-sm underline" href="/settings/organization/directory">
+              Shared directory
+            </Link>
+            <Link className="text-sm underline" href="/settings/organization/deliveries">
+              Bill deliveries
+            </Link>
+          </div>
         )}
       </header>
 
