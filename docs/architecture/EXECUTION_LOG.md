@@ -5,6 +5,13 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
+### 2026-12-13 T-10 recurring reconciliation and directory
+
+[V-004](VERIFICATION.md#v-004-t-10-reconciliation-and-directory) records the supplier and Pulse fixes,
+CRM read contract, recurring enrollment and shared directory. See [the runbook](T10_ROLLOUT.md) for
+guard failures and operational checks. No owner decision to move private CRM or shipment data is implied.
+Future unresolved relationships still require explicit evidence. Do not assign missing IDs by name.
+
 ### 2026-12-13 T-10 identity rollout
 
 [Verification V-003](VERIFICATION.md#v-003-t-10-identity-checks) covers #320 to #325. Customer codes remain

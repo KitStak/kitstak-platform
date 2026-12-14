@@ -26,3 +26,23 @@ it('discards disconnected clients and processes the next organization', async ()
   expect(ok.query).toHaveBeenCalledWith('select core.complete_extension_links($1::uuid)', ['b']);
   expect(ok.release).toHaveBeenCalledWith(false);
 });
+
+it('rolls back both steps when a verified extension cannot be saved', async () => {
+  m.env.CRON_SECRET = 'test-only';
+  const client = {
+    query: vi.fn(async (statement: string) => {
+      if (statement.includes('complete_extension_links')) throw new Error('invalid extension');
+      return { rows: [{ n: 1 }] };
+    }),
+    release: vi.fn(),
+  };
+  m.query.mockResolvedValueOnce({ rows: [{ id: 'a' }] });
+  m.connect.mockResolvedValueOnce(client);
+  const result = await GET(
+    new Request('https://example.invalid', { headers: { authorization: 'Bearer test-only' } }),
+  );
+  expect(await result.json()).toEqual({ ok: false, added: 0, processed: 0, failed: 1 });
+  expect(client.query).toHaveBeenCalledWith('rollback');
+  expect(client.query).not.toHaveBeenCalledWith('commit');
+  expect(client.query.mock.calls.some(([sql]) => sql.includes('succeeded_at'))).toBe(false);
+});

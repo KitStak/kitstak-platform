@@ -9,7 +9,7 @@ COMPLETE only through the completion gate, with its evidence listed in [`VERIFIC
 Owner decisions of 2026-12-11 (ADR-019 to ADR-024) add notes to LIFE-05, MAINT-04, ACC-02 and ACC-08 and change no status: a decision is not an implementation.
 The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 in `TARGET.md` and add notes to DOM-01 to DOM-05, ME-02, ME-05, MOD-01 and AZ-04; no status changes for the same reason.
 
-**Totals (2026-12-13, 182 rows, including changes in review):** IMPLEMENTED 17 · PARTIALLY IMPLEMENTED 106 · INCONSISTENT 19 · MISSING 27 · NOT REVIEWED 13 · ARCHITECTURALLY INCOMPATIBLE 0 · BLOCKED 0 · VERIFIED COMPLETE 0. At the first baseline (97 rows, before the brief): IMPLEMENTED 10 · PARTIALLY IMPLEMENTED 57 · INCONSISTENT 14 · MISSING 9 · NOT REVIEWED 7.
+**Totals (2026-12-13, 182 rows, including changes in review):** IMPLEMENTED 17 · PARTIALLY IMPLEMENTED 108 · INCONSISTENT 19 · MISSING 25 · NOT REVIEWED 13 · ARCHITECTURALLY INCOMPATIBLE 0 · BLOCKED 0 · VERIFIED COMPLETE 0. At the first baseline (97 rows, before the brief): IMPLEMENTED 10 · PARTIALLY IMPLEMENTED 57 · INCONSISTENT 14 · MISSING 9 · NOT REVIEWED 7.
 
 ## MOD
 
@@ -153,12 +153,12 @@ Shared master data. Owner, writers and consumers per entity are T-15.
 | ----- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ---------- |
 | ME-01 | IMPLEMENTED           | `core` organization and membership, shared by every app                                                                         | AF-40                      |            |
 | ME-02 | PARTIALLY IMPLEMENTED | Shared customer writer, normalized code reservation and scoped WMS restore. App-specific rows remain (V-003).                   | AF-02, AF-03, AF-12, AF-36 | T-03, T-10 |
-| ME-03 | PARTIALLY IMPLEMENTED | Verified supplier IDs and unambiguous new suppliers map to Core. Exceptions require review (V-003).                             | AF-39                      | T-10       |
-| ME-04 | MISSING               | No contacts in `core`; contacts are CRM rows                                                                                    |                            | T-10       |
-| ME-05 | PARTIALLY IMPLEMENTED | Core people and source IDs preserve Crew workforce ownership. Continuous enrollment remains.                                    |                            | T-10       |
-| ME-06 | PARTIALLY IMPLEMENTED | WMS retains Core product IDs. Pulse requires resolved ownership and Ledger requires explicit item IDs.                          | AF-37                      | T-10       |
-| ME-07 | PARTIALLY IMPLEMENTED | Core facilities link active warehouse and site identities by explicit pointers. Ongoing writes remain.                          | AF-43                      | T-10       |
-| ME-08 | MISSING               | No shared addresses; each app stores its own (for example Ledger `billing_address` jsonb)                                       |                            | T-10       |
+| ME-03 | PARTIALLY IMPLEMENTED | All audited suppliers mapped. Client-scoped duplicate names stay separate. New ambiguous links need review.                     | AF-39                      | T-10       |
+| ME-04 | PARTIALLY IMPLEMENTED | Core contacts and channels for explicitly shared customer or vendor contacts. CRM private fields stay local.                    |                            | T-10       |
+| ME-05 | PARTIALLY IMPLEMENTED | Crew identities enroll and refresh by UUID. WMS users require an explicit same-organization link.                               |                            | T-10       |
+| ME-06 | PARTIALLY IMPLEMENTED | Pulse pointers checked against customer ownership, WMS products retain identity, Ledger uses explicit catalog links.            | AF-37                      | T-10       |
+| ME-07 | PARTIALLY IMPLEMENTED | Scheduled facility enrollment and native updates preserve existing site links through Crew archive.                             | AF-43                      | T-10       |
+| ME-08 | PARTIALLY IMPLEMENTED | Core defaults by owner and purpose with address history. Issued documents and shipment recipients stay local.                   |                            | T-10       |
 | ME-09 | MISSING               | No core unit list; free text per table with different case (`Each`, `each`) (`ENTITY_REGISTRY.md`)                              | AF-42                      | T-10       |
 | ME-10 | MISSING               | No core service list; Pulse `vas_services`, WMS `vas_operations` and Ledger items joined by mapping keys (`ENTITY_REGISTRY.md`) |                            | T-10       |
 | ME-11 | MISSING               | No departments; nearest are Crew areas and labor classes kept in both Crew and Pulse (`ENTITY_REGISTRY.md`)                     | AF-42                      | T-10       |
@@ -176,7 +176,7 @@ Domain ownership and single writer.
 | DOM-04 | INCONSISTENT          | Pulse owns metrics, reports and dashboards, and also jobs, job costing and its own punches and kiosk. ADR-025 decided: Pulse owns job performance and costing (OR-90); punches are the standalone fallback (OR-92) |                                   | T-10       |
 | DOM-05 | PARTIALLY IMPLEMENTED | Crew owns timekeeping, scheduling and attendance; Pulse keeps a second timekeeping path while Crew is off. ADR-025 decided: Crew is the only writer of worked time when on (OR-92)                                 | AF-04                             | T-10       |
 | DOM-06 | IMPLEMENTED           | Ledger owns invoices, payments, accounts and the journal                                                                                                                                                           |                                   |            |
-| DOM-07 | PARTIALLY IMPLEMENTED | WMS archives customers and can restore eligible records. Projects and Pulse still read CRM directly.                                                                                                               | AF-02, AF-03, AF-17, AF-49, AF-50 | T-03, T-10 |
+| DOM-07 | PARTIALLY IMPLEMENTED | Scoped CRM projections for sibling reads, shared customer writer and verified links. See V-004.                                                                                                                    | AF-02, AF-03, AF-17, AF-49, AF-50 | T-03, T-10 |
 | DOM-08 | PARTIALLY IMPLEMENTED | Core customers and items are shared; CRM accounts, `pulse.clients` and `ledger.customer_profiles` are copies kept in step by links and name matching                                                               | AF-12, AF-13                      | T-10       |
 
 ## CAP

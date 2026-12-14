@@ -423,3 +423,16 @@ Format: id, date, status (proposed, decided, replaced by ADR-n), context, decisi
   production activation still needs the owner's final approval once every go criterion passes. Both test trials
   expire naturally (OA-20); the expiry, view only, data retention and restoration are verified. Live billing stays
   deferred until the owner authorizes the commercial launch.
+
+## ADR-027: Explicit business contacts and reusable addresses
+
+- **Date:** 2026-12-13. Owner requested implementation of ME-04 and ME-08 under ADR-025 after the
+  two proposals. OR-94 remains in effect for other entities.
+- **ME-04.** Core owns explicitly shared business contact identities, business channels and typed customer
+  or vendor relationships. Portal organization owners and admins manage them. Email equality is not identity.
+  CRM owns private board fields and interactions. Workforce, login and recipient records stay local.
+- **ME-08.** Core owns reusable, versioned defaults by owner and purpose. Billing belongs to a customer,
+  remittance to a vendor, site to a facility, and shipping to any of those owners. Issued documents and
+  shipment snapshots remain unchanged. No existing private data is automatically published.
+- **Recovery.** Preserve history and source keys. Disable the directory entry point before investigating
+  a failed rollout. Do not copy historical contact or address snapshots back over live app data.

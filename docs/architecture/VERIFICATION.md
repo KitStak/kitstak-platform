@@ -4,6 +4,34 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-004 T-10 reconciliation and directory
+
+December 13, 2026 (Chicago). This entry supersedes the open snapshot counts in V-003.
+
+- **#327, `5ce1f41f`.** Eighteen supplier records in seven repeated-name groups belonged to distinct
+  customers within each group. Preserve their UUIDs and disambiguate their Core labels with a WMS suffix.
+  All 26 production and 24 Preview vendor records mapped. Two previously unlinked Preview Pulse clients
+  and four products retained their source IDs. All 18 Preview products mapped. Repeat runs added nothing.
+  Production has 273 source mappings and Preview has 140. These counts measure aliases, not distinct companies.
+- **#328, `6edc00c3`.** Sibling runtime queries use the CRM read contract. Projections constrain each
+  joined relation by organization. Permissions and visibility remain at the caller. Database tests cover
+  real customer links, foreign organizations and the compiled tenant parameters.
+- **#329, `19e8e097`.** Enrollment, native edits and replay passed on disposable PostgreSQL, including
+  a linked Pulse facility after Crew archive and a bad time zone rolling back one tenant. Portal tests
+  cover missing configuration, authorization failure and a disconnected tenant followed by success.
+- **#330, `f5ce0825`.** On protected Portal Preview, the synthetic owner created a contact and shipping
+  address, an admin changed the contact, a guest could not see the directory and another organization
+  could see neither fixture. The owner archived both. Five history records remained and zero active
+  fixtures remained. Tests also cover stale revisions, exact retries, invalid owners and revoked access.
+- **#331, `cd96e758`.** Fourteen older Pulse aliases needed the local pointer filled. Executing the two
+  functions for four Preview organizations completed 14 links, then zero on replay. The test database
+  rejects a second warehouse schema for one organization and rolls back a malformed vendor ID. All five
+  production and three Preview warehouse schemas had zero malformed vendor IDs.
+- **Boundary.** The Portal job processes at most 100 organizations per invocation. A malformed identity
+  prevents that organization's batch from committing. A separate route test covers this failure, including
+  rollback and no success timestamp. See [operational checks](T10_ROLLOUT.md#recurring-reconciliation).
+  These database checks are distinct from observing a scheduled delivery.
+
 ## V-003 T-10 identity checks
 
 December 13, 2026 (Chicago). Revisions #320 `cd164196`, #321 `d168fd39`, #322 `60a32748`,
