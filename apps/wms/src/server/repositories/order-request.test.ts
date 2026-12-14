@@ -43,6 +43,11 @@ describe.each(['deal', 'build'] as const)('%s order authorization', (source) => 
     );
     expect(mocks.fulfill).toHaveBeenCalledTimes(1);
   });
+  it('refuses unavailable plan reads without exposing the underlying error', async () => {
+    mocks.plans.mockRejectedValueOnce(new Error('private'));
+    await expect(send()).rejects.toThrow('This order request is unavailable.');
+    expect(mocks.fulfill).not.toHaveBeenCalled();
+  });
   it('refuses either revoked plan, foreign workspace, missing rights and duplicate request parameters', async () => {
     for (const m of [app, 'wms']) {
       mocks.plans.mockResolvedValueOnce({ [app]: active, wms: active, [m]: null });

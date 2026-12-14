@@ -42,7 +42,7 @@ export async function fromRequest<T extends { id: string }>(
     orgId !== auth.user.orgId ||
     query.getAll('orderRequest').length !== 1 ||
     !id ||
-    !(await handoffEnabled(db, orgId, source))
+    !(await handoffEnabled(db, orgId, source).catch(() => false))
   )
     throw validationError('This order request is unavailable.');
   // The native source session issued this request. Both plan and capability switches
