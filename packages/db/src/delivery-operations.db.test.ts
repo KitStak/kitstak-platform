@@ -1,3 +1,4 @@
+import { pendingLedger } from './delivery-operations';
 import { it, expect } from 'vitest';
 import { databaseReady, createTestOrg } from './programs/test-support';
 import {
@@ -43,6 +44,16 @@ case when entity_id in ('parked','bad') then now() end,case when entity_id='park
  insert into core.event_deliveries(org_id,event_id,consumer,processed_at) select org_id,id,'ledger',case entity_id when 'q-old' then now()-interval '91 days' when 'q-new' then now() end from events`,
         [a.orgId],
       );
+      await a.query(
+        "update core.event_deliveries d set available_at=now()+interval '1 hour' from core.event_outbox e where e.id=d.event_id and e.org_id=$1 and e.entity_id='q-open'",
+        [a.orgId],
+      );
+      expect(await pendingLedger(a.db, a)).toEqual([
+        { source: 'crm', waiting: 0, delayed: 1 },
+        { source: 'wms', waiting: 2, delayed: 0 },
+      ]);
+      expect(await pendingLedger(b.db, b)).toEqual([]);
+      await expect(pendingLedger(a.db, { ...a, userId: b.userId })).rejects.toThrow('denied');
       await a.query(expireQuotesSql, [b.orgId]);
       expect(
         await a.query("select id from core.event_outbox where org_id=$1 and source='crm'", [a.orgId]),

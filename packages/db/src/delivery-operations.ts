@@ -60,3 +60,19 @@ delete from core.event_outbox e using eligible where e.id=eligible.id and e.org_
 export const expireRecoveriesSql = `delete from core.event_recoveries where org_id=$1 and id in (
 select id from core.event_recoveries where org_id=$1 and recovered_at<now()-interval '365 days'
 order by recovered_at limit 100 for update skip locked)`;
+
+/** Pending work is distinct from parked failures. Never select a payload or customer ID. */
+export function pendingLedger(db: Executor, actor: DirectoryActor) {
+  return db.transaction(async (tx) => {
+    await authorizeDirectory(tx, actor);
+    return queryRows<{ source: 'wms' | 'crm'; waiting: number; delayed: number }>(
+      tx,
+      sql`
+ select e.source,count(*) filter(where d.available_at<=now())::int waiting,
+ count(*) filter(where d.available_at>now())::int delayed
+ from core.event_outbox e join core.event_deliveries d on (e.org_id,e.id)=(d.org_id,d.event_id)
+ where e.org_id=${actor.orgId} and ${ledgerEvent} and d.consumer='ledger'
+ and d.parked_at is null and d.processed_at is null group by e.source order by e.source`,
+    );
+  });
+}

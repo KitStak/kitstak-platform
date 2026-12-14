@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
-import { failedBills, recoverBill } from '@kitstak/db/delivery-operations';
+import { pendingLedger, failedBills, recoverBill } from '@kitstak/db/delivery-operations';
 import { db } from '@/server/db';
 import { canManageDirectory } from '@/lib/org-permissions';
 import { listUserOrgs, resolveActiveOrg } from '@/server/orgs';
@@ -33,6 +33,7 @@ export default async function Deliveries({
 }) {
   const who = await actor(),
     params = await searchParams;
+  const pending = await pendingLedger(db, who).catch(() => null);
   const failed = await failedBills(db, who).catch(() => null);
   return (
     <main className="mx-auto max-w-3xl space-y-5 p-6">
@@ -45,6 +46,22 @@ export default async function Deliveries({
         changes to the same bill wait for this delivery. Open the linked estimate in Ledger and select Record
         CRM approval.
       </p>
+      <section className="rounded-lg border p-4 space-y-2">
+        <h2 className="font-semibold">Waiting for Ledger</h2>
+        {!pending ? (
+          <p role="alert">Queue counts are unavailable.</p>
+        ) : pending.length === 0 ? (
+          <p>No pending deliveries.</p>
+        ) : (
+          pending.map((row) => (
+            <p key={row.source}>
+              {row.source === 'crm' ? 'CRM quotes' : 'WMS bills'} · {row.waiting} waiting · {row.delayed}{' '}
+              scheduled for later
+            </p>
+          ))
+        )}
+      </section>
+      <h2 className="font-semibold">Parked deliveries</h2>
       {params.queued && <p role="status">Queued for Ledger.</p>}
       {params.error && <p role="alert">Could not retry. Refresh and check the current status.</p>}
       {!failed ? (
