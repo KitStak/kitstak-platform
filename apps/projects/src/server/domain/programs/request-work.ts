@@ -1,4 +1,5 @@
 import 'server-only';
+import { logActivity } from '../activity';
 import { integration } from '@kitstak/capabilities/registry';
 import { requestOrder } from '@kitstak/db/order-requests';
 import { orgSiblingLevel } from '@/server/entitlements';
@@ -14,13 +15,26 @@ export async function requestWork(ctx: DomainContext, key: string, taskId: strin
     (await orgSiblingLevel(ctx.orgId, ...integration('projects.workorders.request', 'write'))) !== 'full'
   )
     throw invalid('Link a customer and check WMS access first.');
-  const req = await requestOrder(db, {
-    orgId: ctx.orgId,
-    userId: ctx.userId,
-    source: 'build',
-    sourceId: taskId,
-    customerId,
-    containerId: project.id,
+  const req = await db.transaction(async (tx) => {
+    const row = await requestOrder(tx, {
+      orgId: ctx.orgId,
+      userId: ctx.userId,
+      source: 'build',
+      sourceId: taskId,
+      customerId,
+      containerId: project.id,
+    });
+    if (row?.issued) {
+      await logActivity(tx, ctx, {
+        verb: 'build.work_order_requested',
+        entityType: 'task',
+        entityId: taskId,
+        taskId,
+        projectId: project.id,
+        after: { customerId },
+      });
+    }
+    return row;
   });
   if (!req) throw invalid('Check the remaining quantity, linked customer and existing requests.');
   return {

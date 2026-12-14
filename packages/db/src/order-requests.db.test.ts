@@ -28,6 +28,8 @@ it.skipIf(!(await databaseReady(['core.order_requests', 'pm.builds'])))(
       const req = { orgId, userId, source: 'build' as const, containerId, sourceId, customerId };
       expect(await requestOrder(db, { ...req, containerId: crypto.randomUUID() })).toBeNull();
       const old = (await requestOrder(db, req))!;
+      expect(old.issued).toBe(true);
+      expect(await requestOrder(db, req)).toMatchObject({ id: old.id, issued: false });
       const create = vi.fn(async () => ({ id: crypto.randomUUID() }));
       const send = (id: string, who = { orgId, userId }, client: string = customerId) =>
         db.transaction((tx) => fulfillOrder(tx, who, 'build', id, client, create));
@@ -36,7 +38,8 @@ it.skipIf(!(await databaseReady(['core.order_requests', 'pm.builds'])))(
       expect(await send(old.id, undefined, crypto.randomUUID())).toBeNull();
       await q('update core.order_requests set expires_at=now() where id=$1', [old.id]);
       expect(await send(old.id)).toBeNull();
-      const { id } = (await requestOrder(db, req))!;
+      const { id, issued } = (await requestOrder(db, req))!;
+      expect(issued).toBe(true);
       expect(id).not.toEqual(old.id);
       await q('update pm.builds set built_qty=5 where task_id=$1', [sourceId]);
       expect(await send(id)).toBeNull();
@@ -46,7 +49,7 @@ it.skipIf(!(await databaseReady(['core.order_requests', 'pm.builds'])))(
       await expect(send(id)).rejects.toThrow('stock');
       const winners = (await Promise.all([send(id), send(id)])).filter(Boolean);
       expect(winners).toHaveLength(1);
-      expect(await requestOrder(db, req)).toMatchObject({ target_id: winners[0]?.id });
+      expect(await requestOrder(db, req)).toMatchObject({ issued: false, target_id: winners[0]?.id });
       expect(
         await q('select to_id from core.record_links where org_id=$1 and from_id=$2', [orgId, sourceId]),
       ).toEqual([{ to_id: winners[0]?.id }]);
