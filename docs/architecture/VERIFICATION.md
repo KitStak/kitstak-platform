@@ -4,6 +4,38 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-010 Pulse-first enrollment and Preview retest
+
+December 14, 2026. Protected Driftwood Preview only. [Core 0035 checks](https://github.com/KitStak/kitstak-platform/pull/357/checks)
+and [quote receiver checks](https://github.com/KitStak/kitstak-platform/pull/356/checks).
+
+- T-10. Reconciliation stopped with a conflicting canonical ID when QAW16 linked to
+  the already enrolled Pulse main site. The failed transaction rolled back. On 022b8ded,
+  Core 0035 preserves the existing active Pulse facility via the explicit site reference.
+  Five local identity and extension tests passed after applying the SQL directly. The
+  existing local database journal was behind its schema at the event sequence migration.
+  Preview applied 0035 with a 0034 hash guard. Both the dry run and the committed run
+  added four identities. QA-16, QAW16, QA16-UNIT and QA16-KIT each resolved. Repeating
+  the database functions returned zero new identities and zero extensions. This does
+  not exercise Portal scheduling.
+- T-06 and T-09. On 460eed62 and Pulse 2814e371 all ten QA profiles authenticated in
+  each of seven apps. Rate-limited attempts were retried more slowly. All 210 route
+  visits returned 200, including rendered access restrictions. This measures signed-in
+  navigation only. The Ledger role read 46 Driftwood accounts and zero foreign accounts
+  with row security active. The test transaction rolled back. Keep runtime cutover and
+  capability review open.
+- T-11 and T-23. On b3edcae3 the QA17-EST timeline retained its single entry. On a
+  second synthetic accepted estimate QA18-EST, CRM approved USD 572.50. Before collection,
+  the event was pending with no activity. The viewer saw a restriction and the other
+  organization received 404. After the owner recorded the approval, Ledger reported one
+  activity, zero failures and no invoice. A reload showed one entry and no action.
+  CRM and Projects also resolved the existing protected WMS order links. No production
+  flags changed. See V-008 for order creation, labor and bill test boundaries.
+
+The owner report includes 15 screenshots, a route CSV and aggregate results. Remaining
+gates include ADR-020 automation, money coverage, native adoption, scheduled operation,
+retention and remaining event consumers.
+
 ## V-009 Priced quote delivery
 
 December 14, 2026. [PR #356 checks](https://github.com/KitStak/kitstak-platform/pull/356/checks)

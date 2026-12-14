@@ -1,5 +1,7 @@
 # Roadmap
 
+See [V-010](VERIFICATION.md#v-010-pulse-first-enrollment-and-preview-retest) for the Preview retest and open rollout work.
+
 See [V-009](VERIFICATION.md#v-009-priced-quote-delivery) for the CRM approval and Ledger timeline receipt.
 
 See [V-008](VERIFICATION.md#v-008-workflow-and-tenant-checks) for the December 14 protected Preview evidence and remaining T-06, T-09, T-10, T-11 and T-23 work.

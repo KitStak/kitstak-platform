@@ -5,6 +5,13 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
+### December 14, 2026. Preview retest and Pulse-first sites
+
+[V-010](VERIFICATION.md#v-010-pulse-first-enrollment-and-preview-retest) records the
+70 sessions, the second quote receipt and the four resolved aliases. Keep T-06,
+T-09, T-10, T-11 and T-23 open. Verify the authenticated scheduler and production
+role rollout separately before signing off.
+
 ### December 14, 2026. Quote receipts
 
 [V-009](VERIFICATION.md#v-009-priced-quote-delivery) covers #356 and the merged workflow
