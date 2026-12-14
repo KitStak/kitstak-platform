@@ -118,6 +118,35 @@ describe.skipIf(!ready)('links on a job follow the plan', () => {
     await org?.destroy();
   });
 
+  it('projects the same job and work order ids and removes the edge atomically', async () => {
+    const probe = [org.orgId, jobId];
+    const graph = () =>
+      org.query(
+        "select id from core.record_links where org_id=$1 and from_type='pulse_job' and from_id=$2 and to_type='wms_work_order' and to_id='wo-probe' and relation='related'",
+        probe,
+      );
+    const ids = await org.query(
+      "insert into pulse.job_links(org_id,job_id,target_type,target_id) values($1,$2,'wms_work_order','wo-probe') returning id",
+      probe,
+    );
+    expect(await graph()).toEqual(ids);
+    await org.query(
+      "update pulse.job_links set cached_title='Updated' where org_id=$1 and job_id=$2 and target_type='wms_work_order' and target_id='wo-probe'",
+      probe,
+    );
+    expect(await graph()).toEqual(ids);
+    expect(
+      await org.query(
+        "select cached_title from core.record_links where org_id=$1 and from_id=$2 and to_type='wms_work_order' and to_id='wo-probe'",
+        probe,
+      ),
+    ).toEqual([{ cached_title: 'Updated' }]);
+    await org.query(
+      "delete from pulse.job_links where org_id=$1 and job_id=$2 and target_type='wms_work_order' and target_id='wo-probe'",
+      probe,
+    );
+    expect(await graph()).toEqual([]);
+  });
   it('a link to an app that is off the plan keeps its words and loses its address', async () => {
     process.env.ENTITLEMENTS_DEV_ALLOW_ALL = '0';
     const job = await getJob(owner, jobId);

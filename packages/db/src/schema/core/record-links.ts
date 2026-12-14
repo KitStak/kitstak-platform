@@ -57,6 +57,11 @@ export const recordLinks = coreSchema.table(
     uniqueIndex('record_links_edge_key').on(t.orgId, t.fromType, t.fromId, t.toType, t.toId, t.relation),
     index('record_links_from_idx').on(t.orgId, t.fromType, t.fromId),
     index('record_links_to_idx').on(t.orgId, t.toType, t.toId),
+    uniqueIndex('record_links_job_execution')
+      .on(t.orgId, t.toId)
+      .where(
+        sql`${t.fromType} = 'pulse_job' AND ${t.toType} = 'wms_work_order' AND ${t.relation} = 'related'`,
+      ),
     uniqueIndex('record_links_one_job_per_program')
       .on(t.orgId, t.fromId)
       .where(sql`${t.fromType} = 'pm_program' AND ${t.relation} = 'bills_to'`),

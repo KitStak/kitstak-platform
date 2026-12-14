@@ -329,6 +329,8 @@ export async function linkRecords(db: Executor, input: LinkRecordsInput): Promis
   if (!isRecordRelation(relation)) throw new RecordLinkError('INVALID', 'That link type is not supported.');
   const { from, to } = normalizeEdge(input.from, input.to, relation);
   validateEdge(from, to, relation);
+  if (from.type === 'pulse_job' && to.type === 'wms_work_order' && relation === 'related')
+    throw new RecordLinkError('INVALID', 'Change work order links from the Pulse job.');
   if (!(await recordLinksAvailable(db)))
     throw new RecordLinkError('UNAVAILABLE', RECORD_LINKS_UNAVAILABLE_MESSAGE);
   const title = input.cache?.title?.trim() ? input.cache.title.trim().slice(0, 500) : null;
@@ -377,8 +379,17 @@ export async function unlinkRecords(db: Executor, orgId: string, linkId: string)
   if (!(await recordLinksAvailable(db))) return false;
   const rows = await queryRows<{ id: string }>(
     db,
-    sql`delete from core.record_links where org_id = ${orgId}::uuid and id = ${linkId}::uuid returning id::text as id`,
+    sql`delete from core.record_links where org_id = ${orgId}::uuid and id = ${linkId}::uuid
+       and not (from_type='pulse_job' and to_type='wms_work_order' and relation='related') returning id::text as id`,
   );
+  if (
+    !rows.length &&
+    (await queryFirst(
+      db,
+      sql`select 1 from core.record_links where org_id=${orgId}::uuid and id=${linkId}::uuid and from_type='pulse_job' and to_type='wms_work_order' and relation='related'`,
+    ))
+  )
+    throw new RecordLinkError('INVALID', 'Change work order links from the Pulse job.');
   return rows.length > 0;
 }
 
