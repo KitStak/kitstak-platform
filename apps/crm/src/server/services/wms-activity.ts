@@ -20,6 +20,7 @@
  * caller the org's WMS would show carrier cost to (`canSeeCarrierCost`); for everyone else the
  * cost keys are left out of the response and the rate is never read.
  */
+import { decimalToCents, centsToNumber } from '@kitstak/programs-engine/money';
 import { handoffOrigin } from './handoff-origin';
 import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
@@ -184,10 +185,25 @@ function jsonArray(value: unknown): unknown[] {
 const text = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
 
-const cents = (value: unknown): number => {
-  const amount = Number(value ?? 0);
-  return Number.isFinite(amount) ? Math.round(amount * 100) : 0;
-};
+function carrierCents(value: unknown): bigint | null {
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  try {
+    return decimalToCents(value);
+  } catch {
+    return null;
+  }
+}
+
+// Preserve the legacy dollar display field only if it can round-trip to the exact cents.
+function displayCost(value: bigint | null): number | null {
+  if (value === null) return null;
+  try {
+    const dollars = centsToNumber(value) / 100;
+    return decimalToCents(dollars) === value ? dollars : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Pure: an order row to its DTO (tracking deduped). With `includeCost`, label cost is the
@@ -199,7 +215,7 @@ export function toOrderActivity(
   { includeCost = false }: { readonly includeCost?: boolean } = {},
 ): WmsOrderActivityDto {
   const warehousePays = includeCost && row.warehouse_pays === true;
-  const shipmentCents: number[] = [];
+  let total: bigint | null = BigInt(0);
   const shipments: WmsShipmentDto[] = jsonArray(row.shipments).flatMap((raw) => {
     const s = raw as ShipmentJson;
     const number = text(s?.tracking);
@@ -215,9 +231,9 @@ export function toOrderActivity(
       deliveredAt: text(s.deliveredAt),
     };
     if (!includeCost) return [shipment];
-    const rate = cents(s.cost);
-    shipmentCents.push(rate);
-    return [{ ...shipment, labelCost: warehousePays ? rate / 100 : null }];
+    const rate = warehousePays ? carrierCents(s.cost) : null;
+    total = total === null || rate === null ? null : total + rate;
+    return [{ ...shipment, labelCost: displayCost(rate) }];
   });
 
   const carrier = text(row.carrier) ?? shipments[0]?.carrier ?? null;
@@ -240,8 +256,10 @@ export function toOrderActivity(
   const cost = includeCost
     ? {
         labelCost:
-          warehousePays && shipmentCents.length > 0
-            ? shipmentCents.reduce((sum, c) => sum + c, 0) / 100
+          warehousePays &&
+          shipments.length > 0 &&
+          shipments.every((s) => s.currency === shipments[0]?.currency)
+            ? displayCost(total)
             : null,
       }
     : {};
@@ -376,7 +394,7 @@ async function readOrders(
 ): Promise<WmsOrderRow[]> {
   const orders = wmsTable(schema, 'shipment_orders');
   const labels = wmsTable(schema, 'shipments');
-  const costField = includeCost ? sql`'cost', s.rate,` : sql``;
+  const costField = includeCost ? sql`'cost', s.rate::text,` : sql``;
   const warehousePays = includeCost ? WAREHOUSE_PAYS : sql`null::boolean`;
   const result = await ctx.db.execute<WmsOrderRow & Record<string, unknown>>(sql`
     select o.id, o.code, o.channel, o.store_name, o.store_order_number, o.status, o.created_at,
