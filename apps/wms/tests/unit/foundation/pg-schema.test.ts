@@ -34,7 +34,13 @@ describe('driver selection and env', () => {
     const read = (url: string) => databaseUrl({ VERCEL: '1', VERCEL_ENV: 'preview', DATABASE_URL: url });
     const qa = 'postgres://postgres.umnaggtdhbchktjuqwef@aws-1-us-west-1.pooler.supabase.com:6543/postgres';
     expect(read(qa)).toBe(qa);
-    for (const bad of ['', 'invalid', qa.replace('umnaggtdhbchktjuqwef', 'other'), qa + '?host=other', qa.replace('6543', '5432')]) {
+    for (const bad of [
+      '',
+      'invalid',
+      qa.replace('umnaggtdhbchktjuqwef', 'other'),
+      qa + '?host=other',
+      qa.replace('6543', '5432'),
+    ]) {
       expect(() => read(bad)).toThrow('isolated Preview');
     }
   });

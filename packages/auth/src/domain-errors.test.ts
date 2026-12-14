@@ -1,5 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { apiErrorBody, BASE_ERROR_STATUS, BaseDomainError, domainErrorHelpers } from './domain-errors';
+import {
+  apiErrorBody,
+  BASE_ERROR_STATUS,
+  BaseDomainError,
+  domainErrorHelpers,
+  publicError,
+} from './domain-errors';
+
+it('projects normalized errors without leaking private metadata to legacy adapters', () => {
+  const failure = {
+    code: 'FORBIDDEN',
+    message: 'Access denied',
+    cause: Error('internal'),
+    details: { private: true },
+    headers: { private: true },
+  };
+  expect(publicError(failure)).toEqual({ code: 'FORBIDDEN', message: 'Access denied' });
+});
 
 const STATUS = { ...BASE_ERROR_STATUS, LOCKED: 423 } as const;
 type Code = keyof typeof STATUS;

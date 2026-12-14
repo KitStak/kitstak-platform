@@ -3,7 +3,8 @@ import type { Metadata } from 'next';
 import { ShieldAlert } from 'lucide-react';
 import { routeLabelFromParam } from '@/config/route-registry';
 import { GoBackButton } from '@/components/layout/go-back-button';
-import { deniedPath, HomeLink, StatusScreen } from '@/components/layout/status-screen';
+import { deniedPath, HomeLink } from '@/components/layout/status-screen';
+import { ForbiddenScreen } from '@kitstak/ui/forbidden';
 
 export const metadata: Metadata = { title: 'Access denied' };
 
@@ -14,31 +15,28 @@ async function ForbiddenBody({ searchParams }: { readonly searchParams: SearchPa
   const label = routeLabelFromParam(from);
   const path = deniedPath(from);
   return (
-    <StatusScreen
-      code="403"
-      icon={ShieldAlert}
-      tone="warning"
+    <ForbiddenScreen
+      icon={<ShieldAlert aria-hidden />}
       title={path ? `You don't have access to ${path}` : "You don't have access to this page"}
-      description={
-        <>
-          {label ? (
-            <>
-              Your role does not include permission to view{' '}
-              <span className="font-semibold text-body">{label}</span>.
-            </>
-          ) : (
-            'Your role does not include permission to view this page.'
-          )}{' '}
-          Ask an administrator to update your role in Settings › Roles.
-        </>
-      }
       actions={
         <>
           <GoBackButton />
           <HomeLink />
         </>
       }
-    />
+    >
+      <>
+        {label ? (
+          <>
+            Your role does not include permission to view{' '}
+            <span className="font-semibold text-body">{label}</span>.
+          </>
+        ) : (
+          'Your role does not include permission to view this page.'
+        )}{' '}
+        Ask an administrator to update your role in Settings › Roles.
+      </>
+    </ForbiddenScreen>
   );
 }
 

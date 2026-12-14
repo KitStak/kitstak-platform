@@ -7,6 +7,7 @@
  * `code` lets F4's `apiFetch` build `ApiError { code, message, fieldErrors, status }`.
  */
 import { NextResponse } from 'next/server';
+import { publicError } from '@kitstak/auth/domain-errors';
 import type { AppError, ErrorCode, FieldErrors } from './errors';
 
 export interface ApiMeta {
@@ -50,10 +51,11 @@ export function successBody<T>(data: T, meta?: ApiMeta): ApiSuccess<T> {
 }
 
 export function failureBody(error: AppError, requestId?: string): ApiFailure {
+  const { code, message } = publicError(error);
   return {
     success: false,
-    error: error.message,
-    code: error.code,
+    error: message,
+    code,
     ...(error.fieldErrors ? { fieldErrors: error.fieldErrors } : {}),
     ...(requestId ? { requestId } : {}),
     ...((error.code === 'PLAN_WAREHOUSE_LIMIT' || error.code === 'PLAN_SEAT_LIMIT') &&
