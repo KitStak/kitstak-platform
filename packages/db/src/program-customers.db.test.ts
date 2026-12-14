@@ -51,6 +51,31 @@ it.skipIf(!(await databaseReady(['pm.projects', 'crm.items', 'core.record_links'
         [org, b, i, c],
       );
       expect(await completeProgramCustomers(client, other.orgId)).toBe(0);
+      expect(await q('select crm_customer_id from pm.projects where id=$1', [p])).toEqual([
+        { crm_customer_id: null },
+      ]);
+      // Preserve a different customer, even when the account points to a live one.
+      const chosen = crypto.randomUUID();
+      await q("insert into core.customers(org_id,id,code,name) values($1,$2,'DIFF','Other')", [org, chosen]);
+      await q('update pm.projects set crm_customer_id=$2 where id=$1', [p, chosen]);
+      expect(await completeProgramCustomers(client, org)).toBe(0);
+      expect(await q('select crm_customer_id from pm.projects where id=$1', [p])).toEqual([
+        { crm_customer_id: chosen },
+      ]);
+      await q('update pm.projects set crm_customer_id=null where id=$1', [p]);
+      const second = crypto.randomUUID();
+      await q(
+        "insert into core.record_links(org_id,from_type,from_id,to_type,to_id,relation) values($1,'pm_program',$2,'crm_account',$3,'belongs_to')",
+        [org, p, second],
+      );
+      expect(await completeProgramCustomers(client, org)).toBe(0);
+      await q('delete from core.record_links where org_id=$1 and from_id=$2 and to_id=$3', [org, p, second]);
+      await q(
+        "insert into core.record_links(org_id,from_type,from_id,to_type,to_id,relation) values($1,'pm_program',$2,'core_customer',$3,'belongs_to')",
+        [org, p, chosen],
+      );
+      expect(await completeProgramCustomers(client, org)).toBe(0);
+      await q('delete from core.record_links where org_id=$1 and from_id=$2 and to_id=$3', [org, p, chosen]);
       await q('update crm.items set archived_at=now() where id=$1', [i]);
       expect(await completeProgramCustomers(client, org)).toBe(0);
       await q('update crm.items set archived_at=null where id=$1', [i]);

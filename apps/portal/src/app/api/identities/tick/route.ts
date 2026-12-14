@@ -16,7 +16,8 @@ export async function GET(request: Request): Promise<Response> {
   const headers = { 'Cache-Control': 'no-store' };
   if (!auth.ok) return Response.json({ ok: false }, { status: auth.status, headers });
   const pool = getPool();
-  let added = 0,
+  let programsLinked = 0,
+    added = 0,
     failed = 0,
     processed = 0;
   const until = Date.now() + 40000;
@@ -44,7 +45,8 @@ export async function GET(request: Request): Promise<Response> {
       const linked = await completeProgramCustomers(client, id);
       await client.query('update core.identity_sync_runs set succeeded_at=now() where org_id=$1', [id]);
       await client.query('commit');
-      added += result.rows[0]!.n + linked;
+      added += result.rows[0]!.n;
+      programsLinked += linked;
       processed++;
     } catch (error) {
       failed++;
@@ -67,7 +69,7 @@ export async function GET(request: Request): Promise<Response> {
     }
   }
   return Response.json(
-    { ok: failed === 0, processed, failed, added },
+    { ok: failed === 0, processed, failed, added, programsLinked },
     { status: failed ? 500 : 200, headers },
   );
 }
