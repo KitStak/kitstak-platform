@@ -15,9 +15,10 @@
  * the organization has Ledger, or had it (`ledgerNoteOrg`): a bill may be on a Ledger invoice even
  * while Ledger is view only or lapsed, so the note is kept and Ledger takes it in once it is back in
  * full (it takes nothing in before). An organization that never had Ledger gets nothing, as before.
- * Never throws, and every read runs in a savepoint, so the WMS change never fails or aborts because
+ * On the legacy path every read runs in a savepoint, so the WMS change never fails or aborts because
  * of Ledger.
  */
+import { publishBillChange } from '@kitstak/events';
 import { providerFor, WMS_PROVIDERS } from '@kitstak/capabilities/registry';
 import {
   emitLedgerEvent,
@@ -88,17 +89,23 @@ export async function ledgerLevel(db: AppDb, use: SiblingUse): Promise<LedgerRea
  * The organization when Ledger is installed and the organization has a Ledger entitlement in any
  * state (full, view only, lapsed, canceled: the row is kept as history), else null. Any Ledger it
  * ever had may hold this warehouse's bills on invoices, so their changes are noted whatever the plan
- * says now. Never throws; the reads run in a savepoint.
+ * says now. Strict publication propagates lookup failures.
  */
-export async function ledgerNoteOrg(db: AppDb): Promise<string | null> {
+export async function ledgerNoteOrg(db: AppDb, strict = false): Promise<string | null> {
   try {
     return await db.transaction(async (sp) => {
-      if (!(await ledgerAvailability(bridgeDb(sp))).available) return null;
+      const state = await ledgerAvailability(bridgeDb(sp));
+      if (!state.available) {
+        if (strict && state.reason !== 'not_installed')
+          throw new Error('Could not check Ledger availability');
+        return null;
+      }
       const orgId = await warehouseOrgId(sp);
       if (entitlementsAllowAll()) return orgId;
       return (await getEntitlements(sp as unknown as EntitlementsDb, orgId)).ledger ? orgId : null;
     });
-  } catch {
+  } catch (error) {
+    if (strict) throw error;
     return null;
   }
 }
@@ -106,7 +113,7 @@ export async function ledgerNoteOrg(db: AppDb): Promise<string | null> {
 /**
  * Leaves one `wms_bill_changed` note per entry. Call it with the transaction that made the change.
  * Two entries for one bill (renumbered and approved in one edit) land on one pending row with both
- * changes, in order. Returns how many notes were written. Never throws.
+ * changes, in order. Returns the count. The legacy path is best effort.
  */
 export async function noteBillChanges(
   db: AppDb,
@@ -114,8 +121,14 @@ export async function noteBillChanges(
   now: Date = new Date(),
 ): Promise<number> {
   if (notes.length === 0) return 0;
-  const orgId = await ledgerNoteOrg(db);
+  const useOutbox = process.env.KITSTAK_BILL_CHANGES_OUTBOX === '1';
+  const orgId = await ledgerNoteOrg(db, useOutbox);
   if (!orgId) return 0;
+  // Opt-in only after Ledger understands the new kinds. Outbox failures abort the change.
+  if (useOutbox) {
+    for (const note of notes) await publishBillChange(bridgeDb(db), orgId, note, now);
+    return notes.length;
+  }
   let written = 0;
   for (const note of notes) {
     try {

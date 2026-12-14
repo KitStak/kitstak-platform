@@ -42,3 +42,24 @@ a versioned event. Five tests passed with no skips. The first drain made one dra
 cents, the second made zero and a new event for the same bill left exactly one live draft.
 This exercises the publisher and restricted Ledger consumer locally. The hosted sender and
 receiver remain off pending a separate Preview activation check.
+
+## T-23 ordered changes and operations
+
+Apply Core 0032 and Ledger 0022 before enabling the new reader. Keep Ledger's
+`KITSTAK_BILL_OUTBOX=1` and enable WMS `KITSTAK_BILL_CHANGES_OUTBOX=1` only after
+the reader is ready. WMS emits approved, moved_to_draft, recalculated, renumbered,
+canceled, deleted and exported as distinct warehouse_bill v1 events. The legacy
+change writer remains the default. Roll back the writer first and drain before
+disabling the reader. The Ledger handler always reconciles the current bill.
+
+A failed receipt blocks subsequent changes to that bill. Other bills can proceed.
+Organization owners and admins use Portal → Organization → Bill deliveries. Correct
+the failing handler before retrying. A retry records actor, receipt, attempt count
+and failure reason. An invalid payload requires a reviewed repair before recovery.
+No invoice is posted by the operator page.
+
+Portal identity ticks with `KITSTAK_BILL_RETENTION=1` remove at most 100 completed
+bill envelopes per organization per tick after all receipts have been processed
+for 90 days. Unsettled deliveries never expire. Recovery audit entries have a
+separate 365 day lifetime and batch limit of 100. Keep disabled until approved
+for the environment. Accounting documents are unaffected.

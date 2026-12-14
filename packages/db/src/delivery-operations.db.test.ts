@@ -1,0 +1,57 @@
+import { it, expect } from 'vitest';
+import { databaseReady, createTestOrg } from './programs/test-support';
+import { expireBillsSql, expireRecoveriesSql, failedBills, recoverBill } from './delivery-operations';
+it.skipIf(!(await databaseReady(['core.event_recoveries'])))(
+  'fences recovery by tenant and failure generation, retains unsettled and recent deliveries',
+  async () => {
+    const a = await createTestOrg('ops'),
+      b = await createTestOrg('ops2');
+    try {
+      await a.query(
+        `with inserted as (
+insert into core.event_outbox(id,org_id,kind,source,entity_id,body) select gen_random_uuid(),$1,'warehouse_bill.approved.v1','wms',label,'{}'::jsonb from unnest(array['pending','parked','old','recent','mixed','bad']) as label returning *)
+insert into core.event_deliveries(org_id,event_id,consumer,processed_at,parked_at,reason)
+select org_id,id,'ledger',case when entity_id in ('old','mixed') then now()-interval '91 days' when entity_id='recent' then now() end,
+case when entity_id in ('parked','bad') then now() end,case when entity_id='parked' then 'handler_failed' when entity_id='bad' then 'invalid_contract' end from inserted`,
+        [a.orgId],
+      );
+      await a.query(
+        "insert into core.event_deliveries(org_id,event_id,consumer) select org_id,id,'other' from core.event_outbox where org_id=$1 and entity_id='mixed'",
+        [a.orgId],
+      );
+      const rows = await failedBills(a.db, a);
+      expect(rows).toHaveLength(2);
+      expect(await failedBills(b.db, b)).toEqual([]);
+      await expect(failedBills(a.db, { ...a, userId: b.userId })).rejects.toThrow('denied');
+      const parked = rows.find((x) => x.reason === 'handler_failed')!,
+        bad = rows.find((x) => x.reason === 'invalid_contract')!;
+      expect(await recoverBill(b.db, b, parked.id, parked.parked)).toBe(false);
+      expect(await recoverBill(a.db, a, bad.id, bad.parked)).toBe(false);
+      expect(await recoverBill(a.db, a, parked.id, '2000-01-01')).toBe(false);
+      expect(
+        (await Promise.all([1, 2].map(() => recoverBill(a.db, a, parked.id, parked.parked)))).sort(),
+      ).toEqual([false, true]);
+      await a.query(expireBillsSql, [a.orgId]);
+      await a.query(expireRecoveriesSql, [a.orgId]);
+      expect(
+        await a.query('select entity_id from core.event_outbox where org_id=$1 order by entity_id', [
+          a.orgId,
+        ]),
+      ).toEqual(['bad', 'mixed', 'parked', 'pending', 'recent'].map((entity_id) => ({ entity_id })));
+      expect(await a.query('select actor_id from core.event_recoveries where org_id=$1', [a.orgId])).toEqual([
+        { actor_id: a.userId },
+      ]);
+      await a.query(
+        "update core.event_recoveries set recovered_at=now()-interval '366 days' where org_id=$1",
+        [a.orgId],
+      );
+      await a.query(expireRecoveriesSql, [a.orgId]);
+      expect(await a.query('select id from core.event_recoveries where org_id=$1', [a.orgId])).toHaveLength(
+        0,
+      );
+    } finally {
+      await a.destroy();
+      await b.destroy();
+    }
+  },
+);

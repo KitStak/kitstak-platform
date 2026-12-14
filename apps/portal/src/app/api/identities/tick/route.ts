@@ -1,3 +1,4 @@
+import { expireBillsSql, expireRecoveriesSql } from '@kitstak/db/delivery-operations';
 import { completeProgramCustomers } from '@kitstak/db/program-customers';
 import { getPool } from '@/server/db';
 import { env } from '@/server/env';
@@ -43,6 +44,10 @@ export async function GET(request: Request): Promise<Response> {
       const result = await client.query<{ n: number }>('select core.reconcile_identities($1::uuid) n', [id]);
       await client.query('select core.complete_extension_links($1::uuid)', [id]);
       const linked = await completeProgramCustomers(client, id);
+      if (process.env.KITSTAK_BILL_RETENTION === '1') {
+        await client.query(expireBillsSql, [id]);
+        await client.query(expireRecoveriesSql, [id]);
+      }
       await client.query('update core.identity_sync_runs set succeeded_at=now() where org_id=$1', [id]);
       await client.query('commit');
       added += result.rows[0]!.n;

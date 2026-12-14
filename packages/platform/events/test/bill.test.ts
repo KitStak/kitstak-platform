@@ -76,3 +76,43 @@ it.skipIf(!process.env.DATABASE_URL && !process.env.REQUIRE_DB)(
   },
   30000,
 );
+
+it.skipIf(!process.env.DATABASE_URL && !process.env.REQUIRE_DB)(
+  'holds later changes for a failed bill and preserves all seven actions in order',
+  async () => {
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL }),
+      db = drizzle(pool),
+      org = randomUUID();
+    const { publishBillChange } = await import('../src');
+    const { changes } = await import('@kitstak/contracts');
+    try {
+      await pool.query(
+        "insert into core.organization(id,name,slug,created_at) values($1::uuid,'Order QA',$1::uuid::text,now())",
+        [org],
+      );
+      for (const change of changes)
+        await publishBillChange(db, org, { id: 'bill', billNumber: 'B1', change }, new Date());
+      await publishBillChange(db, org, { id: 'other', billNumber: 'B2', change: 'approved' }, new Date());
+      const yes = async () => true;
+      expect(
+        await deliverBill(db, org, yes, async () => {
+          throw Error();
+        }),
+      ).toBe('retry');
+      const seen: string[] = [];
+      const drain = () =>
+        deliverBill(db, org, yes, async (_, e) => {
+          seen.push(e.entityId + ':' + e.type);
+        });
+      expect(await drain()).toBe('delivered');
+      expect(await drain()).toBe('empty');
+      expect(seen.shift()).toBe('other:warehouse_bill.approved.v1');
+      await pool.query('update core.event_deliveries set available_at=now() where org_id=$1', [org]);
+      for (const _change of changes) expect(await drain()).toBe('delivered');
+      expect(seen).toEqual(changes.map((c) => 'bill:warehouse_bill.' + c + '.v1'));
+      expect(await drain()).toBe('empty');
+    } finally {
+      await pool.query('delete from core.organization where id=$1', [org]).finally(() => pool.end());
+    }
+  },
+);
