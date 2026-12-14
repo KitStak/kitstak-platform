@@ -399,6 +399,11 @@ describe('the job page of a program job (?view=job)', () => {
 });
 
 describe('a normal job keeps its plan', () => {
+  it('does not deny a saved revenue quote when costs are missing', () => {
+    const html = render(jobFixture({ program: null }), 'overview', null);
+    expect(html).not.toContain('There is no quote or budget');
+    expect(html).toContain('The plan has no costs');
+  });
   it('keeps the Plan vs actual tab and the no quote prompt', () => {
     const html = render(jobFixture({ program: null, quote: null }), 'overview', null);
     expect(html).toContain('Plan vs actual');

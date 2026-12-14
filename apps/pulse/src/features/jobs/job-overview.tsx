@@ -253,6 +253,13 @@ export function JobOverview({ job, today, settings, laborClasses, services, prog
   const needs = NEEDS.map((item) => {
     const raw = stats.needs[item.key];
     const count = typeof raw === 'number' ? raw : raw === true ? 1 : 0;
+    if (item.key === 'noPlan' && (job.quote || job.budget))
+      return {
+        ...item,
+        count,
+        text: () => 'The plan has no costs yet. Add costs to compare the plan with actual work.',
+        action: 'Review the plan',
+      };
     return { ...item, count };
   }).filter(
     (item) => item.count > 0 && job.status !== 'cancelled' && !(program && PROGRAM_JOB_SKIPS.has(item.key)),

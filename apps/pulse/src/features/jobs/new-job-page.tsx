@@ -68,9 +68,10 @@ export async function NewJobPage({ searchParams }: { readonly searchParams?: Pro
     );
   }
   const { ctx } = page;
+  const settingsPromise = getSettings(ctx);
   const [settings, clients, jobTypes, sites, laborClasses, services, people, recent, sources, integrations] =
     await Promise.all([
-      getSettings(ctx),
+      settingsPromise,
       soft(listClients(ctx, {}), []),
       soft(listJobTypes(ctx), []),
       soft(listSites(ctx), []),
@@ -78,7 +79,7 @@ export async function NewJobPage({ searchParams }: { readonly searchParams?: Pro
       soft(listVasServices(ctx), []),
       soft(listOrgPeople(ctx), []),
       soft(listJobs(ctx, { tab: 'all', limit: 40 }), []),
-      listJobSources(ctx),
+      settingsPromise.then((s) => listJobSources(ctx, page.access.seesMoney ? s.currency : null)),
       soft(page.integrations(), null),
     ]);
   const site = sites.find((item) => item.isDefault) ?? sites[0];
@@ -109,7 +110,7 @@ export async function NewJobPage({ searchParams }: { readonly searchParams?: Pro
       findClientByRef(ctx, { pulseClientId: null, coreCustomerId: null, crmAccountItemId: hint }),
       null,
     );
-  const valueCents = readCents(first(query, 'value', 20));
+  const valueCents = page.access.seesMoney ? readCents(first(query, 'value', 20)) : null;
 
   return (
     <Page
