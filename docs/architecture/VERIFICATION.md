@@ -4,6 +4,44 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-007 Native codes and ordered bill changes
+
+December 14, 2026. Protected Preview, synthetic Driftwood records.
+[Delivery checks](https://github.com/KitStak/kitstak-platform/pull/351/checks) and
+[native adoption checks](https://github.com/KitStak/kitstak-platform/pull/352/checks).
+
+### T-10
+
+- Core 0033, Crew 0014 and Pulse 0025 were applied to Preview. Pulse services accept an explicit
+  shared service code. Crew managers with person edit access can assign a department. Projects
+  uses the file removal permission for document linking. Content, payroll and prices stay local.
+- Historical review before new writes covered 22 active or inactive nondeleted Pulse services,
+  three nondeleted Crew people, five Projects attachments and two one-time charges. No exact
+  service codes or names matched the catalog. No files or charges lacked a project. Crew, CRM
+  and Ledger had zero live files in the reviewed tables. No inferred assignments were made.
+- On 4e65c7037b, the owner saved service QAPACK15, assigned a synthetic Crew person and
+  uploaded a synthetic text file in QE1. All three distinct kinds referenced QA1214. A joined
+  read confirmed one native record per kind. Follow-up tests cover invalid codes and rollback,
+  updates that omit the department, and refusal of a guest document change.
+- An external timer invoked the database steps for four Preview organizations twice. Scheduled
+  at 12:53:48 and 13:03:48 UTC, the first statements started at 12:53:59 and 13:05:14.
+  All eight transactions completed with zero new identities, extensions or program links.
+  These runs did not write Portal heartbeat rows. The Vercel HTTP cron remains unverified.
+
+### T-23
+
+- Preview Core 0032 and Ledger 0022. On 17c7fdf35c, a synthetic approval notification for
+  QA1214BILL began parked with five attempts. Neither a viewer nor the isolation owner
+  saw the event. The owner used Portal recovery once. Two Ledger opens left one recovery
+  audit record, one processed receipt and one unsent draft worth 123400 cents. The invoice
+  list check did not locate the amount. The scoped invoice query verified the stored value.
+- In a rolled-back Preview transaction the retention queries expired an old completed envelope
+  and old recovery record, keeping recent, parked and pending fixtures. Scheduled deletion
+  remains disabled. See [bill operations](BILL_EVENTS.md) for switches and retention windows.
+- All seven bill change types were exercised locally with retries, per-bill ordering and a
+  restricted reader. The hosted exercise used a seeded approval receipt. It did not enable the
+  WMS change publisher globally. Other domain event families in EVT-06 remain separate.
+
 ## V-006 Ownership and delivery
 
 December 14, 2026. Protected Preview, Driftwood Provisions Co. Synthetic records only.

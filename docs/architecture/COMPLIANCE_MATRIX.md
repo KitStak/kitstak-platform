@@ -160,9 +160,9 @@ Shared master data. Owner, writers and consumers per entity are T-15.
 | ME-07 | PARTIALLY IMPLEMENTED | Scheduled facility enrollment and native updates preserve existing site links through Crew archive.                  | AF-43                      | T-10       |
 | ME-08 | PARTIALLY IMPLEMENTED | Core defaults by owner and purpose with address history. Issued documents and shipment recipients stay local.        |                            | T-10       |
 | ME-09 | PARTIALLY IMPLEMENTED | Core catalog unit codes and native labels in #340. Custom labels and existing documents retain their spelling.       | AF-42                      | T-10       |
-| ME-10 | PARTIALLY IMPLEMENTED | Core owns service codes and versions (#347). Existing pricing extensions still use their native keys.                |                            | T-10       |
-| ME-11 | PARTIALLY IMPLEMENTED | Core owns department codes and versions (#347). Labor classes and site areas stay separate.                          | AF-42                      | T-10       |
-| ME-12 | PARTIALLY IMPLEMENTED | Core owns document references (#347). Storage and attachment permissions remain with the source apps.                |                            | T-10       |
+| ME-10 | PARTIALLY IMPLEMENTED | Pulse links local services by shared code. Prices stay native. No historical code matches (V-007).                   |                            | T-10       |
+| ME-11 | PARTIALLY IMPLEMENTED | Crew managers link people to shared departments. Labor classes and site areas stay separate (V-007).                 | AF-42                      | T-10       |
+| ME-12 | PARTIALLY IMPLEMENTED | Projects files link to shared document codes. Storage and file permissions stay local (V-007).                       |                            | T-10       |
 
 ## DOM
 
@@ -197,10 +197,10 @@ Event-driven integration.
 
 | Id     | Status                | Evidence and note                                                                                                  | Findings                          | Tasks      |
 | ------ | --------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------- | ---------- |
-| EVT-01 | PARTIALLY IMPLEMENTED | Warehouse bill send contract v1 in #338. Other event types pending.                                                |                                   | T-17, T-23 |
-| EVT-02 | PARTIALLY IMPLEMENTED | Core outbox and per-consumer receipts in #338. WMS send pilot is opt-in.                                           | AF-54                             | T-23       |
+| EVT-01 | PARTIALLY IMPLEMENTED | Bill send and seven lifecycle contracts in #338 and #351. Other families remain separate.                          |                                   | T-17, T-23 |
+| EVT-02 | PARTIALLY IMPLEMENTED | Ordered bill deliveries and bounded retention in #351. Activation is per environment.                              | AF-54                             | T-23       |
 | EVT-03 | PARTIALLY IMPLEMENTED | Unique `source_ref` indexes in Pulse and Ledger                                                                    | AF-05, AF-55                      | T-04, T-23 |
-| EVT-04 | PARTIALLY IMPLEMENTED | Bill pilot locks deliveries, retries and parks failures with scoped operator recovery. Other inboxes still differ. | AF-05, AF-55, AF-56, AF-58, AF-59 | T-04       |
+| EVT-04 | PARTIALLY IMPLEMENTED | Portal recovery records the actor and prevents completed replay (#351). Other inboxes still differ.                | AF-05, AF-55, AF-56, AF-58, AF-59 | T-04       |
 | EVT-05 | PARTIALLY IMPLEMENTED | Bridges check the sibling module; two CRM crons skip the check                                                     | AF-23, AF-57, AF-60               | T-01, T-05 |
 | EVT-06 | MISSING               | None of the seven exist as events; some flows run as bridge calls or crons, and there is no quote                  | AF-22, AF-46                      | T-17       |
 | EVT-07 | IMPLEMENTED           | Bridges take the caller's database handle, so cross-app writes join its transaction                                |                                   |            |
