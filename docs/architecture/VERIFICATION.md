@@ -42,6 +42,15 @@ December 14, 2026. Protected Preview, synthetic Driftwood records.
   restricted reader. The hosted exercise used a seeded approval receipt. It did not enable the
   WMS change publisher globally. Other domain event families in EVT-06 remain separate.
 
+### Combined verification on 672a22823b
+
+All 136 targeted tests passed locally. A separate local authenticated route check
+used a disposable PostgreSQL organization, advanced the heartbeat twice and confirmed
+no additions on the second pass. In Preview, Crew and Pulse showed the stored codes.
+Projects refused an unknown code with a validation message. Clearing and restoring
+the test link produced exactly two activity records. Ledger detail showed the $1,234
+draft to the owner (200) and returned 404 to the unrelated organization.
+
 ## V-006 Ownership and delivery
 
 December 14, 2026. Protected Preview, Driftwood Provisions Co. Synthetic records only.
