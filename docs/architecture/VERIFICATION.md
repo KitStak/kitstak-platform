@@ -4,6 +4,26 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-016 Recovery and tenant drills
+
+December 14, 2026. [Recovery evidence](RECOVERY_GATE.md#december-14-2026-completed-drills)
+records the owner's completed database, offline Storage and scoped isolation drills,
+independent of PR 374. All 905 tables and 57 files matched. The owner reported 94
+deployment and environment tests passing. Production unchanged.
+
+Separately on Preview, 14 rollback-only write checks passed against CRM workspaces
+and Projects projects using synthetic rows under staged roles. Missing and foreign
+scope inserts failed, local inserts passed, each update and delete affected only the
+local row, and reassignment failed. Owner readback confirmed the other row unchanged.
+The first Projects fixture exceeded the key length limit and was rolled back before
+the corrected run. No persistent runtime grants.
+
+Core 0038 now installs the bridge shape on fresh databases. Replayed it twice inside
+a Preview rollback transaction. Both foreign keys remained validated. The CI matrix
+also rehearses migration from the earlier bridge layout in a rollback transaction.
+The first view-only WMS check reached input validation on an empty purchase order
+request. The synthetic manual grant was restored. This is not evidence of write denial.
+
 ## V-015 Preview isolation and order permissions
 
 December 14, 2026. [PR 374](https://github.com/KitStak/kitstak-platform/pull/374).

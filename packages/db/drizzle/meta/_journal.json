@@ -281,6 +281,13 @@
       "when": 1797465610000,
       "tag": "0037_order_source_version",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797465611000,
+      "tag": "0038_scope_item_links",
+      "breakpoints": true
     }
   ]
 }

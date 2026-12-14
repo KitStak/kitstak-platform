@@ -49,7 +49,7 @@ export const itemLinks = crmSchema.table(
       columns: [t.orgId, t.coreItemId],
       foreignColumns: [items.orgId, items.id],
     }).onDelete('cascade'),
-    // The second composite FK targets the CRM-owned table in deploy/tenant-guards/item-links.sql.
+    // Core 0038 adds the second composite FK against the CRM-owned board items.
   ],
 );
 

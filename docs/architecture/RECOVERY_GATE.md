@@ -1,5 +1,29 @@
 # Production rollout and recovery
 
+## December 14, 2026 completed drills
+
+The owner reported successful database recovery, offline Storage recovery and scoped
+tenant-isolation drills. The separate recovery workspace's Results.md corroborates the
+following results for the matched backup pair. Production was read-only and the active
+development branch was untouched. This supersedes the earlier pending-drill status.
+
+- The encrypted database export ran from 21:51:57 to 21:54:57 UTC. All 905 restored
+  table counts matched, totaling 296,075 rows across 486 nonempty tables.
+- Offline reconstruction matched all 57 Storage files by SHA-256, 53 WMS and four CRM.
+  Use this pair for evidence. The earlier 21:27 archive had one unmatched WMS reference.
+- The isolated restore, tests and rollback ran from 21:55:11.064 to 21:58:23.039 UTC,
+  about 3 minutes 12 seconds excluding export and setup. Cleanup verified zero temporary
+  roles, restored schemas or target Storage objects remaining.
+- Temporary restricted roles checked 53 Crew, 67 Ledger and 47 Pulse tables plus shared
+  membership across nine organization contexts. Missing and unknown scopes saw zero
+  rows. Sample foreign updates affected zero rows. The owner also reported 94 passing
+  deployment and environment tests.
+
+The offline drill did not repopulate a bucket or exercise authenticated downloads.
+Off-device recovery independent of the original Windows profile, actual service logins,
+the candidate migration rehearsal and application rollback remain separate checks.
+Production rollout remains on hold. No additional restore is authorized by this entry.
+
 The release owner must record a successful restore before activation. A healthy database,
 a recent WAL timestamp or a copy of Preview cannot establish recoverability.
 

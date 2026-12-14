@@ -2,8 +2,10 @@
 
 December 14 update. [V-015](VERIFICATION.md#v-015-preview-isolation-and-order-permissions)
 supersedes the link rehearsal for Preview only. The two scripts have already run there.
-Do not repeat the one-time ALTER. The shared schema now requires orgId. Other environments
-must install the composite keys before enabling bridge writers. Service grants remain staged.
+Do not repeat the one-time ALTER. The shared schema now requires orgId. Core migration
+[0038](../../packages/db/drizzle/0038_scope_item_links.sql) supports both the staged
+schema and fresh installs. It blocks bridge inserts on standalone Core. Reapply 0038 after
+installing CRM in that case. Run before stage.sql. Service grants remain staged.
 
 ## December 14 staging
 
