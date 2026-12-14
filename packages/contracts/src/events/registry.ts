@@ -1,3 +1,17 @@
+import { workOrderReleased } from './work-order-released.v1';
+export * from './work-order-released.v1';
+import { productionCompleted } from './production-completed.v1';
+export * from './production-completed.v1';
+import { inventoryReceived } from './inventory-received.v1';
+export * from './inventory-received.v1';
+import { shipmentConfirmed } from './shipment-confirmed.v1';
+export * from './shipment-confirmed.v1';
+import { timeEntryApproved } from './time-entry-approved.v1';
+export * from './time-entry-approved.v1';
+import { invoicePaid } from './invoice-paid.v1';
+export * from './invoice-paid.v1';
+import { dealWon } from './deal-won.v1';
+export * from './deal-won.v1';
 import { z } from 'zod';
 import { billSent } from './warehouse-bill-sent.v1';
 export const changes = [
@@ -35,3 +49,34 @@ export const registry = {
   'warehouse_bill.exported.v1': changed('exported'),
 } as const;
 export type WarehouseEvent = z.infer<(typeof registry)[keyof typeof registry]['schema']>;
+
+// Contract inventory only. Never feed proposed routes to the active bill dispatcher.
+export const workflowContracts = {
+  'work_order.released.v1': {
+    source: 'wms',
+    consumers: ['projects', 'crew', 'pulse'],
+    schema: workOrderReleased,
+  },
+  'production.completed.v1': {
+    source: 'projects',
+    consumers: ['ledger', 'pulse'],
+    schema: productionCompleted,
+  },
+  'inventory.received.v1': {
+    source: 'wms',
+    consumers: ['projects', 'ledger', 'pulse'],
+    schema: inventoryReceived,
+  },
+  'shipment.confirmed.v1': {
+    source: 'wms',
+    consumers: ['crm', 'ledger', 'pulse'],
+    schema: shipmentConfirmed,
+  },
+  'time_entry.approved.v1': {
+    source: 'crew',
+    consumers: ['pulse', 'projects', 'ledger'],
+    schema: timeEntryApproved,
+  },
+  'invoice.paid.v1': { source: 'ledger', consumers: ['crm', 'projects', 'pulse'], schema: invoicePaid },
+  'deal.won.v1': { source: 'crm', consumers: ['projects', 'wms'], schema: dealWon },
+} as const;

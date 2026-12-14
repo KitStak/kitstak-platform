@@ -1,5 +1,7 @@
 # Roadmap
 
+See [V-012](VERIFICATION.md#v-012-protected-workflow-verification) for CRM link isolation, order handoffs, catalog exceptions and delivery coverage.
+
 See [V-011](VERIFICATION.md#v-011-scheduler-and-rollout-checks) for scheduler, tenant and cross-app evidence. [ADR-028](DECISIONS.md#adr-028-owner-approval-for-shared-records-workflow-defaults-and-event-retention) records owner approval.
 
 See [V-010](VERIFICATION.md#v-010-pulse-first-enrollment-and-preview-retest) for the Preview retest and open rollout work.
