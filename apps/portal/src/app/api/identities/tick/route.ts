@@ -1,3 +1,4 @@
+import { completeProgramCustomers } from '@kitstak/db/program-customers';
 import { getPool } from '@/server/db';
 import { env } from '@/server/env';
 import { authorizeTick } from '../../billing/jobs/tick/auth';
@@ -40,9 +41,10 @@ export async function GET(request: Request): Promise<Response> {
       await client.query("set local lock_timeout='2s'");
       const result = await client.query<{ n: number }>('select core.reconcile_identities($1::uuid) n', [id]);
       await client.query('select core.complete_extension_links($1::uuid)', [id]);
+      const linked = await completeProgramCustomers(client, id);
       await client.query('update core.identity_sync_runs set succeeded_at=now() where org_id=$1', [id]);
       await client.query('commit');
-      added += result.rows[0]!.n;
+      added += result.rows[0]!.n + linked;
       processed++;
     } catch (error) {
       failed++;
