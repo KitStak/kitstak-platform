@@ -427,7 +427,7 @@ async function wonDeals(ctx: DomainContext, since: Date, triggerId: string): Pro
     });
 }
 
-async function discrepantReceipts(schema: string, since: Date): Promise<Candidate[]> {
+async function discrepantReceipts(schema: string, since: Date, trigger: TriggerRow): Promise<Candidate[]> {
   const result = await db.execute<{
     id: string;
     code: string;
@@ -444,9 +444,10 @@ async function discrepantReceipts(schema: string, since: Date): Promise<Candidat
            count(*)::int as lines
     from ${wmsTable(schema, 'purchase_orders')} po join ${wmsTable(schema, 'purchase_order_lines')} l on l.purchase_order_id = po.id
     where po.status not in ('Pending', 'Cancelled') and po.updated_at >= ${since.toISOString()}
+      and not exists(select from pm.record_trigger_runs r where r.org_id=${trigger.orgId} and r.trigger_id=${trigger.id} and r.record_type='wms_receipt' and r.record_id=po.id::text)
     group by po.id, po.code, po.vendor_name
     having count(*) filter (where l.damaged_quantity > 0 or (l.received_quantity > 0 and l.received_quantity <> l.ordered_quantity)) > 0
-    order by max(po.updated_at) limit 50`);
+    order by max(po.updated_at),po.id limit 50`);
   return result.rows.map((row) => {
     const parts = [
       row.short_lines ? `${row.short_lines} ${row.short_lines === 1 ? 'line' : 'lines'} short` : null,
@@ -462,7 +463,12 @@ async function discrepantReceipts(schema: string, since: Date): Promise<Candidat
   });
 }
 
-async function varianceCounts(schema: string, since: Date, thresholdPercent: number): Promise<Candidate[]> {
+async function varianceCounts(
+  schema: string,
+  since: Date,
+  thresholdPercent: number,
+  trigger: TriggerRow,
+): Promise<Candidate[]> {
   const result = await db.execute<{
     id: string;
     code: string;
@@ -476,9 +482,10 @@ async function varianceCounts(schema: string, since: Date, thresholdPercent: num
     from ${wmsTable(schema, 'count_plans')} cp join ${wmsTable(schema, 'count_plan_lines')} l on l.plan_id = cp.id
     where cp.status in ('Count Completed', 'Inventory Updated', 'Completed') and cp.updated_at >= ${since.toISOString()}
       and l.counted_qty is not null and not l.is_recount_line
+      and not exists(select from pm.record_trigger_runs r where r.org_id=${trigger.orgId} and r.trigger_id=${trigger.id} and r.record_type='wms_count' and r.record_id=cp.id::text)
     group by cp.id, cp.code, cp.description
     having (sum(abs(l.counted_qty - l.initial_stock_qty))::float / nullif(sum(l.initial_stock_qty), 0) * 100) > ${thresholdPercent}
-    order by max(cp.updated_at) limit 50`);
+    order by max(cp.updated_at),cp.id limit 50`);
   return result.rows.map((row) => ({
     type: 'wms_count',
     id: row.id,
@@ -800,23 +807,21 @@ async function wmsCandidates(
   ctx: DomainContext,
   kind: RecordTriggerKind,
   config: WmsTaskConfig,
-  since: Date,
+  trigger: TriggerRow,
 ): Promise<Candidate[]> {
   const schema = await wmsSchemaFor(ctx);
   if (!schema) return [];
   return kind === 'wms_receipt_discrepancy'
-    ? discrepantReceipts(schema, since)
-    : varianceCounts(schema, since, config.thresholdPercent ?? 2);
+    ? discrepantReceipts(schema, trigger.since, trigger)
+    : varianceCounts(schema, trigger.since, config.thresholdPercent ?? 2, trigger);
 }
 
-async function runTrigger(ctx: DomainContext, trigger: TriggerRow): Promise<number> {
-  const actor = await recipeActor(ctx, trigger);
-  if (!actor) return 0;
+async function runTrigger(ctx: DomainContext, trigger: TriggerRow, actor: DomainContext): Promise<number> {
   const config = trigger.config as unknown as RecordTriggerConfig;
   const candidates =
     trigger.kind === 'crm_deal_won'
       ? await wonDeals(ctx, trigger.since, trigger.id)
-      : await wmsCandidates(ctx, trigger.kind, config as WmsTaskConfig, trigger.since);
+      : await wmsCandidates(ctx, trigger.kind, config as WmsTaskConfig, trigger);
   if (candidates.length === 0) return 0;
   const done = new Set(
     (
@@ -860,9 +865,10 @@ async function runTrigger(ctx: DomainContext, trigger: TriggerRow): Promise<numb
  */
 export async function runRecordTriggers(
   ctx: DomainContext,
-  options: { readonly force?: boolean; readonly triggerId?: string } = {},
+  options: { readonly force?: boolean; readonly triggerId?: string; readonly manual?: boolean } = {},
 ): Promise<number> {
   const now = Date.now();
+  if (options.manual) await requireManager(ctx);
   if (!options.force && now - (lastCheck.get(ctx.orgId) ?? 0) < THROTTLE_MS) return 0;
   lastCheck.set(ctx.orgId, now);
   if (lastCheck.size > 5000) lastCheck.clear();
@@ -883,16 +889,25 @@ export async function runRecordTriggers(
     const availability = await integrationAvailability(ctx);
     let fired = 0;
     for (const row of rows) {
-      if (!availability[RECORD_TRIGGER_APP[row.kind]]) continue;
       try {
-        fired += await runTrigger(ctx, row);
+        const actor = availability[RECORD_TRIGGER_APP[row.kind]] ? await recipeActor(ctx, row) : null;
+        if (!actor) {
+          if (options.manual)
+            throw invalid('Check the connected apps, automation settings and recipe creator’s access.');
+          console.warn('[projects] recipe held for access review', row.id);
+          continue;
+        }
+        fired += await runTrigger(ctx, row, actor);
       } catch (error) {
+        if (options.manual) throw error;
         console.error('[projects] recipe check failed', row.id, error);
+        continue;
       }
       await db.update(recordTriggers).set({ lastCheckedAt: new Date() }).where(eq(recordTriggers.id, row.id));
     }
     return fired;
   } catch (error) {
+    if (options.manual) throw error;
     console.error('[projects] recipe sweep failed', error);
     return 0;
   }
