@@ -24,14 +24,15 @@ it.skipIf(!(await databaseReady()))(
         "insert into ledger.estimates(id,org_id,number,status,customer_id,issue_date,total_cents,subtotal_cents) values($1,$2,'QA16','accepted',$3,current_date,57250,57250)",
         [id, o, c],
       );
-      await publishPricing(db, o, randomUUID(), {
+      const approval = {
         ledgerEstimateId: id,
         quoteId: randomUUID(),
         customerId: c,
         dealId: randomUUID(),
         currency: 'USD',
         approvedAmountCents: '57250',
-      });
+      };
+      await publishPricing(db, o, randomUUID(), approval);
       await db.transaction(async (tx) => {
         await tx.execute(sql`set local role ledger_app`);
         const run = (permit = true) => recordQuoteApproval(tx, o, id, async () => permit);
@@ -40,6 +41,16 @@ it.skipIf(!(await databaseReady()))(
         expect(await run(false)).toBe('held');
         expect(await run()).toBe('delivered');
         expect(await run()).toBe('empty');
+      });
+      // A replay of this quote is harmless. Another quote cannot borrow its receipt.
+      await publishPricing(db, o, randomUUID(), approval);
+      await publishPricing(db, o, randomUUID(), { ...approval, quoteId: randomUUID() });
+      await db.transaction(async (tx) => {
+        await tx.execute(sql`set local role ledger_app`);
+        await tx.execute(sql`select set_config('ledger.org_id',${o},true)`);
+        const run = () => recordQuoteApproval(tx, o, id, async () => true);
+        expect(await run()).toBe('delivered');
+        expect(await run()).toBe('retry');
       });
       expect(
         (await pool.query('select verb from ledger.activity where org_id=$1 and entity_id=$2', [o, id])).rows,

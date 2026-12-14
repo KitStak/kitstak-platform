@@ -1,7 +1,7 @@
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { it, expect } from 'vitest';
-import { crmRead } from './crm-read';
+import { crmRead, singleAccountId } from './crm-read';
 import { createTestOrg, databaseReady } from './programs/test-support';
 import { queryRows } from './programs/executor';
 
@@ -20,6 +20,13 @@ it.skipIf(!(await databaseReady(['crm.items'])))(
             sql`select 1 from ${project(a.orgId)} source where source.org_id <> ${a.orgId}::uuid`,
           ),
         ).toEqual([]);
+      }
+      const account = crypto.randomUUID();
+      for (const ids of [[account], [], [account, crypto.randomUUID()], null, account]) {
+        const json = JSON.stringify({ account: { itemIds: ids } });
+        expect(await queryRows(a.db, sql`select ${singleAccountId(sql`${json}::jsonb`)} as account`)).toEqual(
+          [{ account: Array.isArray(ids) && ids.length === 1 ? account : null }],
+        );
       }
       const customer = crypto.randomUUID(),
         item = crypto.randomUUID(),

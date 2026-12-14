@@ -177,6 +177,11 @@ describe.skipIf(!ready)('tenant isolation across guarded apps', () => {
             writable: '0',
           });
           await client.query(`grant usage on schema ${schema} to ${role}`);
+          await client.query('savepoint narrow_grant');
+          await client.query(`grant update(org_id) on ${table} to ${role}`);
+          expect(await report()).toMatchObject({ column_only_writes: '1', writable: '0' });
+          await client.query('rollback to narrow_grant');
+          expect(await report()).toMatchObject({ column_only_writes: '0' });
           await client.query(`grant select,insert,update,delete on ${table} to ${role}`);
           expect(await report()).toMatchObject({ writable: '1' });
           await client.query('savepoint missing_policy');

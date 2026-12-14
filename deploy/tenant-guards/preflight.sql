@@ -12,10 +12,14 @@ WITH apps AS (
       AND a.attnum>0 AND NOT a.attisdropped AND a.attname='org_id' AND a.atttypid='uuid'::regtype)
 )
 SELECT a.app, r.oid IS NOT NULL AS role_exists,
-  NOT (r.rolcanlogin OR r.rolsuper OR r.rolbypassrls OR r.rolcreatedb OR r.rolcreaterole) AS restricted_role,
+  NOT (r.rolreplication OR r.rolcanlogin OR r.rolsuper OR r.rolbypassrls OR r.rolcreatedb OR r.rolcreaterole) AS restricted_role,
   (SELECT count(*) FROM pg_class t JOIN pg_namespace ns ON ns.oid=t.relnamespace
    WHERE ns.nspname=a.app AND t.relkind IN ('r','p')
    AND NOT EXISTS (SELECT FROM scoped other WHERE other.oid=t.oid)) AS outside_uuid_scope,
+  (SELECT count(*) FROM pg_auth_members m WHERE m.member=r.oid) AS parent_roles,
+  count(s.oid) FILTER (WHERE r.oid IS NOT NULL AND has_schema_privilege(r.oid,s.relnamespace,'USAGE')
+    AND has_any_column_privilege(r.oid,s.oid,'INSERT, UPDATE')
+    AND NOT has_table_privilege(r.oid,s.oid,'INSERT, UPDATE')) AS column_only_writes,
   count(s.oid) AS scoped_tables,
   count(s.oid) FILTER (WHERE NOT s.relrowsecurity) AS missing_rls,
   count(s.oid) FILTER (WHERE s.relowner=r.oid) AS role_owned,
@@ -31,5 +35,5 @@ SELECT a.app, r.oid IS NOT NULL AS role_exists,
     AND has_table_privilege(r.oid,s.oid,'INSERT, UPDATE, DELETE')) AS writable,
   count(s.oid) FILTER (WHERE r.oid IS NOT NULL AND has_table_privilege(r.oid,s.oid,'SELECT')) AS selectable
 FROM apps a LEFT JOIN pg_roles r ON r.rolname=a.guard LEFT JOIN scoped s ON a.app=s.app
-GROUP BY a.app,r.oid,r.rolcanlogin,r.rolsuper,r.rolbypassrls,r.rolcreatedb,r.rolcreaterole
+GROUP BY r.rolreplication,a.app,r.oid,r.rolcanlogin,r.rolsuper,r.rolbypassrls,r.rolcreatedb,r.rolcreaterole
 ORDER BY a.app;

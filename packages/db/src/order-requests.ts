@@ -1,4 +1,4 @@
-import { crmRead } from './crm-read';
+import { crmRead, singleAccountId } from './crm-read';
 import { sql } from 'drizzle-orm';
 import { dealFacts } from './crm-deal-facts';
 import { queryFirst, type Executor } from './programs/executor';
@@ -20,7 +20,7 @@ async function sourceVersion(tx: Executor, r: Request) {
   if (r.source === 'deal') {
     const locked = await queryFirst<{ revision: string }>(
       tx,
-      sql`select encode(sha256(convert_to(jsonb_build_array(${active.version}::bigint,d.board_id,extract(epoch from d.updated_at),d.values,a.id,extract(epoch from a.updated_at))::text,'UTF8')),'hex') revision from ${crmRead.items(orgId)} d join ${crmRead.items(orgId)} a on a.org_id=d.org_id and a.id::text=d.values #>> '{account,itemIds,0}' join ${crmRead.customer_links(orgId)} l on l.org_id=a.org_id and l.item_id=a.id and l.board_id=a.board_id
+      sql`select encode(sha256(convert_to(jsonb_build_array(${active.version}::bigint,d.board_id,extract(epoch from d.updated_at),d.values,a.id,extract(epoch from a.updated_at))::text,'UTF8')),'hex') revision from ${crmRead.items(orgId)} d join ${crmRead.items(orgId)} a on a.org_id=d.org_id and a.id::text=${singleAccountId(sql`d.values`)} join ${crmRead.customer_links(orgId)} l on l.org_id=a.org_id and l.item_id=a.id and l.board_id=a.board_id
  where d.org_id=${orgId} and d.id=${sourceId} and d.archived_at is null and d.deleted_at is null and a.archived_at is null and a.deleted_at is null and l.core_customer_id=${customerId} for share of d,a,l`,
     );
     if (!locked) return null;
