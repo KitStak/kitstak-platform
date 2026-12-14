@@ -20,9 +20,12 @@ import type { DomainContext } from './_shared';
 import { databaseReady, TEST_DATABASE_URL } from '@/test/db';
 
 /** The seeded October bill of Harbor Roast Collective: four lines, $904.98. */
-const BILL = '53a87cd1-9ac4-44d0-986d-52885a99ff78';
+const BILL = crypto.randomUUID();
+const number = 'QA' + BILL.slice(0, 12);
 
 interface Seed {
+  readonly template: string;
+  readonly customer: string;
   readonly orgId: string;
   readonly adminId: string;
   readonly billCents: string;
@@ -38,6 +41,11 @@ async function findSeed(): Promise<Seed | null> {
       "select to_regclass('wms.billing_reports') is not null and to_regclass('core.wms_tenants') is not null as ok",
     );
     if (!ok.rows[0]?.ok) return null;
+    const template = (
+      await client.query<{ id: string; client_id: string }>(`select id,client_id from wms.billing_reports
+    where bill_number='2611010000000005' and bill_status='Approved' and total_price=904.98 and period_end::text like '2026-10-31%'`)
+    ).rows[0];
+    if (!template) return null;
     const rows = await client.query<{ org_id: string; admin_id: string; cents: string; lines: number }>(
       `select o.id as org_id, u.id as admin_id,
               (select round(r.total_price::numeric * 100)::bigint::text from wms.billing_reports r where r.id::text = $1 and r.bill_status = 'Approved') as cents,
@@ -45,11 +53,18 @@ async function findSeed(): Promise<Seed | null> {
          from core.organization o join core.member m on m.organization_id = o.id join core."user" u on u.id = m.user_id
         where o.slug = 'kitstak' and u.email = 'admin@kitstak.io'
           and exists (select 1 from ledger.member_roles r where r.org_id = o.id and r.user_id = u.id and r.role = 'owner')`,
-      [BILL],
+      [template.id],
     );
     const row = rows.rows[0];
     return row?.cents
-      ? { orgId: row.org_id, adminId: row.admin_id, billCents: row.cents, lineCount: row.lines }
+      ? {
+          template: template.id,
+          customer: template.client_id,
+          orgId: row.org_id,
+          adminId: row.admin_id,
+          billCents: row.cents,
+          lineCount: row.lines,
+        }
       : null;
   } catch {
     return null;
@@ -58,7 +73,11 @@ async function findSeed(): Promise<Seed | null> {
   }
 }
 
-const seed = (await databaseReady()) && (await dbGuardStatus()).ready ? await findSeed() : null;
+const local =
+  TEST_DATABASE_URL && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(TEST_DATABASE_URL).hostname);
+const seed = local && (await dbGuardStatus()).ready ? await findSeed() : null;
+if (!seed && process.env.REQUIRE_BILL_SEED === '1')
+  throw new Error('A local guarded Ledger database with the October WMS seed is required.');
 
 describe.skipIf(!seed)('warehouse bills become invoice drafts on the kitstak seed', () => {
   const pool = new pg.Pool({ connectionString: TEST_DATABASE_URL, max: 2 });
@@ -71,8 +90,8 @@ describe.skipIf(!seed)('warehouse bills become invoice drafts on the kitstak see
   const cleanUp = async () => {
     const ids = (
       await q<{ id: string }>(
-        "select id from ledger.invoices where org_id = $1 and source = 'wms' and created_at >= $2",
-        [seed!.orgId, started],
+        "select id from ledger.invoices where org_id = $1 and source = 'wms' and source_ref = $3 and created_at >= $2",
+        [seed!.orgId, started, `wms:bill:${BILL}`],
       )
     ).map((row) => row.id);
     if (ids.length > 0) {
@@ -91,12 +110,13 @@ describe.skipIf(!seed)('warehouse bills become invoice drafts on the kitstak see
       await q('delete from ledger.invoices where org_id = $1 and id = any($2::uuid[])', [seed!.orgId, ids]);
     }
     await q(
-      "delete from ledger.bridge_events where org_id = $1 and kind in ('wms_bill_sent', 'wms_bill_changed') and created_at >= $2",
-      [seed!.orgId, started],
+      "delete from ledger.bridge_events where org_id = $1 and kind in ('wms_bill_sent', 'wms_bill_changed') and target_id in ($3,$4) and created_at >= $2",
+      [seed!.orgId, started, BILL, unknownBill],
     );
   };
 
-  const sendFromWms = (kind: 'wms_bill_sent' | 'wms_bill_changed', target = BILL) =>
+  const unknownBill = crypto.randomUUID();
+  const sendFromWms = (kind: 'wms_bill_sent' | 'wms_bill_changed', target: string = BILL) =>
     q(
       `insert into ledger.bridge_events (org_id, kind, target_id, payload) values ($1, $2, $3, '{}'::jsonb)
        on conflict (org_id, kind, target_id) where processed_at is null do update set updated_at = now()`,
@@ -106,6 +126,17 @@ describe.skipIf(!seed)('warehouse bills become invoice drafts on the kitstak see
   beforeAll(async () => {
     vi.stubEnv('LEDGER_DB_GUARD', '1');
     started = (await q<{ now: string }>('select now()::text as now'))[0]!.now;
+    // A seed run generates new UUIDs and can already have invoiced the original.
+    await q(
+      `with copy as (
+      insert into wms.billing_reports
+      select (jsonb_populate_record(null::wms.billing_reports,to_jsonb(r)||jsonb_build_object('id',$1::text,'bill_number',$2::text,'period_start','2027-01-01T00:00:00.000Z','period_end','2027-01-31T23:59:59.999Z'))).*
+      from wms.billing_reports r where id=$3 returning id)
+      insert into wms.billing_report_lines
+      select (jsonb_populate_record(null::wms.billing_report_lines,to_jsonb(l)||jsonb_build_object('id',gen_random_uuid(),'report_id',copy.id))).*
+      from wms.billing_report_lines l cross join copy where l.report_id=$3`,
+      [BILL, number, seed!.template],
+    );
     automation = {
       orgId: seed!.orgId,
       orgSlug: 'kitstak',
@@ -126,14 +157,45 @@ describe.skipIf(!seed)('warehouse bills become invoice drafts on the kitstak see
 
   afterAll(async () => {
     await cleanUp();
+    await q('delete from wms.billing_report_lines where report_id=$1', [BILL]);
+    await q('delete from wms.billing_reports where id=$1 and bill_number=$2', [BILL, number]);
     await pool.end();
     vi.unstubAllEnvs();
   });
 
+  const publish = async () => {
+    const { drizzle } = await import('drizzle-orm/node-postgres');
+    const { publishBill } = await import('@kitstak/events');
+    return publishBill(drizzle(pool), {
+      tenantId: seed!.orgId,
+      actorId: null,
+      entityVersion: 1,
+      payload: {
+        billId: BILL,
+        billNumber: number,
+        customerId: seed!.customer,
+        periodStart: '2027-01-01',
+        periodEnd: '2027-01-31',
+        totalCents: Number(seed!.billCents),
+      },
+    });
+  };
   it('a bill sent from WMS becomes one draft with the exact amounts', async () => {
-    await sendFromWms('wms_bill_sent');
-    const run = await takeInWmsBills(automation);
-    expect(run).toMatchObject({ drafted: 1, failed: 0 });
+    const eventId = await publish();
+    vi.stubEnv('KITSTAK_BILL_OUTBOX', '1');
+    try {
+      expect(await takeInWmsBills(automation)).toMatchObject({ drafted: 1, failed: 0 });
+      expect(await takeInWmsBills(automation)).toMatchObject({ drafted: 0, failed: 0 });
+      expect(
+        await q(
+          'select attempts, processed_at is not null as done from core.event_deliveries where event_id=$1',
+          [eventId],
+        ),
+      ).toEqual([{ attempts: 0, done: true }]);
+    } finally {
+      vi.stubEnv('KITSTAK_BILL_OUTBOX', '0');
+      await q('delete from core.event_outbox where id=$1', [eventId]);
+    }
     const [invoice] = await q<{
       id: string;
       status: string;
@@ -150,7 +212,7 @@ describe.skipIf(!seed)('warehouse bills become invoice drafts on the kitstak see
     expect(invoice).toMatchObject({
       status: 'draft',
       total_cents: seed!.billCents,
-      issue_date: '2026-10-31',
+      issue_date: '2027-01-31',
     });
     expect(invoice!.customer_id).toBe(invoice!.client_id);
     expect(seed!.billCents).toBe('90498');
@@ -187,21 +249,7 @@ describe.skipIf(!seed)('warehouse bills become invoice drafts on the kitstak see
   });
 
   it('a second send or a change with nothing new keeps the one draft as it is, never a second', async () => {
-    const { drizzle } = await import('drizzle-orm/node-postgres');
-    const { publishBill } = await import('@kitstak/events');
-    const eventId = await publishBill(drizzle(pool), {
-      tenantId: seed!.orgId,
-      actorId: null,
-      entityVersion: 1,
-      payload: {
-        billId: BILL,
-        billNumber: 'QA',
-        customerId: 'client',
-        periodStart: '2026-10-01',
-        periodEnd: '2026-10-31',
-        totalCents: Number(seed!.billCents),
-      },
-    });
+    const eventId = await publish();
     vi.stubEnv('KITSTAK_BILL_OUTBOX', '1');
     try {
       expect(await takeInWmsBills(automation)).toMatchObject({ drafted: 0, failed: 0 });
@@ -211,7 +259,7 @@ describe.skipIf(!seed)('warehouse bills become invoice drafts on the kitstak see
         ]),
       ).toEqual([{ done: true }]);
     } finally {
-      vi.unstubAllEnvs();
+      vi.stubEnv('KITSTAK_BILL_OUTBOX', '0');
       await q('delete from core.event_outbox where id=$1', [eventId]);
     }
     await sendFromWms('wms_bill_sent');
@@ -292,7 +340,7 @@ describe.skipIf(!seed)('warehouse bills become invoice drafts on the kitstak see
   });
 
   it('a bill from nowhere is skipped without an error', async () => {
-    await sendFromWms('wms_bill_sent', '00000000-0000-4000-8000-0000000000aa');
+    await sendFromWms('wms_bill_sent', unknownBill);
     const run = await takeInWmsBills(automation);
     expect(run.failed).toBe(0);
     expect(run.skipped).toBeGreaterThanOrEqual(1);

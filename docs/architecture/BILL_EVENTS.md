@@ -31,3 +31,14 @@ After correcting the cause, an operator can call `retryParkedBill(db, orgId, eve
 from the trusted server with the workspace set. A processed receipt cannot be replayed.
 This is the first event type. Operator UI, lifecycle retention and remaining publishers
 are separate rollout items. The switch is off by default.
+
+## December 14 delivery rehearsal
+
+On disposable loopback PostgreSQL with the October KitStak seed, run
+`REQUIRE_BILL_SEED=1 pnpm --filter kitstak-ledger exec vitest run src/server/domain/wms-bills.db.test.ts src/server/domain/bill-delivery.db.test.ts`.
+The flag makes a missing fixture fail the run. The seed generates IDs, so the test locates the
+approved $904.98 bill by number, copies its lines to a separate January period and publishes
+a versioned event. Five tests passed with no skips. The first drain made one draft for 90,498
+cents, the second made zero and a new event for the same bill left exactly one live draft.
+This exercises the publisher and restricted Ledger consumer locally. The hosted sender and
+receiver remain off pending a separate Preview activation check.
