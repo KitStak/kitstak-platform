@@ -38,6 +38,81 @@ const guards = [
 
 describe.skipIf(!ready)('tenant isolation across guarded apps', () => {
   const orgs: MatrixOrg[] = [];
+  it('rejects ambiguous item ownership and checks both parents under the staged CRM role', async () => {
+    const client = await pool.connect();
+    const script = (name: string) =>
+      readFileSync(new URL('../../../deploy/tenant-guards/' + name + '.sql', import.meta.url), 'utf8');
+    try {
+      await client.query('begin');
+      const [a, b] = orgs.map((o) => o.orgId);
+      const seed = async (org: string) =>
+        (
+          await client.query(
+            `
+        with w as (insert into crm.workspaces(org_id,name,position) values ($1,'Test',1) returning id),
+        board as (insert into crm.boards(org_id,workspace_id,name,position) select $1,id,'Test',1 from w returning id),
+        g as (insert into crm.groups(org_id,board_id,title,position) select $1,id,'Test',1 from board returning board_id,id),
+        c as (insert into crm.items(org_id,board_id,group_id,name,position) select $1,board_id,id,'Test',1 from g returning id),
+        i as (insert into core.items(org_id,name,sku) values ($1,'Test','BRIDGE') returning id)
+        select c.id crm,i.id master from c,i`,
+            [org],
+          )
+        ).rows[0];
+      const x = await seed(a),
+        y = await seed(b);
+      const link = 'insert into crm.core_item_links(core_item_id,item_id) values ($1,$2)';
+      await client.query(link, [x.master, x.crm]);
+      await client.query(link, [y.master, y.crm]);
+      await client.query('savepoint bad');
+      await client.query(link, [x.master, y.crm]);
+      await expect(client.query(script('item-links'))).rejects.toMatchObject({ code: '23514' });
+      await client.query('rollback to bad');
+      await client.query(script('item-links'));
+      await client.query(script('stage'));
+      await client.query(
+        'grant usage on schema crm to crm_app; grant select,insert,update on crm.core_item_links to crm_app; set local role crm_app',
+      );
+      const read = async () =>
+        (
+          await client.query('select org_id from crm.core_item_links where core_item_id in ($1,$2)', [
+            x.master,
+            y.master,
+          ])
+        ).rows;
+      expect(await read()).toEqual([]);
+      await client.query("select set_config('crm.org_id',$1,true)", [a]);
+      expect(await read()).toEqual([{ org_id: a }]);
+      for (const ids of [
+        [x.master, y.crm],
+        [y.master, x.crm],
+      ]) {
+        await client.query('savepoint mismatch');
+        await expect(
+          client.query('insert into crm.core_item_links(org_id,core_item_id,item_id) values($1,$2,$3)', [
+            a,
+            ...ids,
+          ]),
+        ).rejects.toMatchObject({ code: '23503' });
+        await client.query('rollback to mismatch');
+      }
+      expect(
+        (await client.query('update crm.core_item_links set column_key=$1 where org_id=$2', ['bad', b]))
+          .rowCount,
+      ).toBe(0);
+      expect(
+        (
+          await client.query("update crm.core_item_links set column_key='owned' where core_item_id=$1", [
+            x.master,
+          ])
+        ).rowCount,
+      ).toBe(1);
+      await expect(
+        client.query('update crm.core_item_links set org_id=$1 where core_item_id=$2', [b, x.master]),
+      ).rejects.toMatchObject({ code: '42501' });
+    } finally {
+      await client.query('rollback').finally(() => client.release());
+    }
+  });
   beforeAll(async () => {
     for (const label of ['alpha', 'beta']) orgs.push(await createMatrixOrg(pool, label));
   });
