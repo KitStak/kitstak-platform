@@ -32,13 +32,14 @@ const BOARD = '44444444-4444-4444-8444-444444444444';
 const dialect = new PgDialect();
 const account = { id: ITEM, board_id: BOARD, name: 'Glow Co.', linked_client_id: CLIENT };
 
-function fakeDb(): AppDb {
+function fakeDb(pairExists = true): AppDb {
   const execute = async (statement: SQL) => {
     const { sql } = dialect.sqlToQuery(statement);
     if (/^\s*(delete|insert)/i.test(sql)) {
       mocks.writes.push(sql);
       return { rows: [] };
     }
+    if (sql.includes('for update of i for share of b,c')) return { rows: pairExists ? [{ id: ITEM }] : [] };
     if (/to_regclass\('crm\.customer_links'\)/.test(sql)) return { rows: [{ ok: true }] };
     if (/from core\.organization o/.test(sql)) return { rows: [{ slug: 'acme', member: true }] };
     if (/from core\.customers/.test(sql)) return { rows: [{ id: CLIENT }] };
@@ -72,6 +73,13 @@ describe('CRM accounts by CRM access', () => {
     expect((await searchCrmAccounts(fakeDb(), auth, 'glow')).available).toBe(true);
     await linkCrmAccount(fakeDb(), auth, CLIENT, ITEM);
     expect(mocks.writes).toHaveLength(2);
+  });
+
+  it('does not replace the link if the locked pair disappeared after preflight', async () => {
+    await expect(linkCrmAccount(fakeDb(false), auth, CLIENT, ITEM)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    expect(mocks.writes).toEqual([]);
   });
 
   it('a view only CRM still shows the linked accounts, read only (AF-18)', async () => {

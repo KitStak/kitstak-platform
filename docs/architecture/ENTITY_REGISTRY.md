@@ -701,3 +701,11 @@ Recorded in [`CURRENT_STATE.md`](CURRENT_STATE.md) as AF-36 to AF-45; P-1 and P-
   vendor kind.
 - Whether a Crew wage changed after the stamp `person_wages.sent_to_pulse_at` reaches Pulse (the design says Crew stops
   using its wages, `packages/crew-bridge/src/wages.ts:5`; the later edit path was not traced).
+
+## December 13 implementation update
+
+Ledger imports and WMS client links now use the same transaction helper in the db package.
+It locks the account, rechecks organization and board membership and refuses archived records.
+Ledger cannot replace an existing link. WMS can replace one after its normal authorization checks.
+This is a first step. The CRM writer, historical duplicates, database uniqueness and other master entities
+remain separate work.

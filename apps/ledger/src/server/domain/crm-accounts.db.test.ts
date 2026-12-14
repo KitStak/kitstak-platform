@@ -6,6 +6,8 @@
  * customer and the account leaves the picker. Without the CRM tables the picker is not offered.
  * Skipped when no database answers or the crm schema is not migrated here.
  */
+import * as linksBridge from '@kitstak/db/crm-customer-links';
+import { linkCrmCustomer } from '@kitstak/db/crm-customer-links';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
@@ -137,6 +139,28 @@ describe.skipIf(!ready)('CRM accounts become Ledger customers (SPEC 9.6)', () =>
     expect(found.accounts.some((account) => account.itemId === linked)).toBe(false);
   }, 60_000);
 
+  it('rolls back both customer and profile when a concurrent writer takes the CRM link', async () => {
+    if (!has) return;
+    const lostRace = vi.spyOn(linksBridge, 'linkCrmCustomer').mockResolvedValueOnce(false);
+    try {
+      await expect(addCustomerFromCrm(owner, beacon, 'RACEQA')).rejects.toThrow(
+        'already linked or unavailable',
+      );
+      expect(lostRace).toHaveBeenCalledOnce();
+      expect(
+        await org.query("select id from core.customers where org_id=$1 and code='RACEQA'", [org.orgId]),
+      ).toEqual([]);
+      expect(
+        await org.query(
+          'select customer_id from ledger.customer_profiles where org_id=$1 and crm_account_item_id=$2',
+          [org.orgId, beacon],
+        ),
+      ).toEqual([]);
+    } finally {
+      lostRace.mockRestore();
+    }
+  }, 60000);
+
   it('Add from CRM makes the customer, its profile pointer and the CRM link, and the bridge maps it', async () => {
     if (!has) return;
     const id = await addCustomerFromCrm(owner, beacon);
@@ -166,6 +190,22 @@ describe.skipIf(!ready)('CRM accounts become Ledger customers (SPEC 9.6)', () =>
     expect(links.map((row) => row.core)).toEqual([id]);
     const pool = new pg.Pool({ connectionString: TEST_DATABASE_URL, max: 1 });
     try {
+      const [item] = await org.query<{ board: string }>(
+        'select board_id::text as board from crm.items where org_id=$1 and id=$2',
+        [org.orgId, beacon],
+      );
+      const db = drizzle(pool);
+      const link = { orgId: org.orgId, boardId: item!.board, itemId: beacon, customerId: id };
+      await db.transaction(async (tx) => {
+        expect(await linkCrmCustomer(tx, { ...link, mode: 'create' })).toBe(false);
+        expect(await linkCrmCustomer(tx, { ...link, mode: 'replace', orgId: crypto.randomUUID() })).toBe(
+          false,
+        );
+        expect(await linkCrmCustomer(tx, { ...link, mode: 'replace', customerId: crypto.randomUUID() })).toBe(
+          false,
+        );
+        expect(await linkCrmCustomer(tx, { ...link, mode: 'replace' })).toBe(true);
+      });
       const mapped = await customersForCrmItems(drizzle(pool) as unknown as BridgeExecutor, org.orgId, {
         itemIds: [beacon, meridian, 'not-an-id'],
       });

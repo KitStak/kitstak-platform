@@ -6,7 +6,8 @@ import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { customers as coreCustomers, items as coreItems } from '@kitstak/db/schema';
 import type { AuthContext } from '@/server/auth/context';
-import { warehouseOrgId } from '@/server/auth/credentials';
+import { linkCrmAccount } from '@/server/crm/accounts';
+import { upsertCoreIdentity, warehouseOrgId } from '@/server/auth/credentials';
 import * as schema from '@/server/db/schema';
 import { CLIENT_DEFAULTS, clientSchema } from '@/lib/grid-defs/organization/clients';
 import {
@@ -264,3 +265,46 @@ describe('product core sync (wms.products → core.items)', () => {
     expect(await coreItem(coreItemId)).toBeUndefined();
   });
 });
+
+it('replaces a WMS customer link and preserves it when another organization owns the account', async () => {
+  await upsertCoreIdentity(w.db, {
+    userId: w.userId,
+    email: 'admin@test.io',
+    name: 'Admin',
+    legacyRole: 'admin',
+    userType: 'Operation',
+    isApiUser: false,
+    allClients: true,
+  });
+  const org = await warehouseOrgId(w.db);
+  const a = await createClient(w.db, auth, actor(), clientInput());
+  const b = await createClient(w.db, auth, actor(), clientInput({ code: 'CORE2', name: 'Second' }));
+  const pg = w.t.pg;
+  await pg.exec(`
+ create schema if not exists crm;
+ create table crm.boards(id uuid primary key,org_id uuid,kind text,deleted_at timestamptz);
+ create table crm.items(id uuid primary key,org_id uuid,board_id uuid,name text,deleted_at timestamptz,archived_at timestamptz,parent_item_id uuid);
+ create table crm.customer_links(org_id uuid,board_id uuid,item_id uuid,core_customer_id uuid);
+ `);
+  const item = crypto.randomUUID(),
+    board = crypto.randomUUID();
+  await pg.query("insert into crm.boards values ($1,$2,'accounts',null)", [board, org]);
+  await pg.query("insert into crm.items(id,org_id,board_id,name) values ($1,$2,$3,'Example')", [
+    item,
+    org,
+    board,
+  ]);
+  await linkCrmAccount(w.db, auth, a.id, item);
+  const result = await linkCrmAccount(w.db, auth, b.id, item);
+  expect(result.accounts.map((x) => x.id)).toEqual([item]);
+  await pg.query('update crm.boards set org_id=$1 where id=$2', [crypto.randomUUID(), board]);
+  await expect(linkCrmAccount(w.db, auth, a.id, item)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  expect(
+    (
+      await pg.query('select core_customer_id from crm.customer_links where org_id=$1 and item_id=$2', [
+        org,
+        item,
+      ])
+    ).rows,
+  ).toEqual([{ core_customer_id: b.id }]);
+}, 30000);
