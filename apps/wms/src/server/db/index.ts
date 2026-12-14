@@ -46,6 +46,22 @@ type Env = Readonly<Record<string, string | undefined>>;
  */
 export function databaseUrl(env: Env = process.env): string | null {
   const url = env.DATABASE_URL?.trim() || env.POSTGRES_URL?.trim();
+  if (env.VERCEL === '1' && env.VERCEL_ENV === 'preview') {
+    // Validate before opening a pool. Never include a driver URL in an error.
+    const target = url && URL.canParse(url) ? new URL(url) : null;
+    if (
+      !target ||
+      !['postgres:', 'postgresql:'].includes(target.protocol) ||
+      !/^aws-\d+-us-west-1\.pooler\.supabase\.com$/.test(target.hostname) ||
+      target.username !== 'postgres.umnaggtdhbchktjuqwef' ||
+      target.port !== '6543' ||
+      target.pathname !== '/postgres' ||
+      target.hash ||
+      [...target.searchParams.keys()].some((key) => key !== 'sslmode' && key !== 'supa')
+    ) {
+      throw new Error('WMS Preview requires the isolated Preview transaction pooler');
+    }
+  }
   return url ? sanitizeDatabaseUrl(url) : null;
 }
 

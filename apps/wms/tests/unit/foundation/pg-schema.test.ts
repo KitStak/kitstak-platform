@@ -30,6 +30,15 @@ import { schedulerDisabledReason } from '@/server/scheduler';
 import { createTestDb, type TestDb } from '../../setup/test-db';
 
 describe('driver selection and env', () => {
+  it('pins Preview to the QA pooler and refuses connection overrides', () => {
+    const read = (url: string) => databaseUrl({ VERCEL: '1', VERCEL_ENV: 'preview', DATABASE_URL: url });
+    const qa = 'postgres://postgres.umnaggtdhbchktjuqwef@aws-1-us-west-1.pooler.supabase.com:6543/postgres';
+    expect(read(qa)).toBe(qa);
+    for (const bad of ['', 'invalid', qa.replace('umnaggtdhbchktjuqwef', 'other'), qa + '?host=other', qa.replace('6543', '5432')]) {
+      expect(() => read(bad)).toThrow('isolated Preview');
+    }
+  });
+
   it('uses DATABASE_URL when set, PGlite otherwise', () => {
     expect(databaseUrl({ DATABASE_URL: ' postgres://u:p@h:6543/db ' })).toBe('postgres://u:p@h:6543/db');
     expect(databaseUrl({ DATABASE_URL: '' })).toBeNull();

@@ -43,10 +43,27 @@ describe('resolveSession when the session store cannot answer', () => {
   it('still answers unauthenticated when Better Auth rejects the session', async () => {
     getSession.mockRejectedValue(new APIError('UNAUTHORIZED', { message: 'Failed to get session' }));
     expect(await resolveSession(db, headers)).toEqual({ ok: false, reason: 'unauthenticated' });
+    expect(getSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails closed on a database outage during confirmation', async () => {
+    getSession.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('database unavailable'));
+    await expect(resolveSession(db, headers)).rejects.toBeInstanceOf(SessionUnavailableError);
+    expect(getSession).toHaveBeenLastCalledWith({
+      headers,
+      query: { disableCookieCache: true, disableRefresh: true },
+    });
+  });
+
+  it('does not repeat anonymous reads', async () => {
+    getSession.mockResolvedValue(null);
+    expect((await resolveSession(db, new Headers())).ok).toBe(false);
+    expect(getSession).toHaveBeenCalledTimes(1);
   });
 
   it('still answers unauthenticated when there is no session', async () => {
     getSession.mockResolvedValue(null);
     expect(await resolveSession(db, headers)).toEqual({ ok: false, reason: 'unauthenticated' });
+    expect(getSession).toHaveBeenCalledTimes(2);
   });
 });

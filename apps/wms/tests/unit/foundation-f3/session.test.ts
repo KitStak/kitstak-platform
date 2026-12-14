@@ -61,6 +61,28 @@ describe('sessions (shared Better Auth core.session)', () => {
     ).toEqual({ ok: false, reason: 'unauthenticated' });
   });
 
+  it('confirms a transient miss, then denies concurrent reads after expiry', async () => {
+    current = await seededDb();
+    const cookie = await signInCookie(current.db, 'admin@kitstak.io');
+    const id = await sessionIdOf(cookie);
+    const { getWmsAuth } = await import('@/server/auth/auth');
+    const auth = await getWmsAuth();
+    const lookup = vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(null);
+    try {
+      const burst = () =>
+        Promise.all(Array.from({ length: 4 }, () => resolveSession(current.db, headersWith(cookie))));
+      expect((await burst()).every((result) => result.ok && result.user.sessionId === id)).toBe(true);
+      expect(lookup).toHaveBeenCalledTimes(5);
+      await current.db
+        .update(coreSession)
+        .set({ expiresAt: new Date(0) })
+        .where(eq(coreSession.id, id));
+      expect((await burst()).every((result) => !result.ok && result.reason === 'unauthenticated')).toBe(true);
+    } finally {
+      lookup.mockRestore();
+    }
+  });
+
   it('rejects a revoked session (sign-out semantics)', async () => {
     current = await seededDb();
     const cookie = await signInCookie(current.db, 'admin@kitstak.io');
