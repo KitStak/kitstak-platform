@@ -71,7 +71,7 @@ The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 i
 | DYN-07 | IMPLEMENTED           | One codebase per app; no per-org code branches found                  |          |       |
 | DYN-11 | IMPLEMENTED           | Plan gates on every app's API and pages                               | AF-01    | T-01  |
 | DYN-12 | IMPLEMENTED           | Launcher hides locked apps, shows view-only                           |          |       |
-| DYN-13 | PARTIALLY IMPLEMENTED | Declarative, permission-aware nav in five apps; Projects by hand      |          | T-14  |
+| DYN-13 | PARTIALLY IMPLEMENTED | Six declarative menus including Projects. Audit actions (V-014).      |          | T-14  |
 | DYN-14 | PARTIALLY IMPLEMENTED | Shared dashboard pieces; KPI permission filtering not audited per app |          | T-14  |
 | DYN-15 | INCONSISTENT          | Portal search copies each app's access rules                          | AF-10    | T-08  |
 | DYN-16 | PARTIALLY IMPLEMENTED | Projects create menu by hand with inline checks                       |          | T-14  |
@@ -124,7 +124,7 @@ The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 i
 | UX-02 | INCONSISTENT          | Primitives copied and drifted                                                                     | AF-20    | T-14  |
 | UX-03 | PARTIALLY IMPLEMENTED | WMS nav Title Case vs sentence case elsewhere                                                     |          | T-14  |
 | UX-04 | PARTIALLY IMPLEMENTED | Nav filtered by role and plan                                                                     |          | T-14  |
-| UX-05 | INCONSISTENT          | No shared 403; `ViewOnlyGuard` missing in Crew and Ledger                                         | AF-20    | T-14  |
+| UX-05 | INCONSISTENT          | Shared 403 pending. Crew and Ledger mount `ViewOnlyGuard` (V-014).                                | AF-20    | T-14  |
 | UX-06 | PARTIALLY IMPLEMENTED | Mobile drawers everywhere; scanner screens in WMS                                                 |          | T-14  |
 | UX-07 | IMPLEMENTED           | Shared tokens, switcher and dashboard                                                             |          |       |
 | UX-08 | NOT REVIEWED          | Not swept for disabled features and upsell messages                                               |          | T-14  |
@@ -139,7 +139,7 @@ The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 i
 | MAINT-03 | INCONSISTENT          | About 20 server modules copied with drift                                                                     | AF-19                      | T-13  |
 | MAINT-04 | PARTIALLY IMPLEMENTED | Organization defaults and threshold lookup implemented. Accountant confirmation remains open.                 | AF-31                      | T-09  |
 | MAINT-05 | PARTIALLY IMPLEMENTED | Runtime boundaries clean; build-time app imports; shared CHECK redefined                                      | AF-14, AF-82, AF-83        | T-07  |
-| MAINT-06 | INCONSISTENT          | Three error formats                                                                                           | AF-19                      | T-13  |
+| MAINT-06 | INCONSISTENT          | Four wrappers share an error body. Other formats remain (V-014).                                              | AF-19                      | T-13  |
 | MAINT-07 | PARTIALLY IMPLEMENTED | Consistent within each app family                                                                             | AF-19, AF-80, AF-81, AF-89 | T-13  |
 | MAINT-08 | PARTIALLY IMPLEMENTED | Adding Crew and Ledger needed edits in five migration runners                                                 | AF-14                      | T-07  |
 | MAINT-09 | IMPLEMENTED           | Uncached package lint guards runtime imports and domain SQL counts. Tool exceptions in PACKAGE_BOUNDARIES.md. | AF-49                      | T-22  |
