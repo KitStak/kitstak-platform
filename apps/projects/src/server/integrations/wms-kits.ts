@@ -70,12 +70,12 @@ export async function resolveKitProduct(
   if (!(await wmsTableExists(name, 'products'))) return { available: false, reason: 'no_tenant' };
   try {
     const where = input.wmsProductId
-      ? sql`p.id = ${input.wmsProductId}`
+      ? sql`p.id = ${input.wmsProductId} and p.is_kit = true ${input.coreItemId ? sql`and p.core_item_id = ${input.coreItemId}::uuid` : sql``}`
       : sql`p.core_item_id = ${input.coreItemId}::uuid and p.is_kit = true`;
-    const [row] = await rows<{ id: string; sku: string; name: string }>(
-      sql`select p.id, p.sku, p.name from ${wmsTable(name, 'products')} p where ${where} limit 1`,
+    const [row, extra] = await rows<{ id: string; sku: string; name: string }>(
+      sql`select p.id, p.sku, p.name from ${wmsTable(name, 'products')} p where ${where} limit 2`,
     );
-    if (!row) return { available: false, reason: 'not_found' };
+    if (!row || extra) return { available: false, reason: 'not_found' };
     return { id: row.id, sku: row.sku, name: row.name, url: productUrl(row.id) };
   } catch {
     return { available: false, reason: 'not_found' };

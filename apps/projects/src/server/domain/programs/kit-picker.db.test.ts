@@ -69,6 +69,7 @@ describe.skipIf(!ready)('Link kit picker', () => {
   const fridaId = randomUUID();
   const dudeAccountId = randomUUID();
   const dudeKitId = randomUUID();
+  const partId = randomUUID();
   const fridaKitId = randomUUID();
 
   beforeAll(async () => {
@@ -82,8 +83,9 @@ describe.skipIf(!ready)('Link kit picker', () => {
     await org.query(
       `insert into core.items (id, org_id, customer_id, sku, name, is_kit) values
          ($1, $3, $4, 'DW-30-2', 'DUDE Wipes 30CT Singles - 2PK', true),
-         ($2, $3, $5, 'FRIDA-Q4-WMT-PDQ', 'Frida Q4 Walmart PDQ', true)`,
-      [dudeKitId, fridaKitId, org.orgId, dudeId, fridaId],
+         ($2, $3, $5, 'FRIDA-Q4-WMT-PDQ', 'Frida Q4 Walmart PDQ', true),
+         ($6, $3, $4, 'PART', 'Loose part', false)`,
+      [dudeKitId, fridaKitId, org.orgId, dudeId, fridaId, partId],
     );
     await org.query(
       `insert into crm.customer_links (core_customer_id, org_id, board_id, item_id) values ($1, $2, $3, $4)`,
@@ -141,6 +143,15 @@ describe.skipIf(!ready)('Link kit picker', () => {
       })
       .catch((error: unknown) => error);
     expect(isDomainError(refused)).toBe(true);
+    for (const input of [
+      { coreItemId: partId },
+      { wmsProductId: 'unmapped' },
+      { coreItemId: dudeKitId, wmsProductId: 'unmapped' },
+    ]) {
+      await expect(programs.linkVariantKit(owner, variant!.id, input)).rejects.toMatchObject({
+        code: 'VALIDATION',
+      });
+    }
     const linked = await programs.linkVariantKit(owner, variant!.id, {
       coreItemId: dudeKitId,
       title: 'DUDE Wipes 30CT Singles - 2PK',
