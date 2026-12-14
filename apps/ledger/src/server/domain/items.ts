@@ -3,6 +3,7 @@
  * items), a default price, a revenue account and an optional tax rate. Archived items keep their
  * history and leave pickers. Reading needs `money:read`; changes need `settings:manage`.
  */
+import { unitCode } from '@kitstak/db/units';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { db, type Transaction } from '@/server/db';
@@ -98,7 +99,7 @@ function normalize(input: ItemInput): ItemInput {
     code,
     name,
     description: textOrNull(input.description),
-    unitLabel: textOrNull(input.unitLabel),
+    unitLabel: input.unitLabel ? textOrNull(unitCode(input.unitLabel)) : null,
     defaultPrice: textOrNull(input.defaultPrice),
   };
 }

@@ -15,6 +15,7 @@
     "./wms-bills": "./src/wms-bills.ts",
     "./wms-access": "./src/wms-access.ts",
     "./wms-permission-catalog": "./src/wms-permission-catalog.ts",
+    "./units": "./src/units.ts",
     "./record-links": "./src/record-links.ts",
     "./canonical-sources": "./src/canonical-sources.ts",
     "./shared-directory": "./src/shared-directory.ts",
