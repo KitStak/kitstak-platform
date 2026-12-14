@@ -49,7 +49,7 @@ export function requestOrder(db: Executor, r: Request) {
  values(${r.orgId},${r.source},${r.sourceId},${r.customerId},${r.userId},${r.containerId ?? null},${version})
  on conflict(org_id,source,source_id) do update set id=gen_random_uuid(),source_version=excluded.source_version,container_id=excluded.container_id,requested_by=excluded.requested_by,customer_id=excluded.customer_id,expires_at=excluded.expires_at
  where core.order_requests.target_id is null and (core.order_requests.expires_at<=now() or
- (core.order_requests.requested_by=excluded.requested_by and core.order_requests.source_version is distinct from excluded.source_version)) returning id,source_id,target_id,container_id`,
+ core.order_requests.source_version is distinct from excluded.source_version) returning id,source_id,target_id,container_id`,
     );
     if (issued) return { ...issued, issued: true };
     return queryFirst<RequestRow & { issued: boolean }>(
