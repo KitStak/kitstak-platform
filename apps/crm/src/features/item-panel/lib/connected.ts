@@ -17,7 +17,10 @@ export function connectedGroups(
   const groups = new Map<string, LinkedItemDto[]>();
   for (const link of links) {
     if (byItem.get(link.id) !== link) continue;
-    groups.set(link.boardName, [...(groups.get(link.boardName) ?? []), link]);
+    byItem.delete(link.id);
+    const group = groups.get(link.boardName);
+    if (group) group.push(link);
+    else groups.set(link.boardName, [link]);
   }
   return [...groups.entries()];
 }
