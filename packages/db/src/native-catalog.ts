@@ -1,3 +1,4 @@
+import { authorizeDirectory, type DirectoryActor } from './shared-directory';
 import { sql } from 'drizzle-orm';
 import { queryRows, queryFirst, type Executor } from './programs/executor';
 import type { CatalogKind } from './catalog';
@@ -63,4 +64,21 @@ export async function setNativeCode(
   }
   await onChange?.(current, code);
   return true;
+}
+
+/** Aggregate only. The caller checks the native module before requesting this count. */
+export async function catalogCoverage(db: Executor, actor: DirectoryActor, kind: CatalogKind) {
+  return db.transaction(async (tx) => {
+    await authorizeDirectory(tx, actor);
+    return queryFirst<{ unassigned: number; archived: number; total: number }>(
+      tx,
+      sql`
+    select count(*)::int total, count(*) filter(where b.native_id is null)::int unassigned,
+           count(*) filter(where c.archived)::int archived
+      from ${sources[kind]} n
+      left join core.catalog_bindings b on b.org_id=n.org_id and b.native_id=n.id and b.kind=${kind}
+      left join core.catalog_entries c on c.org_id=b.org_id and c.kind=b.kind and c.code=b.code
+     where n.org_id=${actor.orgId} and n.deleted_at is null`,
+    );
+  });
 }

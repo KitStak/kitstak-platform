@@ -2,7 +2,7 @@ import { it, expect } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { databaseReady, createTestOrg } from './programs/test-support';
 import { catalogKinds, writeCatalog } from './catalog';
-import { nativeCodes, setNativeCode } from './native-catalog';
+import { catalogCoverage, nativeCodes, setNativeCode } from './native-catalog';
 
 it.skipIf(
   !(await databaseReady(['core.catalog_bindings', 'pm.attachments', 'crew.people', 'pulse.vas_services'])),
@@ -50,12 +50,18 @@ it.skipIf(
             }
             return setNativeCode(tx, a, kind, native, next, expected);
           });
+        const coverage = () => catalogCoverage(a.db, a, kind);
+        expect(await coverage()).toEqual({ total: 1, unassigned: 1, archived: 0 });
+        expect(await catalogCoverage(b.db, b, kind)).toEqual({ total: 0, unassigned: 0, archived: 0 });
+        await expect(catalogCoverage(a.db, { ...a, userId: b.userId }, kind)).rejects.toThrow('denied');
         expect(await link(kind, null)).toBe(true);
+        expect(await coverage()).toEqual({ total: 1, unassigned: 0, archived: 0 });
         expect(await link('OTHER', null)).toBe(false);
         expect(await setNativeCode(b.db, b, kind, native, code, null)).toBe(false);
         expect((await nativeCodes(b.db, b.orgId, kind, [native])).size).toBe(0);
         await writeCatalog(a.db, a, { ...input, archived: true, version: 1 });
         expect((await nativeCodes(a.db, a.orgId, kind, [native])).get(native)).toBe(code);
+        expect(await coverage()).toEqual({ total: 1, unassigned: 0, archived: 1 });
         expect(await link('MISSING', code)).toBe(false);
         expect((await nativeCodes(a.db, a.orgId, kind, [native])).get(native)).toBe(code);
         expect(await link(null, code)).toBe(true);

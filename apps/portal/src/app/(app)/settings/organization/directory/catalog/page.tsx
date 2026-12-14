@@ -1,3 +1,5 @@
+import { getModuleAccess } from '@kitstak/entitlements';
+import { catalogCoverage } from '@kitstak/db/native-catalog';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
@@ -38,6 +40,35 @@ async function save(form: FormData) {
   revalidatePath(path);
   redirect(path + '?saved=1');
 }
+const native = {
+  service: ['pulse', 'Pulse services'],
+  department: ['crew', 'Crew people'],
+  document: ['projects', 'Projects attachments'],
+} as const;
+async function Coverage({
+  kind,
+  who,
+}: {
+  kind: (typeof catalogKinds)[number];
+  who: Awaited<ReturnType<typeof actor>>;
+}) {
+  const [app, label] = native[kind];
+  const access = await getModuleAccess(db, who.orgId, app, app + '.app').catch(() => null);
+  if (access === 'locked') return null;
+  const counts = access && (await catalogCoverage(db, who, kind).catch(() => null));
+  if (!counts) return <p role="status">{label} counts are unavailable.</p>;
+  return (
+    <div className="rounded-lg border border-border px-4 py-3 text-sm">
+      <strong>{label}</strong>
+      <p>
+        {counts.total} total · {counts.unassigned} without a code · {counts.archived} with an archived code
+      </p>
+      {counts.unassigned + counts.archived > 0 && (
+        <p>Review these records in {label.split(' ')[0]}. Assign a code only after confirming the match.</p>
+      )}
+    </div>
+  );
+}
 const style = 'rounded-lg border border-border px-3 py-2 bg-transparent';
 export default async function Catalog({
   searchParams,
@@ -69,6 +100,7 @@ export default async function Catalog({
             <h2 className="text-lg font-semibold">
               {{ service: 'Services', department: 'Departments', document: 'Document references' }[kind]}
             </h2>
+            <Coverage kind={kind} who={who} />
             {[...records.filter((row) => row.kind === kind), null].map((row) => (
               <form key={row?.id ?? 'new'} action={save} className="flex flex-wrap items-end gap-3">
                 <input type="hidden" name="org" value={who.orgId} />
