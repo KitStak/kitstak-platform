@@ -253,6 +253,7 @@ export function orgInviteDoor(db: AppDb): InviteDoor {
 function buildAuth(db: AppDb): KitstakAuth {
   const ipAddress = ipAddressFromTrustProxy(process.env.TRUST_PROXY);
   return createAuth({
+    protectSessionReads: true,
     db,
     schema: wmsAuthSchema,
     secret: betterAuthSecret(),

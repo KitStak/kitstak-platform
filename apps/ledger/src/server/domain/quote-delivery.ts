@@ -23,6 +23,11 @@ export const recordQuoteApproval = scoped(function recordQuoteApproval(
     await tx.execute(sql`insert into ledger.activity(org_id,entity_id,entity_type,actor_kind,verb,meta)
  values(${orgId},${estimate},'estimate','integration','estimate.quote_approved',${JSON.stringify({ quoteId: p.quoteId, eventId: event.eventId })}::jsonb)
  on conflict(org_id,entity_id) where verb='estimate.quote_approved' and entity_type='estimate' do nothing`);
+    // A unique estimate receipt is idempotent only for the same CRM quote.
+    const receipt = (await tx.execute(sql`select 1 from ledger.activity where org_id=${orgId}
+      and entity_id=${estimate} and entity_type='estimate' and verb='estimate.quote_approved'
+      and meta->>'quoteId'=${p.quoteId}`)) as { rows: unknown[] };
+    if (!receipt.rows.length) throw new Error('Approval receipt belongs to another quote');
   });
 }, 1);
 async function mayRecordPricing(ctx: DomainContext) {

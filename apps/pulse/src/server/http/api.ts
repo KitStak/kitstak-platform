@@ -13,6 +13,7 @@
  * CSV downloads use `csvResponse` (the JSON envelope does not apply to files).
  */
 import 'server-only';
+import { apiErrorBody } from '@kitstak/auth/domain-errors';
 import { NextResponse } from 'next/server';
 import { withOrg } from '@/server/db/scope';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
@@ -24,7 +25,7 @@ import {
   corsHeaders as trustedCorsHeaders,
   isAllowedWriteOrigin,
 } from '@kitstak/auth/request-guards';
-import { DomainError, isDomainError } from '@/server/errors';
+import { DomainError, forbidden, isDomainError } from '@/server/errors';
 import { getApiContext, type PulseContext } from '@/server/session';
 
 export interface ApiArgs<P> {
@@ -57,22 +58,10 @@ function assertSafeOrigin(request: Request): void {
 
 export function errorResponse(error: unknown, headers: Record<string, string> = {}): NextResponse {
   if (isDomainError(error)) {
-    return NextResponse.json(
-      {
-        error: {
-          code: error.code,
-          message: error.message,
-          ...(error.fields ? { fields: error.fields } : {}),
-        },
-      },
-      { status: error.status, headers },
-    );
+    return NextResponse.json(apiErrorBody(error), { status: error.status, headers });
   }
   console.error('[pulse] api error', error);
-  return NextResponse.json(
-    { error: { code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.' } },
-    { status: 500, headers },
-  );
+  return NextResponse.json(apiErrorBody(), { status: 500, headers });
 }
 
 type RouteContext<P> = { params: Promise<P> };
@@ -100,7 +89,7 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
     const cors = corsHeaders(request, Boolean(options.cors));
     try {
       assertSafeOrigin(request);
-      const context = await getApiContext(request);
+      const context = await getApiContext(request, forbidden);
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
       // Plan gate: not in the plan refuses everything; view only lets reads through and refuses
       // every other method, unless the route is marked as a read (`planRead`).

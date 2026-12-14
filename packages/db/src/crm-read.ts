@@ -29,3 +29,9 @@ export const crmRead = {
   updates: (orgId: string) =>
     sql`(select id,org_id,item_id,board_id,author_id,body_text,created_at,deleted_at,parent_update_id from crm.updates where org_id = ${orgId}::uuid)`,
 };
+
+/** No positional guesses when a deal has multiple or malformed account references. */
+export function singleAccountId(values: ReturnType<typeof sql>) {
+  return sql`(case when jsonb_typeof(${values} #> '{account,itemIds}')='array' then
+    case when jsonb_array_length(${values} #> '{account,itemIds}')=1 then ${values} #>> '{account,itemIds,0}' end end)`;
+}

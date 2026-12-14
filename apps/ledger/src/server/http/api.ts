@@ -14,6 +14,7 @@
  * CSV downloads use `csvResponse` (the JSON envelope does not apply to files).
  */
 import 'server-only';
+import { apiErrorBody } from '@kitstak/auth/domain-errors';
 import { NextResponse } from 'next/server';
 import { withOrg } from '@/server/db/scope';
 import { ledgerAccessFor } from '@/server/domain/access';
@@ -30,7 +31,7 @@ import {
 } from '@kitstak/auth/request-guards';
 import type { LedgerAccess } from '@kitstak/ledger-bridge/types';
 import type { LedgerRight } from '@/lib/permissions';
-import { DomainError, isDomainError } from '@/server/errors';
+import { DomainError, forbidden, isDomainError } from '@/server/errors';
 import { getApiContext, type LedgerContext } from '@/server/session';
 
 export interface ApiArgs<P> {
@@ -65,22 +66,10 @@ function assertSafeOrigin(request: Request): void {
 export function errorResponse(caught: unknown, headers: Record<string, string> = {}): NextResponse {
   const error = asDomainError(caught);
   if (isDomainError(error)) {
-    return NextResponse.json(
-      {
-        error: {
-          code: error.code,
-          message: error.message,
-          ...(error.fields ? { fields: error.fields } : {}),
-        },
-      },
-      { status: error.status, headers },
-    );
+    return NextResponse.json(apiErrorBody(error), { status: error.status, headers });
   }
   console.error('[ledger] api error', error);
-  return NextResponse.json(
-    { error: { code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.' } },
-    { status: 500, headers },
-  );
+  return NextResponse.json(apiErrorBody(), { status: 500, headers });
 }
 
 type RouteContext<P> = { params: Promise<P> };
@@ -108,7 +97,7 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
     const cors = corsHeaders(request, Boolean(options.cors));
     try {
       assertSafeOrigin(request);
-      const context = await getApiContext(request);
+      const context = await getApiContext(request, forbidden);
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
       // Plan gate (SPEC 3.1): not in the plan answers 402 NOT_ENTITLED, view only refuses writes.
       await assertPlanAllows(context.org, { write: !isPlanSafeMethod(request.method) });
@@ -142,7 +131,7 @@ export function apiCsvRoute<P = Record<string, never>>(
 ) {
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
     try {
-      const context = await getApiContext(request);
+      const context = await getApiContext(request, forbidden);
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
       await assertPlanAllows(context.org, { write: false });
       const params = route?.params ? await route.params : ({} as P);
@@ -235,7 +224,7 @@ export function apiFileRoute<P = Record<string, never>>(
 ) {
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
     try {
-      const context = await getApiContext(request);
+      const context = await getApiContext(request, forbidden);
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
       await assertPlanAllows(context.org, { write: false });
       const params = route?.params ? await route.params : ({} as P);
@@ -276,7 +265,7 @@ export function apiUploadRoute<P = Record<string, never>, T = unknown>(
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
     try {
       assertSafeUpload(request);
-      const context = await getApiContext(request);
+      const context = await getApiContext(request, forbidden);
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
       await assertPlanAllows(context.org, { write: true });
       const params = route?.params ? await route.params : ({} as P);

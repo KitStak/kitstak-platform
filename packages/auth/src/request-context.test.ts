@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { activeOrgs, loginPath, pickActiveOrg, type MembershipRow } from './request-context';
+import {
+  createRequestContext,
+  activeOrgs,
+  loginPath,
+  pickActiveOrg,
+  type MembershipRow,
+} from './request-context';
 
 type Role = 'owner' | 'member';
 const parse = (raw: string): Role | null => {
@@ -35,4 +41,29 @@ describe('request context rules', () => {
     expect(loginPath()).toBe('/login');
     expect(loginPath('/jobs/J-1?tab=cost')).toBe('/login?next=%2Fjobs%2FJ-1%3Ftab%3Dcost');
   });
+});
+
+it('distinguishes absent sessions from denied app access without changing nullable callers', async () => {
+  const request = new Request('https://example.test/api');
+  const denied = () => new Error('forbidden');
+  const context = (role: string | null) =>
+    createRequestContext({
+      getSession: async () =>
+        role
+          ? {
+              user: { id: 'qa', name: 'QA', email: 'qa@example.test' },
+              session: { activeOrganizationId: 'a' },
+            }
+          : null,
+      listMemberships: async () => [row('a', role ?? '')],
+      parseOrgRole: parse,
+      findUser: async () => null,
+      sessionEnded: () => new Error('expired'),
+    });
+  expect(await context(null).getApiContext(request, denied)).toBeNull();
+  for (const role of ['billing', 'warehouse', 'deactivated:owner']) {
+    expect(await context(role).getApiContext(request)).toBeNull();
+    await expect(context(role).getApiContext(request, denied)).rejects.toThrow('forbidden');
+  }
+  expect((await context('owner').getApiContext(request, denied))?.org.id).toBe('a');
 });

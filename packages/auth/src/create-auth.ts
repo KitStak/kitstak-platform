@@ -49,7 +49,7 @@
 import { betterAuth, type BetterAuthOptions, type BetterAuthPlugin } from 'better-auth';
 import { createAuthMiddleware } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { nextCookies } from 'better-auth/next-js';
+import { sessionCookies } from './session-cookies';
 import { organizationPlugin, sharedAuthOptions, type OrganizationPluginExtras } from './options';
 import { orgDeleteGuardPlugin } from './org-delete-guard';
 import { orgMetadataGuardPlugin } from './org-metadata-guard';
@@ -103,6 +103,7 @@ export function ipAddressFromTrustProxy(trustProxy: string | undefined): AuthIpA
 }
 
 export interface CreateAuthOptions {
+  readonly protectSessionReads?: boolean;
   /** The app's Drizzle database instance (pg or postgres-js driver). */
   readonly db: DrizzleDb;
   /** Drizzle schema objects containing the Better Auth tables (incl. `rateLimit`). */
@@ -310,7 +311,7 @@ export function createAuth(options: CreateAuthOptions) {
       // configured one (2026-11-13 logout incident — see ./sign-out-cookie-sweep.ts).
       signOutCookieSweepPlugin(),
       ...(options.extraPlugins ?? []),
-      nextCookies(),
+      sessionCookies(options.protectSessionReads),
     ],
   });
 }

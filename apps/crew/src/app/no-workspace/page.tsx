@@ -65,10 +65,18 @@ export default async function NoWorkspacePage() {
       </Frame>
     );
   }
+  const billing = await asSystem('check billing membership for the signed-in person', async () => {
+    const result = await db.execute(
+      sql`select 1 from core.member where user_id=${session.user.id} and role='billing' limit 1`,
+    );
+    return result.rows.length > 0;
+  });
   return (
-    <Frame title="You are not in an organization yet">
+    <Frame title={billing ? 'You have billing access only' : 'You are not in an organization yet'}>
       <p className="mt-2 text-base text-fg-secondary">
-        Create one in the Portal, or ask a teammate to invite you.
+        {billing
+          ? 'You can manage billing in the Portal. Ask an admin for Crew access.'
+          : 'Create one in the Portal, or ask a teammate to invite you.'}
       </p>
       <a
         href={portal}

@@ -86,7 +86,10 @@ export interface RequestContextApi<Role extends string, Session extends RequestS
   readonly listUserOrgs: (userId: string) => Promise<OrgSummary<Role>[]>;
   readonly tokenContext: (userId: string, orgId: string) => Promise<RequestContext<Role, Session> | null>;
   readonly getContext: () => Promise<RequestContext<Role, Session> | null>;
-  readonly getApiContext: (request: Request) => Promise<RequestContext<Role, Session> | null>;
+  readonly getApiContext: (
+    request: Request,
+    denied?: () => Error,
+  ) => Promise<RequestContext<Role, Session> | null>;
   readonly requirePageContext: (returnTo?: string) => Promise<RequestContext<Role, Session>>;
   readonly requireActionContext: () => Promise<RequestContext<Role, Session>>;
 }
@@ -158,8 +161,13 @@ export function createRequestContext<Role extends string, Session extends Reques
 
   const getContext = cache(async (): Promise<Context | null> => buildContext(await getSession()));
 
-  async function getApiContext(request: Request): Promise<Context | null> {
-    return buildContext(await getSessionFromHeaders(request.headers));
+  async function getApiContext(request: Request, denied?: () => Error): Promise<Context | null> {
+    const session = await getSessionFromHeaders(request.headers);
+    if (!session) return null;
+    const context = await buildContext(session);
+    // A valid session can lack a seat in this particular application.
+    if (!context && denied) throw denied();
+    return context;
   }
 
   async function requirePageContext(returnTo?: string): Promise<Context> {

@@ -14,10 +14,7 @@ export const PLAN_READ_ONLY_MESSAGE =
 export const PLAN_LOCKED_MESSAGE = 'Ledger is not in your plan yet. Add it in the Portal to use it.';
 
 /** Methods that never change data. Everything else is a write. */
-export function isPlanSafeMethod(method: string): boolean {
-  const upper = method.toUpperCase();
-  return upper === 'GET' || upper === 'HEAD' || upper === 'OPTIONS';
-}
+export { isSafeMethod as isPlanSafeMethod } from '@kitstak/auth/request-guards';
 
 /**
  * Throws when the org may not do this. `write: false` is a read (a GET, a file download, or an

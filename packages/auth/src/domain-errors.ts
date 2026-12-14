@@ -56,3 +56,12 @@ export function domainErrorHelpers<E>(
     invalid: (message: string, fields?: Record<string, string>): E => make('VALIDATION', message, fields),
   };
 }
+
+/** Call after the app's own domain error check. Only expose safe fields. */
+export function apiErrorBody(error?: BaseDomainError<string>) {
+  if (!error)
+    return { error: { code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.' } };
+  return {
+    error: { code: error.code, message: error.message, ...(error.fields ? { fields: error.fields } : {}) },
+  };
+}

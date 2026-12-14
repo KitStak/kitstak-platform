@@ -10,13 +10,14 @@
  * NOT_ENTITLED, and a view only plan refuses writes with 402 `plan.read_only` (SPEC 3.4).
  */
 import 'server-only';
+import { apiErrorBody } from '@kitstak/auth/domain-errors';
 import { NextResponse } from 'next/server';
 import { withOrg } from '@/server/db/scope';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { assertPlanAllows, isPlanSafeMethod } from '@/server/plan-gate';
 import { trustedOrigins } from '@/server/env';
 import { CROSS_SITE_WRITE_MESSAGE, isAllowedWriteOrigin } from '@kitstak/auth/request-guards';
-import { DomainError, isDomainError } from '@/server/errors';
+import { DomainError, forbidden, isDomainError } from '@/server/errors';
 import { getApiContext, type CrewContext } from '@/server/session';
 
 export interface ApiArgs<P> {
@@ -42,22 +43,10 @@ function assertJsonBody(request: Request): void {
 
 export function errorResponse(error: unknown, requestId?: string): NextResponse {
   if (isDomainError(error)) {
-    return NextResponse.json(
-      {
-        error: {
-          code: error.code,
-          message: error.message,
-          ...(error.fields ? { fields: error.fields } : {}),
-        },
-      },
-      { status: error.status },
-    );
+    return NextResponse.json(apiErrorBody(error), { status: error.status });
   }
   console.error('[crew] api error', { requestId, error });
-  return NextResponse.json(
-    { error: { code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.' } },
-    { status: 500 },
-  );
+  return NextResponse.json(apiErrorBody(), { status: 500 });
 }
 
 type RouteContext<P> = { params: Promise<P> };
@@ -68,7 +57,7 @@ export function apiRoute<P = Record<string, never>, T = unknown>(handler: (args:
     try {
       assertSafeOrigin(request);
       assertJsonBody(request);
-      const context = await getApiContext(request);
+      const context = await getApiContext(request, forbidden);
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
       await assertPlanAllows(context.org, { write: !isPlanSafeMethod(request.method) });
       const params = route?.params ? await route.params : ({} as P);
@@ -101,7 +90,7 @@ export function csvRoute<P = Record<string, never>>(
   return async (request: Request, route: RouteContext<P>): Promise<Response> => {
     const requestId = request.headers.get('x-vercel-id') ?? crypto.randomUUID();
     try {
-      const context = await getApiContext(request);
+      const context = await getApiContext(request, forbidden);
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
       await assertPlanAllows(context.org, { write: false });
       const params = route?.params ? await route.params : ({} as P);
@@ -146,7 +135,7 @@ export function apiUploadRoute<P = Record<string, never>, T = unknown>(
     const requestId = request.headers.get('x-vercel-id') ?? crypto.randomUUID();
     try {
       assertSafeUpload(request);
-      const context = await getApiContext(request);
+      const context = await getApiContext(request, forbidden);
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
       await assertPlanAllows(context.org, { write: true });
       const params = route?.params ? await route.params : ({} as P);
@@ -181,7 +170,7 @@ export function apiFileRoute<P = Record<string, never>>(handler: (args: ApiArgs<
   return async (request: Request, route: RouteContext<P>): Promise<Response> => {
     const requestId = request.headers.get('x-vercel-id') ?? crypto.randomUUID();
     try {
-      const context = await getApiContext(request);
+      const context = await getApiContext(request, forbidden);
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
       await assertPlanAllows(context.org, { write: false });
       const params = route?.params ? await route.params : ({} as P);
