@@ -8,9 +8,9 @@ CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
 December 13, 2026. Each entry links to its tested revision and CI run. PR checks establish the merge result separately.
 Local database tests used disposable PostgreSQL fixtures. Protected Preview used Driftwood with six modules and a separate isolation organization.
-CRM (#339), Projects (#334), Pulse (#333) WMS (#336), Portal and Crew (6f7c89505c, #340) and Ledger (ff5f85507c, #338) each passed ten authenticated sessions
+CRM (#339), Projects (#334), Pulse (#333), WMS (#336), Portal and Crew (6f7c89505c, #340) and Ledger (ff5f85507c, #338) each passed ten authenticated sessions
 (Owner, Admin, Manager, Employee, Warehouse, Accountant, Billing, Guest, Viewer and Isolation).
-Across seven apps, 210 page responses returned 200. The 220 API checks matched the expected statuses (128 OK, 22 unauthorized, 42 forbidden and 28 missing). No foreign test markers appeared. Rate-limited logins were retried before scoring.
+Across seven apps, the [role matrix](evidence/cross-application/preview-matrix.md) shows 210 page responses returned 200. The 220 API checks matched the expected statuses (128 OK, 22 unauthorized, 42 forbidden and 28 missing). No foreign test markers appeared. Rate-limited logins were retried before scoring.
 The role matrix combines separate protected revisions. Extra Owner and Isolation checks passed on WMS at ff5f85507c, Pulse and WMS at 4e95a1f2f4, Ledger at d8a3e3bd4e and CRM at 681c5eb61b.
 The last changes to #338 and #340 adjusted tests only.
 These checks cover selected routes and session persistence. They do not verify every business workflow.
