@@ -24,6 +24,26 @@
 /** One label under vercel.app, the shape of every address Vercel generates for a deployment. */
 const VERCEL_DEPLOYMENT_HOST = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.vercel\.app$/;
 
+/** Check the application runtime pool only. Migration connections use a different port. */
+export function assertPreviewPool(env: VercelPreviewSource, url: string | undefined): void {
+  if (env.VERCEL === '1' && env.VERCEL_ENV === 'preview') {
+    // Validate before opening a pool. Never include a driver URL in an error.
+    const target = url && URL.canParse(url) ? new URL(url) : null;
+    if (
+      !target ||
+      !['postgres:', 'postgresql:'].includes(target.protocol) ||
+      !/^aws-\d+-us-west-1\.pooler\.supabase\.com$/.test(target.hostname) ||
+      target.username !== 'postgres.umnaggtdhbchktjuqwef' ||
+      target.port !== '6543' ||
+      target.pathname !== '/postgres' ||
+      target.hash ||
+      [...target.searchParams.keys()].some((key) => key !== 'sslmode' && key !== 'supa')
+    ) {
+      throw new Error('Preview requires the isolated Preview transaction pooler');
+    }
+  }
+}
+
 /** The environment keys this module reads. Every app's `process.env` has this shape. */
 export interface VercelPreviewSource {
   readonly VERCEL?: string | undefined;

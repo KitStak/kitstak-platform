@@ -4,6 +4,7 @@
  */
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
+import { assertPreviewPool } from '@kitstak/auth/vercel-preview';
 import { env } from '@/server/env';
 import * as schema from './schema';
 
@@ -21,6 +22,7 @@ interface DbGlobal {
 const globalSlot = globalThis as typeof globalThis & DbGlobal;
 
 function createPool(): pg.Pool {
+  assertPreviewPool(process.env, env.DATABASE_URL);
   const pool = new pg.Pool({
     connectionString: env.DATABASE_URL,
     max: env.DB_POOL_MAX,
