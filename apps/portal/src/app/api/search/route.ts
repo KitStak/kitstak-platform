@@ -10,7 +10,7 @@
  * token here. The KitStak apps themselves may read it (their app switcher searches from here), and
  * only they: see `@/server/search/cors`. Nothing is cached.
  */
-import { canSearch, orgAllows } from '@/lib/org-permissions';
+import { canSearch, orgAllows, searchModules } from '@/lib/org-permissions';
 import { enforceRateLimit } from '@kitstak/billing/server';
 import { recordQuery } from '@/lib/search/query';
 import type { SearchResponse } from '@/lib/search/types';
@@ -135,9 +135,7 @@ async function search(request: Request): Promise<Response> {
         query,
         appUrl: appUrls(),
       },
-      entitled: plan.modules
-        .filter((state) => state.entitled && canSearch(activeOrg.roleString, state.module))
-        .map((state) => state.module),
+      entitled: searchModules(activeOrg.roleString, plan.modules),
       portalGates,
       picks,
       shortcuts,
