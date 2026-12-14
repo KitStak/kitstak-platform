@@ -11,6 +11,7 @@ export const orderRequests = coreSchema
         .notNull()
         .references(() => organization.id, { onDelete: 'cascade' }),
       source: text('source').notNull(),
+      sourceVersion: text('source_version'),
       sourceId: uuid('source_id').notNull(),
       containerId: uuid('container_id'),
       customerId: uuid('customer_id').notNull(),
