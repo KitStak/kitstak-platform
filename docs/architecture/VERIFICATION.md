@@ -4,6 +4,44 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-013 Source revisions and access review
+
+December 14, 2026. [#368](https://github.com/KitStak/kitstak-platform/pull/368)
+377075a8 used protected CRM and WMS Preview deployments. An owner requested a WMS
+shipment order from a synthetic won deal. After an edit to that deal, WMS rejected
+the old request with 400. A database read confirmed the request still had no target.
+The isolation user got CRM 404. The owner obtained a new request. WMS rejected the
+viewer with 403, accepted the owner with 201, and rejected replay with 400.
+The completed request had one matching record link. QA22-REVISION remained open
+with one unit ordered at zero price, none allocated and none shipped. No payment,
+carrier call or production deployment. This exercises explicit handoff only.
+
+On the same Preview revision, the Crew viewer saw the access request screen.
+A Driftwood manager approved and locked a synthetic hour for December 1 on the
+Nov 29 week. The source was a seeded day and segment, not a time clock test.
+Pulse did not backfill that job line when automatic Crew hours were enabled later.
+The owner reopened the test week. With automatic hours on, the manager approved it
+again. After two syncs, exactly one live December 1 line showed 1.00 hour and
+2000 cents. The existing December 8 hour remained separate. J-1006 showed USD 40.
+The owner restored automatic hours to off. No payroll export or payment.
+
+The read-only [preflight](../../deploy/tenant-guards/preflight.sql) now counts
+tables outside UUID scope and checks applicable all-command policies. The staged
+roles also require a restrictive policy. Preview reported 29 CRM and 52 Projects
+scoped tables, all with both policies. Neither role had selectable or writable
+tables. One CRM table still lacks the UUID scope after the rolled-back rehearsal.
+All 53 Crew, 47 Pulse and 67 Ledger scoped tables had policies. Here writable means
+schema usage and at least one table-level insert, update or delete privilege. This
+inventory cannot establish row visibility or effective access through functions.
+
+All 20 local configuration matrix package checks passed, including the 16 isolation
+cases. An additional permissive policy in a rollback transaction did not widen
+either staged role. The audit detected a deliberately removed restrictive policy and
+reported zero missing again after savepoint rollback. The 24 CRM notification and Ledger bridge checks passed,
+including view-only holds, delivery access failures and the past-due scan.
+The 18 Projects drain, lease, notification and sweep checks passed. No live mail
+was sent. Keep the production and accountant gates open.
+
 ## V-012 Protected workflow verification
 
 December 14, 2026. Production deployment held. No financial transaction, customer
