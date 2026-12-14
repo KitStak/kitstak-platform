@@ -4,6 +4,25 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-002 December 13 follow-up
+
+- **Revisions.** T-06 #310 `020b1d93`, T-07 #311 `7b5ed85f`, T-09 #312 `8a317e19` and #316 `a8379f35`,
+  F-25 #313 `8c770fca`, F-33 #314 `0ae09a04`, Projects #317 `16d940ef`, T-10 #315 `1563a29e` and #319 `b8d1a15d`.
+- **Server.** The local combined matrix at the time of the [execution log](EXECUTION_LOG.md#current-state)
+  ran on disposable PostgreSQL. All 98 configurations in every app ran, including the 64 subscription sets.
+  The CI configuration matrix also passed on each PR.
+- **Protected Preview.** At `ff3b3817` (#316), all ten synthetic roles across seven apps signed in and retained
+  identity after reload. The 210 page responses and destinations matched the prior Preview. All 220 API
+  responses matched expected status codes. The tested responses contained no identified markers of the other
+  test organization. Rate-limited sessions were retried with additional time between logins. This is one
+  build and one role matrix. It does not cover every subscription configuration over HTTP.
+- **WMS.** See [the fix list](../MASTER_FIX_LIST.md) for the separate receipt and cancellation Preview builds.
+  Four local simulations on `64239740` covered successful and mixed outcomes with a resolved or rejected
+  refresh callback. A rejection after a mixed result showed both warnings and submitted once. These were
+  handler simulations. They did not simulate an actual network outage.
+- **Limitations.** No production browser test or production rollout of CRM or Projects policies. Remaining
+  capability consumers, archive handling and duplicate reconciliation require independent evidence.
+
 ## V-001: First fixes (T-00 slices, T-03, AF-33, AF-34)
 
 - **Date:** 2026-12-10 · **Revision:** working tree of `mike/architecture-baseline` on `main` `51ca1c85`, later split
