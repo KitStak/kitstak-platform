@@ -1,3 +1,4 @@
+import { isPreviewTarget } from './preview-target';
 import { expireQuotesSql, expireBillsSql, expireRecoveriesSql } from '@kitstak/db/delivery-operations';
 import { completeProgramCustomers } from '@kitstak/db/program-customers';
 import { getPool } from '@/server/db';
@@ -16,12 +17,16 @@ export async function GET(request: Request): Promise<Response> {
   });
   const headers = { 'Cache-Control': 'no-store' };
   if (!auth.ok) return Response.json({ ok: false }, { status: auth.status, headers });
+  if (process.env.VERCEL_ENV === 'preview' && !isPreviewTarget(env.DATABASE_URL)) {
+    return Response.json({ ok: false, error: 'preview_target_mismatch' }, { status: 503, headers });
+  }
   const pool = getPool();
   let programsLinked = 0,
     added = 0,
     failed = 0,
     processed = 0;
   let retentionFailures = 0;
+  const expired = { bills: 0, quotes: 0, recoveries: 0 };
   const until = Date.now() + 40000;
   // A failed tenant goes to the end of the queue. A retry never changes a verified binding.
   const batch = await pool.query<{ id: string }>(`select o.id from core.organization o
@@ -55,10 +60,14 @@ export async function GET(request: Request): Promise<Response> {
           await client.query('begin');
           await client.query("set local statement_timeout='3s'");
           await client.query("set local lock_timeout='1s'");
-          await client.query(expireBillsSql, [id]);
-          if (process.env.KITSTAK_QUOTE_RETENTION === '1') await client.query(expireQuotesSql, [id]);
-          await client.query(expireRecoveriesSql, [id]);
+          const bills = await client.query(expireBillsSql, [id]);
+          const quotes =
+            process.env.KITSTAK_QUOTE_RETENTION === '1' ? await client.query(expireQuotesSql, [id]) : null;
+          const recoveries = await client.query(expireRecoveriesSql, [id]);
           await client.query('commit');
+          expired.bills += bills.rowCount ?? 0;
+          expired.quotes += quotes?.rowCount ?? 0;
+          expired.recoveries += recoveries.rowCount ?? 0;
         } catch {
           retentionFailures++;
           try {
@@ -95,6 +104,7 @@ export async function GET(request: Request): Promise<Response> {
       failed,
       added,
       programsLinked,
+      ...(process.env.KITSTAK_BILL_RETENTION === '1' ? { expired } : {}),
       ...(retentionFailures ? { retentionFailures } : {}),
     },
     { status: failed || retentionFailures ? 500 : 200, headers },

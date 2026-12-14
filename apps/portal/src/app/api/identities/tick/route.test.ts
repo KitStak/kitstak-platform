@@ -1,5 +1,12 @@
 import { it, expect, vi } from 'vitest';
-const m = vi.hoisted(() => ({ query: vi.fn(), connect: vi.fn(), env: { CRON_SECRET: '' } }));
+const m = vi.hoisted(() => ({
+  query: vi.fn(),
+  connect: vi.fn(),
+  env: {
+    CRON_SECRET: '',
+    DATABASE_URL: 'postgresql://postgres.other@aws-1-us-west-1.pooler.supabase.com:6543/postgres',
+  },
+}));
 vi.mock('@/server/env', () => ({ env: m.env }));
 vi.mock('@/server/db', () => ({ getPool: () => m }));
 import { GET } from './route';
@@ -71,6 +78,82 @@ it('commits identity work before opt-in retention and reports cleanup failure se
     const order = client.query.mock.calls.map(([s]) => s);
     expect(order.indexOf('commit')).toBeGreaterThan(0);
     expect(order.indexOf('commit')).toBeLessThan(order.indexOf('rollback'));
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+it('rejects a misdirected Preview scheduler before connecting', async () => {
+  const previous = m.env.DATABASE_URL;
+  vi.stubEnv('VERCEL_ENV', 'preview');
+  try {
+    m.env.CRON_SECRET = 'test-only';
+    m.query.mockClear();
+    const r = await GET(
+      new Request('https://example.invalid', { headers: { authorization: 'Bearer test-only' } }),
+    );
+    expect(r.status).toBe(503);
+    expect(await r.json()).toEqual({ ok: false, error: 'preview_target_mismatch' });
+    expect(m.query).not.toHaveBeenCalled();
+    m.env.DATABASE_URL =
+      'postgresql://postgres.umnaggtdhbchktjuqwef@aws-1-us-west-1.pooler.supabase.com:6543/postgres';
+    m.query.mockResolvedValueOnce({ rows: [] });
+    const valid = await GET(
+      new Request('https://example.invalid', { headers: { authorization: 'Bearer test-only' } }),
+    );
+    expect(valid.status).toBe(200);
+    expect(m.query).toHaveBeenCalledOnce();
+  } finally {
+    m.env.DATABASE_URL = previous;
+    vi.unstubAllEnvs();
+  }
+});
+it('allows the pinned Preview pool and rejects redirected connections', async () => {
+  const { isPreviewTarget } = await import('./preview-target');
+  const uri = 'postgresql://postgres.umnaggtdhbchktjuqwef@aws-1-us-west-1.pooler.supabase.com:6543/postgres';
+  expect(isPreviewTarget(uri)).toBe(true);
+  expect(isPreviewTarget(uri + '?sslmode=require')).toBe(true);
+  for (const bad of [
+    uri.replace('umnaggtdhbchktjuqwef', 'other'),
+    uri.replace('.com:', '.com.invalid:'),
+    uri + '?host=another',
+    'invalid',
+  ])
+    expect(isPreviewTarget(bad)).toBe(false);
+});
+
+it('reports only committed cleanup counts across tenants', async () => {
+  vi.stubEnv('KITSTAK_BILL_RETENTION', '1');
+  vi.stubEnv('KITSTAK_QUOTE_RETENTION', '1');
+  try {
+    m.env.CRON_SECRET = 'test-only';
+    m.query.mockResolvedValueOnce({ rows: [{ id: 'a' }, { id: 'b' }] });
+    for (const fail of [false, true]) {
+      let commits = 0;
+      m.connect.mockResolvedValueOnce({
+        release: vi.fn(),
+        query: async (s: string) => {
+          if (s === 'commit' && ++commits === 2 && fail) throw Error('commit failed');
+          return {
+            rows: [{ n: 0 }],
+            rowCount: s.includes('delete from core.event_recoveries')
+              ? 3
+              : s.includes('quote.approved')
+                ? 2
+                : 1,
+          };
+        },
+      });
+    }
+    const r = await GET(
+      new Request('https://example.invalid', { headers: { authorization: 'Bearer test-only' } }),
+    );
+    expect(await r.json()).toMatchObject({
+      ok: false,
+      processed: 2,
+      retentionFailures: 1,
+      expired: { bills: 1, quotes: 2, recoveries: 3 },
+    });
   } finally {
     vi.unstubAllEnvs();
   }
