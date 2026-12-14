@@ -17,6 +17,7 @@
  *
  * Every part fails soft: a missing app, table or permission just leaves that part null.
  */
+import { crmRead } from '@kitstak/db/crm-read';
 import 'server-only';
 import { displayText } from '@kitstak/ui/text';
 import { and, eq, isNull, sql } from 'drizzle-orm';
@@ -240,10 +241,10 @@ export function shortDay(iso: string, now = new Date()): string {
   });
 }
 
-const DEAL_SELECT = sql`
+const DEAL_SELECT = (orgId: string) => sql`
   select i.id, i.board_id, i.name,
          i.values #>> '{stage,labelId}' as stage_id,
-         (select c.settings -> 'labels' from crm.columns c
+         (select c.settings -> 'labels' from ${crmRead.columns(orgId)} c
             where c.board_id = i.board_id and c.key = 'stage' and c.deleted_at is null limit 1) as labels,
          i.values #>> '{deal_value,amount}' as amount,
          i.values #>> '{deal_value,currency}' as currency,
@@ -255,7 +256,7 @@ const DEAL_SELECT = sql`
               else i.values #>> '{next_step,text}' end as next_step,
          i.values #>> '{owner,ids,0}' as owner_id,
          i.values #> '{contacts,itemIds}' as contact_ids
-  from crm.items i join crm.boards b on b.id = i.board_id`;
+  from ${crmRead.items(orgId)} i join ${crmRead.boards(orgId)} b on b.id = i.board_id`;
 
 function toDeal(
   ctx: DomainContext,
@@ -305,7 +306,7 @@ const idList = (value: unknown): string[] =>
 async function hasDealsPipeline(ctx: DomainContext): Promise<boolean> {
   try {
     const rows = await db.execute<{ ok: number }>(
-      sql`select 1 as ok from crm.boards where org_id = ${ctx.orgId}::uuid and kind::text = 'deals' and deleted_at is null and archived_at is null limit 1`,
+      sql`select 1 as ok from ${crmRead.boards(ctx.orgId)} scoped_boards where org_id = ${ctx.orgId}::uuid and kind::text = 'deals' and deleted_at is null and archived_at is null limit 1`,
     );
     return rows.rows.length > 0;
   } catch {
@@ -323,7 +324,7 @@ async function crmPart(
     const linked = new Set(dealIds);
     const own = dealIds.length
       ? (
-          await db.execute<DealRow>(sql`${DEAL_SELECT}
+          await db.execute<DealRow>(sql`${DEAL_SELECT(ctx.orgId)}
             where i.org_id = ${ctx.orgId} and b.kind::text = 'deals' and i.deleted_at is null
               and i.id = any(${sql.param([...dealIds])}::uuid[])`)
         ).rows
@@ -333,13 +334,13 @@ async function crmPart(
     const hasLinks = await tableExists('crm.customer_links');
     if (hasLinks && accountId && UUID.test(accountId)) {
       const found = await db.execute<{ id: string }>(
-        sql`select core_customer_id::text as id from crm.customer_links where org_id = ${ctx.orgId} and item_id = ${accountId}::uuid limit 1`,
+        sql`select core_customer_id::text as id from ${crmRead.customer_links(ctx.orgId)} scoped_customer_links where org_id = ${ctx.orgId} and item_id = ${accountId}::uuid limit 1`,
       );
       customerFromAccount = found.rows[0]?.id ?? null;
     }
     if (!accountId && hasLinks && customerId) {
       const found = await db.execute<{ id: string }>(
-        sql`select item_id::text as id from crm.customer_links where org_id = ${ctx.orgId} and core_customer_id = ${customerId}::uuid limit 1`,
+        sql`select item_id::text as id from ${crmRead.customer_links(ctx.orgId)} scoped_customer_links where org_id = ${ctx.orgId} and core_customer_id = ${customerId}::uuid limit 1`,
       );
       accountId = found.rows[0]?.id ?? null;
     }
@@ -349,7 +350,7 @@ async function crmPart(
     if (accountId && UUID.test(accountId)) {
       const acc = await db.execute<{ id: string; board_id: string; name: string; contact_ids: unknown }>(
         sql`select id, board_id, name, values #> '{contacts,itemIds}' as contact_ids
-              from crm.items where org_id = ${ctx.orgId} and id = ${accountId}::uuid and deleted_at is null`,
+              from ${crmRead.items(ctx.orgId)} scoped_items where org_id = ${ctx.orgId} and id = ${accountId}::uuid and deleted_at is null`,
       );
       const row = acc.rows[0];
       if (row) {
@@ -361,7 +362,7 @@ async function crmPart(
         accountContactIds = idList(row.contact_ids);
       }
       others = (
-        await db.execute<DealRow>(sql`${DEAL_SELECT}
+        await db.execute<DealRow>(sql`${DEAL_SELECT(ctx.orgId)}
           where i.org_id = ${ctx.orgId} and b.kind::text = 'deals' and i.deleted_at is null and i.archived_at is null
             and i.parent_item_id is null and (i.values -> 'account' -> 'itemIds') ? ${accountId}
           order by i.updated_at desc limit 12`)
@@ -399,7 +400,7 @@ async function crmPart(
                    case when jsonb_typeof(values -> 'job_title') = 'string' then values ->> 'job_title'
                         else values #>> '{job_title,text}' end as title,
                    coalesce(values #>> '{email,email}', values #>> '{email,value}') as email
-              from crm.items where org_id = ${ctx.orgId} and deleted_at is null and id = any(${sql.param(contactIds)}::uuid[])`)
+              from ${crmRead.items(ctx.orgId)} scoped_items where org_id = ${ctx.orgId} and deleted_at is null and id = any(${sql.param(contactIds)}::uuid[])`)
         ).rows
           .sort((a, b) => contactIds.indexOf(a.id) - contactIds.indexOf(b.id))
           .map((row) => ({
@@ -420,7 +421,7 @@ async function crmPart(
     const touch = (
       await db.execute<{ at: string; by: string | null; text: string | null }>(sql`
         select u.created_at::text as at, coalesce(nullif(p.name, ''), p.email) as by, left(u.body_text, 160) as text
-          from crm.updates u left join core."user" p on p.id = u.author_id
+          from ${crmRead.updates(ctx.orgId)} u left join core."user" p on p.id = u.author_id
          where u.org_id = ${ctx.orgId} and u.deleted_at is null and u.item_id = any(${sql.param(touchIds)}::uuid[])
          order by u.created_at desc limit 1`)
     ).rows[0];

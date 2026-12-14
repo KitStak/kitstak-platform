@@ -15,6 +15,7 @@
  *    orders expected and orders due to ship, from the org's own tenant schema.
  *  - CRM: won deals with a start date ahead, read like Pulse's CRM reader (the board's own won stage).
  */
+import { crmRead } from '@kitstak/db/crm-read';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import type { SiblingUse } from '@kitstak/entitlements';
@@ -344,7 +345,7 @@ export interface CrmWonDeal {
 }
 
 /** The stage label of deal `i` on its own board (the CRM rule Pulse reads too). */
-const STAGE_LABEL = sql`(select l from crm.columns c,
+const STAGE_LABEL = (orgId: string) => sql`(select l from ${crmRead.columns(orgId)} c,
     jsonb_array_elements(case when jsonb_typeof(c.settings -> 'labels') = 'array' then c.settings -> 'labels' else '[]'::jsonb end) l
    where c.board_id = i.board_id and c.key = 'stage' and c.deleted_at is null and l ->> 'id' = i.values #>> '{stage,labelId}' limit 1)`;
 
@@ -368,8 +369,8 @@ export async function readWonDeals(
       sql`select d.id, d.name, d.board_id, d.start from (
             select i.id::text as id, i.name, i.board_id::text as board_id,
                    left(coalesce(nullif(i.values #>> '{start_date,date}', ''), nullif(i.values #>> '{timeline,to}', ''), nullif(i.values #>> '{close_date,date}', '')), 10) as start,
-                   coalesce(${STAGE_LABEL} ->> 'isDone', 'false') = 'true' as won
-              from crm.items i join crm.boards b on b.id = i.board_id
+                   coalesce(${STAGE_LABEL(orgId)} ->> 'isDone', 'false') = 'true' as won
+              from ${crmRead.items(orgId)} i join ${crmRead.boards(orgId)} b on b.id = i.board_id
              where i.org_id = ${orgId} and b.kind::text = 'deals' and b.deleted_at is null and b.archived_at is null
                and i.deleted_at is null and i.archived_at is null and i.parent_item_id is null
           ) d

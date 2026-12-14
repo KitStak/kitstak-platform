@@ -7,6 +7,7 @@
  * Only records that are linked to work in this org are readable here (the chip is the entry
  * point), and every read fails soft: on any error the card just says it could not load.
  */
+import { crmRead } from '@kitstak/db/crm-read';
 import 'server-only';
 import { and, eq, sql } from 'drizzle-orm';
 import { wmsTable } from '@kitstak/db/wms-tenants';
@@ -96,7 +97,7 @@ async function crmDetail(
   }>(sql`
     select i.id, i.board_id, b.kind::text as kind, i.name,
            coalesce(i.values #>> '{stage,labelId}', i.values #>> '{status,labelId}', i.values #>> '{health,labelId}') as stage_id,
-           (select c.settings -> 'labels' from crm.columns c
+           (select c.settings -> 'labels' from ${crmRead.columns(ctx.orgId)} c
               where c.board_id = b.id and c.key in ('stage', 'status', 'health') and c.deleted_at is null
               order by case c.key when 'stage' then 0 when 'status' then 1 else 2 end limit 1) as labels,
            i.values #>> '{deal_value,amount}' as amount,
@@ -110,7 +111,7 @@ async function crmDetail(
            (select u.name from core."user" u
               where u.id::text = coalesce(i.values #>> '{owner,ids,0}', i.values #>> '{owner,userIds,0}') limit 1) as owner_name,
            i.updated_at::text as updated_at
-    from crm.items i join crm.boards b on b.id = i.board_id
+    from ${crmRead.items(ctx.orgId)} i join ${crmRead.boards(ctx.orgId)} b on b.id = i.board_id
     where i.org_id = ${ctx.orgId} and i.id = ${id}::uuid and i.deleted_at is null
     limit 1`);
   const row = result.rows[0];

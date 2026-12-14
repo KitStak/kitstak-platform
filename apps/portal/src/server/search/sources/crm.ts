@@ -1,3 +1,4 @@
+import { crmRead } from '@kitstak/db/crm-read';
 import { membershipRoles } from '@/lib/org-permissions';
 /**
  * CRM rows for the home page search: boards, items and pages. A person finds an item when they can
@@ -31,12 +32,12 @@ type Row = Record<string, unknown> & { readonly id: string };
 function visibleBoards(role: OrgRole, orgId: string, userId: string, readAll: boolean): SQL {
   const base = sql`b.org_id = ${orgId}::uuid and b.deleted_at is null`;
   if (readAll) return base;
-  const boardMember = sql`exists (select 1 from crm.board_members bm where bm.board_id = b.id and bm.org_id = b.org_id and bm.user_id = ${userId}::uuid)`;
+  const boardMember = sql`exists (select 1 from ${crmRead.board_members(orgId)} bm where bm.board_id = b.id and bm.org_id = b.org_id and bm.user_id = ${userId}::uuid)`;
   if (role === 'guest') return sql`${base} and ${boardMember}`;
   const workspaceVisible = sql`exists (
-    select 1 from crm.workspaces w
+    select 1 from ${crmRead.workspaces(orgId)} w
      where w.id = b.workspace_id and w.org_id = b.org_id
-       and (w.kind = 'open' or exists (select 1 from crm.workspace_members wm where wm.workspace_id = w.id and wm.org_id = w.org_id and wm.user_id = ${userId}::uuid)))`;
+       and (w.kind = 'open' or exists (select 1 from ${crmRead.workspace_members(orgId)} wm where wm.workspace_id = w.id and wm.org_id = w.org_id and wm.user_id = ${userId}::uuid)))`;
   return sql`${base} and (${boardMember} or (b.privacy = 'main' and ${workspaceVisible}))`;
 }
 
@@ -59,8 +60,8 @@ export const searchCrm: SearchSource = async (ctx) => {
   const [boards, items, deals] = await Promise.all([
     ctx.db.execute<Row>(sql`
       select b.id, b.name, b.kind::text as kind, w.name as workspace
-        from crm.boards b
-        left join crm.workspaces w on w.id = b.workspace_id and w.org_id = b.org_id
+        from ${crmRead.boards(ctx.orgId)} b
+        left join ${crmRead.workspaces(ctx.orgId)} w on w.id = b.workspace_id and w.org_id = b.org_id
        where ${visible}
          and b.archived_at is null
          and ${matchesQuery(ctx.query, [sql`b.name`])}
@@ -68,9 +69,9 @@ export const searchCrm: SearchSource = async (ctx) => {
        limit ${ROWS_PER_KIND}`),
     ctx.db.execute<Row>(sql`
       select i.id, i.name, i.board_id, b.name as board, b.kind::text as board_kind, g.title as group_title
-        from crm.items i
-        join crm.boards b on b.id = i.board_id and b.org_id=i.org_id
-        left join crm.groups g on g.id = i.group_id and g.org_id=i.org_id
+        from ${crmRead.items(ctx.orgId)} i
+        join ${crmRead.boards(ctx.orgId)} b on b.id = i.board_id and b.org_id=i.org_id
+        left join ${crmRead.groups(ctx.orgId)} g on g.id = i.group_id and g.org_id=i.org_id
        where i.org_id = ${ctx.orgId}::uuid
          and i.deleted_at is null
          and i.archived_at is null
@@ -81,7 +82,7 @@ export const searchCrm: SearchSource = async (ctx) => {
        order by ${bestFirst(ctx.query, sql`i.name`)}, i.updated_at desc
        limit ${ROWS_PER_KIND}`),
     ctx.db.execute<{ live: boolean } & Record<string, unknown>>(sql`
-      select exists (select 1 from crm.boards b where ${visible} and b.archived_at is null and b.kind::text = 'deals') as live`),
+      select exists (select 1 from ${crmRead.boards(ctx.orgId)} b where ${visible} and b.archived_at is null and b.kind::text = 'deals') as live`),
   ]);
 
   const gates = new Set<string>();

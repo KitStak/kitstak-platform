@@ -4,6 +4,7 @@
  * Cross-schema counts are defensive raw SQL: any failure → null, so the guide degrades
  * instead of breaking the page.
  */
+import { crmRead } from '@kitstak/db/crm-read';
 import 'server-only';
 import { and, eq, gt, isNull, sql, type SQL } from 'drizzle-orm';
 import { invitation, member, onboardingProgress } from '@kitstak/db/schema';
@@ -134,13 +135,13 @@ async function getSetupSignals(
       teamSignals(orgId),
       planStateOrNull(orgId),
       countOrNull(
-        sql`select count(*) as n from crm.boards b
+        sql`select count(*) as n from ${crmRead.boards(orgId)} b
             where b.org_id = ${orgId} and b.deleted_at is null and b.archived_at is null`,
         'crm boards',
       ),
       countOrNull(
-        sql`select count(*) as n from crm.items i
-            join crm.boards b on b.id = i.board_id
+        sql`select count(*) as n from ${crmRead.items(orgId)} i
+            join ${crmRead.boards(orgId)} b on b.id = i.board_id
             where i.org_id = ${orgId} and b.kind = 'deals'
               and b.deleted_at is null and b.archived_at is null
               and i.deleted_at is null and i.parent_item_id is null`,

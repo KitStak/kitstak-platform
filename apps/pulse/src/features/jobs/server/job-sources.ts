@@ -6,6 +6,7 @@
  * This is the jobs team's small reader behind the new job wizard. When the integrations team
  * ships its CRM and WMS readers in `src/server/integrations`, swap the two queries for them.
  */
+import { crmRead } from '@kitstak/db/crm-read';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { wmsTable } from '@kitstak/db/wms-tenants';
@@ -70,7 +71,7 @@ async function wonDeals(ctx: DomainContext): Promise<WonDealSource[]> {
     return [];
   const hasCustomerLinks = await tableExists('crm.customer_links');
   const customer = hasCustomerLinks
-    ? sql`(select cl.core_customer_id::text from crm.customer_links cl where cl.item_id = a.id limit 1)`
+    ? sql`(select cl.core_customer_id::text from ${crmRead.customer_links(ctx.orgId)} cl where cl.item_id = a.id limit 1)`
     : sql`null::text`;
   // Won means the deal's stage label is marked done on its own board: the rule CRM itself uses.
   const result = await siblingDb.execute<{
@@ -88,14 +89,14 @@ async function wonDeals(ctx: DomainContext): Promise<WonDealSource[]> {
            i.values #>> '{account,itemIds,0}' as account_item_id,
            a.name as account_name,
            ${customer} as core_customer_id
-      from crm.items i
-      join crm.boards b on b.id = i.board_id
-      left join crm.items a on a.id::text = i.values #>> '{account,itemIds,0}' and a.deleted_at is null
+      from ${crmRead.items(ctx.orgId)} i
+      join ${crmRead.boards(ctx.orgId)} b on b.id = i.board_id
+      left join ${crmRead.items(ctx.orgId)} a on a.id::text = i.values #>> '{account,itemIds,0}' and a.deleted_at is null
      where i.org_id = ${ctx.orgId} and b.kind::text = 'deals'
        and b.deleted_at is null and b.archived_at is null
        and i.deleted_at is null and i.archived_at is null and i.parent_item_id is null
        and exists (
-         select 1 from crm.columns c, jsonb_array_elements(case when jsonb_typeof(c.settings -> 'labels') = 'array' then c.settings -> 'labels' else '[]'::jsonb end) l
+         select 1 from ${crmRead.columns(ctx.orgId)} c, jsonb_array_elements(case when jsonb_typeof(c.settings -> 'labels') = 'array' then c.settings -> 'labels' else '[]'::jsonb end) l
           where c.board_id = b.id and c.key = 'stage' and c.deleted_at is null
             and coalesce(l ->> 'isDone', 'false') = 'true' and l ->> 'id' = i.values #>> '{stage,labelId}')
      order by left(i.values #>> '{close_date,date}', 10) desc nulls last, i.updated_at desc

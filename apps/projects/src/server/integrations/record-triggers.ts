@@ -11,6 +11,7 @@
  * unique (trigger, record) row that is claimed before any work is done. Only records changed after
  * the trigger's `since` moment are considered. Never throws from the sweep.
  */
+import { crmRead } from '@kitstak/db/crm-read';
 import 'server-only';
 import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { wmsTable } from '@kitstak/db/wms-tenants';
@@ -383,16 +384,16 @@ async function wonDeals(ctx: DomainContext, since: Date): Promise<Candidate[]> {
            i.values #>> '{deal_value,amount}' as amount, i.values #>> '{deal_value,currency}' as currency,
            ${
              hasLinks
-               ? sql`(select cl.core_customer_id::text from crm.customer_links cl
+               ? sql`(select cl.core_customer_id::text from ${crmRead.customer_links(ctx.orgId)} cl
               where cl.org_id = i.org_id and cl.item_id::text = i.values #>> '{account,itemIds,0}' limit 1)`
                : sql`null::text`
            } as customer_id,
            stage.name as label_name, stage.done as label_done
-    from crm.items i join crm.boards b on b.id = i.board_id
+    from ${crmRead.items(ctx.orgId)} i join ${crmRead.boards(ctx.orgId)} b on b.id = i.board_id
     cross join lateral (
       select label ->> 'name' as name,
              case when jsonb_typeof(label -> 'isDone') = 'boolean' then (label ->> 'isDone')::boolean end as done
-        from crm.columns c, jsonb_array_elements(case when jsonb_typeof(c.settings -> 'labels') = 'array' then c.settings -> 'labels' else '[]'::jsonb end) label
+        from ${crmRead.columns(ctx.orgId)} c, jsonb_array_elements(case when jsonb_typeof(c.settings -> 'labels') = 'array' then c.settings -> 'labels' else '[]'::jsonb end) label
        where c.board_id = b.id and c.key = 'stage' and c.deleted_at is null
          and label ->> 'id' = i.values #>> '{stage,labelId}'
        limit 1

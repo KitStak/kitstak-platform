@@ -8,6 +8,7 @@
  * Like every bridge read nothing here throws: an older database (no `pm.projects.kind`, no
  * program tables) or a failed read answers `{ available: false, reason }`.
  */
+import { crmRead } from '@kitstak/db/crm-read';
 import { sql, type SQL } from 'drizzle-orm';
 import { dealFacts, type CrmDealFacts } from '@kitstak/db/crm-deal-facts';
 import { COUNTED_OUTPUT, safeTimezone } from '@kitstak/db/programs';
@@ -263,7 +264,7 @@ async function loadPrograms(
                ${hasCustomers ? sql`(select c.name from core.customers c where c.id = p.crm_customer_id and c.deleted_at is null)` : sql`null::text`} as core_customer_name,
                ${
                  hasLinks
-                   ? sql`(select coalesce(l.cached_title, (select i.name from crm.items i where i.id::text = case when l.from_type = 'crm_account' then l.from_id else l.to_id end))
+                   ? sql`(select coalesce(l.cached_title, (select i.name from ${crmRead.items(actor.orgId)} i where i.id::text = case when l.from_type = 'crm_account' then l.from_id else l.to_id end))
                             from core.record_links l
                            where l.org_id = p.org_id and l.relation = 'belongs_to'
                              and ((l.from_type = 'pm_program' and l.from_id = p.id::text and l.to_type = 'crm_account')

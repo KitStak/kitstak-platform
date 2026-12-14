@@ -5,6 +5,7 @@
  * late while work waits on them). Built from `customer360` per project, so every number agrees
  * with the project Overview. Fails soft: no CRM/WMS means an empty list.
  */
+import { crmRead } from '@kitstak/db/crm-read';
 import 'server-only';
 import { displayText } from '@kitstak/ui/text';
 import { and, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
@@ -442,7 +443,7 @@ async function dealCloseDates(ctx: DomainContext, dealIds: readonly string[]): P
   try {
     const result = await db.execute<{ id: string; close_date: string | null }>(sql`
       select d.id, d.values #>> '{close_date,date}' as close_date
-      from crm.items d
+      from ${crmRead.items(ctx.orgId)} d
       where d.org_id = ${ctx.orgId} and d.id = any(${sql.param(valid)}::uuid[]) and d.deleted_at is null`);
     return new Map(
       result.rows
@@ -483,8 +484,8 @@ async function dealFacts(
     }>(sql`
       select d.id, d.values #>> '{deal_value,amount}' as amount, d.values #>> '{deal_value,currency}' as currency,
              a.id as account_id, a.board_id as account_board_id
-      from crm.items d
-      left join crm.items a on a.id::text = d.values #>> '{account,itemIds,0}' and a.org_id = d.org_id and a.deleted_at is null
+      from ${crmRead.items(ctx.orgId)} d
+      left join ${crmRead.items(ctx.orgId)} a on a.id::text = d.values #>> '{account,itemIds,0}' and a.org_id = d.org_id and a.deleted_at is null
       where d.org_id = ${ctx.orgId} and d.id = any(${sql.param(valid)}::uuid[]) and d.deleted_at is null`);
     return new Map(
       result.rows.map((row) => {
@@ -510,7 +511,7 @@ async function orgHasDeals(ctx: DomainContext): Promise<boolean> {
   try {
     const result = await db.execute<{ found: boolean }>(sql`
       select exists(
-        select 1 from crm.items i join crm.boards b on b.id = i.board_id
+        select 1 from ${crmRead.items(ctx.orgId)} i join ${crmRead.boards(ctx.orgId)} b on b.id = i.board_id
         where i.org_id = ${ctx.orgId} and b.kind::text = 'deals' and i.deleted_at is null and b.deleted_at is null
       ) as found`);
     return Boolean(result.rows[0]?.found);
@@ -529,8 +530,8 @@ async function dealAccountNames(
   try {
     const result = await db.execute<{ id: string; name: string }>(sql`
       select d.id, a.name
-      from crm.items d
-      join crm.items a on a.id::text = d.values #>> '{account,itemIds,0}' and a.org_id = d.org_id and a.deleted_at is null
+      from ${crmRead.items(ctx.orgId)} d
+      join ${crmRead.items(ctx.orgId)} a on a.id::text = d.values #>> '{account,itemIds,0}' and a.org_id = d.org_id and a.deleted_at is null
       where d.org_id = ${ctx.orgId} and d.id = any(${sql.param(valid)}::uuid[])`);
     return new Map(result.rows.map((row) => [row.id, undash(row.name)]));
   } catch {
