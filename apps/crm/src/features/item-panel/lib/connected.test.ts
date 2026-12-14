@@ -29,6 +29,12 @@ describe('connectedGroups', () => {
     ]);
   });
 
+  it('counts the same object once and preserves distinct records with equal names', () => {
+    const a = link('a', 'Deals', 'deals', 'outgoing');
+    const b = { ...a, id: 'b' };
+    expect(connectedGroups([a, a, b, b])).toEqual([['Deals', [a, b]]]);
+  });
+
   it('keeps a link only another item holds', () => {
     const groups = connectedGroups([link('note', 'Notes', 'account', 'incoming')]);
     expect(groups).toEqual([['Notes', [link('note', 'Notes', 'account', 'incoming')]]]);
