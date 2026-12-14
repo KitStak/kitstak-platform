@@ -17,16 +17,13 @@
  * mapping table is needed. wms.products carries core_item_id (set here) because
  * core.items generates its own PK.
  *
- * Other apps write core.customers too (Ledger adds customers directly), so outside the seed sweep
- * below this file never deletes or overwrites a row it does not own: a new client cannot take a code
+ * Other apps write core.customers too (Ledger adds customers directly), so this file never deletes or overwrites a row it does not own: a new client cannot take a code
  * another core customer holds (coreCodeHolder), a code held by a different row is a conflict, and
  * deleting a client archives its core row instead of removing it (architecture findings AF-02, AF-03).
  *
- * Seeds call the bulk variants after building the demo tenant; those also sweep
- * core.customers rows whose wms.clients source no longer exists (re-seeding into
- * a shared database leaves stale rows behind — wipeAllRows only truncates wms.*).
+ * The seed may mirror its own clients but cannot infer ownership from a missing WMS row.
  */
-import { and, eq, ne, notInArray, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { customers as coreCustomers, items as coreItems } from '@kitstak/db/schema';
 import type { AppDb } from '@/server/api/db';
 import { AppError } from '@/server/api/errors';
@@ -80,8 +77,7 @@ export async function coreCodeHolder(
 }
 
 /**
- * Upserts the core.customers row for one wms.clients row (keyed by the shared uuid) and clears its
- * archive mark. When another core row holds the same code, nothing is deleted: the save fails with a
+ * Upserts the core.customers row for one wms.clients row (keyed by the shared uuid) for live rows only. When another core row holds the same code, nothing is deleted: the save fails with a
  * conflict, because that row may belong to another app (Ledger) and carry its invoices.
  */
 export async function syncClientToCore(tx: AppDb, clientId: string, orgIdHint?: string): Promise<void> {
@@ -118,13 +114,20 @@ export async function syncClientToCore(tx: AppDb, clientId: string, orgIdHint?: 
     settings: asJson(row.settings),
     customFields: asJson(row.customFields),
   };
-  await tx
+  const saved = await tx
     .insert(coreCustomers)
     .values({ id: row.id, ...identity })
     .onConflictDoUpdate({
       target: coreCustomers.id,
-      set: { ...identity, deletedAt: null, updatedAt: new Date() },
-    });
+      set: { ...identity, updatedAt: new Date(), version: sql`${coreCustomers.version}+1` },
+      setWhere: and(eq(coreCustomers.orgId, orgId), sql`${coreCustomers.deletedAt} is null`),
+    })
+    .returning({ id: coreCustomers.id });
+  if (!saved.length)
+    throw new AppError(
+      'INVALID_STATE',
+      'The customer cannot be updated. Check the organization or restore the archived client.',
+    );
 }
 
 /**
@@ -136,7 +139,7 @@ export async function removeClientFromCore(tx: AppDb, clientId: string): Promise
   const orgId = await warehouseOrgId(tx);
   await tx
     .update(coreCustomers)
-    .set({ deletedAt: new Date(), updatedAt: new Date() })
+    .set({ deletedAt: new Date(), updatedAt: new Date(), version: sql`${coreCustomers.version}+1` })
     .where(and(eq(coreCustomers.orgId, orgId), eq(coreCustomers.id, clientId)));
 }
 
@@ -203,21 +206,19 @@ export async function removeProductFromCore(tx: AppDb, coreItemId: string | null
   await tx.delete(coreItems).where(eq(coreItems.id, coreItemId));
 }
 
-/**
- * Seed hook: mirrors EVERY wms client into core.customers and sweeps core rows
- * (this org) whose source client no longer exists; the cascade removes their items.
- */
+/** Preserve archived customers and customers created by other applications. */
 export async function syncAllClientsToCore(tx: AppDb): Promise<void> {
   const orgId = await warehouseOrgId(tx);
   const ids = (await tx.select({ id: s.clients.id }).from(s.clients)).map((r) => r.id);
-  await tx
-    .delete(coreCustomers)
-    .where(
-      ids.length
-        ? and(eq(coreCustomers.orgId, orgId), notInArray(coreCustomers.id, ids))
-        : eq(coreCustomers.orgId, orgId),
-    );
-  for (const id of ids) await syncClientToCore(tx, id, orgId);
+  const archived = new Set(
+    (
+      await tx
+        .select({ id: coreCustomers.id })
+        .from(coreCustomers)
+        .where(and(eq(coreCustomers.orgId, orgId), sql`${coreCustomers.deletedAt} is not null`))
+    ).map((r) => r.id),
+  );
+  for (const id of ids) if (!archived.has(id)) await syncClientToCore(tx, id, orgId);
 }
 
 /** Seed hook: mirrors every wms product into core.items (after syncAllClientsToCore). */
