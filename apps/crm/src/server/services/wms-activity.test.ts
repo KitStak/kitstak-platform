@@ -61,6 +61,8 @@ describe('toOrderActivity', () => {
   it('does not report a partial, unsafe or mixed-currency total', () => {
     for (const other of [
       label('b', '2', 'invalid'),
+      { ...label('b', '2', 1), cost: null },
+      { ...label('b', '2', 1), cost: undefined },
       label('b', '2', '99999999999999999.99'),
       { ...label('b', '2', 1), currency: 'EUR' },
     ]) {
@@ -70,6 +72,7 @@ describe('toOrderActivity', () => {
       );
       expect(order.labelCost).toBeNull();
       expect(order.shipments[0]?.labelCost).toBe(1.01);
+      expect(order.shipments[1]?.labelCost).toBe(other.currency === 'EUR' ? 1 : null);
     }
   });
   it('takes carrier, service and tracking from the labels and sums their carrier rate when the warehouse pays', () => {
