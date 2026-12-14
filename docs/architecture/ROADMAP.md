@@ -84,8 +84,9 @@ These change contracts many apps share. Each starts from its Phase A deliverable
 
 See the [December 13 execution record](EXECUTION_LOG.md#current-state) for the tested scope of T-06,
 T-07, T-09, F-25 and F-33. Finish the browser coverage and capability consumer review alongside
-T-10. The three writers share one helper. Check duplicates and archive restoration next. Keep the separate B-02
-production activation decision with the owner.
+T-10. After [the identity checks](VERIFICATION.md#v-003-t-10-identity-checks), reconcile unresolved supplier
+and customer links, enroll new records through the owning writers and replace direct CRM reads with bridges.
+Keep the separate B-02 production activation decision with the owner.
 
 ## Prior plan and owner decisions
 
