@@ -5,6 +5,10 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
+### December 14, 2026. Ownership and delivery
+
+[V-006](VERIFICATION.md#v-006-ownership-and-delivery) records the protected saves and replay. F-29 closed. Core 0031 was applied in Preview. The bill pilot remains branch-specific. Review native mappings before adopting the catalog in each app.
+
 ### 2026-12-13 Protected Preview and database verification
 
 See [V-005](VERIFICATION.md#v-005-preview-and-data-checks) for PRs #333 through #342, scoped results and outstanding work. F-28 closed. F-29 awaits external verification. Check CI and merge status before rollout. Keep bill delivery disabled until the deployed sender and consumer pass a real Preview transaction.

@@ -1,5 +1,7 @@
 # Roadmap
 
+See [V-006](VERIFICATION.md#v-006-ownership-and-delivery) for T-10 ownership, the F-29 closure and the T-23 bill pilot.
+
 See [V-005](VERIFICATION.md#v-005-preview-and-data-checks) for the December 13 scope and remaining work on T-06, T-09, T-10, T-22, T-23, F-28 and F-29.
 
 **Status: Approved by the owner on 2026-12-10 (ADR-008, B-08 closed).** Prioritized tasks, ordered by dependency under the directive's
