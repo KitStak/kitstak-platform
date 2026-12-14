@@ -9,6 +9,7 @@
  * is locked for the org or the program tables are not installed. A view only Projects still shows
  * its programs, read only: no link to start one (CR-4, F-127).
  */
+import { handoffOrigin } from './handoff-origin';
 import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { and, eq, isNull, sql } from 'drizzle-orm';
@@ -62,11 +63,11 @@ export interface ItemProgramsDto {
 }
 
 export function projectsUrl(): string {
-  return env.NEXT_PUBLIC_PROJECTS_URL.replace(/\/+$/, '');
+  return handoffOrigin('projects', env.NEXT_PUBLIC_PROJECTS_URL.replace(/\/+$/, ''));
 }
 
 function portalBillingUrl(): string {
-  return `${(process.env.NEXT_PUBLIC_PORTAL_URL ?? 'http://localhost:3300').replace(/\/+$/, '')}/billing`;
+  return `${handoffOrigin('portal', process.env.NEXT_PUBLIC_PORTAL_URL ?? 'http://localhost:3300').replace(/\/+$/, '')}/billing`;
 }
 
 const bridgeDb = (ctx: ServiceContext) => ctx.db as unknown as BridgeExecutor;

@@ -20,6 +20,7 @@
  * caller the org's WMS would show carrier cost to (`canSeeCarrierCost`); for everyone else the
  * cost keys are left out of the response and the rate is never read.
  */
+import { handoffOrigin } from './handoff-origin';
 import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
@@ -50,7 +51,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The WMS origin, as the app switcher has it (`(app)/[orgSlug]/layout.tsx`). */
 export function wmsBase(): string {
-  return resolveAppOrigin('wms', process.env.NEXT_PUBLIC_WMS_URL, buildAppOriginOptions());
+  return handoffOrigin(
+    'wms',
+    resolveAppOrigin('wms', process.env.NEXT_PUBLIC_WMS_URL, buildAppOriginOptions()),
+  );
 }
 
 /** The order's page in the WMS (`apps/wms/src/app/(app)/orders/[id]`). */
