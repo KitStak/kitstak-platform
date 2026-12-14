@@ -453,7 +453,10 @@ export async function createProgram(
     if (payload.links.crmAccountId && payload.links.crmAccountId !== selected.id)
       throw invalid('The deal and client do not match. Choose the client again.');
     const account = await crmRecordPrefill(ctx, selected.id);
-    if (!account) throw invalid('The CRM account could not be checked. Refresh before saving.');
+    if (account?.customerIssue === 'inactive')
+      throw invalid('The linked client is inactive. Restore it or choose another client.');
+    if (!account || account.customerIssue)
+      throw invalid('The CRM account could not be checked. Refresh before saving.');
     customerId = account.customer?.id ?? null;
   }
   const created = await db.transaction(async (tx) => {

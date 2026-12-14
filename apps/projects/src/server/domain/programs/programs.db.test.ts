@@ -76,6 +76,10 @@ describe.skipIf(!ready)('programs: create, isolation and guards', () => {
         .spyOn(crm, 'crmRecordPrefill')
         .mockResolvedValue({ name: 'Cypress', customer: { id, title: 'Cypress' } });
       try {
+        lookup.mockResolvedValueOnce({ name: 'Cypress', customer: null, customerIssue: 'inactive' });
+        await expect(programs.createProgram(owner, payload)).rejects.toThrow(/Restore it/);
+        lookup.mockResolvedValueOnce({ name: 'Cypress', customer: null, customerIssue: 'unavailable' });
+        await expect(programs.createProgram(owner, payload)).rejects.toThrow(/could not be checked/);
         lookup.mockResolvedValueOnce(null);
         await expect(programs.createProgram(owner, payload)).rejects.toThrow(/could not be checked/);
         await expect(
