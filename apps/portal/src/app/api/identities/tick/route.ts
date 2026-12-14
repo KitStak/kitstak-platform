@@ -1,3 +1,4 @@
+import { completeProgramCustomers } from '@kitstak/db/program-customers';
 import { getPool } from '@/server/db';
 import { env } from '@/server/env';
 import { authorizeTick } from '../../billing/jobs/tick/auth';
@@ -15,7 +16,8 @@ export async function GET(request: Request): Promise<Response> {
   const headers = { 'Cache-Control': 'no-store' };
   if (!auth.ok) return Response.json({ ok: false }, { status: auth.status, headers });
   const pool = getPool();
-  let added = 0,
+  let programsLinked = 0,
+    added = 0,
     failed = 0,
     processed = 0;
   const until = Date.now() + 40000;
@@ -40,9 +42,11 @@ export async function GET(request: Request): Promise<Response> {
       await client.query("set local lock_timeout='2s'");
       const result = await client.query<{ n: number }>('select core.reconcile_identities($1::uuid) n', [id]);
       await client.query('select core.complete_extension_links($1::uuid)', [id]);
+      const linked = await completeProgramCustomers(client, id);
       await client.query('update core.identity_sync_runs set succeeded_at=now() where org_id=$1', [id]);
       await client.query('commit');
       added += result.rows[0]!.n;
+      programsLinked += linked;
       processed++;
     } catch (error) {
       failed++;
@@ -65,7 +69,7 @@ export async function GET(request: Request): Promise<Response> {
     }
   }
   return Response.json(
-    { ok: failed === 0, processed, failed, added },
+    { ok: failed === 0, processed, failed, added, programsLinked },
     { status: failed ? 500 : 200, headers },
   );
 }

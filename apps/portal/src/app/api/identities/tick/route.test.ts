@@ -15,13 +15,16 @@ it('rejects missing configuration and incorrect authorization before database ac
 it('discards disconnected clients and processes the next organization', async () => {
   m.env.CRON_SECRET = 'test-only';
   const broken = { query: vi.fn().mockRejectedValue(new Error('closed')), release: vi.fn() };
-  const ok = { query: vi.fn().mockResolvedValue({ rows: [{ n: 3 }] }), release: vi.fn() };
+  const ok = {
+    query: vi.fn().mockResolvedValue({ rows: [{ n: 3, ready: true }], rowCount: 2 }),
+    release: vi.fn(),
+  };
   m.query.mockResolvedValueOnce({ rows: [{ id: 'a' }, { id: 'b' }] });
   m.connect.mockResolvedValueOnce(broken).mockResolvedValueOnce(ok);
   const result = await GET(
     new Request('https://example.invalid', { headers: { authorization: 'Bearer test-only' } }),
   );
-  expect(await result.json()).toEqual({ ok: false, added: 3, processed: 1, failed: 1 });
+  expect(await result.json()).toEqual({ ok: false, added: 3, programsLinked: 2, processed: 1, failed: 1 });
   expect(broken.release).toHaveBeenCalledWith(true);
   expect(ok.query).toHaveBeenCalledWith('select core.complete_extension_links($1::uuid)', ['b']);
   expect(ok.release).toHaveBeenCalledWith(false);
@@ -41,7 +44,7 @@ it('rolls back both steps when a verified extension cannot be saved', async () =
   const result = await GET(
     new Request('https://example.invalid', { headers: { authorization: 'Bearer test-only' } }),
   );
-  expect(await result.json()).toEqual({ ok: false, added: 0, processed: 0, failed: 1 });
+  expect(await result.json()).toEqual({ ok: false, added: 0, programsLinked: 0, processed: 0, failed: 1 });
   expect(client.query).toHaveBeenCalledWith('rollback');
   expect(client.query).not.toHaveBeenCalledWith('commit');
   expect(client.query.mock.calls.some(([sql]) => sql.includes('succeeded_at'))).toBe(false);
