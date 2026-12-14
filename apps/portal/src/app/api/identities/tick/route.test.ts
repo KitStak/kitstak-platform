@@ -75,3 +75,31 @@ it('commits identity work before opt-in retention and reports cleanup failure se
     vi.unstubAllEnvs();
   }
 });
+
+it('rejects a misdirected Preview scheduler before connecting', async () => {
+  vi.stubEnv('VERCEL_ENV', 'preview');
+  try {
+    m.env.CRON_SECRET = 'test-only';
+    m.query.mockClear();
+    const r = await GET(
+      new Request('https://example.invalid', { headers: { authorization: 'Bearer test-only' } }),
+    );
+    expect(r.status).toBe(503);
+    expect(m.query).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+it('allows the pinned Preview pool and rejects redirected connections', async () => {
+  const { isPreviewTarget } = await import('./preview-target');
+  const uri = 'postgresql://postgres.umnaggtdhbchktjuqwef@aws-1-us-west-1.pooler.supabase.com:6543/postgres';
+  expect(isPreviewTarget(uri)).toBe(true);
+  expect(isPreviewTarget(uri + '?sslmode=require')).toBe(true);
+  for (const bad of [
+    uri.replace('umnaggtdhbchktjuqwef', 'other'),
+    uri.replace('.com:', '.com.invalid:'),
+    uri + '?host=another',
+    'invalid',
+  ])
+    expect(isPreviewTarget(bad)).toBe(false);
+});

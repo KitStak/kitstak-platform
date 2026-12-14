@@ -1,3 +1,4 @@
+import { isPreviewTarget } from './preview-target';
 import { expireQuotesSql, expireBillsSql, expireRecoveriesSql } from '@kitstak/db/delivery-operations';
 import { completeProgramCustomers } from '@kitstak/db/program-customers';
 import { getPool } from '@/server/db';
@@ -16,6 +17,9 @@ export async function GET(request: Request): Promise<Response> {
   });
   const headers = { 'Cache-Control': 'no-store' };
   if (!auth.ok) return Response.json({ ok: false }, { status: auth.status, headers });
+  if (process.env.VERCEL_ENV === 'preview' && !isPreviewTarget(env.DATABASE_URL)) {
+    return Response.json({ ok: false, error: 'preview_target_mismatch' }, { status: 503, headers });
+  }
   const pool = getPool();
   let programsLinked = 0,
     added = 0,
