@@ -17,3 +17,4 @@ export * from './dashboards';
 export * from './automations';
 export * from './platform';
 export * from './relations';
+export * from './quotes';

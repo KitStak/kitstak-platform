@@ -1,4 +1,5 @@
 'use client';
+import { DealQuote } from './deal-quote';
 import './item-panel.css';
 
 /**
@@ -107,7 +108,7 @@ import { useItemPrograms } from './programs/api';
 import { PulseHealthLine, PulseTab } from './pulse/pulse-tab';
 import { PulseMark } from './pulse/pulse-mark';
 import { useItemPulse } from './pulse/api';
-import { useDealWmsClient, WmsClientLine } from './wms/wms-client-line';
+import { useDealWmsClient, WmsClientLine, ShipmentRequest } from './wms/wms-client-line';
 import { AppIcon } from '@kitstak/ui/app-icon';
 import { LedgerHealthLine, LedgerTab } from './ledger/ledger-tab';
 import { useItemLedger } from './ledger/api';
@@ -1130,6 +1131,7 @@ function PanelBody({
             (programsAvailable && programsQuery.data?.available) ||
             (pulseAvailable && pulseQuery.data?.available) ||
             (ledgerAvailable && ledgerQuery.data?.available) ||
+            (canModerate && canEdit && pulseKind === 'deals' && !data.item?.parentItemId) ||
             wmsClientShown ? (
               <div className="flex flex-wrap items-center gap-1.5 px-2 pt-1 empty:hidden">
                 {projectsAvailable && projectsQuery.data?.available ? (
@@ -1147,6 +1149,12 @@ function PanelBody({
                 ) : null}
                 {ledgerAvailable && ledgerQuery.data?.available ? (
                   <LedgerHealthLine data={ledgerQuery.data} onOpen={() => setTab('ledger')} />
+                ) : null}
+                {canModerate && canEdit && itemId && pulseKind === 'deals' && !data.item?.parentItemId ? (
+                  <DealQuote key={itemId} itemId={itemId} />
+                ) : null}
+                {canEdit && itemId && wmsClientShown && wmsClientQuery.data?.canOrder ? (
+                  <ShipmentRequest itemId={itemId} />
                 ) : null}
                 {wmsClientShown && wmsClientQuery.data ? <WmsClientLine data={wmsClientQuery.data} /> : null}
               </div>

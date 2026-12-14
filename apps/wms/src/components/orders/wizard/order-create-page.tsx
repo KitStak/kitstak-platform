@@ -6,7 +6,7 @@
  * unsaved-changes guard, success screen with next-step cards.
  */
 import * as React from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, List, PlusCircle, X } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
 import { useCan } from '@/lib/permissions-client';
@@ -41,7 +41,12 @@ interface Created {
 export function OrderCreatePage() {
   const router = useRouter();
   const invalidate = useInvalidateOrders();
-  const [defaults] = React.useState<OrderFormValues>(() => defaultOrderValues());
+  const search = useSearchParams();
+  const orderRequest = search.get('orderRequest');
+  const [defaults] = React.useState<OrderFormValues>(() => ({
+    ...defaultOrderValues(),
+    ...(orderRequest ? { clientId: search.get('clientId') ?? '' } : {}),
+  }));
   const [scope, setScope] = React.useState<{ warehouseId: string; clientId: string }>({
     warehouseId: '',
     clientId: '',
@@ -67,10 +72,13 @@ export function OrderCreatePage() {
 
   const submit = async (values: OrderFormValues) => {
     try {
-      const order = await apiFetch<Created>('/api/orders', {
-        method: 'POST',
-        body: createBody(values, carrierLookup(options.data?.data)),
-      });
+      const order = await apiFetch<Created>(
+        '/api/orders' + (orderRequest ? '?orderRequest=' + encodeURIComponent(orderRequest) : ''),
+        {
+          method: 'POST',
+          body: createBody(values, carrierLookup(options.data?.data)),
+        },
+      );
       setCreated(order);
       await invalidate();
     } catch (error) {
@@ -114,7 +122,9 @@ export function OrderCreatePage() {
             steps={steps}
             mode="linear"
             defaultValues={defaults}
-            draftScope={ORDER_CREATE_DRAFT_SCOPE}
+            draftScope={
+              orderRequest ? ORDER_CREATE_DRAFT_SCOPE + ':' + orderRequest : ORDER_CREATE_DRAFT_SCOPE
+            }
             onDirtyChange={setDirty}
             onComplete={submit}
             onController={(w) => {

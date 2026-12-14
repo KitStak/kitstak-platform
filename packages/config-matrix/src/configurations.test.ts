@@ -23,8 +23,8 @@ import {
  * design cannot drift apart silently.
  */
 const CAPS_ON = [
-  0, 0, 0, 3, 0, 4, 2, 9, 0, 2, 2, 7, 3, 9, 7, 16, 0, 1, 2, 6, 2, 7, 6, 14, 2, 5, 6, 12, 7, 14, 13, 23, 0, 2,
-  3, 8, 2, 8, 7, 16, 4, 8, 9, 16, 9, 17, 16, 27, 2, 5, 7, 13, 6, 13, 13, 23, 8, 13, 15, 23, 15, 24, 24, 36,
+  0, 0, 0, 4, 0, 4, 4, 12, 0, 2, 2, 8, 3, 9, 9, 19, 0, 1, 2, 7, 2, 7, 8, 17, 2, 5, 6, 13, 7, 14, 15, 26, 0, 3,
+  3, 10, 2, 9, 9, 20, 4, 9, 9, 18, 9, 18, 18, 31, 2, 6, 7, 15, 6, 14, 15, 27, 8, 14, 15, 25, 15, 25, 26, 40,
 ];
 
 describe('the 64 app sets', () => {
@@ -55,7 +55,7 @@ describe('the 64 app sets', () => {
         ).length,
     );
     expect(counted).toEqual(CAPS_ON);
-    expect(CROSS_APP_CAPABILITIES).toHaveLength(36);
+    expect(CROSS_APP_CAPABILITIES).toHaveLength(40);
   });
 });
 

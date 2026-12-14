@@ -1,0 +1,33 @@
+import { fulfillOrder, type OrderOrigin } from '@kitstak/db/order-requests';
+import { validationError } from '@/server/api/errors';
+import type { AppDb } from '@/server/api/db';
+import type { AuthContext } from '@/server/auth/context';
+import { warehouseOrgId } from '@/server/auth/credentials';
+import { siblingAccessForOrg } from '@/server/auth/entitlements';
+
+export async function fromRequest<T extends { id: string }>(
+  db: AppDb,
+  auth: AuthContext,
+  source: OrderOrigin,
+  query: URLSearchParams,
+  clientId: string,
+  create: () => Promise<T>,
+) {
+  const id = query.get('orderRequest');
+  if (id === null) return create();
+  const orgId = await warehouseOrgId(db);
+  const [app, cap] =
+    source === 'build'
+      ? (['projects', 'projects.workorders.request'] as const)
+      : (['crm', 'crm.wms.order_request'] as const);
+  if (
+    orgId !== auth.user.orgId ||
+    (await siblingAccessForOrg(db, orgId, app, cap)) !== 'full' ||
+    (await siblingAccessForOrg(db, orgId, 'wms', source === 'build' ? 'wms.workorders.request' : cap)) !==
+      'full'
+  )
+    throw validationError('This order request is unavailable.');
+  const row = await fulfillOrder(db, { orgId, userId: auth.user.id }, source, id, clientId, create);
+  if (!row) throw validationError('Check the customer or open a fresh request from the original record.');
+  return row;
+}

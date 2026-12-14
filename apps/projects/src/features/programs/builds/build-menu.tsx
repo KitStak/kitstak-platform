@@ -5,6 +5,9 @@
  * and Delete build (only when nothing was logged). Rendered inside the shared task menus (dropdown
  * and right click) through the card extras, and in the build drawer.
  */
+import { useShell } from '@/features/shell/shell-context';
+import { toast } from '@/components/ui';
+import { requestWorkAction } from '@/server/actions/builds';
 import type { ComponentType, ReactNode } from 'react';
 import {
   ArrowRightLeft,
@@ -93,6 +96,7 @@ export function BuildMenuItems({
   readonly actions: BuildActions;
 }) {
   const { Item, Label, Sub, SubTrigger, SubContent } = partsFor(kind);
+  const shell = useShell();
   const { key, program, activeVariants, capabilities, today } = useCurrentProgram();
   const overlays = useProgramOverlays();
   const programs = usePrograms({}, { staleTime: 60_000 });
@@ -116,6 +120,19 @@ export function BuildMenuItems({
   return (
     <>
       <Label>Build</Label>
+      {canPlan && shell.modules.wms && shell.integrations.wms ? (
+        <Item
+          icon={<Shapes aria-hidden />}
+          onSelect={() => {
+            void requestWorkAction({ key, taskId: task.id }).then((result) => {
+              if (result.ok) window.location.assign(shell.appUrls.wms + result.data.path);
+              else toast.error('Could not open WMS', result.error.message);
+            });
+          }}
+        >
+          Request work order in WMS
+        </Item>
+      ) : null}
       {capabilities.canLog ? (
         <Item
           icon={<ClipboardPen aria-hidden />}

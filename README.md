@@ -68,9 +68,9 @@
 Sales is in one tool, the floor in another, payroll hours in a third and project work in a
 spreadsheet. In most kitting and 3PL shops nobody knows which jobs made money until the books close.
 
-KitStak keeps all of it together. A won deal turns into the order, the project and the job. Hours
-from the time clock and bills from the books land on that job, and nobody types a customer, an item
-or an order number twice.
+A won deal can start a shipment request for the linked customer. Your warehouse team
+reviews the items and shipping details in WMS before creating an order. A Projects build
+can also start a work order. Approved Crew hours can flow into Pulse jobs.
 
 Each app also works on its own. Start with the WMS, add the CRM next quarter, and your clients are
 already there.
@@ -133,7 +133,7 @@ Every screen below is the running app with demo data.
 
 When two or more apps are on the same account they link up on their own:
 
-- **A won deal can become an order.** The account and the items come across from the CRM to the WMS, and the account shows its warehouse orders and shipments.
+- **A won deal can become an order.** The linked customer carries over to WMS, where you choose the items, and the account shows its warehouse orders and shipments.
 - **The delivery project starts itself.** Winning a deal can run a recipe that opens a project, and order numbers in a task turn into links.
 - **Problems on the floor become tasks.** Each one gets an owner and a due date, and links back to the receipt, order or count it came from.
 - **Work orders and shipments feed job profit.** Kits built on a work order land in Pulse as units for that day, and warehouse shipments show up on the job.

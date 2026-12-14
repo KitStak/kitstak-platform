@@ -171,6 +171,13 @@ export const CAPABILITIES = {
     mode: 'read',
     fallback: 'Not shown',
   },
+  'crm.wms.order_request': {
+    requires: ['crm', 'wms'],
+    description: 'Request a shipment order from a won deal',
+    mode: 'write',
+    writes: 'wms',
+    fallback: 'Create orders inside WMS',
+  },
   'crm.wms.client_link': {
     requires: ['crm', 'wms'],
     description: 'Link an account to a customer, with a WMS orders and stock peek',
@@ -183,7 +190,6 @@ export const CAPABILITIES = {
     mode: 'write',
     fallback: 'Quote with a total, export (FB-07)',
     writes: 'ledger',
-    planned: true,
   },
   'wms.crm.accounts': {
     requires: ['wms', 'crm'],
@@ -224,7 +230,6 @@ export const CAPABILITIES = {
     mode: 'write',
     fallback: 'Work orders made in WMS',
     writes: 'wms',
-    planned: true,
   },
   'projects.crm.deals': {
     requires: ['projects', 'crm'],
@@ -252,7 +257,6 @@ export const CAPABILITIES = {
     mode: 'write',
     fallback: 'Link a work order by hand',
     writes: 'wms',
-    planned: true,
   },
   'projects.pulse.profit': {
     requires: ['projects', 'pulse'],
@@ -464,6 +468,7 @@ export const MANIFESTS = {
       'crm.ledger.balances',
       'crm.wms.activity',
       'crm.wms.client_link',
+      'crm.wms.order_request',
       'crm.quotes.priced',
     ],
     enhancesWith: [
@@ -474,6 +479,7 @@ export const MANIFESTS = {
       'crm.ledger.balances',
       'crm.wms.activity',
       'crm.wms.client_link',
+      'crm.wms.order_request',
       'crm.quotes.priced',
     ],
     owns: 'CRM accounts, opportunities (deals), CRM project boards, interactions; contacts until Core contacts exist; target: quotes (RC-06)',

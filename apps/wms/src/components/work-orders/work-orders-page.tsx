@@ -190,7 +190,7 @@ export function WoStatusPills({ grid }: { readonly grid: GridUrlState }) {
 }
 
 type Confirm = { kind: 'delete' | 'cancel' | 'cancelPicking'; rows: readonly WorkOrderRow[] } | null;
-type Wizard = { mode: 'create' | 'edit'; id?: string } | null;
+type Wizard = { request?: { id: string; clientId: string }; mode: 'create' | 'edit'; id?: string } | null;
 
 export function WorkOrdersPage() {
   const router = useRouter();
@@ -249,9 +249,13 @@ export function WorkOrdersPage() {
     if (!deepLinkCreate || permsLoading) return;
     const params = new URLSearchParams(window.location.search);
     params.delete('create');
+    const id = params.get('orderRequest'),
+      clientId = params.get('clientId') ?? '';
+    params.delete('orderRequest');
+    params.delete('clientId');
     const qs = params.toString();
     window.history.replaceState(window.history.state, '', qs ? `?${qs}` : window.location.pathname);
-    if (can.create) setWizard({ mode: 'create' });
+    if (can.create) setWizard({ mode: 'create', request: id ? { id, clientId } : undefined });
     else
       toast.info(
         "Can't create work orders",
@@ -711,6 +715,7 @@ export function WorkOrdersPage() {
           if (!o) setWizard(null);
         }}
         mode={wizard?.mode ?? 'create'}
+        request={wizard?.request}
         workOrderId={wizard?.id ?? null}
         onSaved={(row) => {
           if (wizard?.mode === 'create') setJustCreated(row);

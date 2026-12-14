@@ -4,6 +4,7 @@
  * WMS client yet · Add client", which opens a new WMS client filled in from the deal's account and
  * linked to it on save. Server: services/deal-wms-client.ts.
  */
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Warehouse } from 'lucide-react';
 import { apiRequest } from '@/lib/api';
@@ -65,5 +66,38 @@ export function WmsClientLine({ data }: { readonly data: DealWmsClientDto }) {
       {body}
       <span className="sr-only"> (opens KitStak WMS in a new tab)</span>
     </a>
+  );
+}
+
+export function ShipmentRequest({ itemId }: { itemId: string }) {
+  const orgId = useOrgId();
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className={CHIP}
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setError(false);
+          try {
+            const result = await apiRequest<{ url: string }>(`/crm/items/${itemId}/wms-client`, {
+              orgId,
+              method: 'POST',
+              body: {},
+            });
+            window.location.assign(result.url);
+          } catch {
+            setError(true);
+            setBusy(false);
+          }
+        }}
+      >
+        Open shipment order in WMS
+      </button>
+      {error && <span role="alert">Check access, the customer and any existing order request.</span>}
+    </>
   );
 }

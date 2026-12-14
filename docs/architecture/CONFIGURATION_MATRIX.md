@@ -52,7 +52,7 @@ the split between light tests on all 64 and full workflows on chosen sets ([`BRI
 The obvious cut is to group app sets that switch on the same capabilities. It saves little:
 
 - T-16 lists 46 cross-app capabilities ([`CAPABILITY_REGISTRY.md`](CAPABILITY_REGISTRY.md) section 5.3, lines 540 to
-  587): 35 built, 1 in review, 10 target. T-09 adds a 36th built capability for repeat checks. The counts below include it. 45 need exactly two apps; one target capability, `projects.profitability.full`,
+  587): 35 built, 1 in review, 10 target. T-09 adds a 36th built capability for repeat checks. T-11 brings the count to 40 with shipment requests, two work order endpoints and estimate pricing. 45 need exactly two apps; one target capability, `projects.profitability.full`,
   needs four (Projects, WMS, Crew, Ledger).
 - Every one of the 15 app pairs has at least one built capability (1 for CRM and Crew, up to 4 for CRM and Projects).
   So any two app sets with two or more apps switch on different capabilities. The only class larger than one set is the
@@ -102,7 +102,7 @@ combination of its four apps at F and V (16 rows) is added to the release set. A
 | Roles   | Section 4 role rows on C-63 at F, and on each app's single set at V | Section 4 role rows on every Browser configuration                                 |
 
 The five pairs in the release Browser set are the pairs with the most built capabilities: CRM and Projects (C-05, 4),
-CRM and WMS (C-03, 3), WMS and Ledger (C-34, 3), Pulse and Ledger (C-40, 4), Projects and Pulse (C-12, 3), counted from
+CRM and WMS (C-03, 4), WMS and Ledger (C-34, 3), Pulse and Ledger (C-40, 4), Projects and Pulse (C-12, 3), counted from
 the requires column of [`CAPABILITY_REGISTRY.md`](CAPABILITY_REGISTRY.md) section 5.3. The "all but one" sets test what
 every other app does when one app is missing, which is where a hidden dependency shows (MOD-02, R-1 in T-16).
 
@@ -155,67 +155,67 @@ T-07 checks coverage in a unit test rather than trusting this table.
 | C-00 | Portal only                             | 0    | 0       | CI and release |
 | C-01 | CRM                                     | 1    | 0       | CI and release |
 | C-02 | WMS                                     | 1    | 0       | CI and release |
-| C-03 | CRM, WMS                                | 2    | 3       | Release        |
+| C-03 | CRM, WMS                                | 2    | 4       | Release        |
 | C-04 | Projects                                | 1    | 0       | CI and release |
 | C-05 | CRM, Projects                           | 2    | 4       | Release        |
-| C-06 | WMS, Projects                           | 2    | 2       | None           |
-| C-07 | CRM, WMS, Projects                      | 3    | 9       | None           |
+| C-06 | WMS, Projects                           | 2    | 4       | None           |
+| C-07 | CRM, WMS, Projects                      | 3    | 12      | None           |
 | C-08 | Pulse                                   | 1    | 0       | CI and release |
 | C-09 | CRM, Pulse                              | 2    | 2       | None           |
 | C-10 | WMS, Pulse                              | 2    | 2       | None           |
-| C-11 | CRM, WMS, Pulse                         | 3    | 7       | None           |
+| C-11 | CRM, WMS, Pulse                         | 3    | 8       | None           |
 | C-12 | Projects, Pulse                         | 2    | 3       | Release        |
 | C-13 | CRM, Projects, Pulse                    | 3    | 9       | None           |
-| C-14 | WMS, Projects, Pulse                    | 3    | 7       | None           |
-| C-15 | CRM, WMS, Projects, Pulse               | 4    | 16      | None           |
+| C-14 | WMS, Projects, Pulse                    | 3    | 9       | None           |
+| C-15 | CRM, WMS, Projects, Pulse               | 4    | 19      | None           |
 | C-16 | Crew                                    | 1    | 0       | CI and release |
 | C-17 | CRM, Crew                               | 2    | 1       | None           |
 | C-18 | WMS, Crew                               | 2    | 2       | None           |
-| C-19 | CRM, WMS, Crew                          | 3    | 6       | None           |
+| C-19 | CRM, WMS, Crew                          | 3    | 7       | None           |
 | C-20 | Projects, Crew                          | 2    | 2       | None           |
 | C-21 | CRM, Projects, Crew                     | 3    | 7       | None           |
-| C-22 | WMS, Projects, Crew                     | 3    | 6       | None           |
-| C-23 | CRM, WMS, Projects, Crew                | 4    | 14      | None           |
+| C-22 | WMS, Projects, Crew                     | 3    | 8       | None           |
+| C-23 | CRM, WMS, Projects, Crew                | 4    | 17      | None           |
 | C-24 | Pulse, Crew                             | 2    | 2       | None           |
 | C-25 | CRM, Pulse, Crew                        | 3    | 5       | None           |
 | C-26 | WMS, Pulse, Crew                        | 3    | 6       | None           |
-| C-27 | CRM, WMS, Pulse, Crew                   | 4    | 12      | None           |
+| C-27 | CRM, WMS, Pulse, Crew                   | 4    | 13      | None           |
 | C-28 | Projects, Pulse, Crew                   | 3    | 7       | None           |
 | C-29 | CRM, Projects, Pulse, Crew              | 4    | 14      | None           |
-| C-30 | WMS, Projects, Pulse, Crew              | 4    | 13      | None           |
-| C-31 | CRM, WMS, Projects, Pulse, Crew         | 5    | 23      | Release        |
+| C-30 | WMS, Projects, Pulse, Crew              | 4    | 15      | None           |
+| C-31 | CRM, WMS, Projects, Pulse, Crew         | 5    | 26      | Release        |
 | C-32 | Ledger                                  | 1    | 0       | CI and release |
-| C-33 | CRM, Ledger                             | 2    | 2       | None           |
+| C-33 | CRM, Ledger                             | 2    | 3       | None           |
 | C-34 | WMS, Ledger                             | 2    | 3       | Release        |
-| C-35 | CRM, WMS, Ledger                        | 3    | 8       | None           |
+| C-35 | CRM, WMS, Ledger                        | 3    | 10      | None           |
 | C-36 | Projects, Ledger                        | 2    | 2       | None           |
-| C-37 | CRM, Projects, Ledger                   | 3    | 8       | None           |
-| C-38 | WMS, Projects, Ledger                   | 3    | 7       | None           |
-| C-39 | CRM, WMS, Projects, Ledger              | 4    | 16      | None           |
+| C-37 | CRM, Projects, Ledger                   | 3    | 9       | None           |
+| C-38 | WMS, Projects, Ledger                   | 3    | 9       | None           |
+| C-39 | CRM, WMS, Projects, Ledger              | 4    | 20      | None           |
 | C-40 | Pulse, Ledger                           | 2    | 4       | Release        |
-| C-41 | CRM, Pulse, Ledger                      | 3    | 8       | None           |
+| C-41 | CRM, Pulse, Ledger                      | 3    | 9       | None           |
 | C-42 | WMS, Pulse, Ledger                      | 3    | 9       | None           |
-| C-43 | CRM, WMS, Pulse, Ledger                 | 4    | 16      | None           |
+| C-43 | CRM, WMS, Pulse, Ledger                 | 4    | 18      | None           |
 | C-44 | Projects, Pulse, Ledger                 | 3    | 9       | None           |
-| C-45 | CRM, Projects, Pulse, Ledger            | 4    | 17      | None           |
-| C-46 | WMS, Projects, Pulse, Ledger            | 4    | 16      | None           |
-| C-47 | CRM, WMS, Projects, Pulse, Ledger       | 5    | 27      | Release        |
+| C-45 | CRM, Projects, Pulse, Ledger            | 4    | 18      | None           |
+| C-46 | WMS, Projects, Pulse, Ledger            | 4    | 18      | None           |
+| C-47 | CRM, WMS, Projects, Pulse, Ledger       | 5    | 31      | Release        |
 | C-48 | Crew, Ledger                            | 2    | 2       | None           |
-| C-49 | CRM, Crew, Ledger                       | 3    | 5       | None           |
+| C-49 | CRM, Crew, Ledger                       | 3    | 6       | None           |
 | C-50 | WMS, Crew, Ledger                       | 3    | 7       | None           |
-| C-51 | CRM, WMS, Crew, Ledger                  | 4    | 13      | None           |
+| C-51 | CRM, WMS, Crew, Ledger                  | 4    | 15      | None           |
 | C-52 | Projects, Crew, Ledger                  | 3    | 6       | None           |
-| C-53 | CRM, Projects, Crew, Ledger             | 4    | 13      | None           |
-| C-54 | WMS, Projects, Crew, Ledger             | 4    | 13      | None           |
-| C-55 | CRM, WMS, Projects, Crew, Ledger        | 5    | 23      | Release        |
+| C-53 | CRM, Projects, Crew, Ledger             | 4    | 14      | None           |
+| C-54 | WMS, Projects, Crew, Ledger             | 4    | 15      | None           |
+| C-55 | CRM, WMS, Projects, Crew, Ledger        | 5    | 27      | Release        |
 | C-56 | Pulse, Crew, Ledger                     | 3    | 8       | None           |
-| C-57 | CRM, Pulse, Crew, Ledger                | 4    | 13      | None           |
+| C-57 | CRM, Pulse, Crew, Ledger                | 4    | 14      | None           |
 | C-58 | WMS, Pulse, Crew, Ledger                | 4    | 15      | None           |
-| C-59 | CRM, WMS, Pulse, Crew, Ledger           | 5    | 23      | Release        |
+| C-59 | CRM, WMS, Pulse, Crew, Ledger           | 5    | 25      | Release        |
 | C-60 | Projects, Pulse, Crew, Ledger           | 4    | 15      | None           |
-| C-61 | CRM, Projects, Pulse, Crew, Ledger      | 5    | 24      | Release        |
-| C-62 | WMS, Projects, Pulse, Crew, Ledger      | 5    | 24      | Release        |
-| C-63 | CRM, WMS, Projects, Pulse, Crew, Ledger | 6    | 36      | CI and release |
+| C-61 | CRM, Projects, Pulse, Crew, Ledger      | 5    | 25      | Release        |
+| C-62 | WMS, Projects, Pulse, Crew, Ledger      | 5    | 26      | Release        |
+| C-63 | CRM, WMS, Projects, Pulse, Crew, Ledger | 6    | 40      | CI and release |
 
 Every set runs in the unit and API layers on every PR. "Browser layer" says where it also runs in Playwright.
 

@@ -1,3 +1,4 @@
+import { decimalToCents } from '@kitstak/programs-engine/money';
 /**
  * KitStak Ledger inside the WMS (docs/ledger/SPEC.md 9.3): "Send to Ledger" on an approved bill,
  * and the line on the bill that says which invoice it is on. Everything goes through
@@ -118,7 +119,7 @@ export async function sendBillToLedger(
               customerId: bill.clientId,
               periodStart: bill.periodStart,
               periodEnd: bill.periodEnd,
-              totalCents: Math.round(bill.totalPrice * 100),
+              totalCents: Number(decimalToCents(bill.totalPrice)),
             },
           }),
         )

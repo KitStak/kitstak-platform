@@ -1,0 +1,29 @@
+import { bigint, text, timestamp, unique, uuid, check } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { crmSchema } from './_schema';
+import { organization } from './auth';
+export const commercialQuotes = crmSchema
+  .table(
+    'commercial_quotes',
+    {
+      id: uuid('id').defaultRandom().primaryKey(),
+      orgId: uuid('org_id')
+        .notNull()
+        .references(() => organization.id, { onDelete: 'cascade' }),
+      dealId: uuid('deal_id').notNull(),
+      customerId: uuid('customer_id').notNull(),
+      title: text('title').notNull(),
+      totalCents: bigint('total_cents', { mode: 'bigint' }).notNull(),
+      currency: text('currency').notNull(),
+      estimateId: uuid('estimate_id'),
+      approvedBy: uuid('approved_by').notNull(),
+      approvedAt: timestamp('approved_at', { withTimezone: true }).notNull().defaultNow(),
+    },
+    (t) => [
+      unique().on(t.orgId, t.dealId),
+      unique().on(t.orgId, t.estimateId),
+      check('commercial_quotes_total_cents_check', sql`${t.totalCents}>0`),
+      check('commercial_quotes_currency_check', sql`${t.currency} ~ '^[A-Z]{3}$'`),
+    ],
+  )
+  .enableRLS();
