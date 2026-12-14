@@ -30,7 +30,7 @@ healthy databases. A backup timestamp does not verify restoration.
   scheduled Ledger work from parked failures. Owner, admin and the separate
   organization's operator could open the queue. Three local event tests and three
   database tests passed across recovery, native codes and order requests.
-- T-23 and T-11. Nine workflow contract tests cover six additional brief event
+- T-23 and T-11. Ten workflow contract tests cover six additional brief event
   types and deal.won.v1. [Contract definitions](../../packages/contracts/src/events/registry.ts)
   are deliberately separate from active bill routing. No new event consumer was enabled.
   A Crew aggregate uses site plus week as its identity and hundredths of hours.

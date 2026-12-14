@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { workflowContracts } from './registry';
+import { registry, workflowContracts } from './registry';
 const key = crypto.randomUUID(),
   day = '2026-12-14',
   now = day + 'T00:00:00Z';
@@ -111,7 +111,13 @@ for (const [type, source, payload] of cases) {
   });
   if (type === 'invoice.paid.v1')
     it('keeps cents exact', () => {
-      for (const amountPaidCents of [1.5, 1, '01', '1.01', '9223372036854775808'])
+      expect(
+        contract.schema.safeParse({
+          ...event,
+          payload: { ...payload, amountPaidCents: '9223372036854775807' },
+        }).success,
+      ).toBe(true);
+      for (const amountPaidCents of [1.5, 1, '-1', '01', '1.01', '9223372036854775808'])
         expect(
           contract.schema.safeParse({ ...event, payload: { ...payload, amountPaidCents } }).success,
         ).toBe(false);
@@ -126,3 +132,6 @@ for (const [type, source, payload] of cases) {
       ).toBe(false);
     });
 }
+it('keeps proposed workflow routes separate from live bills', () => {
+  expect(Object.keys(workflowContracts).filter((k) => Object.hasOwn(registry, k))).toEqual([]);
+});
