@@ -18,7 +18,7 @@ import {
   corsHeaders as trustedCorsHeaders,
   isAllowedWriteOrigin,
 } from '@kitstak/auth/request-guards';
-import { DomainError, isDomainError } from '@/server/errors';
+import { DomainError, forbidden, isDomainError } from '@/server/errors';
 import { assertPlanAllows, isPlanSafeMethod } from '@/server/plan-gate';
 import { getApiContext, type ProjectsContext } from '@/server/session';
 
@@ -68,7 +68,7 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
     const cors = corsHeaders(request, Boolean(options.cors));
     try {
       assertSafeOrigin(request);
-      const context = await getApiContext(request);
+      const context = await getApiContext(request, forbidden);
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
       // Plan gate: not in the plan refuses everything; view only lets reads through and refuses
       // every other method, unless the route is marked as a read (`planRead`).
