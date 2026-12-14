@@ -92,6 +92,25 @@ describe.skipIf(!ready)('a client linked to a shared customer', () => {
     );
   };
 
+  it('serializes two submissions of the same won job', async () => {
+    const targetId = crypto.randomUUID();
+    const input = {
+      name: 'Cypress handoff',
+      clientName: 'Cypress',
+      links: [{ targetId, targetType: 'crm_deal' as const }],
+    };
+    const results = await Promise.allSettled([createJob(owner, input), createJob(owner, input)]);
+    expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const failure = results.find((r) => r.status === 'rejected');
+    expect(String(failure?.reason)).toMatch(/already has a job/);
+    expect(
+      await org.query('select job_id from pulse.job_links where org_id=$1 and target_id=$2', [
+        owner.orgId,
+        targetId,
+      ]),
+    ).toHaveLength(1);
+    await createJob(owner, { ...input, name: 'Cypress second phase' });
+  });
   it('lists the live shared customers of this workspace only, to a person who may manage clients', async () => {
     const list = await listLinkableCustomers(owner);
     expect(list.map((customer) => customer.code)).toEqual(['BEACON', 'RIDGE', 'TIDE']);

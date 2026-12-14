@@ -2,7 +2,7 @@
  * Program create, kind isolation and generic project mutations (docs/programs/SPEC.md 9.2).
  * Runs in a throwaway org on the program clock fixed at 2026-11-25 (America/Chicago).
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { vi, afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from '../_shared';
 
@@ -47,6 +47,49 @@ describe.skipIf(!ready)('programs: create, isolation and guards', () => {
     await org?.destroy();
   });
 
+  it('adopts a customer linked after the deal wizard opened and refuses a repeated key', async () => {
+    const org = await createTestOrg('handoff');
+    try {
+      const owner = await org.member('owner', 'QA Manager');
+      const { fixturePayload } = await import('./fixture');
+      const crm = await import('@/server/integrations/crm');
+      const id = crypto.randomUUID(),
+        account = crypto.randomUUID(),
+        deal = crypto.randomUUID();
+      await org.query(
+        "insert into core.customers(org_id,id,code,name,contact_email) values($1,$2,'CY14','Cypress','qa@example.test')",
+        [owner.orgId, id],
+      );
+      const base = fixturePayload({
+        key: 'CY14',
+        name: 'Cypress',
+        ownerId: owner.userId,
+        startDate: '2026-11-25',
+        withSchedule: false,
+      });
+      const payload = {
+        ...base,
+        basics: { ...base.basics, customer: { kind: 'crm_account' as const, id: account } },
+        links: { ...base.links, crmAccountId: account, crmDealId: deal },
+      };
+      const lookup = vi
+        .spyOn(crm, 'crmRecordPrefill')
+        .mockResolvedValue({ name: 'Cypress', customer: { id, title: 'Cypress' } });
+      try {
+        await programs.createProgram(owner, payload);
+        await expect(programs.createProgram(owner, payload)).rejects.toThrow();
+        expect(
+          await org.query("select crm_customer_id from pm.projects where org_id=$1 and key='CY14'", [
+            owner.orgId,
+          ]),
+        ).toEqual([{ crm_customer_id: id }]);
+      } finally {
+        lookup.mockRestore();
+      }
+    } finally {
+      await org.destroy();
+    }
+  });
   it('creates the program, its setup and one week of builds (Thanksgiving off)', async () => {
     const { createFixtureProgram } = await import('./fixture');
     const created = await createFixtureProgram(owner, { key: 'GLOVE', startDate: '2026-11-25' });
