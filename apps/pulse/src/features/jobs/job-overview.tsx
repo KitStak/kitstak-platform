@@ -72,7 +72,7 @@ import { addJobLinkAction, removeJobLinkAction } from '@/server/actions/jobs';
 import { useJobDaily, useJobProduction, useRefreshJob } from './job-data';
 import { latestWorkByDay } from './latest-work';
 import { nextStepHref, planInUse, planToTotals, rowPace, singularUnit, statsToActual } from './job-math';
-import { jobHeadlineFigures, paceYardsticks, planPace } from './job-figures';
+import { plannedJobWords, jobHeadlineFigures, paceYardsticks, planPace } from './job-figures';
 import { Explain } from './job-ui';
 import { JobWhatIf } from './job-whatif';
 import { JobProgramPanels, LinkProgramDialog, ProgramPlanNote } from './job-program';
@@ -272,6 +272,7 @@ export function JobOverview({ job, today, settings, laborClasses, services, prog
         all.findIndex((other) => other.nextStep === reason.nextStep) === index,
     )
     .slice(0, 3);
+  const plannedWords = plannedJobWords(stats.hours, stats.unitsGood);
   const recent = latestWorkByDay(production.data ?? []);
   const lateBy = job.dueDate && stats.projectedFinishDate && stats.projectedFinishDate > job.dueDate;
 
@@ -304,7 +305,7 @@ export function JobOverview({ job, today, settings, laborClasses, services, prog
               ) : (
                 <span className="rounded-sm bg-muted px-2 py-0.5 text-xs font-medium text-fg-secondary">
                   {job.status === 'planned'
-                    ? 'Not started'
+                    ? plannedWords.label
                     : job.status === 'on_hold'
                       ? 'On hold'
                       : job.status === 'cancelled'
@@ -317,7 +318,7 @@ export function JobOverview({ job, today, settings, laborClasses, services, prog
             <p className="text-md font-semibold text-fg" data-testid="job-headline">
               {stats.headline ||
                 (job.status === 'planned'
-                  ? 'This job has not started. Start it when the work begins, and log the first day.'
+                  ? plannedWords.headline
                   : job.status === 'on_hold'
                     ? 'This job is on hold. Resume it when the work starts again.'
                     : job.status === 'cancelled'
