@@ -190,6 +190,13 @@
       "when": 1797120001000,
       "tag": "0024_customer_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797120002000,
+      "tag": "0025_product_ownership",
+      "breakpoints": true
     }
   ]
 }

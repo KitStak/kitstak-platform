@@ -95,6 +95,7 @@ describe.skipIf(!ready)('Link kit picker', () => {
 
   afterAll(async () => {
     if (!org) return;
+    await org.query(`delete from core.items where org_id = $1`, [org.orgId]);
     await org.query(`delete from core.customers where org_id = $1`, [org.orgId]);
     await org.destroy();
   });
