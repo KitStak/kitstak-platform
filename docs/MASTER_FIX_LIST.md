@@ -1,5 +1,11 @@
 # KitStak Master Fix List
 
+December 14 · [V-017](architecture/VERIFICATION.md#v-017-restricted-lists-and-workflow-delivery).
+The two Driftwood Preview organizations showed zero F-125 double invoice matches,
+zero F-128 exceptions and zero F-130 overlap candidates in the read-only audits.
+F-128 had zero linked PO lines to examine. Keep all three open for independent
+behavioral retests. No financial data changed. OA-19 and OA-20 remain separate.
+
 December 14 review · [V-015](architecture/VERIFICATION.md#v-015-preview-isolation-and-order-permissions).
 F-25, F-28, F-29 and F-33 remain closed in the tracker. F-29 replay kept one order link.
 F-125, F-128 and F-130 still need independent retests. Keep OR-103 and OR-104 provisional.

@@ -4,6 +4,85 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-017 Restricted lists and workflow delivery
+
+December 14, 2026. [PR 375](https://github.com/KitStak/kitstak-platform/pull/375)
+and [CI on e62eb511](https://github.com/KitStak/kitstak-platform/actions/runs/49416080524).
+Preview only. The independent V-016 recovery checks remain complete.
+
+### T-06 and T-09
+
+Two branch-only sensitive settings connected GET /api/v1/crm/boards and GET
+/api/v1/projects to separate login roles. CRM can select boards, items, columns,
+board_members, workspaces and workspace_members. Projects can select projects,
+tasks, statuses, project_members and favorites. Neither has DML in crm or pm.
+The list queries require session and effective user equality, active RLS, read
+grants, no table writes, a transaction-local UUID scope and a read-only transaction.
+The temporary login passwords expire December 16 at 00:00 UTC. This branch
+requires fresh credentials after that. Production has no activation.
+
+The initial protected build 854374f6 returned 500 on allowed lists. The client
+could not verify the pool certificate. Added the public Supabase root with full
+certificate and hostname checks. On e62eb511 Playwright tested the Projects
+and CRM routes on projects-nrk8wooe7 and crm-jwdcuv4kl (kitstakllc.vercel.app).
+Owner, Viewer and Isolation received 200 on both lists. Projects returned 2, 2
+and 0 respectively. CRM Viewer saw the admin denial at 1280 and 390 pixels.
+Separately the reader roles passed 44 database comparisons across 11 tables
+and two QA organizations plus missing and unknown scopes. Sixteen cases had
+rows. Test role memberships for the operator rolled back.
+
+This covers two authenticated list routes only. Other reads, writes, authentication,
+background jobs and service grants still require migration. No claim of full
+field-level permission coverage.
+
+### T-10 and T-11
+
+The Projects kit save now checks the kit flag, unique customer mapping, matching
+warehouse product, organization and current variant revision. Cache labels come
+from Core. The initial CI seed passed only a WMS ID. The fixture now resolves
+a unique matched Core kit and customer first. The QJ1 kit endpoint returned
+200 and not_linked to Owner and Viewer, and 404 to Isolation. The CRM won deal
+returned canOrder true for Owner and false for Viewer. Order replay returned
+200 for Owner and 403 for Viewer. Isolation read returned 404. Database readback
+found one completed deal request after the replay.
+
+The initial picker attempt timed out before saving. Retried after the page loaded
+on the same build. Playwright opened QJ1 as Owner and saw exactly QA16-KIT.
+QA16-UNIT, a loose part belonging to the same customer, was absent. Linking
+returned 200 and the independent variants API reported the expected SKU.
+After reload, unlinking returned 200. The API and database confirmed both kit
+IDs were null again and zero uses_kit edges remained. The synthetic variant
+advanced from version 1 to 3. The two audit actions are intentional.
+
+### T-23
+
+All seven workflow schemas now have shared publication and transactional delivery
+functions separate from billing. [Event tests](https://github.com/KitStak/kitstak-platform/actions/runs/49416080524/job/152104037123)
+passed 17/17, including 14 workflow cases. Each family tested a duplicate,
+conflicting replay, missing permission, foreign workspace, handler rollback,
+retry and independent delivery to each destination. An isolated Preview SQL
+rehearsal ran the generated inserts twice and executed the lease and completion
+SQL for 19 destinations. Seven events, 19 completed deliveries, zero events left
+after rollback. No native downstream business handler ran in that SQL rehearsal.
+Source app integration, per-destination business effects and sustained scheduling
+remain open.
+
+Core 0039 adds the destination to the audit trail. Applied in Preview only.
+The Portal action rechecks the active organization, owner or admin membership and
+failure generation. It accepts only registered kind, source and consumer combinations.
+The generated update SQL was rehearsed in a rollback transaction for a synthetic
+deal.won event. A request for Ledger and two for Projects reset only Projects.
+One audit record kept five attempts. WMS and the deliberately invalid Ledger
+destination stayed parked. This rehearsal used a synthetic organization owner
+for the audit column and tested the update independently of the Portal form.
+
+### T-13 and T-14
+
+Crew, Ledger, Projects and Pulse share JSON body validation and toast positioning.
+Three also share the boolean query parser. All four type checks and 12 shared
+request guard tests passed locally. The Projects variants page fit 1280 and 390
+pixels. View-only coverage in the other modules and remaining adapters are open.
+
 ## V-016 Recovery and tenant drills
 
 December 14, 2026. [Recovery evidence](RECOVERY_GATE.md#december-14-2026-completed-drills)

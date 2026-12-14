@@ -1,5 +1,17 @@
 # T-06 tenant isolation and rollout
 
+### Preview directory pilots
+
+[V-017](VERIFICATION.md#v-017-restricted-lists-and-workflow-delivery) supersedes staging
+for the two directory routes only. The CRM and Projects readers inherit their own guard
+and receive SELECT directly on six and five tables respectively. No grant was added to
+the guard roles. Each project uses its own sensitive WORKSPACE_READER_URL on the
+preview/closure-dec14 branch only. The service credentials expire at 00:00 UTC on
+December 16, 2026. Renew before repeating those checks. Other environments retain
+the existing connection unless explicitly configured in Preview. The application
+checks row security and login identity on every list transaction. Scope is set after
+membership resolution. The service login trusts the server to supply that scope.
+
 December 14 update. [V-015](VERIFICATION.md#v-015-preview-isolation-and-order-permissions)
 supersedes the link rehearsal for Preview only. The two scripts have already run there.
 Do not repeat the one-time ALTER. The shared schema now requires orgId. Core migration

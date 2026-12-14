@@ -1,24 +1,49 @@
 import { sql } from 'drizzle-orm';
+import { workflowContracts } from '@kitstak/contracts';
 import { authorizeDirectory, type DirectoryActor } from './shared-directory';
 import { queryRows, type Executor } from './programs/executor';
 
 const ledgerEvent = sql`((e.source='wms' and e.kind ~ '^warehouse_bill[.](sent|approved|moved_to_draft|recalculated|renumbered|canceled|deleted|exported)[.]v1$') or (e.source='crm' and e.kind='quote.approved.v1'))`;
-export function failedBills(db: Executor, actor: DirectoryActor) {
+const workflowRoute = sql.join(
+  Object.entries(workflowContracts).map(
+    ([kind, contract]) =>
+      sql`(e.source=${contract.source} and e.kind=${kind} and d.consumer in (${sql.join(
+        contract.consumers.map((c) => sql`${c}`),
+        sql`, `,
+      )}))`,
+  ),
+  sql` or `,
+);
+const recoverable = sql`((${ledgerEvent} and d.consumer='ledger') or (${workflowRoute}))`;
+export function failedDeliveries(db: Executor, actor: DirectoryActor) {
   return db.transaction(async (tx) => {
     await authorizeDirectory(tx, actor);
-    return queryRows<{ id: string; kind: string; attempts: number; reason: string; parked: string }>(
+    return queryRows<{
+      id: string;
+      kind: string;
+      consumer: string;
+      attempts: number;
+      reason: string;
+      parked: string;
+    }>(
       tx,
       sql`
-select e.id,e.kind,d.attempts,d.reason,d.parked_at::text parked from core.event_outbox e
+select e.id,e.kind,d.consumer,d.attempts,d.reason,d.parked_at::text parked from core.event_outbox e
 join core.event_deliveries d on (e.org_id,e.id)=(d.org_id,d.event_id)
-where e.org_id=${actor.orgId} and ${ledgerEvent} and d.consumer='ledger'
+where e.org_id=${actor.orgId} and ${recoverable}
 and d.parked_at is not null and d.processed_at is null
-order by d.parked_at,e.id`,
+order by d.parked_at,e.id,d.consumer`,
     );
   });
 }
 /** Accept a specific failure generation once. Requeue only, never execute a handler as an operator. */
-export function recoverBill(db: Executor, actor: DirectoryActor, id: string, parked: string) {
+export function recoverDelivery(
+  db: Executor,
+  actor: DirectoryActor,
+  id: string,
+  parked: string,
+  consumer: string,
+) {
   return db.transaction(async (tx) => {
     await authorizeDirectory(tx, actor);
     return (
@@ -26,16 +51,16 @@ export function recoverBill(db: Executor, actor: DirectoryActor, id: string, par
         await queryRows(
           tx,
           sql`with failed as (
-select d.org_id,d.event_id,d.attempts,d.reason from core.event_deliveries d join core.event_outbox e
+select d.org_id,d.event_id,d.consumer,d.attempts,d.reason from core.event_deliveries d join core.event_outbox e
 on (e.org_id,e.id)=(d.org_id,d.event_id)
-where d.org_id=${actor.orgId} and d.event_id=${id}::uuid and ${ledgerEvent} and d.consumer='ledger'
+where d.org_id=${actor.orgId} and d.event_id=${id}::uuid and ${recoverable} and d.consumer=${consumer}
 and d.parked_at=${parked}::timestamptz and d.processed_at is null and d.reason='handler_failed' for update of d
 ), reset as (
 update core.event_deliveries d set attempts=0,available_at=now(),parked_at=null,reason=null from failed f
-where d.event_id=f.event_id and d.org_id=f.org_id and d.consumer='ledger'
-returning f.org_id,f.event_id,f.attempts,f.reason)
-insert into core.event_recoveries(org_id,event_id,actor_id,attempts,reason)
-select org_id,event_id,${actor.userId},attempts,reason from reset returning id`,
+where d.event_id=f.event_id and d.org_id=f.org_id and d.consumer=f.consumer
+returning f.org_id,f.event_id,f.consumer,f.attempts,f.reason)
+insert into core.event_recoveries(org_id,event_id,consumer,actor_id,attempts,reason)
+select org_id,event_id,consumer,${actor.userId},attempts,reason from reset returning id`,
         )
       ).length === 1
     );
