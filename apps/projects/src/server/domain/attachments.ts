@@ -232,7 +232,20 @@ export async function linkDocument(
   if (!row) throw notFound('That file');
   await requireProject(ctx, { id: row.projectId }, 'task:delete');
   await db.transaction(async (tx) => {
-    if (!(await setNativeCode(tx, ctx, 'document', id, next, previous)))
+    if (
+      !(await setNativeCode(tx, ctx, 'document', id, next, previous, async (before, after) => {
+        await logActivity(tx, ctx, {
+          verb: 'attachment.document_linked',
+          entityType: 'attachment',
+          entityId: id,
+          projectId: row.projectId,
+          taskId: row.taskId,
+          field: 'documentCode',
+          before: { documentCode: before },
+          after: { documentCode: after },
+        });
+      }))
+    )
       throw invalid('Check the document code or refresh the file.');
   });
 }

@@ -31,6 +31,7 @@ export async function setNativeCode(
   id: string,
   next: string | null,
   expected: string | null,
+  onChange?: (before: string | null, after: string | null) => Promise<void>,
 ) {
   const code = next?.trim().toUpperCase() || null;
   if (code && !/^[A-Z0-9][A-Z0-9_.-]{0,63}$/.test(code)) return false;
@@ -54,11 +55,12 @@ export async function setNativeCode(
           sql`insert into core.catalog_bindings(org_id,kind,native_id,code,actor_id) values(${org},${kind},${id},${code},${actor.userId})`,
         );
     });
-    return true;
   } catch (error) {
     const pg = error as { code?: string; cause?: { code?: string } };
     const reason = pg.cause?.code ?? pg.code;
     if (reason === '23514' || reason === '23503') return false;
     throw error;
   }
+  await onChange?.(current, code);
+  return true;
 }

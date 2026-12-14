@@ -21,6 +21,14 @@ it.skipIf(!(await databaseReady(['pm.attachments', 'core.catalog_bindings'])))(
       );
       await expect(linkDocument(guest, id, 'DOC', null)).rejects.toThrow();
       await linkDocument(owner, id, 'DOC', null);
+      await linkDocument(owner, id, 'DOC', null);
+      await expect(linkDocument(owner, id, 'UNKNOWN', 'DOC')).rejects.toThrow(/check the document code/i);
+      expect(
+        await org.query(
+          "select before,after from pm.activity where org_id=$1 and entity_id=$2 and verb='attachment.document_linked'",
+          [org.orgId, id],
+        ),
+      ).toEqual([{ before: { documentCode: null }, after: { documentCode: 'DOC' } }]);
       expect((await listProjectAttachments(owner, project.id))[0]?.documentCode).toBe('DOC');
     } finally {
       await org.destroy();
