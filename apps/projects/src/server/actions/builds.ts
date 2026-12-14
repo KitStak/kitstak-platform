@@ -1,4 +1,5 @@
 'use server';
+import { requestWork } from '@/server/domain/programs/request-work';
 import { z } from 'zod';
 import {
   closeShort,
@@ -135,4 +136,10 @@ const copyDaySchema = z.object({
 });
 export async function copyDayAction(input: z.input<typeof copyDaySchema>) {
   return runAction(copyDaySchema, input, (data, ctx) => copyDay(ctx, data.key, data), { revalidate: false });
+}
+
+export async function requestWorkAction(input: { key: string; taskId: string }) {
+  return runAction(z.object({ key: containerKey, taskId: uuid }), input, (data, ctx) =>
+    requestWork(ctx, data.key, data.taskId),
+  );
 }

@@ -5,6 +5,7 @@
  */
 
 export interface DealWmsClientDto {
+  readonly canOrder?: boolean;
   /** False: not a won deal, no WMS for this org, or nothing to say. The chip is hidden. */
   readonly show: boolean;
   /** The WMS client the deal's account is linked to, or null. */

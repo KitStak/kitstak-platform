@@ -4,7 +4,7 @@
  * every invalid variable.
  */
 import { z } from 'zod';
-import { withVercelPreviewOrigins } from '@kitstak/auth/vercel-preview';
+import { siblingHandoffOrigin, withVercelPreviewOrigins } from '@kitstak/auth/vercel-preview';
 import { defaultAppOrigin, resolveAppOrigin } from '@kitstak/ui/app-urls';
 
 const commaList = z
@@ -106,13 +106,43 @@ export function appUrls(): {
   // A Vercel production deployment never links to localhost or a vercel.app host (F-70).
   const siblingOptions = { nodeEnv: process.env.NODE_ENV, vercelEnv: process.env.VERCEL_ENV };
   return {
-    portal: resolveAppOrigin('portal', current.NEXT_PUBLIC_PORTAL_URL, siblingOptions),
-    crm: resolveAppOrigin('crm', current.NEXT_PUBLIC_CRM_URL, siblingOptions),
-    wms: resolveAppOrigin('wms', current.NEXT_PUBLIC_WMS_URL, siblingOptions),
+    portal: siblingHandoffOrigin(
+      'projects',
+      'portal',
+      resolveAppOrigin('portal', current.NEXT_PUBLIC_PORTAL_URL, siblingOptions),
+      process.env,
+    ),
+    crm: siblingHandoffOrigin(
+      'projects',
+      'crm',
+      resolveAppOrigin('crm', current.NEXT_PUBLIC_CRM_URL, siblingOptions),
+      process.env,
+    ),
+    wms: siblingHandoffOrigin(
+      'projects',
+      'wms',
+      resolveAppOrigin('wms', current.NEXT_PUBLIC_WMS_URL, siblingOptions),
+      process.env,
+    ),
     projects: appUrl(),
-    pulse: resolveAppOrigin('pulse', current.NEXT_PUBLIC_PULSE_URL, siblingOptions),
-    crew: resolveAppOrigin('crew', current.NEXT_PUBLIC_CREW_URL, siblingOptions),
-    ledger: resolveAppOrigin('ledger', current.NEXT_PUBLIC_LEDGER_URL, siblingOptions),
+    pulse: siblingHandoffOrigin(
+      'projects',
+      'pulse',
+      resolveAppOrigin('pulse', current.NEXT_PUBLIC_PULSE_URL, siblingOptions),
+      process.env,
+    ),
+    crew: siblingHandoffOrigin(
+      'projects',
+      'crew',
+      resolveAppOrigin('crew', current.NEXT_PUBLIC_CREW_URL, siblingOptions),
+      process.env,
+    ),
+    ledger: siblingHandoffOrigin(
+      'projects',
+      'ledger',
+      resolveAppOrigin('ledger', current.NEXT_PUBLIC_LEDGER_URL, siblingOptions),
+      process.env,
+    ),
   };
 }
 

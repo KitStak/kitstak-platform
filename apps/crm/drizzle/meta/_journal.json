@@ -78,6 +78,13 @@
       "when": 1796860800000,
       "tag": "0010_asset_owners",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797465608000,
+      "tag": "0011_commercial_quotes",
+      "breakpoints": true
     }
   ]
 }

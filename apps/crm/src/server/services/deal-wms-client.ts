@@ -6,6 +6,8 @@
  * Sibling rule (CR-4, F-127): a view only WMS still shows the linked client; the offer to start a
  * new one is a write into the WMS, so it shows only while the WMS has full access.
  */
+import { requestOrder } from '@kitstak/db/order-requests';
+import { BadRequestError } from '@/server/http/errors';
 import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { dealFacts, type Executor as DealFactsExecutor } from '@kitstak/db/crm-deal-facts';
@@ -31,6 +33,9 @@ export async function getDealWmsClient(ctx: ServiceContext, itemId: string): Pro
   if (client) {
     return {
       show: true,
+      canOrder:
+        level === 'full' &&
+        (await orgSiblingLevel(ctx.orgId, ...integration('crm.wms.order_request', 'write'))) === 'full',
       client: {
         code: client.code,
         name: client.name,
@@ -48,5 +53,31 @@ export async function getDealWmsClient(ctx: ServiceContext, itemId: string): Pro
     client: null,
     accountName: facts.accountName,
     newClientUrl: newWmsClientUrl(base, accountId),
+  };
+}
+
+export async function startShipment(ctx: ServiceContext, itemId: string) {
+  await requireItem(ctx, itemId, 'write');
+  const state = await getDealWmsClient(ctx, itemId);
+  if (!ctx.userId || !state.client || !state.canOrder)
+    throw new BadRequestError('Check the won deal, customer and WMS access.');
+  const facts = await dealFacts(ctx.db as unknown as DealFactsExecutor, ctx.orgId, itemId);
+  const customerId = facts?.coreCustomerId;
+  if (!customerId || !facts?.accountItemId || !(await canReadItem(ctx, facts.accountItemId)))
+    throw new BadRequestError('Link a customer first.');
+  const req = await requestOrder(ctx.db, {
+    orgId: ctx.orgId,
+    userId: ctx.userId,
+    source: 'deal',
+    sourceId: itemId,
+    customerId,
+  });
+  if (!req) throw new BadRequestError('Check the customer or an existing order request.');
+  return {
+    url:
+      wmsBase() +
+      (req.target_id
+        ? '/orders/' + req.target_id
+        : '/orders/new?orderRequest=' + req.id + '&clientId=' + customerId),
   };
 }

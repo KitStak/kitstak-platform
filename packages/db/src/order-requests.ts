@@ -1,0 +1,87 @@
+import { crmRead } from './crm-read';
+import { sql } from 'drizzle-orm';
+import { dealFacts } from './crm-deal-facts';
+import { queryFirst, type Executor } from './programs/executor';
+import { linkRecords } from './record-links';
+
+export type OrderOrigin = 'deal' | 'build';
+type Identity = { orgId: string; userId: string };
+type Request = Identity & { source: OrderOrigin; sourceId: string; customerId: string; containerId?: string };
+type RequestRow = { id: string; source_id: string; container_id: string | null; target_id: string | null };
+
+async function eligible(tx: Executor, r: Request) {
+  const { orgId, userId, sourceId, customerId } = r;
+  const active = await queryFirst(
+    tx,
+    sql`select c.id from core.customers c join core.member m on m.organization_id=c.org_id where c.org_id=${orgId} and c.id=${customerId} and c.deleted_at is null and c.status='Active' and m.user_id=${userId} and m.role !~ '(^|,)\\s*deactivated:' for share of c,m`,
+  );
+  if (!active) return false;
+  if (r.source === 'deal') {
+    const locked = await queryFirst(
+      tx,
+      sql`select d.id from ${crmRead.items(orgId)} d join ${crmRead.items(orgId)} a on a.org_id=d.org_id and a.id::text=d.values #>> '{account,itemIds,0}' join ${crmRead.customer_links(orgId)} l on l.org_id=a.org_id and l.item_id=a.id and l.board_id=a.board_id
+ where d.org_id=${orgId} and d.id=${sourceId} and d.archived_at is null and d.deleted_at is null and a.archived_at is null and a.deleted_at is null and l.core_customer_id=${customerId} for share of d,a,l`,
+    );
+    if (!locked) return false;
+    const facts = await dealFacts(tx, orgId, sourceId);
+    return !!facts?.won && facts.coreCustomerId === customerId && !!facts.accountItemId;
+  }
+  return !!(await queryFirst(
+    tx,
+    sql`select t.id from pm.tasks t join pm.builds b on b.org_id=t.org_id and b.task_id=t.id and b.container_id=t.project_id join pm.statuses s on s.org_id=t.org_id and s.id=t.status_id and s.project_id=t.project_id join pm.projects p on p.org_id=t.org_id and p.id=t.project_id
+ where t.org_id=${orgId} and t.id=${sourceId} and s.category not in ('done','cancelled') and b.finished_on is null and t.kind='build' and p.id=${r.containerId ?? null}::uuid and t.deleted_at is null and t.completed_at is null and p.deleted_at is null and p.archived_at is null and p.crm_customer_id=${customerId} and b.planned_qty>b.built_qty and not b.closed_short for share of t,b,p`,
+  ));
+}
+/** Caller must authorize the native source before issuing a short lived request. */
+export function requestOrder(db: Executor, r: Request) {
+  return db.transaction(async (tx) => {
+    if ((r.source === 'build' && !r.containerId) || !(await eligible(tx, r))) return null;
+    const key = sql`org_id=${r.orgId} and source=${r.source} and source_id=${r.sourceId}`;
+    await tx.execute(sql`insert into core.order_requests(org_id,source,source_id,customer_id,requested_by,container_id)
+ values(${r.orgId},${r.source},${r.sourceId},${r.customerId},${r.userId},${r.containerId ?? null})
+ on conflict(org_id,source,source_id) do update set id=gen_random_uuid(),container_id=excluded.container_id,requested_by=excluded.requested_by,customer_id=excluded.customer_id,expires_at=excluded.expires_at
+ where core.order_requests.target_id is null and core.order_requests.expires_at<=now()`);
+    return queryFirst<RequestRow>(
+      tx,
+      sql`select id,source_id,target_id,container_id from core.order_requests where ${key} and container_id is not distinct from ${r.containerId ?? null}::uuid and customer_id=${r.customerId} and requested_by=${r.userId}`,
+    );
+  });
+}
+/** The WMS handler owns this transaction, including inventory, audit and the canonical edge. */
+export async function fulfillOrder<T extends { id: string }>(
+  tx: Executor,
+  who: Identity,
+  source: OrderOrigin,
+  requestId: string,
+  customerId: string,
+  create: () => Promise<T>,
+) {
+  if (!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestId)) return null;
+  const row = await queryFirst<RequestRow>(
+    tx,
+    sql`select id,source_id,target_id,container_id from core.order_requests where id=${requestId} and org_id=${who.orgId} and requested_by=${who.userId} and source=${source} and customer_id=${customerId} and expires_at>now() and target_id is null for update`,
+  );
+  if (
+    !row ||
+    !(await eligible(tx, {
+      ...who,
+      source,
+      sourceId: row.source_id,
+      containerId: row.container_id ?? undefined,
+      customerId,
+    }))
+  )
+    return null;
+  const order = await create();
+  await linkRecords(tx, {
+    orgId: who.orgId,
+    from: { type: source === 'deal' ? 'crm_deal' : 'pm_build', id: row.source_id },
+    to: { type: source === 'deal' ? 'wms_shipment_order' : 'wms_work_order', id: order.id },
+    createdBy: who.userId,
+    meta: { requestId },
+  });
+  await tx.execute(
+    sql`update core.order_requests set target_id=${order.id},completed_at=now() where org_id=${who.orgId} and id=${requestId}`,
+  );
+  return order;
+}

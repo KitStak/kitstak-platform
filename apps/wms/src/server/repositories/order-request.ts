@@ -1,0 +1,48 @@
+import { canAccess, CAPABILITIES, ORDER_HANDOFFS } from '@kitstak/capabilities';
+import { fulfillOrder, type OrderOrigin } from '@kitstak/db/order-requests';
+import { validationError } from '@/server/api/errors';
+import type { AppDb } from '@/server/api/db';
+import type { AuthContext } from '@/server/auth/context';
+import { warehouseOrgId } from '@/server/auth/credentials';
+import { siblingAccessForOrg } from '@/server/auth/entitlements';
+
+export async function fromRequest<T extends { id: string }>(
+  db: AppDb,
+  auth: AuthContext,
+  source: OrderOrigin,
+  query: URLSearchParams,
+  clientId: string,
+  create: () => Promise<T>,
+) {
+  const id = query.get('orderRequest');
+  if (id === null) return create();
+  const orgId = await warehouseOrgId(db);
+  const { app, source: cap, target } = ORDER_HANDOFFS[source];
+  if (
+    orgId !== auth.user.orgId ||
+    (await siblingAccessForOrg(db, orgId, app, cap)) !== 'full' ||
+    (await siblingAccessForOrg(db, orgId, 'wms', target)) !== 'full'
+  )
+    throw validationError('This order request is unavailable.');
+  // The native source session issued this request. Both plan and capability switches
+  // have just been re-read. WMS owns the create right and validates line and site scope.
+  if (
+    !auth.assignments ||
+    !canAccess(
+      { orgId, entitlements: { [app]: 'full', wms: 'full' }, settings: {} },
+      {
+        apps: [app, 'wms'],
+        principal: { kind: 'session', orgId, userId: auth.user.id, assignments: auth.assignments },
+      },
+      {
+        capability: cap,
+        permission: CAPABILITIES[cap].permission,
+      },
+      { orgId },
+    ).allow
+  )
+    throw validationError('This order request is unavailable.');
+  const row = await fulfillOrder(db, { orgId, userId: auth.user.id }, source, id, clientId, create);
+  if (!row) throw validationError('Check the customer or open a fresh request from the original record.');
+  return row;
+}

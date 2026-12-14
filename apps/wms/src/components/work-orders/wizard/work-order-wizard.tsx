@@ -64,6 +64,7 @@ export interface WorkOrderPrefill {
 }
 
 export interface WorkOrderWizardProps {
+  readonly request?: { id: string; clientId: string };
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly mode: 'create' | 'edit';
@@ -187,6 +188,7 @@ function Body({
   mode,
   workOrderId,
   prefill,
+  request,
   onOpenChange,
   onSaved,
   onDirty,
@@ -225,6 +227,7 @@ function Body({
     isNew
       ? {
           ...EMPTY_FORM,
+          ...(request ? { clientId: request.clientId } : {}),
           ...(prefill
             ? {
                 warehouseId: prefill.warehouseId,
@@ -518,7 +521,9 @@ function Body({
     setServerError(null);
     try {
       const saved = await apiFetch<WorkOrderRow>(
-        isNew ? '/api/work-orders' : `/api/work-orders/${encodeURIComponent(record?.id ?? '')}`,
+        isNew
+          ? '/api/work-orders' + (request ? '?orderRequest=' + encodeURIComponent(request.id) : '')
+          : `/api/work-orders/${encodeURIComponent(record?.id ?? '')}`,
         {
           method: isNew ? 'POST' : 'PATCH',
           body: isNew ? res.input : { version: record?.version, data: res.input },

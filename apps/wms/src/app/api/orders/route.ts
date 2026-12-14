@@ -1,3 +1,4 @@
+import { fromRequest } from '@/server/repositories/order-request';
 /**
  * `GET /api/orders?view=backlog|shipped` (grid grammar; legacy `tab=` and `status=` kept)
  * and `POST /api/orders` (create wizard → `orders.createOrder`, workflows run).
@@ -48,6 +49,12 @@ export const POST = defineRoute({
   permission: ORDER_PERMISSIONS.create,
   // Parsed in the handler so field errors use the wizard's copy ("Enter address line 1"), not raw zod text.
   body: z.unknown(),
-  handler: async ({ db, auth, actor, body }) =>
-    created(await createOrder(db, domainCtx(actor, auth), parseOrderBody(createOrderBodySchema, body))),
+  handler: async ({ db, auth, actor, body, searchParams }) => {
+    const input = parseOrderBody(createOrderBodySchema, body);
+    return created(
+      await fromRequest(db, auth, 'deal', searchParams, input.clientId, () =>
+        createOrder(db, domainCtx(actor, auth), input),
+      ),
+    );
+  },
 });

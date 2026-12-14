@@ -1,3 +1,4 @@
+import { fromRequest } from '@/server/repositories/order-request';
 /**
  * `GET /api/work-orders` — Work Orders grid (grid grammar, viewer scope).
  * `POST /api/work-orders` — Create Work Order (wizard Save).
@@ -21,9 +22,11 @@ export const GET = defineRoute({
 export const POST = defineRoute({
   permission: WO_PERMISSIONS.create,
   body: z.unknown(),
-  handler: async ({ db, auth, actor, body: raw }) => {
+  handler: async ({ db, auth, actor, searchParams, body: raw }) => {
     const body = plannerBody(auth, workOrderInputSchema, raw);
-    const record = await createWorkOrder(db, woCtx(actor, auth), body);
+    const record = await fromRequest(db, auth, 'build', searchParams, body.clientId, () =>
+      createWorkOrder(db, woCtx(actor, auth), body),
+    );
     return result(await getWorkOrderRow(db, auth.scope, record.id), { status: 201 });
   },
 });
