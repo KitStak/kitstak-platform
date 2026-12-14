@@ -50,6 +50,16 @@ it.skipIf(!process.env.DATABASE_URL && !process.env.REQUIRE_DB)(
       expect((await Promise.all([send(), send()])).sort()).toEqual(['delivered', 'empty']);
       expect(await send()).toBe('empty');
       expect(handle).toHaveBeenCalledTimes(2);
+      const next = await publishPricing(db, org, actor, { ...payload, quoteId: randomUUID() });
+      for (let i = 1; i <= 5; i++) {
+        handle.mockRejectedValueOnce(new Error('changed'));
+        await pool.query(
+          'update core.event_deliveries set available_at=now() where org_id=$1 and event_id=$2',
+          [org, next],
+        );
+        expect(await send()).toBe(i === 5 ? 'parked' : 'retry');
+      }
+      expect(await send()).toBe('empty');
     } finally {
       await pool.query('delete from core.event_outbox where org_id=$1', [org]);
       await pool.query('delete from core.organization where id=$1', [org]);

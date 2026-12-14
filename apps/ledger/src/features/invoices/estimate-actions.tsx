@@ -4,16 +4,22 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, FileOutput, X } from 'lucide-react';
 import { Button, ConfirmDialog, Field, Textarea, toast } from '@/components/ui';
-import { decideEstimateAction, turnEstimateIntoInvoiceAction } from '@/server/actions/estimates';
+import {
+  collectPricingAction,
+  decideEstimateAction,
+  turnEstimateIntoInvoiceAction,
+} from '@/server/actions/estimates';
 import { routes } from '@/lib/routes';
 import type { EstimateShownStatus } from '@/lib/calc/estimate-status';
 
 export function EstimateActions({
+  pricingPending,
   id,
   number,
   status,
   totalWords,
 }: {
+  readonly pricingPending?: boolean;
   readonly id: string;
   readonly number: string;
   readonly status: EstimateShownStatus;
@@ -47,6 +53,28 @@ export function EstimateActions({
   const canInvoice = status === 'sent' || status === 'accepted' || status === 'expired';
   return (
     <div className="flex flex-wrap gap-2">
+      {pricingPending ? (
+        <Button
+          variant="secondary"
+          disabled={pending}
+          onClick={() =>
+            startTransition(async () => {
+              const result = await collectPricingAction({ id });
+              if (!result.ok) return void toast.error(result.error.message);
+              const { outcome } = result.data;
+              if (outcome === 'delivered') toast.success('CRM quote approval recorded.');
+              else if (outcome === 'parked') toast.error('Check the delivery in Portal settings.');
+              else if (outcome === 'retry')
+                toast.error('Check the accepted amount and customer before retrying.');
+              else toast.error('No approval is available to collect.');
+              router.refresh();
+            })
+          }
+        >
+          Record CRM approval
+        </Button>
+      ) : null}
+
       {status === 'sent' || status === 'expired' || status === 'declined' ? (
         <Button
           variant="secondary"

@@ -1,6 +1,12 @@
 import { it, expect } from 'vitest';
 import { databaseReady, createTestOrg } from './programs/test-support';
-import { expireBillsSql, expireRecoveriesSql, failedBills, recoverBill } from './delivery-operations';
+import {
+  expireQuotesSql,
+  expireBillsSql,
+  expireRecoveriesSql,
+  failedBills,
+  recoverBill,
+} from './delivery-operations';
 it.skipIf(!(await databaseReady(['core.event_recoveries'])))(
   'fences recovery by tenant and failure generation, retains unsettled and recent deliveries',
   async () => {
@@ -31,13 +37,28 @@ case when entity_id in ('parked','bad') then now() end,case when entity_id='park
       expect(
         (await Promise.all([1, 2].map(() => recoverBill(a.db, a, parked.id, parked.parked)))).sort(),
       ).toEqual([false, true]);
+      await a.query(
+        `with events as (
+ insert into core.event_outbox(id,org_id,kind,source,entity_id,body) select gen_random_uuid(),$1,'quote.approved.v1','crm',label,'{}'::jsonb from unnest(array['q-old','q-open','q-new']) as label returning *)
+ insert into core.event_deliveries(org_id,event_id,consumer,processed_at) select org_id,id,'ledger',case entity_id when 'q-old' then now()-interval '91 days' when 'q-new' then now() end from events`,
+        [a.orgId],
+      );
+      await a.query(expireQuotesSql, [b.orgId]);
+      expect(
+        await a.query("select id from core.event_outbox where org_id=$1 and source='crm'", [a.orgId]),
+      ).toHaveLength(3);
+      await a.query(expireQuotesSql, [a.orgId]);
       await a.query(expireBillsSql, [a.orgId]);
       await a.query(expireRecoveriesSql, [a.orgId]);
       expect(
         await a.query('select entity_id from core.event_outbox where org_id=$1 order by entity_id', [
           a.orgId,
         ]),
-      ).toEqual(['bad', 'mixed', 'parked', 'pending', 'recent'].map((entity_id) => ({ entity_id })));
+      ).toEqual(
+        ['bad', 'mixed', 'parked', 'pending', 'q-new', 'q-open', 'recent'].map((entity_id) => ({
+          entity_id,
+        })),
+      );
       expect(await a.query('select actor_id from core.event_recoveries where org_id=$1', [a.orgId])).toEqual([
         { actor_id: a.userId },
       ]);

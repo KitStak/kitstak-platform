@@ -42,8 +42,8 @@ export default async function Deliveries({
       <h1 className="text-2xl font-semibold">Bill and quote deliveries</h1>
       <p>
         Resolve the cause before retrying. Ledger checks access again when it collects the event. Later
-        changes to the same bill wait for this delivery. Reopen a linked Ledger estimate to collect an
-        approved quote.
+        changes to the same bill wait for this delivery. Open the linked estimate in Ledger and select Record
+        CRM approval.
       </p>
       {params.queued && <p role="status">Queued for Ledger.</p>}
       {params.error && <p role="alert">Could not retry. Refresh and check the current status.</p>}

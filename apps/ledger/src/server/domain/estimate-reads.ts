@@ -3,7 +3,6 @@
  * the estimate an invoice was made from. "Expired" is worked out here from the good until date.
  */
 import 'server-only';
-import { mayRecordPricing, recordQuoteApproval } from './quote-delivery';
 import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -115,7 +114,7 @@ export const getEstimateDetail = scoped(async function getEstimateDetail(
   ctx: DomainContext,
   ref: string,
 ): Promise<EstimateDetail | null> {
-  const access = await requireRight(ctx, 'money:read');
+  await requireRight(ctx, 'money:read');
   const trimmed = ref.trim();
   if (!trimmed || trimmed.length > 80) return null;
   const found = await db.execute<{ id: string }>(
@@ -125,11 +124,6 @@ export const getEstimateDetail = scoped(async function getEstimateDetail(
   );
   const id = found.rows[0]?.id;
   if (!id) return null;
-  if (process.env.KITSTAK_QUOTE_OUTBOX === '1' && access.rights.includes('invoice:write')) {
-    await recordQuoteApproval(db, ctx.orgId, id, () => mayRecordPricing(ctx)).catch(() => {
-      console.warn('[ledger] quote delivery unavailable');
-    });
-  }
   const [doc, today, extra, emails, timeline] = await Promise.all([
     readEstimateDocument(ctx, id),
     orgToday(ctx),
