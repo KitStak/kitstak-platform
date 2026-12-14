@@ -196,6 +196,7 @@ interface Env {
   /** Production files: the Projects tasks each job may be tagged with (0014), by job id. */
   readonly tasksByJob: ReadonlyMap<string, Lookup>;
   /** The codes of the workspace's shared customers, archived ones too, by lower case code (F-29). */
+  readonly byCustomerName: ReadonlyMap<string, SharedCodeHolder | null>;
   readonly sharedCodes: ReadonlyMap<string, SharedCodeHolder>;
 }
 
@@ -315,6 +316,16 @@ async function loadEnv(
       }
     }
   }
+  const sharedCodes =
+    stream === 'clients' || stream === null || options.createMissing
+      ? await sharedCustomerCodes(ctx)
+      : new Map<string, SharedCodeHolder>();
+  const byCustomerName = new Map<string, SharedCodeHolder | null>();
+  for (const holder of sharedCodes.values()) {
+    if (holder.archived) continue;
+    const key = holder.name.trim().toLowerCase();
+    byCustomerName.set(key, byCustomerName.has(key) ? null : holder);
+  }
   return {
     ctx,
     access,
@@ -329,11 +340,19 @@ async function loadEnv(
     stream,
     batchId,
     tasksByJob,
-    sharedCodes:
-      stream === 'clients' || stream === null || options.createMissing
-        ? await sharedCustomerCodes(ctx)
-        : new Map(),
+    sharedCodes,
+    byCustomerName,
   };
+}
+
+// Resolve again from the commit plan. An exact code disambiguates equal names.
+function importCustomer(env: Env, code: unknown, name: unknown) {
+  const key = typeof code === 'string' ? code.trim().toLowerCase() : '';
+  const named = typeof name === 'string' ? name.trim().toLowerCase() : '';
+  const holder = env.sharedCodes.get(key);
+  if (holder)
+    return !holder.archived && (!named || named === holder.name.trim().toLowerCase()) ? holder : null;
+  return named ? env.byCustomerName.get(named) : undefined;
 }
 
 /**
@@ -455,9 +474,11 @@ async function ensurePending(tx: Executor, env: Env): Promise<{ kind: RefKind; i
   for (const { kind, ent } of env.pending) {
     if (ent.id) continue;
     if (kind === 'client') {
+      const customer = importCustomer(env, ent.code, ent.data.name);
       const row = await insertClient(tx, env.ctx, {
+        coreCustomerId: customer?.id ?? null,
         code: looksLikeCode(ent.code) ? ent.code : null,
-        name: ent.name,
+        name: customer?.name ?? ent.name,
         source: 'csv',
       });
       ent.id = row.id;
@@ -609,6 +630,13 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
     canon: (rec, env, issues) => {
       const code = typeof rec.clientCode === 'string' ? rec.clientCode.trim() : '';
       const mine = code ? env.lookups.client.find(code) : null;
+      if (!mine && importCustomer(env, code, rec.name) === null && !env.sharedCodes.has(code.toLowerCase())) {
+        issues.push({
+          level: 'error',
+          column: 'client_code',
+          message: 'Several customers have that name. Enter the matching KitStak customer code.',
+        });
+      }
       if (code && !(mine && mine.code.trim().toLowerCase() === code.toLowerCase())) {
         const problem = sharedCodeProblem(env, code, typeof rec.name === 'string' ? rec.name : null);
         if (problem) issues.push({ level: 'error', column: 'client_code', message: problem });
@@ -3001,6 +3029,12 @@ export const commitImportBatch = scoped(async function commitImportBatch(
                 ...(handler.hasSource && entryId ? { sourceRef: entryId } : {}),
                 ...(handler.defaults?.(planned, env) ?? {}),
                 ...handler.values?.(planned, env, null),
+                ...(stream === 'clients'
+                  ? {
+                      coreCustomerId:
+                        importCustomer(env, planned.rec.clientCode, planned.rec.name)?.id ?? null,
+                    }
+                  : {}),
               };
             });
             const inserted = (await tx

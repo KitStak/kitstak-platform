@@ -83,7 +83,7 @@ export const sharedCustomerCodes = scoped(async function sharedCustomerCodes(
       if (!byCode.has(key)) byCode.set(key, { ...row, archived: Boolean(row.archived) });
     }
   } catch (error) {
-    logSoftFail(ctx.orgId, 'customers.sharedCustomerCodes', error);
+    return registryUnreadable(ctx, 'customers.sharedCustomerCodes', error);
   }
   return byCode;
 });

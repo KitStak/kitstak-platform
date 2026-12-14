@@ -894,6 +894,14 @@ async function insertLinks(
     ctx,
     links.filter((link) => cleanText(link.targetId)).map((link) => link.targetType),
   );
+  const customers = links.flatMap((link) =>
+    link.targetType === 'wms_client' && cleanText(link.targetId) ? [link.targetId.trim()] : [],
+  );
+  if (customers.length) {
+    const known = await warehouseClientIds(ctx, customers, 'write');
+    if (customers.some((id) => !isUuid(id) || !known?.has(id)))
+      throw invalid(WMS_BILL_NEEDS_WAREHOUSE_CLIENT, { links: WMS_BILL_NEEDS_WAREHOUSE_CLIENT });
+  }
   for (const link of links) {
     const targetId = cleanText(link.targetId);
     if (!targetId) continue;

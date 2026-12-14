@@ -548,8 +548,7 @@ async function sharedCustomerFor(
  * ADR-025: Core owns the customer, so a client a person makes stands for a shared customer when it
  * is one (see `sharedCustomerFor`), instead of being a second, unlinked copy of it. That holds for a
  * client made in Settings (`createClient` with `guardLookAlike`) and for one made by saving a job
- * with a typed new client name (the new job form and quick add, `ensureClientByName`). A client an
- * import makes, from a clients file or with Create missing, is not linked yet (fix list F-29).
+ * with a typed new client name (the new job form and quick add, `ensureClientByName`). Imports use the batch lookup in imports.ts (F-29).
  * Without a typed code the client takes the customer's code when no other Pulse client has it.
  * Blank contact fields come from the customer. Two saves at once are stopped by the unique index
  * (clients_core_customer_key).
