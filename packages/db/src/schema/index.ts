@@ -27,3 +27,4 @@ export * from './core/vendors';
 export * from './core/api-tokens';
 export * from './core/roles';
 export * from './core/events';
+export * from './core/catalog';

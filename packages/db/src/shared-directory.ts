@@ -23,7 +23,7 @@ export type DirectoryChange = {
 type Head = { id: string; version: number };
 
 // Recheck active membership in the transaction, including for calls outside Portal.
-async function authorize(tx: Executor, actor: DirectoryActor) {
+export async function authorizeDirectory(tx: Executor, actor: DirectoryActor) {
   const member = await queryFirst(
     tx,
     sql`select 1 from core.member where organization_id=${actor.orgId} and user_id=${actor.userId}
@@ -51,7 +51,7 @@ export async function saveSharedEntry(
   input: DirectoryChange,
 ): Promise<Head> {
   return db.transaction(async (tx) => {
-    await authorize(tx, actor);
+    await authorizeDirectory(tx, actor);
     const org = actor.orgId,
       o = input.owner;
     await checkOwner(tx, org, o);
@@ -122,7 +122,7 @@ export async function saveSharedEntry(
 
 export async function sharedDirectory(db: Executor, actor: DirectoryActor) {
   return db.transaction(async (tx) => {
-    await authorize(tx, actor);
+    await authorizeDirectory(tx, actor);
     const org = actor.orgId;
     const owners = await queryRows<DirectoryOwner & { name: string }>(
       tx,

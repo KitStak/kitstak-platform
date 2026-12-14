@@ -19,6 +19,7 @@
     "./record-links": "./src/record-links.ts",
     "./canonical-sources": "./src/canonical-sources.ts",
     "./shared-directory": "./src/shared-directory.ts",
+    "./catalog": "./src/catalog.ts",
     "./member-roles": "./src/member-roles.ts",
     "./agent-endpoint": "./src/agent/endpoint.ts",
     "./unit-of-work": "./src/agent/unit-of-work.ts",
