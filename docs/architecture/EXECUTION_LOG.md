@@ -5,6 +5,15 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
+### 2026-12-13 T-10 identity rollout
+
+[Verification V-003](VERIFICATION.md#v-003-t-10-identity-checks) covers #320 to #325. Customer codes remain
+reserved through archive. CRM account links and item ownership now enforce organization boundaries in
+the database. WMS restores eligible clients and retains Core product identity across SKU recreation.
+The [rollout](T10_ROLLOUT.md) separates source identity from business relationships. T-10 stays open for
+reviewed exceptions, ongoing writes, adapters and remaining direct CRM reads. ADR-025 still governs
+contacts, addresses and changes to WMS tenant schemas.
+
 ### 2026-12-13 implementation and verification
 
 PRs #310 through #317 and #319 merged after green checks. See [V-002](VERIFICATION.md#v-002-december-13-follow-up). A Preview result applies

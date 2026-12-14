@@ -4,6 +4,28 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-003 T-10 identity checks
+
+December 13, 2026 (Chicago). Revisions #320 `cd164196`, #321 `d168fd39`, #322 `60a32748`,
+#323 `f993711c`, #324 `6908aeef`, #325 `4196bfa7`.
+
+- **Before migration.** The production audit covered 170 customers. No normalized code collision,
+  conflicting CRM link or archived customer required repair. Shared email addresses did not authorize a merge.
+- **Combined local run.** Disposable PostgreSQL passed nine Core tests across customer codes, item
+  ownership and canonical sources. All eight configuration matrix tasks ran uncached and passed (712 tests).
+- **Protected WMS Preview.** On #321, the owner found and restored a synthetic archived client under its
+  original ID. A different organization received 404 and a repeated restore returned 404. Restoration needs
+  a matching deletion record and saved plan. It cannot recover deleted addresses, assignments or integrations.
+  On #324, deleting and recreating the test SKU produced distinct WMS rows. The Core item kept its ID,
+  advanced from version 1 to 3 and was active after recreation.
+- **Preview reconciliation.** With Core 0024 to 0026 applied, three new tables had RLS enabled, zero direct
+  grants to public client roles and five validated source foreign keys. The [backfill](T10_ROLLOUT.md)
+  recorded 118 mappings. Crew people 3/3, Crew sites 2/2, Pulse sites 5/5, Pulse items 14/18,
+  WMS products 84/84, WMS warehouses 4/4 and WMS vendors 6/24. Four items need confirmed customer links.
+  Eighteen suppliers remain unresolved. Local and Preview repeat runs added zero mappings.
+- **Scope.** These targeted Preview cases do not repeat the entire V-002 role matrix. The backfill covers
+  existing records only. No production browser test or ongoing synchronization is claimed.
+
 ## V-002 December 13 follow-up
 
 - **Revisions.** T-06 #310 `020b1d93`, T-07 #311 `7b5ed85f`, T-09 #312 `8a317e19` and #316 `a8379f35`,
