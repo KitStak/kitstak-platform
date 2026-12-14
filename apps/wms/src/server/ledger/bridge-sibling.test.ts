@@ -27,6 +27,11 @@ vi.mock('@/server/repositories/billing-reports', () => ({
   loadReport: async () => ({
     id: BILL,
     billNumber: 'B-1001',
+    version: 1,
+    totalPrice: 94.98,
+    clientId: 'client',
+    periodStart: '2026-11-01',
+    periodEnd: '2026-11-30',
     billStatus: 'Approved',
     exportedToIntegration: false,
   }),
@@ -79,6 +84,24 @@ describe('the bill Ledger line and Send to Ledger by Ledger access', () => {
     ]);
   });
 
+  it('publishes inside the authorized transaction and propagates a failed insert', async () => {
+    vi.stubEnv('KITSTAK_BILL_OUTBOX', '1');
+    const execute = vi
+      .fn()
+      .mockResolvedValueOnce({ rows: [] })
+      .mockRejectedValueOnce(Error('outbox unavailable'));
+    try {
+      expect(await sendBillToLedger({ ...db, execute } as unknown as typeof db, auth, BILL)).toMatchObject({
+        sent: true,
+      });
+      await expect(sendBillToLedger({ ...db, execute } as unknown as typeof db, auth, BILL)).rejects.toThrow(
+        'outbox unavailable',
+      );
+      expect(mocks.sent).toHaveLength(0);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
   it('a view only Ledger still shows the line, read only (AF-18)', async () => {
     mocks.access = 'read_only';
     expect(await billLedgerStatus(db, auth, BILL)).toMatchObject({

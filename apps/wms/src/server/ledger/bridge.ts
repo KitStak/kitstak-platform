@@ -22,6 +22,7 @@ import {
   ledgerUrls,
   type InvoiceForSource,
 } from '@kitstak/ledger-bridge';
+import { publishBill } from '@kitstak/events';
 import type { AppDb } from '@/server/api/db';
 import { AppError, validationError } from '@/server/api/errors';
 import type { AuthContext } from '@/server/auth/context';
@@ -103,12 +104,30 @@ export async function sendBillToLedger(
     if (reach?.viewOnly) throw new AppError('INVALID_STATE', LEDGER_VIEW_ONLY_MESSAGE);
     return { sent: false, message: 'KitStak Ledger is not set up for this organization yet.' };
   }
-  const sent = await emitLedgerEvent(bridgeDb(db), {
-    orgId: reach.orgId,
-    kind: 'wms_bill_sent',
-    targetId: bill.id,
-    payload: { billNumber: bill.billNumber },
-  });
+  // The API supplies the open warehouse transaction. A failed outbox insert must propagate.
+  const sent =
+    process.env.KITSTAK_BILL_OUTBOX === '1'
+      ? Boolean(
+          await publishBill(bridgeDb(db), {
+            tenantId: reach.orgId,
+            actorId: auth.user.id,
+            entityVersion: bill.version,
+            payload: {
+              billId: bill.id,
+              billNumber: bill.billNumber,
+              customerId: bill.clientId,
+              periodStart: bill.periodStart,
+              periodEnd: bill.periodEnd,
+              totalCents: Math.round(bill.totalPrice * 100),
+            },
+          }),
+        )
+      : await emitLedgerEvent(bridgeDb(db), {
+          orgId: reach.orgId,
+          kind: 'wms_bill_sent',
+          targetId: bill.id,
+          payload: { billNumber: bill.billNumber },
+        });
   return sent
     ? {
         sent: true,

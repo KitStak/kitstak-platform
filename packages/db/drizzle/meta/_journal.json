@@ -225,6 +225,13 @@
       "when": 1797120006000,
       "tag": "0029_extension_links",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797120007000,
+      "tag": "0030_event_outbox",
+      "breakpoints": true
     }
   ]
 }

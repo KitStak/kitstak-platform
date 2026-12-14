@@ -58,6 +58,8 @@
  */
 import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
+import { deliverBill } from '@kitstak/events';
+import { emitLedgerEvent } from '@kitstak/ledger-bridge';
 import { sql, type SQL } from 'drizzle-orm';
 import { findWmsTenantSchema, isWmsSchemaName } from '@kitstak/db/wms-tenants';
 import { listApprovedWmsBills, readWmsBillRecord, wmsBillTablesExist } from '@kitstak/db/wms-bills';
@@ -1177,6 +1179,29 @@ export const takeInWmsBills = scoped(async function takeInWmsBills(ctx: DomainCo
     else if (result.kind === 'removed') tally.removed += 1;
     else tally.skipped += 1;
   };
+  // Transfer into the existing idempotent inbox under the delivery lock.
+  // A retry never recreates a processed receipt. Invoice drafting still reads the live bill.
+  if (process.env.KITSTAK_BILL_OUTBOX === '1') {
+    const level = await wmsWriteLevel(ctx);
+    for (let n = 0; n < MAX_EVENTS; n++) {
+      const result = await deliverBill(
+        db,
+        ctx.orgId,
+        async () => level === 'full',
+        async (tx, event) => {
+          const queued = await emitLedgerEvent(tx, {
+            orgId: ctx.orgId,
+            kind: 'wms_bill_sent',
+            targetId: event.entityId,
+            payload: { billNumber: event.payload.billNumber, eventId: event.eventId },
+          });
+          if (!queued) throw new Error('Ledger inbox unavailable');
+        },
+      );
+      if (result === 'empty' || result === 'held') break;
+      if (result === 'retry' || result === 'parked') tally.failed++;
+    }
+  }
   const events = await db.execute<{
     id: string;
     kind: string;

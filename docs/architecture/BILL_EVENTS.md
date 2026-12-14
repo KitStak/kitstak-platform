@@ -1,0 +1,33 @@
+# Warehouse bill delivery pilot
+
+T-23 starts with the explicit WMS send command. The existing bill change notifications
+and invoice source key stay in place. No external mail, payment or posting is part of delivery.
+
+1. Apply Core 0030 and then Ledger 0021. Keep the old sender until the receiver is running.
+2. Set `KITSTAK_BILL_OUTBOX=1` on Ledger first. Verify the Ledger role can read only
+   its own deliveries. Then enable the same switch on WMS. An unset switch keeps the old path.
+3. In an isolated workspace send one approved bill, drain twice and check for one invoice draft
+   under the existing WMS source key. A processed delivery means Ledger accepted the inbox
+   note. Drafting still checks the current bill and the Ledger accounting rules.
+4. To revert, stop new publication by clearing the WMS switch. Drain pending deliveries before
+   clearing the Ledger switch. Leave both tables in place.
+
+## Failure handling
+
+The sender writes the event and receipt in one statement under the request transaction.
+The receiver holds a row lock while it writes the local inbox. Disconnect rolls back both.
+A failed handler rolls back its savepoint. Retries wait 30, 60, 120 and 240 seconds before
+the fifth failure parks the delivery. Invalid contracts park immediately. No error bodies
+or credentials are stored.
+
+For a workspace with access, inspect counts without retrieving bill payloads.
+
+```sql
+select reason,count(*) from core.event_deliveries
+where org_id = $1 and consumer = 'ledger' and parked_at is not null group by reason;
+```
+
+After correcting the cause, an operator can call `retryParkedBill(db, orgId, eventId)`
+from the trusted server with the workspace set. A processed receipt cannot be replayed.
+This is the first event type. Operator UI, lifecycle retention and remaining publishers
+are separate rollout items. The switch is off by default.
