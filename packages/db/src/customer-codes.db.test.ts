@@ -35,6 +35,25 @@ describe.skipIf(!ready)('suggestCustomerCode (database)', () => {
     await addCustomer(other, 'BRIGHT', 'Bright Glow Skincare');
   });
 
+  it('reserves normalized codes including archived rows but permits independent organizations', async () => {
+    await expect(addCustomer(org, ' harbor3 ', 'Duplicate')).rejects.toMatchObject({ code: '23505' });
+    await expect(addCustomer(other, 'HARBOR3', 'Other org')).resolves.toBeTruthy();
+  });
+
+  it('rejects foreign and competing CRM links at the database boundary', async () => {
+    const id = await addCustomer(org, 'SUPPLY1', 'Supplier one');
+    const second = await addCustomer(org, 'SUPPLY2', 'Supplier two');
+    const item = crypto.randomUUID();
+    const link = (target: TestOrg, customer: string) =>
+      target.query(
+        'insert into crm.customer_links(org_id,board_id,item_id,core_customer_id) values ($1,$2,$3,$4)',
+        [target.orgId, crypto.randomUUID(), item, customer],
+      );
+    await expect(link(other, id)).rejects.toMatchObject({ code: '23503' });
+    await link(org, id);
+    await expect(link(org, second)).rejects.toMatchObject({ code: '23505' });
+  });
+
   afterAll(async () => {
     await org?.destroy();
     await other?.destroy();

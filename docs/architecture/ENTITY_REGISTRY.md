@@ -713,3 +713,14 @@ remain separate work.
 CRM now uses the same writer for account links. Its remove operation locks the same account before
 clearing a link. Five CRM service tests passed against local PostgreSQL, including two concurrent
 replacements that left one link. The demo seed writer is separate. No production data was reconciled.
+
+## T-10 customer reconciliation
+
+The December 13 read-only audit counted 170 production and 10 Preview customers. Neither database
+had normalized code collisions, duplicate active names, competing CRM links or invalid customer links.
+Three production email groups were shared. Email alone is insufficient evidence to merge customers.
+No customer was deleted, renamed or reassigned. Run the [aggregate audit](../../deploy/data-fixes/2026-12-13-t10-customer-audit.sql)
+before Core 0024. Stop on code collisions, multiple links per account or invalid links and reconcile
+the UUIDs with the owner. Core 0024 rejects conflicting codes including archived ones and enforces
+one customer per account and a same-organization customer reference. The account writer validates
+the CRM board and item. An existing customer may serve several CRM accounts.

@@ -3,7 +3,7 @@
  * Canonicalizes wms.clients; CRM account board items link to it via crm.customer_links.
  */
 import { sql } from 'drizzle-orm';
-import { index, jsonb, text, unique } from 'drizzle-orm/pg-core';
+import { index, jsonb, text, unique, uniqueIndex } from 'drizzle-orm/pg-core';
 import { auditStamps, coreSchema, id, orgId } from '../_shared';
 
 export const customers = coreSchema.table(
@@ -36,6 +36,8 @@ export const customers = coreSchema.table(
   },
   (t) => [
     unique('customers_org_id_code_unique').on(t.orgId, t.code),
+    unique('customers_org_identity').on(t.orgId, t.id),
+    uniqueIndex('customers_org_reserved_code_idx').on(t.orgId, sql`lower(btrim(${t.code}))`),
     index('customers_org_idx')
       .on(t.orgId)
       .where(sql`${t.deletedAt} IS NULL`),

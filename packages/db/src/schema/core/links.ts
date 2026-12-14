@@ -3,7 +3,7 @@
  * Keep each app's native model intact; board/item ids are plain uuids into the CRM's
  * own crm.* tables (no FK — those tables live in apps/crm's schema).
  */
-import { primaryKey, text, uuid } from 'drizzle-orm/pg-core';
+import { foreignKey, unique, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
 import { crmSchema } from '../_shared';
 import { customers } from './customers';
 import { items } from './items';
@@ -12,16 +12,22 @@ import { items } from './items';
 export const customerLinks = crmSchema.table(
   'customer_links',
   {
-    coreCustomerId: uuid('core_customer_id')
-      .notNull()
-      .references(() => customers.id, { onDelete: 'cascade' }),
+    coreCustomerId: uuid('core_customer_id').notNull(),
     orgId: uuid('org_id').notNull(),
     /** crm.boards.id (kind='accounts'). */
     boardId: uuid('board_id').notNull(),
     /** crm.items.id (board row, NOT core.items). */
     itemId: uuid('item_id').notNull(),
   },
-  (t) => [primaryKey({ name: 'customer_links_pkey', columns: [t.coreCustomerId, t.itemId] })],
+  (t) => [
+    unique('customer_links_one_account').on(t.orgId, t.itemId),
+    foreignKey({
+      name: 'customer_links_customer_org_fk',
+      columns: [t.orgId, t.coreCustomerId],
+      foreignColumns: [customers.orgId, customers.id],
+    }).onDelete('cascade'),
+    primaryKey({ name: 'customer_links_pkey', columns: [t.coreCustomerId, t.itemId] }),
+  ],
 );
 
 /** CRM board item <-> core item (deal line / catalog ref). */

@@ -610,10 +610,12 @@ describe.skipIf(!available)('wms-activity service (integration)', async () => {
     await expect(getItemWmsActivity(ownerB, dealA)).rejects.toBeInstanceOf(NotFoundError);
     await expect(getItemWmsActivity(ownerB, accountA)).rejects.toBeInstanceOf(NotFoundError);
 
-    // A stray link from an org A account to org B's customer (bad data) is ignored, not followed.
-    await db
-      .insert(customerLinks)
-      .values({ coreCustomerId: borgId, orgId: orgA.orgId, boardId: orgA.orgId, itemId: unlinkedAccountA });
+    // The composite customer FK rejects foreign links before the reader can see one.
+    await expect(
+      db
+        .insert(customerLinks)
+        .values({ coreCustomerId: borgId, orgId: orgA.orgId, boardId: orgA.orgId, itemId: unlinkedAccountA }),
+    ).rejects.toMatchObject({ cause: { code: '23503' } });
     const rep = await ctxFor(orgA, 'rep');
     expect(await getItemWmsActivity(rep, unlinkedAccountA)).toMatchObject({
       available: false,
