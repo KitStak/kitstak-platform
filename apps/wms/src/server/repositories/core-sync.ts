@@ -119,7 +119,11 @@ export async function syncClientToCore(tx: AppDb, clientId: string, orgIdHint?: 
     .values({ id: row.id, ...identity })
     .onConflictDoUpdate({
       target: coreCustomers.id,
-      set: { ...identity, updatedAt: new Date(), version: sql`${coreCustomers.version}+1` },
+      set: {
+        ...identity,
+        updatedAt: new Date(),
+        version: sql`${coreCustomers.version}+1`,
+      },
       setWhere: and(eq(coreCustomers.orgId, orgId), sql`${coreCustomers.deletedAt} is null`),
     })
     .returning({ id: coreCustomers.id });
@@ -179,11 +183,17 @@ export async function syncProductToCore(
   if (row.coreItemId) {
     const updated = await tx
       .update(coreItems)
-      .set({ ...identity, updatedAt: new Date() })
-      .where(eq(coreItems.id, row.coreItemId))
+      .set({ ...identity, deletedAt: null, version: sql`${coreItems.version}+1`, updatedAt: new Date() })
+      .where(
+        and(
+          eq(coreItems.id, row.coreItemId),
+          eq(coreItems.orgId, orgId),
+          eq(coreItems.customerId, row.clientId),
+        ),
+      )
       .returning({ id: coreItems.id });
     if (updated[0]) return updated[0].id;
-    // The pointed-at row vanished (stale pointer): fall through and re-create it.
+    throw new AppError('INVALID_STATE', 'Check the product link before updating this SKU.');
   }
   const upserted = (
     await tx
@@ -191,7 +201,7 @@ export async function syncProductToCore(
       .values(identity)
       .onConflictDoUpdate({
         target: [coreItems.orgId, coreItems.customerId, coreItems.sku],
-        set: { ...identity, updatedAt: new Date() },
+        set: { ...identity, deletedAt: null, version: sql`${coreItems.version}+1`, updatedAt: new Date() },
       })
       .returning({ id: coreItems.id })
   )[0];
@@ -200,10 +210,20 @@ export async function syncProductToCore(
   return upserted.id;
 }
 
-/** Deletes the core.items copy of a deleted wms product. */
-export async function removeProductFromCore(tx: AppDb, coreItemId: string | null): Promise<void> {
+/** Preserve the canonical UUID for history and future reuse of this exact customer SKU. */
+export async function archiveProductInCore(
+  tx: AppDb,
+  coreItemId: string | null,
+  clientId: string,
+): Promise<void> {
   if (!coreItemId) return;
-  await tx.delete(coreItems).where(eq(coreItems.id, coreItemId));
+  const orgId = await warehouseOrgId(tx);
+  const saved = await tx
+    .update(coreItems)
+    .set({ deletedAt: new Date(), updatedAt: new Date(), version: sql`${coreItems.version}+1` })
+    .where(and(eq(coreItems.orgId, orgId), eq(coreItems.customerId, clientId), eq(coreItems.id, coreItemId)))
+    .returning({ id: coreItems.id });
+  if (!saved.length) throw new AppError('INVALID_STATE', 'Check the product link before deleting this SKU.');
 }
 
 /** Preserve archived customers and customers created by other applications. */

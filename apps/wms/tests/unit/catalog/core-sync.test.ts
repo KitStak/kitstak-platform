@@ -25,7 +25,11 @@ import {
   updateClient,
   updateClientSettings,
 } from '@/server/repositories/clients';
-import { syncClientToCore, syncAllClientsToCore } from '@/server/repositories/core-sync';
+import {
+  archiveProductInCore,
+  syncClientToCore,
+  syncAllClientsToCore,
+} from '@/server/repositories/core-sync';
 import {
   createProductFromWizard,
   deleteProduct,
@@ -308,8 +312,15 @@ describe('product core sync (wms.products → core.items)', () => {
     await setProductStatus(w.db, ctx(), row.id, 'Inactive');
     expect((await coreItem(coreItemId)).status).toBe('Inactive');
 
+    await expect(archiveProductInCore(w.db, coreItemId, crypto.randomUUID())).rejects.toMatchObject({
+      code: 'INVALID_STATE',
+    });
+    expect((await coreItem(coreItemId)).deletedAt).toBeNull();
     await deleteProduct(w.db, ctx(), row.id);
-    expect(await coreItem(coreItemId)).toBeUndefined();
+    expect((await coreItem(coreItemId)).deletedAt).toBeInstanceOf(Date);
+    const again = await createProductFromWizard(w.db, ctx(), productInput(item.sku));
+    expect(again.coreItemId).toBe(coreItemId);
+    expect((await coreItem(coreItemId)).deletedAt).toBeNull();
   });
 });
 
