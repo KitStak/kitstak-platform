@@ -39,10 +39,11 @@ export default async function Deliveries({
       <Link className="underline" href="/settings/organization">
         Organization
       </Link>
-      <h1 className="text-2xl font-semibold">Warehouse bill deliveries</h1>
+      <h1 className="text-2xl font-semibold">Bill and quote deliveries</h1>
       <p>
         Resolve the cause before retrying. Ledger checks access again when it collects the event. Later
-        changes to the same bill wait for this delivery.
+        changes to the same bill wait for this delivery. Reopen a linked Ledger estimate to collect an
+        approved quote.
       </p>
       {params.queued && <p role="status">Queued for Ledger.</p>}
       {params.error && <p role="alert">Could not retry. Refresh and check the current status.</p>}

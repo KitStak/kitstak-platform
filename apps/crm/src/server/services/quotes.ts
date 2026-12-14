@@ -1,3 +1,4 @@
+import { publishPricing } from '@kitstak/events';
 import 'server-only';
 import { and, eq, sql } from 'drizzle-orm';
 import { dealFacts, type Executor } from '@kitstak/db/crm-deal-facts';
@@ -82,6 +83,15 @@ export function quote(ctx: ServiceContext, dealId: string, approval?: Approval) 
       .onConflictDoNothing()
       .returning();
     if (!saved) throw unavailable();
+    if (estimateId && process.env.KITSTAK_QUOTE_OUTBOX === '1')
+      await publishPricing(db, orgId, userId, {
+        quoteId: saved.id,
+        dealId,
+        customerId: saved.customerId,
+        approvedAmountCents: String(saved.totalCents),
+        currency: saved.currency,
+        ledgerEstimateId: estimateId,
+      });
     return receipt(saved);
   });
 }

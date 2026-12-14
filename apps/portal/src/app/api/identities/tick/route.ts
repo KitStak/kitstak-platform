@@ -1,4 +1,4 @@
-import { expireBillsSql, expireRecoveriesSql } from '@kitstak/db/delivery-operations';
+import { expireQuotesSql, expireBillsSql, expireRecoveriesSql } from '@kitstak/db/delivery-operations';
 import { completeProgramCustomers } from '@kitstak/db/program-customers';
 import { getPool } from '@/server/db';
 import { env } from '@/server/env';
@@ -56,6 +56,7 @@ export async function GET(request: Request): Promise<Response> {
           await client.query("set local statement_timeout='3s'");
           await client.query("set local lock_timeout='1s'");
           await client.query(expireBillsSql, [id]);
+          if (process.env.KITSTAK_QUOTE_RETENTION === '1') await client.query(expireQuotesSql, [id]);
           await client.query(expireRecoveriesSql, [id]);
           await client.query('commit');
         } catch {

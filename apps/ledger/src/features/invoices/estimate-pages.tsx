@@ -59,6 +59,7 @@ const VERB_WORDS: Readonly<Record<string, string>> = {
   'estimate.sent': 'Sent',
   'estimate.resent': 'Sent again',
   'estimate.viewed': 'Viewed by the customer',
+  'estimate.quote_approved': 'CRM quote approved',
   'estimate.accepted': 'Accepted',
   'estimate.declined': 'Turned down',
   'estimate.invoiced': 'Turned into an invoice',
