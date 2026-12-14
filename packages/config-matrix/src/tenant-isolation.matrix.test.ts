@@ -165,16 +165,25 @@ describe.skipIf(!ready)('tenant isolation across guarded apps', () => {
           await client.query(
             `create policy matrix_allow_all on ${table} for all to ${role} using (true) with check (true)`,
           );
-          const summary = await client.query(
-            readFileSync(new URL('../../../deploy/tenant-guards/preflight.sql', import.meta.url), 'utf8'),
-          );
-          expect(summary.rows.find((r) => r.app === schema)).toMatchObject({
+          const report = async () =>
+            (
+              await client.query(
+                readFileSync(new URL('../../../deploy/tenant-guards/preflight.sql', import.meta.url), 'utf8'),
+              )
+            ).rows.find((r) => r.app === schema);
+          expect(await report()).toMatchObject({
             missing_staged_limit: '0',
             no_app_policy: '0',
             writable: '0',
           });
           await client.query(`grant usage on schema ${schema} to ${role}`);
           await client.query(`grant select,insert,update,delete on ${table} to ${role}`);
+          expect(await report()).toMatchObject({ writable: '1' });
+          await client.query('savepoint missing_policy');
+          await client.query(`drop policy workspace_limit on ${table}`);
+          expect(await report()).toMatchObject({ missing_staged_limit: '1' });
+          await client.query('rollback to missing_policy');
+          expect(await report()).toMatchObject({ missing_staged_limit: '0' });
         }
         await client.query(`set local role ${role}`);
         // Discover every table, including new migrations, under the actual restricted role.
