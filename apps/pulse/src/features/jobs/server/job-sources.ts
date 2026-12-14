@@ -6,8 +6,10 @@
  * This is the jobs team's small reader behind the new job wizard. When the integrations team
  * ships its CRM and WMS readers in `src/server/integrations`, swap the two queries for them.
  */
+import { dealFactsMany, type Executor } from '@kitstak/db/crm-deal-facts';
 import { crmRead } from '@kitstak/db/crm-read';
 import 'server-only';
+import { dealPricing } from './deal-pricing';
 import { sql } from 'drizzle-orm';
 import { wmsTable } from '@kitstak/db/wms-tenants';
 import { scoped } from '@/server/db/scope';
@@ -19,6 +21,7 @@ export interface WonDealSource {
   readonly name: string;
   /** Deal value in whole cents, or null when the deal has no value. */
   readonly valueCents: number | null;
+  readonly unitPrice?: string;
   readonly closeDate: string | null;
   readonly accountItemId: string | null;
   readonly accountName: string | null;
@@ -62,7 +65,7 @@ async function withoutJob<T extends { id: string }>(
   return records.filter((_, index) => !linked[index]);
 }
 
-async function wonDeals(ctx: DomainContext): Promise<WonDealSource[]> {
+async function wonDeals(ctx: DomainContext, currency: string | null): Promise<WonDealSource[]> {
   if (
     !(await tableExists('crm.items')) ||
     !(await tableExists('crm.boards')) ||
@@ -110,7 +113,15 @@ async function wonDeals(ctx: DomainContext): Promise<WonDealSource[]> {
     accountName: row.account_name,
     coreCustomerId: row.core_customer_id,
   }));
-  return (await withoutJob(ctx, 'crm_deal', deals)).slice(0, 12);
+  const available = (await withoutJob(ctx, 'crm_deal', deals)).slice(0, 12);
+  if (!currency) return available.map((deal) => ({ ...deal, valueCents: null }));
+  const facts = await dealFactsMany(
+    siblingDb as unknown as Executor,
+    ctx.orgId,
+    available.map((d) => d.id),
+  ).catch(() => []);
+  const byId = new Map(facts.map((row) => [row.itemId, row]));
+  return available.map((deal) => ({ ...deal, ...dealPricing(byId.get(deal.id), currency) }));
 }
 
 async function openWorkOrders(ctx: DomainContext): Promise<WorkOrderSource[]> {
@@ -154,7 +165,10 @@ async function openWorkOrders(ctx: DomainContext): Promise<WorkOrderSource[]> {
 }
 
 /** Won deals and open work orders with no Pulse job yet. Never throws. */
-export const listJobSources = scoped(async function listJobSources(ctx: DomainContext): Promise<JobSources> {
+export const listJobSources = scoped(async function listJobSources(
+  ctx: DomainContext,
+  currency: string | null = null,
+): Promise<JobSources> {
   let available = { crm: false, wms: false, projects: false };
   try {
     available = await integrationAvailability(ctx);
@@ -162,7 +176,7 @@ export const listJobSources = scoped(async function listJobSources(ctx: DomainCo
     return { deals: [], workOrders: [] };
   }
   const [deals, workOrders] = await Promise.all([
-    available.crm ? wonDeals(ctx).catch(() => []) : Promise.resolve([]),
+    available.crm ? wonDeals(ctx, currency).catch(() => []) : Promise.resolve([]),
     available.wms ? openWorkOrders(ctx).catch(() => []) : Promise.resolve([]),
   ]);
   return { deals, workOrders };
