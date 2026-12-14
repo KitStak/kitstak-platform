@@ -1,5 +1,12 @@
 import { it, expect, vi } from 'vitest';
-const m = vi.hoisted(() => ({ query: vi.fn(), connect: vi.fn(), env: { CRON_SECRET: '' } }));
+const m = vi.hoisted(() => ({
+  query: vi.fn(),
+  connect: vi.fn(),
+  env: {
+    CRON_SECRET: '',
+    DATABASE_URL: 'postgresql://postgres.other@aws-1-us-west-1.pooler.supabase.com:6543/postgres',
+  },
+}));
 vi.mock('@/server/env', () => ({ env: m.env }));
 vi.mock('@/server/db', () => ({ getPool: () => m }));
 import { GET } from './route';
@@ -77,6 +84,7 @@ it('commits identity work before opt-in retention and reports cleanup failure se
 });
 
 it('rejects a misdirected Preview scheduler before connecting', async () => {
+  const previous = m.env.DATABASE_URL;
   vi.stubEnv('VERCEL_ENV', 'preview');
   try {
     m.env.CRON_SECRET = 'test-only';
@@ -85,8 +93,18 @@ it('rejects a misdirected Preview scheduler before connecting', async () => {
       new Request('https://example.invalid', { headers: { authorization: 'Bearer test-only' } }),
     );
     expect(r.status).toBe(503);
+    expect(await r.json()).toEqual({ ok: false, error: 'preview_target_mismatch' });
     expect(m.query).not.toHaveBeenCalled();
+    m.env.DATABASE_URL =
+      'postgresql://postgres.umnaggtdhbchktjuqwef@aws-1-us-west-1.pooler.supabase.com:6543/postgres';
+    m.query.mockResolvedValueOnce({ rows: [] });
+    const valid = await GET(
+      new Request('https://example.invalid', { headers: { authorization: 'Bearer test-only' } }),
+    );
+    expect(valid.status).toBe(200);
+    expect(m.query).toHaveBeenCalledOnce();
   } finally {
+    m.env.DATABASE_URL = previous;
     vi.unstubAllEnvs();
   }
 });
