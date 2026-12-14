@@ -533,6 +533,32 @@ describe.skipIf(!ready)(
         actions: [{ type: 'notify', target: 'project_owner' }],
       });
       try {
+        const switches = await import('@/server/entitlements');
+        const gate = vi.spyOn(switches, 'projectFeatureEnabled').mockResolvedValue(false);
+        try {
+          const fields = await import('../structure');
+          const { updateAutomation } = await import('../automations');
+          await expect(
+            fields.createCustomField(owner, { projectId: null, name: 'Probe', type: 'text' }),
+          ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+          await expect(
+            fields.updateCustomField(owner, randomUUID(), { name: 'Probe' }),
+          ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+          await expect(fields.deleteCustomField(owner, randomUUID())).rejects.toMatchObject({
+            code: 'FORBIDDEN',
+          });
+          await expect(updateAutomation(owner, rule.id, { name: 'Disabled' })).rejects.toMatchObject({
+            code: 'FORBIDDEN',
+          });
+          await addComment(member, { taskId: task.id, body: 'Do not trigger the rule.' });
+          expect(
+            await org.query('select 1 from pm.automation_runs where automation_id = $1', [rule.id]),
+          ).toEqual([]);
+          expect(gate).toHaveBeenCalledWith(org.orgId, 'projects.automations');
+          expect(gate).toHaveBeenCalledWith(org.orgId, 'projects.custom_fields.manage');
+        } finally {
+          gate.mockRestore();
+        }
         await addComment(member, { taskId: build!, body: 'Short two boxes of liners.' });
         await addComment(member, { taskId: task.id, body: 'Steel comes Friday.' });
         const runs = await org.query<{ task_id: string }>(
