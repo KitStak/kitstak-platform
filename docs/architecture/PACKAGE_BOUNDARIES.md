@@ -9,7 +9,7 @@ type imports. Crew E2E setup still uses two Ledger test helpers. The marketing c
 generator reads Projects source offline. These tooling exceptions do not apply to runtime code.
 
 Domain SQL that names another schema belongs in a shared adapter. The initial scan found
-211 references across 72 files. The per-file and per-table limits in
-`packages/config/domain-sql.json` prevent increases. Reduce limits when moving queries.
+212 references across 72 files. The per-file and per-table limits in
+`packages/config/domain-sql.json` prevent increases. Lint also requires limits to shrink when moving queries.
 The check covers literal schema references. It cannot resolve computed query fragments,
 runtime aliases or access through arbitrary database clients. Database policies still apply.

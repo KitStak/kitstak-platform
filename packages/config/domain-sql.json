@@ -70,7 +70,8 @@
   "apps/projects/src/server/domain/notification-emails.ts": {
     "core.member": 1,
     "core.session": 1,
-    "core.user": 1
+    "core.user": 1,
+    "core.organization": 1
   },
   "apps/projects/src/server/domain/programs/closes.ts": { "core.user": 1 },
   "apps/projects/src/server/domain/programs/kits.ts": { "core.items": 2 },

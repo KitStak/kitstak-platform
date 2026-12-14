@@ -51,7 +51,9 @@ function violations(file, source, legacy = {}) {
     ) {
       for (const [, schema, table] of node.text
         .toLowerCase()
-        .matchAll(/\b(?:from|join|update|into)\s+"?(core|crm|pulse|crew|ledger|pm|wms)"?\."?([a-z_0-9]+)/g)) {
+        .matchAll(
+          /(?:\b(?:from|join|update|into|using)\s+|,\s*)"?(core|crm|pulse|crew|ledger|pm|wms)"?\."?([a-z_0-9]+)/g,
+        )) {
         if (schema === (owner === 'projects' ? 'pm' : owner)) continue;
         const key = schema + '.' + table;
         if (debt[key] > 0) debt[key]--;
@@ -61,6 +63,8 @@ function violations(file, source, legacy = {}) {
     ts.forEachChild(node, walk);
   }
   walk(ast);
+  for (const [key, n] of Object.entries(debt))
+    if (n > 0) errors.push('Reduce the domain SQL inventory for ' + key + ' by ' + n);
   return errors;
 }
 const probe = 'apps/crm/src/server/a.ts';
@@ -76,6 +80,12 @@ for (const code of [
 assert.deepEqual(violations(probe, "import '@kitstak/db'; import './local';"), []);
 assert.equal(violations('packages/foo/src/x.ts', "import 'kitstak-wms'").length, 1);
 assert.equal(violations('apps/pulse/src/server/domain/a.ts', 'sql`select id from crm.items`').length, 1);
+const domain = 'apps/pulse/src/server/domain/a.ts';
+const fixture = 'sql`select id from pulse.jobs j, core.customers c`';
+assert.deepEqual(violations(domain, fixture, { 'core.customers': 1 }), []);
+assert.equal(violations(domain, fixture, { 'core.customers': 2 }).length, 1);
+assert.equal(violations(domain, fixture + ';' + fixture, { 'core.customers': 1 }).length, 1);
+assert.equal(violations(domain, 'sql`delete from pulse.jobs using core.customers c`').length, 1);
 const files = execFileSync('git', ['ls-files', '-z', 'apps', 'packages'], {
   cwd: root,
   encoding: 'utf8',
@@ -89,6 +99,8 @@ const files = execFileSync('git', ['ls-files', '-z', 'apps', 'packages'], {
       existsSync(resolve(root, f)),
   );
 const baseline = JSON.parse(readFileSync(resolve(root, 'packages/config/domain-sql.json'), 'utf8'));
+for (const file of Object.keys(baseline))
+  assert.ok(files.includes(file), 'Remove obsolete SQL inventory for ' + file);
 for (const file of files) {
   for (const message of violations(file, readFileSync(resolve(root, file), 'utf8'), baseline[file])) {
     console.error(file, message);
