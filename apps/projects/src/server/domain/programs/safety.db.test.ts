@@ -536,6 +536,24 @@ describe.skipIf(!ready)(
         const switches = await import('@/server/entitlements');
         const gate = vi.spyOn(switches, 'projectFeatureEnabled').mockResolvedValue(false);
         try {
+          const { instantiateTemplatePayload } = await import('../templates');
+          await expect(
+            instantiateTemplatePayload(
+              owner,
+              { statuses: [], customFields: [{ key: 'probe', name: 'Probe', type: 'text' }] },
+              { name: 'No fields' },
+            ),
+          ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+          await expect(
+            instantiateTemplatePayload(
+              owner,
+              {
+                statuses: [],
+                automations: [{ name: 'Probe', trigger: { type: 'comment_added' }, actions: [] }],
+              },
+              { name: 'No rules' },
+            ),
+          ).rejects.toMatchObject({ code: 'FORBIDDEN' });
           const fields = await import('../structure');
           const { updateAutomation } = await import('../automations');
           await expect(

@@ -19,7 +19,8 @@ import {
   templates,
   type Template,
 } from '@/server/db/schema';
-import { invalid, notFound } from '@/server/errors';
+import { projectFeatureEnabled } from '@/server/entitlements';
+import { forbidden, invalid, notFound } from '@/server/errors';
 import type { AutomationAction, AutomationTrigger } from '@/lib/automation-types';
 import { diffDays, templateOffsetDateIso, todayIso } from '@/lib/dates';
 import { ranksBetween } from '@/lib/rank';
@@ -543,6 +544,16 @@ async function materialize(
   return project.id;
 }
 
+async function requireTemplateFeatures(ctx: DomainContext, payload: TemplatePayload) {
+  if (
+    payload.customFields?.length &&
+    !(await projectFeatureEnabled(ctx.orgId, 'projects.custom_fields.manage'))
+  )
+    throw forbidden('Field changes are disabled for this workspace.');
+  if (payload.automations?.length && !(await projectFeatureEnabled(ctx.orgId, 'projects.automations')))
+    throw forbidden('Automations are disabled for this workspace.');
+}
+
 /** Creates a project from a raw payload (duplicate project, imports). */
 export async function instantiateTemplatePayload(
   ctx: DomainContext,
@@ -550,6 +561,7 @@ export async function instantiateTemplatePayload(
   options: InstantiateOptions,
 ): Promise<ProjectDetail> {
   requireOrg(ctx, 'project:create');
+  await requireTemplateFeatures(ctx, payload);
   const projectId = await db.transaction((tx) => materialize(tx, ctx, payload, options));
   return getProjectDetail(ctx, { id: projectId });
 }
@@ -562,6 +574,7 @@ export async function instantiateTemplate(
 ): Promise<ProjectDetail> {
   requireOrg(ctx, 'project:create');
   const template = await getTemplate(ctx, templateId);
+  await requireTemplateFeatures(ctx, template.payload);
   const projectId = await db.transaction(async (tx) => {
     const id = await materialize(tx, ctx, template.payload, { ...options, templateId: template.id });
     if (!template.builtIn) {
