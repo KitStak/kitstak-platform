@@ -70,3 +70,8 @@ It also rehearses workspace policies for CRM and Projects inside transactions th
 roles receive DML on one representative table per schema. The link table without an organization key
 receives no grants. This verifies the proposed predicates against real tables. Runtime role cutover,
 indirect links and production rollout remain separate steps under the plan above.
+
+The database matrix now attempts to reassign an authorized row to another workspace in
+all five schemas. Each attempt must fail with SQLSTATE 42501. After rollback to a savepoint
+the original row must still be visible under the original workspace. All 15 isolation cases
+passed on disposable PostgreSQL. CRM and Projects use the rollback rehearsal described above.

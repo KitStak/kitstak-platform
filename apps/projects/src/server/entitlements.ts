@@ -46,6 +46,14 @@ export async function orgProjectsAccess(orgId: string): Promise<ModuleAccess> {
   return getModuleAccess(entitlementsDb(), orgId, 'projects', 'projects.app');
 }
 
+export async function projectFeatureEnabled(
+  orgId: string,
+  feature: 'projects.automations' | 'projects.custom_fields.manage',
+): Promise<boolean> {
+  if (offlineEntitlements()) return true;
+  return (await getModuleAccess(entitlementsDb(), orgId, 'projects', feature)) === 'full';
+}
+
 export type ModuleFlags = Readonly<Record<Module, boolean>>;
 
 /** Every module's entitlement for the org (app switcher + integration UI gating). */

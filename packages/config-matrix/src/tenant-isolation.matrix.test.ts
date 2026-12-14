@@ -120,6 +120,13 @@ describe.skipIf(!ready)('tenant isolation across guarded apps', () => {
         expect(await read()).toEqual([{ org_id: a }]);
         expect((await client.query(`update ${table} set org_id=$1 where org_id=$1`, [b])).rowCount).toBe(0);
         expect((await client.query(`delete from ${table} where org_id=$1`, [b])).rowCount).toBe(0);
+        // The policy must also stop moving an owned row into another workspace.
+        await client.query('savepoint reassign');
+        await expect(
+          client.query(`update ${table} set org_id=$2 where org_id=$1`, [a, b]),
+        ).rejects.toMatchObject({ code: '42501' });
+        await client.query('rollback to reassign');
+        expect(await read()).toEqual([{ org_id: a }]);
         await expect(client.query(insert, [b])).rejects.toMatchObject({ code: '42501' });
         await client.query('rollback to workspace');
         expect(await read()).toEqual([]);

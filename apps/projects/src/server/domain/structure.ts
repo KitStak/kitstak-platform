@@ -3,6 +3,8 @@
  * All edits need `structure:manage` (project editors and owners) and are activity-logged.
  */
 import 'server-only';
+import { projectFeatureEnabled } from '@/server/entitlements';
+import { forbidden as featureDenied } from '@/server/errors';
 import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { customFields, labels, milestones, sections, statuses, tasks } from '@/server/db/schema';
@@ -438,6 +440,8 @@ export async function createCustomField(
     required?: boolean;
   },
 ): Promise<CustomFieldDTO> {
+  if (!(await projectFeatureEnabled(ctx.orgId, 'projects.custom_fields.manage')))
+    throw featureDenied('Field changes are disabled for this workspace.');
   if (input.projectId) await requireProject(ctx, { id: input.projectId }, 'structure:manage');
   else requireOrg(ctx, 'workspace:manage');
   const name = requiredName(input.name, 'field');
@@ -490,6 +494,8 @@ export async function updateCustomField(
     position?: string;
   },
 ): Promise<CustomFieldDTO> {
+  if (!(await projectFeatureEnabled(ctx.orgId, 'projects.custom_fields.manage')))
+    throw featureDenied('Field changes are disabled for this workspace.');
   const [current] = await db
     .select()
     .from(customFields)
@@ -521,6 +527,8 @@ export async function updateCustomField(
 }
 
 export async function deleteCustomField(ctx: DomainContext, fieldId: string): Promise<void> {
+  if (!(await projectFeatureEnabled(ctx.orgId, 'projects.custom_fields.manage')))
+    throw featureDenied('Field changes are disabled for this workspace.');
   const [current] = await db
     .select()
     .from(customFields)

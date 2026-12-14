@@ -40,3 +40,11 @@ Core 0023 and Ledger 0020 were applied directly through Supabase in production b
 This departed from the person-run production procedure in CLAUDE.md. The two journal entries were written
 in order under migration locks. Postflight confirmed three read policies and 101 unconfirmed tax rules.
 The Ledger role could read the settings and lacked UPDATE. Do not repeat the migrations.
+
+### Projects controls
+
+Set `projects.automations` to false to stop task rule execution and changes to rules.
+Set `projects.custom_fields.manage` to false to freeze field definitions. Existing values
+and definitions remain readable under the usual permissions. Both changes require full
+Projects access and preserve the existing workspace and project authorization checks.
+Neither switch changes a subscription. Remove the setting to resume normal operation.

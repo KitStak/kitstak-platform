@@ -9,14 +9,16 @@ const moduleAccess = vi.hoisted(() => ({ calls: [] as string[] }));
 
 vi.mock('@kitstak/entitlements', async (original) => ({
   ...(await original<typeof import('@kitstak/entitlements')>()),
-  getModuleAccess: async (_db: unknown, orgId: string, module: string) => {
+  getModuleAccess: async (_db: unknown, orgId: string, module: string, feature?: string) => {
     moduleAccess.calls.push(`${orgId}:${module}`);
+    if (feature) features.push(feature);
     return 'locked';
   },
 }));
 vi.mock('@/server/db', () => ({ db: {} }));
 
-const { entitlementsAllowAll, orgProjectsAccess } = await import('./entitlements');
+const features: string[] = [];
+const { entitlementsAllowAll, orgProjectsAccess, projectFeatureEnabled } = await import('./entitlements');
 
 const env = (values: Record<string, string>): NodeJS.ProcessEnv => values as unknown as NodeJS.ProcessEnv;
 const ORG = '11111111-1111-4111-8111-111111111111';
@@ -57,4 +59,18 @@ describe('entitlementsAllowAll', () => {
       vi.unstubAllEnvs();
     }
   });
+});
+
+it('checks field and automation switches in hosted environments even with billing bypass', async () => {
+  vi.stubEnv('VERCEL_ENV', 'preview');
+  vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
+  try {
+    features.length = 0;
+    for (const id of ['projects.automations', 'projects.custom_fields.manage'] as const) {
+      expect(await projectFeatureEnabled(ORG, id)).toBe(false);
+    }
+    expect(features).toEqual(['projects.automations', 'projects.custom_fields.manage']);
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
