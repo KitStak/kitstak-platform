@@ -1399,7 +1399,10 @@ export const createVasService = scoped(async function createVasService(
   input: VasServiceInput,
 ): Promise<VasServiceDTO> {
   const access = await requirePulse(ctx, 'vas:manage');
-  return inTx(async (tx) => toVasServiceDTO(await insertVasService(tx, ctx, input), access));
+  return inTx(async (tx) => {
+    const row = await insertVasService(tx, ctx, input);
+    return { ...toVasServiceDTO(row, access), sharedCode: input.sharedCode?.trim().toUpperCase() || null };
+  });
 });
 
 export const updateVasService = scoped(async function updateVasService(
@@ -1452,7 +1455,10 @@ export const updateVasService = scoped(async function updateVasService(
         after: { sharedCode: patch.sharedCode },
       }),
     });
-    return toVasServiceDTO(row!, access);
+    return {
+      ...toVasServiceDTO(row!, access),
+      sharedCode: (await nativeCodes(tx, ctx.orgId, 'service', [before.id])).get(before.id) ?? null,
+    };
   });
 });
 

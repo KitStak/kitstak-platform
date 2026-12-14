@@ -25,7 +25,7 @@ export async function nativeCodes(db: Reader, org: string, kind: CatalogKind, id
 }
 /** Within an authorized native write transaction. Replacing a link requires the last observed code. */
 export async function setNativeCode(
-  db: Reader,
+  db: Executor,
   actor: { orgId: string; userId: string },
   kind: CatalogKind,
   id: string,
@@ -43,13 +43,22 @@ export async function setNativeCode(
   const current = (await nativeCodes(db, org, kind, [id])).get(id) ?? null;
   if (current === code) return true;
   if (current !== expected) return false;
-  if (current)
-    await db.execute(
-      sql`delete from core.catalog_bindings where org_id=${org} and kind=${kind} and native_id=${id} and code=${current}`,
-    );
-  if (code)
-    await db.execute(
-      sql`insert into core.catalog_bindings(org_id,kind,native_id,code,actor_id) values(${org},${kind},${id},${code},${actor.userId})`,
-    );
-  return true;
+  try {
+    await db.transaction(async (tx) => {
+      if (current)
+        await tx.execute(
+          sql`delete from core.catalog_bindings where org_id=${org} and kind=${kind} and native_id=${id} and code=${current}`,
+        );
+      if (code)
+        await tx.execute(
+          sql`insert into core.catalog_bindings(org_id,kind,native_id,code,actor_id) values(${org},${kind},${id},${code},${actor.userId})`,
+        );
+    });
+    return true;
+  } catch (error) {
+    const pg = error as { code?: string; cause?: { code?: string } };
+    const reason = pg.cause?.code ?? pg.code;
+    if (reason === '23514' || reason === '23503') return false;
+    throw error;
+  }
 }

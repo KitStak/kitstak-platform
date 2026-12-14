@@ -56,10 +56,10 @@ it.skipIf(
         expect((await nativeCodes(b.db, b.orgId, kind, [native])).size).toBe(0);
         await writeCatalog(a.db, a, { ...input, archived: true, version: 1 });
         expect((await nativeCodes(a.db, a.orgId, kind, [native])).get(native)).toBe(code);
-        await expect(link('MISSING', code)).rejects.toThrow();
+        expect(await link('MISSING', code)).toBe(false);
         expect((await nativeCodes(a.db, a.orgId, kind, [native])).get(native)).toBe(code);
         expect(await link(null, code)).toBe(true);
-        await expect(link(code, null)).rejects.toThrow();
+        expect(await link(code, null)).toBe(false);
       }
     } finally {
       await a.destroy();
