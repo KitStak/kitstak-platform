@@ -5,6 +5,13 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
+### December 14, 2026. Production preflight and protected scheduler
+
+[V-011](VERIFICATION.md#v-011-scheduler-and-rollout-checks) records the observed behavior.
+The [recovery gate](RECOVERY_GATE.md) is open. Portal deploys from main, so hold deployable
+merges until restore evidence and candidate tests pass. T-06, T-09, T-10, T-11 and T-23
+remain open. Keep the owner's sequencing for T-13 and T-14.
+
 ### December 14, 2026. Preview retest and Pulse-first sites
 
 [V-010](VERIFICATION.md#v-010-pulse-first-enrollment-and-preview-retest) records the
