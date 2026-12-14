@@ -19,6 +19,7 @@ export const entitySourceKinds = {
 } as const;
 export type EntitySource = keyof typeof entitySourceKinds;
 
+/** Historical resolution includes archived identities. Check active status separately before new work. */
 export async function resolveIdentity(db: Executor, orgId: string, source: EntitySource, sourceId: string) {
   const row = await queryFirst<{ id: string }>(
     db,

@@ -42,6 +42,34 @@ describe.skipIf(!ready)('Canonical sources', () => {
         [a.orgId, id],
       );
       expect(await resolveIdentity(a.db, a.orgId, 'crew.people', id)).toEqual({ kind: 'person', id });
+      await expect(bind(a.orgId, 'unknown')).rejects.toMatchObject({ code: '23514' });
+      await a.query('update core.people set deleted_at=now() where org_id=$1', [a.orgId]);
+      expect(await resolveIdentity(a.db, a.orgId, 'crew.people', id)).toEqual({ kind: 'person', id });
+      await a.query("insert into core.vendors(org_id,id,name) values ($1,$2,'Supplier')", [a.orgId, id]);
+      await a.query("insert into core.items(org_id,id,sku,name) values ($1,$2,'SKU','Example')", [
+        a.orgId,
+        id,
+      ]);
+      await a.query(
+        "insert into core.entity_sources(org_id,source,source_id,vendor_id) values ($1,'wms.vendors',$2,$3)",
+        [a.orgId, sourceId, id],
+      );
+      await a.query(
+        "insert into core.entity_sources(org_id,source,source_id,item_id) values ($1,'ledger.items',$2,$3)",
+        [a.orgId, sourceId, id],
+      );
+      expect(await resolveIdentity(a.db, a.orgId, 'wms.vendors', sourceId)).toEqual({ kind: 'vendor', id });
+      expect(await resolveIdentity(a.db, a.orgId, 'ledger.items', sourceId)).toEqual({ kind: 'item', id });
+      await expect(
+        a.query(
+          "insert into core.entity_sources(org_id,source,source_id,item_id) values ($1,'pulse.items',' ',$2)",
+          [a.orgId, id],
+        ),
+      ).rejects.toMatchObject({ code: '23514' });
+      await a.query('delete from core.organization where id=$1', [a.orgId]);
+      expect(await a.query('select source_id from core.entity_sources where org_id=$1', [a.orgId])).toEqual(
+        [],
+      );
     } finally {
       await Promise.all([a.destroy(), b.destroy()]);
     }
