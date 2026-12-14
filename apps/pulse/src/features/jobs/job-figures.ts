@@ -139,3 +139,17 @@ export function paceYardsticks(input: {
   }
   return { againstTarget, againstPlan, conflict };
 }
+
+/** Imported work can precede a supervisor's explicit status change. */
+export function plannedJobWords(hours: unknown, units: unknown) {
+  return Number(hours) > 0 || Number(units) > 0
+    ? {
+        label: 'Planned',
+        headline:
+          'Work is logged on this planned job. Review the work log and update the job status if needed.',
+      }
+    : {
+        label: 'Not started',
+        headline: 'This job has not started. Start it when the work begins, and log the first day.',
+      };
+}

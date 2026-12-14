@@ -1,5 +1,7 @@
 # Roadmap
 
+See [V-008](VERIFICATION.md#v-008-workflow-and-tenant-checks) for the December 14 protected Preview evidence and remaining T-06, T-09, T-10, T-11 and T-23 work.
+
 See [V-007](VERIFICATION.md#v-007-native-codes-and-ordered-bill-changes) for the native code links, scheduled database checks and recovery test.
 
 See [V-006](VERIFICATION.md#v-006-ownership-and-delivery) for T-10 ownership, the F-29 closure and the T-23 bill pilot.

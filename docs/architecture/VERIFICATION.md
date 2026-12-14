@@ -4,6 +4,61 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-008 Workflow and tenant checks
+
+December 14, 2026. [Workflow checks](https://github.com/KitStak/kitstak-platform/pull/353/checks).
+Protected Vercel Preview in KitStak LLC. Only synthetic Driftwood accounts were used. Core
+0034 and CRM 0011 matched the repository SHA-256 values in the Preview journals. The screenshot
+report is delivered separately to the owner. No production tenant was selected.
+
+### T-11 and T-09
+
+- On 722be765, the owner approved the CRM quote for QA Juniper Unit 1214 for USD 572.50.
+  WMS accepted QA16-SHIP once (201). A replay with a different order number returned 400.
+  A viewer received 403 on both CRM actions and the WMS order. The isolation owner received
+  404 on the CRM actions. The standalone receipt was still available on aa80873e.
+- The initial Projects handoff attempted to use a public hostname. The browser blocked it.
+  On aa80873e, QJ1-1 opened the protected WMS branch with QAJUN14 preselected.
+  The owner saved QA16-WO-1 for one QA16-KIT. The two completed requests each joined to
+  one related edge in core.record_links. The isolation owner could not open the builds list.
+- A disposable PostgreSQL test covers rollback, simultaneous redemption, expiration, wrong
+  actor, wrong organization, wrong customer, wrong container and stale quantity. The estimate
+  bridge accepts the matching authorized estimate only. Its database test rejects a one-cent
+  difference, currency and customer mismatch, a stranger, a submitter, expiration and sent status.
+- The 40 live multi-application registry entries include the four new paths. Native WMS
+  create rights and both application switches still apply. Keep the surface audit and tax
+  confirmation open. The tested handoffs require a person to review and submit. Automated
+  deal-won routing needs separate evidence.
+- On aa80873e, the owner approved QA Juniper Estimate 16 against QA16-EST. CRM showed
+  “Approved with Ledger estimate” and offered export. The accepted Ledger document and
+  the matching deal were synthetic database fixtures. No invoice or email was issued.
+- In Driftwood the owner enabled automatic Crew job lines in Pulse. The source fixture was
+  a synthetic approved Crew week, including one hour on J-1006 on December 8. Two live
+  syncs left one punch and one job line. With no wage record the UI flagged missing cost.
+  Assigning a synthetic QAW16 rate and syncing again retired the unpriced line. The only
+  live line showed one hour at USD 20.00. The owner setting was restored to off. The test covers ingestion after approval, excluding
+  the supervisor approval screen.
+
+### T-06
+
+All 15 local isolation cases passed with the deployment SQL run twice. Preview has both
+policies on 52 Projects and 29 CRM tables. A temporary test transaction scoped each role to
+Driftwood, then rolled back its grants. pm_app saw four projects, crm_app one workspace,
+pulse_app and crew_app one settings row each. None saw a foreign row. ledger_app saw zero
+close templates, an inconclusive positive read. The protected Ledger draft returned 200 to
+the owner and 404 across organizations. CRM and Projects runtime login cutover remains open.
+
+### T-10 and T-23
+
+- The original customer ID was preserved in both requests. No new customer was needed.
+  See V-007 for the catalog checks. The authenticated scheduled HTTP tick is still unverified.
+- On 722be765 the WMS owner changed synthetic bill QA1214BILL to QA1214BILL-16, then
+  restored the original number. The first warehouse_bill.renumbered.v1 receipt was pending
+  before Ledger opened. Both were processed afterward with zero failures. The owner saw an
+  unsent draft worth 123400 cents. On aa80873e the isolation owner received 404. Publication
+  and consumption were scoped to the Preview branch for this test. Production switches,
+  scheduled cleanup and migration of remaining event consumers are separate rollout steps.
+
 ## V-007 Native codes and ordered bill changes
 
 December 14, 2026. Protected Preview, synthetic Driftwood records.
