@@ -138,7 +138,7 @@ const ACCOUNT_SELECT = (orgId: string) => sql`
   select i.id::text as id, i.board_id::text as board_id, i.name,
          (select l.core_customer_id::text from ${crmRead.customer_links(orgId)} l
            where l.item_id = i.id and l.org_id = i.org_id limit 1) as linked_client_id
-  from ${crmRead.items(orgId)} i join ${crmRead.boards(orgId)} b on b.id = i.board_id`;
+  from ${crmRead.accountRows(orgId)} i join ${crmRead.accountBoards(orgId)} b on b.id = i.board_id`;
 
 const LIVE_ACCOUNT = sql`b.kind::text = 'accounts' and i.deleted_at is null and i.archived_at is null
   and b.deleted_at is null and i.parent_item_id is null`;
@@ -220,7 +220,7 @@ export async function linkCrmAccount(
         : 'KitStak CRM is not available for this organization.',
     );
   const [item] = rowsOf<{ id: string; board_id: string }>(
-    await db.execute(sql`select i.id::text as id, i.board_id::text as board_id from ${crmRead.items(access.orgId)} i join ${crmRead.boards(access.orgId)} b on b.id = i.board_id
+    await db.execute(sql`select i.id::text as id, i.board_id::text as board_id from ${crmRead.accountRows(access.orgId)} i join ${crmRead.accountBoards(access.orgId)} b on b.id = i.board_id
       where i.id = ${itemId}::uuid and i.org_id = ${access.orgId}::uuid and ${LIVE_ACCOUNT}`),
   );
   if (!item) throw notFoundError('CRM account');

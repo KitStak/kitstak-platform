@@ -6,6 +6,10 @@ import { sql } from 'drizzle-orm';
  * Callers must still check app access, permissions and any board visibility rules.
  */
 export const crmRead = {
+  accountRows: (orgId: string) =>
+    sql`(select id,org_id,board_id,parent_item_id,name,updated_at,archived_at,deleted_at from crm.items where org_id=${orgId}::uuid)`,
+  accountBoards: (orgId: string) =>
+    sql`(select id,org_id,kind,deleted_at from crm.boards where org_id=${orgId}::uuid)`,
   items: (orgId: string) =>
     sql`(select id,org_id,board_id,group_id,parent_item_id,name,values,created_at,updated_at,archived_at,deleted_at from crm.items where org_id = ${orgId}::uuid)`,
   boards: (orgId: string) =>

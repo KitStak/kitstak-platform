@@ -1,3 +1,4 @@
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { it, expect } from 'vitest';
 import { crmRead } from './crm-read';
@@ -10,6 +11,9 @@ it.skipIf(!(await databaseReady(['crm.items'])))(
     const a = await createTestOrg('crm-reader');
     try {
       for (const project of Object.values(crmRead)) {
+        const compiled = new PgDialect().sqlToQuery(project(a.orgId));
+        expect(compiled.params).toEqual([a.orgId]);
+        expect(compiled.sql).toMatch(/where org_id\s*=\s*\$1::uuid/i);
         expect(
           await queryRows(
             a.db,

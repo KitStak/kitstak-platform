@@ -43,9 +43,10 @@ function fakeDb(pairExists = true): AppDb {
     if (/to_regclass\('crm\.customer_links'\)/.test(sql)) return { rows: [{ ok: true }] };
     if (/from core\.organization o/.test(sql)) return { rows: [{ slug: 'acme', member: true }] };
     if (/from core\.customers/.test(sql)) return { rows: [{ id: CLIENT }] };
-    if (/select i\.id::text as id, i\.board_id::text as board_id from crm\.items/.test(sql))
+    if (/select i\.id::text as id, i\.board_id::text as board_id from \(select .*?from crm\.items/.test(sql))
       return { rows: [{ id: ITEM, board_id: BOARD }] };
-    if (/from crm\.items i join crm\.boards b/.test(sql)) return { rows: [account] };
+    if (/from crm\.items where org_id=.*?\) i join \(select .*?from crm\.boards where org_id=/.test(sql))
+      return { rows: [account] };
     throw new Error(`unexpected statement: ${sql}`);
   };
   const db = {

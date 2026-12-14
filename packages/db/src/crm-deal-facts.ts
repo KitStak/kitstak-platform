@@ -1,3 +1,4 @@
+import { crmRead } from './crm-read';
 /**
  * Shared CRM deal facts (docs/programs/SPEC.md 6.2, D10, A12): value, currency, won, close date,
  * account, core customer and the program rate columns of a CRM deal or account, read straight from
@@ -335,14 +336,14 @@ export async function dealFactsMany(
     db,
     sql`select i.id::text as id, i.name, b.kind::text as board_kind, i.values,
                (select coalesce(jsonb_agg(jsonb_build_object('key', c.key, 'title', c.title, 'type', c.type::text, 'settings', c.settings) order by c.position), '[]'::jsonb)
-                  from crm.columns c where c.board_id = i.board_id and c.deleted_at is null) as columns,
+                  from ${crmRead.columns(orgId)} c where c.board_id = i.board_id and c.deleted_at is null) as columns,
                a.id::text as account_id, a.name as account_name,
-               (select cl.core_customer_id::text from crm.customer_links cl
+               (select cl.core_customer_id::text from ${crmRead.customer_links(orgId)} cl
                  where cl.org_id = i.org_id and cl.item_id = coalesce(a.id, case when b.kind::text = 'accounts' then i.id end)
                  order by cl.core_customer_id limit 1) as core_customer_id
-          from crm.items i
-          join crm.boards b on b.id = i.board_id and b.deleted_at is null
-          left join crm.items a on b.kind::text = 'deals' and a.id::text = i.values #>> '{account,itemIds,0}'
+          from ${crmRead.items(orgId)} i
+          join ${crmRead.boards(orgId)} b on b.id = i.board_id and b.deleted_at is null
+          left join ${crmRead.items(orgId)} a on b.kind::text = 'deals' and a.id::text = i.values #>> '{account,itemIds,0}'
                                 and a.org_id = i.org_id and a.deleted_at is null
          where i.org_id = ${orgId}::uuid and i.id in ${sqlUuidList(ids)} and i.deleted_at is null
            and b.kind::text in ('deals', 'accounts')`,
