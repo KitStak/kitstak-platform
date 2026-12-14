@@ -33,3 +33,10 @@ export function searchModules(
     .filter((state) => state.entitled && canSearch(raw, state.module))
     .map((state) => state.module);
 }
+
+export function canManageDirectory(raw: string): boolean {
+  return (
+    orgAllows(raw, 'core.org.update') &&
+    membershipRoles(raw).some((role) => role === 'owner' || role === 'admin')
+  );
+}

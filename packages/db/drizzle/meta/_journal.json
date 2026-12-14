@@ -211,6 +211,13 @@
       "when": 1797120004000,
       "tag": "0027_identity_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797120005000,
+      "tag": "0028_shared_directory",
+      "breakpoints": true
     }
   ]
 }
