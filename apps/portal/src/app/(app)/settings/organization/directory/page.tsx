@@ -190,6 +190,9 @@ export default async function Directory({
     <section className="grid gap-4 text-fg">
       <Link href="/settings/organization">Back to organization</Link>
       <h1 className="text-2xl font-semibold">Shared directory</h1>
+      <Link href="/settings/organization/directory/catalog">
+        Services, departments and document references
+      </Link>
       <p>
         Owners and admins can see these business contacts and addresses. Only add information approved for
         sharing. Changes leave issued documents and previous shipments intact.
