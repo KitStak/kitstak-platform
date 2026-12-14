@@ -1,5 +1,6 @@
 import type pg from 'pg';
 import { createPgPool } from './client-pg';
+import { previewRoot } from './preview-root';
 
 type App = 'crm' | 'pm';
 const pools = new Map<App, pg.Pool>();
@@ -38,7 +39,14 @@ export async function scopedRead<T>(
   if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(orgId)) throw new Error('Missing workspace');
   let pool = pools.get(app);
   if (!pool) {
-    pool = createPgPool(url, { applicationName: 'ks-' + app + '-list', max: 2 });
+    // pg connection-string SSL parameters overwrite explicit CA options.
+    const target = new URL(url);
+    target.search = '';
+    pool = createPgPool(target.href, {
+      applicationName: 'ks-' + app + '-list',
+      max: 2,
+      trustedCa: previewRoot,
+    });
     pools.set(app, pool);
   }
   const client = await pool.connect();

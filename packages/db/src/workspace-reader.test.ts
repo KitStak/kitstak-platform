@@ -1,12 +1,15 @@
 import { expect, it, vi } from 'vitest';
 import { readerUrl, scopedRead } from './workspace-reader';
+import { createPgPool } from './client-pg';
+import { previewRoot } from './preview-root';
+import { X509Certificate } from 'node:crypto';
 
 const { query, release, connect } = vi.hoisted(() => ({
   query: vi.fn(),
   release: vi.fn(),
   connect: vi.fn(),
 }));
-vi.mock('./client-pg', () => ({ createPgPool: () => ({ connect }) }));
+vi.mock('./client-pg', () => ({ createPgPool: vi.fn(() => ({ connect })) }));
 const address =
   'postgresql://ks_crm_list.umnaggtdhbchktjuqwef:fixture@aws-1-us-west-1.pooler.supabase.com:6543/postgres?sslmode=verify-full';
 const env = { VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'preview/closure-dec14' };
@@ -37,6 +40,13 @@ it('stops on a failed preflight and discards the connection', async () => {
   const read = vi.fn();
   await expect(scopedRead('crm', org, address, read)).rejects.toThrow('Unsafe');
   expect(read).not.toHaveBeenCalled();
+  expect(createPgPool).toHaveBeenCalledWith(
+    address.split('?')[0],
+    expect.objectContaining({ trustedCa: previewRoot }),
+  );
+  expect(new X509Certificate(previewRoot).fingerprint256).toBe(
+    '80:70:25:AD:50:D4:ED:21:9D:2C:9C:7D:29:9C:00:4F:82:4E:B0:0C:F7:F6:5A:FE:F6:07:D0:7B:72:E6:CA:FA',
+  );
   expect(query).toHaveBeenLastCalledWith('rollback');
   expect(release).toHaveBeenLastCalledWith(true);
 });
