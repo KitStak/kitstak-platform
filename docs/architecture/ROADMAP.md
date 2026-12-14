@@ -1,5 +1,7 @@
 # Roadmap
 
+See [V-014](VERIFICATION.md#v-014-protected-preview-and-navigation) for the seven-app Preview retest, Projects navigation and remaining rollout work.
+
 See [V-013](VERIFICATION.md#v-013-source-revisions-and-access-review) for the live handoff replay and updated role inventory.
 
 See [V-012](VERIFICATION.md#v-012-protected-workflow-verification) for CRM link isolation, order handoffs, catalog exceptions and delivery coverage.

@@ -4,6 +4,76 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-014 Protected Preview and navigation
+
+December 14, 2026 · [#371](https://github.com/KitStak/kitstak-platform/pull/371) at `615f4139`
+and [#372](https://github.com/KitStak/kitstak-platform/pull/372) at `0db290b4`.
+Separate protected Preview builds. Recheck their combined main revision before any release.
+Production and backup recovery are on hold.
+
+### What changed
+
+- T-06. The role inventory reports parent memberships, replication and column-only grants.
+  A temporary UPDATE grant on org_id was visible even when table-level writes were zero.
+  PostgreSQL passed all 20 matrix checks. Preview reported 248 scoped tables across five
+  schemas, zero missing policies, zero column-only writes and zero parent memberships.
+  CRM still has one unscoped table. The staged CRM and Projects roles have no table grants.
+- T-09 and T-13. Each module API returned 200 for both QA orgs. Disabling six switches
+  only for Driftwood Isolation QA returned 402 there and 200 in Driftwood Provisions.
+  Removing the six inserted settings restored all twelve reads to 200 without another login.
+  Four apps share an error body and five share the safe-method predicate. Signed-in users
+  without eligible roles now receive 403 from the affected wrappers. Anonymous callers
+  still receive 401. Review remaining endpoints separately.
+- T-10 and T-11. Multiple, empty and malformed CRM account references no longer pick a first
+  customer. The existing synthetic won deal returned 404 for the other org, allowed viewer
+  read but refused viewer submission with 403, and returned the existing order URL for the owner.
+  One matching order edge remained. No automatic historical assignment. Two Crew people still
+  lack department codes in the three-person QA catalog.
+- T-23. A regression test first observed a different quote being marked delivered under an
+  existing receipt. After the fix the same quote replay succeeds, a conflicting one retries,
+  and the accepted estimate has one receipt and no invoice. This is local PostgreSQL evidence.
+  The dedicated Preview timer at `294104bd` returned 401 without authorization and 200 with
+  authorization at 20:45 and 20:55 UTC. Both passes processed four orgs, failed zero and expired
+  zero. All four success timestamps advanced. The test timer stopped after those passes.
+- T-14. Crew and Ledger mount the shared view-only guard. Both owner and viewer saw the same
+  12 Projects destinations in the desktop sidebar and mobile drawer. G H opened Home, Goals
+  was searchable, and choosing Projects closed the drawer. Only the owner saw project creation
+  in the sidebar and empty-query palette. These tests used active plans.
+
+### Authentication and isolation
+
+The first candidate at `c6917967` failed three session rechecks. WMS background
+requests could erase the browser session on an unsuccessful internal session read.
+WMS now denies that request without propagating the deletion. Explicit sign-out
+returned 200, cleared the cookie and left the user signed out. A subsequent background
+request returned 401. Four QA profiles completed 24 WMS transitions across Dashboard,
+Receiving and Users, including expected forbidden screens. Three background reads
+(Admin user grid, Owner dashboard layout and Warehouse notifications) still returned
+401 without deleting sessions. Eight repeats per endpoint all returned 200. The
+intermittent failures remain open.
+
+On the final #371 revision, ten QA accounts across seven apps passed 70 sign-ins
+and session rechecks after retries. Four Warehouse sign-ins hit rate limits, five
+Admin sessions needed readback and WMS Owner needed a navigation retry. All 230
+page responses returned 200, including access screens. A separate 220 API probes
+returned 128 success, 64 forbidden and 28 not found. The first candidate had 22
+unauthorized responses in that set. No sampled response contained the checked
+foreign organization markers. These checks do not cover every permission or field.
+Final Preview counts were zero Driftwood overrides, zero outstanding deliveries
+and one matching order link.
+
+### Still open
+
+- T-06 and T-09. Scope the remaining CRM table and verify restricted runtime connections
+  for CRM and Projects. Complete capability and field-level checks beyond module switches.
+- T-10 and T-11. Complete native use of shared records and review unresolved mappings.
+  Verify the remaining opt-in workflows and money conversions. Leave ambiguous records
+  untouched and hold accountant-dependent policy decisions.
+- T-23. Wire remaining contract-only events to producers and consumers. Verify retries,
+  retention on eligible fixtures and sustained scheduling before activation.
+- T-13 and T-14. Finish the remaining server adapters, shared forbidden screen and
+  component migration. Check view-only plans separately.
+
 ## V-013 Source revisions and access review
 
 December 14, 2026. [#368](https://github.com/KitStak/kitstak-platform/pull/368)

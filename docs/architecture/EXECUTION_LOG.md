@@ -5,6 +5,10 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
+### December 14, 2026. Protected Preview and navigation
+
+[V-014](VERIFICATION.md#v-014-protected-preview-and-navigation) covers #371 and #372. Recheck the combined revision, investigate intermittent WMS reads and continue scoped role adoption. Production and recovery remain on hold.
+
 ### December 14, 2026. Source revision and role review
 
 [V-013](VERIFICATION.md#v-013-source-revisions-and-access-review) records the protected
