@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { saveSharedEntry, sharedDirectory, type DirectoryChange } from '@kitstak/db/shared-directory';
 import { db } from '@/server/db';
-import { orgAllows } from '@/lib/org-permissions';
+import { canManageDirectory } from '@/lib/org-permissions';
 import { listUserOrgs, resolveActiveOrg } from '@/server/orgs';
 import { requirePageSession } from '@/server/session';
 
@@ -13,7 +13,7 @@ const path = '/settings/organization/directory';
 async function actor() {
   const session = await requirePageSession(path);
   const org = await resolveActiveOrg(session, await listUserOrgs(session.user.id));
-  if (!org || !orgAllows(org.roleString, 'core.org.update')) notFound();
+  if (!org || !canManageDirectory(org.roleString)) notFound();
   return { orgId: org.id, userId: session.user.id };
 }
 const text = z.string().trim().max(200);
@@ -58,8 +58,24 @@ async function save(form: FormData) {
   if (!input.success || form.get('org') !== who.orgId) redirect(path + '?error=invalid');
   try {
     await saveSharedEntry(db, who, input.data);
-  } catch {
-    redirect(path + '?error=conflict');
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Directory access denied') notFound();
+    const cause = error instanceof Error ? error.cause : undefined;
+    const code = cause && typeof cause === 'object' && 'code' in cause ? cause.code : null;
+    if (
+      code === '23505' ||
+      code === '23514' ||
+      (error instanceof Error &&
+        [
+          'Directory entry changed',
+          'Inactive directory owner',
+          'Select a customer or vendor',
+          'Invalid archive',
+        ].includes(error.message))
+    )
+      redirect(path + '?error=conflict');
+    console.error('[portal] Directory save failed');
+    redirect(path + '?error=unavailable');
   }
   revalidatePath(path);
   redirect(path + '?saved=1');
@@ -180,9 +196,11 @@ export default async function Directory({
       </p>
       {params.error ? (
         <p role="alert">
-          {params.error === 'invalid'
-            ? 'Check the fields and current organization.'
-            : 'Unable to save. Check the linked record and purpose. Refresh before editing an existing entry.'}
+          {params.error === 'unavailable'
+            ? 'The directory is unavailable. Try again later.'
+            : params.error === 'invalid'
+              ? 'Check the fields and current organization.'
+              : 'Unable to save. Check the linked record and purpose. Refresh before editing an existing entry.'}
         </p>
       ) : params.saved ? (
         <p role="status">Saved.</p>

@@ -61,6 +61,21 @@ export async function saveSharedEntry(
     const scope = sql`org_id=${org} and source_key=${input.sourceKey} and version=${input.version} and archived_at is null`;
     const archive = input.archive ? sql`now()` : sql`null`;
     if (input.version === 0 && input.archive) throw new Error('Invalid archive');
+    // Serialize retries of the same submitted form. Only an exact replay of
+    // the current version by the same actor can reuse an earlier success.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${org + ':' + input.sourceKey.toLowerCase()},0))`,
+    );
+    const previous = await queryFirst<Head>(
+      tx,
+      sql`
+    select coalesce(h.contact_id,h.address_id) id,h.version from core.directory_history h
+    left join core.contacts c on c.org_id=h.org_id and c.id=h.contact_id and c.version=h.version
+    left join core.addresses a on a.org_id=h.org_id and a.id=h.address_id and a.version=h.version
+    where h.org_id=${org} and h.actor_id=${actor.userId} and h.version=${input.version + 1}
+    and coalesce(c.source_key,a.source_key)=${input.sourceKey} and h.snapshot=${JSON.stringify(input)}::jsonb`,
+    );
+    if (previous) return previous;
     let head: Head | undefined;
     if (input.kind === 'contact') {
       if (facility) throw new Error('Select a customer or vendor');

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { isBillingOnlyRole } from '@kitstak/billing/server';
-import { orgAllows, membershipRoles } from '@/lib/org-permissions';
+import { canManageDirectory, orgAllows, membershipRoles } from '@/lib/org-permissions';
 import type { Metadata } from 'next';
 import { and, asc, eq } from 'drizzle-orm';
 import { invitation, member, organization, user } from '@kitstak/db/schema';
@@ -184,7 +184,7 @@ export default async function OrganizationSettingsPage() {
       <header className="lg:col-span-2">
         <p className="text-sm font-medium text-fg-muted">{activeOrg.name}</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-fg">Organization</h1>
-        {orgAllows(activeOrg.roleString, 'core.org.update') && (
+        {canManageDirectory(activeOrg.roleString) && (
           <Link className="text-sm underline" href="/settings/organization/directory">
             Shared directory
           </Link>
