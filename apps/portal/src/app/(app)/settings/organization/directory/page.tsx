@@ -1,0 +1,202 @@
+import { randomUUID } from 'node:crypto';
+import Link from 'next/link';
+import { notFound, redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
+import { saveSharedEntry, sharedDirectory, type DirectoryChange } from '@kitstak/db/shared-directory';
+import { db } from '@/server/db';
+import { orgAllows } from '@/lib/org-permissions';
+import { listUserOrgs, resolveActiveOrg } from '@/server/orgs';
+import { requirePageSession } from '@/server/session';
+
+const path = '/settings/organization/directory';
+async function actor() {
+  const session = await requirePageSession(path);
+  const org = await resolveActiveOrg(session, await listUserOrgs(session.user.id));
+  if (!org || !orgAllows(org.roleString, 'core.org.update')) notFound();
+  return { orgId: org.id, userId: session.user.id };
+}
+const text = z.string().trim().max(200);
+const base = z.object({
+  sourceKey: z.uuid(),
+  version: z.coerce.number().int().min(0),
+  owner: z.object({ kind: z.enum(['customer', 'vendor', 'facility']), id: z.uuid() }),
+  archive: z.boolean(),
+});
+const change = z.discriminatedUnion('kind', [
+  base.extend({
+    kind: z.literal('contact'),
+    name: text.min(1),
+    email: z.union([z.literal(''), z.email().max(320)]),
+    phone: text,
+  }),
+  base.extend({
+    kind: z.literal('address'),
+    purpose: z.enum(['billing', 'shipping', 'remittance', 'site']),
+    line1: text.min(1),
+    line2: text,
+    locality: text.min(1),
+    region: text,
+    postalCode: text,
+    country: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z]{2}$/),
+  }),
+]);
+
+async function save(form: FormData) {
+  'use server';
+  const who = await actor();
+  const [kind, id] = String(form.get('owner')).split(':');
+  const input = change.safeParse({
+    ...Object.fromEntries(form),
+    owner: { kind, id },
+    archive: form.get('operation') === 'archive',
+  });
+  if (!input.success || form.get('org') !== who.orgId) redirect(path + '?error=invalid');
+  try {
+    await saveSharedEntry(db, who, input.data);
+  } catch {
+    redirect(path + '?error=conflict');
+  }
+  revalidatePath(path);
+  redirect(path + '?saved=1');
+}
+
+const control = 'mt-1 w-full rounded-lg border border-border bg-transparent px-3 py-2 text-fg';
+export default async function Directory({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; saved?: string }>;
+}) {
+  const who = await actor();
+  const { owners, entries } = await sharedDirectory(db, who);
+  const params = await searchParams;
+  function editor(kind: 'contact' | 'address', row?: { snapshot: DirectoryChange; version: number }) {
+    const entry = row?.snapshot;
+    const contact = entry?.kind === 'contact' ? entry : undefined;
+    const address = entry?.kind === 'address' ? entry : undefined;
+    const options = owners.filter((o) => kind === 'address' || o.kind !== 'facility');
+    const owner = entry && owners.find((o) => o.kind === entry.owner.kind && o.id === entry.owner.id);
+    const title =
+      contact?.name ??
+      (address
+        ? address.purpose + ' · ' + address.line1
+        : kind === 'contact'
+          ? 'Add a business contact'
+          : 'Add a reusable address');
+    const key = entry?.sourceKey ?? randomUUID();
+    const field = (label: string, name: string, value?: string, required = false) => (
+      <label>
+        {label}
+        <input
+          className={control}
+          name={name}
+          defaultValue={value}
+          required={required}
+          maxLength={name === 'country' ? 2 : 200}
+          type={name === 'email' ? 'email' : 'text'}
+        />
+      </label>
+    );
+    return (
+      <details key={key} className="rounded-xl border border-border p-4">
+        <summary className="cursor-pointer font-medium">
+          {title}
+          {owner ? ' · ' + owner.name : ''}
+        </summary>
+        <form action={save} className="mt-4 grid gap-4 sm:grid-cols-2">
+          <input type="hidden" name="org" value={who.orgId} />
+          <input type="hidden" name="sourceKey" value={key} />
+          <input type="hidden" name="kind" value={kind} />
+          <input type="hidden" name="version" value={row?.version ?? 0} />
+          {owner ? (
+            <input type="hidden" name="owner" value={owner.kind + ':' + owner.id} />
+          ) : (
+            <label>
+              Linked record
+              <select name="owner" required className={control} defaultValue="">
+                <option value="">Choose a record</option>
+                {options.map((o) => (
+                  <option key={o.kind + o.id} value={o.kind + ':' + o.id}>
+                    {o.name} · {o.kind}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {kind === 'contact' ? (
+            <>
+              {field('Name', 'name', contact?.name, true)}
+              {field('Business email', 'email', contact?.email)}
+              {field('Business phone', 'phone', contact?.phone)}
+            </>
+          ) : (
+            <>
+              {address ? (
+                <input type="hidden" name="purpose" value={address.purpose} />
+              ) : (
+                <label>
+                  Purpose
+                  <select className={control} name="purpose">
+                    <option value="shipping">Shipping</option>
+                    <option value="billing">Billing · customer</option>
+                    <option value="remittance">Remittance · vendor</option>
+                    <option value="site">Site · facility</option>
+                  </select>
+                </label>
+              )}
+              {field('Address', 'line1', address?.line1, true)}
+              {field('Address line 2', 'line2', address?.line2)}
+              {field('City or locality', 'locality', address?.locality, true)}
+              {field('Region', 'region', address?.region)}
+              {field('Postal code', 'postalCode', address?.postalCode)}
+              {field('Country code (two letters)', 'country', address?.country, true)}
+            </>
+          )}
+          <div className="flex gap-4 sm:col-span-2">
+            <button className="rounded-lg bg-fg px-4 py-2 text-bg" type="submit">
+              Save to directory
+            </button>
+            {entry && (
+              <button type="submit" name="operation" value="archive">
+                Archive
+              </button>
+            )}
+          </div>
+        </form>
+      </details>
+    );
+  }
+  return (
+    <section className="grid gap-4 text-fg">
+      <Link href="/settings/organization">Back to organization</Link>
+      <h1 className="text-2xl font-semibold">Shared directory</h1>
+      <p>
+        Owners and admins can see these business contacts and addresses. Only add information approved for
+        sharing. Changes leave issued documents and previous shipments intact.
+      </p>
+      {params.error ? (
+        <p role="alert">
+          {params.error === 'invalid'
+            ? 'Check the fields and current organization.'
+            : 'Unable to save. Check the linked record and purpose. Refresh before editing an existing entry.'}
+        </p>
+      ) : params.saved ? (
+        <p role="status">Saved.</p>
+      ) : null}
+      {owners.length ? (
+        <>
+          {owners.some((o) => o.kind !== 'facility') && editor('contact')}
+          {editor('address')}
+        </>
+      ) : (
+        <p>Add a customer, vendor or facility first.</p>
+      )}
+      <h2 className="text-lg font-medium">Current entries · {entries.length}</h2>
+      {entries.map((e) => editor(e.snapshot.kind, e))}
+    </section>
+  );
+}

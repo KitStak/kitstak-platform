@@ -1,0 +1,135 @@
+import { sql } from 'drizzle-orm';
+import { queryFirst, queryRows, type Executor } from './programs/executor';
+
+export type DirectoryActor = { orgId: string; userId: string };
+export type DirectoryOwner = { kind: 'customer' | 'vendor' | 'facility'; id: string };
+type Contact = { kind: 'contact'; name: string; email?: string; phone?: string };
+type Address = {
+  kind: 'address';
+  purpose: 'billing' | 'shipping' | 'remittance' | 'site';
+  line1: string;
+  line2?: string;
+  locality: string;
+  region?: string;
+  postalCode?: string;
+  country: string;
+};
+export type DirectoryChange = {
+  sourceKey: string;
+  version: number;
+  archive: boolean;
+  owner: DirectoryOwner;
+} & (Contact | Address);
+type Head = { id: string; version: number };
+
+// Recheck active membership in the transaction, including for calls outside Portal.
+async function authorize(tx: Executor, actor: DirectoryActor) {
+  const member = await queryFirst(
+    tx,
+    sql`select 1 from core.member where organization_id=${actor.orgId} and user_id=${actor.userId}
+ and role !~ '(^|,)\\s*deactivated:' and regexp_split_to_array(role,',\\s*') && array['owner','admin'] for share`,
+  );
+  if (!member) throw new Error('Directory access denied');
+}
+
+async function checkOwner(tx: Executor, org: string, o: DirectoryOwner) {
+  const key = sql`org_id=${org} and id=${o.id} and deleted_at is null`;
+  const live = await queryFirst(
+    tx,
+    o.kind === 'customer'
+      ? sql`select 1 from core.customers where ${key} for share`
+      : o.kind === 'vendor'
+        ? sql`select 1 from core.vendors where ${key} and archived_at is null for share`
+        : sql`select 1 from core.facilities where ${key} for share`,
+  );
+  if (!live) throw new Error('Inactive directory owner');
+}
+
+export async function saveSharedEntry(
+  db: Executor,
+  actor: DirectoryActor,
+  input: DirectoryChange,
+): Promise<Head> {
+  return db.transaction(async (tx) => {
+    await authorize(tx, actor);
+    const org = actor.orgId,
+      o = input.owner;
+    await checkOwner(tx, org, o);
+    const customer = o.kind === 'customer' ? o.id : null,
+      vendor = o.kind === 'vendor' ? o.id : null,
+      facility = o.kind === 'facility' ? o.id : null;
+    const scope = sql`org_id=${org} and source_key=${input.sourceKey} and version=${input.version} and archived_at is null`;
+    const archive = input.archive ? sql`now()` : sql`null`;
+    if (input.version === 0 && input.archive) throw new Error('Invalid archive');
+    let head: Head | undefined;
+    if (input.kind === 'contact') {
+      if (facility) throw new Error('Select a customer or vendor');
+      head = await queryFirst<Head>(
+        tx,
+        input.version === 0
+          ? sql`
+ insert into core.contacts(org_id,source_key,display_name) values(${org},${input.sourceKey},${input.name}) returning id,version`
+          : sql`
+ update core.contacts c set display_name=${input.name},version=version+1,archived_at=${archive}
+ where ${scope} and exists(select from core.contact_owners x where x.org_id=c.org_id and x.contact_id=c.id
+ and (x.customer_id=${customer} or x.vendor_id=${vendor})) returning id,version`,
+      );
+      if (!head) throw new Error('Directory entry changed');
+      if (!input.version)
+        await tx.execute(sql`insert into core.contact_owners(org_id,contact_id,customer_id,vendor_id)
+ values(${org},${head.id},${customer},${vendor})`);
+      await tx.execute(sql`delete from core.contact_channels where org_id=${org} and contact_id=${head.id}`);
+      for (const kind of ['email', 'phone'] as const)
+        if (input[kind] && !input.archive)
+          await tx.execute(
+            sql`insert into core.contact_channels(org_id,contact_id,kind,value) values(${org},${head.id},${kind},${input[kind]})`,
+          );
+    } else {
+      const fields = sql`(${input.line1},${input.line2 ?? null},${input.locality},${input.region ?? null},${input.postalCode ?? null},${input.country})`;
+      head = await queryFirst<Head>(
+        tx,
+        input.version === 0
+          ? sql`
+ insert into core.addresses(org_id,source_key,customer_id,vendor_id,facility_id,purpose,line1,line2,locality,region,postal_code,country)
+ values(${org},${input.sourceKey},${customer},${vendor},${facility},${input.purpose},${input.line1},${input.line2 ?? null},${input.locality},${input.region ?? null},${input.postalCode ?? null},${input.country})
+ returning id,version`
+          : sql`update core.addresses set (line1,line2,locality,region,postal_code,country)=${fields},
+ version=version+1,archived_at=${archive} where ${scope} and purpose=${input.purpose}
+ and (customer_id=${customer} or vendor_id=${vendor} or facility_id=${facility}) returning id,version`,
+      );
+      if (!head) throw new Error('Directory entry changed');
+    }
+    await tx.execute(sql`insert into core.directory_history(org_id,contact_id,address_id,actor_id,version,snapshot)
+ values(${org},${input.kind === 'contact' ? head.id : null},${input.kind === 'address' ? head.id : null},${actor.userId},${head.version},${JSON.stringify(input)}::jsonb)`);
+    return head;
+  });
+}
+
+export async function sharedDirectory(db: Executor, actor: DirectoryActor) {
+  return db.transaction(async (tx) => {
+    await authorize(tx, actor);
+    const org = actor.orgId;
+    const owners = await queryRows<DirectoryOwner & { name: string }>(
+      tx,
+      sql`
+ select 'customer' kind,id,name from core.customers where org_id=${org} and deleted_at is null
+ union all select 'vendor',id,name from core.vendors where org_id=${org} and deleted_at is null and archived_at is null
+ union all select 'facility',id,name from core.facilities where org_id=${org} and deleted_at is null order by name`,
+    );
+    const entries = await queryRows<{ snapshot: DirectoryChange; version: number }>(
+      tx,
+      sql`
+ select h.snapshot,h.version from core.directory_history h
+ left join core.contacts c on c.org_id=h.org_id and c.id=h.contact_id and c.version=h.version
+ left join core.addresses a on a.org_id=h.org_id and a.id=h.address_id and a.version=h.version
+ where h.org_id=${org} and (c.id is not null or a.id is not null)
+ and c.archived_at is null and a.archived_at is null order by h.recorded_at desc`,
+    );
+    return {
+      owners,
+      entries: entries.filter((e) =>
+        owners.some((o) => o.kind === e.snapshot.owner.kind && o.id === e.snapshot.owner.id),
+      ),
+    };
+  });
+}

@@ -20,7 +20,7 @@ CREATE TABLE core.contact_channels (
 );
 --> statement-breakpoint
 CREATE TABLE core.contact_owners (
- org_id uuid NOT NULL,contact_id uuid NOT NULL,
+ org_id uuid NOT NULL REFERENCES core.organization(id) ON DELETE CASCADE,contact_id uuid NOT NULL,
  customer_id uuid,vendor_id uuid,
  CHECK(num_nonnulls(customer_id,vendor_id)=1),
  UNIQUE(org_id,contact_id,customer_id),UNIQUE(org_id,contact_id,vendor_id),
