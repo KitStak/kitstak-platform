@@ -45,8 +45,8 @@ select org_id,event_id,${actor.userId},attempts,reason from reset returning id`,
 export const expireBillsSql = `with eligible as (
 select e.id from core.event_outbox e where e.org_id=$1 and e.source='wms'
 and e.kind ~ '^warehouse_bill[.](sent|approved|moved_to_draft|recalculated|renumbered|canceled|deleted|exported)[.]v1$'
-and exists (select from core.event_deliveries d where d.event_id=e.id and d.consumer='ledger')
-and not exists(select from core.event_deliveries d where d.event_id=e.id
+and exists (select from core.event_deliveries d where d.org_id=e.org_id and d.event_id=e.id and d.consumer='ledger')
+and not exists(select from core.event_deliveries d where d.org_id=e.org_id and d.event_id=e.id
 and (d.processed_at is null or d.processed_at >= now()-interval '90 days'))
 order by e.sequence_no limit 100 for update skip locked)
 delete from core.event_outbox e using eligible where e.id=eligible.id and e.org_id=$1`;

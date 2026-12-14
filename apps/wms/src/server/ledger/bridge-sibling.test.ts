@@ -18,6 +18,10 @@ const mocks = vi.hoisted(() => ({
   sent: [] as unknown[],
 }));
 
+vi.mock('@kitstak/entitlements', async (original) => ({
+  ...(await original<typeof import('@kitstak/entitlements')>()),
+  getEntitlements: async () => ({ ledger: true }),
+}));
 vi.mock('@/server/auth/credentials', () => ({ warehouseOrgId: async () => ORG }));
 vi.mock('@/server/auth/entitlements', () => ({
   entitlementsAllowAll: () => false,
@@ -158,4 +162,24 @@ describe('the bill Ledger line and Send to Ledger by Ledger access', () => {
     expect(await billLedgerStatus(db, auth, BILL)).toMatchObject({ available: false, invoice: null });
     expect(await sendBillToLedger(db, auth, BILL)).toMatchObject({ sent: false });
   });
+});
+
+it('orders bill changes in the warehouse transaction and propagates changes that failed to publish', async () => {
+  vi.stubEnv('KITSTAK_BILL_CHANGES_OUTBOX', '1');
+  mocks.installed = true;
+  mocks.sent = [];
+  const { noteBillChanges } = await import('./bill-changes');
+  const execute = vi
+    .fn()
+    .mockResolvedValueOnce({ rows: [] })
+    .mockRejectedValueOnce(Error('failed publication'));
+  try {
+    const tx = { ...db, execute } as unknown as AppDb;
+    const notes = [{ id: BILL, billNumber: 'W1', change: 'approved' }] as const;
+    expect(await noteBillChanges(tx, notes)).toBe(1);
+    await expect(noteBillChanges(tx, notes)).rejects.toThrow('failed publication');
+    expect(mocks.sent).toHaveLength(0);
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
