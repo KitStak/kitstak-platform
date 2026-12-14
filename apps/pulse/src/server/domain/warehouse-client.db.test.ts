@@ -183,12 +183,14 @@ describe.skipIf(!ready)('a warehouse client', () => {
         clientId: ledgerClient,
         kind: 'ongoing',
       });
-      await addJobLink(owner, plain.id, {
-        targetType: 'wms_client',
-        targetId: ledgerCustomer,
-        title: 'Ledger Only Co',
-        url: null,
-      });
+      await expect(
+        addJobLink(owner, plain.id, {
+          targetType: 'wms_client',
+          targetId: ledgerCustomer,
+          title: 'Ledger Only Co',
+          url: null,
+        }),
+      ).rejects.toMatchObject({ message: WMS_BILL_NEEDS_WAREHOUSE_CLIENT });
       await expect(updateJob(owner, plain.id, { revenueSource: 'wms_bill' })).rejects.toMatchObject({
         message: WMS_BILL_NEEDS_WAREHOUSE_CLIENT,
       });

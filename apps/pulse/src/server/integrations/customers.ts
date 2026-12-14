@@ -67,7 +67,7 @@ export const sharedCodeHolder = scoped(async function sharedCodeHolder(
 
 /**
  * Every code the registry holds for the workspace, by lower case code, live customers before
- * archived ones. For an import, which checks many codes at once. Empty when the registry cannot be read.
+ * archived ones. For an import, which checks many codes at once. A failed read stops the import.
  */
 export const sharedCustomerCodes = scoped(async function sharedCustomerCodes(
   ctx: DomainContext,
@@ -83,7 +83,7 @@ export const sharedCustomerCodes = scoped(async function sharedCustomerCodes(
       if (!byCode.has(key)) byCode.set(key, { ...row, archived: Boolean(row.archived) });
     }
   } catch (error) {
-    logSoftFail(ctx.orgId, 'customers.sharedCustomerCodes', error);
+    return registryUnreadable(ctx, 'customers.sharedCustomerCodes', error);
   }
   return byCode;
 });

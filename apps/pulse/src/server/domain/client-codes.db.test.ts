@@ -20,6 +20,7 @@ import { createClient, listClients, suggestClientCode, updateClient } from './ca
 import {
   appendImportRows,
   checkImportBatch,
+  commitImportBatch,
   createImportBatch,
   discardImportBatch,
   listImportRows,
@@ -133,6 +134,46 @@ describe.skipIf(!ready)('client codes and shared customers', () => {
     await quickAddJob(owner, { clientName: 'Harbor?', createClient: true, name: 'Dock job' });
     const made = (await listClients(owner, {})).find((c) => c.name === 'Harbor?');
     expect(made?.code).toBe('HARBOR-5');
+  });
+
+  it('reports duplicate claims before commit, including an existing client with a different name', async () => {
+    const id = await addCustomer('BASIN', 'Basin Goods');
+    await createClient(owner, { name: 'Local Basin', code: 'LOCALB', coreCustomerId: id });
+    const jobs = await upload(owner, 'jobs', 'job_number,name,client_code\nJ-9981,Existing client,BASIN', {
+      createMissing: true,
+    });
+    expect(jobs.willCreate).toEqual([]);
+    await commitImportBatch(owner, jobs.id);
+    const rows = await org.query(
+      "select 1 from pulse.jobs j join pulse.clients c on c.id=j.client_id where j.org_id=$1 and j.number='J-9981' and c.core_customer_id=$2",
+      [org.orgId, id],
+    );
+    expect(rows).toHaveLength(1);
+    await addCustomer('RIVER', 'River Goods');
+    const batch = await upload(
+      owner,
+      'clients',
+      'client_code,name\nBASIN,Basin Goods\nRIV1,River Goods\nRIV2,River Goods',
+    );
+    expect(batch.counts).toMatchObject({ create: 1, error: 2 });
+    await discardImportBatch(owner, batch.id);
+  });
+
+  it('links a clients file by unique name and a missing job client by code', async () => {
+    const id = await addCustomer('JETTY', 'Jetty Supply');
+    const other = await addCustomer('INLET', 'Inlet Warehouse');
+    const batch = await upload(owner, 'clients', 'client_code,name\nLOCALJET,Jetty Supply');
+    await commitImportBatch(owner, batch.id);
+    const jobs = await upload(owner, 'jobs', 'job_number,name,client_code\nJ-9011,Dock build,INLET', {
+      createMissing: true,
+    });
+    await commitImportBatch(owner, jobs.id);
+    const all = await listClients(owner, {});
+    expect(all.find((c) => c.code === 'LOCALJET')?.coreCustomerId).toBe(id);
+    expect(all.find((c) => c.code === 'INLET')).toMatchObject({
+      name: 'Inlet Warehouse',
+      coreCustomerId: other,
+    });
   });
 
   it('lets a clients file use a shared code for the same customer only', async () => {

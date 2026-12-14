@@ -159,10 +159,13 @@ interface Ent {
 }
 
 class Lookup {
+  readonly linkedCustomers = new Map<string, Ent>();
   private readonly byCode = new Map<string, Ent>();
   private readonly byName = new Map<string, Ent>();
   private readonly byId = new Map<string, Ent>();
   add(ent: Ent): void {
+    if (typeof ent.data.core_customer_id === 'string')
+      this.linkedCustomers.set(ent.data.core_customer_id, ent);
     this.byCode.set(ent.code.trim().toLowerCase(), ent);
     const name = ent.name.trim().toLowerCase();
     if (name && !this.byName.has(name)) this.byName.set(name, ent);
@@ -197,6 +200,8 @@ interface Env {
   readonly tasksByJob: ReadonlyMap<string, Lookup>;
   /** The codes of the workspace's shared customers, archived ones too, by lower case code (F-29). */
   readonly sharedCodes: ReadonlyMap<string, SharedCodeHolder>;
+  /** A null entry means multiple live matches. */
+  readonly byCustomerName: ReadonlyMap<string, SharedCodeHolder | null>;
 }
 
 async function loadEnv(
@@ -233,7 +238,7 @@ async function loadEnv(
   );
   await simple(
     'client',
-    sql`SELECT id, code, name FROM pulse.clients WHERE org_id = ${org} AND deleted_at IS NULL`,
+    sql`SELECT id, code, name, core_customer_id FROM pulse.clients WHERE org_id = ${org} AND deleted_at IS NULL`,
   );
   await simple(
     'job_type',
@@ -315,6 +320,16 @@ async function loadEnv(
       }
     }
   }
+  const sharedCodes =
+    stream === 'clients' || stream === null || options.createMissing
+      ? await sharedCustomerCodes(ctx)
+      : new Map<string, SharedCodeHolder>();
+  const byCustomerName = new Map<string, SharedCodeHolder | null>();
+  for (const holder of sharedCodes.values()) {
+    if (holder.archived) continue;
+    const key = holder.name.trim().toLowerCase();
+    byCustomerName.set(key, byCustomerName.has(key) ? null : holder);
+  }
   return {
     ctx,
     access,
@@ -329,11 +344,19 @@ async function loadEnv(
     stream,
     batchId,
     tasksByJob,
-    sharedCodes:
-      stream === 'clients' || stream === null || options.createMissing
-        ? await sharedCustomerCodes(ctx)
-        : new Map(),
+    sharedCodes,
+    byCustomerName,
   };
+}
+
+// Resolve again from the commit plan. An exact code disambiguates equal names.
+function importCustomer(env: Env, code: unknown, name: unknown) {
+  const key = typeof code === 'string' ? code.trim().toLowerCase() : '';
+  const named = typeof name === 'string' ? name.trim().toLowerCase() : '';
+  const holder = env.sharedCodes.get(key);
+  if (holder)
+    return !holder.archived && (!named || named === holder.name.trim().toLowerCase()) ? holder : null;
+  return named ? env.byCustomerName.get(named) : undefined;
 }
 
 /**
@@ -406,6 +429,11 @@ function ref(
   if (typeof text !== 'string' || text.trim() === '') return null;
   const found = env.lookups[kind].find(text);
   if (found) return found;
+  if (kind === 'client') {
+    const holder = importCustomer(env, text, data.name);
+    const linked = holder && env.lookups.client.linkedCustomers.get(holder.id);
+    if (linked) return linked;
+  }
   const word = KIND_WORDS[kind];
   if (kind === 'labor_class' && !mayAddLaborClass(env)) {
     env.missingLaborClasses.add(text.trim());
@@ -455,9 +483,11 @@ async function ensurePending(tx: Executor, env: Env): Promise<{ kind: RefKind; i
   for (const { kind, ent } of env.pending) {
     if (ent.id) continue;
     if (kind === 'client') {
+      const customer = importCustomer(env, ent.code, ent.data.name);
       const row = await insertClient(tx, env.ctx, {
+        coreCustomerId: customer?.id ?? null,
         code: looksLikeCode(ent.code) ? ent.code : null,
-        name: ent.name,
+        name: customer?.name ?? ent.name,
         source: 'csv',
       });
       ent.id = row.id;
@@ -1927,6 +1957,41 @@ async function planBatch(
   // leaves it out instead of the whole file being refused.
   if (stream === 'jobs') await planLinkWrites(ctx, plans);
 
+  // Validate only creates after alternate-name matching. A pending client may be
+  // referenced by many jobs, but two distinct creates cannot claim one customer.
+  if (stream === 'clients' || env.pending.some((p) => p.kind === 'client')) {
+    const claims = new Map<string, Ent | null>();
+    for (const id of env.lookups.client.linkedCustomers.keys()) claims.set(id, null);
+    const pendingClients = new Set(env.pending.filter((p) => p.kind === 'client').map((p) => p.ent));
+    for (const plan of plans) {
+      if (plan.action !== 'create' && plan.action !== 'update') continue;
+      const { rec, refs } = plan.planned as Planned;
+      const pending = Object.values(refs).find((ent): ent is Ent => !!ent && pendingClients.has(ent));
+      const customer = pending
+        ? importCustomer(env, pending.code, pending.data.name)
+        : stream === 'clients' && plan.action === 'create'
+          ? importCustomer(env, rec.clientCode, rec.name)
+          : undefined;
+      if (customer === undefined) continue;
+      if (customer && (!claims.has(customer.id) || (pending && claims.get(customer.id) === pending))) {
+        claims.set(customer.id, pending ?? null);
+        continue;
+      }
+      plan.action = 'error';
+      plan.messages.push({
+        level: 'error',
+        column: 'client_code',
+        text: customer
+          ? 'This customer already has a client in Pulse or this file. Use that client code.'
+          : (sharedCodeProblem(
+              env,
+              String(pending?.code ?? rec.clientCode ?? ''),
+              String(pending?.data.name ?? rec.name ?? ''),
+            ) ?? 'Several customers have that name. Enter the matching KitStak customer code.'),
+      });
+    }
+  }
+
   // 5. Say which missing records would be added, on the rows that use them.
   const used = new Set<Ent>();
   for (const plan of plans) {
@@ -3001,6 +3066,12 @@ export const commitImportBatch = scoped(async function commitImportBatch(
                 ...(handler.hasSource && entryId ? { sourceRef: entryId } : {}),
                 ...(handler.defaults?.(planned, env) ?? {}),
                 ...handler.values?.(planned, env, null),
+                ...(stream === 'clients'
+                  ? {
+                      coreCustomerId:
+                        importCustomer(env, planned.rec.clientCode, planned.rec.name)?.id ?? null,
+                    }
+                  : {}),
               };
             });
             const inserted = (await tx
