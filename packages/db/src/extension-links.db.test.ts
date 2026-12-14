@@ -58,6 +58,13 @@ it.skipIf(!(await databaseReady(['core.wms_tenants'])))(
           id,
         ]);
       }
+      // The tenant key is the organization. Two active schemas cannot share that key.
+      await expect(
+        a.query("insert into core.wms_tenants(org_id,schema_name,status) values($1,$2,'active')", [
+          a.orgId,
+          'wms_' + crypto.randomUUID().replaceAll('-', ''),
+        ]),
+      ).rejects.toMatchObject({ code: '23505' });
       const run = () => a.query('select core.complete_extension_links($1) n', [a.orgId]);
       expect(await run()).toEqual([{ n: 2 }]);
       expect(await run()).toEqual([{ n: 0 }]);
@@ -70,6 +77,17 @@ it.skipIf(!(await databaseReady(['core.wms_tenants'])))(
         await a.query('select count(distinct vendor_id)::int n from core.entity_sources where org_id=$1', [
           a.orgId,
         ]),
+      ).toEqual([{ n: 2 }]);
+      // WMS generates UUIDs. Never invent an identity for malformed legacy data.
+      await a.query(
+        `insert into "${schema}".vendors(id,client_id,vendor_name)
+       select case when code='AA' then 'malformed' else gen_random_uuid()::text end,id::text,'Legacy'
+       from core.customers where org_id=$1`,
+        [a.orgId],
+      );
+      await expect(run()).rejects.toMatchObject({ code: '22P02' });
+      expect(
+        await a.query('select count(*)::int n from core.entity_sources where org_id=$1', [a.orgId]),
       ).toEqual([{ n: 2 }]);
     } finally {
       if (created) await a.query(`drop schema "${schema}" cascade`);

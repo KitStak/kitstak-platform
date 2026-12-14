@@ -35,3 +35,21 @@ After commit, suspend further imports and compare the database snapshot with the
 already referenced in business records. Never truncate the registry or delete customers to undo the import.
 The backfill is a snapshot. It does not switch every application writer or enroll new rows continuously.
 Reviewed identity corrections, continuous updates and the remaining app adapters need separate deployment.
+
+## Recurring reconciliation
+
+Apply 0027 before the Portal identity job and 0029 before its extension step. Core 0028 is the
+separate opt-in shared directory. The protected Portal job visits up to 100 organizations per
+ten-minute tick in order of last attempt. It runs enrollment and extension links in one transaction
+per organization. A failed step rolls back both so no consumer sees half a change. Other organizations
+continue. Check for a missing success time or an attempt later than the last success in
+`core.identity_sync_runs`. A long gap between attempts across all tenants also warrants checking
+Vercel Cron delivery and the Portal cron secret configuration.
+
+An organization can have only one warehouse schema because `core.wms_tenants.org_id` is the primary key.
+WMS generates supplier IDs with `crypto.randomUUID()`. The audit found zero non-UUID vendor IDs in five
+production and three Preview schemas. A malformed eligible ID deliberately fails the transaction with
+SQLSTATE 22P02. Review the legacy record and its references before retrying. Never assign a random
+replacement ID. Equal supplier names for distinct verified clients keep separate identities. Same-client
+ambiguities and unrelated Core companies still need a reviewed link. Pulse item links require the same
+customer and, when supplied, the same warehouse product. Existing pointers are never overwritten.

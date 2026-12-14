@@ -23,5 +23,6 @@ it('discards disconnected clients and processes the next organization', async ()
   );
   expect(await result.json()).toEqual({ ok: false, added: 3, processed: 1, failed: 1 });
   expect(broken.release).toHaveBeenCalledWith(true);
+  expect(ok.query).toHaveBeenCalledWith('select core.complete_extension_links($1::uuid)', ['b']);
   expect(ok.release).toHaveBeenCalledWith(false);
 });
