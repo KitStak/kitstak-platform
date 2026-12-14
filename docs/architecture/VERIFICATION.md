@@ -515,3 +515,17 @@ with CRLF and Prettier (LF) flagged all of them. Setting `core.autocrlf=false` o
 `.gitattributes` with `* text=auto eol=lf` would stop this for every Windows contributor (part of T-00).
 
 **Not run at baseline:** builds, Playwright, database tests, screenshots. They need the T-00 harness.
+
+### Supplemental T-11 source revision check, December 14
+
+Core 0037 adds a nullable revision digest to order requests. Applied to Preview only
+through Supabase. The Core migration is repeatable when the column exists. Twelve
+local tests passed across CRM deal facts and order requests, including an edit
+to a won deal, changed quantity, changed customer version, concurrent submissions,
+failed creation and replacement links. No order was shipped.
+
+Rollout after recovery verification requires migration first, then WMS before the
+two issuers. Pause handoffs during cutover. Old unfulfilled requests without a digest
+must be opened again at the source. Completed requests retain their links. Keep
+handoffs paused if reverting the application versions. Leave the nullable column
+in place. No production deployment or migration in this check.

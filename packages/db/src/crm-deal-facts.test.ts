@@ -2,6 +2,7 @@
  * Shared CRM deal facts (SPEC 6.2): the pure row parser, and the SQL against a throwaway CRM board
  * when the CRM tables exist.
  */
+import { requestOrder, fulfillOrder } from './order-requests';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { dealFacts, dealFactsFromRow, dealFactsMany, toDealRates, type CrmDealRow } from './crm-deal-facts';
 import { createTestOrg, databaseReady, type TestOrg } from './programs/test-support';
@@ -288,5 +289,35 @@ describe.skipIf(!ready)('dealFacts (database)', () => {
     ]);
     expect(many[2]?.coreCustomerId).toBe(ids.customer);
     expect(await dealFacts(org.db, '00000000-0000-4000-8000-000000000001', ids.won!)).toBeNull();
+  });
+  it('rejects an edited deal even while it remains won and allows a fresh handoff', async () => {
+    const req = {
+      orgId: org.orgId,
+      userId: org.userId,
+      customerId: ids.customer!,
+      sourceId: ids.won!,
+      source: 'deal' as const,
+    };
+    const old = await requestOrder(org.db, req);
+    expect(old?.issued).toBe(true);
+    await org.query(
+      "update crm.items set values=jsonb_set(values,'{term_months}','13'::jsonb) where id=$1 and org_id=$2",
+      [ids.won, org.orgId],
+    );
+    let created = 0;
+    const send = (id: string) =>
+      org.db.transaction((tx) =>
+        fulfillOrder(tx, req, 'deal', id, req.customerId, async () => {
+          created++;
+          return { id: crypto.randomUUID() };
+        }),
+      );
+    expect(await send(old!.id)).toBeNull();
+    expect(created).toBe(0);
+    const fresh = await requestOrder(org.db, req);
+    expect(fresh?.id).not.toBe(old!.id);
+    expect(await send(fresh!.id)).toBeTruthy();
+    expect(await send(fresh!.id)).toBeNull();
+    expect(created).toBe(1);
   });
 });
