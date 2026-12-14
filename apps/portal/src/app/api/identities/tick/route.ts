@@ -1,0 +1,54 @@
+import { getPool } from '@/server/db';
+import { env } from '@/server/env';
+import { authorizeTick } from '../../billing/jobs/tick/auth';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
+
+export async function GET(request: Request): Promise<Response> {
+  const auth = authorizeTick({
+    cronSecret: env.CRON_SECRET,
+    nodeEnv: 'production',
+    authorization: request.headers.get('authorization'),
+  });
+  const headers = { 'Cache-Control': 'no-store' };
+  if (!auth.ok) return Response.json({ ok: false }, { status: auth.status, headers });
+  const pool = getPool();
+  let added = 0,
+    failed = 0,
+    processed = 0;
+  const until = Date.now() + 40000;
+  // A failed tenant goes to the end of the queue. A retry never changes a verified binding.
+  const batch = await pool.query<{ id: string }>(`select o.id from core.organization o
+ left join core.identity_sync_runs r on r.org_id=o.id
+ order by r.attempted_at nulls first,o.id limit 100`);
+  for (const { id } of batch.rows) {
+    if (Date.now() >= until) break;
+    await pool.query(
+      `insert into core.identity_sync_runs(org_id,attempted_at) values($1,now())
+ on conflict(org_id) do update set attempted_at=excluded.attempted_at`,
+      [id],
+    );
+    const client = await pool.connect();
+    try {
+      await client.query('begin isolation level repeatable read');
+      await client.query("set local statement_timeout='10s'");
+      await client.query("set local lock_timeout='2s'");
+      const result = await client.query<{ n: number }>('select core.reconcile_identities($1::uuid) n', [id]);
+      await client.query('update core.identity_sync_runs set succeeded_at=now() where org_id=$1', [id]);
+      await client.query('commit');
+      added += result.rows[0]!.n;
+      processed++;
+    } catch {
+      await client.query('rollback');
+      failed++;
+    } finally {
+      client.release();
+    }
+  }
+  return Response.json(
+    { ok: failed === 0, processed, failed, added },
+    { status: failed ? 500 : 200, headers },
+  );
+}
