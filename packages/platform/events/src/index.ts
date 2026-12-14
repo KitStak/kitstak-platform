@@ -118,14 +118,4 @@ export async function deliverBill(
     return 'delivered';
   });
 }
-/** Operator recovery after correcting the cause. Completed receipts cannot be reopened. */
-export async function retryParkedBill(db: Executor, org: string, eventId: string) {
-  return (
-    rows(
-      await db.execute(sql`update core.event_deliveries d set parked_at=null,reason=null,attempts=0,available_at=now()
- from core.event_outbox e where e.id=d.event_id and e.org_id=d.org_id and e.kind in (${billKinds}) and e.source='wms'
- and d.org_id=${org}::uuid and d.event_id=${eventId}::uuid and d.consumer='ledger' and d.parked_at is not null and d.processed_at is null returning d.event_id`),
-    ).length === 1
-  );
-}
 export { hasPendingPricing, publishPricing, receivePricing } from './quotes';

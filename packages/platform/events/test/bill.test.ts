@@ -3,7 +3,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { sql } from 'drizzle-orm';
 import { Pool } from 'pg';
 import { it, expect } from 'vitest';
-import { deliverBill, publishBill, retryParkedBill } from '../src';
+import { deliverBill, publishBill } from '../src';
 
 it.skipIf(!process.env.DATABASE_URL && !process.env.REQUIRE_DB)(
   'publishes in the caller transaction and fences tenant, retries and replay',
@@ -59,14 +59,22 @@ it.skipIf(!process.env.DATABASE_URL && !process.env.REQUIRE_DB)(
       expect((await pool.query('select name from core.organization where id=$1', [org])).rows[0].name).toBe(
         'Event QA',
       );
-      expect(await retryParkedBill(db, other, id)).toBe(false);
-      expect(await retryParkedBill(db, org, id)).toBe(true);
+      // Recovery authorization and audit run in delivery-operations.db.test.ts.
+      // Simulate the resulting queue state here to test concurrent consumers.
+      expect(
+        (
+          await pool.query(
+            "update core.event_deliveries set parked_at=null,reason=null,attempts=0 where org_id=$1 and event_id=$2 and reason='handler_failed' and attempts=5 and parked_at is not null",
+            [org, id],
+          )
+        ).rowCount,
+      ).toBe(1);
       const results = await Promise.all([
         deliverBill(db, org, yes, handle),
         deliverBill(db, org, yes, handle),
       ]);
       expect(results.sort()).toEqual(['delivered', 'empty']);
-      expect(await retryParkedBill(db, org, id)).toBe(false);
+      expect(await deliverBill(db, org, yes, handle)).toBe('empty');
       const bad = await publishBill(db, input);
       await pool.query("update core.event_outbox set body='{}' where id=$1", [bad]);
       expect(await deliverBill(db, org, yes, handle)).toBe('parked');

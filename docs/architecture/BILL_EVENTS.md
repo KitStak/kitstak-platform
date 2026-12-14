@@ -27,10 +27,11 @@ select reason,count(*) from core.event_deliveries
 where org_id = $1 and consumer = 'ledger' and parked_at is not null group by reason;
 ```
 
-After correcting the cause, an operator can call `retryParkedBill(db, orgId, eventId)`
-from the trusted server with the workspace set. A processed receipt cannot be replayed.
-This is the first event type. Operator UI, lifecycle retention and remaining publishers
-are separate rollout items. The switch is off by default.
+After correcting a handler failure, an active owner or admin opens Portal at
+`/settings/organization/deliveries` and retries that failure once. The recovery
+transaction verifies membership, tenant, failure time and reason, then records the
+actor and previous attempt count. Invalid contracts need separate review. A processed
+receipt cannot be replayed. The transport switch is off by default.
 
 ## December 14 delivery rehearsal
 
