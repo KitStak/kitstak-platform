@@ -9,7 +9,7 @@ COMPLETE only through the completion gate, with its evidence listed in [`VERIFIC
 Owner decisions of 2026-12-11 (ADR-019 to ADR-024) add notes to LIFE-05, MAINT-04, ACC-02 and ACC-08 and change no status: a decision is not an implementation.
 The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 in `TARGET.md` and add notes to DOM-01 to DOM-05, ME-02, ME-05, MOD-01 and AZ-04; no status changes for the same reason.
 
-**Totals (2026-12-13, 182 rows, including changes in review):** IMPLEMENTED 18 · PARTIALLY IMPLEMENTED 110 · INCONSISTENT 19 · MISSING 22 · NOT REVIEWED 13 · ARCHITECTURALLY INCOMPATIBLE 0 · BLOCKED 0 · VERIFIED COMPLETE 0. At the first baseline (97 rows, before the brief): IMPLEMENTED 10 · PARTIALLY IMPLEMENTED 57 · INCONSISTENT 14 · MISSING 9 · NOT REVIEWED 7.
+**Totals (2026-12-14, 182 rows, including changes in review):** IMPLEMENTED 18 · PARTIALLY IMPLEMENTED 113 · INCONSISTENT 19 · MISSING 19 · NOT REVIEWED 13 · ARCHITECTURALLY INCOMPATIBLE 0 · BLOCKED 0 · VERIFIED COMPLETE 0. At the first baseline (97 rows, before the brief): IMPLEMENTED 10 · PARTIALLY IMPLEMENTED 57 · INCONSISTENT 14 · MISSING 9 · NOT REVIEWED 7.
 
 ## MOD
 
@@ -149,20 +149,20 @@ The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 i
 
 Shared master data. Owner, writers and consumers per entity are T-15.
 
-| Id    | Status                | Evidence and note                                                                                                               | Findings                   | Tasks      |
-| ----- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ---------- |
-| ME-01 | IMPLEMENTED           | `core` organization and membership, shared by every app                                                                         | AF-40                      |            |
-| ME-02 | PARTIALLY IMPLEMENTED | Shared customer writer, normalized code reservation and scoped WMS restore. App-specific rows remain (V-003).                   | AF-02, AF-03, AF-12, AF-36 | T-03, T-10 |
-| ME-03 | PARTIALLY IMPLEMENTED | All audited suppliers mapped. Client-scoped duplicate names stay separate. New ambiguous links need review.                     | AF-39                      | T-10       |
-| ME-04 | PARTIALLY IMPLEMENTED | Core contacts and channels for explicitly shared customer or vendor contacts. CRM private fields stay local.                    |                            | T-10       |
-| ME-05 | PARTIALLY IMPLEMENTED | Crew identities enroll and refresh by UUID. WMS users require an explicit same-organization link.                               |                            | T-10       |
-| ME-06 | PARTIALLY IMPLEMENTED | Pulse pointers checked against customer ownership, WMS products retain identity, Ledger uses explicit catalog links.            | AF-37                      | T-10       |
-| ME-07 | PARTIALLY IMPLEMENTED | Scheduled facility enrollment and native updates preserve existing site links through Crew archive.                             | AF-43                      | T-10       |
-| ME-08 | PARTIALLY IMPLEMENTED | Core defaults by owner and purpose with address history. Issued documents and shipment recipients stay local.                   |                            | T-10       |
-| ME-09 | PARTIALLY IMPLEMENTED | Core catalog unit codes and native labels in #340. Custom labels and existing documents retain their spelling.                  | AF-42                      | T-10       |
-| ME-10 | MISSING               | No core service list; Pulse `vas_services`, WMS `vas_operations` and Ledger items joined by mapping keys (`ENTITY_REGISTRY.md`) |                            | T-10       |
-| ME-11 | MISSING               | No departments; nearest are Crew areas and labor classes kept in both Crew and Pulse (`ENTITY_REGISTRY.md`)                     | AF-42                      | T-10       |
-| ME-12 | MISSING               | Same as CORE-16                                                                                                                 |                            | T-10       |
+| Id    | Status                | Evidence and note                                                                                                    | Findings                   | Tasks      |
+| ----- | --------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------- | ---------- |
+| ME-01 | IMPLEMENTED           | `core` organization and membership, shared by every app                                                              | AF-40                      |            |
+| ME-02 | PARTIALLY IMPLEMENTED | Shared customer writer, normalized code reservation and scoped WMS restore. App-specific rows remain (V-003).        | AF-02, AF-03, AF-12, AF-36 | T-03, T-10 |
+| ME-03 | PARTIALLY IMPLEMENTED | All audited suppliers mapped. Client-scoped duplicate names stay separate. New ambiguous links need review.          | AF-39                      | T-10       |
+| ME-04 | PARTIALLY IMPLEMENTED | Core contacts and channels for explicitly shared customer or vendor contacts. CRM private fields stay local.         |                            | T-10       |
+| ME-05 | PARTIALLY IMPLEMENTED | Crew identities enroll and refresh by UUID. WMS users require an explicit same-organization link.                    |                            | T-10       |
+| ME-06 | PARTIALLY IMPLEMENTED | Pulse pointers checked against customer ownership, WMS products retain identity, Ledger uses explicit catalog links. | AF-37                      | T-10       |
+| ME-07 | PARTIALLY IMPLEMENTED | Scheduled facility enrollment and native updates preserve existing site links through Crew archive.                  | AF-43                      | T-10       |
+| ME-08 | PARTIALLY IMPLEMENTED | Core defaults by owner and purpose with address history. Issued documents and shipment recipients stay local.        |                            | T-10       |
+| ME-09 | PARTIALLY IMPLEMENTED | Core catalog unit codes and native labels in #340. Custom labels and existing documents retain their spelling.       | AF-42                      | T-10       |
+| ME-10 | PARTIALLY IMPLEMENTED | Core owns service codes and versions (#347). Existing pricing extensions still use their native keys.                |                            | T-10       |
+| ME-11 | PARTIALLY IMPLEMENTED | Core owns department codes and versions (#347). Labor classes and site areas stay separate.                          | AF-42                      | T-10       |
+| ME-12 | PARTIALLY IMPLEMENTED | Core owns document references (#347). Storage and attachment permissions remain with the source apps.                |                            | T-10       |
 
 ## DOM
 

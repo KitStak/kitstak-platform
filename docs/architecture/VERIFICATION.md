@@ -4,6 +4,72 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-006 Ownership and delivery
+
+December 14, 2026. Protected Preview, Driftwood Provisions Co. Synthetic records only.
+These are separate deployments, each with its own session. CRM supplied the paths and query
+parameters. Each path was opened on the protected build for its app. Vercel branch routing
+was not exercised as a continuous sign-in flow. No email, posting or payment was requested.
+
+### F-29 CRM Won
+
+| Deal         | WMS and Core code | Program | Pulse job | Published unit rate | Saved plan |
+| ------------ | ----------------- | ------- | --------- | ------------------: | ---------: |
+| Cypress      | QACYP14           | QC1     | J-1003    |             $123.40 |  $1,234.00 |
+| Juniper      | QAJUN14           | QJ1     | J-1004    |             $123.40 |  $1,234.00 |
+| Juniper Rate | QAJUN14           | QJ12    | J-1005    |             $123.40 |  $1,234.00 |
+
+- CRM 40ebdfc7b3 and WMS a3285f921c. Two account handoffs returned 201 for creation and 200
+  for linking. A repeated code was refused in the wizard. The third deal offered the existing
+  client and no creation URL. Each code counted once in WMS, Core and Pulse.
+- Cypress reproduced a missing customer ID when the program form opened before WMS linked the
+  customer. [#345](https://github.com/KitStak/kitstak-platform/pull/345) rechecks ownership on
+  save. With Projects 382680b92e, Juniper followed the same order and saved with the correct ID.
+  The Cypress repair used the scoped statement in [#348](https://github.com/KitStak/kitstak-platform/pull/348).
+  One candidate before and zero after. The first two deals had totals only, so the tester supplied
+  their per-kit rates. Juniper Rate had an explicit CRM unit price. Projects f8a103bfbf prefilled
+  123.4 without price entry and persisted the published charge. No schedules were started.
+- Pulse 3224a6fbbd saved Cypress. Pulse d7c0ecf1df refused a repeat and saved the two distinct
+  Juniper jobs. All three CRM plan origins had 10 units and 123400 cents. Reads after saving
+  confirmed that the linked program and Pulse client share the WMS customer ID for each deal.
+  Local database tests also rejected a repeated program key and simultaneous same-name jobs.
+- This closes the original CRM Won handoff. Forms still require confirmation. A real Shopify
+  OAuth installation was outside this test. No claim of unattended deal conversion is made.
+
+### T-10 ownership
+
+[Core 0031 and Portal](https://github.com/KitStak/kitstak-platform/pull/347) at d1ec6527c2.
+The Preview journal matched the migration hash. In Portal the owner created, archived and
+restored a service, department and document reference. Each reached version 3 and all three
+survived reload. The viewer saw no editor. The isolation owner saw no Driftwood records.
+Five local database tests passed for catalog and directory. The Preview customer audit found
+zero code collisions, duplicate account links, broken customer or account pointers, incorrect
+boards or invalid item owners across 16 customers and 102 items.
+
+Reconciliation uses verified links only. A local database run covered tenant mismatch,
+ambiguity, archived records, existing ownership and repeat execution. Three Portal route
+tests passed. The scheduled invocation itself was not observed. Native prices, site areas,
+labor classes, file contents and permissions remain in the source apps. The catalog does
+not convert historical records into shared entities by matching their labels.
+
+### T-23 bill delivery
+
+[First draft tests](https://github.com/KitStak/kitstak-platform/pull/344) and
+[contract validation](https://github.com/KitStak/kitstak-platform/pull/346).
+Only qa/bill-preview had the switch enabled, first on Ledger 0eeb082070 and then on WMS
+97f1073b12. A synthetic November bill and line were seeded in Draft status, then approved
+through the protected WMS API. The existing change notification was present before send.
+The first send added one outbox event with zero processed deliveries. Opening Ledger invoices
+processed it. The second send produced a second event. After two more drains, both receipts
+were processed, zero were parked and exactly one live invoice draft remained for 123400 cents.
+WMS read back the draft and amount. The owner opened its Ledger detail page (200). The isolation
+account received 404 on both the WMS bill endpoint and Ledger draft. The draft remains unsent.
+
+Locally the first draft test starts with only the outbox event. Five Ledger database tests,
+seven WMS bridge tests and the event transaction, retry and concurrency suite passed.
+Remaining scope includes other event types, operator recovery UI and retention. No production
+activation was performed. Synthetic Preview records were retained for inspection.
+
 ## V-005 Preview and data checks
 
 December 13, 2026. Each entry links to its tested revision and CI run. PR checks establish the merge result separately.
