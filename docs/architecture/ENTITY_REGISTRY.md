@@ -724,3 +724,17 @@ before Core 0024. Stop on code collisions, multiple links per account or invalid
 the UUIDs with the owner. Core 0024 rejects conflicting codes including archived ones and enforces
 one customer per account and a same-organization customer reference. The account writer validates
 the CRM board and item. An existing customer may serve several CRM accounts.
+
+## Source IDs in Core
+
+Core 0026 adds facilities, employee identities and a source ID map for facilities, people,
+products and vendors. The database requires exactly one canonical target of the correct type,
+in the same organization. An extension has at most one target. The source key is scoped by
+organization and application table. The source writer must validate the local record and its
+authorization before resolving the ID. This is an identity map. Business relationships such
+as a project referring to a work order remain in record_links.
+
+Only name and time zone belong in the initial facility row. The employee table excludes pay,
+badges, authentication data and schedules. RLS is enabled without client policies. Core 0026
+does not migrate tenant schemas or change app role grants. Core 0025 must precede it.
+Existing contacts and addresses stay under their current owners per ADR-025 and OR-94.
