@@ -41,6 +41,7 @@ const FILTERS = {
     verbs: [
       'attachment.added',
       'attachment.deleted',
+      'attachment.document_linked',
       'task.link_added',
       'task.link_removed',
       'link.added',

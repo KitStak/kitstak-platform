@@ -17,6 +17,8 @@ const date = z
   .or(z.literal(''));
 
 export const personSchema = z.object({
+  departmentCode: text(64),
+  previousDepartmentCode: text(64),
   number: text(40),
   firstName: z.string().trim().min(1, 'Type a first name.').max(80),
   lastName: z.string().trim().min(1, 'Type a last name.').max(80),

@@ -7,7 +7,7 @@
  *   task.created | task.updated (field + before/after) | task.moved | task.deleted | task.restored
  *   task.label_added | task.label_removed | task.dependency_added | task.dependency_removed
  *   task.link_added | task.link_removed | comment.added | comment.edited | comment.deleted
- *   attachment.added | attachment.deleted | time.logged | status.* | section.* | label.* |
+ *   attachment.added | attachment.document_linked | attachment.deleted | time.logged | status.* | section.* | label.* |
  *   field.* | milestone.* | goal.* | automation.* | automation.ran | form.submitted | view.*
  *
  * Programs (docs/programs/SPEC.md 4.10):

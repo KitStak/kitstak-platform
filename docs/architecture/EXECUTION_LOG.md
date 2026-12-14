@@ -5,6 +5,12 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
+### December 14, 2026. Catalog adoption and bill delivery operations
+
+[V-007](VERIFICATION.md#v-007-native-codes-and-ordered-bill-changes) covers #351 and #352.
+The scheduled database steps passed. Verification of Vercel's HTTP trigger is outstanding.
+Retain the per-environment activation gates for publication and cleanup.
+
 ### December 14, 2026. Ownership and delivery
 
 [V-006](VERIFICATION.md#v-006-ownership-and-delivery) records the protected saves and replay. F-29 closed. Core 0031 was applied in Preview. The bill pilot remains branch-specific. Review native mappings before adopting the catalog in each app.

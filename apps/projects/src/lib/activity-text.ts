@@ -112,6 +112,10 @@ export function describeActivity(event: ActivityDTO, lookups: ActivityLookups = 
       return 'deleted a comment';
     case 'attachment.added':
       return `attached ${str(record(event.after).name) ?? 'a file'}`;
+    case 'attachment.document_linked':
+      return record(event.after).documentCode
+        ? 'linked a file to a shared document'
+        : 'removed a shared document link';
     case 'attachment.deleted':
       return `removed ${str(record(event.before).name) ?? 'a file'}`;
     case 'time.logged': {

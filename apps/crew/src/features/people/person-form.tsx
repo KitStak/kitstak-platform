@@ -22,6 +22,7 @@ type Kind = 'employee' | 'temp' | 'seasonal';
 type Status = 'active' | 'on_leave' | 'ended';
 
 interface FormState {
+  departmentCode: string;
   number: string;
   firstName: string;
   lastName: string;
@@ -60,6 +61,7 @@ function initialState(person: PersonDto | null, options: PersonFormOptions): For
     preferredName: person?.preferredName ?? '',
     kind: (person?.kind as Kind) ?? 'employee',
     status: (person?.status as Status) ?? 'active',
+    departmentCode: person?.departmentCode ?? '',
     homeSiteId: person?.homeSiteId ?? defaultSite,
     usualAreaId: person?.usualAreaId ?? null,
     // Only a new person starts on the default class; an existing person shows what is saved, even none.
@@ -124,6 +126,12 @@ export function PersonForm({
       preferredName: form.preferredName || null,
       kind: form.kind,
       status: form.status,
+      ...(form.departmentCode !== (person?.departmentCode ?? '')
+        ? {
+            departmentCode: form.departmentCode.trim() || null,
+            previousDepartmentCode: person?.departmentCode ?? null,
+          }
+        : {}),
       homeSiteId: form.homeSiteId,
       usualAreaId: form.usualAreaId,
       laborClassId: form.laborClassId,
@@ -288,6 +296,9 @@ export function PersonForm({
       </Panel>
       <Panel title="Where they work">
         <div className="grid gap-3 sm:grid-cols-2">
+          {text('departmentCode', 'Shared department code', {
+            hint: 'Optional code from the Portal catalog. Leave blank for no department.',
+          })}
           <Field label="Home site" required error={fields.homeSiteId ?? null}>
             {({ inputId }) => (
               <Select

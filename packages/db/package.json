@@ -20,6 +20,7 @@
     "./canonical-sources": "./src/canonical-sources.ts",
     "./shared-directory": "./src/shared-directory.ts",
     "./catalog": "./src/catalog.ts",
+    "./native-catalog": "./src/native-catalog.ts",
     "./delivery-operations": "./src/delivery-operations.ts",
     "./member-roles": "./src/member-roles.ts",
     "./agent-endpoint": "./src/agent/endpoint.ts",

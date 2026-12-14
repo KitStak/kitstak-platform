@@ -278,6 +278,7 @@ export interface CommentDTO {
 }
 
 export interface AttachmentDTO {
+  readonly documentCode?: string | null;
   readonly id: string;
   readonly projectId: string;
   readonly taskId: string | null;

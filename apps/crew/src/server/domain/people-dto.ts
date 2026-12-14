@@ -118,6 +118,7 @@ export interface PersonListItemDto extends PersonPublic {
 }
 
 export interface PersonDto extends PersonPublic {
+  readonly departmentCode?: string | null;
   readonly agencyRef: string | null;
   readonly userId: string | null;
   readonly userName: string | null;

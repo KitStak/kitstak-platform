@@ -80,6 +80,8 @@ export const itemFields = {
 export const createItemSchema = z.object(itemFields);
 export const updateItemSchema = z.object({ itemId: uuid, patch: z.object(itemFields).partial(), version });
 export const serviceFields = {
+  sharedCode: z.string().trim().max(64).nullable().optional(),
+  previousSharedCode: z.string().trim().max(64).nullable().optional(),
   code: code.nullable().optional(),
   name: name(200),
   unitLabel: z.string().trim().min(1).max(30).optional(),
