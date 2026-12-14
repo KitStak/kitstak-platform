@@ -41,6 +41,7 @@ import {
 import { customerLinks, customers as coreCustomers } from '@kitstak/db/schema';
 import { organization } from '@/server/db/schema';
 import { env } from '@/server/env';
+import { projectsUrl } from './programs-bridge';
 import type { SiblingUse } from '@kitstak/entitlements';
 import { orgSiblingLevel } from '@/server/entitlements';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '@/server/http/errors';
@@ -70,10 +71,6 @@ export interface ProjectOptionsDto {
 }
 
 const EMPTY_WORK: LinkedWork = { projects: [], tasks: [], openTasks: 0 };
-
-function projectsUrl(): string {
-  return env.NEXT_PUBLIC_PROJECTS_URL.replace(/\/+$/, '');
-}
 
 function crmBase(): string {
   return (env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3100').replace(/\/+$/, '');
