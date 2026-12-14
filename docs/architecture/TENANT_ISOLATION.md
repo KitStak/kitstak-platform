@@ -89,3 +89,19 @@ The database matrix now attempts to reassign an authorized row to another worksp
 all five schemas. Each attempt must fail with SQLSTATE 42501. After rollback to a savepoint
 the original row must still be visible under the original workspace. All 15 isolation cases
 passed on disposable PostgreSQL. CRM and Projects use the rollback rehearsal described above.
+
+## CRM item link rehearsal
+
+After both schemas exist, run [item-links.sql](../../deploy/tenant-guards/item-links.sql)
+once as schema owner before stage.sql, in the same transaction. This optional rollout
+is outside automatic Core migrations because CRM installs separately. Confirm all writers
+provide org_id first. The new index locks CRM items during construction. Schedule a
+maintenance window and review index size, restore evidence and the delete cascades on
+both parents before committing. Roll back the transaction on failure. A link without
+two matching parents aborts the change. Investigate each exception separately.
+
+December 14 rehearsal only. Preview had zero existing links. Inside a rolled-back
+transaction the candidate installed both composite foreign keys and both role policies.
+On disposable PostgreSQL the 16 matrix tests passed including a deliberately mismatched
+historical link, valid backfill, missing scope, foreign update and invalid parent inserts
+in both directions. No runtime grants or production changes.
