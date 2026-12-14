@@ -98,7 +98,8 @@ export interface WmsOrderActivityDto {
   /**
    * Sum of the active shipping labels' carrier rate, only when the warehouse pays for the shipping
    * (`shipping_charges_billing_type` blank, Sender or Prepaid); null when the order has no label
-   * or someone else pays. The key is ABSENT when the caller may not see carrier cost.
+   * or someone else pays. Mixed currencies or incomplete rates also give null.
+   * The key is ABSENT when the caller may not see carrier cost.
    */
   readonly labelCost?: number | null;
   readonly currency: string;
