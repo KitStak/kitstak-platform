@@ -14,7 +14,7 @@ Keep production deployment on hold. Do not repeat the recovery drills.
 ### December 14, 2026. Preview tenant reads and CRM handoffs
 
 [V-015](VERIFICATION.md#v-015-preview-isolation-and-order-permissions) records PR 374.
-Preview has the scoped item bridge. Keep production and recovery paused. Next, isolate
+Preview has the scoped item bridge. Keep production paused. Next, isolate
 the CRM and Projects runtime pools and test write paths with per-service grants.
 Continue field checks, native entity use, department exceptions, opt-in work orders,
 labor cost reconciliation, event consumers, sustained scheduling and live view-only tests.

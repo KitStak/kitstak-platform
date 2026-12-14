@@ -37,7 +37,11 @@ export function assertPreviewPool(env: VercelPreviewSource, url: string | undefi
       target.port !== '6543' ||
       target.pathname !== '/postgres' ||
       target.hash ||
-      [...target.searchParams.keys()].some((key) => key !== 'sslmode' && key !== 'supa')
+      [...target.searchParams].some(([key, value]) =>
+        key === 'uselibpqcompat'
+          ? value !== 'true' || !target.searchParams.has('sslmode')
+          : key !== 'sslmode' && key !== 'supa',
+      )
     ) {
       throw new Error('Preview requires the isolated Preview transaction pooler');
     }

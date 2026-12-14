@@ -21,8 +21,17 @@ the corrected run. No persistent runtime grants.
 Core 0038 now installs the bridge shape on fresh databases. Replayed it twice inside
 a Preview rollback transaction. Both foreign keys remained validated. The CI matrix
 also rehearses migration from the earlier bridge layout in a rollback transaction.
-The first view-only WMS check reached input validation on an empty purchase order
-request. The synthetic manual grant was restored. This is not evidence of write denial.
+Local PGlite checks covered standalone Core with inserts blocked, later CRM installation,
+repeat application, valid backfill, missing parents and a rejected cross-org update.
+
+The initial WMS view-only test reached input validation with the normal billing override.
+Retested on protected Preview `bb2739be` with the override disabled on this branch only.
+Changed only the Isolation QA manual WMS entitlement from active to past due with no end
+date. Purchase order GET returned 200 and an empty POST returned 402 PLAN_READ_ONLY.
+The direct creation page showed the view-only screen at 390 pixels. The active Owner
+control returned 200 and 400 VALIDATION respectively. No purchase order was created.
+Restored active status and verified removal of the branch-specific override. This tests
+one module, not natural trial expiry or the other applications.
 
 ## V-015 Preview isolation and order permissions
 
