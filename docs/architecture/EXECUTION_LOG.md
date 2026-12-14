@@ -7,7 +7,7 @@ exact state and the next step here before it ends, so the next session can resum
 
 ### 2026-12-13 T-10 identity rollout
 
-[Verification V-003](VERIFICATION.md#v-003-t-10-identity-checks) covers #320–#325. Customer codes remain
+[Verification V-003](VERIFICATION.md#v-003-t-10-identity-checks) covers #320 to #325. Customer codes remain
 reserved through archive. CRM account links and item ownership now enforce organization boundaries in
 the database. WMS restores eligible clients and retains Core product identity across SKU recreation.
 The [rollout](T10_ROLLOUT.md) separates source identity from business relationships. T-10 stays open for

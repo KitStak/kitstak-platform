@@ -18,11 +18,11 @@ December 13, 2026 (Chicago). Revisions #320 `cd164196`, #321 `d168fd39`, #322 `6
   a matching deletion record and saved plan. It cannot recover deleted addresses, assignments or integrations.
   On #324, deleting and recreating the test SKU produced distinct WMS rows. The Core item kept its ID,
   advanced from version 1 to 3 and was active after recreation.
-- **Preview reconciliation.** With Core 0024–0026 applied, three new tables had RLS enabled, zero direct
+- **Preview reconciliation.** With Core 0024 to 0026 applied, three new tables had RLS enabled, zero direct
   grants to public client roles and five validated source foreign keys. The [backfill](T10_ROLLOUT.md)
   recorded 118 mappings. Crew people 3/3, Crew sites 2/2, Pulse sites 5/5, Pulse items 14/18,
   WMS products 84/84, WMS warehouses 4/4 and WMS vendors 6/24. Four items need confirmed customer links.
-  Eighteen suppliers remain unresolved. A local second pass added zero mappings.
+  Eighteen suppliers remain unresolved. Local and Preview repeat runs added zero mappings.
 - **Scope.** These targeted Preview cases do not repeat the entire V-002 role matrix. The backfill covers
   existing records only. No production browser test or ongoing synchronization is claimed.
 
