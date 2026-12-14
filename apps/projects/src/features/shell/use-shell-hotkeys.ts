@@ -7,9 +7,9 @@
  */
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { floorTodayHref, programsHref } from '@/features/programs/kit/live-pages';
+
 import { isEditableTarget, useHotkey } from '@/lib/hooks/use-hotkeys';
-import { routes } from '@/lib/routes';
+import { shortcut } from './navigation';
 import { toast } from '@/components/ui';
 import { takeEarlyKeys } from '@/features/command/early-keys';
 import { PALETTE_INPUT, QUICK_ADD_INPUT, catchTypeAhead } from '@/features/command/type-ahead';
@@ -99,20 +99,7 @@ export function useShellHotkeys(): void {
       if (pendingG.current !== null) {
         window.clearTimeout(pendingG.current);
         pendingG.current = null;
-        const target = {
-          h: routes.home(),
-          m: routes.myWork(),
-          i: routes.inbox(),
-          s: routes.search(),
-          p: routes.projects(),
-          g: routes.goals(),
-          d: routes.dashboards(),
-          a: routes.automations(),
-          t: routes.templates(),
-          // Programs and Floor today join once their pages exist (features/programs/kit/live-pages.ts).
-          r: programsHref() ?? undefined,
-          f: floorTodayHref() ?? undefined,
-        }[key];
+        const target = shortcut(key);
         if (target) {
           event.preventDefault();
           router.push(target);

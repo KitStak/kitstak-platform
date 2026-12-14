@@ -9,26 +9,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  BarChart3,
-  CalendarCheck2,
-  ChevronDown,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-  FolderKanban,
-  House,
-  Inbox,
-  ClipboardList,
-  Factory,
-  LayoutTemplate,
-  Repeat2,
-  Plus,
-  Settings2,
-  Star,
-  Target,
-  Workflow,
-} from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, Plus, Star } from 'lucide-react';
 import { CountBadge, IconButton, Tooltip, cn } from '@/components/ui';
 import { ProjectHealthDot } from '@/features/projects/health';
 import { EntityIcon } from '@/components/pm';
@@ -38,7 +19,7 @@ import { routes } from '@/lib/routes';
 import type { ProjectSummary, SpaceDTO } from '@/lib/types';
 import { useShell } from './shell-context';
 import { useShellStore } from './store';
-import { floorTodayHref, programsHref } from '@/features/programs/kit/live-pages';
+import { matchesPage, sidebarPages, canCreateProject } from './navigation';
 import {
   ProgramRow,
   SidebarProgramsSection,
@@ -199,7 +180,8 @@ export interface SidebarProps {
 }
 
 export function Sidebar({ variant = 'docked', initialProjects, initialSpaces, initialUnread }: SidebarProps) {
-  const { can } = useShell();
+  const { can, plan } = useShell();
+  const canCreate = canCreateProject(can('project:create'), plan?.access === 'read_only');
   const storeCollapsed = useShellStore((state) => state.sidebarCollapsed);
   const toggleSidebar = useShellStore((state) => state.toggleSidebar);
   const collapsed = variant === 'docked' && storeCollapsed;
@@ -210,9 +192,6 @@ export function Sidebar({ variant = 'docked', initialProjects, initialSpaces, in
   });
   const programCounts = useProgramNavCounts();
   const starredPrograms = useStarredPrograms();
-  // Program pages land in later layers; the nav shows them only once they exist (kit/live-pages.ts).
-  const programsNav = programsHref();
-  const floorNav = floorTodayHref();
   // The layout re-renders after every server action (revalidatePath); push its fresh data into the cache.
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -225,110 +204,26 @@ export function Sidebar({ variant = 'docked', initialProjects, initialSpaces, in
     if (initialUnread !== undefined) queryClient.setQueryData(qk.unread(), { count: initialUnread });
   }, [initialUnread, queryClient]);
 
-  const primary: NavItem[] = [
-    {
-      href: routes.home(),
-      label: 'Home',
-      icon: <House aria-hidden className="size-[18px]" />,
-      match: (p) => p === '/',
-      testId: 'nav-home',
-    },
-    {
-      href: routes.myWork(),
-      label: 'My work',
-      icon: <CalendarCheck2 aria-hidden className="size-[18px]" />,
-      match: (p) => p.startsWith('/my-work'),
-      testId: 'nav-my-work',
-    },
-    {
-      href: routes.inbox(),
-      label: 'Inbox',
-      icon: <Inbox aria-hidden className="size-[18px]" />,
-      match: (p) => p.startsWith('/inbox'),
-      badge: unread.data?.count ?? 0,
-      testId: 'nav-inbox',
-    },
-    {
-      href: routes.projects(),
-      label: 'Projects',
-      icon: <FolderKanban aria-hidden className="size-[18px]" />,
-      match: (p) => p === '/projects' || p.startsWith('/projects/'),
-      testId: 'nav-projects',
-    },
-    ...(programsNav
-      ? [
-          {
-            href: programsNav,
-            label: 'Programs',
-            icon: <Repeat2 aria-hidden className="size-[18px]" />,
-            match: (p: string) =>
-              p === '/programs' ||
-              p === '/programs/new' ||
-              (p.startsWith('/programs/') && !p.startsWith('/programs/today')),
-            badge: programCounts.running,
-            badgeTone: 'neutral',
-            badgeLabel: 'running programs',
-            testId: 'nav-programs',
-          } satisfies NavItem,
-        ]
-      : []),
-    ...(floorNav && programCounts.running > 0
-      ? [
-          {
-            href: floorNav,
-            label: 'Floor today',
-            icon: <Factory aria-hidden className="size-4" />,
-            match: (p: string) => p.startsWith('/programs/today'),
-            nested: Boolean(programsNav),
-            testId: 'nav-floor-today',
-          } satisfies NavItem,
-        ]
-      : []),
-  ];
-  const secondary: NavItem[] = [
-    {
-      href: routes.goals(),
-      label: 'Goals',
-      icon: <Target aria-hidden className="size-[18px]" />,
-      match: (p) => p.startsWith('/goals'),
-      testId: 'nav-goals',
-    },
-    {
-      href: routes.dashboards(),
-      label: 'Dashboards',
-      icon: <BarChart3 aria-hidden className="size-[18px]" />,
-      match: (p) => p.startsWith('/dashboards'),
-      testId: 'nav-dashboards',
-    },
-    {
-      href: routes.automations(),
-      label: 'Automations',
-      icon: <Workflow aria-hidden className="size-[18px]" />,
-      match: (p) => p.startsWith('/automations'),
-      testId: 'nav-automations',
-    },
-    {
-      href: routes.templates(),
-      label: 'Templates',
-      icon: <LayoutTemplate aria-hidden className="size-[18px]" />,
-      match: (p) => p.startsWith('/templates'),
-      testId: 'nav-templates',
-    },
-    {
-      href: routes.forms(),
-      label: 'Forms',
-      icon: <ClipboardList aria-hidden className="size-[18px]" />,
-      match: (p) => p === '/forms',
-      testId: 'nav-forms',
-    },
-  ];
-  const settings: NavItem = {
-    href: routes.settings(),
-    label: 'Settings',
-    icon: <Settings2 aria-hidden className="size-[18px]" />,
-    match: (p) => p.startsWith('/settings'),
-    testId: 'nav-settings',
+  const pages = sidebarPages(programCounts.running);
+  const item = (page: typeof pages.settings): NavItem => {
+    const Icon = page.icon;
+    const floor = page.value === 'floor-today-page';
+    return {
+      href: page.href,
+      label: page.label,
+      icon: <Icon aria-hidden className={floor ? 'size-4' : 'size-[18px]'} />,
+      testId: 'nav-' + (floor ? 'floor-today' : page.value),
+      match: (path) => matchesPage(page.href, path),
+      ...(floor ? { nested: pages.primary.some((row) => row.value === 'programs') } : {}),
+      ...(page.value === 'inbox' ? { badge: unread.data?.count ?? 0 } : {}),
+      ...(page.value === 'programs'
+        ? { badge: programCounts.running, badgeTone: 'neutral', badgeLabel: 'running programs' }
+        : {}),
+    };
   };
+  const primary = pages.primary.map(item),
+    secondary = pages.secondary.map(item),
+    settings = item(pages.settings);
 
   const list = useMemo(() => projects.data ?? [], [projects.data]);
   const starred = list.filter((project) => project.starred);
@@ -401,11 +296,11 @@ export function Sidebar({ variant = 'docked', initialProjects, initialSpaces, in
                 </ul>
               </div>
             ) : null}
-            <SidebarProgramsSection canCreate={can('project:create')} />
+            <SidebarProgramsSection canCreate={canCreate} />
             <div data-testid="sidebar-spaces">
               <SectionHeading
                 action={
-                  can('project:create') ? (
+                  canCreate ? (
                     <Tooltip content="New project">
                       <Link
                         href={routes.newProject()}
@@ -443,7 +338,7 @@ export function Sidebar({ variant = 'docked', initialProjects, initialSpaces, in
                 {list.length === 0 && (spaces.data ?? []).length === 0 && !projects.isLoading ? (
                   <li className="px-2 py-2 text-xs text-fg-muted">
                     No projects yet.{' '}
-                    {can('project:create') ? (
+                    {canCreate ? (
                       <Link href={routes.newProject()} className="font-medium text-fg-link hover:underline">
                         Start one
                       </Link>
