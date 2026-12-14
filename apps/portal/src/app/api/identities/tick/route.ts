@@ -21,6 +21,7 @@ export async function GET(request: Request): Promise<Response> {
     added = 0,
     failed = 0,
     processed = 0;
+  let retentionFailures = 0;
   const until = Date.now() + 40000;
   // A failed tenant goes to the end of the queue. A retry never changes a verified binding.
   const batch = await pool.query<{ id: string }>(`select o.id from core.organization o
@@ -44,15 +45,28 @@ export async function GET(request: Request): Promise<Response> {
       const result = await client.query<{ n: number }>('select core.reconcile_identities($1::uuid) n', [id]);
       await client.query('select core.complete_extension_links($1::uuid)', [id]);
       const linked = await completeProgramCustomers(client, id);
-      if (process.env.KITSTAK_BILL_RETENTION === '1') {
-        await client.query(expireBillsSql, [id]);
-        await client.query(expireRecoveriesSql, [id]);
-      }
       await client.query('update core.identity_sync_runs set succeeded_at=now() where org_id=$1', [id]);
       await client.query('commit');
       added += result.rows[0]!.n;
       programsLinked += linked;
       processed++;
+      if (process.env.KITSTAK_BILL_RETENTION === '1' && Date.now() < until) {
+        try {
+          await client.query('begin');
+          await client.query("set local statement_timeout='3s'");
+          await client.query("set local lock_timeout='1s'");
+          await client.query(expireBillsSql, [id]);
+          await client.query(expireRecoveriesSql, [id]);
+          await client.query('commit');
+        } catch {
+          retentionFailures++;
+          try {
+            await client.query('rollback');
+          } catch {
+            discard = true;
+          }
+        }
+      }
     } catch (error) {
       failed++;
       const code =
@@ -74,7 +88,14 @@ export async function GET(request: Request): Promise<Response> {
     }
   }
   return Response.json(
-    { ok: failed === 0, processed, failed, added, programsLinked },
-    { status: failed ? 500 : 200, headers },
+    {
+      ok: failed === 0 && !retentionFailures,
+      processed,
+      failed,
+      added,
+      programsLinked,
+      ...(retentionFailures ? { retentionFailures } : {}),
+    },
+    { status: failed || retentionFailures ? 500 : 200, headers },
   );
 }

@@ -60,9 +60,11 @@ export async function publishBillChange(
 async function append(tx: Pick<Executor, 'execute'>, body: WarehouseEvent) {
   const kind = body.type,
     contract = registry[kind];
-  await tx.execute(sql`with event as (
+  await tx.execute(sql`with locked as materialized (
+ select pg_advisory_xact_lock(hashtextextended(${'bill:' + body.tenantId + ':' + body.entityId},0))
+), event as (
  insert into core.event_outbox(id,org_id,kind,source,entity_id,body)
- values(${body.eventId}::uuid,${body.tenantId}::uuid,${kind},${body.source},${body.entityId},${JSON.stringify(body)}::jsonb)
+ select ${body.eventId}::uuid,${body.tenantId}::uuid,${kind},${body.source},${body.entityId},${JSON.stringify(body)}::jsonb from locked
  returning org_id,id)
  insert into core.event_deliveries(org_id,event_id,consumer)
  select org_id,id,${contract.consumers[0]} from event`);
