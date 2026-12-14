@@ -5,6 +5,10 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
+### 2026-12-13 Protected Preview and database verification
+
+See [V-005](VERIFICATION.md#v-005-preview-and-data-checks) for PRs #333 through #342, scoped results and outstanding work. F-28 closed. F-29 awaits external verification. Check CI and merge status before rollout. Keep bill delivery disabled until the deployed sender and consumer pass a real Preview transaction.
+
 ### 2026-12-13 T-10 recurring reconciliation and directory
 
 [V-004](VERIFICATION.md#v-004-t-10-reconciliation-and-directory) records the supplier and Pulse fixes,
