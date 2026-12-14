@@ -95,7 +95,7 @@ passed on disposable PostgreSQL. CRM and Projects use the rollback rehearsal des
 After both schemas exist, run [item-links.sql](../../deploy/tenant-guards/item-links.sql)
 once as schema owner before stage.sql, in the same transaction. This optional rollout
 is outside automatic Core migrations because CRM installs separately. Confirm all writers
-provide org_id first. The new index locks CRM items during construction. Schedule a
+provide org_id first. Keep the Drizzle definition unchanged during rehearsal. Add the required orgId field in packages/db/src/schema/core/links.ts with the actual rollout before allowing new writers. The new index locks CRM items during construction. Schedule a
 maintenance window and review index size, restore evidence and the delete cascades on
 both parents before committing. Roll back the transaction on failure. A link without
 two matching parents aborts the change. Investigate each exception separately.

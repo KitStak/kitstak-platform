@@ -99,6 +99,16 @@ describe.skipIf(!ready)('tenant isolation across guarded apps', () => {
         (await client.query('update crm.core_item_links set column_key=$1 where org_id=$2', ['bad', b]))
           .rowCount,
       ).toBe(0);
+      expect(
+        (
+          await client.query("update crm.core_item_links set column_key='owned' where core_item_id=$1", [
+            x.master,
+          ])
+        ).rowCount,
+      ).toBe(1);
+      await expect(
+        client.query('update crm.core_item_links set org_id=$1 where core_item_id=$2', [b, x.master]),
+      ).rejects.toMatchObject({ code: '42501' });
     } finally {
       await client.query('rollback').finally(() => client.release());
     }
