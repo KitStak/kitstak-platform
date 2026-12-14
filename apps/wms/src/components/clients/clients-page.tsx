@@ -29,6 +29,8 @@ import {
   type RowAction,
 } from '@/components/grid';
 import { PageHeader } from '@/components/layout/page-header';
+import { Dialog, DialogHeader, DialogBody, DialogFooter, DialogContent } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
@@ -274,6 +276,21 @@ export function ClientsPage() {
   const one = pending?.rows[0];
   const verb = pending?.kind === 'delete' ? 'Delete' : pending?.kind === 'Active' ? 'Activate' : 'Deactivate';
 
+  const [restoreOpen, setRestoreOpen] = React.useState(false);
+  const [code, setCode] = React.useState('');
+  type Match = { id: string; code: string; name: string; version: number; restored: boolean };
+  const [match, setMatch] = React.useState<Match | null>(null);
+  const restore = async () => {
+    const result = await action.run<Match>('/api/clients/restore', 'POST', {
+      code,
+      confirm: match ? { id: match.id, version: match.version } : undefined,
+    });
+    if (result?.restored) {
+      setRestoreOpen(false);
+      g.refetch();
+      router.push('/clients/' + result.id);
+    } else setMatch(result);
+  };
   const newClient = perms.create ? (
     <Button variant="primary" onClick={() => setWizard({ open: true, editId: null })}>
       <Plus className="h-4 w-4" aria-hidden />
@@ -287,36 +304,95 @@ export function ClientsPage() {
         title="Clients"
         tabs="organization"
         actions={
-          <DropdownMenu>
-            <DisabledReason reason={perms.import_file ? null : NO_PERMISSION}>
-              <DropdownMenuTrigger asChild>
-                <Button disabled={!perms.import_file}>
-                  <FileUp className="h-4 w-4" aria-hidden />
-                  Bulk import/update
-                  <ChevronDown className="h-3.5 w-3.5" aria-hidden />
-                </Button>
-              </DropdownMenuTrigger>
-            </DisabledReason>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                icon={FileUp}
-                href="/imports/clients"
-                description="Create new clients from an Excel file"
+          <>
+            {perms.view && perms.create && perms.edit ? (
+              <Button
+                onClick={() => {
+                  setCode('');
+                  setMatch(null);
+                  setRestoreOpen(true);
+                }}
               >
-                Import clients
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                icon={FileUp}
-                href="/imports/clients"
-                description="Update existing clients matched by client code"
-              >
-                Update clients
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                Restore client
+              </Button>
+            ) : null}
+            <DropdownMenu>
+              <DisabledReason reason={perms.import_file ? null : NO_PERMISSION}>
+                <DropdownMenuTrigger asChild>
+                  <Button disabled={!perms.import_file}>
+                    <FileUp className="h-4 w-4" aria-hidden />
+                    Bulk import/update
+                    <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+                  </Button>
+                </DropdownMenuTrigger>
+              </DisabledReason>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  icon={FileUp}
+                  href="/imports/clients"
+                  description="Create new clients from an Excel file"
+                >
+                  Import clients
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  icon={FileUp}
+                  href="/imports/clients"
+                  description="Update existing clients matched by client code"
+                >
+                  Update clients
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
         }
         primary={newClient}
       />
+      <Dialog
+        open={restoreOpen}
+        onOpenChange={(open) => {
+          if (!action.pending) setRestoreOpen(open);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader title="Restore client" description="Find an archived client by its original code." />
+          <DialogBody>
+            <label htmlFor="restore-code">Client code</label>
+            <Input
+              id="restore-code"
+              maxLength={20}
+              disabled={action.pending}
+              value={code}
+              onChange={(e) => {
+                setCode(e.target.value);
+                setMatch(null);
+              }}
+            />
+            {match ? (
+              <div className="mt-4 space-y-2">
+                <strong>
+                  {match.name} ({match.code})
+                </strong>
+                <p>
+                  Restore this client with its original ID, code and saved settings. Review addresses, access
+                  and integrations separately. Deleted assignments are not restored.
+                </p>
+              </div>
+            ) : null}
+          </DialogBody>
+          <DialogFooter>
+            <Button disabled={action.pending} onClick={() => setRestoreOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              disabled={action.pending || !code.trim()}
+              onClick={() => void restore()}
+            >
+              {match ? 'Confirm restore' : 'Find client'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <GridToolbar
         {...g.toolbarProps}
         searchPlaceholder="Search client, code, official name or tax ID"

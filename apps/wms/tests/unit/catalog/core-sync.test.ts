@@ -20,11 +20,12 @@ import {
   clientCodeCheck,
   createClient,
   deleteClients,
+  restoreClient,
   setClientStatus,
   updateClient,
   updateClientSettings,
 } from '@/server/repositories/clients';
-import { syncClientToCore } from '@/server/repositories/core-sync';
+import { syncClientToCore, syncAllClientsToCore } from '@/server/repositories/core-sync';
 import {
   createProductFromWizard,
   deleteProduct,
@@ -151,6 +152,33 @@ describe('client core sync with customers other apps made (AF-02, AF-03)', () =>
         .returning()
     )[0];
 
+  it('preserves other applications and archives on seed, then restores the original identity exactly once', async () => {
+    const other = await otherAppCustomer('LEDG', 'Other company');
+    const { id } = await createClient(w.db, auth, actor(), clientInput());
+    await deleteClients(w.db, auth, actor(), [id]);
+    await syncAllClientsToCore(w.db);
+    expect((await coreCustomer(other.id)).code).toBe('LEDG');
+    expect((await coreCustomer(id)).deletedAt).toBeTruthy();
+    const allowed = {
+      ...auth,
+      permissions: new Set(['settings.clients.view', 'settings.clients.create', 'settings.clients.edit']),
+    } as AuthContext;
+    const code = 'core1';
+    await expect(restoreClient(w.db, auth, actor(), { code })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(
+      restoreClient(w.db, { ...allowed, scope: { ...auth.scope, clientIds: [] } }, actor(), { code }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const found = await restoreClient(w.db, allowed, actor(), { code });
+    expect(found).toMatchObject({ id, code: 'CORE1', restored: false });
+    await expect(
+      restoreClient(w.db, allowed, actor(), { code, confirm: { id, version: found.version + 1 } }),
+    ).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    const input = { code, confirm: { id, version: found.version } };
+    expect(await restoreClient(w.db, allowed, actor(), input)).toMatchObject({ id, restored: true });
+    expect((await coreCustomer(id)).deletedAt).toBeNull();
+    expect(await clientVersion(id)).toBe(1);
+    await expect(restoreClient(w.db, allowed, actor(), input)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
   it('refuses a new client whose code another app already uses, and leaves that customer alone', async () => {
     const ledger = await otherAppCustomer('SHARED1', 'Made in Ledger');
     await expect(

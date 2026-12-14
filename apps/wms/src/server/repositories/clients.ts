@@ -12,6 +12,7 @@
  * truth while core carries an always-current identity copy.
  */
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { customers as master } from '@kitstak/db/schema';
 import { asc } from '@/server/db/order';
 import type { AppDb } from '@/server/api/db';
 import { AppError, notFoundError } from '@/server/api/errors';
@@ -388,7 +389,7 @@ async function assertCodeFreeInCore(db: AppDb, code: string): Promise<void> {
   throw new AppError(
     'DUPLICATE',
     holder.archived
-      ? `Client code ${code} belonged to ${holder.name}, which was deleted. Use another code.`
+      ? `Client code ${code} belonged to ${holder.name}, which was deleted. Restore the client or use another code.`
       : `Client code ${code} is already used by the customer ${holder.name} in another KitStak app`,
     { fieldErrors: { code: ['This client code is already used'] } },
   );
@@ -438,6 +439,86 @@ async function addNote(tx: AppDb, actor: Actor, clientId: string, body: string |
   await tx
     .insert(s.entityNotes)
     .values({ entityType: CLIENT_ENTITY, entityId: clientId, body, userId: actor.userId });
+}
+
+// The route supplies a locked WMS transaction. Lookup returns only confirmation fields.
+export async function restoreClient(
+  tx: AppDb,
+  auth: AuthContext,
+  actor: Actor,
+  input: { code: string; confirm?: { id: string; version: number } },
+) {
+  if (
+    auth.scope.clientIds !== 'all' ||
+    !auth.permissions.has('settings.clients.view') ||
+    !auth.permissions.has('settings.clients.create') ||
+    !auth.permissions.has('settings.clients.edit')
+  )
+    throw new AppError(
+      'FORBIDDEN',
+      'Restoring a client requires access to all clients and permission to view, create and edit them.',
+    );
+  const orgId = await warehouseOrgId(tx);
+  const [m] = await tx
+    .select()
+    .from(master)
+    .where(
+      and(
+        eq(master.orgId, orgId),
+        sql`lower(btrim(${master.code}))=lower(btrim(${input.code}))`,
+        sql`${master.deletedAt} is not null`,
+      ),
+    )
+    .for('update');
+  if (!m) throw notFoundError('Archived client');
+  const info = { id: m.id, code: m.code, name: m.name, version: m.version };
+  if (!input.confirm) return { ...info, restored: false };
+  if (m.id !== input.confirm.id || m.version !== input.confirm.version)
+    throw new AppError('INVALID_STATE', 'The archived client changed. Search again.');
+  const plan = m.billingPlan;
+  if (
+    (plan !== 'per-order' && plan !== 'per-unit' && plan !== 'monthly') ||
+    (m.status !== 'Active' && m.status !== 'Inactive')
+  )
+    throw new AppError(
+      'INVALID_STATE',
+      'This customer needs a WMS billing plan and status before restoration.',
+    );
+  await assertCodeFree(tx, m.code);
+  await assertNameFree(tx, m.name);
+  await tx
+    .insert(c)
+    .values({
+      id: m.id,
+      name: m.name,
+      code: m.code,
+      status: m.status,
+      billingPlan: plan,
+      officialName: m.officialName,
+      contactName: m.contactName ?? '',
+      contactEmail: m.contactEmail ?? '',
+      phone: m.phone ?? '',
+      currency: m.currency,
+      taxId: m.taxId,
+      settings: m.settings as StoredSettings,
+      customFields: m.customFields,
+      createdBy: actor.userId,
+      updatedBy: actor.userId,
+    });
+  await tx
+    .update(master)
+    .set({ deletedAt: null, version: m.version + 1, updatedAt: new Date() })
+    .where(and(eq(master.orgId, orgId), eq(master.id, m.id)));
+  await logUpdate(
+    tx,
+    domainCtxOf(actor, auth),
+    CLIENT_ENTITY,
+    m.id,
+    m.code,
+    { archived: true },
+    { archived: false },
+  );
+  return { ...info, restored: true };
 }
 
 export async function createClient(
