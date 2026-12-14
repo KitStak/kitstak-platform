@@ -303,3 +303,12 @@ Statuses read from the Phase A documents but not settled; T-07 verifies them.
 - FB-04: whether the WMS charge export with "Send to Ledger" not set up is the whole fallback, so the row could be IMPLEMENTED (T-18 section 4.2 lists no gap). T-07 verifies it.
 - FB-06: whether each app's own reports meet the fallback while a view only Pulse hides its figures (AF-18). T-07 verifies it.
 - LIFE-04: whether the per screen exports open in view only count as the removal export; only Ledger has a full export and removal offers none (AF-68). T-07 verifies it.
+
+## December 13 verification supplement
+
+The capability unit suite exercises all 729 combinations of full, view-only and locked access
+across six licensed applications. It also verifies that disabling the parent application
+removes its dependent features and providers, including in a group where one remaining provider
+suffices. A disabled provider cannot supply an absent seat. The eleven local registry tests and
+package type check passed. This covers resolver behavior only. Track individual consumers
+separately before closing CAP-02 and CAP-03.
