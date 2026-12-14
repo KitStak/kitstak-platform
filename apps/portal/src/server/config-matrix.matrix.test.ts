@@ -6,6 +6,7 @@
  *
  * Runs with `pnpm --filter kitstak-portal test:matrix` against DATABASE_URL.
  */
+import { searchModules } from '@/lib/org-permissions';
 import * as vitest from 'vitest';
 import { MODULES, type Module } from '@kitstak/entitlements';
 import {
@@ -20,6 +21,7 @@ const { getOrgPlan } = await import('@/server/entitlements');
 const { readLauncherAppRoles } = await import('@/server/app-access');
 const { launcherTileAccess } = await import('@/lib/launcher-access');
 
+const { getPool } = await import('@/server/db');
 const checks: MatrixCheck[] = [
   {
     surface: 'launcher',
@@ -45,7 +47,38 @@ const checks: MatrixCheck[] = [
     actual: async (org) => {
       // As apps/portal/src/app/api/search/route.ts: the apps handed to runSearch.
       const plan = await getOrgPlan(org.orgId);
-      return appList(plan.modules.filter((state) => state.entitled).map((state) => state.module));
+      return appList(searchModules('owner', plan.modules));
+    },
+  },
+  {
+    surface: 'search.disable-and-restore',
+    expected: expectedSearchSources,
+    actual: async (org) => {
+      const pool = getPool();
+      const keys = MODULES.map((m) => m + '.app');
+      await pool.query(
+        'insert into core.capability_settings(org_id,capability,enabled) select $1, unnest($2::text[]),false',
+        [org.orgId, keys],
+      );
+      try {
+        const plan = await getOrgPlan(org.orgId);
+        vitest.expect(searchModules('owner', plan.modules)).toEqual([]);
+      } finally {
+        await pool.query(
+          'delete from core.capability_settings where org_id=$1 and capability=any($2::text[])',
+          [org.orgId, keys],
+        );
+      }
+      const restored = await getOrgPlan(org.orgId);
+      return appList(searchModules('owner', restored.modules));
+    },
+  },
+  {
+    surface: 'search.billing-only',
+    expected: () => appList([]),
+    actual: async (org) => {
+      const plan = await getOrgPlan(org.orgId);
+      return appList(searchModules('billing', plan.modules));
     },
   },
 ];

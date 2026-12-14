@@ -146,6 +146,22 @@ describe.skipIf(!available)('wms-link service (integration)', async () => {
     expect(cleared.ops).toBeNull();
   });
 
+  it('serializes concurrent customer replacements for a single account', async () => {
+    const rep = await ctxFor(orgA, 'rep');
+    const other = await ctxFor(orgA, 'rep');
+    await Promise.all([
+      setCustomerLink(rep, accountItemId, { coreCustomerId: acmeId }),
+      setCustomerLink(other, accountItemId, { coreCustomerId: globexId }),
+    ]);
+    const rows = await db
+      .select()
+      .from(customerLinks)
+      .where(and(eq(customerLinks.itemId, accountItemId), eq(customerLinks.orgId, orgA.orgId)));
+    expect(rows).toHaveLength(1);
+    expect([acmeId, globexId]).toContain(rows[0]?.coreCustomerId);
+    await setCustomerLink(rep, accountItemId, { coreCustomerId: null });
+  });
+
   it('is org-scoped: foreign customers and foreign items read as not found', async () => {
     const rep = await ctxFor(orgA, 'rep');
     await expect(setCustomerLink(rep, accountItemId, { coreCustomerId: foreignId })).rejects.toBeInstanceOf(

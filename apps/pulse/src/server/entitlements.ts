@@ -15,7 +15,7 @@ import {
   getEntitlementsFresh,
   getModuleAccess,
   hasModule,
-  isEntitled,
+  moduleFlags,
   moduleAccess,
   siblingLevel,
   type EntitlementsDb,
@@ -68,19 +68,9 @@ export type ModuleFlags = Readonly<Record<Module, boolean>>;
 
 /** Every module's entitlement for the org (app switcher + integration UI gating). */
 export async function orgModuleFlags(orgId: string): Promise<ModuleFlags> {
-  if (entitlementsAllowAll())
+  if (offlineEntitlements())
     return { crm: true, wms: true, projects: true, pulse: true, crew: true, ledger: true };
-  const snapshot = await asSystem('entitlement check (core.entitlements)', () =>
-    getEntitlements(entitlementsDb(), orgId),
-  );
-  return {
-    crm: isEntitled(snapshot.crm),
-    wms: isEntitled(snapshot.wms),
-    projects: isEntitled(snapshot.projects),
-    pulse: isEntitled(snapshot.pulse),
-    crew: isEntitled(snapshot.crew),
-    ledger: isEntitled(snapshot.ledger),
-  };
+  return await asSystem('entitlement check (core.entitlements)', () => moduleFlags(entitlementsDb(), orgId));
 }
 
 /**

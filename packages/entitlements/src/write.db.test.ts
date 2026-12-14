@@ -12,7 +12,7 @@ import pg from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { EntitlementsDb } from './db';
 import { grantModule, releaseModule, revokeModule } from './grant';
-import { getModuleAccess, getEntitlementsFresh, moduleAccess } from './read';
+import { moduleFlags, getModuleAccess, getEntitlementsFresh, moduleAccess } from './read';
 import { setEntitlement } from './write';
 
 const url = process.env.DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:5544/kitstak';
@@ -153,11 +153,22 @@ describe.skipIf(!available)('setEntitlement (database)', () => {
       ]);
       expect(await read()).toBe('locked');
       vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
+      expect((await moduleFlags(db, orgId)).wms).toBe(true);
+      await client.query("insert into core.capability_settings values ($1,'wms.app',false)", [orgId]);
+      expect(await moduleFlags(db, orgId)).toMatchObject({ wms: false, crm: true });
+      await client.query("delete from core.capability_settings where org_id=$1 and capability='wms.app'", [
+        orgId,
+      ]);
+      expect((await moduleFlags(db, orgId)).wms).toBe(true);
       expect(await read()).toBe('locked');
       expect(await getModuleAccess(db, orgId, 'wms', 'crm.wms.client_link')).toBe('full');
       vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
       expect(await getModuleAccess(db, orgId, 'wms', 'crm.wms.client_link')).toBe('full');
       expect(await getModuleAccess(db, orgId, 'wms')).toBe('full');
+      expect(await moduleFlags(db, orgId)).toMatchObject({ wms: true, ledger: false });
+      await grantModule(db, orgId, 'crm', 'manual');
+      await client.query("insert into core.capability_settings values ($1,'wms.app',false)", [orgId]);
+      expect(await moduleFlags(db, orgId)).toMatchObject({ wms: false, crm: true });
       await client.query('update core.capability_settings set enabled=true where org_id=$1', [orgId]);
       expect(await read()).toBe('full');
     } finally {

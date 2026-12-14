@@ -62,3 +62,11 @@ order by 1,2;
    permission failures and latency. On failure pause affected traffic, restore scoped grants or
    revert to a verified guarded build. Keep policies in place. Require production evidence
    before closing the corresponding release checks.
+
+## December 13 verification
+
+The configuration suite now checks connection reuse after both commit and rollback in five schemas.
+It also rehearses workspace policies for CRM and Projects inside transactions that roll back. Test-only
+roles receive DML on one representative table per schema. The link table without an organization key
+receives no grants. This verifies the proposed predicates against real tables. Runtime role cutover,
+indirect links and production rollout remain separate steps under the plan above.

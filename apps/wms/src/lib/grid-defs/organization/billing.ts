@@ -144,6 +144,7 @@ export const SPLIT_TIPS = {
 /* ---------------- Charge If (conditions) ---------------- */
 
 export const CHARGE_IF_GROUPS = [
+  'Receipt',
   'Location',
   'LP',
   'Product',
@@ -258,6 +259,7 @@ export const CHARGE_IF_FIELDS: readonly ChargeIfField[] = [
   t('Product', 'productGroup', 'Product Group'),
   t('Product', 'productType', 'Product Type'),
   n('Product', 'productVolume', 'Product Volume'),
+  n('Receipt', 'caseWeight', 'Case Weight'),
   n('Product', 'productWeight', 'Product Weight'),
   n('Product', 'totalVolume', 'Total Volume'),
   t('Carrier', 'carrier', 'Carrier'),
@@ -300,7 +302,11 @@ export const CHARGE_IF_BY_KEY: ReadonlyMap<string, ChargeIfField> = new Map(
  * ounces); the Add condition dialog takes pounds, the unit products and packages are weighed in,
  * and converts, so typing 40 means 40 lb (640 oz), never 40 oz.
  */
-export const WEIGHT_CHARGE_IF: ReadonlySet<string> = new Set(['productWeight', 'soTotalWeight']);
+export const WEIGHT_CHARGE_IF: ReadonlySet<string> = new Set([
+  'caseWeight',
+  'productWeight',
+  'soTotalWeight',
+]);
 export const isWeightChargeIf = (key: string): boolean => WEIGHT_CHARGE_IF.has(key);
 export const OZ_PER_LB = 16;
 
@@ -344,7 +350,7 @@ export const CHARGE_IF_GROUPS_BY_OP: Readonly<Record<OperationType, readonly Cha
     'Product Custom',
     'Location Custom',
   ],
-  Receiving: ['Product', 'Location', 'LP', 'Product Custom', 'Location Custom', 'LP Type Custom'],
+  Receiving: ['Receipt', 'Product', 'Location', 'LP', 'Product Custom', 'Location Custom', 'LP Type Custom'],
   Return: ['Product', 'Location', 'LP', 'Product Custom', 'Location Custom', 'LP Type Custom'],
   Storage: ['Location', 'LP', 'Product', 'Location Custom', 'LP Type Custom', 'Product Custom'],
   'Work Order': ['Product', 'Product Custom'],

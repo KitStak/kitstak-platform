@@ -238,16 +238,21 @@ const ORDER_SAMPLE = 2_000;
 
 async function weightSample(db: AppDb, clientId: string, field: string): Promise<number[]> {
   const rows =
-    field === 'productWeight'
+    field === 'caseWeight'
       ? await dbAll<{ w: number }>(
           db,
-          sql`SELECT weight_oz AS w FROM products WHERE client_id = ${clientId} AND weight_oz > 0`,
+          sql`SELECT case_weight_lb * 16 AS w FROM receipts WHERE client_id = ${clientId} AND case_weight_lb > 0 AND cancelled_at IS NULL AND type IN ('Purchase Order','Product Receive') ORDER BY received_at DESC LIMIT ${ORDER_SAMPLE}`,
         )
-      : await dbAll<{ w: number }>(
-          db,
-          sql`SELECT total_weight_oz AS w FROM shipment_orders WHERE client_id = ${clientId} AND total_weight_oz > 0
+      : field === 'productWeight'
+        ? await dbAll<{ w: number }>(
+            db,
+            sql`SELECT weight_oz AS w FROM products WHERE client_id = ${clientId} AND weight_oz > 0`,
+          )
+        : await dbAll<{ w: number }>(
+            db,
+            sql`SELECT total_weight_oz AS w FROM shipment_orders WHERE client_id = ${clientId} AND total_weight_oz > 0
               ORDER BY order_date DESC LIMIT ${ORDER_SAMPLE}`,
-        );
+          );
   return rows.map((r) => Number(r.w));
 }
 

@@ -16,6 +16,7 @@
  * them, read only (`readOnly`, no "Link to CRM"). The pickers, the "start from" prefill and the link
  * itself are writes and need CRM at full access.
  */
+import { linkCrmCustomer } from '@kitstak/db/crm-customer-links';
 import { integration, WMS_PROVIDERS } from '@kitstak/capabilities/registry';
 import { eq, sql } from 'drizzle-orm';
 import type { SiblingUse } from '@kitstak/entitlements';
@@ -233,13 +234,16 @@ export async function linkCrmAccount(
       'This client is not shared with the other apps yet. Save it once, then try again.',
     );
   await db.transaction(async (tx) => {
-    await tx.execute(
-      sql`delete from crm.customer_links where item_id = ${item.id}::uuid and org_id = ${access.orgId}::uuid`,
-    );
-    await tx.execute(
-      sql`insert into crm.customer_links (core_customer_id, org_id, board_id, item_id)
-          values (${clientId}::uuid, ${access.orgId}::uuid, ${item.board_id}::uuid, ${item.id}::uuid)`,
-    );
+    if (
+      !(await linkCrmCustomer(tx, {
+        orgId: access.orgId,
+        boardId: item.board_id,
+        itemId: item.id,
+        customerId: clientId,
+        mode: 'replace',
+      }))
+    )
+      throw notFoundError('CRM account');
   });
   return await getClientCrm(db, auth, clientId);
 }

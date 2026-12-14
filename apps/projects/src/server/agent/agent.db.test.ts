@@ -417,7 +417,11 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
       ]),
     );
     // Ids only: no names, titles or amounts.
-    const text = JSON.stringify(logged.map((event) => event.target));
+    // A random UUID can contain the digits of the test amount. Mask whole UUIDs only.
+    const text = JSON.stringify(logged.map((event) => event.target)).replace(
+      /"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}"/gi,
+      '"<id>"',
+    );
     for (const word of ['Frames', 'First', 'Sample', '5000', 'From the import'])
       expect(text).not.toContain(word);
     expect(

@@ -504,13 +504,17 @@ function LineCard({
   const needSerials = qty * line.uomQuantity;
   const caseWeight = useWatch({ control: form.control, name: `lines.${index}.caseWeightLb` });
   // F-25: the receiving fee's weight band before the bill, from the client's rate card.
+  const productHint = receivingFeeBandText({
+    caseWeightLb: caseWeight ?? null,
+    productWeightLb: line.productWeightLb ?? null,
+    uomQuantity: line.uomQuantity,
+    breaksLb: po.receivingWeightBreaksLb ?? [],
+  });
+  const caseHint = po.caseWeightBreaksLb?.length
+    ? 'Case weight fee thresholds: ' + po.caseWeightBreaksLb.map((lb) => lb + ' lb').join(', ')
+    : null;
   const caseWeightHint =
-    receivingFeeBandText({
-      caseWeightLb: caseWeight ?? null,
-      productWeightLb: line.productWeightLb ?? null,
-      uomQuantity: line.uomQuantity,
-      breaksLb: po.receivingWeightBreaksLb ?? [],
-    }) ??
+    [caseHint, productHint].filter(Boolean).join(' · ') ||
     (line.caseWeightLb === null || line.caseWeightLb === undefined
       ? `Weight of one ${line.packType.toLowerCase()}. Saved to the product when it has none.`
       : `Weight of one ${line.packType.toLowerCase()}.`);

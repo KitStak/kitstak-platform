@@ -167,3 +167,79 @@ it('requires matching tenant, app, and grants after the request gate for all six
     expect(domainAccess(app === 'crm' ? 'wms' : 'crm', principal, id, { orgId: 'a' }).allow).toBe(false);
   }
 });
+
+it('applies parent switches to feature reads and any-of providers without granting a seat', () => {
+  const settings = { 'ledger.app': false } as const;
+  const org: Tenant = { ...tenant, entitlements: { ledger: 'full', pulse: 'full', crm: 'full' }, settings };
+  expect(providers(org, MODULES, 'portal.ask')).toEqual(['pulse']);
+  expect(providers(org, ['ledger'], 'portal.ask')).toEqual([]);
+  expect(availability(org, MODULES, 'crm.ledger.balances')).toBe('off');
+  expect(canAccess(org, actor, action)).toMatchObject({ allow: false, layer: 'configuration' });
+});
+
+it('checks each capability across all 729 absent, view-only and full state vectors', () => {
+  const levels = ['locked', 'view_only', 'full'] as const;
+  expect(MODULES).toHaveLength(6);
+  for (let i = 0; i < 3 ** MODULES.length; i++) {
+    const entitlements = Object.fromEntries(
+      MODULES.map((m, k) => [m, levels[Math.floor(i / 3 ** k) % 3]]),
+    ) as Tenant['entitlements'];
+    const org = { ...tenant, entitlements };
+    for (const [id, d] of Object.entries<Capability>(CAPABILITIES)) {
+      let expected = 'full';
+      for (const requirement of d.requires) {
+        const options = typeof requirement === 'string' ? [requirement] : requirement;
+        if (options.some((m) => entitlements[m] === 'full')) continue;
+        if (!d.closesFallback && options.some((m) => entitlements[m] === 'view_only' && m !== d.writes))
+          expected = 'read_only';
+        else {
+          expected = 'off';
+          break;
+        }
+      }
+      if (d.planned || d.optIn) expected = 'off';
+      const actual = availability(org, MODULES, id as CapabilityId);
+      if (actual !== expected) throw Error(`vector ${i}, ${id}: expected ${expected}, received ${actual}`);
+    }
+  }
+});
+
+it('removes each disabled app across all 729 entitlement vectors', () => {
+  const levels = ['locked', 'view_only', 'full'] as const;
+  const ids = Object.keys(CAPABILITIES) as CapabilityId[];
+  for (const app of MODULES) {
+    const remaining = MODULES.filter((m) => m !== app);
+    const capability = `${app}.app` as const;
+    const permission = permissionsOf(app).find((p) => p.capability === capability)!.id;
+    for (let i = 0; i < 729; i++) {
+      const entitlements = Object.fromEntries(
+        MODULES.map((m, k) => [m, levels[Math.floor(i / 3 ** k) % 3]]),
+      ) as Tenant['entitlements'];
+      const baseline = { ...tenant, entitlements };
+      const disabled = { ...baseline, settings: { [capability]: false } };
+      for (const id of ids) {
+        // Removing the seat gives a reference result independent of the switch.
+        if (
+          availability(disabled, MODULES, id) !== availability(baseline, remaining, id) ||
+          providers(disabled, MODULES, id).join(',') !== providers(baseline, remaining, id).join(',')
+        )
+          throw Error(`vector ${i}: disabling ${app} did not remove it from ${id}`);
+      }
+      if (entitlements[app] === 'full') {
+        // The child remains configured. Only the parent switch can deny this valid report read.
+        if (app === 'ledger') {
+          const report = canAccess(disabled, actor, action);
+          if (
+            !canAccess(baseline, actor, action).allow ||
+            report.allow ||
+            report.code !== 'capability.disabled'
+          )
+            throw Error(`vector ${i}: the parent switch must block the enabled 1099 report`);
+        }
+        const result = canAccess(disabled, { ...actor, apps: MODULES }, { capability, permission });
+        if (result.allow || result.code !== 'capability.disabled')
+          throw Error(`vector ${i}: ${app} must fail at configuration`);
+      }
+    }
+  }
+}, 20000);

@@ -265,7 +265,8 @@ export function OrderDetailPage({ initial }: { readonly initial: OrderDetail }) 
     },
   );
   const refresh = React.useCallback(async () => {
-    await qc.invalidateQueries({ queryKey: key });
+    // Cancel pre-mutation reads before refetching the active order via ORDER_INVALIDATE.
+    await qc.cancelQueries({ queryKey: key });
     await invalidate();
   }, [qc, key, invalidate]);
 
@@ -384,7 +385,7 @@ export function OrderDetailPage({ initial }: { readonly initial: OrderDetail }) 
                     }
                   />
                 )}
-                <OrderActionsMenu detail={detail} onChanged={onChanged} />
+                <OrderActionsMenu detail={detail} onChanged={refresh} />
                 <SummaryCard detail={detail} onChanged={onChanged} />
                 <JobsCard detail={detail} onChanged={onChanged} />
                 <ProjectTasksCard kind="order" recordId={detail.order.id} recordLabel={detail.order.code} />

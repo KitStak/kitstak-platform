@@ -34,6 +34,9 @@ function entitled(tenant: Tenant, def: Capability, m: Module) {
   const access = tenant.entitlements[m];
   return access === 'full' || (access === 'view_only' && def.writes !== m && !def.closesFallback);
 }
+function enabledProvider(tenant: Tenant, def: Capability, m: Module) {
+  return tenant.settings[`${m}.app`] !== false && entitled(tenant, def, m);
+}
 function configured(tenant: Tenant, id: CapabilityId, def: Capability) {
   const setting = tenant.settings[id];
   return !def.planned && (def.optIn ? setting === true : setting !== false);
@@ -44,7 +47,7 @@ export function availability(tenant: Tenant, apps: readonly Module[], id: Capabi
   if (!def || !configured(tenant, id, def)) return 'off';
   let readOnly = false;
   for (const group of groups(def)) {
-    const active = group.filter((m) => apps.includes(m) && entitled(tenant, def, m));
+    const active = group.filter((m) => apps.includes(m) && enabledProvider(tenant, def, m));
     if (!active.length) return 'off';
     if (!active.some((m) => tenant.entitlements[m] === 'full')) readOnly = true;
   }
@@ -56,7 +59,7 @@ export function providers(tenant: Tenant, apps: readonly Module[], id: Capabilit
   if (!def || availability(tenant, apps, id) === 'off') return [];
   return groups(def)
     .flat()
-    .filter((m) => apps.includes(m) && entitled(tenant, def, m));
+    .filter((m) => apps.includes(m) && enabledProvider(tenant, def, m));
 }
 export interface Action {
   readonly capability?: CapabilityId;
@@ -97,9 +100,12 @@ export function canAccess(
   const own = permission.split('.')[0] as Module;
   if (tenant.entitlements[own] === 'view_only' && !isRead(permission))
     return { allow: false, permission, status: 402, layer: 'entitlement', code: 'plan.read_only' };
-  if (!configured(tenant, id as CapabilityId, def))
+  if (
+    !configured(tenant, id as CapabilityId, def) ||
+    required.some((g) => !g.some((m) => enabledProvider(tenant, def, m)))
+  )
     return { allow: false, permission, status: 403, layer: 'configuration', code: 'capability.disabled' };
-  if (required.some((g) => !g.some((m) => user.apps.includes(m) && entitled(tenant, def, m))))
+  if (required.some((g) => !g.some((m) => user.apps.includes(m) && enabledProvider(tenant, def, m))))
     return { allow: false, permission, status: 403, layer: 'app', code: 'app.denied' };
   return authorize(principal, permission, resource, {
     entitlements: tenant.entitlements,

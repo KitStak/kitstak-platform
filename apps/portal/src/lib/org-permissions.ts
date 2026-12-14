@@ -23,3 +23,13 @@ export function canSearch(raw: string, app?: Module): boolean {
   if (roles.some((r) => r !== 'billing' && r !== 'warehouse')) return true;
   return roles.includes('warehouse') && (!app || app === 'crew' || app === 'wms');
 }
+
+/** Sources selected by the live Portal search route after the organization plan gate. */
+export function searchModules(
+  raw: string,
+  modules: readonly { module: Module; entitled: boolean }[],
+): Module[] {
+  return modules
+    .filter((state) => state.entitled && canSearch(raw, state.module))
+    .map((state) => state.module);
+}

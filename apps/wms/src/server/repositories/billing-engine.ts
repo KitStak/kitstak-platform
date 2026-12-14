@@ -213,6 +213,7 @@ const FACT_KEYS = [
   'lotTracking',
   'serialTracking',
   'productWeight',
+  'caseWeight',
   'productVolume',
   'productType',
   'productGroup',
@@ -336,7 +337,7 @@ async function receipts(db: AppDb, sc: Scope, types: readonly string[]): Promise
     sc,
     await dbAll<Raw>(
       db,
-      sql`SELECT r.id, r.received_at AS at, r.uom_quantity AS qty, r.quantity AS "packQty", r.product_id AS "productId", r.purchase_order_id AS "poId",
+      sql`SELECT r.id, r.case_weight_lb * 16 AS "caseWeight", r.received_at AS at, r.uom_quantity AS qty, r.quantity AS "packQty", r.product_id AS "productId", r.purchase_order_id AS "poId",
       r.purchase_order_line_id AS "poLineId", r.return_order_id AS "rmaId", r.shipment_order_id AS "soId", r.lp_id AS "lpId", r.damage_reason AS damage,
       (SELECT po.code FROM purchase_orders po WHERE po.id = r.purchase_order_id) AS "poCode",
       (SELECT ro.rma_code FROM return_orders ro WHERE ro.id = r.return_order_id) AS "rmaCode",
