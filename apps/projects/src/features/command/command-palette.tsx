@@ -15,29 +15,17 @@ import { Command, useCommandState } from 'cmdk';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowUpRight,
-  BarChart3,
-  CalendarCheck2,
-  FolderKanban,
   FolderPlus,
-  House,
-  Inbox,
-  Factory,
   Keyboard,
-  Repeat2,
-  ClipboardList,
-  LayoutTemplate,
   ListChecks,
   LogOut,
   Moon,
   Plus,
   Search,
-  Settings2,
   Sun,
   Target,
   TextSearch,
   Trash2,
-  Workflow,
-  type LucideIcon,
 } from 'lucide-react';
 import { withThemeParam } from '@kitstak/ui/theme-handoff';
 import { DARK_QUERY, persistTheme } from '@kitstak/ui/theme';
@@ -66,7 +54,7 @@ import {
   programKeyFromPath,
   type ProgramPick,
 } from './program-commands';
-import { programPageLive } from '@/features/programs/kit/live-pages';
+import { navigation, canCreateProject } from '@/features/shell/navigation';
 
 const TAB_LABEL: Record<ProjectTab, string> = {
   overview: 'Overview',
@@ -103,7 +91,8 @@ export function CommandPalette() {
   const pathname = usePathname() ?? '/';
   const queryClient = useQueryClient();
   const { openTask } = useTaskDrawer();
-  const { org, orgs, appUrls, modules, can } = useShell();
+  const { org, orgs, appUrls, modules, can, plan } = useShell();
+  const canCreate = canCreateProject(can('project:create'), plan?.access === 'read_only');
   const open = useShellStore((state) => state.paletteOpen);
   const query = useShellStore((state) => state.paletteQuery);
   const setOpen = useShellStore((state) => state.setPaletteOpen);
@@ -206,122 +195,7 @@ export function CommandPalette() {
   const programKeys = useMemo(() => new Set(allPrograms.map((p) => p.key)), [allPrograms]);
   const inProgram = programKey && currentProgram.data?.key === programKey ? currentProgram.data : null;
 
-  const pages: {
-    value: string;
-    label: string;
-    href: string;
-    icon: LucideIcon;
-    keywords: string[];
-    chord?: string;
-  }[] = [
-    {
-      value: 'home',
-      label: 'Home',
-      href: routes.home(),
-      icon: House,
-      keywords: ['dashboard', 'start', 'today'],
-      chord: 'H',
-    },
-    {
-      value: 'my-work',
-      label: 'My work',
-      href: routes.myWork(),
-      icon: CalendarCheck2,
-      keywords: ['my tasks', 'assigned', 'todo'],
-      chord: 'M',
-    },
-    {
-      value: 'inbox',
-      label: 'Inbox',
-      href: routes.inbox(),
-      icon: Inbox,
-      keywords: ['notifications', 'mentions'],
-      chord: 'I',
-    },
-    {
-      value: 'search',
-      label: 'Search',
-      href: routes.search(),
-      icon: TextSearch,
-      keywords: ['find', 'comments'],
-      chord: 'S',
-    },
-    {
-      value: 'projects',
-      label: 'Projects',
-      href: routes.projects(),
-      icon: FolderKanban,
-      keywords: ['portfolio', 'all projects'],
-      chord: 'P',
-    },
-    ...(programPageLive('directory')
-      ? [
-          {
-            value: 'programs',
-            label: 'Programs',
-            href: routes.programs(),
-            icon: Repeat2,
-            keywords: ['program', 'recurring', 'kitting', 'repeat work'],
-            chord: 'R',
-          },
-        ]
-      : []),
-    ...(programPageLive('floor')
-      ? [
-          {
-            value: 'floor-today-page',
-            label: 'Floor today',
-            href: routes.programsToday(),
-            icon: Factory,
-            keywords: ['floor', 'today', 'runs', 'production'],
-            chord: 'F',
-          },
-        ]
-      : []),
-    {
-      value: 'goals',
-      label: 'Goals',
-      href: routes.goals(),
-      icon: Target,
-      keywords: ['okr', 'objectives'],
-      chord: 'G',
-    },
-    {
-      value: 'dashboards',
-      label: 'Dashboards',
-      href: routes.dashboards(),
-      icon: BarChart3,
-      keywords: ['reports', 'charts'],
-    },
-    {
-      value: 'automations',
-      label: 'Automations',
-      href: routes.automations(),
-      icon: Workflow,
-      keywords: ['rules', 'when then'],
-    },
-    {
-      value: 'templates',
-      label: 'Templates',
-      href: routes.templates(),
-      icon: LayoutTemplate,
-      keywords: ['blueprints'],
-    },
-    {
-      value: 'forms',
-      label: 'Forms',
-      href: routes.forms(),
-      icon: ClipboardList,
-      keywords: ['intake', 'request form', 'survey'],
-    },
-    {
-      value: 'settings',
-      label: 'Settings',
-      href: routes.settings(),
-      icon: Settings2,
-      keywords: ['preferences', 'workspace'],
-    },
-  ];
+  const pages = navigation();
 
   /** Does a page, project or project view match the text well? Then it stays the highlighted row. */
   const localMatch = (text: string) => {
@@ -436,7 +310,7 @@ export function CommandPalette() {
                 >
                   New task
                 </Item>
-                {can('project:create') ? (
+                {canCreate ? (
                   <Item
                     value="new-project"
                     keywords={['create', 'project', 'template']}
@@ -447,7 +321,7 @@ export function CommandPalette() {
                   </Item>
                 ) : null}
                 <ProgramCreateItems
-                  canCreate={can('project:create')}
+                  canCreate={canCreate}
                   hasPrograms={allPrograms.length > 0}
                   go={go}
                   onNewBuild={newBuild}
@@ -456,10 +330,10 @@ export function CommandPalette() {
               </Command.Group>
             )}
 
-            {typing && programCreateLive(can('project:create'), allPrograms.length > 0 && !inProgram) ? (
+            {typing && programCreateLive(canCreate, allPrograms.length > 0 && !inProgram) ? (
               <Command.Group heading="Program commands" className={groupClass}>
                 <ProgramCreateItems
-                  canCreate={can('project:create')}
+                  canCreate={canCreate}
                   hasPrograms={allPrograms.length > 0 && !inProgram}
                   go={go}
                   onNewBuild={newBuild}
