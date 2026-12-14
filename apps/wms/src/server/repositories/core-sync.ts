@@ -210,7 +210,15 @@ export async function removeProductFromCore(tx: AppDb, coreItemId: string | null
 export async function syncAllClientsToCore(tx: AppDb): Promise<void> {
   const orgId = await warehouseOrgId(tx);
   const ids = (await tx.select({ id: s.clients.id }).from(s.clients)).map((r) => r.id);
-  for (const id of ids) await syncClientToCore(tx, id, orgId);
+  const archived = new Set(
+    (
+      await tx
+        .select({ id: coreCustomers.id })
+        .from(coreCustomers)
+        .where(and(eq(coreCustomers.orgId, orgId), sql`${coreCustomers.deletedAt} is not null`))
+    ).map((r) => r.id),
+  );
+  for (const id of ids) if (!archived.has(id)) await syncClientToCore(tx, id, orgId);
 }
 
 /** Seed hook: mirrors every wms product into core.items (after syncAllClientsToCore). */

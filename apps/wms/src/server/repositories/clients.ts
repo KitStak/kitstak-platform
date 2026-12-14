@@ -471,6 +471,19 @@ export async function restoreClient(
     )
     .for('update');
   if (!m) throw notFoundError('Archived client');
+  // Require evidence from this warehouse. A Core archive from another application is not ours.
+  const [removed] = await tx
+    .select({ id: s.changeLog.id })
+    .from(s.changeLog)
+    .where(
+      and(
+        eq(s.changeLog.entityType, CLIENT_ENTITY),
+        eq(s.changeLog.entityId, m.id),
+        eq(s.changeLog.type, 'Delete'),
+      ),
+    )
+    .limit(1);
+  if (!removed) throw notFoundError('Archived client');
   const info = { id: m.id, code: m.code, name: m.name, version: m.version };
   if (!input.confirm) return { ...info, restored: false };
   if (m.id !== input.confirm.id || m.version !== input.confirm.version)
@@ -486,25 +499,23 @@ export async function restoreClient(
     );
   await assertCodeFree(tx, m.code);
   await assertNameFree(tx, m.name);
-  await tx
-    .insert(c)
-    .values({
-      id: m.id,
-      name: m.name,
-      code: m.code,
-      status: m.status,
-      billingPlan: plan,
-      officialName: m.officialName,
-      contactName: m.contactName ?? '',
-      contactEmail: m.contactEmail ?? '',
-      phone: m.phone ?? '',
-      currency: m.currency,
-      taxId: m.taxId,
-      settings: m.settings as StoredSettings,
-      customFields: m.customFields,
-      createdBy: actor.userId,
-      updatedBy: actor.userId,
-    });
+  await tx.insert(c).values({
+    id: m.id,
+    name: m.name,
+    code: m.code,
+    status: m.status,
+    billingPlan: plan,
+    officialName: m.officialName,
+    contactName: m.contactName ?? '',
+    contactEmail: m.contactEmail ?? '',
+    phone: m.phone ?? '',
+    currency: m.currency,
+    taxId: m.taxId,
+    settings: m.settings as StoredSettings,
+    customFields: m.customFields,
+    createdBy: actor.userId,
+    updatedBy: actor.userId,
+  });
   await tx
     .update(master)
     .set({ deletedAt: null, version: m.version + 1, updatedAt: new Date() })

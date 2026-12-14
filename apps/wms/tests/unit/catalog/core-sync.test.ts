@@ -179,6 +179,25 @@ describe('client core sync with customers other apps made (AF-02, AF-03)', () =>
     expect(await clientVersion(id)).toBe(1);
     await expect(restoreClient(w.db, allowed, actor(), input)).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
+  it('does not restore unrelated archives or reactivate an archived row during seed', async () => {
+    const other = await otherAppCustomer('LEDG', 'Other company');
+    const local = await createClient(w.db, auth, actor(), clientInput());
+    for (const id of [other.id, local.id])
+      await w.db
+        .update(coreCustomers)
+        .set({ deletedAt: new Date(), billingPlan: 'per-order' })
+        .where(eq(coreCustomers.id, id));
+    const allowed = {
+      ...auth,
+      permissions: new Set(['settings.clients.view', 'settings.clients.create', 'settings.clients.edit']),
+    } as AuthContext;
+    await expect(restoreClient(w.db, allowed, actor(), { code: other.code })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    await syncAllClientsToCore(w.db);
+    expect((await coreCustomer(local.id)).deletedAt).toBeTruthy();
+    await expect(syncClientToCore(w.db, local.id)).rejects.toMatchObject({ code: 'INVALID_STATE' });
+  });
   it('refuses a new client whose code another app already uses, and leaves that customer alone', async () => {
     const ledger = await otherAppCustomer('SHARED1', 'Made in Ledger');
     await expect(
