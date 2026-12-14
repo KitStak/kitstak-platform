@@ -83,7 +83,7 @@ export function siblingHandoffOrigin(
   hostApp: 'crm' | 'projects',
   target: 'projects' | 'pulse' | 'wms' | 'portal' | 'crew' | 'ledger' | 'crm',
   configured: string,
-  source: { VERCEL_ENV?: string | undefined; VERCEL_BRANCH_URL?: string | undefined },
+  source: VercelPreviewSource,
 ) {
   if (source.VERCEL_ENV !== 'preview') return configured;
   const host = source.VERCEL_BRANCH_URL ?? '';
