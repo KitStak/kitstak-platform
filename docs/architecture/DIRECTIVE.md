@@ -929,8 +929,8 @@ Every PR states its tier on the first line of its body. If unsure, use the highe
 ## 6.2 Preview and production checks
 
 - In a PR, Preview tests only the apps that PR changes, and only the roles and flows the change touches.
-- The full seven-app protected Preview run happens at most once a day, on `main`, and once before a task closes. Each
-  run gets one dated entry in `VERIFICATION.md`.
+- The full seven-app protected Preview run happens at most once a day, on `main`. A task closure gets one more run of
+  its own, which doesn't count against the daily one. Each run gets one dated entry in `VERIFICATION.md`.
 - The production deployment ID check runs once a day, not per PR. Production stays on hold until the go criteria in
   6.10 pass, and PRs don't need to restate that.
 - The recovery drills are done (V-016). Repeat them only if restore code changes.
@@ -1074,11 +1074,14 @@ production:
    says it changes.
 2. A second run on that restore changes nothing.
 3. Two independent reviewing agents approve the PR, and `/security-review` is clean.
-4. A restore point is taken right before the run, and the rollback steps are written in the PR.
+4. A restore point is taken right before the run. The PR holds reverse SQL that undoes the fix, and the reverse SQL
+   was also run on the restore and put the data back as it was.
 
-An executor agent that did not write the file runs it with `deploy/with-prod-db.mjs`. A verification query runs
-right after it. If the result differs from the restore run, the executor rolls back and opens an F-n item. Every run is
-logged with its date, commit, notices and result in `deploy/data-fixes/RUN_LOG.md`.
+An executor agent that did not write the file runs it with `deploy/with-prod-db.mjs`. The verification query runs
+inside the fix's transaction, before the commit. If its result differs from the restore run, the transaction rolls back
+and nothing changes. If a problem shows up after the commit, the executor runs the reverse SQL. It restores the restore
+point only when the reverse SQL fails, because a restore also drops every write made since. Either way it opens an F-n
+item. Every run is logged with its date, commit, notices and result in `deploy/data-fixes/RUN_LOG.md`.
 
 **Deployments and activation.** The production hold lifts when the recovery gate (`RECOVERY_GATE.md`) and the
 candidate tests pass on the commit being deployed. Production entitlement activation (B-02, OA-21) runs when the go
