@@ -45,9 +45,10 @@ check. All of them must pass before a merge. Run them for the apps you touched b
   CORS guards (`@kitstak/auth/request-guards`, used by the `http/api.ts` and kiosk routes of the same four apps). Fix
   those once, there. CRM and WMS still keep their own origin checks. Run `/security-review` on any change to auth,
   sessions, billing, entitlements or tenancy.
-- **Production.** Never write to the production database from a session. A data fix is a dated SQL file in
-  `deploy/data-fixes/` (idempotent, in a transaction, notices for what it changes, the run command in its header),
-  reviewed in a PR, and a person runs it with `deploy/with-prod-db.mjs`. Never read or print `deploy/secrets.env`.
+- **Production.** Never write to the production database except through the gates in
+  `docs/architecture/DIRECTIVE.md` section 6.10. A data fix is a dated SQL file in `deploy/data-fixes/` (idempotent, in
+  a transaction, notices for what it changes, the run command in its header), reviewed in a PR, rehearsed on a restore
+  of production and run by an executor agent with `deploy/with-prod-db.mjs`. Never read or print `deploy/secrets.env`.
 - **Fix list.** Bugs are tracked as `F-<n>` in `docs/MASTER_FIX_LIST.md`. Put the id in the PR title and update the
   item's status in the same PR.
 

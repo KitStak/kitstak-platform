@@ -908,3 +908,191 @@ The final objective is to establish a scalable, maintainable, secure, commercial
 **NO EVIDENCE. NO VERIFICATION. NO COMPLETION.**
 
 **THE ARCHITECTURE IS THE SPECIFICATION. VERIFIED COMPLIANCE IS THE MEASURE OF SUCCESS.**
+
+---
+
+# 6. AMENDMENT 1: SCOPE AND SPEED
+
+**Approved by the owner on 2026-12-15 (to be recorded as ADR-029).** Where this section conflicts with sections 1
+to 5, this section wins. Everything else in the directive stands.
+
+## 6.1 Evidence matched to risk
+
+Every PR states its tier on the first line of its body. If unsure, use the higher tier.
+
+| Tier        | Scope                                                                                                                         | Evidence required                                                                                                                   |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| 1 High risk | Auth, sessions, permissions, roles, tenancy, isolation, billing, entitlements, money, deleting data, shared-schema migrations | Steps 5 and 6 in full for the affected apps: live screenshots, before and after, an independent reviewing agent, `/security-review` |
+| 2 Behavior  | A new or changed user workflow outside Tier 1                                                                                 | A Playwright run of the changed flows in the changed apps only, screenshots of the changed screens, the Claude review               |
+| 3 Low risk  | Refactors with no behavior change, shared UI moves, copy, tests, tooling, docs, unless it touches Tier 1 code or its tests    | CI green and the Claude review. No screenshots, no Preview run                                                                      |
+
+## 6.2 Preview and production checks
+
+- In a PR, Preview tests only the apps that PR changes, and only the roles and flows the change touches.
+- The full seven-app protected Preview run happens at most once a day, on `main`. A task closure gets one more run of
+  its own, which doesn't count against the daily one. Each run gets one dated entry in `VERIFICATION.md`.
+- The production deployment ID check runs once a day, not per PR. Production stays on hold until the go criteria in
+  6.10 pass, and PRs don't need to restate that.
+- The recovery drills are done (V-016). Repeat them only if restore code changes.
+
+## 6.3 PR size and scope
+
+- A PR names exactly one task (T-n) or one fix (F-n). Titles that span several tasks are not allowed.
+- Limit: 25 files, 800 changed lines (not counting lockfiles and generated migration snapshots) and at most two apps.
+  Anything larger is split by default. An exception needs a stated reason in the PR.
+- A branch that grows past the limit is split before review. #376 is split along its commit list before it merges.
+- The PR body has three parts: a Summary of at most 10 lines, the Tier and a Test plan. Instead of copying past
+  evidence into the body, link the `VERIFICATION.md` entry.
+
+## 6.4 Tracking documents
+
+- Feature and fix PRs don't edit `docs/architecture/`. The one exception: a PR that closes a task updates that task's
+  evidence index.
+- One docs PR per day (the daily record) updates `COMPLIANCE_MATRIX.md`, `EXECUTION_LOG.md`, `VERIFICATION.md` and
+  `ROADMAP.md` together.
+- Matrix totals are computed from the rows by a script, never typed by hand.
+- `ROADMAP.md` holds the plan only: tasks, their order and their status. Progress notes go in `EXECUTION_LOG.md`.
+- The execution log gets at most one entry a day, of at most 10 lines. Entries older than 7 days move to
+  `docs/archive/`.
+- `VERIFICATION.md` gets one entry per task closure and one per daily full run. No entries per PR.
+- No new architecture documents unless the owner asks for one.
+
+## 6.5 Work in progress limit
+
+- At most two tasks are in implementation at once. To start a new task, close one or park it.
+- Order, following the roadmap's dependencies:
+  1. T-10 and T-08
+  2. T-23 and T-06
+  3. T-11 (needs T-10 and T-23)
+  4. T-09 (needs T-08)
+- T-13 and T-14 pause except for work that an active task needs.
+
+## 6.6 Definition of done
+
+A task closes when every requirement row it covers reaches VERIFIED COMPLETE or has an accepted limitation, and when its
+exit criteria below are met. Edge cases found after that become new F-n items. They are not a reason to keep the task
+open. The Step 9 gate applies once per task, not per PR.
+
+**T-10 Canonical entities** (DATA-02 to DATA-04, DATA-08, CORE-11, CORE-13, MAINT-01, ME-02 to ME-12, DOM-03 to DOM-05,
+DOM-07, DOM-08, DB-02 to DB-04)
+
+- Each master entity (customers, products, vendors, contacts, employees, facilities, addresses) has one owner. Other
+  apps write to it only through that owner's adapter. A CI test checks the writers against `ENTITY_REGISTRY.md`.
+- There is one link mechanism with a uniqueness rule and no cascade deletes through `core`. A scheduled job cleans up
+  dead links.
+- Ids shared across apps are uuids, and no joins cast text to uuid.
+- The Pulse job and the WMS work order are linked as ADR-025 decided.
+- An archived customer can be restored under its own code (ADR-009).
+- Accepted limitations: the 22 services and 5 documents with no mapping, and the three Crew exceptions. None of them get
+  an inferred mapping.
+
+**T-08 Central authorization** (CORE-02 to CORE-04, CORE-07, CORE-10, CORE-18, DYN-03 to DYN-06, DYN-15, DYN-17, DYN-20,
+DYN-26, AZ-01 to AZ-03, AZ-05 to AZ-09, AZ-11 to AZ-15, AZ-17, AZ-20, CAP-04)
+
+- One permission model in Core, named `app.resource.action` as `PERMISSION_REGISTRY.md` defines, replaces the seven
+  per-app models. Every app's server checks call it, and lint blocks per-app copies.
+- Role templates, custom roles and multiple roles per user work in every app, with one rule for combining roles.
+- Scopes (warehouse, client, site, project) and field rules resolve through the same check. A missing scope denies
+  access; it never falls back to all.
+- `permission` is required in every route and action wrapper.
+- Portal search calls the Core check instead of copying each app's rules.
+- The role regression plan in `PERMISSION_REGISTRY.md` runs in CI for every app.
+
+**T-23 Event contracts** (EVT-01 to EVT-03)
+
+- Every flow in `INTEGRATION_MATRIX.md` publishes through the outbox with a versioned contract.
+- Consumers are idempotent and retried. An operator can requeue a failed event, and that action is audited.
+- CI runs a replay test for every contract family.
+- Old direct inboxes are retired, or listed as accepted limitations.
+
+**T-06 Tenant isolation** (CORE-05, AZ-18, AZ-19, DB-01, CFG-09)
+
+- Every app's runtime in Preview uses a restricted database login per service, not the owner role.
+- Every org table is enforced by row-level security or a tenant schema. In WMS that means the tenant handle.
+- The cross-app isolation suite runs in CI and fails on any read or write across orgs.
+- The task closes on the Preview proof plus a cutover runbook. The production cutover follows 6.10.
+
+**T-11 End-to-end flow** (DATA-05, DATA-06, DOM-02, DOM-03, DB-10, FB-07)
+
+- Quote, won deal to order, project to work order, and labor to job all work end to end in Preview, each one opt-in
+  (ADR-020).
+- Money is stored as integer cents on every one of these paths.
+- Each step degrades cleanly when the next app in the chain is off.
+- The README is corrected.
+- One end-to-end Playwright run with screenshots (Tier 1).
+
+**T-09 Capabilities and `canAccess`** (CORE-08, CORE-09, DYN-02, MAINT-04, CAP-01 to CAP-04)
+
+- One `canAccess` in Core resolves all six layers. Every app's gate calls it, and lint blocks copies in individual apps.
+- The capability registry drives navigation and feature visibility.
+- The 1099 threshold, time zone and currency come from configuration. The 1099 values still need an accountant's check,
+  which is an accepted limitation (ADR-021).
+- The configuration matrix passes in CI.
+
+## 6.7 Decisions by agents
+
+- The owner is not a verifier or an approver for this program, except for 6.11. Agents decide and act on their own:
+  implementation, product, policy, money, security, data deletion, production queries and production changes.
+- A decision follows, in order: `BRIEF.md`, `TARGET.md`, the ADRs in `DECISIONS.md`, then the safer and more
+  reversible option. A choice those don't settle is made by the agent and recorded as an ADR with the reasons and the
+  options it rejected.
+- No agent waits on, or asks the owner for, an approval. `OWNER_REVIEW.md` becomes a daily digest for information only:
+  what was decided and done that day. The owner may overturn any decision later; that becomes a new ADR and task.
+- Open owner-only actions (OA-n) become agent tasks under 6.10.
+
+## 6.8 Review
+
+- Tier 1 PRs and every task closure need an independent reviewing agent, which has not worked on the change, in
+  addition to CI, the Claude review and `/security-review` where 6.1 asks for it. A Tier 1 PR that changes auth,
+  tenancy, money or deletes data needs two independent reviewing agents. The implementer never approves its own work.
+- For Tier 2 and Tier 3 PRs, CI and the Claude review are enough.
+- A reviewing agent may merge a PR once every check above passes. Nobody merges a PR with an unresolved finding.
+- A failed Claude review run is retried once. If it fails because of the review job rather than the code, fixing the
+  job comes before any other work.
+
+## 6.9 Sections this changes
+
+- **Step 5.1:** applies in full to Tier 1 and to task closures, in part to Tier 2, and not at all to Tier 3.
+- **Step 6:** the independent reviewing agent is required only for Tier 1 PRs and task closures.
+- **Steps 9 and 10:** run once per task closure. Document updates happen in the daily record PR.
+- **Section 1.5:** persistent documentation follows 6.4.
+- **ADR-019 and B-04:** the owner no longer approves production actions; 6.8 and 6.10 replace that step.
+
+## 6.10 Production access without a person
+
+Agents query and change production themselves, through these gates. A gate that fails stops the action; the agent
+fixes the cause or records a blocker. It never works around a gate.
+
+**Read-only queries.** Run without review, through a read-only production login with a statement timeout. Results are
+reported as counts and ids, never as personal data. A query that needs to write is not a read-only query.
+
+**Data fixes and migrations.** The SQL file follows the root `CLAUDE.md` format (dated, idempotent, one transaction,
+notices for what it changes, the run command in its header) and lands in a reviewed PR as Tier 1. Before it runs on
+production:
+
+1. It runs on a fresh restore of production in the recovery environment (V-016), and its notices match what the PR
+   says it changes.
+2. A second run on that restore changes nothing.
+3. Two independent reviewing agents approve the PR, and `/security-review` is clean.
+4. A restore point is taken right before the run. The PR holds reverse SQL that undoes the fix, and the reverse SQL
+   was also run on the restore and put the data back as it was.
+
+An executor agent that did not write the file runs it with `deploy/with-prod-db.mjs`. The verification query runs
+inside the fix's transaction, before the commit. If its result differs from the restore run, the transaction rolls back
+and nothing changes. If a problem shows up after the commit, the executor runs the reverse SQL. It restores the restore
+point only when the reverse SQL fails, because a restore also drops every write made since. Either way it opens an F-n
+item. Every run is logged with its date, commit, notices and result in `deploy/data-fixes/RUN_LOG.md`.
+
+**Deployments and activation.** The production hold lifts when the recovery gate (`RECOVERY_GATE.md`) and the
+candidate tests pass on the commit being deployed. Production entitlement activation (B-02, OA-21) runs when the go
+criteria in `ENTITLEMENT_ACTIVATION.md` pass and the preview rollback rehearsal is done. Each one is a Tier 1 action
+with the same review, restore point, verification and rollback rules as a data fix.
+
+**Never.** No agent reads or prints `deploy/secrets.env`, prints a credential, or turns off a gate, a test or a
+security control to get an action through.
+
+## 6.11 What stays with the owner
+
+- Turning on live billing, that is, charging customers' cards (ADR-026 keeps it separate from entitlement enforcement).
+- Giving agents the production credentials 6.10 needs: a read-only login, and access for the executor to run
+  `deploy/with-prod-db.mjs`. Until that exists, the production steps in 6.10 are a blocker, and all other work goes on.
