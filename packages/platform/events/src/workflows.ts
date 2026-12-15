@@ -31,6 +31,11 @@ export async function publishWorkflow(db: Executor, org: string, source: string,
  select ${e.eventId}::uuid,${org}::uuid,${e.type},${source},${e.entityId},${body}::jsonb from locked
  on conflict(id) do nothing returning id`),
     );
+    const requireComplete = (deliveries: Record<string, unknown>[]) => {
+      const seen = new Set(deliveries.map((row) => row.consumer));
+      if (deliveries.length !== contract.consumers.length || !contract.consumers.every((c) => seen.has(c)))
+        throw new Error('Incomplete workflow delivery');
+    };
     if (inserted.length === 1 && inserted[0]?.id === e.eventId) {
       const deliveries = rows(
         await tx.execute(sql`insert into core.event_deliveries(org_id,event_id,consumer)
@@ -40,21 +45,19 @@ export async function publishWorkflow(db: Executor, org: string, source: string,
  )}]::text[]) as destinations(consumer)
  returning consumer`),
       );
-      const seen = new Set(deliveries.map((row) => row.consumer));
-      if (deliveries.length !== contract.consumers.length || !contract.consumers.every((c) => seen.has(c)))
-        throw new Error('Incomplete workflow delivery');
+      requireComplete(deliveries);
       return 'published' as const;
     }
-    if (
-      inserted.length === 0 &&
-      rows(
-        await tx.execute(sql`select id from core.event_outbox
- where id=${e.eventId}::uuid and org_id=${org}::uuid and source=${source}
- and kind=${e.type} and entity_id=${e.entityId} and body=${body}::jsonb`),
-      ).length === 1
-    )
-      return 'duplicate' as const;
-    throw new Error('Conflicting workflow receipt');
+    if (inserted.length !== 0) throw new Error('Conflicting workflow receipt');
+    const existing = rows(
+      await tx.execute(sql`select d.consumer from core.event_outbox e
+ left join core.event_deliveries d on (d.org_id,d.event_id)=(e.org_id,e.id)
+ where e.id=${e.eventId}::uuid and e.org_id=${org}::uuid and e.source=${source}
+ and e.kind=${e.type} and e.entity_id=${e.entityId} and e.body=${body}::jsonb`),
+    );
+    if (!existing.length) throw new Error('Conflicting workflow receipt');
+    requireComplete(existing);
+    return 'duplicate' as const;
   });
 }
 

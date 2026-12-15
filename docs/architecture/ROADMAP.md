@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] T-09. Check the Projects plan before loading attachment content or redirecting.
+- [x] T-23. Verify the destination set on duplicate publication and reject incomplete receipts. See [V-020](VERIFICATION.md#v-020-attachment-reads-and-delivery-retries).
 - [x] T-06 / T-09. Limit CRM timestamp updates to the personal writer on two tables. Verify repeat visits and favorite ordering in Preview.
 - [x] T-13. Share sign-in initialization and plan decisions in Crew, Ledger, Projects and Pulse.
 - [x] T-14. Exercise CRM activity drawer focus, Escape, Undo and reload in Preview.

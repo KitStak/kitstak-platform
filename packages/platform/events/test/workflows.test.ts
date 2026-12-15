@@ -119,7 +119,9 @@ for (const [type, source, payload] of cases) {
     expect(execute).not.toHaveBeenCalled();
     expect(await publishWorkflow(db, org, source, input)).toBe('published');
     expect(execute).toHaveBeenCalledTimes(2);
-    execute.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ id: input.eventId }] });
+    execute
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: contract.consumers.map((consumer) => ({ consumer })) });
     expect(await publishWorkflow(db, org, source, input)).toBe('duplicate');
     expect(execute).toHaveBeenCalledTimes(4);
   });
@@ -322,6 +324,25 @@ for (const [type, source, payload] of cases) {
           expect(await deliverWorkflow(tx, org, type, second, yes, handle)).toBe('skipped');
           expect(await deliverWorkflow(tx, org, type, second, yes, handle)).toBe('empty');
           expect(handle).toHaveBeenCalledTimes(contract.consumers.length);
+          // Already processed destinations still count. A retry must never recreate
+          // missing receipts, which could repeat a committed business operation.
+          expect(await publishWorkflow(tx, org, source, input)).toBe('duplicate');
+          await tx.execute(
+            sql`insert into core.event_deliveries(org_id,event_id,consumer) values(${org},${input.eventId},'extra')`,
+          );
+          await expect(publishWorkflow(tx, org, source, input)).rejects.toThrow('Incomplete');
+          await tx.execute(
+            sql`delete from core.event_deliveries where org_id=${org} and event_id=${input.eventId} and consumer='extra'`,
+          );
+          await tx.execute(
+            sql`delete from core.event_deliveries where org_id=${org} and event_id=${input.eventId} and consumer=${first}`,
+          );
+          await expect(publishWorkflow(tx, org, source, input)).rejects.toThrow('Incomplete');
+          expect(await deliverWorkflow(tx, org, type, first, yes, handle)).toBe('empty');
+          await tx.execute(
+            sql`insert into core.event_deliveries(org_id,event_id,consumer) values(${org},${input.eventId},'unexpected')`,
+          );
+          await expect(publishWorkflow(tx, org, source, input)).rejects.toThrow('Incomplete');
           await tx.execute(sql`delete from core.organization where id=${org}`);
         });
       } finally {

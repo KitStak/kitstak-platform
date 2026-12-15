@@ -6,10 +6,11 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const ORGS = ['org-a', 'org-b', 'org-c', 'org-d'];
+const ORGS = ['org-a', 'org-b', 'org-c', 'org-d', 'no-active-owner'];
 
 const state = vi.hoisted(() => ({
   swept: [] as string[],
+  ownerQuery: '',
 }));
 
 const dialect = new PgDialect();
@@ -20,6 +21,8 @@ vi.mock('@/server/db', () => ({
       const { sql, params } = dialect.sqlToQuery(query);
       if (/from pm\.projects/.test(sql)) return { rows: ORGS.map((org_id) => ({ org_id })) };
       const orgId = params[0] as string;
+      state.ownerQuery = sql;
+      if (orgId === 'no-active-owner') return { rows: [{ slug: orgId, user_id: null }] };
       if (orgId === 'org-a') throw new Error('connection reset');
       return { rows: [{ slug: orgId, user_id: `owner-${orgId}` }] };
     },
@@ -65,7 +68,10 @@ describe('GET /api/v1/integrations/events (scheduler)', () => {
     );
     expect(response.status).toBe(200);
     const body = (await response.json()) as { data: { orgs: number; programsSkipped: number } };
-    expect(body.data).toMatchObject({ orgs: 4, programsSkipped: 1 });
+    expect(body.data).toMatchObject({ orgs: 5, programsSkipped: 1 });
+    expect(state.ownerQuery).toContain('m.organization_id = o.id');
+    expect(state.ownerQuery).toContain("m.role !~ '(^|,)[[:space:]]*deactivated:'");
+    expect(state.ownerQuery).toContain("m.role ~ '(^|,)[[:space:]]*owner[[:space:]]*(,|$)'");
     expect(state.swept).toEqual(['org-b', 'org-c', 'org-d']);
     expect(deliverNotificationEmails).toHaveBeenCalledTimes(1);
   });

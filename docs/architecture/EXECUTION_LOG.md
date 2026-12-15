@@ -5,6 +5,16 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
+### December 14, 2026. PR 376 follow-up
+
+See [V-020](VERIFICATION.md#v-020-attachment-reads-and-delivery-retries) and V-019.
+The full seven-app pass covered f98ce0c6. Retest attachment access on the
+subsequent Projects deployment and check the independent CI jobs. The automated
+Claude review failed before producing findings. Keep the three tracked Crew
+exceptions unassigned. The 22 services and five documents without confirmed
+catalog mappings still need authoritative references. The remaining parent
+criteria in ROADMAP stay open. Do not promote or repeat recovery.
+
 ### December 14, 2026. Guarded Preview
 
 [V-018](VERIFICATION.md#v-018-personal-records-plan-enforcement-and-validation) records the

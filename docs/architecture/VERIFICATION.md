@@ -4,6 +4,51 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-020 Attachment reads and delivery retries
+
+December 14, 2026. The protected Preview matrix on f98ce0c6 passed 70 signed-in
+sessions covering ten QA profiles across seven apps. Six login rate limits
+recovered. All 80 role checks, 30 CRM assertions, six validation responses,
+72 responsive layouts and five command palette focus checks passed. The 150
+resource probes returned 107 successes, 33 forbidden and ten missing responses.
+These observations do not prove field-level permissions. See full6-results.txt
+in the V-019 evidence folder.
+
+CI 49461443250 failed in the WMS customer-link fixture. Reproduced the
+missing workspace_id locally. The fixture now models CRM board and workspace
+membership and verifies that warehouse access alone cannot replace a link.
+All 18 tests across core sync and sibling access passed. See wms-core-all.txt.
+
+The route inventory on that revision counted 1,282 methods. Sixty data paths
+need manual classification, including webhooks and scheduled tasks. Inspection
+found that Projects attachment GET checked project membership but skipped the
+plan. Local tests initially failed four of five cases. All five now pass,
+including the locked workspace and private cache directives on redirects.
+The six Preview files used database storage. Previously shared public blob
+URLs cannot be revoked by this route change.
+
+Projects selected a scheduler actor by matching an owner substring. That
+accepted a deactivated owner and unrelated names. Eight synthetic Preview
+role strings produced five incorrect selections before the change and zero
+with the active owner token check. Organizations without an eligible owner
+skip the sweep. All six Projects route tests passed. See scheduler-owner.json
+and projects-final.txt. No live jobs or email deliveries were triggered.
+
+For each of seven contracts, a duplicate publication used to succeed after
+one destination disappeared. The publisher now checks the exact delivery set
+and rejects inconsistent retries without restoring potentially processed rows.
+All 38 event tests passed on disposable PostgreSQL including missing, extra
+and substituted destinations. A rolled-back Preview SQL check saw 19 original
+destinations, 12 after seven removals, and 26 in a separate extra-row run.
+Foreign visibility and final counts of roles, events and deliveries were zero.
+See receipt-rehearsal.json, receipt-extra.json and receipt-cleanup.json.
+
+Publisher roles need SELECT on org_id, event_id and consumer for every delivery
+of their own scoped outbox events. Enforce the destination list on INSERT.
+A SELECT policy filtering out unexpected destination names can mask corruption.
+These temporary policies are rehearsal evidence only. Native consumers and a
+durable schedule remain open. Production and backup recovery stay on hold.
+
 ## V-019 CRM visibility and command palette focus
 
 The shared product sign-in loader and plan gate passed 56 focused tests

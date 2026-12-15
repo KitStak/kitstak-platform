@@ -34,7 +34,11 @@ function authorized(request: Request): boolean {
 /** Acts for the org as its first owner (automation runs are attributed to "KitStak"). */
 async function orgContext(orgId: string): Promise<DomainContext | null> {
   const result = await db.execute<{ slug: string; user_id: string | null }>(sql`
-    select o.slug, (select m.user_id from core.member m where m.organization_id = o.id and m.role like '%owner%' limit 1) as user_id
+    select o.slug, (select m.user_id from core.member m
+      where m.organization_id = o.id
+        and m.role !~ '(^|,)[[:space:]]*deactivated:'
+        and m.role ~ '(^|,)[[:space:]]*owner[[:space:]]*(,|$)'
+      order by m.created_at, m.id limit 1) as user_id
     from core.organization o where o.id = ${orgId}`);
   const org = result.rows[0];
   if (!org?.user_id) return null;
