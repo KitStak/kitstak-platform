@@ -13,6 +13,7 @@
  */
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { asc } from '@/server/db/order';
+import { publishReleasedOrder } from '@/server/domain/warehouse-events';
 import type { Priority, WorkOrderStatus } from '@/lib/enums';
 import * as schema from '@/server/db/schema';
 import { changeLog, ledger, sequences, stateMachines } from '@/server/domain';
@@ -390,7 +391,9 @@ async function setStatus(
   extra: Partial<typeof schema.workOrders.$inferInsert> = {},
 ): Promise<WorkOrderRecord> {
   if (wo.status === to) return Object.keys(extra).length ? await patchWorkOrder(tx, ctx, wo, extra) : wo;
-  return await patchWorkOrder(tx, ctx, wo, { status: transitionWorkOrder(wo.status, to), ...extra });
+  const changed = await patchWorkOrder(tx, ctx, wo, { status: transitionWorkOrder(wo.status, to), ...extra });
+  if (to === 'In Process') await publishReleasedOrder(tx, ctx, changed);
+  return changed;
 }
 
 /** Allocates the components of a "with picking" work order and creates its picking job. */

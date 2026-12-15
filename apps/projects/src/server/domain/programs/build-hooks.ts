@@ -6,6 +6,9 @@
  * `structure.ts` and `time.ts` call these; they never import the rest of the program domain.
  */
 import 'server-only';
+import { randomUUID } from 'node:crypto';
+import { listRecordLinks, recordLinksAvailable } from '@kitstak/db/record-links';
+import { publishWorkflow } from '@kitstak/events';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { monthOf } from '@kitstak/programs-engine/calendar';
 import type { IsoMonth } from '@kitstak/programs-engine/types';
@@ -99,6 +102,65 @@ async function pulseOnlyLocks(
   return containerLocks(ctx, { project: project ?? { id: containerId, key: '' }, programId: null }, executor);
 }
 
+function publishesProduction(ctx: DomainContext) {
+  return (
+    ctx.actorKind === 'user' &&
+    !!ctx.orgId &&
+    process.env.KITSTAK_BUILD_PREVIEW_ORG === ctx.orgId &&
+    (process.env.VERCEL_ENV === 'preview' || (!process.env.VERCEL_ENV && process.env.NODE_ENV === 'test'))
+  );
+}
+
+/** Only whole, variant-backed output produced in Projects belongs in v1.
+ * A linked WMS work order owns its own production signal. */
+async function publishProduction(tx: Executor, ctx: DomainContext, programId: string, taskId: string) {
+  // A v1 event has a single output date and variant. Never put multi-day
+  // totals on the charge date or substitute the build's current variant.
+  const output = await tx.execute<{
+    qty: string;
+    variantId: string | null;
+    day: string;
+    version: number;
+  }>(sql`
+    select sum(o.qty)::text as qty,o.variant_id as "variantId",o.work_date::text as day,b.version
+    from pm.builds b join pm.build_output o on o.build_id=b.task_id and o.org_id=b.org_id
+    where b.task_id=${taskId} and b.org_id=${ctx.orgId} and b.program_id=${programId}
+      and o.program_id=b.program_id and o.deleted_at is null
+    group by o.work_date,o.variant_id,b.version limit 2`);
+  if (output.rows.length !== 1) return;
+  const [row] = output.rows;
+  if (!row?.day || !row.variantId || !/^\d+(?:\.0+)?$/.test(row.qty)) return;
+  const unitsBuilt = Number(row.qty);
+  if (!Number.isSafeInteger(unitsBuilt) || unitsBuilt <= 0) return;
+  if (!(await recordLinksAvailable(tx))) throw new Error('Cannot verify build source');
+  const linked = await listRecordLinks(
+    tx,
+    ctx.orgId,
+    { type: 'pm_build', id: taskId },
+    { relation: 'created_from', otherType: 'wms_work_order' },
+  );
+  if (linked.length) return;
+  await publishWorkflow(tx, ctx.orgId, 'projects', {
+    type: 'production.completed.v1',
+    source: 'projects',
+    tenantId: ctx.orgId,
+    entityType: 'production',
+    entityId: taskId,
+    entityVersion: row.version,
+    actorId: ctx.userId,
+    eventId: randomUUID(),
+    occurredAt: new Date().toISOString(),
+    payload: {
+      variantId: row.variantId,
+      buildId: taskId,
+      programId,
+      workDate: row.day,
+      unitsBuilt,
+      workOrderId: null,
+    },
+  });
+}
+
 async function orgTimezone(executor: Executor, ctx: DomainContext): Promise<string> {
   const zone = await executor.execute(
     sql`select timezone from pm.org_calendar where org_id = ${ctx.orgId}::uuid`,
@@ -117,6 +179,16 @@ export async function beforeBuildTaskUpdate(
   next: { readonly startDate?: unknown; readonly dueDate?: unknown },
 ): Promise<BuildState | null> {
   if (current.kind !== 'build') return null;
+  if (publishesProduction(ctx)) {
+    // Match output and ledger writers. They lock program settings before the build.
+    await lockSettings(tx, [current.projectId], 'update');
+    const [lockedBuild] = await tx
+      .select({ id: builds.taskId })
+      .from(builds)
+      .where(and(eq(builds.orgId, ctx.orgId), eq(builds.taskId, current.id)))
+      .for('update');
+    if (!lockedBuild) return null;
+  }
   const state = await buildState(tx, current.id);
   if (!state) return null;
   const due = next.dueDate !== undefined ? (next.dueDate as string | null) : undefined;
@@ -156,6 +228,8 @@ export async function afterBuildTaskUpdate(
   if (before.cancelled !== (after?.cancelled ?? false))
     months.push(...(await cancelOutputMonths(tx, await programLocks(ctx, program, tx), [before.taskId])));
   await refreshLedgerFor(tx, ctx, { programIds: [before.programId], months });
+  if (publishesProduction(ctx) && !before.finishedOn && after?.finishedOn && !after.cancelled)
+    await publishProduction(tx, ctx, before.programId, before.taskId);
   await emitProgramChanged(tx, ctx, before.programId);
 }
 

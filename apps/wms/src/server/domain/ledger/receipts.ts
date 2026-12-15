@@ -6,6 +6,7 @@ import { eq, sql } from 'drizzle-orm';
 import type { RECEIVING_TYPES, TxnType } from '@/lib/enums';
 import * as schema from '@/server/db/schema';
 import { recordLine } from '../change-log';
+import { publishReceivedStock } from '../warehouse-events';
 import { DomainError } from '../errors';
 import { nextInteger } from '../sequences';
 import { stateMachines } from '../state-machines';
@@ -310,6 +311,7 @@ export async function recordReceipt(
         txnId: txn.id,
       });
   }
+  await publishReceivedStock(tx, ctx, updated);
   return { receipt: updated, txn };
 }
 

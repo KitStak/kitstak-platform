@@ -176,6 +176,13 @@
       "when": 1797465613000,
       "tag": "0024_live_bridge_kinds",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797465614000,
+      "tag": "0025_paid_invoice_publication",
+      "breakpoints": true
     }
   ]
 }

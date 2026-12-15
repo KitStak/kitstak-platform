@@ -6,6 +6,7 @@
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import * as schema from '@/server/db/schema';
 import { runBulk } from '../bulk';
+import { publishConfirmedShipment } from '../warehouse-events';
 import { recordUpdate } from '../change-log';
 import { DomainError } from '../errors';
 import { syncKitParents } from '../kit-to-order';
@@ -312,7 +313,7 @@ async function shipOne(tx: Tx, ctx: DomainCtx, orderId: string, input: ShipOrder
   );
   const at = input.shipDate ? new Date(input.shipDate) : new Date();
   if (Number.isNaN(at.getTime())) throw new DomainError('VALIDATION', 'Invalid ship date');
-  await tx
+  const [confirmed] = await tx
     .update(schema.shipmentOrders)
     .set({
       status,
@@ -320,7 +321,8 @@ async function shipOne(tx: Tx, ctx: DomainCtx, orderId: string, input: ShipOrder
       updatedBy: ctx.userId,
       version: sql`${schema.shipmentOrders.version} + 1`,
     })
-    .where(eq(schema.shipmentOrders.id, order.id));
+    .where(eq(schema.shipmentOrders.id, order.id))
+    .returning();
   await recordUpdate(tx, ctx, {
     entityType: 'shipment_order',
     entityId: order.id,
@@ -340,6 +342,22 @@ async function shipOne(tx: Tx, ctx: DomainCtx, orderId: string, input: ShipOrder
       );
     // Labels are normally linked when they are created; this covers labels created before that.
     await attachLabelsToManifest(tx, ctx, labels, at);
+  }
+  if (complete) {
+    if (!confirmed) throw new Error('Shipment update unavailable');
+    const allLabels = async () =>
+      await tx
+        .select()
+        .from(schema.shipments)
+        .where(
+          and(
+            eq(schema.shipments.orderId, order.id),
+            eq(schema.shipments.labelType, 'Shipping Label'),
+            eq(schema.shipments.labelStatus, 'Active'),
+            sql`${schema.shipments.actualShipmentAt} is not null`,
+          ),
+        );
+    await publishConfirmedShipment(tx, ctx, confirmed, lines, at, allLabels);
   }
   // M12 "Order Shipped" workflows (Shipped and Partially Shipped; conditions can test Status).
   await runWorkflows(tx, ctx, 'Order Shipped', { type: 'shipment_order', id: order.id });

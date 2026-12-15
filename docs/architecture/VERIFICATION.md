@@ -1177,3 +1177,31 @@ locally. The empty correction test uses a mock. No consumer should act on a
 receipt without checking the current approval version and its own permissions.
 No payroll, billing, or downstream processing was enabled. To pause publication
 clear the opt-in and retain existing receipts and approval history.
+
+### December 15, 2026 · Additional Preview producers
+
+At b8f52ca3 all 14 CI jobs passed. The independent review passed for that
+scope. The separate automated Claude review action failed. Seven fresh
+signed-out login screenshots, seven empty sessions and 13 HTTP 401 results
+are recorded in the local PR 376 Native evidence folder.
+
+The additional publishers below require a user action and exact opt-in org
+in Preview or an isolated test. Leave the settings unset by default. Clearing
+the setting stops new publications without deleting receipts.
+
+| Setting | Trigger | Local evidence and limits |
+| --- | --- | --- |
+| KITSTAK_WMS_EVENTS_PREVIEW_ORG | Work order enters In Process, PO stock receipt, final shipment | 80 regression checks and one transactional fixture. The fixture uses a mocked tenant resolver. A case of 12 now publishes 12 units. A warehouse-paid label uses the carrier rate and recipient-paid labels have no warehouse cost. |
+| KITSTAK_BUILD_PREVIEW_ORG | Program build enters Done through the task domain | 17 build and money checks. Output on November 20 retains that date when re-finished on November 25. Only one work date and variant with positive whole units fit v1. WMS-linked builds are excluded. |
+| KITSTAK_INVOICE_PREVIEW_ORG | Received payment or application of a prior payment settles an invoice | Two focused local tests, eight outside the filter. Voiding does not repeat the paid event. Historical receipts must be checked against current status and version before use. |
+
+Ledger 0025 was rehearsed under ledger_app with rollback, then installed on
+KitStak Platform Preview. Three intended destinations passed. Self delivery,
+a fourth app, another tenant and sibling acknowledgement were blocked. The
+committed configuration has five policies and no residual test invoice events.
+No hosted payment or stock transaction occurred.
+
+These are producer checks. Only the Projects deal inbox has a native application
+consumer in this series. Receipts for other routes are pending integration,
+including permission, version and duplicate checks in each recipient. No
+signed-in hosted workflow or complete fix-list sign-off follows from these runs.
