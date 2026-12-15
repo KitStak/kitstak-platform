@@ -1,5 +1,15 @@
 # T-06 tenant isolation and rollout
 
+### Guarded Preview
+
+[V-018](VERIFICATION.md#v-018-personal-records-plan-enforcement-and-validation) covers the branch
+`preview/guarded-workflows`. The four login roles in deploy/tenant-guards/guarded-preview.sql
+were created without passwords, then provisioned separately with temporary credentials in
+branch-scoped WORKSPACE_READER_URL and PERSONAL_WORKSPACE_URL settings. Both settings are
+required on that branch. Renew before December 16 at 00:00 UTC if testing continues.
+Personal records require both the authenticated user and organization. Ordinary authentication,
+background tasks and other services remain outside this rollout. No production activation.
+
 ### Preview directory pilots
 
 [V-017](VERIFICATION.md#v-017-restricted-lists-and-workflow-delivery) supersedes staging

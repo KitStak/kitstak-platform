@@ -6,6 +6,7 @@ import 'server-only';
 import { and, asc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { customers } from '@kitstak/db/schema';
 import { db, schema, type Executor } from '@/server/db';
+import { currentUnitOfWork } from '@/server/db/unit-of-work';
 import { readerUrl, scopedRead } from '@kitstak/db/workspace-reader';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import {
@@ -173,19 +174,20 @@ export interface ListProjectsOptions {
   readonly kind?: KindFilter;
 }
 
-export function listDirectoryProjects(ctx: DomainContext, options: ListProjectsOptions) {
+export function listProjects(ctx: DomainContext, options: ListProjectsOptions = {}) {
   const url = readerUrl('pm', process.env);
-  if (!url) return listProjects(ctx, options);
+  if (!url) return readProjects(ctx, options, db);
+  if (currentUnitOfWork()) throw new Error('Cannot leave the current transaction');
   return scopedRead('pm', ctx.orgId, url, (client) =>
-    listProjects(ctx, options, drizzle(client, { schema })),
+    readProjects(ctx, options, drizzle(client, { schema })),
   );
 }
 
 /** Every project the actor can see (directory, sidebar, pickers). */
-export async function listProjects(
+async function readProjects(
   ctx: DomainContext,
-  options: ListProjectsOptions = {},
-  executor: Executor = db,
+  options: ListProjectsOptions,
+  executor: Executor,
 ): Promise<ProjectSummary[]> {
   const conditions: SQL[] = [
     visibleProjectsWhere(ctx, { kind: options.kind ?? 'project' }),
@@ -209,12 +211,21 @@ export async function listProjects(
     .where(and(...conditions))
     .orderBy(sql`${projects.position} COLLATE "C"`, asc(projects.name));
   const ids = rows.map((row) => row.id);
-  const [progress, counts, starred, roles] = await Promise.all([
-    progressFor(ids, executor),
-    memberCounts(ids, executor),
-    starredSet(ctx, executor),
-    explicitRoles(ctx, ids, executor),
-  ]);
+  // A scoped executor owns a single pg client.
+  const [progress, counts, starred, roles] =
+    executor === db
+      ? await Promise.all([
+          progressFor(ids, executor),
+          memberCounts(ids, executor),
+          starredSet(ctx, executor),
+          explicitRoles(ctx, ids, executor),
+        ])
+      : ([
+          await progressFor(ids, executor),
+          await memberCounts(ids, executor),
+          await starredSet(ctx, executor),
+          await explicitRoles(ctx, ids, executor),
+        ] as const);
   return rows.map((row) =>
     toSummary(row, {
       progress: progress.get(row.id),

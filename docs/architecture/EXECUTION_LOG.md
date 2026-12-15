@@ -5,6 +5,14 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
+### December 14, 2026. Guarded Preview
+
+[V-018](VERIFICATION.md#v-018-personal-records-plan-enforcement-and-validation) records the
+seven-app session batch and six-app plan test, restored QA grants, 422 retest, department
+exceptions, money corrections and workflow checks. Keep the deployment hold and V-016
+recovery completion. Remaining work includes other service paths, field permissions,
+verified mappings and native business handlers with replay evidence.
+
 ### December 14, 2026. Four Preview passes
 
 [V-017](VERIFICATION.md#v-017-restricted-lists-and-workflow-delivery) covers PR 375.

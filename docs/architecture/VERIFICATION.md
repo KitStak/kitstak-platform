@@ -4,6 +4,86 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-018 Personal records, plan enforcement and validation
+
+December 14, 2026. [PR 376](https://github.com/KitStak/kitstak-platform/pull/376).
+The local evidence folder is `KitStak Preview Evidence 2026-12-14 PR 376` beside the repository.
+Open index.html for screenshots. Raw summaries are in batch-results.txt, plan-results.txt
+and validation-results.txt. Screenshots and QA credentials are excluded from Git.
+
+### T-06 and T-09
+
+On 1a1d1af0 Playwright signed into seven protected deployments as Owner, Admin, Manager,
+Employee, Warehouse, Accountant, Billing, Guest, Viewer and Isolation. All 70 sessions
+retained their own identity. Six rate limits recovered on retry. Of 120 resource requests,
+84 returned 200, 30 returned 403 and six returned 404. CRM hid its three sampled routes
+from Warehouse and Billing. No sampled page or response showed the other QA org marker.
+These are samples. They do not prove field access on every route.
+
+Four temporary login roles serve CRM and Projects directory reads and personal data on
+`preview/guarded-workflows`. Expiry is December 16 at 00:00 UTC. In each app, rollback
+SQL added one favorite, removed zero as another actor and zero in the other organization,
+returned zero with missing scope and removed one as the original actor. The wrong actor
+and org inserts failed. The four role preflights passed. CRM Owner added and removed a
+favorite, and Isolation received 404 for the same board. Projects Owner starred QJ1 and
+restored it. Both states persisted after reload. On 51e24a83 the revised pool preflight
+checked lookup policies and blocked nested scope changes. Seven reader unit tests passed.
+
+### T-10 and T-11
+
+Crew migration 0015 grants only scoped department code and archive metadata. Checked the
+journal hash in Preview. As crew_app, no catalog names, writes or foreign rows were
+available. On 51e24a83 the manager review listed two unassigned people in Provisions and
+one in Isolation. Viewer saw no review. A verified department for each person is still
+needed. No name-based assignment or history merge was made.
+
+Projects checks both work-order switches and an active warehouse, then requires a Core
+customer and unfinished work for the menu. Ten focused Projects tests passed. This
+does not establish that a work order was fulfilled in WMS.
+
+On de5a7800 the Ledger QuickBooks mapper and Projects carrier costs use scaled integers.
+Before the change 1.005 became 100 cents and two such labels totaled 2.00. The corrected
+tests expect 101 cents and 2.02 respectively. All 29 Ledger and eight Projects cases
+passed locally. There was no live accounting action.
+
+### T-13 and T-14
+
+Moved 24 matching UI modules to the shared package. Preserved app imports and added
+Tailwind source scanning. Crew, Ledger, Projects and Pulse share field-error projection.
+Ledger and Pulse share eight query readers with calendar validation. The existing
+153 UI tests and two new primitive tests passed locally, as did two query tests.
+
+The six 51e24a83 product deployments used temporary branch-only enforcement settings.
+For the Isolation manual QA grants only, past_due produced 402 on all six writes.
+GETs still succeeded. The direct screens at 390 and 1280 pixels showed view-only
+guidance without document overflow. All six grants were restored to active and the six
+temporary overrides removed. The Projects layout assertion originally selected hidden
+text. It passed at both widths after targeting the visible Juniper Kit row.
+
+Active controls returned validation errors except POST /api/v1/tasks, which returned
+500 INTERNAL for an empty object. A failing route test reproduced this. Input parsing
+now returns the shared validation envelope. Playwright repeated the same empty POST on
+projects-fxtkifmpi and projects-fssfvhhbe under kitstakllc.vercel.app. The first
+returned 500, the second 422 VALIDATION with project and title fields. A blank title
+also returned 422, then GET /api/v1/projects returned 200. Four route tests passed.
+No task was created. This exercise does not simulate natural trial expiry.
+
+### T-23
+
+Ledger 0024 removes three kinds with no publisher. Preview had zero affected rows.
+The journal hash and the two allowed bill kinds were verified after migration. Ledger
+reads Crew hours live, so the Connected Apps screen no longer reports a fictitious
+last approval. The bridge and permission suites passed 37 tests.
+
+On a16fc93b the workflow gate takes a permission decision under the delivery lease.
+Fourteen local tests passed. Ten database tests were skipped locally. A separate
+Preview rollback rehearsal used generated SQL for seven events and 19 destinations.
+Seven locked destinations closed, five aged out at 30 days and seven resumed.
+An independent 90-day retention drill removed only the fully completed event.
+Missing, pending, parked, recent, extra and substituted destinations survived.
+The original outbox count of seven was unchanged. Business handlers were not run
+by this rehearsal. Workflow retention remains opt-in.
+
 ## V-017 Restricted lists and workflow delivery
 
 December 14, 2026. [PR 375](https://github.com/KitStak/kitstak-platform/pull/375)

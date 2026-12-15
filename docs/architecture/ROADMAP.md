@@ -1,5 +1,14 @@
 # Roadmap
 
+See [V-018](VERIFICATION.md#v-018-personal-records-plan-enforcement-and-validation) for PR 376.
+
+- [x] T-06 / T-09. Test personal writes under separate roles, actor policies and tenant guards.
+- [x] T-10. Show unresolved department associations to authorized Crew managers.
+- [x] T-11. Correct signed half-cent conversion in Ledger and carrier costs in Projects.
+- [x] T-13 / T-14. Share query readers, validation fields and 24 UI modules. Test six view-only plans.
+- [x] T-23. Exercise locked, held and expired decisions and remove three unused Ledger event kinds.
+- [ ] Finish remaining service isolation, capability coverage, native handlers, business replay and shared adapters.
+
 See [V-017](VERIFICATION.md#v-017-restricted-lists-and-workflow-delivery) for the Preview checklist.
 
 - [x] T-06 / T-09. Exercise separate read-only service logins on the CRM and Projects list endpoints.
