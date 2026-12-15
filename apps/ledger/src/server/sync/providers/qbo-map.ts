@@ -19,6 +19,7 @@
  * 8.3 table says, because a RefundReceipt would run it through an item and an income account.
  */
 import { hashOf } from '../rules';
+import { mulQuantityPrice, toScaled } from '@/lib/money';
 import type { DocRef, SaleLine, SyncDoc, TaxMode } from '../types';
 
 export type QboEntity =
@@ -126,8 +127,12 @@ export interface QboWritePlan {
 
 export const centsToAmount = (cents: bigint): number => Number(cents) / 100;
 export const amountToCents = (amount: unknown): bigint => {
-  const n = typeof amount === 'number' ? amount : Number(amount ?? 0);
-  return Number.isFinite(n) ? BigInt(Math.round(n * 100)) : BigInt(0);
+  if (typeof amount === 'number') return Number.isFinite(amount) ? toScaled(amount, 2) : BigInt(0);
+  if (typeof amount !== 'string') return BigInt(0);
+  const text = amount.trim();
+  if (/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(text)) return toScaled(text, 2);
+  const numeric = Number(text);
+  return Number.isFinite(numeric) ? toScaled(numeric, 2) : BigInt(0);
 };
 const ZERO = BigInt(0);
 const ref = (value: string) => ({ value });
@@ -151,7 +156,7 @@ export function saleQuantity(line: SaleLine): {
     if (
       Number.isFinite(qty) &&
       Number.isFinite(price) &&
-      BigInt(Math.round(qty * price * 100)) === line.amountCents &&
+      mulQuantityPrice(qty, price) === line.amountCents &&
       qty !== 0
     )
       return { qty, unitPrice: price, extra: null };

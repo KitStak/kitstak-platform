@@ -10,6 +10,7 @@
  *     person has an explicit Pulse role. What each role may do comes from the central role
  *     templates (T-08, `@kitstak/permissions`), read through `@kitstak/pulse-bridge/permissions`.
  */
+import { hasDeactivatedRole } from '@kitstak/db/membership';
 import { pulsePermission, pulsePermissions } from '@kitstak/pulse-bridge/permissions';
 
 export const ORG_ROLES = ['owner', 'admin', 'member', 'viewer', 'guest'] as const;
@@ -25,11 +26,11 @@ const ORG_ROLE_RANK: Readonly<Record<OrgRole, number>> = {
 
 /** Better Auth stores roles as a comma list ("admin,member"); CRM prefixes deactivated members. */
 export function parseOrgRole(raw: string | null | undefined): OrgRole | null {
-  if (!raw || raw.startsWith('deactivated:')) return null;
+  if (!raw || hasDeactivatedRole(raw)) return null;
   let best: OrgRole | null = null;
   for (const part of raw.split(',')) {
     const role = part.trim() as OrgRole;
-    if (!(role in ORG_ROLE_RANK)) continue;
+    if (!Object.hasOwn(ORG_ROLE_RANK, role)) continue;
     if (!best || ORG_ROLE_RANK[role] > ORG_ROLE_RANK[best]) best = role;
   }
   return best;

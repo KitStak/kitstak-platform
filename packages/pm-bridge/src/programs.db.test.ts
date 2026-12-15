@@ -48,9 +48,29 @@ describe.skipIf(!ready)('pm-bridge programs (database)', () => {
     glove = await seedGloveFixture(org, { output: true, key: 'GLVB' });
     db = org.db as unknown as BridgeExecutor;
     resetAvailabilityCache(db);
+    // Check the live name independently from the stale title stored on the edge.
+    const workspace = randomUUID(),
+      board = randomUUID(),
+      group = randomUUID();
+    await org.query("insert into crm.workspaces(org_id,id,name,position) values($1,$2,'QA workspace','a1')", [
+      org.orgId,
+      workspace,
+    ]);
+    await org.query(
+      "insert into crm.boards(org_id,id,workspace_id,kind,name,privacy,position) values($1,$2,$3,'accounts','Customers','private','a1')",
+      [org.orgId, board, workspace],
+    );
+    await org.query(
+      "insert into crm.groups(org_id,id,board_id,title,position) values($1,$2,$3,'Group','a1')",
+      [org.orgId, group, board],
+    );
+    await org.query(
+      "insert into crm.items(org_id,id,board_id,group_id,name,position) values($1,$2,$3,$4,'Gripwell Safety Supply','a1')",
+      [org.orgId, accountId, board, group],
+    );
     await org.query(
       `insert into core.record_links (org_id, from_type, from_id, to_type, to_id, relation, cached_title)
-       values ($1, 'pm_program', $2, 'crm_account', $3, 'belongs_to', 'Gripwell Safety Supply'),
+       values ($1, 'pm_program', $2, 'crm_account', $3, 'belongs_to', 'Stale private account'),
               ($1, 'pm_program', $2, 'crm_deal', $4, 'created_from', 'Glove kitting program')`,
       [org.orgId, glove.programId, accountId, dealId],
     );
@@ -143,6 +163,7 @@ describe.skipIf(!ready)('pm-bridge programs (database)', () => {
     );
     expect(hidden.available && hidden.programs[0]).toMatchObject({
       moneyHidden: true,
+      customerName: null,
       cardSummary: null,
       deal: null,
       month: { revenueCents: null, forecastCents: null, targetCents: null, units: '13600.000' },

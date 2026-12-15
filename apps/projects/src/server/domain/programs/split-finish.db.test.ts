@@ -3,7 +3,7 @@
  * (docs/programs/SPEC.md 4.3.5, 5.8, 5.9), in a throwaway org on the program clock fixed at
  * 2026-11-25.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from '../_shared';
 
@@ -38,6 +38,7 @@ describe.skipIf(!ready)('programs: move the rest, undo and the Done charge choic
     programs = await import('./index');
     programs.setProgramClock(() => new Date('2026-11-25T15:00:00Z'));
     org = await createTestOrg('programs-split');
+    vi.stubEnv('KITSTAK_BUILD_PREVIEW_ORG', org.orgId);
     owner = await org.member('owner', 'Maya Owner');
     await org.query(
       `insert into pm.org_calendar (org_id, timezone, working_days, holidays) values ($1, 'America/Chicago', '{1,2,3,4,5}', '[]'::jsonb)`,
@@ -60,6 +61,7 @@ describe.skipIf(!ready)('programs: move the rest, undo and the Done charge choic
   });
 
   afterAll(async () => {
+    vi.unstubAllEnvs();
     programs?.resetProgramClock();
     await org?.destroy();
   });
@@ -114,7 +116,7 @@ describe.skipIf(!ready)('programs: move the rest, undo and the Done charge choic
   it('offers the charge choice for a build finished earlier this month and charges on the new date', async () => {
     const id = today[4] ?? today[1]!;
     await programs.logOutput(owner, 'SPLIT', {
-      date: '2026-11-25',
+      date: '2026-11-20',
       entries: [{ buildId: id, mode: 'add', qty: '100', markDone: true }],
     });
     // It first finished on Nov 20, then was opened again.
@@ -139,6 +141,17 @@ describe.skipIf(!ready)('programs: move the rest, undo and the Done charge choic
     expect(after.category).toBe('done');
     expect(after.first).toBe('2026-11-25');
     expect(after.finished).toBe('2026-11-25');
+    const snapshots = await org.query<{ units: number; receipts: number; day: string }>(
+      `select e.body#>>'{payload,workDate}' as day,(e.body#>>'{payload,unitsBuilt}')::int as units,count(d.consumer)::int as receipts
+       from core.event_outbox e join core.event_deliveries d on d.event_id=e.id and d.org_id=e.org_id
+       where e.org_id=$1 and e.entity_id=$2 and e.kind='production.completed.v1'
+       group by e.id order by e.sequence_no`,
+      [org.orgId, id],
+    );
+    expect(snapshots).toEqual([
+      { units: 100, receipts: 2, day: '2026-11-20' },
+      { units: 100, receipts: 2, day: '2026-11-20' },
+    ]);
     expect((await programs.getBuild(owner, id)).build.rechargeChoice).toBeNull();
   });
 });

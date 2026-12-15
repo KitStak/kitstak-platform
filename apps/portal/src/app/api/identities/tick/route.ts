@@ -1,5 +1,11 @@
 import { isPreviewTarget } from './preview-target';
-import { expireQuotesSql, expireBillsSql, expireRecoveriesSql } from '@kitstak/db/delivery-operations';
+import {
+  expireWorkflowsSql,
+  workflowDestinations,
+  expireQuotesSql,
+  expireBillsSql,
+  expireRecoveriesSql,
+} from '@kitstak/db/delivery-operations';
 import { completeProgramCustomers } from '@kitstak/db/program-customers';
 import { getPool } from '@/server/db';
 import { env } from '@/server/env';
@@ -26,7 +32,7 @@ export async function GET(request: Request): Promise<Response> {
     failed = 0,
     processed = 0;
   let retentionFailures = 0;
-  const expired = { bills: 0, quotes: 0, recoveries: 0 };
+  const expired = { bills: 0, quotes: 0, workflows: 0, recoveries: 0 };
   const until = Date.now() + 40000;
   // A failed tenant goes to the end of the queue. A retry never changes a verified binding.
   const batch = await pool.query<{ id: string }>(`select o.id from core.organization o
@@ -64,10 +70,15 @@ export async function GET(request: Request): Promise<Response> {
           const quotes =
             process.env.KITSTAK_QUOTE_RETENTION === '1' ? await client.query(expireQuotesSql, [id]) : null;
           const recoveries = await client.query(expireRecoveriesSql, [id]);
+          const workflows =
+            process.env.KITSTAK_WORKFLOW_RETENTION === '1'
+              ? await client.query(expireWorkflowsSql, [id, workflowDestinations])
+              : null;
           await client.query('commit');
           expired.bills += bills.rowCount ?? 0;
           expired.quotes += quotes?.rowCount ?? 0;
           expired.recoveries += recoveries.rowCount ?? 0;
+          expired.workflows += workflows?.rowCount ?? 0;
         } catch {
           retentionFailures++;
           try {

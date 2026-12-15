@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./types": "./src/types.ts",
+    "./allocation": "./src/allocation.ts",
     "./permissions": "./src/permissions.ts",
     "./authorize": "./src/authorize.ts"
   },

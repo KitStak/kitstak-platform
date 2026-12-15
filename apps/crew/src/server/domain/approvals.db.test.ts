@@ -7,7 +7,7 @@
  * of an hour, with the Federal example numbers; the export log tells a week that changed after export;
  * time cards rebuilt exactly after any edit sequence. Runs with the database guard on. Skipped with no database.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { db } from '@/server/db';
 import { withOrg } from '@/server/db/scope';
 import { dbGuardStatus } from '@/server/db/system';
@@ -97,6 +97,8 @@ describe.skipIf(!ready)('Crew Phase 4: approve hours and export', { timeout: 120
 
   beforeAll(async () => {
     org = await createTestOrg('crew-approve');
+    vi.stubEnv('KITSTAK_TIME_PREVIEW_ORG', org.orgId);
+    vi.stubEnv('CREW_DB_GUARD', '1');
     owner = await org.member('owner', 'Approve Owner');
     supervisor = await org.member('member', 'Sam Supervisor');
     payroll = await org.member('member', 'Pat Payroll');
@@ -127,6 +129,7 @@ describe.skipIf(!ready)('Crew Phase 4: approve hours and export', { timeout: 120
   }, 240_000);
 
   afterAll(async () => {
+    vi.unstubAllEnvs();
     await org?.destroy();
   });
 
@@ -301,6 +304,34 @@ describe.skipIf(!ready)('Crew Phase 4: approve hours and export', { timeout: 120
       hoursHash: view.hoursHash,
     });
     expect(result.approveCount).toBe(1);
+    const events = await org.query<{
+      body: {
+        actorId: string;
+        payload: { entries: Array<{ regular: number; overtime: number; doubleTime: number }> };
+      };
+      consumers: string[];
+    }>(
+      `select e.body,array_agg(d.consumer order by d.consumer) as consumers from core.event_outbox e
+      join core.event_deliveries d on d.org_id=e.org_id and d.event_id=e.id
+      where e.org_id=$1 and e.kind='time_entry.approved.v1' group by e.id`,
+      [org.orgId],
+    );
+    expect(events).toHaveLength(1);
+    expect(events[0]!.consumers).toEqual(['ledger', 'projects', 'pulse']);
+    expect(events[0]!.body.actorId).toBe(supervisor.userId);
+    const entries = events[0]!.body.payload.entries;
+    expect(entries.reduce((total, r) => total + r.regular + r.overtime + r.doubleTime, 0)).toBe(
+      result.hours100,
+    );
+    expect(Object.keys(entries[0]!).sort()).toEqual([
+      'doubleTime',
+      'jobId',
+      'laborClassId',
+      'overtime',
+      'personId',
+      'regular',
+      'workDate',
+    ]);
     expect(hours100Text(result.hours100)).toBe(hours100Text(view.totals.total100));
     const locked = await sheet();
     expect(locked.state).toBe('approved');
@@ -528,6 +559,12 @@ describe.skipIf(!ready)('Crew Phase 4: approve hours and export', { timeout: 120
     });
     const again = await approveWeek(supervisor, { siteId: site, weekStart: W, accepted: await tickAll() });
     expect(again.approveCount).toBe(2);
+    const versions = await org.query<{ version: number }>(
+      "select (body->>'entityVersion')::int as version from core.event_outbox where org_id=$1 and kind='time_entry.approved.v1' order by sequence_no",
+      [org.orgId],
+    );
+    expect(versions).toHaveLength(2);
+    expect(versions[1]!.version).toBeGreaterThan(versions[0]!.version);
     const center = await readExportCenter(payroll);
     expect(center.weeks.find((week) => week.siteId === site && week.weekStart === W)).toMatchObject({
       status: 'approved',

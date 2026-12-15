@@ -1,3 +1,4 @@
+import { hasDeactivatedRole } from '@kitstak/db/membership';
 /**
  * Project access rules, mirrored from apps/projects/src/lib/permissions.ts (keep in lockstep;
  * both are unit tested). Org role comes from core.member, project role from pm.project_members.
@@ -16,11 +17,11 @@ const PROJECT_RANK: Readonly<Record<ProjectRole, number>> = { owner: 4, editor: 
 
 /** Better Auth stores roles as a comma list ("admin,member"); CRM prefixes deactivated members. */
 export function parseOrgRole(raw: string | null | undefined): OrgRole | null {
-  if (!raw || raw.startsWith('deactivated:')) return null;
+  if (!raw || hasDeactivatedRole(raw)) return null;
   let best: OrgRole | null = null;
   for (const part of raw.split(',')) {
     const role = part.trim() as OrgRole;
-    if (!(role in ORG_RANK)) continue;
+    if (!Object.hasOwn(ORG_RANK, role)) continue;
     if (!best || ORG_RANK[role] > ORG_RANK[best]) best = role;
   }
   return best;
@@ -55,7 +56,7 @@ export function canEditProject(role: ProjectRole | null): boolean {
 }
 
 export function isProjectRole(value: unknown): value is ProjectRole {
-  return typeof value === 'string' && value in PROJECT_RANK;
+  return typeof value === 'string' && Object.hasOwn(PROJECT_RANK, value);
 }
 
 /**

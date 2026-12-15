@@ -172,7 +172,7 @@ function refunds(o: Record<string, unknown>): ChannelRefund[] {
     .filter((r) => r.id && r.lines.length > 0);
 }
 
-function toOrder(o: Record<string, unknown>): ChannelOrder {
+export function toOrder(o: Record<string, unknown>): ChannelOrder {
   const ship = rec(o.shipping_address);
   const lines = arr(o.line_items)
     .map(rec)

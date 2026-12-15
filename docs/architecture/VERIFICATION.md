@@ -4,6 +4,307 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-021 CRM won transition
+
+December 14, 2026. A new integration test first saw no outbox event in the
+CRM edit transaction. With KITSTAK_DEAL_WON_PREVIEW_ORG set to one test
+organization, two concurrent saves now produce one deal.won.v1 envelope
+and two destinations. Rolling back the edit also removes the envelope.
+Losing and winning again produces a second event. The publisher only
+accepts stages that CRM and the shared deal classifier both treat as won.
+The common value writer rereads under lock to preserve newer edits during
+bulk updates and imports. A stale snapshot test preserves the won stage.
+
+Seven focused tests and 53 tests in the broader run passed locally on
+disposable PostgreSQL. The larger count includes the seven. Typecheck,
+lint and independent review passed after the stage and concurrency fixes.
+This covers publication only. No new Projects or WMS consumer was enabled.
+See the local PR 376 Native evidence folder for the tests and roadmap report.
+
+## V-020 Attachment reads and delivery retries
+
+December 14, 2026. The protected Preview matrix on f98ce0c6 passed 70 signed-in
+sessions covering ten QA profiles across seven apps. Six login rate limits
+recovered. All 80 role checks, 30 CRM assertions, six validation responses,
+72 responsive layouts and five command palette focus checks passed. The 150
+resource probes returned 107 successes, 33 forbidden and ten missing responses.
+These observations do not prove field-level permissions. See full6-results.txt
+in the V-019 evidence folder.
+
+CI 49461443250 failed in the WMS customer-link fixture. Reproduced the
+missing workspace_id locally. The fixture now models CRM board and workspace
+membership and verifies that warehouse access alone cannot replace a link.
+All 18 tests across core sync and sibling access passed. See wms-core-all.txt.
+
+The route inventory on that revision counted 1,282 methods. Sixty data paths
+need manual classification, including webhooks and scheduled tasks. Inspection
+found that Projects attachment GET checked project membership but skipped the
+plan. Local tests initially failed four of five cases. All five now pass,
+including the locked workspace and private cache directives on redirects.
+The six Preview files used database storage. Previously shared public blob
+URLs cannot be revoked by this route change.
+
+Projects selected a scheduler actor by matching an owner substring. That
+accepted a deactivated owner and unrelated names. Eight synthetic Preview
+role strings produced five incorrect selections before the change and zero
+with the active owner token check. Organizations without an eligible owner
+skip the sweep. All six Projects route tests passed. See scheduler-owner.json
+and projects-final.txt. No live jobs or email deliveries were triggered.
+
+For each of seven contracts, a duplicate publication used to succeed after
+one destination disappeared. The publisher now checks the exact delivery set
+and rejects inconsistent retries without restoring potentially processed rows.
+All 38 event tests passed on disposable PostgreSQL including missing, extra
+and substituted destinations. A rolled-back Preview SQL check saw 19 original
+destinations, 12 after seven removals, and 26 in a separate extra-row run.
+Foreign visibility and final counts of roles, events and deliveries were zero.
+See receipt-rehearsal.json, receipt-extra.json and receipt-cleanup.json.
+
+Publisher roles need SELECT on org_id, event_id and consumer for every delivery
+of their own scoped outbox events. Enforce the destination list on INSERT.
+A SELECT policy filtering out unexpected destination names can mask corruption.
+These temporary policies are rehearsal evidence only. Native consumers and a
+durable schedule remain open. Production and backup recovery stay on hold.
+
+## V-019 CRM visibility and command palette focus
+
+The shared product sign-in loader and plan gate passed 56 focused tests
+across Auth, Projects, Pulse, Ledger and Crew. The app adapters retain their
+local entitlement providers, error constructors, database and billing options.
+
+The recovery suite drove all seven workflow contracts through five failed
+writes, parking, one authorized requeue and two ordered versions. A second
+consumer committed independently. Each failed write rolled back. The event and
+operation suites passed 38 and three tests respectively on disposable PostgreSQL.
+In Preview a separate rollback-only SQL rehearsal simulated parking on all 19
+destinations. Each held the second version, recorded one recovery and rejected a
+second requeue. All 38 delivery rows completed in sequence. Zero matching events
+and deliveries remained. See ordered-replay.json and ordered-cleanup.json.
+This tested queue state transitions, not native handlers or scheduled delivery.
+
+On 60ddce55 the private account picker passed again for Owner, Viewer and
+Isolation. The Pulse deal picker returned nine records. In CRM the activity
+drawer captured focus, Escape closed it and focus returned to the board menu.
+The first browser harness blocked the recent visit. Allowing the request
+exposed a database permission error. An isolated role rehearsal reproduced
+42501 and verified the timestamp grant. After the Preview migration
+preview_crm_personal_update_timestamps both visit requests returned 200,
+with one row and two visits. Deleting the disposable view returned 200,
+Undo returned 201 and one replacement persisted after reload. Six cleanup
+counts were zero. No temporary role membership remained. See verified-results.txt,
+verified-counts.json and verified-cleanup.json in the follow-up folder.
+A second run added a temporary board and item to favorites. PATCH returned 200. A fresh GET verified the new position and order. Both DELETEs returned 200. The saved list exactly matched its baseline and the five fixture counts
+were zero. See favorite-results.txt and favorite-cleanup.json.
+
+December 14, 2026. PR 376 remains Preview only. The local folder
+`KitStak Preview Evidence 2026-12-14 PR 376 Followup` contains the gallery, logs,
+test scripts and aggregate SQL results.
+
+- On fe8ddf58 the active actor saw one personal star and zero belonging to
+  another actor. The unbound reader saw zero. On a4dd2897 eleven signed-in
+  sessions and 72 layout checks passed. Escape returned focus to the opener
+  in Projects, Crew, Ledger, Pulse and Portal. See scoped-after-results.txt.
+- Independent review flagged same-organization private board access on a4dd2897
+  and Pulse direct lookups of non-account rows. The viewer's Projects picker
+  returned a temporary private account on a4dd2897. On 4ca388cc the same query
+  returned an empty list. The owner saw the record on both builds and the
+  other organization saw neither. All six responses were 200. The fixture was
+  removed and all four counts were zero. See picker-results.txt and picker-cleanup.json.
+- A separate nine-actor transaction on Preview returned the record only for
+  the owner, administrator and explicitly invited guest. The reviewer cleared
+  both scoped findings on 4ca388cc. This does not certify all sibling reads.
+- The first CI run with scoped reads exposed fixtures that assumed membership
+  or a cached title. The revised local seeded tests passed four Pulse, seven
+  Projects bridge, fourteen shared database and two recipe cases. Five WMS
+  tests passed after the mock checked the actor and workspace projections.
+
+## V-018 Personal records, plan enforcement and validation
+
+December 14, 2026. [PR 376](https://github.com/KitStak/kitstak-platform/pull/376).
+The local evidence folder is `KitStak Preview Evidence 2026-12-14 PR 376` beside the repository.
+Open index.html for screenshots. Raw summaries are in batch-results.txt, plan-results.txt
+and validation-results.txt. Screenshots and QA credentials are excluded from Git.
+
+### Review and retest
+
+The independent review agent requested changes on 5672a7c3. React Flight refused
+the null-prototype field dictionary returned by invalid server actions. The HTTP
+checks missed the issue. The parser still accumulates keys without inheritance
+and returns a plain copy. With installed production React serializers, the same
+invalid name failed in Crew, Ledger, Projects and Pulse before the change and
+returned the required field message in all four afterwards. See flight.cjs,
+flight-before.txt and flight-after.txt in the local evidence folder.
+
+T-13 also shares the typed operation factory across those four apps. Crew,
+Ledger and Pulse share the API client and CSV header mapper. Six TypeScript
+checks passed, as did 13 contract tests, eight error tests and 163 CSV tests.
+
+On 5672a7c3 the six-product browser run completed 59 sessions before a WMS
+Manager navigation reported ERR_NETWORK_CHANGED. A separate Manager session
+loaded and reloaded the same dashboard successfully. The first run recorded
+140 resource probes, 80 role assertions, six validation checks and 72 layout
+checks. See final-results.txt and retry-results.txt. Portal was tested separately
+on an earlier build. Independent sign-off remains open.
+
+### T-06 and T-09
+
+On 1a1d1af0 Playwright signed into seven protected deployments as Owner, Admin, Manager,
+Employee, Warehouse, Accountant, Billing, Guest, Viewer and Isolation. All 70 sessions
+retained their own identity. Six rate limits recovered on retry. Of 120 resource requests,
+84 returned 200, 30 returned 403 and six returned 404. CRM hid its three sampled routes
+from Warehouse and Billing. No sampled page or response showed the other QA org marker.
+These are samples. They do not prove field access on every route.
+
+Four temporary login roles serve CRM and Projects directory reads and personal data on
+`preview/guarded-workflows`. Expiry is December 16 at 00:00 UTC. In each app, rollback
+SQL added one favorite, removed zero as another actor and zero in the other organization,
+returned zero with missing scope and removed one as the original actor. The wrong actor
+and org inserts failed. The four role preflights passed. CRM Owner added and removed a
+favorite, and Isolation received 404 for the same board. Projects Owner starred QJ1 and
+restored it. Both states persisted after reload. On 51e24a83 the revised pool preflight
+checked lookup policies and blocked nested scope changes. Seven reader unit tests passed.
+
+### T-10 and T-11
+
+Crew migration 0015 grants only scoped department code and archive metadata. Checked the
+journal hash in Preview. As crew_app, no catalog names, writes or foreign rows were
+available. On 51e24a83 the manager review listed two unassigned people in Provisions and
+one in Isolation. Viewer saw no review. The owner chose to track all three as unassigned.
+No name-based assignment or history merge was made.
+
+Projects checks both work-order switches and an active warehouse, then requires a Core
+customer and unfinished work for the menu. Ten focused Projects tests passed. This
+does not establish that a work order was fulfilled in WMS.
+
+On de5a7800 the Ledger QuickBooks mapper and Projects carrier costs use scaled integers.
+Before the change 1.005 became 100 cents and two such labels totaled 2.00. The corrected
+tests expect 101 cents and 2.02 respectively. All 29 Ledger and eight Projects cases
+passed locally. There was no live accounting action.
+
+### T-13 and T-14
+
+Moved 24 matching UI modules to the shared package. Preserved app imports and added
+Tailwind source scanning. Crew, Ledger, Projects and Pulse share field-error projection.
+Ledger and Pulse share eight query readers with calendar validation. The existing
+153 UI tests and two new primitive tests passed locally, as did two query tests.
+
+The six 51e24a83 product deployments used temporary branch-only enforcement settings.
+For the Isolation manual QA grants only, past_due produced 402 on all six writes.
+GETs still succeeded. The direct screens at 390 and 1280 pixels contained view-only
+guidance without document overflow. Projects onboarding obscured it on first visit.
+All six grants were restored to active and the six
+temporary overrides removed. The Projects layout assertion originally selected hidden
+text. It passed at both widths after targeting the visible Juniper Kit row.
+
+Active controls returned validation errors except POST /api/v1/tasks, which returned
+500 INTERNAL for an empty object. A failing route test reproduced this. Input parsing
+now returns the shared validation envelope. Playwright repeated the same empty POST on
+projects-fxtkifmpi and projects-fssfvhhbe under kitstakllc.vercel.app. The first
+returned 500, the second 422 VALIDATION with project and title fields. A blank title
+also returned 422, then GET /api/v1/projects returned 200. Four route tests passed.
+No task was created. This exercise does not simulate natural trial expiry.
+
+### T-23
+
+Ledger 0024 removes three kinds with no publisher. Preview had zero affected rows.
+The journal hash and the two allowed bill kinds were verified after migration. Ledger
+reads Crew hours live, so the Connected Apps screen no longer reports a fictitious
+last approval. The bridge and permission suites passed 37 tests.
+
+On a16fc93b the workflow gate takes a permission decision under the delivery lease.
+Fourteen local tests passed. Ten database tests were skipped locally. A separate
+Preview rollback rehearsal used generated SQL for seven events and 19 destinations.
+Seven locked destinations closed, five aged out at 30 days and seven resumed.
+An independent 90-day retention drill removed only the fully completed event.
+Missing, pending, parked, recent, extra and substituted destinations survived.
+The original outbox count of seven was unchanged. Business handlers were not run
+by this rehearsal. Workflow retention remains opt-in.
+
+### Follow-up verification on December 14
+
+On Projects 511ea8d7 the welcome dialog no longer covers the view-only notice.
+The earlier screenshot on 51e24a83 showed a sample-project button over the denial.
+Playwright now checks for visible dialogs and welcome text at 390 and 1280 pixels.
+Both checks passed with zero dialogs, no overflow, GET 200 and POST 402. Owner
+received 422 on the empty task. The branch override was removed and all six QA
+grants read back active. Owner, Isolation and Viewer listed 2, 0 and 2 projects.
+On CRM a91afc76 the three roles could list their boards, workspaces, favorites
+and recents. Owner restored the CRM favorite and Projects star. Ledger a16fc93b
+showed the live Crew hours explanation. See follow-results.txt.
+
+A temporary external timer called the protected Portal 1a1d1af0 identity endpoint.
+An unauthorized request returned 401. At 00:55:22, 01:05:24, 01:15:26 and
+01:25:28 UTC on December 15 each request returned 200 and processed four orgs
+with zero failures, additions or links. All four final success timestamps
+matched or followed the corresponding attempt. The timer ended. No permanent
+schedule was enabled. This tested reconciliation, not workflow delivery.
+
+A WMS validation test failed with a TypeError on an inherited property name.
+The shared parser now keeps ordered CRM issues, all WMS messages and the first
+message per field in the four other apps. Seven WMS, 17 CRM and six auth tests
+passed locally. The fields screenshots show local Vitest output.
+
+### Additional Preview checks on December 14
+
+[CI for 2c68de8a](https://github.com/KitStak/kitstak-platform/actions/runs/49440119562).
+The run may be superseded by the subsequent publisher fix.
+
+The owner requested that three Crew exceptions stay unassigned. Track Provisions
+T-1002 and QA-16 and Isolation T-1001 in department review. No department was created.
+
+The five-schema matrix compared 249 tables under missing, unknown and two synthetic
+organization scopes. All 996 matched. Only 125 cases had data. No foreign rows appeared
+or changed in 996 update and 996 delete probes. The first attempt stopped on a missing
+role membership. The second used temporary membership and grants for crm_app and
+pm_app in the rolled-back transactions. Both had zero readable tables afterward.
+These checks cover the policies. The service rollout is still partial.
+
+On 9c18846b all six live validation responses matched their adapters. The first WMS
+laptop screenshot showed clipped controls. On d4c5a993 loaded actions obscured the
+phone heading and navigation still exceeded 1280. On 2c68de8a the Owner work order
+page fit 11 widths from 360 to 1920. Drawer checks at 390 and 1280 passed. QA16-WO-1
+had one matching Core edge and one unit requested, zero processed. Owner received
+200, Isolation 404 and Viewer 403 after a login timeout and successful retry.
+
+The workflow test with temporary publisher and consumer roles hit a policy failure
+on the delivery insert. A sibling CTE could not see the event written in the same
+statement. Two statements under a savepoint preserve atomicity and make the parent
+visible to the delivery policy. Rehearsing that SQL in a rollback transaction passed
+all 19 destinations across seven contracts. This does not install permanent grants
+or invoke native handlers. See delivery-roles.sql and publisher-after.sql in the
+local evidence folder.
+
+### Guarded workflow and access results
+
+[All 14 CI jobs](https://github.com/KitStak/kitstak-platform/actions/runs/49442108315)
+passed for 19bfd40e. This supersedes the canceled run on 2c68de8a. The PostgreSQL
+events suite ran 31 tests, including interruption, rollback and duplicate checks.
+The seven app configuration reports contained 5,013 applicable passes and 1,651
+inapplicable results. The CI merge revision df3fc0f4 included 19bfd40e.
+
+In Preview, temporary source and recipient policies allowed 19 delivery claims.
+The publisher policy checks rejected 28 invalid writes across seven event types.
+After rollback no temporary roles or fixture events remained. The policies are
+not active outside the exercise. No downstream business handler ran.
+
+On Crew 9c18846b the filtered CSV excluded all four pay columns for Manager.
+Owner, Admin and Isolation saw four pay and two emergency columns. Six profiles
+received 403. No employees matched the filter. Ledger 19bfd40e invoice and
+expense decisions matched the rights reported to ten accounts. WMS 19bfd40e
+returned 403 on the work order for Accountant, Billing, Guest and Viewer and
+404 for Isolation. All 80 assertions passed in rights-results.txt. The local
+resolver matrix passed 544 single-grant controls and 4,662 denial checks.
+
+All 72 layout checks passed at 360, 390, 768, 1024, 1280 and 1440 pixels across
+six home pages and six secondary pages. CRM, WMS and Ledger ran 19bfd40e.
+Projects, Crew and Pulse ran 9c18846b. See sweep-results.txt.
+
+The next change consolidates badges, label colors and the color picker in five
+apps and the user picker in three. Projects retains its local avatar behavior.
+Four apps create their own domain error class using one shared factory. The
+157 UI tests and seven domain-error tests passed locally. The earlier browser
+results apply only to their named revisions.
+
 ## V-017 Restricted lists and workflow delivery
 
 December 14, 2026. [PR 375](https://github.com/KitStak/kitstak-platform/pull/375)
@@ -822,3 +1123,119 @@ two issuers. Pause handoffs during cutover. Old unfulfilled requests without a d
 must be opened again at the source. Completed requests retain their links. Keep
 handoffs paused if reverting the application versions. Leave the nullable column
 in place. No production deployment or migration in this check.
+
+### December 15, 2026 · PR 376 · CRM wins and Projects delivery
+
+The native Projects inbox is gated by the same exact Preview organization as the CRM
+publisher (`KITSTAK_DEAL_WON_PREVIEW_ORG`). Leave it unset elsewhere. No migration.
+The durable handoff acknowledges only the Projects receipt. The existing recipe
+claim owns project creation. A pending warehouse receipt has no effect here.
+Clearing the setting stops native handoffs. Already queued wakes and normal recipe
+sweeps continue to use current creator and target checks.
+
+On disposable local Postgres, the regression initially accepted a Closed lost label
+with isDone true and created an unwanted second project. The shared classifier now
+requires CRM and A12 agreement. Run Projects' deal-inbox.db and recipe-actor suites
+to verify denial on production, wrong org, missing recipe, viewer, disabled feature,
+past due plan, archive, loss and invalid owner, then concurrent workers and replay.
+Results were 13 Projects tests, 37 CRM tests, 9 engine tests and 38 event tests
+passing. Both apps and the events package passed type checking. An independent
+reviewer reproduced the issue from the failure log and reviewed the revision.
+
+The local server matrix covered 98 configurations per app across seven apps.
+5,013 applicable reads passed and 1,651 were inapplicable. The tagged baseline
+had 1,611 passing checks in 229 files. Of 122 open fix IDs, 86 had named checks,
+11 appeared in linked files and 25 needed supplemental evidence. F-102 reached
+binary resolution and F-105 setup ordering only. The separate reviews overlap
+these results. Hosted role, scheduler, and original live reproductions remain
+open. These counts do not establish complete route enforcement or live closure.
+No production deployment or recovery operation.
+
+### December 15, 2026 · Crew week publication and permission checks
+
+At 50c56ca6 all seven hosted Preview login forms rendered without a session and
+13 signed-out API reads returned 401. The package boundary job caught direct
+Core queries in the Projects inbox. The correction uses the shared membership
+lock and disabled-feature reader. Windows paths are normalized in the checker.
+The corrected adapter passed 13 local Projects checks. F-102 also passed a
+fresh Windows embedded database start, repeated start and stop in a temporary
+directory. The Crew and Ledger seed commands succeeded against the local
+disposable database. This does not certify the entire F-105 shell script.
+
+Crew 0016 was rehearsed with rollback and applied only on Preview. The scoped
+crew_app role could publish one synthetic approved week with three receipts.
+Another organization saw none. A fourth destination was refused. After
+rollback no events remained. Final catalog checks confirmed four policies,
+no read of delivery reasons and no update to acknowledgements.
+
+The publisher requires an exact KITSTAK_TIME_PREVIEW_ORG and a Preview user
+approval. Keep the variable unset by default. The approval transaction owns
+publication. Hours are integer hundredths per day and bucket, including the
+unassigned remainder. A correction with no worked shifts publishes an empty
+replacement. Twelve Crew checks and seven Pulse allocation checks passed
+locally. The empty correction test uses a mock. No consumer should act on a
+receipt without checking the current approval version and its own permissions.
+No payroll, billing, or downstream processing was enabled. To pause publication
+clear the opt-in and retain existing receipts and approval history.
+
+### December 15, 2026 · Additional Preview producers
+
+At b8f52ca3 all 14 CI jobs passed. The independent review passed for that
+scope. The separate automated Claude review action failed. Seven fresh
+signed-out login screenshots, seven empty sessions and 13 HTTP 401 results
+are recorded in the local PR 376 Native evidence folder.
+
+The additional publishers below require a user action and exact opt-in org
+in Preview or an isolated test. Leave the settings unset by default. Clearing
+the setting stops new publications without deleting receipts.
+
+| Setting                        | Trigger                                                               | Local evidence and limits                                                                                                                                                                                                          |
+| ------------------------------ | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| KITSTAK_WMS_EVENTS_PREVIEW_ORG | Work order enters In Process, PO stock receipt, final shipment        | 80 regression checks and one transactional fixture. The fixture uses a mocked tenant resolver. A case of 12 now publishes 12 units. A warehouse-paid label uses the carrier rate and recipient-paid labels have no warehouse cost. |
+| KITSTAK_BUILD_PREVIEW_ORG      | Program build enters Done through the task domain                     | 17 build and money checks. Output on November 20 retains that date when re-finished on November 25. Only one work date and variant with positive whole units fit v1. WMS-linked builds are excluded.                               |
+| KITSTAK_INVOICE_PREVIEW_ORG    | Received payment or application of a prior payment settles an invoice | Two focused local tests, eight outside the filter. Voiding does not repeat the paid event. Historical receipts must be checked against current status and version before use.                                                      |
+
+Ledger 0025 was rehearsed under ledger_app with rollback, then installed on
+KitStak Platform Preview. Three intended destinations passed. Self delivery,
+a fourth app, another tenant and sibling acknowledgement were blocked. The
+committed configuration has five policies and no residual test invoice events.
+No hosted payment or stock transaction occurred.
+
+These are producer checks. Only the Projects deal inbox has a native application
+consumer in this series. Receipts for other routes are pending integration,
+including permission, version and duplicate checks in each recipient. No
+signed-in hosted workflow or complete fix-list sign-off follows from these runs.
+
+### Mixed membership roles and recipient guards (December 15)
+
+Local regressions reproduced an active role surviving a disabled marker in a
+comma list. Checks in all seven apps, four bridges and shared assignments now
+reject those combinations. Migration 0040 makes reactivation leave the prior API
+token revoked and the billing-manager grant removed. Preview inspection before
+and after found zero disabled memberships, affected managers or affected tokens.
+Both new trigger definitions were read back on Preview. No production migration.
+
+The focused rerun passed 48 database, 11 Portal, 14 Pulse and 64 billing tests.
+One billing fallback was skipped. Pulse cron refuses an absent or disabled owner.
+Ledger's paid-invoice publisher now uses the workspace guard. Both the guard and
+round-two payment suites passed (18 tests). Independent review covered the
+updated guard, role and lifecycle changes. These are scoped checks only.
+
+### Pulse sync notifications and review follow-up (December 15)
+
+Six events now invalidate Pulse sync freshness for the source in the same
+transaction as the receipt. This is a request to refresh current data. It
+does not certify that a specific job, shift, invoice or shipment was imported.
+The Preview cron gate requires `KITSTAK_PULSE_EVENTS_PREVIEW_ORG`. Local tests
+used two organizations, the Pulse database role, real plan and capability
+reads, an active lease and concurrent drains. All 24 inbox and guard tests
+passed, including a separate inbox rerun with a one-connection pool. Preview
+0026 readback confirmed three policies, no receipts, no consumer redirection
+or envelope modification and the expected Pulse and Core migration hashes.
+
+Projects scheduler and actor checks passed (4). Crew distinguishes unavailable
+department review from a denied query (1). Ledger 0023b precedes the immutable
+0024 check. A local rollback rehearsal preserved three retired notes in a
+restricted archive and two live notes in the inbox. The empty rehearsal
+refused a retired kind before 0024. No hosted notes were moved.
+Independent review cleared these changes. Hosted signed-in testing remains open.

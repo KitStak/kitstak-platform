@@ -12,6 +12,7 @@ import { allocateOrders } from '@/server/domain/allocation';
 import { ledger } from '@/server/domain/ledger';
 import { createOrder } from '@/server/domain/orders';
 import { revertStrandedAllocations } from '@/server/repositories/orders-commands';
+import { shortageOf } from '@/server/repositories/orders';
 import { opsJobsSchema, runJobsCommand } from '@/server/repositories/platform-ops';
 import { createWorkOrder } from '@/server/repositories/work-orders';
 import { cancelWorkOrder, createKit } from '@/server/repositories/work-orders-commands';
@@ -74,6 +75,9 @@ describe('F-86 kits built for a shipment order', () => {
     expect((await orderOf(o.id))?.status).toBe('Shortage');
     expect(await allocatedOf(w, w.kitId)).toBe(0);
     expect(await exceptionsOf(o.id)).toContain(`Waiting for work order ${wo.code} to build the kits`);
+    expect((await shortageOf(w.db, { id: o.id, status: 'Shortage' }))?.explanation).toContain(
+      `Waiting for work order ${wo.code} to build the kits`,
+    );
   });
 
   it('moves the order on to Ready to Pick when the work order completes', async () => {

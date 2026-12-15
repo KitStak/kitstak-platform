@@ -45,6 +45,7 @@ const nextConfig: NextConfig = {
   // Workspace packages are shipped as TypeScript source; Next transpiles them.
   transpilePackages: [
     '@kitstak/auth',
+    '@kitstak/contracts',
     '@kitstak/billing',
     '@kitstak/crew-bridge',
     '@kitstak/permissions',

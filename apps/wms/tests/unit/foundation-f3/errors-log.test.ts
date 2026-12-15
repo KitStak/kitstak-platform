@@ -5,6 +5,21 @@ import { created, failureBody, isRouteResult, listResult, successBody } from '@/
 import { createLogger, sanitize, type LogLevel } from '@/server/log';
 
 describe('errors', () => {
+  it('preserves repeated messages and fields named like object properties', () => {
+    const parsed = z
+      .string()
+      .superRefine((_, ctx) => {
+        for (const key of ['constructor', '__proto__', 'toString', 'constructor']) {
+          ctx.addIssue({ code: 'custom', path: [key], message: 'Check this value' });
+        }
+      })
+      .safeParse('');
+    if (parsed.success) throw new Error('expected failure');
+    const fields = fromZodError(parsed.error).fieldErrors;
+    expect(Object.keys(fields ?? {})).toEqual(['constructor', '__proto__', 'toString']);
+    expect(fields?.['constructor']).toEqual(['Check this value', 'Check this value']);
+  });
+
   it('maps codes to HTTP statuses', () => {
     expect(new AppError('CONFLICT', 'x').status).toBe(409);
     expect(new AppError('NOT_FOUND', 'x').status).toBe(404);

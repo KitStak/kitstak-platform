@@ -11,6 +11,7 @@ import { asSystem, scoped } from '@/server/db/scope';
 import { orgHasPulseModule } from '@/server/entitlements';
 import { rows, type DomainContext } from './_shared';
 import { evaluateAlerts } from './alerts';
+import { acceptSyncWakes } from './workflow-inbox';
 import { recomputeJobs } from './job-stats';
 import { runDueRecurringCosts, type RecurringRunTally } from './overhead';
 
@@ -20,7 +21,7 @@ export const systemContext = scoped(async function systemContext(
 ): Promise<DomainContext | null> {
   const [org] = await rows<{ slug: string; user_id: string | null }>(
     db,
-    sql`SELECT o.slug, (SELECT m.user_id FROM core.member m WHERE m.organization_id = o.id ORDER BY (m.role LIKE '%owner%') DESC, m.created_at LIMIT 1) AS user_id
+    sql`SELECT o.slug, (SELECT m.user_id FROM core.member m WHERE m.organization_id = o.id AND m.role !~* '(^|,)[[:space:]]*deactivated:' AND m.role ~ '(^|,)[[:space:]]*owner[[:space:]]*(,|$)' ORDER BY m.created_at, m.id LIMIT 1) AS user_id
           FROM core.organization o WHERE o.id = ${orgId}`,
   );
   if (!org?.user_id) return null;
@@ -63,6 +64,7 @@ export const tickOrg = scoped(async function tickOrg(orgId: string): Promise<{
   );
   // Sibling sync first (bridge events, then any connected app that is stale), so the rollups below see it. Never throws.
   const { syncIfStale } = await import('./sync');
+  await acceptSyncWakes(ctx).catch(() => console.error('[pulse] workflow inbox unavailable', { orgId }));
   await syncIfStale(ctx, 'cron');
   // Repeating company costs due by today (docs/integration/OVERHEAD.md). None while Ledger is connected.
   // Its own guard: a repeating cost problem never holds up job numbers and alerts.

@@ -5,6 +5,7 @@
  * the update names their own user id from the session. Nothing waits for this.
  */
 import { sql } from 'drizzle-orm';
+import { isAllowedOrigin } from '@kitstak/auth/request-guards';
 import { enforceRateLimit } from '@kitstak/billing/server';
 import { parseFeedbackRequest } from '@/lib/ask/request';
 import { db } from '@/server/db';
@@ -35,6 +36,7 @@ async function readBody(request: Request): Promise<unknown> {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  if (!isAllowedOrigin(request)) return answer(false, 403);
   const session = await getSessionFromHeaders(request.headers);
   if (!session) return answer(false, 401);
 

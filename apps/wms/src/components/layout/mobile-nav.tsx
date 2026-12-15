@@ -11,7 +11,7 @@ import { overlayClass } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { NAV_ICONS } from './nav-icons';
 
-/** Below 1024 px the mega-menus collapse into this left drawer (BUILD_PLAN F4.5). */
+/** Match the desktop menu breakpoint so every width has one navigation surface. */
 export function MobileNav({
   menus,
   dashboardHref,
@@ -35,7 +35,7 @@ export function MobileNav({
         <button
           type="button"
           aria-label="Open navigation"
-          className="flex h-8 w-8 items-center justify-center rounded-md text-fg-secondary hover:bg-hover focus-visible:ring-2 focus-visible:ring-focus lg:hidden"
+          className="flex h-8 w-8 items-center justify-center rounded-md text-fg-secondary hover:bg-hover focus-visible:ring-2 focus-visible:ring-focus min-[1366px]:hidden"
         >
           <Menu className="h-5 w-5" aria-hidden />
         </button>

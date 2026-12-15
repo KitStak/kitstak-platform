@@ -11,7 +11,7 @@ COMPLETE only through the completion gate, with its evidence listed in [`VERIFIC
 Owner decisions of 2026-12-11 (ADR-019 to ADR-024) add notes to LIFE-05, MAINT-04, ACC-02 and ACC-08 and change no status: a decision is not an implementation.
 The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 in `TARGET.md` and add notes to DOM-01 to DOM-05, ME-02, ME-05, MOD-01 and AZ-04; no status changes for the same reason.
 
-**Totals (2026-12-14, 182 rows, including changes in review):** IMPLEMENTED 18 · PARTIALLY IMPLEMENTED 114 · INCONSISTENT 19 · MISSING 18 · NOT REVIEWED 13 · ARCHITECTURALLY INCOMPATIBLE 0 · BLOCKED 0 · VERIFIED COMPLETE 0. At the first baseline (97 rows, before the brief): IMPLEMENTED 10 · PARTIALLY IMPLEMENTED 57 · INCONSISTENT 14 · MISSING 9 · NOT REVIEWED 7.
+**Totals (2026-12-14, 182 rows, including changes in review):** IMPLEMENTED 18 · PARTIALLY IMPLEMENTED 116 · INCONSISTENT 19 · MISSING 16 · NOT REVIEWED 13 · ARCHITECTURALLY INCOMPATIBLE 0 · BLOCKED 0 · VERIFIED COMPLETE 0. At the first baseline (97 rows, before the brief): IMPLEMENTED 10 · PARTIALLY IMPLEMENTED 57 · INCONSISTENT 14 · MISSING 9 · NOT REVIEWED 7.
 
 ## MOD
 

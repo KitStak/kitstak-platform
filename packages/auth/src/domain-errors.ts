@@ -3,9 +3,8 @@
  * into an `ActionResult` failure (`server/actions/_action.ts`) and route handlers into the JSON
  * envelope (`server/http/api.ts`). Messages are plain language and safe to show to the user.
  *
- * Each app's `server/errors.ts` declares its own `DomainError` on `BaseDomainError`, with the codes
- * only it uses (Crew `plan.people_limit`, Projects `LOCKED`), so `instanceof` never mixes two apps'
- * errors, and takes its helpers from `domainErrorHelpers`.
+ * Each app creates a separate error class and adds its own codes. The identity
+ * check keeps another app's exceptions out of this app's public responses.
  */
 
 /** The codes every app shares, with their HTTP status. */
@@ -57,6 +56,24 @@ export function domainErrorHelpers<E>(
   };
 }
 
+/** One constructor per app, even if two apps use exactly the same status map. */
+export function createDomainErrors<Code extends string>(
+  status: Readonly<Record<BaseErrorCode | Code, number>>,
+) {
+  type AppCode = BaseErrorCode | Code;
+  class DomainError extends BaseDomainError<AppCode> {
+    constructor(code: AppCode, message: string, fields?: Record<string, string>) {
+      super(code, status, message, fields);
+    }
+  }
+  return {
+    DomainError,
+    ERROR_CODES: Object.keys(status) as AppCode[],
+    isDomainError: (error: unknown): error is DomainError => error instanceof DomainError,
+    ...domainErrorHelpers((code, message, fields) => new DomainError(code, message, fields)),
+  };
+}
+
 /** Select only public properties from a normalized app error. Legacy adapters
  * keep their own field formats and request metadata outside this projection. */
 export function publicError<Code extends string>({
@@ -67,6 +84,42 @@ export function publicError<Code extends string>({
   readonly message: string;
 }) {
   return { code, message };
+}
+
+interface ValidationIssues {
+  readonly issues: readonly {
+    readonly path: readonly PropertyKey[];
+    readonly message: string;
+    readonly code?: string;
+  }[];
+}
+
+/** Keep the wire order. Only CRM needs the optional issue code. */
+export function validationIssues(error: ValidationIssues) {
+  return error.issues.map(({ path, message, code }) => ({
+    path: path.map(String).join('.'),
+    message,
+    ...(code === undefined ? {} : { code }),
+  }));
+}
+
+/** WMS displays every issue, including multiple messages for a single field. */
+export function validationMessages(error: ValidationIssues): Record<string, string[]> {
+  const messages: Record<string, string[]> = Object.create(null);
+  for (const { path, message } of validationIssues(error)) {
+    (messages[path || '_'] ??= []).push(message);
+  }
+  return messages;
+}
+
+/** Keep the first message per input and discard parser metadata. */
+export function zodFields(error: ValidationIssues): Record<string, string> {
+  const fields: Record<string, string> = Object.create(null);
+  for (const { path, message } of validationIssues(error)) {
+    fields[path || 'form'] ??= message;
+  }
+  // React Flight requires plain objects. Spread creates own keys even for __proto__.
+  return { ...fields };
 }
 
 /** Call after the app's own domain error check. Only expose safe fields. */

@@ -7,12 +7,11 @@
  * Only records that are linked to work in this org are readable here (the chip is the entry
  * point), and every read fails soft: on any error the card just says it could not load.
  */
-import { crmRead } from '@kitstak/db/crm-read';
+import { crmRead, visibleBoards } from '@kitstak/db/crm-read';
 import 'server-only';
-import { and, eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { wmsTable } from '@kitstak/db/wms-tenants';
 import { db } from '@/server/db';
-import { integrationLinks } from '@/server/db/schema';
 import type { DomainContext } from '@/server/domain/_shared';
 import type { IntegrationTargetType } from '@/lib/constants';
 import type { RecordDetail, RecordDetailFact, RecordDetailLine } from '@/lib/types';
@@ -59,18 +58,8 @@ const facts = (...entries: (RecordDetailFact | null)[]): RecordDetailFact[] =>
   entries.filter((entry): entry is RecordDetailFact => entry !== null);
 
 async function isLinked(ctx: DomainContext, type: IntegrationTargetType, id: string): Promise<boolean> {
-  const rows = await db
-    .select({ id: integrationLinks.id })
-    .from(integrationLinks)
-    .where(
-      and(
-        eq(integrationLinks.orgId, ctx.orgId),
-        eq(integrationLinks.targetType, type),
-        eq(integrationLinks.targetId, id),
-      ),
-    )
-    .limit(1);
-  return rows.length > 0;
+  const { countLinkedWork } = await import('@/server/domain/links');
+  return Object.hasOwn(await countLinkedWork(ctx, type, [id]), id);
 }
 
 async function crmDetail(
@@ -111,7 +100,7 @@ async function crmDetail(
            (select u.name from core."user" u
               where u.id::text = coalesce(i.values #>> '{owner,ids,0}', i.values #>> '{owner,userIds,0}') limit 1) as owner_name,
            i.updated_at::text as updated_at
-    from ${crmRead.items(ctx.orgId)} i join ${crmRead.boards(ctx.orgId)} b on b.id = i.board_id
+    from ${crmRead.items(ctx.orgId)} i join ${visibleBoards(ctx.orgId, ctx.userId)} b on b.id = i.board_id
     where i.org_id = ${ctx.orgId} and i.id = ${id}::uuid and i.deleted_at is null
     limit 1`);
   const row = result.rows[0];

@@ -299,6 +299,14 @@ export async function drainIntegrationEvents(
   const runCtx = drainContext(ctx);
   let handled = 0;
   try {
+    if (process.env.KITSTAK_DEAL_WON_PREVIEW_ORG === ctx.orgId) {
+      try {
+        const { acceptDealWake } = await import('@/server/domain/deal-inbox');
+        await acceptDealWake(ctx.orgId);
+      } catch {
+        console.warn('[projects] native deal wake deferred');
+      }
+    }
     for (let round = 0; round < 5; round += 1) {
       const claimed = await claim(ctx.orgId);
       if (!claimed) break;

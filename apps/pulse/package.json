@@ -24,11 +24,13 @@
   "dependencies": {
     "@kitstak/capabilities": "workspace:*",
     "@kitstak/auth": "workspace:*",
+    "@kitstak/contracts": "workspace:*",
     "@kitstak/billing": "workspace:*",
     "@kitstak/crew-bridge": "workspace:*",
     "@kitstak/ledger-bridge": "workspace:*",
     "@kitstak/db": "workspace:*",
     "@kitstak/entitlements": "workspace:*",
+    "@kitstak/events": "workspace:*",
     "@kitstak/mail": "workspace:*",
     "@kitstak/programs-engine": "workspace:*",
     "@kitstak/pulse-bridge": "workspace:*",

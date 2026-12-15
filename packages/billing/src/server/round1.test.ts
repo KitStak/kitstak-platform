@@ -701,52 +701,56 @@ describe.skipIf(!available)('an open invite holds a seat', () => {
 });
 
 describe.skipIf(!available)('a billing manager who leaves', () => {
-  it('loses the role when removed, when leaving and when deactivated, at the database itself', async () => {
-    const s = await scene('2026-11-01T00:00:00.000Z', ['member', 'member']);
-    const [, casey, robin] = s.org.people;
-    const managers = async () =>
-      (
-        await pool.query<{ user_id: string }>(
-          `select user_id from core.billing_managers where org_id = $1 order by user_id`,
-          [s.org.orgId],
-        )
-      ).rows.map((row) => row.user_id);
-    await addBillingManager(s.rt, { orgId: s.org.orgId, userId: casey!.id, actor: s.actor });
-    await addBillingManager(s.rt, { orgId: s.org.orgId, userId: robin!.id, actor: s.actor });
-    expect(await managers()).toEqual([casey!.id, robin!.id].sort());
+  it.each(['deactivated:member', 'admin, Deactivated:member'])(
+    'loses the role on removal and %s at the database itself',
+    async (role) => {
+      const s = await scene('2026-11-01T00:00:00.000Z', ['member', 'member']);
+      const [, casey, robin] = s.org.people;
+      const managers = async () =>
+        (
+          await pool.query<{ user_id: string }>(
+            `select user_id from core.billing_managers where org_id = $1 order by user_id`,
+            [s.org.orgId],
+          )
+        ).rows.map((row) => row.user_id);
+      await addBillingManager(s.rt, { orgId: s.org.orgId, userId: casey!.id, actor: s.actor });
+      await addBillingManager(s.rt, { orgId: s.org.orgId, userId: robin!.id, actor: s.actor });
+      expect(await managers()).toEqual([casey!.id, robin!.id].sort());
 
-    // Removed (any app, any SQL): the row goes with the membership.
-    await pool.query(`delete from core.member where organization_id = $1 and user_id = $2`, [
-      s.org.orgId,
-      casey!.id,
-    ]);
-    expect(await managers()).toEqual([robin!.id]);
-    // Deactivated the CRM way: the role string gets a prefix, the member row stays.
-    await pool.query(
-      `update core.member set role = 'deactivated:member' where organization_id = $1 and user_id = $2`,
-      [s.org.orgId, robin!.id],
-    );
-    expect(await managers()).toEqual([]);
+      // Removed (any app, any SQL): the row goes with the membership.
+      await pool.query(`delete from core.member where organization_id = $1 and user_id = $2`, [
+        s.org.orgId,
+        casey!.id,
+      ]);
+      expect(await managers()).toEqual([robin!.id]);
+      // Deactivated the CRM way: the role string gets a prefix, the member row stays.
+      await pool.query(`update core.member set role = $3 where organization_id = $1 and user_id = $2`, [
+        s.org.orgId,
+        robin!.id,
+        role,
+      ]);
+      expect(await managers()).toEqual([]);
 
-    const lines = (await auditsOf(s.org.orgId))
-      .filter((entry) => entry.action === 'manager.removed')
-      .map((entry) => entry.summary);
-    expect(lines).toEqual([
-      `${casey!.name} left the organization and is no longer a billing manager.`,
-      `${robin!.name} was deactivated and is no longer a billing manager.`,
-    ]);
+      const lines = (await auditsOf(s.org.orgId))
+        .filter((entry) => entry.action === 'manager.removed')
+        .map((entry) => entry.summary);
+      expect(lines).toEqual([
+        `${casey!.name} left the organization and is no longer a billing manager.`,
+        `${robin!.name} was deactivated and is no longer a billing manager.`,
+      ]);
 
-    // Invited again: a plain member, not a billing manager.
-    await pool.query(
-      `insert into core.member (organization_id, user_id, role, created_at) values ($1, $2, 'member', now())`,
-      [s.org.orgId, casey!.id],
-    );
-    await pool.query(`update core.member set role = 'member' where organization_id = $1 and user_id = $2`, [
-      s.org.orgId,
-      robin!.id,
-    ]);
-    expect(await managers()).toEqual([]);
-  });
+      // Invited again: a plain member, not a billing manager.
+      await pool.query(
+        `insert into core.member (organization_id, user_id, role, created_at) values ($1, $2, 'member', now())`,
+        [s.org.orgId, casey!.id],
+      );
+      await pool.query(`update core.member set role = 'member' where organization_id = $1 and user_id = $2`, [
+        s.org.orgId,
+        robin!.id,
+      ]);
+      expect(await managers()).toEqual([]);
+    },
+  );
 });
 
 describe.skipIf(!available)('inviting needs a verified email, at the endpoint itself', () => {

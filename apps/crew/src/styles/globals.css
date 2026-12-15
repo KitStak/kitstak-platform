@@ -2,6 +2,7 @@
 @import '@kitstak/ui/styles/tokens.css';
 /* The shared logo component uses Tailwind utilities; include its source in the scan. */
 @source '../../../../packages/ui/src/logo';
+@source '../../../../packages/ui/src/primitives';
 
 /*
  * Focus is blue in Crew (as in Pulse). The shared crimson focus ring sat next to the red of an error (200,16,46

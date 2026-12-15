@@ -1406,6 +1406,7 @@ export async function finishBuild(
   const { buildUnits, fireBuildTriggers } = await import('./sweep');
   const before = await buildUnits([taskId]);
   await db.transaction(async (tx) => {
+    if (container.programId) await lockSettings(tx, [container.programId], 'update');
     const list = await projectStatuses(tx, container.project.id);
     const status = input.statusId
       ? list.find((s) => s.id === input.statusId)
@@ -1441,6 +1442,7 @@ export async function splitBuildIn(
   taskId: string,
   input: { readonly qty?: string | null; readonly toDate: IsoDate },
 ): Promise<string> {
+  if (container.programId) await lockSettings(tx, [container.programId], 'update');
   const [current] = await tx.select().from(builds).where(eq(builds.taskId, taskId)).for('update');
   const [task] = await tx.select().from(tasks).where(eq(tasks.id, taskId));
   if (!current || !task) throw notFound('That build');
@@ -1571,6 +1573,7 @@ export async function undoSplitBuilds(
   const first = await containerOfTask(ctx, unique[0]!, 'build:plan');
   const container = first.container;
   const reopened = await db.transaction(async (tx) => {
+    if (container.programId) await lockSettings(tx, [container.programId], 'update');
     let count = 0;
     const statuses = await projectStatuses(tx, container.project.id);
     for (const id of unique) {

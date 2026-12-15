@@ -15,6 +15,7 @@
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { assertWmsSchemaName, wmsTable } from '@kitstak/db/wms-tenants';
+import { toScaled } from '@kitstak/programs-engine/money';
 import { db } from '@/server/db';
 
 /** Orders with an event in this many days... */
@@ -103,9 +104,10 @@ function jsonArray(value: unknown): unknown[] {
 const text = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
 
-const cents = (value: unknown): number => {
+const cents = (value: unknown): bigint => {
+  if (typeof value === 'string' && /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(value.trim())) return toScaled(value, 2);
   const amount = Number(value ?? 0);
-  return Number.isFinite(amount) ? Math.round(amount * 100) : 0;
+  return Number.isFinite(amount) ? toScaled(amount, 2) : BigInt(0);
 };
 
 /**
@@ -139,7 +141,7 @@ export function toRecentOrder(
     ? {
         labelCost:
           warehousePays && labels.length > 0
-            ? labels.reduce((sum, label) => sum + cents(label.cost), 0) / 100
+            ? Number(labels.reduce((sum, label) => sum + cents(label.cost), BigInt(0))) / 100
             : null,
       }
     : {};

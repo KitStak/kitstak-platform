@@ -37,6 +37,7 @@ import {
   countLockReason,
   lockedReason,
   txnLocationText,
+  stockActionRow,
   txnQtyDisplay,
   type BucketDetail,
   type BucketRow,
@@ -76,7 +77,7 @@ export function BucketDrawer({
   const detail = q.data?.data;
   const row = detail?.bucket ?? (initialRow && initialRow.id === bucketId ? initialRow : undefined);
   const locked = row ? (lockedReason(row) ?? countLockReason(row)) : null;
-  const noFree = row && row.freeQty <= 0 ? 'Every unit in this row is allocated' : null;
+  const noFree = row && stockActionRow(row).freeQty <= 0 ? 'Every unit in this row is allocated' : null;
   const perm = "You don't have permission for this action";
   const footer = row ? (
     <div className="flex flex-wrap items-center justify-end gap-2">

@@ -279,18 +279,18 @@ export async function countLinkedWork(
       projectId: integrationLinks.projectId,
     })
     .from(integrationLinks)
-    .leftJoin(tasks, eq(tasks.id, integrationLinks.taskId))
+    .leftJoin(tasks, and(eq(tasks.id, integrationLinks.taskId), eq(tasks.orgId, ctx.orgId)))
     .leftJoin(projects, or(eq(projects.id, integrationLinks.projectId), eq(projects.id, tasks.projectId)))
     .where(
       and(
         eq(integrationLinks.orgId, ctx.orgId),
         eq(integrationLinks.targetType, type),
         inArray(integrationLinks.targetId, [...targetIds]),
-        isNull(projects.deletedAt),
-        visibleProjectsWhere(ctx),
+        isNull(tasks.deletedAt),
+        visibleProjectsWhere(ctx, { kind: 'any' }),
       ),
     );
-  const out: Record<string, { tasks: number; projects: number }> = {};
+  const out: Record<string, { tasks: number; projects: number }> = Object.create(null);
   for (const row of rows) {
     const entry = (out[row.targetId] ??= { tasks: 0, projects: 0 });
     if (row.taskId) entry.tasks += 1;

@@ -122,8 +122,9 @@ export function AutomationsCenter({ boardId }: { readonly boardId: string }) {
       boards: boards.data ?? [],
       boardKind: board.data.board.kind,
       ledger: apps?.entitled.ledger === true,
+      paymentReviews: usage.data?.paymentReviews === true,
     };
-  }, [board.data, boards.data, boardId, apps?.entitled.ledger]);
+  }, [board.data, boards.data, boardId, apps?.entitled.ledger, usage.data?.paymentReviews]);
 
   const canWriteAutomations = permissions.includes('automation:write');
   const canEdit = Boolean(board.data?.board.canEdit) && canWriteAutomations;

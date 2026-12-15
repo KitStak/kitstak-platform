@@ -515,8 +515,8 @@ function Loaded({ data }: { readonly data: WorkOrderDetail }) {
         className="px-6 pt-4"
         items={[{ label: 'Work orders', href: '/work-orders' }, { label: wo.code }]}
       />
-      {/* Stable header: actions always top-right; a long meta line wraps under the title, never pushes them down. */}
-      <header className="flex items-start gap-3 px-6 pt-2 pb-4 lg:pr-10">
+      {/* Give the title and actions separate rows until both have room. */}
+      <header className="flex flex-col gap-3 px-6 pt-2 pb-4 lg:flex-row lg:items-start lg:pr-10">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex min-w-0 items-center gap-2">
             <h1 className="truncate text-xl font-semibold tracking-tight text-foreground">{wo.code}</h1>
@@ -526,7 +526,9 @@ function Loaded({ data }: { readonly data: WorkOrderDetail }) {
             {meta}
           </div>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">{actions}</div>
+        <div className="flex max-w-full flex-wrap items-center gap-2 lg:max-w-[60%] lg:justify-end">
+          {actions}
+        </div>
       </header>
 
       <div className="px-6 lg:pr-10">

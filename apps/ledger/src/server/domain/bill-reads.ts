@@ -117,7 +117,12 @@ type ListDbRow = {
 
 export const listBills = scoped(async function listBills(
   ctx: DomainContext,
-  filter: { readonly tab: BillTab; readonly q?: string | null; readonly vendorId?: string | null },
+  filter: {
+    readonly tab: BillTab;
+    readonly q?: string | null;
+    readonly vendorId?: string | null;
+    review?: { week: string } | { poLines: readonly string[] };
+  },
 ): Promise<{
   readonly rows: readonly BillListRow[];
   readonly counts: Readonly<Record<BillTab, number>>;
@@ -125,6 +130,17 @@ export const listBills = scoped(async function listBills(
   readonly today: string;
 }> {
   const scope = await scopeFor(ctx);
+  const review = filter.review;
+  const match = !review
+    ? sql``
+    : 'week' in review
+      ? sql`and b.kind='bill' and 'temp_agency'=any(v.kinds) and b.agency_week_start between ${review.week}::date and ${review.week}::date+6`
+      : review.poLines.length
+        ? sql`and b.kind='bill' and exists(select from ledger.bill_lines l where l.org_id=b.org_id and l.bill_id=b.id and l.wms_po_line_id in (${sql.join(
+            review.poLines.map((id) => sql`${id}`),
+            sql`,`,
+          )}))`
+        : sql`and false`;
   const today = await orgToday(ctx);
   const q = filter.q?.trim().slice(0, 80) ?? '';
   const search = q
@@ -144,7 +160,7 @@ export const listBills = scoped(async function listBills(
                  (b.checks -> 'receipt' ->> 'flagged')::boolean as receipt_flag, (b.checks -> 'agency' ->> 'flagged')::boolean as agency_flag,
                  (select count(*)::int from ledger.attachments a where a.org_id = b.org_id and a.entity_type = 'bill' and a.entity_id = b.id) as files
             from ledger.bills b join core.vendors v on v.id = b.vendor_id left join core."user" u on u.id = b.approver_id
-           where b.org_id = ${ctx.orgId}::uuid and b.deleted_at is null and ${scope.where} and ${TAB_WHERE[filter.tab]} ${search} ${vendor}
+           where b.org_id = ${ctx.orgId}::uuid and b.deleted_at is null and ${scope.where} and ${TAB_WHERE[filter.tab]} ${search} ${vendor} ${match}
            order by ${order} limit 300`,
     ),
     db.execute<Record<BillTab, number>>(

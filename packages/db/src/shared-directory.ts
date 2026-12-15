@@ -27,7 +27,7 @@ export async function authorizeDirectory(tx: Executor, actor: DirectoryActor) {
   const member = await queryFirst(
     tx,
     sql`select 1 from core.member where organization_id=${actor.orgId} and user_id=${actor.userId}
- and role !~ '(^|,)\\s*deactivated:' and regexp_split_to_array(role,',\\s*') && array['owner','admin'] for share`,
+ and role !~* '(^|,)\\s*deactivated:' and regexp_split_to_array(role,',\\s*') && array['owner','admin'] for share`,
   );
   if (!member) throw new Error('Directory access denied');
 }

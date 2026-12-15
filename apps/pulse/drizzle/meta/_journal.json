@@ -134,6 +134,13 @@
       "when": 1797465606000,
       "tag": "0025_catalog_access",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797465614000,
+      "tag": "0026_workflow_inbox",
+      "breakpoints": true
     }
   ]
 }

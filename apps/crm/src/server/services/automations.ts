@@ -11,6 +11,13 @@ import {
 import { NotFoundError, ValidationError, type FieldIssue } from '@/server/http/errors';
 import { publish } from '@/server/realtime/publisher';
 import { requireBoard } from './access';
+import {
+  PAID,
+  REVIEW,
+  canReview,
+  visibleRecipes,
+  reviewOnly,
+} from '@/server/automations-engine/paid-reviews';
 import { logActivity } from './activity';
 import { inTransaction, type ServiceContext } from './context';
 import type { AutomationDto, AutomationRunDto } from './contracts/dto';
@@ -44,6 +51,21 @@ async function validateRecipeTargets(
   recipe: z.infer<typeof automationRecipeSchema>,
 ) {
   const issues: FieldIssue[] = [];
+  if (recipe.trigger.type === PAID) {
+    const board = await requireBoard(ctx, boardId, 'write');
+    if (board.kind !== 'accounts' || board.archivedAt || !reviewOnly(recipe) || !(await canReview(ctx)))
+      throw new ValidationError([
+        {
+          path: 'trigger',
+          message:
+            'Payment reviews require an active Accounts board and an organization owner with Ledger balance access. Only private run history is supported.',
+        },
+      ]);
+  } else if (recipe.actions.some((a) => a.type === REVIEW)) {
+    throw new ValidationError([
+      { path: 'actions', message: 'Payment review requires a paid invoice trigger.' },
+    ]);
+  }
   const boardColumns = await ctx.db
     .select({ key: columns.key })
     .from(columns)
@@ -89,7 +111,7 @@ export async function listAutomations(ctx: ServiceContext, boardId: string): Pro
       and(eq(automations.boardId, boardId), eq(automations.orgId, ctx.orgId), isNull(automations.deletedAt)),
     )
     .orderBy(asc(automations.createdAt));
-  return rows.map(toAutomationDto);
+  return (await visibleRecipes(ctx, rows, (r) => r)).map(toAutomationDto);
 }
 
 async function requireAutomation(ctx: ServiceContext, automationId: string): Promise<AutomationRow> {
@@ -100,7 +122,7 @@ async function requireAutomation(ctx: ServiceContext, automationId: string): Pro
       and(eq(automations.id, automationId), eq(automations.orgId, ctx.orgId), isNull(automations.deletedAt)),
     )
     .limit(1);
-  if (!row) throw new NotFoundError('Automation');
+  if (!row || !(await visibleRecipes(ctx, [row], (r) => r)).length) throw new NotFoundError('Automation');
   return row;
 }
 
@@ -162,6 +184,10 @@ export async function updateAutomation(
       conditions: input.conditions ?? existing.conditions,
       actions: input.actions ?? existing.actions,
     });
+    if ((recipe.trigger.type === PAID) !== (existing.trigger.type === PAID))
+      throw new ValidationError([
+        { path: 'trigger', message: 'Create a separate recipe for payment reviews.' },
+      ]);
     await validateRecipeTargets(tx, existing.boardId, recipe);
     const [row] = await tx.db
       .update(automations)

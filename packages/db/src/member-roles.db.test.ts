@@ -673,29 +673,32 @@ describe.skipIf(!ready)('core role tables (database)', () => {
       ]);
     });
 
-    it('reads a deactivated member with any case or spacing as deactivated', async () => {
-      const user = await org.addUser('member');
-      await insertAssignment({ user, app: 'crew', template: 'crew.viewer' });
-      await org.query('update core.member set role = $3 where organization_id = $1 and user_id = $2', [
-        org.orgId,
-        user,
-        '  DEACTIVATED:member',
-      ]);
-      expect(await loadAssignments(org.db, { orgId: org.orgId, userId: user })).toEqual([]);
-      expect(
-        (
-          await refusal(
-            assignRole(org.db, {
-              orgId: org.orgId,
-              userId: user,
-              app: 'crew',
-              template: 'crew.lead',
-              grantor: owner,
-            }),
-          )
-        ).code,
-      ).toBe('NOT_FOUND');
-    });
+    it.each(['  DEACTIVATED:member', 'member, DEACTIVATED:owner'])(
+      'denies inactive role list %s',
+      async (role) => {
+        const user = await org.addUser('member');
+        await insertAssignment({ user, app: 'crew', template: 'crew.viewer' });
+        await org.query('update core.member set role = $3 where organization_id = $1 and user_id = $2', [
+          org.orgId,
+          user,
+          role,
+        ]);
+        expect(await loadAssignments(org.db, { orgId: org.orgId, userId: user })).toEqual([]);
+        expect(
+          (
+            await refusal(
+              assignRole(org.db, {
+                orgId: org.orgId,
+                userId: user,
+                app: 'crew',
+                template: 'crew.lead',
+                grantor: owner,
+              }),
+            )
+          ).code,
+        ).toBe('NOT_FOUND');
+      },
+    );
 
     it('lets only an owner give or take away an owner role', async () => {
       const user = await org.addUser('member');

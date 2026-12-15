@@ -51,6 +51,7 @@ describe('orgRoleForWmsUser (pure)', () => {
 
   it('brings a switched off member back as warehouse only', () => {
     expect(orgRoleForWmsUser('deactivated:member')).toBe('warehouse');
+    expect(orgRoleForWmsUser('admin, DEACTIVATED:member')).toBe('warehouse');
     expect(orgRoleForWmsUser('deactivated:admin,billing')).toBe('warehouse');
   });
 });

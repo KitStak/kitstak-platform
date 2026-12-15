@@ -1,4 +1,5 @@
 import 'server-only';
+import Link from 'next/link';
 import { Building2, FileSpreadsheet, UserPlus, Users } from 'lucide-react';
 import { Page, Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/crew/button-link';
@@ -49,8 +50,9 @@ export async function PeoplePage({ search }: { readonly search: PeopleSearch }) 
   if (locked) return null;
   if (!can('crew:read')) return <BlockedPage title="People" role={access.role} />;
   const filters = filtersFrom(search);
-  const [list, options] = await Promise.all([listPeople(ctx, filters), personFormOptions(ctx)]);
   const manage = can('person:manage');
+  const [list, options] = await Promise.all([listPeople(ctx, filters, manage), personFormOptions(ctx)]);
+  const issues = new Map(list.departmentReview?.map((row) => [row.id, row.reason]));
   const filtered = Boolean(
     filters.q ||
     filters.siteId ||
@@ -90,6 +92,30 @@ export async function PeoplePage({ search }: { readonly search: PeopleSearch }) 
         ) : null
       }
     >
+      {manage && list.departmentReview === null && <p role="status">Department review is unavailable.</p>}
+      {manage && issues.size > 0 && (
+        <details
+          className="rounded-lg border border-border bg-panel px-4 py-3 text-sm"
+          data-testid="department-review"
+        >
+          <summary className="cursor-pointer font-medium">Review department codes ({issues.size})</summary>
+          <p className="mt-2 text-fg-secondary">
+            These people match the current filters. Open a profile to assign a confirmed department code.
+          </p>
+          <ul className="mt-2 max-h-60 overflow-y-auto">
+            {list.items
+              .filter((item) => issues.has(item.id))
+              .map((item) => (
+                <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-1">
+                  <Link href={routes.person(item.id)} className="text-fg-link hover:underline">
+                    {item.displayName} · {item.number}
+                  </Link>
+                  <span>{issues.get(item.id) === 'archived' ? 'Archived code' : 'No code'}</span>
+                </li>
+              ))}
+          </ul>
+        </details>
+      )}
       {list.items.length === 0 && !filtered ? (
         <Panel>
           <Teach

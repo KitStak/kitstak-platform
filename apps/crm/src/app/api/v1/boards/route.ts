@@ -4,7 +4,12 @@ import { createBoardSchema, listBoardsQuerySchema } from '@/server/services/cont
 import { created, svc } from '../_lib/route-helpers';
 
 export const GET = withApi(
-  { permission: 'board:read', platformToken: { level: 'read' }, query: listBoardsQuerySchema },
+  {
+    directoryWorkspace: true,
+    permission: 'board:read',
+    platformToken: { level: 'read' },
+    query: listBoardsQuerySchema,
+  },
   (ctx) => listBoards(svc(ctx), ctx.query),
 );
 

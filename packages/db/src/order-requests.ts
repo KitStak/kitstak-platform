@@ -14,7 +14,7 @@ async function sourceVersion(tx: Executor, r: Request) {
   const { orgId, userId, sourceId, customerId } = r;
   const active = await queryFirst<{ version: number }>(
     tx,
-    sql`select c.version from core.customers c join core.member m on m.organization_id=c.org_id where c.org_id=${orgId} and c.id=${customerId} and c.deleted_at is null and c.status='Active' and m.user_id=${userId} and m.role !~ '(^|,)\\s*deactivated:' for share of c,m`,
+    sql`select c.version from core.customers c join core.member m on m.organization_id=c.org_id where c.org_id=${orgId} and c.id=${customerId} and c.deleted_at is null and c.status='Active' and m.user_id=${userId} and m.role !~* '(^|,)\\s*deactivated:' for share of c,m`,
   );
   if (!active) return null;
   if (r.source === 'deal') {
@@ -24,7 +24,7 @@ async function sourceVersion(tx: Executor, r: Request) {
  where d.org_id=${orgId} and d.id=${sourceId} and d.archived_at is null and d.deleted_at is null and a.archived_at is null and a.deleted_at is null and l.core_customer_id=${customerId} for share of d,a,l`,
     );
     if (!locked) return null;
-    const facts = await dealFacts(tx, orgId, sourceId);
+    const facts = await dealFacts(tx, orgId, sourceId, userId);
     return !!facts?.won && facts.coreCustomerId === customerId && !!facts.accountItemId
       ? locked.revision
       : null;
@@ -66,6 +66,7 @@ export async function fulfillOrder<T extends { id: string }>(
   requestId: string,
   customerId: string,
   create: () => Promise<T>,
+  acceptDeal?: (dealId: string, boardId: string) => Promise<string | null>,
 ) {
   if (!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestId)) return null;
   const row = await queryFirst<RequestRow & { source_version: string | null }>(
@@ -85,12 +86,22 @@ export async function fulfillOrder<T extends { id: string }>(
   )
     return null;
   const order = await create();
+  let eventId: string | null = null;
+  if (source === 'deal' && acceptDeal) {
+    // sourceVersion holds a share lock on the validated deal until commit.
+    const item = await queryFirst<{ board_id: string }>(
+      tx,
+      sql`select board_id from ${crmRead.items(who.orgId)} where org_id=${who.orgId} and id=${row.source_id}`,
+    );
+    if (!item) throw new Error('The source deal is unavailable');
+    eventId = await acceptDeal(row.source_id, item.board_id);
+  }
   await linkRecords(tx, {
     orgId: who.orgId,
     from: { type: source === 'deal' ? 'crm_deal' : 'pm_build', id: row.source_id },
     to: { type: source === 'deal' ? 'wms_shipment_order' : 'wms_work_order', id: order.id },
     createdBy: who.userId,
-    meta: { requestId },
+    meta: { requestId, ...(eventId ? { eventId } : {}) },
   });
   await tx.execute(
     sql`update core.order_requests set target_id=${order.id},completed_at=now() where org_id=${who.orgId} and id=${requestId}`,

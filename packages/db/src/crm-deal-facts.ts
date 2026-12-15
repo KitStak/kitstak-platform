@@ -1,4 +1,4 @@
-import { crmRead, singleAccountId } from './crm-read';
+import { crmRead, dealAccount, visibleBoards } from './crm-read';
 /**
  * Shared CRM deal facts (docs/programs/SPEC.md 6.2, D10, A12): value, currency, won, close date,
  * account, core customer and the program rate columns of a CRM deal or account, read straight from
@@ -328,7 +328,9 @@ export async function dealFactsMany(
   db: Executor,
   orgId: string,
   itemIds: readonly string[],
+  userId: string | null,
 ): Promise<CrmDealFacts[]> {
+  if (!userId || !isUuid(userId)) return [];
   const ids = [...new Set(itemIds.filter(isUuid))];
   if (!isUuid(orgId) || ids.length === 0) return [];
   if (!(await crmDealFactsAvailable(db))) return [];
@@ -342,10 +344,9 @@ export async function dealFactsMany(
                  where cl.org_id = i.org_id and cl.item_id = coalesce(a.id, case when b.kind::text = 'accounts' then i.id end)
                  and cl.board_id = coalesce(a.board_id,i.board_id) having count(distinct cl.core_customer_id)=1) as core_customer_id
           from ${crmRead.items(orgId)} i
-          join ${crmRead.boards(orgId)} b on b.id = i.board_id and b.deleted_at is null
-          left join ${crmRead.items(orgId)} a on b.kind::text = 'deals' and a.id::text = ${singleAccountId(sql`i.values`)}
-                                and a.org_id = i.org_id and a.deleted_at is null and a.archived_at is null
-         where i.org_id = ${orgId}::uuid and i.id in ${sqlUuidList(ids)} and i.deleted_at is null
+          join ${visibleBoards(orgId, userId)} b on b.id = i.board_id and b.deleted_at is null
+          left join lateral ${dealAccount(orgId, sql`i.values`, userId)} a on b.kind::text = 'deals'
+         where i.org_id = ${orgId}::uuid and i.id in ${sqlUuidList(ids)} and i.deleted_at is null and i.archived_at is null and i.parent_item_id is null
            and b.kind::text in ('deals', 'accounts')`,
   );
   const byId = new Map(rows.map((row) => [row.id, dealFactsFromRow(row)]));
@@ -356,6 +357,11 @@ export async function dealFactsMany(
 }
 
 /** Facts of one deal or account, or null when it is not a live deal or account of the org. */
-export async function dealFacts(db: Executor, orgId: string, itemId: string): Promise<CrmDealFacts | null> {
-  return (await dealFactsMany(db, orgId, [itemId]))[0] ?? null;
+export async function dealFacts(
+  db: Executor,
+  orgId: string,
+  itemId: string,
+  userId: string | null,
+): Promise<CrmDealFacts | null> {
+  return (await dealFactsMany(db, orgId, [itemId], userId))[0] ?? null;
 }

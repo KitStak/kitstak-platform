@@ -10,6 +10,7 @@ import { orgsWithRecordTriggers } from '@/server/integrations/record-triggers';
 import { runProgramSweep } from '@/server/domain/programs';
 import { deliverNotificationEmails } from '@/server/domain/notification-emails';
 import { EVENT_WAKE_HEADER, verifyEventWake } from '@kitstak/pm-bridge/wake';
+import { acceptProjectUpdates, pendingWorkflowOrgs, workflowOrg } from '@/server/domain/workflow-updates';
 
 /**
  * The scheduler's heartbeat (Vercel Cron, every 5 minutes, with CRON_SECRET set):
@@ -34,7 +35,11 @@ function authorized(request: Request): boolean {
 /** Acts for the org as its first owner (automation runs are attributed to "KitStak"). */
 async function orgContext(orgId: string): Promise<DomainContext | null> {
   const result = await db.execute<{ slug: string; user_id: string | null }>(sql`
-    select o.slug, (select m.user_id from core.member m where m.organization_id = o.id and m.role like '%owner%' limit 1) as user_id
+    select o.slug, (select m.user_id from core.member m
+      where m.organization_id = o.id
+        and m.role !~* '(^|,)[[:space:]]*deactivated:'
+        and m.role ~ '(^|,)[[:space:]]*owner[[:space:]]*(,|$)'
+      order by m.created_at, m.id limit 1) as user_id
     from core.organization o where o.id = ${orgId}`);
   const org = result.rows[0];
   if (!org?.user_id) return null;
@@ -73,9 +78,10 @@ export async function GET(request: Request) {
     orgsWithRecordTriggers(),
     orgsWithPrograms(),
   ]);
-  const pending = new Set(eventOrgs);
+  const pending = pendingWorkflowOrgs(eventOrgs);
+  const previewOrg = workflowOrg();
   const programSet = new Set(programOrgs);
-  const orgIds = [...new Set([...eventOrgs, ...ruleOrgs, ...recipeOrgs, ...programOrgs])];
+  const orgIds = [...new Set([...pending, ...ruleOrgs, ...recipeOrgs, ...programOrgs])];
   let handled = 0;
   let checked = 0;
   let programsSkipped = 0;
@@ -83,6 +89,8 @@ export async function GET(request: Request) {
     try {
       const ctx = await orgContext(orgId);
       if (!ctx) continue;
+      if (orgId === previewOrg)
+        await acceptProjectUpdates(ctx).catch(() => console.warn('[projects] workflow updates deferred'));
       if (pending.has(orgId)) handled += await drainIntegrationEvents(ctx, { force: true });
       checked += await sweepAutomations(ctx, { force: true });
       // Programs (docs/programs/SPEC.md 4.9): schedules, due charges and reminders, with nobody signed in.

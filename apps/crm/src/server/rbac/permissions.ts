@@ -12,6 +12,7 @@
  * server check in `withApi` (through `authorize()`) is the only authoritative one.
  */
 
+import { hasDeactivatedRole } from '@kitstak/db/membership';
 import { TEMPLATES as CORE_TEMPLATES } from '@kitstak/permissions/apps/core';
 import {
   MANY_NAMES as CRM_MANY_NAMES,
@@ -114,7 +115,7 @@ export function isOrgRole(value: unknown): value is OrgRole {
  * ignoring unknown values (fail closed).
  */
 export function parseRoles(raw: string | null | undefined): OrgRole[] {
-  if (!raw) return [];
+  if (!raw || hasDeactivatedRole(raw)) return [];
   return raw
     .split(',')
     .map((role) => role.trim())

@@ -44,7 +44,7 @@ export const API_TOKEN_TOUCH_MS = 60_000;
 const TOKEN_RE = /^ks_pat_[A-Za-z0-9_-]{43}$/;
 const BEARER_RE = /^Bearer\s+(\S+)\s*$/i;
 const DAY_MS = 86_400_000;
-const DEACTIVATED = 'deactivated:%';
+const DEACTIVATED = '(^|,)[[:space:]]*deactivated:';
 
 export type ApiTokenLevel = 'read' | 'write';
 export type ApiTokenState = 'active' | 'expired' | 'revoked';
@@ -207,7 +207,7 @@ async function isActiveMember(db: Executor, orgId: string, userId: string): Prom
   const row = await queryFirst<{ ok: boolean }>(
     db,
     sql`SELECT true AS ok FROM core.member m
-        WHERE m.organization_id = CAST(${orgId} AS uuid) AND m.user_id = CAST(${userId} AS uuid) AND m.role NOT LIKE ${DEACTIVATED}
+        WHERE m.organization_id = CAST(${orgId} AS uuid) AND m.user_id = CAST(${userId} AS uuid) AND m.role !~* ${DEACTIVATED}
         LIMIT 1`,
   );
   return row?.ok === true;
@@ -256,7 +256,8 @@ export async function createApiToken(
                ${scopeArray}, CAST(${expiresAt.toISOString()} AS timestamptz), CAST(${now.toISOString()} AS timestamptz)
         WHERE EXISTS (
                 SELECT 1 FROM core.member m
-                WHERE m.organization_id = CAST(${input.orgId} AS uuid) AND m.user_id = CAST(${input.userId} AS uuid) AND m.role NOT LIKE ${DEACTIVATED})
+                WHERE m.organization_id = CAST(${input.orgId} AS uuid) AND m.user_id = CAST(${input.userId} AS uuid) AND m.role !~* ${DEACTIVATED}
+                FOR SHARE OF m)
           AND (SELECT count(*) FROM core.api_tokens c
                WHERE c.org_id = CAST(${input.orgId} AS uuid) AND c.user_id = CAST(${input.userId} AS uuid)
                  AND c.revoked_at IS NULL AND c.expires_at > CAST(${now.toISOString()} AS timestamptz)) < ${API_TOKEN_MAX_ACTIVE}
@@ -388,7 +389,7 @@ async function findLiveToken(
     db,
     sql`SELECT t.id, t.org_id, t.user_id, t.name, t.scopes, t.expires_at, t.last_used_at FROM core.api_tokens t
         WHERE t.token_hash = ${hashApiToken(token)} AND t.revoked_at IS NULL AND t.expires_at > CAST(${now.toISOString()} AS timestamptz)
-          AND EXISTS (SELECT 1 FROM core.member m WHERE m.organization_id = t.org_id AND m.user_id = t.user_id AND m.role NOT LIKE ${DEACTIVATED})
+          AND EXISTS (SELECT 1 FROM core.member m WHERE m.organization_id = t.org_id AND m.user_id = t.user_id AND m.role !~* ${DEACTIVATED})
           AND NOT EXISTS (SELECT 1 FROM core.sign_in_blocks b WHERE b.user_id = t.user_id)
         LIMIT 1`,
   );

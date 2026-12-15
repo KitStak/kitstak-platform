@@ -3,7 +3,7 @@
  * shared database. Deals live on `kind='deals'` boards, accounts on `kind='accounts'` boards;
  * the deal stage label comes from the board's `stage` status column settings.
  */
-import { crmRead } from '@kitstak/db/crm-read';
+import { crmRead, visibleBoards } from '@kitstak/db/crm-read';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
@@ -54,13 +54,13 @@ function toRef(ctx: DomainContext, row: Row): CrmItemRef {
   };
 }
 
-const SELECT = (orgId: string) => sql`
+const SELECT = (orgId: string, userId: string) => sql`
   select i.id, i.board_id, b.kind, i.name,
          coalesce(i.values #>> '{stage,labelId}', i.values #>> '{status,labelId}', i.values #>> '{health,labelId}') as status_id,
          (select c.settings -> 'labels' from ${crmRead.columns(orgId)} c
             where c.board_id = b.id and c.key in ('stage', 'status', 'health') and c.deleted_at is null
             order by case c.key when 'stage' then 0 when 'status' then 1 else 2 end limit 1) as labels
-  from ${crmRead.items(orgId)} i join ${crmRead.boards(orgId)} b on b.id = i.board_id`;
+  from ${crmRead.items(orgId)} i join ${visibleBoards(orgId, userId)} b on b.id = i.board_id`;
 
 /** Search deals/accounts by name (link pickers). Returns [] when CRM is unavailable. */
 export async function searchCrmItems(
@@ -71,7 +71,7 @@ export async function searchCrmItems(
   const kinds = options.kinds?.length ? [...options.kinds] : ['deals', 'accounts'];
   const term = `%${(options.query ?? '').trim().replace(/[%_]/g, (m) => `\\${m}`)}%`;
   try {
-    const result = await db.execute<Row>(sql`${SELECT(ctx.orgId)}
+    const result = await db.execute<Row>(sql`${SELECT(ctx.orgId, ctx.userId)}
       where i.org_id = ${ctx.orgId} and b.kind::text = any(${sql.param(kinds)}::text[]) and i.deleted_at is null and i.archived_at is null
         and b.deleted_at is null and i.parent_item_id is null and i.name ilike ${term}
       order by i.updated_at desc limit ${Math.min(options.limit ?? 20, 50)}`);
@@ -95,7 +95,7 @@ export async function getCrmItems(
   const valid = ids.filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   if (valid.length === 0 || !(await integrationAvailability(ctx, use)).crm) return new Map();
   try {
-    const result = await db.execute<Row>(sql`${SELECT(ctx.orgId)}
+    const result = await db.execute<Row>(sql`${SELECT(ctx.orgId, ctx.userId)}
       where i.org_id = ${ctx.orgId} and i.id = any(${sql.param(valid)}::uuid[]) and i.deleted_at is null`);
     return new Map(result.rows.map((row) => [row.id, toRef(ctx, row)]));
   } catch (error) {
@@ -115,7 +115,12 @@ export async function dealFactsFor(
 ): Promise<import('@kitstak/db/crm-deal-facts').CrmDealFacts | null> {
   const { dealFacts } = await import('@kitstak/db/crm-deal-facts');
   try {
-    return await dealFacts(db as unknown as import('@kitstak/db/crm-deal-facts').Executor, ctx.orgId, itemId);
+    return await dealFacts(
+      db as unknown as import('@kitstak/db/crm-deal-facts').Executor,
+      ctx.orgId,
+      itemId,
+      ctx.userId,
+    );
   } catch {
     return null;
   }

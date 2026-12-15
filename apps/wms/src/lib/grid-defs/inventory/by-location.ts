@@ -131,7 +131,7 @@ export const BY_LOCATION_TIPS: Readonly<Record<string, string>> = {
     "On-hand quantity expressed in this row's pack type (UOM quantity ÷ units per pack, rounded down).",
   allocatedPackQty: "Allocated quantity expressed in this row's pack type.",
   allocatedQty: "Units reserved for shipment orders, work orders or jobs. They can't be removed or moved.",
-  freePackQty: "Unallocated quantity in this row's pack type.",
-  freeQty: 'UOM Quantity − Allocated UOM Qty. This is what Remove, Transfer and Change Attributes act on.',
+  freePackQty: "Unallocated quantity in this row's pack type, excluding quarantined stock.",
+  freeQty: 'Unallocated units outside quarantine. Change attributes can release held units.',
   walkingPathPriority: 'Pick-path order of the location; lower is visited first.',
 };

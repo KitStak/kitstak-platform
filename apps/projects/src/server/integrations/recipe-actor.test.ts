@@ -25,7 +25,8 @@ it('uses the current member role and never the scheduler owner role', async () =
   expect(await recipeActor(ctx, trigger)).toMatchObject({
     userId: 'creator',
     orgRole: 'member',
-    actorKind: 'automation',
+    actorKind: 'user',
+    automationDepth: 1,
   });
   expect(mocks.level).toHaveBeenCalledWith('tenant', 'projects', 'write', 'crm.projects.deal_won');
 });
@@ -42,6 +43,21 @@ it.each(['deactivated:owner', 'viewer', 'guest', 'unknown'])('holds recipes for 
   mocks.read.mockResolvedValueOnce({ rows: [{ role }] });
   expect(await recipeActor(ctx, trigger)).toBeNull();
 });
+it.each([
+  ['crm_deal_won', 'crm', 'projects.crm.deals'],
+  ['wms_receipt_discrepancy', 'wms', 'projects.inventory.availability'],
+  ['wms_count_variance', 'wms', 'projects.inventory.availability'],
+] as const)(
+  'rejects revoked source access for %s before membership reads',
+  async (kind, module, capability) => {
+    for (const level of ['off', 'read_only']) {
+      mocks.level.mockResolvedValueOnce(level);
+      expect(await recipeActor(ctx, { ...trigger, kind })).toBeNull();
+      expect(mocks.level).toHaveBeenCalledWith('tenant', module, 'write', capability);
+    }
+    expect(mocks.read).not.toHaveBeenCalled();
+  },
+);
 it('denies missing and conflicting memberships for WMS recipes too', async () => {
   for (const rows of [[], [{ role: 'owner' }, { role: 'viewer' }]]) {
     mocks.read.mockResolvedValueOnce({ rows });

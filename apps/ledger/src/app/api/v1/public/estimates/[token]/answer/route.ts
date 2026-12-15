@@ -1,3 +1,4 @@
+import { isAllowedOrigin } from '@kitstak/auth/request-guards';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { decidePublicEstimate } from '@/server/domain/estimate-links';
@@ -31,8 +32,7 @@ export async function POST(
       { status: 429, headers: HEADERS },
     );
   }
-  const origin = request.headers.get('origin');
-  if (origin && origin !== new URL(request.url).origin)
+  if (!isAllowedOrigin(request))
     return NextResponse.json(
       { error: { message: 'This answer must come from the estimate page.' } },
       { status: 403, headers: HEADERS },

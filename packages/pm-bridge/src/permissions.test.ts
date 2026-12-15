@@ -11,6 +11,9 @@ describe('parseOrgRole', () => {
   });
   it('treats deactivated, empty and unknown roles as no access', () => {
     expect(parseOrgRole('deactivated:admin')).toBeNull();
+    expect(parseOrgRole('owner, Deactivated:member')).toBeNull();
+    expect(parseOrgRole(' deactivated:admin,member')).toBeNull();
+    expect(parseOrgRole('constructor')).toBeNull();
     expect(parseOrgRole('')).toBeNull();
     expect(parseOrgRole('robot')).toBeNull();
   });

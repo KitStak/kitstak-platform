@@ -131,6 +131,28 @@ describe.skipIf(!available)('KitStak Ledger in the CRM (integration)', async () 
     return result as T;
   }
 
+  it('rechecks current invoice state and money rights for a payment confirmation', async () => {
+    vi.stubEnv('KITSTAK_CRM_EVENTS_PREVIEW_ORG', org.orgId);
+    try {
+      await inLedgerWorld(async (as, tx) => {
+        await tx.execute(sql`with paid as (update ledger.invoices set status='paid',balance_cents=0,applied_cents=total_cents
+          where org_id=${org.orgId} and number='INV-9001' returning *)
+          insert into crm.workflow_activity(org_id,kind,entity_id,customer_id,version,event_id,occurred_at)
+          select org_id,'invoice.paid.v1',id::text,customer_id,version,gen_random_uuid(),now() from paid`);
+        expect((await getItemLedger(as('owner'), accountId)).payments).toMatchObject([
+          { number: 'INV-9001' },
+        ]);
+        expect((await getItemLedger(as('approver'), accountId)).payments).toBeUndefined();
+        await tx.execute(
+          sql`update ledger.invoices set version=version+1 where org_id=${org.orgId} and number='INV-9001'`,
+        );
+        expect((await getItemLedger(as('owner'), accountId)).payments).toBeUndefined();
+      });
+    } finally {
+      vi.stubEnv('KITSTAK_CRM_EVENTS_PREVIEW_ORG', undefined);
+    }
+  });
+
   it('shows balance, past due, the oldest late invoice and the header line to the owner', async () => {
     const dto = await inLedgerWorld((as) => getItemLedger(as('owner'), accountId));
     expect(dto.available).toBe(true);
@@ -212,6 +234,96 @@ describe.skipIf(!available)('KitStak Ledger in the CRM (integration)', async () 
       const state = await getItemLedger(as('owner'), accountId);
       expect(state.balanceColumn).toEqual({ exists: true, canAdd: false });
     });
+  });
+
+  it('records only confirmed owner reviews, once per event, without generic automation actions', async () => {
+    const { recordPaidReviews } = await import('../../automations-engine/paid-reviews');
+    const { listAutomationRuns } = await import('../automations');
+    const { runAutomationOnItem, listBoardRuns } = await import('../automations-center');
+    vi.stubEnv('KITSTAK_CRM_EVENTS_PREVIEW_ORG', org.orgId);
+    try {
+      await inLedgerWorld(async (as, tx) => {
+        const owner = as('owner');
+        const input = {
+          name: 'Payment review',
+          enabled: true,
+          trigger: { type: 'account_invoice_paid' as const, config: {} },
+          conditions: [],
+          actions: [{ type: 'record_payment_review' as const, config: {} }],
+        };
+        await tx.execute(sql`insert into core.entitlements(org_id,module,status,source)
+        values (${org.orgId},'crm','active','manual'),(${org.orgId},'ledger','active','manual')
+        on conflict(org_id,module) do update set status='active'`);
+        await expect(createAutomation(as('approver'), boardId, input)).rejects.toThrow();
+        await expect(
+          createAutomation(owner, boardId, { ...input, actions: [{ type: 'archive_item', config: {} }] }),
+        ).rejects.toThrow();
+        const rule = await createAutomation(owner, boardId, input);
+        await expect(
+          runAutomationOnItem(owner, rule.id, { itemId: accountId, dryRun: false }),
+        ).rejects.toThrow();
+        const {
+          rows: [invoice],
+        } = await tx.execute<{ id: string; customer: string; version: number }>(sql`
+          update ledger.invoices set status='paid',balance_cents=0,applied_cents=total_cents
+          where org_id=${org.orgId} and number='INV-9001' returning id,customer_id as customer,version`);
+        const now = new Date().toISOString();
+        const event: Parameters<typeof recordPaidReviews>[1] = {
+          tenantId: org.orgId,
+          source: 'ledger',
+          type: 'invoice.paid.v1',
+          eventId: crypto.randomUUID(),
+          entityType: 'invoice',
+          entityId: invoice!.id,
+          entityVersion: invoice!.version,
+          actorId: null,
+          occurredAt: now,
+          payload: {
+            invoiceId: invoice!.id,
+            customerId: invoice!.customer,
+            amountPaidCents: '1240000',
+            balanceCents: '0',
+            currency: 'USD',
+            paidAt: now,
+            sourceRefs: [],
+          },
+        };
+        await recordPaidReviews(tx, { ...event, entityVersion: invoice!.version + 1 });
+        await recordPaidReviews(tx, { ...event, occurredAt: '2020-01-01T00:00:00Z' });
+        expect((await listAutomationRuns(owner, rule.id, { limit: 10 })).items).toHaveLength(0);
+        await recordPaidReviews(tx, event);
+        await recordPaidReviews(tx, event);
+        const history = await listAutomationRuns(owner, rule.id, { limit: 10 });
+        expect(history.items).toMatchObject([{ itemId: accountId, status: 'succeeded' }]);
+        expect(JSON.stringify(history.items)).not.toContain('1240000');
+        await expect(listAutomationRuns(as('approver'), rule.id, { limit: 10 })).rejects.toThrow();
+        expect(
+          (await listBoardRuns(as('approver'), boardId, { limit: 10, automationId: rule.id })).items,
+        ).toEqual([]);
+        const publicRule = await createAutomation(owner, boardId, {
+          name: 'Standard',
+          trigger: { type: 'item_created', config: {} },
+          conditions: [],
+          actions: [{ type: 'archive_item', config: {} }],
+          enabled: false,
+        });
+        await tx.execute(sql`insert into crm.automation_runs(org_id,automation_id,board_id,item_id,status,created_at)
+          values(${org.orgId},${publicRule.id},${boardId},${otherAccountId},'succeeded',now()-interval '1 day')`);
+        const page = await listBoardRuns(as('approver'), boardId, { limit: 1 });
+        expect(page.items).toMatchObject([{ automationId: publicRule.id }]);
+        expect(page.nextCursor).toBeNull();
+        await tx.execute(
+          sql`update core.member set role='member' where organization_id=${org.orgId} and user_id=${owner.userId}`,
+        );
+        await recordPaidReviews(tx, { ...event, eventId: crypto.randomUUID() });
+        const actual = await tx.execute(
+          sql`select id from crm.automation_runs where automation_id=${rule.id}`,
+        );
+        expect(actual.rows).toHaveLength(1);
+      });
+    } finally {
+      vi.stubEnv('KITSTAK_CRM_EVENTS_PREVIEW_ORG', '');
+    }
   });
 
   it('runs "An account is past due by N days" once a day, only for accounts that late', async () => {

@@ -878,6 +878,7 @@ describe('the billing only role (pure)', () => {
       canAssignManagers: false,
     });
     expect(billingAccessFor('deactivated:billing', false, null).canView).toBe(false);
+    expect(billingAccessFor('owner, Deactivated:billing', true, null).canView).toBe(false);
     expect(billingAccessFor('guest', false, null).canView).toBe(false);
   });
 });

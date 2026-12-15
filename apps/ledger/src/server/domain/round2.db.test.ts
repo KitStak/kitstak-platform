@@ -8,7 +8,7 @@
  *   - a recurring invoice that sends itself, and one whose send fails keeps its draft and says so;
  *   - invoice files go with the email only when ticked.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { dbGuardStatus } from '@/server/db/system';
 import { createCustomer } from '@/server/domain/customers';
 import { ensureLedgerSetup } from '@/server/domain/setup';
@@ -328,8 +328,12 @@ describe.skipIf(!ready)('voiding money received', () => {
   let w: World;
   beforeAll(async () => {
     w = await makeWorld('round2-voids');
+    vi.stubEnv('KITSTAK_INVOICE_PREVIEW_ORG', w.org.orgId);
   });
-  afterAll(async () => w?.org.destroy());
+  afterAll(async () => {
+    vi.unstubAllEnvs();
+    await w?.org.destroy();
+  });
 
   it('voids a payment with a reason: the invoice is owed again and the entry is reversed', async () => {
     const invoiceId = await createInvoiceDraft(w.owner, 'invoice', invoiceInput(w));
@@ -346,9 +350,19 @@ describe.skipIf(!ready)('voiding money received', () => {
       applications: [{ invoiceId, amountCents: B(100000) }],
     });
     expect((await readInvoiceDocument(w.owner, invoiceId)).balanceCents).toBe('0');
+    const snapshots = () =>
+      w.org.query(
+        `select e.body#>>'{payload,amountPaidCents}' as amount,
+      array_agg(d.consumer order by d.consumer) as consumers from core.event_outbox e join core.event_deliveries d
+      on d.org_id=e.org_id and d.event_id=e.id where e.org_id=$1 and e.kind='invoice.paid.v1'
+      and e.entity_id=$2 group by e.id`,
+        [w.org.orgId, invoiceId],
+      );
+    expect(await snapshots()).toEqual([{ amount: '100000', consumers: ['crm', 'projects', 'pulse'] }]);
     expect(await failure(voidPayment(w.owner, payment.id, '  '))).toMatchObject({ code: 'VALIDATION' });
     await voidPayment(w.owner, payment.id, 'Check bounced');
     expect((await readInvoiceDocument(w.owner, invoiceId)).balanceCents).toBe('100000');
+    expect(await snapshots()).toHaveLength(1);
     expect(await balance(w, '1200')).toBe(ar);
     const [audit] = await w.org.query<{ after: { reason: string } }>(
       `select after from ledger.activity where org_id = $1 and verb = 'payment.voided' and entity_id = $2`,

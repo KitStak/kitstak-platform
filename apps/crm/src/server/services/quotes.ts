@@ -29,7 +29,7 @@ export function quote(ctx: ServiceContext, dealId: string, approval?: Approval) 
     await db.execute(
       sql`select id from crm.items where org_id=${orgId} and id=${dealId} and archived_at is null and deleted_at is null for update`,
     );
-    const facts = await dealFacts(db as unknown as Executor, orgId, dealId);
+    const facts = await dealFacts(db as unknown as Executor, orgId, dealId, userId);
     if (!facts?.accountItemId || !facts.coreCustomerId) throw unavailable();
     const account = await requireItem(scope, facts.accountItemId);
     if (account.board.kind !== 'accounts' || account.item.archivedAt || account.board.archivedAt)

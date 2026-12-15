@@ -32,12 +32,19 @@ import {
   qboWrites,
   ownedHash,
   saleQuantity,
+  amountToCents,
   updateCarry,
   type QboEntity,
   type QboRefs,
 } from './qbo-map';
 
 const B = (n: number | string) => BigInt(n);
+
+it('rounds signed QuickBooks decimal amounts at the cent boundary', () => {
+  expect(amountToCents('1.005')).toBe(B(101));
+  expect(amountToCents(-1.125)).toBe(B(-113));
+  expect(amountToCents('0.0049')).toBe(B(0));
+});
 
 /** Ledger accounts (ids) and the system keys posting uses. */
 const SYS: Record<string, string> = {
@@ -312,6 +319,11 @@ describe('INV-1042 to a QuickBooks Invoice (SPEC 4.2, 8.3)', () => {
       serviceDate: null,
     };
     expect(saleQuantity(line)).toEqual({ qty: 1, unitPrice: 7600, extra: '412 x $18.5000' });
+    expect(saleQuantity({ ...line, quantity: '3', unitPrice: '0.3350', amountCents: B(101) })).toEqual({
+      qty: 3,
+      unitPrice: 0.335,
+      extra: null,
+    });
     const plan = qboWrites(
       { ...inv1042, lines: [line], taxLines: [], totalCents: B(760000) },
       refs('item_liability'),

@@ -1,6 +1,5 @@
 /**
- * Siblings tell Ledger something changed (docs/ledger/SPEC.md 9.1): WMS sent or changed a bill, Crew
- * approved hours, Pulse changed a month, Projects changed a program's output. One pending row per
+ * WMS tells Ledger when it sends or changes a bill (docs/ledger/SPEC.md 9.1). One pending row per
  * kind and target (the `bridge_events_pending_key`), so a burst of changes is one piece of work;
  * Ledger's tick claims and processes it. Ledger reads the source's current state when it processes a
  * row, so the latest state always wins.

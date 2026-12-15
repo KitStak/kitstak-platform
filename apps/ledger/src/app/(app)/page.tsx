@@ -11,6 +11,7 @@ import { ATTENTION_ANCHORS, collectionsSection } from '@/features/collections/an
 import { canClaimLedger } from '@/server/domain/access';
 import { agingReport } from '@/server/domain/aging-reads';
 import { moneyHeadline, needsYou } from '@/server/domain/home';
+import { recentWorkflowReviews } from '@/server/domain/workflow-reviews';
 import { billsHome } from '@/server/domain/payables-reads';
 import { expensesHome } from '@/server/domain/expense-reads';
 import { bankHome } from '@/server/domain/bank-reads';
@@ -44,6 +45,7 @@ export default async function HomePage() {
     page.can('sync:manage') ? syncAttention(page.ctx) : Promise.resolve(null),
   ]);
   const accounting = routes.settings('accounting');
+  const reviews = await recentWorkflowReviews(page.ctx);
   const items = [
     sync?.reconnect && {
       href: accounting,
@@ -189,6 +191,24 @@ export default async function HomePage() {
   return (
     <Page title="Home" subtitle="What customers owe you, what you owe, and what needs you.">
       <div className="flex flex-col gap-5">
+        {reviews.length > 0 && (
+          <Panel title="Recent activity from connected apps">
+            <p>Latest three updates per source activity. Open the current records to confirm amounts.</p>
+            <ul className="divide-y divide-border" data-testid="workflow-reviews">
+              {reviews.map((r) => (
+                <li key={r.id} className="py-2 break-words">
+                  <p>
+                    {r.day} UTC · {r.summary}
+                  </p>
+                  <p className="text-sm text-fg-secondary">Reference {r.reference}</p>
+                  <Link className="underline" href={r.href}>
+                    {r.action}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        )}
         {claimable ? (
           <Panel title="Nobody runs Ledger here yet">
             <div className="flex flex-wrap items-center justify-between gap-3" data-testid="claim-callout">

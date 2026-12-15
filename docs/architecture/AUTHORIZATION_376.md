@@ -1,0 +1,45 @@
+# PR 376 authorization evidence outside Projects
+
+Local verification on December 15, 2026 covers all 35 non-Projects rows of the 59-method `control-review.csv` review list. Paths below omit `/api`. Counts refer to exported HTTP methods. Each row records the boundary exercised. This scope excludes the separate 24 Projects methods and does not recertify the rest of the API inventory.
+
+## Changes and regression proof
+
+Three Portal POST handlers now apply the shared origin policy before session access. Before the change, foreign-origin test requests reached session handling and returned 401. They now return 403 without a session lookup. The Ledger estimate decision handler now uses the shared origin check too. A synthetic cross-site request with no Origin and a cross-site Fetch Metadata header previously returned 200 through a stubbed decision. It now returns 403 before the decision. Same-origin requests still reach the corresponding application checks. These are local regression results. No customer records or external integrations were used.
+
+## Method coverage
+
+| App    | Count | Methods                                                                                                  | Exercised checks                                                                                                                                      |
+| ------ | ----: | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CRM    |     1 | GET `/v1/cron/notification-emails`                                                                       | Missing and incorrect bearer rejected before delivery and account activity processing. Valid bearer reaches both stubs.                               |
+| Pulse  |     2 | GET `/health`, `/v1/cron/cleanup`                                                                        | Public health summary, token-gated detail, negative and positive scheduler credentials.                                                               |
+| Ledger |     3 | GET `/health`, `/v1/cron/cleanup`, `/v1/cron/tick`                                                       | Health detail requires a valid token. Missing and wrong scheduler credentials deny work. Correct credentials reach stubs.                             |
+| Ledger |     3 | GET `/v1/public/invoices/[token]`, `/v1/public/invoices/[token]/pdf`, `/v1/public/estimates/[token]/pdf` | Unknown link returns 404 without echoing the token. Throttle returns 429 before lookup.                                                               |
+| Ledger |     1 | POST `/v1/public/estimates/[token]/answer`                                                               | Foreign origin and cross-site Fetch Metadata denied. Same-origin decision forwarded to stub.                                                          |
+| Ledger |     1 | POST `/v1/webhooks/qbo`                                                                                  | Synthetic HMAC accepted. Modified body denied before webhook recording.                                                                               |
+| WMS    |     2 | GET, POST `/auth/[...all]`                                                                               | Anonymous session read returns null and unsigned user update returns 401.                                                                             |
+| WMS    |     1 | POST `/tenancy/switch`                                                                                   | Foreign origin 403, signed out 401, unavailable warehouse 404. Denied requests cannot change selection. Authorized fixture receives selection cookie. |
+| Crew   |     2 | GET `/health`, `/v1/cron/tick`                                                                           | Public health summary, token-gated detail and scheduler bearer checks.                                                                                |
+| Crew   |     2 | GET `/v1/me`, `/v1/notifications`                                                                        | Signed out 401 and plan locked 402 before domain reads.                                                                                               |
+| Crew   |     1 | POST `/v1/agency/[token]`                                                                                | Unknown link returns 404 without token disclosure.                                                                                                    |
+| Crew   |     4 | POST `/v1/kiosk/{identify,photo,punch,state}`                                                            | Cross-origin 403. Missing and unknown device tokens return noncached 404 without token disclosure.                                                    |
+| Portal |     3 | POST `/ask/feedback`, `/search/history`, `/search/log`                                                   | Foreign origin 403 and missing session 401. Feedback and history use session identity. Search logging requires an active organization.                |
+| Portal |     5 | GET, POST, PATCH, PUT, DELETE `/auth/[...all]`                                                           | Anonymous session read returns null, unsigned user update 401, unsupported verbs 404 or 405.                                                          |
+| Portal |     2 | GET, POST `/billing/jobs/tick`                                                                           | Unsigned 401. Valid bearer reaches billing job stub.                                                                                                  |
+| Portal |     1 | GET `/identities/tick`                                                                                   | Unconfigured scheduler 503 and invalid bearer 401 before database access.                                                                             |
+| Portal |     1 | GET `/health`                                                                                            | Public fields restricted, no-store response and sanitized failure.                                                                                    |
+
+## Reproduction and results
+
+Run `pnpm --dir apps/<app> exec vitest run --maxWorkers=1` followed by the filters in the corresponding row. Use a freshly migrated disposable PostgreSQL database for both database URLs, synthetic Better Auth configuration, and `REQUIRE_DB=1`. Each app was tested in one or two batches.
+
+| App    | Files | Passed | Vitest filters                                                                                                                                                            |
+| ------ | ----: | -----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CRM    |     1 |      1 | `scheduler-access.test.ts`                                                                                                                                                |
+| Pulse  |     1 |      2 | `scheduler-access.test.ts`                                                                                                                                                |
+| Ledger |     4 |     31 | `scheduler-access.test.ts hardening.db.test.ts round2.db.test.ts public-access.test.ts`                                                                                   |
+| WMS    |     3 |     28 | `tests/unit/tenancy/tenancy.test.ts switch-access.test.ts auth-handler-access.test.ts`                                                                                    |
+| Crew   |     6 |     56 | `scheduler-access.test.ts clock.db.test.ts people.db.test.ts scope-review.db.test.ts device-access.db.test.ts session-access.test.ts`                                     |
+| Portal |     5 |     22 | `src/app/api/identities/tick/route.test.ts src/app/api/billing/jobs/tick/auth.test.ts src/app/api/health/route.test.ts method-access.test.ts auth-handler-access.test.ts` |
+| Total  |    20 |    140 | Includes supporting domain cases.                                                                                                                                         |
+
+Crew and Ledger database suites exercised synthetic fixtures including revoked or expired links and kiosk access. The WMS tenancy suite used PGlite for membership checks. Handler tests also use isolated dependencies for session context, entitlement state, rate limits, domain calls and external jobs. Portal and WMS authentication tests use isolated Better Auth instances with synthetic configuration. They cover representative calls through the exported verbs. Deployed plugin configuration, browser cookies, real integrations and hosted Preview E2E remain outside this run.

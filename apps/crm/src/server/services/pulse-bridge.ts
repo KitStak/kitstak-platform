@@ -144,9 +144,12 @@ interface DealFacts {
  * prefill a program, with the shared won rule (A12).
  */
 async function dealFacts(ctx: ServiceContext, itemId: string): Promise<DealFacts> {
-  const facts = await sharedDealFacts(ctx.db as unknown as DealFactsExecutor, ctx.orgId, itemId).catch(
-    () => null,
-  );
+  const facts = await sharedDealFacts(
+    ctx.db as unknown as DealFactsExecutor,
+    ctx.orgId,
+    itemId,
+    ctx.userId,
+  ).catch(() => null);
   const cents = facts?.valueCents ?? null;
   const asNumber = cents === null ? null : Number(cents);
   // Whole currency units as CRM stores them ("386400", "386400.5"), for the Pulse prefill link.

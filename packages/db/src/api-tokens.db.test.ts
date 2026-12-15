@@ -195,59 +195,66 @@ describe.skipIf(!ready)('core.api_tokens (database)', () => {
     ).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
   });
 
-  it('never brings a token back when a deactivated, removed or switched off person returns', async () => {
-    const dead = (token: string) =>
-      expect(
-        authenticateApiToken(org.db, bearer(token), { app: 'crm', level: 'read' }),
-      ).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
-    const revokedAt = async (id: string) =>
-      (await org.query('select revoked_at, revoked_by from core.api_tokens where id = $1', [id]))[0];
+  it.each(['deactivated:member', 'member, Deactivated:owner'])(
+    'never restores a token after %s, removal or switch-off',
+    async (inactive) => {
+      const dead = (token: string) =>
+        expect(
+          authenticateApiToken(org.db, bearer(token), { app: 'crm', level: 'read' }),
+        ).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+      const revokedAt = async (id: string) =>
+        (await org.query('select revoked_at, revoked_by from core.api_tokens where id = $1', [id]))[0];
 
-    const a = await org.addUser('member');
-    const deactivated = await createApiToken(org.db, {
-      orgId: org.orgId,
-      userId: a,
-      name: 'Deactivated',
-      scopes: ['crm:read'],
-      days: 7,
-    });
-    await org.query(
-      "update core.member set role = 'deactivated:member' where user_id = $1 and organization_id = $2",
-      [a, org.orgId],
-    );
-    await org.query("update core.member set role = 'member' where user_id = $1 and organization_id = $2", [
-      a,
-      org.orgId,
-    ]);
-    await dead(deactivated.token);
-    expect(await revokedAt(deactivated.record.id)).toMatchObject({ revoked_by: null });
-    expect((await revokedAt(deactivated.record.id))?.revoked_at).toBeTruthy();
+      const a = await org.addUser('member');
+      const deactivated = await createApiToken(org.db, {
+        orgId: org.orgId,
+        userId: a,
+        name: 'Deactivated',
+        scopes: ['crm:read'],
+        days: 7,
+      });
+      await org.query('update core.member set role = $3 where user_id = $1 and organization_id = $2', [
+        a,
+        org.orgId,
+        inactive,
+      ]);
+      await org.query("update core.member set role = 'member' where user_id = $1 and organization_id = $2", [
+        a,
+        org.orgId,
+      ]);
+      await dead(deactivated.token);
+      expect(await revokedAt(deactivated.record.id)).toMatchObject({ revoked_by: null });
+      expect((await revokedAt(deactivated.record.id))?.revoked_at).toBeTruthy();
 
-    const removed = await createApiToken(org.db, {
-      orgId: org.orgId,
-      userId: a,
-      name: 'Removed',
-      scopes: ['crm:read'],
-      days: 7,
-    });
-    await org.query('delete from core.member where user_id = $1 and organization_id = $2', [a, org.orgId]);
-    await org.query(
-      "insert into core.member (id, organization_id, user_id, role, created_at) values (gen_random_uuid(), $1, $2, 'member', now())",
-      [org.orgId, a],
-    );
-    await dead(removed.token);
+      const removed = await createApiToken(org.db, {
+        orgId: org.orgId,
+        userId: a,
+        name: 'Removed',
+        scopes: ['crm:read'],
+        days: 7,
+      });
+      await org.query('delete from core.member where user_id = $1 and organization_id = $2', [a, org.orgId]);
+      await org.query(
+        "insert into core.member (id, organization_id, user_id, role, created_at) values (gen_random_uuid(), $1, $2, 'member', now())",
+        [org.orgId, a],
+      );
+      await dead(removed.token);
 
-    const blocked = await createApiToken(org.db, {
-      orgId: org.orgId,
-      userId: a,
-      name: 'Blocked',
-      scopes: ['crm:read'],
-      days: 7,
-    });
-    await org.query('insert into core.sign_in_blocks (user_id, reason) values ($1, $2)', [a, 'deactivated']);
-    await org.query('delete from core.sign_in_blocks where user_id = $1', [a]);
-    await dead(blocked.token);
-  });
+      const blocked = await createApiToken(org.db, {
+        orgId: org.orgId,
+        userId: a,
+        name: 'Blocked',
+        scopes: ['crm:read'],
+        days: 7,
+      });
+      await org.query('insert into core.sign_in_blocks (user_id, reason) values ($1, $2)', [
+        a,
+        'deactivated',
+      ]);
+      await org.query('delete from core.sign_in_blocks where user_id = $1', [a]);
+      await dead(blocked.token);
+    },
+  );
 
   it('holds the live token limit when requests arrive at the same moment', async () => {
     const racer = await org.addUser('member');

@@ -1,5 +1,33 @@
 # Roadmap
 
+- [x] T-09. Check the Projects plan before loading attachment content or redirecting.
+- [x] T-23. Verify the destination set on duplicate publication and reject incomplete receipts. See [V-020](VERIFICATION.md#v-020-attachment-reads-and-delivery-retries).
+- [x] T-06 / T-09. Limit CRM timestamp updates to the personal writer on two tables. Verify repeat visits and favorite ordering in Preview.
+- [x] T-13. Share sign-in initialization and plan decisions in Crew, Ledger, Projects and Pulse.
+- [x] T-14. Exercise CRM activity drawer focus, Escape, Undo and reload in Preview.
+- [x] T-23. Verify parked delivery ordering, isolated retries and single recovery across seven families. See [V-019](VERIFICATION.md#v-019-crm-visibility-and-command-palette-focus).
+
+- [x] T-09 / T-10. Exercise private account access in a Preview rollback with nine actors. Only the owner, admin and explicitly invited guest saw the record. Verify zero fixture rows afterward.
+- [x] T-10 / T-11. Reject multiple, duplicate and malformed account references. Round Pulse decimal amounts before conversion to JS and reject overflow.
+- [x] T-13 / T-14. Restore keyboard focus after closing the command palette. In Preview on a4dd2897 Projects, Crew, Ledger, Pulse and Portal passed. Eleven authenticated sessions and 72 responsive layout checks passed.
+
+See [V-018](VERIFICATION.md#v-018-personal-records-plan-enforcement-and-validation) for PR 376.
+
+- [x] T-06 / T-09. Require actor isolation for Projects directory stars in Preview. Verify with two synthetic users and a separate organization.
+- [x] T-13 / T-14. Share the Projects directory executor and consolidate dialogs, drawers, menus, notifications, headers and breadcrumbs across five apps.
+
+- [x] T-06 / T-09. Test personal writes under separate roles, actor policies and tenant guards.
+- [x] T-10. Show unresolved department associations to authorized Crew managers.
+- [x] T-11. Correct signed half-cent conversion in Ledger and carrier costs in Projects.
+- [x] T-13 / T-14. Share query readers, validation fields and 24 UI modules. Test six view-only plans.
+- [x] T-23. Exercise locked, held and expired decisions and remove three unused Ledger event kinds.
+- [x] T-06. Rehearse restricted reads, foreign updates and deletes across 249 Preview tables.
+- [x] T-10. Keep the three QA department exceptions unassigned per the owner's direction.
+- [x] T-13 / T-14. Verify six validation adapters and correct WMS order layout at 11 widths.
+- [x] T-23. Test publisher visibility and 19 delivery destinations with temporary policies.
+- [x] T-13. Share the typed operation factory, API client and CSV header matcher. Retest invalid server action fields through React Flight.
+- [ ] Finish remaining service isolation, capability coverage, native handlers, business replay and shared adapters.
+
 See [V-017](VERIFICATION.md#v-017-restricted-lists-and-workflow-delivery) for the Preview checklist.
 
 - [x] T-06 / T-09. Exercise separate read-only service logins on the CRM and Projects list endpoints.

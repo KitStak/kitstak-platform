@@ -26,6 +26,7 @@ import {
   ledgerAvailability,
   ledgerUrls,
   listOpenInvoices,
+  confirmedInvoicePayments,
   rowsOf,
   type BridgeExecutor,
   type CustomerBalance,
@@ -40,6 +41,7 @@ import { requireBoard, requireItem } from './access';
 import { createColumn } from './columns';
 import type { ColumnDto } from './contracts/dto';
 import type { ServiceContext } from './context';
+import { accountActivity, tracksAccountActivity } from './account-activity';
 import { BadRequestError, ConflictError } from '@/server/http/errors';
 
 export type ItemLedgerReason =
@@ -68,6 +70,7 @@ export interface ItemLedgerDto {
   readonly headline: string | null;
   readonly balance: Omit<CustomerBalance, 'available' | 'coreCustomerId' | 'moneyHidden'> | null;
   readonly invoices: readonly ItemLedgerInvoice[];
+  readonly payments?: readonly { number: string; paidAt: string; url: string }[];
   /** The customer page in Ledger (through the CRM link). */
   readonly customerUrl: string | null;
   readonly newInvoiceUrl: string | null;
@@ -177,6 +180,21 @@ export async function getItemLedger(ctx: ServiceContext, itemId: string): Promis
   });
   const urls = ledgerUrls(ledgerBase());
   const { coreCustomerId, moneyHidden } = balance;
+  const payments =
+    moneyHidden || !tracksAccountActivity(ctx.orgId)
+      ? []
+      : await confirmedInvoicePayments(
+          bridgeDb(ctx),
+          who,
+          coreCustomerId,
+          await accountActivity(ctx.db, ctx.orgId, coreCustomerId, 'invoice.paid.v1').catch(() => {
+            logger.warn('ledger.payment_index_unavailable', { orgId: ctx.orgId });
+            return [];
+          }),
+        ).catch(() => {
+          logger.warn('ledger.payment_lookup_unavailable', { orgId: ctx.orgId });
+          return [];
+        });
   const facts = {
     balanceCents: balance.balanceCents,
     pastDueCents: balance.pastDueCents,
@@ -198,6 +216,7 @@ export async function getItemLedger(ctx: ServiceContext, itemId: string): Promis
       oldestDaysPastDue: balance.oldestOpen?.daysPastDue ?? null,
     }),
     balance: facts,
+    ...(payments.length ? { payments: payments.map((p) => ({ ...p, url: urls.invoice(p.number) })) } : {}),
     invoices: open.available
       ? open.invoices.map((row) => ({
           number: row.number,

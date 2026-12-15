@@ -263,11 +263,5 @@ export interface PulseFeedRow {
   readonly documentNumber: string | null;
 }
 
-export const LEDGER_EVENT_KINDS = [
-  'wms_bill_sent',
-  'wms_bill_changed',
-  'crew_hours_approved',
-  'pulse_month_changed',
-  'pm_program_changed',
-] as const;
+export const LEDGER_EVENT_KINDS = ['wms_bill_sent', 'wms_bill_changed'] as const;
 export type LedgerEventKind = (typeof LEDGER_EVENT_KINDS)[number];

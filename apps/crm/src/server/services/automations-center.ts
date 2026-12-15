@@ -7,6 +7,7 @@ import { and, desc, eq, gte, inArray, isNull, lt, or, sql, type SQL } from 'driz
 import { activityLog, automationRuns, automations, boards, items } from '@/server/db/schema';
 import { parseAutomation, runAutomation } from '@/server/automations-engine/engine';
 import { conditionHolds } from '@/server/automations-engine/matching';
+import { PAID, visibleRecipes, canReview } from '@/server/automations-engine/paid-reviews';
 import { NotFoundError, ValidationError } from '@/server/http/errors';
 import { publish } from '@/server/realtime/publisher';
 import { logActivity } from './activity';
@@ -67,6 +68,8 @@ export async function listBoardRuns(
   await requireBoard(ctx, boardId, 'read');
   const cursor = decodeCursor(query.cursor, timeIdCursorSchema);
   const conditions: SQL[] = [
+    sql`(${automations.trigger}->>'type' is distinct from ${PAID} or
+      (${await canReview(ctx)}::boolean and ${automations.createdBy}=${ctx.userId}))`,
     eq(automationRuns.orgId, ctx.orgId),
     eq(automations.boardId, boardId),
     eq(automations.orgId, ctx.orgId),
@@ -85,7 +88,11 @@ export async function listBoardRuns(
     );
   }
   const rows = await ctx.db
-    .select({ run: automationRuns, automationName: automations.name, itemName: items.name })
+    .select({
+      run: automationRuns,
+      automationName: automations.name,
+      itemName: items.name,
+    })
     .from(automationRuns)
     .innerJoin(automations, eq(automations.id, automationRuns.automationId))
     .leftJoin(items, and(eq(items.id, automationRuns.itemId), eq(items.orgId, ctx.orgId)))
@@ -120,12 +127,13 @@ export async function getAutomationUsage(
   now: Date = new Date(),
 ): Promise<AutomationUsageDto> {
   const window = monthWindow(now);
-  const rows = await ctx.db
+  const candidates = await ctx.db
     .select({ automation: automations, boardName: boards.name, workspaceId: boards.workspaceId })
     .from(automations)
     .innerJoin(boards, eq(boards.id, automations.boardId))
     .where(and(eq(automations.orgId, ctx.orgId), isNull(automations.deletedAt), visibleBoardsPredicate(ctx)))
     .orderBy(boards.name, automations.createdAt);
+  const rows = await visibleRecipes(ctx, candidates, (r) => r.automation);
   const ids = rows.map((row) => row.automation.id);
 
   const perAutomation = new Map<string, { runs: number; failures: number }>();
@@ -169,6 +177,7 @@ export async function getAutomationUsage(
   });
   return {
     monthStart: window.start.toISOString(),
+    paymentReviews: await canReview(ctx),
     daysInMonth: window.daysInMonth,
     dayOfMonth: window.dayOfMonth,
     allowance: AUTOMATION_MONTHLY_ALLOWANCE,
@@ -204,6 +213,10 @@ export async function runAutomationOnItem(
   input: RunAutomationInput,
 ): Promise<AutomationPreviewDto | AutomationManualRunDto> {
   const row = await requireAutomationRow(ctx, automationId);
+  if (row.trigger.type === PAID)
+    throw new ValidationError([
+      { path: 'automationId', message: 'Payment reviews require a verified Ledger event.' },
+    ]);
   await requireBoard(ctx, row.boardId, input.dryRun ? 'read' : 'write');
   const { item } = await requireItem(ctx, input.itemId, 'read');
   if (item.boardId !== row.boardId) {
@@ -255,7 +268,7 @@ export async function retryRun(ctx: ServiceContext, runId: string): Promise<Auto
     .from(automationRuns)
     .where(and(eq(automationRuns.id, runId), eq(automationRuns.orgId, ctx.orgId)))
     .limit(1);
-  if (!run) throw new NotFoundError('Run');
+  if (!run || run.triggerEvent.type === PAID) throw new NotFoundError('Run');
   if (!run.itemId) {
     throw new ValidationError([
       { path: 'runId', message: 'The item of this run was deleted, so it cannot be retried' },
@@ -286,7 +299,8 @@ export async function restoreAutomation(
       .from(automations)
       .where(and(eq(automations.id, automationId), eq(automations.orgId, tx.orgId)))
       .limit(1);
-    if (!existing) throw new NotFoundError('Automation');
+    if (!existing || !(await visibleRecipes(tx, [existing], (r) => r)).length)
+      throw new NotFoundError('Automation');
     await requireBoard(tx, existing.boardId, 'write');
     if (!existing.deletedAt) return toAutomationDto(existing);
     if (now.getTime() - existing.deletedAt.getTime() > RESTORE_WINDOW_MS) {

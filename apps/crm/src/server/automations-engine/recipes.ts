@@ -8,6 +8,7 @@ const columnKey = z.string().min(1).max(64);
 const labelId = z.string().min(1).max(64);
 
 export const triggerSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('account_invoice_paid'), config: z.object({}).strict().default({}) }),
   z.object({ type: z.literal('item_created'), config: z.object({}).strict().default({}) }),
   z.object({
     type: z.literal('status_changed'),
@@ -62,6 +63,7 @@ export type AutomationConditionRecipe = z.infer<typeof conditionSchema>;
 const messageTemplate = z.string().trim().min(1).max(2_000);
 
 export const actionSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('record_payment_review'), config: z.object({}).strict().default({}) }),
   z.object({ type: z.literal('set_column'), config: z.object({ columnKey, value: z.unknown() }) }),
   z.object({ type: z.literal('set_status'), config: z.object({ columnKey, labelId }) }),
   z.object({ type: z.literal('clear_column'), config: z.object({ columnKey }) }),

@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { zodFields } from '@kitstak/auth/domain-errors';
+import { invalid } from '@/server/errors';
 import { apiRoute, corsPreflight, readJson } from '@/server/http/api';
 import { addLink, createTask, requireProject } from '@/server/domain';
 import { INTEGRATION_TARGET_TYPES, PRIORITIES } from '@/lib/constants';
@@ -36,7 +38,9 @@ export const OPTIONS = corsPreflight();
  */
 export const POST = apiRoute(
   async ({ ctx, request }) => {
-    const parsed = body.parse(await readJson(request));
+    const input = body.safeParse(await readJson(request));
+    if (!input.success) throw invalid('Some fields need another look.', zodFields(input.error));
+    const parsed = input.data;
     const { project } = await requireProject(
       ctx,
       /^[0-9a-f-]{36}$/i.test(parsed.project) ? { id: parsed.project } : { key: parsed.project },

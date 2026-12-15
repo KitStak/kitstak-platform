@@ -3,6 +3,7 @@
  * encoding, IP allow-list matching, email-domain policy, user-agent parsing and CSV output.
  * No I/O; safe on client and server; fully unit tested (admin-policy.test.ts).
  */
+import { hasDeactivatedRole } from '@kitstak/db/membership';
 import { parseMetadataJson } from '@kitstak/auth/org-metadata';
 import { isOrgRole, type OrgRole } from '@/server/rbac/permissions';
 import {
@@ -71,8 +72,8 @@ export function encodeDeactivatedRole(previous: OrgRole): string {
 }
 
 export function decodeMemberRole(raw: string): { role: OrgRole; deactivated: boolean } {
-  if (raw.startsWith(DEACTIVATED_PREFIX)) {
-    const previous = raw.slice(DEACTIVATED_PREFIX.length);
+  if (hasDeactivatedRole(raw)) {
+    const previous = raw.trim().replace(/^deactivated:/i, '');
     return { role: isOrgRole(previous) ? previous : 'member', deactivated: true };
   }
   const roles = raw

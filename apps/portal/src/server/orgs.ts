@@ -3,6 +3,7 @@
  * Better Auth tables in `core` directly through Drizzle (same posture as CRM's
  * `findOrgMembership`); writes go through the Better Auth organization endpoints.
  */
+import { hasDeactivatedRole } from '@kitstak/db/membership';
 import 'server-only';
 import { asc, eq } from 'drizzle-orm';
 import { defaultOrgIdFor } from '@kitstak/auth/sign-in-block';
@@ -10,9 +11,6 @@ import type { RawSqlExecutor } from '@kitstak/auth/password-policy';
 import { member, organization, user } from '@kitstak/db/schema';
 import { db } from '@/server/db';
 import type { Session } from '@/server/session';
-
-/** CRM marks deactivated members by prefixing the stored role; they resolve to no access. */
-const DEACTIVATED_PREFIX = 'deactivated:';
 
 export interface OrgSummary {
   readonly id: string;
@@ -43,7 +41,7 @@ export async function listUserOrgs(userId: string): Promise<OrgSummary[]> {
     .where(eq(member.userId, userId))
     .orderBy(asc(organization.name));
   return rows
-    .filter((row) => !row.role.startsWith(DEACTIVATED_PREFIX))
+    .filter((row) => !hasDeactivatedRole(row.role))
     .map((row) => ({ ...row, role: row.role.split(',')[0]?.trim() || 'member', roleString: row.role }));
 }
 
@@ -65,8 +63,7 @@ export async function getOrgOwner(orgId: string): Promise<OrgOwner | null> {
     .where(eq(member.organizationId, orgId))
     .orderBy(asc(member.createdAt));
   const owner = rows.find(
-    (row) =>
-      !row.role.startsWith(DEACTIVATED_PREFIX) && row.role.split(',').some((part) => part.trim() === 'owner'),
+    (row) => !hasDeactivatedRole(row.role) && row.role.split(',').some((part) => part.trim() === 'owner'),
   );
   return owner ? { name: owner.name, email: owner.email } : null;
 }
@@ -117,7 +114,7 @@ export async function listOrgMembers(orgId: string): Promise<OrgMemberSummary[]>
     .where(eq(member.organizationId, orgId))
     .orderBy(asc(user.name));
   return rows
-    .filter((row) => !row.role.startsWith(DEACTIVATED_PREFIX))
+    .filter((row) => !hasDeactivatedRole(row.role))
     .map((row) => ({ ...row, role: row.role.split(',')[0]?.trim() || 'member' }));
 }
 
@@ -127,5 +124,5 @@ export async function isActiveOrgMember(userId: string, orgId: string): Promise<
     .select({ role: member.role, userId: member.userId })
     .from(member)
     .where(eq(member.organizationId, orgId));
-  return rows.some((row) => row.userId === userId && !row.role.startsWith(DEACTIVATED_PREFIX));
+  return rows.some((row) => row.userId === userId && !hasDeactivatedRole(row.role));
 }

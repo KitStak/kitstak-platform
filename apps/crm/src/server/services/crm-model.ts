@@ -2,6 +2,7 @@
  * Pure CRM computations (no I/O): stage semantics, pipeline cockpit metrics, duplicate
  * detection and lead → account/contact matching. Fully unit tested in `crm-model.test.ts`.
  */
+import { crmStageKind } from '@kitstak/programs-engine/deal';
 import type {
   CrmLabelDto,
   FunnelStageDto,
@@ -111,10 +112,7 @@ export interface StageInfo {
 }
 
 export function stageKindOf(label: Pick<StageLabelInput, 'id' | 'name' | 'isDone'>): StageKind {
-  const text = `${label.id} ${label.name}`.toLowerCase();
-  if (/\blost\b|closed[\s_-]?lost|\bdead\b|\bdisqualified\b/.test(text)) return 'lost';
-  if (label.isDone || /\bwon\b|closed[\s_-]?won/.test(text)) return 'won';
-  return 'open';
+  return crmStageKind(label);
 }
 
 /** Linear default for open stages: 1/(n+1) … n/(n+1), rounded to 5%. */

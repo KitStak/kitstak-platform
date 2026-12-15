@@ -14,6 +14,9 @@ describe('permissions', () => {
   it('parses Better Auth role strings', () => {
     expect(parseOrgRole('admin,member')).toBe('admin');
     expect(parseOrgRole('deactivated:member')).toBeNull();
+    expect(parseOrgRole('owner, Deactivated:member')).toBeNull();
+    expect(parseOrgRole(' deactivated:admin,member')).toBeNull();
+    expect(parseOrgRole('constructor')).toBeNull();
     expect(parseOrgRole('superuser')).toBeNull();
     expect(parseOrgRole(null)).toBeNull();
   });

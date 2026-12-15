@@ -221,6 +221,7 @@ describe('F-121: only the account owner hands out the Owner user type', () => {
     expect(orgRoleHoldsOwner('owner')).toBe(true);
     expect(orgRoleHoldsOwner('member, owner')).toBe(true);
     expect(orgRoleHoldsOwner('deactivated:owner')).toBe(false);
+    expect(orgRoleHoldsOwner('owner, deactivated:member')).toBe(false);
     expect(orgRoleHoldsOwner('warehouse')).toBe(false);
     expect(orgRoleHoldsOwner(null)).toBe(false);
   });

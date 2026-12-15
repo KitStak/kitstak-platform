@@ -3,6 +3,7 @@
  * about the person in the session, in every organization they belong to: the rows they opened
  * (`core.search_pick`), their search log lines and their questions. Nothing about a teammate.
  */
+import { isAllowedOrigin } from '@kitstak/auth/request-guards';
 import { enforceRateLimit } from '@kitstak/billing/server';
 import { db } from '@/server/db';
 import { errorTag } from '@/server/search/context';
@@ -19,6 +20,7 @@ function answer(ok: boolean, status: number): Response {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  if (!isAllowedOrigin(request)) return answer(false, 403);
   // Only the box's own JSON request clears anything. A plain form posted from another site does not.
   if (!(request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json'))
     return answer(false, 400);

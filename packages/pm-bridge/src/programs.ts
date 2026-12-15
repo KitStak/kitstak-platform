@@ -8,7 +8,7 @@
  * Like every bridge read nothing here throws: an older database (no `pm.projects.kind`, no
  * program tables) or a failed read answers `{ available: false, reason }`.
  */
-import { crmRead } from '@kitstak/db/crm-read';
+import { liveAccounts } from '@kitstak/db/crm-read';
 import { sql, type SQL } from 'drizzle-orm';
 import { dealFacts, type CrmDealFacts } from '@kitstak/db/crm-deal-facts';
 import { COUNTED_OUTPUT, safeTimezone } from '@kitstak/db/programs';
@@ -253,7 +253,7 @@ async function loadPrograms(
   role: OrgRole,
   where: SQL,
 ): Promise<ProgramRow[]> {
-  const hasLinks = await hasTable(db, 'core.record_links');
+  const hasLinks = (await hasTable(db, 'core.record_links')) && (await hasTable(db, 'crm.items'));
   const hasCustomers = await hasTable(db, 'core.customers');
   return query<ProgramRow>(
     db,
@@ -261,10 +261,10 @@ async function loadPrograms(
                p.start_date::text as start_date, ps.unit_singular, ps.unit_plural, ps.timezone, oc.timezone as org_timezone,
                ps.monthly_target_cents::text as monthly_target_cents, ps.money_min_role,
                (select m.role from pm.project_members m where m.project_id = p.id and m.user_id = ${actor.userId}::uuid) as member_role,
-               ${hasCustomers ? sql`(select c.name from core.customers c where c.id = p.crm_customer_id and c.deleted_at is null)` : sql`null::text`} as core_customer_name,
+               ${hasCustomers ? sql`(select c.name from core.customers c where c.id = p.crm_customer_id and c.org_id = p.org_id and c.deleted_at is null)` : sql`null::text`} as core_customer_name,
                ${
                  hasLinks
-                   ? sql`(select coalesce(l.cached_title, (select i.name from ${crmRead.items(actor.orgId)} i where i.id::text = case when l.from_type = 'crm_account' then l.from_id else l.to_id end))
+                   ? sql`(select (select i.name from ${liveAccounts(actor.orgId, actor.userId)} i where i.id::text = case when l.from_type = 'crm_account' then l.from_id else l.to_id end)
                             from core.record_links l
                            where l.org_id = p.org_id and l.relation = 'belongs_to'
                              and ((l.from_type = 'pm_program' and l.from_id = p.id::text and l.to_type = 'crm_account')
@@ -354,7 +354,7 @@ export async function listLinkedPrograms(
     const dealTarget = wanted.find((target) => target.type === 'crm_item' && isUuid(target.id));
     let deal: CrmDealFacts | null = null;
     if (dealTarget) {
-      const facts = await dealFacts(db as never, actor.orgId, dealTarget.id).catch(() => null);
+      const facts = await dealFacts(db as never, actor.orgId, dealTarget.id, actor.userId).catch(() => null);
       deal = facts?.boardKind === 'deal' ? facts : null;
     }
     const now = options.now ?? new Date();

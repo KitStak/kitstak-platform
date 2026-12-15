@@ -11,12 +11,13 @@
  * unique (trigger, record) row that is claimed before any work is done. Only records changed after
  * the trigger's `since` moment are considered. Never throws from the sweep.
  */
-import { crmRead } from '@kitstak/db/crm-read';
+import { visibleBoards, crmRead, dealAccount, linkedCustomer } from '@kitstak/db/crm-read';
 import 'server-only';
 import { recipeActor } from './recipe-actor';
+import { orgAllows } from '@/server/domain/authz';
 import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { wmsTable } from '@kitstak/db/wms-tenants';
-import { isWonStage } from '@kitstak/programs-engine/deal';
+import { workflowStageWon } from '@kitstak/programs-engine/deal';
 import { db, getPool } from '@/server/db';
 import { projects, recordTriggerRuns, recordTriggers } from '@/server/db/schema';
 import type { DomainContext } from '@/server/domain/_shared';
@@ -145,12 +146,31 @@ async function requireManager(ctx: DomainContext) {
   requireOrg(ctx, 'project:create');
 }
 
+/** Project creation permits managing one's own recipes, never acting
+ * through a different creator. Only global managers may administer others. */
+function recipeScope(ctx: DomainContext) {
+  return orgAllows(ctx, ctx.orgRole, 'automation:manage_global')
+    ? undefined
+    : eq(recordTriggers.createdBy, ctx.userId);
+}
+
 export async function listRecordTriggers(ctx: DomainContext): Promise<RecordTriggerDTO[]> {
-  const rows = await db
+  await requireManager(ctx);
+  const candidates = await db
     .select()
     .from(recordTriggers)
-    .where(and(eq(recordTriggers.orgId, ctx.orgId), isNull(recordTriggers.deletedAt)))
+    .where(and(eq(recordTriggers.orgId, ctx.orgId), recipeScope(ctx), isNull(recordTriggers.deletedAt)))
     .orderBy(recordTriggers.createdAt);
+  const rows: TriggerRow[] = [];
+  for (const candidate of candidates) {
+    try {
+      await checkTargets(ctx, candidate.kind, candidate.config as unknown as RecordTriggerConfig);
+      rows.push(candidate);
+    } catch (error) {
+      if (!['FORBIDDEN', 'NOT_FOUND', 'VALIDATION'].includes((error as { code?: string }).code ?? ''))
+        throw error;
+    }
+  }
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.id);
   const [runs, counts] = await Promise.all([
@@ -213,6 +233,20 @@ export async function listRecordTriggers(ctx: DomainContext): Promise<RecordTrig
       programTemplateNames.set(template.id, template.name);
   }
   const totals = new Map(counts.map((entry) => [entry.triggerId, Number(entry.total)]));
+  const visibleIds = new Set<string>();
+  const crmIds = runs.filter((run) => run.recordType === 'crm_item').map((run) => run.recordId);
+  if (crmIds.length && (await integrationAvailability(ctx)).crm) {
+    const result = await db.execute<{
+      id: string;
+    }>(sql`select i.id::text as id from ${crmRead.items(ctx.orgId)} i
+      join ${visibleBoards(ctx.orgId, ctx.userId)} b on b.id=i.board_id
+      where i.org_id=${ctx.orgId} and i.deleted_at is null and i.archived_at is null
+        and b.deleted_at is null and b.archived_at is null and i.id::text in (${sql.join(
+          crmIds.map((id) => sql`${id}`),
+          sql`,`,
+        )})`);
+    for (const item of result.rows) visibleIds.add(item.id);
+  }
   return rows.map((row) => {
     const config = row.config as unknown as RecordTriggerConfig;
     const wms = config as WmsTaskConfig;
@@ -237,7 +271,17 @@ export async function listRecordTriggers(ctx: DomainContext): Promise<RecordTrig
       recentRuns: runs
         .filter((run) => run.triggerId === row.id)
         .slice(0, 5)
-        .map(runDTO),
+        .map((run) =>
+          run.recordType === 'crm_item' && visibleIds.has(run.recordId) && row.createdBy === ctx.userId
+            ? runDTO(run)
+            : {
+                ...runDTO(run),
+                recordId: '',
+                recordTitle: 'Connected record',
+                message: run.status,
+                resultUrl: null,
+              },
+        ),
     };
   });
 }
@@ -329,7 +373,12 @@ export async function updateRecordTrigger(
     .select()
     .from(recordTriggers)
     .where(
-      and(eq(recordTriggers.id, id), eq(recordTriggers.orgId, ctx.orgId), isNull(recordTriggers.deletedAt)),
+      and(
+        eq(recordTriggers.id, id),
+        eq(recordTriggers.orgId, ctx.orgId),
+        recipeScope(ctx),
+        isNull(recordTriggers.deletedAt),
+      ),
     );
   if (!row) throw notFound('That recipe');
   let config: RecordTriggerConfig | undefined;
@@ -345,7 +394,14 @@ export async function updateRecordTrigger(
       ...(config ? { config: config as unknown as Record<string, unknown> } : {}),
       updatedAt: new Date(),
     })
-    .where(eq(recordTriggers.id, id));
+    .where(
+      and(
+        eq(recordTriggers.id, id),
+        eq(recordTriggers.orgId, ctx.orgId),
+        recipeScope(ctx),
+        isNull(recordTriggers.deletedAt),
+      ),
+    );
 }
 
 export async function deleteRecordTrigger(ctx: DomainContext, id: string): Promise<void> {
@@ -354,7 +410,12 @@ export async function deleteRecordTrigger(ctx: DomainContext, id: string): Promi
     .update(recordTriggers)
     .set({ deletedAt: new Date(), enabled: false })
     .where(
-      and(eq(recordTriggers.id, id), eq(recordTriggers.orgId, ctx.orgId), isNull(recordTriggers.deletedAt)),
+      and(
+        eq(recordTriggers.id, id),
+        eq(recordTriggers.orgId, ctx.orgId),
+        recipeScope(ctx),
+        isNull(recordTriggers.deletedAt),
+      ),
     )
     .returning({ id: recordTriggers.id });
   if (result.length === 0) throw notFound('That recipe');
@@ -378,21 +439,20 @@ async function wonDeals(ctx: DomainContext, since: Date, triggerId: string): Pro
     amount: string | null;
     currency: string | null;
     customer_id: string | null;
+    label_id: string;
     label_name: string | null;
     label_done: boolean | null;
   }>(sql`
     select i.id::text as id, i.name,
            i.values #>> '{deal_value,amount}' as amount, i.values #>> '{deal_value,currency}' as currency,
            ${
-             hasLinks
-               ? sql`(select cl.core_customer_id::text from ${crmRead.customer_links(ctx.orgId)} cl
-              where cl.org_id = i.org_id and cl.item_id::text = i.values #>> '{account,itemIds,0}' limit 1)`
-               : sql`null::text`
+             hasLinks ? linkedCustomer(ctx.orgId, sql`a.id`, sql`a.board_id`) : sql`null::text`
            } as customer_id,
-           stage.name as label_name, stage.done as label_done
-    from ${crmRead.items(ctx.orgId)} i join ${crmRead.boards(ctx.orgId)} b on b.id = i.board_id
+           stage.id as label_id, stage.name as label_name, stage.done as label_done
+    from ${crmRead.items(ctx.orgId)} i join ${visibleBoards(ctx.orgId, ctx.userId)} b on b.id = i.board_id
+    left join lateral ${dealAccount(ctx.orgId, sql`i.values`, ctx.userId)} a on true
     cross join lateral (
-      select label ->> 'name' as name,
+      select label ->> 'id' as id, label ->> 'name' as name,
              case when jsonb_typeof(label -> 'isDone') = 'boolean' then (label ->> 'isDone')::boolean end as done
         from ${crmRead.columns(ctx.orgId)} c, jsonb_array_elements(case when jsonb_typeof(c.settings -> 'labels') = 'array' then c.settings -> 'labels' else '[]'::jsonb end) label
        where c.board_id = b.id and c.key = 'stage' and c.deleted_at is null
@@ -400,13 +460,16 @@ async function wonDeals(ctx: DomainContext, since: Date, triggerId: string): Pro
        limit 1
     ) stage
     where i.org_id = ${ctx.orgId} and b.kind::text = 'deals' and i.deleted_at is null and i.archived_at is null
+      and b.deleted_at is null and b.archived_at is null
+      and (i.values #> '{account,itemIds}' is null or i.values #> '{account,itemIds}' = '[]'::jsonb or a.id is not null)
       and i.parent_item_id is null and i.updated_at >= ${since.toISOString()}::timestamptz
       and (stage.done is true or (stage.done is null and stage.name ~* '\\mwon\\M'))
+      and concat_ws(' ',stage.id,stage.name) !~* '\\mlost\\M|closed[[:space:]_-]?lost|\\mdead\\M|\\mdisqualified\\M'
       and b.deleted_at is null and b.archived_at is null
       and not exists(select from pm.record_trigger_runs r where r.org_id=i.org_id and r.trigger_id=${triggerId} and r.record_type='crm_item' and r.record_id=i.id::text)
     order by i.updated_at,i.id limit 50`);
   return result.rows
-    .filter((row) => isWonStage({ isDone: row.label_done, name: row.label_name }))
+    .filter((row) => workflowStageWon({ id: row.label_id, isDone: row.label_done, name: row.label_name }))
     .map((row) => {
       const amount = row.amount ? Number(row.amount) : null;
       const value =
@@ -818,10 +881,13 @@ async function wmsCandidates(
 
 async function runTrigger(ctx: DomainContext, trigger: TriggerRow, actor: DomainContext): Promise<number> {
   const config = trigger.config as unknown as RecordTriggerConfig;
+  // A recipe may outlive the creator's target access. Check before reading
+  // source records or claiming them, so restoring access can resume the work.
+  await checkTargets(actor, trigger.kind, config);
   const candidates =
     trigger.kind === 'crm_deal_won'
-      ? await wonDeals(ctx, trigger.since, trigger.id)
-      : await wmsCandidates(ctx, trigger.kind, config as WmsTaskConfig, trigger);
+      ? await wonDeals(actor, trigger.since, trigger.id)
+      : await wmsCandidates(actor, trigger.kind, config as WmsTaskConfig, trigger);
   if (candidates.length === 0) return 0;
   const done = new Set(
     (
@@ -881,6 +947,7 @@ export async function runRecordTriggers(
         and(
           eq(recordTriggers.orgId, ctx.orgId),
           eq(recordTriggers.enabled, true),
+          options.manual ? recipeScope(ctx) : undefined,
           isNull(recordTriggers.deletedAt),
           options.triggerId ? eq(recordTriggers.id, options.triggerId) : undefined,
         ),

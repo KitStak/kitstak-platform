@@ -3,6 +3,7 @@
  * when the CRM tables exist.
  */
 import { requestOrder, fulfillOrder } from './order-requests';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { dealFacts, dealFactsFromRow, dealFactsMany, toDealRates, type CrmDealRow } from './crm-deal-facts';
 import { createTestOrg, databaseReady, type TestOrg } from './programs/test-support';
@@ -198,6 +199,7 @@ describe.skipIf(!ready)('dealFacts (database)', () => {
         )
       )[0]!.id;
     const deals = await board('deals');
+    ids.board = deals;
     const accounts = await board('accounts');
     const group = async (boardId: string) =>
       (
@@ -261,7 +263,7 @@ describe.skipIf(!ready)('dealFacts (database)', () => {
   });
 
   it('reads a won deal with its account and core customer', async () => {
-    const facts = await dealFacts(org.db, org.orgId, ids.won!);
+    const facts = await dealFacts(org.db, org.orgId, ids.won!, org.userId);
     expect(facts).toMatchObject({
       name: 'Winter liner add on',
       boardKind: 'deal',
@@ -276,19 +278,19 @@ describe.skipIf(!ready)('dealFacts (database)', () => {
   });
 
   it('reads many in the order asked and skips unknown ids and other orgs', async () => {
-    const many = await dealFactsMany(org.db, org.orgId, [
-      ids.open!,
-      '00000000-0000-4000-8000-000000000000',
-      ids.won!,
-      ids.account!,
-    ]);
+    const many = await dealFactsMany(
+      org.db,
+      org.orgId,
+      [ids.open!, '00000000-0000-4000-8000-000000000000', ids.won!, ids.account!],
+      org.userId,
+    );
     expect(many.map((facts) => [facts.itemId, facts.boardKind, facts.won, facts.currency])).toEqual([
       [ids.open, 'deal', false, 'EUR'],
       [ids.won, 'deal', true, 'USD'],
       [ids.account, 'account', false, null],
     ]);
     expect(many[2]?.coreCustomerId).toBe(ids.customer);
-    expect(await dealFacts(org.db, '00000000-0000-4000-8000-000000000001', ids.won!)).toBeNull();
+    expect(await dealFacts(org.db, '00000000-0000-4000-8000-000000000001', ids.won!, org.userId)).toBeNull();
   });
   it('rejects an edited deal even while it remains won and allows a fresh handoff', async () => {
     const req = {
@@ -305,19 +307,50 @@ describe.skipIf(!ready)('dealFacts (database)', () => {
       [ids.won, org.orgId],
     );
     let created = 0;
-    const send = (id: string) =>
+    const eventId = crypto.randomUUID();
+    const send = (id: string, fail = false) =>
       org.db.transaction((tx) =>
-        fulfillOrder(tx, req, 'deal', id, req.customerId, async () => {
-          created++;
-          return { id: crypto.randomUUID() };
-        }),
+        fulfillOrder(
+          tx,
+          req,
+          'deal',
+          id,
+          req.customerId,
+          async () => {
+            created++;
+            if (fail)
+              await tx.execute(
+                sql`update core.order_requests set expires_at=now() where org_id=${req.orgId} and id=${id}`,
+              );
+            return { id: crypto.randomUUID() };
+          },
+          async (deal, board) => {
+            expect([deal, board]).toEqual([req.sourceId, ids.board]);
+            if (fail) throw new Error('notification conflict');
+            return eventId;
+          },
+        ),
       );
     expect(await send(old!.id)).toBeNull();
     expect(created).toBe(0);
     const fresh = await requestOrder(org.db, req);
     expect(fresh?.id).not.toBe(old!.id);
-    expect(await send(fresh!.id)).toBeTruthy();
+    await expect(send(fresh!.id, true)).rejects.toThrow('notification conflict');
+    expect(
+      await org.query(
+        'select target_id,expires_at>now() as valid from core.order_requests where org_id=$1 and id=$2',
+        [req.orgId, fresh!.id],
+      ),
+    ).toEqual([{ target_id: null, valid: true }]);
+    const order = await send(fresh!.id);
+    expect(order).toBeTruthy();
+    expect(
+      await org.query(
+        "select to_id,meta from core.record_links where org_id=$1 and from_id=$2 and to_type='wms_shipment_order'",
+        [req.orgId, req.sourceId],
+      ),
+    ).toEqual([{ to_id: order!.id, meta: { requestId: fresh!.id, eventId } }]);
     expect(await send(fresh!.id)).toBeNull();
-    expect(created).toBe(1);
+    expect(created).toBe(2);
   });
 });

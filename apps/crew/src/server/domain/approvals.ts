@@ -11,6 +11,7 @@
  * only; viewers no time cards. No pay field is ever here.
  */
 import 'server-only';
+import { publishApprovedWeek } from './approved-week-event';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { vendors } from '@kitstak/db/schema';
 import { seesSite } from '@kitstak/crew-bridge';
@@ -607,6 +608,7 @@ export const approveWeek = scoped(async function approveWeek(
         approveCount: row!.approveCount,
       },
     });
+    await publishApprovedWeek(tx, ctx, site.id, input.weekStart, row!.version, now, days);
     // Tell payroll the week is ready for the file.
     if (ctx.actorKind === 'user') {
       const payroll = await tx.execute(

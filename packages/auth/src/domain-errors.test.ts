@@ -3,9 +3,41 @@ import {
   apiErrorBody,
   BASE_ERROR_STATUS,
   BaseDomainError,
+  createDomainErrors,
   domainErrorHelpers,
   publicError,
+  validationIssues,
+  validationMessages,
+  zodFields,
 } from './domain-errors';
+
+it('returns plain server action fields while preserving inherited field names', () => {
+  const fields = zodFields({
+    issues: [
+      { path: ['constructor'], message: 'First' },
+      { path: ['constructor'], message: 'Second' },
+      { path: ['__proto__'], message: 'Required' },
+    ],
+  });
+  expect(Object.getPrototypeOf(fields)).toBe(Object.prototype);
+  expect(Object.entries(fields)).toEqual([
+    ['constructor', 'First'],
+    ['__proto__', 'Required'],
+  ]);
+});
+
+it('keeps CRM issue codes, WMS arrays and first-message clients compatible', () => {
+  const input = {
+    issues: [
+      { path: [], message: 'Form', code: 'custom', input: 'private' },
+      { path: ['lines', 1, 'cost'], message: 'First' },
+      { path: ['lines', 1, 'cost'], message: 'Second' },
+    ],
+  };
+  expect(validationIssues(input)[0]).toEqual({ path: '', message: 'Form', code: 'custom' });
+  expect(validationMessages(input)).toEqual({ _: ['Form'], 'lines.1.cost': ['First', 'Second'] });
+  expect(zodFields(input)).toEqual({ form: 'Form', 'lines.1.cost': 'First' });
+});
 
 it('projects normalized errors without leaking private metadata to legacy adapters', () => {
   const failure = {
@@ -19,6 +51,20 @@ it('projects normalized errors without leaking private metadata to legacy adapte
 });
 
 const STATUS = { ...BASE_ERROR_STATUS, LOCKED: 423 } as const;
+it('separates app constructors and keeps extra statuses local', () => {
+  const a = createDomainErrors(STATUS);
+  const b = createDomainErrors(BASE_ERROR_STATUS);
+  const locked = new a.DomainError('LOCKED', 'Closed');
+  expect(locked.status).toBe(423);
+  expect(a.isDomainError(locked)).toBe(true);
+  expect(b.isDomainError(locked)).toBe(false);
+  expect(b.ERROR_CODES).not.toContain('LOCKED');
+  expect(b.invalid('Missing', { title: 'Required' })).toMatchObject({
+    status: 422,
+    fields: { title: 'Required' },
+  });
+  expect(a.isDomainError(b.forbidden())).toBe(false);
+});
 type Code = keyof typeof STATUS;
 
 class AppError extends BaseDomainError<Code> {

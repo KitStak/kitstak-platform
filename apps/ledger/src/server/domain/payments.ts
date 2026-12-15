@@ -23,6 +23,7 @@ import { formatIsoDate } from '@/lib/dates';
 import { PAYMENT_METHODS, type PaymentMethod } from '@/lib/ledger-enums';
 import { formatCents, inCentsBounds, ZERO, type Cents } from '@/lib/money';
 import { requireRight } from './access';
+import { publishPaidInvoice } from './paid-invoice-event';
 import { logActivity } from './activity';
 import { assertMonthOpen, customerFacts, lockInvoice } from './invoice-core';
 import { orgToday } from './invoices';
@@ -207,6 +208,7 @@ export const recordPaymentInTx = scoped(async function recordPaymentInTx(
   );
   for (const app of applications) {
     await refreshInvoice(tx, ctx, app.invoiceId);
+    if (!options.isSample) await publishPaidInvoice(ctx, tx, app.invoiceId);
     await logActivity(tx, ctx, {
       verb: 'invoice.paid',
       entityType: 'invoice',
@@ -278,6 +280,7 @@ export const applyPaymentCredit = scoped(async function applyPaymentCredit(
           { activityId, isSample: payment.isSample },
         );
         await refreshInvoice(tx, ctx, app.invoiceId);
+        if (!payment.isSample) await publishPaidInvoice(ctx, tx, app.invoiceId);
         await logActivity(tx, ctx, {
           verb: 'invoice.paid',
           entityType: 'invoice',

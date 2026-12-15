@@ -19,9 +19,9 @@
  * request.
  *
  * Every query is scoped to the organization, and every value is a parameter. Raw `sql` over a structural
- * executor (like `record-links.ts`), so any app's driver or transaction can call it. No app calls it yet.
+ * executor (like `record-links.ts`), so any app's driver or transaction can call it. Projects locks the recipe creator's membership before accepting a deal wake.
  */
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import {
   appOf,
   fieldDenies,
@@ -44,6 +44,15 @@ import { ROLE_APPS, type RoleApp, type StoredScopes } from './schema/core/roles'
 export { ROLE_APPS, type RoleApp, type StoredScopes } from './schema/core/roles';
 export type { Executor } from './programs/executor';
 
+/** Lock only the candidate's unique membership for a background write. */
+export function lockedMembership(orgId: string, userId: SQL) {
+  return sql`(select m.user_id,m.role from core.member m
+    where m.organization_id=${orgId} and m.user_id=${userId}
+    and not exists(select from core.member other where other.organization_id=m.organization_id
+      and other.user_id=m.user_id and other.id<>m.id)
+    for share of m)`;
+}
+
 /** A field deny rule: `app.field` (`wms.carrier_cost`). */
 export const FIELD_DENY_ID = /^[a-z]+\.[a-z0-9_]+$/;
 /**
@@ -57,8 +66,8 @@ export const ROLE_LABEL_MAX = 80;
 export const SCOPE_KINDS_MAX = 10;
 export const SCOPE_IDS_MAX = 500;
 const SCOPE_ID_MAX = 200;
-/** Read as `lower(btrim(m.role))`, like `access-control.ts` and `sign-in-block.ts` in @kitstak/auth. */
-const DEACTIVATED = 'deactivated:%';
+/** Reject a disabled marker anywhere in the list, like `access-control.ts` and `sign-in-block.ts` in @kitstak/auth. */
+const DEACTIVATED = '(^|,)[[:space:]]*deactivated:';
 const CUSTOM_PREFIX = 'custom:';
 
 export type RoleStoreErrorCode = 'INVALID' | 'NOT_FOUND' | 'TAKEN' | 'REFUSED' | 'BUSY';
@@ -281,7 +290,7 @@ async function assignmentRows(
                ? sql`AND EXISTS (
                    SELECT 1 FROM core.member m
                     WHERE m.organization_id = mr.org_id AND m.user_id = mr.user_id
-                      AND lower(btrim(m.role)) NOT LIKE ${DEACTIVATED}
+                      AND m.role !~* ${DEACTIVATED}
                  )`
                : sql``
            }
@@ -446,7 +455,7 @@ async function lockActiveMember(tx: Executor, orgId: string, userId: string): Pr
     tx,
     sql`SELECT true AS ok FROM core.member m
          WHERE m.organization_id = CAST(${orgId} AS uuid) AND m.user_id = CAST(${userId} AS uuid)
-           AND lower(btrim(m.role)) NOT LIKE ${DEACTIVATED}
+           AND m.role !~* ${DEACTIVATED}
          LIMIT 1
          FOR SHARE OF m`,
   );

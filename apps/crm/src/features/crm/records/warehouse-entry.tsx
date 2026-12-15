@@ -73,6 +73,9 @@ export function WarehouseDetails({ order }: { readonly order: WmsOrderActivityDt
       >
         {order.status}
       </span>
+      {order.confirmedAt ? (
+        <time dateTime={order.confirmedAt}>Confirmed {order.confirmedAt.slice(0, 10)}</time>
+      ) : null}
       {store ? <span>{store}</span> : null}
       {carrier ? <span>{carrier}</span> : null}
       {order.tracking.map((tracking) =>

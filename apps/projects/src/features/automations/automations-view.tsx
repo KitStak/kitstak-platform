@@ -61,7 +61,7 @@ import {
 } from '@/server/actions/automations';
 import { useShell } from '@/features/shell/shell-context';
 import { usePrograms } from '@/lib/hooks/use-programs';
-import { RecordRecipes } from './record-recipes';
+import { RecordRecipes, useWorkflowUpdates } from './record-recipes';
 import { LocalTime } from '@/features/task/local-time';
 import { SampleProjectButton } from '@/features/onboarding/sample-project-button';
 import { AutomationBuilder, blankDraft, draftFromRule, type AutomationDraft } from './automation-builder';
@@ -339,6 +339,7 @@ export function AutomationsView({
   const router = useRouter();
   const queryClient = useQueryClient();
   const { can, integrations, user } = useShell();
+  const handoffs = useWorkflowUpdates(!integrations.crm && !integrations.wms);
   const { params, set } = useUrlState();
   const programsQuery = usePrograms();
   const programs = useMemo(
@@ -612,9 +613,9 @@ export function AutomationsView({
               <TabsTrigger value="recipes" data-testid="automations-tab-recipes">
                 Recipes
               </TabsTrigger>
-              {integrations.crm || integrations.wms ? (
+              {integrations.crm || integrations.wms || handoffs.length ? (
                 <TabsTrigger value="apps" data-testid="automations-tab-apps">
-                  From CRM and WMS
+                  Connected apps
                 </TabsTrigger>
               ) : null}
               {showHistoryTab ? (

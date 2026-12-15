@@ -4,6 +4,7 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { member, user } from '@kitstak/db/schema';
 import { db, type Executor } from '@/server/db';
 import { parseOrgRole } from '@/lib/permissions';
+import { orgAllows } from './authz';
 import type { OrgPerson, PersonRef } from '@/lib/types';
 import type { DomainContext } from './_shared';
 import { wmsTable } from '@kitstak/db/wms-tenants';
@@ -31,6 +32,7 @@ async function serviceAccountEmails(orgId: string): Promise<Set<string>> {
 
 /** Every active human member of the org, alphabetical (service accounts are left out of pickers). */
 export async function listOrgPeople(ctx: DomainContext, executor: Executor = db): Promise<OrgPerson[]> {
+  if (!orgAllows(ctx, ctx.orgRole, 'member:read')) return [];
   const [rows, serviceEmails] = await Promise.all([
     executor
       .select({

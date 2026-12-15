@@ -186,6 +186,9 @@ describe('role helpers', () => {
   it('reads the best role from a Better Auth list and skips deactivated members', () => {
     expect(parseOrgRole('member,admin')).toBe('admin');
     expect(parseOrgRole('deactivated:admin')).toBeNull();
+    expect(parseOrgRole('owner, Deactivated:member')).toBeNull();
+    expect(parseOrgRole(' deactivated:admin,member')).toBeNull();
+    expect(parseOrgRole('constructor')).toBeNull();
     expect(parseOrgRole('billing')).toBeNull();
     expect(crewRoleFromOrgRole(null)).toBe('none');
   });

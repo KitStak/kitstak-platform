@@ -76,6 +76,7 @@ export interface WmsShipmentDto {
 
 /** One outbound (shipment) order of the linked client. */
 export interface WmsOrderActivityDto {
+  readonly confirmedAt?: string;
   readonly id: string;
   /** WMS order number, e.g. SO000006. */
   readonly code: string;

@@ -34,6 +34,7 @@ export {
   getCustomerBalance,
   getCustomerBalances,
   listOpenInvoices,
+  confirmedInvoicePayments,
   getInvoiceForSource,
   getMoneyTiles,
   getAttentionCount,

@@ -43,6 +43,7 @@ import type {
   WmsTrackingDto,
 } from './wms-link-contracts';
 
+import { accountActivity } from './account-activity';
 /** Orders with an event in this many days... */
 export const WMS_ACTIVITY_DAYS = 30;
 /** ...and at most this many of them. */
@@ -138,6 +139,7 @@ export async function linkedCustomer(
 
 /** One order as the SQL returns it (exported for the unit tests). */
 export interface WmsOrderRow {
+  readonly version: number;
   readonly id: string;
   readonly code: string;
   readonly channel: string | null;
@@ -397,7 +399,7 @@ async function readOrders(
   const costField = includeCost ? sql`'cost', s.rate::text,` : sql``;
   const warehousePays = includeCost ? WAREHOUSE_PAYS : sql`null::boolean`;
   const result = await ctx.db.execute<WmsOrderRow & Record<string, unknown>>(sql`
-    select o.id, o.code, o.channel, o.store_name, o.store_order_number, o.status, o.created_at,
+    select o.id, o.version, o.code, o.channel, o.store_name, o.store_order_number, o.status, o.created_at,
            o.shipped_at, o.delivered_at, o.cancelled_at, o.at, o.carrier, o.shipping_service,
            o.tracking_number, o.tracking_numbers, ${warehousePays} as warehouse_pays,
            coalesce((
@@ -456,11 +458,26 @@ export async function getItemWmsActivity(ctx: ServiceContext, itemId: string): P
     const since = new Date(Date.now() - WMS_ACTIVITY_DAYS * 86_400_000).toISOString();
     const includeCost = await canSeeCarrierCost(ctx, schema, client.id);
     const rows = await readOrders(ctx, schema, client.id, since, includeCost);
+    const notices = ctx.userId
+      ? await accountActivity(ctx.db, ctx.orgId, client.id, 'shipment.confirmed.v1').catch(() => {
+          logger.warn('crm.shipment_index_unavailable', { orgId: ctx.orgId });
+          return [];
+        })
+      : [];
     return {
       available: true,
       reason: null,
       client,
-      orders: rows.slice(0, WMS_ACTIVITY_LIMIT).map((row) => toOrderActivity(row, { includeCost })),
+      orders: rows.slice(0, WMS_ACTIVITY_LIMIT).map((row) => {
+        const order = toOrderActivity(row, { includeCost });
+        const match = notices.find((n) => n.id === row.id && n.revision === String(row.version));
+        return match &&
+          order.shippedAt &&
+          !order.cancelledAt &&
+          ['Shipped', 'Delivered'].includes(order.status)
+          ? { ...order, confirmedAt: match.at }
+          : order;
+      }),
       days: WMS_ACTIVITY_DAYS,
       limit: WMS_ACTIVITY_LIMIT,
       truncated: rows.length > WMS_ACTIVITY_LIMIT,

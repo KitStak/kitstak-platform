@@ -69,6 +69,7 @@ export const PURGE_ORDER = [
   'import_batches',
   'import_presets',
   'bridge_events',
+  'workflow_reviews',
   'sync_queue',
   'sync_objects',
   'sync_runs',

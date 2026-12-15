@@ -11,6 +11,7 @@
  * A save slower than SLOW_ACTION_MS logs its name and duration (console.info) for the Vercel logs.
  */
 import 'server-only';
+import { zodFields } from '@kitstak/auth/domain-errors';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
@@ -47,15 +48,6 @@ export const SLOW_ACTION_MS = 1000;
 function logSlowAction(name: string | undefined, started: number, ok: boolean): void {
   const ms = Math.round(performance.now() - started);
   if (ms > SLOW_ACTION_MS) console.info('[projects] slow action', { action: name ?? 'unnamed', ms, ok });
-}
-
-function zodFields(error: z.ZodError): Record<string, string> {
-  const fields: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = issue.path.join('.') || 'form';
-    if (!fields[key]) fields[key] = issue.message;
-  }
-  return fields;
 }
 
 export function toActionError(error: unknown): ActionError {

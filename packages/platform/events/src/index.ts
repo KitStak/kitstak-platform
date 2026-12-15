@@ -119,4 +119,5 @@ export async function deliverBill(
   });
 }
 export { hasPendingPricing, publishPricing, receivePricing } from './quotes';
-export { publishWorkflow, deliverWorkflow } from './workflows';
+export { deliveredLedgerEvent } from './workflows';
+export { publishWorkflow, deliverWorkflow, claimDealOrder, DealOrderConflict } from './workflows';

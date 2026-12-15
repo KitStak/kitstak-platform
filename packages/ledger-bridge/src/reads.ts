@@ -185,6 +185,41 @@ export async function getCustomerBalances(
   }
 }
 
+/** Resolve indexed receipts against the current customer, role, balance and
+ * invoice revision. A void, new payment or edit invalidates an old marker. */
+export async function confirmedInvoicePayments(
+  db: BridgeExecutor,
+  who: LedgerReader,
+  customerId: string,
+  notices: readonly { id: string; revision: string; at: string }[],
+) {
+  if (!isUuid(customerId) || !notices.length) return [];
+  const opened = await open(db, who);
+  if (!('access' in opened) || !seesAr(opened.access)) return [];
+  const ids = notices
+    .map((n) => n.id)
+    .filter(isUuid)
+    .slice(0, 50);
+  if (!ids.length) return [];
+  const invoices = await query<{ id: string; number: string; revision: string }>(
+    db,
+    sql`
+    select id::text,number,version::text revision from ledger.invoices
+    where org_id=${who.orgId}::uuid and customer_id=${customerId}::uuid
+    and id in (${sql.join(
+      ids.map((id) => sql`${id}::uuid`),
+      sql`,`,
+    )})
+    and kind='invoice' and status='paid' and balance_cents=0 and applied_cents>0 and not is_sample and deleted_at is null`,
+  );
+  return notices
+    .flatMap((n) => {
+      const invoice = invoices.find((i) => i.id === n.id && i.revision === n.revision);
+      return invoice ? [{ number: invoice.number, paidAt: n.at }] : [];
+    })
+    .slice(0, 5);
+}
+
 /** A customer's open invoices, oldest due first. */
 export async function listOpenInvoices(
   db: BridgeExecutor,
