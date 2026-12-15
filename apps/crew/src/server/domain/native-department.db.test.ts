@@ -1,5 +1,6 @@
 import { ensureSetup } from './settings';
-import { it, expect } from 'vitest';
+import { it, expect, vi } from 'vitest';
+import * as catalog from '@kitstak/db/native-catalog';
 import { createTestOrg, databaseReady } from '@/test/db';
 import { createPerson, updatePerson, getPerson, listPeople } from './people';
 it.skipIf(!(await databaseReady()))('keeps a department through an unrelated person edit', async () => {
@@ -30,6 +31,15 @@ it.skipIf(!(await databaseReady()))('keeps a department through an unrelated per
     expect((await listPeople(owner, { q: 'Dana' }, true)).departmentReview).toEqual([
       { id: made.id, reason: 'archived' },
     ]);
+    const review = vi.spyOn(catalog, 'nativeExceptions');
+    try {
+      review.mockResolvedValueOnce(null);
+      expect((await listPeople(owner, {}, true)).departmentReview).toBeNull();
+      review.mockRejectedValueOnce(new Error('denied'));
+      await expect(listPeople(owner, {}, true)).rejects.toThrow('denied');
+    } finally {
+      review.mockRestore();
+    }
   } finally {
     await org.destroy();
   }

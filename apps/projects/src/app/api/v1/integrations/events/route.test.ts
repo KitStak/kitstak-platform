@@ -70,7 +70,7 @@ describe('GET /api/v1/integrations/events (scheduler)', () => {
     const body = (await response.json()) as { data: { orgs: number; programsSkipped: number } };
     expect(body.data).toMatchObject({ orgs: 5, programsSkipped: 1 });
     expect(state.ownerQuery).toContain('m.organization_id = o.id');
-    expect(state.ownerQuery).toContain("m.role !~ '(^|,)[[:space:]]*deactivated:'");
+    expect(state.ownerQuery).toContain("m.role !~* '(^|,)[[:space:]]*deactivated:'");
     expect(state.ownerQuery).toContain("m.role ~ '(^|,)[[:space:]]*owner[[:space:]]*(,|$)'");
     expect(state.swept).toEqual(['org-b', 'org-c', 'org-d']);
     expect(deliverNotificationEmails).toHaveBeenCalledTimes(1);

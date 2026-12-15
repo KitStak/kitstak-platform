@@ -34,6 +34,24 @@ import { asSystem } from '@/server/db/scope';
  */
 export { entitlementsAllowAll };
 
+/** Fresh system-sync checks, independent of the interactive session cache. */
+export async function workflowAccess(
+  orgId: string,
+  source: 'wms' | 'crew' | 'ledger' | 'projects',
+  feature: string,
+) {
+  return asSystem('read current plan and switches for a Pulse sync notification', async () => {
+    const plans = await getEntitlementsFresh(entitlementsDb(), orgId);
+    for (const level of [moduleAccess(plans.pulse), moduleAccess(plans[source])]) {
+      if (level !== 'full') return { allow: false, layer: 'entitlement', code: 'plan.' + level } as const;
+    }
+    const disabled = await disabledFeatures(entitlementsDb(), orgId);
+    if (['pulse.app', source + '.app', feature].some((key) => disabled.has(key)))
+      return { allow: false, layer: 'configuration', code: 'disabled' } as const;
+    return { allow: true } as const;
+  });
+}
+
 const entitlementsDb = (): EntitlementsDb => db as unknown as EntitlementsDb;
 
 /** Whether the org may use KitStak Pulse. */

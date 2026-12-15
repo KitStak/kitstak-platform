@@ -1220,3 +1220,22 @@ One billing fallback was skipped. Pulse cron refuses an absent or disabled owner
 Ledger's paid-invoice publisher now uses the workspace guard. Both the guard and
 round-two payment suites passed (18 tests). Independent review covered the
 updated guard, role and lifecycle changes. These are scoped checks only.
+
+### Pulse sync notifications and review follow-up (December 15)
+
+Six events now invalidate Pulse sync freshness for the source in the same
+transaction as the receipt. This is a request to refresh current data. It
+does not certify that a specific job, shift, invoice or shipment was imported.
+The Preview cron gate requires `KITSTAK_PULSE_EVENTS_PREVIEW_ORG`. Local tests
+used two organizations, the Pulse database role, real plan and capability
+reads, an active lease and concurrent drains. All 24 inbox and guard tests
+passed, including a separate inbox rerun with a one-connection pool. Preview
+0026 readback confirmed three policies, no receipts, no consumer redirection
+or envelope modification and the expected Pulse and Core migration hashes.
+
+Projects scheduler and actor checks passed (4). Crew distinguishes unavailable
+department review from a denied query (1). Ledger 0023b precedes the immutable
+0024 check. A local rollback rehearsal preserved three retired notes in a
+restricted archive and two live notes in the inbox. The empty rehearsal
+refused a retired kind before 0024. No hosted notes were moved.
+Independent review cleared these changes. Hosted signed-in testing remains open.

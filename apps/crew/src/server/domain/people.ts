@@ -246,7 +246,7 @@ export const listPeople = scoped(async function listPeople(
             ctx.orgId,
             'department',
             records.map((record) => record.id),
-          ).catch(() => null),
+          ),
         }
       : {}),
     privateHidden: !sight.canSeePrivate,
