@@ -14,7 +14,7 @@ async function sourceVersion(tx: Executor, r: Request) {
   const { orgId, userId, sourceId, customerId } = r;
   const active = await queryFirst<{ version: number }>(
     tx,
-    sql`select c.version from core.customers c join core.member m on m.organization_id=c.org_id where c.org_id=${orgId} and c.id=${customerId} and c.deleted_at is null and c.status='Active' and m.user_id=${userId} and m.role !~ '(^|,)\\s*deactivated:' for share of c,m`,
+    sql`select c.version from core.customers c join core.member m on m.organization_id=c.org_id where c.org_id=${orgId} and c.id=${customerId} and c.deleted_at is null and c.status='Active' and m.user_id=${userId} and m.role !~* '(^|,)\\s*deactivated:' for share of c,m`,
   );
   if (!active) return null;
   if (r.source === 'deal') {

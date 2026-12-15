@@ -89,6 +89,12 @@ describe('the organization a new session starts in', () => {
   });
   it('never counts a deactivated membership, and is null for a person in no organization', () => {
     expect(
+      pickDefaultOrg(
+        [{ orgId: 'z', role: 'owner, Deactivated:member', orgName: 'Zeta', joinedAt: at(1) }],
+        'z',
+      ),
+    ).toBeNull();
+    expect(
       pickDefaultOrg([{ orgId: 'z', role: 'deactivated:owner', orgName: 'Zeta', joinedAt: at(1) }], 'z'),
     ).toBeNull();
     expect(pickDefaultOrg([], null)).toBeNull();

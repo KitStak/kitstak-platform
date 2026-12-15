@@ -12,6 +12,7 @@
  * Enforced in `createUser` and `updateUser` (`repositories/users.ts`), which the Add user wizard,
  * the Edit user drawer and the user imports all go through. Server side: the screens are not trusted.
  */
+import { hasDeactivatedRole } from '@kitstak/db/membership';
 import { and, eq } from 'drizzle-orm';
 import { member } from '@kitstak/db/schema';
 import type { AppDb } from '@/server/api/db';
@@ -32,7 +33,7 @@ function refuse(message: string): AppError {
 
 /** True for a `core.member.role` list that holds `owner` (a deactivated member holds nothing). */
 export function orgRoleHoldsOwner(raw: string | null | undefined): boolean {
-  if (!raw || raw.trim().toLowerCase().startsWith('deactivated:')) return false;
+  if (!raw || hasDeactivatedRole(raw)) return false;
   return raw.split(',').some((part) => part.trim().toLowerCase() === 'owner');
 }
 

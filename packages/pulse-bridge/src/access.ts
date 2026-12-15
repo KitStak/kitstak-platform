@@ -8,6 +8,7 @@
  * What a role may do comes from KitStak's central role templates (`@kitstak/permissions`):
  * `pulse.<role>`, plus `pulse.sees_money` for the per person switch. `resolveAccess` is the pure half.
  */
+import { hasDeactivatedRole } from '@kitstak/permissions/membership';
 import { sql } from 'drizzle-orm';
 import { queryOne, type BridgeExecutor } from './executor';
 import { pulsePermission, pulsePermissions } from './permissions';
@@ -22,11 +23,11 @@ const ORG_RANK: Readonly<Record<OrgRole, number>> = { owner: 5, admin: 4, member
 
 /** Better Auth stores roles as a comma list ("admin,member"); CRM prefixes deactivated members. */
 export function parseOrgRole(raw: string | null | undefined): OrgRole | null {
-  if (!raw || raw.startsWith('deactivated:')) return null;
+  if (!raw || hasDeactivatedRole(raw)) return null;
   let best: OrgRole | null = null;
   for (const part of raw.split(',')) {
     const role = part.trim() as OrgRole;
-    if (!(role in ORG_RANK)) continue;
+    if (!Object.hasOwn(ORG_RANK, role)) continue;
     if (!best || ORG_RANK[role] > ORG_RANK[best]) best = role;
   }
   return best;

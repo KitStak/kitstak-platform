@@ -330,6 +330,25 @@ describe.skipIf(!ready)('the database guard ties the running app to one workspac
     });
   });
 
+  it('does not promote an arbitrary or inactive member to cron owner', async () => {
+    const setRole = (role: string) =>
+      orgA.query('update core.member set role = $3 where organization_id = $1 and user_id = $2', [
+        ownerA.orgId,
+        ownerA.userId,
+        role,
+      ]);
+    try {
+      for (const role of ['member', 'nonowner', 'owner, Deactivated:member']) {
+        await setRole(role);
+        expect(await systemContext(ownerA.orgId)).toBeNull();
+      }
+      await setRole('member, owner');
+      expect(await systemContext(ownerA.orgId)).toMatchObject({ userId: ownerA.userId });
+    } finally {
+      await setRole('owner');
+    }
+  });
+
   it('runs the cron tick under the guard: the fan out is system, each workspace is tied to itself', async () => {
     // Cross workspace by design: the list of every workspace that uses Pulse.
     const orgs = await orgsUsingPulse();

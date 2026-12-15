@@ -46,7 +46,7 @@ export const closeTemplate = scoped(async function closeTemplate(
            where t.org_id = ${ctx.orgId}::uuid order by t.active desc, t.position, t.created_at`,
     ),
     db.execute<{ id: string; name: string }>(
-      sql`select u.id, u.name from core.member m join core."user" u on u.id = m.user_id where m.organization_id = ${ctx.orgId}::uuid and m.role not like 'deactivated:%' order by u.name`,
+      sql`select u.id, u.name from core.member m join core."user" u on u.id = m.user_id where m.organization_id = ${ctx.orgId}::uuid and m.role !~* '(^|,)[[:space:]]*deactivated:' order by u.name`,
     ),
   ]);
   return {

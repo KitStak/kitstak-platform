@@ -9,6 +9,7 @@
  * New hashes are Better Auth scrypt; migrated/seeded bcrypt hashes verify through the
  * shared `passwordCompat` verifier (`$2a$/$2b$/$2y$` → bcryptjs).
  */
+import { hasDeactivatedRole } from '@kitstak/db/membership';
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, gt, ne, sql } from 'drizzle-orm';
 import { blockSignIn, isBcryptHash, unblockSignIn, type RawSqlExecutor } from '@kitstak/auth';
@@ -61,7 +62,7 @@ const FREE_ORG_ROLES: ReadonlySet<string> = new Set(['guest', BILLING_ONLY_ROLE,
  *    their old role.
  */
 export function orgRoleForWmsUser(current: string | null): string | null {
-  if (current === null || current.trim().toLowerCase().startsWith('deactivated:')) return WAREHOUSE_ONLY_ROLE;
+  if (current === null || hasDeactivatedRole(current)) return WAREHOUSE_ONLY_ROLE;
   const held = current
     .split(',')
     .map((part) => part.trim().toLowerCase())

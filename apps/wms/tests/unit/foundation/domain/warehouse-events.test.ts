@@ -69,32 +69,28 @@ it('uses scoped transactional receipts across release, PO receiving and final sh
     expect(await events()).toEqual([]);
     await publishReleasedOrder(w.db, w.ctx, wo);
     await publishReceivedStock(w.db, w.ctx, receipt);
-    await w.db
-      .insert(purchaseOrders)
-      .values({
-        id: receipt.purchaseOrderId,
-        code: 'PO1',
-        warehouseId: w.warehouseId,
-        clientId: w.clientId,
-        vendorName: 'Synthetic',
-        status: 'Receiving',
-        totalQuantity: 5,
-        receivedQuantity: 2,
-        purchasePrice: 5,
-      });
+    await w.db.insert(purchaseOrders).values({
+      id: receipt.purchaseOrderId,
+      code: 'PO1',
+      warehouseId: w.warehouseId,
+      clientId: w.clientId,
+      vendorName: 'Synthetic',
+      status: 'Receiving',
+      totalQuantity: 5,
+      receivedQuantity: 2,
+      purchasePrice: 5,
+    });
     const lineId = randomUUID();
-    await w.db
-      .insert(purchaseOrderLines)
-      .values({
-        id: lineId,
-        purchaseOrderId: receipt.purchaseOrderId,
-        productId: w.productId,
-        orderedQuantity: 5,
-        receivedQuantity: 2,
-        unitCost: 1,
-        packType: 'Case',
-        uomQuantity: 12,
-      });
+    await w.db.insert(purchaseOrderLines).values({
+      id: lineId,
+      purchaseOrderId: receipt.purchaseOrderId,
+      productId: w.productId,
+      orderedQuantity: 5,
+      receivedQuantity: 2,
+      unitCost: 1,
+      packType: 'Case',
+      uomQuantity: 12,
+    });
     await publishReceivedStock(w.db, w.ctx, {
       ...receipt,
       id: randomUUID(),

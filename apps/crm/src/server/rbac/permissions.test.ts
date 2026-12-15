@@ -51,6 +51,8 @@ describe('role parsing', () => {
   it('parses comma separated roles and drops unknown values', () => {
     expect(parseRoles('admin, member,superuser')).toEqual(['admin', 'member']);
     expect(parseRoles('')).toEqual([]);
+    expect(parseRoles('deactivated:admin,owner')).toEqual([]);
+    expect(parseRoles('member, Deactivated:owner')).toEqual([]);
     expect(parseRoles(null)).toEqual([]);
   });
 

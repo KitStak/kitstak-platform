@@ -28,7 +28,7 @@ export const WAREHOUSE_ONLY_APPS = ['wms', 'crew'] as const;
  * `guest`) gives the person that role's apps, and this answers false. PURE.
  */
 export function isWarehouseOnlyRole(role: string | null | undefined): boolean {
-  if (typeof role !== 'string' || role.trim().toLowerCase().startsWith('deactivated:')) return false;
+  if (typeof role !== 'string' || /(?:^|,)\s*deactivated:/i.test(role)) return false;
   const parts = role
     .split(',')
     .map((part) => part.trim().toLowerCase())

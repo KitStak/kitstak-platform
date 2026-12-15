@@ -295,6 +295,13 @@
       "when": 1797465612000,
       "tag": "0039_recovery_consumer",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797465613000,
+      "tag": "0040_membership_token_revocation",
+      "breakpoints": true
     }
   ]
 }

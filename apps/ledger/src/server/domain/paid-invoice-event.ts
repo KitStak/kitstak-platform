@@ -3,11 +3,16 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { publishWorkflow } from '@kitstak/events';
 import type { Transaction } from '@/server/db';
+import { scoped } from '@/server/db/scope';
 import type { DomainContext } from './_shared';
 
 /** The caller holds the invoice lock and has just applied a received payment.
  * Write-offs and credit notes alone never represent a receipt of cash. */
-export async function publishPaidInvoice(tx: Transaction, ctx: DomainContext, invoiceId: string) {
+export const publishPaidInvoice = scoped(async function publishPaidInvoice(
+  ctx: DomainContext,
+  tx: Transaction,
+  invoiceId: string,
+) {
   if (
     ctx.actorKind !== 'user' ||
     !ctx.orgId ||
@@ -50,4 +55,4 @@ export async function publishPaidInvoice(tx: Transaction, ctx: DomainContext, in
       sourceRefs: row.refs,
     },
   });
-}
+});

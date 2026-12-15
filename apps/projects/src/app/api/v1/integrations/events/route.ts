@@ -36,7 +36,7 @@ async function orgContext(orgId: string): Promise<DomainContext | null> {
   const result = await db.execute<{ slug: string; user_id: string | null }>(sql`
     select o.slug, (select m.user_id from core.member m
       where m.organization_id = o.id
-        and m.role !~ '(^|,)[[:space:]]*deactivated:'
+        and m.role !~* '(^|,)[[:space:]]*deactivated:'
         and m.role ~ '(^|,)[[:space:]]*owner[[:space:]]*(,|$)'
       order by m.created_at, m.id limit 1) as user_id
     from core.organization o where o.id = ${orgId}`);

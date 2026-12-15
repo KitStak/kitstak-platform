@@ -7,6 +7,7 @@
  * Money is never inherited from another app: a WMS manager or a Pulse supervisor gets none.
  * `resolveAccess` is the pure half; `resolveLedgerAccess` is one SQL statement plus that function.
  */
+import { hasDeactivatedRole } from '@kitstak/permissions/membership';
 import { sql } from 'drizzle-orm';
 import { isUuid, query, queryOne, type BridgeExecutor } from './executor';
 import { holds } from '@kitstak/permissions/effective';
@@ -18,11 +19,11 @@ const ORG_RANK: Readonly<Record<OrgRole, number>> = { owner: 5, admin: 4, member
 
 /** Better Auth stores roles as a comma list ("admin,member"); CRM prefixes deactivated members. */
 export function parseOrgRole(raw: string | null | undefined): OrgRole | null {
-  if (!raw || raw.startsWith('deactivated:')) return null;
+  if (!raw || hasDeactivatedRole(raw)) return null;
   let best: OrgRole | null = null;
   for (const part of raw.split(',')) {
     const role = part.trim() as OrgRole;
-    if (!(role in ORG_RANK)) continue;
+    if (!Object.hasOwn(ORG_RANK, role)) continue;
     if (!best || ORG_RANK[role] > ORG_RANK[best]) best = role;
   }
   return best;

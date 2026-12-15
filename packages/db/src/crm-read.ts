@@ -43,7 +43,7 @@ export function visibleBoards(orgId: string, userId: string) {
     where b.deleted_at is null and b.archived_at is null and exists (
       select 1 from core.member m, lateral unnest(string_to_array(m.role, ',')) as r(value)
       where m.organization_id=${orgId}::uuid and m.user_id=${userId}::uuid
-      and m.role not like 'deactivated:%' and (
+      and m.role !~* '(^|,)[[:space:]]*deactivated:' and (
         trim(r.value) in ('owner','admin')
         or (trim(r.value) in ('member','viewer','guest') and exists (
           select 1 from ${crmRead.board_members(orgId)} bm where bm.board_id=b.id and bm.user_id=m.user_id))

@@ -20,7 +20,7 @@ export const systemContext = scoped(async function systemContext(
 ): Promise<DomainContext | null> {
   const [org] = await rows<{ slug: string; user_id: string | null }>(
     db,
-    sql`SELECT o.slug, (SELECT m.user_id FROM core.member m WHERE m.organization_id = o.id ORDER BY (m.role LIKE '%owner%') DESC, m.created_at LIMIT 1) AS user_id
+    sql`SELECT o.slug, (SELECT m.user_id FROM core.member m WHERE m.organization_id = o.id AND m.role !~* '(^|,)[[:space:]]*deactivated:' AND m.role ~ '(^|,)[[:space:]]*owner[[:space:]]*(,|$)' ORDER BY m.created_at, m.id LIMIT 1) AS user_id
           FROM core.organization o WHERE o.id = ${orgId}`,
   );
   if (!org?.user_id) return null;

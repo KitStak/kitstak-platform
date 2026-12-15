@@ -1189,11 +1189,11 @@ The additional publishers below require a user action and exact opt-in org
 in Preview or an isolated test. Leave the settings unset by default. Clearing
 the setting stops new publications without deleting receipts.
 
-| Setting | Trigger | Local evidence and limits |
-| --- | --- | --- |
-| KITSTAK_WMS_EVENTS_PREVIEW_ORG | Work order enters In Process, PO stock receipt, final shipment | 80 regression checks and one transactional fixture. The fixture uses a mocked tenant resolver. A case of 12 now publishes 12 units. A warehouse-paid label uses the carrier rate and recipient-paid labels have no warehouse cost. |
-| KITSTAK_BUILD_PREVIEW_ORG | Program build enters Done through the task domain | 17 build and money checks. Output on November 20 retains that date when re-finished on November 25. Only one work date and variant with positive whole units fit v1. WMS-linked builds are excluded. |
-| KITSTAK_INVOICE_PREVIEW_ORG | Received payment or application of a prior payment settles an invoice | Two focused local tests, eight outside the filter. Voiding does not repeat the paid event. Historical receipts must be checked against current status and version before use. |
+| Setting                        | Trigger                                                               | Local evidence and limits                                                                                                                                                                                                          |
+| ------------------------------ | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| KITSTAK_WMS_EVENTS_PREVIEW_ORG | Work order enters In Process, PO stock receipt, final shipment        | 80 regression checks and one transactional fixture. The fixture uses a mocked tenant resolver. A case of 12 now publishes 12 units. A warehouse-paid label uses the carrier rate and recipient-paid labels have no warehouse cost. |
+| KITSTAK_BUILD_PREVIEW_ORG      | Program build enters Done through the task domain                     | 17 build and money checks. Output on November 20 retains that date when re-finished on November 25. Only one work date and variant with positive whole units fit v1. WMS-linked builds are excluded.                               |
+| KITSTAK_INVOICE_PREVIEW_ORG    | Received payment or application of a prior payment settles an invoice | Two focused local tests, eight outside the filter. Voiding does not repeat the paid event. Historical receipts must be checked against current status and version before use.                                                      |
 
 Ledger 0025 was rehearsed under ledger_app with rollback, then installed on
 KitStak Platform Preview. Three intended destinations passed. Self delivery,
@@ -1205,3 +1205,18 @@ These are producer checks. Only the Projects deal inbox has a native application
 consumer in this series. Receipts for other routes are pending integration,
 including permission, version and duplicate checks in each recipient. No
 signed-in hosted workflow or complete fix-list sign-off follows from these runs.
+
+### Mixed membership roles and recipient guards (December 15)
+
+Local regressions reproduced an active role surviving a disabled marker in a
+comma list. Checks in all seven apps, four bridges and shared assignments now
+reject those combinations. Migration 0040 makes reactivation leave the prior API
+token revoked and the billing-manager grant removed. Preview inspection before
+and after found zero disabled memberships, affected managers or affected tokens.
+Both new trigger definitions were read back on Preview. No production migration.
+
+The focused rerun passed 48 database, 11 Portal, 14 Pulse and 64 billing tests.
+One billing fallback was skipped. Pulse cron refuses an absent or disabled owner.
+Ledger's paid-invoice publisher now uses the workspace guard. Both the guard and
+round-two payment suites passed (18 tests). Independent review covered the
+updated guard, role and lifecycle changes. These are scoped checks only.

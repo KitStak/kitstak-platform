@@ -18,6 +18,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./registry": "./src/registry.ts",
+    "./membership": "./src/membership.ts",
     "./types": "./src/types.ts",
     "./effective": "./src/effective.ts",
     "./apps/*": "./src/apps/*.ts"

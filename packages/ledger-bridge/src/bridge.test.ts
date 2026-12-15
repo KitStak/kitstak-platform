@@ -127,6 +127,9 @@ describe('resolveAccess (SPEC 3.2)', () => {
   it('parses Better Auth role lists and refuses deactivated members', () => {
     expect(parseOrgRole('member,admin')).toBe('admin');
     expect(parseOrgRole('deactivated:admin')).toBeNull();
+    expect(parseOrgRole('owner, Deactivated:member')).toBeNull();
+    expect(parseOrgRole(' deactivated:admin,member')).toBeNull();
+    expect(parseOrgRole('constructor')).toBeNull();
     expect(parseOrgRole(null)).toBeNull();
   });
 });

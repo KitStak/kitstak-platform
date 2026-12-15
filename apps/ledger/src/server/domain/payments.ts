@@ -208,7 +208,7 @@ export const recordPaymentInTx = scoped(async function recordPaymentInTx(
   );
   for (const app of applications) {
     await refreshInvoice(tx, ctx, app.invoiceId);
-    if (!options.isSample) await publishPaidInvoice(tx, ctx, app.invoiceId);
+    if (!options.isSample) await publishPaidInvoice(ctx, tx, app.invoiceId);
     await logActivity(tx, ctx, {
       verb: 'invoice.paid',
       entityType: 'invoice',
@@ -280,7 +280,7 @@ export const applyPaymentCredit = scoped(async function applyPaymentCredit(
           { activityId, isSample: payment.isSample },
         );
         await refreshInvoice(tx, ctx, app.invoiceId);
-        if (!payment.isSample) await publishPaidInvoice(tx, ctx, app.invoiceId);
+        if (!payment.isSample) await publishPaidInvoice(ctx, tx, app.invoiceId);
         await logActivity(tx, ctx, {
           verb: 'invoice.paid',
           entityType: 'invoice',

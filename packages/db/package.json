@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./schema": "./src/schema/index.ts",
+    "./membership": "./src/membership.ts",
     "./schema/core/auth": "./src/schema/core/auth.ts",
     "./schema/core/auth-policy": "./src/schema/core/auth-policy.ts",
     "./schema/core/rate-limit": "./src/schema/core/rate-limit.ts",
