@@ -63,11 +63,27 @@ describe('Order line required fields (F-100)', () => {
     expect(onApply).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['Quantity', '0'],
+    ['Quantity', '0.9'],
+    ['Price per item', '-0.004'],
+  ])('keeps %s at %s invalid on blur', async (name, entry) => {
+    const { user, apply } = setup();
+    const input = screen.getByRole<HTMLInputElement>('spinbutton', { name });
+    await user.clear(input);
+    await user.type(input, entry);
+    await user.tab();
+    expect(input.value).toBe(entry);
+    expect(apply.disabled).toBe(true);
+  });
+
   it('rejects a negative price and applies an explicit zero after clearing', async () => {
     const { user, apply, onApply, line } = setup();
     const price = screen.getByRole<HTMLInputElement>('spinbutton', { name: 'Price per item' });
     await user.clear(price);
     await user.type(price, '-2');
+    await user.tab();
+    expect(price.value).toBe('-2.00');
     expect(screen.getByText("Price can't be negative")).toBeTruthy();
     expect(apply.disabled).toBe(true);
     await user.clear(price);

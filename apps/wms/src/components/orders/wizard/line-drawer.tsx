@@ -138,6 +138,7 @@ export function LineDrawer({ line, warehouseId, readOnly, onOpenChange, onApply 
             <NumberInput
               aria-label="Quantity"
               min={1}
+              clampOnBlur={false}
               value={draft.quantity}
               onChange={(v) => set('quantity', v)}
               disabled={ro}
@@ -148,6 +149,7 @@ export function LineDrawer({ line, warehouseId, readOnly, onOpenChange, onApply 
             <NumberInput
               aria-label="Price per item"
               min={0}
+              clampOnBlur={false}
               decimals={2}
               value={draft.unitPrice}
               onChange={(v) => set('unitPrice', v)}
