@@ -11,7 +11,7 @@
  * unique (trigger, record) row that is claimed before any work is done. Only records changed after
  * the trigger's `since` moment are considered. Never throws from the sweep.
  */
-import { crmRead, dealAccount, linkedCustomer } from '@kitstak/db/crm-read';
+import { visibleBoards, crmRead, dealAccount, linkedCustomer } from '@kitstak/db/crm-read';
 import 'server-only';
 import { recipeActor } from './recipe-actor';
 import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
@@ -387,8 +387,8 @@ async function wonDeals(ctx: DomainContext, since: Date, triggerId: string): Pro
              hasLinks ? linkedCustomer(ctx.orgId, sql`a.id`, sql`a.board_id`) : sql`null::text`
            } as customer_id,
            stage.name as label_name, stage.done as label_done
-    from ${crmRead.items(ctx.orgId)} i join ${crmRead.boards(ctx.orgId)} b on b.id = i.board_id
-    left join lateral ${dealAccount(ctx.orgId, sql`i.values`)} a on true
+    from ${crmRead.items(ctx.orgId)} i join ${visibleBoards(ctx.orgId, ctx.userId)} b on b.id = i.board_id
+    left join lateral ${dealAccount(ctx.orgId, sql`i.values`, ctx.userId)} a on true
     cross join lateral (
       select label ->> 'name' as name,
              case when jsonb_typeof(label -> 'isDone') = 'boolean' then (label ->> 'isDone')::boolean end as done
@@ -820,7 +820,7 @@ async function runTrigger(ctx: DomainContext, trigger: TriggerRow, actor: Domain
   const config = trigger.config as unknown as RecordTriggerConfig;
   const candidates =
     trigger.kind === 'crm_deal_won'
-      ? await wonDeals(ctx, trigger.since, trigger.id)
+      ? await wonDeals(actor, trigger.since, trigger.id)
       : await wmsCandidates(ctx, trigger.kind, config as WmsTaskConfig, trigger);
   if (candidates.length === 0) return 0;
   const done = new Set(

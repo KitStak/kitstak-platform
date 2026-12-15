@@ -6,7 +6,14 @@
  * Won means the deal's stage label is marked done on its own board (`isDone`), the same rule
  * CRM's dashboards use. Deal value is stored in whole currency units, so cents = amount x 100.
  */
-import { crmRead, dealAccount, dealCents, linkedCustomer } from '@kitstak/db/crm-read';
+import {
+  visibleItems,
+  visibleBoards,
+  crmRead,
+  dealAccount,
+  dealCents,
+  linkedCustomer,
+} from '@kitstak/db/crm-read';
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
 import type { SiblingUse } from '@kitstak/entitlements';
@@ -103,8 +110,8 @@ async function dealRows(ctx: DomainContext, where: SQL, order: SQL, limit: numbe
                    ${customer} as core_customer_id,
                    i.updated_at
               from ${crmRead.items(ctx.orgId)} i
-              join ${crmRead.boards(ctx.orgId)} b on b.id = i.board_id
-              left join lateral ${dealAccount(ctx.orgId, sql`i.values`)} a on true
+              join ${visibleBoards(ctx.orgId, ctx.userId)} b on b.id = i.board_id
+              left join lateral ${dealAccount(ctx.orgId, sql`i.values`, ctx.userId)} a on true
              where i.org_id = ${ctx.orgId} and b.kind::text = 'deals'
                and b.deleted_at is null and b.archived_at is null
                and i.deleted_at is null and i.archived_at is null and i.parent_item_id is null
@@ -231,7 +238,7 @@ export const getAccounts = scoped(async function getAccounts(
                  (select l ->> 'name' from ${crmRead.columns(ctx.orgId)} c,
                     jsonb_array_elements(case when jsonb_typeof(c.settings -> 'labels') = 'array' then c.settings -> 'labels' else '[]'::jsonb end) l
                    where c.board_id = i.board_id and c.key = 'health' and c.deleted_at is null and l ->> 'id' = i.values #>> '{health,labelId}' limit 1) as health
-            from ${crmRead.items(ctx.orgId)} i
+            from ${visibleItems(ctx, 'accounts')} i
            where i.org_id = ${ctx.orgId} and i.deleted_at is null and i.id in ${idList(clean)}`,
     );
     return found.map((row) => ({

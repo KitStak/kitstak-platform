@@ -16,7 +16,7 @@
  * them, read only (`readOnly`, no "Link to CRM"). The pickers, the "start from" prefill and the link
  * itself are writes and need CRM at full access.
  */
-import { crmRead } from '@kitstak/db/crm-read';
+import { crmRead, visibleBoards, linkedCustomer } from '@kitstak/db/crm-read';
 import { linkCrmCustomer } from '@kitstak/db/crm-customer-links';
 import { integration, WMS_PROVIDERS } from '@kitstak/capabilities/registry';
 import { eq, sql } from 'drizzle-orm';
@@ -134,11 +134,10 @@ function toRef(base: string, access: CrmAccess, row: AccountRow): CrmAccountRef 
   };
 }
 
-const ACCOUNT_SELECT = (orgId: string) => sql`
+const ACCOUNT_SELECT = (orgId: string, userId: string) => sql`
   select i.id::text as id, i.board_id::text as board_id, i.name,
-         (select l.core_customer_id::text from ${crmRead.customer_links(orgId)} l
-           where l.item_id = i.id and l.org_id = i.org_id limit 1) as linked_client_id
-  from ${crmRead.accountRows(orgId)} i join ${crmRead.accountBoards(orgId)} b on b.id = i.board_id`;
+         ${linkedCustomer(orgId, sql`i.id`, sql`i.board_id`)} as linked_client_id
+  from ${crmRead.accountRows(orgId)} i join ${visibleBoards(orgId, userId)} b on b.id = i.board_id`;
 
 const LIVE_ACCOUNT = sql`b.kind::text = 'accounts' and i.deleted_at is null and i.archived_at is null
   and b.deleted_at is null and i.parent_item_id is null`;
@@ -151,8 +150,8 @@ export async function getClientCrm(db: AppDb, auth: AuthContext, clientId: strin
   if (!access) return { available: false, readOnly: false, crmUrl: base, accounts: [] };
   try {
     const rows = rowsOf<AccountRow>(
-      await db.execute(sql`${ACCOUNT_SELECT(access.orgId)}
-        join ${crmRead.customer_links(access.orgId)} cl on cl.item_id = i.id and cl.org_id = i.org_id
+      await db.execute(sql`${ACCOUNT_SELECT(access.orgId, auth.user.id)}
+        join ${crmRead.customer_links(access.orgId)} cl on cl.item_id = i.id and cl.board_id=i.board_id and cl.org_id = i.org_id
         where i.org_id = ${access.orgId}::uuid and cl.core_customer_id = ${clientId}::uuid and ${LIVE_ACCOUNT}
         order by i.name limit 10`),
     );
@@ -189,7 +188,7 @@ export async function searchCrmAccounts(
     // `itemId`: the one account a CRM "Add client" link names (F-29), else a name search.
     const match = itemId ? sql`i.id = ${itemId}::uuid` : sql`i.name ilike ${likeTerm(query)}`;
     const rows = rowsOf<AccountRow>(
-      await db.execute(sql`${ACCOUNT_SELECT(access.orgId)}
+      await db.execute(sql`${ACCOUNT_SELECT(access.orgId, auth.user.id)}
         where i.org_id = ${access.orgId}::uuid and ${LIVE_ACCOUNT} and ${match}
         order by i.updated_at desc limit ${SEARCH_LIMIT}`),
     );
@@ -220,7 +219,7 @@ export async function linkCrmAccount(
         : 'KitStak CRM is not available for this organization.',
     );
   const [item] = rowsOf<{ id: string; board_id: string }>(
-    await db.execute(sql`select i.id::text as id, i.board_id::text as board_id from ${crmRead.accountRows(access.orgId)} i join ${crmRead.accountBoards(access.orgId)} b on b.id = i.board_id
+    await db.execute(sql`select i.id::text as id, i.board_id::text as board_id from ${crmRead.accountRows(access.orgId)} i join ${visibleBoards(access.orgId, auth.user.id)} b on b.id = i.board_id
       where i.id = ${itemId}::uuid and i.org_id = ${access.orgId}::uuid and ${LIVE_ACCOUNT}`),
   );
   if (!item) throw notFoundError('CRM account');

@@ -44,7 +44,9 @@ async function resolveDealWmsClient(
     return HIDDEN_DEAL_WMS_CLIENT;
   const level = await orgSiblingLevel(ctx.orgId, ...integration('crm.wms.client_link', 'read'));
   if (level === 'off') return HIDDEN_DEAL_WMS_CLIENT;
-  const facts = await dealFacts(ctx.db as unknown as DealFactsExecutor, ctx.orgId, item.id).catch(() => null);
+  const facts = await dealFacts(ctx.db as unknown as DealFactsExecutor, ctx.orgId, item.id, ctx.userId).catch(
+    () => null,
+  );
   if (!facts?.won) return HIDDEN_DEAL_WMS_CLIENT;
   // An account the caller cannot read is treated as no account, so its existence does not leak.
   const accountId =
@@ -86,7 +88,7 @@ export async function startShipment(ctx: ServiceContext, itemId: string) {
   const state = await resolveDealWmsClient(ctx, itemId);
   if (!ctx.userId || !state.client || !state.canOrder)
     throw new BadRequestError('Check the won deal, customer and WMS access.');
-  const facts = await dealFacts(ctx.db as unknown as DealFactsExecutor, ctx.orgId, itemId);
+  const facts = await dealFacts(ctx.db as unknown as DealFactsExecutor, ctx.orgId, itemId, ctx.userId);
   const customerId = facts?.coreCustomerId;
   if (
     !customerId ||

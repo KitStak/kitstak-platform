@@ -162,7 +162,7 @@ export async function getItemPrograms(ctx: ServiceContext, itemId: string): Prom
   const [result, facts] = await Promise.all([
     listLinkedPrograms(bridgeDb(ctx), { orgId: ctx.orgId, userId: ctx.userId }, targets, urls),
     kind === 'deal'
-      ? dealFacts(ctx.db as unknown as DealFactsExecutor, ctx.orgId, item.id).catch(() => null)
+      ? dealFacts(ctx.db as unknown as DealFactsExecutor, ctx.orgId, item.id, ctx.userId).catch(() => null)
       : Promise.resolve(null),
   ]);
   if (!result.available) return empty(result.reason === 'no_access' ? 'no_access' : 'not_installed', kind);

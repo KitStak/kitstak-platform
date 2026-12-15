@@ -1,5 +1,9 @@
 # Roadmap
 
+- [x] T-09 / T-10. Exercise private account access in a Preview rollback with nine actors. Only the owner, admin and explicitly invited guest saw the record. Verify zero fixture rows afterward.
+- [x] T-10 / T-11. Reject multiple, duplicate and malformed account references. Round Pulse decimal amounts before conversion to JS and reject overflow.
+- [x] T-13 / T-14. Restore keyboard focus after closing the command palette. In Preview on a4dd2897 Projects, Crew, Ledger, Pulse and Portal passed. Eleven authenticated sessions and 72 responsive layout checks passed.
+
 See [V-018](VERIFICATION.md#v-018-personal-records-plan-enforcement-and-validation) for PR 376.
 
 - [x] T-06 / T-09. Require actor isolation for Projects directory stars in Preview. Verify with two synthetic users and a separate organization.

@@ -7,7 +7,7 @@
  * ships its CRM and WMS readers in `src/server/integrations`, swap the two queries for them.
  */
 import { dealFactsMany, type Executor } from '@kitstak/db/crm-deal-facts';
-import { crmRead, dealAccount, dealCents, linkedCustomer } from '@kitstak/db/crm-read';
+import { visibleBoards, crmRead, dealAccount, dealCents, linkedCustomer } from '@kitstak/db/crm-read';
 import 'server-only';
 import { dealPricing } from './deal-pricing';
 import { sql } from 'drizzle-orm';
@@ -91,8 +91,8 @@ async function wonDeals(ctx: DomainContext, currency: string | null): Promise<Wo
            a.name as account_name,
            ${customer} as core_customer_id
       from ${crmRead.items(ctx.orgId)} i
-      join ${crmRead.boards(ctx.orgId)} b on b.id = i.board_id
-      left join lateral ${dealAccount(ctx.orgId, sql`i.values`)} a on true
+      join ${visibleBoards(ctx.orgId, ctx.userId)} b on b.id = i.board_id
+      left join lateral ${dealAccount(ctx.orgId, sql`i.values`, ctx.userId)} a on true
      where i.org_id = ${ctx.orgId} and b.kind::text = 'deals'
        and b.deleted_at is null and b.archived_at is null
        and i.deleted_at is null and i.archived_at is null and i.parent_item_id is null
@@ -117,6 +117,7 @@ async function wonDeals(ctx: DomainContext, currency: string | null): Promise<Wo
     siblingDb as unknown as Executor,
     ctx.orgId,
     available.map((d) => d.id),
+    ctx.userId,
   ).catch(() => []);
   const byId = new Map(facts.map((row) => [row.itemId, row]));
   return available.map((deal) => ({ ...deal, ...dealPricing(byId.get(deal.id), currency) }));

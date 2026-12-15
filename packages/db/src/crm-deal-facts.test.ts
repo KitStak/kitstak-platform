@@ -261,7 +261,7 @@ describe.skipIf(!ready)('dealFacts (database)', () => {
   });
 
   it('reads a won deal with its account and core customer', async () => {
-    const facts = await dealFacts(org.db, org.orgId, ids.won!);
+    const facts = await dealFacts(org.db, org.orgId, ids.won!, org.userId);
     expect(facts).toMatchObject({
       name: 'Winter liner add on',
       boardKind: 'deal',
@@ -276,19 +276,19 @@ describe.skipIf(!ready)('dealFacts (database)', () => {
   });
 
   it('reads many in the order asked and skips unknown ids and other orgs', async () => {
-    const many = await dealFactsMany(org.db, org.orgId, [
-      ids.open!,
-      '00000000-0000-4000-8000-000000000000',
-      ids.won!,
-      ids.account!,
-    ]);
+    const many = await dealFactsMany(
+      org.db,
+      org.orgId,
+      [ids.open!, '00000000-0000-4000-8000-000000000000', ids.won!, ids.account!],
+      org.userId,
+    );
     expect(many.map((facts) => [facts.itemId, facts.boardKind, facts.won, facts.currency])).toEqual([
       [ids.open, 'deal', false, 'EUR'],
       [ids.won, 'deal', true, 'USD'],
       [ids.account, 'account', false, null],
     ]);
     expect(many[2]?.coreCustomerId).toBe(ids.customer);
-    expect(await dealFacts(org.db, '00000000-0000-4000-8000-000000000001', ids.won!)).toBeNull();
+    expect(await dealFacts(org.db, '00000000-0000-4000-8000-000000000001', ids.won!, org.userId)).toBeNull();
   });
   it('rejects an edited deal even while it remains won and allows a fresh handoff', async () => {
     const req = {

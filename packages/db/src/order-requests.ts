@@ -24,7 +24,7 @@ async function sourceVersion(tx: Executor, r: Request) {
  where d.org_id=${orgId} and d.id=${sourceId} and d.archived_at is null and d.deleted_at is null and a.archived_at is null and a.deleted_at is null and l.core_customer_id=${customerId} for share of d,a,l`,
     );
     if (!locked) return null;
-    const facts = await dealFacts(tx, orgId, sourceId);
+    const facts = await dealFacts(tx, orgId, sourceId, userId);
     return !!facts?.won && facts.coreCustomerId === customerId && !!facts.accountItemId
       ? locked.revision
       : null;

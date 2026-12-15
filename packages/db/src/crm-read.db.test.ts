@@ -64,15 +64,40 @@ it.skipIf(!(await databaseReady(['crm.items'])))(
         "insert into crm.items(org_id,id,board_id,group_id,name,position) values($1,$2,$3,$4,'Fixture','a1')",
         [a.orgId, item, board, group],
       );
-      const resolve = (org: string, ids: unknown) =>
+      const resolve = (org: string, ids: unknown, actor = a.userId) =>
         queryRows(
           a.db,
           sql`select ${linkedCustomer(org, sql`a.id`, sql`a.board_id`)} as customer
         from (select ${JSON.stringify({ account: { itemIds: ids } })}::jsonb as values) i
-        join lateral ${dealAccount(org, sql`i.values`)} a on true`,
+        join lateral ${dealAccount(org, sql`i.values`, actor)} a on true`,
         );
       expect(await resolve(a.orgId, [item])).toEqual([{ customer }]);
       expect(await resolve(crypto.randomUUID(), [item])).toEqual([]);
+      const viewer = await a.addUser('viewer'),
+        guest = await a.addUser('guest');
+      await a.query("update crm.workspaces set kind='open' where id=$1", [workspace]);
+      await a.query("update crm.boards set privacy='main' where id=$1", [board]);
+      expect(await resolve(a.orgId, [item], viewer)).toEqual([{ customer }]);
+      expect(await resolve(a.orgId, [item], guest)).toEqual([]);
+      await a.query("update crm.workspaces set kind='closed' where id=$1", [workspace]);
+      expect(await resolve(a.orgId, [item], viewer)).toEqual([]);
+      await a.query('insert into crm.workspace_members(org_id,workspace_id,user_id) values($1,$2,$3)', [
+        a.orgId,
+        workspace,
+        viewer,
+      ]);
+      expect(await resolve(a.orgId, [item], viewer)).toEqual([{ customer }]);
+      await a.query("update crm.boards set privacy='private' where id=$1", [board]);
+      expect(await resolve(a.orgId, [item], viewer)).toEqual([]);
+      expect(await resolve(a.orgId, [item])).toEqual([{ customer }]);
+      await a.query('insert into crm.board_members(org_id,board_id,user_id) values($1,$2,$3)', [
+        a.orgId,
+        board,
+        guest,
+      ]);
+      expect(await resolve(a.orgId, [item], guest)).toEqual([{ customer }]);
+      await a.query("update core.member set role='deactivated:guest' where user_id=$1", [guest]);
+      expect(await resolve(a.orgId, [item], guest)).toEqual([]);
       for (const ids of [[], [item, item], [item, account], item, null])
         expect(await resolve(a.orgId, ids)).toEqual([]);
       await a.query('update crm.customer_links set board_id=$1 where org_id=$2', [
