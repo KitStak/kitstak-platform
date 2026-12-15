@@ -9,10 +9,9 @@
  */
 import { crmRead, visibleBoards } from '@kitstak/db/crm-read';
 import 'server-only';
-import { and, eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { wmsTable } from '@kitstak/db/wms-tenants';
 import { db } from '@/server/db';
-import { integrationLinks } from '@/server/db/schema';
 import type { DomainContext } from '@/server/domain/_shared';
 import type { IntegrationTargetType } from '@/lib/constants';
 import type { RecordDetail, RecordDetailFact, RecordDetailLine } from '@/lib/types';
@@ -59,18 +58,8 @@ const facts = (...entries: (RecordDetailFact | null)[]): RecordDetailFact[] =>
   entries.filter((entry): entry is RecordDetailFact => entry !== null);
 
 async function isLinked(ctx: DomainContext, type: IntegrationTargetType, id: string): Promise<boolean> {
-  const rows = await db
-    .select({ id: integrationLinks.id })
-    .from(integrationLinks)
-    .where(
-      and(
-        eq(integrationLinks.orgId, ctx.orgId),
-        eq(integrationLinks.targetType, type),
-        eq(integrationLinks.targetId, id),
-      ),
-    )
-    .limit(1);
-  return rows.length > 0;
+  const { countLinkedWork } = await import('@/server/domain/links');
+  return Object.hasOwn(await countLinkedWork(ctx, type, [id]), id);
 }
 
 async function crmDetail(

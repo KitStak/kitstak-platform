@@ -91,6 +91,7 @@ export const searchPoLines = scoped(async function searchPoLines(
   ctx: DomainContext,
   q: string,
   limit = 40,
+  purchaseOrderId?: string,
 ): Promise<readonly PoLineOption[]> {
   const schema = await wmsPurchaseSchema(ctx);
   if (!schema) return [];
@@ -113,6 +114,7 @@ export const searchPoLines = scoped(async function searchPoLines(
             join ${wmsTable(schema, 'purchase_orders')} po on po.id = l.purchase_order_id
             left join ${wmsTable(schema, 'products')} p on p.id = l.product_id
            where po.cancelled_at is null
+             ${purchaseOrderId !== undefined ? sql`and po.id=${purchaseOrderId}` : sql``}
              ${term ? sql`and (po.code ilike ${like} or po.vendor_name ilike ${like} or p.sku ilike ${like} or p.name ilike ${like})` : sql``}
            order by po.code desc, p.sku
            limit ${Math.min(Math.max(limit, 1), 100)}`,

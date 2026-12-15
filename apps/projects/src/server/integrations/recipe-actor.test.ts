@@ -25,7 +25,8 @@ it('uses the current member role and never the scheduler owner role', async () =
   expect(await recipeActor(ctx, trigger)).toMatchObject({
     userId: 'creator',
     orgRole: 'member',
-    actorKind: 'automation',
+    actorKind: 'user',
+    automationDepth: 1,
   });
   expect(mocks.level).toHaveBeenCalledWith('tenant', 'projects', 'write', 'crm.projects.deal_won');
 });

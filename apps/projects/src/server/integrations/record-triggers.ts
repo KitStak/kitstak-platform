@@ -14,6 +14,7 @@
 import { visibleBoards, crmRead, dealAccount, linkedCustomer } from '@kitstak/db/crm-read';
 import 'server-only';
 import { recipeActor } from './recipe-actor';
+import { orgAllows } from '@/server/domain/authz';
 import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { wmsTable } from '@kitstak/db/wms-tenants';
 import { workflowStageWon } from '@kitstak/programs-engine/deal';
@@ -145,12 +146,31 @@ async function requireManager(ctx: DomainContext) {
   requireOrg(ctx, 'project:create');
 }
 
+/** Project creation permits managing one's own recipes, never acting
+ * through a different creator. Only global managers may administer others. */
+function recipeScope(ctx: DomainContext) {
+  return orgAllows(ctx, ctx.orgRole, 'automation:manage_global')
+    ? undefined
+    : eq(recordTriggers.createdBy, ctx.userId);
+}
+
 export async function listRecordTriggers(ctx: DomainContext): Promise<RecordTriggerDTO[]> {
-  const rows = await db
+  await requireManager(ctx);
+  const candidates = await db
     .select()
     .from(recordTriggers)
-    .where(and(eq(recordTriggers.orgId, ctx.orgId), isNull(recordTriggers.deletedAt)))
+    .where(and(eq(recordTriggers.orgId, ctx.orgId), recipeScope(ctx), isNull(recordTriggers.deletedAt)))
     .orderBy(recordTriggers.createdAt);
+  const rows: TriggerRow[] = [];
+  for (const candidate of candidates) {
+    try {
+      await checkTargets(ctx, candidate.kind, candidate.config as unknown as RecordTriggerConfig);
+      rows.push(candidate);
+    } catch (error) {
+      if (!['FORBIDDEN', 'NOT_FOUND', 'VALIDATION'].includes((error as { code?: string }).code ?? ''))
+        throw error;
+    }
+  }
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.id);
   const [runs, counts] = await Promise.all([
@@ -213,6 +233,20 @@ export async function listRecordTriggers(ctx: DomainContext): Promise<RecordTrig
       programTemplateNames.set(template.id, template.name);
   }
   const totals = new Map(counts.map((entry) => [entry.triggerId, Number(entry.total)]));
+  const visibleIds = new Set<string>();
+  const crmIds = runs.filter((run) => run.recordType === 'crm_item').map((run) => run.recordId);
+  if (crmIds.length && (await integrationAvailability(ctx)).crm) {
+    const result = await db.execute<{
+      id: string;
+    }>(sql`select i.id::text as id from ${crmRead.items(ctx.orgId)} i
+      join ${visibleBoards(ctx.orgId, ctx.userId)} b on b.id=i.board_id
+      where i.org_id=${ctx.orgId} and i.deleted_at is null and i.archived_at is null
+        and b.deleted_at is null and b.archived_at is null and i.id::text in (${sql.join(
+          crmIds.map((id) => sql`${id}`),
+          sql`,`,
+        )})`);
+    for (const item of result.rows) visibleIds.add(item.id);
+  }
   return rows.map((row) => {
     const config = row.config as unknown as RecordTriggerConfig;
     const wms = config as WmsTaskConfig;
@@ -237,7 +271,17 @@ export async function listRecordTriggers(ctx: DomainContext): Promise<RecordTrig
       recentRuns: runs
         .filter((run) => run.triggerId === row.id)
         .slice(0, 5)
-        .map(runDTO),
+        .map((run) =>
+          run.recordType === 'crm_item' && visibleIds.has(run.recordId) && row.createdBy === ctx.userId
+            ? runDTO(run)
+            : {
+                ...runDTO(run),
+                recordId: '',
+                recordTitle: 'Connected record',
+                message: run.status,
+                resultUrl: null,
+              },
+        ),
     };
   });
 }
@@ -329,7 +373,12 @@ export async function updateRecordTrigger(
     .select()
     .from(recordTriggers)
     .where(
-      and(eq(recordTriggers.id, id), eq(recordTriggers.orgId, ctx.orgId), isNull(recordTriggers.deletedAt)),
+      and(
+        eq(recordTriggers.id, id),
+        eq(recordTriggers.orgId, ctx.orgId),
+        recipeScope(ctx),
+        isNull(recordTriggers.deletedAt),
+      ),
     );
   if (!row) throw notFound('That recipe');
   let config: RecordTriggerConfig | undefined;
@@ -345,7 +394,14 @@ export async function updateRecordTrigger(
       ...(config ? { config: config as unknown as Record<string, unknown> } : {}),
       updatedAt: new Date(),
     })
-    .where(eq(recordTriggers.id, id));
+    .where(
+      and(
+        eq(recordTriggers.id, id),
+        eq(recordTriggers.orgId, ctx.orgId),
+        recipeScope(ctx),
+        isNull(recordTriggers.deletedAt),
+      ),
+    );
 }
 
 export async function deleteRecordTrigger(ctx: DomainContext, id: string): Promise<void> {
@@ -354,7 +410,12 @@ export async function deleteRecordTrigger(ctx: DomainContext, id: string): Promi
     .update(recordTriggers)
     .set({ deletedAt: new Date(), enabled: false })
     .where(
-      and(eq(recordTriggers.id, id), eq(recordTriggers.orgId, ctx.orgId), isNull(recordTriggers.deletedAt)),
+      and(
+        eq(recordTriggers.id, id),
+        eq(recordTriggers.orgId, ctx.orgId),
+        recipeScope(ctx),
+        isNull(recordTriggers.deletedAt),
+      ),
     )
     .returning({ id: recordTriggers.id });
   if (result.length === 0) throw notFound('That recipe');
@@ -886,6 +947,7 @@ export async function runRecordTriggers(
         and(
           eq(recordTriggers.orgId, ctx.orgId),
           eq(recordTriggers.enabled, true),
+          options.manual ? recipeScope(ctx) : undefined,
           isNull(recordTriggers.deletedAt),
           options.triggerId ? eq(recordTriggers.id, options.triggerId) : undefined,
         ),

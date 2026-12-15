@@ -10,6 +10,7 @@
  * the deal's own lines. The server side is src/server/integrations/record-triggers.ts.
  */
 import Link from 'next/link';
+import { RecentHandoffs, type Handoff } from './recent-handoffs';
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -72,8 +73,9 @@ import { SiblingAppMark } from '@/features/integrations/record-chip';
 const RECIPES_KEY = ['integrations', 'recipes'] as const;
 
 function useRecordTriggers(enabled: boolean) {
+  const { org, user, orgRole } = useShell();
   return useQuery({
-    queryKey: RECIPES_KEY,
+    queryKey: [...RECIPES_KEY, org.id, user.id, orgRole],
     queryFn: () => apiGet<RecordTriggerDTO[]>(apiPath('integrations/recipes')),
     enabled,
   });
@@ -822,13 +824,35 @@ function ActiveRecipe({
   );
 }
 
+export function useWorkflowUpdates(enabled = true) {
+  const { can, user, org, orgRole } = useShell();
+  const allowed = enabled && orgRole === 'owner' && can('automation:manage_global');
+  const updates = useQuery({
+    queryKey: ['projects-workflow-updates', org.id, user.id, orgRole],
+    queryFn: () => apiGet<{ updates: Handoff[] }>(apiPath('integrations/status') + '?updates=1'),
+    enabled: allowed,
+    staleTime: 0,
+  });
+  return allowed && updates.isSuccess && !updates.isFetching ? updates.data.updates : [];
+}
+
 export function RecordRecipes() {
-  const { can, integrations, user } = useShell();
+  const { can, integrations, orgRole, user } = useShell();
   const canManage = can('project:create');
   const any = integrations.crm || integrations.wms;
-  const triggers = useRecordTriggers(any);
+  const triggers = useRecordTriggers(any && canManage);
+  const updates = useWorkflowUpdates();
+  const history = updates.length ? (
+    <RecentHandoffs
+      items={updates}
+      canView={orgRole === 'owner' && can('automation:manage_global')}
+      showRecipes={any && canManage}
+    />
+  ) : null;
   const [draft, setDraft] = useState<Draft | null>(null);
 
+  if (!canManage) return history ?? <p>Ask a project creator to manage cross-app recipes.</p>;
+  if (!any && history) return history;
   if (!any) {
     return (
       <EmptyState
@@ -840,6 +864,7 @@ export function RecordRecipes() {
   }
   return (
     <div className="flex flex-col gap-6" data-testid="cross-app-recipes">
+      {history}
       <section aria-labelledby="cross-app-active-title">
         <h2 id="cross-app-active-title" className="mb-3 text-base font-semibold text-fg">
           Running in this workspace

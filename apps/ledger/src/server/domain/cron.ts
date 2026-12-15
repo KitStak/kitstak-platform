@@ -27,6 +27,7 @@ import { makeDueRecurringDrafts } from './recurring';
 import { makeDueRecurringBills } from './recurring-bills';
 import { draftDueProgramInvoices } from './program-invoices';
 import { takeInWmsBills } from './wms-bills';
+import { takeWorkflowReviews } from './workflow-reviews';
 import { checkPromises } from './collections';
 import { deliverReminders, runReminders } from './reminders';
 import { runSyncWorker } from './sync-worker';
@@ -124,6 +125,13 @@ export async function runTick(): Promise<TickResult> {
     let reminders = 0;
     for (const org of openOrgs) {
       const ctx = automationContext(org);
+      try {
+        const receipts = await takeWorkflowReviews(ctx);
+        failures += receipts.filter((r) => r === 'retry' || r === 'parked').length;
+      } catch {
+        failures++;
+        console.error('[ledger] workflow review failed', { orgId: org.id });
+      }
       try {
         const run = await makeDueRecurringDrafts(ctx, todayInZone(org.timezone));
         recurringDrafts += run.made;

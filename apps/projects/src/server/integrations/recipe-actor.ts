@@ -35,7 +35,9 @@ export async function recipeActor(
     userId,
     userName: 'Automation',
     orgRole,
-    actorKind: 'automation',
+    // Project and program access treats system actors as owners. A recipe
+    // acts for its creator, even when the scheduler initiates the sweep.
+    actorKind: 'user',
     automationDepth: 1,
   };
 }

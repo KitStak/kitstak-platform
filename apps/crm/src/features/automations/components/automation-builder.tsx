@@ -201,8 +201,12 @@ function BuilderBody({
   const context = useMemo(() => ({ ...baseContext, targetGroups }), [baseContext, targetGroups]);
   const resolver = useMemo(() => createResolver(context), [context]);
   const where = useMemo<ClauseAvailability>(
-    () => ({ boardKind: context.boardKind ?? null, ledger: context.ledger === true }),
-    [context.boardKind, context.ledger],
+    () => ({
+      boardKind: context.boardKind ?? null,
+      ledger: context.ledger === true,
+      paymentReviews: context.paymentReviews === true,
+    }),
+    [context.boardKind, context.ledger, context.paymentReviews],
   );
   const missing = missingTokens(draft);
   const generatedName = autoName(draft, resolver);
@@ -276,7 +280,15 @@ function BuilderBody({
 
   const setTrigger = (type: string) => {
     const clause = newClause('trigger', type);
-    setDraft({ ...draft, trigger: clause });
+    if (type === 'account_invoice_paid') {
+      setDraft({ trigger: clause, conditions: [], actions: [newClause('action', 'record_payment_review')] });
+      return;
+    }
+    setDraft({
+      ...draft,
+      trigger: clause,
+      actions: draft.actions.filter((a) => a.type !== 'record_payment_review'),
+    });
     const def = clauseDef('trigger', type);
     const first = def ? tokenIds(def)[0] : undefined;
     if (first) requestAnimationFrame(() => setOpenToken(tokenKeyOf(clause.key, first)));
@@ -432,7 +444,7 @@ function BuilderBody({
                     variant="tertiary"
                     size="sm"
                     leadingIcon={<Plus aria-hidden />}
-                    disabled={!draft.trigger}
+                    disabled={!draft.trigger || draft.trigger.type === 'account_invoice_paid'}
                   >
                     Add condition
                   </Button>
@@ -472,6 +484,7 @@ function BuilderBody({
                     label="Remove action"
                     icon={<Trash2 aria-hidden />}
                     size="sm"
+                    disabled={clause.type === 'record_payment_review'}
                     onClick={() => removeClause('action', clause.key)}
                   />
                 </div>
@@ -487,7 +500,11 @@ function BuilderBody({
                     variant={draft.actions.length === 0 ? 'secondary' : 'tertiary'}
                     size="sm"
                     leadingIcon={<Plus aria-hidden />}
-                    disabled={!draft.trigger || draft.actions.length >= 10}
+                    disabled={
+                      !draft.trigger ||
+                      draft.trigger.type === 'account_invoice_paid' ||
+                      draft.actions.length >= 10
+                    }
                   >
                     {draft.actions.length === 0 ? 'Add an action' : 'Add another action'}
                   </Button>

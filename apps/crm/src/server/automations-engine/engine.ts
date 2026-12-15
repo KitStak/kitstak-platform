@@ -78,6 +78,7 @@ export async function runAutomation(
   itemId: string,
   event: ItemEvent | Record<string, unknown>,
 ): Promise<RunResult | null> {
+  if (automation.trigger.type === 'account_invoice_paid') return null;
   const [item] = await ctx.db
     .select()
     .from(items)

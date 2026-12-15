@@ -121,7 +121,7 @@ describe.skipIf(!available)('wms-activity service (integration)', async () => {
         id text primary key, code text not null, client_id text not null, channel text, store_name text,
         store_order_number text, status text not null, carrier text, shipping_service text, tracking_number text,
         tracking_numbers jsonb, shipping_charges_billing_type text, created_at text not null, shipped_at text,
-        delivered_at text, cancelled_at text, deleted_at text)`),
+        delivered_at text, cancelled_at text, deleted_at text, version integer default 1)`),
     );
     await db.execute(
       sql.raw(`create table "${schema}".shipments (
@@ -500,6 +500,22 @@ describe.skipIf(!available)('wms-activity service (integration)', async () => {
       shippedAt: null,
       tracking: [],
     });
+  });
+
+  it('only marks the current shipment revision on the linked account', async () => {
+    const owner = await ctxFor(orgA, 'owner');
+    vi.stubEnv('KITSTAK_CRM_EVENTS_PREVIEW_ORG', orgA.orgId);
+    try {
+      await db.execute(sql`insert into crm.workflow_activity(org_id,kind,entity_id,customer_id,version,event_id,occurred_at)
+      values(${orgA.orgId},'shipment.confirmed.v1','so-6',${glowId},1,gen_random_uuid(),now())`);
+      const read = async () =>
+        (await getItemWmsActivity(owner, accountA)).orders.find((o) => o.code === 'SO000006');
+      expect((await read())?.confirmedAt).toBeTruthy();
+      await db.execute(sql`update crm.workflow_activity set version=2 where org_id=${orgA.orgId}`);
+      expect((await read())?.confirmedAt).toBeUndefined();
+    } finally {
+      vi.stubEnv('KITSTAK_CRM_EVENTS_PREVIEW_ORG', undefined);
+    }
   });
 
   it('shows the same orders on the account itself', async () => {

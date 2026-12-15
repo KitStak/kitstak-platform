@@ -10,6 +10,7 @@ import { orgsWithRecordTriggers } from '@/server/integrations/record-triggers';
 import { runProgramSweep } from '@/server/domain/programs';
 import { deliverNotificationEmails } from '@/server/domain/notification-emails';
 import { EVENT_WAKE_HEADER, verifyEventWake } from '@kitstak/pm-bridge/wake';
+import { acceptProjectUpdates, pendingWorkflowOrgs, workflowOrg } from '@/server/domain/workflow-updates';
 
 /**
  * The scheduler's heartbeat (Vercel Cron, every 5 minutes, with CRON_SECRET set):
@@ -77,9 +78,10 @@ export async function GET(request: Request) {
     orgsWithRecordTriggers(),
     orgsWithPrograms(),
   ]);
-  const pending = new Set(eventOrgs);
+  const pending = pendingWorkflowOrgs(eventOrgs);
+  const previewOrg = workflowOrg();
   const programSet = new Set(programOrgs);
-  const orgIds = [...new Set([...eventOrgs, ...ruleOrgs, ...recipeOrgs, ...programOrgs])];
+  const orgIds = [...new Set([...pending, ...ruleOrgs, ...recipeOrgs, ...programOrgs])];
   let handled = 0;
   let checked = 0;
   let programsSkipped = 0;
@@ -87,8 +89,9 @@ export async function GET(request: Request) {
     try {
       const ctx = await orgContext(orgId);
       if (!ctx) continue;
-      if (pending.has(orgId) || process.env.KITSTAK_DEAL_WON_PREVIEW_ORG === orgId)
-        handled += await drainIntegrationEvents(ctx, { force: true });
+      if (orgId === previewOrg)
+        await acceptProjectUpdates(ctx).catch(() => console.warn('[projects] workflow updates deferred'));
+      if (pending.has(orgId)) handled += await drainIntegrationEvents(ctx, { force: true });
       checked += await sweepAutomations(ctx, { force: true });
       // Programs (docs/programs/SPEC.md 4.9): schedules, due charges and reminders, with nobody signed in.
       if (programSet.has(orgId) && (await runProgramSweep(ctx)).skipped) programsSkipped += 1;

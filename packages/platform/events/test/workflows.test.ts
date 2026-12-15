@@ -88,7 +88,87 @@ import { Pool } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { sql } from 'drizzle-orm';
 import { expect, it, vi } from 'vitest';
-import { publishWorkflow, deliverWorkflow, type Executor } from '../src';
+import { publishWorkflow, deliverWorkflow, claimDealOrder, DealOrderConflict, type Executor } from '../src';
+
+it.skipIf(!process.env.DATABASE_URL && !process.env.REQUIRE_DB)(
+  'claims only the latest matching win for WMS, rolls back, supersedes and refuses replay',
+  async () => {
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    const org = randomUUID(),
+      deal = randomUUID(),
+      board = randomUUID(),
+      customer = randomUUID();
+    const win = workflowContracts['deal.won.v1'].schema.parse({
+      type: 'deal.won.v1',
+      source: 'crm',
+      eventId: randomUUID(),
+      entityType: 'deal',
+      entityId: deal,
+      tenantId: org,
+      occurredAt: now,
+      actorId: null,
+      entityVersion: null,
+      payload: { dealId: deal, boardId: board, customerId: customer },
+    });
+    const latest = { ...win, eventId: randomUUID() };
+    try {
+      await drizzle(pool).transaction(async (tx) => {
+        await tx.execute(
+          sql`insert into core.organization(id,name,slug,created_at) values(${org},'Order',${'order-' + org},now())`,
+        );
+        expect(await claimDealOrder(tx, org, deal, board, customer)).toBeNull();
+        await publishWorkflow(tx, org, 'crm', win);
+        await publishWorkflow(tx, org, 'crm', latest);
+        expect(await claimDealOrder(tx, randomUUID(), deal, board, customer)).toBeNull();
+        await expect(claimDealOrder(tx, org, deal, randomUUID(), customer)).rejects.toBeInstanceOf(
+          DealOrderConflict,
+        );
+        await expect(claimDealOrder(tx, org, deal, board, randomUUID())).rejects.toBeInstanceOf(
+          DealOrderConflict,
+        );
+        await tx.execute(
+          sql`update core.event_deliveries set parked_at=now() where org_id=${org} and event_id=${latest.eventId} and consumer='wms'`,
+        );
+        await expect(claimDealOrder(tx, org, deal, board, customer)).rejects.toBeInstanceOf(
+          DealOrderConflict,
+        );
+        await tx.execute(
+          sql`update core.event_deliveries set parked_at=null,available_at=now()+interval '1 day' where org_id=${org} and event_id=${latest.eventId} and consumer='wms'`,
+        );
+        await expect(claimDealOrder(tx, org, deal, board, customer)).rejects.toBeInstanceOf(
+          DealOrderConflict,
+        );
+        await tx.execute(
+          sql`update core.event_deliveries set available_at=now() where org_id=${org} and event_id=${latest.eventId} and consumer='wms'`,
+        );
+        await expect(
+          tx.transaction(async (inner) => {
+            expect(await claimDealOrder(inner, org, deal, board, customer)).toBe(latest.eventId);
+            throw new Error('link failed');
+          }),
+        ).rejects.toThrow('link failed');
+        const done = async () =>
+          (
+            await tx.execute(
+              sql`select event_id,consumer,reason from core.event_deliveries where org_id=${org} and processed_at is not null order by reason nulls last`,
+            )
+          ).rows;
+        expect(await done()).toEqual([]);
+        expect(await claimDealOrder(tx, org, deal, board, customer)).toBe(latest.eventId);
+        await expect(claimDealOrder(tx, org, deal, board, customer)).rejects.toBeInstanceOf(
+          DealOrderConflict,
+        );
+        expect(await done()).toEqual([
+          { event_id: win.eventId, consumer: 'wms', reason: 'superseded_win' },
+          { event_id: latest.eventId, consumer: 'wms', reason: null },
+        ]);
+        await tx.execute(sql`delete from core.organization where id=${org}`);
+      });
+    } finally {
+      await pool.end();
+    }
+  },
+);
 const yes = async () => ({ allow: true as const });
 const denied =
   (code: string, layer = 'entitlement') =>

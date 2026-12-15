@@ -220,6 +220,8 @@ export function OutcomeLine({
     }
     case 'archive_item':
       return <>Archived the {term}</>;
+    case 'record_payment_review':
+      return <>Recorded a payment for private review</>;
     default:
       break;
   }
@@ -240,6 +242,8 @@ function triggerText(type: string | undefined, columnTitle: string | undefined, 
       return 'A date arrived';
     case 'account_past_due':
       return `The ${term} is past due in Ledger`;
+    case 'account_invoice_paid':
+      return 'Ledger confirmed a paid invoice';
     default:
       return 'Trigger event';
   }

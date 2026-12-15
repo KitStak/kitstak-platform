@@ -190,6 +190,13 @@
       "when": 1797465614000,
       "tag": "0025_paid_invoice_publication",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797465615000,
+      "tag": "0026_workflow_reviews",
+      "breakpoints": true
     }
   ]
 }

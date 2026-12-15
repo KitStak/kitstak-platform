@@ -136,5 +136,7 @@ export async function executeAction(
     case 'archive_item':
       await changeItemLifecycle(ctx, item.id, 'archive');
       return { type: action.type };
+    case 'record_payment_review':
+      throw new Error('Payment reviews require a Ledger event');
   }
 }

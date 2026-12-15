@@ -264,7 +264,7 @@ export function AutomationList({
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         icon={<FlaskConical />}
-                        disabled={!canEdit}
+                        disabled={!canEdit || automation.trigger.type === 'account_invoice_paid'}
                         onSelect={() => setTesting(automation)}
                       >
                         Test with an item…

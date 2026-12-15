@@ -14,6 +14,9 @@
 import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import 'server-only';
 import {
+  getEntitlementsFresh,
+  moduleAccess,
+  disabledFeatures,
   getModuleAccess,
   isDevAllowAll,
   moduleFlags,
@@ -33,6 +36,22 @@ export function entitlementsAllowAll(env: NodeJS.ProcessEnv = process.env): bool
 }
 
 const entitlementsDb = (): EntitlementsDb => db as unknown as EntitlementsDb;
+
+/** Finish the owner read before borrowing a tenant connection, even with one pooled client. */
+export function workflowPlans(orgId: string) {
+  return asSystem('read plans and switches for the Ledger workflow review', async () => {
+    const plans = await getEntitlementsFresh(entitlementsDb(), orgId);
+    const off = await disabledFeatures(entitlementsDb(), orgId);
+    return (source: 'crew' | 'projects' | 'wms', feature: string) => {
+      for (const level of [moduleAccess(plans.ledger), moduleAccess(plans[source])]) {
+        if (level !== 'full') return { allow: false, layer: 'entitlement', code: 'plan.' + level } as const;
+      }
+      if (off.has('ledger.app') || off.has(source + '.app') || off.has(feature))
+        return { allow: false, layer: 'configuration', code: 'disabled' } as const;
+      return { allow: true } as const;
+    };
+  });
+}
 
 /**
  * The org's access level to Ledger (docs/billing/SPEC.md P14): `full`, `read_only` (view only:

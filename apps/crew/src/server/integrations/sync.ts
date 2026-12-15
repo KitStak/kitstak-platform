@@ -31,12 +31,14 @@ import { orgCrewAccess } from '@/server/entitlements';
 import { readPlannedBuilds, readPulseSetup, readWmsSetup, readWmsWork, readWonDeals } from './readers';
 import { siblingRows, siblingStates, SIBLING_APPS, type SiblingApp } from './sibling';
 import { pickSiteLink } from './site-link';
+import { acceptWorkOrderRelease } from './work-order-release';
 
 /** How far the plan reads ahead and back (matches the Plan page). */
 export const SYNC_DAYS_AHEAD = 14;
 export const SYNC_DAYS_BACK = 7;
 export const SIGNAL_DAYS = 120;
 const LEASE_MINUTES = 5;
+const MAX_RELEASES_PER_TICK = 10;
 export const STALE_MINUTES = 10;
 
 export type SyncTrigger = 'manual' | 'page' | 'cron';
@@ -678,6 +680,17 @@ export const syncIfStale = scoped(async function syncIfStale(
   if (!mayRun) return;
   try {
     const states = await siblingStates(ctx.orgId);
+    if (trigger === 'cron' && states.wms.state === 'connected' && !states.wms.readOnly) {
+      // Each receipt invalidates the same clock. Bound work per tenant and
+      // resolve the current WMS plan once, after processing the batch.
+      try {
+        for (let i = 0; i < MAX_RELEASES_PER_TICK; i++) {
+          if ((await acceptWorkOrderRelease(ctx)) !== 'delivered') break;
+        }
+      } catch {
+        console.error('[crew] release notification deferred', { orgId: ctx.orgId });
+      }
+    }
     const fresh = new Set(
       (
         await rows<{ source: string }>(

@@ -14,6 +14,7 @@ import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import 'server-only';
 import {
   getEntitlements,
+  getEntitlementsFresh,
   getModuleAccess,
   isDevAllowAll,
   moduleFlags,
@@ -31,6 +32,21 @@ import { asSystem } from '@/server/db/scope';
 export interface AccessOrg {
   readonly id: string;
   readonly slug: string;
+}
+
+/** Do not borrow the tenant transaction's connection to check the system plan. */
+export async function releasePlanAccess(orgId: string) {
+  return asSystem('Crew planning refresh entitlement and configuration', async () => {
+    const reader = db as unknown as EntitlementsDb;
+    const plans = await getEntitlementsFresh(reader, orgId);
+    for (const level of [moduleAccess(plans.crew), moduleAccess(plans.wms)]) {
+      if (level !== 'full') return { allow: false, layer: 'entitlement', code: 'plan.' + level } as const;
+    }
+    const blocked = await disabledFeatures(reader, orgId);
+    if (['crew.app', 'wms.app', 'crew.sites.from_wms'].some((k) => blocked.has(k)))
+      return { allow: false, layer: 'configuration', code: 'disabled' } as const;
+    return { allow: true } as const;
+  });
 }
 
 /** The allow all switch, the same rule every app reads (billing org options use it for seat limits). */

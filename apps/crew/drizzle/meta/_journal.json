@@ -120,6 +120,13 @@
       "when": 1797465607000,
       "tag": "0016_week_publication",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797465615000,
+      "tag": "0017_release_inbox",
+      "breakpoints": true
     }
   ]
 }

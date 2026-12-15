@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { toOrderActivity, trackingUrl, wmsOrderUrl, type WmsOrderRow } from './wms-activity';
 
 const base: WmsOrderRow = {
+  version: 1,
   id: 'so-6',
   code: 'SO000006',
   channel: 'Shopify',

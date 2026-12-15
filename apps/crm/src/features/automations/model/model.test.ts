@@ -3,7 +3,7 @@ import { automationRecipeSchema } from '@/server/automations-engine/recipes';
 import type { ColumnDto, GroupDto, UserSummaryDto } from '@/server/services/contracts/dto';
 import { explainRunError } from './run-errors';
 import { missingColumnTypes, prepareRecipeDraft, RECIPES, recipeDraft, genericResolver } from './catalog';
-import { CLAUSES, clauseDef, tokenIds } from './clauses';
+import { CLAUSES, clauseDef, tokenIds, clausesFor } from './clauses';
 import {
   autoName,
   compileDraft,
@@ -87,8 +87,18 @@ const context: BuilderContext = {
 };
 
 describe('clause catalog', () => {
+  it('offers payment reviews only on eligible account boards and keeps the action private', () => {
+    const context = { boardKind: 'accounts', ledger: true, paymentReviews: true };
+    const accepts = (where: typeof context) =>
+      clausesFor('trigger', where).some((c) => c.type === 'account_invoice_paid');
+    expect(accepts(context)).toBe(true);
+    expect(accepts({ ...context, paymentReviews: false })).toBe(false);
+    expect(accepts({ ...context, boardKind: 'deals' })).toBe(false);
+    expect(accepts({ ...context, ledger: false })).toBe(false);
+    expect(clausesFor('action', context).some((c) => c.type === 'record_payment_review')).toBe(false);
+  });
   it('covers every trigger, condition and action the engine supports', () => {
-    const roles = { trigger: 7, condition: 6, action: 10 };
+    const roles = { trigger: 8, condition: 6, action: 11 };
     for (const [role, count] of Object.entries(roles)) {
       expect(CLAUSES.filter((clause) => clause.role === role)).toHaveLength(count);
     }

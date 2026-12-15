@@ -22,6 +22,7 @@ export interface AutomationUsageRowDto extends AutomationDto {
 }
 
 export interface AutomationUsageDto {
+  readonly paymentReviews?: boolean;
   /** ISO timestamp of the first instant of the current (UTC) month. */
   readonly monthStart: string;
   readonly daysInMonth: number;

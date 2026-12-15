@@ -217,6 +217,26 @@ export const importPresets = ledgerSchema.table('import_presets', {
   lastUsedAt: tstz('last_used_at'),
 });
 
+export const workflowReviews = ledgerSchema.table(
+  'workflow_reviews',
+  {
+    orgId: orgId(),
+    eventId: uuid('event_id').notNull(),
+    kind: text('kind')
+      .$type<
+        | 'production.completed.v1'
+        | 'inventory.received.v1'
+        | 'shipment.confirmed.v1'
+        | 'time_entry.approved.v1'
+      >()
+      .notNull(),
+    reference: text('reference').notNull(),
+    summary: text('summary').notNull(),
+    occurredAt: tstz('occurred_at').notNull(),
+  },
+  (row) => [primaryKey({ columns: [row.orgId, row.eventId] })],
+);
+
 export const bridgeEvents = ledgerSchema.table('bridge_events', {
   ...base(),
   kind: text('kind').$type<'wms_bill_sent' | 'wms_bill_changed'>().notNull(),

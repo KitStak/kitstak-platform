@@ -36,6 +36,7 @@ export interface ClauseAvailability {
   readonly boardKind?: string | null;
   /** KitStak Ledger is open for this org (preview gate). */
   readonly ledger?: boolean;
+  readonly paymentReviews?: boolean;
 }
 
 const str = (value: unknown): string | null => (typeof value === 'string' && value.length > 0 ? value : null);
@@ -139,6 +140,18 @@ const TRIGGERS: readonly ClauseDef[] = [
     fromConfig: (c) => ({ column: str(c.columnKey), offset: num(c.offsetDays) ?? 0 }),
   },
   {
+    type: 'account_invoice_paid',
+    role: 'trigger',
+    title: 'Paid invoice on an explicitly linked CRM account (owner only)',
+    menuGroup: 'Money',
+    segments: ['When Ledger confirms a paid invoice for ', '%item%'],
+    tokens: {},
+    offeredWhen: (where) =>
+      where.paymentReviews === true && where.ledger === true && where.boardKind === 'accounts',
+    toConfig: () => ({}),
+    fromConfig: () => ({}),
+  },
+  {
     // KitStak Ledger (docs/ledger/SPEC.md 9.6), checked once a day on CRM's own scan.
     type: 'account_past_due',
     role: 'trigger',
@@ -240,6 +253,17 @@ const CONDITIONS: readonly ClauseDef[] = [
 // Actions -------------------------------------------------------------------------------------
 
 const ACTIONS: readonly ClauseDef[] = [
+  {
+    type: 'record_payment_review',
+    role: 'action',
+    title: 'Record a payment for review',
+    menuGroup: 'Money',
+    segments: ['record a private review in run history without sending messages'],
+    tokens: {},
+    offeredWhen: () => false,
+    toConfig: () => ({}),
+    fromConfig: () => ({}),
+  },
   {
     type: 'notify',
     role: 'action',

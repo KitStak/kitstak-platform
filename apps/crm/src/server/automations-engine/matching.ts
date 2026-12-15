@@ -15,6 +15,8 @@ function peopleOf(value: unknown): string[] {
 /** Does `event` fire `trigger`? */
 export function triggerMatches(trigger: AutomationTriggerRecipe, event: ItemEvent): boolean {
   switch (trigger.type) {
+    case 'account_invoice_paid':
+      return false; // Only the transaction owning the confirmed Ledger event may record this run.
     case 'item_created':
       return event.type === 'item_created';
     case 'status_changed': {

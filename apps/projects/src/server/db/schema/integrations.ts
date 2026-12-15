@@ -1,6 +1,6 @@
 /** Links from tasks/projects to records in CRM, WMS and the shared customer registry. */
 import { sql } from 'drizzle-orm';
-import { index, integer, jsonb, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { index, integer, jsonb, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { INTEGRATION_TARGET_TYPES } from '@/lib/constants';
 import { createdAt, id, orgId, pmSchema, tstz } from './_shared';
 import { projects } from './projects';
@@ -44,6 +44,22 @@ export const integrationLinks = pmSchema.table(
 
 export type IntegrationLink = typeof integrationLinks.$inferSelect;
 export type NewIntegrationLink = typeof integrationLinks.$inferInsert;
+
+export const workflowUpdates = pmSchema.table(
+  'workflow_updates',
+  {
+    orgId: orgId(),
+    kind: text('kind').notNull(),
+    entityId: text('entity_id').notNull(),
+    eventId: uuid('event_id').notNull().unique(),
+    occurredAt: tstz('occurred_at').notNull(),
+    summary: jsonb('summary').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.kind, t.entityId] }),
+    index('workflow_updates_recent').on(t.orgId, t.kind, t.occurredAt.desc()),
+  ],
+);
 
 /**
  * Cross-app event inbox (drizzle/0001_integration_events.sql). CRM / WMS insert rows through

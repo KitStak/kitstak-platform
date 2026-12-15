@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { env } from '@/server/env';
 import { deliverNotificationEmails } from '@/server/services/notification-emails';
+import { drainAccountActivity } from '@/server/services/account-activity';
 
 /**
  * Vercel Cron, every 5 minutes (vercel.json), with CRON_SECRET set: emails each active member their
@@ -24,6 +25,7 @@ export async function GET(request: Request) {
       { status: 401, headers: { 'Cache-Control': 'no-store' } },
     );
   }
+  await drainAccountActivity().catch(() => console.error('[crm] Account activity refresh deferred'));
   const result = await deliverNotificationEmails();
   return NextResponse.json({ ok: true, data: result }, { headers: { 'Cache-Control': 'no-store' } });
 }

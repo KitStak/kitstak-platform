@@ -276,6 +276,21 @@ export function LedgerTab({ itemId, boardId }: LedgerTabProps) {
       ) : null}
       <Money data={data} />
       <PromiseNote data={data} />
+      {!data.moneyHidden && data.payments?.length ? (
+        <section aria-label="Recently paid invoices">
+          <h3 className="mb-1 text-sm font-semibold text-fg">Recently paid invoices</h3>
+          <ul className="flex flex-col gap-1">
+            {data.payments.map((p) => (
+              <li key={p.number} className="flex items-center justify-between gap-2 text-sm">
+                <a className="font-medium text-primary-text underline" href={p.url}>
+                  {p.number}
+                </a>
+                <time dateTime={p.paidAt}>Paid {p.paidAt.slice(0, 10)} UTC</time>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <section aria-labelledby="crm-ledger-open">
         <h3 id="crm-ledger-open" className="mb-1 text-sm font-semibold text-fg">
           Open invoices

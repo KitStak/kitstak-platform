@@ -6,6 +6,31 @@ type Kind = keyof typeof contracts;
 type Event<K extends Kind> = ReturnType<(typeof contracts)[K]['schema']['parse']>;
 type Consumer<K extends Kind> = (typeof contracts)[K]['consumers'][number];
 
+type LedgerNotice = { [K in Kind]: 'ledger' extends Consumer<K> ? K : never }[Kind];
+/** Only after a Ledger review and the caller's rights have been resolved. */
+export async function deliveredLedgerEvent(
+  db: Pick<Executor, 'execute'>,
+  org: string,
+  id: string,
+  kind: LedgerNotice,
+) {
+  if (!Object.hasOwn(contracts, kind)) return null;
+  const contract = contracts[kind];
+  if (!contract.consumers.some((c) => c === 'ledger')) return null;
+  const [row] = rows(
+    await db.execute(sql`
+   select e.body,e.entity_id from core.event_outbox e join core.event_deliveries d
+    on (d.org_id,d.event_id)=(e.org_id,e.id)
+   where e.org_id=${org}::uuid and e.id=${id}::uuid and e.kind=${kind} and e.source=${contract.source}
+    and d.consumer='ledger' and d.processed_at is not null and d.parked_at is null and d.reason is null`),
+  );
+  if (!row) return null;
+  const parsed = contract.schema.safeParse(row.body);
+  if (!parsed.success) return null;
+  const event = parsed.data;
+  return event.eventId === id && event.tenantId === org && event.entityId === row.entity_id ? event : null;
+}
+
 function rows(value: unknown): Record<string, unknown>[] {
   if (Array.isArray(value)) return value;
   if (value && typeof value === 'object' && 'rows' in value && Array.isArray(value.rows)) return value.rows;
@@ -63,6 +88,57 @@ export async function publishWorkflow(db: Executor, org: string, source: string,
 
 /** A consumer supplies its canAccess result using the transaction that owns the lease. */
 type Gate = { allow: true } | { allow: false; layer: string; code: string };
+
+export class DealOrderConflict extends Error {
+  constructor() {
+    super('The current deal notification is unavailable for this order');
+  }
+}
+
+/** Called only from the authorized WMS order transaction, after the native
+ * order passed validation. A win is never authority to create an order.
+ * Legacy/manual requests may have no notification. A subsequent win replaces
+ * an earlier, unredeemed win for the same unique deal-to-order request. */
+export async function claimDealOrder(
+  tx: Executor,
+  org: string,
+  deal: string,
+  board: string,
+  customer: string,
+) {
+  const [row] = rows(
+    await tx.execute(sql`select e.body,e.id,e.sequence_no,d.processed_at,d.parked_at,d.available_at<=now() as ready
+ from core.event_outbox e join core.event_deliveries d on (e.org_id,e.id)=(d.org_id,d.event_id)
+ where e.org_id=${org}::uuid and e.source='crm' and e.kind='deal.won.v1' and e.entity_id=${deal} and d.consumer='wms'
+ order by e.sequence_no desc limit 1 for update of d`),
+  );
+  if (!row) return null;
+  const parsed = contracts['deal.won.v1'].schema.safeParse(row.body);
+  if (!parsed.success) throw new DealOrderConflict();
+  const event = parsed.data;
+  if (
+    event.tenantId !== org ||
+    event.entityId !== deal ||
+    event.eventId !== row.id ||
+    event.payload.boardId !== board ||
+    (event.payload.customerId !== null && event.payload.customerId !== customer) ||
+    row.processed_at ||
+    row.parked_at ||
+    !row.ready
+  )
+    throw new DealOrderConflict();
+  const applied = rows(
+    await tx.execute(sql`update core.event_deliveries d set processed_at=now(),
+ reason=case when e.id=${event.eventId}::uuid then null else 'superseded_win' end
+ from core.event_outbox e where (e.org_id,e.id)=(d.org_id,d.event_id)
+ and e.org_id=${org}::uuid and e.source='crm' and e.kind='deal.won.v1' and e.entity_id=${deal}
+ and e.sequence_no<=${String(row.sequence_no)}::bigint and d.consumer='wms' and d.processed_at is null and d.parked_at is null
+ returning d.event_id`),
+  );
+  if (!applied.some((r) => r.event_id === event.eventId))
+    throw new Error('Order notification was not acknowledged');
+  return event.eventId;
+}
 
 /** Only transactional database effects belong in handle. Each consumer owns its own lease. */
 export async function deliverWorkflow<K extends Kind>(

@@ -25,6 +25,7 @@ export interface BuilderContext {
   readonly boardKind?: string | null;
   /** KitStak Ledger is open for this org, for the Ledger triggers. */
   readonly ledger?: boolean;
+  readonly paymentReviews?: boolean;
 }
 
 export function columnLabels(column: ColumnDto | undefined): BoardLabel[] {
