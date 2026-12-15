@@ -34,7 +34,7 @@ const account = { id: ITEM, board_id: BOARD, name: 'Glow Co.', linked_client_id:
 
 function fakeDb(pairExists = true): AppDb {
   const execute = async (statement: SQL) => {
-    const { sql } = dialect.sqlToQuery(statement);
+    const { sql, params } = dialect.sqlToQuery(statement);
     if (/^\s*(delete|insert)/i.test(sql)) {
       mocks.writes.push(sql);
       return { rows: [] };
@@ -43,10 +43,14 @@ function fakeDb(pairExists = true): AppDb {
     if (/to_regclass\('crm\.customer_links'\)/.test(sql)) return { rows: [{ ok: true }] };
     if (/from core\.organization o/.test(sql)) return { rows: [{ slug: 'acme', member: true }] };
     if (/from core\.customers/.test(sql)) return { rows: [{ id: CLIENT }] };
-    if (/select i\.id::text as id, i\.board_id::text as board_id from \(select .*?from crm\.items/.test(sql))
-      return { rows: [{ id: ITEM, board_id: BOARD }] };
-    if (/from crm\.items where org_id=.*?\) i join \(select .*?from crm\.boards where org_id=/.test(sql))
-      return { rows: [account] };
+    if (sql.includes('from crm.items') && sql.includes('from crm.boards')) {
+      expect(params).toContain(auth.user.id);
+      expect(sql).toContain('from core.member');
+      expect(sql).toContain('from crm.board_members');
+      expect(sql).toContain('from crm.workspace_members');
+      expect(sql).toContain('b.archived_at is null');
+      return { rows: sql.includes('as linked_client_id') ? [account] : [{ id: ITEM, board_id: BOARD }] };
+    }
     throw new Error(`unexpected statement: ${sql}`);
   };
   const db = {

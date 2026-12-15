@@ -253,7 +253,7 @@ async function loadPrograms(
   role: OrgRole,
   where: SQL,
 ): Promise<ProgramRow[]> {
-  const hasLinks = await hasTable(db, 'core.record_links');
+  const hasLinks = (await hasTable(db, 'core.record_links')) && (await hasTable(db, 'crm.items'));
   const hasCustomers = await hasTable(db, 'core.customers');
   return query<ProgramRow>(
     db,
@@ -261,7 +261,7 @@ async function loadPrograms(
                p.start_date::text as start_date, ps.unit_singular, ps.unit_plural, ps.timezone, oc.timezone as org_timezone,
                ps.monthly_target_cents::text as monthly_target_cents, ps.money_min_role,
                (select m.role from pm.project_members m where m.project_id = p.id and m.user_id = ${actor.userId}::uuid) as member_role,
-               ${hasCustomers ? sql`(select c.name from core.customers c where c.id = p.crm_customer_id and c.deleted_at is null)` : sql`null::text`} as core_customer_name,
+               ${hasCustomers ? sql`(select c.name from core.customers c where c.id = p.crm_customer_id and c.org_id = p.org_id and c.deleted_at is null)` : sql`null::text`} as core_customer_name,
                ${
                  hasLinks
                    ? sql`(select (select i.name from ${liveAccounts(actor.orgId, actor.userId)} i where i.id::text = case when l.from_type = 'crm_account' then l.from_id else l.to_id end)

@@ -4,6 +4,30 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-019 CRM visibility and command palette focus
+
+December 14, 2026. PR 376 remains Preview only. The local folder
+`KitStak Preview Evidence 2026-12-14 PR 376 Followup` contains the gallery, logs,
+test scripts and aggregate SQL results.
+
+- On fe8ddf58 the active actor saw one personal star and zero belonging to
+  another actor. The unbound reader saw zero. On a4dd2897 eleven signed-in
+  sessions and 72 layout checks passed. Escape returned focus to the opener
+  in Projects, Crew, Ledger, Pulse and Portal. See scoped-after-results.txt.
+- Independent review flagged same-organization private board access on a4dd2897
+  and Pulse direct lookups of non-account rows. The viewer's Projects picker
+  returned a temporary private account on a4dd2897. On 4ca388cc the same query
+  returned an empty list. The owner saw the record on both builds and the
+  other organization saw neither. All six responses were 200. The fixture was
+  removed and all four counts were zero. See picker-results.txt and picker-cleanup.json.
+- A separate nine-actor transaction on Preview returned the record only for
+  the owner, administrator and explicitly invited guest. The reviewer cleared
+  both scoped findings on 4ca388cc. This does not certify all sibling reads.
+- The first CI run with scoped reads exposed fixtures that assumed membership
+  or a cached title. The revised local seeded tests passed four Pulse, seven
+  Projects bridge, fourteen shared database and two recipe cases. Five WMS
+  tests passed after the mock checked the actor and workspace projections.
+
 ## V-018 Personal records, plan enforcement and validation
 
 December 14, 2026. [PR 376](https://github.com/KitStak/kitstak-platform/pull/376).

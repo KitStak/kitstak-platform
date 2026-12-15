@@ -15,8 +15,9 @@ async function crmOrg(): Promise<DomainContext | null> {
   const client = new pg.Client({ connectionString: TEST_DATABASE_URL });
   try {
     await client.connect();
-    const found = await client.query<{ id: string; slug: string }>(
-      `select o.id, o.slug from core.organization o
+    const found = await client.query<{ id: string; slug: string; owner_id: string | null }>(
+      `select o.id, o.slug, (select m.user_id from core.member m where m.organization_id=o.id
+         and m.role='owner' order by m.user_id limit 1) as owner_id from core.organization o
         where to_regclass('crm.items') is not null
           and exists (select 1 from crm.items i join crm.boards b on b.id = i.board_id where i.org_id = o.id and b.kind::text = 'deals' and i.deleted_at is null)
         order by (o.slug = 'northwind-robotics') desc, o.slug limit 1`,
@@ -26,7 +27,7 @@ async function crmOrg(): Promise<DomainContext | null> {
       ? {
           orgId: row.id,
           orgSlug: row.slug,
-          userId: '00000000-0000-4000-8000-000000000001',
+          userId: row.owner_id ?? '00000000-0000-0000-0000-000000000000',
           userName: 'Reader',
           orgRole: 'owner',
           actorKind: 'system',
@@ -74,6 +75,13 @@ describe.skipIf(!ready)('CRM deal reader on real data', () => {
     const named = all[0]!;
     const hit = await searchDeals(ctx!, named.name.slice(0, 12));
     expect(hit.map((deal) => deal.id)).toContain(named.id);
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  it('does not trust a supplied owner role without membership', async () => {
+    const errors = vi.spyOn(console, 'error');
+    const outside = { ...ctx!, userId: crypto.randomUUID() };
+    expect(await searchDeals(outside, '', 50)).toEqual([]);
     expect(errors).not.toHaveBeenCalled();
   });
 
