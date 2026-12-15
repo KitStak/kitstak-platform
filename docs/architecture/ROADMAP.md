@@ -11,6 +11,7 @@ See [V-018](VERIFICATION.md#v-018-personal-records-plan-enforcement-and-validati
 - [x] T-10. Keep the three QA department exceptions unassigned per the owner's direction.
 - [x] T-13 / T-14. Verify six validation adapters and correct WMS order layout at 11 widths.
 - [x] T-23. Test publisher visibility and 19 delivery destinations with temporary policies.
+- [x] T-13. Share the typed operation factory, API client and CSV header matcher. Retest invalid server action fields through React Flight.
 - [ ] Finish remaining service isolation, capability coverage, native handlers, business replay and shared adapters.
 
 See [V-017](VERIFICATION.md#v-017-restricted-lists-and-workflow-delivery) for the Preview checklist.

@@ -11,6 +11,21 @@ import {
   zodFields,
 } from './domain-errors';
 
+it('returns plain server action fields while preserving inherited field names', () => {
+  const fields = zodFields({
+    issues: [
+      { path: ['constructor'], message: 'First' },
+      { path: ['constructor'], message: 'Second' },
+      { path: ['__proto__'], message: 'Required' },
+    ],
+  });
+  expect(Object.getPrototypeOf(fields)).toBe(Object.prototype);
+  expect(Object.entries(fields)).toEqual([
+    ['constructor', 'First'],
+    ['__proto__', 'Required'],
+  ]);
+});
+
 it('keeps CRM issue codes, WMS arrays and first-message clients compatible', () => {
   const input = {
     issues: [

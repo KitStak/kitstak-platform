@@ -21,6 +21,7 @@
   "dependencies": {
     "@kitstak/capabilities": "workspace:*",
     "@kitstak/auth": "workspace:*",
+    "@kitstak/contracts": "workspace:*",
     "@kitstak/billing": "workspace:*",
     "@kitstak/crew-bridge": "workspace:*",
     "@kitstak/db": "workspace:*",

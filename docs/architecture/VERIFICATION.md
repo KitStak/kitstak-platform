@@ -11,6 +11,27 @@ The local evidence folder is `KitStak Preview Evidence 2026-12-14 PR 376` beside
 Open index.html for screenshots. Raw summaries are in batch-results.txt, plan-results.txt
 and validation-results.txt. Screenshots and QA credentials are excluded from Git.
 
+### Review and retest
+
+The independent review agent requested changes on 5672a7c3. React Flight refused
+the null-prototype field dictionary returned by invalid server actions. The HTTP
+checks missed the issue. The parser still accumulates keys without inheritance
+and returns a plain copy. With installed production React serializers, the same
+invalid name failed in Crew, Ledger, Projects and Pulse before the change and
+returned the required field message in all four afterwards. See flight.cjs,
+flight-before.txt and flight-after.txt in the local evidence folder.
+
+T-13 also shares the typed operation factory across those four apps. Crew,
+Ledger and Pulse share the API client and CSV header mapper. Six TypeScript
+checks passed, as did 13 contract tests, eight error tests and 163 CSV tests.
+
+On 5672a7c3 the six-product browser run completed 59 sessions before a WMS
+Manager navigation reported ERR_NETWORK_CHANGED. A separate Manager session
+loaded and reloaded the same dashboard successfully. The first run recorded
+140 resource probes, 80 role assertions, six validation checks and 72 layout
+checks. See final-results.txt and retry-results.txt. Portal was tested separately
+on an earlier build. Independent sign-off remains open.
+
 ### T-06 and T-09
 
 On 1a1d1af0 Playwright signed into seven protected deployments as Owner, Admin, Manager,

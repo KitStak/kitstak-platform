@@ -118,7 +118,8 @@ export function zodFields(error: ValidationIssues): Record<string, string> {
   for (const { path, message } of validationIssues(error)) {
     fields[path || 'form'] ??= message;
   }
-  return fields;
+  // React Flight requires plain objects. Spread creates own keys even for __proto__.
+  return { ...fields };
 }
 
 /** Call after the app's own domain error check. Only expose safe fields. */
