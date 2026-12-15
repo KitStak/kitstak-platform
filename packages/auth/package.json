@@ -9,6 +9,7 @@
     "./options": "./src/options.ts",
     "./access-control": "./src/access-control.ts",
     "./create-auth": "./src/create-auth.ts",
+    "./product-auth": "./src/product-auth.ts",
     "./password-compat": "./src/password-compat.ts",
     "./password-policy": "./src/password-policy-plugin.ts",
     "./weak-passwords": "./src/weak-passwords.ts",

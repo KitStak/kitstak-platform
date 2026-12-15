@@ -89,3 +89,24 @@ export function corsHeaders(request: Request, trusted: TrustedOrigins): Record<s
     Vary: 'Origin',
   };
 }
+export const PLAN_READ_ONLY_MESSAGE =
+  'Your plan is view only right now. Pick a plan in the Portal to make changes.';
+
+/** Billing contract 18. Resolve the app-specific entitlement on each request. */
+export function planGate<Org>(
+  name: string,
+  resolve: (org: Org) => Promise<'full' | 'read_only' | 'locked'>,
+  error: (code: 'NOT_ENTITLED' | 'plan.read_only', message: string) => Error,
+) {
+  const PLAN_LOCKED_MESSAGE = name + ' is not in your plan yet. Add it in the Portal to use it.';
+  async function assertPlanAllows(org: Org, kind: { readonly write: boolean }): Promise<void> {
+    const access = await resolve(org);
+    if (access === 'full') return;
+    if (access === 'read_only') {
+      if (kind.write) throw error('plan.read_only', PLAN_READ_ONLY_MESSAGE);
+      return;
+    }
+    throw error('NOT_ENTITLED', PLAN_LOCKED_MESSAGE);
+  }
+  return { PLAN_LOCKED_MESSAGE, assertPlanAllows };
+}

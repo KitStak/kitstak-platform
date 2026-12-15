@@ -1,5 +1,10 @@
 # Roadmap
 
+- [x] T-06 / T-09. Limit CRM timestamp updates to the personal writer on two tables. Verify repeat visits and favorite ordering in Preview.
+- [x] T-13. Share sign-in initialization and plan decisions in Crew, Ledger, Projects and Pulse.
+- [x] T-14. Exercise CRM activity drawer focus, Escape, Undo and reload in Preview.
+- [x] T-23. Verify parked delivery ordering, isolated retries and single recovery across seven families. See [V-019](VERIFICATION.md#v-019-crm-visibility-and-command-palette-focus).
+
 - [x] T-09 / T-10. Exercise private account access in a Preview rollback with nine actors. Only the owner, admin and explicitly invited guest saw the record. Verify zero fixture rows afterward.
 - [x] T-10 / T-11. Reject multiple, duplicate and malformed account references. Round Pulse decimal amounts before conversion to JS and reject overflow.
 - [x] T-13 / T-14. Restore keyboard focus after closing the command palette. In Preview on a4dd2897 Projects, Crew, Ledger, Pulse and Portal passed. Eleven authenticated sessions and 72 responsive layout checks passed.

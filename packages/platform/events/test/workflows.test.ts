@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { failedDeliveries, recoverDelivery } from '../../../db/src/delivery-operations';
 const key = crypto.randomUUID(),
   day = '2026-12-14',
   now = day + 'T00:00:00Z';
@@ -161,6 +162,95 @@ for (const [type, source, payload] of cases) {
     expect(gate).toHaveBeenCalledWith(db, org, consumer);
     expect(handle).toHaveBeenCalledTimes(1);
   });
+  it.skipIf(!process.env.DATABASE_URL && !process.env.REQUIRE_DB)(
+    type + ' parks the fifth failed attempt and replays in order without repeating sibling effects',
+    async () => {
+      const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+      const db = drizzle(pool);
+      const actor = { orgId: org, userId: randomUUID() };
+      const next = { ...input, eventId: randomUUID(), entityVersion: 2 };
+      const first = contract.consumers[0],
+        second = contract.consumers[1];
+      try {
+        await db.transaction(async (tx) => {
+          await tx.execute(
+            sql`insert into core.organization(id,name,slug,created_at) values(${org},'Replay',${'replay-' + org},now())`,
+          );
+          await tx.execute(
+            sql`insert into core."user"(id,name,email,email_verified,created_at,updated_at) values(${actor.userId},'Operator',${actor.userId + '@example.invalid'},true,now(),now())`,
+          );
+          await tx.execute(
+            sql`insert into core.member(id,organization_id,user_id,role,created_at) values(${randomUUID()},${org},${actor.userId},'owner',now())`,
+          );
+          await tx.execute(
+            sql`create temp table workflow_effects(consumer text,version int,primary key(consumer,version)) on commit drop`,
+          );
+          await publishWorkflow(tx, org, source, input);
+          await publishWorkflow(tx, org, source, next);
+          const commit =
+            (consumer: string) => async (inner: Executor, event: { entityVersion: number | null }) => {
+              await inner.execute(
+                sql`insert into workflow_effects values(${consumer},${event.entityVersion})`,
+              );
+            };
+          for (let attempt = 1; attempt <= 5; attempt++) {
+            expect(
+              await deliverWorkflow(tx, org, type, first, yes, async (inner, e) => {
+                await commit(first)(inner, e);
+                throw Error('synthetic failure after write');
+              }),
+            ).toBe(attempt === 5 ? 'parked' : 'retry');
+            expect(await deliverWorkflow(tx, org, type, first, yes, commit(first))).toBe('empty');
+            if (attempt < 5)
+              await tx.execute(
+                sql`update core.event_deliveries set available_at=now() where org_id=${org} and event_id=${input.eventId} and consumer=${first}`,
+              );
+          }
+          expect((await tx.execute(sql`select * from workflow_effects`)).rows).toEqual([]);
+          for (const version of [1, 2]) {
+            expect(await deliverWorkflow(tx, org, type, second, yes, commit(second))).toBe('delivered');
+            expect(
+              (
+                await tx.execute(
+                  sql`select max(version) as latest from workflow_effects where consumer=${second}`,
+                )
+              ).rows[0]?.latest,
+            ).toBe(version);
+          }
+          const failures = await failedDeliveries(tx, actor);
+          expect(failures).toMatchObject([{ id: input.eventId, consumer: first, attempts: 5 }]);
+          const parked = failures[0]!.parked;
+          expect(await recoverDelivery(tx, actor, input.eventId, parked, second)).toBe(false);
+          expect(await recoverDelivery(tx, actor, input.eventId, parked, first)).toBe(true);
+          expect(await recoverDelivery(tx, actor, input.eventId, parked, first)).toBe(false);
+          for (const version of [1, 2]) {
+            expect(await deliverWorkflow(tx, org, type, first, yes, commit(first))).toBe('delivered');
+            expect(
+              (
+                await tx.execute(
+                  sql`select max(version) as latest from workflow_effects where consumer=${first}`,
+                )
+              ).rows[0]?.latest,
+            ).toBe(version);
+          }
+          for (const consumer of [first, second])
+            expect(await deliverWorkflow(tx, org, type, consumer, yes, commit(consumer))).toBe('empty');
+          expect((await tx.execute(sql`select * from workflow_effects`)).rows).toHaveLength(4);
+          expect(
+            (
+              await tx.execute(
+                sql`select attempts from core.event_recoveries where org_id=${org} and actor_id=${actor.userId}`,
+              )
+            ).rows,
+          ).toEqual([{ attempts: 5 }]);
+          await tx.execute(sql`delete from core.organization where id=${org}`);
+          await tx.execute(sql`delete from core."user" where id=${actor.userId}`);
+        });
+      } finally {
+        await pool.end();
+      }
+    },
+  );
   it.skipIf(!process.env.DATABASE_URL && !process.env.REQUIRE_DB)(
     type + ' fans out once and isolates retries',
     async () => {

@@ -6,6 +6,34 @@ CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
 ## V-019 CRM visibility and command palette focus
 
+The shared product sign-in loader and plan gate passed 56 focused tests
+across Auth, Projects, Pulse, Ledger and Crew. The app adapters retain their
+local entitlement providers, error constructors, database and billing options.
+
+The recovery suite drove all seven workflow contracts through five failed
+writes, parking, one authorized requeue and two ordered versions. A second
+consumer committed independently. Each failed write rolled back. The event and
+operation suites passed 38 and three tests respectively on disposable PostgreSQL.
+In Preview a separate rollback-only SQL rehearsal simulated parking on all 19
+destinations. Each held the second version, recorded one recovery and rejected a
+second requeue. All 38 delivery rows completed in sequence. Zero matching events
+and deliveries remained. See ordered-replay.json and ordered-cleanup.json.
+This tested queue state transitions, not native handlers or scheduled delivery.
+
+On 60ddce55 the private account picker passed again for Owner, Viewer and
+Isolation. The Pulse deal picker returned nine records. In CRM the activity
+drawer captured focus, Escape closed it and focus returned to the board menu.
+The first browser harness blocked the recent visit. Allowing the request
+exposed a database permission error. An isolated role rehearsal reproduced
+42501 and verified the timestamp grant. After the Preview migration
+preview_crm_personal_update_timestamps both visit requests returned 200,
+with one row and two visits. Deleting the disposable view returned 200,
+Undo returned 201 and one replacement persisted after reload. Six cleanup
+counts were zero. No temporary role membership remained. See verified-results.txt,
+verified-counts.json and verified-cleanup.json in the follow-up folder.
+A second run added a temporary board and item to favorites. PATCH returned 200. A fresh GET verified the new position and order. Both DELETEs returned 200. The saved list exactly matched its baseline and the five fixture counts
+were zero. See favorite-results.txt and favorite-cleanup.json.
+
 December 14, 2026. PR 376 remains Preview only. The local folder
 `KitStak Preview Evidence 2026-12-14 PR 376 Followup` contains the gallery, logs,
 test scripts and aggregate SQL results.

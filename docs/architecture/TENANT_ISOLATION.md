@@ -2,6 +2,12 @@
 
 ### Guarded Preview
 
+After guarded-preview.sql, apply deploy/tenant-guards/personal-timestamps.sql
+in synthetic Preview. Drizzle supplies updated_at on recent visit upserts and
+favorite moves. Without column permission even a first visit fails with 42501.
+Keep the actor and workspace policies. Do not grant table-wide UPDATE.
+The rollback in the script restores the earlier privileges and the write failure.
+
 PR 376 follow-up. Apply deploy/tenant-guards/directory-actor.sql after
 guarded-preview.sql on the synthetic Preview database. This adds SELECT on
 pm.spaces and a restrictive actor policy on pm.favorites for ks_pm_directory.
