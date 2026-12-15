@@ -83,6 +83,29 @@ it('rejects a second pool or organization inside a personal transaction', async 
     'Invalid',
   );
 });
+it('keeps guarded Projects reads read-only and binds the requesting user before the query', async () => {
+  const directory = address.replace('crm_list', 'pm_directory');
+  const read = vi.fn(async () => {
+    expect(query).toHaveBeenLastCalledWith('select set_config($1,$2,true)', ['pm.actor_id', actor]);
+    return 3;
+  });
+  await expect(scopedRead('pm', org, directory, read)).rejects.toThrow('Missing directory actor');
+  await expect(scopedRead('pm', org, directory, read, 'bad')).rejects.toThrow('Missing directory actor');
+  expect(read).not.toHaveBeenCalled();
+  connect.mockResolvedValue({ query, release });
+  query.mockClear().mockResolvedValue({ rows: [{ safe: true }] });
+  await expect(scopedRead('pm', org, directory, read, actor)).resolves.toBe(3);
+  expect(query).toHaveBeenNthCalledWith(1, 'begin read only');
+  expect(query.mock.calls[1]?.[1]).toEqual([
+    'ks_pm_directory',
+    expect.arrayContaining(['pm.favorites', 'pm.spaces']),
+    [],
+    'pm_app',
+    true,
+  ]);
+  expect(query).toHaveBeenLastCalledWith('commit');
+});
+
 it('binds both identities before personal work and discards a failed write', async () => {
   connect.mockResolvedValue({ query, release });
   query.mockResolvedValue({ rows: [{ safe: true }] });

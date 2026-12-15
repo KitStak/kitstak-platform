@@ -2,6 +2,9 @@
 
 See [V-018](VERIFICATION.md#v-018-personal-records-plan-enforcement-and-validation) for PR 376.
 
+- [x] T-06 / T-09. Require actor isolation for Projects directory stars in Preview. Verify with two synthetic users and a separate organization.
+- [x] T-13 / T-14. Share the Projects directory executor and consolidate dialogs, drawers, menus, notifications, headers and breadcrumbs across five apps.
+
 - [x] T-06 / T-09. Test personal writes under separate roles, actor policies and tenant guards.
 - [x] T-10. Show unresolved department associations to authorized Crew managers.
 - [x] T-11. Correct signed half-cent conversion in Ledger and carrier costs in Projects.

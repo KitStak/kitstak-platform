@@ -2,6 +2,20 @@
 
 ### Guarded Preview
 
+PR 376 follow-up. Apply deploy/tenant-guards/directory-actor.sql after
+guarded-preview.sql on the synthetic Preview database. This adds SELECT on
+pm.spaces and a restrictive actor policy on pm.favorites for ks_pm_directory.
+The earlier directory build does not bind an actor, so it sees no stars after
+this change. Use the updated build for the directory. Authentication and
+the personal writer are unchanged. Older environments keep their existing
+behavior. The directory preflight rejects a missing actor policy or write grants.
+
+With two temporary favorites for the same project, the original directory
+login saw two rows without an actor and one other user's row with an actor.
+After the policy it saw zero, zero and its own one row. A different organization
+returned zero. Both fixtures rolled back. CRM board, column and workspace detail
+reads also use the restricted directory connection on this branch.
+
 [V-018](VERIFICATION.md#v-018-personal-records-plan-enforcement-and-validation) covers the branch
 `preview/guarded-workflows`. The four login roles in deploy/tenant-guards/guarded-preview.sql
 were created without passwords, then provisioned separately with temporary credentials in

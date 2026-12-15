@@ -5,7 +5,7 @@ import { svc, uuidParams } from '../../_lib/route-helpers';
 
 const params = uuidParams('workspaceId');
 
-export const GET = withApi({ permission: 'workspace:read', params }, (ctx) =>
+export const GET = withApi({ directoryWorkspace: true, permission: 'workspace:read', params }, (ctx) =>
   getWorkspace(svc(ctx), ctx.params.workspaceId),
 );
 

@@ -5,8 +5,9 @@ import { svc, uuidParams } from '../../_lib/route-helpers';
 
 const params = uuidParams('boardId');
 
-export const GET = withApi({ permission: 'board:read', platformToken: { level: 'read' }, params }, (ctx) =>
-  getBoard(svc(ctx), ctx.params.boardId),
+export const GET = withApi(
+  { directoryWorkspace: true, permission: 'board:read', platformToken: { level: 'read' }, params },
+  (ctx) => getBoard(svc(ctx), ctx.params.boardId),
 );
 
 export const PATCH = withApi({ permission: 'board:write', params, body: updateBoardSchema }, (ctx) =>

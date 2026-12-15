@@ -52,8 +52,9 @@ export async function scopedRead<T>(
   orgId: string,
   url: string,
   read: (client: pg.PoolClient) => Promise<T>,
+  actorId?: string,
 ): Promise<T> {
-  return workspaceTransaction(app, orgId, url, null, read);
+  return workspaceTransaction(app, orgId, url, null, read, actorId);
 }
 
 const personalTables = {
@@ -92,6 +93,7 @@ async function workspaceTransaction<T>(
   url: string,
   userId: string | null,
   read: (client: pg.PoolClient) => Promise<T>,
+  directoryActor?: string,
 ) {
   if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(orgId)) throw new Error('Missing workspace');
   if (activeWorkspace.getStore()) throw new Error('Pass the current workspace executor to nested operations');
@@ -100,6 +102,9 @@ async function workspaceTransaction<T>(
   if (userId ? role !== expected + 'personal' : ![expected + 'list', expected + 'directory'].includes(role))
     throw new Error('Invalid workspace role');
   validateUrl(url, role);
+  const guardedDirectory = role === 'ks_pm_directory';
+  if (guardedDirectory && !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(directoryActor ?? ''))
+    throw new Error('Missing directory actor');
   let pool = pools.get(role);
   if (!pool) {
     // pg connection-string SSL parameters overwrite explicit CA options.
@@ -119,6 +124,11 @@ async function workspaceTransaction<T>(
     const check = await client.query<{ safe: boolean }>(
       `
       select session_user=$1 and current_user=session_user and
+       (not $5::boolean or exists(select from pg_policy p
+         join pg_class c on c.oid=p.polrelid join pg_namespace n on n.oid=c.relnamespace
+         where n.nspname='pm' and c.relname='favorites' and p.polname='ks_directory_actor'
+         and not p.polpermissive and p.polcmd='r' and p.polqual is not null
+         and current_user::regrole=any(p.polroles))) and
        not exists (select from pg_roles where rolname=current_user and
          (rolsuper or rolbypassrls or rolcreaterole or rolcreatedb)) and
        not exists (select from unnest($2::text[]) t where not row_security_active(t::regclass)
@@ -136,14 +146,21 @@ async function workspaceTransaction<T>(
        as safe`,
       [
         role,
-        (userId ? [...lookupTables[app], ...personalTables[app]] : tables[app]).map((t) => app + '.' + t),
+        (userId
+          ? [...lookupTables[app], ...personalTables[app]]
+          : guardedDirectory
+            ? [...tables[app], 'spaces']
+            : tables[app]
+        ).map((t) => app + '.' + t),
         userId ? personalTables[app].map((t) => app + '.' + t) : [],
         app + '_app',
+        guardedDirectory,
       ],
     );
     if (check.rows[0]?.safe !== true) throw new Error('Unsafe workspace reader');
     await client.query('select set_config($1,$2,true)', [app + '.org_id', orgId]);
-    if (userId) await client.query('select set_config($1,$2,true)', [app + '.actor_id', userId]);
+    const actor = guardedDirectory ? directoryActor : userId;
+    if (actor) await client.query('select set_config($1,$2,true)', [app + '.actor_id', actor]);
     const result = await activeWorkspace.run(true, () => read(client));
     await client.query('commit');
     discard = false;

@@ -5,10 +5,8 @@
 import 'server-only';
 import { and, asc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { customers } from '@kitstak/db/schema';
-import { db, schema, type Executor } from '@/server/db';
-import { currentUnitOfWork } from '@/server/db/unit-of-work';
-import { readerUrl, scopedRead } from '@kitstak/db/workspace-reader';
-import { drizzle } from 'drizzle-orm/node-postgres';
+import { db, type Executor } from '@/server/db';
+import { readDirectory } from './directory';
 import {
   customFields,
   favorites,
@@ -175,12 +173,7 @@ export interface ListProjectsOptions {
 }
 
 export function listProjects(ctx: DomainContext, options: ListProjectsOptions = {}) {
-  const url = readerUrl('pm', process.env);
-  if (!url) return readProjects(ctx, options, db);
-  if (currentUnitOfWork()) throw new Error('Cannot leave the current transaction');
-  return scopedRead('pm', ctx.orgId, url, (client) =>
-    readProjects(ctx, options, drizzle(client, { schema })),
-  );
+  return readDirectory(ctx, 'projects', (executor) => readProjects(ctx, options, executor));
 }
 
 /** Every project the actor can see (directory, sidebar, pickers). */
