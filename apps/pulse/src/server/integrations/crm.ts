@@ -6,7 +6,7 @@
  * Won means the deal's stage label is marked done on its own board (`isDone`), the same rule
  * CRM's dashboards use. Deal value is stored in whole currency units, so cents = amount x 100.
  */
-import { crmRead } from '@kitstak/db/crm-read';
+import { crmRead, dealAccount, dealCents, linkedCustomer } from '@kitstak/db/crm-read';
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
 import type { SiblingUse } from '@kitstak/entitlements';
@@ -88,23 +88,23 @@ const STAGE_LABEL = (orgId: string) => sql`(select l from ${crmRead.columns(orgI
 
 async function dealRows(ctx: DomainContext, where: SQL, order: SQL, limit: number): Promise<CrmDeal[]> {
   const customer = (await tableExists('crm.customer_links'))
-    ? sql`(select cl.core_customer_id::text from ${crmRead.customer_links(ctx.orgId)} cl where cl.item_id = a.id limit 1)`
+    ? linkedCustomer(ctx.orgId, sql`a.id`, sql`a.board_id`)
     : sql`null::text`;
   const found = await rows<DealRow>(
     siblingDb,
     sql`select d.*, d.label ->> 'name' as stage_name, coalesce(d.label ->> 'isDone', 'false') = 'true' as won
           from (
             select i.id::text as id, i.name, i.board_id::text as board_id, i.values #>> '{stage,labelId}' as stage_id, ${STAGE_LABEL(ctx.orgId)} as label,
-                   case when (i.values #>> '{deal_value,amount}') ~ '^-?[0-9]+(\\.[0-9]+)?$' then round((i.values #>> '{deal_value,amount}')::numeric * 100)::bigint::text end as value_cents,
+                   ${dealCents(sql`i.values`)} as value_cents,
                    i.values #>> '{deal_value,currency}' as currency,
                    left(i.values #>> '{close_date,date}', 10) as close_date,
-                   i.values #>> '{account,itemIds,0}' as account_item_id,
+                   a.id::text as account_item_id,
                    a.name as account_name,
                    ${customer} as core_customer_id,
                    i.updated_at
               from ${crmRead.items(ctx.orgId)} i
               join ${crmRead.boards(ctx.orgId)} b on b.id = i.board_id
-              left join ${crmRead.items(ctx.orgId)} a on a.id::text = i.values #>> '{account,itemIds,0}' and a.org_id = i.org_id and a.deleted_at is null
+              left join lateral ${dealAccount(ctx.orgId, sql`i.values`)} a on true
              where i.org_id = ${ctx.orgId} and b.kind::text = 'deals'
                and b.deleted_at is null and b.archived_at is null
                and i.deleted_at is null and i.archived_at is null and i.parent_item_id is null
@@ -217,7 +217,7 @@ export const getAccounts = scoped(async function getAccounts(
   if (clean.length === 0 || !(await crmReady(ctx, use))) return [];
   try {
     const customer = (await tableExists('crm.customer_links'))
-      ? sql`(select cl.core_customer_id::text from ${crmRead.customer_links(ctx.orgId)} cl where cl.item_id = i.id limit 1)`
+      ? linkedCustomer(ctx.orgId, sql`i.id`, sql`i.board_id`)
       : sql`null::text`;
     const found = await rows<{
       id: string;

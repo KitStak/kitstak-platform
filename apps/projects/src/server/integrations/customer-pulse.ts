@@ -5,7 +5,7 @@
  * late while work waits on them). Built from `customer360` per project, so every number agrees
  * with the project Overview. Fails soft: no CRM/WMS means an empty list.
  */
-import { crmRead } from '@kitstak/db/crm-read';
+import { crmRead, dealAccount } from '@kitstak/db/crm-read';
 import 'server-only';
 import { displayText } from '@kitstak/ui/text';
 import { and, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
@@ -485,7 +485,7 @@ async function dealFacts(
       select d.id, d.values #>> '{deal_value,amount}' as amount, d.values #>> '{deal_value,currency}' as currency,
              a.id as account_id, a.board_id as account_board_id
       from ${crmRead.items(ctx.orgId)} d
-      left join ${crmRead.items(ctx.orgId)} a on a.id::text = d.values #>> '{account,itemIds,0}' and a.org_id = d.org_id and a.deleted_at is null
+      left join lateral ${dealAccount(ctx.orgId, sql`d.values`)} a on true
       where d.org_id = ${ctx.orgId} and d.id = any(${sql.param(valid)}::uuid[]) and d.deleted_at is null`);
     return new Map(
       result.rows.map((row) => {
@@ -531,7 +531,7 @@ async function dealAccountNames(
     const result = await db.execute<{ id: string; name: string }>(sql`
       select d.id, a.name
       from ${crmRead.items(ctx.orgId)} d
-      join ${crmRead.items(ctx.orgId)} a on a.id::text = d.values #>> '{account,itemIds,0}' and a.org_id = d.org_id and a.deleted_at is null
+      join lateral ${dealAccount(ctx.orgId, sql`d.values`)} a on true
       where d.org_id = ${ctx.orgId} and d.id = any(${sql.param(valid)}::uuid[])`);
     return new Map(result.rows.map((row) => [row.id, undash(row.name)]));
   } catch {

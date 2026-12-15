@@ -7,7 +7,7 @@
  * ships its CRM and WMS readers in `src/server/integrations`, swap the two queries for them.
  */
 import { dealFactsMany, type Executor } from '@kitstak/db/crm-deal-facts';
-import { crmRead } from '@kitstak/db/crm-read';
+import { crmRead, dealAccount, dealCents, linkedCustomer } from '@kitstak/db/crm-read';
 import 'server-only';
 import { dealPricing } from './deal-pricing';
 import { sql } from 'drizzle-orm';
@@ -73,9 +73,7 @@ async function wonDeals(ctx: DomainContext, currency: string | null): Promise<Wo
   )
     return [];
   const hasCustomerLinks = await tableExists('crm.customer_links');
-  const customer = hasCustomerLinks
-    ? sql`(select cl.core_customer_id::text from ${crmRead.customer_links(ctx.orgId)} cl where cl.item_id = a.id limit 1)`
-    : sql`null::text`;
+  const customer = hasCustomerLinks ? linkedCustomer(ctx.orgId, sql`a.id`, sql`a.board_id`) : sql`null::text`;
   // Won means the deal's stage label is marked done on its own board: the rule CRM itself uses.
   const result = await siblingDb.execute<{
     id: string;
@@ -87,14 +85,14 @@ async function wonDeals(ctx: DomainContext, currency: string | null): Promise<Wo
     core_customer_id: string | null;
   }>(sql`
     select i.id::text as id, i.name,
-           case when (i.values #>> '{deal_value,amount}') ~ '^-?[0-9]+(\\.[0-9]+)?$' then round((i.values #>> '{deal_value,amount}')::numeric * 100)::bigint::text end as value_cents,
+           ${dealCents(sql`i.values`)} as value_cents,
            left(i.values #>> '{close_date,date}', 10) as close_date,
-           i.values #>> '{account,itemIds,0}' as account_item_id,
+           a.id::text as account_item_id,
            a.name as account_name,
            ${customer} as core_customer_id
       from ${crmRead.items(ctx.orgId)} i
       join ${crmRead.boards(ctx.orgId)} b on b.id = i.board_id
-      left join ${crmRead.items(ctx.orgId)} a on a.id::text = i.values #>> '{account,itemIds,0}' and a.deleted_at is null
+      left join lateral ${dealAccount(ctx.orgId, sql`i.values`)} a on true
      where i.org_id = ${ctx.orgId} and b.kind::text = 'deals'
        and b.deleted_at is null and b.archived_at is null
        and i.deleted_at is null and i.archived_at is null and i.parent_item_id is null

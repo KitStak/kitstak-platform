@@ -32,6 +32,7 @@
     "./primitives/checkbox": "./src/primitives/checkbox.tsx",
     "./primitives/cn": "./src/primitives/cn.ts",
     "./primitives/combobox": "./src/primitives/combobox.tsx",
+    "./primitives/command-dialog": "./src/primitives/command-dialog.tsx",
     "./primitives/date-picker": "./src/primitives/date-picker.tsx",
     "./primitives/dropdown-menu": "./src/primitives/dropdown-menu.tsx",
     "./primitives/empty-state": "./src/primitives/empty-state.tsx",

@@ -1,4 +1,4 @@
-import { crmRead, singleAccountId } from './crm-read';
+import { crmRead, dealAccount } from './crm-read';
 /**
  * Shared CRM deal facts (docs/programs/SPEC.md 6.2, D10, A12): value, currency, won, close date,
  * account, core customer and the program rate columns of a CRM deal or account, read straight from
@@ -343,8 +343,7 @@ export async function dealFactsMany(
                  and cl.board_id = coalesce(a.board_id,i.board_id) having count(distinct cl.core_customer_id)=1) as core_customer_id
           from ${crmRead.items(orgId)} i
           join ${crmRead.boards(orgId)} b on b.id = i.board_id and b.deleted_at is null
-          left join ${crmRead.items(orgId)} a on b.kind::text = 'deals' and a.id::text = ${singleAccountId(sql`i.values`)}
-                                and a.org_id = i.org_id and a.deleted_at is null and a.archived_at is null
+          left join lateral ${dealAccount(orgId, sql`i.values`)} a on b.kind::text = 'deals'
          where i.org_id = ${orgId}::uuid and i.id in ${sqlUuidList(ids)} and i.deleted_at is null
            and b.kind::text in ('deals', 'accounts')`,
   );

@@ -11,7 +11,7 @@
  * unique (trigger, record) row that is claimed before any work is done. Only records changed after
  * the trigger's `since` moment are considered. Never throws from the sweep.
  */
-import { crmRead } from '@kitstak/db/crm-read';
+import { crmRead, dealAccount, linkedCustomer } from '@kitstak/db/crm-read';
 import 'server-only';
 import { recipeActor } from './recipe-actor';
 import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
@@ -384,13 +384,11 @@ async function wonDeals(ctx: DomainContext, since: Date, triggerId: string): Pro
     select i.id::text as id, i.name,
            i.values #>> '{deal_value,amount}' as amount, i.values #>> '{deal_value,currency}' as currency,
            ${
-             hasLinks
-               ? sql`(select cl.core_customer_id::text from ${crmRead.customer_links(ctx.orgId)} cl
-              where cl.org_id = i.org_id and cl.item_id::text = i.values #>> '{account,itemIds,0}' limit 1)`
-               : sql`null::text`
+             hasLinks ? linkedCustomer(ctx.orgId, sql`a.id`, sql`a.board_id`) : sql`null::text`
            } as customer_id,
            stage.name as label_name, stage.done as label_done
     from ${crmRead.items(ctx.orgId)} i join ${crmRead.boards(ctx.orgId)} b on b.id = i.board_id
+    left join lateral ${dealAccount(ctx.orgId, sql`i.values`)} a on true
     cross join lateral (
       select label ->> 'name' as name,
              case when jsonb_typeof(label -> 'isDone') = 'boolean' then (label ->> 'isDone')::boolean end as done
@@ -400,6 +398,8 @@ async function wonDeals(ctx: DomainContext, since: Date, triggerId: string): Pro
        limit 1
     ) stage
     where i.org_id = ${ctx.orgId} and b.kind::text = 'deals' and i.deleted_at is null and i.archived_at is null
+      and b.deleted_at is null and b.archived_at is null
+      and (i.values #> '{account,itemIds}' is null or i.values #> '{account,itemIds}' = '[]'::jsonb or a.id is not null)
       and i.parent_item_id is null and i.updated_at >= ${since.toISOString()}::timestamptz
       and (stage.done is true or (stage.done is null and stage.name ~* '\\mwon\\M'))
       and b.deleted_at is null and b.archived_at is null
