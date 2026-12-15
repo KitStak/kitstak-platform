@@ -31,7 +31,7 @@ export function OrgSwitcher({ org, orgs }: { readonly org?: OrgRef; readonly org
   const label = (
     <>
       <Building2 className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
-      <span className="max-w-[10rem] truncate">{org.name}</span>
+      <span className="max-w-[6rem] truncate 2xl:max-w-[10rem]">{org.name}</span>
     </>
   );
   if (others.length === 0) {
@@ -67,6 +67,7 @@ export function OrgSwitcher({ org, orgs }: { readonly org?: OrgRef; readonly org
           type="button"
           disabled={busy}
           data-testid="org-switcher"
+          title={org.name}
           className="hidden items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-fg-secondary outline-none transition-colors hover:bg-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus data-[state=open]:bg-pressed md:flex"
         >
           {label}

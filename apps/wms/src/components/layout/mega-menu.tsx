@@ -97,7 +97,7 @@ function MenuPanel({ menu, pathname }: { readonly menu: NavMenu; readonly pathna
 // Primary navigation never drops below 13px: operators read these triggers all day on
 // 1024-1440px office monitors (overflow is solved with tighter gap/padding, not font size).
 const triggerClass =
-  'group relative flex h-14 items-center gap-0.5 rounded-md px-1 text-[13px] leading-none xl:gap-1 xl:px-1.5 xl:text-sm min-[1440px]:px-2 font-semibold outline-none transition-colors ' +
+  'group relative flex h-14 items-center gap-0.5 rounded-md px-1 text-[13px] leading-none 2xl:gap-1 2xl:px-2 2xl:text-sm font-semibold outline-none transition-colors ' +
   'focus-visible:bg-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus data-[state=open]:text-fg';
 
 /**
@@ -139,7 +139,7 @@ export function MegaMenuBar({
       delayDuration={MENU_OPEN_DELAY_MS}
       skipDelayDuration={300}
       aria-label="Main navigation"
-      className="relative hidden lg:block"
+      className="relative hidden xl:block"
     >
       <NavigationMenu.List className="flex items-center">
         {/* Explicit way home at every width the bar renders (the logo going home is not discoverable). */}
