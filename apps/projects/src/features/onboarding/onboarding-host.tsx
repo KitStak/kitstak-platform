@@ -48,7 +48,8 @@ const HIGHLIGHTS = [
 export function OnboardingHost() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { user, can } = useShell();
+  const { user, can, plan } = useShell();
+  const readOnly = plan?.access === 'read_only';
   const me = useMe();
   const welcomeOpen = useOnboardingStore((s) => s.welcomeOpen);
   const tourOpen = useOnboardingStore((s) => s.tourOpen);
@@ -65,13 +66,14 @@ export function OnboardingHost() {
 
   // First visit: show the welcome once the person's preferences have loaded.
   useEffect(() => {
-    if (decided.current || !me.data) return;
+    // Leave first-run preferences untouched until the person can start a project.
+    if (readOnly || decided.current || !me.data) return;
     decided.current = true;
     const onboarding = (me.data.prefs.onboarding ?? {}) as OnboardingPrefs;
     if (onboarding.dismissed || onboarding.welcomeSeen) return;
     const timer = window.setTimeout(() => useOnboardingStore.getState().openWelcome(), 700);
     return () => window.clearTimeout(timer);
-  }, [me.data]);
+  }, [me.data, readOnly]);
 
   const closeWelcome = (startTour: boolean) => {
     useOnboardingStore.getState().closeWelcome();
@@ -86,7 +88,10 @@ export function OnboardingHost() {
 
   return (
     <>
-      <Dialog open={welcomeOpen} onOpenChange={(open) => (open ? undefined : closeWelcome(false))}>
+      <Dialog
+        open={!readOnly && welcomeOpen}
+        onOpenChange={(open) => (open ? undefined : closeWelcome(false))}
+      >
         <DialogContent
           size="md"
           className="overflow-hidden"
