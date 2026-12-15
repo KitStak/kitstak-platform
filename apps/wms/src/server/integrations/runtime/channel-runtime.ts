@@ -34,6 +34,7 @@ import {
 } from '../channel-adapter';
 import { decryptCredentials } from '../crypto';
 import { sandboxAdapter } from '../sandbox';
+import { lifecycleFeed } from '../sandbox-lifecycle';
 import { shipstationAdapter } from '../shipstation';
 import { shopifyAdapter } from '../shopify';
 import { amazonAdapter } from '../amazon';
@@ -128,7 +129,7 @@ async function demoFeedOptions(db: AppDb, c: ChannelConnectionRow) {
 }
 
 export async function adapterFor(db: AppDb, c: ChannelConnectionRow): Promise<ChannelAdapter | null> {
-  if (isSandbox(c)) return sandboxAdapter(await sandboxSkus(db, c.clientId));
+  if (isSandbox(c)) return lifecycleFeed(c, sandboxAdapter(await sandboxSkus(db, c.clientId)));
   if (isDemoFeed(c)) return sandboxAdapter(await sandboxSkus(db, c.clientId), await demoFeedOptions(db, c));
   return LIVE_ADAPTERS[c.provider] ?? null;
 }
