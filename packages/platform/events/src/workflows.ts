@@ -13,42 +13,49 @@ function rows(value: unknown): Record<string, unknown>[] {
 }
 
 /** Publish inside the authorized source transaction. Retries must supply the original envelope. */
-export async function publishWorkflow(
-  tx: Pick<Executor, 'execute'>,
-  org: string,
-  source: string,
-  event: Event<Kind>,
-) {
+export async function publishWorkflow(db: Executor, org: string, source: string, event: Event<Kind>) {
   if (!Object.hasOwn(contracts, event.type)) throw new Error('Unknown workflow');
   const contract = contracts[event.type];
   const e = contract.schema.parse(event);
   if (e.tenantId !== org || source !== contract.source) throw new Error('Wrong workflow scope');
   const body = JSON.stringify(e);
-  const inserted = rows(
-    await tx.execute(sql`with locked as materialized (
+  // A delivery policy must see its parent. A sibling data-modifying CTE
+  // shares the original snapshot, so it cannot see the new outbox row.
+  // Use a savepoint inside the source transaction to keep retries atomic.
+  return db.transaction(async (tx) => {
+    const inserted = rows(
+      await tx.execute(sql`with locked as materialized (
  select pg_advisory_xact_lock(hashtextextended(${'workflow:' + org + ':' + e.type + ':' + e.entityId},0))
- ), saved as (
+ )
  insert into core.event_outbox(id,org_id,kind,source,entity_id,body)
  select ${e.eventId}::uuid,${org}::uuid,${e.type},${source},${e.entityId},${body}::jsonb from locked
- on conflict(id) do nothing returning id,org_id)
- insert into core.event_deliveries(org_id,event_id,consumer)
- select org_id,id,consumer from saved cross join unnest(array[${sql.join(
+ on conflict(id) do nothing returning id`),
+    );
+    if (inserted.length === 1 && inserted[0]?.id === e.eventId) {
+      const deliveries = rows(
+        await tx.execute(sql`insert into core.event_deliveries(org_id,event_id,consumer)
+ select ${org}::uuid,${e.eventId}::uuid,consumer from unnest(array[${sql.join(
    contract.consumers.map((c) => sql`${c}`),
    sql`,`,
  )}]::text[]) as destinations(consumer)
  returning consumer`),
-  );
-  if (inserted.length === contract.consumers.length) return 'published';
-  if (
-    inserted.length === 0 &&
-    rows(
-      await tx.execute(sql`select id from core.event_outbox
+      );
+      const seen = new Set(deliveries.map((row) => row.consumer));
+      if (deliveries.length !== contract.consumers.length || !contract.consumers.every((c) => seen.has(c)))
+        throw new Error('Incomplete workflow delivery');
+      return 'published' as const;
+    }
+    if (
+      inserted.length === 0 &&
+      rows(
+        await tx.execute(sql`select id from core.event_outbox
  where id=${e.eventId}::uuid and org_id=${org}::uuid and source=${source}
  and kind=${e.type} and entity_id=${e.entityId} and body=${body}::jsonb`),
-    ).length === 1
-  )
-    return 'duplicate';
-  throw new Error('Conflicting workflow receipt');
+      ).length === 1
+    )
+      return 'duplicate' as const;
+    throw new Error('Conflicting workflow receipt');
+  });
 }
 
 /** A consumer supplies its canAccess result using the transaction that owns the lease. */

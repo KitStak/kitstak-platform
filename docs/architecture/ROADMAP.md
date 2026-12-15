@@ -7,6 +7,10 @@ See [V-018](VERIFICATION.md#v-018-personal-records-plan-enforcement-and-validati
 - [x] T-11. Correct signed half-cent conversion in Ledger and carrier costs in Projects.
 - [x] T-13 / T-14. Share query readers, validation fields and 24 UI modules. Test six view-only plans.
 - [x] T-23. Exercise locked, held and expired decisions and remove three unused Ledger event kinds.
+- [x] T-06. Rehearse restricted reads, foreign updates and deletes across 249 Preview tables.
+- [x] T-10. Keep the three QA department exceptions unassigned per the owner's direction.
+- [x] T-13 / T-14. Verify six validation adapters and correct WMS order layout at 11 widths.
+- [x] T-23. Test publisher visibility and 19 delivery destinations with temporary policies.
 - [ ] Finish remaining service isolation, capability coverage, native handlers, business replay and shared adapters.
 
 See [V-017](VERIFICATION.md#v-017-restricted-lists-and-workflow-delivery) for the Preview checklist.

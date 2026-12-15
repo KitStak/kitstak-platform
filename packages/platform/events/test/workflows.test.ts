@@ -108,11 +108,27 @@ for (const [type, source, payload] of cases) {
     entityVersion: 1,
   });
   it(type + ' checks the source and workspace before publishing', async () => {
-    const execute = vi.fn().mockResolvedValue({ rows: contract.consumers.map((consumer) => ({ consumer })) });
-    await expect(publishWorkflow({ execute }, org, 'portal', input)).rejects.toThrow();
-    await expect(publishWorkflow({ execute }, randomUUID(), source, input)).rejects.toThrow();
+    const execute = vi
+      .fn()
+      .mockResolvedValueOnce({ rows: [{ id: input.eventId }] })
+      .mockResolvedValueOnce({ rows: contract.consumers.map((consumer) => ({ consumer })) });
+    const db: Executor = { execute, transaction: (fn) => fn(db) };
+    await expect(publishWorkflow(db, org, 'portal', input)).rejects.toThrow();
+    await expect(publishWorkflow(db, randomUUID(), source, input)).rejects.toThrow();
     expect(execute).not.toHaveBeenCalled();
-    expect(await publishWorkflow({ execute }, org, source, input)).toBe('published');
+    expect(await publishWorkflow(db, org, source, input)).toBe('published');
+    expect(execute).toHaveBeenCalledTimes(2);
+    execute.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ id: input.eventId }] });
+    expect(await publishWorkflow(db, org, source, input)).toBe('duplicate');
+    expect(execute).toHaveBeenCalledTimes(4);
+  });
+  it(type + ' rejects a partial or misrouted fan-out inside the transaction', async () => {
+    const execute = vi
+      .fn()
+      .mockResolvedValueOnce([{ id: input.eventId }])
+      .mockResolvedValueOnce(contract.consumers.map(() => ({ consumer: 'unknown' })));
+    const db: Executor = { execute, transaction: (fn) => fn(db) };
+    await expect(publishWorkflow(db, org, source, input)).rejects.toThrow('Incomplete');
   });
   it(type + ' checks plan and permission decisions under the lease', async () => {
     const row = {
@@ -155,6 +171,28 @@ for (const [type, source, payload] of cases) {
           await tx.execute(
             sql`insert into core.organization(id,name,slug,created_at) values(${org},'Workflow QA',${'workflow-' + org},now())`,
           );
+          // Simulate a delivery policy rejecting the second statement. Even a
+          // caller that catches the failure must never commit an orphan event.
+          const interrupted: Executor = {
+            execute: () => {
+              throw Error('Outside the savepoint');
+            },
+            transaction: (fn) =>
+              tx.transaction(async (inner) => {
+                let count = 0;
+                return fn({
+                  transaction: (nested) => nested(inner),
+                  execute: async (query) => {
+                    if (++count === 2) throw Error('Delivery denied');
+                    return inner.execute(query);
+                  },
+                });
+              }),
+          };
+          await expect(publishWorkflow(interrupted, org, source, input)).rejects.toThrow('Delivery denied');
+          expect(
+            (await tx.execute(sql`select id from core.event_outbox where id=${input.eventId}`)).rows,
+          ).toHaveLength(0);
           expect(await publishWorkflow(tx, org, source, input)).toBe('published');
           expect(await publishWorkflow(tx, org, source, input)).toBe('duplicate');
           await expect(publishWorkflow(tx, org, source, { ...input, entityVersion: 2 })).rejects.toThrow(

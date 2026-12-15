@@ -34,8 +34,8 @@ checked lookup policies and blocked nested scope changes. Seven reader unit test
 Crew migration 0015 grants only scoped department code and archive metadata. Checked the
 journal hash in Preview. As crew_app, no catalog names, writes or foreign rows were
 available. On 51e24a83 the manager review listed two unassigned people in Provisions and
-one in Isolation. Viewer saw no review. A verified department for each person is still
-needed. No name-based assignment or history merge was made.
+one in Isolation. Viewer saw no review. The owner chose to track all three as unassigned.
+No name-based assignment or history merge was made.
 
 Projects checks both work-order switches and an active warehouse, then requires a Core
 customer and unfinished work for the menu. Ten focused Projects tests passed. This
@@ -108,6 +108,36 @@ A WMS validation test failed with a TypeError on an inherited property name.
 The shared parser now keeps ordered CRM issues, all WMS messages and the first
 message per field in the four other apps. Seven WMS, 17 CRM and six auth tests
 passed locally. The fields screenshots show local Vitest output.
+
+### Additional Preview checks on December 14
+
+[CI for 2c68de8a](https://github.com/KitStak/kitstak-platform/actions/runs/49440119562).
+The run may be superseded by the subsequent publisher fix.
+
+The owner requested that three Crew exceptions stay unassigned. Track Provisions
+T-1002 and QA-16 and Isolation T-1001 in department review. No department was created.
+
+The five-schema matrix compared 249 tables under missing, unknown and two synthetic
+organization scopes. All 996 matched. Only 125 cases had data. No foreign rows appeared
+or changed in 996 update and 996 delete probes. The first attempt stopped on a missing
+role membership. The second used temporary membership and grants for crm_app and
+pm_app in the rolled-back transactions. Both had zero readable tables afterward.
+These checks cover the policies. The service rollout is still partial.
+
+On 9c18846b all six live validation responses matched their adapters. The first WMS
+laptop screenshot showed clipped controls. On d4c5a993 loaded actions obscured the
+phone heading and navigation still exceeded 1280. On 2c68de8a the Owner work order
+page fit 11 widths from 360 to 1920. Drawer checks at 390 and 1280 passed. QA16-WO-1
+had one matching Core edge and one unit requested, zero processed. Owner received
+200, Isolation 404 and Viewer 403 after a login timeout and successful retry.
+
+The workflow test with temporary publisher and consumer roles hit a policy failure
+on the delivery insert. A sibling CTE could not see the event written in the same
+statement. Two statements under a savepoint preserve atomicity and make the parent
+visible to the delivery policy. Rehearsing that SQL in a rollback transaction passed
+all 19 destinations across seven contracts. This does not install permanent grants
+or invoke native handlers. See delivery-roles.sql and publisher-after.sql in the
+local evidence folder.
 
 ## V-017 Restricted lists and workflow delivery
 
