@@ -3,9 +3,8 @@
  * into an `ActionResult` failure (`server/actions/_action.ts`) and route handlers into the JSON
  * envelope (`server/http/api.ts`). Messages are plain language and safe to show to the user.
  *
- * Each app's `server/errors.ts` declares its own `DomainError` on `BaseDomainError`, with the codes
- * only it uses (Crew `plan.people_limit`, Projects `LOCKED`), so `instanceof` never mixes two apps'
- * errors, and takes its helpers from `domainErrorHelpers`.
+ * Each app creates a separate error class and adds its own codes. The identity
+ * check keeps another app's exceptions out of this app's public responses.
  */
 
 /** The codes every app shares, with their HTTP status. */
@@ -54,6 +53,24 @@ export function domainErrorHelpers<E>(
     forbidden: (message = "You don't have permission to do that."): E => make('FORBIDDEN', message),
     conflict: (message: string): E => make('CONFLICT', message),
     invalid: (message: string, fields?: Record<string, string>): E => make('VALIDATION', message, fields),
+  };
+}
+
+/** One constructor per app, even if two apps use exactly the same status map. */
+export function createDomainErrors<Code extends string>(
+  status: Readonly<Record<BaseErrorCode | Code, number>>,
+) {
+  type AppCode = BaseErrorCode | Code;
+  class DomainError extends BaseDomainError<AppCode> {
+    constructor(code: AppCode, message: string, fields?: Record<string, string>) {
+      super(code, status, message, fields);
+    }
+  }
+  return {
+    DomainError,
+    ERROR_CODES: Object.keys(status) as AppCode[],
+    isDomainError: (error: unknown): error is DomainError => error instanceof DomainError,
+    ...domainErrorHelpers((code, message, fields) => new DomainError(code, message, fields)),
   };
 }
 

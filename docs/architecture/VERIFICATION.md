@@ -139,6 +139,37 @@ all 19 destinations across seven contracts. This does not install permanent gran
 or invoke native handlers. See delivery-roles.sql and publisher-after.sql in the
 local evidence folder.
 
+### Guarded workflow and access results
+
+[All 14 CI jobs](https://github.com/KitStak/kitstak-platform/actions/runs/49442108315)
+passed for 19bfd40e. This supersedes the canceled run on 2c68de8a. The PostgreSQL
+events suite ran 31 tests, including interruption, rollback and duplicate checks.
+The seven app configuration reports contained 5,013 applicable passes and 1,651
+inapplicable results. The CI merge revision df3fc0f4 included 19bfd40e.
+
+In Preview, temporary source and recipient policies allowed 19 delivery claims.
+The publisher policy checks rejected 28 invalid writes across seven event types.
+After rollback no temporary roles or fixture events remained. The policies are
+not active outside the exercise. No downstream business handler ran.
+
+On Crew 9c18846b the filtered CSV excluded all four pay columns for Manager.
+Owner, Admin and Isolation saw four pay and two emergency columns. Six profiles
+received 403. No employees matched the filter. Ledger 19bfd40e invoice and
+expense decisions matched the rights reported to ten accounts. WMS 19bfd40e
+returned 403 on the work order for Accountant, Billing, Guest and Viewer and
+404 for Isolation. All 80 assertions passed in rights-results.txt. The local
+resolver matrix passed 544 single-grant controls and 4,662 denial checks.
+
+All 72 layout checks passed at 360, 390, 768, 1024, 1280 and 1440 pixels across
+six home pages and six secondary pages. CRM, WMS and Ledger ran 19bfd40e.
+Projects, Crew and Pulse ran 9c18846b. See sweep-results.txt.
+
+The next change consolidates badges, label colors and the color picker in five
+apps and the user picker in three. Projects retains its local avatar behavior.
+Four apps create their own domain error class using one shared factory. The
+157 UI tests and seven domain-error tests passed locally. The earlier browser
+results apply only to their named revisions.
+
 ## V-017 Restricted lists and workflow delivery
 
 December 14, 2026. [PR 375](https://github.com/KitStak/kitstak-platform/pull/375)

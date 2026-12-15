@@ -3,6 +3,7 @@ import {
   apiErrorBody,
   BASE_ERROR_STATUS,
   BaseDomainError,
+  createDomainErrors,
   domainErrorHelpers,
   publicError,
   validationIssues,
@@ -35,6 +36,20 @@ it('projects normalized errors without leaking private metadata to legacy adapte
 });
 
 const STATUS = { ...BASE_ERROR_STATUS, LOCKED: 423 } as const;
+it('separates app constructors and keeps extra statuses local', () => {
+  const a = createDomainErrors(STATUS);
+  const b = createDomainErrors(BASE_ERROR_STATUS);
+  const locked = new a.DomainError('LOCKED', 'Closed');
+  expect(locked.status).toBe(423);
+  expect(a.isDomainError(locked)).toBe(true);
+  expect(b.isDomainError(locked)).toBe(false);
+  expect(b.ERROR_CODES).not.toContain('LOCKED');
+  expect(b.invalid('Missing', { title: 'Required' })).toMatchObject({
+    status: 422,
+    fields: { title: 'Required' },
+  });
+  expect(a.isDomainError(b.forbidden())).toBe(false);
+});
 type Code = keyof typeof STATUS;
 
 class AppError extends BaseDomainError<Code> {

@@ -50,7 +50,11 @@
     "./primitives/tabs": "./src/primitives/tabs.tsx",
     "./primitives/toggle-group": "./src/primitives/toggle-group.tsx",
     "./primitives/tooltip": "./src/primitives/tooltip.tsx",
-    "./primitives/use-mod-key": "./src/primitives/use-mod-key.ts"
+    "./primitives/use-mod-key": "./src/primitives/use-mod-key.ts",
+    "./primitives/label-color": "./src/primitives/label-color.ts",
+    "./primitives/badge": "./src/primitives/badge.tsx",
+    "./primitives/color-picker": "./src/primitives/color-picker.tsx",
+    "./primitives/user-picker": "./src/primitives/user-picker.tsx"
   },
   "scripts": {
     "test": "vitest run",
