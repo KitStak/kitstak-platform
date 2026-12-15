@@ -64,6 +64,19 @@ export function buildOf(task: TaskSummary): BuildBlockDTO | null {
   return task.kind === 'build' && task.build ? (task.build as unknown as BuildBlockDTO) : null;
 }
 
+export function canRequestWork(task: TaskSummary): boolean {
+  const build = buildOf(task);
+  return (
+    !!build &&
+    !build.closedShort &&
+    !build.finishedOn &&
+    !task.completedAt &&
+    task.statusCategory !== 'done' &&
+    task.statusCategory !== 'cancelled' &&
+    quantityToScaled(build.plannedQty) > quantityToScaled(build.builtQty)
+  );
+}
+
 /** Below plan on a closed build, or closed short. */
 export function isShort(build: BuildBlockDTO, closed: boolean): boolean {
   if (build.closedShort) return true;

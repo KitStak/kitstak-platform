@@ -25,7 +25,7 @@ import {
   shiftAssignments,
   sites,
 } from '@/server/db/schema';
-import { nativeCodes, setNativeCode } from '@kitstak/db/native-catalog';
+import { nativeCodes, nativeExceptions, setNativeCode } from '@kitstak/db/native-catalog';
 import { conflict, invalid, notFound } from '@/server/errors';
 import { assertPeopleAvailable } from '@/server/plan';
 import { canCrew, type CrewAction } from '@/lib/permissions';
@@ -225,18 +225,30 @@ export const listPersonRecords = scoped(async function listPersonRecords(
 
 export interface PeopleList {
   readonly items: PersonListItemDto[];
+  readonly departmentReview?: { id: string; reason: 'unassigned' | 'archived' }[] | null;
   readonly privateHidden: boolean;
 }
 
 export const listPeople = scoped(async function listPeople(
   ctx: DomainContext,
   filters: PeopleFilters = {},
+  reviewDepartments = false,
 ): Promise<PeopleList> {
   const access = await requireAction(ctx, 'crew:read');
   const records = await listPersonRecords(ctx, access, filters);
   const sight = sightOf(access);
   return {
     items: records.map((record) => toPersonListItem(record, sight)),
+    ...(reviewDepartments && canCrew(access.role, 'person:manage')
+      ? {
+          departmentReview: await nativeExceptions(
+            db,
+            ctx.orgId,
+            'department',
+            records.map((record) => record.id),
+          ).catch(() => null),
+        }
+      : {}),
     privateHidden: !sight.canSeePrivate,
   };
 });

@@ -3,6 +3,7 @@ import type { TaskSummary } from '@/lib/types';
 import {
   DEFAULT_BUILD_FILTERS,
   activeBuildFilterCount,
+  canRequestWork,
   foldsOnBoard,
   formatBuildFilters,
   matchesBuildFilters,
@@ -49,6 +50,18 @@ function build(
     },
   } as unknown as TaskSummary;
 }
+
+describe('work order handoff', () => {
+  it('requires positive outstanding work on an open build', () => {
+    expect(canRequestWork(build('1', { built: '99.999' }))).toBe(true);
+    expect(canRequestWork(build('1', { built: '100.000' }))).toBe(false);
+    expect(canRequestWork(build('1', { built: '101.000' }))).toBe(false);
+    expect(canRequestWork(build('1', { closedShort: true }))).toBe(false);
+    expect(canRequestWork(build('1', { status: 'done' }))).toBe(false);
+    expect(canRequestWork(build('1', { status: 'cancelled' }))).toBe(false);
+    expect(canRequestWork({ ...build('1'), kind: 'task' })).toBe(false);
+  });
+});
 
 describe('build filters', () => {
   it('round trips through the URL', () => {

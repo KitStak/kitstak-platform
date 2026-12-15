@@ -4,6 +4,7 @@ import { listProjects, listSpaces, toDomainContext, unreadCount } from '@/server
 import { orgModuleFlags } from '@/server/entitlements';
 import { appUrls } from '@/server/env';
 import { integrationAvailability } from '@/server/integrations';
+import { workOrdersAvailable } from '@/server/integrations/work-orders';
 import { getPlanView, projectsBillingLink } from '@/server/plan';
 import type { ProjectsContext } from '@/server/session';
 
@@ -13,10 +14,11 @@ import type { ProjectsContext } from '@/server/session';
  */
 export async function loadShell(context: ProjectsContext) {
   const ctx = toDomainContext(context);
-  const [plan, modules, integrations] = await Promise.all([
+  const [plan, modules, integrations, workOrders] = await Promise.all([
     getPlanView({ orgId: context.org.id, userId: context.user.id, role: context.org.roleString }),
     orgModuleFlags(context.org.id),
     integrationAvailability(ctx),
+    workOrdersAvailable(ctx.orgId),
   ]);
   // Not in the plan: the lock screen. View only (trial over, payment late, paused, plan ended)
   // still opens the app, with the banner on top; the server refuses every change.
@@ -29,7 +31,7 @@ export async function loadShell(context: ProjectsContext) {
     orgs: context.orgs,
     appUrls: urls,
     modules: { ...modules, projects: entitled },
-    integrations,
+    integrations: { ...integrations, workOrders: plan.access === 'full' && workOrders },
     // One separate warehouse per organization: any org may hold WMS; the entitlement flags
     // drive the switcher, so nothing is "not in plan" any more.
     notInPlan: [] as const,

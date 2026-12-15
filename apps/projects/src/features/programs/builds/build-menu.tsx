@@ -39,7 +39,7 @@ import type { TaskSummary } from '@/lib/types';
 import { useCurrentProgram } from '../program-context';
 import { VariantDot } from '../kit/chips';
 import { useProgramOverlays } from '../overlays/overlay-params';
-import { buildOf } from './builds-model';
+import { buildOf, canRequestWork } from './builds-model';
 import { openBuildDialog } from './build-dialogs';
 import type { BuildActions } from './use-build-actions';
 
@@ -120,7 +120,11 @@ export function BuildMenuItems({
   return (
     <>
       <Label>Build</Label>
-      {canPlan && shell.modules.wms && shell.integrations.wms ? (
+      {canPlan &&
+      shell.modules.wms &&
+      shell.integrations.workOrders &&
+      program.customer?.kind === 'core' &&
+      canRequestWork(task) ? (
         <Item
           icon={<Shapes aria-hidden />}
           onSelect={() => {

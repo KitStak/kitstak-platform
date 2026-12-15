@@ -24,6 +24,26 @@ export async function nativeCodes(db: Reader, org: string, kind: CatalogKind, id
   for (const row of rows) out.set(row.native_id, row.code);
   return out;
 }
+/** Only inspect IDs already authorized for this manager by the native list. */
+export async function nativeExceptions(db: Reader, org: string, kind: CatalogKind, ids: string[]) {
+  if (!ids.length) return [];
+  const ready = await queryFirst<{ ready: boolean }>(
+    db as Executor,
+    sql`select to_regclass('core.catalog_bindings') is not null ready`,
+  );
+  if (!ready?.ready) return null;
+  return queryRows<{ id: string; reason: 'unassigned' | 'archived' }>(
+    db as Executor,
+    sql`
+    select n.id, case when c.archived then 'archived' else 'unassigned' end reason
+      from ${sources[kind]} n
+      left join core.catalog_bindings b on b.org_id=n.org_id and b.native_id=n.id and b.kind=${kind}
+      left join core.catalog_entries c on c.org_id=b.org_id and c.kind=b.kind and c.code=b.code
+     where n.org_id=${org} and n.deleted_at is null and n.id=any(${'{' + ids.join(',') + '}'}::uuid[])
+       and (c.archived or c.code is null) order by n.id`,
+  );
+}
+
 /** Within an authorized native write transaction. Replacing a link requires the last observed code. */
 export async function setNativeCode(
   db: Executor,

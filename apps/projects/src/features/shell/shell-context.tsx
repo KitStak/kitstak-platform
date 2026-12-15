@@ -44,7 +44,7 @@ export interface ShellContextValue {
     readonly crew?: boolean;
     readonly ledger?: boolean;
   };
-  readonly integrations: { readonly crm: boolean; readonly wms: boolean };
+  readonly integrations: { readonly crm: boolean; readonly wms: boolean; readonly workOrders?: boolean };
   /** Sibling apps this org cannot use on any plan (app switcher shows them as "Not in your plan"). */
   readonly notInPlan?: readonly ('crm' | 'wms')[];
   /** Plan state per app for the app switcher (`AppPlanView.badges`). */
