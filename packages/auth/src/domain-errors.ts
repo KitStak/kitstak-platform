@@ -69,6 +69,18 @@ export function publicError<Code extends string>({
   return { code, message };
 }
 
+/** Keep the first message per input and discard parser metadata. */
+export function zodFields(error: {
+  readonly issues: readonly { readonly path: readonly PropertyKey[]; readonly message: string }[];
+}): Record<string, string> {
+  const fields: Record<string, string> = Object.create(null);
+  for (const issue of error.issues) {
+    const key = issue.path.map(String).join('.') || 'form';
+    fields[key] ??= issue.message;
+  }
+  return fields;
+}
+
 /** Call after the app's own domain error check. Only expose safe fields. */
 export function apiErrorBody(error?: BaseDomainError<string>) {
   if (!error)

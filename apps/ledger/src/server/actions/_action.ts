@@ -10,6 +10,7 @@
  * revalidates the app layout so server components refresh. Actions never throw to the client.
  */
 import 'server-only';
+import { zodFields } from '@kitstak/auth/domain-errors';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import { z } from 'zod';
@@ -38,15 +39,6 @@ export interface RunActionOptions {
    * (billing SPEC 9.4). Every other action is refused in view only with code `plan.read_only`.
    */
   readonly read?: boolean;
-}
-
-function zodFields(error: z.ZodError): Record<string, string> {
-  const fields: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = issue.path.join('.') || 'form';
-    if (!fields[key]) fields[key] = issue.message;
-  }
-  return fields;
 }
 
 export function toActionError(error: unknown): ActionError {

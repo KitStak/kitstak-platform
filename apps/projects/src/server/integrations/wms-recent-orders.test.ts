@@ -17,6 +17,18 @@ const row = (patch: Partial<RecentOrderRow> = {}): RecentOrderRow => ({
 });
 
 describe('toRecentOrder', () => {
+  it('rounds each carrier label in cents before adding the amounts', () => {
+    const order = toRecentOrder(
+      row({
+        shipments: [
+          { carrier: 'UPS', tracking: 'A', cost: '1.005', currency: 'USD' },
+          { carrier: 'UPS', tracking: 'B', cost: 1.005, currency: 'USD' },
+        ],
+      }),
+      { includeCost: true, wmsOrigin: origin },
+    );
+    expect(order.labelCost).toBe(2.02);
+  });
   it('shows the order, its tracking and the label cost to a viewer who may see cost', () => {
     expect(toRecentOrder(row(), { includeCost: true, wmsOrigin: origin })).toEqual({
       id: 'ord-6',
