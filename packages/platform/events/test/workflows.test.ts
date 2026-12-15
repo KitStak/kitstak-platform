@@ -87,8 +87,11 @@ import { Pool } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { sql } from 'drizzle-orm';
 import { expect, it, vi } from 'vitest';
-import { publishWorkflow, deliverWorkflow } from '../src';
-const yes = async () => true;
+import { publishWorkflow, deliverWorkflow, type Executor } from '../src';
+const yes = async () => ({ allow: true as const });
+const denied =
+  (code: string, layer = 'entitlement') =>
+  async () => ({ allow: false as const, layer, code });
 for (const [type, source, payload] of cases) {
   const contract = workflowContracts[type];
   const org = randomUUID();
@@ -111,6 +114,37 @@ for (const [type, source, payload] of cases) {
     expect(execute).not.toHaveBeenCalled();
     expect(await publishWorkflow({ execute }, org, source, input)).toBe('published');
   });
+  it(type + ' checks plan and permission decisions under the lease', async () => {
+    const row = {
+      id: input.eventId,
+      body: input,
+      entity_id: input.entityId,
+      attempts: 0,
+      expired: false,
+      reason: '',
+    };
+    const execute = vi.fn().mockResolvedValue({ rows: [row] });
+    const db: Executor = { execute, transaction: (fn) => fn(db) };
+    const handle = vi.fn(async () => {});
+    const consumer = contract.consumers[0];
+    const run = (permit: Parameters<typeof deliverWorkflow>[4]) =>
+      deliverWorkflow(db, org, type, consumer, permit, handle);
+    expect(await run(denied('plan.locked', 'permission'))).toBe('held');
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(await run(denied('plan.read_only'))).toBe('held');
+    expect(await run(denied('plan.locked'))).toBe('skipped');
+    row.expired = true;
+    expect(await run(denied('plan.read_only'))).toBe('skipped');
+    row.reason = 'plan.read_only';
+    expect(await run(denied('permission.denied', 'permission'))).toBe('held');
+    expect(await run(yes)).toBe('skipped');
+    expect(handle).not.toHaveBeenCalled();
+    row.expired = false;
+    const gate = vi.fn(yes);
+    expect(await run(gate)).toBe('delivered');
+    expect(gate).toHaveBeenCalledWith(db, org, consumer);
+    expect(handle).toHaveBeenCalledTimes(1);
+  });
   it.skipIf(!process.env.DATABASE_URL && !process.env.REQUIRE_DB)(
     type + ' fans out once and isolates retries',
     async () => {
@@ -129,7 +163,7 @@ for (const [type, source, payload] of cases) {
           const handle = vi.fn(async () => {});
           const first = contract.consumers[0];
           expect(await deliverWorkflow(tx, randomUUID(), type, first, yes, handle)).toBe('empty');
-          expect(await deliverWorkflow(tx, org, type, first, async () => false, handle)).toBe('held');
+          expect(await deliverWorkflow(tx, org, type, first, denied('plan.read_only'), handle)).toBe('held');
           expect(
             await deliverWorkflow(tx, org, type, first, yes, async (inner) => {
               await inner.execute(sql`update core.organization set name='failed' where id=${org}`);
@@ -148,6 +182,17 @@ for (const [type, source, payload] of cases) {
             expect(await deliverWorkflow(tx, org, type, consumer, yes, handle)).toBe('delivered');
             expect(await deliverWorkflow(tx, org, type, consumer, yes, handle)).toBe('empty');
           }
+          expect(handle).toHaveBeenCalledTimes(contract.consumers.length);
+          const next = { ...input, eventId: randomUUID() };
+          await publishWorkflow(tx, org, source, next);
+          expect(await deliverWorkflow(tx, org, type, first, denied('plan.locked'), handle)).toBe('skipped');
+          const second = contract.consumers[1];
+          expect(await deliverWorkflow(tx, org, type, second, denied('plan.read_only'), handle)).toBe('held');
+          await tx.execute(
+            sql`update core.event_outbox set created_at=now()-interval '30 days' where org_id=${org} and id=${next.eventId}`,
+          );
+          expect(await deliverWorkflow(tx, org, type, second, yes, handle)).toBe('skipped');
+          expect(await deliverWorkflow(tx, org, type, second, yes, handle)).toBe('empty');
           expect(handle).toHaveBeenCalledTimes(contract.consumers.length);
           await tx.execute(sql`delete from core.organization where id=${org}`);
         });

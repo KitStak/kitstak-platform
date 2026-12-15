@@ -51,22 +51,25 @@ export async function publishWorkflow(
   throw new Error('Conflicting workflow receipt');
 }
 
+/** A consumer supplies its canAccess result using the transaction that owns the lease. */
+type Gate = { allow: true } | { allow: false; layer: string; code: string };
+
 /** Only transactional database effects belong in handle. Each consumer owns its own lease. */
 export async function deliverWorkflow<K extends Kind>(
   db: Executor,
   org: string,
   kind: K,
   consumer: Consumer<K>,
-  permit: () => Promise<boolean>,
+  permit: (tx: Executor, orgId: string, consumer: Consumer<K>) => Promise<Gate>,
   handle: (tx: Executor, event: Event<K>) => Promise<void>,
 ) {
   if (!Object.hasOwn(contracts, kind) || !contracts[kind].consumers.some((c) => c === consumer))
     throw new Error('Invalid workflow route');
-  if (!(await permit())) return 'held';
   return db.transaction(async (tx) => {
     const contract = contracts[kind];
     const [row] = rows(
-      await tx.execute(sql`select e.id,e.body,e.entity_id,d.attempts
+      await tx.execute(sql`select e.id,e.body,e.entity_id,d.attempts,d.reason,
+ e.created_at<=now()-interval '30 days' as expired
  from core.event_deliveries d join core.event_outbox e on (d.org_id,d.event_id)=(e.org_id,e.id)
  where d.org_id=${org}::uuid and d.consumer=${consumer} and e.source=${contract.source} and e.kind=${kind}
  and d.processed_at is null and d.parked_at is null and d.available_at<=now()
@@ -89,6 +92,24 @@ export async function deliverWorkflow<K extends Kind>(
         sql`update core.event_deliveries set parked_at=now(),reason='invalid_contract' where ${key}`,
       );
       return 'parked';
+    }
+    // LC-1 applies only to an explicit plan decision. Unknown denials and
+    // configuration errors cannot silently acknowledge a business event.
+    const access = await permit(tx, org, consumer);
+    const locked = access.allow === false && access.layer === 'entitlement' && access.code === 'plan.locked';
+    const viewOnly =
+      access.allow === false && access.layer === 'entitlement' && access.code === 'plan.read_only';
+    if (locked || (row.expired === true && (viewOnly || (access.allow && row.reason === 'plan.read_only')))) {
+      const reason = locked ? 'skipped_locked' : 'skipped_hold_expired';
+      await tx.execute(
+        sql`update core.event_deliveries set processed_at=now(),reason=${reason} where ${key}`,
+      );
+      return 'skipped';
+    }
+    if (access.allow !== true) {
+      if (viewOnly)
+        await tx.execute(sql`update core.event_deliveries set reason='plan.read_only' where ${key}`);
+      return 'held';
     }
     try {
       await tx.transaction((inner) => handle(inner, parsed.data as Event<K>));

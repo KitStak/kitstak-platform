@@ -169,6 +169,13 @@
       "when": 1797465612000,
       "tag": "0023_quote_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797465613000,
+      "tag": "0024_live_bridge_kinds",
+      "breakpoints": true
     }
   ]
 }
