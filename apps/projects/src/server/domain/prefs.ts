@@ -1,8 +1,17 @@
 /** Per-user preferences, favorites (stars) and recents. */
 import 'server-only';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
-import { db } from '@/server/db';
+import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { personalUrl, scopedPersonal } from '@kitstak/db/workspace-reader';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { requireProject, requireTask } from './access';
+import { notFound } from '@/server/errors';
+import { currentUnitOfWork } from '@/server/db/unit-of-work';
+import { db, schema, type Executor } from '@/server/db';
 import {
+  dashboards,
+  goals,
+  savedViews,
+  spaces,
   favorites,
   projects,
   recents,
@@ -13,6 +22,50 @@ import {
 import type { NotificationKind } from '@/lib/constants';
 import { rankAfter } from '@/lib/rank';
 import type { DomainContext } from './_shared';
+
+async function personal<T>(ctx: DomainContext, work: (executor: Executor) => Promise<T>) {
+  const url = personalUrl('pm', process.env);
+  if (!url) return work(db);
+  if (currentUnitOfWork()) throw new Error('Cannot leave the current transaction');
+  return scopedPersonal('pm', ctx.orgId, ctx.userId, url, (client) => work(drizzle(client, { schema })));
+}
+
+async function checkTarget(
+  executor: Executor,
+  ctx: DomainContext,
+  type: FavoriteEntityType | RecentEntityType,
+  id: string,
+) {
+  if (type === 'project') return requireProject(ctx, { id }, 'project:read', executor);
+  if (type === 'task') return requireTask(ctx, id, 'project:read', executor);
+  if (type === 'view' || type === 'dashboard') {
+    const [target] =
+      type === 'view'
+        ? await executor
+            .select({ projectId: savedViews.projectId })
+            .from(savedViews)
+            .where(
+              and(
+                eq(savedViews.id, id),
+                eq(savedViews.orgId, ctx.orgId),
+                or(isNull(savedViews.userId), eq(savedViews.userId, ctx.userId)),
+              ),
+            )
+        : await executor
+            .select({ projectId: dashboards.projectId })
+            .from(dashboards)
+            .where(and(eq(dashboards.id, id), eq(dashboards.orgId, ctx.orgId), isNull(dashboards.deletedAt)));
+    if (!target) throw notFound('That item');
+    if (target.projectId) await requireProject(ctx, { id: target.projectId }, 'project:read', executor);
+    return;
+  }
+  const table = type === 'space' ? spaces : goals;
+  const [target] = await executor
+    .select({ id: table.id })
+    .from(table)
+    .where(and(eq(table.id, id), eq(table.orgId, ctx.orgId), isNull(table.deletedAt)));
+  if (!target) throw notFound('That item');
+}
 
 export interface UserPrefs {
   /** Per-kind inbox toggles; missing = on. */
@@ -37,24 +90,28 @@ export interface UserPrefs {
 }
 
 export async function getUserPrefs(ctx: DomainContext): Promise<UserPrefs> {
-  const [row] = await db
-    .select({ prefs: userPrefs.prefs })
-    .from(userPrefs)
-    .where(and(eq(userPrefs.orgId, ctx.orgId), eq(userPrefs.userId, ctx.userId)));
-  return (row?.prefs ?? {}) as UserPrefs;
+  return personal(ctx, async (executor) => {
+    const [row] = await executor
+      .select({ prefs: userPrefs.prefs })
+      .from(userPrefs)
+      .where(and(eq(userPrefs.orgId, ctx.orgId), eq(userPrefs.userId, ctx.userId)));
+    return (row?.prefs ?? {}) as UserPrefs;
+  });
 }
 
 /** Shallow-merges `patch` into the stored prefs (top-level keys replace). */
 export async function updateUserPrefs(ctx: DomainContext, patch: Partial<UserPrefs>): Promise<UserPrefs> {
-  const [row] = await db
-    .insert(userPrefs)
-    .values({ orgId: ctx.orgId, userId: ctx.userId, prefs: patch as Record<string, unknown> })
-    .onConflictDoUpdate({
-      target: [userPrefs.orgId, userPrefs.userId],
-      set: { prefs: sql`${userPrefs.prefs} || ${JSON.stringify(patch)}::jsonb`, updatedAt: new Date() },
-    })
-    .returning({ prefs: userPrefs.prefs });
-  return (row?.prefs ?? {}) as UserPrefs;
+  return personal(ctx, async (executor) => {
+    const [row] = await executor
+      .insert(userPrefs)
+      .values({ orgId: ctx.orgId, userId: ctx.userId, prefs: patch as Record<string, unknown> })
+      .onConflictDoUpdate({
+        target: [userPrefs.orgId, userPrefs.userId],
+        set: { prefs: sql`${userPrefs.prefs} || ${JSON.stringify(patch)}::jsonb`, updatedAt: new Date() },
+      })
+      .returning({ prefs: userPrefs.prefs });
+    return (row?.prefs ?? {}) as UserPrefs;
+  });
 }
 
 export interface FavoriteRef {
@@ -66,11 +123,12 @@ export interface FavoriteRef {
 }
 
 async function kindsOf(
+  executor: Executor,
   ctx: DomainContext,
   ids: readonly string[],
 ): Promise<Map<string, 'project' | 'program'>> {
   if (ids.length === 0) return new Map();
-  const rows = await db
+  const rows = await executor
     .select({ id: projects.id, kind: projects.kind })
     .from(projects)
     .where(and(eq(projects.orgId, ctx.orgId), inArray(projects.id, [...ids])));
@@ -78,12 +136,16 @@ async function kindsOf(
 }
 
 export async function listFavorites(ctx: DomainContext): Promise<FavoriteRef[]> {
-  const rows = await db
+  return personal(ctx, (executor) => readFavorites(executor, ctx));
+}
+async function readFavorites(executor: Executor, ctx: DomainContext) {
+  const rows = await executor
     .select({ entityType: favorites.entityType, entityId: favorites.entityId, position: favorites.position })
     .from(favorites)
     .where(and(eq(favorites.orgId, ctx.orgId), eq(favorites.userId, ctx.userId)))
     .orderBy(sql`${favorites.position} COLLATE "C"`);
   const kinds = await kindsOf(
+    executor,
     ctx,
     rows.filter((row) => row.entityType === 'project').map((row) => row.entityId),
   );
@@ -99,29 +161,33 @@ export async function setFavorite(
   entityId: string,
   starred: boolean,
 ): Promise<void> {
-  if (!starred) {
-    await db
-      .delete(favorites)
-      .where(
-        and(
-          eq(favorites.userId, ctx.userId),
-          eq(favorites.entityType, entityType),
-          eq(favorites.entityId, entityId),
-        ),
-      );
-    return;
-  }
-  const existing = await listFavorites(ctx);
-  await db
-    .insert(favorites)
-    .values({
-      orgId: ctx.orgId,
-      userId: ctx.userId,
-      entityType,
-      entityId,
-      position: rankAfter(existing.at(-1)?.position),
-    })
-    .onConflictDoNothing();
+  return personal(ctx, async (executor) => {
+    if (!starred) {
+      await executor
+        .delete(favorites)
+        .where(
+          and(
+            eq(favorites.orgId, ctx.orgId),
+            eq(favorites.userId, ctx.userId),
+            eq(favorites.entityType, entityType),
+            eq(favorites.entityId, entityId),
+          ),
+        );
+      return;
+    }
+    await checkTarget(executor, ctx, entityType, entityId);
+    const existing = await readFavorites(executor, ctx);
+    await executor
+      .insert(favorites)
+      .values({
+        orgId: ctx.orgId,
+        userId: ctx.userId,
+        entityType,
+        entityId,
+        position: rankAfter(existing.at(-1)?.position),
+      })
+      .onConflictDoNothing();
+  });
 }
 
 export async function recordVisit(
@@ -129,13 +195,17 @@ export async function recordVisit(
   entityType: RecentEntityType,
   entityId: string,
 ): Promise<void> {
-  await db
-    .insert(recents)
-    .values({ orgId: ctx.orgId, userId: ctx.userId, entityType, entityId, visitedAt: new Date() })
-    .onConflictDoUpdate({
-      target: [recents.userId, recents.entityType, recents.entityId],
-      set: { visitedAt: new Date() },
-    });
+  return personal(ctx, async (executor) => {
+    await checkTarget(executor, ctx, entityType, entityId);
+    await executor
+      .insert(recents)
+      .values({ orgId: ctx.orgId, userId: ctx.userId, entityType, entityId, visitedAt: new Date() })
+      .onConflictDoUpdate({
+        target: [recents.userId, recents.entityType, recents.entityId],
+        setWhere: eq(recents.orgId, ctx.orgId),
+        set: { visitedAt: new Date() },
+      });
+  });
 }
 
 export async function listRecents(
@@ -145,18 +215,26 @@ export async function listRecents(
 ): Promise<
   { entityType: RecentEntityType; entityId: string; visitedAt: string; kind: 'project' | 'program' | null }[]
 > {
-  const where = entityType
-    ? and(eq(recents.orgId, ctx.orgId), eq(recents.userId, ctx.userId), eq(recents.entityType, entityType))
-    : and(eq(recents.orgId, ctx.orgId), eq(recents.userId, ctx.userId));
-  const rows = await db.select().from(recents).where(where).orderBy(desc(recents.visitedAt)).limit(limit);
-  const kinds = await kindsOf(
-    ctx,
-    rows.filter((row) => row.entityType === 'project').map((row) => row.entityId),
-  );
-  return rows.map((row) => ({
-    entityType: row.entityType,
-    entityId: row.entityId,
-    visitedAt: row.visitedAt.toISOString(),
-    kind: row.entityType === 'project' ? (kinds.get(row.entityId) ?? 'project') : null,
-  }));
+  return personal(ctx, async (executor) => {
+    const where = entityType
+      ? and(eq(recents.orgId, ctx.orgId), eq(recents.userId, ctx.userId), eq(recents.entityType, entityType))
+      : and(eq(recents.orgId, ctx.orgId), eq(recents.userId, ctx.userId));
+    const rows = await executor
+      .select()
+      .from(recents)
+      .where(where)
+      .orderBy(desc(recents.visitedAt))
+      .limit(limit);
+    const kinds = await kindsOf(
+      executor,
+      ctx,
+      rows.filter((row) => row.entityType === 'project').map((row) => row.entityId),
+    );
+    return rows.map((row) => ({
+      entityType: row.entityType,
+      entityId: row.entityId,
+      visitedAt: row.visitedAt.toISOString(),
+      kind: row.entityType === 'project' ? (kinds.get(row.entityId) ?? 'project') : null,
+    }));
+  });
 }

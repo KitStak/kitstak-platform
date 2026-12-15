@@ -30,6 +30,9 @@ import {
   type Session,
 } from '@/server/auth/session';
 import { mustChangePassword } from '@/server/auth/password-change';
+import { personalUrl, scopedPersonal } from '@kitstak/db/workspace-reader';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import * as schema from '@/server/db/schema';
 import { db, type Database } from '@/server/db';
 import { orgCrmAccess } from '@/server/entitlements';
 import { isPlanSafeMethod, PLAN_LOCKED_MESSAGE, PLAN_READ_ONLY_MESSAGE } from '@/server/plan-gate';
@@ -91,6 +94,7 @@ export interface ApiOptions {
    * section 9.4). Every other POST, PATCH, PUT and DELETE is refused in view only.
    */
   readonly planRead?: boolean;
+  readonly personalWorkspace?: boolean;
   /**
    * Accept platform API tokens (`ks_pat_`) here. Off by default: a route without it refuses them.
    * Needs `permission`. Never set it on a delete (docs/integration/AGENT_WRITE_API.md W7).
@@ -456,7 +460,14 @@ export function withApi<const O extends ApiOptions, T>(
         );
       }
 
-      const output = await handler(ctx);
+      const personal = options.personalWorkspace ? personalUrl('crm', process.env) : null;
+      const orgId = membership?.organization.id;
+      if (personal && (!orgId || !actorId)) throw new Error('Missing personal scope');
+      const output = personal
+        ? await scopedPersonal('crm', orgId!, actorId!, personal, async (client) =>
+            handler({ ...ctx, db: drizzle(client, { schema }) }),
+          )
+        : await handler(ctx);
       if (output instanceof Response) {
         output.headers.set(REQUEST_ID_HEADER, requestId);
         return output;

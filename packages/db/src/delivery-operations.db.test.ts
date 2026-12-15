@@ -4,11 +4,59 @@ import { it, expect } from 'vitest';
 import { databaseReady, createTestOrg } from './programs/test-support';
 import {
   expireQuotesSql,
+  expireWorkflowsSql,
+  workflowDestinations,
   expireBillsSql,
   expireRecoveriesSql,
   failedDeliveries,
   recoverDelivery,
 } from './delivery-operations';
+it.skipIf(!(await databaseReady(['core.event_deliveries'])))(
+  'retains incomplete, parked, unexpected and recent workflow destinations',
+  async () => {
+    const a = await createTestOrg('expiry');
+    try {
+      const ids = Array.from({ length: 7 }, () => randomUUID());
+      for (const [i, id] of ids.entries()) {
+        await a.query(
+          `insert into core.event_outbox(id,org_id,kind,source,entity_id,body,created_at)
+ values($1,$2,'deal.won.v1','crm',$3,'{}',now()-interval '100 days')`,
+          [id, a.orgId, String(i)],
+        );
+        await a.query(
+          `insert into core.event_deliveries(org_id,event_id,consumer,processed_at,parked_at)
+ select $1,$2,c,case when c='wms' and $3 in (2,3) then null when c='wms' and $3=4 then now() else now()-interval '91 days' end,
+ case when c='wms' and $3=3 then now() end from unnest($4::text[]) c`,
+          [
+            a.orgId,
+            id,
+            i,
+            [
+              ['projects', 'wms'],
+              ['projects'],
+              ['projects', 'wms'],
+              ['projects', 'wms'],
+              ['projects', 'wms'],
+              ['projects', 'wms', 'ledger'],
+              ['projects', 'ledger'],
+            ][i],
+          ],
+        );
+      }
+      expect(
+        await a.query(expireWorkflowsSql + ' returning e.id', [randomUUID(), workflowDestinations]),
+      ).toHaveLength(0);
+      expect(
+        await a.query(expireWorkflowsSql + ' returning e.id', [a.orgId, workflowDestinations]),
+      ).toHaveLength(1);
+      expect(
+        await a.query('select id from core.event_outbox where org_id=$1 order by entity_id', [a.orgId]),
+      ).toEqual(ids.slice(1).map((id) => ({ id })));
+    } finally {
+      await a.destroy();
+    }
+  },
+);
 it.skipIf(!(await databaseReady(['core.event_recoveries'])))(
   'recovers only the selected workflow destination and records it once',
   async () => {

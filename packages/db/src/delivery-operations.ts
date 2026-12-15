@@ -67,6 +67,22 @@ select org_id,event_id,consumer,${actor.userId},attempts,reason from reset retur
   });
 }
 // Closed transport records only. Business documents have independent retention rules.
+export const workflowDestinations = JSON.stringify(
+  Object.entries(workflowContracts).map(([kind, { source, consumers }]) => ({ kind, source, consumers })),
+);
+// Require the exact consumer set. A missing, extra, pending, parked or recent
+// destination keeps the whole envelope available for investigation.
+export const expireWorkflowsSql = `with eligible as (
+ select e.id from core.event_outbox e
+ join jsonb_to_recordset($2::jsonb) r(kind text,source text,consumers text[])
+ on r.kind=e.kind and r.source=e.source
+ where e.org_id=$1 and e.created_at < now()-interval '90 days'
+ and cardinality(r.consumers)>0
+ and (select count(*)=cardinality(r.consumers) and bool_and(d.consumer=any(r.consumers)
+ and d.parked_at is null and d.processed_at is not null and d.processed_at < now()-interval '90 days')
+ from core.event_deliveries d where d.org_id=e.org_id and d.event_id=e.id)
+ order by e.sequence_no limit 100 for update of e skip locked)
+ delete from core.event_outbox e using eligible where e.id=eligible.id and e.org_id=$1`;
 export const expireBillsSql = `with eligible as (
 select e.id from core.event_outbox e where e.org_id=$1 and e.source='wms'
 and e.kind ~ '^warehouse_bill[.](sent|approved|moved_to_draft|recalculated|renumbered|canceled|deleted|exported)[.]v1$'

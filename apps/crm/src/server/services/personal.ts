@@ -292,7 +292,12 @@ export async function reorderFavorite(
     rows.filter((row) => row.id !== input.favoriteId),
     input,
   );
-  await ctx.db.update(favorites).set({ position }).where(eq(favorites.id, input.favoriteId));
+  await ctx.db
+    .update(favorites)
+    .set({ position })
+    .where(
+      and(eq(favorites.orgId, ctx.orgId), eq(favorites.userId, userId), eq(favorites.id, input.favoriteId)),
+    );
   return listFavorites(ctx);
 }
 
@@ -304,6 +309,7 @@ export async function recordVisit(ctx: ServiceContext, ref: EntityRef): Promise<
     .values({ orgId: ctx.orgId, userId, entityType: ref.entityType, entityId: ref.entityId })
     .onConflictDoUpdate({
       target: [recentVisits.userId, recentVisits.entityType, recentVisits.entityId],
+      setWhere: eq(recentVisits.orgId, ctx.orgId),
       set: { visitedAt: new Date(), visitCount: sql`${recentVisits.visitCount} + 1` },
     });
   return { ok: true };
