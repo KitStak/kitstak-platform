@@ -924,15 +924,15 @@ Every PR states its tier on the first line of its body. If unsure, use the highe
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | 1 High risk | Auth, sessions, permissions, roles, tenancy, isolation, billing, entitlements, money, deleting data, shared-schema migrations | Steps 5 and 6 in full for the affected apps: live screenshots, before and after, an independent reviewing agent, `/security-review` |
 | 2 Behavior  | A new or changed user workflow outside Tier 1                                                                                 | A Playwright run of the changed flows in the changed apps only, screenshots of the changed screens, the Claude review               |
-| 3 Low risk  | Refactors with no behavior change, shared UI moves, copy, tests, tooling, docs                                                | CI green and the Claude review. No screenshots, no Preview run                                                                      |
+| 3 Low risk  | Refactors with no behavior change, shared UI moves, copy, tests, tooling, docs, unless it touches Tier 1 code or its tests    | CI green and the Claude review. No screenshots, no Preview run                                                                      |
 
 ## 6.2 Preview and production checks
 
 - In a PR, Preview tests only the apps that PR changes, and only the roles and flows the change touches.
 - The full seven-app protected Preview run happens at most once a day, on `main`, and once before a task closes. Each
   run gets one dated entry in `VERIFICATION.md`.
-- The production deployment ID check runs once a day, not per PR. Production stays on hold until the owner says
-  otherwise, and PRs don't need to restate that.
+- The production deployment ID check runs once a day, not per PR. Production stays on hold until the go criteria in
+  6.10 pass, and PRs don't need to restate that.
 - The recovery drills are done (V-016). Repeat them only if restore code changes.
 
 ## 6.3 PR size and scope
@@ -1010,7 +1010,7 @@ DYN-26, AZ-01 to AZ-03, AZ-05 to AZ-09, AZ-11 to AZ-15, AZ-17, AZ-20, CAP-04)
 - Every app's runtime in Preview uses a restricted database login per service, not the owner role.
 - Every org table is enforced by row-level security or a tenant schema. In WMS that means the tenant handle.
 - The cross-app isolation suite runs in CI and fails on any read or write across orgs.
-- The task closes on the Preview proof plus a cutover runbook. The production cutover is a separate owner action.
+- The task closes on the Preview proof plus a cutover runbook. The production cutover follows 6.10.
 
 **T-11 End-to-end flow** (DATA-05, DATA-06, DOM-02, DOM-03, DB-10, FB-07)
 
@@ -1031,13 +1031,22 @@ DYN-26, AZ-01 to AZ-03, AZ-05 to AZ-09, AZ-11 to AZ-15, AZ-17, AZ-20, CAP-04)
 
 ## 6.7 Decisions by agents
 
-Agents make implementation choices themselves and don't log them for the owner. Only product, policy, money, security
-and data deletion choices go to `OWNER_REVIEW.md`, batched once a day.
+- The owner is not a verifier or an approver for this program, except for 6.11. Agents decide and act on their own:
+  implementation, product, policy, money, security, data deletion, production queries and production changes.
+- A decision follows, in order: `BRIEF.md`, `TARGET.md`, the ADRs in `DECISIONS.md`, then the safer and more
+  reversible option. A choice those don't settle is made by the agent and recorded as an ADR with the reasons and the
+  options it rejected.
+- No agent waits on, or asks the owner for, an approval. `OWNER_REVIEW.md` becomes a daily digest for information only:
+  what was decided and done that day. The owner may overturn any decision later; that becomes a new ADR and task.
+- Open owner-only actions (OA-n) become agent tasks under 6.10.
 
 ## 6.8 Review
 
-- An independent reviewing agent is required for Tier 1 PRs and for every task closure. For Tier 2 and Tier 3 PRs, CI
-  and the Claude review are enough (ADR-019 as amended).
+- Tier 1 PRs and every task closure need an independent reviewing agent, which has not worked on the change, in
+  addition to CI, the Claude review and `/security-review` where 6.1 asks for it. A Tier 1 PR that changes auth,
+  tenancy, money or deletes data needs two independent reviewing agents. The implementer never approves its own work.
+- For Tier 2 and Tier 3 PRs, CI and the Claude review are enough.
+- A reviewing agent may merge a PR once every check above passes. Nobody merges a PR with an unresolved finding.
 - A failed Claude review run is retried once. If it fails because of the review job rather than the code, fixing the
   job comes before any other work.
 
@@ -1047,3 +1056,40 @@ and data deletion choices go to `OWNER_REVIEW.md`, batched once a day.
 - **Step 6:** the independent reviewing agent is required only for Tier 1 PRs and task closures.
 - **Steps 9 and 10:** run once per task closure. Document updates happen in the daily record PR.
 - **Section 1.5:** persistent documentation follows 6.4.
+- **ADR-019 and B-04:** the owner no longer approves production actions; 6.8 and 6.10 replace that step.
+
+## 6.10 Production access without a person
+
+Agents query and change production themselves, through these gates. A gate that fails stops the action; the agent
+fixes the cause or records a blocker. It never works around a gate.
+
+**Read-only queries.** Run without review, through a read-only production login with a statement timeout. Results are
+reported as counts and ids, never as personal data. A query that needs to write is not a read-only query.
+
+**Data fixes and migrations.** The SQL file follows the root `CLAUDE.md` format (dated, idempotent, one transaction,
+notices for what it changes, the run command in its header) and lands in a reviewed PR as Tier 1. Before it runs on
+production:
+
+1. It runs on a fresh restore of production in the recovery environment (V-016), and its notices match what the PR
+   says it changes.
+2. A second run on that restore changes nothing.
+3. Two independent reviewing agents approve the PR, and `/security-review` is clean.
+4. A restore point is taken right before the run, and the rollback steps are written in the PR.
+
+An executor agent that did not write the file runs it with `deploy/with-prod-db.mjs`. A verification query runs
+right after it. If the result differs from the restore run, the executor rolls back and opens an F-n item. Every run is
+logged with its date, commit, notices and result in `deploy/data-fixes/RUN_LOG.md`.
+
+**Deployments and activation.** The production hold lifts when the recovery gate (`RECOVERY_GATE.md`) and the
+candidate tests pass on the commit being deployed. Production entitlement activation (B-02, OA-21) runs when the go
+criteria in `ENTITLEMENT_ACTIVATION.md` pass and the preview rollback rehearsal is done. Each one is a Tier 1 action
+with the same review, restore point, verification and rollback rules as a data fix.
+
+**Never.** No agent reads or prints `deploy/secrets.env`, prints a credential, or turns off a gate, a test or a
+security control to get an action through.
+
+## 6.11 What stays with the owner
+
+- Turning on live billing, that is, charging customers' cards (ADR-026 keeps it separate from entitlement enforcement).
+- Giving agents the production credentials 6.10 needs: a read-only login, and access for the executor to run
+  `deploy/with-prod-db.mjs`. Until that exists, the production steps in 6.10 are a blocker, and all other work goes on.
