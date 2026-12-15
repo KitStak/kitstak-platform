@@ -139,7 +139,7 @@ export function MegaMenuBar({
       delayDuration={MENU_OPEN_DELAY_MS}
       skipDelayDuration={300}
       aria-label="Main navigation"
-      className="relative hidden xl:block"
+      className="relative hidden min-[1366px]:block"
     >
       <NavigationMenu.List className="flex items-center">
         {/* Explicit way home at every width the bar renders (the logo going home is not discoverable). */}
