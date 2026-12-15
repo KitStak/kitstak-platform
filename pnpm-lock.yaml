@@ -47,6 +47,9 @@ importers:
       '@kitstak/entitlements':
         specifier: workspace:*
         version: link:../../packages/entitlements
+      '@kitstak/events':
+        specifier: workspace:*
+        version: link:../../packages/platform/events
       '@kitstak/mail':
         specifier: workspace:*
         version: link:../../packages/mail

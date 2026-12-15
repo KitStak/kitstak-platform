@@ -1150,3 +1150,30 @@ binary resolution and F-105 setup ordering only. The separate reviews overlap
 these results. Hosted role, scheduler, and original live reproductions remain
 open. These counts do not establish complete route enforcement or live closure.
 No production deployment or recovery operation.
+
+### December 15, 2026 · Crew week publication and permission checks
+
+At 50c56ca6 all seven hosted Preview login forms rendered without a session and
+13 signed-out API reads returned 401. The package boundary job caught direct
+Core queries in the Projects inbox. The correction uses the shared membership
+lock and disabled-feature reader. Windows paths are normalized in the checker.
+The corrected adapter passed 13 local Projects checks. F-102 also passed a
+fresh Windows embedded database start, repeated start and stop in a temporary
+directory. The Crew and Ledger seed commands succeeded against the local
+disposable database. This does not certify the entire F-105 shell script.
+
+Crew 0016 was rehearsed with rollback and applied only on Preview. The scoped
+crew_app role could publish one synthetic approved week with three receipts.
+Another organization saw none. A fourth destination was refused. After
+rollback no events remained. Final catalog checks confirmed four policies,
+no read of delivery reasons and no update to acknowledgements.
+
+The publisher requires an exact KITSTAK_TIME_PREVIEW_ORG and a Preview user
+approval. Keep the variable unset by default. The approval transaction owns
+publication. Hours are integer hundredths per day and bucket, including the
+unassigned remainder. A correction with no worked shifts publishes an empty
+replacement. Twelve Crew checks and seven Pulse allocation checks passed
+locally. The empty correction test uses a mock. No consumer should act on a
+receipt without checking the current approval version and its own permissions.
+No payroll, billing, or downstream processing was enabled. To pause publication
+clear the opt-in and retain existing receipts and approval history.

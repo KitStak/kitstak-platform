@@ -32,7 +32,9 @@ function violations(file, source, legacy = {}) {
     if (ref && ts.isStringLiteralLike(ref)) {
       const id = ref.text;
       const path =
-        id.startsWith('.') || id.startsWith('/') ? relative(root, resolve(root, dirname(file), id)) : id;
+        id.startsWith('.') || id.startsWith('/')
+          ? relative(root, resolve(root, dirname(file), id)).replaceAll('\\', '/')
+          : id;
       const app = apps.get(id.split('/')[0]) ?? /^apps\/([^/]+)/.exec(path)?.[1];
       // Non-runtime fixtures shared before this rule and the marketing catalog generator.
       const tool =

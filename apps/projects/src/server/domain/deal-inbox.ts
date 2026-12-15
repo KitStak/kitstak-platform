@@ -1,7 +1,13 @@
 import 'server-only';
 import { dealFacts } from '@kitstak/db/crm-deal-facts';
 import { crmRead, visibleBoards } from '@kitstak/db/crm-read';
-import { getEntitlementsFresh, moduleAccess, type EntitlementsDb } from '@kitstak/entitlements';
+import { lockedMembership } from '@kitstak/db/member-roles';
+import {
+  disabledFeatures,
+  getEntitlementsFresh,
+  moduleAccess,
+  type EntitlementsDb,
+} from '@kitstak/entitlements';
 import { deliverWorkflow } from '@kitstak/events';
 import { DEAL_WON_WAKE } from '@kitstak/pm-bridge/types';
 import { workflowStageWon } from '@kitstak/programs-engine/deal';
@@ -29,18 +35,21 @@ export async function acceptDealWake(orgId: string) {
       for (const access of [moduleAccess(plans.projects), moduleAccess(plans.crm)]) {
         if (access !== 'full') return { allow: false, layer: 'entitlement', code: 'plan.' + access };
       }
-      const blocked = (await tx.execute(sql`select 1 from core.capability_settings
-      where org_id=${org} and not enabled and capability in
-      ('projects.app','crm.app','projects.automations','projects.crm.deals','crm.projects.deal_won') limit 1`)) as {
-        rows: unknown[];
-      };
-      if (blocked.rows.length) return { allow: false, layer: 'configuration', code: 'disabled' };
+      const blocked = await disabledFeatures(tx as unknown as EntitlementsDb, org);
+      if (
+        [
+          'projects.app',
+          'crm.app',
+          'projects.automations',
+          'projects.crm.deals',
+          'crm.projects.deal_won',
+        ].some((key) => blocked.has(key))
+      )
+        return { allow: false, layer: 'configuration', code: 'disabled' };
       const creators = (await tx.execute(sql`select m.user_id, m.role from pm.record_triggers t
-      join core.member m on m.organization_id=t.org_id and m.user_id=t.created_by
+      cross join lateral ${lockedMembership(org, sql`t.created_by`)} m
       where t.org_id=${org} and t.kind='crm_deal_won' and t.enabled and t.deleted_at is null
-      and not exists(select from core.member other where other.organization_id=m.organization_id
-        and other.user_id=m.user_id and other.id<>m.id)
-      for share of t,m`)) as { rows: { user_id: string; role: string }[] };
+      for share of t`)) as { rows: { user_id: string; role: string }[] };
       for (const { user_id: userId, role } of creators.rows) {
         if (
           /(^|,)\s*deactivated:/.test(role) ||
