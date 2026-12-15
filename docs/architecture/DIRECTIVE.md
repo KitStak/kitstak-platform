@@ -913,7 +913,7 @@ The final objective is to establish a scalable, maintainable, secure, commercial
 
 # 6. AMENDMENT 1: SCOPE AND SPEED
 
-**Approved by the owner on ______ (recorded as ADR-029 once approved).** Where this section conflicts with sections 1
+**Approved by the owner on 2026-12-15 (to be recorded as ADR-029).** Where this section conflicts with sections 1
 to 5, this section wins. Everything else in the directive stands.
 
 ## 6.1 Evidence matched to risk
