@@ -16,7 +16,7 @@ import 'server-only';
 import { recipeActor } from './recipe-actor';
 import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { wmsTable } from '@kitstak/db/wms-tenants';
-import { isWonStage } from '@kitstak/programs-engine/deal';
+import { workflowStageWon } from '@kitstak/programs-engine/deal';
 import { db, getPool } from '@/server/db';
 import { projects, recordTriggerRuns, recordTriggers } from '@/server/db/schema';
 import type { DomainContext } from '@/server/domain/_shared';
@@ -378,6 +378,7 @@ async function wonDeals(ctx: DomainContext, since: Date, triggerId: string): Pro
     amount: string | null;
     currency: string | null;
     customer_id: string | null;
+    label_id: string;
     label_name: string | null;
     label_done: boolean | null;
   }>(sql`
@@ -386,11 +387,11 @@ async function wonDeals(ctx: DomainContext, since: Date, triggerId: string): Pro
            ${
              hasLinks ? linkedCustomer(ctx.orgId, sql`a.id`, sql`a.board_id`) : sql`null::text`
            } as customer_id,
-           stage.name as label_name, stage.done as label_done
+           stage.id as label_id, stage.name as label_name, stage.done as label_done
     from ${crmRead.items(ctx.orgId)} i join ${visibleBoards(ctx.orgId, ctx.userId)} b on b.id = i.board_id
     left join lateral ${dealAccount(ctx.orgId, sql`i.values`, ctx.userId)} a on true
     cross join lateral (
-      select label ->> 'name' as name,
+      select label ->> 'id' as id, label ->> 'name' as name,
              case when jsonb_typeof(label -> 'isDone') = 'boolean' then (label ->> 'isDone')::boolean end as done
         from ${crmRead.columns(ctx.orgId)} c, jsonb_array_elements(case when jsonb_typeof(c.settings -> 'labels') = 'array' then c.settings -> 'labels' else '[]'::jsonb end) label
        where c.board_id = b.id and c.key = 'stage' and c.deleted_at is null
@@ -402,11 +403,12 @@ async function wonDeals(ctx: DomainContext, since: Date, triggerId: string): Pro
       and (i.values #> '{account,itemIds}' is null or i.values #> '{account,itemIds}' = '[]'::jsonb or a.id is not null)
       and i.parent_item_id is null and i.updated_at >= ${since.toISOString()}::timestamptz
       and (stage.done is true or (stage.done is null and stage.name ~* '\\mwon\\M'))
+      and concat_ws(' ',stage.id,stage.name) !~* '\\mlost\\M|closed[[:space:]_-]?lost|\\mdead\\M|\\mdisqualified\\M'
       and b.deleted_at is null and b.archived_at is null
       and not exists(select from pm.record_trigger_runs r where r.org_id=i.org_id and r.trigger_id=${triggerId} and r.record_type='crm_item' and r.record_id=i.id::text)
     order by i.updated_at,i.id limit 50`);
   return result.rows
-    .filter((row) => isWonStage({ isDone: row.label_done, name: row.label_name }))
+    .filter((row) => workflowStageWon({ id: row.label_id, isDone: row.label_done, name: row.label_name }))
     .map((row) => {
       const amount = row.amount ? Number(row.amount) : null;
       const value =
@@ -818,10 +820,13 @@ async function wmsCandidates(
 
 async function runTrigger(ctx: DomainContext, trigger: TriggerRow, actor: DomainContext): Promise<number> {
   const config = trigger.config as unknown as RecordTriggerConfig;
+  // A recipe may outlive the creator's target access. Check before reading
+  // source records or claiming them, so restoring access can resume the work.
+  await checkTargets(actor, trigger.kind, config);
   const candidates =
     trigger.kind === 'crm_deal_won'
       ? await wonDeals(actor, trigger.since, trigger.id)
-      : await wmsCandidates(ctx, trigger.kind, config as WmsTaskConfig, trigger);
+      : await wmsCandidates(actor, trigger.kind, config as WmsTaskConfig, trigger);
   if (candidates.length === 0) return 0;
   const done = new Set(
     (

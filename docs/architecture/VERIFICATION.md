@@ -1123,3 +1123,30 @@ two issuers. Pause handoffs during cutover. Old unfulfilled requests without a d
 must be opened again at the source. Completed requests retain their links. Keep
 handoffs paused if reverting the application versions. Leave the nullable column
 in place. No production deployment or migration in this check.
+
+### December 15, 2026 · PR 376 · CRM wins and Projects delivery
+
+The native Projects inbox is gated by the same exact Preview organization as the CRM
+publisher (`KITSTAK_DEAL_WON_PREVIEW_ORG`). Leave it unset elsewhere. No migration.
+The durable handoff acknowledges only the Projects receipt. The existing recipe
+claim owns project creation. A pending warehouse receipt has no effect here.
+Clearing the setting stops native handoffs. Already queued wakes and normal recipe
+sweeps continue to use current creator and target checks.
+
+On disposable local Postgres, the regression initially accepted a Closed lost label
+with isDone true and created an unwanted second project. The shared classifier now
+requires CRM and A12 agreement. Run Projects' deal-inbox.db and recipe-actor suites
+to verify denial on production, wrong org, missing recipe, viewer, disabled feature,
+past due plan, archive, loss and invalid owner, then concurrent workers and replay.
+Results were 13 Projects tests, 37 CRM tests, 9 engine tests and 38 event tests
+passing. Both apps and the events package passed type checking. An independent
+reviewer reproduced the issue from the failure log and reviewed the revision.
+
+The local server matrix covered 98 configurations per app across seven apps.
+5,013 applicable reads passed and 1,651 were inapplicable. The tagged baseline
+had 1,611 passing checks in 229 files. Of 122 open fix IDs, 86 had named checks,
+11 appeared in linked files and 25 needed supplemental evidence. F-102 reached
+binary resolution and F-105 setup ordering only. The separate reviews overlap
+these results. Hosted role, scheduler, and original live reproductions remain
+open. These counts do not establish complete route enforcement or live closure.
+No production deployment or recovery operation.

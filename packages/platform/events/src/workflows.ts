@@ -70,7 +70,7 @@ export async function deliverWorkflow<K extends Kind>(
   org: string,
   kind: K,
   consumer: Consumer<K>,
-  permit: (tx: Executor, orgId: string, consumer: Consumer<K>) => Promise<Gate>,
+  permit: (tx: Executor, orgId: string, consumer: Consumer<K>, event: Readonly<Event<K>>) => Promise<Gate>,
   handle: (tx: Executor, event: Event<K>) => Promise<void>,
 ) {
   if (!Object.hasOwn(contracts, kind) || !contracts[kind].consumers.some((c) => c === consumer))
@@ -105,7 +105,7 @@ export async function deliverWorkflow<K extends Kind>(
     }
     // LC-1 applies only to an explicit plan decision. Unknown denials and
     // configuration errors cannot silently acknowledge a business event.
-    const access = await permit(tx, org, consumer);
+    const access = await permit(tx, org, consumer, structuredClone(parsed.data) as Event<K>);
     const locked = access.allow === false && access.layer === 'entitlement' && access.code === 'plan.locked';
     const viewOnly =
       access.allow === false && access.layer === 'entitlement' && access.code === 'plan.read_only';
@@ -117,8 +117,10 @@ export async function deliverWorkflow<K extends Kind>(
       return 'skipped';
     }
     if (access.allow !== true) {
-      if (viewOnly)
-        await tx.execute(sql`update core.event_deliveries set reason='plan.read_only' where ${key}`);
+      // Rotate held receipts behind other ready entities. The sequence predicate
+      // still prevents later changes to the same entity from overtaking this one.
+      await tx.execute(sql`update core.event_deliveries set available_at=now(),
+        reason=case when ${viewOnly} then 'plan.read_only' else reason end where ${key}`);
       return 'held';
     }
     try {

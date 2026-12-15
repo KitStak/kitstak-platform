@@ -1,9 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { dealFacts, type Executor } from '@kitstak/db/crm-deal-facts';
 import { publishWorkflow } from '@kitstak/events';
-import { isWonStage } from '@kitstak/programs-engine/deal';
+import { workflowStageWon } from '@kitstak/programs-engine/deal';
 import type { ValidationColumn } from './cell-validation';
-import { stageKindOf } from './crm-model';
 import type { ServiceContext } from './context';
 
 /** A single synthetic workspace opts in. Never enable for every tenant on a deployment. */
@@ -20,7 +19,7 @@ export function workflowWon(settings: ValidationColumn['settings'], value: unkno
   if (typeof labelId !== 'string') return false;
   const labels = (settings as { labels?: { id: string; name?: string; isDone?: boolean }[] } | null)?.labels;
   const label = Array.isArray(labels) ? labels.find((entry) => entry.id === labelId) : undefined;
-  return !!label && stageKindOf({ ...label, name: label.name ?? '' }) === 'won' && isWonStage(label);
+  return !!label && workflowStageWon(label);
 }
 
 /** Called under the item update lock, before publishing realtime or waking legacy recipes.

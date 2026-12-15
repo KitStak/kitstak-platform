@@ -27,6 +27,19 @@ export function isWonStage(label: {
   return WON_WORD.test(label.name ?? '');
 }
 
+/** CRM treats a loss label as a loss even on boards where all terminal stages are done. */
+export function crmStageKind(label: { id: string; name?: string | null; isDone?: boolean | null }) {
+  const text = (label.id + ' ' + (label.name ?? '')).toLowerCase();
+  if (/\blost\b|closed[\s_-]?lost|\bdead\b|\bdisqualified\b/.test(text)) return 'lost';
+  if (label.isDone || /\bwon\b|closed[\s_-]?won/.test(text)) return 'won';
+  return 'open';
+}
+
+/** Workflows require agreement between CRM semantics and the A12 done flag. */
+export function workflowStageWon(label: Parameters<typeof crmStageKind>[0]) {
+  return crmStageKind(label) === 'won' && isWonStage(label);
+}
+
 /**
  * A deal value in whole currency units (a number, or a numeric string such as `"386,400"` or
  * `"$386,400.00"`) to cents, rounded half away from zero to the cent. A comma must group

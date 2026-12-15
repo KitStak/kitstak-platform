@@ -57,6 +57,17 @@ it.skipIf(!(await databaseReady(['crm.items', 'pm.record_trigger_runs'])))(
         org.orgId,
         creator.userId,
       ]);
+      await org.query(
+        "update pm.record_triggers set config=jsonb_set(config,'{ownerId}',to_jsonb(gen_random_uuid()::text)) where org_id=$1",
+        [org.orgId],
+      );
+      await expect(run()).rejects.toThrow(/owner/);
+      expect(
+        await org.query("select id from pm.record_trigger_runs where org_id=$1 and status<>'skipped'", [
+          org.orgId,
+        ]),
+      ).toEqual([]);
+      await org.query("update pm.record_triggers set config=config-'ownerId' where org_id=$1", [org.orgId]);
       expect(await run()).toBe(1);
       expect(await run()).toBe(0);
       expect(await org.query('select name from pm.projects where org_id=$1', [org.orgId])).toEqual([

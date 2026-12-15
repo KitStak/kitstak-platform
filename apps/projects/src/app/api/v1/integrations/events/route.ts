@@ -87,7 +87,8 @@ export async function GET(request: Request) {
     try {
       const ctx = await orgContext(orgId);
       if (!ctx) continue;
-      if (pending.has(orgId)) handled += await drainIntegrationEvents(ctx, { force: true });
+      if (pending.has(orgId) || process.env.KITSTAK_DEAL_WON_PREVIEW_ORG === orgId)
+        handled += await drainIntegrationEvents(ctx, { force: true });
       checked += await sweepAutomations(ctx, { force: true });
       // Programs (docs/programs/SPEC.md 4.9): schedules, due charges and reminders, with nobody signed in.
       if (programSet.has(orgId) && (await runProgramSweep(ctx)).skipped) programsSkipped += 1;

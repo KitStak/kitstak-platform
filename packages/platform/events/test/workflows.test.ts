@@ -149,7 +149,7 @@ for (const [type, source, payload] of cases) {
     const run = (permit: Parameters<typeof deliverWorkflow>[4]) =>
       deliverWorkflow(db, org, type, consumer, permit, handle);
     expect(await run(denied('plan.locked', 'permission'))).toBe('held');
-    expect(execute).toHaveBeenCalledTimes(1);
+    expect(execute).toHaveBeenCalledTimes(2);
     expect(await run(denied('plan.read_only'))).toBe('held');
     expect(await run(denied('plan.locked'))).toBe('skipped');
     row.expired = true;
@@ -161,7 +161,7 @@ for (const [type, source, payload] of cases) {
     row.expired = false;
     const gate = vi.fn(yes);
     expect(await run(gate)).toBe('delivered');
-    expect(gate).toHaveBeenCalledWith(db, org, consumer);
+    expect(gate).toHaveBeenCalledWith(db, org, consumer, input);
     expect(handle).toHaveBeenCalledTimes(1);
   });
   it.skipIf(!process.env.DATABASE_URL && !process.env.REQUIRE_DB)(
