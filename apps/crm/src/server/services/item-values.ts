@@ -10,6 +10,8 @@ import { logActivity, type ActivityInput } from './activity';
 import { applyPatch, sameValue, type ValidationColumn, type ValuesPatch } from './cell-validation';
 import type { ServiceContext } from './context';
 import type { ItemEvent } from './item-events';
+import { ConflictError } from '@/server/http/errors';
+import { publishDealWin, tracksDealWins, workflowWon } from './deal-won';
 import { notify } from './notifications';
 
 function connectIds(value: unknown): string[] {
@@ -31,10 +33,11 @@ async function updateReciprocal(
   mode: 'add' | 'remove',
 ): Promise<void> {
   if (targetIds.length === 0) return;
-  const targets = await ctx.db
+  const targetQuery = ctx.db
     .select({ id: items.id, boardId: items.boardId, values: items.values })
     .from(items)
     .where(and(eq(items.orgId, ctx.orgId), inArray(items.id, [...targetIds]), isNull(items.deletedAt)));
+  const targets = await (tracksDealWins(ctx) ? targetQuery.orderBy(items.id).for('update') : targetQuery);
   if (targets.length === 0) return;
   const boardIds = [...new Set(targets.map((target) => target.boardId))];
   const reciprocalColumns = await ctx.db
@@ -152,6 +155,24 @@ export async function persistItemChanges(
   patch: ValuesPatch,
   options: { readonly name?: string; readonly silentEvents?: boolean } = {},
 ): Promise<ValueChangeResult> {
+  const track = !options.silentEvents && tracksDealWins(ctx);
+  if (track) {
+    // Bulk updates and imports can hand us a snapshot from before a concurrent edit.
+    const [current] = await ctx.db
+      .select()
+      .from(items)
+      .where(
+        and(
+          eq(items.id, item.id),
+          eq(items.orgId, ctx.orgId),
+          eq(items.boardId, board.id),
+          isNull(items.deletedAt),
+        ),
+      )
+      .for('update');
+    if (!current) throw new ConflictError();
+    item = current;
+  }
   const byKey = new Map(boardColumns.map((column) => [column.key, column]));
   const changedKeys = Object.keys(patch).filter((key) => !sameValue(item.values[key], patch[key]));
   const renamed = options.name !== undefined && options.name !== item.name;
@@ -219,6 +240,23 @@ export async function persistItemChanges(
         before,
         after,
       });
+    }
+  }
+  if (
+    track &&
+    board.kind === 'deals' &&
+    !board.archivedAt &&
+    !item.archivedAt &&
+    !item.parentItemId &&
+    changedKeys.includes('stage')
+  ) {
+    const column = byKey.get('stage');
+    if (
+      column?.type === 'status' &&
+      workflowWon(column.settings, row.values.stage) &&
+      !workflowWon(column.settings, item.values.stage)
+    ) {
+      await publishDealWin(ctx, board.id, item.id);
     }
   }
   await logActivity(ctx, activities);

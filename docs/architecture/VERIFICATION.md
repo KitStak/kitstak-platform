@@ -4,6 +4,23 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-021 CRM won transition
+
+December 14, 2026. A new integration test first saw no outbox event in the
+CRM edit transaction. With KITSTAK_DEAL_WON_PREVIEW_ORG set to one test
+organization, two concurrent saves now produce one deal.won.v1 envelope
+and two destinations. Rolling back the edit also removes the envelope.
+Losing and winning again produces a second event. The publisher only
+accepts stages that CRM and the shared deal classifier both treat as won.
+The common value writer rereads under lock to preserve newer edits during
+bulk updates and imports. A stale snapshot test preserves the won stage.
+
+Seven focused tests and 53 tests in the broader run passed locally on
+disposable PostgreSQL. The larger count includes the seven. Typecheck,
+lint and independent review passed after the stage and concurrency fixes.
+This covers publication only. No new Projects or WMS consumer was enabled.
+See the local PR 376 Native evidence folder for the tests and roadmap report.
+
 ## V-020 Attachment reads and delivery retries
 
 December 14, 2026. The protected Preview matrix on f98ce0c6 passed 70 signed-in

@@ -23,6 +23,7 @@ import { dispatchItemEvents, type ItemEvent } from './item-events';
 import { hydrateMixedItems, loadBoardColumns } from './item-reads';
 import { persistItemChanges, syncConnectLinks } from './item-values';
 import { dealCloseOut, dealCloseOutGroup } from './deal-close-out';
+import { tracksDealWins } from './deal-won';
 import { positionAfter, positionBefore, positionBetween } from './positions';
 
 // ---------------------------------------------------------------------------------------------
@@ -253,6 +254,16 @@ export async function updateItem(
   input: UpdateItemInput,
 ): Promise<ItemDto> {
   return inTransaction(ctx, async (tx) => {
+    const trackWins = tracksDealWins(tx);
+    if (trackWins) {
+      // Read the previous stage after acquiring the row lock. Even an unrelated
+      // cell edit replaces the full values object and must see the latest stage.
+      await tx.db
+        .select({ id: items.id })
+        .from(items)
+        .where(and(eq(items.id, itemId), eq(items.orgId, tx.orgId)))
+        .for('update');
+    }
     const { item, board } = await requireItem(tx, itemId, 'write');
     const boardColumns = await loadBoardColumns(tx, board.id);
     let patch = input.values ? await validateValues(tx, boardColumns, input.values, scopeOf(item)) : {};
