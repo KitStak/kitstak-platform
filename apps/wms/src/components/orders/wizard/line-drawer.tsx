@@ -55,10 +55,16 @@ function Field({
   );
 }
 
+// A cleared field is incomplete until the user enters a number, including a deliberate zero price.
+type LineDraft = Omit<OrderLineValue, 'quantity' | 'unitPrice'> & {
+  readonly quantity: number | null;
+  readonly unitPrice: number | null;
+};
+
 export function LineDrawer({ line, warehouseId, readOnly, onOpenChange, onApply }: LineDrawerProps) {
   const fmt = useFormat();
   const { options } = useOrderWizard();
-  const [draft, setDraft] = React.useState<OrderLineValue | null>(line);
+  const [draft, setDraft] = React.useState<LineDraft | null>(line);
   React.useEffect(() => setDraft(line), [line]);
   const facts = useApiQuery<readonly OrderProductFacts[]>(
     ['order-product-facts', line?.productId ?? '', warehouseId],
@@ -70,15 +76,17 @@ export function LineDrawer({ line, warehouseId, readOnly, onOpenChange, onApply 
   );
   const fact = facts.data?.data?.[0];
   if (!draft || !line) return null;
-  const set = <K extends keyof OrderLineValue>(key: K, value: OrderLineValue[K]) =>
+  const set = <K extends keyof LineDraft>(key: K, value: LineDraft[K]) =>
     setDraft((d) => (d ? { ...d, [key]: value } : d));
   const packOptions = (fact?.packTypes ?? [{ packType: draft.packType, uomQty: draft.uomRatio }]).map(
     (p) => ({ value: p.packType, label: `${p.packType}${p.uomQty > 1 ? ` (${p.uomQty})` : ''}` }),
   );
   const ratio = fact?.packTypes.find((p) => p.packType === draft.packType)?.uomQty ?? draft.uomRatio ?? 1;
   const atp = fact?.atp ?? draft.atp;
-  const qtyError = !draft.quantity || draft.quantity < 1 ? 'Quantity must be at least 1' : null;
-  const priceError = draft.unitPrice < 0 ? "Price can't be negative" : null;
+  const { quantity, unitPrice } = draft;
+  const qtyError =
+    quantity === null ? 'Enter a quantity' : quantity < 1 ? 'Quantity must be at least 1' : null;
+  const priceError = unitPrice === null ? 'Enter a price' : unitPrice < 0 ? "Price can't be negative" : null;
   const damageOptions = (options?.damageReasons ?? []).map((d) => ({ value: d.label, label: d.label }));
   const dirty = JSON.stringify(draft) !== JSON.stringify(line);
   const toDate = (v: string | null) => (v ? new Date(v) : null);
@@ -101,7 +109,10 @@ export function LineDrawer({ line, warehouseId, readOnly, onOpenChange, onApply 
             <Button
               variant="primary"
               disabled={Boolean(qtyError || priceError)}
-              onClick={() => onApply({ ...draft, uomRatio: ratio, atp: atp ?? null })}
+              onClick={() => {
+                if (quantity === null || unitPrice === null || qtyError || priceError) return;
+                onApply({ ...draft, quantity, unitPrice, uomRatio: ratio, atp: atp ?? null });
+              }}
             >
               Apply
             </Button>
@@ -128,23 +139,26 @@ export function LineDrawer({ line, warehouseId, readOnly, onOpenChange, onApply 
               aria-label="Quantity"
               min={1}
               value={draft.quantity}
-              onChange={(v) => set('quantity', v ?? 0)}
+              onChange={(v) => set('quantity', v)}
               disabled={ro}
               invalid={Boolean(qtyError)}
             />
           </Field>
-          <Field label="Price per item" error={priceError}>
+          <Field label="Price per item" required error={priceError}>
             <NumberInput
               aria-label="Price per item"
               min={0}
               decimals={2}
               value={draft.unitPrice}
-              onChange={(v) => set('unitPrice', v ?? 0)}
+              onChange={(v) => set('unitPrice', v)}
+              invalid={Boolean(priceError)}
               disabled={ro}
               suffix="USD"
             />
           </Field>
-          <ReadValue label="Total price">{fmt.money(draft.quantity * draft.unitPrice)}</ReadValue>
+          <ReadValue label="Total price">
+            {quantity === null || unitPrice === null ? 'None' : fmt.money(quantity * unitPrice)}
+          </ReadValue>
           <ReadValue label="Available pack quantity">
             {facts.isLoading && (atp === null || atp === undefined) ? (
               'Loading…'
@@ -155,7 +169,7 @@ export function LineDrawer({ line, warehouseId, readOnly, onOpenChange, onApply 
                 className={
                   atp <= 0
                     ? 'font-semibold text-danger'
-                    : atp < draft.quantity
+                    : quantity !== null && atp < quantity
                       ? 'font-semibold text-warning'
                       : 'font-semibold text-success'
                 }
