@@ -197,6 +197,13 @@
       "when": 1797465615000,
       "tag": "0026_workflow_reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797465616000,
+      "tag": "0027_review_isolation",
+      "breakpoints": true
     }
   ]
 }

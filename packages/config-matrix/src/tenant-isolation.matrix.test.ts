@@ -137,6 +137,27 @@ describe.skipIf(!ready)('tenant isolation across guarded apps', () => {
     }
   });
 
+  it('does not allow Ledger to invent a review without a pending delivery in its own workspace', async () => {
+    const client = await pool.connect();
+    try {
+      await client.query('begin');
+      await client.query('set local role ledger_app');
+      await client.query("select set_config('ledger.org_id',$1,true)", [orgs[0].orgId]);
+      await expect(
+        client.query(
+          `insert into ledger.workflow_reviews(org_id,event_id,kind,reference,summary,occurred_at)
+            values($1,gen_random_uuid(),'shipment.confirmed.v1','unbacked','rejected',now())`,
+          [orgs[0].orgId],
+        ),
+      ).rejects.toMatchObject({
+        code: '42501',
+        message: expect.stringContaining('ledger_workflow_review_insert'),
+      });
+    } finally {
+      await client.query('rollback').finally(() => client.release());
+    }
+  });
+
   for (const { schema, table, columns, values } of guards) {
     for (const end of ['commit', 'rollback']) {
       it(`${schema} clears scope after ${end} on the same connection`, async () => {

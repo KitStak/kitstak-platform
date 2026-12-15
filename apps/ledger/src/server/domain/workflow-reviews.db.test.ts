@@ -173,6 +173,11 @@ it.skipIf(!(await databaseReady()))(
         ),
       );
       expect(observed.rows).toEqual([{ actor: 'ledger_app', n: 0 }]);
+      // Only the purge transaction may remove a review, even in this organization.
+      const removed = await withOrg(org.orgId, async () =>
+        db.execute(sql`delete from ledger.workflow_reviews where org_id=${org.orgId} returning event_id`),
+      );
+      expect(removed.rows).toEqual([]);
       expect(
         await org.query(
           'select org_id,consumer,count(*)::int n from core.event_deliveries where org_id in ($1,$2) and processed_at is not null group by org_id,consumer',
