@@ -9,6 +9,7 @@ import type { AuthContext } from '@/server/auth/context';
 import { assertInScope } from '@/server/auth/scope';
 import type { GridQuery } from '@/server/query/grid-query';
 import { BY_LOCATION_DEF } from '@/lib/grid-defs/inventory/by-location';
+import { QUARANTINE_DAMAGE_REASON } from '@/lib/quarantine';
 import { clientIn, inList, runGrid, type GridPage } from './inventory-grid';
 import { dbAll, dbGet } from '@/server/db/sql';
 
@@ -74,6 +75,7 @@ export interface BucketFilter {
 }
 
 export function bucketSql(filter: BucketFilter): SQL {
+  const free = sql`CASE WHEN i.damage_reason = ${QUARANTINE_DAMAGE_REASON} THEN 0 ELSE i.on_hand - i.allocated END`;
   const ids = filter.ids ? sql` AND ${inList(sql`i.id`, filter.ids)}` : sql``;
   return sql`
     SELECT
@@ -84,8 +86,8 @@ export function bucketSql(filter: BucketFilter): SQL {
       (i.on_hand / COALESCE(NULLIF(ppt.uom_qty, 0), 1)) AS "totalPackQty",
       (i.allocated / COALESCE(NULLIF(ppt.uom_qty, 0), 1)) AS "allocatedPackQty",
       i.allocated AS "allocatedQty",
-      ((i.on_hand - i.allocated) / COALESCE(NULLIF(ppt.uom_qty, 0), 1)) AS "freePackQty",
-      (i.on_hand - i.allocated) AS "freeQty",
+      ((${free}) / COALESCE(NULLIF(ppt.uom_qty, 0), 1)) AS "freePackQty",
+      ${free} AS "freeQty",
       i.pack_type AS "packType", p.uom AS "uomPackType", i.on_hand AS "totalQty", i.damaged AS "damagedQty",
       i.lot_number AS "lotNumber", i.expiry_date AS "expiryDate",
       pt.name AS "productType", pg.name AS "productGroup",
