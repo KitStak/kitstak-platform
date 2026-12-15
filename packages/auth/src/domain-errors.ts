@@ -69,14 +69,37 @@ export function publicError<Code extends string>({
   return { code, message };
 }
 
+interface ValidationIssues {
+  readonly issues: readonly {
+    readonly path: readonly PropertyKey[];
+    readonly message: string;
+    readonly code?: string;
+  }[];
+}
+
+/** Keep the wire order. Only CRM needs the optional issue code. */
+export function validationIssues(error: ValidationIssues) {
+  return error.issues.map(({ path, message, code }) => ({
+    path: path.map(String).join('.'),
+    message,
+    ...(code === undefined ? {} : { code }),
+  }));
+}
+
+/** WMS displays every issue, including multiple messages for a single field. */
+export function validationMessages(error: ValidationIssues): Record<string, string[]> {
+  const messages: Record<string, string[]> = Object.create(null);
+  for (const { path, message } of validationIssues(error)) {
+    (messages[path || '_'] ??= []).push(message);
+  }
+  return messages;
+}
+
 /** Keep the first message per input and discard parser metadata. */
-export function zodFields(error: {
-  readonly issues: readonly { readonly path: readonly PropertyKey[]; readonly message: string }[];
-}): Record<string, string> {
+export function zodFields(error: ValidationIssues): Record<string, string> {
   const fields: Record<string, string> = Object.create(null);
-  for (const issue of error.issues) {
-    const key = issue.path.map(String).join('.') || 'form';
-    fields[key] ??= issue.message;
+  for (const { path, message } of validationIssues(error)) {
+    fields[path || 'form'] ??= message;
   }
   return fields;
 }

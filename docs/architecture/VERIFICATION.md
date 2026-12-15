@@ -55,8 +55,9 @@ Ledger and Pulse share eight query readers with calendar validation. The existin
 
 The six 51e24a83 product deployments used temporary branch-only enforcement settings.
 For the Isolation manual QA grants only, past_due produced 402 on all six writes.
-GETs still succeeded. The direct screens at 390 and 1280 pixels showed view-only
-guidance without document overflow. All six grants were restored to active and the six
+GETs still succeeded. The direct screens at 390 and 1280 pixels contained view-only
+guidance without document overflow. Projects onboarding obscured it on first visit.
+All six grants were restored to active and the six
 temporary overrides removed. The Projects layout assertion originally selected hidden
 text. It passed at both widths after targeting the visible Juniper Kit row.
 
@@ -83,6 +84,30 @@ An independent 90-day retention drill removed only the fully completed event.
 Missing, pending, parked, recent, extra and substituted destinations survived.
 The original outbox count of seven was unchanged. Business handlers were not run
 by this rehearsal. Workflow retention remains opt-in.
+
+### Follow-up verification on December 14
+
+On Projects 511ea8d7 the welcome dialog no longer covers the view-only notice.
+The earlier screenshot on 51e24a83 showed a sample-project button over the denial.
+Playwright now checks for visible dialogs and welcome text at 390 and 1280 pixels.
+Both checks passed with zero dialogs, no overflow, GET 200 and POST 402. Owner
+received 422 on the empty task. The branch override was removed and all six QA
+grants read back active. Owner, Isolation and Viewer listed 2, 0 and 2 projects.
+On CRM a91afc76 the three roles could list their boards, workspaces, favorites
+and recents. Owner restored the CRM favorite and Projects star. Ledger a16fc93b
+showed the live Crew hours explanation. See follow-results.txt.
+
+A temporary external timer called the protected Portal 1a1d1af0 identity endpoint.
+An unauthorized request returned 401. At 00:55:22, 01:05:24, 01:15:26 and
+01:25:28 UTC on December 15 each request returned 200 and processed four orgs
+with zero failures, additions or links. All four final success timestamps
+matched or followed the corresponding attempt. The timer ended. No permanent
+schedule was enabled. This tested reconciliation, not workflow delivery.
+
+A WMS validation test failed with a TypeError on an inherited property name.
+The shared parser now keeps ordered CRM issues, all WMS messages and the first
+message per field in the four other apps. Seven WMS, 17 CRM and six auth tests
+passed locally. The fields screenshots show local Vitest output.
 
 ## V-017 Restricted lists and workflow delivery
 

@@ -7,6 +7,7 @@
  * domain code does not have to import this module.
  */
 import { z } from 'zod';
+import { validationMessages } from '@kitstak/auth/domain-errors';
 
 export const ERROR_CODES = [
   'VALIDATION',
@@ -112,11 +113,7 @@ export const rateLimitedError = (
 const DEFAULT_ZOD_PREFIX = 'Invalid request';
 
 export function fromZodError(error: z.ZodError, prefix = DEFAULT_ZOD_PREFIX): AppError {
-  const fieldErrors: Record<string, string[]> = {};
-  for (const issue of error.issues) {
-    const key = issue.path.length > 0 ? issue.path.map(String).join('.') : '_';
-    fieldErrors[key] = [...(fieldErrors[key] ?? []), issue.message];
-  }
+  const fieldErrors = validationMessages(error);
   // User-facing message: never the raw field key (docs/requests/facility-config.md REQ-1).
   // One failing field -> its message; several -> "Fix the highlighted fields". A custom prefix
   // (e.g. "Record 2 is invalid") is kept in front; field details stay in `fieldErrors`.

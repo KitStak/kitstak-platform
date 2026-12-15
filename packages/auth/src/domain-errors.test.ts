@@ -5,7 +5,23 @@ import {
   BaseDomainError,
   domainErrorHelpers,
   publicError,
+  validationIssues,
+  validationMessages,
+  zodFields,
 } from './domain-errors';
+
+it('keeps CRM issue codes, WMS arrays and first-message clients compatible', () => {
+  const input = {
+    issues: [
+      { path: [], message: 'Form', code: 'custom', input: 'private' },
+      { path: ['lines', 1, 'cost'], message: 'First' },
+      { path: ['lines', 1, 'cost'], message: 'Second' },
+    ],
+  };
+  expect(validationIssues(input)[0]).toEqual({ path: '', message: 'Form', code: 'custom' });
+  expect(validationMessages(input)).toEqual({ _: ['Form'], 'lines.1.cost': ['First', 'Second'] });
+  expect(zodFields(input)).toEqual({ form: 'Form', 'lines.1.cost': 'First' });
+});
 
 it('projects normalized errors without leaking private metadata to legacy adapters', () => {
   const failure = {

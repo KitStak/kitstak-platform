@@ -1,5 +1,6 @@
 /** Request parsing helpers for `withApi`: JSON body (size/type checked), query, params, client IP. */
 import type { z } from 'zod';
+import { validationIssues } from '@kitstak/auth/domain-errors';
 import {
   BadRequestError,
   type FieldIssue,
@@ -11,11 +12,7 @@ import {
 export const DEFAULT_MAX_BODY_BYTES = 1024 * 1024;
 
 export function zodIssues(error: z.ZodError): FieldIssue[] {
-  return error.issues.map((issue) => ({
-    path: issue.path.map(String).join('.'),
-    message: issue.message,
-    code: issue.code,
-  }));
+  return validationIssues(error);
 }
 
 export function validate<S extends z.ZodType>(schema: S, input: unknown, where: string): z.output<S> {
