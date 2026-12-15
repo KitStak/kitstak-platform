@@ -72,6 +72,17 @@ it('sets scope locally and returns only a committed read', async () => {
   expect(query).toHaveBeenLastCalledWith('commit');
   expect(release).toHaveBeenLastCalledWith(false);
 });
+it('rejects a second pool or organization inside a personal transaction', async () => {
+  connect.mockResolvedValue({ query, release });
+  query.mockResolvedValue({ rows: [{ safe: true }] });
+  await scopedPersonal('crm', org, actor, personal, async () => {
+    await expect(scopedRead('crm', actor, address, vi.fn())).rejects.toThrow('current workspace');
+    await expect(scopedPersonal('crm', org, actor, personal, vi.fn())).rejects.toThrow('current workspace');
+  });
+  await expect(scopedRead('crm', org, address.replace('umnagg', 'other'), vi.fn())).rejects.toThrow(
+    'Invalid',
+  );
+});
 it('binds both identities before personal work and discards a failed write', async () => {
   connect.mockResolvedValue({ query, release });
   query.mockResolvedValue({ rows: [{ safe: true }] });
