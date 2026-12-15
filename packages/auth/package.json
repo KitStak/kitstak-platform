@@ -21,6 +21,7 @@
     "./org-metadata-guard": "./src/org-metadata-guard.ts",
     "./request-context": "./src/request-context.ts",
     "./request-guards": "./src/request-guards.ts",
+    "./query-params": "./src/query-params.ts",
     "./vercel-preview": "./src/vercel-preview.ts"
   },
   "scripts": {
