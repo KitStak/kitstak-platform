@@ -23,6 +23,7 @@
     "./native-catalog": "./src/native-catalog.ts",
     "./order-requests": "./src/order-requests.ts",
     "./delivery-operations": "./src/delivery-operations.ts",
+    "./workspace-reader": "./src/workspace-reader.ts",
     "./member-roles": "./src/member-roles.ts",
     "./agent-endpoint": "./src/agent/endpoint.ts",
     "./unit-of-work": "./src/agent/unit-of-work.ts",
@@ -46,6 +47,7 @@
     "migrate:wms-identity": "tsx scripts/migrate-wms-identity.ts"
   },
   "dependencies": {
+    "@kitstak/contracts": "workspace:*",
     "@kitstak/permissions": "workspace:*",
     "@kitstak/programs-engine": "workspace:*",
     "fractional-indexing": "^4.0.0"

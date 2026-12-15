@@ -5,6 +5,13 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
+### December 14, 2026. Four Preview passes
+
+[V-017](VERIFICATION.md#v-017-restricted-lists-and-workflow-delivery) covers PR 375.
+The CRM and Projects list readers are branch-specific. Keep normal authentication separate.
+Extend scoped transactions to the remaining services, wire business handlers to the tested
+workflow transport and test the remaining view-only and role cases. Production stays on hold.
+
 ### December 14, 2026. Recovery drills complete
 
 [V-016](VERIFICATION.md#v-016-recovery-and-tenant-drills) supersedes the earlier pending

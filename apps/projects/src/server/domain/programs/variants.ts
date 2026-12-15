@@ -27,7 +27,8 @@ import type { DomainContext } from '../_shared';
 import { logActivity } from '../activity';
 import { centsOut, shared, todayInZone, versionConflict } from './_program';
 import { requireProgram, type ProgramAccess } from './access';
-import { isProgramClientKit } from './kits';
+import { programClientKit } from './kits';
+import { resolveKitProduct } from '@/server/integrations/wms-kits';
 import { versionsFor } from './pricing';
 
 const QTY = /^\d{1,8}(\.\d{1,3})?$/;
@@ -506,8 +507,20 @@ export async function linkVariantKit(
   },
 ): Promise<VariantDTO> {
   const { row, access } = await loadVariant(ctx, id);
-  if (input.coreItemId && !(await isProgramClientKit(ctx, access.program, input.coreItemId)))
+  const coreItemId = input.coreItemId === undefined ? row.coreItemId : input.coreItemId;
+  // The picker submits only the new Core item. A warehouse link belongs to the old kit.
+  const change =
+    input.wmsProductId === undefined &&
+    input.coreItemId !== undefined &&
+    (coreItemId === null || coreItemId !== row.coreItemId)
+      ? { ...input, wmsProductId: null }
+      : input;
+  const wmsProductId = change.wmsProductId === undefined ? row.wmsProductId : change.wmsProductId;
+  const kit = coreItemId ? await programClientKit(ctx, access.program, coreItemId) : null;
+  if ((coreItemId || wmsProductId) && !kit)
     throw invalid("Pick a kit that belongs to this program's client.");
+  if (wmsProductId && 'available' in (await resolveKitProduct(ctx, { coreItemId, wmsProductId })))
+    throw invalid('Pick the warehouse kit linked to this item.');
   await db.transaction(async (tx) => {
     const edges = await listRecordLinks(
       shared(tx),
@@ -519,7 +532,7 @@ export async function linkVariantKit(
       ['coreItemId', 'core_item'],
       ['wmsProductId', 'wms_product'],
     ] as const) {
-      const value = input[field];
+      const value = change[field];
       if (value === undefined) continue;
       for (const edge of edges.filter((e) => e.to.type === type))
         await unlinkRecords(shared(tx), ctx.orgId, edge.id);
@@ -529,27 +542,36 @@ export async function linkVariantKit(
           from: { type: 'pm_variant', id },
           to: { type, id: value },
           relation: 'uses_kit',
-          cache: { title: input.title },
-          meta: input.sku ? { sku: input.sku } : {},
+          cache: { title: kit?.name },
+          meta: kit?.sku ? { sku: kit.sku } : {},
           createdBy: ctx.userId,
         });
       }
     }
-    await tx
+    const changed = await tx
       .update(programVariants)
       .set({
         ...(input.coreItemId !== undefined ? { coreItemId: input.coreItemId } : {}),
-        ...(input.wmsProductId !== undefined ? { wmsProductId: input.wmsProductId } : {}),
+        ...(change.wmsProductId !== undefined ? { wmsProductId: change.wmsProductId } : {}),
         version: row.version + 1,
         updatedAt: new Date(),
       })
-      .where(eq(programVariants.id, id));
+      .where(
+        and(
+          eq(programVariants.id, id),
+          eq(programVariants.orgId, ctx.orgId),
+          eq(programVariants.version, row.version),
+          isNull(programVariants.deletedAt),
+        ),
+      )
+      .returning({ id: programVariants.id });
+    if (!changed.length) throw conflict('The variant changed. Refresh and try again.');
     await logActivity(tx, ctx, {
       verb: 'variant.kit_linked',
       entityType: 'variant',
       entityId: id,
       projectId: row.programId,
-      after: { coreItemId: input.coreItemId ?? null, wmsProductId: input.wmsProductId ?? null },
+      after: { coreItemId, wmsProductId },
     });
   });
   const [fresh] = await db.select().from(programVariants).where(eq(programVariants.id, id));

@@ -21,6 +21,8 @@ const DEFAULT_STATEMENT_TIMEOUT_MS = 30_000;
 const DEFAULT_APPLICATION_NAME = 'kitstak-db';
 
 export interface CreatePgPoolOptions {
+  /** Additional trusted root for private database CAs. Always verify identity. */
+  readonly trustedCa?: string;
   readonly max?: number;
   readonly idleTimeoutMillis?: number;
   readonly connectionTimeoutMillis?: number;
@@ -46,6 +48,7 @@ export function createPgPool(connectionString: string, options: CreatePgPoolOpti
   }
   const pool = new pg.Pool({
     connectionString,
+    ...(options.trustedCa ? { ssl: { ca: options.trustedCa, rejectUnauthorized: true } } : {}),
     max: options.max ?? DEFAULT_POOL_MAX,
     idleTimeoutMillis: options.idleTimeoutMillis ?? DEFAULT_IDLE_TIMEOUT_MS,
     connectionTimeoutMillis: options.connectionTimeoutMillis ?? DEFAULT_CONNECTION_TIMEOUT_MS,

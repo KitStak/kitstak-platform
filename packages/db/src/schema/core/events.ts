@@ -71,6 +71,7 @@ export const eventRecoveries = coreSchema
       .references(() => organization.id, { onDelete: 'cascade' }),
     eventId: uuid('event_id').notNull(),
     actorId: uuid('actor_id').notNull(),
+    consumer: text('consumer').notNull().default('ledger'),
     attempts: integer('attempts').notNull(),
     reason: text('reason'),
     recoveredAt: timestamp('recovered_at', { withTimezone: true }).notNull().defaultNow(),

@@ -21,6 +21,7 @@
     "./plan-lock": "./src/plan-lock/index.ts",
     "./view-only": "./src/view-only/index.ts",
     "./forbidden": "./src/forbidden.tsx",
+    "./content-left": "./src/content-left.ts",
     "./plan-summary": "./src/plan-summary/index.ts",
     "./plan-summary-model": "./src/plan-summary/model.ts",
     "./plan-badges": "./src/app-switcher/labels.ts",

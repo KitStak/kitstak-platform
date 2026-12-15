@@ -19,7 +19,7 @@ import { requireTask } from '../access';
 import { shared } from './_program';
 import { requireProgram } from './access';
 
-const UUID = /^[0-9a-f-]{36}$/i;
+const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const PICKER_LIMIT = 1000;
 
 export interface KitPickerItem {
@@ -50,18 +50,23 @@ export async function programClientId(
     { type: 'pm_program', id: program.id },
     { relation: 'belongs_to' },
   );
-  const other = (type: string) =>
-    edges
-      .map((edge) => (edge.to.type === type ? edge.to.id : edge.from.type === type ? edge.from.id : null))
-      .find((id): id is string => Boolean(id && UUID.test(id))) ?? null;
-  const linked = other('core_customer');
-  if (linked) return linked;
-  const accountId = other('crm_account');
+  const ids = (type: string) => [
+    ...new Set(
+      edges
+        .flatMap(({ from, to }) => [from, to])
+        .filter((ref) => ref.type === type)
+        .map((ref) => ref.id.toLowerCase()),
+    ),
+  ];
+  const linked = ids('core_customer');
+  if (linked.length) return linked.length === 1 && linked[0] && UUID.test(linked[0]) ? linked[0] : null;
+  const accounts = ids('crm_account');
+  const accountId = accounts.length === 1 && accounts[0] && UUID.test(accounts[0]) ? accounts[0] : null;
   if (!accountId || !(await tableExists('crm.customer_links'))) return null;
   const found = await db.execute<{ id: string }>(
-    sql`select core_customer_id::text as id from ${crmRead.customer_links(ctx.orgId)} scoped_customer_links where org_id = ${ctx.orgId}::uuid and item_id = ${accountId}::uuid limit 1`,
+    sql`select distinct core_customer_id::text as id from ${crmRead.customer_links(ctx.orgId)} scoped_customer_links where org_id = ${ctx.orgId}::uuid and item_id = ${accountId}::uuid limit 2`,
   );
-  return found.rows[0]?.id ?? null;
+  return found.rows.length === 1 ? (found.rows[0]?.id ?? null) : null;
 }
 
 /** Kit items for the Link kit picker: only the program client's kits; none without a client. */
@@ -86,17 +91,17 @@ export async function programKitPicker(ctx: DomainContext, key: string): Promise
 }
 
 /** Whether a core item is a kit of the program's client (the Link kit guard). */
-export async function isProgramClientKit(
+export async function programClientKit(
   ctx: DomainContext,
   program: Pick<Project, 'id' | 'crmCustomerId'>,
   coreItemId: string,
-): Promise<boolean> {
+): Promise<{ name: string; sku: string } | null> {
   const clientId = await programClientId(ctx, program);
-  if (!clientId || !UUID.test(coreItemId)) return false;
-  const found = await db.execute<{ ok: number }>(sql`
-    select 1 as ok from core.items
-     where id = ${coreItemId}::uuid and org_id = ${ctx.orgId}::uuid and customer_id = ${clientId}::uuid and deleted_at is null limit 1`);
-  return found.rows.length > 0;
+  if (!clientId || !UUID.test(coreItemId)) return null;
+  const found = await db.execute<{ name: string; sku: string }>(sql`
+    select name,sku from core.items
+     where id = ${coreItemId}::uuid and org_id = ${ctx.orgId}::uuid and customer_id = ${clientId}::uuid and is_kit = true and deleted_at is null limit 1`);
+  return found.rows[0] ?? null;
 }
 
 export async function variantKit(ctx: DomainContext, key: string, variantId: string) {
@@ -108,6 +113,7 @@ export async function variantKit(ctx: DomainContext, key: string, variantId: str
       and(
         eq(programVariants.id, variantId),
         eq(programVariants.programId, program.id),
+        eq(programVariants.orgId, ctx.orgId),
         isNull(programVariants.deletedAt),
       ),
     );
@@ -117,9 +123,22 @@ export async function variantKit(ctx: DomainContext, key: string, variantId: str
 
 export async function buildShortages(ctx: DomainContext, buildId: string) {
   await requireTask(ctx, buildId);
-  const [build] = await db.select().from(builds).where(eq(builds.taskId, buildId));
+  const [build] = await db
+    .select()
+    .from(builds)
+    .where(and(eq(builds.taskId, buildId), eq(builds.orgId, ctx.orgId)));
   if (!build || !build.variantId) return { available: false as const, reason: 'not_linked' as const };
-  const [variant] = await db.select().from(programVariants).where(eq(programVariants.id, build.variantId));
+  const [variant] = await db
+    .select()
+    .from(programVariants)
+    .where(
+      and(
+        eq(programVariants.id, build.variantId),
+        eq(programVariants.orgId, ctx.orgId),
+        eq(programVariants.programId, build.containerId),
+        isNull(programVariants.deletedAt),
+      ),
+    );
   if (!variant) return { available: false as const, reason: 'not_linked' as const };
   const remaining = Math.max(0, Number(build.plannedQty) - Number(build.builtQty));
   return variantKitShortages(ctx, variant, String(remaining));
@@ -137,6 +156,7 @@ export async function plannerCapacity(
     .from(programVariants)
     .where(
       and(
+        eq(programVariants.orgId, ctx.orgId),
         eq(programVariants.programId, program.id),
         isNull(programVariants.deletedAt),
         sql`(${programVariants.coreItemId} is not null or ${programVariants.wmsProductId} is not null)`,
@@ -144,7 +164,7 @@ export async function plannerCapacity(
     );
   const planned = await db.execute(
     sql`select b.variant_id::text as variant_id, coalesce(sum(b.planned_qty - b.built_qty), 0)::text as qty from pm.builds b join pm.tasks t on t.id = b.task_id and t.deleted_at is null
-         where b.program_id = ${program.id}::uuid and b.build_date between ${range.from}::date and ${range.to}::date group by 1`,
+         where b.org_id=${ctx.orgId}::uuid and t.org_id=b.org_id and b.program_id = ${program.id}::uuid and b.build_date between ${range.from}::date and ${range.to}::date group by 1`,
   );
   const qtyBy = new Map(
     (planned as unknown as { rows: { variant_id: string; qty: string }[] }).rows.map((r) => [

@@ -814,15 +814,19 @@ export class ProgramBuilder {
         const variant = (await listVariants(ctx, key)).find((v) => v.key === variantKey);
         if (!variant) return;
         const product = await db
-          .execute<{ id: string; name: string }>(
-            sql`select id::text, coalesce(name, sku) as name from wms.products where sku = ${wmsSku} limit 1`,
+          .execute<{ id: string; core_id: string; name: string }>(
+            sql`select p.id::text, i.id::text core_id, coalesce(p.name,p.sku) as name
+                from wms.products p join core.items i on i.id=p.core_item_id and i.org_id=${this.orgId}::uuid
+                and i.customer_id::text=p.client_id::text and i.is_kit and i.deleted_at is null
+                where p.sku = ${wmsSku} and p.is_kit limit 2`,
           )
-          .catch(() => ({ rows: [] as { id: string; name: string }[] }));
-        if (!product.rows[0]) {
-          this.warn(`${key}: WMS product ${wmsSku} not found`);
+          .catch(() => ({ rows: [] as { id: string; core_id: string; name: string }[] }));
+        if (product.rows.length !== 1 || !product.rows[0]) {
+          this.warn(`${key}: no unique mapped WMS kit for ${wmsSku}`);
           return;
         }
         await linkVariantKit(ctx, variant.id, {
+          coreItemId: product.rows[0].core_id,
           wmsProductId: product.rows[0].id,
           title: product.rows[0].name,
           sku: wmsSku,

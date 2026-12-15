@@ -69,6 +69,7 @@ describe.skipIf(!ready)('Link kit picker', () => {
   const fridaId = randomUUID();
   const dudeAccountId = randomUUID();
   const dudeKitId = randomUUID();
+  const partId = randomUUID();
   const fridaKitId = randomUUID();
 
   beforeAll(async () => {
@@ -82,8 +83,9 @@ describe.skipIf(!ready)('Link kit picker', () => {
     await org.query(
       `insert into core.items (id, org_id, customer_id, sku, name, is_kit) values
          ($1, $3, $4, 'DW-30-2', 'DUDE Wipes 30CT Singles - 2PK', true),
-         ($2, $3, $5, 'FRIDA-Q4-WMT-PDQ', 'Frida Q4 Walmart PDQ', true)`,
-      [dudeKitId, fridaKitId, org.orgId, dudeId, fridaId],
+         ($2, $3, $5, 'FRIDA-Q4-WMT-PDQ', 'Frida Q4 Walmart PDQ', true),
+         ($6, $3, $4, 'PART', 'Loose part', false)`,
+      [dudeKitId, fridaKitId, org.orgId, dudeId, fridaId, partId],
     );
     await org.query(
       `insert into crm.customer_links (core_customer_id, org_id, board_id, item_id) values ($1, $2, $3, $4)`,
@@ -141,12 +143,47 @@ describe.skipIf(!ready)('Link kit picker', () => {
       })
       .catch((error: unknown) => error);
     expect(isDomainError(refused)).toBe(true);
+    for (const input of [
+      { coreItemId: partId },
+      { wmsProductId: 'unmapped' },
+      { coreItemId: dudeKitId, wmsProductId: 'unmapped' },
+    ]) {
+      await expect(programs.linkVariantKit(owner, variant!.id, input)).rejects.toMatchObject({
+        code: 'VALIDATION',
+      });
+    }
     const linked = await programs.linkVariantKit(owner, variant!.id, {
       coreItemId: dudeKitId,
       title: 'DUDE Wipes 30CT Singles - 2PK',
       sku: 'DW-30-2',
     });
     expect(linked.coreItem?.id).toBe(dudeKitId);
+    const nextKit = randomUUID();
+    await org.query(
+      "insert into core.items (id,org_id,customer_id,sku,name,is_kit) values ($1,$2,$3,'NEXT-KIT','Next kit',true)",
+      [nextKit, org.orgId, dudeId],
+    );
+    await org.query("update pm.program_variants set wms_product_id='previous' where id=$1 and org_id=$2", [
+      variant!.id,
+      org.orgId,
+    ]);
+    await org.query(
+      "insert into core.record_links(org_id,from_type,from_id,to_type,to_id,relation) values($1,'pm_variant',$2,'wms_product','previous','uses_kit')",
+      [org.orgId, variant!.id],
+    );
+    const replaced = await programs.linkVariantKit(owner, variant!.id, {
+      coreItemId: nextKit,
+      title: 'wrong',
+      sku: 'wrong',
+    });
+    expect(replaced.coreItem).toMatchObject({ id: nextKit, sku: 'NEXT-KIT', name: 'Next kit' });
+    expect(replaced.wmsProduct).toBeNull();
+    expect(
+      await org.query(
+        "select to_type,to_id from core.record_links where org_id=$1 and from_id=$2 and relation='uses_kit'",
+        [org.orgId, variant!.id],
+      ),
+    ).toEqual([{ to_type: 'core_item', to_id: nextKit }]);
     const unlinked = await programs.linkVariantKit(owner, variant!.id, { coreItemId: null });
     expect(unlinked.coreItem).toBeNull();
   });

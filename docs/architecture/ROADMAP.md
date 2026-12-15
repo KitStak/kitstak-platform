@@ -1,5 +1,14 @@
 # Roadmap
 
+See [V-017](VERIFICATION.md#v-017-restricted-lists-and-workflow-delivery) for the Preview checklist.
+
+- [x] T-06 / T-09. Exercise separate read-only service logins on the CRM and Projects list endpoints.
+- [x] T-10 / T-11. Enforce matched kits on variant saves and retest CRM order eligibility.
+- [x] T-23. Test transaction delivery and replay for seven contracts and 19 destinations.
+- [x] T-23. Scope operator requeue and audit to a single registered destination.
+- [x] T-13 / T-14. Consolidate JSON parsing and toast positioning in four apps.
+- [ ] Finish the remaining scoped paths, native workflows, permissions, recovery controls and shared UI coverage. All seven parent tickets remain open.
+
 See [V-016](VERIFICATION.md#v-016-recovery-and-tenant-drills) for completed database, offline Storage and scoped isolation drills. Production deployment remains on hold.
 
 See [V-015](VERIFICATION.md#v-015-preview-isolation-and-order-permissions) for Preview tenant reads, WMS sessions, CRM order permissions, retention and shared access screens. T-06, T-09, T-10, T-11, T-23, T-13 and T-14 remain open.

@@ -21,6 +21,21 @@ export const CROSS_SITE_WRITE_MESSAGE =
 /** The app's trusted sibling origins (its `trustedOrigins()` from `server/env.ts`). */
 export type TrustedOrigins = () => readonly string[];
 
+/** Preserve the caller's app-specific domain error and never expose parser details. */
+export function jsonReader(invalid: (message: string) => Error) {
+  return async (request: Request): Promise<unknown> => {
+    try {
+      return await request.json();
+    } catch {
+      throw invalid('The request body must be valid JSON.');
+    }
+  };
+}
+
+export function boolParam(value: string | null, fallback: boolean): boolean {
+  return value === null ? fallback : value === '1' || value === 'true';
+}
+
 /** GET, HEAD and OPTIONS change nothing and skip the write checks. */
 export function isSafeMethod(method: string): boolean {
   const upper = method.toUpperCase();

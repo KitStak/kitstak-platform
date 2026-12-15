@@ -22,7 +22,7 @@ export default function AuthLayout({
   hero,
 }: {
   readonly children: React.ReactNode;
-  readonly hero: React.ReactNode;
+  readonly hero?: React.ReactNode;
 }) {
   return (
     <AuthShell legal={legalUrls()} year={new Date().getFullYear()} hero={hero}>

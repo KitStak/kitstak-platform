@@ -1,13 +1,43 @@
 import { pendingLedger } from './delivery-operations';
+import { randomUUID } from 'node:crypto';
 import { it, expect } from 'vitest';
 import { databaseReady, createTestOrg } from './programs/test-support';
 import {
   expireQuotesSql,
   expireBillsSql,
   expireRecoveriesSql,
-  failedBills,
-  recoverBill,
+  failedDeliveries,
+  recoverDelivery,
 } from './delivery-operations';
+it.skipIf(!(await databaseReady(['core.event_recoveries'])))(
+  'recovers only the selected workflow destination and records it once',
+  async () => {
+    const a = await createTestOrg('routes');
+    const id = randomUUID();
+    try {
+      await a.query(
+        "insert into core.event_outbox(id,org_id,kind,source,entity_id,body) values($1,$2,'deal.won.v1','crm','qa','{}')",
+        [id, a.orgId],
+      );
+      await a.query(
+        "insert into core.event_deliveries(org_id,event_id,consumer,parked_at,attempts,reason) select $1,$2,c,now(),5,'handler_failed' from unnest(array['wms','projects','ledger']) c",
+        [a.orgId, id],
+      );
+      const failures = await failedDeliveries(a.db, a);
+      expect(failures.map((f) => f.consumer)).toEqual(['projects', 'wms']);
+      const parked = failures[0]!.parked;
+      expect(await recoverDelivery(a.db, a, id, parked, 'ledger')).toBe(false);
+      expect(await recoverDelivery(a.db, a, id, parked, 'projects')).toBe(true);
+      expect(await recoverDelivery(a.db, a, id, parked, 'projects')).toBe(false);
+      expect((await failedDeliveries(a.db, a)).map((f) => f.consumer)).toEqual(['wms']);
+      expect(
+        await a.query('select consumer,actor_id,attempts from core.event_recoveries where event_id=$1', [id]),
+      ).toEqual([{ consumer: 'projects', actor_id: a.userId, attempts: 5 }]);
+    } finally {
+      await a.destroy();
+    }
+  },
+);
 it.skipIf(!(await databaseReady(['core.event_recoveries'])))(
   'fences recovery by tenant and failure generation, retains unsettled and recent deliveries',
   async () => {
@@ -26,17 +56,19 @@ case when entity_id in ('parked','bad') then now() end,case when entity_id='park
         "insert into core.event_deliveries(org_id,event_id,consumer) select org_id,id,'other' from core.event_outbox where org_id=$1 and entity_id='mixed'",
         [a.orgId],
       );
-      const rows = await failedBills(a.db, a);
+      const rows = await failedDeliveries(a.db, a);
       expect(rows).toHaveLength(2);
-      expect(await failedBills(b.db, b)).toEqual([]);
-      await expect(failedBills(a.db, { ...a, userId: b.userId })).rejects.toThrow('denied');
+      expect(await failedDeliveries(b.db, b)).toEqual([]);
+      await expect(failedDeliveries(a.db, { ...a, userId: b.userId })).rejects.toThrow('denied');
       const parked = rows.find((x) => x.reason === 'handler_failed')!,
         bad = rows.find((x) => x.reason === 'invalid_contract')!;
-      expect(await recoverBill(b.db, b, parked.id, parked.parked)).toBe(false);
-      expect(await recoverBill(a.db, a, bad.id, bad.parked)).toBe(false);
-      expect(await recoverBill(a.db, a, parked.id, '2000-01-01')).toBe(false);
+      expect(await recoverDelivery(b.db, b, parked.id, parked.parked, 'ledger')).toBe(false);
+      expect(await recoverDelivery(a.db, a, bad.id, bad.parked, 'ledger')).toBe(false);
+      expect(await recoverDelivery(a.db, a, parked.id, '2000-01-01', 'ledger')).toBe(false);
       expect(
-        (await Promise.all([1, 2].map(() => recoverBill(a.db, a, parked.id, parked.parked)))).sort(),
+        (
+          await Promise.all([1, 2].map(() => recoverDelivery(a.db, a, parked.id, parked.parked, 'ledger')))
+        ).sort(),
       ).toEqual([false, true]);
       await a.query(
         `with events as (

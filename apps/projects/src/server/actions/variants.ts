@@ -59,7 +59,7 @@ export async function deleteVariantAction(input: z.input<typeof idOnly>) {
 const kitSchema = z.object({
   id: uuid,
   coreItemId: uuid.nullable().optional(),
-  wmsProductId: z.string().max(64).nullable().optional(),
+  wmsProductId: z.string().trim().min(1).max(64).nullable().optional(),
   title: z.string().max(200).optional(),
   sku: z.string().max(64).nullable().optional(),
 });

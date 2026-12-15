@@ -1,5 +1,7 @@
 # Compliance matrix
 
+[V-017](VERIFICATION.md#v-017-restricted-lists-and-workflow-delivery) adds evidence for two restricted list endpoints, kit ownership, event transport and shared adapters. No whole requirement is promoted on the strength of these samples.
+
 **Status: Live.** One row per requirement in [`TARGET.md`](TARGET.md). Statuses follow ADR-004. Findings (AF-n) are in
 [`CURRENT_STATE.md`](CURRENT_STATE.md) section 7; tasks (T-n) in [`ROADMAP.md`](ROADMAP.md).
 

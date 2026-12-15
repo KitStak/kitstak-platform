@@ -190,7 +190,7 @@ export default async function OrganizationSettingsPage() {
               Shared directory
             </Link>
             <Link className="text-sm underline" href="/settings/organization/deliveries">
-              Bill and quote deliveries
+              App deliveries
             </Link>
           </div>
         )}

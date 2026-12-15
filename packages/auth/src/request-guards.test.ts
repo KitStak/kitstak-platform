@@ -1,5 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { corsHeaders, isAllowedOrigin, isAllowedWriteOrigin, isSafeMethod } from './request-guards';
+import {
+  boolParam,
+  jsonReader,
+  corsHeaders,
+  isAllowedOrigin,
+  isAllowedWriteOrigin,
+  isSafeMethod,
+} from './request-guards';
+
+it('preserves valid JSON and translates malformed input to the local validation error', async () => {
+  class Invalid extends Error {}
+  const read = jsonReader((message) => new Invalid(message));
+  const post = (body: string) => new Request('https://app.test', { method: 'POST', body });
+  expect(await read(post('false'))).toBe(false);
+  await expect(read(post('private'))).rejects.toThrow(new Invalid('The request body must be valid JSON.'));
+  expect([null, '', 'TRUE', '1', 'true', '0'].map((v) => boolParam(v, true))).toEqual([
+    true,
+    false,
+    false,
+    true,
+    true,
+    false,
+  ]);
+});
 
 const APP = 'https://pulse.kitstak.test';
 const PORTAL = 'https://portal.kitstak.test';

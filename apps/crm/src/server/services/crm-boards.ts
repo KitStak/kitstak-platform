@@ -107,7 +107,7 @@ export async function resolveCrmBoards(
   );
 }
 
-async function resolveCrmBoardsUncached(
+export async function resolveCrmBoardsUncached(
   ctx: ServiceContext,
   preferDealsBoardId?: string,
 ): Promise<ResolvedCrmBoards> {
