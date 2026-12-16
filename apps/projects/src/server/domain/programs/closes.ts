@@ -72,7 +72,7 @@ async function checklist(
   for (let m = startMonth; m < month; m = shiftMonth(m, 1))
     if (!locks.programClosed.includes(m)) earlierOpen.push(m);
   const open = await db.execute(
-    sql`select b.task_id::text as id, t.number, t.title, b.build_date::text as build_date, b.planned_qty::text as planned_qty, b.built_qty::text as built_qty
+    sql`select b.task_id::text as id, t.number, t.title, b.build_date::text as build_date, b.planned_qty::text as planned_qty, (b.built_qty+b.prior_qty)::text as built_qty
           from pm.builds b join pm.tasks t on t.id = b.task_id and t.deleted_at is null join pm.statuses s on s.id = t.status_id
          where b.program_id = ${program.id}::uuid and b.build_date between ${from}::date and ${to}::date and s.category in ('todo', 'in_progress')
          order by b.build_date, t.position`,

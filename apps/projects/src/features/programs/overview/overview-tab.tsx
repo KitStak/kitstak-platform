@@ -746,7 +746,12 @@ export function OverviewTab({ initialSummary, updateDraft, loadedAt }: OverviewT
       className="mx-auto grid w-full max-w-[1240px] gap-4 px-4 py-4 sm:px-6 sm:py-5 lg:grid-cols-[1.65fr_1fr]"
       data-testid="program-overview"
     >
-      <Executive orders={summary.openOrders ?? []} unit={unit.plural} open={(key) => drawer.openTask(key)} />
+      <Executive
+        totals={summary.orderTotals}
+        orders={summary.openOrders ?? []}
+        unit={unit.plural}
+        open={(key) => drawer.openTask(key)}
+      />
       <AlertsStrip alerts={alerts} onAction={onAlert} />
       <SetupChecklist />
       <div className="flex min-w-0 flex-col gap-4">

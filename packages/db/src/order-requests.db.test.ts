@@ -27,6 +27,9 @@ it.skipIf(!(await databaseReady(['core.order_requests', 'pm.builds'])))(
       });
       const req = { orgId, userId, source: 'build' as const, containerId, sourceId, customerId };
       expect(await requestOrder(db, { ...req, containerId: crypto.randomUUID() })).toBeNull();
+      await q('update pm.builds set prior_qty=5 where task_id=$1', [sourceId]);
+      expect(await requestOrder(db, req)).toBeNull();
+      await q('update pm.builds set prior_qty=0 where task_id=$1', [sourceId]);
       const old = (await requestOrder(db, req))!;
       expect(old.issued).toBe(true);
       expect(await requestOrder(db, req)).toMatchObject({ id: old.id, issued: false });

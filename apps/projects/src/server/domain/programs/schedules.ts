@@ -248,7 +248,7 @@ async function removeUntouchedFuture(
     sql`with gone as (
           select b.task_id from pm.builds b join pm.tasks t on t.id = b.task_id join pm.statuses s on s.id = t.status_id
            where b.schedule_id = ${scheduleId}::uuid and b.build_date > ${after}::date and t.deleted_at is null and s.category = 'todo'
-             and b.built_qty = 0
+             and b.built_qty = 0 and b.prior_qty = 0
              and not exists (select 1 from pm.build_output o where o.build_id = b.task_id)
              and not exists (select 1 from pm.time_entries te where te.task_id = b.task_id and te.deleted_at is null)
              and not exists (select 1 from pm.comments c where c.task_id = b.task_id and c.deleted_at is null))

@@ -1,4 +1,5 @@
 'use client';
+import { useProduction } from '@/lib/hooks/use-programs';
 import { useRef, useState, type ReactNode } from 'react';
 import { Presentation, Printer, X } from 'lucide-react';
 import { Panel } from '@/components/layout/page';
@@ -256,6 +257,11 @@ function Metrics({ data: d, actions }: { data: Dashboard; actions: ReactNode }) 
       </div>
     </div>
   );
+}
+
+export function LiveProductionTab({ data }: { data: Dashboard }) {
+  const production = useProduction(data);
+  return <ProductionTab data={production.data ?? data} />;
 }
 
 export function ProductionTab({ data }: { data: Dashboard }) {

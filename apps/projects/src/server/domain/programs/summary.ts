@@ -255,7 +255,7 @@ export async function getProgramSummary(
   const yesterday = addDays(today, -1);
   const missed = await db.execute(
     sql`select count(*)::int as n from pm.builds b join pm.tasks t on t.id = b.task_id and t.deleted_at is null join pm.statuses s on s.id = t.status_id
-         where b.program_id = ${program.id}::uuid and b.build_date = ${yesterday}::date and s.category <> 'cancelled' and b.built_qty = 0`,
+         where b.program_id = ${program.id}::uuid and b.build_date = ${yesterday}::date and s.category <> 'cancelled' and b.built_qty = 0 and b.prior_qty < b.planned_qty`,
   );
   const missedCount = Number((missed as unknown as { rows: { n: number }[] }).rows[0]?.n ?? 0);
   if (missedCount > 0 && isWorkDay(stats.calendar, yesterday))
@@ -307,15 +307,41 @@ export async function getProgramSummary(
   const { allLinkedWork } = await import('./links');
   const linkedWork = await allLinkedWork(ctx, program.key, stats.month).catch(() => null);
   const held = program.status === 'on_hold' || isPausedOn(stats.calendar, today);
-  const orders = await db.execute(sql`select ${program.key}::text || '-' || t.number::text as key,t.title,
+  const orders =
+    await db.execute(sql`with open_orders as (select b.build_date,t.number, ${program.key}::text || '-' || t.number::text as key,t.title,
     b.planned_qty::text as "plannedQty",b.prior_qty::text as "priorQty",b.built_qty::text as "builtQty",
     s.category='in_progress' as active, (${held}::boolean or lower(trim(s.name)) in ('on hold','hold','paused')) as held
     from pm.builds b join pm.tasks t on t.id=b.task_id and t.org_id=b.org_id and t.deleted_at is null
     join pm.statuses s on s.id=t.status_id and s.category in ('todo','in_progress')
     where b.org_id=${ctx.orgId}::uuid and b.program_id=${program.id}::uuid
-    order by b.build_date,t.number`);
+     )
+    select key,title,"plannedQty","priorQty","builtQty",active,held,
+      count(*) over()::int as total,
+      count(*) filter(where active and not held) over()::int as producing,
+      count(*) filter(where held) over()::int as paused,
+      sum(greatest("plannedQty"::numeric-"priorQty"::numeric-"builtQty"::numeric,0)) over()::text as remaining
+    from open_orders order by build_date,number limit 50`);
+  const orderRows = orders.rows as unknown as (NonNullable<ProgramSummaryDTO['openOrders']>[number] &
+    NonNullable<ProgramSummaryDTO['orderTotals']>)[];
+  const totals = orderRows[0];
   return {
-    openOrders: orders.rows as unknown as NonNullable<ProgramSummaryDTO['openOrders']>,
+    openOrders: orderRows.map(({ key, title, plannedQty, priorQty, builtQty, active, held }) => ({
+      key,
+      title,
+      plannedQty,
+      priorQty,
+      builtQty,
+      active,
+      held,
+    })),
+    orderTotals: totals
+      ? {
+          total: totals.total,
+          producing: totals.producing,
+          paused: totals.paused,
+          remaining: totals.remaining,
+        }
+      : undefined,
     month: stats.month,
     asOf: today,
     result: resultDTO(stats, hidden),

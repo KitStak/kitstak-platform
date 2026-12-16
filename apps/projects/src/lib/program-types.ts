@@ -617,6 +617,7 @@ export interface OpenOrder {
   readonly held: boolean;
 }
 export interface ProgramSummaryDTO {
+  readonly orderTotals?: { total: number; producing: number; paused: number; remaining: string };
   readonly openOrders?: readonly OpenOrder[];
   readonly month: IsoMonth;
   readonly asOf: IsoDate;

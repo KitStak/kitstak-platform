@@ -143,7 +143,7 @@ export async function runProgramSweep(
         const result = await db.execute(
           sql`select coalesce(t.assignee_id, p.owner_id)::text as user_id, count(*)::int as n from pm.builds b join pm.tasks t on t.id = b.task_id and t.deleted_at is null
                 join pm.statuses s on s.id = t.status_id join pm.projects p on p.id = t.project_id
-               where b.program_id = ${program.id}::uuid and b.build_date = ${today}::date and s.category in ('todo', 'in_progress') and b.built_qty = 0 group by 1`,
+               where b.program_id = ${program.id}::uuid and b.build_date = ${today}::date and s.category in ('todo', 'in_progress') and b.built_qty = 0 and b.prior_qty < b.planned_qty group by 1`,
         );
         for (const row of (result as unknown as { rows: { user_id: string | null; n: number }[] }).rows) {
           if (!row.user_id) continue;
@@ -287,7 +287,7 @@ export interface BuildUnits {
 export async function buildUnits(taskIds: readonly string[]): Promise<Map<string, BuildUnits>> {
   if (taskIds.length === 0) return new Map();
   const result = await db.execute(
-    sql`select task_id::text as task_id, planned_qty::text as planned, built_qty::text as built, (finished_on is not null) as done
+    sql`select task_id::text as task_id, planned_qty::text as planned, (built_qty+prior_qty)::text as built, (finished_on is not null) as done
           from pm.builds where task_id in (${sql.join(
             taskIds.map((id) => sql`${id}::uuid`),
             sql`, `,

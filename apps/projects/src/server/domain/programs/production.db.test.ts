@@ -25,6 +25,8 @@ describe.skipIf(!(await databaseReady(['pm.build_output'])))('production setup',
       await expect(programs.updateBuild(owner, id, { priorQty: '101' })).rejects.toThrow();
       await expect(programs.updateBuild(owner, id, { priorQty: '-1' })).rejects.toThrow();
       const beforeBilling = await programs.getProgramSummary(owner, 'MINT');
+      await programs.updateBuild(owner, id, { plannedQty: '247' });
+      const forecast = (await programs.getProgramSummary(owner, 'MINT')).forecast;
       const order = await programs.updateBuild(owner, id, { plannedQty: '990', priorQty: '743' });
       expect(progress(order.build)).toMatchObject({ label: '75.1%', remaining: '247.000' });
       expect(order.build.remainingQty).toBe('247.000');
@@ -37,6 +39,8 @@ describe.skipIf(!(await databaseReady(['pm.build_output'])))('production setup',
       expect(setup.built - initial.built).toBe(743);
       expect(setup.remaining - initial.remaining).toBe(147);
       const summary = await programs.getProgramSummary(owner, 'MINT');
+      expect(Number(summary.orderTotals?.remaining)).toBe(setup.remaining);
+      expect(summary.forecast.plannedCents).toBe(forecast.plannedCents);
       expect(summary.result.totalCents).toBe(beforeBilling.result.totalCents);
       expect(summary.result.units).toEqual(beforeBilling.result.units);
       expect(summary.openOrders?.find((row) => row.key === order.key)?.priorQty).toBe('743.000');

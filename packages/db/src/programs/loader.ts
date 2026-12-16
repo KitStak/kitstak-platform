@@ -706,7 +706,7 @@ export interface ProgramBuildRow {
   readonly date: IsoDate;
   /** `planned_qty`, 3 places. */
   readonly planned: string;
-  /** `built_qty`, 3 places. */
+  /** Fulfilled units for planning only, including prior production. */
   readonly built: string;
   readonly variantId: string | null;
   /** `rate_override`, or null. */
@@ -731,7 +731,7 @@ export async function loadProgramBuilds(
     rate: string | null;
   }>(
     db,
-    sql`select b.task_id::text as id, b.build_date::text as date, b.planned_qty::text as planned, b.built_qty::text as built,
+    sql`select b.task_id::text as id, b.build_date::text as date, b.planned_qty::text as planned, (b.built_qty+b.prior_qty)::text as built,
                b.variant_id::text as variant_id, b.rate_override::text as rate
           from pm.builds b
           join pm.tasks t on t.id = b.task_id and t.deleted_at is null

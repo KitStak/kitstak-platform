@@ -312,6 +312,7 @@
     "GET /api/v1/programs/[key]/output direct apiRoute 'project:read' => projects.projects.read",
     "GET /api/v1/programs/[key]/planner-capacity direct apiRoute 'project:read' => projects.projects.read",
     "GET /api/v1/programs/[key]/price-card direct apiRoute 'project:read' => projects.projects.read",
+    "GET /api/v1/programs/[key]/production direct apiRoute 'project:read' => projects.projects.read",
     "GET /api/v1/programs/[key]/pulse direct apiRoute 'project:read' => projects.projects.read",
     "GET /api/v1/programs/[key]/range direct apiRoute 'project:read' => projects.projects.read",
     "GET /api/v1/programs/[key]/report direct fileRoute 'project:read' => projects.projects.read",

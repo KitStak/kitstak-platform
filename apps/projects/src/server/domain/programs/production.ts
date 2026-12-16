@@ -23,6 +23,7 @@ export async function getProduction(ctx: DomainContext, key: string) {
  count(*) filter(where s.category in ('todo','in_progress') and lower(trim(s.name)) in ('on hold','hold','paused'))::int as holds,
  bool_or(b.closed_short or (s.category='done' and b.built_qty+b.prior_qty<b.planned_qty)) as short,
  sum(case when s.category in ('todo','in_progress') then greatest(b.planned_qty-(b.built_qty+b.prior_qty),0) else 0 end)::float8 as remaining,
+ -- Planned load includes work completed today. Prior production consumed no time on this plan.
  coalesce(sum(b.planned_qty-b.prior_qty) filter(where b.build_date=${today}::date),0)::float8 as scheduled,
  v.std_minutes_per_unit::float8 as minutes
  from pm.builds b join pm.tasks t on t.id=b.task_id and t.org_id=b.org_id and t.deleted_at is null
@@ -48,21 +49,26 @@ export async function getProduction(ctx: DomainContext, key: string) {
   >;
   const needs = new Map<string, { need: number; free: number }>();
   let unknown = 0;
-  for (const row of rows) {
-    if (!row.remaining) continue;
-    if (!row.coreItemId && !row.wmsProductId) {
-      unknown++;
-      continue;
-    }
-    const kit = await variantKitShortages(ctx, row, row.remaining.toFixed(3));
-    if (!kit.available || !kit.components.length) {
-      unknown++;
-      continue;
-    }
-    for (const { component, need, free } of kit.components) {
-      const previous = needs.get(component.sku);
-      needs.set(component.sku, { need: (previous?.need ?? 0) + Number(need), free: Number(free) });
-    }
+  const pending = rows.filter((row) => row.remaining > 0);
+  // Limit concurrent WMS reads so large programs leave connections for other requests.
+  for (let i = 0; i < pending.length; i += 4) {
+    await Promise.all(
+      pending.slice(i, i + 4).map(async (row) => {
+        if (!row.coreItemId && !row.wmsProductId) {
+          unknown++;
+          return;
+        }
+        const kit = await variantKitShortages(ctx, row, row.remaining.toFixed(3)).catch(() => null);
+        if (!kit?.available || !kit.components.length) {
+          unknown++;
+          return;
+        }
+        for (const { component, need, free } of kit.components) {
+          const previous = needs.get(component.sku);
+          needs.set(component.sku, { need: (previous?.need ?? 0) + Number(need), free: Number(free) });
+        }
+      }),
+    );
   }
   const shortages = Array.from(needs, ([sku, { need, free }]) => ({
     sku,

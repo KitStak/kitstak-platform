@@ -1,23 +1,25 @@
 import { formatQty, fromScaled, quantityToScaled } from '@kitstak/programs-engine';
-import type { OpenOrder } from '@/lib/program-types';
+import type { OpenOrder, ProgramSummaryDTO } from '@/lib/program-types';
 import { progress } from '@/lib/production-progress';
 import { OrderProgress } from './order-progress';
 
 export function Executive({
   orders,
+  totals,
   unit,
   open,
 }: {
+  totals?: ProgramSummaryDTO['orderTotals'];
   orders: readonly OpenOrder[];
   unit: string;
   open: (key: string) => void;
 }) {
   const left = orders.reduce((n, row) => n + quantityToScaled(progress(row).remaining), BigInt(0));
   const stats = [
-    ['Open WOs', orders.length],
-    [unit + ' remaining', formatQty(fromScaled(left, 3))],
-    ['In production', orders.filter((row) => row.active && !row.held).length],
-    ['On hold', orders.filter((row) => row.held).length],
+    ['Open WOs', totals?.total ?? orders.length],
+    [unit + ' remaining', formatQty(totals?.remaining ?? fromScaled(left, 3))],
+    ['In production', totals?.producing ?? orders.filter((row) => row.active && !row.held).length],
+    ['On hold', totals?.paused ?? orders.filter((row) => row.held).length],
   ];
   return (
     <section className="min-w-0 rounded-xl border border-border-subtle bg-panel shadow-xs lg:col-span-2">
@@ -29,7 +31,10 @@ export function Executive({
           </div>
         ))}
       </div>
-      <h2 className="p-4 font-semibold">Production progress</h2>
+      <h2 className="p-4 font-semibold">
+        Production progress
+        {totals && totals.total > orders.length && ` (first ${orders.length} of ${totals.total})`}
+      </h2>
       {!orders.length && <p className="px-4 pb-4 text-sm text-fg-muted">No open work orders</p>}
       <div className="max-h-96 overflow-auto">
         {orders.map((row) => {
