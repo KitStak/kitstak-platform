@@ -5,6 +5,14 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
+### December 16, 2026. Shared ownership and authorization
+
+[V-018](VERIFICATION.md#v-018-integrated-preview) records the integrated run and PRs 378 through 382.
+T-10 establishes the seven ownership boundaries and preserves the accepted unmapped records.
+T-08 checks the Core role model, scope and field decisions across all seven applications.
+Review fixes cover customer ownership, warehouse history, catalog visibility and Ledger permission tests.
+Keep production on hold. Continue the separate migration, isolation and workflow tasks.
+
 ### December 14, 2026. Four Preview passes
 
 [V-017](VERIFICATION.md#v-017-restricted-lists-and-workflow-delivery) covers PR 375.

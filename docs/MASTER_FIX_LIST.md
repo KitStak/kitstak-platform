@@ -1,5 +1,9 @@
 # KitStak Master Fix List
 
+December 16 · [Integrated architecture verification](architecture/VERIFICATION.md#v-018-integrated-preview).
+T-10 and T-08 passed the task-specific Preview and review gates. The accepted unmapped records stay unlinked.
+Production cutover, T-06 isolation, T-09 capability adoption and T-11 end-to-end work remain separate.
+
 December 14 · [V-017](architecture/VERIFICATION.md#v-017-restricted-lists-and-workflow-delivery).
 The two Driftwood Preview organizations showed zero F-125 double invoice matches,
 zero F-128 exceptions and zero F-130 overlap candidates in the read-only audits.
