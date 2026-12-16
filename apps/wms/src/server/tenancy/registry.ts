@@ -41,7 +41,7 @@ export interface WmsOrgChoice {
 }
 
 /** Org roles allowed to set up an org's warehouse: the shared rule (`@kitstak/db/wms-access`). */
-export const isSetupRole = (role: string): boolean => !isSuspendedMember(role) && isWmsSetupRole(role);
+export const isSetupRole = isWmsSetupRole;
 
 /** Every org the user belongs to, with its warehouse schema and WMS entitlement. */
 export async function listWmsOrgs(platformDb: AppDb, userId: string): Promise<WmsOrgChoice[]> {
@@ -139,7 +139,7 @@ export function pickWmsOrg(
  * Portal's WMS tile (`maySetUpWmsWarehouse` in `@kitstak/db/wms-access`).
  */
 export const setupCandidates = (choices: readonly WmsOrgChoice[]): WmsOrgChoice[] =>
-  choices.filter((choice) => !isSuspendedMember(choice.memberRole) && maySetUpWmsWarehouse(choice));
+  choices.filter(maySetUpWmsWarehouse);
 
 /** True when a `core.member.role` string is the billing only role and nothing else. */
 export function isBillingOnlyMemberRole(memberRole: string | null): boolean {

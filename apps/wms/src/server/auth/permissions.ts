@@ -16,7 +16,12 @@ import { eq, inArray } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
 import { userProfiles } from '@kitstak/db/schema';
-import { isWmsAdminRole, wmsAssignments, wmsEffectivePermissions } from '@kitstak/db/wms-access';
+import {
+  isWmsAdminRole,
+  wmsAssignments,
+  wmsEffectivePermissions,
+  WMS_ADMIN_TEMPLATE,
+} from '@kitstak/db/wms-access';
 import { domainAccess } from '@kitstak/capabilities';
 import { authorize } from '@kitstak/permissions';
 import { NAMES as WMS_NAMES } from '@kitstak/permissions/apps/wms';
@@ -112,7 +117,7 @@ export async function loadPermissions(
       roleKeys: assignments
         // Only an explicitly unbounded template carries the global admin label.
         // Scoped admins retain all actions covered by the selected range.
-        .filter((a) => a.permissions.length && (a.role !== 'wms.admin' || isGlobalWmsAdmin(a)))
+        .filter((a) => a.permissions.length && (a.role !== WMS_ADMIN_TEMPLATE || isGlobalWmsAdmin(a)))
         .map((a) => a.role.replace(/^wms\./, '')),
     };
   }
