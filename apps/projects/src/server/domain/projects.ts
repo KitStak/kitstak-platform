@@ -15,6 +15,7 @@ import {
   programSettings,
   labels,
   milestones,
+  spaces,
   projectMembers,
   projects,
   sections,
@@ -656,7 +657,6 @@ export async function updateProject(
       throw conflict(`The key ${key} is already used by another project.`);
     next.key = key;
   }
-  if (patch.spaceId) await requireVisibleSpace(ctx, patch.spaceId);
   if (patch.description !== undefined) next.description = sanitizeRichText(patch.description);
   if (patch.healthNote !== undefined) next.healthNote = cleanText(patch.healthNote);
   for (const field of [
@@ -701,7 +701,11 @@ export async function updateProject(
     else if (project.archivedAt) set.archivedAt = null;
   }
   await db.transaction(async (tx) => {
-    await tx.update(projects).set(set).where(eq(projects.id, projectId));
+    if (set.spaceId) await requireVisibleSpace(ctx, set.spaceId, tx);
+    await tx
+      .update(projects)
+      .set(set)
+      .where(and(eq(projects.orgId, ctx.orgId), eq(projects.id, projectId)));
     if (changed.includes('ownerId') && next.ownerId) {
       await tx
         .insert(projectMembers)
@@ -802,7 +806,19 @@ export async function restoreProject(ctx: DomainContext, projectId: string): Pro
     throw conflict(`Another project now uses the key ${row.key}. Change that project's key first.`);
   }
   await db.transaction(async (tx) => {
-    await tx.update(projects).set({ deletedAt: null }).where(eq(projects.id, projectId));
+    // A restricted space manager cannot detach trashed projects. Restore a project
+    // ungrouped if its space was deleted while the project was in the trash.
+    const [space] = row.spaceId
+      ? await tx
+          .select({ id: spaces.id })
+          .from(spaces)
+          .where(and(eq(spaces.id, row.spaceId), eq(spaces.orgId, ctx.orgId), isNull(spaces.deletedAt)))
+          .for('key share')
+      : [];
+    await tx
+      .update(projects)
+      .set({ deletedAt: null, ...(row.spaceId && !space ? { spaceId: null } : {}) })
+      .where(and(eq(projects.orgId, ctx.orgId), eq(projects.id, projectId)));
     await logActivity(tx, ctx, {
       verb: 'project.restored',
       entityType: 'project',
@@ -821,11 +837,13 @@ export async function reorderProject(
   spaceId?: string | null,
 ): Promise<void> {
   await requireProject(ctx, { id: projectId }, 'project:update');
-  if (spaceId) await requireVisibleSpace(ctx, spaceId);
-  await db
-    .update(projects)
-    .set({ position, ...(spaceId !== undefined ? { spaceId } : {}), updatedAt: new Date() })
-    .where(eq(projects.id, projectId));
+  await db.transaction(async (tx) => {
+    if (spaceId) await requireVisibleSpace(ctx, spaceId, tx);
+    await tx
+      .update(projects)
+      .set({ position, ...(spaceId !== undefined ? { spaceId } : {}), updatedAt: new Date() })
+      .where(and(eq(projects.orgId, ctx.orgId), eq(projects.id, projectId)));
+  });
 }
 
 export async function starProject(ctx: DomainContext, projectId: string, starred: boolean): Promise<void> {
