@@ -1,13 +1,14 @@
 /** Spaces: team / department groupings of projects shown in the sidebar. */
 import 'server-only';
-import { and, eq, isNull, notInArray, sql } from 'drizzle-orm';
-import { db } from '@/server/db';
+import { and, eq, inArray, isNull, notInArray, or, sql } from 'drizzle-orm';
+import { db, type Executor } from '@/server/db';
 import { projects, spaces, type Space } from '@/server/db/schema';
 import { invalid, notFound } from '@/server/errors';
 import { rankAfter } from '@/lib/rank';
 import type { SpaceDTO } from '@/lib/types';
 import { cleanText, iso, type DomainContext } from './_shared';
-import { requireOrg, visibleProjectsWhere } from './access';
+import { orgAllows } from './authz';
+import { readsWorkspaceRows, requireOrg, visibleProjectsWhere } from './access';
 import { logActivity } from './activity';
 
 function toDTO(row: Space, projectCount: number): SpaceDTO {
@@ -24,6 +25,36 @@ function toDTO(row: Space, projectCount: number): SpaceDTO {
   };
 }
 
+function visibleSpaces(ctx: DomainContext) {
+  return and(
+    eq(spaces.orgId, ctx.orgId),
+    isNull(spaces.deletedAt),
+    orgAllows(ctx, ctx.orgRole, 'workspace:manage')
+      ? undefined
+      : or(
+          readsWorkspaceRows(ctx, 'space:manage')
+            ? or(eq(spaces.isPrivate, false), eq(spaces.createdBy, ctx.userId))
+            : undefined,
+          inArray(
+            spaces.id,
+            db
+              .select({ spaceId: projects.spaceId })
+              .from(projects)
+              .where(visibleProjectsWhere(ctx, { kind: 'any' })),
+          ),
+        ),
+  );
+}
+
+// Moving a visible project into an unreadable space would make that space visible.
+export async function requireVisibleSpace(ctx: DomainContext, id: string, executor: Executor = db) {
+  const [space] = await executor
+    .select({ id: spaces.id })
+    .from(spaces)
+    .where(and(eq(spaces.id, id), visibleSpaces(ctx)));
+  if (!space) throw invalid('That space no longer exists.');
+}
+
 export async function listSpaces(
   ctx: DomainContext,
   options: { includeArchived?: boolean } = {},
@@ -31,13 +62,7 @@ export async function listSpaces(
   const rows = await db
     .select()
     .from(spaces)
-    .where(
-      and(
-        eq(spaces.orgId, ctx.orgId),
-        isNull(spaces.deletedAt),
-        options.includeArchived ? undefined : isNull(spaces.archivedAt),
-      ),
-    )
+    .where(and(visibleSpaces(ctx), options.includeArchived ? undefined : isNull(spaces.archivedAt)))
     .orderBy(sql`${spaces.position} COLLATE "C"`);
   const counts = await db
     .select({ spaceId: projects.spaceId, n: sql<number>`count(*)::int` })
@@ -108,7 +133,7 @@ export async function updateSpace(
   const [current] = await db
     .select()
     .from(spaces)
-    .where(and(eq(spaces.id, spaceId), eq(spaces.orgId, ctx.orgId), isNull(spaces.deletedAt)));
+    .where(and(eq(spaces.id, spaceId), visibleSpaces(ctx)));
   if (!current) throw notFound('That space');
   const set: Partial<typeof spaces.$inferInsert> = { updatedAt: new Date() };
   if (patch.name !== undefined) {
@@ -143,7 +168,7 @@ export async function deleteSpace(ctx: DomainContext, spaceId: string): Promise<
   const [current] = await db
     .select()
     .from(spaces)
-    .where(and(eq(spaces.id, spaceId), eq(spaces.orgId, ctx.orgId), isNull(spaces.deletedAt)));
+    .where(and(eq(spaces.id, spaceId), visibleSpaces(ctx)));
   if (!current) throw notFound('That space');
   await db.transaction(async (tx) => {
     await tx.update(projects).set({ spaceId: null }).where(eq(projects.spaceId, spaceId));

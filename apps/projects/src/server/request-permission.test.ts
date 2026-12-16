@@ -35,3 +35,26 @@ describe('Projects request permission', () => {
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 });
+
+it('T-08 rejects revoked Projects access even when the Core membership remains live', async () => {
+  const reader = { ...ctx, coreAssignments: [grant] };
+  const guest = {
+    app: 'projects',
+    role: 'projects.guest',
+    permissions: [],
+    scopes: { project: 'all' },
+  } as const;
+  for (const assignments of [
+    [],
+    [grant],
+    [{ ...guest, scopes: { project: [] } }],
+    [{ ...guest, role: 'custom:empty' }],
+  ]) {
+    await expect(requirePermission({ ...reader, assignments }, 'core.org.read', {})).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+  }
+  await expect(
+    requirePermission({ ...reader, assignments: [guest] }, 'core.org.read', {}),
+  ).resolves.toBeUndefined();
+});

@@ -41,6 +41,18 @@ export interface RequireProjectOptions {
   readonly kind?: KindFilter;
 }
 
+// Unlinked workspace rows are not part of a project-specific grant.
+export function readsWorkspaceRows(
+  ctx: DomainContext,
+  action: 'space:manage' | 'goal:manage' | 'dashboard:manage',
+): boolean {
+  return (
+    ctx.actorKind !== 'user' ||
+    projectOrgRole(ctx.assignments, ctx.orgRole) !== 'guest' ||
+    orgAllows(ctx, ctx.orgRole, action)
+  );
+}
+
 export function requireOrg(ctx: DomainContext, action: OrgAction): void {
   // The central check (T-08): deny by default, through `authorize()` in @kitstak/permissions.
   if (!orgAllows(ctx, ctx.orgRole, action)) throw forbidden();

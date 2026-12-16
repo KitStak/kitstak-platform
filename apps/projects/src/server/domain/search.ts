@@ -7,6 +7,7 @@ import { parseTaskKey } from '@/lib/task-key';
 import type { SearchResults } from '@/lib/types';
 import type { DomainContext } from './_shared';
 import { visibleProjectsWhere } from './access';
+import { visibleGoalsWhere } from './goals';
 import { listOrgPeople } from './people';
 import { selectTaskSummaries } from './task-queries';
 
@@ -74,7 +75,7 @@ export async function search(ctx: DomainContext, rawQuery: string, limit = 8): P
     db
       .select({ id: goals.id, name: goals.name, health: goals.health })
       .from(goals)
-      .where(and(eq(goals.orgId, ctx.orgId), isNull(goals.deletedAt), ilike(goals.name, term)))
+      .where(and(visibleGoalsWhere(ctx), ilike(goals.name, term)))
       .limit(limit),
   ]);
   const projectNames = new Map<string, string>();

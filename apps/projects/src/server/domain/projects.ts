@@ -18,7 +18,6 @@ import {
   projectMembers,
   projects,
   sections,
-  spaces,
   statuses,
   tasks,
   type Project,
@@ -52,6 +51,7 @@ import {
   toStatusDTO,
   type DomainContext,
 } from './_shared';
+import { requireVisibleSpace } from './spaces';
 import { requireOrg, requireProject, roleForProject, visibleProjectsWhere, type KindFilter } from './access';
 import { logActivity } from './activity';
 import { notify } from './notifications';
@@ -469,13 +469,7 @@ export async function insertProject(
   }
   if (taken.has(key))
     throw conflict(`The key ${key} is already used by another project. Pick a different one.`);
-  if (input.spaceId) {
-    const [space] = await tx
-      .select({ id: spaces.id })
-      .from(spaces)
-      .where(and(eq(spaces.id, input.spaceId), eq(spaces.orgId, ctx.orgId), isNull(spaces.deletedAt)));
-    if (!space) throw invalid('That space no longer exists.');
-  }
+  if (input.spaceId) await requireVisibleSpace(ctx, input.spaceId, tx);
   if (input.crmCustomerId) await assertCustomerInWorkspace(tx, ctx, input.crmCustomerId);
   const kind: ProjectKind = input.kind ?? 'project';
   const ownerId = input.ownerId ?? ctx.userId;
@@ -662,6 +656,7 @@ export async function updateProject(
       throw conflict(`The key ${key} is already used by another project.`);
     next.key = key;
   }
+  if (patch.spaceId) await requireVisibleSpace(ctx, patch.spaceId);
   if (patch.description !== undefined) next.description = sanitizeRichText(patch.description);
   if (patch.healthNote !== undefined) next.healthNote = cleanText(patch.healthNote);
   for (const field of [
@@ -826,6 +821,7 @@ export async function reorderProject(
   spaceId?: string | null,
 ): Promise<void> {
   await requireProject(ctx, { id: projectId }, 'project:update');
+  if (spaceId) await requireVisibleSpace(ctx, spaceId);
   await db
     .update(projects)
     .set({ position, ...(spaceId !== undefined ? { spaceId } : {}), updatedAt: new Date() })

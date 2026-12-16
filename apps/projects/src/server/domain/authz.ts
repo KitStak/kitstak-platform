@@ -76,3 +76,17 @@ export function projectAllows(
   if (reader.assignments) held.push(...unscopedAssignments(reader.assignments, { project: [projectId] }));
   return allows(reader, held, action, { project: projectId });
 }
+
+/** Undefined means the legacy reader. An empty Core result is a revocation.
+ * Guest templates remain eligible for project relationships, never workspace-wide reads. */
+export function admittedToProjects(grants: readonly RoleAssignment[] | undefined): boolean {
+  const reach = projectReach(grants);
+  if (reach === 'all' || reach.length) return true;
+  return unscopedAssignments(grants ?? []).some(
+    (grant) =>
+      grant.app === 'projects' &&
+      grant.permissions.some((permission) =>
+        TEMPLATES.some((template) => !template.relation && template.permissions.includes(permission)),
+      ),
+  );
+}

@@ -28,7 +28,9 @@ import { asc, eq } from 'drizzle-orm';
 import { member, organization, user } from '@kitstak/db/schema';
 import { auth, type AuthSession } from '@/server/auth';
 import { db } from '@/server/db';
-import { DomainError } from '@/server/errors';
+import { redirect } from 'next/navigation';
+import { admittedToProjects } from './domain/authz';
+import { forbidden, DomainError } from '@/server/errors';
 import { parseOrgRole, type OrgRole } from '@/lib/permissions';
 
 export type Session = AuthSession;
@@ -69,7 +71,7 @@ const context = createRequestContext<OrgRole, Session>({
 
 export const { getSessionFromHeaders, getSession, listUserOrgs } = context;
 
-async function withRoles(ctx: ProjectsContext): Promise<ProjectsContext> {
+async function withRoles(ctx: ProjectsContext): Promise<ProjectsContext | null> {
   const { assignments: coreAssignments } = await coreAccess(db, ctx.org.id, ctx.user.id, [ctx.orgRole]);
   ctx = { ...ctx, coreAssignments };
   if (!usesCoreRoles('projects')) return ctx;
@@ -78,6 +80,7 @@ async function withRoles(ctx: ProjectsContext): Promise<ProjectsContext> {
     { app: 'projects', orgId: ctx.org.id, userId: ctx.user.id },
     [],
   );
+  if (!admittedToProjects(assignments)) return null;
   const orgRole = projectOrgRole(assignments, ctx.orgRole);
   return { ...ctx, orgRole, assignments };
 }
@@ -88,8 +91,15 @@ async function optional(ctx: ProjectsContext | null) {
 export const tokenContext = async (...args: Parameters<typeof context.tokenContext>) =>
   optional(await context.tokenContext(...args));
 export const getContext = async () => optional(await context.getContext());
-export const getApiContext = async (...args: Parameters<typeof context.getApiContext>) =>
-  optional(await context.getApiContext(...args));
+async function requireRoles(ctx: ProjectsContext) {
+  const reader = await withRoles(ctx);
+  if (!reader) throw forbidden();
+  return reader;
+}
+export const getApiContext = async (...args: Parameters<typeof context.getApiContext>) => {
+  const ctx = await context.getApiContext(...args);
+  return ctx ? requireRoles(ctx) : null;
+};
 export const requirePageContext = async (...args: Parameters<typeof context.requirePageContext>) =>
-  withRoles(await context.requirePageContext(...args));
-export const requireActionContext = async () => withRoles(await context.requireActionContext());
+  (await withRoles(await context.requirePageContext(...args))) ?? redirect('/no-workspace');
+export const requireActionContext = async () => requireRoles(await context.requireActionContext());

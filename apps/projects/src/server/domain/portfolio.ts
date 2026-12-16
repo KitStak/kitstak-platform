@@ -24,7 +24,7 @@ import type { GoalCheckInDTO, GoalDTO, ProjectDetail, ProjectUpdateDTO, ReportDT
 import { cleanText, isoRequired, type DomainContext } from './_shared';
 import { requireOrg, requireProject, visibleProjectsWhere, type ProjectRefInput } from './access';
 import { logActivity } from './activity';
-import { getGoal, listGoals } from './goals';
+import { getGoal, listGoals, visibleGoalsWhere } from './goals';
 import { notify } from './notifications';
 import { updateProject } from './projects';
 
@@ -279,7 +279,7 @@ export async function listGoalCheckIns(
   const [goal] = await db
     .select({ id: goals.id })
     .from(goals)
-    .where(and(eq(goals.id, goalId), eq(goals.orgId, ctx.orgId)));
+    .where(and(eq(goals.id, goalId), visibleGoalsWhere(ctx, { history: true })));
   if (!goal) throw notFound('That goal');
   const rows = await db
     .select()

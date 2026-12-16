@@ -1,4 +1,5 @@
 import 'server-only';
+import { admittedToProjects } from './domain/authz';
 import { projectRef } from './http/project-param';
 import type { DomainContext } from './domain/_shared';
 import { forbidden } from './errors';
@@ -19,7 +20,7 @@ export type Permission =
 /** A project role applies only within the selected record. For lists, guest-visible and
  * mixed-resource workflows, require Core membership here and scope each row in the domain. */
 export async function requirePermission(ctx: DomainContext, permission: Permission, input: unknown) {
-  if (!permission || !ctx.orgId || !ctx.userId) throw forbidden();
+  if (!permission || !ctx.orgId || !ctx.userId || !admittedToProjects(ctx.assignments)) throw forbidden();
   if (permission === 'core.org.read') {
     const assignments = unscopedAssignments(ctx.coreAssignments ?? []);
     if (
