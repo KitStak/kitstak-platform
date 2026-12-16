@@ -1,7 +1,5 @@
 import { provisionWarehouseProfile } from '@kitstak/db/wms-provision';
-import { isGlobalWmsAdmin } from '@/server/auth/core-admin';
-import { dbGet } from '@/server/db/sql';
-import { loadAssignments, usesCoreRoles } from '@kitstak/db/member-roles';
+import { lockAndCheckWmsAdmin, usesCoreRoles } from '@kitstak/db/member-roles';
 /**
  * Users repository (M14): grid, detail, create (4-step wizard), edit, activate/deactivate
  * (bumps the session version), reset password (temporary password, forced change) and
@@ -612,13 +610,7 @@ async function assertNotLastAdmin(
     // A local status change cannot transfer an administrator's authority. Require
     // Core to do that first, under its replacement check. Lock against new grants.
     const orgId = await warehouseOrgId(db);
-    await dbGet(
-      db,
-      sql`SELECT id FROM core.member
-        WHERE organization_id=${orgId}::uuid AND user_id=${userId}::uuid FOR UPDATE`,
-    );
-    const grants = await loadAssignments(db, { orgId, userId, app: 'wms' });
-    if (grants.some(isGlobalWmsAdmin))
+    if (await lockAndCheckWmsAdmin(db, orgId, userId))
       throw new AppError(
         'INVALID_STATE',
         'Remove this person’s warehouse administrator role in Core before deactivating them.',

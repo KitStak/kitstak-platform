@@ -361,6 +361,21 @@ export async function loadAssignments(
   return [...assignmentsOf(await assignmentRows(db, input.orgId, input.userId, app, true)).values()];
 }
 
+/**
+ * Run inside the WMS status-change transaction. Lock the member before reading
+ * active grants so that assignRole's FOR SHARE cannot race a local deactivation.
+ */
+export async function lockAndCheckWmsAdmin(
+  tx: Pick<Executor, 'execute'>,
+  orgId: string,
+  userId: string,
+): Promise<boolean> {
+  await tx.execute(sql`SELECT id FROM core.member
+      WHERE organization_id=${orgId}::uuid AND user_id=${userId}::uuid FOR UPDATE`);
+  const grants = await loadAssignments(tx, { orgId, userId, app: 'wms' });
+  return grants.some(isGlobalWmsAdmin);
+}
+
 export interface CustomRole {
   readonly id: string;
   readonly orgId: string;
