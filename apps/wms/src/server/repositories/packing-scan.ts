@@ -100,7 +100,7 @@ export async function packingStations(
   ).filter((s) => !hospitals.has(s.id));
   return await mapSeq(rows, async (s) => ({
     ...s,
-    countLockPlan: (await locationLock(db, s.id))?.planCode ?? null,
+    countLockPlan: (await locationLock(db, s.id, scope))?.planCode ?? null,
   }));
 }
 
@@ -360,11 +360,12 @@ export async function unitsToPack(db: AppDb, orderId: string): Promise<number> {
 
 async function lockSummary(
   db: AppDb,
+  scope: Scope,
   orderId: string,
   orderCode: string,
   stationId: string | null | undefined,
 ): Promise<PackOrderSummary['countLock']> {
-  const l = await packLock(db, orderId, stationId);
+  const l = await packLock(db, orderId, stationId, scope);
   return l
     ? {
         planCode: l.planCode,
@@ -410,7 +411,7 @@ async function summarize(
           units > 0 &&
           o.packShortStatus !== 'Open',
         packShortStatus: o.packShortStatus,
-        countLock: await lockSummary(db, o.id, o.code, stationId),
+        countLock: await lockSummary(db, scope, o.id, o.code, stationId),
       };
     })
   ).sort(
@@ -691,7 +692,7 @@ export async function readyToPackOrders(
     ),
     async (r) => ({
       ...r,
-      countLock: opts.locks === false ? null : await lockSummary(db, r.id, r.code, input.stationId),
+      countLock: opts.locks === false ? null : await lockSummary(db, scope, r.id, r.code, input.stationId),
     }),
   );
 }

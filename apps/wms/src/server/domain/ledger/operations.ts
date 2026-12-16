@@ -96,7 +96,7 @@ export async function add(tx: Tx, ctx: DomainCtx, input: AddInput): Promise<Ledg
   checkScope(ctx, input, 'Inventory');
   const product = await productFor(tx, input.productId, input.clientId);
   const spec = toSpec(input, product.uom);
-  await assertPlacement(tx, spec, input.qty);
+  await assertPlacement(tx, spec, input.qty, { scope: ctx.scope });
   const bucket = await applyDelta(
     tx,
     await findOrCreateBucket(tx, spec, { receivedAt: input.receivedAt, poNumber: input.poNumber }),
@@ -126,7 +126,7 @@ export async function remove(tx: Tx, ctx: DomainCtx, input: RemoveInput): Promis
   assertQty(input.qty);
   const source = await getBucket(tx, input.inventoryId);
   checkScope(ctx, source, 'Inventory');
-  await assertSourceMovable(tx, source.locationId);
+  await assertSourceMovable(tx, source.locationId, ctx.scope);
   if (freeQty(source) < input.qty) {
     throw insufficientStock(
       `Only ${freeQty(source)} unallocated units are available; ${input.qty} requested.`,
@@ -259,7 +259,7 @@ export async function move(tx: Tx, ctx: DomainCtx, input: MoveInput): Promise<Mo
   if (bucketKey(spec) === source.bucketKey)
     throw new DomainError('VALIDATION', 'Source and target are the same.');
   const sameLocation = spec.locationId === base.locationId;
-  if (!sameLocation) await assertSourceMovable(tx, base.locationId);
+  if (!sameLocation) await assertSourceMovable(tx, base.locationId, ctx.scope);
 
   const alloc = input.allocationId ? await getAllocation(tx, input.allocationId) : null;
   if (alloc) {
@@ -278,6 +278,7 @@ export async function move(tx: Tx, ctx: DomainCtx, input: MoveInput): Promise<Mo
     );
   }
   await assertPlacement(tx, spec, input.qty, {
+    scope: ctx.scope,
     excludeInventoryId: source.id,
     inPlace: sameLocation,
     orderId: alloc?.orderId,
@@ -489,7 +490,7 @@ export async function moveLp(
     throw ruleViolation('The LP and location must be in the same warehouse.');
   if (lp.locationId === to.id)
     throw new DomainError('VALIDATION', `LP ${lp.number} is already in location ${to.code}.`);
-  if (lp.locationId) await assertSourceMovable(tx, lp.locationId);
+  if (lp.locationId) await assertSourceMovable(tx, lp.locationId, ctx.scope);
   const ids = await lpTree(tx, lp.id);
   await tx
     .update(schema.licensePlates)

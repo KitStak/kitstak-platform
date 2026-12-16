@@ -111,10 +111,11 @@ const SELECT = {
 export async function moveBlockedReason(
   db: AppDb,
   location: { readonly id: string; readonly code: string; readonly isLocked: boolean },
+  scope: AuthContext['scope'],
 ): Promise<string | null> {
   if (location.isLocked)
     return `Location ${location.code} is locked. Unlock it in Locations before putting stock away.`;
-  const plan = await countLockFor(db, location.id);
+  const plan = await countLockFor(db, location.id, scope);
   return plan ? countLockMessage(location.code, plan) : null;
 }
 
@@ -180,11 +181,15 @@ export async function listPutawayTasks(
       if (!lockByLocation.has(r.fromLocationId)) {
         lockByLocation.set(
           r.fromLocationId,
-          await moveBlockedReason(db, {
-            id: r.fromLocationId,
-            code: r.fromLocationCode,
-            isLocked: Boolean(locationLocked),
-          }),
+          await moveBlockedReason(
+            db,
+            {
+              id: r.fromLocationId,
+              code: r.fromLocationCode,
+              isLocked: Boolean(locationLocked),
+            },
+            auth.scope,
+          ),
         );
       }
       const unitsPerPack = Number(r.unitsPerPack) || 1;
@@ -303,7 +308,7 @@ async function resolveTarget(
   return target;
 }
 
-async function assertMovable(db: AppDb, locationId: string): Promise<void> {
+async function assertMovable(db: AppDb, locationId: string, scope: AuthContext['scope']): Promise<void> {
   const source = (
     await db
       .select({ id: loc.id, code: loc.code, isLocked: loc.isLocked })
@@ -312,7 +317,7 @@ async function assertMovable(db: AppDb, locationId: string): Promise<void> {
       .limit(1)
   )[0];
   const reason = source
-    ? await moveBlockedReason(db, { ...source, isLocked: Boolean(source.isLocked) })
+    ? await moveBlockedReason(db, { ...source, isLocked: Boolean(source.isLocked) }, scope)
     : null;
   if (reason) throw validationError(reason, { locationCode: [reason] });
 }
@@ -349,7 +354,7 @@ export async function confirmPutaway(
   input: z.infer<typeof confirmPutawaySchema>,
 ): Promise<TransferResult & { readonly locationCode: string; readonly remaining: PutawayRemaining | null }> {
   const b = await bucketInScope(db, auth, input.inventoryId);
-  await assertMovable(db, b.locationId);
+  await assertMovable(db, b.locationId, auth.scope);
   const target = await resolveTarget(db, b.warehouseId, input.locationCode, b.locationId);
   if (input.wholeLp) {
     if (!b.lpId)

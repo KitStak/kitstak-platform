@@ -77,6 +77,7 @@ describe('one availability definition', () => {
     expect(stats?.netKittingCapacity).toBe(card.netKittingCapacity);
     const av = (
       await componentAvailability(w.db as never, {
+        scope: w.scope,
         warehouseId: w.warehouseId,
         clientId: w.clientId,
         productIds: [w.productId],

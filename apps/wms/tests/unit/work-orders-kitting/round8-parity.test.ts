@@ -141,6 +141,7 @@ describe('lock-aware availability (DB)', () => {
     await stock(w, w.productId, 6, w.loc.storageB);
     await lockLocation(w.loc.storageA, 'CNT-R8-1');
     const av = await componentAvailability(w.db as never, {
+      scope: w.scope,
       warehouseId: w.warehouseId,
       clientId: w.clientId,
       productIds: [w.productId, w.product2Id],

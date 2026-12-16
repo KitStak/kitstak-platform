@@ -110,6 +110,7 @@ async function tagsFor(db: AppDb, ids: readonly string[]): Promise<Map<string, T
 
 async function hydrate(
   db: AppDb,
+  scope: Scope,
   records: readonly WorkOrderRecord[],
   now = new Date(),
 ): Promise<WorkOrderRow[]> {
@@ -192,7 +193,10 @@ async function hydrate(
   const buildable = new Map(
     await mapSeq(
       records.filter((r) => r.status === 'Shortage'),
-      async (r) => [r.id, buildableKits(await listComponents(db, r), r.type === 'Work Order with Picking')],
+      async (r) => [
+        r.id,
+        buildableKits(await listComponents(db, scope, r), r.type === 'Work Order with Picking'),
+      ],
     ),
   );
   return records.map((r) => {
@@ -271,7 +275,7 @@ export async function listWorkOrders(
     .orderBy(...orderBy)
     .limit(query.pageSize)
     .offset((Math.max(1, query.page) - 1) * query.pageSize);
-  return { rows: await hydrate(db, records), total: Number(total) };
+  return { rows: await hydrate(db, scope, records), total: Number(total) };
 }
 
 /** Loads a work order by id or code; cross-scope → 404. */
@@ -289,7 +293,7 @@ export async function loadWorkOrder(db: AppDb, scope: Scope, idOrCode: string): 
 }
 
 export async function getWorkOrderRow(db: AppDb, scope: Scope, idOrCode: string): Promise<WorkOrderRow> {
-  const [row] = await hydrate(db, [await loadWorkOrder(db, scope, idOrCode)]);
+  const [row] = await hydrate(db, scope, [await loadWorkOrder(db, scope, idOrCode)]);
   if (!row) throw notFoundError('Work order');
   return row;
 }
@@ -304,7 +308,7 @@ export async function getWorkOrderRows(
     .select()
     .from(wo)
     .where(and(inArray(wo.id, [...ids]), scopedWhere(wo, scope)));
-  return await hydrate(db, records);
+  return await hydrate(db, scope, records);
 }
 
 /** Null when Settings › Auto code generation keeps work order codes manual. */
@@ -375,7 +379,11 @@ export interface ComponentSourceRow {
   readonly lockedBy: string | null;
 }
 
-export async function listComponents(db: AppDb, record: WorkOrderRecord): Promise<ComponentRow[]> {
+export async function listComponents(
+  db: AppDb,
+  scope: Scope,
+  record: WorkOrderRecord,
+): Promise<ComponentRow[]> {
   const c = schema.workOrderComponents;
   const rows = await db
     .select({ c, p: schema.products, loc: schema.locations.code, lp: schema.licensePlates.number })
@@ -387,6 +395,7 @@ export async function listComponents(db: AppDb, record: WorkOrderRecord): Promis
     .orderBy(asc(schema.products.sku));
   const i = schema.inventory;
   const avail = await componentAvailability(db as unknown as Tx, {
+    scope,
     warehouseId: record.warehouseId,
     clientId: record.clientId,
     productIds: rows.map((r) => r.c.componentProductId),
@@ -442,7 +451,7 @@ export async function listComponents(db: AppDb, record: WorkOrderRecord): Promis
         locationCode: codes.locations.get(line.locationId) ?? null,
         lpNumber: line.lpId ? (codes.lps.get(line.lpId) ?? null) : null,
         freeQty: Math.max(0, Number(got?.free ?? 0)),
-        lockedBy: await countLockFor(db, line.locationId),
+        lockedBy: await countLockFor(db, line.locationId, scope),
       };
     });
     const sourceFreeQty = sources.length ? sources.reduce((s, x) => s + x.freeQty, 0) : null;
@@ -611,7 +620,7 @@ export async function getWorkOrderDetail(
   idOrCode: string,
 ): Promise<WorkOrderDetail> {
   const record = await loadWorkOrder(db, scope, idOrCode);
-  const [row] = await hydrate(db, [record]);
+  const [row] = await hydrate(db, scope, [record]);
   const kit = (
     await db.select().from(schema.products).where(eq(schema.products.id, record.kitProductId)).limit(1)
   )[0];
@@ -807,7 +816,7 @@ export async function getWorkOrderDetail(
     },
     outputLocationCode: await loc(record.outputLocationId),
     warehouseTimeZone: await warehouseZone(db as unknown as Tx, record.warehouseId),
-    components: await listComponents(db, record),
+    components: await listComponents(db, scope, record),
     job: job
       ? {
           id: job.j.id,
@@ -938,7 +947,7 @@ async function validateInput(
     throw validationError('This kit has no components; add them on the product first', {
       kitProductId: ['The kit has no components'],
     });
-  await validateSources(tx, input, bom, previous);
+  await validateSources(tx, scope, input, bom, previous);
   return { kit, bom };
 }
 
@@ -952,6 +961,7 @@ type ComponentRecord = typeof schema.workOrderComponents.$inferSelect;
  */
 async function validateSources(
   tx: Tx,
+  scope: Scope,
   input: WorkOrderInput,
   bom: Validated['bom'],
   previous: readonly ComponentRecord[] = [],
@@ -978,7 +988,7 @@ async function validateSources(
         return;
       }
       const changed = !prevLines.some((p) => p.locationId === line.locationId);
-      const plan = changed ? await countLockFor(tx, loc.id) : null;
+      const plan = changed ? await countLockFor(tx, loc.id, scope) : null;
       if (plan) {
         errors[path] = [`${loc.code} is locked by count plan ${plan}; choose another source for ${b.sku}`];
         return;

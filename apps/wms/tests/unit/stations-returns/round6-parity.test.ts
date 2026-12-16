@@ -138,7 +138,7 @@ describe('count-plan locks are surfaced before packing', () => {
   it('a locked station is named as the station, and is marked in the station list', async () => {
     const orderId = await picked();
     await lock(w.loc.pack, 'CNT-ST');
-    const l = await packLock(w.db, orderId, w.loc.pack);
+    const l = await packLock(w.db, orderId, w.loc.pack, ctx.scope);
     expect(l?.locationCode).toBe('PACK-01');
     expect(packLockMessage('SO1', l!, w.loc.pack)).toMatch(
       /^Station PACK-01 is locked by count plan CNT-ST\. Pack SO1 at another station/,

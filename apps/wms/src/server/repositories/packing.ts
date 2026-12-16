@@ -341,7 +341,7 @@ export async function packContext(
     activeLabels: labels.map((l) => ({ trackingNumber: l.t, labelFileId: l.f })),
     packingWarning: await packingWarningOf(db, o.packingWarningTypeId),
     countLock: await (async () => {
-      const l = await packLock(db, o.id, stationId);
+      const l = await packLock(db, o.id, stationId, scope);
       return l ? { ...l, reason: packLockMessage(o.code, l, stationId) } : null;
     })(),
     ...(await (async () => {
@@ -669,7 +669,7 @@ export async function completePacking(
       `${context.order.clientName} does not allow multiple packages per order.`,
     );
   validatePackages(context.lines, input);
-  const lock = await packLock(db, order.id, station.id);
+  const lock = await packLock(db, order.id, station.id, ctx.scope);
   if (lock)
     throw new DomainError('INVALID_STATE', packLockMessage(order.code, lock, station.id), {
       countPlanCode: lock.planCode,

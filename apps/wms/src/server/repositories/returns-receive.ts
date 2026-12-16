@@ -635,6 +635,7 @@ async function resolvePlacement(
  */
 export async function placementLockErrors(
   tx: AppDb,
+  scope: Scope,
   place: Placement,
   items: readonly { readonly disposition: string }[],
 ): Promise<Record<string, string[]>> {
@@ -643,13 +644,13 @@ export async function placementLockErrors(
   const needsStation =
     items.some((i) => atStation(i.disposition)) ||
     (needsTarget && place.targetLocationId === place.stationLocationId);
-  const station = needsStation ? await locationLock(tx, place.stationLocationId) : null;
+  const station = needsStation ? await locationLock(tx, place.stationLocationId, scope) : null;
   if (station)
     out.stationLocationId = [
       `Return station ${station.locationCode} is locked by count plan ${station.planCode}. Choose another station, or finish, update or cancel the count first.`,
     ];
   if (needsTarget && place.targetLocationId !== place.stationLocationId) {
-    const target = await locationLock(tx, place.targetLocationId);
+    const target = await locationLock(tx, place.targetLocationId, scope);
     if (target)
       out[place.targetLpId ? 'targetLpId' : 'targetLocationId'] = [
         `Return target ${place.targetLpId ? `${place.targetCode} (in ${target.locationCode})` : target.locationCode} is locked by count plan ${target.planCode}. Choose another target, or finish, update or cancel the count first.`,
@@ -1160,7 +1161,7 @@ export async function receiveRma(
       fieldErrors[`items.${i}.damageReasonId`] = ['Choose a damage reason'];
   });
   for (const [k, v] of Object.entries(placementErrors(place, input.items))) fieldErrors[k] ??= v;
-  const lockErrors = await placementLockErrors(tx, place, input.items);
+  const lockErrors = await placementLockErrors(tx, ctx.scope, place, input.items);
   if (Object.keys(lockErrors).length > 0)
     throw validationError(Object.values(lockErrors)[0]?.[0] ?? 'Location is count-locked', lockErrors);
   const overrides = new Map<number, PackTypeOverride>();
@@ -1264,7 +1265,7 @@ export async function receiveManual(
   });
   const place = await resolvePlacement(tx, input.warehouseId, input);
   for (const [k, v] of Object.entries(placementErrors(place, input.items))) fieldErrors[k] ??= v;
-  const lockErrors = await placementLockErrors(tx, place, input.items);
+  const lockErrors = await placementLockErrors(tx, ctx.scope, place, input.items);
   if (Object.keys(lockErrors).length > 0)
     throw validationError(Object.values(lockErrors)[0]?.[0] ?? 'Location is count-locked', lockErrors);
   const packTypeOf = async (i: number): Promise<string | null> => {
@@ -1432,11 +1433,12 @@ export interface StationOption {
 
 async function withLock(
   db: AppDb,
+  scope: Scope,
   o: StationOption,
   locationId: string | null,
   label: string,
 ): Promise<StationOption> {
-  const lock = await locationLock(db, locationId);
+  const lock = await locationLock(db, locationId, scope);
   return lock
     ? {
         ...o,
@@ -1461,7 +1463,7 @@ export async function returnStations(db: AppDb, scope: Scope, warehouseId: strin
     WHERE warehouse_id = ${warehouseId} AND area_type = 'Returns' AND is_active = true
     ORDER BY CASE WHEN location_type = 'Virtual' THEN 1 ELSE 0 END, code`,
         ),
-        async (r) => await withLock(db, { ...r, kind: 'location' as const }, r.id, 'Station'),
+        async (r) => await withLock(db, scope, { ...r, kind: 'location' as const }, r.id, 'Station'),
       )
     )
       // Unlocked stations first, so the remembered / default pick is never one that can't commit.
@@ -1495,7 +1497,7 @@ export async function returnTargets(
       ORDER BY lp.number LIMIT 50`,
       ),
       async ({ locationId, ...r }) =>
-        await withLock(db, { ...r, kind: 'lp' as const }, locationId, 'Target LP'),
+        await withLock(db, scope, { ...r, kind: 'lp' as const }, locationId, 'Target LP'),
     );
   }
   // Grouped by area (Returns first, then quarantine / storage / picking …); Packing, Shipment, Loading, Kitting and
@@ -1511,6 +1513,6 @@ export async function returnTargets(
       AND COALESCE(location_type, '') <> 'Virtual' AND COALESCE(area_type, '') NOT IN ('Packing', 'Shipment', 'Loading', 'Kitting')
     ORDER BY ${areaRank}, code LIMIT 50`,
     ),
-    async (r) => await withLock(db, { ...r, kind: 'location' as const }, r.id, 'Target'),
+    async (r) => await withLock(db, scope, { ...r, kind: 'location' as const }, r.id, 'Target'),
   );
 }

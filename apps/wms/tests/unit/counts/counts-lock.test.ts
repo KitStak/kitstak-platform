@@ -65,7 +65,7 @@ describe('countLockFor', () => {
   it('locks the stocked locations of a Pending SKU plan and keeps them locked after Create Job', async () => {
     await stock(20, w.loc.storageA);
     const p = await plan('KS-LOCK-SKU', true, 'SKU');
-    expect(await countLockFor(w.db, w.loc.storageA)).toBe('KS-LOCK-SKU');
+    expect(await countLockFor(w.db, w.loc.storageA, auth.scope)).toBe('KS-LOCK-SKU');
     expect(await countLockFor(w.db, w.loc.storageB)).toBeNull();
     await createCountJobs(w.db, w.ctx, auth, {
       ids: [p.id],
@@ -73,19 +73,19 @@ describe('countLockFor', () => {
       batchSize: 5,
       assigneeUserId: null,
     });
-    expect(await countLockFor(w.db, w.loc.storageA)).toBe('KS-LOCK-SKU');
+    expect(await countLockFor(w.db, w.loc.storageA, auth.scope)).toBe('KS-LOCK-SKU');
   });
 
   it('does not lock when Lock Locations is No', async () => {
     await plan('KS-LOCK-NO', false, 'Location', [w.loc.storageA]);
-    expect(await countLockFor(w.db, w.loc.storageA)).toBeNull();
+    expect(await countLockFor(w.db, w.loc.storageA, auth.scope)).toBeNull();
   });
 
   it('unlocks on cancel', async () => {
     const p = await plan('KS-LOCK-LOC', true, 'Location', [w.loc.storageA]);
-    expect(await countLockFor(w.db, w.loc.storageA)).toBe('KS-LOCK-LOC');
+    expect(await countLockFor(w.db, w.loc.storageA, auth.scope)).toBe('KS-LOCK-LOC');
     await cancelCountPlans(w.db, w.ctx, auth, [p.id]);
-    expect(await countLockFor(w.db, w.loc.storageA)).toBeNull();
+    expect(await countLockFor(w.db, w.loc.storageA, auth.scope)).toBeNull();
   });
 
   it('names the plan in the message', () => {

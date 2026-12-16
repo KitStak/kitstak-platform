@@ -79,10 +79,11 @@ async function linesWhere(
 
 async function lockOf(
   db: AppDb,
+  scope: AuthContext['scope'],
   location: { id: string; code: string } | null | undefined,
 ): Promise<{ countLockPlan: string | null; lockMessage: string | null }> {
   if (!location) return { countLockPlan: null, lockMessage: null };
-  const plan = await countLockFor(db, location.id);
+  const plan = await countLockFor(db, location.id, scope);
   return { countLockPlan: plan, lockMessage: plan ? countLockMessage(location.code, plan) : null };
 }
 
@@ -132,7 +133,7 @@ export async function locationSummary(
     loc.warehouseId,
     loc.code,
     await linesWhere(db, auth, sql`i.location_id = ${loc.id}`),
-    await lockOf(db, loc),
+    await lockOf(db, auth.scope, loc),
   );
 }
 
@@ -172,7 +173,7 @@ export async function lpSummary(db: AppDb, auth: AuthContext, lpId: string): Pro
         sql`, `,
       )})`,
     ),
-    await lockOf(db, loc),
+    await lockOf(db, auth.scope, loc),
   );
 }
 
@@ -245,7 +246,7 @@ export async function placementCheck(
     )[0];
     if (!loc) throw notFoundError('Location');
     assertInScope(auth.scope, loc, 'Location');
-    const { countLockPlan, lockMessage } = await lockOf(db, loc);
+    const { countLockPlan, lockMessage } = await lockOf(db, auth.scope, loc);
     const blocking =
       lockMessage ??
       (loc.onlyOneSku ? await oneSku(`Location ${loc.code}`, sql`i.location_id = ${loc.id}`) : null);
@@ -259,7 +260,7 @@ export async function placementCheck(
   const loc = lp.locationId
     ? (await db.select().from(schema.locations).where(eq(schema.locations.id, lp.locationId)).limit(1))[0]
     : undefined;
-  const { countLockPlan, lockMessage } = await lockOf(db, loc);
+  const { countLockPlan, lockMessage } = await lockOf(db, auth.scope, loc);
   const type = (await db.select().from(schema.lpTypes).where(eq(schema.lpTypes.id, lp.lpTypeId)).limit(1))[0];
   let blocking = lockMessage;
   if (!blocking && type?.onlyOneSku)

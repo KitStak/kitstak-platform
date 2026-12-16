@@ -6,6 +6,7 @@
 import { and, eq, gt, inArray, ne } from 'drizzle-orm';
 import * as schema from '@/server/db/schema';
 import { DomainError, ruleViolation } from '../errors';
+import type { Scope } from '@/server/auth/scope';
 import type { Tx } from '../types';
 import { ACTIVE_ALLOCATION_STATUSES, packRatio, type BucketSpec } from './bucket';
 import { assertNotCountLocked } from './count-locks';
@@ -30,6 +31,7 @@ export async function getLp(tx: Tx, lpId: string): Promise<LpRow> {
 }
 
 export interface PlacementOptions {
+  readonly scope?: Scope;
   /** Bucket being moved out (excluded from the "other stock" checks). */
   readonly excludeInventoryId?: string;
   /** Count/adjustment of stock already in place: skips the locked check. */
@@ -93,7 +95,7 @@ export async function assertLocationAccepts(
   if (loc.warehouseId !== spec.warehouseId) throw ruleViolation(`${label} belongs to another warehouse.`);
   if (!loc.isActive) throw ruleViolation(`${label} is inactive.`);
   if (loc.isLocked && !opts.inPlace) throw ruleViolation(`${label} is locked.`);
-  if (!opts.inPlace) await assertNotCountLocked(tx, loc);
+  if (!opts.inPlace) await assertNotCountLocked(tx, loc, opts.scope);
   if (loc.onlyDamaged && !spec.damageReason) throw ruleViolation(`${label} only accepts damaged inventory.`);
   if (loc.dedicatedClientId && loc.dedicatedClientId !== spec.clientId)
     throw ruleViolation(`${label} is dedicated to another client.`);
@@ -281,8 +283,8 @@ export async function assertPlacement(
   }
 }
 
-export async function assertSourceMovable(tx: Tx, locationId: string): Promise<void> {
+export async function assertSourceMovable(tx: Tx, locationId: string, scope?: Scope): Promise<void> {
   const loc = await getLocation(tx, locationId);
   if (loc.isLocked) throw ruleViolation(`Location ${loc.code} is locked.`);
-  await assertNotCountLocked(tx, loc);
+  await assertNotCountLocked(tx, loc, scope);
 }

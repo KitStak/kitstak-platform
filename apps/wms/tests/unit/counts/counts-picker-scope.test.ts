@@ -3,7 +3,11 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { AuthContext } from '@/server/auth/context';
 import type { Scope } from '@/server/auth/scope';
 import * as schema from '@/server/db/schema';
-import { ledger } from '@/server/domain/ledger';
+import { ledger, countLockFor, HIDDEN_COUNT_PLAN } from '@/server/domain/ledger';
+import { locationSummary } from '@/server/repositories/inventory-lookups';
+import { locationLock } from '@/server/repositories/packing-locks';
+import { componentAvailability } from '@/server/repositories/work-orders-availability';
+import { moveBlockedReason } from '@/server/repositories/putaway-worklist';
 import { EMPTY_GRID_QUERY } from '@/server/query/grid-query';
 import { assertPostAllowed } from '@/server/repositories/counts-conflicts';
 import { listPickProducts, listPickLps } from '@/server/repositories/counts-pickers';
@@ -101,4 +105,58 @@ it('keeps a whole-location lock private and excludes mixed ownership plates', as
     .where(eq(schema.products.id, w.productId));
   expect(await plates(limited)).toEqual([]);
   expect(await plates(all)).toHaveLength(1);
+});
+
+it('enforces a different client’s SKU lock without naming it on stock movement or placement', async () => {
+  await w.db
+    .update(schema.products)
+    .set({ clientId: w.otherClientId })
+    .where(eq(schema.products.id, w.product2Id));
+  const stock = {
+    warehouseId: w.warehouseId,
+    clientId: w.clientId,
+    productId: w.productId,
+    locationId: w.loc.storageA,
+    qty: 3,
+  };
+  const { bucket } = await ledger.add(w.db, w.ctx, stock);
+  await ledger.add(w.db, w.ctx, { ...stock, productId: w.product2Id, clientId: w.otherClientId });
+  const plan = await create(all, 'PRIVATE-STOCK', [w.product2Id]);
+  expect(await countLockFor(w.db, w.loc.storageA)).toBe(HIDDEN_COUNT_PLAN);
+  expect(await countLockFor(w.db, w.loc.storageB)).toBeNull();
+  expect(await locationLock(w.db, w.loc.storageA, limited)).toMatchObject({
+    planId: null,
+    planCode: HIDDEN_COUNT_PLAN,
+  });
+  expect(await locationLock(w.db, w.loc.storageA, all)).toMatchObject({
+    planId: plan.id,
+    planCode: plan.code,
+  });
+  const location = { id: w.loc.storageA, code: 'A', isLocked: false };
+  expect(await moveBlockedReason(w.db, location, limited)).not.toContain(plan.code);
+  expect(await moveBlockedReason(w.db, location, all)).toContain(plan.code);
+  const summary = await locationSummary(w.db, { scope: limited } as AuthContext, w.loc.storageA);
+  expect(summary.countLockPlan).toBe(HIDDEN_COUNT_PLAN);
+  expect(summary.lockMessage).not.toContain(plan.code);
+  const availability = await componentAvailability(w.db, {
+    scope: limited,
+    warehouseId: w.warehouseId,
+    clientId: w.clientId,
+    productIds: [w.productId],
+  });
+  expect(availability.get(w.productId)).toMatchObject({ lockedQty: 3, lockedBy: [HIDDEN_COUNT_PLAN] });
+  const move = { inventoryId: bucket.id, qty: 1, toLocationId: w.loc.storageB };
+  const hidden = {
+    code: 'RULE_VIOLATION',
+    message: 'This location is locked by another count plan.',
+    details: undefined,
+  };
+  await expect(ledger.move(w.db, { ...w.ctx, scope: limited }, move)).rejects.toMatchObject(hidden);
+  await expect(ledger.add(w.db, { ...w.ctx, scope: limited }, stock)).rejects.toMatchObject(hidden);
+  await expect(
+    ledger.allocate(w.db, { ...w.ctx, scope: limited }, { inventoryId: bucket.id, qty: 1 }),
+  ).rejects.toMatchObject(hidden);
+  await expect(ledger.move(w.db, { ...w.ctx, scope: all }, move)).rejects.toMatchObject({
+    details: { countPlanCode: 'PRIVATE-STOCK' },
+  });
 });

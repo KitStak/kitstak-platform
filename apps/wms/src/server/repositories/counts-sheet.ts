@@ -296,7 +296,7 @@ export async function instantLocation(
     warehouseId,
     buckets: blind ? blindBuckets(buckets) : buckets,
     openCount: open?.code ?? null,
-    lockedBy: await countLockFor(db, loc.id),
+    lockedBy: await countLockFor(db, loc.id, scope),
     blind,
   };
 }
@@ -327,7 +327,7 @@ export async function createInstantCount(
     throw new DomainError('VALIDATION', 'Scan a location in the selected warehouse');
   if (input.updateInventory && !canUpdateInventory)
     throw new DomainError('FORBIDDEN', "You can't update inventory from a count");
-  const lockedBy = await countLockFor(tx, loc.id);
+  const lockedBy = await countLockFor(tx, loc.id, auth.scope);
   if (lockedBy)
     throw new DomainError(
       'RULE_VIOLATION',

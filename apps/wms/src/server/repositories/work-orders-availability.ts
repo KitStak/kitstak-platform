@@ -24,6 +24,7 @@ import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import * as schema from '@/server/db/schema';
 import { dbAll } from '@/server/db/sql';
 import { countLockFor } from '@/server/domain/ledger/count-locks';
+import type { Scope } from '@/server/auth/scope';
 import type { Tx } from '@/server/domain/types';
 
 export type { FreeStockFilter, FreeStockRow } from '@kitstak/db/wms-free-stock';
@@ -75,6 +76,7 @@ export async function aggregateAvailability<K>(
   db: Tx,
   rows: readonly FreeStockRow[],
   keyOf: (row: FreeStockRow) => K,
+  scope?: Scope,
 ): Promise<Map<K, ComponentAvailability>> {
   const plans = new Map<string, string | null>();
   const acc = new Map<K, { usable: number; locked: number; blocked: number; plans: string[] }>();
@@ -84,7 +86,7 @@ export async function aggregateAvailability<K>(
     const cls = classifyFree(r);
     if (cls === 'locked') {
       a.locked += r.free;
-      if (!plans.has(r.locationId)) plans.set(r.locationId, await countLockFor(db, r.locationId));
+      if (!plans.has(r.locationId)) plans.set(r.locationId, await countLockFor(db, r.locationId, scope));
       const plan = plans.get(r.locationId);
       if (plan && !a.plans.includes(plan)) a.plans.push(plan);
     } else if (cls === 'blocked') a.blocked += r.free;
@@ -106,6 +108,7 @@ export async function aggregateAvailability<K>(
 export async function componentAvailability(
   db: Tx,
   input: {
+    readonly scope: Scope;
     readonly warehouseId: string;
     readonly clientId: string | null;
     readonly productIds: readonly string[];
@@ -119,7 +122,8 @@ export async function componentAvailability(
     clientId: input.clientId,
     productIds: ids,
   });
-  for (const [id, a] of await aggregateAvailability(db, rows, (r) => r.productId)) out.set(id, a);
+  for (const [id, a] of await aggregateAvailability(db, rows, (r) => r.productId, input.scope))
+    out.set(id, a);
   return out;
 }
 
