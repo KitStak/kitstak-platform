@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { describe, it, expect } from 'vitest';
+import { recordReads } from '../scripts/record-reads';
 import { paired, pairedCi, type Manifest } from '../scripts/paired';
 
 // Independent loopback processes are not needed for protocol tests. Two real listeners
@@ -247,6 +248,11 @@ describe('T-08 paired local HTTP protocol', { timeout: 60_000 }, () => {
     }
     manifest.candidate.origins.crew = after.origin;
     const sample = manifest.cases[0]!;
+    for (const route of Object.keys(recordReads) as (keyof typeof recordReads)[]) {
+      await expect(
+        paired({ ...manifest, cases: [{ ...sample, route, expectedCrewRole: undefined }] }, env),
+      ).rejects.toThrow('Record comparison requires the disposable CI fixture');
+    }
     for (const cases of [
       [],
       [sample, sample],

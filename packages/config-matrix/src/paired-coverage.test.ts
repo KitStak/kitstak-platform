@@ -1,3 +1,4 @@
+import { recordReads } from '../scripts/record-reads';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { crewScenarios } from '../scripts/crew-reads';
@@ -44,3 +45,22 @@ it.each(['crew', 'ledger'] as const)(
     }
   },
 );
+
+it('matches every added record case to a reviewed GET and its explicit action names', () => {
+  const problems: string[] = [];
+  for (const [name, spec] of Object.entries(recordReads)) {
+    const path = pattern(spec.path).replace('/periods/2026-04/', '/periods/:id/');
+    const matched = inventory[spec.app]!.filter(
+      (entry) => entry.startsWith('GET ') && pattern(entry.split(' ')[1]!) === path,
+    );
+    if (matched.length !== 1) {
+      problems.push(name + ' unmatched');
+      continue;
+    }
+    const labels = new Set([...matched[0]!.matchAll(/'([^']+)'/g)].map((m) => m[1]));
+    if (labels.size && [...labels].sort().join('|') !== spec.permission.split(' | ').sort().join('|'))
+      problems.push(name + ' ' + spec.permission + ' => ' + [...labels].join('|'));
+    expect(routes[name as keyof typeof recordReads]).toBe(spec);
+  }
+  expect(problems).toEqual([]);
+});

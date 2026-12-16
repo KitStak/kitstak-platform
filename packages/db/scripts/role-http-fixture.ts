@@ -1,5 +1,6 @@
 // Prepare ONE fresh CI clone for ONE app. Discard the clone on any error, including
 // a partial cutover (backfill commits one organization at a time).
+import { recordFixtures } from './record-http-fixture';
 import { crewRecords } from './crew-http-fixture';
 import { ledgerRecords } from './ledger-http-fixture';
 import { pulseHttpFixture } from './pulse-http-fixture';
@@ -122,6 +123,7 @@ async function fixtureIds(
         boardId: await first(
           `select b.id from crm.boards b
       where b.privacy='main' and exists(select from crm.workspaces w where w.id=b.workspace_id and w.kind='open') and b.org_id=$1 and b.deleted_at is null and b.archived_at is null
+      and exists(select from crm.items i where i.board_id=b.id and i.org_id=b.org_id and i.deleted_at is null and i.archived_at is null and i.parent_item_id is null)
       and exists(select from crm.board_members m where m.board_id=b.id and m.user_id=$2)
       and not exists(select from crm.board_members m where m.board_id=b.id and m.user_id=$3)`,
           [northwind, maya, lucas],
@@ -133,7 +135,7 @@ async function fixtureIds(
           `select p.id from pm.projects p
       where p.org_id=$1 and p.kind='project' and p.visibility='org' and p.status='active' and not p.is_template
       and p.deleted_at is null and p.archived_at is null and p.owner_id is distinct from $3
-      and exists(select from pm.tasks t where t.org_id=p.org_id and t.project_id=p.id and t.deleted_at is null)
+      and exists(select from pm.tasks t where t.org_id=p.org_id and t.project_id=p.id and t.deleted_at is null and t.kind='task' and t.parent_task_id is null)
       and exists(select from pm.project_members m where m.project_id=p.id and m.user_id=$2)
       and not exists(select from pm.project_members m where m.project_id=p.id and m.user_id=$3)`,
           [northwind, maya, lucas],
@@ -201,6 +203,7 @@ async function prepare(c: PoolClient, database: string, app: string) {
     ok(maya && lucas && people.rowCount === 2, 'Expected Northwind CRM seed identities');
     phase = 'setting demo accounts';
     const ids = await fixtureIds(c, app, maya, lucas);
+    await recordFixtures(c, app, northwind, ids);
     if (app === 'crew') {
       const admin = await c.query(
         `insert into crew.member_roles(org_id,user_id,role)

@@ -4,6 +4,7 @@
  */
 import { RELEASE_SET, type MatrixApp } from '../src/configurations';
 import { supervisorHeader, zipHeader } from './download-checks';
+import { recordReads, validRecordRead } from './record-reads';
 import { reads } from './read-routes';
 
 import { wmsReads } from './wms-reads';
@@ -43,6 +44,7 @@ export const projectReads = {
 };
 
 export const routes = {
+  ...recordReads,
   ...extraProjectReads,
   ...crmReads,
   ...extraPulseReads,
@@ -162,6 +164,7 @@ function validData(route: CiProbe['route'], value: unknown, fixture: RequestFixt
   if (Object.hasOwn(crmReads, route)) return validCrmRead(route, value, fixture.email, role);
   if (Object.hasOwn(extraPulseReads, route)) return validExtraPulseRead(route, value, role);
   if (Object.hasOwn(extraWmsReads, route)) return validExtraWmsRead(route, value);
+  if (Object.hasOwn(recordReads, route)) return validRecordRead(route, value, role, fixture.fixtureId);
   const data = record(value);
   if (route.startsWith('pulse.')) return validPulseRead(route, role, value);
   if (route.startsWith('ledger.')) return validLedgerRead(route, role, value, fixture.email, fixture.org);
@@ -300,6 +303,7 @@ async function probe(f: RequestFixture, c: CiProbe, route: Route, checks?: Sessi
   // The three board collections are addressed by parent ID, not detail responses.
   const collection = ['crm.groups', 'crm.columns', 'crm.items'].includes(c.route);
   const recordOk =
+    Object.hasOwn(recordReads, c.route) ||
     Object.hasOwn(extraProjectReads, c.route) ||
     !f.fixtureId ||
     status !== 200 ||
@@ -410,6 +414,10 @@ async function compare(manifest: Manifest, env: Env, ci: boolean, hiddenWarehous
       );
       const route: Route = routes[c.route];
       check(ci || route.format !== 'zip', 'Archive export requires the disposable CI fixture');
+      check(
+        ci || !Object.hasOwn(recordReads, c.route),
+        'Record comparison requires the disposable CI fixture',
+      );
       const before = prepare(baseline, 'baseline', c, route, env);
       const after = prepare(candidate, 'candidate', c, route, env);
       return { c, route, before, after };
@@ -464,8 +472,10 @@ async function compare(manifest: Manifest, env: Env, ci: boolean, hiddenWarehous
   const candidateChecks = sessionChecks('after');
   const results = [];
   for (const { c, route, before, after } of prepared) {
-    const a = await probe(before, c, route, ci ? baselineChecks : undefined);
-    const b = await probe(after, c, route, ci ? candidateChecks : undefined);
+    // The CI copies are isolated. Keep the sequence on each server, with one request per side.
+    const [a, b] = ci
+      ? await Promise.all([probe(before, c, route, baselineChecks), probe(after, c, route, candidateChecks)])
+      : [await probe(before, c, route), await probe(after, c, route)];
     results.push({
       id: c.id,
       role: c.role,

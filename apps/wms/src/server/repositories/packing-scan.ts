@@ -10,7 +10,7 @@ import type { Scope } from '@/server/auth/scope';
 import { hasClient, hasWarehouse } from '@/server/auth/scope';
 import * as schema from '@/server/db/schema';
 import { DomainError } from '@/server/domain/errors';
-import { hospitalLocations, isHospitalLocationId } from './packing-hospitals';
+import { hospitalLocations, hospitalSummary, isHospitalLocationId } from './packing-hospitals';
 import { locationLock, packLock, packLockMessage } from './packing-locks';
 import { dbAll, dbGet, mapSeq } from '@/server/db/sql';
 /** `warehouseId` query param with a friendly message when missing (station dashboards, KPIs). */
@@ -161,10 +161,20 @@ export async function packingKpis(
   const start = new Date(now);
   start.setHours(0, 0, 0, 0);
   const since = start.toISOString();
+  // A packer may have worked on other clients before their scope narrowed.
+  // Use the same order ownership as history for both personal and team totals.
+  const visibleOrder =
+    scope.clientIds === 'all'
+      ? sql`true`
+      : sql`EXISTS (
+    SELECT 1 FROM shipment_orders so
+    WHERE so.id = tasks.order_id AND so.warehouse_id = tasks.warehouse_id
+      AND ${clientScope(scope, 'so.client_id')}
+  )`;
   const mine = await dbGet<{ orders: number; units: number }>(
     db,
     sql`SELECT COUNT(DISTINCT order_id) AS orders, COALESCE(SUM(actual_qty), 0) AS units FROM tasks
-    WHERE task_type = 'Packing' AND status = 'Completed' AND warehouse_id = ${warehouseId} AND executed_by_user_id = ${userId ?? ''} AND finished_at >= ${since}`,
+    WHERE task_type = 'Packing' AND status = 'Completed' AND warehouse_id = ${warehouseId} AND executed_by_user_id = ${userId ?? ''} AND finished_at >= ${since} AND ${visibleOrder}`,
   );
   // Same query as List & Select, so the tile and the modal always agree.
   const ready = await readyToPackOrders(db, scope, { warehouseId }, { locks: false });
@@ -189,19 +199,7 @@ export async function packingKpis(
     AND o.status IN ('Ready to Pack', 'Packing Started') AND o.deleted_at IS NULL AND ${clientScope(scope, 'o.client_id')}`,
       )
     )?.n ?? 0;
-  const hosp = await hospitalLocations(db, warehouseId);
-  const hospitalUnits =
-    hosp.length === 0
-      ? 0
-      : ((
-          await dbGet<{ n: number }>(
-            db,
-            sql`SELECT COALESCE(SUM(on_hand), 0) AS n FROM inventory WHERE location_id IN (${sql.join(
-              hosp.map((h) => sql`${h.id}`),
-              sql`, `,
-            )})`,
-          )
-        )?.n ?? 0);
+  const { units: hospitalUnits } = await hospitalSummary(db, scope, warehouseId);
   let station: PackingKpis['station'] = null;
   if (stationId) {
     const st = (
@@ -219,7 +217,7 @@ export async function packingKpis(
       const r = await dbGet<{ orders: number; units: number; packers: number }>(
         db,
         sql`SELECT COUNT(DISTINCT order_id) AS orders, COALESCE(SUM(actual_qty), 0) AS units, COUNT(DISTINCT executed_by_user_id) AS packers FROM tasks
-        WHERE task_type = 'Packing' AND status = 'Completed' AND warehouse_id = ${warehouseId} AND target_location_id = ${st.id} AND finished_at >= ${since}`,
+        WHERE task_type = 'Packing' AND status = 'Completed' AND warehouse_id = ${warehouseId} AND target_location_id = ${st.id} AND finished_at >= ${since} AND ${visibleOrder}`,
       );
       station = {
         id: st.id,

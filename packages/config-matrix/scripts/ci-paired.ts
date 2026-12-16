@@ -12,6 +12,11 @@ import { extraProjectChecks } from './project-extra-reads';
 import { crmChecks } from './crm-reads';
 import { extraPulseChecks } from './pulse-extra-reads';
 import { extraWmsChecks } from './wms-extra-reads';
+import { crmRecordChecks } from './crm-record-reads';
+import { projectsRecordChecks } from './projects-record-reads';
+import { pulseRecordChecks } from './pulse-record-reads';
+import { wmsRecordChecks } from './wms-record-reads';
+import { wmsListChecks } from './wms-list-reads';
 import { crewScenarios } from './crew-reads';
 
 const origins = { baseline: 'http://127.0.0.1:3741', candidate: 'http://127.0.0.1:3742' } as const;
@@ -47,7 +52,11 @@ function northwindScenarios(reads: Read[], detail?: [Case['route'], string]): Sc
     const fixture = { email: alias + '@northwind-robotics.example', slug: northwind };
     const scenario: Scenario = [fixture, role, ...reads];
     if (detail)
-      scenario.push([detail[0], role === 'guest' ? 404 : 200, detail[1]], ...extraProjectChecks(role));
+      scenario.push(
+        [detail[0], role === 'guest' ? 404 : 200, detail[1]],
+        ...extraProjectChecks(role),
+        ...projectsRecordChecks(role),
+      );
     return scenario;
   });
 }
@@ -58,6 +67,7 @@ const crmScenarios = northwindAccounts.map(([alias, role]): Scenario => {
     { email: alias + '@northwind-robotics.example', slug: northwind },
     role,
     ...crmChecks(role),
+    ...crmRecordChecks(role),
     ['crm.boards', 200],
     ['crm.favorites', 200],
     ['crm.audit', role === 'owner' || role === 'admin' ? 200 : 403],
@@ -77,6 +87,8 @@ const scenarios: Record<MatrixApp, Scenario[]> = {
     role,
     ...reads,
     ...extraWmsChecks(role),
+    ...wmsRecordChecks(role),
+    ...wmsListChecks(role),
   ]),
   ledger: ledgerScenarios,
   pulse: pulseScenarios.map(([fixture, role, ...reads]): Scenario => [
@@ -84,6 +96,7 @@ const scenarios: Record<MatrixApp, Scenario[]> = {
     role,
     ...reads,
     ...extraPulseChecks(role),
+    ...pulseRecordChecks(role),
   ]),
   crew: crewScenarios,
   portal: northwindScenarios([
