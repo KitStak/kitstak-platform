@@ -32,7 +32,7 @@ export function toDomainContext(ctx: PulseContext): DomainContext {
     userId: ctx.user.id,
     userName: ctx.user.name,
     orgRole: ctx.orgRole,
-    signedInAt: ctx.session?.session.createdAt ?? null,
+    signedInAt: ctx.session?.session?.createdAt ?? null,
     actorKind: 'user',
   };
 }

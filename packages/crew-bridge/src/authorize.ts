@@ -21,3 +21,26 @@ export function crewAllows(
   } as const;
   return domainAccess('crew', who, crewPermission(action), { orgId: reader.orgId }).allow;
 }
+
+export function kioskAllows(
+  device: { readonly orgId: string; readonly siteId: string },
+  permission: string,
+): boolean {
+  // The token authenticates a single active device. Its fixed grant is bound
+  // to the token's site. The action cannot supply its own grant or site.
+  const { orgId, siteId } = device;
+  return domainAccess(
+    'crew',
+    {
+      kind: 'kiosk',
+      orgId,
+      siteId,
+      userId: null,
+      assignments: [
+        { app: 'crew', role: 'kiosk', permissions: ['crew.self.clock'], scopes: { site: [siteId] } },
+      ],
+    },
+    permission,
+    { orgId, scope: { site: siteId } },
+  ).allow;
+}

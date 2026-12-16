@@ -42,12 +42,10 @@ export function kioskTokenOf(request: Request): string {
 export function kioskRoute<S extends z.ZodType, T>(
   schema: S,
   options: { readonly permission: 'crew.self.clock'; readonly limit: number },
-  handler: (token: string, data: z.output<S>) => Promise<T>,
+  handler: (token: string, data: z.output<S>, permission: string) => Promise<T>,
 ) {
   return async (request: Request): Promise<NextResponse> => {
     try {
-      if (options.permission !== 'crew.self.clock')
-        return NextResponse.json({ error: { code: 'FORBIDDEN' } }, { status: 403 });
       // A kiosk page is served by this app: no trusted sibling may call it.
       if (!isAllowedOrigin(request))
         throw new DomainError('FORBIDDEN', 'This request came from a site that is not allowed.');
@@ -62,7 +60,7 @@ export function kioskRoute<S extends z.ZodType, T>(
         throw new DomainError('VALIDATION', 'Some answers need another look.', fields);
       }
       return NextResponse.json(
-        { data: (await handler(token, parsed.data)) ?? null },
+        { data: (await handler(token, parsed.data, options.permission ?? '')) ?? null },
         { headers: KIOSK_HEADERS },
       );
     } catch (error) {

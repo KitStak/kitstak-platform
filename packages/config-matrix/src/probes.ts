@@ -8,7 +8,7 @@ import type { MatrixOrg } from './fixtures';
 /** The context `getApiContext` of `@kitstak/auth/request-context` returns, for the org's owner. */
 export function ownerContext(org: MatrixOrg) {
   return {
-    session: { id: `matrix-${org.orgId}` },
+    session: { session: { id: `matrix-${org.orgId}`, createdAt: new Date() } },
     user: { id: org.userId, name: org.userName, email: org.userEmail, image: null },
     org: { id: org.orgId, name: org.name, slug: org.slug, logo: null, role: 'owner', roleString: 'owner' },
     orgRole: 'owner' as const,

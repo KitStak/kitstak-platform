@@ -471,6 +471,8 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
       'overtime_exempt',
       'emergency_name',
       'emergency_phone',
+      'email',
+      'phone',
       'badge',
     ])
       expect(columns).not.toContain(key);
@@ -832,7 +834,7 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
     const open = async (rows: string[][]) => {
       const batch = await save('imports.create', {
         headers: ['n', 'f', 'l', 'p'],
-        columns: ['employee_number', 'first_name', 'last_name', 'phone'],
+        columns: ['employee_number', 'first_name', 'last_name', 'preferred_name'],
       });
       await save('imports.add_rows', {
         batchId: batch.id,
@@ -842,7 +844,7 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
     };
     const before = await snapshot();
     const id = await open([
-      ['1001', 'Maria', 'Lopez', '555 9999'],
+      ['1001', 'Maria', 'Lopez', 'Mary'],
       ['3001', 'New', 'Person', ''],
     ]);
     expect(await save('imports.check', { batchId: id })).toMatchObject({ update: 1, create: 1 });
@@ -857,14 +859,14 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
   });
 
   it('an import tells nothing about someone who is there', async () => {
-    const ask = async (email: string, phone: string) => {
+    const ask = async (firstName: string, lastName: string) => {
       const batch = await save('imports.create', {
-        headers: ['n', 'f', 'l', 'e', 'p'],
-        columns: ['employee_number', 'first_name', 'last_name', 'email', 'phone'],
+        headers: ['n', 'f', 'l'],
+        columns: ['employee_number', 'first_name', 'last_name'],
       });
       await save('imports.add_rows', {
         batchId: batch.id,
-        rows: [{ n: 2, cells: ['900', 'Sam', 'Secret', email, phone] }],
+        rows: [{ n: 2, cells: ['900', firstName, lastName] }],
       });
       const checked = await save('imports.check', { batchId: batch.id });
       const got = await call('read', 'imports.get', { batchId: batch.id });
@@ -879,7 +881,7 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
         commit.error,
       ]);
     };
-    expect(await ask('sam.secret@example.com', '555-0199')).toBe(await ask('wrong@example.com', '555-0000'));
+    expect(await ask('Sam', 'Secret')).toBe(await ask('Other', 'Name'));
   }, 60_000);
 
   it('a file named like a token import gets nowhere with columns a token may not import', async () => {
@@ -928,6 +930,8 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
       'overtime_exempt',
       'emergency_name',
       'emergency_phone',
+      'email',
+      'phone',
       'badge',
     ]) {
       expect(

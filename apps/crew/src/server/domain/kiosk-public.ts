@@ -7,6 +7,7 @@
  * the punches already saved on it until Crew is back. Never any pay or private field: the roster is first name, last initial,
  * number, badge hash, language and today.
  */
+import { kioskAllows } from '@kitstak/crew-bridge/authorize';
 import 'server-only';
 import { and, asc, eq, gte, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import { organization } from '@kitstak/db/schema';
@@ -144,10 +145,12 @@ export async function findDevice(token: string): Promise<FoundDevice | null> {
   return found && !found.paused ? found.device : null;
 }
 
-async function requireDevice(token: string): Promise<FoundDevice> {
+async function requireDevice(token: string, permission: string): Promise<FoundDevice> {
   const found = await lookupDevice(token);
   if (!found) throw notActive();
   if (found.paused) throw paused();
+  if (!kioskAllows(found.device, permission))
+    throw new DomainError('FORBIDDEN', 'This operation is not available on a kiosk.');
   return found.device;
 }
 
@@ -413,8 +416,9 @@ async function siteAreas(executor: Executor, device: FoundDevice): Promise<Kiosk
 export async function kioskState(
   token: string,
   input: { readonly deviceTime?: string | null; readonly appVersion?: string | null } = {},
+  permission = 'crew.self.clock',
 ): Promise<KioskState> {
-  const device = await requireDevice(token);
+  const device = await requireDevice(token, permission);
   return withOrg(device.orgId, async () => {
     const now = new Date();
     const deviceTime = input.deviceTime ? new Date(input.deviceTime) : null;
@@ -504,8 +508,12 @@ async function findPerson(executor: Executor, device: FoundDevice, input: Identi
   return row ?? null;
 }
 
-export async function kioskIdentify(token: string, input: IdentifyInput): Promise<IdentifyResult> {
-  const device = await requireDevice(token);
+export async function kioskIdentify(
+  token: string,
+  input: IdentifyInput,
+  permission = 'crew.self.clock',
+): Promise<IdentifyResult> {
+  const device = await requireDevice(token, permission);
   // A number always needs the PIN (a badge left at home is no reason to skip it); a badge needs it in badge_pin mode.
   const byBadge = Boolean(input.badge?.trim()) && device.identifyMode !== 'number_pin';
   const needsPin = !byBadge || device.identifyMode === 'badge_pin';
@@ -630,8 +638,12 @@ export type KioskPunchResult =
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function kioskPunch(token: string, input: KioskPunchInput): Promise<KioskPunchResult> {
-  const device = await requireDevice(token);
+export async function kioskPunch(
+  token: string,
+  input: KioskPunchInput,
+  permission = 'crew.self.clock',
+): Promise<KioskPunchResult> {
+  const device = await requireDevice(token, permission);
   const now = new Date();
   let personId: string | null = null;
   let at = now;
@@ -719,8 +731,9 @@ export async function kioskPunch(token: string, input: KioskPunchInput): Promise
 export async function kioskPhoto(
   token: string,
   input: { readonly clientRef: string; readonly jpegBase64: string },
+  permission = 'crew.self.clock',
 ): Promise<{ readonly saved: boolean }> {
-  const device = await requireDevice(token);
+  const device = await requireDevice(token, permission);
   const bytes = Buffer.from(input.jpegBase64, 'base64');
   if (bytes.length === 0 || bytes.length > PHOTO_MAX_BYTES)
     throw invalid('The photo is too large. Try again.');

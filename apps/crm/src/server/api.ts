@@ -276,7 +276,11 @@ export function withApi<const O extends ApiOptions, T>(
       if (orgMode !== 'none' && session) {
         const orgKey = pickOrgKey(rawParams, request.headers) ?? tokenAuth?.orgId ?? null;
         if (orgKey) {
-          membership = await findOrgMembership(session.user.id, orgKey);
+          // org:read also protects CRM data (home, favorites, notifications).
+          // Only explicitly membership-only or billing calls may skip CRM admission.
+          const surface =
+            options.permission === 'session' || permission === 'org:billing' ? 'membership' : 'crm';
+          membership = await findOrgMembership(session.user.id, orgKey, surface);
           if (!membership) throw new NotFoundError('Organization');
           // A token only works inside the org it was issued for.
           if (tokenAuth && membership.organization.id !== tokenAuth.orgId)

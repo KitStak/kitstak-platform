@@ -18,7 +18,8 @@ it('checks scoped implicit access using the parent project ID for both projects 
     visibility: 'org',
     member_role: null,
   }));
-  const execute = vi.fn()
+  const execute = vi
+    .fn()
     .mockResolvedValueOnce({ rows })
     .mockResolvedValueOnce({ rows: rows.map((row) => ({ ...row, id: 'task-' + row.id })) })
     .mockResolvedValueOnce({ rows: [{ live: false }] });

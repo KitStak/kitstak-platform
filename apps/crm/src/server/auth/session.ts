@@ -85,7 +85,11 @@ export async function requirePageSession(returnTo?: string): Promise<Session> {
 }
 
 /** Look up a user's membership of an org addressed by uuid or slug. Returns null when absent. */
-export async function findOrgMembership(userId: string, orgIdOrSlug: string): Promise<OrgMembership | null> {
+export async function findOrgMembership(
+  userId: string,
+  orgIdOrSlug: string,
+  surface: 'crm' | 'membership' = 'crm',
+): Promise<OrgMembership | null> {
   const key = orgIdOrSlug.trim();
   const byId = isUuid(key);
   if (!byId && !SLUG_RE.test(key)) return null;
@@ -120,9 +124,12 @@ export async function findOrgMembership(userId: string, orgIdOrSlug: string): Pr
     if (usesCoreRoles('crm')) {
       // Only an actual CRM template may imply workspace or private board visibility.
       const active = assignments.filter((a) => a.app === 'crm' && a.permissions.length);
-      if (!active.length) return null;
+      // Membership-only callers can use Core without receiving CRM guest rights.
+      // Keep the default closed for CRM layouts, private boards and shell data.
+      if (!active.length && (surface !== 'membership' || !holds({ assignments }, 'core.org.read')))
+        return null;
       roles = parseRoles(active.map((a) => a.role.replace(/^crm\./, '')).join(','));
-      if (!roles.length) roles = ['guest'];
+      if (active.length && !roles.length) roles = ['guest'];
       role = primaryRole(roles) ?? 'guest';
     }
   }
@@ -204,7 +211,7 @@ export async function requireOrgMember(
   session?: Session,
 ): Promise<{ session: Session; membership: OrgMembership }> {
   const current = session ?? (await requireSession());
-  const membership = await findOrgMembership(current.user.id, orgIdOrSlug);
+  const membership = await findOrgMembership(current.user.id, orgIdOrSlug, 'membership');
   if (!membership) throw new NotFoundError('Organization');
   return { session: current, membership };
 }

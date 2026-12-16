@@ -11,5 +11,5 @@ export const POST = kioskRoute(
     jpegBase64: z.string().max(Math.ceil((PHOTO_MAX_BYTES * 4) / 3) + 8),
   }),
   { permission: 'crew.self.clock', limit: 120 },
-  (token, data) => kioskPhoto(token, data),
+  (token, data, permission) => kioskPhoto(token, data, permission),
 );

@@ -30,7 +30,7 @@ const REFUSED_COLUMNS: ReadonlySet<string> = new Set<PeopleColumnKey>([
   'badge',
 ]);
 export const COLUMNS_REFUSED =
-  'An API token cannot import pay, emergency contacts or badges. Set those columns to null.';
+  'An API token cannot import pay, email, phone, emergency contacts or badges. Set those columns to null.';
 export const ADDS_ONLY =
   'An API token can only import new people. Some rows here are people who are there already: leave them out, or change those people one by one.';
 export const NO_AGENCIES = 'An API token cannot make agencies through a file. Add the agency first.';
@@ -56,7 +56,7 @@ async function ownBatch(ctx: DomainContext, wanted: string) {
 
 /**
  * People who are there already, changed by the file or not. Which of the two, and which fields differ,
- * would let a file be used to guess someone's email or phone, so a token is not told.
+ * would let a file be used to guess existing field values, so a token is not told.
  */
 const THERE: ReadonlySet<string | null> = new Set(['update', 'unchanged']);
 const countsFor = <T extends { readonly update: number; readonly unchanged: number }>(counts: T): T => ({

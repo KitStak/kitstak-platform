@@ -54,10 +54,15 @@ export async function projectViewer(db: BridgeExecutor, actor: BridgeActor): Pro
 export function projectVisibility(viewer: ProjectViewer, id: SQL, visibility: SQL, related: SQL): SQL {
   const within = (reach: 'all' | string[]) =>
     reach === 'all' ? sql`true` : reach.length ? sql`${id} in ${list(reach)}` : sql`false`;
-  const allowed = within(projectReach(viewer.grants));
-  const admin = within(implicitProjectReach(viewer.grants, viewer.role, 'private'));
-  const org = within(implicitProjectReach(viewer.grants, viewer.role, 'org'));
-  return sql`(${allowed} and (${admin} or (${visibility} = 'org' and ${org}) or ${related}))`;
+  const allowed = projectReach(viewer.grants);
+  if (allowed !== 'all' && !allowed.length) return sql`false`;
+  const admin = implicitProjectReach(viewer.grants, viewer.role, 'private');
+  if (admin === 'all') return sql`true`;
+  const org = implicitProjectReach(viewer.grants, viewer.role, 'org');
+  const conditions = [related];
+  if (admin.length) conditions.push(within(admin));
+  if (org === 'all' || org.length) conditions.push(sql`(${visibility} = 'org' and ${within(org)})`);
+  return sql`(${within(allowed)} and (${sql.join(conditions, sql` or `)}))`;
 }
 
 export function visibleProjects(viewer: OrgRole | ProjectViewer, userId: string): SQL {
