@@ -158,7 +158,17 @@ for (const [product, dimension] of [
           [orgId, userId, missing, product, { [dimension]: 'all' }],
         );
         await expect(org.query(leave, [orgId, userId])).rejects.toMatchObject(lastOwner);
-        // Removing the good grant directly is governed by the product role editor.
+        // A scoped peer cannot replace an active global owner through direct edits either.
+        await expect(
+          org.query('delete from core.member_roles where org_id=$1 and user_id=$2', [orgId, userId]),
+        ).rejects.toMatchObject(lastOwner);
+        await expect(
+          org.query("update core.member_roles set scopes='{}' where org_id=$1 and user_id=$2", [
+            orgId,
+            userId,
+          ]),
+        ).rejects.toMatchObject(lastOwner);
+        await org.query('delete from core.role_cutover where org_id=$1 and app=$2', [orgId, product]);
         await org.query('delete from core.member_roles where org_id=$1 and user_id=$2', [orgId, userId]);
         await org.query(leave, [orgId, missing]);
       } finally {
@@ -257,57 +267,112 @@ it.skipIf(!ready)('T-08 a provisioned WMS admin replacement needs an active ware
   }
 });
 
-for (const transition of ['suspension', 'reactivation and departure'] as const) {
-  for (const isolation of ['read committed', 'repeatable read'] as const) {
-    it.skipIf(!ready)(
-      `T-08 WMS ${transition} and concurrent grant revocation preserve one administrator at ${isolation}`,
-      async () => {
-        const org = await createTestOrg('wms-admin-race');
-        const { orgId, userId, pool } = org;
-        const a = await pool.connect();
-        const b = await pool.connect();
-        try {
-          const reactivate = transition === 'reactivation and departure';
-          const peer = await org.addUser(reactivate ? 'deactivated:member' : 'member');
-          await org.query("insert into core.role_cutover(org_id,app) values ($1,'wms')", [orgId]);
-          for (const id of [userId, peer]) await org.query(adminGrant, [orgId, id, globalAdmin]);
-          for (const c of [a, b]) {
-            await c.query('begin isolation level ' + isolation);
-            await c.query("set local lock_timeout='20s'");
-          }
-          // Revocation defers validation to commit. Both transactions think
-          // the other admin can still take over before racing to commit.
-          await a.query(revokeAdmin, [orgId, reactivate ? peer : userId]);
-          if (reactivate) {
-            await b.query("update core.member set role='member' where organization_id=$1 and user_id=$2", [
+for (const [app, template, scope] of [
+  ['wms', 'wms.admin', globalAdmin],
+  ['crm', 'crm.owner', {}],
+  ['projects', 'projects.owner', { project: 'all' }],
+  ['crew', 'crew.owner', { site: 'all' }],
+  ['ledger', 'ledger.owner', {}],
+  ['pulse', 'pulse.owner', {}],
+] as const) {
+  for (const transition of ['departure', 'suspension', 'reactivation and departure'] as const) {
+    for (const isolation of ['read committed', 'repeatable read'] as const) {
+      it.skipIf(!ready)(
+        `T-08 ${app} ${transition} vs grant revocation preserves one active owner at ${isolation}`,
+        async () => {
+          const org = await createTestOrg('grant-owner-race');
+          const { orgId, userId, pool } = org;
+          const a = await pool.connect();
+          const b = await pool.connect();
+          try {
+            const reactivate = transition === 'reactivation and departure';
+            const peer = await org.addUser(reactivate ? 'deactivated:member' : 'member');
+            await org.query('insert into core.role_cutover(org_id,app) values ($1,$2)', [orgId, app]);
+            for (const id of [userId, peer])
+              await org.query(
+                'insert into core.member_roles(org_id,user_id,app,template,scopes) values ($1,$2,$3,$4,$5)',
+                [orgId, id, app, template, scope],
+              );
+            for (const c of [a, b]) {
+              await c.query('begin isolation level ' + isolation);
+              await c.query("set local lock_timeout='20s'");
+            }
+            // replaceAppTemplate deletes a grant before adding its replacement.
+            // Until commit, each transaction sees the other owner's old grant.
+            await a.query('delete from core.member_roles where org_id=$1 and user_id=$2 and template=$3', [
               orgId,
-              peer,
+              reactivate ? peer : userId,
+              template,
             ]);
-            await b.query(leave, [orgId, userId]);
-          } else {
-            await b.query(suspend, [orgId, peer]);
-          }
-          const outcomes = await Promise.allSettled([a.query('commit'), b.query('commit')]);
-          expect(outcomes.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
-          const failure = outcomes.find((r) => r.status === 'rejected');
-          expect(isolation === 'read committed' ? ['23514'] : ['23514', '40001']).toContain(
-            pgCode(failure?.reason),
-          );
-          const active = await org.query(
-            `select mr.user_id from core.member_roles mr
+            if (reactivate) {
+              await b.query("update core.member set role='member' where organization_id=$1 and user_id=$2", [
+                orgId,
+                peer,
+              ]);
+              await b.query(leave, [orgId, userId]);
+            } else {
+              await b.query(transition === 'departure' ? leave : suspend, [orgId, peer]);
+            }
+            const outcomes = await Promise.allSettled([a.query('commit'), b.query('commit')]);
+            expect(outcomes.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+            const failure = outcomes.find((r) => r.status === 'rejected');
+            expect(isolation === 'read committed' ? ['23514'] : ['23514', '40001']).toContain(
+              pgCode(failure?.reason),
+            );
+            const active = await org.query(
+              `select mr.user_id from core.member_roles mr
         join core.member m on m.organization_id=mr.org_id and m.user_id=mr.user_id
-        where mr.org_id=$1 and mr.template='wms.admin' and m.role !~* 'deactivated:'`,
-            [orgId],
-          );
-          expect(active).toHaveLength(1);
-        } finally {
-          await Promise.all([a.query('rollback'), b.query('rollback')]);
-          a.release();
-          b.release();
-          await org.destroy();
-        }
-      },
-      120000,
-    );
+        where mr.org_id=$1 and mr.template=$2 and m.role !~* 'deactivated:'`,
+              [orgId, template],
+            );
+            expect(active).toHaveLength(1);
+          } finally {
+            await Promise.all([a.query('rollback'), b.query('rollback')]);
+            a.release();
+            b.release();
+            await org.destroy();
+          }
+        },
+        120000,
+      );
+    }
   }
 }
+
+it.skipIf(!ready)(
+  'T-08 product owner handoff allows revoke-first, blocks loss before suspension and permits PR-4 undo',
+  async () => {
+    const org = await createTestOrg('owner-handoff');
+    const { orgId, userId } = org;
+    const add =
+      "insert into core.member_roles(org_id,user_id,app,template,scopes) values ($1,$2,'crm','crm.owner','{}')";
+    const remove = "delete from core.member_roles where org_id=$1 and user_id=$2 and template='crm.owner'";
+    try {
+      const peer = await org.addUser('member');
+      await org.query("insert into core.role_cutover(org_id,app) values ($1,'crm')", [orgId]);
+      await org.query(add, [orgId, userId]);
+      await expect(
+        org.tx(async (c) => {
+          await c.query(remove, [orgId, userId]);
+          await c.query(suspend, [orgId, userId]);
+        }),
+      ).rejects.toMatchObject(lastOwner);
+      await org.tx(async (c) => {
+        await c.query(remove, [orgId, userId]);
+        await c.query(add, [orgId, peer]);
+      });
+      await expect(
+        org.query("update core.member_roles set template='crm.viewer' where org_id=$1 and user_id=$2", [
+          orgId,
+          peer,
+        ]),
+      ).rejects.toMatchObject(lastOwner);
+      await org.tx(async (c) => {
+        await c.query(remove, [orgId, peer]);
+        await c.query("delete from core.role_cutover where org_id=$1 and app='crm'", [orgId]);
+      });
+    } finally {
+      await org.destroy();
+    }
+  },
+);

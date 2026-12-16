@@ -1,40 +1,61 @@
--- Member departures delete assignments in 0022. Suspension retains them in
--- 0050. Check the departing member before either change, including independent
--- owner grants. Role editor writes have their own rules.
+-- Match the unrestricted product owners counted by canChangeMembership.
+-- The assignment triggers capture active status at the time of the edit,
+-- before a later membership change could hide the loss of an active grant.
+CREATE FUNCTION core.active_product_owner_scope(tenant uuid, holder uuid, product text, bounds jsonb)
+RETURNS boolean LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
+  SELECT (product<>'crew' OR bounds @> '{"site":"all"}'::jsonb)
+    AND (product<>'projects' OR bounds @> '{"project":"all"}'::jsonb)
+    AND NOT EXISTS (SELECT FROM jsonb_each(bounds) d WHERE d.value <> '"all"'::jsonb)
+    AND EXISTS (
+      SELECT FROM core.member m WHERE m.organization_id=tenant AND m.user_id=holder
+        AND m.role !~* '(^|,)[[:space:]]*deactivated:'
+    )
+$$;
+--> statement-breakpoint
 CREATE FUNCTION core.keep_active_product_owner() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE
+  tenant uuid;
+  departing uuid;
+  edited_app text;
   product text;
 BEGIN
-  IF OLD.role !~* '(^|,)[[:space:]]*deactivated:'
-     AND (TG_OP='DELETE' OR NEW.role ~* '(^|,)[[:space:]]*deactivated:')
-     AND EXISTS (SELECT FROM core.organization WHERE id=OLD.organization_id) THEN
-    -- Only protect existing unrestricted owners in activated products. Use
-    -- a consistent order when one membership owns several products.
+  IF TG_TABLE_NAME='member' THEN
+    IF TG_OP='UPDATE' AND NEW.role !~* '(^|,)[[:space:]]*deactivated:' THEN RETURN NEW; END IF;
+    tenant := OLD.organization_id;
+    departing := OLD.user_id;
+  ELSE
+    tenant := OLD.org_id;
+    edited_app := OLD.app;
+  END IF;
+
+  IF EXISTS (SELECT FROM core.organization WHERE id=tenant) THEN
+    -- Lock in app order. Check the departing member's grants only AFTER
+    -- waiting: a simultaneous transfer can make that member the last owner.
     FOR product IN
-      SELECT mr.app FROM core.member_roles mr
-      JOIN core.role_cutover c ON c.org_id=mr.org_id AND c.app=mr.app
-      WHERE mr.org_id=OLD.organization_id AND mr.user_id=OLD.user_id
-        AND mr.app IN ('crm','projects','crew','pulse','ledger')
-        AND mr.template=mr.app||'.owner'
-        AND (mr.app<>'crew' OR mr.scopes @> '{"site":"all"}'::jsonb)
-        AND (mr.app<>'projects' OR mr.scopes @> '{"project":"all"}'::jsonb)
-        AND NOT EXISTS (SELECT FROM jsonb_each(mr.scopes) d WHERE d.value <> '"all"'::jsonb)
-      ORDER BY mr.app
+      SELECT app FROM core.role_cutover WHERE org_id=tenant
+        AND app IN ('crm','projects','crew','pulse','ledger')
+        AND (edited_app IS NULL OR app=edited_app) ORDER BY app
     LOOP
-      -- Serialize competing departures. A concurrent stale repeatable-read
-      -- snapshot conflicts on the write. Under read committed the subsequent
-      -- SELECT sees the winner. A removed marker means PR-4 was undone.
-      UPDATE core.role_cutover SET app=product WHERE org_id=OLD.organization_id AND app=product;
-      IF FOUND AND NOT EXISTS (
+      -- Write the marker to force stale repeatable-read snapshots to abort.
+      -- Missing after waiting means PR-4 was undone.
+      UPDATE core.role_cutover SET app=product WHERE org_id=tenant AND app=product;
+      IF NOT FOUND THEN CONTINUE; END IF;
+      IF TG_NAME='keep_dormant_product_owner_assignment' THEN
+        -- A concurrent handoff may have reactivated the holder while we waited.
+        IF NOT core.active_product_owner_scope(tenant,OLD.user_id,product,OLD.scopes)
+          THEN CONTINUE; END IF;
+      END IF;
+      IF (departing IS NULL OR EXISTS (
         SELECT FROM core.member_roles mr
-        JOIN core.member m ON m.organization_id=mr.org_id AND m.user_id=mr.user_id
-        WHERE mr.org_id=OLD.organization_id AND mr.user_id<>OLD.user_id
-          AND mr.app=product AND mr.template=product||'.owner'
-          AND m.role !~* '(^|,)[[:space:]]*deactivated:'
-          AND (mr.app<>'crew' OR mr.scopes @> '{"site":"all"}'::jsonb)
-          AND (mr.app<>'projects' OR mr.scopes @> '{"project":"all"}'::jsonb)
-          AND NOT EXISTS (SELECT FROM jsonb_each(mr.scopes) d WHERE d.value <> '"all"'::jsonb)
+        WHERE mr.org_id=tenant AND mr.user_id=departing AND mr.app=product
+          AND mr.template=product||'.owner'
+          AND core.active_product_owner_scope(tenant,mr.user_id,product,mr.scopes)
+      )) AND NOT EXISTS (
+        SELECT FROM core.member_roles mr
+        WHERE mr.org_id=tenant AND mr.user_id IS DISTINCT FROM departing AND mr.app=product
+          AND mr.template=product||'.owner'
+          AND core.active_product_owner_scope(tenant,mr.user_id,product,mr.scopes)
       ) THEN
         RAISE EXCEPTION 'Keep at least one active owner for %', product
           USING ERRCODE='23514', CONSTRAINT='active_product_owner';
@@ -50,6 +71,22 @@ REVOKE ALL ON FUNCTION core.keep_active_product_owner() FROM PUBLIC;
 CREATE TRIGGER keep_active_product_owner_membership
 BEFORE DELETE OR UPDATE OF role ON core.member
 FOR EACH ROW EXECUTE FUNCTION core.keep_active_product_owner();
+--> statement-breakpoint
+-- replaceAppTemplate deletes and reinserts grants. Defer validation so a
+-- revoke-first handoff in a single transaction can complete before the check.
+CREATE CONSTRAINT TRIGGER keep_active_product_owner_assignment
+AFTER DELETE OR UPDATE OF org_id,user_id,app,template,scopes ON core.member_roles
+DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+WHEN (OLD.app IN ('crm','projects','crew','pulse','ledger') AND OLD.template=OLD.app||'.owner'
+  AND core.active_product_owner_scope(OLD.org_id,OLD.user_id,OLD.app,OLD.scopes))
+EXECUTE FUNCTION core.keep_active_product_owner();
+--> statement-breakpoint
+CREATE CONSTRAINT TRIGGER keep_dormant_product_owner_assignment
+AFTER DELETE OR UPDATE OF org_id,user_id,app,template,scopes ON core.member_roles
+DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+WHEN (OLD.app IN ('crm','projects','crew','pulse','ledger') AND OLD.template=OLD.app||'.owner'
+  AND NOT core.active_product_owner_scope(OLD.org_id,OLD.user_id,OLD.app,OLD.scopes))
+EXECUTE FUNCTION core.keep_active_product_owner();
 --> statement-breakpoint
 -- WMS uses an administrator template rather than an owner. Match the Core
 -- grant used by isGlobalWmsAdmin. Missing dimensions never mean "all".
