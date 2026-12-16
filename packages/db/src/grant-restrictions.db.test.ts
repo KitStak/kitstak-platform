@@ -163,7 +163,15 @@ it.skipIf(!ready)(
       });
       await assignRole(db, { ...base, app: 'ledger', template: 'ledger.owner' });
       expect(await invite()).toBe(true);
-      await edit('viewer');
+      await edit('bookkeeper');
+      const approvals = (canApproveBills: boolean) =>
+        db.transaction((tx) =>
+          replaceAppTemplate(tx, actor, 'ledger', targetId, 'bookkeeper', {
+            addOnOnly: true,
+            canApproveBills,
+          }),
+        );
+      await approvals(true);
       for (const app of ['ledger', 'projects'] as const) {
         const mask = await createCustomRole(db, {
           ...base,
@@ -175,7 +183,15 @@ it.skipIf(!ready)(
         await assignRole(db, { ...base, app, roleId: mask.id, scopes: { site: ['east'] } });
       }
       expect(await invite()).toBe(false);
-      await expect(edit('bookkeeper')).rejects.toMatchObject({
+      await approvals(false);
+      expect(await loadAssignments(db, { orgId, userId: targetId, app: 'ledger' })).toMatchObject([
+        { role: 'ledger.bookkeeper' },
+      ]);
+      await expect(approvals(true)).rejects.toMatchObject({
+        code: 'REFUSED',
+        refusal: { code: 'restriction_held', denies: ['ledger.cost'] },
+      });
+      await expect(edit('viewer')).rejects.toMatchObject({
         code: 'REFUSED',
         refusal: { code: 'restriction_held', denies: ['ledger.cost'] },
       });

@@ -1129,7 +1129,7 @@ export async function replaceAppTemplate(
       ? { site: role === 'supervisor' || role === 'lead' ? (options.siteIds ?? 'all') : 'all' }
       : {};
   // Switching an add-on off keeps the existing base assignment in place.
-  const permissions = next.flatMap((t) => (options.addOnOnly && t === template ? [] : t.permissions));
+  const permissions = options.addOnOnly && next.length === 1 ? [] : next.flatMap((t) => t.permissions);
   const refusal = grantRefusal(grantor, {
     app,
     permissions,
