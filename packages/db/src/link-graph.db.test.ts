@@ -178,3 +178,74 @@ it.skipIf(!ready)(
     }
   },
 );
+
+it.skipIf(!ready)(
+  'keeps Pulse billing mirrors out of the graph even with an independent related edge',
+  async () => {
+    const org = await createTestOrg('pulse-mirrors');
+    try {
+      await org.tx(async (client) => {
+        await client.query('savepoint billing_fixture');
+        const { id: job } = (
+          await client.query(
+            `
+        with c as (insert into pulse.clients(org_id,code,name) values ($1,'C','Client') returning id),
+         t as (insert into pulse.job_types(org_id,code,name) values ($1,'T','Type') returning id),
+         s as (insert into pulse.sites(org_id,code,name,timezone) values ($1,'S','Site','UTC') returning id)
+        insert into pulse.jobs(org_id,number,name,client_id,job_type_id,site_id)
+        select $1,'J','Job',c.id,t.id,s.id from c,t,s returning id`,
+            [org.orgId],
+          )
+        ).rows[0];
+        for (const kind of ['pm_program', 'pm_build']) {
+          const key = crypto.randomUUID();
+          const pair = [org.orgId, kind, key, job];
+          const attach = (relation: string) =>
+            client.query(
+              `insert into core.record_links(org_id,from_type,from_id,to_type,to_id,relation) values($1,$2,$3,'pulse_job',$4,$5)`,
+              [...pair, relation],
+            );
+          const graph = async () =>
+            (
+              await client.query(
+                'select relation from core.link_graph($1) where from_type=$2 and from_id=$3 and to_id=$4 order by relation',
+                pair,
+              )
+            ).rows;
+          await attach('bills_to');
+          if (kind === 'pm_program') await attach('related');
+          const mirror = () =>
+            client.query(
+              `insert into pulse.job_links(org_id,target_type,target_id,job_id)
+           values($1,$2,$3,$4) on conflict(job_id,target_type,target_id) do update set imports_time=true`,
+              pair,
+            );
+          await mirror();
+          if (kind === 'pm_build') {
+            expect(await graph()).toEqual([{ relation: 'bills_to' }]);
+            await attach('related');
+          }
+          await mirror();
+          const expected = [{ relation: 'bills_to' }, { relation: 'related' }];
+          expect(await graph()).toEqual(expected);
+          expect(
+            (
+              await client.query(
+                'select kind as relation from core.link_sources($1) where a_type=$2 or b_type=$2 order by kind',
+                [org.orgId, kind],
+              )
+            ).rows,
+          ).toEqual(expected);
+          await client.query('delete from pulse.job_links where org_id=$1 and target_type=$2', [
+            org.orgId,
+            kind,
+          ]);
+          expect(await graph()).toEqual(expected);
+        }
+        await client.query('rollback to billing_fixture');
+      });
+    } finally {
+      await org.destroy();
+    }
+  },
+);

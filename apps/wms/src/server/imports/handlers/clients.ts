@@ -106,6 +106,7 @@ export const handler: ImportHandler = {
         note: '',
         addresses: [...kept, ...billing],
         version: d.version,
+        coreVersion: d.coreVersion,
       }),
     );
     return { entityId: saved.id, message: `Client ${code} updated` };

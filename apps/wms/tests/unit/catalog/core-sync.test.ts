@@ -139,6 +139,42 @@ describe('client core sync (wms.clients → core.customers)', () => {
       local.name,
     );
   });
+  it('allows a full WMS edit to revert the Ledger name and phone to their original values', async () => {
+    const original = clientInput();
+    const { id } = await createClient(w.db, auth, actor(), original);
+    await editCustomer(w.db, await warehouseOrgId(w.db), id, null, { name: 'Ledger B', phone: null });
+    const shown = await getClient(w.db, auth, id);
+    expect(shown).toMatchObject({ name: 'Ledger B', phone: '' });
+    const input = clientInput({ version: shown.version, coreVersion: shown.coreVersion });
+    await updateClient(w.db, auth, actor(), id, input);
+    const expected = { name: original.name, phone: original.phone };
+    expect(await coreCustomer(id)).toMatchObject(expected);
+    expect(await getClient(w.db, auth, id)).toMatchObject(expected);
+  });
+  it('rejects a stale full WMS edit without overwriting a newer Ledger identity', async () => {
+    const { id } = await createClient(w.db, auth, actor(), clientInput());
+    const orgId = await warehouseOrgId(w.db);
+    await editCustomer(w.db, orgId, id, null, { name: 'Ledger B', phone: '555-0101' });
+    const shown = await getClient(w.db, auth, id);
+    const newer = { name: 'Ledger C', phone: '555-0102' };
+    await editCustomer(w.db, orgId, id, null, newer);
+    for (const coreVersion of [shown.coreVersion, undefined]) {
+      const input = clientInput({
+        name: shown.name,
+        phone: shown.phone,
+        currency: 'EUR',
+        version: shown.version,
+        coreVersion,
+      });
+      await expect(updateClient(w.db, auth, actor(), id, input)).rejects.toMatchObject({ code: 'CONFLICT' });
+    }
+    expect(await coreCustomer(id)).toMatchObject(newer);
+    expect(await getClient(w.db, auth, id)).toMatchObject({
+      ...newer,
+      version: shown.version,
+      currency: 'USD',
+    });
+  });
   it('shows changes from Ledger and keeps them when WMS edits settings', async () => {
     const { id } = await createClient(w.db, auth, actor(), clientInput());
     const shared = { name: 'Ledger identity', phone: '(512) 555-0101' };

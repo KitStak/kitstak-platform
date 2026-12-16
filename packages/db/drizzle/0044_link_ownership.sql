@@ -30,7 +30,9 @@ BEGIN
    k.from_type:=r->>'from_type'; a:=r->>'from_id'; k.to_type:=r->>'to_type'; b:=r->>'to_id';
    k.relation:=r->>'relation';
   WHEN 'pulse.job_links' THEN
-   IF r->>'target_type'='wms_work_order' THEN RETURN NULL; END IF;
+   -- Work orders have a Core projection. Program and build mirrors are
+   -- cached from Core bills_to and must never claim a second related edge.
+   IF r->>'target_type' IN ('wms_work_order','pm_program','pm_build') THEN RETURN NULL; END IF;
    k.from_type:='pulse_job'; a:=r->>'job_id'; k.to_type:=r->>'target_type'; b:=r->>'target_id';
   WHEN 'pm.integration_links' THEN
    k.from_type:=CASE WHEN r->>'project_id' IS NULL THEN 'pm_task' ELSE 'pm_project' END;

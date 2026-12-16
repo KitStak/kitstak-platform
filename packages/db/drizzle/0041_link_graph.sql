@@ -11,7 +11,9 @@ BEGIN
   -- Work orders are already projected atomically into record_links by Pulse
   -- 0024. Include the source too so cleanup goes through the owning trigger.
   RETURN QUERY SELECT 'pulse',id,'pulse_job',job_id::text,target_type,target_id,'related',updated_at
-   FROM pulse.job_links WHERE org_id=tenant;
+   -- Program and build entries cache Core bills_to metadata. Pulse sync
+   -- refreshes or removes those mirrors and owns their imports_time flag.
+   FROM pulse.job_links WHERE org_id=tenant AND target_type NOT IN ('pm_program','pm_build');
  END IF;
  IF to_regclass('pm.integration_links') IS NOT NULL THEN
   RETURN QUERY SELECT 'pm',id,CASE WHEN project_id IS NULL THEN 'pm_task' ELSE 'pm_project' END,

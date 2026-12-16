@@ -275,6 +275,7 @@ export async function usersWithAccess(db: AppDb, clientId: string): Promise<Clie
 }
 
 export interface ClientDetail extends ClientListRow {
+  readonly coreVersion: number | null;
   readonly settings: ClientSettingsForm;
   readonly sscc: ClientSscc;
   readonly customFields: Readonly<Record<string, unknown>>;
@@ -289,12 +290,12 @@ export async function getClient(db: AppDb, auth: AuthContext, id: string): Promi
   const row = await loadClient(db, auth, id);
   const view = (
     await db
-      .select(ROW)
+      .select({ ...ROW, coreVersion: master.version })
       .from(c)
       .leftJoin(master, customerJoin(await warehouseOrgId(db)))
       .where(eq(c.id, id))
       .limit(1)
-  )[0] as Omit<ClientListRow, 'fullName'>;
+  )[0] as Omit<ClientListRow, 'fullName'> & Pick<ClientDetail, 'coreVersion'>;
   return {
     ...view,
     fullName: fullName(view),
@@ -571,8 +572,26 @@ export async function updateClient(
   id: string,
   input: ClientSave,
 ): Promise<{ id: string; code: string; name: string; version: number }> {
-  const before = await loadClient(tx, auth, id);
-  assertVersion(before.version, input.version);
+  // Lock in WMS → Core order, like settings/status writes. A full edit compares
+  // against the shared identity the editor saw, not a stale extension copy.
+  const [local] = await tx.select().from(c).where(eq(c.id, id)).for('update');
+  if (!local || !hasClient(auth.scope, local.id)) throw notFoundError('Client');
+  assertVersion(local.version, input.version);
+  const orgId = await warehouseOrgId(tx);
+  const [shared] = await tx
+    .select({ name: master.name, phone: master.phone, version: master.version })
+    .from(c)
+    .innerJoin(master, customerJoin(orgId))
+    .where(eq(c.id, id))
+    .for('update');
+  // Older callers lack a Core version. Accept those only while both copies agree.
+  const stale =
+    input.coreVersion === undefined
+      ? shared && (local.name !== shared.name || local.phone !== (shared.phone ?? ''))
+      : input.coreVersion !== (shared?.version ?? null);
+  if (stale)
+    throw new AppError('CONFLICT', 'This customer changed since you opened it. Reload and try again.');
+  const before = shared ? { ...local, name: shared.name, phone: shared.phone ?? '' } : local;
   if (input.code !== before.code)
     throw new AppError('VALIDATION', "Client code can't change", {
       fieldErrors: { code: ["Client code can't change after creation"] },
@@ -585,7 +604,7 @@ export async function updateClient(
       .where(eq(c.id, id))
       .returning()
   )[0];
-  await syncClientToCore(tx, id, undefined, before);
+  await syncClientToCore(tx, id, orgId, before);
   const ctx = domainCtxOf(actor, auth);
   await logUpdate(tx, ctx, CLIENT_ENTITY, id, after.code, snapshot(before), snapshot(after));
   await saveAddresses(

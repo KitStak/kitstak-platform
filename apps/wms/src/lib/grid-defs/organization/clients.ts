@@ -383,6 +383,7 @@ export const clientSchema = z.object({
   addresses: z.array(orgAddressSchema).max(50).default([]),
   ...clientOthersShape,
   version: versionField,
+  coreVersion: versionField.nullable(),
 });
 export type ClientInput = z.input<typeof clientSchema>;
 export type ClientSave = z.output<typeof clientSchema>;
