@@ -118,6 +118,7 @@ jobs:
           path: |
             ${{ runner.temp }}/roles-*.xml
             ${{ runner.temp }}/roles-*.json
+            ${{ runner.temp }}/routes-*.json
           if-no-files-found: error
 
       # --continue: one failing package does not hide the results of the others.
@@ -132,6 +133,87 @@ jobs:
       - name: Unit tests
         if: ${{ !cancelled() }}
         run: pnpm exec turbo run test --filter='${{ matrix.filter }}' --cache-dir=.turbo/cache --ui=stream --continue
+
+  # Compare actual HTTP decisions with the pinned pre-T-08 source. Shared
+  # fixtures live only in the job's Postgres service. Each app has its own pair.
+  role-http:
+    name: role-http (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [crm, crew, ledger, portal, projects, pulse, wms]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: kitstak_http_seed
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/kitstak_http_seed
+      T08_BASE_REVISION: aa258414375efac852ec223989156b0ea9959580
+      T08_NEXT_REVISION: ${{ github.sha }}
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          path: baseline
+          ref: ${{ env.T08_BASE_REVISION }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: candidate/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: |
+            candidate/pnpm-lock.yaml
+            baseline/pnpm-lock.yaml
+      - name: Install both revisions
+        run: |
+          test "$(git -C baseline rev-parse HEAD)" = "$T08_BASE_REVISION"
+          test "$(git -C candidate rev-parse HEAD)" = "$T08_NEXT_REVISION"
+          pnpm --dir candidate install --frozen-lockfile
+          pnpm --dir baseline install --frozen-lockfile
+      - name: Seed the local database
+        working-directory: candidate
+        env:
+          ENTITLEMENTS_DEV_ALLOW_ALL: '1'
+          BETTER_AUTH_SECRET: ci-only-auth-secret-not-used-anywhere-real
+          BETTER_AUTH_URL: http://localhost:3000
+        run: |
+          # Fixture CLIs can print demo sign-in details. Keep only the step labels.
+          echo 'Migrating and seeding the HTTP database'
+          bash deploy/ci/db-setup.sh >/dev/null 2>&1
+          echo 'Adding Crew roles'
+          pnpm --silent --filter kitstak-crew db:seed --org=all >/dev/null 2>&1
+          echo 'Adding Ledger roles'
+          pnpm --silent --filter kitstak-ledger db:seed >/dev/null 2>&1
+      - name: Compare seeded role responses with plan enforcement
+        working-directory: candidate
+        env:
+          T08_REPORT_PATH: ${{ runner.temp }}/role-http-${{ matrix.app }}.json
+        run: bash deploy/ci/role-http.sh "${{ matrix.app }}"
+      - name: Upload sanitized HTTP results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: role-http-${{ matrix.app }}
+          path: ${{ runner.temp }}/role-http-${{ matrix.app }}.json
+          if-no-files-found: error
 
   # The configuration matrix (T-07, docs/architecture/CONFIGURATION_MATRIX.md section 5): every
   # configuration of the release set at the server layer, with the plan gate on (each test stubs

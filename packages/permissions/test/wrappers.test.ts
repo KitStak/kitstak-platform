@@ -9,6 +9,7 @@ import { expect, it } from 'vitest';
 import { appOf, assignTemplate, authorize, fromToday, getPermission, homeApp } from '../src';
 import { TEMPLATES } from '../src/templates';
 import { legacyGrants } from './legacy-grants';
+import { exportedMethods, isRouteFile, reviewRoutes, routeRows, type RouteRow } from './route-manifest';
 import specialGates from './special-gates.json';
 
 const apps = fileURLToPath(new URL('../../../apps/', import.meta.url));
@@ -89,8 +90,12 @@ function permissionConstants(root: string) {
       return complete(expr.properties.map((p) => (ts.isPropertyAssignment(p) ? next(p.initializer) : [])));
     if (ts.isPropertyAccessExpression(expr)) return next(expr.expression, expr.name.text);
     if (ts.isObjectLiteralExpression(expr) && key) {
-      const prop = expr.properties.find((p) => p.name?.getText() === key);
-      return prop && ts.isPropertyAssignment(prop) ? next(prop.initializer) : [];
+      for (const prop of [...expr.properties].reverse()) {
+        if (!prop.name || ts.isComputedPropertyName(prop.name)) return [];
+        if (prop.name.getText() === key || (ts.isStringLiteralLike(prop.name) && prop.name.text === key))
+          return ts.isPropertyAssignment(prop) ? next(prop.initializer) : [];
+      }
+      return [];
     }
     if (!ts.isIdentifier(expr)) return [];
     let file = expr.getSourceFile();
@@ -189,7 +194,7 @@ function inspect(
     ts.forEachChild(node, walk);
   }
   walk(ast);
-  return { calls, errors, gates };
+  return { ast, calls, errors, gates };
 }
 
 it('refuses missing, empty, aliased and overwritten permission declarations', () => {
@@ -327,15 +332,29 @@ it.each(['portal', 'crm', 'wms', 'projects', 'pulse', 'crew', 'ledger'])(
     let calls = 0;
     const gates: Gate[] = [];
     const errors: string[] = [];
+    const routes: RouteRow[] = [];
     const dir = resolve(apps, app, 'src');
     const constants = app === 'wms' ? permissionConstants(dir) : undefined;
     for (const file of readdirSync(dir, { recursive: true, encoding: 'utf8' })) {
-      if (!/\.tsx?$/.test(file) || /\.test\.tsx?$/.test(file) || file.includes('__tests__')) continue;
+      const isRoute = isRouteFile(file);
+      if (!isRoute && (!/\.tsx?$/.test(file) || /\.test\.tsx?$/.test(file) || file.includes('__tests__')))
+        continue;
       const source = readFileSync(resolve(dir, file), 'utf8');
       // Client hooks such as the keyboard cursor's runAction are unrelated to server wrappers.
       if (file.endsWith('.tsx') && /^\s*['"]use client['"]/.test(source)) continue;
-      if (!Array.from(positions.keys()).some((key) => source.includes(key))) continue;
+      if (!isRoute && !Array.from(positions.keys()).some((key) => source.includes(key))) continue;
       const result = inspect(file, source, dir, constants);
+      if (isRoute) {
+        routes.push(
+          ...routeRows(
+            app,
+            file,
+            result.ast,
+            result.gates.map((g) => ({ ...g, permissions: routeGrants(app, g) })),
+            constants,
+          ),
+        );
+      }
       calls += result.calls;
       gates.push(...result.gates);
       errors.push(...result.errors);
@@ -343,7 +362,91 @@ it.each(['portal', 'crm', 'wms', 'projects', 'pulse', 'crew', 'ledger'])(
     expect(calls).toBeGreaterThan(0);
     expect(gates).toHaveLength(calls);
     inventory(app, gates);
+    const { expected, observed } = reviewRoutes(app, routes);
+    expect(observed).toEqual(expected);
+    const api = routes.filter((r) => r.route.startsWith('/api/')).length;
+    const counts = { api, other: routes.length - api };
+    const out = process.env.KITSTAK_ROLE_REPORT_DIR;
+    if (out)
+      writeFileSync(
+        resolve(out, 'routes-' + app + '.json'),
+        JSON.stringify({ app, source: 'static', counts, rows: routes }, null, 2) + '\n',
+      );
     expect(errors).toEqual([]);
   },
   120_000,
 );
+
+it('discovers explicit route exports and rejects unreviewed handlers even on auth paths', () => {
+  const { ast } = inspect(
+    'route.ts',
+    `
+    export const { GET, POST } = factory();
+    export function PATCH() {}
+    export { handler as DELETE };
+    export const HEAD = handler, OPTIONS = handler;
+    const PUT = handler;
+  `,
+  );
+  expect(exportedMethods(ast).map((m) => m.method)).toEqual([
+    'GET',
+    'POST',
+    'PATCH',
+    'DELETE',
+    'HEAD',
+    'OPTIONS',
+  ]);
+  expect(() => routeRows('portal', 'app/api/auth/new/route.ts', ast, [])).toThrow('Unclassified HTTP method');
+  const known = inspect('route.ts', "export const GET = apiRoute(fn, {permission:'core.org.read'});");
+  const rows = routeRows(
+    'projects',
+    'app/api/new/route.ts',
+    known.ast,
+    known.gates.map((g) => ({ ...g, permissions: routeGrants('projects', g) })),
+  );
+  const { expected, observed } = reviewRoutes('projects', rows);
+  expect(expected).not.toContain(observed[0]);
+});
+
+it('requires analyzable route files and named exports, including outside /api', () => {
+  for (const ext of ['js', 'jsx', 'tsx']) {
+    expect(() => isRouteFile('app/example/route.' + ext)).toThrow('Unsupported route extension');
+  }
+  for (const source of [
+    'export const POST = handler; export import GET = handlers.GET;',
+    "export * from './other'",
+    "export * as GET from './other'",
+  ]) {
+    expect(() => exportedMethods(inspect('route.ts', source).ast)).toThrow('Unsupported route export');
+  }
+  expect(exportedMethods(inspect('route.ts', 'export default function GET() {}').ast)).toEqual([]);
+  const path = 'app/(app)/automation/route.ts';
+  expect(isRouteFile(path)).toBe(true);
+  expect(routeRows('wms', path, inspect(path, 'export function GET() {}').ast, [])[0].route).toBe(
+    '/automation',
+  );
+});
+
+it('pins resolved grants and refuses ambiguous permission constant overrides', () => {
+  const path = 'app/api/new/route.ts';
+  function signature(value: string) {
+    const constants = permissionConstants('');
+    const { ast, gates } = inspect(
+      path,
+      `const perm = { ${value} }; export const GET = defineRoute({permission: perm.view});`,
+      '',
+      constants,
+    );
+    const resolved = gates.map((g) => ({ ...g, permissions: routeGrants('wms', g) }));
+    const rows = routeRows('wms', path, ast, resolved, constants);
+    return reviewRoutes('wms', rows).observed[0];
+  }
+  const value = "view: 'settings.users.view'";
+  const known = signature(value);
+  expect(known).not.toMatch(/=> -$/);
+  expect(signature(value + ', ...unknown')).toMatch(/=> -$/);
+  expect(signature(value + ', [dynamic()]: other')).toMatch(/=> -$/);
+  const changed = signature("view: 'settings.users.edit'");
+  expect(changed).not.toMatch(/=> -$/);
+  expect(changed).not.toBe(known);
+});

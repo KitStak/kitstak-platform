@@ -1,0 +1,148 @@
+/** CI only. The setup step verifies the C-63 plan and provisions both disposable databases. */
+import { readFile, writeFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+import type { MatrixApp } from '../src/configurations';
+import { paired, type Manifest } from './paired';
+
+const origins = { baseline: 'http://127.0.0.1:3741', candidate: 'http://127.0.0.1:3742' } as const;
+const northwind = 'northwind-robotics';
+const maya = { email: 'maya@northwind-robotics.example', slug: northwind };
+const lucas = { email: 'lucas@northwind-robotics.example', slug: northwind };
+const warehouse = { email: 'warehouse-owner@example.test', slug: 'kitstak' };
+type Fixture = typeof maya;
+type Case = Manifest['cases'][number];
+type Read = [Case['route'], 200 | 403, string?];
+type Scenario = [Fixture, string, ...Read[]];
+
+const scenarios: Record<MatrixApp, Scenario[]> = {
+  wms: [
+    [warehouse, 'admin', ['wms.warehouses', 200]],
+    [maya, 'unprovisioned', ['wms.warehouses', 403]],
+  ],
+  portal: [
+    [maya, 'owner', ['portal.search', 200]],
+    [lucas, 'guest', ['portal.search', 200]],
+  ],
+  crm: [
+    [maya, 'owner', ['crm.boards', 200]],
+    [lucas, 'guest', ['crm.boards', 200]],
+  ],
+  projects: [
+    [maya, 'owner', ['projects.projects', 200]],
+    [lucas, 'guest', ['projects.projects', 200]],
+  ],
+  pulse: [
+    [maya, 'owner', ['pulse.jobs', 200]],
+    [lucas, 'none', ['pulse.jobs', 403]],
+  ],
+  ledger: [
+    [maya, 'owner', ['ledger.invoices', 200]],
+    [lucas, 'submitter', ['ledger.invoices', 403]],
+  ],
+  crew: [
+    [maya, 'owner', ['crew.me', 200, 'owner'], ['crew.people', 200]],
+    [lucas, 'none', ['crew.me', 200, 'none'], ['crew.people', 403]],
+  ],
+};
+
+// Parse the repository's demo defaults without importing the screenshot CLI.
+// URLs, credentials, cookies and account identifiers are never taken from CI inputs.
+async function demoPassword() {
+  const source = await readFile(new URL('../../../deploy/dev/shot.mjs', import.meta.url), 'utf8');
+  const defaults = source.match(/user: '([^']+)',\s*password: '([^']+)',/);
+  if (!defaults || defaults[1] !== maya.email) throw Error('Unknown demo fixture');
+  return defaults[2]!;
+}
+
+async function signIn(side: keyof typeof origins, fixture: Fixture, password: string) {
+  const origin = origins[side];
+  const jar = new Map<string, string>();
+  const cookie = () => [...jar].map(([name, value]) => name + '=' + value).join('; ');
+  async function post(path: 'sign-in/email' | 'organization/set-active', body: Record<string, string>) {
+    const response = await fetch(origin + '/api/auth/' + path, {
+      method: 'POST',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(120_000),
+      headers: { origin, 'content-type': 'application/json', ...(jar.size ? { cookie: cookie() } : {}) },
+      body: JSON.stringify(body),
+    });
+    if (response.status !== 200) throw Error('Demo authentication failed');
+    for (const item of response.headers.getSetCookie()) {
+      const pair = item.split(';', 1)[0]!;
+      const index = pair.indexOf('=');
+      if (index <= 0) throw Error('Invalid cookie');
+      jar.set(pair.slice(0, index), pair.slice(index + 1));
+    }
+    return response;
+  }
+  const login = await post('sign-in/email', { email: fixture.email, password });
+  await login.body?.cancel();
+  if (!jar.size) throw Error('Missing session');
+  const active = await post('organization/set-active', { organizationSlug: fixture.slug });
+  const org = (await active.json()) as { id?: unknown; slug?: unknown };
+  if (org.slug !== fixture.slug || typeof org.id !== 'string') throw Error('Unexpected organization');
+  return { cookie: cookie(), orgId: org.id };
+}
+
+export async function compareCi(app: string, base: string, next: string) {
+  if (
+    process.env.CONFIG_MATRIX_ENVIRONMENT === 'production' ||
+    !Object.hasOwn(scenarios, app) ||
+    ![base, next].every((v) => /^[a-f0-9]{7,40}$/.test(v)) ||
+    base === next
+  )
+    throw Error('Invalid comparison');
+  const password = await demoPassword();
+  const manifest: Manifest = {
+    baseline: { revision: base, origins: { [app]: origins.baseline } },
+    candidate: { revision: next, origins: { [app]: origins.candidate } },
+    cases: [],
+  };
+  const sessions: Record<string, string> = {};
+  for (const [fixture, role, ...reads] of scenarios[app as MatrixApp]) {
+    const key = (app + '_C_63_' + role).toUpperCase();
+    sessions['T08_' + key + '_EMAIL'] = fixture.email;
+    for (const side of ['baseline', 'candidate'] as const) {
+      const session = await signIn(side, fixture, password);
+      const prefix = 'T08_' + side.toUpperCase() + '_' + key;
+      sessions[prefix + '_COOKIE'] = session.cookie;
+      sessions[prefix + '_ORG_ID'] = session.orgId;
+    }
+    for (const [route, expected, expectedCrewRole] of reads) {
+      manifest.cases.push({
+        id: route + '.' + role,
+        route,
+        plan: 'C-63',
+        role,
+        expected,
+        expectedCrewRole,
+        ...(expected === 403 ? { expectedCode: 'FORBIDDEN' } : {}),
+      });
+    }
+  }
+  const report = await paired(manifest, sessions);
+  // Do not include an unexpected server-supplied string in CI artifacts.
+  for (const result of report.results) {
+    for (const response of [result.baseline, result.candidate]) {
+      if (response.code && response.code !== 'FORBIDDEN') response.code = 'OTHER';
+    }
+  }
+  return report;
+}
+
+async function main() {
+  const [app] = process.argv.slice(2);
+  const { T08_BASE_REVISION: base, T08_NEXT_REVISION: next, T08_REPORT_PATH: path } = process.env;
+  if (!app || process.argv.length !== 3 || !base || !next || !path) throw Error('Missing inputs');
+  const report = await compareCi(app, base, next);
+  await writeFile(path, JSON.stringify(report, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+  console.log(`T-08 ${app} HTTP comparison: ${report.pairs} pairs, ${report.failed} failed`);
+  if (report.failed) process.exitCode = 1;
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  main().catch(() => {
+    console.error('Paired HTTP run refused or incomplete. Check the local servers and seeded fixtures.');
+    process.exitCode = 2;
+  });
+}
