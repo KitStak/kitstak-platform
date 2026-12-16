@@ -8,7 +8,7 @@ import { PageBlocked } from '@/features/access/page-blocked';
 import { canImportStream, canPulse } from '@/lib/permissions';
 import { routes } from '@/lib/routes';
 import { STREAMS, streamInfo, type StreamInfo } from '@/lib/streams';
-import { getImportBatch, listImportBatches, listImportStreams } from '@/server/domain';
+import { crewReady, getImportBatch, listImportBatches, listImportStreams } from '@/server/domain';
 import { isDomainError } from '@/server/errors';
 import { pulsePage, type PulsePage } from '@/server/page';
 import { ImportBatch } from './import-batch';
@@ -30,19 +30,24 @@ export function DataTabs({ active }: { readonly active: 'import' | 'export' }) {
 }
 
 /** The streams this person may import (supervisors only get the floor streams, labor rates need an admin). */
-function allowedStreams(page: PulsePage): readonly StreamInfo[] {
-  return STREAMS.filter(
+async function allowedStreams(page: PulsePage) {
+  const allowed: readonly StreamInfo[] = STREAMS.filter(
     (stream) =>
       canImportStream(page.access.role, stream.id) &&
       (stream.id !== 'labor_rates' || canPulse(page.access.role, 'rate:manage')),
   );
+  const crewTime = allowed.some((stream) => stream.id === 'time_punches') && (await crewReady(page.ctx));
+  return {
+    crewTime,
+    streams: crewTime ? allowed.filter((stream) => stream.id !== 'time_punches') : allowed,
+  };
 }
 
 /** Import center: one card per data stream with its template, and the history of past imports. */
 export async function ImportsPage() {
   const page = await pulsePage(routes.importCenter(), 'import');
   if (page.blocked) return <PageBlocked title="Import and export" role={page.access.role} />;
-  const streams = allowedStreams(page);
+  const { streams } = await allowedStreams(page);
   if (streams.length === 0) {
     return (
       <Page title="Import and export" tabs={<DataTabs active="import" />}>
@@ -86,7 +91,16 @@ export async function NewImportPage({
   const requested = streamInfo((Array.isArray(raw) ? raw[0] : raw) ?? '');
   const page = await pulsePage(routes.newImport(requested?.id), 'import');
   if (page.blocked) return <PageBlocked title="New import" role={page.access.role} />;
-  const streams = allowedStreams(page);
+  const { streams, crewTime } = await allowedStreams(page);
+  if (requested?.id === 'time_punches' && crewTime) {
+    return (
+      <Page title="Time punches">
+        <Panel>
+          Enter and correct worked time in Crew. <Link href={routes.importCenter()}>View other imports</Link>
+        </Panel>
+      </Page>
+    );
+  }
   if (streams.length === 0 || (requested && !streams.some((stream) => stream.id === requested.id))) {
     return <PageBlocked title="New import" role={page.access.role} />;
   }
@@ -161,7 +175,10 @@ export async function ImportBatchPage({ params }: { readonly params: Promise<{ b
         breadcrumbs={[crumbs[0]!, { label: batch.fileName ?? batch.streamName }]}
         width="full"
       >
-        <ImportBatch initial={batch} />
+        <ImportBatch
+          initial={batch}
+          crewTime={batch.stream === 'time_punches' && (await crewReady(page.ctx))}
+        />
       </Page>
     );
   }

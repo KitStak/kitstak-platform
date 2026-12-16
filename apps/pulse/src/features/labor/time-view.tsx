@@ -66,12 +66,14 @@ function Explain({ label, children }: { readonly label: string; readonly childre
 }
 
 export function TimeView({
+  crewTime,
   sites,
   laborClasses,
   settings,
   today,
   initialSummary,
 }: {
+  readonly crewTime: boolean;
   readonly sites: readonly SiteDTO[];
   readonly laborClasses: readonly LaborClassDTO[];
   readonly settings: SettingsDTO;
@@ -428,6 +430,7 @@ export function TimeView({
       )}
       <DayEntry sites={sites} laborClasses={laborClasses} today={today} siteId={state.siteId} />
       <PunchesPanel
+        crewTime={crewTime}
         sites={sites}
         laborClasses={laborClasses}
         from={state.from}
@@ -586,7 +589,8 @@ const fieldClass =
   'h-10 w-full min-w-0 rounded-md border border-border-input bg-panel px-2 text-sm tabular-nums text-fg placeholder:text-fg-placeholder hover:border-border-input-hover focus-visible:border-focus focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus sm:h-8';
 
 /** Time punches: hours by person from a time clock or payroll file. They fill hours on jobs, other time and paid hours. */
-function PunchesPanel({
+export function PunchesPanel({
+  crewTime,
   sites,
   laborClasses,
   from,
@@ -596,13 +600,14 @@ function PunchesPanel({
 }: {
   readonly sites: readonly SiteDTO[];
   readonly laborClasses: readonly LaborClassDTO[];
+  readonly crewTime: boolean;
   readonly from: string;
   readonly to: string;
   readonly siteId: string | null;
   readonly today: string;
 }) {
   const shell = useShell();
-  const canLog = shell.can('production:log');
+  const canLog = !crewTime && shell.can('production:log');
   const punches = usePunches({ from, to, siteId, limit: 500 });
   const [adding, setAdding] = useState(false);
   const jobs = useJobs({ tab: 'open', limit: 500 }, { enabled: adding });
@@ -661,7 +666,7 @@ function PunchesPanel({
         ? (INDIRECT_REASON_LABELS[row.reason as IndirectReason] ?? row.reason)
         : 'Paid, not on any job';
   const removeButton = (row: PunchDTO) =>
-    canLog && !row.locked ? (
+    canLog && !row.locked && row.source !== 'crew' ? (
       <IconButton
         label={`Remove the punch of ${row.employeeName ?? row.employeeCode} on ${shortDate(row.workDate)}`}
         icon={<Trash2 aria-hidden />}
@@ -684,7 +689,7 @@ function PunchesPanel({
       title="Time punches"
       action={
         <div className="flex items-center gap-2">
-          {shell.can('production:log') ? (
+          {canLog ? (
             <ButtonLink href={routes.newImport('time_punches')} variant="tertiary" size="sm">
               Import a time clock file
             </ButtonLink>
@@ -704,10 +709,11 @@ function PunchesPanel({
       bodyClassName="p-0"
     >
       <p className="px-4 pt-3 text-sm text-fg-muted">
-        Hours by person, from a time clock or payroll. Pulse adds them up into labor hours on jobs, time not
-        on a job and paid hours. A punch with no job and no reason shows up as paid time not on any job.
+        {crewTime
+          ? 'Enter and correct time in Crew. You can still see past Pulse punches here.'
+          : 'Hours by person, from a time clock or payroll. Pulse adds them up into labor hours on jobs, time not on a job and paid hours. A punch with no job and no reason shows up as paid time not on any job.'}
       </p>
-      {adding ? (
+      {canLog && adding ? (
         <form
           aria-label="Add a punch"
           className="m-4 grid grid-cols-2 items-end gap-2 rounded-lg border border-border-default bg-sunken p-3 lg:grid-cols-[140px_110px_minmax(0,1fr)_minmax(0,1.4fr)_150px_80px_80px_auto]"
@@ -821,8 +827,9 @@ function PunchesPanel({
         </p>
       ) : rows.length === 0 ? (
         <p className="px-4 py-4 text-sm text-fg-secondary">
-          No punches in these days. You do not need them: typed hours on the day grid work on their own. Use
-          punches when your time clock already knows who worked on what.
+          {crewTime
+            ? 'No past Pulse punches for these days.'
+            : 'No punches in these days. You do not need them: typed hours on the day grid work on their own. Use punches when your time clock already knows who worked on what.'}
         </p>
       ) : (
         <>

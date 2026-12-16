@@ -6,7 +6,7 @@
  * fixed without moving it, and an import marks the row as a problem row. Skipped when no database
  * answers.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { parseCsv } from '@/lib/csv/parse';
 import { earliestEntryDate } from '@/lib/entry-dates';
 import type { StreamId } from '@/lib/streams';
@@ -27,6 +27,12 @@ import { createJob } from './jobs';
 import { saveProductionEntry } from './production';
 import { savePunches } from './punches';
 import { saveIndirectEntry, savePaidHours } from './time';
+
+// Exercise standalone time entry even on the all-app CI database.
+vi.mock('@/server/integrations/crew', async (original) => ({
+  ...(await original<typeof import('@/server/integrations/crew')>()),
+  crewOwnsTime: async () => false,
+}));
 
 const ready = await databaseReady();
 

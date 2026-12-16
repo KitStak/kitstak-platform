@@ -4,7 +4,7 @@
  * everything, imports the exports back with no change, and can undo a batch.
  * Skipped when no database answers.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { parseCsv } from '@/lib/csv/parse';
 import { templateCsv } from '@/lib/csv/template';
 import { STREAM_IDS, type StreamId } from '@/lib/streams';
@@ -26,6 +26,12 @@ import {
 } from './imports';
 import { createItem, updateItem } from './catalog';
 import { getJobProfit } from './test-exports';
+
+// Exercise standalone time entry even on the all-app CI database.
+vi.mock('@/server/integrations/crew', async (original) => ({
+  ...(await original<typeof import('@/server/integrations/crew')>()),
+  crewOwnsTime: async () => false,
+}));
 
 const ready = await databaseReady();
 // One test person starts far more than 20 imports an hour.

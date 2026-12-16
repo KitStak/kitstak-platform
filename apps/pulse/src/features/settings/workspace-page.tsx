@@ -2,7 +2,7 @@ import { PlanSummaryCard } from '@kitstak/ui/plan-summary';
 import { Page } from '@/components/layout/page';
 import { PageBlocked } from '@/features/access/page-blocked';
 import { routes } from '@/lib/routes';
-import { getSampleState, getSettings } from '@/server/domain';
+import { crewReady, getSampleState, getSettings } from '@/server/domain';
 import { pulsePage } from '@/server/page';
 import { getPlanSummary } from '@/server/plan';
 import { AuditView } from './audit-view';
@@ -19,7 +19,7 @@ export async function SettingsPage({
   const section = (Array.isArray(raw) ? raw[0] : raw) ?? undefined;
   const page = await pulsePage(routes.settings(section), 'settings');
   if (page.blocked) return <PageBlocked title="Settings" role={page.access.role} />;
-  const [settings, sample, plan] = await Promise.all([
+  const [settings, sample, plan, crewTime] = await Promise.all([
     getSettings(page.ctx),
     getSampleState(page.ctx),
     // The "Plan and payment" section (docs/billing/SPEC.md section 9.5). A read failure hides the
@@ -29,10 +29,12 @@ export async function SettingsPage({
       userId: page.context.user.id,
       role: page.context.org.roleString,
     }).catch(() => null),
+    crewReady(page.ctx),
   ]);
   return (
     <Page title="Settings">
       <SettingsView
+        crewTime={crewTime}
         initialSettings={settings}
         initialSample={sample}
         planCard={plan ? <PlanSummaryCard summary={plan} /> : null}

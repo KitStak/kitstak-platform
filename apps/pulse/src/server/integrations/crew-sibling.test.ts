@@ -5,10 +5,13 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ access: 'read_only' as 'full' | 'read_only' | 'locked' }));
+const mocks = vi.hoisted(() => ({
+  execute: vi.fn(),
+  access: 'read_only' as 'full' | 'read_only' | 'locked',
+}));
 
 vi.mock('server-only', () => ({}));
-vi.mock('./detect', () => ({ siblingDb: {} }));
+vi.mock('./detect', () => ({ siblingDb: { execute: mocks.execute } }));
 vi.mock('@kitstak/crew-bridge', () => ({
   crewAvailability: async () => ({ installed: true }),
   tableExists: async () => true,
@@ -25,7 +28,7 @@ vi.mock('@/server/entitlements', async () => {
   };
 });
 
-const { crewReady } = await import('./crew');
+const { crewReady, crewOwnsTime } = await import('./crew');
 const ctx = { orgId: '11111111-1111-4111-8111-111111111111' } as Parameters<typeof crewReady>[0];
 
 describe('crewReady by Crew access', () => {
@@ -45,5 +48,32 @@ describe('crewReady by Crew access', () => {
   it('a full Crew is ready', async () => {
     mocks.access = 'full';
     expect(await crewReady(ctx)).toBe(true);
+  });
+});
+
+describe('Crew ownership before a Pulse write', () => {
+  beforeEach(() => {
+    mocks.access = 'full';
+    mocks.execute.mockReset();
+  });
+
+  it.each(['locked', 'read_only'] as const)('keeps manual entry open with %s Crew', async (level) => {
+    mocks.access = level;
+    expect(await crewOwnsTime(ctx.orgId)).toBe(false);
+    expect(mocks.execute).not.toHaveBeenCalled();
+  });
+
+  it('checks a new installation again on the next write', async () => {
+    mocks.execute
+      .mockResolvedValueOnce({ rows: [{ installed: false }] })
+      .mockResolvedValueOnce({ rows: [{ installed: true }] });
+    expect(await crewOwnsTime(ctx.orgId)).toBe(false);
+    expect(await crewOwnsTime(ctx.orgId)).toBe(true);
+  });
+
+  it('stops a write on a failed or incomplete ownership check', async () => {
+    mocks.execute.mockRejectedValueOnce(new Error('unavailable')).mockResolvedValueOnce({ rows: [] });
+    await expect(crewOwnsTime(ctx.orgId)).rejects.toThrow('unavailable');
+    await expect(crewOwnsTime(ctx.orgId)).rejects.toThrow('Could not check Crew availability');
   });
 });

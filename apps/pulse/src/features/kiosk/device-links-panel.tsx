@@ -2,7 +2,7 @@
 /**
  * Manager for device links of one kind (floor tablet or wall display): make a link, copy it once,
  * turn it off, give it more days. For floor tablets it also holds the PINs people unlock with.
- * Mount it anywhere inside the signed in shell: `<DeviceLinksPanel kind="kiosk" />`.
+ * Mount it anywhere inside the signed in shell: `<DeviceLinksPanel kind="kiosk" crewTime={crewTime} />`.
  */
 import { useState } from 'react';
 import {
@@ -54,13 +54,16 @@ const WORDS = {
 
 export function DeviceLinksPanel({
   kind,
+  crewTime,
   defaultSiteId,
 }: {
+  readonly crewTime: boolean;
   readonly kind: 'kiosk' | 'wall';
   readonly defaultSiteId?: string | null;
 }) {
   const shell = useShell();
   const canManage = shell.can('device:manage');
+  const closed = kind === 'kiosk' && crewTime;
   const queryClient = useQueryClient();
   const links = useDeviceLinks(kind, { enabled: canManage });
   const sites = useSites();
@@ -113,6 +116,10 @@ export function DeviceLinksPanel({
     const done = await revoke.run({ linkId: link.id });
     if (!done) return;
     if (fresh?.link.id === link.id) setFresh(null);
+    if (closed) {
+      toast.success('Floor tablet link turned off');
+      return;
+    }
     toast.undo(`Turned off "${link.name}"`, {
       description: 'The device shows "This link is not active" from now on.',
       onUndo: async () => {
@@ -124,7 +131,11 @@ export function DeviceLinksPanel({
 
   return (
     <div className="flex flex-col gap-5" data-testid={`device-links-${kind}`}>
-      {canManage ? (
+      {closed ? (
+        <p className="text-sm text-fg-muted">
+          Use Crew to record worked time. Pulse floor tablets are paused.
+        </p>
+      ) : canManage ? (
         <section className="flex flex-col gap-3" aria-label={`Make a ${words.one}`}>
           <form
             className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_200px_auto]"
@@ -238,7 +249,7 @@ export function DeviceLinksPanel({
           ) : (links.data ?? []).length === 0 ? (
             <p className="flex items-start gap-2 rounded-lg border border-dashed border-border-default px-3 py-3 text-sm text-fg-secondary">
               <words.icon aria-hidden className="mt-0.5 size-4 shrink-0 text-icon" />
-              {words.empty}
+              {closed ? 'No floor tablet links.' : words.empty}
             </p>
           ) : (
             <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle">
@@ -254,11 +265,19 @@ export function DeviceLinksPanel({
                   </div>
                   <Badge
                     tone={
-                      link.status === 'active' ? 'success' : link.status === 'expired' ? 'warning' : 'neutral'
+                      link.status === 'active'
+                        ? closed
+                          ? 'neutral'
+                          : 'success'
+                        : link.status === 'expired'
+                          ? 'warning'
+                          : 'neutral'
                     }
                   >
                     {link.status === 'active'
-                      ? `Works until ${shortDate(link.expiresAt.slice(0, 10))}`
+                      ? closed
+                        ? 'Paused'
+                        : `Works until ${shortDate(link.expiresAt.slice(0, 10))}`
                       : link.status === 'expired'
                         ? 'Ran out'
                         : 'Turned off'}
@@ -272,7 +291,7 @@ export function DeviceLinksPanel({
                       loading={revoke.pending}
                       onClick={() => void turnOff(link)}
                     />
-                  ) : (
+                  ) : closed ? null : (
                     <Button
                       variant="secondary"
                       size="sm"
@@ -297,7 +316,7 @@ export function DeviceLinksPanel({
         </section>
       ) : null}
 
-      {kind === 'kiosk' ? <KioskPins /> : null}
+      {kind === 'kiosk' && !closed ? <KioskPins /> : null}
     </div>
   );
 }
