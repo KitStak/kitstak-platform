@@ -547,19 +547,19 @@ export const jobsBilledThroughPrograms = scoped(async function jobsBilledThrough
   jobIds: readonly string[],
 ): Promise<Map<string, string>> {
   const out = new Map<string, string>();
-  const ids = [...new Set(jobIds)].filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+  const ids = [...new Set(jobIds)].filter((id) => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id));
   if (ids.length === 0) return out;
   try {
     if (!(await tableExists('core.record_links')) || !(await tableExists('pm.projects'))) return out;
     const found = await siblingDb.execute<{ job_id: string; name: string }>(
-      sql`select distinct on (l.to_id) l.to_id as job_id, p.name
-            from core.record_links l join pm.projects p on p.org_id = l.org_id and p.id::text = l.from_id and p.deleted_at is null
+      sql`select distinct on (l.to_uuid) l.to_uuid as job_id, p.name
+            from core.record_links l join pm.projects p on p.org_id = l.org_id and p.id = l.from_uuid and p.deleted_at is null
            where l.org_id = ${ctx.orgId} and l.from_type = 'pm_program' and l.to_type = 'pulse_job' and l.relation = 'bills_to'
-             and l.to_id in (${sql.join(
+             and l.to_uuid in (${sql.join(
                ids.map((id) => sql`${id}`),
                sql`, `,
              )})
-           order by l.to_id, l.created_at`,
+           order by l.to_uuid, l.created_at`,
     );
     for (const row of found.rows) out.set(row.job_id, row.name);
   } catch (error) {

@@ -139,8 +139,8 @@ export const programEdges = scoped(async function programEdges(ctx: DomainContex
       .map((row) => ({
         id: row.id,
         fromType: row.from_type as 'pm_program' | 'pm_build',
-        fromId: row.from_id,
-        jobId: row.to_id,
+        fromId: row.from_id.toLowerCase(),
+        jobId: row.to_id.toLowerCase(),
         meta: row.meta ?? {},
       }));
   } catch (error) {
@@ -172,8 +172,8 @@ export const programEdgeOf = scoped(async function programEdgeOf(
   try {
     const [row] = await rows<{ id: string; to_id: string }>(
       siblingDb,
-      sql`select id::text as id, to_id from core.record_links
-           where org_id = ${ctx.orgId}::uuid and relation = 'bills_to' and from_type = 'pm_program' and from_id = ${programId} limit 1`,
+      sql`select id::text as id, to_uuid as to_id from core.record_links
+           where org_id = ${ctx.orgId}::uuid and relation = 'bills_to' and from_type = 'pm_program' and from_uuid = ${programId}::uuid limit 1`,
     );
     return row ? { id: row.id, jobId: row.to_id } : null;
   } catch (error) {
@@ -543,7 +543,7 @@ export const listProgramsForPicker = scoped(async function listProgramsForPicker
     }>(
       siblingDb,
       sql`select p.id::text as id, p.key, p.name, p.status, ps.unit_plural, p.crm_customer_id::text as core_customer_id, c.name as customer_name,
-                 (select l.to_id from core.record_links l where l.org_id = p.org_id and l.relation = 'bills_to' and l.from_type = 'pm_program' and l.from_id = p.id::text limit 1) as job_id
+                 (select l.to_uuid from core.record_links l where l.org_id = p.org_id and l.relation = 'bills_to' and l.from_type = 'pm_program' and l.from_uuid = p.id limit 1) as job_id
             from pm.projects p
             left join pm.program_settings ps on ps.program_id = p.id
             left join core.customers c on c.id = p.crm_customer_id
@@ -584,9 +584,9 @@ export const buildBillsToJob = scoped(async function buildBillsToJob(
     const [row] = await rows<{ ok: boolean }>(
       siblingDb,
       sql`select exists (select 1 from core.record_links l
-                          where l.org_id = ${ctx.orgId}::uuid and l.relation = 'bills_to' and l.to_type = 'pulse_job' and l.to_id = ${jobId}
-                            and ((l.from_type = 'pm_build' and l.from_id = ${build.id})
-                              ${build.programId && UUID.test(build.programId) ? sql`or (l.from_type = 'pm_program' and l.from_id = ${build.programId})` : sql``})) as ok`,
+                          where l.org_id = ${ctx.orgId}::uuid and l.relation = 'bills_to' and l.to_type = 'pulse_job' and l.to_uuid = ${jobId}::uuid
+                            and ((l.from_type = 'pm_build' and l.from_uuid = ${build.id}::uuid)
+                              ${build.programId && UUID.test(build.programId) ? sql`or (l.from_type = 'pm_program' and l.from_uuid = ${build.programId}::uuid)` : sql``})) as ok`,
     );
     return Boolean(row?.ok);
   } catch (error) {
@@ -629,8 +629,8 @@ export const edgesToJob = scoped(async function edgesToJob(
       cached_title: string | null;
     }>(
       siblingDb,
-      sql`select from_type, from_id, cached_title from core.record_links
-           where org_id = ${ctx.orgId}::uuid and relation = 'bills_to' and to_type = 'pulse_job' and to_id = ${jobId}
+      sql`select from_type, from_uuid as from_id, cached_title from core.record_links
+           where org_id = ${ctx.orgId}::uuid and relation = 'bills_to' and to_type = 'pulse_job' and to_uuid = ${jobId}::uuid
            order by (from_type = 'pm_program') desc, created_at`,
     );
     return found.map((row) => ({ fromType: row.from_type, fromId: row.from_id, title: row.cached_title }));
@@ -727,8 +727,8 @@ export const programDirectory = scoped(async function programDirectory(
       sql`select p.id::text as id, p.key, p.name, p.status, (p.deleted_at is not null) as deleted, ps.timezone, ps.unit_singular, ps.unit_plural,
                  p.start_date::text as start_date, ps.monthly_target_cents::text as target, p.crm_customer_id::text as core_customer_id,
                  p.crm_item_id::text as crm_item_id, c.name as customer_name,
-                 (select l.to_id from core.record_links l where l.org_id = p.org_id and l.relation = 'bills_to' and l.from_type = 'pm_program'
-                     and l.from_id = p.id::text and l.to_type = 'pulse_job' order by l.created_at limit 1) as job_id
+                 (select l.to_uuid from core.record_links l where l.org_id = p.org_id and l.relation = 'bills_to' and l.from_type = 'pm_program'
+                     and l.from_uuid = p.id and l.to_type = 'pulse_job' order by l.created_at limit 1) as job_id
             from pm.projects p
             left join pm.program_settings ps on ps.program_id = p.id
             left join core.customers c on c.id = p.crm_customer_id

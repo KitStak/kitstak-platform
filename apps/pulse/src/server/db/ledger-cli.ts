@@ -70,7 +70,7 @@ const jobsOfCustomer = asSeed(async function jobsOfCustomer(
           left join pulse.sites t on t.org_id = j.org_id and t.id = j.site_id
           left join pulse.settings g on g.org_id = j.org_id
          where j.org_id = ${orgId}::uuid and k.code = ${code} and j.deleted_at is null and not j.is_sample and j.status <> 'cancelled'
-           ${links ? sql`and not exists (select 1 from core.record_links l where l.org_id = j.org_id and l.to_type = 'pulse_job' and l.to_id = j.id::text and l.relation = 'bills_to')` : sql``}
+           ${links ? sql`and not exists (select 1 from core.record_links l where l.org_id = j.org_id and l.to_type = 'pulse_job' and l.to_uuid = j.id and l.relation = 'bills_to')` : sql``}
          order by (j.status = 'completed'), j.number`,
   );
   return found.rows;

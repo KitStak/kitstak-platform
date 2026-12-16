@@ -576,12 +576,12 @@ async function programFromDeal(ctx: DomainContext, dealId: string): Promise<stri
   const result = await db.execute<{ key: string }>(sql`
     select p.key from pm.projects p
      where p.org_id = ${ctx.orgId} and p.kind = 'program' and p.deleted_at is null
-       and (p.crm_item_id::text = ${dealId}
+       and (p.crm_item_id::text = lower(${dealId})
          ${
            hasLinks
              ? sql`or exists (select 1 from core.record_links l where l.org_id = p.org_id and l.relation = 'created_from'
-                     and ((l.from_type = 'pm_program' and l.from_id = p.id::text and l.to_type = 'crm_deal' and l.to_id = ${dealId})
-                       or (l.to_type = 'pm_program' and l.to_id = p.id::text and l.from_type = 'crm_deal' and l.from_id = ${dealId})))`
+                     and ((l.from_type = 'pm_program' and l.from_uuid = p.id and l.to_type = 'crm_deal' and l.to_uuid = core.record_uuid(l.org_id,'crm_deal',${dealId}))
+                       or (l.to_type = 'pm_program' and l.to_uuid = p.id and l.from_type = 'crm_deal' and l.from_uuid = core.record_uuid(l.org_id,'crm_deal',${dealId}))))`
              : sql``
          })
      order by p.created_at limit 1`);

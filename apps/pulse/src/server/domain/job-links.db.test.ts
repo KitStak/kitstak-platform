@@ -125,11 +125,19 @@ describe.skipIf(!ready)('links on a job follow the plan', () => {
         "select id from core.record_links where org_id=$1 and from_type='pulse_job' and from_id=$2 and to_type='wms_work_order' and to_id='wo-probe' and relation='related'",
         probe,
       );
+    const execution = () =>
+      org.query(
+        `select from_id from core.link_graph($1)
+          where from_type='pulse_job' and from_id=$2 and to_type='wms_work_order'
+          and to_id=core.record_uuid($1,'wms_work_order','wo-probe') and relation='related'`,
+        probe,
+      );
     const ids = await org.query(
       "insert into pulse.job_links(org_id,job_id,target_type,target_id) values($1,$2,'wms_work_order','wo-probe') returning id",
       probe,
     );
     expect(await graph()).toEqual(ids);
+    expect(await execution()).toEqual([{ from_id: jobId }]);
     await org.query(
       "update pulse.job_links set cached_title='Updated' where org_id=$1 and job_id=$2 and target_type='wms_work_order' and target_id='wo-probe'",
       probe,
@@ -146,6 +154,7 @@ describe.skipIf(!ready)('links on a job follow the plan', () => {
       probe,
     );
     expect(await graph()).toEqual([]);
+    expect(await execution()).toEqual([]);
   });
   it('a link to an app that is off the plan keeps its words and loses its address', async () => {
     process.env.ENTITLEMENTS_DEV_ALLOW_ALL = '0';

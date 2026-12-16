@@ -985,7 +985,7 @@ async function syncCrm(ctx: DomainContext, tally: Tally): Promise<void> {
       db,
       sql`SELECT CASE WHEN r.from_type = 'crm_deal' THEN r.from_id ELSE r.to_id END AS deal_id
             FROM core.record_links r JOIN pulse.jobs j ON j.org_id = r.org_id AND j.deleted_at IS NULL
-                 AND j.id::text = CASE WHEN r.from_type = 'crm_deal' THEN r.to_id ELSE r.from_id END
+                 AND j.id = CASE WHEN r.from_type = 'crm_deal' THEN r.to_uuid ELSE r.from_uuid END
            WHERE r.org_id = ${ctx.orgId}
              AND ((r.from_type = 'crm_deal' AND r.to_type = 'pulse_job') OR (r.from_type = 'pulse_job' AND r.to_type = 'crm_deal'))`,
     );

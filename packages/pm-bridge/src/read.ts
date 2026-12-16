@@ -46,6 +46,21 @@ function person(
   return id ? { id, name: name || email || 'Someone', email: email ?? '', image } : null;
 }
 
+// Native rows own link IDs and app-specific metadata. Match the Core owner
+// before exposing the extension. Restricted roles keep their existing path.
+async function projectLinks(db: BridgeExecutor, orgId: string): Promise<SQL> {
+  const ready = await queryOne<{ ok: boolean }>(
+    db,
+    sql`select
+    has_table_privilege(to_regclass('core.link_owners'),'select')
+      and not row_security_active(to_regclass('core.link_owners')) as ok`,
+  );
+  if (!ready?.ok) return sql`pm.integration_links`;
+  return sql`(select ext.* from core.link_owners k
+    join pm.integration_links ext on ext.id=k.source_id and ext.org_id=k.org_id
+    where k.org_id=${orgId}::uuid and k.source='pm.integration_links')`;
+}
+
 function targetMatch(alias: string, targets: readonly BridgeTarget[]): SQL {
   const a = sql.raw(alias);
   return sql`(${sql.join(
@@ -185,9 +200,9 @@ export async function loadTasks(
                p.id as project_id, p.key as project_key, p.name as project_name, p.color as project_color,
                s.id as status_id, s.name as status_name, s.category as status_category, s.color as status_color,
                a.id as assignee_id, a.name as assignee_name, a.email as assignee_email, a.image as assignee_image
-          from pm.integration_links l
-          join pm.tasks t on t.id = l.task_id
-          join pm.projects p on p.id = t.project_id
+          from ${await projectLinks(db, orgId)} l
+          join pm.tasks t on t.id = l.task_id and t.org_id = l.org_id
+          join pm.projects p on p.id = t.project_id and p.org_id = t.org_id
           join pm.statuses s on s.id = t.status_id
           left join core."user" a on a.id = t.assignee_id
          where l.org_id = ${orgId}::uuid and t.deleted_at is null and ${where}
@@ -245,7 +260,7 @@ export async function listLinkedWork(
     const visible = visibleProjects(role, actor.userId);
     const linkRows = await query<{ id: string; project_id: string }>(
       db,
-      sql`select l.id, l.project_id from pm.integration_links l
+      sql`select l.id, l.project_id from ${await projectLinks(db, actor.orgId)} l
            where l.org_id = ${actor.orgId}::uuid and l.project_id is not null and ${targetMatch('l', wanted)}`,
     );
     const crmIds = wanted.filter((t) => CRM_TYPES.has(t.type) && isUuid(t.id)).map((t) => t.id);
@@ -304,10 +319,10 @@ export async function countLinkedWork(
                  count(*) filter (where l.task_id is not null)::int as tasks,
                  count(*) filter (where l.task_id is not null and s.category not in ('done', 'cancelled'))::int as open_tasks,
                  count(*) filter (where l.project_id is not null)::int as projects
-            from pm.integration_links l
-            left join pm.tasks t on t.id = l.task_id
+            from ${await projectLinks(db, actor.orgId)} l
+            left join pm.tasks t on t.id = l.task_id and t.org_id = l.org_id
             left join pm.statuses s on s.id = t.status_id
-            join pm.projects p on p.id = coalesce(l.project_id, t.project_id)
+            join pm.projects p on p.id = coalesce(l.project_id, t.project_id) and p.org_id=l.org_id
            where l.org_id = ${actor.orgId}::uuid and l.target_type = ${type} and l.target_id in ${list(wanted)}
              and (l.task_id is not null and t.deleted_at is null or (l.task_id is null ${projectKindOnly(kinds)}))
              and ${visibleProjects(role, actor.userId)}

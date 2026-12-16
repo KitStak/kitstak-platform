@@ -5,6 +5,8 @@
  * reported as NOT_FOUND. Writes log field-level change_log rows (entity "vendor").
  */
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { enrollWarehouseVendor, hasVendorDirectory, renameWarehouseVendor } from '@kitstak/db/master-data';
+import { warehouseOrgId } from '@/server/auth/credentials';
 import { countryName, COUNTRIES } from '@/lib/countries';
 import {
   VENDOR_GRID_FIELDS,
@@ -21,9 +23,29 @@ import * as schema from '@/server/db/schema';
 import { changeLog, type DomainCtx } from '@/server/domain';
 import type { GridQuery } from '@/server/query/grid-query';
 import { compileGrid, type GridSpec } from './purchase-orders-grid';
+import { companyName } from './vendor-company';
 import { assertVersion } from './platform-common';
 
 const v = schema.vendors;
+async function saveSupplier(tx: AppDb, id: string, name: string, previous?: string) {
+  if (!(await hasVendorDirectory(tx))) return;
+  const orgId = await warehouseOrgId(tx);
+  const ok =
+    previous === undefined
+      ? await enrollWarehouseVendor(tx, orgId, id, name)
+      : await renameWarehouseVendor(tx, orgId, id, previous, name);
+  if (!ok)
+    throw new AppError(
+      'DUPLICATE',
+      'This company needs a shared vendor review. Check its name and link before saving.',
+      {
+        fieldErrors: {
+          vendorName: ['Check the shared vendor name or ask your administrator to review its link.'],
+        },
+      },
+    );
+}
+
 const OPEN_PO_SQL: SQL = sql`(SELECT count(*) FROM purchase_orders p WHERE p.vendor_id = ${v.id} AND p.status IN ('Pending','Started','Receiving'))`;
 const CLIENT_NAME_SQL: SQL = sql`(SELECT c.name FROM clients c WHERE c.id = ${v.clientId})`;
 
@@ -159,7 +181,8 @@ export async function listVendors(
     options.clientId ? eq(v.clientId, options.clientId) : undefined,
     options.activeOnly ? eq(v.isActive, true) : undefined,
   ];
-  const { where, orderBy } = compileGrid(SPEC, query, extra);
+  const vendorName = await companyName(db);
+  const { where, orderBy } = compileGrid({ ...SPEC, exprs: { ...SPEC.exprs, vendorName } }, query, extra);
   const total =
     (
       await db
@@ -169,7 +192,7 @@ export async function listVendors(
         .limit(1)
     )[0]?.n ?? 0;
   const base = await db
-    .select(SELECT)
+    .select({ ...SELECT, vendorName })
     .from(v)
     .where(where)
     .orderBy(...orderBy)
@@ -193,7 +216,13 @@ export async function listVendors(
 }
 
 export async function getVendor(db: AppDb, scope: Scope, id: string): Promise<VendorDetail> {
-  const row = (await db.select(SELECT).from(v).where(eq(v.id, id)).limit(1))[0];
+  const row = (
+    await db
+      .select({ ...SELECT, vendorName: await companyName(db) })
+      .from(v)
+      .where(eq(v.id, id))
+      .limit(1)
+  )[0];
   if (!row) throw notFoundError('Vendor');
   assertInScope(scope, { clientId: row.clientId }, 'Vendor');
   const addr = (await addressesOf(db, [id])).get(id) ?? {};
@@ -330,6 +359,7 @@ export async function createVendor(
       })
       .returning()
   )[0];
+  await saveSupplier(tx, row.id, row.vendorName);
   await upsertAddress(tx, ctx, row.id, 'Shipping', values.shipping);
   await upsertAddress(tx, ctx, row.id, 'Billing', values.useShipAsBilling ? null : (values.billing ?? null));
   await changeLog.recordCreate(tx, ctx, {
@@ -355,6 +385,8 @@ export async function updateVendor(
     });
   }
   await assertUniqueName(tx, before.clientId, values.displayName, id);
+  if (values.vendorName !== before.vendorName)
+    await saveSupplier(tx, id, values.vendorName, before.vendorName);
   await tx
     .update(v)
     .set({
@@ -463,6 +495,7 @@ export async function ensureVendor(
       })
       .returning()
   )[0];
+  await saveSupplier(tx, row.id, row.vendorName);
   await changeLog.recordCreate(tx, ctx, {
     entityType: 'vendor',
     entityId: row.id,

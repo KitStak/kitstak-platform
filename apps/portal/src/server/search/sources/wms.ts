@@ -43,6 +43,11 @@ import {
 
 type Row = Record<string, unknown> & { readonly id: string };
 
+// Ledger edits the shared identity. Do not match stale extension names or join across tenants.
+const customerJoin = (orgId: string) => sql`left join core.customers master on master.org_id=${orgId}::uuid
+  and master.id::text=lower(c.id) and master.deleted_at is null`;
+const customerName = sql`coalesce(master.name,c.name)`;
+
 async function orders(
   ctx: SearchContext,
   schema: string,
@@ -50,9 +55,10 @@ async function orders(
   root: string,
 ): Promise<SearchResult[]> {
   const found = await ctx.db.execute<Row>(sql`
-    select o.id, o.code, o.store_order_number, o.tracking_number, o.customer_name, o.status, c.name as client
+    select o.id, o.code, o.store_order_number, o.tracking_number, o.customer_name, o.status, ${customerName} as client
       from ${wmsTable(schema, 'shipment_orders')} o
       left join ${wmsTable(schema, 'clients')} c on c.id = o.client_id
+      ${customerJoin(ctx.orgId)}
      where o.deleted_at is null
        and ${access.clients(sql`o.client_id`)}
        and ${access.warehouses(sql`o.warehouse_id`)}
@@ -84,10 +90,11 @@ async function workOrders(
     ? access.clients(sql`p.client_id`)
     : sql`false`;
   const found = await ctx.db.execute<Row>(sql`
-    select w.id, w.code, w.type, w.status, p.sku, p.name as product, c.name as client
+    select w.id, w.code, w.type, w.status, p.sku, p.name as product, ${customerName} as client
       from ${wmsTable(schema, 'work_orders')} w
       left join ${wmsTable(schema, 'products')} p on p.id = w.kit_product_id and ${productVisible}
       left join ${wmsTable(schema, 'clients')} c on c.id = w.client_id
+      ${customerJoin(ctx.orgId)}
      where ${access.clients(sql`w.client_id`)}
        and ${access.warehouses(sql`w.warehouse_id`)}
        and ${matchesQuery(ctx.query, [sql`w.code`, sql`p.sku`, sql`p.name`])}
@@ -111,9 +118,10 @@ async function products(
   root: string,
 ): Promise<SearchResult[]> {
   const found = await ctx.db.execute<Row>(sql`
-    select p.id, p.sku, p.name, p.barcode, p.is_kit, p.status, c.name as client
+    select p.id, p.sku, p.name, p.barcode, p.is_kit, p.status, ${customerName} as client
       from ${wmsTable(schema, 'products')} p
       left join ${wmsTable(schema, 'clients')} c on c.id = p.client_id
+      ${customerJoin(ctx.orgId)}
      where ${access.clients(sql`p.client_id`)}
        and ${matchesQuery(ctx.query, [sql`p.sku`, sql`p.name`, sql`p.barcode`])}
      order by ${bestFirst(ctx.query, sql`p.sku`)}, ${bestFirst(ctx.query, sql`p.name`)}, (p.status = 'active') desc, p.sku
@@ -136,11 +144,12 @@ async function clients(
   root: string,
 ): Promise<SearchResult[]> {
   const found = await ctx.db.execute<Row>(sql`
-    select c.id, c.name, c.code, c.status
+    select c.id, ${customerName} as name, c.code, c.status
       from ${wmsTable(schema, 'clients')} c
+      ${customerJoin(ctx.orgId)}
      where ${access.clients(sql`c.id`)}
-       and ${matchesQuery(ctx.query, [sql`c.name`, sql`c.code`])}
-     order by ${bestFirst(ctx.query, sql`c.name`)}, c.name
+       and ${matchesQuery(ctx.query, [customerName, sql`c.code`])}
+     order by ${bestFirst(ctx.query, customerName)}, ${customerName}
      limit ${ROWS_PER_KIND}`);
   return found.rows.map((row) => ({
     id: row.id,

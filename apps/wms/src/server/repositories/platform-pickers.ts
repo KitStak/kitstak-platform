@@ -12,6 +12,7 @@ import type { AppDb } from '@/server/api/db';
 import { validationError } from '@/server/api/errors';
 import { hasClient, hasWarehouse, scopedWhere, type Scope } from '@/server/auth/scope';
 import * as s from '@/server/db/schema';
+import { companyName } from './vendor-company';
 import { idSchema, likeEscape } from './platform-common';
 
 export const PICKER_DEFAULT_LIMIT = 20;
@@ -269,14 +270,15 @@ const customers: PickerFn = async (db, scope, query) => {
 
 const vendors: PickerFn = async (db, scope, query) => {
   const t = s.vendors;
+  const company = await companyName(db);
   return await runPicker(
     db,
     {
       table: t,
       id: t.id,
       label: t.displayName,
-      sublabel: t.vendorName,
-      search: [t.displayName, t.vendorName],
+      sublabel: company,
+      search: [t.displayName, company],
       order: t.displayName,
       scope: scopedWhere(t, narrow(scope, query)),
       active: t.isActive,

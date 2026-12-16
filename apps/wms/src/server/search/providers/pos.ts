@@ -2,6 +2,7 @@
  * Search provider "pos" (Purchase Orders). Matches PO code, reference number and vendor
  * inside the caller's warehouse/client scope (scopedWhere). Owner: M05.
  */
+import { master, customerJoin, displayName } from '@/server/repositories/customer-label';
 import { and, eq, or, type SQL } from 'drizzle-orm';
 import { desc } from '@/server/db/order';
 import { scopedWhere } from '@/server/auth/scope';
@@ -39,10 +40,11 @@ export const provider: SearchProvider = {
           referenceNumber: purchaseOrders.referenceNumber,
           status: purchaseOrders.status,
           vendorName: purchaseOrders.vendorName,
-          clientName: clients.name,
+          clientName: displayName,
         })
         .from(purchaseOrders)
         .innerJoin(clients, eq(clients.id, purchaseOrders.clientId))
+        .leftJoin(master, customerJoin())
         .where(where(ctx))
         .orderBy(matchRank(purchaseOrders.code, ctx.q), desc(purchaseOrders.code))
         .limit(ctx.limit)

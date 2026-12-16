@@ -5,6 +5,7 @@
  * kind (Ledger may pay the same company as a supplier). An agency link lets the agency type in
  * its own people; each submission waits until a supervisor accepts it, and then becomes a person.
  */
+import { editVendor, setVendorArchived } from '@kitstak/db/master-data';
 import 'server-only';
 import { and, asc, desc, eq, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import { vendors, type Vendor } from '@kitstak/db/schema';
@@ -348,20 +349,13 @@ export const createAgency = scoped(async function createAgency(
     });
     // A company that is there already keeps its details unless the role may change it.
     if (!created && managesVendors(access) && (email || cleanText(input.phone) || cleanText(input.notes))) {
-      await tx
-        .update(vendors)
-        .set({
-          email: vendor.email ?? email,
-          phone: vendor.phone ?? cleanText(input.phone),
-          notes: vendor.notes ?? cleanText(input.notes),
-          updatedAt: new Date(),
-        })
-        .where(and(eq(vendors.orgId, ctx.orgId), eq(vendors.id, vendor.id)));
+      await editVendor(tx, ctx.orgId, vendor.id, ctx.userId, {
+        email: vendor.email ?? email,
+        phone: vendor.phone ?? cleanText(input.phone),
+        notes: vendor.notes ?? cleanText(input.notes),
+      });
     } else if (created && cleanText(input.notes)) {
-      await tx
-        .update(vendors)
-        .set({ notes: cleanText(input.notes) })
-        .where(and(eq(vendors.orgId, ctx.orgId), eq(vendors.id, vendor.id)));
+      await editVendor(tx, ctx.orgId, vendor.id, ctx.userId, { notes: cleanText(input.notes) });
     }
     return { id: vendor.id, created };
   });
@@ -378,18 +372,12 @@ export const updateAgency = scoped(async function updateAgency(
   const email = cleanEmail(input.email);
   await inTx(async (tx) => {
     const before = await loadAgency(tx, ctx.orgId, vendorId);
-    await tx
-      .update(vendors)
-      .set({
-        name,
-        email,
-        phone: cleanText(input.phone),
-        notes: cleanText(input.notes),
-        updatedBy: ctx.userId,
-        updatedAt: new Date(),
-        version: sql`${vendors.version} + 1`,
-      })
-      .where(and(eq(vendors.orgId, ctx.orgId), eq(vendors.id, vendorId)));
+    await editVendor(tx, ctx.orgId, vendorId, ctx.userId, {
+      name,
+      email,
+      phone: cleanText(input.phone),
+      notes: cleanText(input.notes),
+    });
     await logActivity(tx, ctx, {
       verb: 'vendor.updated',
       entityType: 'vendor',
@@ -426,10 +414,7 @@ export const archiveAgency = scoped(async function archiveAgency(
       throw conflict(
         `${busy!.n} ${busy!.n === 1 ? 'person from this agency still works' : 'people from this agency still work'} here. End them first.`,
       );
-    await tx
-      .update(vendors)
-      .set({ archivedAt: new Date(), updatedAt: new Date() })
-      .where(and(eq(vendors.orgId, ctx.orgId), eq(vendors.id, vendorId)));
+    await setVendorArchived(tx, ctx.orgId, vendorId, ctx.userId, true);
     await tx
       .update(agencyLinks)
       .set({ revokedAt: new Date() })

@@ -96,7 +96,7 @@ interface JobRow {
 }
 
 const JOB_SELECT = sql`
-  select j.id::text as id, j.number, j.name, j.client_id::text as client_id, c.name as client_name, j.status,
+  select j.id, j.number, j.name, j.client_id::text as client_id, c.name as client_name, j.status,
          j.unit_label, j.planned_units::text as planned_units, j.due_date::text as due_date,
          st.units_good::text as units_good, st.hours::text as hours, st.pct_complete_bp, st.last_entry_date::text as last_entry_date,
          st.risk_status, st.revenue_cents, st.cost_cents, st.labor_cents, st.material_cents, st.profit_cents, st.margin_bp,
@@ -203,12 +203,17 @@ async function totalsFor(
   };
 }
 
-/** Whether the shared link graph (`core.record_links`) is installed. */
-async function hasRecordLinks(db: BridgeExecutor): Promise<boolean> {
-  return (
-    (await queryOne<{ ok: boolean }>(db, sql`select to_regclass('core.record_links') is not null as ok`))
-      ?.ok === true
+// During a rolling migration, legacy app roles may only read native extensions.
+// Never grant wider access to use the index.
+async function graphMode(db: BridgeExecutor): Promise<boolean | 'owners'> {
+  const row = await queryOne<{ ok: boolean; owners: boolean }>(
+    db,
+    sql`select
+    to_regclass('core.record_links') is not null as ok,
+    has_table_privilege(to_regclass('core.link_owners'),'select')
+      and not row_security_active(to_regclass('core.link_owners')) as owners`,
   );
+  return row?.owners ? 'owners' : row?.ok === true;
 }
 
 /**
@@ -216,14 +221,25 @@ async function hasRecordLinks(db: BridgeExecutor): Promise<boolean> {
  * With `edges`, a job linked to the record in `core.record_links` (either direction, any relation)
  * counts too: a CRM deal or a project linked to a job that already exists (F-11, F-66).
  */
-export function recordFilter(orgId: string, type: PulseRecordType, id: string, edges = false): SQL | null {
+export function recordFilter(
+  orgId: string,
+  type: PulseRecordType,
+  id: string,
+  edges: boolean | 'owners' = false,
+): SQL | null {
   const targetId = id.trim();
   if (!targetId || targetId.length > 64) return null;
   const viaEdge = (linkType: string): SQL =>
     sql`exists (select 1 from core.record_links r where r.org_id = ${orgId}::uuid
-                 and ((r.from_type = ${linkType} and r.from_id = ${targetId} and r.to_type = 'pulse_job' and r.to_id = j.id::text)
-                   or (r.to_type = ${linkType} and r.to_id = ${targetId} and r.from_type = 'pulse_job' and r.from_id = j.id::text)))`;
+                 and ((r.from_type = ${linkType} and r.from_uuid = core.record_uuid(r.org_id,r.from_type,${targetId}) and r.to_type = 'pulse_job' and r.to_uuid = j.id)
+                   or (r.to_type = ${linkType} and r.to_uuid = core.record_uuid(r.org_id,r.to_type,${targetId}) and r.from_type = 'pulse_job' and r.from_uuid = j.id)))`;
   const viaLink = (linkType: string): SQL => {
+    if (edges === 'owners') {
+      const key = sql`core.record_uuid(${orgId}::uuid,${linkType},${targetId})`;
+      return sql`exists(select from core.link_owners r where r.org_id=${orgId}::uuid and
+       ((r.from_type=${linkType} and r.from_id=${key} and r.to_type='pulse_job' and r.to_id=j.id)
+        or (r.to_type=${linkType} and r.to_id=${key} and r.from_type='pulse_job' and r.from_id=j.id)))`;
+    }
     const mirror = sql`exists (select 1 from pulse.job_links l where l.org_id = ${orgId}::uuid and l.job_id = j.id and l.target_type = ${linkType} and l.target_id = ${targetId})`;
     return edges ? sql`(${mirror} or ${viaEdge(linkType)})` : mirror;
   };
@@ -261,7 +277,7 @@ export async function getJobsForRecord(
     const gated = await gate(db, who);
     if ('available' in gated) return gated;
     const { access } = gated;
-    const filter = recordFilter(who.orgId, record.type, record.id, await hasRecordLinks(db));
+    const filter = recordFilter(who.orgId, record.type, record.id, await graphMode(db));
     const empty = {
       available: true as const,
       moneyHidden: !access.seesMoney,
@@ -319,10 +335,29 @@ export async function getJobSummaries(
       ...new Set(records.ids.map((id) => id.trim()).filter((id) => id.length > 0 && id.length <= 64)),
     ].slice(0, 500);
     if (ids.length === 0) return { available: true, moneyHidden: !access.seesMoney, byRecord: {} };
+    // Keep the caller's native key in the result while matching the same
+    // owner graph used by the individual record read.
+    const links =
+      (await graphMode(db)) === 'owners'
+        ? sql`(
+          select distinct input.target_id,
+            case when k.from_type='pulse_job' then k.from_id else k.to_id end as job_id
+          from unnest(array[${sql.join(
+            ids.map((id) => sql`${id}`),
+            sql`,`,
+          )}]::text[]) input(target_id)
+          join core.link_owners k on k.org_id=${who.orgId}::uuid and (
+            (k.from_type='pulse_job' and k.to_type=${records.type}
+              and k.to_id=core.record_uuid(k.org_id,k.to_type,input.target_id))
+            or (k.to_type='pulse_job' and k.from_type=${records.type}
+              and k.from_id=core.record_uuid(k.org_id,k.from_type,input.target_id)))
+        )`
+        : sql`(select job_id,target_id from pulse.job_links where org_id=${who.orgId}::uuid
+              and target_type=${records.type} and target_id in ${list(ids)})`;
     const rows = await query<JobRow & { target_id: string }>(
       db,
       sql`select x.*, l.target_id from (${JOB_SELECT} where j.org_id = ${who.orgId}::uuid and j.deleted_at is null) x
-            join pulse.job_links l on l.job_id = x.id::uuid and l.org_id = ${who.orgId}::uuid and l.target_type = ${records.type} and l.target_id in ${list(ids)}
+            join ${links} l on l.job_id = x.id
            order by case x.risk_status when 'losing' then 0 when 'at_risk' then 1 when 'heads_up' then 2 when 'on_track' then 3 else 4 end`,
     );
     const byRecord: Record<string, PulseJobSummary> = {};

@@ -52,7 +52,7 @@ describe.skipIf(!ready)('pm-bridge programs (database)', () => {
       `insert into core.record_links (org_id, from_type, from_id, to_type, to_id, relation, cached_title)
        values ($1, 'pm_program', $2, 'crm_account', $3, 'belongs_to', 'Gripwell Safety Supply'),
               ($1, 'pm_program', $2, 'crm_deal', $4, 'created_from', 'Glove kitting program')`,
-      [org.orgId, glove.programId, accountId, dealId],
+      [org.orgId, glove.programId.toUpperCase(), accountId.toUpperCase(), dealId.toUpperCase()],
     );
     // A legacy project level link to a program, and one to the plain project.
     await org.query(
@@ -128,7 +128,9 @@ describe.skipIf(!ready)('pm-bridge programs (database)', () => {
     expect(result.available && result.programs.map((p) => [p.key, p.linkVia])).toEqual([
       ['GLVB', 'integration_link'],
     ]);
-    expect(await countLinkedPrograms(db, owner(), [{ type: 'crm_account', id: legacyAccountId }])).toBe(1);
+    expect(
+      await countLinkedPrograms(db, owner(), [{ type: 'crm_account', id: legacyAccountId.toUpperCase() }]),
+    ).toBe(1);
     expect(await countLinkedPrograms(db, owner(), [{ type: 'crm_account', id: randomUUID() }])).toBe(0);
   });
 

@@ -83,7 +83,7 @@ it.skipIf(!(await databaseReady(['pm.projects', 'crm.items', 'core.record_links'
       expect(await completeProgramCustomers(client, org)).toBe(0);
       expect(
         await q(
-          "select p.crm_customer_id from pm.projects p join core.record_links l on p.id::text=l.from_id and p.crm_customer_id::text=l.to_id and p.org_id=l.org_id where p.id=$1 and l.to_type='core_customer'",
+          "select p.crm_customer_id from pm.projects p join core.record_links l on p.id=l.from_uuid and p.crm_customer_id=l.to_uuid and p.org_id=l.org_id where p.id=$1 and l.to_type='core_customer'",
           [p],
         ),
       ).toEqual([{ crm_customer_id: c }]);

@@ -103,7 +103,7 @@ export const isRecordRelation = (value: unknown): value is RecordRelation =>
 
 const available = ttlCache<boolean>();
 
-/** True when `core.record_links` exists (cached for a minute per executor). Never throws. */
+/** True when the UUID link migration is installed (cached for a minute per executor). Never throws. */
 export async function recordLinksAvailable(db: Executor): Promise<boolean> {
   const cached = available.get(db);
   if (cached !== undefined) return cached;
@@ -111,7 +111,10 @@ export async function recordLinksAvailable(db: Executor): Promise<boolean> {
   try {
     const row = await queryFirst<{ ok: boolean }>(
       db,
-      sql`select to_regclass('core.record_links') is not null as ok`,
+      sql`select to_regclass('core.record_links') is not null
+         and to_regprocedure('core.record_uuid(uuid,text,text)') is not null
+         and to_regclass('core.record_links_uuid_edge') is not null
+         and to_regclass('core.record_links_symmetric_unique') is not null as ok`,
     );
     value = row?.ok === true;
   } catch {
@@ -148,8 +151,9 @@ const isPm = (ref: RecordRef): boolean => ref.type.startsWith('pm_');
 
 function comparePair(a: RecordRef, b: RecordRef): number {
   if (a.type !== b.type) return a.type < b.type ? -1 : 1;
-  if (a.id === b.id) return 0;
-  return a.id < b.id ? -1 : 1;
+  const left = isUuid(a.id) ? a.id.toLowerCase() : a.id;
+  const right = isUuid(b.id) ? b.id.toLowerCase() : b.id;
+  return left === right ? 0 : left < right ? -1 : 1;
 }
 
 /** The stored direction of an edge (see the module header). Pure. */
@@ -185,8 +189,7 @@ export function validateEdge(from: RecordRef, to: RecordRef, relation: RecordRel
   assertRef(from, 'first');
   assertRef(to, 'second');
   if (!isRecordRelation(relation)) throw new RecordLinkError('INVALID', 'That link type is not supported.');
-  if (from.type === to.type && from.id === to.id)
-    throw new RecordLinkError('INVALID', 'A record cannot link to itself.');
+  if (comparePair(from, to) === 0) throw new RecordLinkError('INVALID', 'A record cannot link to itself.');
   if (
     relation === 'bills_to' &&
     !((from.type === 'pm_program' || from.type === 'pm_build') && to.type === 'pulse_job')
@@ -254,8 +257,10 @@ function toRow(raw: RawLink): RecordLinkRow {
   };
 }
 
+// Use the same canonical key as the generated columns. Preserve the native
+// value on the row for deep links and undoing imports.
 function touches(ref: RecordRef): SQL {
-  return sql`((from_type = ${ref.type} and from_id = ${ref.id}) or (to_type = ${ref.type} and to_id = ${ref.id}))`;
+  return sql`((from_type = ${ref.type} and from_uuid = core.record_uuid(org_id, ${ref.type}, ${ref.id})) or (to_type = ${ref.type} and to_uuid = core.record_uuid(org_id, ${ref.type}, ${ref.id})))`;
 }
 
 /** Every edge touching `ref`, both directions, newest first. `[]` when the table is missing. */
@@ -265,13 +270,13 @@ export async function listRecordLinks(
   ref: RecordRef,
   opts: { relation?: RecordRelation; otherType?: RecordType } = {},
 ): Promise<RecordLinkRow[]> {
-  if (!isUuid(orgId) || !isRecordType(ref?.type) || typeof ref.id !== 'string') return [];
+  if (!isUuid(orgId) || !isRecordType(ref?.type) || typeof ref.id !== 'string' || !ref.id.trim()) return [];
   if (!(await recordLinksAvailable(db))) return [];
   const relation =
     opts.relation && isRecordRelation(opts.relation) ? sql` and relation = ${opts.relation}` : sql``;
   const other =
     opts.otherType && isRecordType(opts.otherType)
-      ? sql` and ((from_type = ${ref.type} and from_id = ${ref.id} and to_type = ${opts.otherType}) or (to_type = ${ref.type} and to_id = ${ref.id} and from_type = ${opts.otherType}))`
+      ? sql` and ((from_type = ${ref.type} and from_uuid = core.record_uuid(org_id, ${ref.type}, ${ref.id}) and to_type = ${opts.otherType}) or (to_type = ${ref.type} and to_uuid = core.record_uuid(org_id, ${ref.type}, ${ref.id}) and from_type = ${opts.otherType}))`
       : sql``;
   const rows = await queryRows<RawLink>(
     db,
@@ -290,7 +295,7 @@ export async function listRecordLinksMany(
   opts: { relation?: RecordRelation } = {},
 ): Promise<RecordLinkRow[]> {
   const valid = refs.filter(
-    (ref) => ref && isRecordType(ref.type) && typeof ref.id === 'string' && ref.id !== '',
+    (ref) => ref && isRecordType(ref.type) && typeof ref.id === 'string' && ref.id.trim() !== '',
   );
   if (!isUuid(orgId) || valid.length === 0) return [];
   if (!(await recordLinksAvailable(db))) return [];
@@ -347,7 +352,7 @@ export async function linkRecords(db: Executor, input: LinkRecordsInput): Promis
               (org_id, from_type, from_id, to_type, to_id, relation, cached_title, cached_status, cached_url, cached_at, meta, created_by)
             values (${input.orgId}::uuid, ${from.type}, ${from.id}, ${to.type}, ${to.id}, ${relation},
                     ${title}, ${status}, ${url}, ${hasCache ? sql`now()` : sql`null`}, ${meta}::jsonb, ${createdBy}::uuid)
-            on conflict (org_id, from_type, from_id, to_type, to_id, relation) do update set
+            on conflict (org_id, from_type, from_uuid, to_type, to_uuid, relation) do update set
               cached_title = coalesce(excluded.cached_title, record_links.cached_title),
               cached_status = coalesce(excluded.cached_status, record_links.cached_status),
               cached_url = coalesce(excluded.cached_url, record_links.cached_url),
@@ -404,7 +409,7 @@ export async function refreshLinkCache(
   ref: RecordRef,
   cache: { title?: string; status?: string; url?: string },
 ): Promise<number> {
-  if (!isUuid(orgId) || !isRecordType(ref?.type) || typeof ref.id !== 'string') return 0;
+  if (!isUuid(orgId) || !isRecordType(ref?.type) || typeof ref.id !== 'string' || !ref.id.trim()) return 0;
   if (!(await recordLinksAvailable(db))) return 0;
   const title = cache.title?.trim() ? cache.title.trim().slice(0, 500) : null;
   const status = cache.status?.trim() ? cache.status.trim().slice(0, 120) : null;

@@ -92,7 +92,7 @@ export async function listBillablePrograms(
     sql`select p.id::text as id, p.key, p.name, p.crm_customer_id::text as customer_id,
                ${
                  links
-                   ? sql`(select l.to_id from core.record_links l where l.org_id = p.org_id and l.from_type = 'pm_program' and l.from_id = p.id::text
+                   ? sql`(select l.to_uuid from core.record_links l where l.org_id = p.org_id and l.from_type = 'pm_program' and l.from_uuid = p.id
                             and l.to_type = 'pulse_job' and l.relation = 'bills_to' order by l.created_at limit 1)`
                    : sql`null::text`
                } as job_id

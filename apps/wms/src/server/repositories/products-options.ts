@@ -3,6 +3,7 @@
  * clients, client-scoped product types/groups, pack-type master, shipment packages,
  * sales channels, warehouses, SKU / barcode uniqueness and kit component search.
  */
+import { master, customerJoin, displayName } from '@/server/repositories/customer-label';
 import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { asc } from '@/server/db/order';
 import { z } from 'zod';
@@ -65,10 +66,11 @@ export function shipmentPackageOptions(
 async function clientOptions(db: AppDb, scope: Scope): Promise<Option[]> {
   return (
     await db
-      .select({ id: clients.id, code: clients.code, name: clients.name })
+      .select({ id: clients.id, code: clients.code, name: displayName })
       .from(clients)
+      .leftJoin(master, customerJoin())
       .where(scope.clientIds === 'all' ? undefined : inArray(clients.id, [...scope.clientIds, '__none__']))
-      .orderBy(asc(clients.name))
+      .orderBy(asc(displayName))
   ).map((c) => ({ value: c.id, label: c.name, description: c.code }));
 }
 
@@ -255,12 +257,13 @@ export async function checkBarcodes(
       productId: p.id,
       sku: p.sku,
       clientId: p.clientId,
-      clientName: clients.name,
+      clientName: displayName,
       packType: pt.packType,
     })
     .from(productBarcodes)
     .innerJoin(p, eq(p.id, productBarcodes.productId))
     .innerJoin(clients, eq(clients.id, p.clientId))
+    .leftJoin(master, customerJoin())
     .innerJoin(pt, eq(pt.id, productBarcodes.packTypeId))
     .where(
       and(

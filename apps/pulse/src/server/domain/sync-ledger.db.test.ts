@@ -264,7 +264,7 @@ describe.skipIf(!ready)('Ledger invoices as billed in Pulse (SPEC 9.4)', () => {
     );
     await org.query(
       "insert into core.record_links (org_id, from_type, from_id, to_type, to_id, relation) values ($1, 'pm_program', $2, 'pulse_job', $3, 'bills_to')",
-      [org.orgId, program!.id, jobA],
+      [org.orgId, program!.id.toUpperCase(), jobA.toUpperCase()],
     );
     const programs = await jobsBilledThroughPrograms(owner, [jobA, jobB]);
     expect([...programs.entries()]).toEqual([[jobA, 'Apex kit program']]);

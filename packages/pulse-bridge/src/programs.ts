@@ -204,9 +204,9 @@ export async function getJobFacts(
     if (await hasTable(db, 'core.record_links')) {
       const edge = await queryOne<{ id: string }>(
         db,
-        sql`select from_id as id from core.record_links
+        sql`select from_uuid as id from core.record_links
              where org_id = ${who.orgId}::uuid and relation = 'bills_to' and from_type = 'pm_program'
-               and to_type = 'pulse_job' and to_id = ${jobId} limit 1`,
+               and to_type = 'pulse_job' and to_uuid = ${jobId}::uuid limit 1`,
       );
       programId = edge?.id ?? null;
     }
@@ -440,9 +440,9 @@ export async function getProgramPulse(
         db,
         sql`select j.id::text as id, j.number, j.name, j.status, j.unit_label
               from core.record_links l
-              join pulse.jobs j on j.id::text = l.to_id and j.org_id = l.org_id and j.deleted_at is null
+              join pulse.jobs j on j.id = l.to_uuid and j.org_id = l.org_id and j.deleted_at is null
              where l.org_id = ${who.orgId}::uuid and l.relation = 'bills_to' and l.from_type = 'pm_program'
-               and l.from_id = ${input.programId} and l.to_type = 'pulse_job'
+               and l.from_uuid = ${input.programId}::uuid and l.to_type = 'pulse_job'
              limit 1`,
       );
       if (row)

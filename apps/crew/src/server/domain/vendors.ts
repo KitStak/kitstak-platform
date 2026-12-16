@@ -3,6 +3,7 @@
  * agency whose name matches a live vendor adds `temp_agency` to its kinds instead of making a
  * second row, so Crew, Ledger and later WMS all name the same company.
  */
+import { createVendor, editVendor } from '@kitstak/db/master-data';
 import 'server-only';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { isVendorKind, vendors, type Vendor, type VendorKind } from '@kitstak/db/schema';
@@ -45,20 +46,18 @@ export const upsertVendorKind = scoped(async function upsertVendorKind(
         isNull(vendors.deletedAt),
       ),
     )
-    .limit(1);
+    .limit(1)
+    .for('update');
   if (found) {
     if (found.kinds.includes(input.kind)) return { vendor: found, created: false };
     const kinds = withKind(found.kinds, input.kind);
-    const [updated] = await executor
-      .update(vendors)
-      .set({
-        kinds,
-        updatedBy: ctx.actorKind === 'user' ? ctx.userId : null,
-        updatedAt: new Date(),
-        version: sql`${vendors.version} + 1`,
-      })
-      .where(and(eq(vendors.orgId, ctx.orgId), eq(vendors.id, found.id)))
-      .returning();
+    const updated = await editVendor(
+      executor,
+      ctx.orgId,
+      found.id,
+      ctx.actorKind === 'user' ? ctx.userId : null,
+      { kinds },
+    );
     await logActivity(executor, ctx, {
       verb: 'vendor.kind_added',
       entityType: 'vendor',
@@ -66,25 +65,21 @@ export const upsertVendorKind = scoped(async function upsertVendorKind(
       before: { kinds: found.kinds },
       after: { kinds },
     });
-    return { vendor: updated!, created: false };
+    return { vendor: updated, created: false };
   }
-  const [made] = await executor
-    .insert(vendors)
-    .values({
-      orgId: ctx.orgId,
-      name,
-      kinds: [input.kind],
-      email: cleanText(input.email),
-      phone: cleanText(input.phone),
-      createdBy: ctx.actorKind === 'user' ? ctx.userId : null,
-      updatedBy: ctx.actorKind === 'user' ? ctx.userId : null,
-    })
-    .returning();
+  const made = await createVendor(executor, ctx.orgId, ctx.actorKind === 'user' ? ctx.userId : null, {
+    name,
+    kinds: [input.kind],
+    email: cleanText(input.email),
+    phone: cleanText(input.phone),
+    address: null,
+    notes: null,
+  });
   await logActivity(executor, ctx, {
     verb: 'vendor.created',
     entityType: 'vendor',
-    entityId: made!.id,
+    entityId: made.id,
     after: { name, kinds: [input.kind] },
   });
-  return { vendor: made!, created: true };
+  return { vendor: made, created: true };
 }, 1);

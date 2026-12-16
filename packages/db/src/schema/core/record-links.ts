@@ -21,8 +21,14 @@ export const recordLinks = coreSchema.table(
       .references(() => organization.id, { onDelete: 'cascade' }),
     fromType: text('from_type', { enum: RECORD_TYPES }).notNull(),
     fromId: text('from_id').notNull(),
+    fromUuid: uuid('from_uuid')
+      .generatedAlwaysAs(sql`core.record_uuid(org_id, from_type, from_id)`)
+      .notNull(),
     toType: text('to_type', { enum: RECORD_TYPES }).notNull(),
     toId: text('to_id').notNull(),
+    toUuid: uuid('to_uuid')
+      .generatedAlwaysAs(sql`core.record_uuid(org_id, to_type, to_id)`)
+      .notNull(),
     relation: text('relation', { enum: RECORD_RELATIONS }).notNull().default('related'),
     cachedTitle: text('cached_title'),
     cachedStatus: text('cached_status'),
@@ -55,6 +61,9 @@ export const recordLinks = coreSchema.table(
       sql`${t.relation} <> 'uses_kit' OR (${t.fromType} = 'pm_variant' AND ${t.toType} IN ('core_item','wms_product'))`,
     ),
     uniqueIndex('record_links_edge_key').on(t.orgId, t.fromType, t.fromId, t.toType, t.toId, t.relation),
+    check('record_links_distinct_keys', sql`(${t.fromType}, ${t.fromUuid}) <> (${t.toType}, ${t.toUuid})`),
+    uniqueIndex('record_links_uuid_edge').on(t.orgId, t.fromType, t.fromUuid, t.toType, t.toUuid, t.relation),
+    index('record_links_uuid_target').on(t.orgId, t.toType, t.toUuid),
     index('record_links_from_idx').on(t.orgId, t.fromType, t.fromId),
     index('record_links_to_idx').on(t.orgId, t.toType, t.toId),
     uniqueIndex('record_links_job_execution')
@@ -62,17 +71,22 @@ export const recordLinks = coreSchema.table(
       .where(
         sql`${t.fromType} = 'pulse_job' AND ${t.toType} = 'wms_work_order' AND ${t.relation} = 'related'`,
       ),
+    uniqueIndex('record_links_job_execution_uuid')
+      .on(t.orgId, t.toUuid)
+      .where(
+        sql`${t.fromType} = 'pulse_job' AND ${t.toType} = 'wms_work_order' AND ${t.relation} = 'related'`,
+      ),
     uniqueIndex('record_links_one_job_per_program')
-      .on(t.orgId, t.fromId)
+      .on(t.orgId, t.fromUuid)
       .where(sql`${t.fromType} = 'pm_program' AND ${t.relation} = 'bills_to'`),
     uniqueIndex('record_links_one_job_per_build')
-      .on(t.orgId, t.fromId)
+      .on(t.orgId, t.fromUuid)
       .where(sql`${t.fromType} = 'pm_build' AND ${t.relation} = 'bills_to'`),
     uniqueIndex('record_links_one_program_per_job')
-      .on(t.orgId, t.toId)
+      .on(t.orgId, t.toUuid)
       .where(sql`${t.fromType} = 'pm_program' AND ${t.relation} = 'bills_to'`),
     uniqueIndex('record_links_one_kit_per_variant')
-      .on(t.orgId, t.fromId, t.toType)
+      .on(t.orgId, t.fromUuid, t.toType)
       .where(sql`${t.relation} = 'uses_kit'`),
   ],
 );

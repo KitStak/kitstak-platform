@@ -134,6 +134,27 @@
       "when": 1797465606000,
       "tag": "0025_catalog_access",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797465608000,
+      "tag": "0027_link_ownership",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797465610000,
+      "tag": "0029_execution_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797465611000,
+      "tag": "0030_preserve_link_pairs",
+      "breakpoints": true
     }
   ]
 }

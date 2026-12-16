@@ -70,7 +70,7 @@ export async function listPlannedBuilds(
                  (b.finished_on is not null or b.closed_short) as finished,
                  ${
                    links
-                     ? sql`(select l.to_id from core.record_links l where l.org_id = b.org_id and l.from_type = 'pm_program' and l.from_id = b.program_id::text
+                     ? sql`(select l.to_uuid from core.record_links l where l.org_id = b.org_id and l.from_type = 'pm_program' and l.from_uuid = b.program_id
                               and l.to_type = 'pulse_job' and l.relation = 'bills_to' order by l.created_at limit 1)`
                      : sql`null::text`
                  } as pulse_job_id

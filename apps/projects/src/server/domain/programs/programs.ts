@@ -969,7 +969,7 @@ export async function deleteProgram(ctx: DomainContext, key: string): Promise<vo
     for (const edge of edges) await unlinkRecords(shared(tx), ctx.orgId, edge.id);
     const buildEdges = await tx
       .execute(
-        sql`select l.id::text as id from core.record_links l join pm.builds b on b.task_id::text = l.from_id where l.org_id = ${ctx.orgId}::uuid and l.from_type = 'pm_build' and l.relation = 'bills_to' and b.program_id = ${program.id}::uuid`,
+        sql`select l.id::text as id from core.record_links l join pm.builds b on b.task_id = l.from_uuid where l.org_id = ${ctx.orgId}::uuid and l.from_type = 'pm_build' and l.relation = 'bills_to' and b.program_id = ${program.id}::uuid`,
       )
       .catch(() => ({ rows: [] }));
     for (const row of (buildEdges as unknown as { rows: { id: string }[] }).rows)

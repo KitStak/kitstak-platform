@@ -7,6 +7,35 @@ Requirements covered (ids in [`TARGET.md`](TARGET.md)): ME-01 to ME-12, DOM-01 t
 DB-03, DB-04, DB-06, DB-07 and DB-09 where an entity touches them, and RC-01 to RC-06. The brief asks for this per
 shared entity in section 16 phase 2 ([`BRIEF.md`](BRIEF.md) line 628).
 
+## T-10 canonical writers
+
+This table supersedes the historical writer and lifecycle inventory below for these seven Core identities.
+The owner is Core. App code checks actor permissions and writes its own operational extension inside
+the same transaction where applicable. Calls into Core use the adapters below. SQL functions run with
+the caller's privileges. The scheduled identity job enrolls people and facilities and reconciles source
+links without copying payroll or login details. Private contacts, addresses and historical snapshots
+stay local unless explicitly shared through the directory.
+
+| Core table | Owner | Runtime adapters                                                         |
+| ---------- | ----- | ------------------------------------------------------------------------ |
+| customers  | Core  | master-data.ts                                                           |
+| items      | Core  | master-data.ts, core.reconcile_identities                                |
+| vendors    | Core  | master-data.ts, core.reconcile_identities, core.complete_extension_links |
+| contacts   | Core  | shared-directory.ts                                                      |
+| people     | Core  | core.reconcile_identities                                                |
+| facilities | Core  | core.reconcile_identities                                                |
+| addresses  | Core  | shared-directory.ts                                                      |
+
+The source check in `packages/db/src/master-writers.test.ts` runs independently of the Turbo cache.
+The TypeScript adapters live under `packages/db/src`. The SQL adapters live under `packages/db/drizzle`.
+WMS restores a deleted client through an explicit confirmation that checks the archived ID, version,
+original code, organization and warehouse deletion history. Ordinary saves never restore it.
+
+WMS creates a supplier and its source link in the warehouse transaction. A duplicate company name
+requires review. A linked vendor displays the current Core company name. The warehouse keeps its
+client-specific display name. Only a single-purpose supplier created by that warehouse can be
+renamed there. Other company changes go through a vendor administrator.
+
 ## 1. How to read it
 
 - **Code read at** branch `mike/t15-entity-registry`, commit `d4f64f36`. Fixes in review are not in this tree: F-106
