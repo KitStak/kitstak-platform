@@ -2,6 +2,7 @@
  * Shared CRM deal facts (SPEC 6.2): the pure row parser, and the SQL against a throwaway CRM board
  * when the CRM tables exist.
  */
+import { readAccountSummaries, readDealSummaries } from './crm-read';
 import { requestOrder, fulfillOrder } from './order-requests';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { dealFacts, dealFactsFromRow, dealFactsMany, toDealRates, type CrmDealRow } from './crm-deal-facts';
@@ -228,6 +229,15 @@ describe.skipIf(!ready)('dealFacts (database)', () => {
       [org.orgId, accounts, accountGroup],
     );
     ids.account = account!.id;
+    await org.query(
+      `insert into crm.columns (org_id,board_id,key,title,type,settings,position)
+       values ($1,$2,'health','Health','status','{"labels":[{"id":"ok","name":"Healthy"}]}','a0')`,
+      [org.orgId, accounts],
+    );
+    await org.query(`update crm.items set values='{"health":{"labelId":"ok"}}' where org_id=$1 and id=$2`, [
+      org.orgId,
+      ids.account,
+    ]);
     const [customer] = await org.query<{ id: string }>(
       `insert into core.customers (org_id, name, code) values ($1, 'Gripwell Safety Supply', 'GRIP') returning id`,
       [org.orgId],
@@ -244,13 +254,20 @@ describe.skipIf(!ready)('dealFacts (database)', () => {
           [org.orgId, deals, dealGroup, name, JSON.stringify(values)],
         )
       )[0]!.id;
+    const [recent] = await org.query<{ date: string }>(`select (current_date - 5)::text as date`);
     ids.won = await deal('Winter liner add on', {
+      close_date: { date: recent!.date },
       stage: { labelId: 'won' },
       deal_value: { amount: 386400, currency: 'USD' },
       account: { itemIds: [account!.id] },
       price_kit: 1.95,
       term_months: 12,
     });
+    ids.lost = await deal('Discontinued', {
+      stage: { labelId: 'closed_lost' },
+      deal_value: { amount: '1.125' },
+    });
+    ids.legacy = await deal('Legacy name', { stage: { labelId: 'closed_won' } });
     ids.open = await deal('Spring gloves', {
       stage: { labelId: 'lead' },
       deal_value: { amount: 1000, currency: 'EUR' },
@@ -258,6 +275,45 @@ describe.skipIf(!ready)('dealFacts (database)', () => {
   });
   afterAll(async () => {
     await org?.destroy();
+  });
+
+  it('projects scoped board summaries with explicit done labels, rounded cents, account health and optional links', async () => {
+    const search = { kind: 'search', query: '', limit: 12 } as const;
+    const deals = await readDealSummaries(org.db, org.orgId, true, search);
+    expect(deals[0]).toMatchObject({
+      id: ids.won,
+      won: true,
+      lost: false,
+      valueCents: 38640000,
+      accountItemId: ids.account,
+      coreCustomerId: ids.customer,
+    });
+    expect(deals.find((d) => d.id === ids.lost)).toMatchObject({ won: false, lost: true, valueCents: 113 });
+    expect(deals.find((d) => d.id === ids.legacy)).toMatchObject({
+      stage: 'Closed won',
+      won: false,
+      lost: false,
+    });
+    expect(await readDealSummaries(org.db, org.orgId, true, { kind: 'won' })).toEqual([deals[0]]);
+    expect(await readDealSummaries(org.db, org.orgId, true, { ...search, query: 'Gripwell' })).toEqual([
+      deals[0],
+    ]);
+    expect(
+      await readDealSummaries(org.db, org.orgId, false, { kind: 'ids', ids: ['bad', ids.won!] }),
+    ).toEqual([{ ...deals[0], coreCustomerId: null }]);
+    expect(await readAccountSummaries(org.db, org.orgId, true, [ids.account!])).toMatchObject([
+      { health: 'Healthy', coreCustomerId: ids.customer },
+    ]);
+    const other = crypto.randomUUID();
+    expect(await readDealSummaries(org.db, other, true, search)).toEqual([]);
+    expect(await readAccountSummaries(org.db, other, true, [ids.account!])).toEqual([]);
+  });
+
+  it('filters won summaries by close date within the requested day window', async () => {
+    const recent = (sinceDays: number) =>
+      readDealSummaries(org.db, org.orgId, true, { kind: 'won', sinceDays });
+    expect(await recent(7)).toMatchObject([{ id: ids.won }]);
+    expect(await recent(2)).toEqual([]);
   });
 
   it('reads a won deal with its account and core customer', async () => {
