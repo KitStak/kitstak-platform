@@ -227,6 +227,10 @@ test.skipIf(!connectionString)(
       } = await pool.query(
         'select id from wms.shipment_orders where deleted_at is null and warehouse_id is not null order by id limit 1',
       );
+      expect(
+        order,
+        'Run the WMS demo seed with at least one non-deleted order assigned to a warehouse',
+      ).toBeDefined();
       const code = 'Order' + randomUUID().slice(0, 8);
       await pool.query(
         "update wms.shipment_orders set code=$1,client_id=$2,total_shipping_cost=873177,shipping_account_number='Account883220',rate=754381 where id=$3",
