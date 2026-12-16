@@ -250,11 +250,12 @@ async function probe(f: RequestFixture, c: CiProbe, route: Route, projects?: Pro
       Array.isArray(json.data) &&
       json.data.some((item) => record(item).id === projects.projectId) === (c.role === 'owner');
   }
-  if (projects && status === 404 && c.route === 'projects.project') {
-    projectOk = json.data === null || json.data === undefined;
-  }
+  const denialOk = status === 200 || (json.data == null && json.ok !== true && json.success !== true);
   const permissionOk =
-    route !== guestTeam || record(record(json.error).details).permission === guestTeam.permission;
+    route !== guestTeam ||
+    (c.expected === 402
+      ? record(json.error).module === 'crm'
+      : record(record(json.error).details).permission === guestTeam.permission);
   const roleOk =
     c.route !== 'crew.me' ||
     status !== 200 ||
@@ -265,6 +266,7 @@ async function probe(f: RequestFixture, c: CiProbe, route: Route, projects?: Pro
     code,
     pass:
       valid &&
+      denialOk &&
       projectOk &&
       permissionOk &&
       recordOk &&
@@ -329,14 +331,18 @@ async function compare(manifest: Manifest, env: Env, ci: boolean) {
       return { c, route, before, after };
     },
   );
-  if (ci && cases.some((c) => c.route === 'crm.board' && c.role === 'guest')) {
+  const guest = cases.find((c) => c.route === 'crm.board' && c.role === 'guest');
+  if (ci && guest) {
+    const plan = guest.plan;
+    check(plan === 'C-63' || plan === 'V-crm' || plan === 'L-crm', 'Unexpected CRM plan');
     const c: CiProbe = {
-      id: 'crm.team.guest',
+      id: (plan === 'C-63' ? '' : plan[0].toLowerCase() + '.') + 'crm.team.guest',
       role: 'guest',
-      plan: 'C-63',
+      plan,
       route: 'crm.guestTeam',
-      expected: 403,
-      expectedCode: 'FORBIDDEN',
+      expected: plan === 'C-63' ? 403 : 402,
+      expectedCode:
+        plan === 'C-63' ? 'FORBIDDEN' : plan === 'V-crm' ? 'plan.read_only' : 'entitlement.missing',
     };
     const before = prepare(baseline, 'baseline', c, guestTeam, env);
     const after = prepare(candidate, 'candidate', c, guestTeam, env);

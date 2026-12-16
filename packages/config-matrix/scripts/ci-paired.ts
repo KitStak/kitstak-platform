@@ -1,4 +1,4 @@
-/** CI only. The setup step verifies the C-63 plan and provisions both disposable databases. */
+/** CI only. The setup step verifies the selected plan and provisions both disposable databases. */
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import type { MatrixApp } from '../src/configurations';
@@ -155,14 +155,26 @@ async function recordFixtures(cases: Scenario[]) {
   return ids;
 }
 
-export async function compareCi(app: string, base: string, next: string) {
+// Match the plan envelopes used by preview.ts. WMS rejects missing profiles
+// before reaching its entitlement gate, even for a locked organization.
+function lockedCode(app: string) {
+  if (app === 'wms') return 'ENTITLEMENT_MISSING';
+  if (app === 'crm') return 'entitlement.missing';
+  return 'NOT_ENTITLED';
+}
+
+export async function compareCi(app: string, base: string, next: string, state = 'F') {
   if (
     process.env.CONFIG_MATRIX_ENVIRONMENT === 'production' ||
     !Object.hasOwn(scenarios, app) ||
+    !['F', 'V', 'L'].includes(state) ||
+    (app === 'portal' && state !== 'F') ||
     ![base, next].every((v) => /^[a-f0-9]{7,40}$/.test(v)) ||
     base === next
   )
     throw Error('Invalid comparison');
+  const plan = state === 'F' ? 'C-63' : state + '-' + app;
+  const idPrefix = state === 'F' ? '' : state.toLowerCase() + '.';
   const cases = scenarios[app as MatrixApp];
   const ids = await recordFixtures(cases);
   const password = await demoPassword();
@@ -173,7 +185,7 @@ export async function compareCi(app: string, base: string, next: string) {
   };
   const sessions: Record<string, string> = {};
   for (const [fixture, role, ...reads] of cases) {
-    const key = (app + '_C_63_' + role).toUpperCase().replaceAll('-', '_');
+    const key = (app + '_' + plan + '_' + role).toUpperCase().replaceAll('-', '_');
     sessions['T08_' + key + '_EMAIL'] = fixture.email;
     for (const side of ['baseline', 'candidate'] as const) {
       const session = await signIn(side, fixture, password);
@@ -181,18 +193,21 @@ export async function compareCi(app: string, base: string, next: string) {
       sessions[prefix + '_COOKIE'] = session.cookie;
       sessions[prefix + '_ORG_ID'] = session.orgId;
     }
-    for (const [route, expected, key] of reads) {
-      const expectedCrewRole = route === 'crew.me' ? key : undefined;
+    const locked = state === 'L' && !(app === 'wms' && role === 'unprovisioned');
+    for (const [route, fullStatus, key] of reads) {
+      const expected = locked ? 402 : fullStatus;
+      const expectedCrewRole = route === 'crew.me' && !locked ? key : undefined;
       const record = key && route !== 'crew.me' ? ids.get(key) : undefined;
-      const id = route + '.' + role + (record ? '.' + key!.toLowerCase() : '');
+      const id = idPrefix + route + '.' + role + (record ? '.' + key!.toLowerCase() : '');
       if (record) sessions['T08_' + id.toUpperCase().replace(/[.-]/g, '_') + '_FIXTURE'] = record;
       manifest.cases.push({
         id,
         route,
-        plan: 'C-63',
+        plan,
         role,
         expected,
         expectedCrewRole,
+        ...(locked ? { expectedCode: lockedCode(app) } : {}),
         ...(expected === 404 ? { expectedCode: 'NOT_FOUND' } : {}),
         ...(expected === 403 ? { expectedCode: 'FORBIDDEN' } : {}),
       });
@@ -202,8 +217,7 @@ export async function compareCi(app: string, base: string, next: string) {
   // Do not include an unexpected server-supplied string in CI artifacts.
   for (const result of report.results) {
     for (const response of [result.baseline, result.candidate]) {
-      if (response.code && response.code !== 'FORBIDDEN' && response.code !== 'NOT_FOUND')
-        response.code = 'OTHER';
+      if (response.code && response.code !== result.expectedCode) response.code = 'OTHER';
     }
   }
   return report;
@@ -213,7 +227,7 @@ async function main() {
   const [app] = process.argv.slice(2);
   const { T08_BASE_REVISION: base, T08_NEXT_REVISION: next, T08_REPORT_PATH: path } = process.env;
   if (!app || process.argv.length !== 3 || !base || !next || !path) throw Error('Missing inputs');
-  const report = await compareCi(app, base, next);
+  const report = await compareCi(app, base, next, process.env.T08_STATE);
   await writeFile(path, JSON.stringify(report, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
   console.log(`T-08 ${app} HTTP comparison: ${report.pairs} pairs, ${report.failed} failed`);
   if (report.failed) process.exitCode = 1;

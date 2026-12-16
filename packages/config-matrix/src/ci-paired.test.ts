@@ -26,10 +26,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const run = (app: string, next = records[app]) => {
+const run = (app: string, next = records[app], state?: string) => {
   writeFileSync(join(dir, 'base'), JSON.stringify(records[app] ?? {}));
   writeFileSync(join(dir, 'next'), JSON.stringify(next ?? {}));
-  return compareCi(app, '123abcd', '456abcd');
+  return compareCi(app, '123abcd', '456abcd', state);
 };
 it('rejects missing, mismatched or unsafe fixture IDs before logging in', async () => {
   const fetch = vi.fn();
@@ -50,6 +50,10 @@ it('validates the job before attempting a demo login', async () => {
   await expect(run('https://example.test')).rejects.toThrow();
   await expect(compareCi('constructor', '123abcd', '456abcd')).rejects.toThrow();
   await expect(compareCi('crew', '123abcd', '123abcd')).rejects.toThrow();
+  for (const state of ['V', 'L'])
+    await expect(run('portal', undefined, state)).rejects.toThrow('Invalid comparison');
+  for (const state of ['A', '', 'l', 'V-crm'])
+    await expect(run('crm', undefined, state)).rejects.toThrow('Invalid comparison');
   vi.stubEnv('CONFIG_MATRIX_ENVIRONMENT', 'production');
   await expect(run('crew')).rejects.toThrow();
   expect(fetch).not.toHaveBeenCalled();
@@ -67,6 +71,8 @@ it('refuses an authentication redirect without following it', async () => {
 
 function mockServers(
   options: {
+    state?: 'V' | 'L';
+    leakedData?: boolean;
     wrongUser?: boolean;
     malformed?: boolean;
     wrongProjectAccess?: boolean;
@@ -125,13 +131,34 @@ function mockServers(
       expect(JSON.parse(String(init.body))).toEqual({ name: 'T08 Guest Regression Team' });
       if (options.allowedWrite) return Response.json({ data: {} }, { status: 201 });
     } else if (pathname !== '/api/search') expect(init.method).toBe('GET');
+    const unprovisioned = pathname === '/api/warehouses' && email.startsWith('maya@');
+    if (!unprovisioned && (options.state === 'L' || (options.state === 'V' && write))) {
+      const wms = pathname.startsWith('/api/warehouses') || pathname === '/api/users';
+      const crm = write || pathname.startsWith('/api/v1/boards');
+      const code = options.unexpectedError
+        ? 'secretResponse'
+        : options.state === 'V'
+          ? 'plan.read_only'
+          : wms
+            ? 'ENTITLEMENT_MISSING'
+            : crm
+              ? 'entitlement.missing'
+              : 'NOT_ENTITLED';
+      const denial = wms
+        ? { success: false, error: 'private', code }
+        : { error: { code, module: crm ? 'crm' : undefined } };
+      return Response.json(
+        { ...denial, ...(options.leakedData ? { data: { private: true } } : {}) },
+        { status: 402 },
+      );
+    }
     const hidden = (lucas && (id === uuid(1) || id === uuid(2))) || (!owner && id === uuid(9));
     const denied =
       write ||
       pathname === '/api/users' ||
       person === uuid(7) ||
       (person && lucas) ||
-      (pathname === '/api/warehouses' && owner && email.startsWith('maya@')) ||
+      unprovisioned ||
       (!owner &&
         ['/api/v1/jobs', '/api/v1/invoices', '/api/v1/export/people.csv'].some((p) =>
           pathname.startsWith(p),
@@ -331,4 +358,62 @@ it('checks Projects roles and visible IDs on both sides and verifies each distin
     'projects.projects.guest',
     'projects.projects.owner',
   ]);
+});
+
+it.each(['crm', 'wms', 'projects', 'crew', 'pulse', 'ledger'])(
+  'replays every %s case with distinct view-only and locked plans',
+  async (app) => {
+    mockServers();
+    const full = await run(app);
+    const ids = new Set(full.results.map((r) => r.id));
+    for (const state of ['V', 'L'] as const) {
+      mockServers({ state });
+      const report = await run(app, undefined, state);
+      expect(report.pairs).toBe(full.pairs);
+      expect(report.failed).toBe(0);
+      report.results.forEach((r, i) => {
+        const original = full.results[i];
+        expect(r.id).toBe(state.toLowerCase() + '.' + original.id);
+        ids.add(r.id);
+        expect([r.role, r.route, r.method, r.plan]).toEqual([
+          original.role,
+          original.route,
+          original.method,
+          state + '-' + app,
+        ]);
+        if (r.role === 'unprovisioned' || (state === 'V' && r.method === 'GET')) {
+          expect([r.expected, r.expectedCode, r.expectedCrewRole]).toEqual([
+            original.expected,
+            original.expectedCode,
+            original.expectedCrewRole,
+          ]);
+        } else {
+          expect(r.expected).toBe(402);
+          expect(r.expectedCode).toBe(
+            state === 'V'
+              ? 'plan.read_only'
+              : app === 'crm'
+                ? 'entitlement.missing'
+                : app === 'wms'
+                  ? 'ENTITLEMENT_MISSING'
+                  : 'NOT_ENTITLED',
+          );
+          expect(r.baseline.code).toBe(r.expectedCode);
+          expect(r.candidate.code).toBe(r.expectedCode);
+        }
+      });
+      expect(JSON.stringify(report)).not.toMatch(/@|private|fixture-|01234567|127\.0\.0\.1/);
+    }
+    expect(ids.size).toBe(full.pairs * 3);
+  },
+);
+it('refuses wrong plan denials, leaked response data and accepted writes on either restricted plan', async () => {
+  for (const state of ['V', 'L'] as const) {
+    for (const options of [{ unexpectedError: true }, { leakedData: true }, { allowedWrite: true }]) {
+      mockServers({ state, ...options });
+      const report = await run('crm', undefined, state);
+      expect(report.results.find((r) => r.method === 'POST')?.pass).toBe(false);
+      expect(JSON.stringify(report)).not.toMatch(/secretResponse|private/);
+    }
+  }
 });
