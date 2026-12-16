@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { apps, targets, serviceUrl } from './restrict-preview.mjs';
+import { PREVIEW_REF, PRODUCTION_REF } from './preview-db.mjs';
+const owner =
+  'postgres://postgres.' + PREVIEW_REF + ':demo@aws-1-us-west-1.pooler.supabase.com:5432/postgres';
+test('all service pooler connections preserve the Preview project and replace the owner', () => {
+  for (const app of apps) {
+    for (const key of ['DATABASE_URL', 'DIRECT_URL', 'DATABASE_URL_UNPOOLED']) {
+      const url = new URL(serviceUrl(owner, app, key, 'synthetic'));
+      assert.equal(url.username, 'kitstak_' + app + '.' + PREVIEW_REF);
+      assert.equal(url.password, 'synthetic');
+      assert.equal(url.port, key === 'DATABASE_URL' ? '6543' : '5432');
+    }
+  }
+  for (const url of [
+    owner.replace(PREVIEW_REF, PRODUCTION_REF),
+    owner + '?host=other',
+    owner.replace('west', 'east'),
+  ])
+    assert.throws(() => serviceUrl(url, 'crm', 'DATABASE_URL', 'test'));
+  assert.throws(() => serviceUrl(owner, 'other', 'DATABASE_URL', 'test'));
+});
+test('never patch a mixed, branch-specific, custom or readable destination', () => {
+  const entry = { key: 'DATABASE_URL', type: 'sensitive', target: ['preview'], id: 'fixture' };
+  const project = {
+    name: 'crm',
+    rootDirectory: 'apps/crm',
+    ssoProtection: {},
+    env: [entry, { ...entry, id: 'prod', target: ['production'] }],
+  };
+  assert.deepEqual(targets(project, 'crm'), [{ id: 'fixture', key: 'DATABASE_URL' }]);
+  for (const override of [
+    { target: ['production', 'preview'] },
+    { type: 'plain' },
+    { gitBranch: 'other' },
+    { customEnvironmentIds: ['other'] },
+    { target: ['production'] },
+  ])
+    assert.throws(() => targets({ ...project, env: [{ ...entry, ...override }] }, 'crm'));
+  assert.throws(() => targets(project, 'wms'));
+});

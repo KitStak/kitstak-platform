@@ -1,0 +1,154 @@
+// Manual protected run only. No seed, database reset, production target or alias operation.
+import { createRequire } from 'node:module';
+import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+import { checkPreviewDatabaseUrl, PREVIEW_REF } from './preview-db.mjs';
+
+export const apps = ['portal', 'crm', 'wms', 'projects', 'pulse', 'crew', 'ledger'];
+const keys = ['DATABASE_URL', 'DATABASE_URL_UNPOOLED', 'DIRECT_URL'];
+export function targets(project, app) {
+  if (
+    !apps.includes(app) ||
+    project.name !== app ||
+    project.rootDirectory !== 'apps/' + app ||
+    !project.ssoProtection
+  )
+    throw Error('Wrong project');
+  const entries = project.env.filter((e) => keys.includes(e.key) && e.target?.includes('preview'));
+  if (
+    !entries.some((e) => e.key === 'DATABASE_URL') ||
+    entries.some(
+      (e) =>
+        e.target.length !== 1 ||
+        e.type !== 'sensitive' ||
+        e.gitBranch ||
+        e.customEnvironmentIds?.length ||
+        !e.id,
+    )
+  )
+    throw Error('Unexpected Preview targets');
+  return entries.map(({ id, key }) => ({ id, key }));
+}
+export function serviceUrl(owner, app, key, password) {
+  if (!checkPreviewDatabaseUrl(owner).ok || !apps.includes(app) || !keys.includes(key))
+    throw Error('Wrong target');
+  const url = new URL(owner);
+  if (!/^aws-\d+-us-west-1\./.test(url.hostname)) throw Error('Wrong region');
+  url.username = 'kitstak_' + app + '.' + PREVIEW_REF;
+  url.password = password;
+  url.port = key === 'DATABASE_URL' ? '6543' : '5432';
+  return url.href;
+}
+async function run() {
+  const { PREVIEW_DATABASE_URL: owner, PREVIEW_VERCEL_TOKEN: token } = process.env;
+  if (!token || !checkPreviewDatabaseUrl(owner).ok || process.env.GITHUB_REF !== 'refs/heads/main')
+    throw Error('Missing protected inputs');
+  const { Client } = createRequire(new URL('../packages/db/package.json', import.meta.url))('pg');
+  const api = async (path, body) => {
+    const res = await fetch('https://api.vercel.com/' + path + '?slug=kitstakllc', {
+      method: body ? 'PATCH' : 'GET',
+      redirect: 'error',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: body && JSON.stringify(body),
+      signal: AbortSignal.timeout(25000),
+    });
+    if (!res.ok) throw Error('Vercel request failed');
+    return res.json();
+  };
+  const plan = [];
+  for (const app of apps) {
+    const project = await api('v9/projects/' + app);
+    const entries = targets(project, app);
+    const password = randomBytes(36).toString('hex');
+    console.log('::add-mask::' + password);
+    plan.push({
+      app,
+      entries,
+      password,
+      projectId: project.id,
+      url: serviceUrl(owner, app, 'DATABASE_URL', password),
+    });
+  }
+  const db = new Client({ connectionString: owner, connectionTimeoutMillis: 15000 });
+  await db.connect();
+  try {
+    const info = await db.query(
+      "select current_user='postgres' and current_setting('server_version_num')::int>=160000 as ok",
+    );
+    if (!info.rows[0].ok) throw Error('Unexpected Preview server');
+    for (const app of ['crm', 'wms', 'core', 'projects', 'pulse', 'crew', 'ledger']) {
+      console.log('Preview migration', app);
+      execFileSync('pnpm', ['--filter', app === 'core' ? '@kitstak/db' : 'kitstak-' + app, 'db:migrate'], {
+        cwd: 'reviewed',
+        env: {
+          PATH: process.env.PATH,
+          HOME: process.env.HOME,
+          DATABASE_URL: owner,
+          DIRECT_URL: owner,
+          CI: 'true',
+        },
+        stdio: 'ignore',
+      });
+    }
+    await db.query('begin');
+    await db.query("set local lock_timeout='5s'");
+    for (const name of [
+      'stage',
+      'runtime',
+      'bootstrap',
+      'lookups',
+      'work-queues',
+      'portal',
+      'wms',
+      'preflight',
+    ]) {
+      console.log('Applying Preview guard', name);
+      await db.query(readFileSync('reviewed/deploy/tenant-guards/' + name + '.sql', 'utf8'));
+    }
+    for (const { app, password } of plan) {
+      const role = 'kitstak_' + app;
+      const result = await db.query(
+        "select 1 from pg_roles where rolname=$1 and rolcanlogin and not (rolsuper or rolbypassrls or rolcreatedb or rolcreaterole or rolreplication) and shobj_description(oid,'pg_authid')='KitStak restricted service v1'",
+        [role],
+      );
+      if (result.rowCount !== 1) throw Error('Unexpected service login');
+      await db.query('alter role ' + role + " password '" + password + "'");
+    }
+    await db.query('commit');
+  } finally {
+    await db.end();
+  }
+  for (const { app, url } of plan) {
+    const service = new Client({ connectionString: url, connectionTimeoutMillis: 20000 });
+    try {
+      await service.connect();
+      const res = await service.query(
+        'select current_user=session_user and session_user=$1 and not (rolsuper or rolbypassrls) as ok from pg_roles where rolname=session_user',
+        ['kitstak_' + app],
+      );
+      if (!res.rows[0]?.ok) throw Error('Unexpected Preview pool login');
+      console.log('Restricted Preview connection verified', app);
+    } finally {
+      await service.end();
+    }
+  }
+  for (const { app, entries, password, projectId } of plan) {
+    for (const { id, key } of entries) {
+      const fresh = targets(await api('v9/projects/' + projectId), app);
+      if (!fresh.some((e) => e.id === id && e.key === key)) throw Error('Preview settings changed');
+      await api('v9/projects/' + encodeURIComponent(projectId) + '/env/' + encodeURIComponent(id), {
+        value: serviceUrl(owner, app, key, password),
+        target: ['preview'],
+        type: 'sensitive',
+      });
+    }
+    console.log('Configured Preview only', app);
+  }
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+  run().catch((e) => {
+    console.error('Stopped at the last reported Preview stage.', /^[A-Z0-9]{5}$/.test(e.code) ? e.code : '');
+    process.exitCode = 1;
+  });
