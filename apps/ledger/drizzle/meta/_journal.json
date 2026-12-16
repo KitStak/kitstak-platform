@@ -197,6 +197,13 @@
       "when": 1797465616000,
       "tag": "0027_core_role_functions",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797465690027,
+      "tag": "0028_signal_delivery",
+      "breakpoints": true
     }
   ]
 }

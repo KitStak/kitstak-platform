@@ -1,0 +1,84 @@
+import { randomUUID } from 'node:crypto';
+import { signalContracts, type SignalKind } from '@kitstak/contracts';
+import { Pool } from 'pg';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { sql } from 'drizzle-orm';
+import { expect, it, vi } from 'vitest';
+import { publishSignal, deliverSignal, pendingSignalOrgs } from '../src';
+const yes = async () => true;
+const status = { title: 'Test', targetType: 'item', before: null, after: 'Done', url: null };
+const cases = {
+  'crm_record.status_changed.v1': status,
+  'warehouse_record.status_changed.v1': status,
+  'deal.won_wake.v1': { title: null },
+  'task.created.v1': {
+    source: 'ledger',
+    targetType: 'invoice',
+    targetId: '1',
+    title: 'Task',
+    after: null,
+    url: null,
+  },
+  'work_order.changed.v1': { data: {} },
+  'deal.stage_changed.v1': { data: {} },
+  'project.time_logged.v1': { data: {} },
+  'program.changed.v1': { data: {} },
+  'ledger_document.changed.v1': { data: {} },
+} satisfies Record<SignalKind, Record<string, unknown>>;
+for (const kind of Object.keys(cases) as SignalKind[]) {
+  const consumer = signalContracts[kind].consumers[0];
+  it.skipIf(!process.env.DATABASE_URL && !process.env.REQUIRE_DB)(
+    kind + ' gates, retries, validates, and deduplicates receipts',
+    async () => {
+      const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+      const org = randomUUID(),
+        entity = randomUUID(),
+        handle = vi.fn(async () => {});
+      try {
+        await drizzle(pool).transaction(async (tx) => {
+          await tx.execute(
+            sql`insert into core.organization(id,name,slug,created_at) values(${org},'Signals',${org},now())`,
+          );
+          await publishSignal(tx, org, kind, entity, cases[kind]);
+          expect(await deliverSignal(tx, org, consumer, yes, handle)).toBe('empty');
+          await tx.execute(
+            sql`insert into core.entitlements(id,org_id,module,status,source) values(${randomUUID()},${org},${consumer},'active','manual')`,
+          );
+          if (kind === 'ledger_document.changed.v1') {
+            await tx.execute(sql`select set_config('ledger.org_id',${org},true)`);
+            await tx.execute(sql`set local role ledger_app`);
+          }
+          const id = await publishSignal(tx, org, kind, entity, cases[kind]);
+          await tx.execute(sql`reset role`);
+          expect(await pendingSignalOrgs(tx, consumer, null, 10000)).toContain(org);
+          expect(await deliverSignal(tx, randomUUID(), consumer, yes, handle)).toBe('empty');
+          expect(await deliverSignal(tx, org, consumer, async () => false, handle)).toBe('held');
+          expect(
+            await deliverSignal(tx, org, consumer, yes, async (inner) => {
+              await inner.execute(sql`update core.organization set name='bad' where id=${org}`);
+              throw Error('retry');
+            }),
+          ).toBe('retry');
+          expect(
+            (await tx.execute(sql`select name from core.organization where id=${org}`)).rows[0]?.name,
+          ).toBe('Signals');
+          expect(await deliverSignal(tx, org, consumer, yes, handle)).toBe('empty');
+          await tx.execute(sql`update core.event_deliveries set available_at=now() where event_id=${id}`);
+          if (consumer === 'pulse') {
+            await tx.execute(sql`select set_config('pulse.org_id',${org},true)`);
+            await tx.execute(sql`set local role pulse_app`);
+          }
+          expect(await deliverSignal(tx, org, consumer, yes, handle)).toBe('delivered');
+          await tx.execute(sql`reset role`);
+          expect(await deliverSignal(tx, org, consumer, yes, handle)).toBe('empty');
+          await publishSignal(tx, org, kind, entity, {});
+          expect(await deliverSignal(tx, org, consumer, yes, handle)).toBe('parked');
+          expect(handle).toHaveBeenCalledTimes(1);
+          await tx.execute(sql`delete from core.organization where id=${org}`);
+        });
+      } finally {
+        await pool.end();
+      }
+    },
+  );
+}
