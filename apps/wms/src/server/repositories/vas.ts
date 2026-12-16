@@ -3,12 +3,13 @@
  * the Data Setup › VAS Type meta), delete. Operations inside an Approved bill's period are
  * locked so billed history can't drift.
  */
-import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, eq, sql, type SQL } from 'drizzle-orm';
 import type { AppDb } from '@/server/api/db';
 import { AppError } from '@/server/api/errors';
 import type { AuthContext } from '@/server/auth/context';
 import { assertInScope, hasClient, hasWarehouse, scopedWhere } from '@/server/auth/scope';
 import * as s from '@/server/db/schema';
+import { visibleLookups } from './platform-lookups';
 import { runBulk } from '@/server/domain/bulk';
 import type { BulkResult } from '@/server/domain/types';
 import { paginate } from '@/server/query/paginate';
@@ -170,15 +171,6 @@ export async function vasCreators(db: AppDb, auth: AuthContext): Promise<{ id: s
     .orderBy(s.users.name);
 }
 
-/** Global (NULL warehouse/client) lookups stay visible; scoped ones follow the user's scope. */
-function lookupScope(auth: AuthContext): SQL | undefined {
-  const lv = s.lookupValues;
-  const wh = auth.scope.warehouseIds.length
-    ? sql`(${lv.warehouseId} IS NULL OR ${inArray(lv.warehouseId, [...auth.scope.warehouseIds])})`
-    : sql`${lv.warehouseId} IS NULL`;
-  return and(wh, scopedWhere(lv, auth.scope, { clientId: lv.clientId }));
-}
-
 /** VAS types (Data Setup) with their calculation type, for the drawer and the fee form. */
 export async function vasTypes(
   db: AppDb,
@@ -202,7 +194,7 @@ export async function vasTypes(
         isActive: s.lookupValues.isActive,
       })
       .from(s.lookupValues)
-      .where(and(eq(s.lookupValues.type, 'vas_type'), lookupScope(auth)))
+      .where(and(eq(s.lookupValues.type, 'vas_type'), visibleLookups(auth.scope)))
       .orderBy(s.lookupValues.sortOrder, s.lookupValues.name)
   ).map((r) => ({
     id: r.id,

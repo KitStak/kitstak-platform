@@ -136,8 +136,15 @@ describe('scope', () => {
   it('assertInScope throws NOT_FOUND (not FORBIDDEN) across scope', () => {
     const scope: Scope = { warehouseIds: ['a'], clientIds: ['c1'] };
     expect(() => assertInScope(scope, { warehouseId: 'a', clientId: 'c1' })).not.toThrow();
-    expect(() => assertInScope(scope, { warehouseId: 'a', clientId: null })).not.toThrow();
-    for (const record of [null, { warehouseId: 'b' }, { clientId: 'c2' }]) {
+    expect(() =>
+      assertInScope({ ...scope, clientIds: 'all' }, { warehouseId: 'a', clientId: null }),
+    ).not.toThrow();
+    for (const record of [
+      null,
+      { warehouseId: 'a', clientId: null },
+      { warehouseId: 'b' },
+      { clientId: 'c2' },
+    ]) {
       expect(() => assertInScope(scope, record, 'Order')).toThrow(
         expect.objectContaining({ code: 'NOT_FOUND', message: 'Order not found' }),
       );

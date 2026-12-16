@@ -110,6 +110,10 @@ function withComponents(column: string, values: readonly string[] | undefined): 
  */
 export function atpComponentsSql(filter: AtpFilter = {}): SQL {
   const open = list(OPEN_SO_STATUSES);
+  // Apply customer reach before aggregating. Legacy stock can lack a customer even for an assigned SKU.
+  const stockScope = inFilter('i.client_id', filter.clientIds);
+  const orderScope = inFilter('o.client_id', filter.clientIds);
+  const purchaseScope = inFilter('p.client_id', filter.clientIds);
   return sql`
     WITH kto AS (
       SELECT p.id AS kit_id FROM products p
@@ -122,36 +126,36 @@ export function atpComponentsSql(filter: AtpFilter = {}): SQL {
       FROM order_lines l JOIN shipment_orders o ON o.id = l.order_id
         JOIN kto ON kto.kit_id = l.product_id
         JOIN kit_components kc ON kc.kit_product_id = l.product_id AND kc.quantity > 0
-      WHERE o.deleted_at IS NULL AND o.status IN (${open}) AND l.kit_parent_line_id IS NULL
+      WHERE o.deleted_at IS NULL${orderScope} AND o.status IN (${open}) AND l.kit_parent_line_id IS NULL
         AND NOT EXISTS (SELECT 1 FROM order_lines c WHERE c.kit_parent_line_id = l.id)
       GROUP BY kc.component_product_id, o.warehouse_id
     ),
     keys AS (
-      SELECT product_id, warehouse_id FROM inventory WHERE on_hand > 0
+      SELECT product_id, warehouse_id FROM inventory WHERE on_hand > 0${inFilter('client_id', filter.clientIds)}
       UNION SELECT l.product_id, o.warehouse_id FROM order_lines l JOIN shipment_orders o ON o.id = l.order_id
-        WHERE o.deleted_at IS NULL AND o.status IN (${open})
+        WHERE o.deleted_at IS NULL${orderScope} AND o.status IN (${open})
       UNION SELECT l.product_id, p.warehouse_id FROM purchase_order_lines l JOIN purchase_orders p ON p.id = l.purchase_order_id
-        WHERE p.status IN (${list(OPEN_PO_STATUSES)})
+        WHERE p.status IN (${list(OPEN_PO_STATUSES)})${purchaseScope}
       UNION SELECT product_id, warehouse_id FROM kit_demand
     ),
     base AS (
       SELECT k.product_id, k.warehouse_id, pr.client_id,
-      COALESCE((SELECT SUM(i.on_hand) FROM inventory i WHERE i.product_id = k.product_id AND i.warehouse_id = k.warehouse_id), 0) AS total,
-      COALESCE((SELECT SUM(i.damaged) FROM inventory i WHERE i.product_id = k.product_id AND i.warehouse_id = k.warehouse_id), 0) AS damaged,
+      COALESCE((SELECT SUM(i.on_hand) FROM inventory i WHERE i.product_id = k.product_id AND i.warehouse_id = k.warehouse_id${stockScope}), 0) AS total,
+      COALESCE((SELECT SUM(i.damaged) FROM inventory i WHERE i.product_id = k.product_id AND i.warehouse_id = k.warehouse_id${stockScope}), 0) AS damaged,
       COALESCE((SELECT SUM(a.qty) FROM inventory_allocations a JOIN inventory i ON i.id = a.inventory_id
-        WHERE i.product_id = k.product_id AND i.warehouse_id = k.warehouse_id AND a.order_line_id IS NOT NULL
+        WHERE i.product_id = k.product_id AND i.warehouse_id = k.warehouse_id${stockScope} AND a.order_line_id IS NOT NULL
           AND a.status IN ('Allocated','Picked','Sorted','Packed','Loaded')), 0) AS allocated_so,
       COALESCE((SELECT SUM(l.quantity - l.cancelled_quantity - l.shipped_quantity) FROM order_lines l JOIN shipment_orders o ON o.id = l.order_id
-        WHERE l.product_id = k.product_id AND o.warehouse_id = k.warehouse_id AND o.deleted_at IS NULL
+        WHERE l.product_id = k.product_id AND o.warehouse_id = k.warehouse_id AND o.deleted_at IS NULL${orderScope}
           AND o.status IN (${open})), 0)
         + COALESCE((SELECT kd.qty FROM kit_demand kd WHERE kd.product_id = k.product_id AND kd.warehouse_id = k.warehouse_id), 0) AS open_so,
       COALESCE((SELECT SUM(GREATEST(l.ordered_quantity - l.received_quantity, 0) * l.uom_quantity) FROM purchase_order_lines l
         JOIN purchase_orders p ON p.id = l.purchase_order_id
-        WHERE l.product_id = k.product_id AND p.warehouse_id = k.warehouse_id AND p.status IN (${list(OPEN_PO_STATUSES)})), 0) AS open_po,
+        WHERE l.product_id = k.product_id AND p.warehouse_id = k.warehouse_id AND p.status IN (${list(OPEN_PO_STATUSES)})${purchaseScope}), 0) AS open_po,
       COALESCE((SELECT SUM(i.on_hand - i.damaged) FROM inventory i JOIN locations loc ON loc.id = i.location_id
-        WHERE i.product_id = k.product_id AND i.warehouse_id = k.warehouse_id AND NOT loc.prevent_inventory_sync), 0) AS on_hand,
+        WHERE i.product_id = k.product_id AND i.warehouse_id = k.warehouse_id${stockScope} AND NOT loc.prevent_inventory_sync), 0) AS on_hand,
       COALESCE((SELECT SUM(i.on_hand - i.allocated) FROM inventory i JOIN locations loc ON loc.id = i.location_id
-        WHERE i.product_id = k.product_id AND i.warehouse_id = k.warehouse_id AND i.status = 'Stock' AND i.damage_reason IS NULL
+        WHERE i.product_id = k.product_id AND i.warehouse_id = k.warehouse_id${stockScope} AND i.status = 'Stock' AND i.damage_reason IS NULL
           AND NOT loc.prevent_allocation AND NOT loc.is_locked AND loc.is_active), 0) AS pickable
       FROM keys k JOIN products pr ON pr.id = k.product_id
       WHERE true${inFilter('k.warehouse_id', filter.warehouseIds)}${inFilter('pr.client_id', filter.clientIds)}${withComponents('k.product_id', filter.productIds)}
@@ -175,10 +179,10 @@ export function atpComponentsSql(filter: AtpFilter = {}): SQL {
         (CASE WHEN kb.missing THEN LEAST(kb.sellable, 0) ELSE kb.sellable END)::bigint AS sellable,
         (CASE WHEN kb.missing THEN 0 ELSE GREATEST(kb.pickable, 0) END)::bigint AS pickable,
         COALESCE((SELECT SUM(l.quantity - l.cancelled_quantity - l.shipped_quantity) FROM order_lines l JOIN shipment_orders o ON o.id = l.order_id
-          WHERE l.product_id = kb.kit_id AND o.warehouse_id = kb.warehouse_id AND o.deleted_at IS NULL
+          WHERE l.product_id = kb.kit_id AND o.warehouse_id = kb.warehouse_id AND o.deleted_at IS NULL${orderScope}
             AND l.kit_parent_line_id IS NULL AND o.status IN (${open})), 0) AS open_so,
         COALESCE((SELECT SUM(GREATEST(l.allocated_quantity - l.shipped_quantity, 0)) FROM order_lines l JOIN shipment_orders o ON o.id = l.order_id
-          WHERE l.product_id = kb.kit_id AND o.warehouse_id = kb.warehouse_id AND o.deleted_at IS NULL
+          WHERE l.product_id = kb.kit_id AND o.warehouse_id = kb.warehouse_id AND o.deleted_at IS NULL${orderScope}
             AND l.kit_parent_line_id IS NULL AND o.status IN (${open})), 0) AS allocated_so
       FROM kit_build kb
     )
@@ -191,7 +195,7 @@ export function atpComponentsSql(filter: AtpFilter = {}): SQL {
     SELECT r.kit_id, r.warehouse_id, pr.client_id,
       r.cur + r.open_so, 0, r.allocated_so, r.open_so, r.planned - r.cur, r.sellable + r.open_so, r.pickable
     FROM kit_rows r JOIN products pr ON pr.id = r.kit_id
-    WHERE true${inFilter('r.kit_id', filter.productIds)}
+    WHERE true${inFilter('pr.client_id', filter.clientIds)}${inFilter('r.kit_id', filter.productIds)}
     ORDER BY 1, 2`;
 }
 

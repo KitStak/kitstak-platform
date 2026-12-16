@@ -35,8 +35,7 @@ export type ChangeLogQuery = z.output<typeof changeLogQuerySchema>;
 /**
  * Permission + scope for reading a record's change log. When the record row is gone, its
  * stored Delete row decides: the history stays readable, scoped by the Delete row's
- * warehouse parent (`parent_entity_type = 'warehouse'`); without one the permission check
- * alone applies.
+ * warehouse parent. The warehouse alone cannot authorize a customer-owned record.
  */
 export async function authorizeChangeLog(
   db: AppDb,
@@ -68,7 +67,11 @@ export async function authorizeChangeLog(
   )[0];
   if (!deleted) throw notFoundError(d.label);
   const warehouseId = deleted.parentType === 'warehouse' ? deleted.parentId : null;
-  assertInScope(auth.scope, { warehouseId, clientId: null }, d.label);
+  // Deletion history does not establish customer ownership. Only warehouse-only
+  // records can rely on the warehouse parent for users with finite customer access.
+  if (d.clientId && auth.scope.clientIds !== 'all') throw notFoundError(d.label);
+  if (d.warehouseId && !warehouseId) throw notFoundError(d.label);
+  assertInScope(auth.scope, { warehouseId }, d.label);
 }
 
 export async function listChangeLog(

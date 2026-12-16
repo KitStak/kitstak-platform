@@ -72,13 +72,13 @@ export function totalInventorySql(
       SELECT i.product_id, ${split ? sql`i.warehouse_id` : sql`NULL`} AS warehouse_id,
         SUM(i.on_hand) AS total, SUM(i.damaged) AS damaged,
         COUNT(DISTINCT i.location_id) AS locations, COUNT(DISTINCT i.warehouse_id) AS warehouses
-      FROM inventory i WHERE i.on_hand > 0 AND ${whInv} GROUP BY ${invGroup}
+      FROM inventory i WHERE i.on_hand > 0 AND ${whInv} AND ${clientIn(sql`i.client_id`, clientIds)} GROUP BY ${invGroup}
     ),
     so AS (
       SELECT l.product_id, ${split ? sql`o.warehouse_id` : sql`NULL`} AS warehouse_id,
         SUM(GREATEST(l.quantity - l.cancelled_quantity - l.shipped_quantity, 0)) AS open_so
       FROM order_lines l JOIN shipment_orders o ON o.id = l.order_id
-      WHERE o.deleted_at IS NULL AND o.status IN (${OPEN_SO_LIST}) AND ${whSo} GROUP BY ${soGroup}
+      WHERE o.deleted_at IS NULL AND o.status IN (${OPEN_SO_LIST}) AND ${whSo} AND ${clientIn(sql`o.client_id`, clientIds)} GROUP BY ${soGroup}
     )
     SELECT
       p.id || ':' || COALESCE(k.warehouse_id, 'all') AS "rowId",

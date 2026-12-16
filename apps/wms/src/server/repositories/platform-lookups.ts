@@ -61,7 +61,7 @@ export const lookupUpdateSchema = z.object({
 });
 
 /** Global rows plus rows whose client/warehouse fall inside `scope`. */
-function visibleIn(scope: Scope): SQL | undefined {
+export function visibleLookups(scope: Scope): SQL | undefined {
   const wh = scope.warehouseIds.length
     ? or(isNull(lookupValues.warehouseId), inArray(lookupValues.warehouseId, [...scope.warehouseIds]))
     : isNull(lookupValues.warehouseId);
@@ -87,7 +87,7 @@ export async function listLookups(
 ): Promise<LookupRow[]> {
   const where = and(
     eq(lookupValues.type, type),
-    visibleIn(scope),
+    visibleLookups(scope),
     query.includeInactive ? undefined : eq(lookupValues.isActive, true),
     query.clientId ? or(isNull(lookupValues.clientId), eq(lookupValues.clientId, query.clientId)) : undefined,
     query.warehouseId

@@ -128,7 +128,7 @@ export function bucketSql(filter: BucketFilter): SQL {
     LEFT JOIN mobile_carts mc ON mc.id = i.mobile_cart_id
     WHERE i.on_hand > 0
       AND ${inList(sql`i.warehouse_id`, filter.warehouseIds)}
-      AND (i.client_id IS NULL OR ${clientIn(sql`i.client_id`, filter.clientIds)})${ids}`;
+      AND ${clientIn(sql`i.client_id`, filter.clientIds)} AND ${clientIn(sql`p.client_id`, filter.clientIds)}${ids}`;
 }
 
 export async function listBuckets(
