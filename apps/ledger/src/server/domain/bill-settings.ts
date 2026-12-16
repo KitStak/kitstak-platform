@@ -159,7 +159,7 @@ export const setCanApproveBills = scoped(async function setCanApproveBills(
       // A bookkeeper assigned directly in Core may have no legacy row yet.
       await tx.execute(sql`insert into ledger.member_roles (org_id, user_id, role, can_approve_bills, updated_by)
         values (${ctx.orgId}::uuid, ${userId}::uuid, 'bookkeeper', ${on}, ${actorUserId(ctx)}::uuid)
-        on conflict (org_id, user_id) do update set role = excluded.role,
+        on conflict (org_id, user_id) do update set "role" = excluded.role,
           can_approve_bills = excluded.can_approve_bills, updated_by = excluded.updated_by, updated_at = now()`);
     } else {
       const changed = await tx.execute(sql`update ledger.member_roles
