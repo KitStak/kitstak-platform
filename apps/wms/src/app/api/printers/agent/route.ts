@@ -3,6 +3,7 @@ import { defineRoute } from '@/server/api/define-route';
 import { PRINT_AGENT_FILENAME, printAgentSource } from '@/server/print-agent';
 
 export const GET = defineRoute({
+  permission: 'session',
   handler: ({ request }) => {
     const origin = new URL(request.url).origin;
     return new Response(printAgentSource(origin), {

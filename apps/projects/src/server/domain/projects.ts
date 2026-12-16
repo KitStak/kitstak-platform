@@ -37,7 +37,8 @@ import {
   type ProjectVisibility,
 } from '@/lib/constants';
 import { isIsoDate, todayIso } from '@/lib/dates';
-import { projectCapabilities } from '@/lib/permissions';
+import { projectOrgRole } from '@kitstak/pm-bridge/permissions';
+import { effectiveProjectRole, projectCapabilities } from '@/lib/permissions';
 import { rankAfter, ranksBetween } from '@/lib/rank';
 import { suggestProjectKey } from '@/lib/task-key';
 import type { MilestoneDTO, ProjectDetail, ProjectMemberDTO, ProjectSummary } from '@/lib/types';
@@ -239,19 +240,14 @@ async function explicitRoles(
 }
 
 function summaryRole(ctx: DomainContext, row: Project, explicit: ProjectRole | null): ProjectRole {
-  // Same rule as effectiveProjectRole; rows here are already visible so a role always exists.
-  if (ctx.orgRole === 'owner' || ctx.orgRole === 'admin' || row.ownerId === ctx.userId) return 'owner';
-  const implicit: ProjectRole | null =
-    row.visibility === 'org'
-      ? ctx.orgRole === 'member'
-        ? 'editor'
-        : ctx.orgRole === 'viewer'
-          ? 'commenter'
-          : null
-      : null;
-  const rank: Record<ProjectRole, number> = { owner: 4, editor: 3, commenter: 2, viewer: 1 };
-  if (explicit && implicit) return rank[explicit] >= rank[implicit] ? explicit : implicit;
-  return explicit ?? implicit ?? 'viewer';
+  return (
+    effectiveProjectRole({
+      orgRole: projectOrgRole(ctx.assignments, ctx.orgRole, row.id),
+      memberRole: explicit,
+      visibility: row.visibility,
+      isProjectOwner: row.ownerId === ctx.userId,
+    }) ?? 'viewer'
+  );
 }
 
 async function milestoneDTOs(projectId: string): Promise<MilestoneDTO[]> {

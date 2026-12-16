@@ -48,6 +48,7 @@ export interface AgentWriteOptions<D> {
 
 export function agentAction<Ctx, D>(
   level: ApiTokenLevel,
+  permission: (ctx: Ctx, data: D) => Promise<void>,
   operation: {
     readonly schema: { parse(input: unknown): D };
     readonly run: (data: D, ctx: Ctx) => Promise<unknown>;
@@ -58,7 +59,12 @@ export function agentAction<Ctx, D>(
   return {
     level,
     schema: operation.schema,
-    run: (data, ctx) => operation.run(data as D, ctx),
+    run: async (data, ctx) => {
+      // The token scope limits the operation. Its owner's current permission
+      // must still authorize this input, including on dry runs and bulk writes.
+      await permission(ctx, data as D);
+      return operation.run(data as D, ctx);
+    },
     records: (data) => Math.max(1, options.records?.(data as D) ?? 1),
     refuse: (data) => options.refuse?.(data as D) ?? null,
     ...(options.timeoutSeconds !== undefined && { timeoutSeconds: options.timeoutSeconds }),

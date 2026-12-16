@@ -9,6 +9,7 @@ import { readUpload, storeUpload } from '@/server/repositories/platform-files';
 import { withWriteTx } from '@/server/db/sql';
 
 export const POST = defineRoute({
+  permission: 'session',
   transaction: false,
   handler: async ({ db, auth, request }) => {
     const upload = await readUpload(request);

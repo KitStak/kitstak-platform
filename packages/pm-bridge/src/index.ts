@@ -12,7 +12,13 @@
  * Entitlement gating (module `projects`) is the caller's job — see apps/crm and apps/wms.
  */
 export { pmAvailability, rowsOf, resetAvailabilityCache, type BridgeExecutor } from './executor';
-export { BridgeError, isBridgeError, visibleProjects, type BridgeErrorCode } from './access';
+export {
+  BridgeError,
+  isBridgeError,
+  projectVisibility,
+  visibleProjects,
+  type BridgeErrorCode,
+} from './access';
 export {
   countLinkedWork,
   listLinkedWork,

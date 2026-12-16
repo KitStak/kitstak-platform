@@ -15,5 +15,5 @@ export const GET = apiRoute(
         .map((id) => id.trim())
         .filter(Boolean),
     }),
-  { planRead: true },
+  { permission: 'core.org.read', planRead: true },
 );

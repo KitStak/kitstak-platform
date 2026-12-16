@@ -22,6 +22,7 @@ export const DEEP_RESTRICTED_FIELDS: Readonly<Record<Restriction, readonly strin
     'totalShippingCost',
     'returnShippingCost',
     'carrierCost',
+    'otherCost',
     'carrierFee',
     'rate',
     'rateAmount',
@@ -45,6 +46,12 @@ export const DEEP_RESTRICTED_FIELDS: Readonly<Record<Restriction, readonly strin
   carrier_account_data: [
     'accountNumber',
     'carrierAccountNumber',
+    'payorAccountNumber',
+    'accountPrefix',
+    'carrierPrefix',
+    'thirdPartyAccounts',
+    'carrierAccounts',
+    'carrierAccount',
     'shippingAccountNumber',
     'taxDutiesAccountNumber',
     'billingAccount',
@@ -60,6 +67,9 @@ export const DEEP_RESTRICTED_FIELDS: Readonly<Record<Restriction, readonly strin
   ],
   rate_shopping_data: [
     'rateShoppingResult',
+    'rateShoppingName',
+    'isRateShopped',
+    'isRateShopping',
     'rateShoppingResults',
     'rateQuotes',
     'rateShopRuleId',
@@ -79,10 +89,16 @@ export function restrictedKeySet(
   return new Set(restrictions.flatMap((r) => fields[r] ?? []).map((k) => k.toLowerCase()));
 }
 
-const MAX_DEPTH = 12;
+// XLSX providers use both dotted paths and SQL aliases. A restricted parent
+// also hides its descendants, even when the provider flattens the row.
+function hiddenPath(hidden: ReadonlySet<string>, key: string) {
+  return key.split('.').some((part) => hidden.has(part.replace(/[_ -]/g, '').toLowerCase()));
+}
+const MAX_DEPTH = 64;
 
 function walk(value: unknown, hidden: ReadonlySet<string>, depth: number): unknown {
-  if (depth > MAX_DEPTH || value === null || typeof value !== 'object') return value;
+  if (value === null || typeof value !== 'object') return value;
+  if (depth > MAX_DEPTH) return null;
   if (Array.isArray(value)) {
     let changed = false;
     const out = value.map((item) => {
@@ -97,9 +113,17 @@ function walk(value: unknown, hidden: ReadonlySet<string>, depth: number): unkno
   if (proto !== Object.prototype && proto !== null) return value;
   let changed = false;
   const out: Record<string, unknown> = {};
-  for (const [key, v] of Object.entries(value as Record<string, unknown>)) {
-    if (hidden.has(key.toLowerCase())) {
-      out[key] = null;
+  const record = value as Record<string, unknown>;
+  // change_log stores sensitive values in generic columns and repeats them in its message.
+  const hiddenChange = typeof record.field === 'string' && hiddenPath(hidden, record.field);
+  for (const [key, v] of Object.entries(record)) {
+    if (hiddenChange && ['fromValue', 'toValue', 'from_value', 'to_value', 'message'].includes(key)) {
+      out[key] = key === 'message' ? 'Restricted field changed' : null;
+      changed = true;
+      continue;
+    }
+    if (hiddenPath(hidden, key)) {
+      out[key] = key === 'carrierAccounts' && Array.isArray(v) ? [] : null;
       if (v !== null) changed = true;
       continue;
     }
@@ -131,5 +155,5 @@ export function restrictedExportColumns<C extends { readonly key: string }>(
 ): readonly C[] {
   if (!subject || subject.restrictions.length === 0) return columns;
   const hidden = restrictedKeySet(subject.restrictions);
-  return columns.filter((c) => !hidden.has(c.key.toLowerCase()));
+  return columns.filter((c) => !hiddenPath(hidden, c.key));
 }

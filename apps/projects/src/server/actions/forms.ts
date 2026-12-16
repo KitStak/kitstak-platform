@@ -44,12 +44,16 @@ const formFields = {
 
 const createSchema = z.object({ projectId: uuid, ...formFields });
 export async function createFormAction(input: z.input<typeof createSchema>) {
-  return runAction(createSchema, input, (data, ctx) =>
-    createForm(ctx, {
-      ...data,
-      fields: data.fields as FormField[],
-      settings: data.settings as FormSettings | undefined,
-    }),
+  return runAction(
+    createSchema,
+    input,
+    (data, ctx) =>
+      createForm(ctx, {
+        ...data,
+        fields: data.fields as FormField[],
+        settings: data.settings as FormSettings | undefined,
+      }),
+    { permission: 'core.org.read' },
   );
 }
 
@@ -63,21 +67,29 @@ const updateSchema = z.object({
   }),
 });
 export async function updateFormAction(input: z.input<typeof updateSchema>) {
-  return runAction(updateSchema, input, (data, ctx) =>
-    updateForm(ctx, data.formId, {
-      ...data.patch,
-      fields: data.patch.fields as FormField[] | undefined,
-      settings: data.patch.settings as FormSettings | undefined,
-    }),
+  return runAction(
+    updateSchema,
+    input,
+    (data, ctx) =>
+      updateForm(ctx, data.formId, {
+        ...data.patch,
+        fields: data.patch.fields as FormField[] | undefined,
+        settings: data.patch.settings as FormSettings | undefined,
+      }),
+    { permission: 'core.org.read' },
   );
 }
 
 const idSchema = z.object({ formId: uuid });
 export async function deleteFormAction(input: z.input<typeof idSchema>) {
-  return runAction(idSchema, input, (data, ctx) => deleteForm(ctx, data.formId));
+  return runAction(idSchema, input, (data, ctx) => deleteForm(ctx, data.formId), {
+    permission: 'core.org.read',
+  });
 }
 export async function restoreFormAction(input: z.input<typeof idSchema>) {
-  return runAction(idSchema, input, (data, ctx) => restoreForm(ctx, data.formId));
+  return runAction(idSchema, input, (data, ctx) => restoreForm(ctx, data.formId), {
+    permission: 'core.org.read',
+  });
 }
 
 // --- Public submit ---------------------------------------------------------------------------
@@ -106,27 +118,32 @@ function rateLimited(key: string): boolean {
 
 /** Anyone with the link can call this for public forms (no sign-in). */
 export async function submitFormAction(input: z.input<typeof submitSchema>) {
-  return runPublicAction(submitSchema, input, async (data) => {
-    const requestHeaders = await headers();
-    const ip =
-      requestHeaders.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-      requestHeaders.get('x-real-ip') ||
-      'unknown';
-    if (rateLimited(`${ip}:${data.token}`)) {
-      throw new DomainError(
-        'RATE_LIMITED',
-        'That was a lot of submissions in a short time. Wait a minute and try again.',
-      );
-    }
-    const context = await getContext();
-    return submitForm({
-      token: data.token,
-      answers: data.answers,
-      submitterName: data.submitterName,
-      submitterEmail: data.submitterEmail,
-      viewer: context
-        ? { userId: context.user.id, name: context.user.name, orgIds: context.orgs.map((o) => o.id) }
-        : null,
-    });
-  });
+  return runPublicAction(
+    submitSchema,
+    input,
+    async (data) => {
+      const requestHeaders = await headers();
+      const ip =
+        requestHeaders.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+        requestHeaders.get('x-real-ip') ||
+        'unknown';
+      if (rateLimited(`${ip}:${data.token}`)) {
+        throw new DomainError(
+          'RATE_LIMITED',
+          'That was a lot of submissions in a short time. Wait a minute and try again.',
+        );
+      }
+      const context = await getContext();
+      return submitForm({
+        token: data.token,
+        answers: data.answers,
+        submitterName: data.submitterName,
+        submitterEmail: data.submitterEmail,
+        viewer: context
+          ? { userId: context.user.id, name: context.user.name, orgIds: context.orgs.map((o) => o.id) }
+          : null,
+      });
+    },
+    { permission: 'public-form' },
+  );
 }

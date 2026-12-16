@@ -55,5 +55,5 @@ export const GET = apiCsvRoute<{ file: string }>(
     if (bankLines) return bankLinesCsv(ctx, bankLines[1]!);
     throw new DomainError('NOT_FOUND', 'There is no report by that name.');
   },
-  { rights: ['export:run'] },
+  { permission: ['export:run'] },
 );

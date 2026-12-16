@@ -4,6 +4,7 @@ import { listResult } from '@/server/api/envelope';
 import { changeLogQuerySchema, listChangeLog } from '@/server/repositories/platform-change-log';
 
 export const GET = defineRoute({
+  permission: 'session',
   query: changeLogQuerySchema,
   handler: async ({ db, auth, query }) => {
     const { rows, total } = await listChangeLog(db, auth, query);

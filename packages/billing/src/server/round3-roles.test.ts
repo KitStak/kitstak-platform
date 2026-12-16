@@ -24,6 +24,7 @@ import {
   BILLING_ROLE_OWNER_ONLY_MESSAGE,
   billingOrganizationOptions,
   guardBillingRoleChange,
+  inviteDoor,
 } from './auth-hooks';
 
 const { pool, db, available } = await openTestDb();
@@ -234,6 +235,95 @@ describe.skipIf(!available)('the real endpoints, called as an admin with a real 
     const text = await response.text();
     return { status: response.status, json: text ? (JSON.parse(text) as Record<string, unknown>) : {} };
   }
+
+  it('enforces Core revocation and target tenancy on Better Auth endpoints with an existing cookie', async () => {
+    const { org, owner, admin, member } = await team();
+    const other = await team();
+    const cookie = await signedIn(owner, org.orgId);
+    const target = await memberRow(org.orgId, member.id);
+    const foreign = await memberRow(other.org.orgId, other.member.id);
+    try {
+      vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'core');
+      vi.stubEnv('NODE_ENV', 'production');
+      await pool.query("insert into core.role_cutover(org_id,app) values($1,'core')", [org.orgId]);
+      const update = (memberId: string) =>
+        call('/organization/update-member-role', { memberId, role: 'viewer' }, cookie);
+      expect((await update(target.id)).status).toBe(403);
+      // A separately assigned Core owner cannot leave the organization ownerless.
+      await pool.query(
+        "insert into core.member_roles(org_id,user_id,app,template) values($1,$2,'core','core.owner')",
+        [org.orgId, admin.id],
+      );
+      const leave = await call(
+        '/organization/leave',
+        { organizationId: org.orgId },
+        await signedIn(admin, org.orgId),
+      );
+      expect([leave.status, leave.json.code]).toEqual([403, 'CORE_PERMISSION_DENIED']);
+      await pool.query('delete from core.member_roles where org_id=$1 and user_id=$2', [org.orgId, admin.id]);
+      await pool.query(
+        "insert into core.member_roles(org_id,user_id,app,template) values($1,$2,'core','core.owner')",
+        [org.orgId, owner.id],
+      );
+      expect((await update(foreign.id)).status).toBe(403);
+      const invite = inviteDoor({ db, portalUrl: ORIGIN, allowAll: () => true });
+      const sessionId = (await pool.query('select id from core.session where user_id=$1', [owner.id])).rows[0]
+        .id;
+      const direct = {
+        orgId: org.orgId,
+        inviterId: owner.id,
+        email: 'invite@kitstak-test.example',
+        role: 'admin',
+        sessionId,
+      };
+      // A Core owner without CRM access cannot delegate a CRM template via membership.
+      await pool.query("insert into core.role_cutover(org_id,app) values($1,'crm')", [org.orgId]);
+      expect((await update(target.id)).status).toBe(403);
+      await expect(invite.check(direct)).rejects.toMatchObject({ statusCode: 403 });
+      await pool.query(
+        "insert into core.member_roles(org_id,user_id,app,template) values($1,$2,'crm','crm.owner')",
+        [org.orgId, owner.id],
+      );
+      await expect(invite.check(direct)).resolves.toBeUndefined();
+      await pool.query("update core.member set role='deactivated:member' where id=$1", [target.id]);
+      expect((await update(target.id)).status).toBe(403);
+      expect((await memberRow(org.orgId, member.id)).role).toBe('deactivated:member');
+      await pool.query("update core.member set role='member' where id=$1", [target.id]);
+      expect((await update(target.id)).status).toBe(200);
+      expect((await memberRow(org.orgId, member.id)).role).toBe('viewer');
+      await pool.query("update core.session set created_at=now()-interval '1 hour' where user_id=$1", [
+        owner.id,
+      ]);
+      const stale = await call(
+        '/organization/update-member-role',
+        { memberId: target.id, role: 'admin' },
+        cookie,
+      );
+      expect(stale.status).toBe(403);
+      await expect(invite.check(direct)).rejects.toMatchObject({ statusCode: 403 });
+      expect(stale.json).toMatchObject({ code: 'CORE_PERMISSION_DENIED' });
+      await pool.query('delete from core.member_roles where org_id=$1 and user_id=$2', [org.orgId, owner.id]);
+      for (const [path, payload] of [
+        ['update-member-role', { memberId: target.id, role: 'admin' }],
+        ['remove-member', { memberIdOrEmail: admin.email }],
+        ['invite-member', { email: 'revoked@kitstak-test.example', role: 'member' }],
+        ['update', { data: { name: 'Revoked' } }],
+        ['create-team', { name: 'Revoked' }],
+      ] as const) {
+        const response = await call('/organization/' + path, payload, cookie);
+        expect(response.status, path).toBe(403);
+        expect(response.json, path).toMatchObject({ code: 'CORE_PERMISSION_DENIED' });
+      }
+      const list = await auth.handler(
+        new Request(ORIGIN + '/api/auth/organization/list-members', { headers: { cookie, origin: ORIGIN } }),
+      );
+      expect(list.status).toBe(403);
+      expect((await memberRow(org.orgId, member.id)).role).toBe('viewer');
+      expect((await memberRow(org.orgId, admin.id)).role).toBe('admin');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  }, 120000);
 
   it('the session cookie made here is a real one', async () => {
     const { org, admin } = await team();

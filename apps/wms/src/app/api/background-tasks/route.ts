@@ -4,6 +4,7 @@ import { listResult } from '@/server/api/envelope';
 import { backgroundTaskListQuerySchema, listBackgroundTasks } from '@/server/repositories/platform-activity';
 
 export const GET = defineRoute({
+  permission: 'session',
   query: backgroundTaskListQuerySchema,
   handler: async ({ db, auth, query }) => {
     const { rows, total } = await listBackgroundTasks(db, auth.user.id, query);

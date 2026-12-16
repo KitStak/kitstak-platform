@@ -88,7 +88,7 @@ export async function getLoadedRate(
   try {
     if (!(await pulseAvailability(db)).installed) return NOT_INSTALLED;
     const access = await resolvePulseAccess(db, who);
-    if (access.role === 'none' || !access.seesWages) return NO_ACCESS;
+    if (!(access.canRead ?? access.role !== 'none') || !access.seesWages) return NO_ACCESS;
     const row = await queryOne<{ found: boolean; rate_cents: unknown; wage_cents: unknown; source: string }>(
       db,
       sql`select found, rate_cents, wage_cents, source from pulse.rate_for(${who.orgId}::uuid, ${input.laborClassId}::uuid, ${input.pulseSiteId}::uuid, ${input.date}::date) limit 1`,

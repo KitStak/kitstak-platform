@@ -4,21 +4,21 @@
  * workspace"; if there is no admin, any member is offered it.
  */
 import 'server-only';
+import {
+  replaceAppTemplate,
+  roleEditorFailure,
+  usesCoreRoles,
+  assignmentsByMember,
+} from '@kitstak/db/member-roles';
+import { crewAllows } from '@kitstak/crew-bridge/authorize';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { member, user } from '@kitstak/db/schema';
-import { resolveRole, type CrewAccess } from '@kitstak/crew-bridge';
+import { projectCrewAccess, resolveRole, type CrewAccess } from '@kitstak/crew-bridge';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { memberRoles, sites } from '@/server/db/schema';
 import { forbidden, invalid, notFound } from '@/server/errors';
-import {
-  assignableRoles,
-  canCrew,
-  isCrewRole,
-  parseOrgRole,
-  type CrewRole,
-  type OrgRole,
-} from '@/lib/permissions';
+import { assignableRoles, isCrewRole, parseOrgRole, type CrewRole, type OrgRole } from '@/lib/permissions';
 import { inTx, type DomainContext } from './_shared';
 import { logActivity } from './activity';
 import { ensureSetup, loadSettings } from './settings';
@@ -44,6 +44,7 @@ export const listMemberAccess = scoped(async function listMemberAccess(
     .where(eq(member.organizationId, ctx.orgId))
     .orderBy(asc(user.name));
   const explicit = await executor.select().from(memberRoles).where(eq(memberRoles.orgId, ctx.orgId));
+  const grants = usesCoreRoles('crew') ? await assignmentsByMember(executor, ctx.orgId, 'crew') : undefined;
   const byUser = new Map(explicit.map((row) => [row.userId, row]));
   const out: OrgMember[] = [];
   for (const row of members) {
@@ -55,7 +56,13 @@ export const listMemberAccess = scoped(async function listMemberAccess(
       orgRole,
       defaultMemberRole: settings.defaultMemberRole,
     });
-    out.push({ userId: row.userId, name: row.name, email: row.email, orgRole, access });
+    out.push({
+      userId: row.userId,
+      name: row.name,
+      email: row.email,
+      orgRole,
+      access: grants ? projectCrewAccess(access, grants.get(row.userId) ?? []) : access,
+    });
   }
   return out;
 });
@@ -84,7 +91,8 @@ export function claimState(
 
 /** Is there a Crew owner yet, and may this person take the job? Open to every member (it gates the welcome screen). */
 export const whoRunsCrew = scoped(async function whoRunsCrew(ctx: DomainContext): Promise<RunCrewState> {
-  return claimState(await listMemberAccess(ctx), ctx.userId);
+  const state = claimState(await listMemberAccess(ctx), ctx.userId);
+  return usesCoreRoles('crew') ? { ...state, canClaim: false } : state;
 });
 
 /** "Run Crew for this workspace": an explicit owner row for the caller when nobody owns Crew yet. */
@@ -92,6 +100,7 @@ export const claimCrewOwnership = scoped(async function claimCrewOwnership(
   ctx: DomainContext,
   options: { readonly timezone?: string } = {},
 ): Promise<CrewAccess> {
+  if (usesCoreRoles('crew')) throw forbidden('Crew roles are managed in Core.');
   return inTx(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`crew-owner:${ctx.orgId}`}))`);
     const members = await listMemberAccess(ctx, tx);
@@ -145,9 +154,10 @@ export const setMemberRole = scoped(async function setMemberRole(
     const members = await listMemberAccess(ctx, tx);
     const me = members.find((entry) => entry.userId === ctx.userId);
     const actorRole = ctx.actorKind === 'user' ? (me?.access.role ?? 'none') : 'owner';
-    if (!canCrew(actorRole, 'roles:manage')) throw forbidden('Your Crew role cannot change roles.');
+    if (ctx.actorKind === 'user' && (!me || !crewAllows(ctx, me.access, 'roles:manage')))
+      throw forbidden('Your Crew role cannot change roles.');
     if (!isCrewRole(input.role)) throw invalid('Pick a role.', { role: 'Pick a role.' });
-    if (!assignableRoles(actorRole).includes(input.role))
+    if (!assignableRoles(actorRole === 'owner' ? 'owner' : 'admin').includes(input.role))
       throw forbidden('Only an owner can make someone an owner.');
     const target = members.find((entry) => entry.userId === input.userId);
     if (!target) throw notFound('That member');
@@ -171,6 +181,9 @@ export const setMemberRole = scoped(async function setMemberRole(
       if (found.length !== siteIds.length)
         throw invalid('One of those sites is not open.', { siteIds: 'Pick open sites.' });
     }
+    await replaceAppTemplate(tx, ctx, 'crew', input.userId, input.role, { siteIds }).catch(
+      roleEditorFailure(forbidden),
+    );
     await tx
       .insert(memberRoles)
       .values({ orgId: ctx.orgId, userId: input.userId, role: input.role, siteIds, updatedBy: ctx.userId })
@@ -194,7 +207,7 @@ export const setMemberRole = scoped(async function setMemberRole(
 export const listRoles = scoped(async function listRoles(ctx: DomainContext): Promise<OrgMember[]> {
   const members = await listMemberAccess(ctx);
   const me = members.find((entry) => entry.userId === ctx.userId);
-  if (!canCrew(me?.access.role ?? 'none', 'roles:manage'))
+  if (!me || !crewAllows(ctx, me.access, 'roles:manage'))
     throw forbidden('Your Crew role cannot change roles.');
   return members;
 });

@@ -4,6 +4,7 @@ import { ssoPublicStatus } from '@/server/repositories/apps-sso';
 import { getBranding } from '@/server/repositories/apps-branding';
 
 export const GET = defineRoute({
+  permission: 'public',
   auth: 'public',
   handler: async ({ db }) => ({
     ...(await ssoPublicStatus(db)),

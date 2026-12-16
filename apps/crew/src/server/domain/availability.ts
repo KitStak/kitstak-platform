@@ -5,6 +5,7 @@
  * free people first, and the one click fill skips anyone it does not fit.
  */
 import 'server-only';
+import { crewForAction } from '@kitstak/crew-bridge';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -112,7 +113,7 @@ async function personFor(
   personId: string,
 ): Promise<{ readonly access: CrewAccess; readonly self: boolean }> {
   if (!isUuid(personId)) throw notFound('That person');
-  const access = await crewAccessFor(ctx);
+  const access = crewForAction(await crewAccessFor(ctx), 'person:manage');
   const self = access.linkedPersonId === personId;
   const [found] = await executor
     .select({ homeSiteId: people.homeSiteId })
@@ -120,7 +121,7 @@ async function personFor(
     .where(and(eq(people.orgId, ctx.orgId), eq(people.id, personId), isNull(people.deletedAt)));
   if (!found) throw notFound('That person');
   if (self) return { access, self };
-  if (!canCrew(access.role, 'person:manage') || !siteInScope(access, found.homeSiteId))
+  if (!canCrew(access, 'person:manage') || !siteInScope(access, found.homeSiteId))
     throw accessDenied(access.role);
   return { access, self };
 }

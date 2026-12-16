@@ -47,3 +47,12 @@ export function crewRoleCan(role: CrewRole | null | undefined, action: string): 
     'crew',
   ).has(crewPermission(action));
 }
+
+export { minimumRoles } from '@kitstak/permissions/effective';
+export { NAMES as CREW_NAMES, TEMPLATES as CREW_TEMPLATES };
+
+export type CrewGrantView = { readonly role: CrewRole; readonly assignments?: readonly RoleAssignment[] };
+
+export function grantsAction(view: CrewGrantView, action: string): boolean {
+  return effectivePermissions({ assignments: view.assignments ?? [] }, 'crew').has(crewPermission(action));
+}

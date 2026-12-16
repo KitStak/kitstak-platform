@@ -267,7 +267,7 @@ export async function getJobsSummary(
     if (!isUuid(who.orgId) || !isUuid(who.userId)) return NO_ACCESS;
     if (!(await pulseAvailability(db)).installed) return NOT_INSTALLED;
     const access = await resolvePulseAccess(db, who);
-    if (access.role === 'none') return NO_ACCESS;
+    if (!(access.canRead ?? access.role !== 'none')) return NO_ACCESS;
     const ids = [...new Set(input.jobIds.filter(isUuid))].slice(0, 100);
     const from = monthStart(input.month);
     if (ids.length === 0 || !from) return { available: true, moneyHidden: !access.seesMoney, jobs: [] };
@@ -425,7 +425,7 @@ export async function getProgramPulse(
     const availability = await pulseAvailability(db);
     if (!availability.installed) return NOT_INSTALLED;
     const access = await resolvePulseAccess(db, who);
-    if (access.role === 'none') return NO_ACCESS;
+    if (!(access.canRead ?? access.role !== 'none')) return NO_ACCESS;
     const from = monthStart(input.month);
     if (!from) return NO_ACCESS;
     let job: ProgramPulseJob | null = null;

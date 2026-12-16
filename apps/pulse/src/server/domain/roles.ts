@@ -3,6 +3,12 @@
  * switch, and "Run Pulse for this workspace" when nobody owns Pulse yet.
  */
 import 'server-only';
+import {
+  replaceAppTemplate,
+  roleEditorFailure,
+  usesCoreRoles,
+  assignmentsByMember,
+} from '@kitstak/db/member-roles';
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
@@ -12,7 +18,14 @@ import { conflict, forbidden, invalid, notFound } from '@/server/errors';
 import { isPulseRole, type PulseRole } from '@/lib/permissions';
 import type { MemberRoleDTO, OrgPerson, RunPulseDTO } from '@/lib/types';
 import { inTx, type DomainContext } from './_shared';
-import { freshPulseAccess, pulseAccessFor, requirePulse, resolveAccess, type PulseAccess } from './access';
+import {
+  projectPulseAccess,
+  freshPulseAccess,
+  pulseAccessFor,
+  requirePulse,
+  resolveAccess,
+  type PulseAccess,
+} from './access';
 import { logActivity } from './activity';
 import { listOrgPeople } from './people';
 import { loadSettings } from './settings';
@@ -31,6 +44,7 @@ export const resolveAllAccess = scoped(async function resolveAllAccess(
   const settings = await loadSettings(ctx.orgId, executor);
   const people = await listOrgPeople(ctx, executor);
   const explicit = await executor.select().from(memberRoles).where(eq(memberRoles.orgId, ctx.orgId));
+  const grants = usesCoreRoles('pulse') ? await assignmentsByMember(executor, ctx.orgId, 'pulse') : undefined;
   const byUser = new Map(explicit.map((row) => [row.userId, row]));
   const fallback = isPulseRole(settings.defaultMemberRole) ? settings.defaultMemberRole : 'none';
   return people.map((person) => {
@@ -40,7 +54,11 @@ export const resolveAllAccess = scoped(async function resolveAllAccess(
       orgRole: person.orgRole,
       defaultMemberRole: fallback,
     });
-    return { person, access, hasKioskPin: Boolean(row?.kioskPinHash) };
+    return {
+      person,
+      access: grants ? projectPulseAccess(access, grants.get(person.id) ?? []) : access,
+      hasKioskPin: Boolean(row?.kioskPinHash),
+    };
   });
 });
 
@@ -105,6 +123,9 @@ export const setMemberRole = scoped(async function setMemberRole(
       throw conflict('Pulse needs at least one owner. Make someone else the owner first.');
     }
     const seesMoney = patch.seesMoney ?? target.access.seesMoneySwitch;
+    await replaceAppTemplate(tx, ctx, 'pulse', userId, nextRole, { seesMoney }).catch(
+      roleEditorFailure(forbidden),
+    );
     await tx
       .insert(memberRoles)
       .values({ orgId: ctx.orgId, userId, role: nextRole, seesMoney, updatedBy: ctx.userId })
@@ -147,6 +168,7 @@ export const clearMemberRole = scoped(async function clearMemberRole(
     if (!target) throw notFound('That person');
     if (target.access.role === 'owner' && actor.role !== 'owner')
       throw forbidden('Only the owner of Pulse can make or remove an owner.');
+    await replaceAppTemplate(tx, ctx, 'pulse', userId, 'none').catch(roleEditorFailure(forbidden));
     await tx.delete(memberRoles).where(and(eq(memberRoles.orgId, ctx.orgId), eq(memberRoles.userId, userId)));
     const after = (await resolveAllAccess(ctx, tx)).find((member) => member.person.id === userId)!;
     if (
@@ -177,6 +199,7 @@ async function runState(
   const me = members.find((member) => member.person.id === ctx.userId);
   // Nobody is an admin by accident: the first admin may take it, or any member when there is no admin either.
   const canClaim =
+    !usesCoreRoles('pulse') &&
     owners.length === 0 &&
     Boolean(me) &&
     (me!.access.role === 'admin' || (admins.length === 0 && me!.person.orgRole === 'member'));
@@ -195,6 +218,7 @@ export const whoRunsPulse = scoped(async function whoRunsPulse(ctx: DomainContex
 export const claimPulseOwnership = scoped(async function claimPulseOwnership(
   ctx: DomainContext,
 ): Promise<MemberRoleDTO> {
+  if (usesCoreRoles('pulse')) throw forbidden('Pulse roles are managed in Core.');
   return inTx(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`pulse-owner:${ctx.orgId}`}))`);
     const { state, members } = await runState(ctx, tx);

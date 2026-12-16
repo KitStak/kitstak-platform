@@ -35,7 +35,7 @@ const { getPlanView } = await import('@/server/plan');
 const { ledgerState, resetSiblingCache, siblingStates } = await import('@/server/integrations/sibling');
 
 const ORIGIN = LOCAL_URLS.crew;
-const handler = apiRoute(async () => ({ ok: true }));
+const handler = apiRoute(async () => ({ ok: true }), { permission: 'crew:read' });
 const plan = (org: MatrixOrg) => getPlanView({ orgId: org.orgId, userId: org.userId, role: 'owner' });
 
 /** `on` when connected, `off` when not on the plan, and the state itself otherwise. */

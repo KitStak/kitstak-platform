@@ -4,11 +4,13 @@
  * src/lib/permissions.ts (pure, unit tested).
  */
 import 'server-only';
-import { and, eq, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { projectVisibility } from '@kitstak/pm-bridge';
+import { projectOrgRole } from '@kitstak/pm-bridge/permissions';
+import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { projectMembers, projects, tasks, type Project, type Task } from '@/server/db/schema';
 import { forbidden, notFound } from '@/server/errors';
-import { orgAllows, projectAllows } from './authz';
+import { orgAllows, projectAllows, projectReach } from './authz';
 import {
   effectiveProjectRole,
   projectCapabilities,
@@ -64,9 +66,11 @@ export async function roleForProject(
 ): Promise<ProjectRole | null> {
   if (project.orgId !== ctx.orgId) return null;
   if (ctx.actorKind !== 'user') return 'owner';
+  const reach = projectReach(ctx.assignments);
+  if (reach !== 'all' && !reach.includes(project.id)) return null;
   const explicit = await memberRole(executor, project.id, ctx.userId);
   return effectiveProjectRole({
-    orgRole: ctx.orgRole,
+    orgRole: projectOrgRole(ctx.assignments, ctx.orgRole, project.id),
     memberRole: explicit,
     visibility: project.visibility,
     isProjectOwner: project.ownerId === ctx.userId,
@@ -137,12 +141,14 @@ export function visibleProjectsWhere(ctx: DomainContext, options: { readonly kin
   const kind = options.kind ?? 'project';
   const live = and(eq(projects.orgId, ctx.orgId), isNull(projects.deletedAt)) as SQL;
   const base = kind === 'any' ? live : (and(live, eq(projects.kind, kind)) as SQL);
-  if (ctx.actorKind !== 'user' || ctx.orgRole === 'owner' || ctx.orgRole === 'admin') return base;
-  const isMember = sql`exists (select 1 from ${projectMembers} pm_m where pm_m.project_id = "pm"."projects"."id" and pm_m.user_id = ${ctx.userId})`;
-  const access =
-    ctx.orgRole === 'guest'
-      ? or(isMember, eq(projects.ownerId, ctx.userId))
-      : or(eq(projects.visibility, 'org'), isMember, eq(projects.ownerId, ctx.userId));
+  if (ctx.actorKind !== 'user') return base;
+  const related = sql`exists (select 1 from ${projectMembers} pm_m where pm_m.project_id = "pm"."projects"."id" and pm_m.user_id = ${ctx.userId}) or ${projects.ownerId} = ${ctx.userId}`;
+  const access = projectVisibility(
+    { role: ctx.orgRole, grants: ctx.assignments },
+    sql`${projects.id}`,
+    sql`${projects.visibility}`,
+    related,
+  );
   return and(base, access) as SQL;
 }
 

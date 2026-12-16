@@ -1,3 +1,4 @@
+import { minimumRoles } from '@kitstak/permissions/effective';
 /**
  * Permission model (pure; safe in client code to hide affordances — the server check in
  * src/server/domain/access.ts is the only authoritative one).
@@ -62,16 +63,22 @@ export type OrgAction =
   | 'member:read';
 
 /** The lowest org role for each action. It documents the `projects.<role>` templates; a test keeps them equal. */
-export const ORG_ACTION_MIN: Readonly<Record<OrgAction, OrgRole>> = {
-  'workspace:manage': 'admin',
-  'space:manage': 'member',
-  'project:create': 'member',
-  'template:manage': 'member',
-  'goal:manage': 'member',
-  'dashboard:manage': 'member',
-  'automation:manage_global': 'admin',
-  'member:read': 'viewer',
-};
+export const ORG_ACTION_MIN: Readonly<Record<OrgAction, OrgRole>> = minimumRoles(
+  PROJECTS_NAMES,
+  PROJECTS_TEMPLATES,
+  'projects.',
+  ['guest', 'viewer', 'member', 'admin', 'owner'] as const,
+  [
+    'workspace:manage',
+    'space:manage',
+    'project:create',
+    'template:manage',
+    'goal:manage',
+    'dashboard:manage',
+    'automation:manage_global',
+    'member:read',
+  ] as const,
+);
 
 export function canOrg(role: OrgRole | null, action: OrgAction): boolean {
   if (!role) return false;
@@ -135,31 +142,34 @@ export type ProjectAction =
 type RankedProjectAction = Exclude<ProjectAction, 'money:read'>;
 
 /** The lowest project role for each action, documenting the `projects.project_<role>` templates. */
-export const PROJECT_ACTION_MIN: Readonly<Record<RankedProjectAction, ProjectRole>> = {
-  'project:read': 'viewer',
-  'project:update': 'editor',
-  'project:delete': 'owner',
-  'project:manage_members': 'owner',
-  'structure:manage': 'editor',
-  'task:create': 'editor',
-  'task:update': 'editor',
-  'task:delete': 'editor',
-  'comment:create': 'commenter',
-  'time:log': 'editor',
-  'view:save_shared': 'editor',
-  'automation:manage': 'editor',
-  'form:manage': 'editor',
-  'file:upload': 'commenter',
-  // Programs (docs/programs/SPEC.md 8.1). `money:read` has no minimum role here on purpose: an
-  // effective role (which folds in the implicit org role) can never answer it. Only an explicit
-  // membership at or above the program's `money_min_role` does, through canReadMoney.
-  'pricing:propose': 'editor',
-  'pricing:manage': 'owner',
-  'output:log': 'editor',
-  'build:plan': 'editor',
-  'schedule:manage': 'editor',
-  'program:close': 'owner',
-};
+export const PROJECT_ACTION_MIN: Readonly<Record<RankedProjectAction, ProjectRole>> = minimumRoles(
+  PROJECTS_NAMES,
+  PROJECTS_TEMPLATES,
+  'projects.project_',
+  ['viewer', 'commenter', 'editor', 'owner'] as const,
+  [
+    'project:read',
+    'project:update',
+    'project:delete',
+    'project:manage_members',
+    'structure:manage',
+    'task:create',
+    'task:update',
+    'task:delete',
+    'comment:create',
+    'time:log',
+    'view:save_shared',
+    'automation:manage',
+    'form:manage',
+    'file:upload',
+    'pricing:propose',
+    'pricing:manage',
+    'output:log',
+    'build:plan',
+    'schedule:manage',
+    'program:close',
+  ] as const,
+);
 
 /**
  * Role check for an action. Always false for `money:read`: a role alone cannot say who sees money

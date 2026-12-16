@@ -4,6 +4,7 @@
  * Anything else it returns is sent in the usual `{ data }` envelope; errors use the JSON envelope.
  */
 import 'server-only';
+import { requirePermission, type Permission } from '@/server/request-permission';
 import { NextResponse } from 'next/server';
 import { toDomainContext } from '@/server/domain/_shared';
 import { assertAddressRefsReadable } from '@/server/domain/deleted';
@@ -13,7 +14,10 @@ import { errorResponse, type ApiArgs } from '@/server/http/api';
 import { PRINT_PAGE_CONTENT_SECURITY_POLICY } from '@/server/http/csp';
 import { getApiContext } from '@/server/session';
 
-export function fileRoute<P = Record<string, never>>(handler: (args: ApiArgs<P>) => Promise<unknown>) {
+export function fileRoute<P = Record<string, never>>(
+  handler: (args: ApiArgs<P>) => Promise<unknown>,
+  options: { permission: Permission },
+) {
   return async (request: Request, route: { params: Promise<P> }): Promise<Response> => {
     try {
       const context = await getApiContext(request);
@@ -22,6 +26,7 @@ export function fileRoute<P = Record<string, never>>(handler: (args: ApiArgs<P>)
       await assertPlanAllows(context.org.id, { write: false });
       const params = route?.params ? await route.params : ({} as P);
       const ctx = toDomainContext(context);
+      await requirePermission(ctx, options.permission);
       const searchParams = new URL(request.url).searchParams;
       // A deleted job or client named in the address is not there for most readers (domain/deleted.ts).
       await assertAddressRefsReadable(ctx, searchParams);

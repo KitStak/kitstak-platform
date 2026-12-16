@@ -15,5 +15,5 @@ export const GET = apiFileRoute<{ id: string }>(
       inline: searchParams.get('download') !== '1',
     };
   },
-  { rights: ['money:read'] },
+  { permission: ['money:read'] },
 );

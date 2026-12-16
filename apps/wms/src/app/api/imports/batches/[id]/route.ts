@@ -8,6 +8,7 @@ import {
 } from '@/server/repositories/platform-imports';
 
 export const GET = defineRoute({
+  permission: 'session',
   params: importBatchParamsSchema,
   query: importBatchQuerySchema,
   handler: async ({ db, auth, params, query }) => {

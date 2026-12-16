@@ -137,7 +137,7 @@ export const editPunch = scoped(async function editPunch(
       old = row;
     }
     const siteId = old?.siteId ?? (input.siteId && isUuid(input.siteId) ? input.siteId : person.homeSiteId);
-    if (!siteInScope(access, siteId) && !siteInScope(access, person.homeSiteId))
+    if (!siteInScope(access, siteId) && (access.siteGrants || !siteInScope(access, person.homeSiteId)))
       throw forbidden('You can fix time cards only for your own sites.');
     const [site] = await tx
       .select({ id: sites.id, timezone: sites.timezone, weekStart: sites.weekStart })

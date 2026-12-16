@@ -3,6 +3,7 @@ import { defineRoute } from '@/server/api/define-route';
 import { getPasswordPolicy } from '@/server/auth/password-policy';
 
 export const GET = defineRoute({
+  permission: 'session',
   handler: async ({ db }) => {
     const p = await getPasswordPolicy(db);
     return {

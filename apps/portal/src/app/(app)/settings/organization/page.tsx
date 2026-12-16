@@ -1,6 +1,8 @@
+import { usesCoreRoles } from '@kitstak/db/member-roles';
+import { portalAllows } from '@/server/portal-permissions';
 import Link from 'next/link';
 import { isBillingOnlyRole } from '@kitstak/billing/server';
-import { canManageDirectory, orgAllows, membershipRoles } from '@/lib/org-permissions';
+import { orgAllows, membershipRoles } from '@/lib/org-permissions';
 import type { Metadata } from 'next';
 import { and, asc, eq } from 'drizzle-orm';
 import { invitation, member, organization, user } from '@kitstak/db/schema';
@@ -76,7 +78,7 @@ export default async function OrganizationSettingsPage() {
     );
   }
 
-  const canManage = orgAllows(activeOrg.roleString, 'core.members.update');
+  const canManage = await portalAllows(activeOrg, session.user.id, 'core.members.update');
 
   const members = await db
     .select({
@@ -184,8 +186,14 @@ export default async function OrganizationSettingsPage() {
       <header className="lg:col-span-2">
         <p className="text-sm font-medium text-fg-muted">{activeOrg.name}</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-fg">Organization</h1>
-        {canManageDirectory(activeOrg.roleString) && (
-          <div className="flex gap-4">
+        {(await portalAllows(activeOrg, session.user.id, 'core.org.update')) && (
+          <div className="flex flex-wrap gap-4">
+            {usesCoreRoles('core') &&
+              (await portalAllows(activeOrg, session.user.id, 'core.roles.update')) && (
+                <Link className="text-sm underline" href="/settings/organization/roles">
+                  Role assignments
+                </Link>
+              )}
             <Link className="text-sm underline" href="/settings/organization/directory">
               Shared directory
             </Link>

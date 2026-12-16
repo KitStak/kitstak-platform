@@ -17,16 +17,19 @@ import {
 } from '@/server/repositories/platform-files';
 
 export const GET = defineRoute({
+  permission: 'session',
   query: entityRefSchema,
   handler: async ({ db, auth, query }) => await listAttachments(db, auth, query),
 });
 
 export const POST = defineRoute({
+  permission: 'session',
   body: attachmentCreateSchema,
   handler: async ({ db, auth, body }) => created(await createAttachment(db, fileStore(), auth, body)),
 });
 
 export const DELETE = defineRoute({
+  permission: 'session',
   query: idQuerySchema,
   handler: async ({ db, auth, query }) => await deleteAttachment(db, fileStore(), auth, query.id),
 });

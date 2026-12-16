@@ -414,7 +414,7 @@ function taskRef(env: Env, job: Ent | null, rec: Rec, issues: RowIssue[]): void 
  * whose rows carry the rate. Either way it takes `rate:manage`, the same as adding one by hand.
  */
 function mayAddLaborClass(env: Env): boolean {
-  if (!canPulse(env.access.role, 'rate:manage')) return false;
+  if (!canPulse(env.access, 'rate:manage')) return false;
   return env.stream === 'labor_rates' ? env.options.createMissing : env.options.createLaborClasses;
 }
 
@@ -1564,7 +1564,7 @@ async function planBatch(
     executor,
     ctx,
     access,
-    { ...options, createMissing: options.createMissing && canPulse(access.role, 'job:manage') },
+    { ...options, createMissing: options.createMissing && canPulse(access, 'job:manage') },
     batch.id,
     stream,
   );
@@ -1908,7 +1908,7 @@ async function planBatch(
     }
     if (
       handler.floor &&
-      !canPulse(access.role, 'production:edit_any') &&
+      !canPulse(access, 'production:edit_any') &&
       dateField &&
       typeof rec[dateField] === 'string'
     ) {
@@ -2238,7 +2238,7 @@ async function accessFor(ctx: DomainContext, stream: string): Promise<PulseAcces
     throw invalid(`There is no kind of data called ${stream}. Pick one of: ${STREAM_IDS.join(', ')}.`);
   if (!canImportStream(access.role, stream))
     throw forbidden('Your Pulse role cannot import this kind of file. Ask a manager to do it.');
-  if (stream === 'labor_rates' && !canPulse(access.role, 'rate:manage'))
+  if (stream === 'labor_rates' && !canPulse(access, 'rate:manage'))
     throw forbidden('Only an admin can import labor rates, because they hold wages.');
   return access;
 }

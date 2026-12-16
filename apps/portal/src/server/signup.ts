@@ -1,9 +1,9 @@
-import { orgAllows } from '@/lib/org-permissions';
 /**
  * Signup reads (docs/billing/CONTRACTS.md section 16.4, SPEC section 5.6): where a person should be
  * right now, what the invite page shows, and which sign in buttons exist. Server only. The rule for
  * the step itself is pure and lives in `@/features/signup/resume`.
  */
+import { portalAllows } from '@/server/portal-permissions';
 import 'server-only';
 import { cache } from 'react';
 import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
@@ -108,7 +108,7 @@ export async function getSignupResume(session: Session | null): Promise<SignupRe
     signedIn: true,
     hasOrg: true,
     canStartTrial: context.access.canStartTrial,
-    isManager: orgAllows(context.org.roleString, 'portal.setup.manage'),
+    isManager: await portalAllows(context.org, session.user.id, 'portal.setup.manage'),
     planUntouched: isPlanUntouched(state),
     hasOpenIntent: true,
     emailVerified: context.emailVerified,

@@ -1,3 +1,4 @@
+import { visiblePicks } from '@/server/search/remembered';
 import type { Metadata } from 'next';
 import { Card, Eyebrow, Notice } from '@/components/ui';
 import { whereLabel } from '@/lib/search/labels';
@@ -24,14 +25,18 @@ export default async function SearchHistoryPage() {
   const session = await requirePageSession('/settings/search');
   const org = await resolveActiveOrg(session);
   const rows = org
-    ? await rememberedRows(db, {
-        orgId: org.id,
-        userId: session.user.id,
-        entitled: (await getOrgPlan(org.id)).modules
-          .filter((state) => state.entitled)
-          .map((state) => state.module),
-        limit: ROWS_SHOWN,
-      })
+    ? await visiblePicks(
+        org,
+        session.user.id,
+        await rememberedRows(db, {
+          orgId: org.id,
+          userId: session.user.id,
+          entitled: (await getOrgPlan(org.id)).modules
+            .filter((state) => state.entitled)
+            .map((state) => state.module),
+          limit: ROWS_SHOWN,
+        }),
+      )
     : [];
 
   return (

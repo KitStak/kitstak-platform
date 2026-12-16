@@ -1,3 +1,7 @@
+import { exportPolicy, recheckExport } from '@/server/exports/access';
+import { deepRedactFor, restrictedExportColumns } from './roles-redaction';
+import { usesCoreRoles } from '@kitstak/db/member-roles';
+import { warehouseOrgId } from '@/server/auth/credentials';
 /**
  * Scheduled report delivery (M13). A schedule is a saved report view (grid key + grid query,
  * i.e. the filters, sort and search the user had on screen) delivered daily or weekly as an
@@ -413,6 +417,7 @@ async function ownerAuth(
     userType: u.userType,
     allClients: u.allClients,
     isApiUser: u.isApiUser,
+    orgId: usesCoreRoles('wms') ? await warehouseOrgId(db) : undefined,
     sessionId: 'report-schedule',
     sessionVersion: u.sessionVersion ?? 0,
     sessionExpiresAt: '',
@@ -512,7 +517,8 @@ export async function deliverSchedule(
           .map((k) => all.find((c) => c.key === k))
           .filter((c): c is (typeof all)[number] => Boolean(c))
       : [];
-    const columns = picked.length ? picked : all;
+    const columns = restrictedExportColumns(auth, picked.length ? picked : all);
+    const safeRows = deepRedactFor(auth, rows);
     const base = exportFileName(
       `${exportTitleOf(entry.def)} - ${s.name}${s.clientId && s.clientName && !s.name.includes(s.clientName) ? ` - ${s.clientName}` : ''}`,
       now,
@@ -521,8 +527,11 @@ export async function deliverSchedule(
     const name = s.format === 'csv' ? base.replace(/\.xlsx$/i, '') + '.csv' : base;
     const bytes =
       s.format === 'csv'
-        ? csvOf(columns, rows)
-        : await buildXlsx({ name: exportTitleOf(entry.def), columns, rows });
+        ? csvOf(columns, safeRows)
+        : await buildXlsx({ name: exportTitleOf(entry.def), columns, rows: safeRows });
+    await recheckExport(auth, ownerId, entry.def.permission, () =>
+      ownerAuth(db, ownerId, s.clientId ?? null),
+    );
     const file = await (deps.store ?? fileStore()).store(db, {
       name,
       bytes,
@@ -536,6 +545,7 @@ export async function deliverSchedule(
       progress: 100,
       rowCount: rows.length,
       fileId: file.id,
+      exportPolicy: exportPolicy(auth),
       finishedAt: new Date(Math.max(Date.now(), now.getTime())).toISOString(),
     });
     const appUrl = deps.baseUrl ?? process.env.APP_URL ?? 'http://localhost:3000';

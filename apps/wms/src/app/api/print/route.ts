@@ -20,6 +20,7 @@ const bodySchema = printRequestSchema
   });
 
 export const POST = defineRoute({
+  permission: 'session',
   transaction: false,
   body: bodySchema,
   handler: async ({ db, auth, body }) => {

@@ -16,7 +16,11 @@ export function uuidParams<const K extends string>(...names: K[]): z.ZodObject<R
 
 /** Service context for an org-scoped handler. */
 export function svc<O extends ApiOptions>(ctx: ApiContext<O>): ServiceContext {
-  return serviceContext({ db: ctx.db, org: ctx.org as OrgMembership, user: ctx.user });
+  return {
+    ...serviceContext({ db: ctx.db, org: ctx.org as OrgMembership, user: ctx.user }),
+    signedInAt: ctx.signedInAt ?? null,
+    viaToken: ctx.viaToken ?? false,
+  };
 }
 
 /** Paginated envelope: `{ ok, data: items, meta: { nextCursor } }`. */

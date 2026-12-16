@@ -12,6 +12,7 @@ import { LOGO_MAX_BYTES } from '@/lib/grid-defs/admin/company';
 import { withWriteTx } from '@/server/db/sql';
 
 export const GET = defineRoute({
+  permission: 'session',
   handler: async ({ db }) => {
     const logo = await readCompanyLogo(db, fileStore());
     if (!logo) throw new AppError('NOT_FOUND', 'No company logo');

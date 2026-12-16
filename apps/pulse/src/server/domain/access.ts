@@ -11,8 +11,10 @@
  * `resolveAccess` is the pure half, so sibling apps and tests share the exact rule.
  */
 import 'server-only';
+import { resolveAppAssignments, usesCoreRoles, type RoleAssignment } from '@kitstak/db/member-roles';
 import { cache } from 'react';
 import { sql } from 'drizzle-orm';
+import { pulseGrants } from '@kitstak/pulse-bridge/permissions';
 import { pulseAllows } from '@kitstak/pulse-bridge/authorize';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -29,6 +31,7 @@ import {
 import type { DomainContext } from './_shared';
 
 export interface PulseAccess {
+  readonly assignments?: readonly RoleAssignment[];
   readonly role: PulseRole;
   /** `money:read`: revenue, cost, profit and margin fields are filled in. */
   readonly seesMoney: boolean;
@@ -93,7 +96,14 @@ async function explicitRow(
 
 async function resolveNow(orgId: string, userId: string, orgRole: OrgRole): Promise<PulseAccess> {
   const { explicit, defaultMemberRole } = await explicitRow(orgId, userId);
-  return resolveAccess({ explicit, orgRole, defaultMemberRole });
+  const access = resolveAccess({ explicit, orgRole, defaultMemberRole });
+  if (!usesCoreRoles('pulse')) return access;
+  const rows = await resolveAppAssignments(db, { orgId, userId, app: 'pulse' }, []);
+  return projectPulseAccess(access, rows);
+}
+
+export function projectPulseAccess(access: PulseAccess, rows: readonly RoleAssignment[]): PulseAccess {
+  return { ...access, ...pulseGrants(rows) };
 }
 
 const resolve = cache(resolveNow);
@@ -126,7 +136,8 @@ export const requirePulse = scoped(async function requirePulse(
 ): Promise<PulseAccess> {
   const access = await pulseAccessFor(ctx);
   // The central check (T-08): deny by default, through `authorize()` in @kitstak/permissions.
-  if (!pulseAllows(ctx, access.role, access.seesMoneySwitch, action)) throw accessDenied(access.role);
+  if (!pulseAllows(ctx, access.role, access.seesMoneySwitch, action, access.assignments))
+    throw accessDenied(access.role);
   return access;
 });
 

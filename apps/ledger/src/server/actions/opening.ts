@@ -7,12 +7,17 @@ import { runAction, type ActionResult } from './_action';
 const dateSchema = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick the opening date.') });
 
 export async function setOpeningDateAction(input: z.input<typeof dateSchema>): Promise<ActionResult<null>> {
-  return runAction(dateSchema, input, async (data, ctx) => {
-    await setOpeningDate(ctx, data.date);
-    return null;
-  });
+  return runAction(
+    dateSchema,
+    input,
+    async (data, ctx) => {
+      await setOpeningDate(ctx, data.date);
+      return null;
+    },
+    { permission: 'settings:manage' },
+  );
 }
 
 export async function finishOpeningAction(): Promise<ActionResult<{ readonly month: string }>> {
-  return runAction(z.object({}), {}, (_data, ctx) => finishOpening(ctx));
+  return runAction(z.object({}), {}, (_data, ctx) => finishOpening(ctx), { permission: 'period:close' });
 }

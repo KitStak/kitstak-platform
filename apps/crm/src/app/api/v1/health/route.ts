@@ -23,19 +23,22 @@ function canSeeDetails(request: Request): boolean {
 }
 
 /** Liveness + database readiness. Public, rate limited per IP, never cached. */
-export const GET = withApi({ auth: 'none', org: 'none', rateLimit: 'default' }, async ({ request }) => {
-  const database = await pingDatabase();
-  if (!database.ok) {
-    throw new ServiceUnavailableError('Database is unreachable');
-  }
-  if (!canSeeDetails(request)) {
-    return apiResult({ status: 'ok' as const });
-  }
-  return apiResult({
-    status: 'ok' as const,
-    version: process.env.npm_package_version ?? '0.0.0',
-    uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
-    database: { ok: true, latencyMs: database.latencyMs },
-    time: new Date().toISOString(),
-  });
-});
+export const GET = withApi(
+  { permission: 'public', auth: 'none', org: 'none', rateLimit: 'default' },
+  async ({ request }) => {
+    const database = await pingDatabase();
+    if (!database.ok) {
+      throw new ServiceUnavailableError('Database is unreachable');
+    }
+    if (!canSeeDetails(request)) {
+      return apiResult({ status: 'ok' as const });
+    }
+    return apiResult({
+      status: 'ok' as const,
+      version: process.env.npm_package_version ?? '0.0.0',
+      uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
+      database: { ok: true, latencyMs: database.latencyMs },
+      time: new Date().toISOString(),
+    });
+  },
+);

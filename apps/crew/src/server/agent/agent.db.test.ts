@@ -90,7 +90,8 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
       },
       body: typeof input === 'string' ? input : JSON.stringify(input),
     });
-    const response = await endpoint.runAgentAction(request, action);
+    const { POST } = await import('@/app/api/v1/agent/[action]/route');
+    const response = await POST(request, { params: Promise.resolve({ action }) });
     return {
       status: response.status,
       retryAfter: response.headers.get('retry-after'),
@@ -1021,6 +1022,26 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
     eventLog.broken = false;
     expect(reply.status).toBe(500);
     expect(await snapshot()).toEqual(before);
+  });
+
+  it('T-08 route status manifest for crew agent tokens', async () => {
+    const manifest = [
+      ['read', 'people.list', 200],
+      ['crm', 'people.list', 403],
+      ['viewer', 'people.list', 403],
+    ] as const;
+    for (const [key, action, status] of manifest) {
+      const reply = await call(key, action, {});
+      expect(reply.status, key + ' ' + action).toBe(status);
+      if (status !== 200) expect(reply.data).toBeUndefined();
+      if (status === 200) {
+        const result = JSON.stringify(reply.data);
+        expect(result).toContain('Secret');
+        expect(result).not.toMatch(WAGE_CENTS);
+        for (const value of ['Private words', 'Ana Emergency', '555-0177', 'BADGE-77'])
+          expect(result).not.toContain(value);
+      }
+    }
   });
 
   it('a revoked token, and an owner who must change their password, stop at once', async () => {

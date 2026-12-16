@@ -221,7 +221,7 @@ export const readSkillsPage = scoped(async function readSkillsPage(
     filters.siteId && siteList.some((site) => site.id === filters.siteId) ? filters.siteId : null;
   const zone = siteList.find((site) => site.id === siteId)?.timezone ?? siteList[0]?.timezone ?? 'UTC';
   const today = todayInZone(zone);
-  const manage = canCrew(access.role, 'skills:manage');
+  const manage = canCrew(access, 'skills:manage');
   const [typeRows, skillRows] = await Promise.all([liveCertTypes(db, ctx.orgId), liveSkills(db, ctx.orgId)]);
   const peopleRows = await db
     .select({
@@ -430,7 +430,7 @@ export const readSkillsPage = scoped(async function readSkillsPage(
     areas: areaRows
       .filter((area) => siteName.has(area.siteId))
       .map((area) => ({ id: area.id, name: area.name, siteName: siteName.get(area.siteId) ?? '' })),
-    can: { manage, types: canCrew(access.role, 'certtype:manage'), cards: manage },
+    can: { manage, types: canCrew(access, 'certtype:manage'), cards: manage },
   };
 });
 
@@ -519,7 +519,7 @@ export const readPersonSkills = scoped(async function readPersonSkills(
     );
   if (!person) throw notFound('That person');
   const today = todayInZone(person.timezone);
-  const manage = canCrew(access.role, 'skills:manage') && siteInScope(access, person.homeSiteId);
+  const manage = canCrew(access, 'skills:manage') && siteInScope(access, person.homeSiteId);
   const [types, skillRows] = await Promise.all([liveCertTypes(db, ctx.orgId), liveSkills(db, ctx.orgId)]);
   const levels = await db
     .select({ skillId: personSkills.skillId, level: personSkills.level })
@@ -601,7 +601,7 @@ export const countCertsEnding = scoped(async function countCertsEnding(ctx: Doma
   }[];
 } | null> {
   const access = await crewAccessFor(ctx);
-  if (!canCrew(access.role, 'skills:manage')) return null;
+  if (!canCrew(access, 'skills:manage')) return null;
   const siteList = await sitesFor(access, ctx.orgId);
   const today = todayInZone(siteList[0]?.timezone ?? 'UTC');
   const rows = await db

@@ -20,7 +20,9 @@ const createSchema = z.object({
 });
 /** Adds a cross-app recipe (CRM deal won, WMS receipt discrepancy, cycle count variance). */
 export async function createRecordTriggerAction(input: z.input<typeof createSchema>) {
-  return runAction(createSchema, input, (data, ctx) => createRecordTrigger(ctx, data));
+  return runAction(createSchema, input, (data, ctx) => createRecordTrigger(ctx, data), {
+    permission: 'core.org.read',
+  });
 }
 
 const updateSchema = z.object({
@@ -28,17 +30,26 @@ const updateSchema = z.object({
   patch: z.object({ enabled: z.boolean().optional(), name: name(120).optional(), config: config.optional() }),
 });
 export async function updateRecordTriggerAction(input: z.input<typeof updateSchema>) {
-  return runAction(updateSchema, input, (data, ctx) => updateRecordTrigger(ctx, data.triggerId, data.patch));
+  return runAction(updateSchema, input, (data, ctx) => updateRecordTrigger(ctx, data.triggerId, data.patch), {
+    permission: 'core.org.read',
+  });
 }
 
 const idSchema = z.object({ triggerId: uuid });
 export async function deleteRecordTriggerAction(input: z.input<typeof idSchema>) {
-  return runAction(idSchema, input, (data, ctx) => deleteRecordTrigger(ctx, data.triggerId));
+  return runAction(idSchema, input, (data, ctx) => deleteRecordTrigger(ctx, data.triggerId), {
+    permission: 'project:create',
+  });
 }
 
 /** "Check now": looks at CRM and WMS for new matches right away (all recipes, or one). */
 export async function runRecordTriggersAction(input: { readonly triggerId?: string } = {}) {
-  return runAction(z.object({ triggerId: uuid.optional() }), input, async (data, ctx) => ({
-    started: await runRecordTriggers(ctx, { force: true, manual: true, triggerId: data.triggerId }),
-  }));
+  return runAction(
+    z.object({ triggerId: uuid.optional() }),
+    input,
+    async (data, ctx) => ({
+      started: await runRecordTriggers(ctx, { force: true, manual: true, triggerId: data.triggerId }),
+    }),
+    { permission: 'project:create' },
+  );
 }

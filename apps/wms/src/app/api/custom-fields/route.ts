@@ -10,6 +10,7 @@ import {
 } from '@/server/repositories/platform-custom-fields';
 
 export const GET = defineRoute({
+  permission: 'session',
   query: customFieldListQuerySchema,
   handler: async ({ db, query }) => await listCustomFields(db, query),
 });

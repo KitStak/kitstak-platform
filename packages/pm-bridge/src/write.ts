@@ -6,7 +6,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { rankAfter } from '@kitstak/db/rank';
-import { BridgeError, orgRoleOf, projectAccess } from './access';
+import { BridgeError, projectViewer, projectAccess } from './access';
 import { isUuid, pmAvailability, query, queryOne, storedLinkPath, type BridgeExecutor } from './executor';
 import { canEditProject } from './permissions';
 import { loadTasks, taskUrl } from './read';
@@ -165,9 +165,9 @@ export async function createTaskFromExternal(
       dueDate: 'Must be on or after the start date.',
     });
   }
-  const orgRole = await orgRoleOf(db, actor);
+  const orgRole = await projectViewer(db, actor);
   if (!orgRole) throw new BridgeError('FORBIDDEN', 'You’re not a member of this workspace.');
-  const { project, role } = await projectAccess(db, actor, input.projectId, orgRole);
+  const { project, role } = await projectAccess(db, actor, input.projectId, orgRole, 'projects.tasks.create');
   if (project.kind === 'program')
     throw new BridgeError('VALIDATION', PROGRAM_REFUSAL, { projectId: 'Pick a project.' });
   if (!canEditProject(role))
@@ -349,7 +349,13 @@ export async function removeLink(db: BridgeExecutor, actor: BridgeActor, linkId:
   if (!link) throw new BridgeError('NOT_FOUND', 'That link no longer exists.');
   const projectId = link.project_id ?? link.task_project_id;
   if (!projectId) throw new BridgeError('NOT_FOUND', 'That link no longer exists.');
-  const { role } = await projectAccess(db, actor, projectId);
+  const { role } = await projectAccess(
+    db,
+    actor,
+    projectId,
+    undefined,
+    link.task_id ? 'projects.tasks.update' : 'projects.projects.update',
+  );
   if (!canEditProject(role))
     throw new BridgeError('FORBIDDEN', 'You can view this project but not change it.');
   await db.transaction(async (tx) => {

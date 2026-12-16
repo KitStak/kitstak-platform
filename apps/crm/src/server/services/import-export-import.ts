@@ -20,7 +20,7 @@ import {
   NotFoundError,
 } from '@/server/http/errors';
 import { publish } from '@/server/realtime/publisher';
-import { hasPermission } from '@/server/rbac';
+import { contextHasPermission } from '@/server/rbac/permissions';
 import { requireBoard, requireWorkspace } from './access';
 import type { ValuesPatch } from './cell-validation';
 import { changeBoardLifecycle } from './boards';
@@ -152,7 +152,7 @@ export async function prepareImport(
     const destination = input.destination;
 
     if (destination.type === 'new') {
-      if (!hasPermission(tx.roles, 'board:create'))
+      if (!contextHasPermission(tx, 'board:create'))
         throw new ForbiddenError("You don't have permission to create boards");
       await requireWorkspace(tx, destination.workspaceId);
       const reference = BOARD_TEMPLATES.find((template) => template.kind === destination.kind);
@@ -500,7 +500,7 @@ export async function undoImport(ctx: ServiceContext, input: ImportUndoInput): P
     const preparedRow = audit.find((entry) => entry.action === PREPARED_ACTION);
     if (batches.length === 0 && !preparedRow) throw new NotFoundError('Import');
     const owned = [...batches, ...(preparedRow ? [preparedRow] : [])];
-    if (owned.some((entry) => entry.actorId !== tx.userId) && !hasPermission(tx.roles, 'board:delete')) {
+    if (owned.some((entry) => entry.actorId !== tx.userId) && !contextHasPermission(tx, 'board:delete')) {
       throw new ForbiddenError('Only the person who ran this import can undo it');
     }
     const oldest = Math.min(...owned.map((entry) => entry.createdAt.getTime()));

@@ -9,5 +9,5 @@ export const GET = apiRoute<{ ref: string }>(
     if (!detail) throw notFound('That expense');
     return detail;
   },
-  { rights: ['expense:submit', 'expense:approve', 'ap:read'] },
+  { permission: ['expense:submit', 'expense:approve', 'ap:read'] },
 );

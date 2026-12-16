@@ -20,6 +20,7 @@ import {
 } from '@/server/repositories/platform-imports';
 
 export const GET = defineRoute({
+  permission: 'session',
   params: importKeyParamsSchema,
   query: importHistoryQuerySchema,
   handler: async ({ db, auth, params, query }) => {
@@ -29,6 +30,7 @@ export const GET = defineRoute({
 });
 
 export const POST = defineRoute({
+  permission: 'session',
   transaction: false,
   rateLimit: RATE_LIMITS.bulkIo,
   params: importKeyParamsSchema,

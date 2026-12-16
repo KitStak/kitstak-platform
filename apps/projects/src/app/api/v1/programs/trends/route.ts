@@ -11,11 +11,16 @@ function input(searchParams: URLSearchParams) {
   return { from, to, groupBy: group } as const;
 }
 
-const json = apiRoute(async ({ ctx, searchParams }) => programTrends(ctx, input(searchParams)));
-const csv = fileRoute(async ({ ctx, searchParams }) => ({
-  ...(await trendsCsv(ctx, input(searchParams))),
-  contentType: 'text/csv; charset=utf-8',
-}));
+const json = apiRoute(async ({ ctx, searchParams }) => programTrends(ctx, input(searchParams)), {
+  permission: 'core.org.read',
+});
+const csv = fileRoute(
+  async ({ ctx, searchParams }) => ({
+    ...(await trendsCsv(ctx, input(searchParams))),
+    contentType: 'text/csv; charset=utf-8',
+  }),
+  { permission: 'core.org.read' },
+);
 
 /** GET /api/v1/programs/trends?from=&to=&group=program|customer&format=json|csv */
 export async function GET(

@@ -13,6 +13,7 @@ import {
 } from '@/server/repositories/platform-activity';
 
 export const GET = defineRoute({
+  permission: 'session',
   query: notificationListQuerySchema,
   handler: async ({ db, auth, query }) => {
     const { rows, total, unread, types } = await listNotifications(db, auth.user.id, query);
@@ -21,6 +22,7 @@ export const GET = defineRoute({
 });
 
 export const DELETE = defineRoute({
+  permission: 'session',
   body: notificationDeleteSchema,
   handler: async ({ db, auth, body }) => await deleteNotifications(db, auth.user.id, body),
 });

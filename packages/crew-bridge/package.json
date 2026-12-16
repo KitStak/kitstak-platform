@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@kitstak/capabilities": "workspace:*",
+    "@kitstak/db": "workspace:*",
     "@kitstak/permissions": "workspace:*"
   },
   "peerDependencies": {

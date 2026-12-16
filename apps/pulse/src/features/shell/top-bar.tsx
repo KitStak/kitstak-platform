@@ -89,11 +89,11 @@ function HelpMenu() {
  * the right search, org switcher, Log work, alerts, help, apps, theme and account.
  */
 export function TopBar() {
-  const { appUrls, modules, notInPlan, planBadges, badges, pulseRole, can } = useShell();
+  const { appUrls, modules, notInPlan, planBadges, badges, can } = useShell();
   const mod = useModKey();
   const openPalette = useShellStore((state) => state.openPalette);
   const alerts = badges?.openAlerts ?? 0;
-  const hasAccess = pulseRole !== 'none';
+  const hasAccess = can('pulse:read');
   const pathname = usePathname() ?? '/';
 
   return (

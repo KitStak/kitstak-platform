@@ -44,7 +44,7 @@ const { crewAvailability } = await import('@/server/domain/crew-hours');
 type DomainContext = import('@/server/domain/_shared').DomainContext;
 
 const ORIGIN = LOCAL_URLS.ledger;
-const handler = apiRoute(async () => ({ ok: true }));
+const handler = apiRoute(async () => ({ ok: true }), { permission: 'role' });
 const ctx = (org: MatrixOrg) => ownerDomainContext(org) as unknown as DomainContext;
 const plan = (org: MatrixOrg) => getPlanView({ orgId: org.orgId, userId: org.userId, role: 'owner' });
 const on = (value: unknown) => (value ? 'on' : 'off');

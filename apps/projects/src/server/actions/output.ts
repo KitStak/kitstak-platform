@@ -6,7 +6,10 @@ import { runAction } from './_action';
 import { containerKey, isoDate, qty, uuid, version } from './program-schemas';
 
 export async function logOutputAction(input: z.input<typeof logSchema>) {
-  return runAction(logOutputOperation.schema, input, logOutputOperation.run, { revalidate: false });
+  return runAction(logOutputOperation.schema, input, logOutputOperation.run, {
+    permission: 'core.org.read',
+    revalidate: false,
+  });
 }
 
 const undoSchema = z.object({
@@ -25,6 +28,7 @@ const undoSchema = z.object({
 });
 export async function undoLogOutputAction(input: z.input<typeof undoSchema>) {
   return runAction(undoSchema, input, (data, ctx) => undoLogOutput(ctx, data.key, data.undo), {
+    permission: 'core.org.read',
     revalidate: false,
   });
 }
@@ -38,6 +42,6 @@ export async function deleteOutputAction(input: z.input<typeof deleteSchema>) {
       await deleteOutput(ctx, data.outputId, data.expectedVersion);
       return {};
     },
-    { revalidate: false },
+    { permission: 'core.org.read', revalidate: false },
   );
 }

@@ -1,3 +1,10 @@
+import {
+  grantsAction,
+  type PulseGrantView,
+  minimumRoles,
+  PULSE_NAMES,
+  PULSE_TEMPLATES,
+} from '@kitstak/pulse-bridge/permissions';
 /**
  * Permission model (pure; safe in client code to hide buttons. The server check in
  * src/server/domain/access.ts is the only one that counts). See docs/pulse/SPEC.md section 3.
@@ -87,33 +94,41 @@ export type PulseAction =
   | 'data:purge';
 
 /** Lowest Pulse role that may perform each action (SPEC section 3 action table). */
-export const PULSE_ACTION_MIN: Readonly<Record<PulseAction, PulseRole>> = {
-  'pulse:read': 'viewer',
-  'production:log': 'supervisor',
-  'production:edit_any': 'manager',
-  'material:log': 'supervisor',
-  'day:review': 'manager',
-  'job:manage': 'manager',
-  'plan:manage': 'manager',
-  'cost:manage': 'manager',
-  'revenue:manage': 'manager',
-  'vas:manage': 'manager',
-  'standard:manage': 'manager',
-  'target:manage': 'manager',
-  'alert:manage': 'manager',
-  'import:run': 'manager',
-  'export:run': 'viewer',
-  'device:manage': 'manager',
-  'rate:manage': 'admin',
-  'period:close': 'admin',
-  'roles:manage': 'admin',
-  'settings:manage': 'admin',
-  'sample:manage': 'admin',
-  'period:reopen': 'owner',
-  'data:purge': 'owner',
-};
+export const PULSE_ACTION_MIN: Readonly<Record<PulseAction, PulseRole>> = minimumRoles(
+  PULSE_NAMES,
+  PULSE_TEMPLATES,
+  'pulse.',
+  ['viewer', 'supervisor', 'manager', 'admin', 'owner'] as const,
+  [
+    'pulse:read',
+    'production:log',
+    'production:edit_any',
+    'material:log',
+    'day:review',
+    'job:manage',
+    'plan:manage',
+    'cost:manage',
+    'revenue:manage',
+    'vas:manage',
+    'standard:manage',
+    'target:manage',
+    'alert:manage',
+    'import:run',
+    'export:run',
+    'device:manage',
+    'rate:manage',
+    'period:close',
+    'roles:manage',
+    'settings:manage',
+    'sample:manage',
+    'period:reopen',
+    'data:purge',
+  ] as const,
+);
 
-export function canPulse(role: PulseRole | null | undefined, action: PulseAction): boolean {
+export function canPulse(role: PulseRole | PulseGrantView | null | undefined, action: PulseAction): boolean {
+  if (role && typeof role !== 'string')
+    return role.assignments ? grantsAction(role, action) : canPulse(role.role, action);
   // The central role template decides (T-08); `PULSE_ACTION_MIN` documents it, and a test keeps the two equal.
   return pulsePermissions(role).has(pulsePermission(action));
 }

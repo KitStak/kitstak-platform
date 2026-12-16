@@ -79,3 +79,37 @@ export async function readLauncherAppRoles(
     wms,
   };
 }
+
+/** Core grants control tiles too. Never use a legacy org role to count scoped records. */
+export async function launcherGrants(orgId: string, userId: string, offered: (app: Module) => boolean) {
+  const { usesCoreRoles, resolveAppAssignments } = await import('@kitstak/db/member-roles');
+  const modules: Module[] = ['crm', 'projects', 'pulse', 'crew', 'ledger', 'wms'];
+  const selected = modules.filter((app) => offered(app) && usesCoreRoles(app));
+  const grants = new Map<Module, readonly import('@kitstak/permissions').RoleAssignment[]>();
+  await Promise.all(
+    selected.map(async (app) => {
+      const rows = await resolveAppAssignments(db, { orgId, userId, app }, []).catch(() => []);
+      grants.set(
+        app,
+        rows.filter((row) => {
+          const required =
+            app === 'projects'
+              ? ['project']
+              : app === 'crew'
+                ? ['site']
+                : app === 'wms'
+                  ? ['client', 'warehouse']
+                  : [];
+          return (
+            row.permissions.length > 0 &&
+            required.every((key) => row.scopes?.[key] === 'all' || !!row.scopes?.[key]?.length) &&
+            Object.entries(row.scopes ?? {}).every(
+              ([k, ids]) => ids === 'all' || (required.includes(k) && ids.length > 0),
+            )
+          );
+        }),
+      );
+    }),
+  );
+  return grants;
+}

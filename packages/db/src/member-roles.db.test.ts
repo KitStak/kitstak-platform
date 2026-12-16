@@ -195,17 +195,69 @@ describe.skipIf(!ready)('core role tables (database)', () => {
       expect(await code(add('wms.carrier_cost', 'deny'))).toBe('23505');
     });
 
-    it('has row level security on, with no policies', async () => {
-      const rows = await org.query<{ relname: string; relrowsecurity: boolean; policies: number }>(
-        `select c.relname, c.relrowsecurity, (select count(*)::int from pg_policy p where p.polrelid = c.oid) as policies
-           from pg_class c where c.relnamespace = 'core'::regnamespace
-            and c.relname in ('roles', 'role_permissions', 'member_roles') order by c.relname`,
+    it('keeps RLS on and allows only the app guard policies in the active organization', async () => {
+      const tables = ['member_roles', 'role_permissions', 'roles'];
+      const secured = await org.query(
+        `select relname from pg_class where relnamespace='core'::regnamespace
+         and relrowsecurity and relname=any($1) order by relname`,
+        [tables],
       );
-      expect(rows).toEqual([
-        { relname: 'member_roles', relrowsecurity: true, policies: 0 },
-        { relname: 'role_permissions', relrowsecurity: true, policies: 0 },
-        { relname: 'roles', relrowsecurity: true, policies: 0 },
-      ]);
+      expect(secured.map((r) => r.relname)).toEqual(tables);
+      const policies = await org.query(
+        `select tablename,policyname,roles::text as grantees,cmd,coalesce(qual,with_check) as predicate
+          from pg_policies where schemaname='core' and tablename=any($1)`,
+        [tables],
+      );
+      const guards = await org.query(
+        "select rolname from pg_roles where rolname in ('crew_app','pulse_app','ledger_app')",
+      );
+      const templates: Record<string, string[]> = {
+        pulse: ['owner', 'admin', 'manager', 'supervisor', 'viewer', 'sees_money'],
+        crew: ['owner', 'admin', 'payroll', 'supervisor', 'lead', 'viewer'],
+        ledger: ['owner', 'admin', 'bookkeeper', 'approver', 'viewer', 'submitter', 'approves_bills'],
+      };
+      expect(policies).toHaveLength(guards.length * 5);
+      for (const { rolname } of guards) {
+        const app = rolname.split('_')[0];
+        const grants = await org.query(
+          `select table_name, privilege_type from information_schema.table_privileges
+           where grantee=$1 and table_schema='core' and table_name=any($2)`,
+          [rolname, tables],
+        );
+        expect(grants.map((g) => g.table_name + '.' + g.privilege_type).sort()).toEqual([
+          'member_roles.DELETE',
+          'member_roles.INSERT',
+          'member_roles.SELECT',
+          'role_permissions.SELECT',
+          'roles.SELECT',
+        ]);
+        for (const [table, suffix, cmd] of [
+          ['member_roles', 'member_role_read', 'SELECT'],
+          ['roles', 'role_read', 'SELECT'],
+          ['role_permissions', 'role_permission_read', 'SELECT'],
+          ['member_roles', 'template_add', 'INSERT'],
+          ['member_roles', 'template_revoke', 'DELETE'],
+        ] as const) {
+          const policy = policies.find((r) => r.tablename === table && r.policyname === app + '_' + suffix);
+          expect(policy).toMatchObject({ cmd, grantees: '{' + rolname + '}' });
+          const predicate = policy!.predicate;
+          expect(predicate).toContain("app = '" + app + "'");
+          expect(predicate).toContain("current_setting('" + app + ".org_id'::text, true)");
+          expect(predicate).not.toMatch(/\bOR\b/i);
+          if (table === 'role_permissions') expect(predicate).toContain('r.id = role_permissions.role_id');
+          if (cmd !== 'SELECT') {
+            expect(predicate).toContain('role_id IS NULL');
+            expect(predicate).toContain('template = ANY');
+            const permitted = Array.from(
+              String(predicate)
+                .split('template = ANY')[1]!
+                .matchAll(/'([^']+)'/g),
+              (m) => m[1],
+            );
+            expect(permitted.sort()).toEqual(templates[app]!.map((t) => app + '.' + t).sort());
+          }
+        }
+      }
     });
   });
 

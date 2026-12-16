@@ -30,7 +30,7 @@ import {
   weekApprovals,
   type ExportedWeek,
 } from '@/server/db/schema';
-import { invalid, notFound } from '@/server/errors';
+import { forbidden, invalid, notFound } from '@/server/errors';
 import { exportFileName, toCsv } from '@/lib/csv/write';
 import { addDays, formatDate, isRealDate } from '@/lib/dates';
 import { paidTypeCodes } from './time-off-core';
@@ -287,7 +287,9 @@ export const previewPayrollExport = scoped(async function previewPayrollExport(
   ctx: DomainContext,
   input: { readonly weeks: readonly WeekPick[]; readonly layout: PayrollLayout },
 ): Promise<ExportPreview> {
-  await requireCrew(ctx, 'export:payroll');
+  const access = await requireCrew(ctx, 'export:payroll');
+  if (input.weeks.some((week) => !siteInScope(access, week.siteId)))
+    throw forbidden('You can export only weeks at your sites.');
   const built = await buildFile(db, ctx.orgId, input.weeks, input.layout, true);
   const siteRows = await db
     .select({ id: sites.id, name: sites.name, timezone: sites.timezone })
@@ -329,7 +331,9 @@ export const createPayrollExport = scoped(async function createPayrollExport(
   ctx: DomainContext,
   input: { readonly weeks: readonly WeekPick[]; readonly layout: PayrollLayout },
 ): Promise<CreatedExport> {
-  await requireCrew(ctx, 'export:payroll');
+  const access = await requireCrew(ctx, 'export:payroll');
+  if (input.weeks.some((week) => !siteInScope(access, week.siteId)))
+    throw forbidden('You can export only weeks at your sites.');
   return inTx(async (tx) => {
     const built = await buildFile(tx, ctx.orgId, input.weeks, input.layout, true);
     const { file } = built;
@@ -399,17 +403,22 @@ export const downloadPayrollExport = scoped(async function downloadPayrollExport
   ctx: DomainContext,
   exportId: string,
 ): Promise<CsvFile> {
-  await requireCrew(ctx, 'export:payroll');
+  const access = await requireCrew(ctx, 'export:payroll');
   if (!isUuid(exportId)) throw notFound('That export');
   const [row] = await db
-    .select({ fileName: payrollExports.fileName, rows: payrollExports.rowCount, data: attachments.data })
+    .select({
+      siteIds: payrollExports.siteIds,
+      fileName: payrollExports.fileName,
+      rows: payrollExports.rowCount,
+      data: attachments.data,
+    })
     .from(payrollExports)
     .innerJoin(
       attachments,
       and(eq(attachments.orgId, payrollExports.orgId), eq(attachments.id, payrollExports.fileAttachmentId)),
     )
     .where(and(eq(payrollExports.orgId, ctx.orgId), eq(payrollExports.id, exportId)));
-  if (!row?.data) throw notFound('That export');
+  if (!row?.data || row.siteIds.some((id) => !siteInScope(access, id))) throw notFound('That export');
   return { fileName: row.fileName, csv: Buffer.from(row.data).toString('utf8'), rows: row.rows };
 });
 
@@ -450,7 +459,7 @@ export interface ExportCenterDto {
 export const readExportCenter = scoped(async function readExportCenter(
   ctx: DomainContext,
 ): Promise<ExportCenterDto> {
-  await requireCrew(ctx, 'export:payroll');
+  const access = await requireCrew(ctx, 'export:payroll');
   const siteRows = await db
     .select({ id: sites.id, name: sites.name, timezone: sites.timezone, weekStart: sites.weekStart })
     .from(sites)
@@ -462,12 +471,14 @@ export const readExportCenter = scoped(async function readExportCenter(
     .from(weekApprovals)
     .where(eq(weekApprovals.orgId, ctx.orgId))
     .orderBy(desc(weekApprovals.weekStart));
-  const pastRows = await db
-    .select()
-    .from(payrollExports)
-    .where(eq(payrollExports.orgId, ctx.orgId))
-    .orderBy(desc(payrollExports.createdAt))
-    .limit(40);
+  const pastRows = (
+    await db
+      .select()
+      .from(payrollExports)
+      .where(eq(payrollExports.orgId, ctx.orgId))
+      .orderBy(desc(payrollExports.createdAt))
+      .limit(40)
+  ).filter((row) => row.siteIds.every((id) => siteInScope(access, id)));
   const names = await userNames(db, [
     ...approvals.map((row) => row.approvedBy),
     ...pastRows.map((row) => row.createdBy),
@@ -480,6 +491,7 @@ export const readExportCenter = scoped(async function readExportCenter(
   const weeks: ExportableWeek[] = [];
   const paidTypes = await paidTypeCodes(db, ctx.orgId);
   for (const site of siteRows) {
+    if (!siteInScope(access, site.id)) continue;
     const thisWeek = weekStartOf(todayInZone(site.timezone), site.weekStart);
     for (let back = 1; back <= 16; back += 1) {
       const weekStart = addDays(thisWeek, -7 * back);

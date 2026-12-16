@@ -18,7 +18,8 @@ import {
   NAMES as CRM_NAMES,
   TEMPLATES as CRM_TEMPLATES,
 } from '@kitstak/permissions/apps/crm';
-import type { RoleTemplate } from '@kitstak/permissions/types';
+import { holds } from '@kitstak/permissions/effective';
+import type { RoleAssignment, RoleTemplate } from '@kitstak/permissions/types';
 
 export const ORG_ROLES = ['owner', 'admin', 'member', 'viewer', 'guest'] as const;
 export type OrgRole = (typeof ORG_ROLES)[number];
@@ -114,7 +115,7 @@ export function isOrgRole(value: unknown): value is OrgRole {
  * ignoring unknown values (fail closed).
  */
 export function parseRoles(raw: string | null | undefined): OrgRole[] {
-  if (!raw) return [];
+  if (!raw || /(^|,)\s*deactivated:/i.test(raw)) return [];
   return raw
     .split(',')
     .map((role) => role.trim())
@@ -143,4 +144,19 @@ export function primaryRole(roles: readonly OrgRole[]): OrgRole | undefined {
 export function canManageRole(actor: OrgRole, target: OrgRole): boolean {
   if (actor === 'owner') return true;
   return ROLE_RANK[actor] > ROLE_RANK[target];
+}
+
+/** Preserve the effective grant set and any narrower API token limit at every service check. */
+export interface PermissionContext {
+  readonly roles: readonly OrgRole[];
+  readonly assignments?: readonly RoleAssignment[];
+  readonly permissions?: readonly Permission[];
+}
+
+export function contextHasPermission(ctx: PermissionContext, permission: Permission): boolean {
+  if (ctx.permissions && !ctx.permissions.includes(permission)) return false;
+  const assignments = ctx.assignments;
+  return assignments
+    ? permissionIds(permission).every((id) => holds({ assignments }, id))
+    : hasPermission(ctx.roles, permission);
 }

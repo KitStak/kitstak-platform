@@ -24,18 +24,23 @@ import { uuid } from './program-schemas';
 
 export async function createDraftVersionAction(input: z.input<typeof createSchema>) {
   return runAction(createDraftVersionOperation.schema, input, createDraftVersionOperation.run, {
+    permission: 'core.org.read',
     revalidate: false,
   });
 }
 
 export async function updateDraftVersionAction(input: z.input<typeof updateSchema>) {
   return runAction(updateDraftVersionOperation.schema, input, updateDraftVersionOperation.run, {
+    permission: 'core.org.read',
     revalidate: false,
   });
 }
 
 export async function publishVersionAction(input: z.input<typeof publishSchema>) {
-  return runAction(publishVersionOperation.schema, input, publishVersionOperation.run, { revalidate: false });
+  return runAction(publishVersionOperation.schema, input, publishVersionOperation.run, {
+    permission: 'core.org.read',
+    revalidate: false,
+  });
 }
 
 const versionOnly = z.object({ versionId: uuid });
@@ -47,7 +52,7 @@ export async function unpublishVersionAction(input: z.input<typeof versionOnly>)
       await unpublishVersion(ctx, data.versionId);
       return {};
     },
-    { revalidate: false },
+    { permission: 'core.org.read', revalidate: false },
   );
 }
 export async function deleteVersionAction(input: z.input<typeof versionOnly>) {
@@ -58,7 +63,7 @@ export async function deleteVersionAction(input: z.input<typeof versionOnly>) {
       await deleteVersion(ctx, data.versionId);
       return {};
     },
-    { revalidate: false },
+    { permission: 'core.org.read', revalidate: false },
   );
 }
 export async function requestReviewAction(input: z.input<typeof versionOnly>) {
@@ -69,7 +74,7 @@ export async function requestReviewAction(input: z.input<typeof versionOnly>) {
       await requestReview(ctx, data.versionId);
       return {};
     },
-    { revalidate: false },
+    { permission: 'core.org.read', revalidate: false },
   );
 }
 
@@ -85,18 +90,20 @@ export async function sendBackAction(input: z.input<typeof sendBackSchema>) {
       await sendBack(ctx, data.versionId, data.note);
       return {};
     },
-    { revalidate: false },
+    { permission: 'core.org.read', revalidate: false },
   );
 }
 
 export async function addOneTimeChargeAction(input: z.input<typeof chargeSchema>) {
   return runAction(addOneTimeChargeOperation.schema, input, addOneTimeChargeOperation.run, {
+    permission: 'core.org.read',
     revalidate: false,
   });
 }
 
 export async function updateOneTimeChargeAction(input: z.input<typeof chargeUpdateSchema>) {
   return runAction(updateOneTimeChargeOperation.schema, input, updateOneTimeChargeOperation.run, {
+    permission: 'core.org.read',
     revalidate: false,
   });
 }
@@ -109,6 +116,6 @@ export async function deleteOneTimeChargeAction(input: { id: string }) {
       await deleteOneTimeCharge(ctx, data.id);
       return {};
     },
-    { revalidate: false },
+    { permission: 'core.org.read', revalidate: false },
   );
 }

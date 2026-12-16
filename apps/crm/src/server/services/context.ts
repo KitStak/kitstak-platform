@@ -6,7 +6,7 @@
 import { PgTransaction } from 'drizzle-orm/pg-core';
 import { db as defaultDb, type Database, type Executor } from '@/server/db';
 import type { OrgMembership } from '@/server/auth/session';
-import type { OrgRole } from '@/server/rbac';
+import type { PermissionContext } from '@/server/rbac/permissions';
 
 export interface AutomationActor {
   /** Automation currently executing (actions are attributed to it in the activity log). */
@@ -15,12 +15,13 @@ export interface AutomationActor {
   readonly depth: number;
 }
 
-export interface ServiceContext {
+export interface ServiceContext extends PermissionContext {
   readonly db: Executor;
   readonly orgId: string;
   /** Acting user; `null` for system jobs (scheduled scans, seed). */
   readonly userId: string | null;
-  readonly roles: readonly OrgRole[];
+  readonly signedInAt?: Date | string | null;
+  readonly viaToken?: boolean;
   readonly automation?: AutomationActor;
   /**
    * When true, item events are not dispatched at all: no automations, no board webhooks and no
@@ -49,6 +50,8 @@ export function serviceContext(input: {
     orgId: input.org.organization.id,
     userId: input.user?.id ?? null,
     roles: input.org.roles,
+    assignments: input.org.assignments,
+    permissions: input.org.permissions,
   };
 }
 

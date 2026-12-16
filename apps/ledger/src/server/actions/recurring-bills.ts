@@ -48,34 +48,42 @@ const recurringBillSchema = z.object({
 export async function saveRecurringBillAction(
   input: z.input<typeof recurringBillSchema>,
 ): Promise<ActionResult<{ id: string }>> {
-  return runAction(recurringBillSchema, input, async (data, ctx) => {
-    const { id, version, lines, ...rest } = data;
-    const parsed = lines.map((line, index) => {
-      const cents = parseMoney(line.amount);
-      if (cents === null || cents < BigInt(0))
-        throw new z.ZodError([
-          {
-            code: 'custom',
-            path: ['lines', index, 'amount'],
-            message: 'Type an amount, like 2500.00.',
-            input: line.amount,
-          },
-        ]);
-      return { description: line.description, accountId: line.accountId, amountCents: cents };
-    });
-    return { id: await saveRecurringBill(ctx, id, { ...rest, lines: parsed }, version) };
-  });
+  return runAction(
+    recurringBillSchema,
+    input,
+    async (data, ctx) => {
+      const { id, version, lines, ...rest } = data;
+      const parsed = lines.map((line, index) => {
+        const cents = parseMoney(line.amount);
+        if (cents === null || cents < BigInt(0))
+          throw new z.ZodError([
+            {
+              code: 'custom',
+              path: ['lines', index, 'amount'],
+              message: 'Type an amount, like 2500.00.',
+              input: line.amount,
+            },
+          ]);
+        return { description: line.description, accountId: line.accountId, amountCents: cents };
+      });
+      return { id: await saveRecurringBill(ctx, id, { ...rest, lines: parsed }, version) };
+    },
+    { permission: 'bill:enter' },
+  );
 }
 
 export async function setRecurringBillActiveAction(input: {
   id: string;
   active: boolean;
 }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid(), active: z.boolean() }), input, (data, ctx) =>
-    setRecurringBillActive(ctx, data.id, data.active),
+  return runAction(
+    z.object({ id: z.uuid(), active: z.boolean() }),
+    input,
+    (data, ctx) => setRecurringBillActive(ctx, data.id, data.active),
+    { permission: 'bill:enter' },
   );
 }
 
 export async function runRecurringBillsNowAction(): Promise<ActionResult<RecurringBillRunResult>> {
-  return runAction(z.object({}), {}, (_data, ctx) => runRecurringBillsNow(ctx));
+  return runAction(z.object({}), {}, (_data, ctx) => runRecurringBillsNow(ctx), { permission: 'bill:enter' });
 }

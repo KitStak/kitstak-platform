@@ -2,7 +2,7 @@
 // server checks through `authorize()` must agree with them; the golden snapshot in @kitstak/permissions pins that
 // no role changed.
 import { describe, expect, it } from 'vitest';
-import { orgAllows, projectAllows } from '@/server/domain/authz';
+import { orgAllows, projectAllows, projectReach } from '@/server/domain/authz';
 import {
   canOrg,
   canProject,
@@ -41,4 +41,27 @@ describe('Projects roles through the central model', () => {
   it('gives a project role nothing without a role', () => {
     expect(projectAllows(reader, 'p1', null, 'project:read')).toBe(false);
   });
+});
+
+it('requires a current project grant even for existing project owners and limits custom grants', () => {
+  const guest = {
+    app: 'projects',
+    role: 'projects.guest',
+    permissions: [],
+    scopes: { project: ['p1'] },
+  } as const;
+  const custom = {
+    ...guest,
+    role: 'custom:r',
+    permissions: ['projects.projects.read'],
+    scopes: { project: ['p2'] },
+  };
+  const person = { ...reader, assignments: [guest, custom] };
+  expect(projectReach(person.assignments)).toEqual(['p1', 'p2']);
+  expect(projectAllows(person, 'p1', 'owner', 'project:update')).toBe(true);
+  expect(projectAllows(person, 'p2', 'owner', 'project:read')).toBe(true);
+  expect(projectAllows(person, 'p2', 'owner', 'project:update')).toBe(false);
+  expect(projectAllows(person, 'p3', 'owner', 'project:read')).toBe(false);
+  expect(projectAllows({ ...reader, assignments: [] }, 'p1', 'owner', 'project:read')).toBe(false);
+  expect(projectReach([{ ...guest, scopes: {} }])).toEqual([]);
 });

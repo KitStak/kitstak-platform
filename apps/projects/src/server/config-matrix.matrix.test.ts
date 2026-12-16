@@ -40,7 +40,7 @@ const { readCrewTimeOff } = await import('@/server/integrations/crew-time-off');
 type DomainContext = import('@/server/domain/_shared').DomainContext;
 
 const ORIGIN = LOCAL_URLS.projects;
-const handler = apiRoute(async () => ({ ok: true }));
+const handler = apiRoute(async () => ({ ok: true }), { permission: 'core.org.read' });
 const domainContext = (org: MatrixOrg) => ownerDomainContext(org) as unknown as DomainContext;
 const level = levelOf;
 
@@ -150,6 +150,9 @@ await describeMatrix(vitest, {
   warehouse: true,
   checks,
   beforeEach: (org) => {
-    session.current = ownerContext(org);
+    session.current = {
+      ...ownerContext(org),
+      coreAssignments: [{ app: 'core', role: 'core.owner', permissions: ['core.org.read'] }],
+    };
   },
 });

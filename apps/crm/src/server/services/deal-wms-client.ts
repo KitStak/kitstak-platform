@@ -8,7 +8,7 @@
  */
 import { requestOrder } from '@kitstak/db/order-requests';
 import { BadRequestError, ForbiddenError, NotFoundError } from '@/server/http/errors';
-import { crmAllows } from '@/server/rbac/authorize';
+import { contextHasPermission } from '@/server/rbac/permissions';
 import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { dealFacts, type Executor as DealFactsExecutor } from '@kitstak/db/crm-deal-facts';
@@ -19,8 +19,7 @@ import type { ServiceContext } from './context';
 import { canReadItem, linkedCustomer, wmsBase } from './wms-activity';
 
 async function canEditDeal(ctx: ServiceContext, itemId: string): Promise<boolean> {
-  if (!ctx.userId || !crmAllows({ orgId: ctx.orgId, userId: ctx.userId }, ctx.roles, 'item:write'))
-    return false;
+  if (!ctx.userId || !contextHasPermission(ctx, 'item:write')) return false;
   try {
     await requireItem(ctx, itemId, 'write');
     return true;

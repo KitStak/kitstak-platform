@@ -143,7 +143,7 @@ export const assertCanLogDay = scoped(async function assertCanLogDay(
   timezone: string,
   date: string,
 ): Promise<void> {
-  if (canPulse(access.role, 'production:edit_any')) return;
+  if (canPulse(access, 'production:edit_any')) return;
   const reason = await dayLockReason(executor, ctx, access, siteId, timezone, date);
   if (reason) throw forbidden(reason);
 }, 1);
@@ -157,9 +157,9 @@ export const dayLockReason = scoped(async function dayLockReason(
   timezone: string,
   date: string,
 ): Promise<string | null> {
-  if (!canPulse(access.role, 'production:log'))
+  if (!canPulse(access, 'production:log'))
     return 'Your Pulse role cannot log work. Ask an admin of your workspace if you need it.';
-  if (canPulse(access.role, 'production:edit_any')) return null;
+  if (canPulse(access, 'production:edit_any')) return null;
   const today = todayInZone(timezone);
   if (date > today) return FUTURE_DAY;
   if (date < addDays(today, -SUPERVISOR_EDIT_DAYS))

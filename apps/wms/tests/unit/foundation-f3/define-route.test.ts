@@ -5,7 +5,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { auditLog, users, warehouses } from '@/server/db/schema';
 import type { AppDb } from '@/server/api/db';
-import { seededDb, type SeededDb } from './fixtures';
+import { assignRole, seededDb, type SeededDb } from './fixtures';
 
 let current: SeededDb;
 vi.mock('@/server/api/db', () => {
@@ -58,6 +58,7 @@ const listRoute = defineRoute({
 });
 
 const createRoute = defineRoute({
+  permission: 'session',
   body: z.object({ code: z.string().min(1), name: z.string().min(1) }),
   handler: async ({ db, body }) => {
     await db.insert(warehouses).values({
@@ -81,6 +82,108 @@ describe('defineRoute', () => {
     forgetSignInCookies(current.db);
     await current.close();
   });
+
+  it('T-08 masks carrier fields and metadata when any assigned role restricts them', async () => {
+    const record = {
+      tracking: 'ok',
+      shippingCost: 49,
+      carrier_account_number: 'private',
+      payorAccountNumber: 'hidden',
+      rateShoppingName: 'private quote',
+      carrierAccounts: [{ label: 'hidden' }],
+      isRateShopped: true,
+      history: [
+        {
+          field: 'thirdPartyAccounts',
+          fromValue: 'secret',
+          toValue: 'private',
+          message: 'secret to private',
+        },
+      ],
+      'shipment.rateQuotes.amount': 15,
+    };
+    const endpoint = defineRoute({
+      permission: 'fulfillment.shipment_orders.view',
+      handler: async () =>
+        listResult([record], { page: 1, pageSize: 1, total: 1, totals: { carrierCost: 49 } }),
+    });
+    const read = async (id: string) =>
+      json(await endpoint(request('GET', '/api/orders', { cookie: await cookieFor(id) })));
+    const id = current.ids.viewer;
+    await assignRole(current, id, 'sales', ['fulfillment.shipment_orders.view']);
+    expect(await read(id)).toMatchObject({ data: [record] });
+    await assignRole(
+      current,
+      id,
+      'limited',
+      [],
+      ['carrier_cost', 'carrier_account_data', 'rate_shopping_data'],
+    );
+    expect(await read(id)).toMatchObject({
+      data: [
+        {
+          tracking: 'ok',
+          shippingCost: null,
+          carrier_account_number: null,
+          payorAccountNumber: null,
+          rateShoppingName: null,
+          carrierAccounts: [],
+          isRateShopped: null,
+          history: [
+            {
+              field: 'thirdPartyAccounts',
+              fromValue: null,
+              toValue: null,
+              message: 'Restricted field changed',
+            },
+          ],
+          'shipment.rateQuotes.amount': null,
+        },
+      ],
+      meta: { totals: { carrierCost: null } },
+      hiddenFields: expect.arrayContaining(['carrier_cost', 'carrier_account_data', 'rate_shopping_data']),
+    });
+    expect(await read(current.ids.admin)).toMatchObject({ data: [record] });
+  }, 120000);
+  it('T-08 products picker checks live role grants on every request', async () => {
+    const { GET } = await import('@/app/api/pickers/products/route');
+    const path = '/api/pickers/products';
+    const cookie = await cookieFor(current.ids.viewer);
+    const admin = await cookieFor(current.ids.admin);
+    for (const [session, status] of [
+      [undefined, 401],
+      [admin, 200],
+      [cookie, 200],
+    ] as const) {
+      expect((await GET(request('GET', path, session ? { cookie: session } : {}))).status).toBe(status);
+    }
+    await assignRole(current, current.ids.viewer, 'self-only', []);
+    const denied = await GET(request('GET', path, { cookie }));
+    expect(denied.status).toBe(403);
+    expect(await json(denied)).toMatchObject({ success: false, code: 'FORBIDDEN' });
+  }, 60_000);
+
+  it('denies every resource picker to a signed-in user with only self-service rights', async () => {
+    await assignRole(current, current.ids.viewer, 'self-only', []);
+    const cookie = await cookieFor(current.ids.viewer);
+    const pickers = [
+      await import('@/app/api/pickers/products/route'),
+      await import('@/app/api/pickers/customers/route'),
+      await import('@/app/api/pickers/locations/route'),
+      await import('@/app/api/pickers/lps/route'),
+      await import('@/app/api/pickers/shipment-packages/route'),
+      await import('@/app/api/pickers/carrier-services/route'),
+      await import('@/app/api/pickers/jobs/route'),
+      await import('@/app/api/pickers/orders/route'),
+      await import('@/app/api/pickers/orders/grid/route'),
+      await import('@/app/api/pickers/vendors/route'),
+      await import('@/app/api/pickers/users/route'),
+    ];
+    for (const picker of pickers) {
+      const response = await picker.GET(request('GET', '/api/pickers/test', { cookie }));
+      expect(response.status).toBe(403);
+    }
+  }, 60_000);
 
   it('401 without a session, 200 with one (envelope + meta)', async () => {
     expect((await listRoute(request('GET', '/api/wh'))).status).toBe(401);
@@ -158,6 +261,7 @@ describe('defineRoute', () => {
 
   it('never leaks internal error details', async () => {
     const broken = defineRoute({
+      permission: 'public',
       auth: 'public',
       handler: () => {
         throw new Error('SQLITE_IOERR /secret/path');
@@ -172,6 +276,7 @@ describe('defineRoute', () => {
 
   it('rate limits mutations per user', async () => {
     const limited = defineRoute({
+      permission: 'session',
       rateLimit: { name: 't', limit: 1, windowMs: 60_000 },
       transaction: false,
       handler: () => ({ ok: true }),
@@ -185,6 +290,7 @@ describe('defineRoute', () => {
 
   it('runs async mutation handlers in one transaction holding the app write lock', async () => {
     const asyncTx = defineRoute({
+      permission: 'session',
       handler: async ({ db }) => {
         const locks = await dbAll<{ objid: number }>(
           db,
@@ -205,6 +311,7 @@ describe('defineRoute', () => {
 
   it('rolls the whole transaction back when an async handler throws', async () => {
     const failing = defineRoute({
+      permission: 'session',
       handler: async ({ db }) => {
         await db
           .update(warehouses)

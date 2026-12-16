@@ -10,6 +10,7 @@
  * Every write logs one activity row (on the person for their cards and skills) in the same transaction.
  */
 import 'server-only';
+import { crewForAction } from '@kitstak/crew-bridge';
 import { and, asc, eq, inArray, isNull, ne } from 'drizzle-orm';
 import { db, type Executor, type Transaction } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -674,7 +675,7 @@ export const readCard = scoped(async function readCard(
   attachmentId: string,
 ): Promise<{ readonly name: string; readonly contentType: string; readonly bytes: Uint8Array }> {
   if (!isUuid(attachmentId)) throw notFound('That file');
-  const access = await crewAccessFor(ctx);
+  const access = crewForAction(await crewAccessFor(ctx), 'skills:manage');
   const [found] = await db
     .select({ file: attachments, personId: personCertifications.personId, homeSiteId: people.homeSiteId })
     .from(attachments)
@@ -700,7 +701,7 @@ export const readCard = scoped(async function readCard(
     );
   if (!found || !found.file.data) throw notFound('That file');
   const own = access.linkedPersonId !== null && access.linkedPersonId === found.personId;
-  const manages = canCrew(access.role, 'skills:manage') && siteInScope(access, found.homeSiteId);
+  const manages = canCrew(access, 'skills:manage') && siteInScope(access, found.homeSiteId);
   if (!own && !manages) throw notFound('That file');
   return {
     name: found.file.name,

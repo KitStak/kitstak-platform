@@ -2,7 +2,7 @@
  * JSON route handler wrapper for /api/v1/* (the Pulse pattern). Envelope: `{ data }` on success,
  * `{ error: { code, message, fields? } }` with the matching HTTP status on failure.
  *
- *   export const GET = apiRoute(async ({ ctx }) => crewAccessFor(ctx));
+ *   export const GET = apiRoute(async ({ ctx }) => crewAccessFor(ctx), { permission: 'membership' });
  *
  * Auth: the shared KitStak session cookie, the active org of the session. Same origin only:
  * sibling apps read Crew through `@kitstak/crew-bridge` on their own servers. Writes pass the CSRF
@@ -10,6 +10,7 @@
  * NOT_ENTITLED, and a view only plan refuses writes with 402 `plan.read_only` (SPEC 3.4).
  */
 import 'server-only';
+import { requirePermission, type Permission } from '@/server/request-permission';
 import { apiErrorBody } from '@kitstak/auth/domain-errors';
 import { NextResponse } from 'next/server';
 import { withOrg } from '@/server/db/scope';
@@ -49,9 +50,15 @@ export function errorResponse(error: unknown, requestId?: string): NextResponse 
   return NextResponse.json(apiErrorBody(), { status: 500 });
 }
 
+interface ApiOptions {
+  readonly permission: Permission;
+}
 type RouteContext<P> = { params: Promise<P> };
 
-export function apiRoute<P = Record<string, never>, T = unknown>(handler: (args: ApiArgs<P>) => Promise<T>) {
+export function apiRoute<P = Record<string, never>, T = unknown>(
+  handler: (args: ApiArgs<P>) => Promise<T>,
+  options: ApiOptions,
+) {
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
     const requestId = request.headers.get('x-vercel-id') ?? crypto.randomUUID();
     try {
@@ -62,6 +69,7 @@ export function apiRoute<P = Record<string, never>, T = unknown>(handler: (args:
       await assertPlanAllows(context.org, { write: !isPlanSafeMethod(request.method) });
       const params = route?.params ? await route.params : ({} as P);
       const ctx = toDomainContext(context);
+      await requirePermission(ctx, options.permission);
       const searchParams = new URL(request.url).searchParams;
       // The whole handler runs for one workspace: the database guard ties every statement to it.
       const data = await withOrg(context.org.id, () =>
@@ -80,6 +88,7 @@ export const readJson = jsonReader((message) => new DomainError('VALIDATION', me
 /** A CSV download for a signed in reader (SPEC 8.8 `GET /api/v1/export/<stream>.csv`): same checks as `apiRoute`, a file instead of JSON. */
 export function csvRoute<P = Record<string, never>>(
   handler: (args: ApiArgs<P>) => Promise<{ readonly fileName: string; readonly csv: string }>,
+  options: ApiOptions,
 ) {
   return async (request: Request, route: RouteContext<P>): Promise<Response> => {
     const requestId = request.headers.get('x-vercel-id') ?? crypto.randomUUID();
@@ -89,6 +98,7 @@ export function csvRoute<P = Record<string, never>>(
       await assertPlanAllows(context.org, { write: false });
       const params = route?.params ? await route.params : ({} as P);
       const ctx = toDomainContext(context);
+      await requirePermission(ctx, options.permission);
       const searchParams = new URL(request.url).searchParams;
       const file = await withOrg(context.org.id, () =>
         handler({ ctx, context, request, params, searchParams }),
@@ -124,6 +134,7 @@ function assertSafeUpload(request: Request): void {
  */
 export function apiUploadRoute<P = Record<string, never>, T = unknown>(
   handler: (args: ApiArgs<P> & { readonly form: FormData }) => Promise<T>,
+  options: ApiOptions,
 ) {
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
     const requestId = request.headers.get('x-vercel-id') ?? crypto.randomUUID();
@@ -134,6 +145,7 @@ export function apiUploadRoute<P = Record<string, never>, T = unknown>(
       await assertPlanAllows(context.org, { write: true });
       const params = route?.params ? await route.params : ({} as P);
       const ctx = toDomainContext(context);
+      await requirePermission(ctx, options.permission);
       const searchParams = new URL(request.url).searchParams;
       let form: FormData;
       try {
@@ -160,7 +172,10 @@ export interface FileAnswer {
 }
 
 /** A file download for a signed in reader (a card copy): same checks as `csvRoute`, never cached. */
-export function apiFileRoute<P = Record<string, never>>(handler: (args: ApiArgs<P>) => Promise<FileAnswer>) {
+export function apiFileRoute<P = Record<string, never>>(
+  handler: (args: ApiArgs<P>) => Promise<FileAnswer>,
+  options: ApiOptions,
+) {
   return async (request: Request, route: RouteContext<P>): Promise<Response> => {
     const requestId = request.headers.get('x-vercel-id') ?? crypto.randomUUID();
     try {
@@ -169,6 +184,7 @@ export function apiFileRoute<P = Record<string, never>>(handler: (args: ApiArgs<
       await assertPlanAllows(context.org, { write: false });
       const params = route?.params ? await route.params : ({} as P);
       const ctx = toDomainContext(context);
+      await requirePermission(ctx, options.permission);
       const searchParams = new URL(request.url).searchParams;
       const file = await withOrg(context.org.id, () =>
         handler({ ctx, context, request, params, searchParams }),

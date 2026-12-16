@@ -10,8 +10,13 @@ const claimSchema = z.object({
 });
 
 export async function claimCrewAction(input: z.input<typeof claimSchema>) {
-  return runAction(claimSchema, input, async (data, ctx) => {
-    const access = await claimCrewOwnership(ctx, { timezone: data.timezone });
-    return { role: access.role };
-  });
+  return runAction(
+    claimSchema,
+    input,
+    async (data, ctx) => {
+      const access = await claimCrewOwnership(ctx, { timezone: data.timezone });
+      return { role: access.role };
+    },
+    { permission: 'claim' },
+  );
 }

@@ -16,12 +16,18 @@ const viewSchema = z.object({
 export type SaveViewActionInput = z.input<typeof viewSchema>;
 /** Saves the filters, sort, grouping, columns and date range of a page as a named view. */
 export async function saveViewAction(input: SaveViewActionInput) {
-  return runAction(viewSchema, input, (data, ctx) => saveView(ctx, data), { revalidate: false });
+  return runAction(viewSchema, input, (data, ctx) => saveView(ctx, data), {
+    permission: 'pulse:read',
+    revalidate: false,
+  });
 }
 
 const viewIdSchema = z.object({ viewId: uuid });
 export async function deleteViewAction(input: z.input<typeof viewIdSchema>) {
-  return runAction(viewIdSchema, input, (data, ctx) => deleteView(ctx, data.viewId), { revalidate: false });
+  return runAction(viewIdSchema, input, (data, ctx) => deleteView(ctx, data.viewId), {
+    permission: 'pulse:read',
+    revalidate: false,
+  });
 }
 
 const prefsSchema = z.object({
@@ -30,6 +36,7 @@ const prefsSchema = z.object({
 /** Shallow merges into the caller's preferences (default site, pinned jobs, hidden tips). A null value removes a key. */
 export async function updateUserPrefsAction(input: z.input<typeof prefsSchema>) {
   return runAction(prefsSchema, input, (data, ctx) => updateUserPrefs(ctx, data.patch), {
+    permission: 'pulse:read',
     revalidate: false,
     read: true,
   });
@@ -38,6 +45,7 @@ export async function updateUserPrefsAction(input: z.input<typeof prefsSchema>) 
 const jobIdSchema = z.object({ jobId: uuid });
 export async function recordRecentJobAction(input: z.input<typeof jobIdSchema>) {
   return runAction(jobIdSchema, input, (data, ctx) => recordRecentJob(ctx, data.jobId), {
+    permission: 'pulse:read',
     revalidate: false,
     read: true,
   });

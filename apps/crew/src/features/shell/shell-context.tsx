@@ -56,6 +56,7 @@ export interface ShellContextValue {
   readonly org: ShellOrg;
   readonly orgRole: OrgRole;
   readonly orgs: readonly ShellOrg[];
+  readonly grantedActions?: readonly CrewAction[];
   readonly crewRole: CrewRole;
   /** The server fills pay fields only when true (SPEC 3.3). */
   readonly canSeePay: boolean;
@@ -92,7 +93,10 @@ export function ShellProvider({
   readonly children: ReactNode;
 }) {
   const api = useMemo<ShellContextApi>(
-    () => ({ ...value, can: (action) => canCrew(value.crewRole, action) }),
+    () => ({
+      ...value,
+      can: (action) => value.grantedActions?.includes(action) ?? canCrew(value.crewRole, action),
+    }),
     [value],
   );
   return <ShellContext.Provider value={api}>{children}</ShellContext.Provider>;

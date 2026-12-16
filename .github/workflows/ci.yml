@@ -99,6 +99,27 @@ jobs:
         if: matrix.name == 'packages'
         run: pnpm --filter @kitstak/db exec vitest run src/master-writers.test.ts
 
+      # T-08. Exercise the seven apps against the same migrated database and retain
+      # actual case results even when a later Turbo task fails or uses its cache.
+      - name: Role regression (Core, CRM, WMS, Projects, Pulse, Crew and Ledger)
+        if: matrix.name == 'packages'
+        env:
+          REQUIRE_DB: '1'
+          KITSTAK_ROLE_REPORT_DIR: ${{ runner.temp }}
+        run: |
+          pnpm --filter @kitstak/permissions exec vitest run --reporter=default --reporter=junit --outputFile.junit="$RUNNER_TEMP/roles-unit.xml"
+          pnpm --filter @kitstak/db exec vitest run src/role-regression.db.test.ts src/member-roles.db.test.ts src/role-backfill.db.test.ts src/app-template.db.test.ts src/app-guard-rollback.db.test.ts --reporter=default --reporter=junit --outputFile.junit="$RUNNER_TEMP/roles-db.xml"
+
+      - name: Role regression results
+        if: ${{ !cancelled() && matrix.name == 'packages' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: role-regression
+          path: |
+            ${{ runner.temp }}/roles-*.xml
+            ${{ runner.temp }}/roles-*.json
+          if-no-files-found: error
+
       # --continue: one failing package does not hide the results of the others.
       - name: Typecheck
         run: pnpm exec turbo run typecheck --filter='${{ matrix.filter }}' --cache-dir=.turbo/cache --ui=stream --continue

@@ -3,10 +3,10 @@
  * queues rows; the lifecycle lane renders and sends them. `dedupe_key` makes every email go out once.
  */
 import { and, eq, inArray, isNull } from 'drizzle-orm';
-import { billingAccounts, billingEmails, billingManagers, member, user } from '@kitstak/db/schema';
+import { billingAccounts, billingEmails } from '@kitstak/db/schema';
 import type { EmailPayloads, EmailTemplateId } from '../email-types';
 import type { BillingDb, BillingReadDb } from './db';
-import { hasBillingRole, isActiveRole, roleParts } from './roles';
+import { listBillingHolders } from './access';
 
 /**
  * Every email about an organization carries that organization's id in its payload (review round
@@ -58,22 +58,9 @@ export async function billingRecipients(db: BillingReadDb, orgId: string): Promi
   const billingEmail = account?.billingEmail?.trim().toLowerCase();
   if (billingEmail) out.add(billingEmail);
 
-  const members = await db
-    .select({ userId: member.userId, role: member.role, email: user.email })
-    .from(member)
-    .innerJoin(user, eq(member.userId, user.id))
-    .where(eq(member.organizationId, orgId));
-  const managerRows = await db
-    .select({ userId: billingManagers.userId })
-    .from(billingManagers)
-    .where(and(eq(billingManagers.orgId, orgId)));
-  const managers = new Set(managerRows.map((row) => row.userId));
-  for (const row of members) {
-    if (!isActiveRole(row.role)) continue;
-    if (roleParts(row.role).includes('owner') || managers.has(row.userId) || hasBillingRole(row.role)) {
-      const email = row.email.trim().toLowerCase();
-      if (email) out.add(email);
-    }
+  for (const holder of await listBillingHolders(db, orgId)) {
+    const email = holder.email.trim().toLowerCase();
+    if (email) out.add(email);
   }
   return [...out];
 }

@@ -9,6 +9,7 @@ import { unauthenticatedError } from '@/server/api/errors';
 import { runSchedulerTick, verifyCronAuthorization } from '@/server/scheduler';
 
 const tickRoute = defineRoute({
+  permission: 'public',
   auth: 'public',
   csrf: false,
   rateLimit: false,

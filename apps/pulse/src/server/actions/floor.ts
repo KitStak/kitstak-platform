@@ -24,6 +24,7 @@ const createLinkSchema = z.object({
 /** Makes a device link. The answer holds the secret path once: show it, then forget it. */
 export async function createDeviceLinkAction(input: z.input<typeof createLinkSchema>) {
   return runAction(createLinkSchema, input, (data, ctx) => createDeviceLink(ctx, data), {
+    permission: 'device:manage',
     revalidate: false,
   });
 }
@@ -32,6 +33,7 @@ const linkIdSchema = z.object({ linkId: uuid });
 /** Turns a device link off. Pair with `renewDeviceLinkAction` for undo. */
 export async function revokeDeviceLinkAction(input: z.input<typeof linkIdSchema>) {
   return runAction(linkIdSchema, input, (data, ctx) => revokeDeviceLink(ctx, data.linkId), {
+    permission: 'device:manage',
     revalidate: false,
   });
 }
@@ -46,7 +48,7 @@ export async function renewDeviceLinkAction(input: z.input<typeof renewSchema>) 
     renewSchema,
     input,
     (data, ctx) => renewDeviceLink(ctx, data.linkId, { expiresInDays: data.expiresInDays }),
-    { revalidate: false },
+    { permission: 'device:manage', revalidate: false },
   );
 }
 
@@ -56,6 +58,7 @@ const updateLinkSchema = z.object({
 });
 export async function updateDeviceLinkAction(input: z.input<typeof updateLinkSchema>) {
   return runAction(updateLinkSchema, input, (data, ctx) => updateDeviceLink(ctx, data.linkId, data.patch), {
+    permission: 'device:manage',
     revalidate: false,
   });
 }
@@ -68,7 +71,10 @@ const myPinSchema = z.object({
 });
 /** Sets or clears the signed in person's own kiosk PIN. */
 export async function setMyKioskPinAction(input: z.input<typeof myPinSchema>) {
-  return runAction(myPinSchema, input, (data, ctx) => setMyKioskPin(ctx, data.pin), { revalidate: false });
+  return runAction(myPinSchema, input, (data, ctx) => setMyKioskPin(ctx, data.pin), {
+    permission: 'production:log',
+    revalidate: false,
+  });
 }
 
 const punchSchema = z.object({
@@ -89,13 +95,19 @@ const punchesSchema = z.object({ punches: z.array(punchSchema).min(1).max(5000) 
 export type SavePunchesActionInput = z.input<typeof punchesSchema>;
 /** Saves time punches and rebuilds the hours they own. All or nothing. */
 export async function savePunchesAction(input: SavePunchesActionInput) {
-  return runAction(punchesSchema, input, (data, ctx) => savePunches(ctx, data.punches));
+  return runAction(punchesSchema, input, (data, ctx) => savePunches(ctx, data.punches), {
+    permission: 'production:log',
+  });
 }
 
 const idsSchema = z.object({ ids: z.array(uuid).min(1).max(2000) });
 export async function deletePunchesAction(input: z.input<typeof idsSchema>) {
-  return runAction(idsSchema, input, (data, ctx) => deletePunches(ctx, data.ids));
+  return runAction(idsSchema, input, (data, ctx) => deletePunches(ctx, data.ids), {
+    permission: 'production:log',
+  });
 }
 export async function restorePunchesAction(input: z.input<typeof idsSchema>) {
-  return runAction(idsSchema, input, (data, ctx) => restorePunches(ctx, data.ids));
+  return runAction(idsSchema, input, (data, ctx) => restorePunches(ctx, data.ids), {
+    permission: 'production:log',
+  });
 }

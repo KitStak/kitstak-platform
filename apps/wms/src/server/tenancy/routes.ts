@@ -41,6 +41,7 @@ export function setOrgCookie(response: NextResponse, orgId: string): void {
  */
 export function tenancyRoute(
   name: string,
+  permission: 'session',
   handler: (ctx: TenancyRouteCtx) => Promise<{ readonly data: unknown; readonly orgId?: string }>,
 ) {
   return async (request: NextRequest): Promise<NextResponse> => {
@@ -56,7 +57,7 @@ export function tenancyRoute(
       const session = await auth.api
         .getSession({ headers: request.headers, query: { disableCookieCache: true } })
         .catch(() => null);
-      if (!session) throw unauthenticatedError();
+      if (permission !== 'session' || !session) throw unauthenticatedError();
       userId = session.user.id;
       const limit = await hitRateLimit(platformDb, RATE_LIMITS.mutation, session.user.id);
       if (!limit.allowed) {

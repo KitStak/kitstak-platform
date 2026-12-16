@@ -1,4 +1,5 @@
 import 'server-only';
+import { resolveAppAssignments, usesCoreRoles } from '@kitstak/db/member-roles';
 import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { parseOrgRole } from '@/lib/permissions';
@@ -25,13 +26,17 @@ export async function recipeActor(
   );
   if (result.rows.length !== 1) return null;
   const orgRole = parseOrgRole(result.rows[0]?.role);
-  if (!orgRole || !orgAllows({ orgId, userId }, orgRole, 'project:create')) return null;
+  const grants = usesCoreRoles('projects')
+    ? { assignments: await resolveAppAssignments(db, { orgId, userId, app: 'projects' }, []) }
+    : {};
+  if (!orgRole || !orgAllows({ orgId, userId, ...grants }, orgRole, 'project:create')) return null;
   return {
     orgId,
     orgSlug: ctx.orgSlug,
     userId,
     userName: 'Automation',
     orgRole,
+    ...grants,
     actorKind: 'automation',
     automationDepth: 1,
   };

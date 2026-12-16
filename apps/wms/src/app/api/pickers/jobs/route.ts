@@ -3,6 +3,7 @@ import { defineRoute } from '@/server/api/define-route';
 import { pickerQuerySchema, runNamedPicker } from '@/server/repositories/platform-pickers';
 
 export const GET = defineRoute({
+  permission: 'fulfillment.job_management.view',
   query: pickerQuerySchema,
   handler: async ({ db, auth, query, searchParams }) =>
     await runNamedPicker(db, 'jobs', auth.viewScope, query, Object.fromEntries(searchParams.entries())),

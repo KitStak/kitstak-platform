@@ -12,7 +12,8 @@ import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { integrationAvailability, type IntegrationAvailability } from '@/server/integrations';
 import { requirePageContext, type PulseContext } from '@/server/session';
 import { NAV, type NavId } from '@/lib/nav';
-import { canPulse, type PulseAction } from '@/lib/permissions';
+import { pulseAllows } from '@kitstak/pulse-bridge/authorize';
+import type { PulseAction } from '@/lib/permissions';
 
 export async function pageContext(returnTo: string): Promise<{ ctx: DomainContext; context: PulseContext }> {
   const context = await requirePageContext(returnTo);
@@ -34,14 +35,16 @@ export async function pulsePage(returnTo: string, nav?: NavId): Promise<PulsePag
   const { ctx, context } = await pageContext(returnTo);
   const access = await pulseAccessFor(ctx);
   const entry = nav ? NAV.find((item) => item.id === nav) : undefined;
-  const blocked = access.role === 'none' || Boolean(entry?.hiddenFor?.includes(access.role));
+  const can = (action: PulseAction) =>
+    pulseAllows(ctx, access.role, access.seesMoneySwitch, action, access.assignments);
+  const blocked = !can('pulse:read') || Boolean(entry?.hiddenFor?.includes(access.role));
   let integrations: Promise<IntegrationAvailability> | undefined;
   return {
     ctx,
     context,
     access,
     blocked,
-    can: (action) => canPulse(access.role, action),
+    can,
     integrations: () => (integrations ??= integrationAvailability(ctx)),
   };
 }

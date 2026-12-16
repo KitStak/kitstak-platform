@@ -34,13 +34,13 @@ export async function ConnectedAppsBody({ ctx }: { readonly ctx: DomainContext }
       {crew?.state === 'connected' ? (
         <CrewCard
           initial={crew}
-          canManage={canPulse(access.role, 'job:manage')}
-          canManageRates={canPulse(access.role, 'rate:manage')}
-          canChangeSettings={canPulse(access.role, 'settings:manage')}
+          canManage={canPulse(access, 'job:manage')}
+          canManageRates={canPulse(access, 'rate:manage')}
+          canChangeSettings={canPulse(access, 'settings:manage')}
         />
       ) : null}
       {ledger?.state === 'connected' || ledger?.state === 'view_only' ? (
-        <LedgerCard initial={ledger} canManage={canPulse(access.role, 'job:manage')} />
+        <LedgerCard initial={ledger} canManage={canPulse(access, 'job:manage')} />
       ) : null}
     </div>
   );

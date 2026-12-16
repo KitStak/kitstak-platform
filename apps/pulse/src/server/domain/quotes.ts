@@ -464,9 +464,9 @@ export const getCalculatorSetup = scoped(async function getCalculatorSetup(
       today: today[0]?.today ?? new Date().toISOString().slice(0, 10),
     },
     hasRate: defaultRate !== null || classes.some((row) => row.rate !== null),
-    canSave: canPulse(access.role, 'plan:manage'),
-    canCreateJob: canPulse(access.role, 'job:manage') && canPulse(access.role, 'plan:manage'),
-    canManageRates: canPulse(access.role, 'rate:manage'),
+    canSave: canPulse(access, 'plan:manage'),
+    canCreateJob: canPulse(access, 'job:manage') && canPulse(access, 'plan:manage'),
+    canManageRates: canPulse(access, 'rate:manage'),
   };
 });
 

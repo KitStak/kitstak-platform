@@ -15,8 +15,11 @@ const body = z.object({
 });
 
 /** POST /api/v1/programs/:key/price-card/preview (read only, CSRF checked, the body is a draft). */
-export const POST = apiRoute<{ key: string }>(async ({ ctx, request }) => {
-  const parsed = body.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) throw new DomainError('VALIDATION', 'Some fields need another look.');
-  return previewVersion(ctx, parsed.data.versionId, parsed.data);
-});
+export const POST = apiRoute<{ key: string }>(
+  async ({ ctx, request }) => {
+    const parsed = body.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) throw new DomainError('VALIDATION', 'Some fields need another look.');
+    return previewVersion(ctx, parsed.data.versionId, parsed.data);
+  },
+  { permission: 'project:read' },
+);

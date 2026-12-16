@@ -19,7 +19,7 @@ import {
   type SavedPayrollCodes,
 } from '@/lib/time/provider-files';
 import { inTx, type DomainContext } from './_shared';
-import { requireCrew } from './access';
+import { accessDenied, requireCrew } from './access';
 import { logActivity } from './activity';
 import { loadSettings } from './settings';
 
@@ -51,7 +51,8 @@ function dto(saved: SavedPayrollCodes, types: readonly { code: string; name: str
 export const readPayrollCodes = scoped(async function readPayrollCodes(
   ctx: DomainContext,
 ): Promise<PayrollCodesDto> {
-  await requireCrew(ctx, 'export:payroll');
+  const access = await requireCrew(ctx, 'export:payroll');
+  if (access.siteIds) throw accessDenied(access.role);
   const row = await loadSettings(ctx.orgId);
   return dto(readSavedCodes(row.payrollCodes), await paidTypes(ctx.orgId));
 });
@@ -71,7 +72,8 @@ export const savePayrollCodes = scoped(async function savePayrollCodes(
   ctx: DomainContext,
   input: PayrollCodesInput,
 ): Promise<PayrollCodesDto> {
-  await requireCrew(ctx, 'export:payroll');
+  const access = await requireCrew(ctx, 'export:payroll');
+  if (access.siteIds) throw accessDenied(access.role);
   const types = await paidTypes(ctx.orgId);
   const timeOff: Record<string, string> = {};
   for (const type of types) {

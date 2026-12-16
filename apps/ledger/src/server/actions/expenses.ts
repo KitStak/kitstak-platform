@@ -132,7 +132,9 @@ const options = (data: z.output<typeof expenseSchema>) => ({
 export async function createExpenseAction(
   input: z.input<typeof expenseSchema>,
 ): Promise<ActionResult<SavedExpense>> {
-  return runAction(expenseSchema, input, (data, ctx) => createExpense(ctx, toInput(data), options(data)));
+  return runAction(expenseSchema, input, (data, ctx) => createExpense(ctx, toInput(data), options(data)), {
+    permission: 'expense:submit',
+  });
 }
 
 const updateSchema = expenseFields
@@ -142,8 +144,11 @@ const updateSchema = expenseFields
 export async function updateExpenseAction(
   input: z.input<typeof updateSchema>,
 ): Promise<ActionResult<SavedExpense>> {
-  return runAction(updateSchema, input, (data, ctx) =>
-    updateExpense(ctx, data.id, toInput(data), data.version, options(data)),
+  return runAction(
+    updateSchema,
+    input,
+    (data, ctx) => updateExpense(ctx, data.id, toInput(data), data.version, options(data)),
+    { permission: 'expense:submit' },
   );
 }
 
@@ -151,23 +156,32 @@ export async function submitExpenseAction(input: {
   id: string;
   approverId: string | null;
 }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid(), approverId: z.uuid().nullable() }), input, (data, ctx) =>
-    submitExpense(ctx, data.id, data.approverId),
+  return runAction(
+    z.object({ id: z.uuid(), approverId: z.uuid().nullable() }),
+    input,
+    (data, ctx) => submitExpense(ctx, data.id, data.approverId),
+    { permission: 'expense:submit' },
   );
 }
 
 export async function withdrawExpenseAction(input: { id: string }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => withdrawExpense(ctx, data.id));
+  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => withdrawExpense(ctx, data.id), {
+    permission: 'expense:submit',
+  });
 }
 
 export async function deleteExpenseAction(input: { id: string }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => deleteExpenseDraft(ctx, data.id));
+  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => deleteExpenseDraft(ctx, data.id), {
+    permission: 'expense:submit',
+  });
 }
 
 export async function approveExpenseAction(input: {
   id: string;
 }): Promise<ActionResult<{ entryNumber: string }>> {
-  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => approveExpense(ctx, data.id));
+  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => approveExpense(ctx, data.id), {
+    permission: 'expense:approve',
+  });
 }
 
 export async function rejectExpenseAction(input: { id: string; note: string }): Promise<ActionResult<void>> {
@@ -175,6 +189,7 @@ export async function rejectExpenseAction(input: { id: string; note: string }): 
     z.object({ id: z.uuid(), note: z.string().trim().min(1, 'Say what needs to change.').max(1000) }),
     input,
     (data, ctx) => rejectExpense(ctx, data.id, data.note),
+    { permission: 'expense:approve' },
   );
 }
 
@@ -183,6 +198,7 @@ export async function voidExpenseAction(input: { id: string; reason: string }): 
     z.object({ id: z.uuid(), reason: z.string().trim().min(1, 'Say why it is void.').max(500) }),
     input,
     (data, ctx) => voidExpense(ctx, data.id, data.reason),
+    { permission: 'bill:enter' },
   );
 }
 
@@ -198,7 +214,9 @@ const payBackSchema = z.object({
 export async function payReimbursementsAction(
   input: z.input<typeof payBackSchema>,
 ): Promise<ActionResult<PayBackResult>> {
-  return runAction(payBackSchema, input, (data, ctx) => payReimbursements(ctx, data));
+  return runAction(payBackSchema, input, (data, ctx) => payReimbursements(ctx, data), {
+    permission: 'bill:pay',
+  });
 }
 
 export async function voidReimbursementPaymentAction(input: {
@@ -209,9 +227,12 @@ export async function voidReimbursementPaymentAction(input: {
     z.object({ id: z.uuid(), reason: z.string().trim().min(1, 'Say why it is void.').max(500) }),
     input,
     (data, ctx) => voidReimbursementPayment(ctx, data.id, data.reason),
+    { permission: 'bill:pay' },
   );
 }
 
 export async function removeExpenseFileAction(input: { id: string }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => removeExpenseFile(ctx, data.id));
+  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => removeExpenseFile(ctx, data.id), {
+    permission: 'expense:submit',
+  });
 }

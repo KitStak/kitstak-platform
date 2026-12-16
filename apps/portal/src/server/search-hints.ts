@@ -20,18 +20,23 @@ function names(rows: readonly { name: unknown }[]): string[] {
     .filter((name) => name.trim().length > 0);
 }
 
-export async function getSearchHintNames(orgId: string): Promise<SearchHintNames> {
+export async function getSearchHintNames(
+  orgId: string,
+  access: { directory: boolean; pulse: boolean },
+): Promise<SearchHintNames> {
+  if (!access.directory && !access.pulse) return NO_NAMES;
   try {
     const installed = await db.execute<{ pulse_clients: boolean }>(sql`
       select to_regclass('pulse.clients') is not null as pulse_clients`);
     const has = installed.rows[0];
 
-    const pulseClients = has?.pulse_clients
-      ? sql`union select name from pulse.clients where org_id = ${orgId} and status = 'active'`
-      : sql``;
+    const pulseClients =
+      access.pulse && has?.pulse_clients
+        ? sql`union select name from pulse.clients where org_id = ${orgId} and status = 'active' and deleted_at is null`
+        : sql``;
     const customers = await db.execute<{ name: unknown }>(sql`
       select name from (
-        select name from core.customers where org_id = ${orgId} and deleted_at is null
+        select name from core.customers where ${access.directory} and org_id = ${orgId} and deleted_at is null
         ${pulseClients}
       ) as names
       order by random()

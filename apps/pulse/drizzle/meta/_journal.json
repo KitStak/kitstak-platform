@@ -136,10 +136,24 @@
       "breakpoints": true
     },
     {
+      "idx": 26,
+      "version": "7",
+      "when": 1797465607000,
+      "tag": "0026_core_role_reads",
+      "breakpoints": true
+    },
+    {
       "idx": 27,
       "version": "7",
       "when": 1797465608000,
       "tag": "0027_link_ownership",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797465609000,
+      "tag": "0028_core_role_templates",
       "breakpoints": true
     },
     {
@@ -154,6 +168,13 @@
       "version": "7",
       "when": 1797465611000,
       "tag": "0030_preserve_link_pairs",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797465612000,
+      "tag": "0031_core_role_functions",
       "breakpoints": true
     }
   ]

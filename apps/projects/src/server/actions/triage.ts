@@ -24,7 +24,9 @@ const createSchema = z.object({
     .optional(),
 });
 export async function createTriageItemAction(input: z.input<typeof createSchema>) {
-  return runAction(createSchema, input, (data, ctx) => createTriageItem(ctx, { ...data, source: 'manual' }));
+  return runAction(createSchema, input, (data, ctx) => createTriageItem(ctx, { ...data, source: 'manual' }), {
+    permission: 'core.org.read',
+  });
 }
 
 const acceptSchema = z.object({
@@ -36,25 +38,35 @@ const acceptSchema = z.object({
   dueDate: nullableDate.optional(),
 });
 export async function acceptTriageItemAction(input: z.input<typeof acceptSchema>) {
-  return runAction(acceptSchema, input, (data, ctx) => acceptTriageItem(ctx, data.itemId, data));
+  return runAction(acceptSchema, input, (data, ctx) => acceptTriageItem(ctx, data.itemId, data), {
+    permission: 'core.org.read',
+  });
 }
 
 const declineSchema = z.object({ itemId: uuid, reason: z.string().trim().max(500).nullable().optional() });
 export async function declineTriageItemAction(input: z.input<typeof declineSchema>) {
-  return runAction(declineSchema, input, (data, ctx) => declineTriageItem(ctx, data.itemId, data.reason));
+  return runAction(declineSchema, input, (data, ctx) => declineTriageItem(ctx, data.itemId, data.reason), {
+    permission: 'core.org.read',
+  });
 }
 
 const snoozeSchema = z.object({ itemId: uuid, until: isoDate });
 export async function snoozeTriageItemAction(input: z.input<typeof snoozeSchema>) {
-  return runAction(snoozeSchema, input, (data, ctx) => snoozeTriageItem(ctx, data.itemId, data.until));
+  return runAction(snoozeSchema, input, (data, ctx) => snoozeTriageItem(ctx, data.itemId, data.until), {
+    permission: 'core.org.read',
+  });
 }
 
 const mergeSchema = z.object({ itemId: uuid, taskId: uuid });
 export async function mergeTriageItemAction(input: z.input<typeof mergeSchema>) {
-  return runAction(mergeSchema, input, (data, ctx) => mergeTriageItem(ctx, data.itemId, data.taskId));
+  return runAction(mergeSchema, input, (data, ctx) => mergeTriageItem(ctx, data.itemId, data.taskId), {
+    permission: 'core.org.read',
+  });
 }
 
 const idSchema = z.object({ itemId: uuid });
 export async function reopenTriageItemAction(input: z.input<typeof idSchema>) {
-  return runAction(idSchema, input, (data, ctx) => reopenTriageItem(ctx, data.itemId));
+  return runAction(idSchema, input, (data, ctx) => reopenTriageItem(ctx, data.itemId), {
+    permission: 'core.org.read',
+  });
 }

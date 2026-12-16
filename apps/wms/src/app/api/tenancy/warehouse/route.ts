@@ -15,13 +15,17 @@ export const maxDuration = 300;
 
 const bodySchema = z.object({ orgId: z.uuid(), warehouse: firstWarehouseSchema });
 
-export const POST = tenancyRoute('/api/tenancy/warehouse', async ({ platformDb, userId, body }) => {
-  const parsed = bodySchema.safeParse(body);
-  if (!parsed.success) throw fromZodError(parsed.error);
-  const result = await provisionWarehouse(
-    platformDb,
-    { tenantDb: getTenantDbFor },
-    { orgId: parsed.data.orgId, userId, warehouse: parsed.data.warehouse },
-  );
-  return { data: { warehouseCode: result.warehouseCode }, orgId: parsed.data.orgId };
-});
+export const POST = tenancyRoute(
+  '/api/tenancy/warehouse',
+  'session',
+  async ({ platformDb, userId, body }) => {
+    const parsed = bodySchema.safeParse(body);
+    if (!parsed.success) throw fromZodError(parsed.error);
+    const result = await provisionWarehouse(
+      platformDb,
+      { tenantDb: getTenantDbFor },
+      { orgId: parsed.data.orgId, userId, warehouse: parsed.data.warehouse },
+    );
+    return { data: { warehouseCode: result.warehouseCode }, orgId: parsed.data.orgId };
+  },
+);

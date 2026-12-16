@@ -34,7 +34,7 @@ function allowedStreams(page: PulsePage): readonly StreamInfo[] {
   return STREAMS.filter(
     (stream) =>
       canImportStream(page.access.role, stream.id) &&
-      (stream.id !== 'labor_rates' || canPulse(page.access.role, 'rate:manage')),
+      (stream.id !== 'labor_rates' || canPulse(page.access, 'rate:manage')),
   );
 }
 

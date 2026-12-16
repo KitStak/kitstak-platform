@@ -2,6 +2,7 @@
  * AuthContext = session user + effective permissions + restrictions + data scope.
  * Built once per request by `defineRoute`, `/api/me` and server components.
  */
+import { usesCoreRoles } from '@kitstak/db/member-roles';
 import { cookies } from 'next/headers';
 import { getAppDb, type AppDb } from '@/server/api/db';
 import { loadPermissions, type PermissionGrant } from './permissions';
@@ -10,7 +11,7 @@ import { getSessionUser, type SessionUser } from './session';
 
 export interface AuthContext extends PermissionGrant {
   readonly user: SessionUser;
-  /** Full entitlement. Use for authorization (404 on cross-scope). */
+  /** The authorized range for these grants, including point lookups (404 on cross-scope). */
   readonly scope: Scope;
   /** Scope narrowed by the header context switcher. Use for default list filtering. */
   readonly viewScope: Scope;
@@ -28,7 +29,18 @@ export async function buildAuthContext(
   selection: ContextSelection = {},
 ): Promise<AuthContext> {
   // Independent reads: side by side rather than one after the other.
-  const [grant, scope] = await Promise.all([loadPermissions(db, user), getScope(db, user)]);
+  const scopeRead = getScope(db, user);
+  const [grant, profileScope] = await Promise.all([
+    usesCoreRoles('wms')
+      ? // Select first, then check every place the handler can reach. Point reads
+        // and writes must use the same narrowed bounds as list queries.
+        scopeRead.then((scope) =>
+          loadPermissions(db, user, narrowScope(scope, selection.warehouseId, selection.clientId)),
+        )
+      : loadPermissions(db, user),
+    scopeRead,
+  ]);
+  const scope = grant.permissionScope ?? profileScope;
   const viewScope = narrowScope(scope, selection.warehouseId, selection.clientId);
   const warehouseId =
     viewScope.warehouseIds.length === 1 && selection.warehouseId === viewScope.warehouseIds[0]

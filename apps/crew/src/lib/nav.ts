@@ -184,11 +184,11 @@ export function navMatches(entry: NavEntry, pathname: string): boolean {
 }
 
 /** The entries a role may see, in order. A lead sees only the lead entries. */
-export function navFor(role: CrewRole): readonly NavEntry[] {
-  if (role === 'none') return [];
+export function navFor(role: CrewRole, grants?: (action: CrewAction) => boolean): readonly NavEntry[] {
+  if (role === 'none' && !grants?.('crew:read')) return [];
   return NAV.filter(
     (entry) =>
-      canCrew(role, entry.needs) &&
+      (grants?.(entry.needs) ?? canCrew(role, entry.needs)) &&
       (role !== 'lead' || entry.forLeads === true) &&
       (role !== 'viewer' || entry.notForViewers !== true),
   );

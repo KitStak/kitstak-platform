@@ -29,7 +29,7 @@ export interface LinkMeOptions {
 
 async function requireLinker(ctx: DomainContext): Promise<CrewAccess> {
   const access = await crewAccessFor(ctx);
-  if (ctx.actorKind !== 'user' || !canCrew(access.role, 'person:manage')) throw accessDenied(access.role);
+  if (ctx.actorKind !== 'user' || !canCrew(access, 'person:manage')) throw accessDenied(access.role);
   if (access.linkedPersonId) throw conflict('Your login is already linked to a person.');
   return access;
 }
@@ -48,7 +48,7 @@ export const readLinkMeOptions = scoped(async function readLinkMeOptions(
   ctx: DomainContext,
 ): Promise<LinkMeOptions> {
   const access = await crewAccessFor(ctx);
-  const canLink = ctx.actorKind === 'user' && canCrew(access.role, 'person:manage') && !access.linkedPersonId;
+  const canLink = ctx.actorKind === 'user' && canCrew(access, 'person:manage') && !access.linkedPersonId;
   if (!canLink || ctx.actorKind !== 'user')
     return { canLink: false, firstName: '', lastName: '', email: null, candidates: [] };
   const [me] = await db

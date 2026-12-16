@@ -24,6 +24,6 @@ export const POST = kioskRoute(
       .nullable()
       .optional(),
   }),
-  { limit: 240 },
+  { permission: 'crew.self.clock', limit: 240 },
   (token, data) => kioskPunch(token, data),
 );

@@ -18,11 +18,14 @@ const bodySchema = z.object({
     .max(MAX_CHUNK_ROWS),
 });
 
-export const POST = apiRoute<{ batchId: string }>(async ({ ctx, request, params }) => {
-  if (!z.string().uuid().safeParse(params.batchId).success)
-    throw new DomainError('NOT_FOUND', 'That import does not exist.');
-  const parsed = bodySchema.safeParse(await readJson(request));
-  if (!parsed.success)
-    throw new DomainError('VALIDATION', 'The rows of this chunk are not in the right shape.');
-  return addImportRows(ctx, params.batchId, parsed.data.rows);
-});
+export const POST = apiRoute<{ batchId: string }>(
+  async ({ ctx, request, params }) => {
+    if (!z.string().uuid().safeParse(params.batchId).success)
+      throw new DomainError('NOT_FOUND', 'That import does not exist.');
+    const parsed = bodySchema.safeParse(await readJson(request));
+    if (!parsed.success)
+      throw new DomainError('VALIDATION', 'The rows of this chunk are not in the right shape.');
+    return addImportRows(ctx, params.batchId, parsed.data.rows);
+  },
+  { permission: 'import:run' },
+);

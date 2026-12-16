@@ -2,7 +2,7 @@
  * Server action plumbing (NOT a 'use server' file). Every action in src/server/actions/*.ts:
  *
  *   export async function claimLedgerAction() {
- *     return runAction(z.object({}), {}, (_data, ctx) => claimLedger(ctx));
+ *     return runAction(z.object({}), {}, (_data, ctx) => claimLedger(ctx), { permission: 'claim' });
  *   }
  *
  * runAction: zod validates the input, resolves the signed in context and the plan gate,
@@ -10,6 +10,7 @@
  * revalidates the app layout so server components refresh. Actions never throw to the client.
  */
 import 'server-only';
+import { requirePermission, type Permission } from '@/server/request-permission';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import { z } from 'zod';
@@ -31,6 +32,7 @@ export type ActionResult<T> =
   { readonly ok: true; readonly data: T } | { readonly ok: false; readonly error: ActionError };
 
 export interface RunActionOptions {
+  readonly permission: Permission;
   /** Revalidate the whole app layout after success (default true). */
   readonly revalidate?: boolean;
   /**
@@ -62,7 +64,7 @@ export async function runAction<S extends z.ZodType, T>(
   schema: S,
   input: unknown,
   handler: (data: z.output<S>, ctx: DomainContext) => Promise<T>,
-  options: RunActionOptions = {},
+  options: RunActionOptions,
 ): Promise<ActionResult<T>> {
   try {
     const parsed = schema.safeParse(input);
@@ -79,7 +81,10 @@ export async function runAction<S extends z.ZodType, T>(
     const context = await requireActionContext();
     await assertPlanAllows(context.org, { write: options.read !== true });
     const ctx = toDomainContext(context);
-    const data = await withOrg(context.org.id, () => handler(parsed.data, ctx));
+    const data = await withOrg(context.org.id, async () => {
+      await requirePermission(ctx, options.permission);
+      return handler(parsed.data, ctx);
+    });
     if (options.revalidate !== false) revalidatePath('/', 'layout');
     // Anything this posted goes to QuickBooks right away when it is connected (SPEC 8.5). A lookup posts nothing.
     if (options.read !== true) after(() => withOrg(context.org.id, () => kickSync(ctx)));

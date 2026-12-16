@@ -31,12 +31,16 @@ const standardSchema = z
 export type SaveStandardActionInput = z.input<typeof standardSchema>;
 /** Adds or edits a target pace row. */
 export async function saveStandardAction(input: SaveStandardActionInput) {
-  return runAction(standardSchema, input, (data, ctx) => saveStandard(ctx, data));
+  return runAction(standardSchema, input, (data, ctx) => saveStandard(ctx, data), {
+    permission: 'standard:manage',
+  });
 }
 
 const idSchema = z.object({ id: uuid });
 export async function deleteStandardAction(input: z.input<typeof idSchema>) {
-  return runAction(idSchema, input, (data, ctx) => deleteStandard(ctx, data.id));
+  return runAction(idSchema, input, (data, ctx) => deleteStandard(ctx, data.id), {
+    permission: 'standard:manage',
+  });
 }
 
 const targetSchema = z.object({
@@ -56,16 +60,22 @@ const targetSchema = z.object({
 export type SaveTargetActionInput = z.input<typeof targetSchema>;
 /** Sets a goal (one per scope, measure and month). */
 export async function saveTargetAction(input: SaveTargetActionInput) {
-  return runAction(targetSchema, input, (data, ctx) => saveTarget(ctx, data));
+  return runAction(targetSchema, input, (data, ctx) => saveTarget(ctx, data), {
+    permission: 'target:manage',
+  });
 }
 export async function deleteTargetAction(input: z.input<typeof idSchema>) {
-  return runAction(idSchema, input, (data, ctx) => deleteTarget(ctx, data.id));
+  return runAction(idSchema, input, (data, ctx) => deleteTarget(ctx, data.id), {
+    permission: 'target:manage',
+  });
 }
 
 const monthSchema = z.object({ month: z.string().regex(/^\d{4}-\d{2}(-\d{2})?$/, 'Pick a month.') });
 /** Closes a month: snapshot, then lock. */
 export async function closePeriodAction(input: z.input<typeof monthSchema>) {
-  return runAction(monthSchema, input, (data, ctx) => closePeriod(ctx, data.month));
+  return runAction(monthSchema, input, (data, ctx) => closePeriod(ctx, data.month), {
+    permission: 'period:close',
+  });
 }
 
 const reopenSchema = z.object({
@@ -74,5 +84,7 @@ const reopenSchema = z.object({
 });
 /** Reopens a closed month. Owner only, with a reason. */
 export async function reopenPeriodAction(input: z.input<typeof reopenSchema>) {
-  return runAction(reopenSchema, input, (data, ctx) => reopenPeriod(ctx, data.month, data.reason));
+  return runAction(reopenSchema, input, (data, ctx) => reopenPeriod(ctx, data.month, data.reason), {
+    permission: 'period:reopen',
+  });
 }

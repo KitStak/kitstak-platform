@@ -33,5 +33,5 @@ export const GET = apiRoute(
     if (!id) throw invalid('Pass id=<record id> or ids=<comma list>.');
     return findLinkedWork(ctx, type, id);
   },
-  { cors: true },
+  { permission: 'core.org.read', cors: true },
 );

@@ -7,6 +7,7 @@
  * the organization still has. A row is a link to a record the person once opened: the app checks their access again
  * when it is opened. Nothing is cached.
  */
+import { visiblePicks } from '@/server/search/remembered';
 import { canSearch } from '@/lib/org-permissions';
 import { enforceRateLimit } from '@kitstak/billing/server';
 import { homeLists } from '@/lib/search/affinity';
@@ -53,12 +54,16 @@ export async function GET(request: Request): Promise<Response> {
     const entitled = plan.modules
       .filter((state) => state.entitled && canSearch(activeOrg.roleString, state.module))
       .map((state) => state.module);
-    const rows = await rememberedRows(db, {
-      orgId: activeOrg.id,
-      userId: session.user.id,
-      entitled,
-      limit: ROWS_READ,
-    });
+    const rows = await visiblePicks(
+      activeOrg,
+      session.user.id,
+      await rememberedRows(db, {
+        orgId: activeOrg.id,
+        userId: session.user.id,
+        entitled,
+        limit: ROWS_READ,
+      }),
+    );
     const lists = homeLists(rows, new Date(), { recent: RECENT_LIMIT, suggested: SUGGESTED_LIMIT });
     return answer({ ok: true, results: lists.recent, suggested: lists.suggested }, 200);
   } catch (error: unknown) {

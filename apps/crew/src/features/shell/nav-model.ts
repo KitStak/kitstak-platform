@@ -31,14 +31,14 @@ export function useNavGroups(options: { readonly withPrimary?: boolean } = {}): 
   readonly more: readonly NavEntry[];
   readonly badges: ShellBadges | undefined;
 } {
-  const { crewRole, badges } = useShell();
+  const { can, crewRole, badges } = useShell();
   const withPrimary = options.withPrimary === true;
   return useMemo(() => {
-    const entries = navFor(crewRole);
+    const entries = navFor(crewRole, can);
     return {
       main: entries.filter((entry) => entry.group === 'main' || (withPrimary && entry.group === 'primary')),
       more: entries.filter((entry) => entry.group === 'more'),
       badges,
     };
-  }, [crewRole, badges, withPrimary]);
+  }, [can, crewRole, badges, withPrimary]);
 }

@@ -50,8 +50,17 @@ async function endTrial(orgId: string): Promise<void> {
   clearEntitlementsCache();
 }
 
-const authedRoute = defineRoute({ transaction: false, handler: () => ({ pong: true }) });
-const publicRoute = defineRoute({ auth: 'public', transaction: false, handler: () => ({ pong: true }) });
+const authedRoute = defineRoute({
+  permission: 'session',
+  transaction: false,
+  handler: () => ({ pong: true }),
+});
+const publicRoute = defineRoute({
+  permission: 'public',
+  auth: 'public',
+  transaction: false,
+  handler: () => ({ pong: true }),
+});
 
 function entitlementsDb(): EntitlementsDb {
   return current.db as unknown as EntitlementsDb;
@@ -63,7 +72,7 @@ describe('defineRoute entitlement gate', () => {
     clearEntitlementsCache();
     // vitest.config sets allow-all for the run; the explicit '0' enforces the gate.
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
-  }, 30_000);
+  }, 180_000); // Cold PGlite migrations can exceed 30s on a shared runner.
 
   afterEach(async () => {
     vi.unstubAllEnvs();

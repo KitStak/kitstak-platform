@@ -1,3 +1,5 @@
+import { provisionWarehouseProfile } from '@kitstak/db/wms-provision';
+import { usesCoreRoles } from '@kitstak/db/member-roles';
 /**
  * Users repository (M14): grid, detail, create (4-step wizard), edit, activate/deactivate
  * (bumps the session version), reset password (temporary password, forced change) and
@@ -567,6 +569,27 @@ export async function createUser(
   // A person created inactive is switched off from the start, in every app.
   if (!input.isActive && ownCredential) await switchOffSignIn(tx, row.id, actor.userId);
   await writeLinks(tx, row.id, input);
+  if (usesCoreRoles('wms')) {
+    const grants = input.roleIds.length
+      ? await tx
+          .select({ permission: s.rolePermissions.permission })
+          .from(s.rolePermissions)
+          .where(inArray(s.rolePermissions.roleId, [...input.roleIds]))
+      : [];
+    await provisionWarehouseProfile(tx, {
+      orgId: await warehouseOrgId(tx),
+      userId: row.id,
+      actorId: auth.user.id,
+      sessionId: auth.user.sessionId,
+      legacyRole,
+      hasProfile: true,
+      roleCount: roles.length,
+      granted: grants.map((g) => g.permission),
+      restrictions: [...(await restrictionsOfRoles(tx, input.roleIds))],
+      warehouseIds: input.warehouseIds,
+      clients: input.allClients ? 'all' : input.clientIds,
+    });
+  }
   await logCreate(tx, domainCtxOf(actor, auth), {
     entityType: USER_ENTITY,
     entityId: row.id,
@@ -634,6 +657,22 @@ export async function updateUser(
   const roles = await resolveRoles(tx, input.roleIds);
   await resolveWarehouses(tx, auth, input.warehouseIds);
   if (!input.allClients) await resolveClients(tx, input.clientIds);
+  if (usesCoreRoles('wms')) {
+    // Profile edits remain available. Role links and data scope have one writer after cutover.
+    const current = await getUser(tx, id);
+    const same = (a: readonly string[], b: readonly string[]) => {
+      const ids = new Set(a);
+      return ids.size === new Set(b).size && b.every((id) => ids.has(id));
+    };
+    if (
+      !same(current.roleIds, input.roleIds) ||
+      !same(current.warehouseIds, input.warehouseIds) ||
+      before.allClients !== input.allClients ||
+      (!input.allClients && !same(current.clientIds, input.clientIds))
+    ) {
+      throw new AppError('INVALID_STATE', 'Warehouse roles and scopes are managed in Core.');
+    }
+  }
   const currentRoleIds = (
     await tx.select({ id: s.userRoles.roleId }).from(s.userRoles).where(eq(s.userRoles.userId, id))
   ).map((x) => x.id);
@@ -683,7 +722,7 @@ export async function updateUser(
     isApiUser: before.isApiUser,
     allClients: input.allClients,
   });
-  await writeLinks(tx, id, input);
+  if (!usesCoreRoles('wms')) await writeLinks(tx, id, input);
   const next = await snapshot(tx, id);
   await logUpdate(
     tx,

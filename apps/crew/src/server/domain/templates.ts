@@ -337,7 +337,7 @@ export const archiveTemplate = scoped(async function archiveTemplate(
   templateId: string,
 ): Promise<void> {
   const access = await requireCrew(ctx, 'schedule:draft');
-  if (!canCrew(access.role, 'schedule:draft') || !isUuid(templateId)) throw notFound('That template');
+  if (!canCrew(access, 'schedule:draft') || !isUuid(templateId)) throw notFound('That template');
   await inTx(async (tx) => {
     const [current] = await tx
       .select()

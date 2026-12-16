@@ -6,10 +6,10 @@
  * `pay:manage`. Pay and private details leave the server only through `people-dto.ts`.
  */
 import 'server-only';
+import { crewAtSite, crewForAction, seesSite } from '@kitstak/crew-bridge';
 import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { member, user, vendors } from '@kitstak/db/schema';
-import { seesSite } from '@kitstak/crew-bridge';
 import { db, type Executor, type Transaction } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import {
@@ -67,11 +67,16 @@ export const sightOf = (access: CrewAccess): Sight => ({
 
 /** Which people a reader may see, as a WHERE part (SPEC 3.2). */
 export function peopleScope(access: CrewAccess): SQL | undefined {
-  if (access.role === 'lead')
-    return access.linkedPersonId ? eq(people.leadPersonId, access.linkedPersonId) : sql`false`;
-  if (access.role === 'supervisor' && access.siteIds)
-    return access.siteIds.length > 0 ? inArray(people.homeSiteId, [...access.siteIds]) : sql`false`;
-  return undefined;
+  const site = access.siteIds ? inArray(people.homeSiteId, [...access.siteIds]) : undefined;
+  if (access.role !== 'lead') return site;
+  const independent = access.independentSites ?? [];
+  return and(
+    site,
+    or(
+      independent.length ? inArray(people.homeSiteId, [...independent]) : sql`false`,
+      access.linkedPersonId ? eq(people.leadPersonId, access.linkedPersonId) : undefined,
+    ),
+  );
 }
 
 /**
@@ -83,8 +88,8 @@ export function siteInScope(access: CrewAccess, siteId: string): boolean {
 }
 
 async function requireAction(ctx: DomainContext, action: CrewAction): Promise<CrewAccess> {
-  const access = await crewAccessFor(ctx);
-  if (!canCrew(access.role, action)) throw accessDenied(access.role);
+  const access = crewForAction(await crewAccessFor(ctx), action);
+  if (!canCrew(access, action)) throw accessDenied(access.role);
   return access;
 }
 
@@ -236,7 +241,7 @@ export const listPeople = scoped(async function listPeople(
   const records = await listPersonRecords(ctx, access, filters);
   const sight = sightOf(access);
   return {
-    items: records.map((record) => toPersonListItem(record, sight)),
+    items: records.map((record) => toPersonListItem(record, sightOf(crewAtSite(access, record.homeSiteId)))),
     privateHidden: !sight.canSeePrivate,
   };
 });
@@ -319,7 +324,8 @@ export const getPerson = scoped(async function getPerson(
   const access = await requireAction(ctx, 'crew:read');
   if (!isUuid(personId)) throw notFound('That person');
   const record = await loadRecord(db, ctx, access, personId);
-  const sight = sightOf(access);
+  const atSite = crewAtSite(access, record.homeSiteId);
+  const sight = sightOf(atSite);
   const [priv, pay, today] = await Promise.all([
     sight.canSeePrivate ? loadPrivate(db, ctx.orgId, personId) : Promise.resolve(null),
     sight.canSeePay ? loadPay(db, ctx.orgId, personId) : Promise.resolve(null),
@@ -350,7 +356,7 @@ export const getPerson = scoped(async function getPerson(
     );
     if (dto) entries.push(dto);
   }
-  const departmentCode = canCrew(access.role, 'person:manage')
+  const departmentCode = canCrew(atSite, 'person:manage')
     ? ((await nativeCodes(db, ctx.orgId, 'department', [record.id])).get(record.id) ?? null)
     : undefined;
   return {
@@ -433,7 +439,7 @@ export const personFormOptions = scoped(async function personFormOptions(
         ),
       )
       .orderBy(asc(people.lastName), asc(people.firstName)),
-    canCrew(access.role, 'person:manage')
+    canCrew(access, 'person:manage')
       ? db
           .select({ id: user.id, name: user.name, email: user.email })
           .from(member)
@@ -1013,8 +1019,8 @@ function checkRights(
   access: CrewAccess,
   extra: { readonly private?: PrivateInput; readonly pay?: PayInput },
 ): void {
-  if (extra.pay && !canCrew(access.role, 'pay:manage')) throw accessDenied(access.role);
-  if (extra.private && !canCrew(access.role, 'person:private_read')) throw accessDenied(access.role);
+  if (extra.pay && !canCrew(access, 'pay:manage')) throw accessDenied(access.role);
+  if (extra.private && !canCrew(access, 'person:private_read')) throw accessDenied(access.role);
 }
 
 export const createPerson = scoped(async function createPerson(
@@ -1084,7 +1090,7 @@ export const setPersonPrivate = scoped(async function setPersonPrivate(
   input: PrivateInput,
 ): Promise<void> {
   const access = await requireAction(ctx, 'person:manage');
-  if (!canCrew(access.role, 'person:private_read')) throw accessDenied(access.role);
+  if (!canCrew(access, 'person:private_read')) throw accessDenied(access.role);
   await inTx(async (tx) => {
     await managed(tx, ctx, access, personId);
     await writePrivate(tx, ctx, personId, input);

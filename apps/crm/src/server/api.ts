@@ -73,10 +73,10 @@ type AnySchema = z.ZodType;
 export interface ApiOptions {
   /** Default `'required'`. */
   readonly auth?: 'required' | 'optional' | 'none';
-  /** Org membership resolution. Defaults to `'required'` when `permission` is set, else `'optional'`. */
+  /** Org membership resolution. Defaults to `'required'` for an RBAC permission, else `'optional'`. */
   readonly org?: 'required' | 'optional' | 'none';
-  /** RBAC permission the caller's org role must grant. Implies `org: 'required'`. */
-  readonly permission?: Permission;
+  /** An RBAC grant requires membership. Session-only routes disallow tokens. Public routes require auth: 'none'. */
+  readonly permission: Permission | 'session' | 'public';
   /** Policy name, or `false` to disable. Default: `'mutation'` for writes, `'default'` for reads. */
   readonly rateLimit?: RateLimitPolicyName | false;
   /** Rate-limit tokens consumed per call (bulk endpoints can charge more). */
@@ -117,6 +117,8 @@ export interface ApiContext<O extends ApiOptions = ApiOptions> {
   readonly requestId: string;
   readonly ip: string | null;
   readonly session: SessionFor<O>;
+  readonly signedInAt?: Date | string | null;
+  readonly viaToken?: boolean;
   readonly user: SessionFor<O> extends Session ? Session['user'] : Session['user'] | null;
   readonly org: OrgFor<O>;
   readonly params: Infer<O['params']>;
@@ -193,8 +195,17 @@ export function withApi<const O extends ApiOptions, T>(
   handler: (ctx: ApiContext<O>) => Promise<T | ApiResult<T> | Response> | T | ApiResult<T> | Response,
 ): RouteHandler {
   const authMode = options.auth ?? 'required';
-  const orgMode = options.permission ? 'required' : (options.org ?? 'optional');
-  if (options.platformToken && (!options.permission || authMode === 'none')) {
+  if (
+    !options.permission ||
+    (options.permission === 'public') !== (authMode === 'none') ||
+    (options.permission === 'session' && authMode !== 'required')
+  ) {
+    throw new Error('withApi: missing or contradictory permission');
+  }
+  const permission =
+    options.permission === 'session' || options.permission === 'public' ? undefined : options.permission;
+  const orgMode = permission ? 'required' : (options.org ?? 'optional');
+  if (options.platformToken && (!permission || authMode === 'none')) {
     throw new Error('withApi: platformToken needs a permission and a signed in caller');
   }
 
@@ -250,7 +261,7 @@ export function withApi<const O extends ApiOptions, T>(
       const session =
         authMode === 'none' ? null : (tokenAuth?.session ?? (await getSessionFromHeaders(request.headers)));
       if (authMode === 'required' && !session) throw new UnauthenticatedError();
-      if (tokenAuth && !options.permission) {
+      if (tokenAuth && !permission) {
         throw new ForbiddenError('This endpoint does not accept API tokens', { reason: 'token_not_allowed' });
       }
       actorId = session?.user.id ?? null;
@@ -307,18 +318,17 @@ export function withApi<const O extends ApiOptions, T>(
       }
 
       const tokenDenied =
-        tokenAuth !== null &&
-        options.permission !== undefined &&
-        !tokenAuth.permissions.has(options.permission);
+        tokenAuth !== null && permission !== undefined && !tokenAuth.permissions.has(permission);
       if (
-        options.permission &&
+        permission &&
         membership &&
         (tokenDenied ||
           // The central check (T-08): deny by default, through `authorize()` in @kitstak/permissions.
           !crmAllows(
             { orgId: membership.organization.id, userId: actorId ?? '' },
             membership.roles,
-            options.permission,
+            permission,
+            membership.assignments,
           ))
       ) {
         // AWAITED: fire-and-forget left the audit INSERT in flight when the 403 ended the
@@ -329,7 +339,7 @@ export function withApi<const O extends ApiOptions, T>(
           actorId,
           action: 'auth.forbidden',
           targetType: 'permission',
-          targetId: options.permission,
+          targetId: permission,
           ipAddress: ip,
           userAgent: request.headers.get('user-agent'),
           requestId,
@@ -342,7 +352,7 @@ export function withApi<const O extends ApiOptions, T>(
         });
         throw new ForbiddenError(
           tokenDenied ? 'This API token does not have the scope for this request' : undefined,
-          { permission: options.permission },
+          { permission: permission },
         );
       }
       if (tokenAuth && membership) {
@@ -389,6 +399,8 @@ export function withApi<const O extends ApiOptions, T>(
         requestId,
         ip,
         session,
+        viaToken: tokenAuth !== null,
+        signedInAt: tokenAuth ? null : (session?.session.createdAt ?? null),
         user: session?.user ?? null,
         org: membership,
         params,

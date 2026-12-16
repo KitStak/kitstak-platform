@@ -6,8 +6,7 @@
  * (user_id IS NULL) against the partial unique index from 0002_core_onboarding.
  */
 import { canAccess } from '@kitstak/capabilities';
-import { membershipRoles } from '@/lib/org-permissions';
-import { assignTemplate } from '@kitstak/permissions';
+import { portalAssignments } from './portal-permissions';
 import { revalidatePath } from 'next/cache';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -47,7 +46,7 @@ async function requireManager(): Promise<ActiveOrgContext | null> {
   const orgs = await listUserOrgs(session.user.id);
   const activeOrg = await resolveActiveOrg(session, orgs);
   if (!activeOrg) return null;
-  const assignments = membershipRoles(activeOrg.roleString).map((role) => assignTemplate('core.' + role));
+  const assignments = await portalAssignments(activeOrg, session.user.id);
   if (!assignments.length) return null;
   const orgId = activeOrg.id;
   const setting = await db.execute<{ enabled: boolean }>(

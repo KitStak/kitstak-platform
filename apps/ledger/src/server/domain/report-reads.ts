@@ -375,7 +375,7 @@ export const vendor1099Access = scoped(async function vendor1099Access(ctx: Doma
     },
     {
       principal: { kind: 'session', userId: ctx.userId, orgId: ctx.orgId, assignments: access.assignments },
-      apps: access.role === 'none' ? [] : ['ledger'],
+      apps: access.rights.length === 0 ? [] : ['ledger'],
     },
     { capability, permission: 'ledger.payables.read' },
     { orgId: ctx.orgId },

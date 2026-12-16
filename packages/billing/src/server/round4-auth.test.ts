@@ -37,7 +37,8 @@ import { SAMPLE_EMAIL_PAYLOADS, renderEmail } from '../emails';
 import { EMAIL_TEMPLATE_IDS } from '../email-types';
 import { ORG_PARAM, billingLink, orgParamValue, withOrgParam } from '../links';
 import { createTestOrg, openTestDb, removeTestOrg, type TestOrg, type TestPerson } from '../testing/db';
-import { billingOrganizationOptions } from './auth-hooks';
+import { billingOrganizationOptions, inviteDoor } from './auth-hooks';
+import { canAcceptInvitationGrant } from '@kitstak/db/member-roles';
 import { payloadWithOrg } from './outbox';
 
 const { pool, db, available } = await openTestDb();
@@ -215,12 +216,15 @@ describe.skipIf(!available)('a real auth instance (database)', () => {
     secret: SECRET,
     baseURL: ORIGIN,
     trustedOrigins: [ORIGIN],
-    organization: billingOrganizationOptions({
-      db,
-      portalUrl: ORIGIN,
-      allowAll: () => true,
-      inviteSecret: SECRET,
-    }),
+    organization: {
+      ...billingOrganizationOptions({
+        db,
+        portalUrl: ORIGIN,
+        allowAll: () => true,
+        inviteSecret: SECRET,
+      }),
+      sendInvitationEmail: async () => {},
+    },
     extraPlugins: [
       emailOTP({
         otpLength: 6,
@@ -553,6 +557,137 @@ describe.skipIf(!available)('a real auth instance (database)', () => {
       const { createHmac } = await import('node:crypto');
       return `kitstak.session_token=${encodeURIComponent(`${session.token}.${createHmac('sha256', SECRET).update(session.token).digest('base64')}`)}`;
     }
+
+    it('T-08 binds a direct team invitation to its fresh grant and rejects changed teams or expired proof', async () => {
+      const org = await createTestOrg(pool, ['admin']);
+      orgs.push(org);
+      const orgId = org.orgId;
+      const actorId = org.owner.id;
+      const role = 'admin';
+      const invitationId = crypto.randomUUID();
+      const teamId = crypto.randomUUID();
+      const email = 'direct@kitstak-test.example';
+      try {
+        vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'core');
+        await pool.query("insert into core.role_cutover(org_id,app) values ($1,'core')", [orgId]);
+        await pool.query(
+          "insert into core.member_roles(org_id,user_id,app,template) values ($1,$2,'core','core.owner')",
+          [orgId, actorId],
+        );
+        const door = inviteDoor({ db, portalUrl: ORIGIN, allowAll: () => true });
+        await door.check({
+          orgId,
+          invitationId,
+          teamId,
+          inviterId: actorId,
+          role,
+          email,
+          signedInAt: new Date(),
+        });
+        await pool.query(
+          `insert into core.invitation (id,organization_id,email,role,team_id,expires_at,inviter_id) values ($1,$2,$3,$4,$5,now()+interval '7 days',$6)`,
+          [invitationId, orgId, email, role, teamId, actorId],
+        );
+        const canAccept = () => canAcceptInvitationGrant(db, { orgId, actorId, invitationId, role });
+        expect(await canAccept()).toBe(true);
+        await pool.query('update core.invitation set team_id=null where id=$1', [invitationId]);
+        expect(await canAccept()).toBe(false);
+        await pool.query('update core.invitation set team_id=$2 where id=$1', [invitationId, teamId]);
+        expect(await canAccept()).toBe(true);
+        await pool.query(
+          "update core.verification set expires_at=now()-interval '1 hour' where identifier=$1",
+          ['invite-grant:' + invitationId],
+        );
+        expect(await canAccept()).toBe(false);
+      } finally {
+        vi.unstubAllEnvs();
+        await pool.query('delete from core.verification where identifier=$1', [
+          'invite-grant:' + invitationId,
+        ]);
+      }
+    });
+
+    it('T-08 rechecks Core and inherited CRM grants before accepting a pending invitation', async () => {
+      const org = await createTestOrg(pool, ['admin']);
+      orgs.push(org);
+      const taker = await signedUp('grant');
+      const ids = [org.orgId, org.owner.id];
+      try {
+        vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'core,crm');
+        vi.stubEnv('NODE_ENV', 'production');
+        await pool.query("insert into core.role_cutover(org_id,app) values ($1,'core'), ($1,'crm')", [
+          org.orgId,
+        ]);
+        const grant = (app: string) =>
+          pool.query('insert into core.member_roles(org_id,user_id,app,template) values ($1,$2,$3,$4)', [
+            ...ids,
+            app,
+            app + '.owner',
+          ]);
+        const revoke = (app: string) =>
+          pool.query('delete from core.member_roles where org_id=$1 and user_id=$2 and app=$3', [
+            ...ids,
+            app,
+          ]);
+        await grant('core');
+        await grant('crm');
+        const legacy = (
+          await pool.query(
+            `insert into core.invitation (organization_id,email,role,status,expires_at,inviter_id,created_at)
+           values ($1,$2,'admin','pending',now()+interval '5 days',$3,now()-interval '2 days') returning id`,
+            [org.orgId, taker.email, org.owner.id],
+          )
+        ).rows[0].id;
+        const expiredProof = await call(
+          '/organization/accept-invitation',
+          { invitationId: legacy },
+          taker.cookie,
+        );
+        expect([expiredProof.status, expiredProof.json.code]).toEqual([403, 'CORE_PERMISSION_DENIED']);
+        await pool.query("update core.invitation set status='canceled' where id=$1", [legacy]);
+        const cookie = await ownerCookie(org.owner, org.orgId);
+        const issued = await call(
+          '/organization/invite-member',
+          { organizationId: org.orgId, email: taker.email, role: 'admin' },
+          cookie,
+        );
+        expect(issued.status, String(issued.json.code)).toBe(200);
+        const invitationId = issued.json.id as string;
+        // Acceptance uses the persisted issuance check, even after the inviter signs out.
+        await pool.query('delete from core.session where user_id=$1', [org.owner.id]);
+        const accept = () => call('/organization/accept-invitation', { invitationId }, taker.cookie);
+        for (const app of ['core', 'crm']) {
+          await revoke(app);
+          const denied = await accept();
+          expect([denied.status, denied.json.code], app).toEqual([403, 'CORE_PERMISSION_DENIED']);
+          expect(
+            (await pool.query('select status from core.invitation where id=$1', [invitationId])).rows,
+          ).toEqual([{ status: 'pending' }]);
+          expect(
+            await count(
+              'select count(*)::text as n from core.member where organization_id=$1 and user_id=$2',
+              [org.orgId, taker.id],
+            ),
+          ).toBe(0);
+          await grant(app);
+        }
+        expect((await accept()).status).toBe(200);
+        expect(
+          (
+            await pool.query(
+              'select template from core.member_roles where org_id=$1 and user_id=$2 order by app',
+              [org.orgId, taker.id],
+            )
+          ).rows,
+        ).toEqual([{ template: 'core.admin' }, { template: 'crm.admin' }]);
+      } finally {
+        vi.unstubAllEnvs();
+        await pool.query(
+          "delete from core.verification where identifier in (select 'invite-grant:' || id::text from core.invitation where organization_id=$1)",
+          [org.orgId],
+        );
+      }
+    });
 
     it('an account made for the invited address by someone else is refused, for the billing role and for a member', async () => {
       const org = await createTestOrg(pool, ['admin']);

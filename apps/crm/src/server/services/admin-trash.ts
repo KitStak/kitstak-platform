@@ -12,7 +12,7 @@ import { recordAudit } from '@/server/audit';
 import { activityLog, boardMembers, boards, groups, items, user, workspaces } from '@/server/db/schema';
 import { AppError, BadRequestError, NotFoundError } from '@/server/http/errors';
 import { logger } from '@/server/logger';
-import { hasPermission } from '@/server/rbac';
+import { contextHasPermission } from '@/server/rbac/permissions';
 import { publish } from '@/server/realtime/publisher';
 import { requireBoard, requireBoardOwner, visibleBoardsPredicate } from './access';
 import { logActivity } from './activity';
@@ -40,7 +40,7 @@ export function boardRoleSql(ctx: ServiceContext) {
 
 /** Restoring groups/items needs `item:write` and edit access to the board (not a board viewer). */
 export function canEditBoard(ctx: ServiceContext, boardRole: string | null): boolean {
-  if (!hasPermission(ctx.roles, 'item:write')) return false;
+  if (!contextHasPermission(ctx, 'item:write')) return false;
   return isOrgAdmin(ctx) || ctx.userId === null || boardRole !== 'viewer';
 }
 
@@ -114,7 +114,7 @@ async function listDeletedBoards(ctx: ServiceContext, boardId?: string): Promise
       deletedBy: by ? person(by.id, by.name) : null,
       purgeAt: purgeDate(deletedAt, TRASH_RETENTION_DAYS).toISOString(),
       canPurge: true, // the query already restricts to boards the caller owns
-      canRestore: hasPermission(ctx.roles, 'item:write'),
+      canRestore: contextHasPermission(ctx, 'item:write'),
     };
   });
 }

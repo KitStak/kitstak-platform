@@ -34,6 +34,7 @@ export interface ShellContextValue {
   readonly org: ShellOrg;
   readonly orgRole: OrgRole;
   readonly orgs: readonly ShellOrg[];
+  readonly grantedActions?: readonly PulseAction[];
   readonly pulseRole: PulseRole;
   /** May this person see revenue, cost, profit and margin? The server hides them when false. */
   readonly seesMoney: boolean;
@@ -93,7 +94,10 @@ export function ShellProvider({
   readonly children: ReactNode;
 }) {
   const api = useMemo<ShellContextApi>(
-    () => ({ ...value, can: (action) => canPulse(value.pulseRole, action) }),
+    () => ({
+      ...value,
+      can: (action) => value.grantedActions?.includes(action) ?? canPulse(value.pulseRole, action),
+    }),
     [value],
   );
   return <ShellContext.Provider value={api}>{children}</ShellContext.Provider>;

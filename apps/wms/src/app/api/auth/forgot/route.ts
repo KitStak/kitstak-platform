@@ -11,6 +11,7 @@ const GENERIC_FORGOT_MESSAGE = 'If an account exists for that email, a reset lin
 
 /** POST /api/auth/forgot — always answers the same way (no account enumeration). */
 export const POST = defineRoute({
+  permission: 'public',
   name: 'POST /api/auth/forgot',
   auth: 'public',
   csrf: false,

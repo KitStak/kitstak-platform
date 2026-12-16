@@ -36,11 +36,13 @@ export const kioskToken = z.string().min(16).max(128);
 
 export function kioskRoute<S extends z.ZodType<{ token: string }>, T>(
   schema: S,
-  options: { limit: number },
+  options: { readonly permission: 'pulse.production.log'; limit: number },
   handler: (data: z.output<S>) => Promise<T>,
 ) {
   return async (request: Request): Promise<NextResponse> => {
     try {
+      if (options.permission !== 'pulse.production.log')
+        return NextResponse.json({ error: { code: 'FORBIDDEN' } }, { status: 403 });
       // A kiosk page is served by this app: no trusted sibling may call it.
       if (!isAllowedOrigin(request))
         throw new DomainError('FORBIDDEN', 'This request came from a site that is not allowed.');

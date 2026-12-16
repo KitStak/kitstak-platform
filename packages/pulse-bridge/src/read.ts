@@ -57,7 +57,7 @@ async function gate(
   const availability = await pulseAvailability(db);
   if (!availability.installed) return NOT_INSTALLED;
   const access = await resolvePulseAccess(db, who);
-  if (access.role === 'none') return NO_ACCESS_RESULT;
+  if (!(access.canRead ?? access.role !== 'none')) return NO_ACCESS_RESULT;
   return { access };
 }
 

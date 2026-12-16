@@ -9,7 +9,7 @@ import { invitation, member, session, team, teamMember, user } from '@/server/db
 import { AppError, BadRequestError, ForbiddenError, NotFoundError } from '@/server/http/errors';
 import { canManageRole, primaryRole, type OrgRole } from '@/server/rbac';
 import { inTransaction, type ServiceContext } from './context';
-import { createInvitation, updateMemberRole } from './members';
+import { checkMembershipChange, createInvitation, updateMemberRole } from './members';
 import { assertMayChangeBillingManager, assertSeatAvailable } from './seat-limit';
 import type {
   AdminInvitationDto,
@@ -106,7 +106,8 @@ async function loadMember(ctx: ServiceContext, memberId: string) {
     .select({ id: member.id, userId: member.userId, role: member.role })
     .from(member)
     .where(and(eq(member.id, memberId), eq(member.organizationId, ctx.orgId)))
-    .limit(1);
+    .limit(1)
+    .for('update');
   if (!row) throw new NotFoundError('Member');
   return { ...row, decoded: decodeMemberRole(row.role) };
 }
@@ -134,11 +135,14 @@ export async function setMemberActive(ctx: ServiceContext, memberId: string, act
     if (!active && target.decoded.role === 'owner' && (await activeOwnerCount(tx)) <= 1) {
       throw new BadRequestError('An organization must keep at least one active owner');
     }
-    // Deactivating a billing manager takes the billing role away, which only an owner may do.
-    if (!active) await assertMayChangeBillingManager(tx, { userId: target.userId, role: target.role });
-    // A deactivated member uses no seat. Turning them back on needs a free seat on the plan.
-    if (active) await assertSeatAvailable(tx, { role: target.decoded.role });
-    const role = active ? target.decoded.role : encodeDeactivatedRole(target.decoded.role);
+    // A comma would expose secondary roles to Better Auth during suspension.
+    // Keep the original single-role suspension format. Restoring billing is
+    // also an owner action, including grants stored outside the role string.
+    const restored = target.role.replace(/^deactivated:/i, '');
+    await assertMayChangeBillingManager(tx, { userId: target.userId, role: restored });
+    await checkMembershipChange(tx, target.userId, active ? 'activate' : 'deactivate');
+    if (active) await assertSeatAvailable(tx, { role: restored });
+    const role = active ? restored : encodeDeactivatedRole(target.decoded.role);
     await tx.db.update(member).set({ role }).where(eq(member.id, memberId));
   });
 }

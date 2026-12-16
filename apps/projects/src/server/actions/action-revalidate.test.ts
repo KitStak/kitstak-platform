@@ -13,10 +13,16 @@ vi.mock('@/server/session', () => ({
     user: { id: '00000000-0000-4000-8000-000000000001', name: 'Ada Lovelace', email: 'ada@example.com' },
     org: { id: '00000000-0000-4000-8000-000000000002', slug: 'acme', name: 'Acme' },
     orgRole: 'owner',
+    coreAssignments: [{ app: 'core', role: 'core.owner', permissions: ['core.org.read'] }],
     orgs: [],
   })),
 }));
 vi.mock('@/server/plan-gate', () => ({ assertPlanAllows: vi.fn(async () => undefined) }));
+vi.mock('@/server/domain/access', () => ({
+  requireTask: vi.fn(),
+  requireProject: vi.fn(),
+  requireOrg: vi.fn(),
+}));
 const done = vi.fn(async () => ({ id: 'task' }));
 vi.mock('@/server/domain', () => ({
   addDependency: done,
@@ -90,7 +96,11 @@ describe('slow action log', () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
     const clock = vi.spyOn(performance, 'now');
     clock.mockReturnValueOnce(1_000).mockReturnValueOnce(1_000 + SLOW_ACTION_MS + 250);
-    await runAction(z.object({}), {}, async () => 'ok', { name: 'updateTask', revalidate: false });
+    await runAction(z.object({}), {}, async () => 'ok', {
+      permission: 'core.org.read',
+      name: 'updateTask',
+      revalidate: false,
+    });
     expect(info).toHaveBeenCalledTimes(1);
     expect(info).toHaveBeenCalledWith('[projects] slow action', { action: 'updateTask', ms: 1250, ok: true });
     // Nothing about the person or the input is logged.
@@ -101,7 +111,11 @@ describe('slow action log', () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
     const clock = vi.spyOn(performance, 'now');
     clock.mockReturnValueOnce(1_000).mockReturnValueOnce(1_000 + SLOW_ACTION_MS);
-    await runAction(z.object({}), {}, async () => 'ok', { name: 'updateTask', revalidate: false });
+    await runAction(z.object({}), {}, async () => 'ok', {
+      permission: 'core.org.read',
+      name: 'updateTask',
+      revalidate: false,
+    });
     expect(info).not.toHaveBeenCalled();
   });
 
@@ -116,7 +130,7 @@ describe('slow action log', () => {
       async () => {
         throw new Error('boom');
       },
-      { name: 'moveTask' },
+      { permission: 'core.org.read', name: 'moveTask' },
     );
     expect(result.ok).toBe(false);
     expect(info).toHaveBeenCalledWith('[projects] slow action', { action: 'moveTask', ms: 4000, ok: false });

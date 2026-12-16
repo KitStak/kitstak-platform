@@ -87,8 +87,11 @@ export async function confirmMatchAction(input: {
   lineId: string;
   choice: z.input<typeof choiceSchema>;
 }): Promise<ActionResult<void>> {
-  return runAction(z.object({ lineId: z.uuid(), choice: choiceSchema }), input, (data, ctx) =>
-    confirmMatch(ctx, data.lineId, toChoice(data.choice)),
+  return runAction(
+    z.object({ lineId: z.uuid(), choice: choiceSchema }),
+    input,
+    (data, ctx) => confirmMatch(ctx, data.lineId, toChoice(data.choice)),
+    { permission: 'bank:reconcile' },
   );
 }
 
@@ -120,6 +123,7 @@ export async function confirmManyAction(input: {
       }
       return { confirmed, failed };
     },
+    { permission: 'bank:reconcile' },
   );
 }
 
@@ -146,8 +150,11 @@ export async function createFromLineAction(input: {
   lineId: string;
   create: z.input<typeof createSchema>;
 }): Promise<ActionResult<{ label: string }>> {
-  return runAction(z.object({ lineId: z.uuid(), create: createSchema }), input, (data, ctx) =>
-    createFromLine(ctx, data.lineId, data.create),
+  return runAction(
+    z.object({ lineId: z.uuid(), create: createSchema }),
+    input,
+    (data, ctx) => createFromLine(ctx, data.lineId, data.create),
+    { permission: 'bank:reconcile' },
   );
 }
 
@@ -162,15 +169,19 @@ export async function markNotOursAction(input: {
     }),
     input,
     (data, ctx) => markNotOurs(ctx, data.lineId, data.note),
+    { permission: 'bank:reconcile' },
   );
 }
 
 export async function undoLineAction(input: { lineId: string }): Promise<ActionResult<void>> {
-  return runAction(z.object({ lineId: z.uuid() }), input, (data, ctx) => undoLine(ctx, data.lineId));
+  return runAction(z.object({ lineId: z.uuid() }), input, (data, ctx) => undoLine(ctx, data.lineId), {
+    permission: 'bank:reconcile',
+  });
 }
 
 export async function lineOptionsAction(input: { lineId: string }): Promise<ActionResult<LineOptions>> {
   return runAction(z.object({ lineId: z.uuid() }), input, (data, ctx) => lineOptions(ctx, data.lineId), {
+    permission: 'money:read',
     revalidate: false,
   });
 }
@@ -186,20 +197,26 @@ const ruleSchema = z.object({
 });
 
 export async function saveBankRuleAction(input: z.input<typeof ruleSchema>): Promise<ActionResult<string>> {
-  return runAction(ruleSchema, input, (data, ctx) =>
-    saveBankRule(ctx, data.id ?? null, {
-      bankAccountId: data.bankAccountId,
-      contains: data.contains,
-      accountId: data.accountId ?? null,
-      vendorId: data.vendorId ?? null,
-      memo: data.memo,
-      active: data.active,
-    }),
+  return runAction(
+    ruleSchema,
+    input,
+    (data, ctx) =>
+      saveBankRule(ctx, data.id ?? null, {
+        bankAccountId: data.bankAccountId,
+        contains: data.contains,
+        accountId: data.accountId ?? null,
+        vendorId: data.vendorId ?? null,
+        memo: data.memo,
+        active: data.active,
+      }),
+    { permission: 'bank:reconcile' },
   );
 }
 
 export async function deleteBankRuleAction(input: { id: string }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => deleteBankRule(ctx, data.id));
+  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => deleteBankRule(ctx, data.id), {
+    permission: 'bank:reconcile',
+  });
 }
 
 const detailsSchema = z.object({
@@ -212,14 +229,18 @@ const detailsSchema = z.object({
 export async function saveBankAccountDetailsAction(
   input: z.input<typeof detailsSchema>,
 ): Promise<ActionResult<void>> {
-  return runAction(detailsSchema, input, (data, ctx) =>
-    saveBankAccountDetails(ctx, data.id, {
-      last4: data.last4,
-      openingBalanceCents: data.openingBalance
-        ? money(data.openingBalance, 'openingBalance', { allowNegative: true })
-        : BigInt(0),
-      openingDate: data.openingDate,
-    }),
+  return runAction(
+    detailsSchema,
+    input,
+    (data, ctx) =>
+      saveBankAccountDetails(ctx, data.id, {
+        last4: data.last4,
+        openingBalanceCents: data.openingBalance
+          ? money(data.openingBalance, 'openingBalance', { allowNegative: true })
+          : BigInt(0),
+        openingDate: data.openingDate,
+      }),
+    { permission: 'bank:reconcile' },
   );
 }
 
@@ -236,6 +257,7 @@ export async function addBankAccountAction(input: {
     }),
     input,
     (data, ctx) => addBankAccount(ctx, data),
+    { permission: 'settings:manage' },
   );
 }
 
@@ -250,14 +272,18 @@ const transferSchema = z.object({
 export async function recordTransferAction(
   input: z.input<typeof transferSchema>,
 ): Promise<ActionResult<{ id: string; entryNumber: string }>> {
-  return runAction(transferSchema, input, (data, ctx) =>
-    recordTransfer(ctx, {
-      fromAccountId: data.fromAccountId,
-      toAccountId: data.toAccountId,
-      transferredOn: data.transferredOn,
-      amountCents: money(data.amount, 'amount'),
-      memo: data.memo,
-    }),
+  return runAction(
+    transferSchema,
+    input,
+    (data, ctx) =>
+      recordTransfer(ctx, {
+        fromAccountId: data.fromAccountId,
+        toAccountId: data.toAccountId,
+        transferredOn: data.transferredOn,
+        amountCents: money(data.amount, 'amount'),
+        memo: data.memo,
+      }),
+    { permission: 'bank:reconcile' },
   );
 }
 
@@ -266,6 +292,7 @@ export async function voidTransferAction(input: { id: string; reason: string }):
     z.object({ id: z.uuid(), reason: z.string().trim().min(1, 'Say why it is void.').max(500) }),
     input,
     (data, ctx) => voidTransfer(ctx, data.id, data.reason),
+    { permission: 'bank:reconcile' },
   );
 }
 
@@ -279,15 +306,20 @@ const reconcileSchema = z.object({
 export async function saveReconciliationAction(
   input: z.input<typeof reconcileSchema>,
 ): Promise<ActionResult<{ finished: boolean; differenceCents: string }>> {
-  return runAction(reconcileSchema, input, async (data, ctx) => {
-    const saved = await saveReconciliation(ctx, {
-      bankAccountId: data.bankAccountId,
-      endDate: data.endDate,
-      endBalanceCents: money(data.endBalance, 'endBalance', { allowNegative: true }),
-      finish: data.finish,
-    });
-    return { finished: saved.finished, differenceCents: saved.differenceCents.toString() };
-  });
+  return runAction(
+    reconcileSchema,
+    input,
+    async (data, ctx) => {
+      const saved = await saveReconciliation(ctx, {
+        bankAccountId: data.bankAccountId,
+        endDate: data.endDate,
+        endBalanceCents: money(data.endBalance, 'endBalance', { allowNegative: true }),
+        finish: data.finish,
+      });
+      return { finished: saved.finished, differenceCents: saved.differenceCents.toString() };
+    },
+    { permission: 'bank:reconcile' },
+  );
 }
 
 export async function reopenReconciliationAction(input: {
@@ -298,5 +330,6 @@ export async function reopenReconciliationAction(input: {
     z.object({ id: z.uuid(), reason: z.string().trim().min(1, 'Say why you are reopening it.').max(500) }),
     input,
     (data, ctx) => reopenReconciliation(ctx, data.id, data.reason),
+    { permission: 'period:close' },
   );
 }

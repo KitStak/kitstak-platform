@@ -65,6 +65,7 @@ describe('deactivated roles', () => {
   });
 
   it('is rejected by the RBAC role parser (fails closed)', () => {
+    expect(parseRoles('deactivated:owner,admin')).toEqual([]);
     expect(parseRoles(encodeDeactivatedRole('owner'))).toEqual([]);
   });
 

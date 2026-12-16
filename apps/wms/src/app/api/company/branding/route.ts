@@ -7,6 +7,7 @@ import { defineRoute } from '@/server/api/define-route';
 import { getCompany } from '@/server/repositories/company';
 
 export const GET = defineRoute({
+  permission: 'session',
   handler: async ({ db }) => {
     const company = await getCompany(db);
     return { displayName: company.displayName, logoUrl: company.logoUrl };

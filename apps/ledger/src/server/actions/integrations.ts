@@ -13,19 +13,29 @@ import { invalid } from '@/server/errors';
 import { runAction, type ActionResult } from './_action';
 
 export async function draftFromWmsBillAction(input: { billId: string }): Promise<ActionResult<string>> {
-  return runAction(z.object({ billId: z.string().min(1).max(64) }), input, async (data, ctx) => {
-    const result = await draftWmsBillNow(ctx, data.billId);
-    if (result.kind === 'skipped' || result.kind === 'deferred') throw invalid(result.reason);
-    return result.invoiceId;
-  });
+  return runAction(
+    z.object({ billId: z.string().min(1).max(64) }),
+    input,
+    async (data, ctx) => {
+      const result = await draftWmsBillNow(ctx, data.billId);
+      if (result.kind === 'skipped' || result.kind === 'deferred') throw invalid(result.reason);
+      return result.invoiceId;
+    },
+    { permission: 'invoice:write' },
+  );
 }
 
 /** "Mark handled" on a sent invoice whose WMS bill changed after sending. */
 export async function markWmsChangeHandledAction(input: { invoiceId: string }): Promise<ActionResult<null>> {
-  return runAction(z.object({ invoiceId: z.uuid() }), input, async (data, ctx) => {
-    await markWmsChangeHandled(ctx, data.invoiceId);
-    return null;
-  });
+  return runAction(
+    z.object({ invoiceId: z.uuid() }),
+    input,
+    async (data, ctx) => {
+      await markWmsChangeHandled(ctx, data.invoiceId);
+      return null;
+    },
+    { permission: 'invoice:write' },
+  );
 }
 
 export async function draftFromPulseAction(input: {
@@ -36,6 +46,7 @@ export async function draftFromPulseAction(input: {
     z.object({ customerId: z.uuid(), jobIds: z.array(z.uuid()).max(200) }),
     input,
     (data, ctx) => draftFromPulse(ctx, data.customerId, data.jobIds),
+    { permission: 'invoice:write' },
   );
 }
 
@@ -45,8 +56,11 @@ export async function draftFromProgramAction(input: {
   programId: string;
   period: string;
 }): Promise<ActionResult<string>> {
-  return runAction(z.object({ programId: z.uuid(), period: PERIOD }), input, (data, ctx) =>
-    draftFromProgram(ctx, data.programId, data.period),
+  return runAction(
+    z.object({ programId: z.uuid(), period: PERIOD }),
+    input,
+    (data, ctx) => draftFromProgram(ctx, data.programId, data.period),
+    { permission: 'invoice:write' },
   );
 }
 
@@ -75,6 +89,7 @@ export async function saveProgramBillingAction(input: {
       });
       return null;
     },
+    { permission: 'invoice:write' },
   );
 }
 
@@ -92,8 +107,11 @@ const projectsTask = z.object({
 export async function makeFollowUpTaskAction(
   input: { invoiceId: string } & z.input<typeof projectsTask>,
 ): Promise<ActionResult<MadeTask>> {
-  return runAction(projectsTask.extend({ invoiceId: z.uuid() }), input, (data, ctx) =>
-    makeFollowUpTask(ctx, data.invoiceId, data),
+  return runAction(
+    projectsTask.extend({ invoiceId: z.uuid() }),
+    input,
+    (data, ctx) => makeFollowUpTask(ctx, data.invoiceId, data),
+    { permission: 'collections:manage' },
   );
 }
 
@@ -101,7 +119,10 @@ export async function makeFollowUpTaskAction(
 export async function makeCloseTaskInProjectsAction(
   input: { closeTaskId: string } & z.input<typeof projectsTask>,
 ): Promise<ActionResult<MadeTask>> {
-  return runAction(projectsTask.extend({ closeTaskId: z.uuid() }), input, (data, ctx) =>
-    makeCloseTaskInProjects(ctx, data.closeTaskId, data),
+  return runAction(
+    projectsTask.extend({ closeTaskId: z.uuid() }),
+    input,
+    (data, ctx) => makeCloseTaskInProjects(ctx, data.closeTaskId, data),
+    { permission: 'period:close' },
   );
 }

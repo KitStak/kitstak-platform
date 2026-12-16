@@ -4,6 +4,7 @@
  * Crew and every sibling app agree; this file only reads it for the current actor.
  */
 import 'server-only';
+import { crewForAction } from '@kitstak/crew-bridge';
 import { cache } from 'react';
 import { resolveCrewAccess, type CrewAccess } from '@kitstak/crew-bridge';
 import { crewAllows } from '@kitstak/crew-bridge/authorize';
@@ -25,7 +26,9 @@ export const SYSTEM_ACCESS: CrewAccess = {
   linkedPersonId: null,
 };
 
-const resolve = cache((orgId: string, userId: string) => resolveCrewAccess(db, { orgId, userId }));
+const resolveNow = (orgId: string, userId: string) => resolveCrewAccess(db, { orgId, userId });
+
+const resolve = cache(resolveNow);
 
 export const crewAccessFor = scoped(async function crewAccessFor(ctx: DomainContext): Promise<CrewAccess> {
   if (ctx.actorKind !== 'user') return SYSTEM_ACCESS;
@@ -37,7 +40,7 @@ export const freshCrewAccess = scoped(async function freshCrewAccess(
   ctx: DomainContext,
 ): Promise<CrewAccess> {
   if (ctx.actorKind !== 'user') return SYSTEM_ACCESS;
-  return resolveCrewAccess(db, { orgId: ctx.orgId, userId: ctx.userId });
+  return resolveNow(ctx.orgId, ctx.userId);
 });
 
 export function accessDenied(role: CrewRole): Error {
@@ -53,7 +56,7 @@ export const requireCrew = scoped(async function requireCrew(
   ctx: DomainContext,
   action: CrewAction,
 ): Promise<CrewAccess> {
-  const access = await crewAccessFor(ctx);
+  const access = crewForAction(await crewAccessFor(ctx), action);
   // The central check (T-08): deny by default, through `authorize()` in @kitstak/permissions.
   if (!crewAllows(ctx, access, action)) throw accessDenied(access.role);
   return access;

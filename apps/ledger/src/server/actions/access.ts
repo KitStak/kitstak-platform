@@ -6,11 +6,13 @@ import { LEDGER_ROLES } from '@/lib/permissions';
 import { runAction, type ActionResult } from './_action';
 
 export async function claimLedgerAction(): Promise<ActionResult<void>> {
-  return runAction(z.object({}), {}, (_data, ctx) => claimLedger(ctx));
+  return runAction(z.object({}), {}, (_data, ctx) => claimLedger(ctx), { permission: 'claim' });
 }
 
 const setRoleSchema = z.object({ userId: z.uuid(), role: z.enum(LEDGER_ROLES) });
 
 export async function setMemberRoleAction(input: z.input<typeof setRoleSchema>): Promise<ActionResult<void>> {
-  return runAction(setRoleSchema, input, (data, ctx) => setMemberRole(ctx, data.userId, data.role));
+  return runAction(setRoleSchema, input, (data, ctx) => setMemberRole(ctx, data.userId, data.role), {
+    permission: 'roles:manage',
+  });
 }

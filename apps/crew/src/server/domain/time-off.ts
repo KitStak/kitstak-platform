@@ -9,6 +9,7 @@
  * and the person or the supervisors get a notice.
  */
 import 'server-only';
+import { crewForAction } from '@kitstak/crew-bridge';
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -74,21 +75,21 @@ export interface TimeOffPreview {
 }
 
 const siteAllowed = (access: CrewAccess, siteId: string) =>
-  access.role !== 'supervisor' || !access.siteIds || access.siteIds.includes(siteId);
+  !access.siteIds || access.siteIds.includes(siteId);
 
 /** Who the request is for, and whether the actor decides it or asks for themselves. */
 async function resolveTarget(
   ctx: DomainContext,
   personId: string | null | undefined,
 ): Promise<{ person: PersonBasis; access: CrewAccess; deciding: boolean }> {
-  const access = await crewAccessFor(ctx);
+  const access = crewForAction(await crewAccessFor(ctx), 'timeoff:decide');
   const own = !personId || personId === access.linkedPersonId;
   const id = own ? access.linkedPersonId : personId;
   if (!id || !isUuid(id))
     throw forbidden('Your login is not linked to a person in Crew yet. Ask your supervisor to link it.');
   const person = await personBasis(db, ctx.orgId, id);
   if (!person) throw notFound('That person');
-  const mayDecide = canCrew(access.role, 'timeoff:decide') && siteAllowed(access, person.homeSiteId);
+  const mayDecide = canCrew(access, 'timeoff:decide') && siteAllowed(access, person.homeSiteId);
   if (!own && !mayDecide) throw forbidden('You can enter time off only for people at your own sites.');
   return { person, access, deciding: mayDecide && !own };
 }
@@ -434,8 +435,8 @@ export const decideTimeOff = scoped(async function decideTimeOff(
     readonly version?: number | null;
   },
 ): Promise<{ readonly status: 'approved' | 'declined'; readonly clearedShifts: number }> {
-  const access = await crewAccessFor(ctx);
-  if (!canCrew(access.role, 'timeoff:decide'))
+  const access = crewForAction(await crewAccessFor(ctx), 'timeoff:decide');
+  if (!canCrew(access, 'timeoff:decide'))
     throw forbidden('Your Crew role cannot decide time off. Ask a supervisor.');
   const row = await loadRequest(db, ctx.orgId, input.requestId);
   assertVersion(row.version, input.version);
@@ -520,14 +521,14 @@ export const cancelTimeOff = scoped(async function cancelTimeOff(
   ctx: DomainContext,
   input: { readonly requestId: string; readonly reason?: string | null },
 ): Promise<{ readonly status: 'cancelled' }> {
-  const access = await crewAccessFor(ctx);
+  const access = crewForAction(await crewAccessFor(ctx), 'timeoff:decide');
   const row = await loadRequest(db, ctx.orgId, input.requestId);
   if (row.status !== 'pending' && row.status !== 'approved')
     throw conflict('This request is already closed.');
   const person = await personBasis(db, ctx.orgId, row.personId);
   if (!person) throw notFound('That person');
   const own = access.linkedPersonId === person.id;
-  const mayDecide = canCrew(access.role, 'timeoff:decide') && siteAllowed(access, person.homeSiteId);
+  const mayDecide = canCrew(access, 'timeoff:decide') && siteAllowed(access, person.homeSiteId);
   const today = todayInZone(person.timezone);
   if (!mayDecide) {
     if (!own) throw forbidden('You can cancel only your own time off.');

@@ -9,6 +9,7 @@
  * must not write to, or bind, another app).
  */
 import 'server-only';
+import { requirePermission, type Permission } from '@/server/request-permission';
 import { agentAction, type AgentAction, type AgentWriteOptions } from '@kitstak/db/agent-endpoint';
 import { z } from 'zod';
 import {
@@ -99,21 +100,32 @@ const PAGE = 500;
 
 type Action = AgentAction<DomainContext>;
 const write = <S extends z.ZodType, T>(
+  permission: Permission,
   op: Operation<S, T>,
   options: AgentWriteOptions<z.output<S>> = {},
-): Action => agentAction<DomainContext, z.output<S>>('write', op, options);
-const read = <S extends z.ZodType, T>(schema: S, run: Operation<S, T>['run']): Action =>
-  agentAction<DomainContext, z.output<S>>('read', operation(schema, run));
-const readOp = <S extends z.ZodType, T>(op: Operation<S, T>): Action =>
-  agentAction<DomainContext, z.output<S>>('read', op);
+): Action =>
+  agentAction<DomainContext, z.output<S>>('write', (ctx) => requirePermission(ctx, permission), op, options);
+const read = <S extends z.ZodType, T>(
+  permission: Permission,
+  schema: S,
+  run: Operation<S, T>['run'],
+): Action =>
+  agentAction<DomainContext, z.output<S>>(
+    'read',
+    (ctx) => requirePermission(ctx, permission),
+    operation(schema, run),
+  );
+const readOp = <S extends z.ZodType, T>(permission: Permission, op: Operation<S, T>): Action =>
+  agentAction<DomainContext, z.output<S>>('read', (ctx) => requirePermission(ctx, permission), op);
 
 const NO_LINKS = 'An API token cannot link Pulse to records in other apps. Do that in Pulse.';
 const NO_OWNER = 'An API token cannot change who owns something. Do that in Pulse.';
 const NO_DEFAULT = 'An API token cannot change which one is the default. Do that in Pulse.';
 
 /** Many of one entry: one after another, in one transaction. */
-const manyOf = <S extends z.ZodType, T>(op: Operation<S, T>): Action =>
+const manyOf = <S extends z.ZodType, T>(permission: Permission, op: Operation<S, T>): Action =>
   write(
+    permission,
     operation(z.object({ entries: z.array(op.schema).min(1).max(MAX_ENTRIES) }), async (data, ctx) => {
       const saved: T[] = [];
       for (const [index, entry] of data.entries.entries()) {
@@ -152,31 +164,36 @@ const linksAnother = (data: { coreCustomerId?: string | null; crmAccountItemId?:
 
 export const AGENT_ACTIONS: Readonly<Record<string, Action>> = {
   // Reads: what a writer needs to look up first. As the token's owner, never more.
-  'settings.get': read(none, (_data, ctx) => getSettings(ctx)),
-  'people.list': read(none, (_data, ctx) => listOrgPeople(ctx)),
-  'sites.list': read(none, (_data, ctx) => listSites(ctx)),
+  'settings.get': read('pulse:read', none, (_data, ctx) => getSettings(ctx)),
+  'people.list': read('pulse:read', none, (_data, ctx) => listOrgPeople(ctx)),
+  'sites.list': read('pulse:read', none, (_data, ctx) => listSites(ctx)),
   'clients.list': read(
+    'pulse:read',
     z.object({ q: z.string().max(120).optional(), includeInactive: z.boolean().optional() }),
     (data, ctx) => listClients(ctx, data),
   ),
-  'job_types.list': read(z.object({ includeArchived: z.boolean().optional() }), (data, ctx) =>
+  'job_types.list': read('pulse:read', z.object({ includeArchived: z.boolean().optional() }), (data, ctx) =>
     listJobTypes(ctx, data),
   ),
-  'labor_classes.list': read(z.object({ includeArchived: z.boolean().optional() }), (data, ctx) =>
-    listLaborClasses(ctx, data),
+  'labor_classes.list': read(
+    'pulse:read',
+    z.object({ includeArchived: z.boolean().optional() }),
+    (data, ctx) => listLaborClasses(ctx, data),
   ),
-  'labor_rates.list': read(z.object({ laborClassId: uuid.optional() }), (data, ctx) =>
+  'labor_rates.list': read('money:read', z.object({ laborClassId: uuid.optional() }), (data, ctx) =>
     listLaborRates(ctx, data),
   ),
-  'labor_rates.preview': readOp(previewLaborRateOperation),
+  'labor_rates.preview': readOp('rate:manage', previewLaborRateOperation),
   'items.list': read(
+    'pulse:read',
     z.object({ q: z.string().max(120).optional(), clientId: uuid.optional(), limit }),
     (data, ctx) => listItems(ctx, { ...data, limit: data.limit ?? PAGE }),
   ),
-  'services.list': read(z.object({ includeInactive: z.boolean().optional() }), (data, ctx) =>
+  'services.list': read('pulse:read', z.object({ includeInactive: z.boolean().optional() }), (data, ctx) =>
     listVasServices(ctx, data),
   ),
   'jobs.list': read(
+    'pulse:read',
     z.object({
       tab: z.enum(['open', 'all', 'completed', 'planned']).optional(),
       q: z.string().max(120).optional(),
@@ -188,36 +205,45 @@ export const AGENT_ACTIONS: Readonly<Record<string, Action>> = {
       (await listJobs(ctx, data)).filter((job) => data.includeArchived || job.archivedAt === null),
   ),
   // An id or a job number: the same lookup the job page uses.
-  'jobs.get': read(z.object({ job: z.string().trim().min(1).max(60) }), (data, ctx) => getJob(ctx, data.job)),
+  'jobs.get': read('pulse:read', z.object({ job: z.string().trim().min(1).max(60) }), (data, ctx) =>
+    getJob(ctx, data.job),
+  ),
   'production.list': read(
+    'pulse:read',
     z.object({ ...entryFilters.shape, offset: z.number().int().min(0).max(1_000_000).optional() }),
     (data, ctx) => listProductionPage(ctx, { ...data, limit: data.limit ?? PAGE }),
   ),
-  'production.day': read(z.object({ date: isoDate, siteId: uuid.optional() }), (data, ctx) =>
+  'production.day': read('pulse:read', z.object({ date: isoDate, siteId: uuid.optional() }), (data, ctx) =>
     getLogGrid(ctx, data),
   ),
-  'indirect.list': read(dayFilters, (data, ctx) => listIndirect(ctx, { ...data, limit: data.limit ?? PAGE })),
-  'paid_hours.list': read(dayFilters, (data, ctx) =>
+  'indirect.list': read('pulse:read', dayFilters, (data, ctx) =>
+    listIndirect(ctx, { ...data, limit: data.limit ?? PAGE }),
+  ),
+  'paid_hours.list': read('pulse:read', dayFilters, (data, ctx) =>
     listPaidHours(ctx, { ...data, limit: data.limit ?? PAGE }),
   ),
-  'materials.list': read(entryFilters.omit({ clientId: true }), (data, ctx) =>
+  'materials.list': read('pulse:read', entryFilters.omit({ clientId: true }), (data, ctx) =>
     listMaterialUsage(ctx, { ...data, limit: data.limit ?? PAGE }),
   ),
-  'costs.list': read(entryFilters, (data, ctx) => listCosts(ctx, { ...data, limit: data.limit ?? PAGE })),
-  'revenue.list': read(entryFilters.omit({ siteId: true }), (data, ctx) =>
+  'costs.list': read('pulse:read', entryFilters, (data, ctx) =>
+    listCosts(ctx, { ...data, limit: data.limit ?? PAGE }),
+  ),
+  'revenue.list': read('pulse:read', entryFilters.omit({ siteId: true }), (data, ctx) =>
     listRevenue(ctx, { ...data, limit: data.limit ?? PAGE }),
   ),
-  'service_entries.list': read(entryFilters, (data, ctx) =>
+  'service_entries.list': read('pulse:read', entryFilters, (data, ctx) =>
     listVasEntries(ctx, { ...data, limit: data.limit ?? PAGE }),
   ),
-  'imports.streams': readOp(importStreams),
-  'imports.template': readOp(importTemplate),
-  'imports.get': readOp(importGet),
-  'imports.rows': readOp(importRows),
+  'imports.streams': readOp('pulse:read', importStreams),
+  'imports.template': readOp('pulse:read', importTemplate),
+  'imports.get': readOp('pulse:read', importGet),
+  'imports.rows': readOp('pulse:read', importRows),
 
   // Setup
-  'sites.create': write(createSiteOperation, { refuse: (data) => (data.isDefault ? NO_DEFAULT : null) }),
-  'sites.update': write(updateSiteOperation, {
+  'sites.create': write('settings:manage', createSiteOperation, {
+    refuse: (data) => (data.isDefault ? NO_DEFAULT : null),
+  }),
+  'sites.update': write('settings:manage', updateSiteOperation, {
     refuse: ({ patch }) => {
       if (patch.isDefault !== undefined) return NO_DEFAULT;
       return patch.timezone !== undefined
@@ -225,48 +251,48 @@ export const AGENT_ACTIONS: Readonly<Record<string, Action>> = {
         : null;
     },
   }),
-  'clients.create': write(createClientOperation, {
+  'clients.create': write('job:manage', createClientOperation, {
     refuse: (data) => (linksAnother(data) ? NO_LINKS : null),
   }),
-  'clients.update': write(updateClientOperation, {
+  'clients.update': write('job:manage', updateClientOperation, {
     refuse: ({ patch }) => (linksAnother(patch) ? NO_LINKS : null),
   }),
-  'job_types.create': write(createJobTypeOperation),
-  'job_types.update': write(updateJobTypeOperation),
-  'labor_classes.create': write(createLaborClassOperation, {
+  'job_types.create': write('job:manage', createJobTypeOperation),
+  'job_types.update': write('job:manage', updateJobTypeOperation),
+  'labor_classes.create': write('rate:manage', createLaborClassOperation, {
     refuse: (data) => (data.isDefault ? NO_DEFAULT : null),
   }),
-  'labor_classes.update': write(updateLaborClassOperation, {
+  'labor_classes.update': write('rate:manage', updateLaborClassOperation, {
     refuse: ({ patch }) => (patch.isDefault !== undefined ? NO_DEFAULT : null),
   }),
-  'labor_rates.create': write(createLaborRateOperation),
-  'labor_rates.update': write(updateLaborRateOperation),
-  'items.create': write(createItemOperation),
-  'items.update': write(updateItemOperation),
-  'services.create': write(createVasServiceOperation),
-  'services.update': write(updateVasServiceOperation),
+  'labor_rates.create': write('rate:manage', createLaborRateOperation),
+  'labor_rates.update': write('rate:manage', updateLaborRateOperation),
+  'items.create': write('cost:manage', createItemOperation),
+  'items.update': write('cost:manage', updateItemOperation),
+  'services.create': write('vas:manage', createVasServiceOperation),
+  'services.update': write('vas:manage', updateVasServiceOperation),
 
   // Jobs
-  'jobs.create': write(createJobOperation, {
+  'jobs.create': write('job:manage', createJobOperation, {
     refuse: (data) => {
       if (data.links !== undefined || data.linkProgramId !== undefined) return NO_LINKS;
       return data.ownerId !== undefined ? NO_OWNER : null;
     },
   }),
-  'jobs.update': write(updateJobOperation, {
+  'jobs.update': write('job:manage', updateJobOperation, {
     refuse: ({ patch }) => (patch.ownerId !== undefined ? NO_OWNER : null),
   }),
-  'jobs.set_status': write(setJobStatusOperation),
-  'jobs.set_price': write(guardedSetJobPrice),
-  'jobs.save_plan': write(guardedSavePlan),
-  'jobs.archive': write(archiveJobOperation),
-  'notes.add': write(addNoteOperation),
+  'jobs.set_status': write('job:manage', setJobStatusOperation),
+  'jobs.set_price': write('revenue:manage', guardedSetJobPrice),
+  'jobs.save_plan': write('plan:manage', guardedSavePlan),
+  'jobs.archive': write('job:manage', archiveJobOperation),
+  'notes.add': write('production:log', addNoteOperation),
 
   // Work and money
-  'production.save': write(saveProductionEntryOperation, {
+  'production.save': write('production:log', saveProductionEntryOperation, {
     refuse: (data) => (data.pmTaskId !== undefined ? NO_LINKS : null),
   }),
-  'production.save_many': write(saveProductionBulkOperation, {
+  'production.save_many': write('production:log', saveProductionBulkOperation, {
     records: (data) => data.entries.length,
     refuse: (data) => {
       if (data.entries.some((entry) => entry.pmTaskId !== undefined)) return NO_LINKS;
@@ -275,26 +301,26 @@ export const AGENT_ACTIONS: Readonly<Record<string, Action>> = {
         : null;
     },
   }),
-  'indirect.save': write(saveIndirectEntryOperation),
-  'indirect.save_many': manyOf(saveIndirectEntryOperation),
-  'paid_hours.save': write(guardedSavePaidHours),
-  'paid_hours.save_many': manyOf(guardedSavePaidHours),
-  'materials.save': write(saveMaterialUsageOperation),
-  'materials.save_many': manyOf(saveMaterialUsageOperation),
-  'costs.save': write(guardedSaveCost),
-  'costs.save_many': manyOf(guardedSaveCost),
-  'revenue.save': write(guardedSaveRevenue),
-  'revenue.save_many': manyOf(guardedSaveRevenue),
-  'service_entries.save': write(guardedSaveServiceEntry),
-  'service_entries.save_many': manyOf(guardedSaveServiceEntry),
+  'indirect.save': write('production:log', saveIndirectEntryOperation),
+  'indirect.save_many': manyOf('production:log', saveIndirectEntryOperation),
+  'paid_hours.save': write('production:log', guardedSavePaidHours),
+  'paid_hours.save_many': manyOf('production:log', guardedSavePaidHours),
+  'materials.save': write('material:log', saveMaterialUsageOperation),
+  'materials.save_many': manyOf('material:log', saveMaterialUsageOperation),
+  'costs.save': write('cost:manage', guardedSaveCost),
+  'costs.save_many': manyOf('cost:manage', guardedSaveCost),
+  'revenue.save': write('revenue:manage', guardedSaveRevenue),
+  'revenue.save_many': manyOf('revenue:manage', guardedSaveRevenue),
+  'service_entries.save': write('vas:manage', guardedSaveServiceEntry),
+  'service_entries.save_many': manyOf('vas:manage', guardedSaveServiceEntry),
 
   // CSV imports
-  'imports.create': write(importCreate),
-  'imports.add_rows': write(importAddRows, {
+  'imports.create': write('pulse:read', importCreate),
+  'imports.add_rows': write('pulse:read', importAddRows, {
     records: (data) => Math.ceil(data.rows.length / ROWS_PER_RECORD),
   }),
-  'imports.check': write(importCheck, { timeoutSeconds: IMPORT_TIMEOUT_SECONDS }),
-  'imports.commit': write(importCommit, { timeoutSeconds: IMPORT_TIMEOUT_SECONDS }),
-  'imports.undo': write(importUndo, { timeoutSeconds: IMPORT_TIMEOUT_SECONDS }),
-  'imports.discard': write(importDiscard),
+  'imports.check': write('pulse:read', importCheck, { timeoutSeconds: IMPORT_TIMEOUT_SECONDS }),
+  'imports.commit': write('pulse:read', importCommit, { timeoutSeconds: IMPORT_TIMEOUT_SECONDS }),
+  'imports.undo': write('pulse:read', importUndo, { timeoutSeconds: IMPORT_TIMEOUT_SECONDS }),
+  'imports.discard': write('pulse:read', importDiscard),
 };

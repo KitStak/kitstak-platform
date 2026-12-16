@@ -8,6 +8,7 @@
  * forms, goals, cycles, views and imports.
  */
 import 'server-only';
+import { requirePermission, type Permission } from '@/server/request-permission';
 import { agentAction, type AgentAction, type AgentWriteOptions } from '@kitstak/db/agent-endpoint';
 import { z } from 'zod';
 import {
@@ -93,11 +94,26 @@ export const MAX_TASKS = 100;
 
 type Action = AgentAction<DomainContext>;
 const write = <S extends z.ZodType, T>(
+  permission: Permission,
   op: Operation<S, T>,
   options: AgentWriteOptions<z.output<S>> = {},
-): Action => agentAction<DomainContext, z.output<S>>('write', op, options);
-const read = <S extends z.ZodType, T>(schema: S, run: Operation<S, T>['run']): Action =>
-  agentAction<DomainContext, z.output<S>>('read', operation(schema, run));
+): Action =>
+  agentAction<DomainContext, z.output<S>>(
+    'write',
+    (ctx, data) => requirePermission(ctx, permission, data),
+    op,
+    options,
+  );
+const read = <S extends z.ZodType, T>(
+  permission: Permission,
+  schema: S,
+  run: Operation<S, T>['run'],
+): Action =>
+  agentAction<DomainContext, z.output<S>>(
+    'read',
+    (ctx, data) => requirePermission(ctx, permission, data),
+    operation(schema, run),
+  );
 
 const NO_SHARING = 'An API token cannot change who can see something. Do that in Projects.';
 const NO_PULSE = 'A Projects token cannot change Pulse. Link the Pulse job in Projects.';
@@ -147,41 +163,45 @@ async function programOverview(ctx: DomainContext, key: string) {
 
 export const AGENT_ACTIONS: Readonly<Record<string, Action>> = {
   // Reads: what a writer needs to look up first. As the token's owner, never more.
-  'spaces.list': read(z.object({}), (_data, ctx) => listSpaces(ctx)),
-  'people.list': read(z.object({}), (_data, ctx) => listOrgPeople(ctx)),
+  'spaces.list': read('core.org.read', z.object({}), (_data, ctx) => listSpaces(ctx)),
+  'people.list': read('core.org.read', z.object({}), (_data, ctx) => listOrgPeople(ctx)),
   'projects.list': read(
+    'core.org.read',
     z.object({ search: z.string().max(120).optional(), includeArchived: z.boolean().optional() }),
     (data, ctx) => listProjects(ctx, data),
   ),
-  'projects.get': read(z.object({ key: projectKey }), (data, ctx) =>
+  'projects.get': read('project:read', z.object({ key: projectKey }), (data, ctx) =>
     getProjectDetail(ctx, { key: data.key.toUpperCase() }),
   ),
-  'tasks.get': read(z.object({ key: z.string().trim().min(3).max(40) }), (data, ctx) =>
+  'tasks.get': read('core.org.read', z.object({ key: z.string().trim().min(3).max(40) }), (data, ctx) =>
     taskByRef(ctx, data.key),
   ),
-  'programs.list': read(z.object({ includeArchived: z.boolean().optional() }), (data, ctx) =>
+  'programs.list': read('core.org.read', z.object({ includeArchived: z.boolean().optional() }), (data, ctx) =>
     listPrograms(ctx, data),
   ),
-  'programs.get': read(z.object({ key: projectKey }), (data, ctx) =>
+  'programs.get': read('project:read', z.object({ key: projectKey }), (data, ctx) =>
     programOverview(ctx, data.key.toUpperCase()),
   ),
   'programs.builds': read(
+    'project:read',
     z.object({ key: projectKey, from: day.optional(), to: day.optional() }),
     (data, ctx) => listBuilds(ctx, data.key.toUpperCase(), { from: data.from, to: data.to }),
   ),
-  'programs.output_sheet': read(z.object({ key: projectKey, date: day }), (data, ctx) =>
+  'programs.output_sheet': read('project:read', z.object({ key: projectKey, date: day }), (data, ctx) =>
     getOutputSheet(ctx, data.key.toUpperCase(), data.date),
   ),
 
   // Projects and tasks
-  'spaces.create': write(createSpaceOperation, { refuse: (data) => (data.isPrivate ? NO_SHARING : null) }),
-  'projects.create': write(createProjectOperation, {
+  'spaces.create': write('space:manage', createSpaceOperation, {
+    refuse: (data) => (data.isPrivate ? NO_SHARING : null),
+  }),
+  'projects.create': write('project:create', createProjectOperation, {
     refuse: (data) => {
       if (data.members || data.visibility) return NO_SHARING;
       return data.wmsRef || data.crmItemId ? 'An API token links records with links.add.' : null;
     },
   }),
-  'projects.update': write(guardedUpdateProject, {
+  'projects.update': write('project:update', guardedUpdateProject, {
     refuse: (data) => {
       const { visibility, ownerId, settings, key, spaceId, crmCustomerId, crmItemId, wmsRef } = data.patch;
       if (visibility) return NO_SHARING;
@@ -194,29 +214,29 @@ export const AGENT_ACTIONS: Readonly<Record<string, Action>> = {
         : null;
     },
   }),
-  'projects.archive': write(archiveProjectOperation),
-  'tasks.create': write(createTaskOperation),
-  'tasks.create_many': write(createTasksOperation, { records: (data) => data.tasks.length }),
-  'tasks.update': write(guardedUpdateTask),
-  'tasks.move': write(moveTaskOperation),
-  'tasks.set_done': write(setTaskDoneOperation),
-  'tasks.set_labels': write(setTaskLabelsOperation),
-  'tasks.add_dependency': write(addDependencyOperation),
-  'tasks.comment': write(addCommentOperation, {
+  'projects.archive': write('project:update', archiveProjectOperation),
+  'tasks.create': write('task:create', createTaskOperation),
+  'tasks.create_many': write('task:create', createTasksOperation, { records: (data) => data.tasks.length }),
+  'tasks.update': write('task:update', guardedUpdateTask),
+  'tasks.move': write('task:update', moveTaskOperation),
+  'tasks.set_done': write('task:update', setTaskDoneOperation),
+  'tasks.set_labels': write('task:update', setTaskLabelsOperation),
+  'tasks.add_dependency': write('core.org.read', addDependencyOperation),
+  'tasks.comment': write('core.org.read', addCommentOperation, {
     refuse: (data) => (data.attachmentIds?.length ? 'An API token cannot attach files.' : null),
   }),
-  'tasks.add_time': write(addManualTimeOperation),
-  'statuses.create': write(createStatusOperation),
-  'statuses.update': write(updateStatusOperation),
-  'sections.create': write(createSectionOperation),
-  'labels.create': write(createLabelOperation),
-  'fields.create': write(createCustomFieldOperation),
-  'milestones.create': write(createMilestoneOperation),
-  'milestones.update': write(updateMilestoneOperation),
-  'links.add': write(addLinkOperation),
+  'tasks.add_time': write('core.org.read', addManualTimeOperation),
+  'statuses.create': write('core.org.read', createStatusOperation),
+  'statuses.update': write('core.org.read', updateStatusOperation),
+  'sections.create': write('core.org.read', createSectionOperation),
+  'labels.create': write('core.org.read', createLabelOperation),
+  'fields.create': write('core.org.read', createCustomFieldOperation),
+  'milestones.create': write('core.org.read', createMilestoneOperation),
+  'milestones.update': write('core.org.read', updateMilestoneOperation),
+  'links.add': write('core.org.read', addLinkOperation),
 
   // Programs
-  'programs.create': write(createProgramOperation, {
+  'programs.create': write('project:create', createProgramOperation, {
     records: (data) =>
       data.variants.rows.length +
       data.variants.manual.length +
@@ -226,40 +246,44 @@ export const AGENT_ACTIONS: Readonly<Record<string, Action>> = {
       return data.links.members?.length ? NO_SHARING : null;
     },
   }),
-  'programs.update': write(guardedUpdateProgram, {
+  'programs.update': write('project:update', guardedUpdateProgram, {
     refuse: (data) => {
       if (data.patch.visibility) return NO_SHARING;
       return data.patch.ownerId !== undefined ? NO_OWNER : null;
     },
   }),
-  'programs.update_settings': write(updateProgramSettingsOperation, {
+  'programs.update_settings': write('core.org.read', updateProgramSettingsOperation, {
     refuse: (data) => (data.patch.moneyMinRole ? NO_SHARING : null),
   }),
-  'variants.save_attributes': write(saveAttributesOperation),
-  'variants.create': write(createVariantsOperation, { records: (data) => data.rows.length }),
-  'variants.update': write(updateVariantOperation),
-  'variants.retire': write(retireVariantOperation),
-  'variants.restore': write(restoreVariantOperation),
-  'variants.set_rate': write(setVariantRateOperation),
-  'price_card.create_draft': write(createDraftVersionOperation),
-  'price_card.update_draft': write(updateDraftVersionOperation),
-  'price_card.publish': write(publishVersionOperation),
-  'charges.add': write(addOneTimeChargeOperation),
-  'charges.update': write(updateOneTimeChargeOperation),
-  'schedules.create': write(createScheduleOperation, {
+  'variants.save_attributes': write('project:update', saveAttributesOperation),
+  'variants.create': write('project:update', createVariantsOperation, {
+    records: (data) => data.rows.length,
+  }),
+  'variants.update': write('core.org.read', updateVariantOperation),
+  'variants.retire': write('core.org.read', retireVariantOperation),
+  'variants.restore': write('core.org.read', restoreVariantOperation),
+  'variants.set_rate': write('core.org.read', setVariantRateOperation),
+  'price_card.create_draft': write('core.org.read', createDraftVersionOperation),
+  'price_card.update_draft': write('core.org.read', updateDraftVersionOperation),
+  'price_card.publish': write('core.org.read', publishVersionOperation),
+  'charges.add': write('core.org.read', addOneTimeChargeOperation),
+  'charges.update': write('core.org.read', updateOneTimeChargeOperation),
+  'schedules.create': write('core.org.read', createScheduleOperation, {
     records: (data) => data.input.lines.length * BUILDS_PER_LINE,
   }),
-  'schedules.update': write(updateScheduleOperation, {
+  'schedules.update': write('core.org.read', updateScheduleOperation, {
     records: (data) => (data.patch.lines?.length ?? 1) * BUILDS_PER_LINE,
   }),
-  'schedules.pause': write(pauseScheduleOperation),
-  'schedules.resume': write(resumeScheduleOperation, { records: () => BUILDS_PER_LINE }),
-  'schedules.end': write(endScheduleOperation),
-  'builds.create': write(createBuildOperation, {
+  'schedules.pause': write('core.org.read', pauseScheduleOperation),
+  'schedules.resume': write('core.org.read', resumeScheduleOperation, { records: () => BUILDS_PER_LINE }),
+  'schedules.end': write('core.org.read', endScheduleOperation),
+  'builds.create': write('core.org.read', createBuildOperation, {
     refuse: (data) => (data.rateOverride === undefined || data.rateOverride === null ? null : NO_OVERRIDE),
   }),
-  'builds.create_many': write(createBuildsOperation, { records: (data) => data.rows.length }),
-  'builds.update': write(updateBuildOperation, {
+  'builds.create_many': write('core.org.read', createBuildsOperation, {
+    records: (data) => data.rows.length,
+  }),
+  'builds.update': write('core.org.read', updateBuildOperation, {
     refuse: (data) => {
       if (data.patch.rateOverride !== undefined) return NO_OVERRIDE;
       return data.patch.assigneeId !== undefined
@@ -267,10 +291,10 @@ export const AGENT_ACTIONS: Readonly<Record<string, Action>> = {
         : null;
     },
   }),
-  'builds.cancel': write(cancelBuildsOperation, { records: (data) => data.ids.length }),
-  'builds.restore': write(restoreBuildsOperation, { records: (data) => data.ids.length }),
-  'output.log': write(logOutputOperation, { records: (data) => data.entries.length }),
-  'records.link': write(guardedLinkRecord, {
+  'builds.cancel': write('core.org.read', cancelBuildsOperation, { records: (data) => data.ids.length }),
+  'builds.restore': write('core.org.read', restoreBuildsOperation, { records: (data) => data.ids.length }),
+  'output.log': write('core.org.read', logOutputOperation, { records: (data) => data.entries.length }),
+  'records.link': write('core.org.read', guardedLinkRecord, {
     refuse: (data) => {
       if (data.from.type === 'pulse_job' || data.to.type === 'pulse_job') return NO_PULSE;
       return data.cache ? 'An API token cannot set the title or address of a link.' : null;

@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@kitstak/capabilities": "workspace:*",
+    "@kitstak/db": "workspace:*",
     "@kitstak/entitlements": "workspace:*",
     "@kitstak/permissions": "workspace:*",
     "@kitstak/programs-engine": "workspace:*"

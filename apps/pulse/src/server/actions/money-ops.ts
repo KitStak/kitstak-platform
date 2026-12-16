@@ -60,22 +60,31 @@ const scenarioSchema = z.object({
 export type SaveQuoteScenarioActionInput = z.input<typeof scenarioSchema>;
 /** Saves a calculator scenario. The answer is worked out again on the server. */
 export async function saveQuoteScenarioAction(input: SaveQuoteScenarioActionInput) {
-  return runAction(scenarioSchema, input, (data, ctx) => saveQuoteScenario(ctx, data));
+  return runAction(scenarioSchema, input, (data, ctx) => saveQuoteScenario(ctx, data), {
+    permission: 'money:read',
+  });
 }
 
 const scenarioStatusSchema = z.object({ id: uuid, status: z.enum(['draft', 'sent', 'won', 'lost']) });
 export async function setQuoteScenarioStatusAction(input: z.input<typeof scenarioStatusSchema>) {
-  return runAction(scenarioStatusSchema, input, (data, ctx) =>
-    setQuoteScenarioStatus(ctx, data.id, data.status),
+  return runAction(
+    scenarioStatusSchema,
+    input,
+    (data, ctx) => setQuoteScenarioStatus(ctx, data.id, data.status),
+    { permission: 'money:read' },
   );
 }
 
 const idSchema = z.object({ id: uuid });
 export async function deleteQuoteScenarioAction(input: z.input<typeof idSchema>) {
-  return runAction(idSchema, input, (data, ctx) => deleteQuoteScenario(ctx, data.id));
+  return runAction(idSchema, input, (data, ctx) => deleteQuoteScenario(ctx, data.id), {
+    permission: 'money:read',
+  });
 }
 export async function restoreQuoteScenarioAction(input: z.input<typeof idSchema>) {
-  return runAction(idSchema, input, (data, ctx) => restoreQuoteScenario(ctx, data.id));
+  return runAction(idSchema, input, (data, ctx) => restoreQuoteScenario(ctx, data.id), {
+    permission: 'money:read',
+  });
 }
 
 const jobFromScenarioSchema = z.object({
@@ -89,8 +98,11 @@ const jobFromScenarioSchema = z.object({
 });
 /** Makes a planned job from a scenario, with the scenario as its quote. */
 export async function createJobFromScenarioAction(input: z.input<typeof jobFromScenarioSchema>) {
-  return runAction(jobFromScenarioSchema, input, (data, ctx) =>
-    createJobFromScenario(ctx, data, { guardLookAlike: true }),
+  return runAction(
+    jobFromScenarioSchema,
+    input,
+    (data, ctx) => createJobFromScenario(ctx, data, { guardLookAlike: true }),
+    { permission: 'money:read' },
   );
 }
 
@@ -123,7 +135,9 @@ const ruleSchema = z.object({
 export type SaveAlertRuleFullActionInput = z.input<typeof ruleSchema>;
 /** Creates or changes an alert rule: what it watches, the line, who gets told and quiet hours. */
 export async function saveAlertRuleFullAction(input: SaveAlertRuleFullActionInput) {
-  return runAction(ruleSchema, input, (data, ctx) => saveAlertRuleFull(ctx, data));
+  return runAction(ruleSchema, input, (data, ctx) => saveAlertRuleFull(ctx, data), {
+    permission: 'alert:manage',
+  });
 }
 
 const bulkAlertSchema = z.object({
@@ -140,7 +154,9 @@ const bulkAlertSchema = z.object({
 export type BulkUpdateAlertsActionInput = z.input<typeof bulkAlertSchema>;
 /** The same change on many alerts at once. */
 export async function bulkUpdateAlertsAction(input: BulkUpdateAlertsActionInput) {
-  return runAction(bulkAlertSchema, input, (data, ctx) => bulkUpdateAlerts(ctx, data.alertIds, data.change));
+  return runAction(bulkAlertSchema, input, (data, ctx) => bulkUpdateAlerts(ctx, data.alertIds, data.change), {
+    permission: 'pulse:read',
+  });
 }
 
 /* ---------------------------------------------------------------- ledgers: many rows at once */
@@ -159,7 +175,9 @@ const costRow = z.object({
 const costsSchema = z.object({ rows: z.array(costRow).min(1).max(200) });
 export type SaveCostsBulkActionInput = z.input<typeof costsSchema>;
 export async function saveCostsBulkAction(input: SaveCostsBulkActionInput) {
-  return runAction(costsSchema, input, (data, ctx) => saveCostsBulk(ctx, data.rows));
+  return runAction(costsSchema, input, (data, ctx) => saveCostsBulk(ctx, data.rows), {
+    permission: 'cost:manage',
+  });
 }
 
 const usageRow = z.object({
@@ -179,7 +197,9 @@ const usageRow = z.object({
 const usageSchema = z.object({ rows: z.array(usageRow).min(1).max(200) });
 export type SaveMaterialUsageBulkActionInput = z.input<typeof usageSchema>;
 export async function saveMaterialUsageBulkAction(input: SaveMaterialUsageBulkActionInput) {
-  return runAction(usageSchema, input, (data, ctx) => saveMaterialUsageBulk(ctx, data.rows));
+  return runAction(usageSchema, input, (data, ctx) => saveMaterialUsageBulk(ctx, data.rows), {
+    permission: 'material:log',
+  });
 }
 
 const revenueRow = z
@@ -200,7 +220,9 @@ const revenueRow = z
 const revenuesSchema = z.object({ rows: z.array(revenueRow).min(1).max(200) });
 export type SaveRevenueBulkActionInput = z.input<typeof revenuesSchema>;
 export async function saveRevenueBulkAction(input: SaveRevenueBulkActionInput) {
-  return runAction(revenuesSchema, input, (data, ctx) => saveRevenueBulk(ctx, data.rows));
+  return runAction(revenuesSchema, input, (data, ctx) => saveRevenueBulk(ctx, data.rows), {
+    permission: 'revenue:manage',
+  });
 }
 
 const vasRow = z
@@ -224,11 +246,15 @@ const vasRow = z
 const vasRowsSchema = z.object({ rows: z.array(vasRow).min(1).max(200) });
 export type SaveVasEntriesBulkActionInput = z.input<typeof vasRowsSchema>;
 export async function saveVasEntriesBulkAction(input: SaveVasEntriesBulkActionInput) {
-  return runAction(vasRowsSchema, input, (data, ctx) => saveVasEntriesBulk(ctx, data.rows));
+  return runAction(vasRowsSchema, input, (data, ctx) => saveVasEntriesBulk(ctx, data.rows), {
+    permission: 'vas:manage',
+  });
 }
 
 const pullSchema = z.object({ job: z.string().trim().min(1).max(80) });
 /** Adds the parts a linked warehouse work order used since the last pull. */
 export async function pullWmsUsageAction(input: z.input<typeof pullSchema>) {
-  return runAction(pullSchema, input, (data, ctx) => pullWmsUsage(ctx, data.job));
+  return runAction(pullSchema, input, (data, ctx) => pullWmsUsage(ctx, data.job), {
+    permission: 'material:log',
+  });
 }

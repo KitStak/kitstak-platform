@@ -39,8 +39,11 @@ export async function tickCloseStepAction(input: {
   key: string;
   checked: boolean;
 }): Promise<ActionResult<void>> {
-  return runAction(z.object({ month, key: z.string().max(40), checked: z.boolean() }), input, (data, ctx) =>
-    tickCloseStep(ctx, data.month, data.key, data.checked),
+  return runAction(
+    z.object({ month, key: z.string().max(40), checked: z.boolean() }),
+    input,
+    (data, ctx) => tickCloseStep(ctx, data.month, data.key, data.checked),
+    { permission: 'period:close' },
   );
 }
 
@@ -69,11 +72,14 @@ export async function saveAccrualReviewAction(input: {
       const review = await saveAccrualReview(ctx, data.month, { rows, note: data.note });
       return { totalCents: review.totalCents };
     },
+    { permission: 'period:close' },
   );
 }
 
 export async function clearAccrualReviewAction(input: { month: string }): Promise<ActionResult<void>> {
-  return runAction(z.object({ month }), input, (data, ctx) => clearAccrualReview(ctx, data.month));
+  return runAction(z.object({ month }), input, (data, ctx) => clearAccrualReview(ctx, data.month), {
+    permission: 'period:close',
+  });
 }
 
 export async function addCloseTaskAction(input: {
@@ -86,6 +92,7 @@ export async function addCloseTaskAction(input: {
     z.object({ month, title: z.string().max(160), ownerId: z.uuid().nullable(), dueDate: iso.nullable() }),
     input,
     (data, ctx) => addCloseTask(ctx, data.month, data),
+    { permission: 'period:close' },
   );
 }
 
@@ -93,25 +100,35 @@ export async function setCloseTaskDoneAction(input: {
   id: string;
   done: boolean;
 }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid(), done: z.boolean() }), input, (data, ctx) =>
-    setCloseTaskDone(ctx, data.id, data.done),
+  return runAction(
+    z.object({ id: z.uuid(), done: z.boolean() }),
+    input,
+    (data, ctx) => setCloseTaskDone(ctx, data.id, data.done),
+    { permission: 'money:read' },
   );
 }
 
 export async function removeCloseTaskAction(input: { id: string }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => removeCloseTask(ctx, data.id));
+  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => removeCloseTask(ctx, data.id), {
+    permission: 'period:close',
+  });
 }
 
 export async function closeMonthAction(input: { month: string }): Promise<ActionResult<CloseResult>> {
-  return runAction(z.object({ month }), input, (data, ctx) => closeMonth(ctx, data.month));
+  return runAction(z.object({ month }), input, (data, ctx) => closeMonth(ctx, data.month), {
+    permission: 'period:close',
+  });
 }
 
 export async function reopenMonthAction(input: {
   month: string;
   reason: string;
 }): Promise<ActionResult<void>> {
-  return runAction(z.object({ month, reason: z.string().max(500) }), input, (data, ctx) =>
-    reopenMonth(ctx, data.month, data.reason),
+  return runAction(
+    z.object({ month, reason: z.string().max(500) }),
+    input,
+    (data, ctx) => reopenMonth(ctx, data.month, data.reason),
+    { permission: 'period:reopen' },
   );
 }
 
@@ -131,6 +148,7 @@ export async function saveCloseTemplateAction(input: {
     input,
     (data, ctx) =>
       saveCloseTemplate(ctx, data.id, { title: data.title, ownerId: data.ownerId, dueDay: data.dueDay }),
+    { permission: 'settings:manage' },
   );
 }
 
@@ -138,8 +156,11 @@ export async function setCloseTemplateActiveAction(input: {
   id: string;
   active: boolean;
 }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid(), active: z.boolean() }), input, (data, ctx) =>
-    setCloseTemplateActive(ctx, data.id, data.active),
+  return runAction(
+    z.object({ id: z.uuid(), active: z.boolean() }),
+    input,
+    (data, ctx) => setCloseTemplateActive(ctx, data.id, data.active),
+    { permission: 'settings:manage' },
   );
 }
 
@@ -147,7 +168,10 @@ export async function moveCloseTemplateAction(input: {
   id: string;
   direction: 'up' | 'down';
 }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid(), direction: z.enum(['up', 'down']) }), input, (data, ctx) =>
-    moveCloseTemplate(ctx, data.id, data.direction),
+  return runAction(
+    z.object({ id: z.uuid(), direction: z.enum(['up', 'down']) }),
+    input,
+    (data, ctx) => moveCloseTemplate(ctx, data.id, data.direction),
+    { permission: 'settings:manage' },
   );
 }

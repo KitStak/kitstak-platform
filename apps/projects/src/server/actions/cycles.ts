@@ -18,27 +18,36 @@ const createSchema = z.object({
   ...fields,
 });
 export async function createCycleAction(input: z.input<typeof createSchema>) {
-  return runAction(createSchema, input, (data, ctx) => createCycle(ctx, data.projectId, data));
+  return runAction(createSchema, input, (data, ctx) => createCycle(ctx, data.projectId, data), {
+    permission: 'core.org.read',
+  });
 }
 
 const updateSchema = z.object({ cycleId: uuid, patch: z.object(fields) });
 export async function updateCycleAction(input: z.input<typeof updateSchema>) {
-  return runAction(updateSchema, input, (data, ctx) => updateCycle(ctx, data.cycleId, data.patch));
+  return runAction(updateSchema, input, (data, ctx) => updateCycle(ctx, data.cycleId, data.patch), {
+    permission: 'core.org.read',
+  });
 }
 
 const completeSchema = z.object({ cycleId: uuid, unfinished: z.enum(['next', 'backlog']).default('next') });
 export async function completeCycleAction(input: z.input<typeof completeSchema>) {
-  return runAction(completeSchema, input, (data, ctx) => completeCycle(ctx, data.cycleId, data.unfinished));
+  return runAction(completeSchema, input, (data, ctx) => completeCycle(ctx, data.cycleId, data.unfinished), {
+    permission: 'core.org.read',
+  });
 }
 
 const idSchema = z.object({ cycleId: uuid });
 export async function deleteCycleAction(input: z.input<typeof idSchema>) {
-  return runAction(idSchema, input, (data, ctx) => deleteCycle(ctx, data.cycleId));
+  return runAction(idSchema, input, (data, ctx) => deleteCycle(ctx, data.cycleId), {
+    permission: 'core.org.read',
+  });
 }
 
 const setSchema = z.object({ taskIds: z.array(uuid).min(1).max(500), cycleId: uuid.nullable() });
 export async function setTasksCycleAction(input: z.input<typeof setSchema>) {
   return runAction(setSchema, input, (data, ctx) => setTasksCycle(ctx, data.taskIds, data.cycleId), {
+    permission: 'core.org.read',
     revalidate: false,
   });
 }

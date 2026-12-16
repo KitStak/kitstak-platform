@@ -25,7 +25,7 @@ describe('the API wrapper uses the shared origin guard', () => {
       { 'sec-fetch-site': 'cross-site' },
     ];
     for (const headers of crossSite) {
-      const response = await apiRoute(handler)(write(headers), route);
+      const response = await apiRoute(handler, { permission: 'crew:read' })(write(headers), route);
       expect(response.status).toBe(403);
       expect((await response.json()).error.code).toBe('FORBIDDEN');
     }
@@ -34,7 +34,7 @@ describe('the API wrapper uses the shared origin guard', () => {
   });
 
   it('lets a trusted sibling write on to the session check', async () => {
-    const response = await apiRoute(vi.fn())(write({ origin: PORTAL }), route);
+    const response = await apiRoute(vi.fn(), { permission: 'crew:read' })(write({ origin: PORTAL }), route);
     expect(response.status).toBe(401);
     expect(session.getApiContext).toHaveBeenCalledOnce();
   });

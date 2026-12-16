@@ -14,6 +14,7 @@ const pickSlim = (row: object): Record<string, unknown> =>
   Object.fromEntries(SLIM_CLIENT_KEYS.map((k) => [k, (row as Record<string, unknown>)[k] ?? null]));
 
 export const GET = defineRoute({
+  permission: 'session',
   handler: async ({ db, auth, grid }) => {
     const query = grid();
     const { rows, total } = await listClientsForCaller(db, auth, query);

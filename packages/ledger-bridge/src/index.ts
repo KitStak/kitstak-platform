@@ -16,6 +16,7 @@
  */
 export { ledgerAvailability, resetLedgerAvailability } from './availability';
 export {
+  projectLedgerAccess,
   resolveLedgerAccess,
   resolveAccess,
   listLedgerAccess,

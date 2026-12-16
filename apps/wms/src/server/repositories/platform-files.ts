@@ -1,3 +1,4 @@
+import { exportPolicy } from '@/server/exports/access';
 /**
  * Files, attachments and notes (BUILD_PLAN F7 `/api/files`, `/api/attachments`, `/api/notes`).
  *
@@ -118,17 +119,6 @@ export async function storeUpload(
 async function canReadOwned(db: AppDb, auth: AuthContext, file: FileRecord): Promise<boolean> {
   const { ownerEntityType: type, ownerEntityId: id } = file;
   if (!type || !id) return false;
-  if (type === 'background_task') {
-    return (
-      (
-        await db
-          .select({ userId: backgroundTasks.userId })
-          .from(backgroundTasks)
-          .where(eq(backgroundTasks.id, id))
-          .limit(1)
-      )[0]?.userId === auth.user.id
-    );
-  }
   if (type === 'import_batch') {
     const batch = (
       await db
@@ -160,6 +150,19 @@ export async function authorizeFileRead(
   id: string,
 ): Promise<FileRecord> {
   const file = await store.get(db, id);
+  // Check before uploader and attachment shortcuts. Old exports with no verified
+  // policy are unavailable and can be regenerated using the current permissions.
+  if (file.ownerEntityType === 'background_task' && file.ownerEntityId) {
+    const [task] = await db
+      .select()
+      .from(backgroundTasks)
+      .where(eq(backgroundTasks.id, file.ownerEntityId))
+      .limit(1);
+    if (!task || task.userId !== auth.user.id) throw notFoundError('File');
+    if (task.kind === 'export' && (task.fileId !== file.id || task.exportPolicy !== exportPolicy(auth)))
+      throw notFoundError('File');
+    return file;
+  }
   if (file.uploadedBy === auth.user.id) return file;
   try {
     if ((await canReadOwned(db, auth, file)) || (await canReadViaAttachment(db, auth, file.id))) return file;

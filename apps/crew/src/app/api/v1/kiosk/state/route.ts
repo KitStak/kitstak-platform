@@ -10,6 +10,6 @@ export const POST = kioskRoute(
     deviceTime: z.string().max(40).nullable().optional(),
     appVersion: z.string().max(40).nullable().optional(),
   }),
-  { limit: 60 },
+  { permission: 'crew.self.clock', limit: 60 },
   (token, data) => kioskState(token, data),
 );

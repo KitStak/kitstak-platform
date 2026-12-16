@@ -5,6 +5,7 @@
  * passes (org owners and admins always pass; the implicit org role never does).
  */
 import 'server-only';
+import { projectFieldVisible, projectOrgRole } from '@kitstak/pm-bridge/permissions';
 import { and, eq, inArray } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import {
@@ -15,7 +16,8 @@ import {
   type ProgramSettingsRow,
 } from '@/server/db/schema';
 import { forbidden } from '@/server/errors';
-import { canProject, canReadMoney, canSeeSync, type ProjectAction } from '@/lib/permissions';
+import { projectAllows } from '../authz';
+import { canReadMoney, canSeeSync, type ProjectAction } from '@/lib/permissions';
 import type { ProjectRole } from '@/lib/constants';
 import type { ProgramCapabilities } from '@/lib/program-types';
 import type { DomainContext } from '../_shared';
@@ -50,27 +52,30 @@ async function explicitRole(
 /** Whether the actor sees money on this program (A10). Non user actors act as owner. */
 export function seesMoney(
   ctx: DomainContext,
-  program: Pick<Project, 'ownerId'>,
+  program: Pick<Project, 'ownerId' | 'id'>,
   settings: Pick<ProgramSettingsRow, 'moneyMinRole'>,
   memberRole: ProjectRole | null,
 ): boolean {
   if (ctx.actorKind !== 'user') return true;
-  return canReadMoney({
-    orgRole: ctx.orgRole,
-    memberRole,
-    isProjectOwner: program.ownerId === ctx.userId,
-    moneyMinRole: settings.moneyMinRole,
-  });
+  return (
+    projectFieldVisible(ctx.assignments, program.id) &&
+    canReadMoney({
+      orgRole: projectOrgRole(ctx.assignments, ctx.orgRole, program.id),
+      memberRole,
+      isProjectOwner: program.ownerId === ctx.userId,
+      moneyMinRole: settings.moneyMinRole,
+    })
+  );
 }
 
 export function capabilitiesFor(
   ctx: DomainContext,
-  program: Pick<Project, 'ownerId'>,
+  program: Pick<Project, 'ownerId' | 'id'>,
   settings: Pick<ProgramSettingsRow, 'moneyMinRole'>,
   role: ProjectRole,
   memberRole: ProjectRole | null,
 ): ProgramCapabilities {
-  const can = (action: ProjectAction) => canProject(role, action);
+  const can = (action: ProjectAction) => projectAllows(ctx, program.id, role, action);
   return {
     canEdit: can('project:update'),
     canPlan: can('build:plan'),
@@ -80,7 +85,9 @@ export function capabilitiesFor(
     canManage: can('project:manage_members'),
     canClose: can('program:close'),
     seesMoney: seesMoney(ctx, program, settings, memberRole),
-    seesSync: ctx.actorKind !== 'user' || canSeeSync({ orgRole: ctx.orgRole, role }),
+    seesSync:
+      ctx.actorKind !== 'user' ||
+      canSeeSync({ orgRole: projectOrgRole(ctx.assignments, ctx.orgRole, program.id), role }),
   };
 }
 
@@ -142,7 +149,8 @@ export async function seesMoneyFor(
     .innerJoin(programSettings, eq(programSettings.programId, projects.id))
     .where(and(eq(projects.orgId, ctx.orgId), inArray(projects.id, ids), eq(projects.kind, 'program')));
   if (ctx.actorKind !== 'user' || ctx.orgRole === 'owner' || ctx.orgRole === 'admin') {
-    for (const row of rows) out.add(row.id);
+    for (const row of rows)
+      if (ctx.actorKind !== 'user' || projectFieldVisible(ctx.assignments, row.id)) out.add(row.id);
     return out;
   }
   const members = await executor

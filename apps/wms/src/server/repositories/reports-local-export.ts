@@ -1,3 +1,5 @@
+import { exportPolicy, recheckExport } from '@/server/exports/access';
+import { deepRedactFor, restrictedExportColumns } from './roles-redaction';
 /**
  * Export As Excel for M13 report grids that are not (yet) in the shared export registry
  * (`src/server/exports/grid-keys.ts` is foundation-owned; RA-R4-1). Same contract as
@@ -82,6 +84,7 @@ export async function queueLocalExport(
 }
 
 export interface RunLocalExportDeps {
+  readonly refresh?: () => Promise<AuthContext | null>;
   readonly auth: AuthContext;
   readonly columns?: readonly ExportColumn[];
   readonly timeZone?: string;
@@ -105,6 +108,7 @@ export async function runLocalExport(
   try {
     const entry = task.gridKey ? LOCAL_EXPORTS.get(task.gridKey) : undefined;
     if (!entry) throw new AppError('VALIDATION', `Unknown report "${task.gridKey ?? ''}"`);
+    await recheckExport(deps.auth, task.userId, entry.def.permission, deps.refresh);
     const query = parseGridQuery(new URLSearchParams(task.query ?? '')).query;
     const tzOffsetMinutes = await reportZoneOffset(db, deps.auth.viewScope.warehouseIds);
     const rows: ExportRow[] = [];
@@ -131,7 +135,12 @@ export async function runLocalExport(
       .filter((c) => known.has(c.key))
       .map((c) => sheetColumns.find((s) => s.key === c.key) ?? c);
     const columns = requested.length > 0 ? requested : sheetColumns;
-    const bytes = await buildXlsx({ name: exportTitleOf(entry.def), columns, rows });
+    const bytes = await buildXlsx({
+      name: exportTitleOf(entry.def),
+      columns: restrictedExportColumns(deps.auth, columns),
+      rows: deepRedactFor(deps.auth, rows),
+    });
+    await recheckExport(deps.auth, task.userId, entry.def.permission, deps.refresh);
     const file = await (deps.store ?? fileStore()).store(db, {
       name: exportFileName(exportTitleOf(entry.def), now(), deps.timeZone),
       bytes,
@@ -145,6 +154,7 @@ export async function runLocalExport(
       progress: 100,
       rowCount: rows.length,
       fileId: file.id,
+      exportPolicy: exportPolicy(deps.auth),
       finishedAt: now().toISOString(),
     });
   } catch (error: unknown) {

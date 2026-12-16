@@ -8,17 +8,28 @@
 import type { OrganizationPluginExtras } from '@kitstak/auth/options';
 import type { BetterAuthPlugin } from 'better-auth';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import {
   billingEmails,
   billingManagers,
   billingSubscriptions,
   invitation as invitationTable,
   member,
+  organization,
+  session as authSession,
+  team,
   user,
 } from '@kitstak/db/schema';
 import { isLiveSubscriptionStatus } from '../plan-state';
-import type { BillingDb } from './db';
+import type { BillingDb, BillingReadDb } from './db';
+import {
+  canAcceptInvitationGrant,
+  canChangeMembership,
+  canDelegateInheritedRoles,
+  coreAccess,
+  templateFor,
+  usesCoreRoles,
+} from '@kitstak/db/member-roles';
 import { sendEmailNow } from '../emails/send';
 import { signInviteProof } from './invite-proof';
 import { enforceRateLimit } from './rate-limit';
@@ -82,7 +93,7 @@ const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
  * fresh from `core.member`, never from a cached session or from anything the request says.
  */
 export async function requireOwnerForBillingRole(
-  db: Pick<BillingDb, 'select'>,
+  db: BillingReadDb,
   input: { orgId: string | null | undefined; actorUserId: string | null | undefined },
 ): Promise<void> {
   if (
@@ -97,6 +108,10 @@ export async function requireOwnerForBillingRole(
     .from(member)
     .where(and(eq(member.organizationId, input.orgId), eq(member.userId, input.actorUserId)));
   if (!row || !isActiveRole(row.role) || !roleParts(row.role).includes('owner')) throw ownerOnlyError();
+  if (usesCoreRoles('core')) {
+    const access = await coreAccess(db, input.orgId, input.actorUserId, roleParts(row.role));
+    if (!access.hasTemplate('owner') || !access.can('core.billing.assign_managers')) throw ownerOnlyError();
+  }
 }
 
 /** The doors of the shared organization API where a billing manager can be added or removed. */
@@ -116,7 +131,7 @@ export type BillingRoleDoor =
  * own member row. Nothing is written here, so a refusal leaves no trace.
  */
 export async function guardBillingRoleChange(
-  db: Pick<BillingDb, 'select'>,
+  db: BillingReadDb,
   actorUserId: string | null | undefined,
   request: BillingRoleDoor,
 ): Promise<void> {
@@ -184,6 +199,196 @@ export async function guardBillingRoleChange(
   }
 }
 
+// Personal session and invitation acceptance/rejection routes authenticate the
+// user directly. These routes act on an existing organization's protected data.
+const CORE_ROUTES = new Map<string, string[]>([
+  ['/organization/leave', []],
+  ['/organization/update', ['core.org.update']],
+  ['/organization/get-organization', ['core.org.read']],
+  [
+    '/organization/get-full-organization',
+    ['core.org.read', 'core.members.read', 'core.teams.read', 'core.invitations.create'],
+  ],
+  ['/organization/list-members', ['core.members.read']],
+  ['/organization/get-active-member-role', ['core.members.read']],
+  ['/organization/list-user-teams', ['core.teams.read', 'core.members.update']],
+  ['/organization/list-invitations', ['core.invitations.create']],
+  ['/organization/invite-member', ['core.invitations.create']],
+  ['/organization/update-member-role', ['core.members.update']],
+  ['/organization/remove-member', ['core.members.delete']],
+  ['/organization/cancel-invitation', ['core.invitations.cancel']],
+  ['/organization/create-team', ['core.teams.create']],
+  ['/organization/remove-team', ['core.teams.delete']],
+  ['/organization/update-team', ['core.teams.update']],
+  ['/organization/add-team-member', ['core.teams.update']],
+  ['/organization/remove-team-member', ['core.teams.update']],
+  ['/organization/list-teams', ['core.teams.read']],
+  ['/organization/list-team-members', ['core.teams.read', 'core.members.read']],
+]);
+
+function forbidden(): never {
+  throw new APIError('FORBIDDEN', {
+    code: 'CORE_PERMISSION_DENIED',
+    message: 'You do not have access to this organization action.',
+  });
+}
+
+function uuid(value: unknown): string {
+  if (typeof value !== 'string' || !UUID_SHAPE.test(value)) forbidden();
+  return value;
+}
+
+async function requireCoreAction(
+  db: BillingReadDb,
+  path: string,
+  actor: string,
+  active: { activeOrganizationId?: string | null; activeTeamId?: string | null },
+  body: Record<string, unknown>,
+  query: Record<string, unknown>,
+  signedInAt?: Date | string | null,
+) {
+  const permissions = CORE_ROUTES.get(path);
+  if (!permissions) forbidden();
+  // These two endpoints also serve personal, potentially cross-organization
+  // queries. Only looking up another member is an administrative read.
+  if (
+    (path === '/organization/list-user-teams' || path === '/organization/get-active-member-role') &&
+    (!query.userId || query.userId === actor)
+  )
+    return;
+  let target: unknown = active.activeOrganizationId;
+  const reads = path.startsWith('/organization/get-') || path.startsWith('/organization/list-');
+  if (reads) {
+    target = query.organizationId || target;
+    if (
+      query.organizationSlug &&
+      [
+        '/organization/get-organization',
+        '/organization/get-active-member-role',
+        '/organization/get-full-organization',
+        '/organization/list-members',
+      ].includes(path)
+    ) {
+      if (typeof query.organizationSlug !== 'string') forbidden();
+      const [row] = await db
+        .select({ id: organization.id })
+        .from(organization)
+        .where(eq(organization.slug, query.organizationSlug));
+      target = row?.id;
+    }
+  } else if (path === '/organization/update-team') {
+    target = (body.data as { organizationId?: unknown } | undefined)?.organizationId || target;
+  } else {
+    target = body.organizationId || target;
+  }
+  if (path === '/organization/cancel-invitation') {
+    const [invite] = await db
+      .select({ orgId: invitationTable.organizationId })
+      .from(invitationTable)
+      .where(eq(invitationTable.id, uuid(body.invitationId)));
+    target = invite?.orgId;
+  }
+  if (path === '/organization/list-team-members') {
+    const [row] = await db
+      .select({ orgId: team.organizationId })
+      .from(team)
+      .where(eq(team.id, uuid(query.teamId || active.activeTeamId)));
+    target = row?.orgId;
+  }
+  const orgId = uuid(target);
+  const [memberRow] = await db
+    .select({ role: member.role })
+    .from(member)
+    .where(and(eq(member.organizationId, orgId), eq(member.userId, uuid(actor))));
+  if (!memberRow || !isActiveRole(memberRow.role)) forbidden();
+  const access = await coreAccess(db, orgId, actor, roleParts(memberRow.role));
+  if (!permissions.every(access.can)) forbidden();
+  if (
+    path === '/organization/leave' &&
+    !(await canChangeMembership(db, {
+      orgId,
+      actorId: actor,
+      targetId: actor,
+      action: 'remove',
+      signedInAt: signedInAt ?? null,
+    }))
+  )
+    forbidden();
+  if (
+    [
+      '/organization/update-team',
+      '/organization/remove-team',
+      '/organization/add-team-member',
+      '/organization/remove-team-member',
+    ].includes(path)
+  ) {
+    const [row] = await db
+      .select({ id: team.id })
+      .from(team)
+      .where(and(eq(team.id, uuid(body.teamId)), eq(team.organizationId, orgId)));
+    if (!row) forbidden();
+  }
+  if (path === '/organization/invite-member' && body.teamId && !access.can('core.teams.update')) forbidden();
+  let targetId: string | undefined;
+  let previous: string[] = [];
+  if (path === '/organization/update-member-role' || path === '/organization/remove-member') {
+    const key = path === '/organization/update-member-role' ? body.memberId : body.memberIdOrEmail;
+    const [row] = await db
+      .select({ role: member.role, userId: member.userId })
+      .from(member)
+      .innerJoin(user, eq(member.userId, user.id))
+      .where(
+        and(
+          eq(member.organizationId, orgId),
+          typeof key === 'string' && key.includes('@')
+            ? eq(user.email, key.trim().toLowerCase())
+            : eq(member.id, uuid(key)),
+        ),
+      );
+    if (!row) forbidden();
+    targetId = row.userId;
+    if (
+      !(await canChangeMembership(db, {
+        orgId,
+        actorId: actor,
+        targetId,
+        action: path === '/organization/remove-member' ? 'remove' : 'update',
+        keepsOwner: roleParts(roleText(body.role)).includes('owner'),
+        signedInAt: signedInAt ?? null,
+      }))
+    )
+      forbidden();
+    previous = roleParts(row.role);
+  }
+  if (path === '/organization/invite-member' || path === '/organization/update-member-role') {
+    const roles = roleParts(roleText(body.role));
+    if (!roles.length) forbidden();
+    for (const role of roles) {
+      const template = templateFor('core', 'core.' + role);
+      if (
+        !template ||
+        (role === 'owner' && !access.hasTemplate('owner')) ||
+        !template.permissions.every(access.can) ||
+        (signedInAt !== undefined && !access.canDelegate(role, signedInAt))
+      )
+        forbidden();
+    }
+    if (
+      signedInAt !== undefined &&
+      !(await canDelegateInheritedRoles(db, {
+        orgId,
+        actorId: actor,
+        ...(targetId ? { targetId } : {}),
+        previous,
+        next: roles,
+        orgOwnerOrAdmin: access.hasTemplate('owner') || access.hasTemplate('admin'),
+        signedInAt,
+      }))
+    )
+      forbidden();
+  }
+}
+
 const GUARDED_PATHS = new Set([
   '/organization/invite-member',
   '/organization/update-member-role',
@@ -191,23 +396,68 @@ const GUARDED_PATHS = new Set([
   '/organization/cancel-invitation',
 ]);
 
+// PR-8: the recipient cannot prove the inviter's fresh sign-in. Store a short-lived,
+// server-only verification bound to this exact invitation. Missing proof can never
+// authorize sensitive grants. Direct writers reserve the UUID in their transaction.
+async function rememberFreshInvite(
+  db: BillingReadDb,
+  invite: {
+    id: string;
+    organizationId: string;
+    inviterId: string;
+    email: string;
+    role: string;
+    teamId?: string | null;
+  },
+  signedInAt: Date | string | null | undefined,
+) {
+  const age = Date.now() - new Date(signedInAt ?? '').getTime();
+  if (!(age >= 0 && age <= 15 * 60_000)) return;
+  await db.execute(sql`insert into core.verification(identifier,value,expires_at)
+    values (${'invite-grant:' + invite.id},
+      jsonb_build_array(${invite.organizationId}::uuid,${invite.inviterId}::uuid,lower(${invite.email.trim()}::text),${invite.role}::text,${invite.teamId ?? null}::text)::text,
+      now()+interval '7 days')`);
+}
+
 /**
  * Runs `guardBillingRoleChange` before the organization endpoints, on every instance that mounts the
- * shared sign in API (Portal, CRM, WMS, Projects, Pulse). It is a plugin and not an organization
+ * shared sign in API across all seven apps. It is a plugin and not an organization
  * hook because the hooks for a role change and for removing a member are not told who is acting.
- * A request with no session is left to the endpoint, which refuses it by itself.
+ * Core actions require a live session. Better Auth also runs its own restrictions.
  */
-export function billingRoleGuardPlugin(db: Pick<BillingDb, 'select'>): BetterAuthPlugin {
+export function billingRoleGuardPlugin(db: BillingReadDb): BetterAuthPlugin {
   return {
     id: 'kitstak-billing-role-guard',
     hooks: {
       before: [
         {
-          matcher: (ctx) => typeof ctx.path === 'string' && GUARDED_PATHS.has(ctx.path),
+          matcher: (ctx) =>
+            typeof ctx.path === 'string' &&
+            (GUARDED_PATHS.has(ctx.path) || (usesCoreRoles('core') && CORE_ROUTES.has(ctx.path))),
           handler: createAuthMiddleware(async (ctx) => {
             const body = (ctx.body ?? {}) as Record<string, unknown>;
             const session = await getSessionFromCtx(ctx).catch(() => null);
-            if (!session) return;
+            // Membership writes can issue application roles before the Core reader itself switches.
+            const checkGrants =
+              usesCoreRoles('core') ||
+              ((ctx.path === '/organization/invite-member' ||
+                ctx.path === '/organization/update-member-role') &&
+                !!process.env.KITSTAK_CORE_ROLE_APPS?.trim());
+            if (!session) {
+              if (checkGrants) forbidden();
+              return;
+            }
+            if (checkGrants) {
+              await requireCoreAction(
+                db,
+                ctx.path ?? '',
+                session.user.id,
+                session.session as { activeOrganizationId?: string | null; activeTeamId?: string | null },
+                body,
+                (ctx.query ?? {}) as Record<string, unknown>,
+                session.session.createdAt ?? null,
+              );
+            }
             const activeOrgId =
               (session.session as { activeOrganizationId?: string | null }).activeOrganizationId ?? null;
             const orgId =
@@ -240,6 +490,39 @@ export function billingRoleGuardPlugin(db: Pick<BillingDb, 'select'>): BetterAut
                 });
                 return;
             }
+          }),
+        },
+      ],
+      after: [
+        {
+          matcher: (ctx) =>
+            ctx.path === '/organization/invite-member' && !!process.env.KITSTAK_CORE_ROLE_APPS?.trim(),
+          handler: createAuthMiddleware(async (ctx) => {
+            const result = ctx.context.returned;
+            if (!result || typeof result !== 'object' || result instanceof Error || !('id' in result)) return;
+            const session = await getSessionFromCtx(ctx);
+            if (!session) return;
+            const body = (ctx.body ?? {}) as Record<string, unknown>;
+            const active = session.session as { activeOrganizationId?: string | null };
+            const orgId = uuid(body.organizationId ?? active.activeOrganizationId);
+            const teamId = Array.isArray(body.teamId)
+              ? body.teamId.join(',')
+              : typeof body.teamId === 'string'
+                ? body.teamId
+                : null;
+            // Bind the proof to the checked request, even when Better Auth resends an existing invite.
+            await rememberFreshInvite(
+              db,
+              {
+                id: uuid(result.id),
+                organizationId: orgId,
+                inviterId: session.user.id,
+                email: String(body.email),
+                role: roleText(body.role),
+                teamId,
+              },
+              session.session.createdAt,
+            );
           }),
         },
       ],
@@ -381,6 +664,15 @@ export function billingOrganizationOptions(input: {
 
   const organizationHooks: Hooks = {
     beforeCreateInvitation: async ({ invitation, inviter, organization }) => {
+      if (usesCoreRoles('core'))
+        await requireCoreAction(
+          db,
+          '/organization/invite-member',
+          inviter.id,
+          {},
+          { organizationId: organization.id, role: invitation.role },
+          {},
+        );
       // First, so a refused person learns nothing else about the organization.
       await guardBillingRoleChange(db, inviter.id, {
         door: 'invite',
@@ -399,6 +691,9 @@ export function billingOrganizationOptions(input: {
       // So the billing role can never be handed out this way: it goes through a billing invite or
       // a role change, where the acting owner is checked.
       if (namesBillingRole(adding.role)) throw ownerOnlyError();
+      // Better Auth's server-only addMember supplies no grantor to authorize.
+      // Core provisioning uses the checked invitation flow instead.
+      if (process.env.KITSTAK_CORE_ROLE_APPS?.trim()) forbidden();
       // A person with an open invite who is added directly would be counted twice without this.
       await requireSeat(organization.id, adding.role, { inviteEmail: person.email });
     },
@@ -406,12 +701,22 @@ export function billingOrganizationOptions(input: {
     beforeAcceptInvitation: async ({ invitation, user: person, organization }) => {
       // First: only the person who owns the invited mailbox may accept (review round 4).
       await requireProvenMailbox(person.id);
+      if (process.env.KITSTAK_CORE_ROLE_APPS?.trim()) {
+        const orgId = organization.id;
+        const actorId = invitation.inviterId;
+        const role = invitation.role ?? 'member';
+        if (!(await canAcceptInvitationGrant(db, { orgId, actorId, role, invitationId: invitation.id })))
+          forbidden();
+        await guardBillingRoleChange(db, actorId, { door: 'invite', orgId, role });
+      }
       // The seat was held by the invite itself. Accepting only fails if the plan shrank since.
       await requireSeat(organization.id, invitation.role ?? 'member', { invitationId: invitation.id });
     },
 
     beforeUpdateMemberRole: async ({ member: current, newRole, organization }) => {
-      // Only a move from a free or deactivated role to a paid one needs a new seat.
+      // Suspended members must use the protected reactivation path.
+      if (/(^|,)\s*deactivated:/i.test(current.role)) forbidden();
+      // Only a move from a free role to a paid one needs a new seat.
       if (usesSeat(current.role) || !usesSeat(newRole)) return;
       await requireSeat(organization.id, newRole);
     },
@@ -473,7 +778,16 @@ export function billingOrganizationOptions(input: {
  * Call it after the row is committed.
  */
 export interface InviteDoor {
-  check(input: { orgId: string; inviterId: string; email: string; role: string }): Promise<void>;
+  check(input: {
+    orgId: string;
+    inviterId: string;
+    email: string;
+    role: string;
+    teamId?: string | null;
+    invitationId?: string;
+    signedInAt?: Date | string | null;
+    sessionId?: string;
+  }): Promise<void>;
   send(input: {
     invitationId: string;
     orgId: string;
@@ -489,14 +803,40 @@ export function inviteDoor(input: Parameters<typeof billingOrganizationOptions>[
   const before = shared.organizationHooks?.beforeCreateInvitation;
   const mail = shared.sendInvitationEmail;
   return {
-    async check({ orgId, inviterId, email, role }) {
+    async check({ orgId, inviterId, email, role, teamId = null, invitationId, signedInAt, sessionId }) {
       if (!before) return;
+      if (process.env.KITSTAK_CORE_ROLE_APPS?.trim()) {
+        if (sessionId !== undefined) {
+          const [live] = await input.db
+            .select({ createdAt: authSession.createdAt, expiresAt: authSession.expiresAt })
+            .from(authSession)
+            .where(and(eq(authSession.id, sessionId), eq(authSession.userId, inviterId)));
+          if (!live || live.expiresAt.getTime() <= Date.now()) forbidden();
+          signedInAt = live.createdAt;
+        }
+        await requireCoreAction(
+          input.db,
+          '/organization/invite-member',
+          inviterId,
+          {},
+          { organizationId: orgId, role, teamId },
+          {},
+          signedInAt ?? null,
+        );
+      }
       // The hook reads the ids and the role, and everything else from the database.
       await before({
         invitation: { email: email.trim().toLowerCase(), role, organizationId: orgId, inviterId },
         inviter: { id: inviterId },
         organization: { id: orgId },
       } as unknown as Parameters<typeof before>[0]);
+      if (invitationId && process.env.KITSTAK_CORE_ROLE_APPS?.trim()) {
+        await rememberFreshInvite(
+          input.db,
+          { id: uuid(invitationId), organizationId: orgId, inviterId, email, role, teamId },
+          signedInAt,
+        );
+      }
     },
     async send({ invitationId, orgId, orgName, email, inviterName, expiresAt }) {
       if (!mail) return;

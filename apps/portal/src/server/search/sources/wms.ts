@@ -15,7 +15,8 @@
  * one organization may land in the other one's warehouse and get "not found" there.
  */
 import { NAMES } from '@kitstak/permissions/apps/wms';
-import { searchChecker } from '../permissions';
+import { usesCoreRoles } from '@kitstak/db/member-roles';
+import { sourceAccess } from '../permissions';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { findWmsTenantSchema, wmsTable } from '@kitstak/db/wms-tenants';
@@ -52,6 +53,7 @@ async function orders(
   ctx: SearchContext,
   schema: string,
   access: WmsAccess,
+  where: Awaited<ReturnType<typeof sourceAccess>>['where'],
   root: string,
 ): Promise<SearchResult[]> {
   const found = await ctx.db.execute<Row>(sql`
@@ -62,6 +64,7 @@ async function orders(
      where o.deleted_at is null
        and ${access.clients(sql`o.client_id`)}
        and ${access.warehouses(sql`o.warehouse_id`)}
+       and ${where(NAMES[VIEW_ORDERS]!, { warehouse: sql`o.warehouse_id`, client: sql`o.client_id` })}
        and ${matchesQuery(ctx.query, [sql`o.code`, sql`o.store_order_number`, sql`o.tracking_number`, sql`o.customer_name`])}
      order by ${bestFirst(ctx.query, sql`o.code`)}, o.created_at desc
      limit ${ROWS_PER_KIND}`);
@@ -84,10 +87,11 @@ async function workOrders(
   ctx: SearchContext,
   schema: string,
   access: WmsAccess,
+  where: Awaited<ReturnType<typeof sourceAccess>>['where'],
   root: string,
 ): Promise<SearchResult[]> {
   const productVisible = access.permissions.has(VIEW_PRODUCTS)
-    ? access.clients(sql`p.client_id`)
+    ? sql`${access.clients(sql`p.client_id`)} and ${where(NAMES[VIEW_PRODUCTS]!, { client: sql`p.client_id` })}`
     : sql`false`;
   const found = await ctx.db.execute<Row>(sql`
     select w.id, w.code, w.type, w.status, p.sku, p.name as product, ${customerName} as client
@@ -97,6 +101,7 @@ async function workOrders(
       ${customerJoin(ctx.orgId)}
      where ${access.clients(sql`w.client_id`)}
        and ${access.warehouses(sql`w.warehouse_id`)}
+       and ${where(NAMES[VIEW_WORK_ORDERS]!, { warehouse: sql`w.warehouse_id`, client: sql`w.client_id` })}
        and ${matchesQuery(ctx.query, [sql`w.code`, sql`p.sku`, sql`p.name`])}
      order by ${bestFirst(ctx.query, sql`w.code`)}, w.created_at desc
      limit ${ROWS_PER_KIND}`);
@@ -115,6 +120,7 @@ async function products(
   ctx: SearchContext,
   schema: string,
   access: WmsAccess,
+  where: Awaited<ReturnType<typeof sourceAccess>>['where'],
   root: string,
 ): Promise<SearchResult[]> {
   const found = await ctx.db.execute<Row>(sql`
@@ -122,7 +128,7 @@ async function products(
       from ${wmsTable(schema, 'products')} p
       left join ${wmsTable(schema, 'clients')} c on c.id = p.client_id
       ${customerJoin(ctx.orgId)}
-     where ${access.clients(sql`p.client_id`)}
+     where ${access.clients(sql`p.client_id`)} and ${where(NAMES[VIEW_PRODUCTS]!, { client: sql`p.client_id` })}
        and ${matchesQuery(ctx.query, [sql`p.sku`, sql`p.name`, sql`p.barcode`])}
      order by ${bestFirst(ctx.query, sql`p.sku`)}, ${bestFirst(ctx.query, sql`p.name`)}, (p.status = 'active') desc, p.sku
      limit ${ROWS_PER_KIND}`);
@@ -141,13 +147,14 @@ async function clients(
   ctx: SearchContext,
   schema: string,
   access: WmsAccess,
+  where: Awaited<ReturnType<typeof sourceAccess>>['where'],
   root: string,
 ): Promise<SearchResult[]> {
   const found = await ctx.db.execute<Row>(sql`
     select c.id, ${customerName} as name, c.code, c.status
       from ${wmsTable(schema, 'clients')} c
       ${customerJoin(ctx.orgId)}
-     where ${access.clients(sql`c.id`)}
+     where ${access.clients(sql`c.id`)} and ${where(NAMES[VIEW_CLIENTS]!, { client: sql`c.id` })}
        and ${matchesQuery(ctx.query, [customerName, sql`c.code`])}
      order by ${bestFirst(ctx.query, customerName)}, ${customerName}
      limit ${ROWS_PER_KIND}`);
@@ -168,21 +175,34 @@ export const searchWms: SearchSource = async (ctx) => {
   const access = await resolveWmsAccess(ctx, schema);
   if (!access) return [];
   const root = ctx.appUrl.wms;
-  const check = searchChecker(ctx, 'wms', [
-    {
-      app: 'wms',
-      role: 'warehouse',
-      permissions: [...access.permissions].flatMap((key) => NAMES[key] ?? []),
-    },
-  ]);
+  const warehouseIds = usesCoreRoles('wms')
+    ? new Set(
+        (
+          await ctx.db.execute<Row>(sql`select wh.id from ${wmsTable(schema, 'warehouses')} wh
+        where ${access.warehouses(sql`wh.id`)}`)
+        ).rows.map((row) => row.id),
+      )
+    : undefined;
+  const { active, check, where } = await sourceAccess(
+    ctx,
+    'wms',
+    [
+      {
+        app: 'wms',
+        role: 'warehouse',
+        permissions: [...access.permissions].flatMap((key) => NAMES[key] ?? []),
+      },
+    ],
+    warehouseIds,
+  );
   const can = (key: string) => check(NAMES[key]);
-  const permissions = new Set([...access.permissions].filter(can));
+  const permissions = new Set((active ? Object.keys(NAMES) : [...access.permissions]).filter(can));
   const pages = pagesFor('wms', permissions, (path) => `${root}${path}`);
   const groups = await Promise.all([
-    can(VIEW_ORDERS) ? orders(ctx, schema, access, root) : [],
-    can(VIEW_WORK_ORDERS) ? workOrders(ctx, schema, { ...access, permissions }, root) : [],
-    can(VIEW_PRODUCTS) ? products(ctx, schema, access, root) : [],
-    can(VIEW_CLIENTS) ? clients(ctx, schema, access, root) : [],
+    can(VIEW_ORDERS) ? orders(ctx, schema, access, where, root) : [],
+    can(VIEW_WORK_ORDERS) ? workOrders(ctx, schema, { ...access, permissions }, where, root) : [],
+    can(VIEW_PRODUCTS) ? products(ctx, schema, access, where, root) : [],
+    can(VIEW_CLIENTS) ? clients(ctx, schema, access, where, root) : [],
   ]);
   return [...pages, ...groups.flat()];
 };

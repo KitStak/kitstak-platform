@@ -82,7 +82,8 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
       },
       body: typeof input === 'string' ? input : JSON.stringify(input),
     });
-    const response = await endpoint.runAgentAction(request, action);
+    const { POST } = await import('@/app/api/v1/agent/[action]/route');
+    const response = await POST(request, { params: Promise.resolve({ action }) });
     return {
       status: response.status,
       retryAfter: response.headers.get('retry-after'),
@@ -849,6 +850,19 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
     });
     expect(reply.status).toBe(404);
     expect(await snapshot()).toEqual(before);
+  });
+
+  it('T-08 route status manifest for pulse agent tokens', async () => {
+    const manifest = [
+      ['read', 'jobs.list', 200],
+      ['crm', 'jobs.list', 403],
+      ['viewer', 'labor_rates.list', 403],
+    ] as const;
+    for (const [key, action, status] of manifest) {
+      const reply = await call(key, action, {});
+      expect(reply.status, key + ' ' + action).toBe(status);
+      if (status !== 200) expect(reply.data).toBeUndefined();
+    }
   });
 
   it('a revoked token, and an owner who must change their password, stop at once', async () => {

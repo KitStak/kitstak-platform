@@ -1,3 +1,4 @@
+import type { RoleAssignment } from '@kitstak/db/member-roles';
 /**
  * Project access rules, mirrored from apps/projects/src/lib/permissions.ts (keep in lockstep;
  * both are unit tested). Org role comes from core.member, project role from pm.project_members.
@@ -82,4 +83,65 @@ export function canSeeProgramMoney(input: {
   if (isProjectOwner) return true;
   if (!memberRole) return false;
   return PROJECT_RANK[memberRole] >= PROJECT_RANK[moneyMinRole];
+}
+
+function templateRole(grant: RoleAssignment): OrgRole | null {
+  if (grant.app !== 'projects' || !grant.role.startsWith('projects.')) return null;
+  const role = grant.role.slice('projects.'.length);
+  return Object.hasOwn(ORG_RANK, role) ? (role as OrgRole) : null;
+}
+
+/** Without a project ID only unrestricted templates count toward workspace privileges. */
+export function projectOrgRole(
+  grants: readonly RoleAssignment[] | undefined,
+  legacy: OrgRole,
+  projectId?: string,
+): OrgRole {
+  if (!grants) return legacy;
+  let best: OrgRole = 'guest';
+  for (const grant of grants) {
+    const role = templateRole(grant);
+    if (!role || ORG_RANK[role] <= ORG_RANK[best]) continue;
+    const reach = projectReach([grant]);
+    if (reach === 'all' || (projectId && reach.includes(projectId))) best = role;
+  }
+  return best;
+}
+
+/** Projects where the template alone gives access, before checking owner or explicit membership. */
+export function implicitProjectReach(
+  grants: readonly RoleAssignment[] | undefined,
+  legacy: OrgRole,
+  visibility: 'org' | 'private',
+): 'all' | string[] {
+  const minimum = visibility === 'private' ? ORG_RANK.admin : ORG_RANK.viewer;
+  if (!grants) return ORG_RANK[legacy] >= minimum ? 'all' : [];
+  return projectReach(grants.filter((g) => ORG_RANK[templateRole(g) ?? 'guest'] >= minimum));
+}
+
+/** Matching a project relationship needs a live base template or an explicit custom grant.
+ * Unmigrated sessions supply undefined. An empty set means access was revoked. */
+export function projectReach(
+  grants: readonly RoleAssignment[] | undefined,
+  permission = 'projects.projects.read',
+): 'all' | string[] {
+  if (!grants) return 'all';
+  const ids = new Set<string>();
+  for (const g of grants) {
+    if (g.app !== 'projects') continue;
+    const base = templateRole(g);
+    if (!base && !g.permissions.includes(permission)) continue;
+    if (Object.entries(g.scopes ?? {}).some(([key, value]) => key !== 'project' && value !== 'all')) continue;
+    const scope = g.scopes?.project;
+    if (scope === 'all') return 'all';
+    for (const id of scope ?? []) ids.add(id);
+  }
+  return [...ids];
+}
+export function projectFieldVisible(grants: readonly RoleAssignment[] | undefined, id: string) {
+  if (grants?.some((g) => g.app === 'projects' && g.denies?.includes('projects.money'))) return false;
+  return ['projects.projects.read', 'projects.money.read'].every((permission) => {
+    const reach = projectReach(grants, permission);
+    return reach === 'all' || reach.includes(id);
+  });
 }

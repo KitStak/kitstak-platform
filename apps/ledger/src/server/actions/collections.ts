@@ -82,12 +82,16 @@ const paymentSchema = z.object({
 export async function recordPaymentAction(
   input: z.input<typeof paymentSchema>,
 ): Promise<ActionResult<{ id: string; number: string }>> {
-  return runAction(paymentSchema, input, (data, ctx) =>
-    recordPayment(ctx, {
-      ...data,
-      amountCents: money(data.amount, ['amount'])!,
-      applications: parseApplications(data.applications),
-    }),
+  return runAction(
+    paymentSchema,
+    input,
+    (data, ctx) =>
+      recordPayment(ctx, {
+        ...data,
+        amountCents: money(data.amount, ['amount'])!,
+        applications: parseApplications(data.applications),
+      }),
+    { permission: 'payment:record' },
   );
 }
 
@@ -96,13 +100,19 @@ export async function applyPaymentCreditAction(input: {
   appliedOn: string;
   applications: { invoiceId: string; amount: string }[];
 }): Promise<ActionResult<void>> {
-  return runAction(z.object({ paymentId: z.uuid(), appliedOn: iso, applications }), input, (data, ctx) =>
-    applyPaymentCredit(ctx, data.paymentId, parseApplications(data.applications), data.appliedOn),
+  return runAction(
+    z.object({ paymentId: z.uuid(), appliedOn: iso, applications }),
+    input,
+    (data, ctx) =>
+      applyPaymentCredit(ctx, data.paymentId, parseApplications(data.applications), data.appliedOn),
+    { permission: 'payment:record' },
   );
 }
 
 export async function removeApplicationAction(input: { id: string }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => removeApplication(ctx, data.id));
+  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => removeApplication(ctx, data.id), {
+    permission: ['payment:record', 'invoice:write'],
+  });
 }
 
 const voidSchema = z.object({
@@ -111,13 +121,17 @@ const voidSchema = z.object({
 });
 
 export async function voidPaymentAction(input: z.input<typeof voidSchema>): Promise<ActionResult<void>> {
-  return runAction(voidSchema, input, (data, ctx) => voidPayment(ctx, data.id, data.reason));
+  return runAction(voidSchema, input, (data, ctx) => voidPayment(ctx, data.id, data.reason), {
+    permission: 'payment:record',
+  });
 }
 
 export async function voidDepositAction(
   input: z.input<typeof voidSchema>,
 ): Promise<ActionResult<{ payments: number }>> {
-  return runAction(voidSchema, input, (data, ctx) => voidDeposit(ctx, data.id, data.reason));
+  return runAction(voidSchema, input, (data, ctx) => voidDeposit(ctx, data.id, data.reason), {
+    permission: 'payment:record',
+  });
 }
 
 const refundSchema = z.object({
@@ -134,16 +148,20 @@ const refundSchema = z.object({
 export async function refundCreditAction(
   input: z.input<typeof refundSchema>,
 ): Promise<ActionResult<{ id: string; number: string }>> {
-  return runAction(refundSchema, input, (data, ctx) =>
-    refundCredit(ctx, {
-      from: { kind: data.fromKind, id: data.fromId },
-      amountCents: money(data.amount, ['amount'])!,
-      refundedOn: data.refundedOn,
-      bankAccountId: data.bankAccountId,
-      method: data.method,
-      reference: data.reference,
-      memo: data.memo,
-    }),
+  return runAction(
+    refundSchema,
+    input,
+    (data, ctx) =>
+      refundCredit(ctx, {
+        from: { kind: data.fromKind, id: data.fromId },
+        amountCents: money(data.amount, ['amount'])!,
+        refundedOn: data.refundedOn,
+        bankAccountId: data.bankAccountId,
+        method: data.method,
+        reference: data.reference,
+        memo: data.memo,
+      }),
+    { permission: 'payment:record' },
   );
 }
 
@@ -159,16 +177,21 @@ const depositSchema = z.object({
 export async function makeDepositAction(
   input: z.input<typeof depositSchema>,
 ): Promise<ActionResult<{ id: string }>> {
-  return runAction(depositSchema, input, async (data, ctx) => ({
-    id: await makeDeposit(ctx, {
-      paymentIds: data.paymentIds,
-      depositedOn: data.depositedOn,
-      bankAccountId: data.bankAccountId,
-      feeCents: money(data.fee, ['fee'], true) ?? BigInt(0),
-      feeAccountId: data.feeAccountId,
-      memo: data.memo,
+  return runAction(
+    depositSchema,
+    input,
+    async (data, ctx) => ({
+      id: await makeDeposit(ctx, {
+        paymentIds: data.paymentIds,
+        depositedOn: data.depositedOn,
+        bankAccountId: data.bankAccountId,
+        feeCents: money(data.fee, ['fee'], true) ?? BigInt(0),
+        feeAccountId: data.feeAccountId,
+        memo: data.memo,
+      }),
     }),
-  }));
+    { permission: 'payment:record' },
+  );
 }
 
 const writeOffSchema = z.object({
@@ -182,29 +205,39 @@ const writeOffSchema = z.object({
 export async function writeOffAction(
   input: z.input<typeof writeOffSchema>,
 ): Promise<ActionResult<{ waiting: boolean }>> {
-  return runAction(writeOffSchema, input, async (data, ctx) => {
-    const done = await writeOffInvoice(ctx, {
-      invoiceId: data.invoiceId,
-      amountCents: money(data.amount, ['amount'])!,
-      date: data.date,
-      accountId: data.accountId,
-      reason: data.reason,
-    });
-    return { waiting: done.waiting };
-  });
+  return runAction(
+    writeOffSchema,
+    input,
+    async (data, ctx) => {
+      const done = await writeOffInvoice(ctx, {
+        invoiceId: data.invoiceId,
+        amountCents: money(data.amount, ['amount'])!,
+        date: data.date,
+        accountId: data.accountId,
+        reason: data.reason,
+      });
+      return { waiting: done.waiting };
+    },
+    { permission: 'collections:manage' },
+  );
 }
 
 export async function decideWriteOffAction(input: {
   id: string;
   approve: boolean;
 }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid(), approve: z.boolean() }), input, (data, ctx) =>
-    decideWriteOff(ctx, data.id, data.approve),
+  return runAction(
+    z.object({ id: z.uuid(), approve: z.boolean() }),
+    input,
+    (data, ctx) => decideWriteOff(ctx, data.id, data.approve),
+    { permission: 'writeoff:approve' },
   );
 }
 
 export async function reverseWriteOffAction(input: { id: string }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => reverseWriteOff(ctx, data.id));
+  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => reverseWriteOff(ctx, data.id), {
+    permission: 'writeoff:approve',
+  });
 }
 
 const disputeSchema = z.object({
@@ -216,13 +249,18 @@ const disputeSchema = z.object({
 export async function openDisputeAction(
   input: z.input<typeof disputeSchema>,
 ): Promise<ActionResult<{ id: string }>> {
-  return runAction(disputeSchema, input, async (data, ctx) => ({
-    id: await openDispute(ctx, {
-      invoiceLineId: data.invoiceLineId,
-      amountCents: money(data.amount, ['amount'], true),
-      reason: data.reason,
+  return runAction(
+    disputeSchema,
+    input,
+    async (data, ctx) => ({
+      id: await openDispute(ctx, {
+        invoiceLineId: data.invoiceLineId,
+        amountCents: money(data.amount, ['amount'], true),
+        reason: data.reason,
+      }),
     }),
-  }));
+    { permission: 'collections:manage' },
+  );
 }
 
 const resolveSchema = z.object({
@@ -234,16 +272,21 @@ const resolveSchema = z.object({
 export async function resolveDisputeAction(
   input: z.input<typeof resolveSchema>,
 ): Promise<ActionResult<{ creditNoteNumber: string | null }>> {
-  return runAction(resolveSchema, input, async (data, ctx) => {
-    const done = await resolveDispute(
-      ctx,
-      data.id,
-      data.outcome === 'drop'
-        ? { kind: 'drop' }
-        : { kind: 'credit', amountCents: money(data.amount, ['amount'])! },
-    );
-    return { creditNoteNumber: done.creditNoteNumber };
-  });
+  return runAction(
+    resolveSchema,
+    input,
+    async (data, ctx) => {
+      const done = await resolveDispute(
+        ctx,
+        data.id,
+        data.outcome === 'drop'
+          ? { kind: 'drop' }
+          : { kind: 'credit', amountCents: money(data.amount, ['amount'])! },
+      );
+      return { creditNoteNumber: done.creditNoteNumber };
+    },
+    { permission: 'collections:manage' },
+  );
 }
 
 const promiseSchema = z.object({
@@ -257,19 +300,26 @@ const promiseSchema = z.object({
 export async function makePromiseAction(
   input: z.input<typeof promiseSchema>,
 ): Promise<ActionResult<{ id: string }>> {
-  return runAction(promiseSchema, input, async (data, ctx) => ({
-    id: await makePromise(ctx, {
-      customerId: data.customerId,
-      invoiceIds: data.invoiceIds,
-      promisedDate: data.promisedDate,
-      amountCents: money(data.amount, ['amount'], true),
-      note: data.note,
+  return runAction(
+    promiseSchema,
+    input,
+    async (data, ctx) => ({
+      id: await makePromise(ctx, {
+        customerId: data.customerId,
+        invoiceIds: data.invoiceIds,
+        promisedDate: data.promisedDate,
+        amountCents: money(data.amount, ['amount'], true),
+        note: data.note,
+      }),
     }),
-  }));
+    { permission: 'collections:manage' },
+  );
 }
 
 export async function cancelPromiseAction(input: { id: string }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => cancelPromise(ctx, data.id));
+  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => cancelPromise(ctx, data.id), {
+    permission: 'collections:manage',
+  });
 }
 
 export async function addCollectionNoteAction(input: {
@@ -280,6 +330,7 @@ export async function addCollectionNoteAction(input: {
     z.object({ customerId: z.uuid(), note: z.string().trim().min(2, 'Write the note.').max(2000) }),
     input,
     (data, ctx) => addCollectionNote(ctx, data.customerId, data.note),
+    { permission: 'collections:manage' },
   );
 }
 
@@ -287,8 +338,11 @@ export async function setInvoiceRemindersAction(input: {
   invoiceId: string;
   on: boolean;
 }): Promise<ActionResult<void>> {
-  return runAction(z.object({ invoiceId: z.uuid(), on: z.boolean() }), input, (data, ctx) =>
-    setInvoiceReminders(ctx, data.invoiceId, data.on),
+  return runAction(
+    z.object({ invoiceId: z.uuid(), on: z.boolean() }),
+    input,
+    (data, ctx) => setInvoiceReminders(ctx, data.invoiceId, data.on),
+    { permission: 'collections:manage' },
   );
 }
 
@@ -309,11 +363,16 @@ function deliverLater(ctx: DomainContext, emailId: string): void {
 export async function sendReminderNowAction(input: {
   customerId: string;
 }): Promise<ActionResult<{ invoices: number }>> {
-  return runAction(z.object({ customerId: z.uuid() }), input, async (data, ctx) => {
-    const done = await sendReminderNow(ctx, data.customerId);
-    deliverLater(ctx, done.emailId);
-    return { invoices: done.invoices };
-  });
+  return runAction(
+    z.object({ customerId: z.uuid() }),
+    input,
+    async (data, ctx) => {
+      const done = await sendReminderNow(ctx, data.customerId);
+      deliverLater(ctx, done.emailId);
+      return { invoices: done.invoices };
+    },
+    { permission: 'collections:manage' },
+  );
 }
 
 /** Read only: what the next reminder for one invoice would say today. Nothing changes, so nothing is revalidated. */
@@ -324,7 +383,7 @@ export async function previewReminderAction(input: {
     z.object({ invoiceId: z.uuid() }),
     input,
     async (data, ctx) => previewInvoiceReminder(ctx, data.invoiceId),
-    { revalidate: false },
+    { permission: 'money:read', revalidate: false },
   );
 }
 
@@ -339,6 +398,7 @@ export async function emailStatementAction(input: {
       const done = await emailStatement(ctx, data.customerId, data.asOf ?? null);
       return { status: done.status, to: done.to };
     },
+    { permission: 'collections:manage' },
   );
 }
 
@@ -364,6 +424,7 @@ export async function saveReminderSetupAction(input: {
     }),
     input,
     (data, ctx) => saveReminderSetup(ctx, data),
+    { permission: 'settings:manage' },
   );
 }
 
@@ -375,10 +436,10 @@ export async function openInvoicesAction(input: {
     z.object({ customerId: z.uuid() }),
     input,
     (data, ctx) => openInvoicesFor(ctx, data.customerId),
-    { revalidate: false },
+    { permission: 'money:read', revalidate: false },
   );
 }
 
 export async function markNotificationsReadAction(): Promise<ActionResult<void>> {
-  return runAction(z.object({}), {}, (_data, ctx) => markNotificationsRead(ctx));
+  return runAction(z.object({}), {}, (_data, ctx) => markNotificationsRead(ctx), { permission: 'role' });
 }

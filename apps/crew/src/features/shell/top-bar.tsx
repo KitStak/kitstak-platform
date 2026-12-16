@@ -69,11 +69,10 @@ function HelpMenu() {
  * right search, org switcher, the primary Today button, notifications, help, apps, theme and account.
  */
 export function TopBar() {
-  const { appUrls, modules, planBadges, warehouseOnly, crewRole, can, linkedPersonId, unreadNotices } =
-    useShell();
+  const { appUrls, modules, planBadges, warehouseOnly, can, linkedPersonId, unreadNotices } = useShell();
   const mod = useModKey();
   const openPalette = useShellStore((state) => state.openPalette);
-  const hasRole = crewRole !== 'none';
+  const hasRole = can('crew:read');
 
   return (
     <header

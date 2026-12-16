@@ -11,5 +11,5 @@ export const GET = apiRoute(
     const tab = (EXPENSE_TABS as readonly string[]).includes(raw) ? (raw as ExpenseTab) : 'mine';
     return listExpenses(ctx, { tab, q: searchParams.get('q') });
   },
-  { rights: ['expense:submit', 'expense:approve', 'ap:read'] },
+  { permission: ['expense:submit', 'expense:approve', 'ap:read'] },
 );

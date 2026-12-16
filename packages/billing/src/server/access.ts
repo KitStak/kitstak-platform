@@ -3,8 +3,9 @@
  * managers can do everything. Admins can see billing and start the free trial. The billing manager
  * role lives in `core.billing_managers`; it gives no rights over data.
  */
+import { coreAccess, usesCoreRoles } from '@kitstak/db/member-roles';
 import { and, asc, eq, gt, sql } from 'drizzle-orm';
-import { billingManagers, invitation, member, user } from '@kitstak/db/schema';
+import { billingManagers, invitation, member, memberRoles, user } from '@kitstak/db/schema';
 import { type BillingResult, billingError, billingOk } from '../errors';
 import { recordAudit } from './audit';
 import type { BillingActor, BillingReadDb, BillingRuntime } from './db';
@@ -64,6 +65,8 @@ export function billingAccessFor(
 
 /** The oldest active owner's name: the person a member should ask. */
 export async function findOwnerName(db: BillingReadDb, orgId: string): Promise<string | null> {
+  if (usesCoreRoles('core'))
+    return (await listBillingHolders(db, orgId)).find((person) => person.kind === 'owner')?.name ?? null;
   const members = await db
     .select({ name: user.name, role: member.role })
     .from(member)
@@ -81,6 +84,19 @@ export async function getBillingAccess(
 ): Promise<BillingAccess> {
   const ownerName = await findOwnerName(db, input.orgId);
   if (!isActiveRole(input.role)) return { ...NO_ACCESS, ownerName };
+  if (usesCoreRoles('core')) {
+    const { can, hasTemplate } = await coreAccess(db, input.orgId, input.userId, roleParts(input.role));
+    return {
+      isOwner: hasTemplate('owner'),
+      isAdmin: hasTemplate('admin'),
+      isBillingManager: hasTemplate('billing'),
+      canView: can('core.billing.read'),
+      canManage: can('core.billing.manage'),
+      canStartTrial: can('core.billing.start_trial'),
+      canAssignManagers: hasTemplate('owner') && can('core.billing.assign_managers'),
+      ownerName,
+    };
+  }
   const [manager] = await db
     .select({ userId: billingManagers.userId })
     .from(billingManagers)
@@ -123,6 +139,49 @@ export async function listBillingHolders(
     .where(eq(member.organizationId, orgId))
     .orderBy(asc(member.createdAt));
   const active = members.filter((row) => isActiveRole(row.role));
+  if (usesCoreRoles('core')) {
+    const assignments = await db
+      .select({
+        userId: memberRoles.userId,
+        template: memberRoles.template,
+        createdAt: memberRoles.createdAt,
+      })
+      .from(memberRoles)
+      .where(
+        and(
+          eq(memberRoles.orgId, orgId),
+          eq(memberRoles.app, 'core'),
+          process.env.NODE_ENV === 'production'
+            ? sql`core.role_enabled(${memberRoles.orgId}, 'core')`
+            : undefined,
+          sql`${memberRoles.template} in ('core.owner','core.billing')
+      and not exists(select from jsonb_each(${memberRoles.scopes}) d where d.value <> '"all"'::jsonb)`,
+        ),
+      )
+      .orderBy(asc(memberRoles.createdAt));
+    const holders: BillingManagerRow[] = [];
+    const listed = new Set<string>();
+    for (const template of ['core.owner', 'core.billing']) {
+      for (const grant of assignments) {
+        if (grant.template !== template || listed.has(grant.userId)) continue;
+        const person = active.find(
+          (row) => row.userId === grant.userId && !/(^|,)\s*deactivated:/i.test(row.role),
+        );
+        if (!person) continue;
+        listed.add(grant.userId);
+        const owner = template === 'core.owner';
+        holders.push({
+          userId: grant.userId,
+          name: person.name,
+          email: person.email,
+          kind: owner ? 'owner' : 'manager',
+          addedAt: owner ? null : grant.createdAt,
+          billingOnly: !owner && isBillingOnlyRole(person.role),
+        });
+      }
+    }
+    return holders;
+  }
   const owners = active.filter((row) => roleParts(row.role).includes('owner'));
   const ownerIds = new Set(owners.map((row) => row.userId));
   const byId = new Map(active.map((row) => [row.userId, row]));
@@ -225,11 +284,96 @@ export async function checkBillingInvite(
   return billingOk({ email });
 }
 
+// Recheck the owner's grants with membership locked, in the transaction
+// which updates the legacy manager record, Core template and audit.
+async function changeManager(
+  rt: BillingRuntime,
+  input: { orgId: string; userId: string; actor: BillingActor },
+  add: boolean,
+): Promise<BillingResult<null>> {
+  const actor = input.actor.userId;
+  if (!actor) return billingError('forbidden');
+  const result = await rt.db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('kitstak.role_actor',${actor},true)`);
+    const people = await tx
+      .select({ userId: member.userId, role: member.role, id: member.id })
+      .from(member)
+      .where(
+        and(
+          eq(member.organizationId, input.orgId),
+          sql`${member.userId} in (${actor},${input.userId})
+       and exists(select from core.role_cutover where org_id=${input.orgId} and app='core')`,
+        ),
+      )
+      .orderBy(asc(member.userId))
+      .for('update');
+    const principal = people.find((r) => r.userId === actor);
+    if (
+      !principal ||
+      !(await getBillingAccess(tx, { orgId: input.orgId, userId: actor, role: principal.role }))
+        .canAssignManagers
+    )
+      return billingError('forbidden');
+    const target = people.find((r) => r.userId === input.userId);
+    if (!target || !isActiveRole(target.role))
+      return billingError('not_found', 'That person is not on your team.');
+    if (add) {
+      await tx
+        .insert(billingManagers)
+        .values({ orgId: input.orgId, userId: input.userId, addedBy: actor })
+        .onConflictDoNothing();
+      // The manager row may predate a direct Core revocation.
+      await tx
+        .insert(memberRoles)
+        .values({ orgId: input.orgId, userId: input.userId, app: 'core', template: 'core.billing' })
+        .onConflictDoNothing();
+    } else {
+      const grants = await tx
+        .delete(memberRoles)
+        .where(
+          and(
+            eq(memberRoles.orgId, input.orgId),
+            eq(memberRoles.userId, input.userId),
+            eq(memberRoles.template, 'core.billing'),
+          ),
+        )
+        .returning({ id: memberRoles.id });
+      const managers = await tx
+        .delete(billingManagers)
+        .where(and(eq(billingManagers.orgId, input.orgId), eq(billingManagers.userId, input.userId)))
+        .returning({ id: billingManagers.userId });
+      if (!grants.length && !managers.length && !hasBillingRole(target.role))
+        return billingError('not_found', 'That person is not a billing manager.');
+      if (isBillingOnlyRole(target.role)) await tx.delete(member).where(eq(member.id, target.id));
+      else if (hasBillingRole(target.role))
+        await tx
+          .update(member)
+          .set({
+            role: roleParts(target.role)
+              .filter((r) => r !== 'billing')
+              .join(','),
+          })
+          .where(eq(member.id, target.id));
+    }
+    await recordAudit(tx, {
+      orgId: input.orgId,
+      actor: input.actor,
+      action: add ? 'manager.added' : 'manager.removed',
+      summary: add ? 'A billing manager was added.' : 'A billing manager was removed.',
+      data: { userId: input.userId },
+    });
+    return billingOk(null);
+  });
+  if (result.ok) clearPlanCache(input.orgId);
+  return result;
+}
+
 /** A billing manager must be an active member of the org; `not_found` otherwise. */
 export async function addBillingManager(
   rt: BillingRuntime,
   input: { orgId: string; userId: string; actor: BillingActor },
 ): Promise<BillingResult<null>> {
+  if (usesCoreRoles('core')) return changeManager(rt, input, true);
   const [person] = await rt.db
     .select({ name: user.name, role: member.role })
     .from(member)
@@ -260,6 +404,7 @@ export async function removeBillingManager(
   rt: BillingRuntime,
   input: { orgId: string; userId: string; actor: BillingActor },
 ): Promise<BillingResult<null>> {
+  if (usesCoreRoles('core')) return changeManager(rt, input, false);
   const [person] = await rt.db.select({ name: user.name }).from(user).where(eq(user.id, input.userId));
   const [membership] = await rt.db
     .select({ id: member.id, role: member.role })

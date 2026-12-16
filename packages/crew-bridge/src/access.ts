@@ -7,7 +7,10 @@
  *
  * `resolveRole` is the pure half, so the Crew app, sibling apps and tests share the exact rule.
  */
+import { holds, fieldDenies, coveringAssignments } from '@kitstak/permissions/effective';
+import type { RoleAssignment } from '@kitstak/permissions/types';
 import { sql } from 'drizzle-orm';
+import { crewAssignments, crewPermission } from './permissions';
 import { crewAvailability, isUuid, queryOne, type BridgeExecutor } from './executor';
 import {
   CREW_ROLES,
@@ -54,7 +57,7 @@ export function crewRoleAtLeast(role: CrewRole | null | undefined, min: CrewRole
 
 /** Better Auth stores roles as a comma list ("admin,member"); CRM prefixes deactivated members. */
 export function parseOrgRole(raw: string | null | undefined): OrgRole | null {
-  if (!raw || raw.startsWith('deactivated:')) return null;
+  if (!raw || /(^|,)\s*deactivated:/i.test(raw)) return null;
   let best: OrgRole | null = null;
   for (const part of raw.split(',')) {
     const role = part.trim() as OrgRole;
@@ -90,8 +93,7 @@ export const canSeePrivate = (role: CrewRole): boolean => crewRoleAtLeast(role, 
 export const canApproveHours = (role: CrewRole): boolean => crewRoleAtLeast(role, 'supervisor');
 
 /**
- * Whether this access may open one site (SPEC 3.2): a supervisor tied to sites (`siteIds`) opens
- * only those; every other role is not limited by site. Crew's own site lists (approvals,
+ * Every explicit site list is binding, including for leads who also need the crew relationship. Crew's own site lists (approvals,
  * attendance, labor rules) filter with this.
  */
 export function seesSite(access: Pick<CrewAccess, 'role' | 'siteIds'>, siteId: string): boolean {
@@ -99,9 +101,9 @@ export function seesSite(access: Pick<CrewAccess, 'role' | 'siteIds'>, siteId: s
   return sites === null || sites.includes(siteId);
 }
 
-/** The sites a supervisor is tied to, or null when the access is not limited by site. */
+/** The sites a grant is tied to, or null when the access is not limited by site. */
 function siteLimit(access: Pick<CrewAccess, 'role' | 'siteIds'>): readonly string[] | null {
-  return access.role === 'supervisor' && access.siteIds ? access.siteIds : null;
+  return access.siteIds;
 }
 
 /**
@@ -165,13 +167,117 @@ export async function resolveCrewAccess(db: BridgeExecutor, who: CrewReader): Pr
            limit 1`,
     );
     if (!row) return NO_CREW_ACCESS;
-    return resolveRole({
+    const access = resolveRole({
       explicit: row.crew_role ? { role: row.crew_role, siteIds: row.site_ids } : null,
       orgRole: parseOrgRole(row.org_role),
       defaultMemberRole: row.default_member_role,
       linkedPersonId: row.person_id,
     });
+    const { usesCoreRoles, resolveAppAssignments } = await import('@kitstak/db/member-roles');
+    if (!usesCoreRoles('crew')) return access;
+    return projectCrewAccess(access, await resolveAppAssignments(db, { ...who, app: 'crew' }, []));
   } catch {
     return NO_CREW_ACCESS;
   }
+}
+
+// These actions change organization-wide data and have no site-specific target.
+const orgOnly = new Set([
+  'crew.settings.manage',
+  'crew.roles.manage',
+  'crew.sample_data.manage',
+  'crew.data.purge',
+  'crew.cert_types.manage',
+  'crew.kiosks.manage',
+  'crew.labor_rules.manage',
+  'crew.time_off.manage_balances',
+]);
+
+export function projectCrewAccess(access: CrewAccess, rows: readonly RoleAssignment[]): CrewAccess {
+  const siteGrants = rows
+    .filter((g) => g.app === 'crew' && g.role !== 'crew.linked_person')
+    .map((g) => ({
+      ...g,
+      permissions: g.permissions.filter(
+        (p) => !p.startsWith('crew.self.') && (g.scopes?.site === 'all' || !orgOnly.has(p)),
+      ),
+    }));
+  return projectRange({ ...access, siteGrants }, siteGrants, 'crew.workspace.read');
+}
+
+/** Each operation uses the union of its own grants. Other permissions must cover that whole range. */
+export function crewForAction(access: CrewAccess, action: string): CrewAccess {
+  if (!access.siteGrants || action.startsWith('self:')) return access;
+  return projectRange(access, access.siteGrants, crewPermission(action));
+}
+
+/** Narrow a previously authorized range before reading fields or controls on one row. */
+export function crewAtSite(access: CrewAccess, siteId: string): CrewAccess {
+  if (!seesSite(access, siteId)) return { ...NO_CREW_ACCESS, siteIds: [], assignments: [] };
+  if (!access.siteGrants) return access;
+  return projectRange(access, access.siteGrants, 'crew.workspace.read', siteId);
+}
+
+function projectRange(
+  access: CrewAccess,
+  grants: readonly RoleAssignment[],
+  permission: string,
+  siteId?: string,
+): CrewAccess {
+  const usable = grants.filter(
+    (g) =>
+      g.permissions.length &&
+      Object.entries(g.scopes ?? {}).every(([kind, scope]) => kind === 'site' || scope === 'all') &&
+      (g.scopes?.site === 'all' || (Array.isArray(g.scopes?.site) && g.scopes.site.length)),
+  );
+  const matching = usable.filter((g) => g.permissions.includes(permission));
+  // An action-only template still needs a safe default range even without workspace access.
+  const range =
+    matching.length || permission !== 'crew.workspace.read'
+      ? matching
+      : usable.filter((g) => !g.role.startsWith('custom:'));
+  const site = siteId
+    ? [siteId]
+    : !range.length || range.some((g) => g.scopes?.site === 'all')
+      ? 'all'
+      : [...new Set(range.flatMap((g) => (Array.isArray(g.scopes?.site) ? g.scopes.site : [])))];
+  const assignments = coveringAssignments(grants, { site });
+  const active = siteId
+    ? usable.filter((g) => g.scopes?.site === 'all' || g.scopes?.site?.includes(siteId))
+    : range;
+  // A lead relationship limits only sites lacking an independent grant for this action.
+  const independent = active.filter((g) => g.role !== 'crew.lead' && g.permissions.includes(permission));
+  const independentSites = [
+    ...new Set(independent.flatMap((g) => (Array.isArray(g.scopes?.site) ? g.scopes.site : []))),
+  ];
+  const leadOnly =
+    active.some((g) => g.role === 'crew.lead' && g.permissions.includes(permission)) &&
+    !independent.some((g) => g.scopes?.site === 'all') &&
+    (site === 'all' || site.some((id) => !independentSites.includes(id)));
+  const role = leadOnly
+    ? 'lead'
+    : (CREW_ROLES.find((name) => name !== 'lead' && active.some((g) => g.role === 'crew.' + name)) ?? 'none');
+  // Self-service is a live relationship, never a permanent permission from a migration.
+  const self = crewAssignments({ role: 'none', siteIds: null, linkedPersonId: access.linkedPersonId });
+  const authorized: RoleAssignment[] = [...assignments, ...self];
+  const denies = fieldDenies({ assignments: authorized }, 'crew');
+  return {
+    ...access,
+    role,
+    independentSites: leadOnly ? independentSites : [],
+    siteIds: site === 'all' ? null : [...site],
+    assignments: authorized.map((grant) => ({
+      ...grant,
+      permissions: grant.permissions.filter((permission) => {
+        if (
+          denies.includes('crew.pay') &&
+          ['crew.pay.read', 'crew.pay.manage', 'crew.payroll.export'].includes(permission)
+        )
+          return false;
+        return !(denies.includes('crew.private') && permission === 'crew.people.read_private');
+      }),
+    })),
+    canSeePay: holds({ assignments }, 'crew.pay.read') && !denies.includes('crew.pay'),
+    canSeePrivate: holds({ assignments }, 'crew.people.read_private') && !denies.includes('crew.private'),
+  };
 }

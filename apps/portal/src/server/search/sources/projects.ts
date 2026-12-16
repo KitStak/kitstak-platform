@@ -4,11 +4,16 @@
  * projects only for their members and owner, and a guest only the projects they were added to. A
  * task is found when its project is.
  */
-import { searchChecker, searchRoles } from '../permissions';
+import { searchChecker, sourceAccess, searchRoles } from '../permissions';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { visibleProjects } from '@kitstak/pm-bridge';
-import { parseOrgRole, effectiveProjectRole, isProjectRole } from '@kitstak/pm-bridge/permissions';
+import {
+  parseOrgRole,
+  projectOrgRole,
+  effectiveProjectRole,
+  isProjectRole,
+} from '@kitstak/pm-bridge/permissions';
 import { pagesFor } from '@/lib/search/pages';
 import type { SearchResult } from '@/lib/search/types';
 import {
@@ -26,14 +31,17 @@ type Row = Record<string, unknown> & { readonly id: string };
 const key = (value: unknown): string => encodeURIComponent(text(value) ?? '');
 
 export const searchProjects: SearchSource = async (ctx) => {
-  const role = parseOrgRole(ctx.orgRoleRaw);
-  if (!role) return [];
+  const membership = parseOrgRole(ctx.orgRoleRaw);
+  if (!membership) return [];
+  const grants = await sourceAccess(ctx, 'projects', searchRoles(['projects.' + membership]));
+  if (grants.active && !grants.assignments.length) return [];
+  const assignments = grants.active ? grants.assignments : undefined;
   // Keep the SQL visibility predicate for ranking, then check the effective role on the actual project.
-  const relationship = sql`p.visibility, p.owner_id,
+  const relationship = sql`p.id as project_id, p.visibility, p.owner_id,
     (select m.role from pm.project_members m where m.project_id = p.id and m.org_id = p.org_id and m.user_id = ${ctx.userId}::uuid) as member_role`;
   const mayRead = (row: Row) => {
     const effective = effectiveProjectRole({
-      orgRole: role,
+      orgRole: projectOrgRole(assignments, membership, String(row.project_id)),
       memberRole: isProjectRole(row.member_role) ? row.member_role : null,
       visibility: String(row.visibility),
       isProjectOwner: row.owner_id === ctx.userId,
@@ -44,7 +52,7 @@ export const searchProjects: SearchSource = async (ctx) => {
     );
   };
   const root = ctx.appUrl.projects;
-  const visible = visibleProjects(role, ctx.userId);
+  const visible = sql`${visibleProjects({ role: membership, grants: assignments }, ctx.userId)} and ${grants.where('projects.projects.read', { project: sql`p.id` })}`;
 
   const [projects, tasks, programs] = await Promise.all([
     ctx.db.execute<Row>(sql`

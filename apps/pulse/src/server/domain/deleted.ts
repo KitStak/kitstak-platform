@@ -21,8 +21,7 @@ import { isUuid, type DomainContext } from './_shared';
 import { requirePulse, type PulseAccess } from './access';
 
 /** True for a person who may manage jobs: they see deleted jobs, deleted clients and their rows. */
-export const seesDeleted = (access: Pick<PulseAccess, 'role'>): boolean =>
-  canPulse(access.role, 'job:manage');
+export const seesDeleted = (access: Pick<PulseAccess, 'role'>): boolean => canPulse(access, 'job:manage');
 
 /**
  * Refuses a job or client id that names a deleted one, unless the reader may see deleted ones.

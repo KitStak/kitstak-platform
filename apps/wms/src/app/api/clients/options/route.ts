@@ -4,6 +4,7 @@ import { defineRoute } from '@/server/api/define-route';
 import { clientOptions } from '@/server/repositories/clients';
 
 export const GET = defineRoute({
+  permission: 'session',
   query: z.object({ all: z.enum(['0', '1']).optional() }),
   handler: async ({ db, auth, query }) => await clientOptions(db, auth, query.all === '1'),
 });

@@ -475,6 +475,21 @@ describe.skipIf(!available)('platform API tokens (integration)', async () => {
     );
   });
 
+  it('T-08 route status manifest for CRM board items', async () => {
+    const params = { boardId };
+    for (const [key, status] of [
+      ['read', 200],
+      ['viewer', 200],
+      ['projects', 403],
+    ] as const) {
+      const reply = await call(itemsRoute.GET, key, 'GET', { params });
+      expect(reply.status, key).toBe(status);
+    }
+    expect((await call(itemsRoute.POST, 'viewer', 'POST', { params, body: { name: 'Denied' } })).status).toBe(
+      403,
+    );
+  });
+
   it('a revoked token fails at once', async () => {
     await makeToken('revoked', org, 'owner', ['crm:write']);
     expect((await call(infoRoute.GET, 'revoked', 'GET')).status).toBe(200);

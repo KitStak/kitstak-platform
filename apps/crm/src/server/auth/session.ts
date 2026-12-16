@@ -8,6 +8,13 @@
  *                            membership, or throws NotFound (no existence leak) / Forbidden
  */
 import 'server-only';
+import {
+  usesCoreRoles,
+  resolveAppAssignments,
+  unscopedAssignments,
+  type RoleAssignment,
+} from '@kitstak/db/member-roles';
+import { assignmentOf, holds } from '@kitstak/permissions/effective';
 import { cache } from 'react';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -17,7 +24,16 @@ import { db } from '@/server/db';
 import { member, organization } from '@/server/db/schema';
 import { NotFoundError, UnauthenticatedError } from '@/server/http/errors';
 import { clientIp } from '@/server/http/request';
-import { type OrgRole, parseRoles, permissionsFor, primaryRole, type Permission } from '@/server/rbac';
+import {
+  type OrgRole,
+  parseRoles,
+  PERMISSIONS,
+  permissionIds,
+  roleTemplates,
+  permissionsFor,
+  primaryRole,
+  type Permission,
+} from '@/server/rbac';
 import { auth, type AuthSession } from './auth';
 
 export type Session = AuthSession;
@@ -31,6 +47,7 @@ export interface OrgMembership {
   };
   readonly memberId: string;
   readonly roles: readonly OrgRole[];
+  readonly assignments?: readonly RoleAssignment[];
   readonly role: OrgRole;
   /** The raw `core.member.role` string (a comma list), as billing reads it. */
   readonly roleString: string;
@@ -89,16 +106,36 @@ export async function findOrgMembership(userId: string, orgIdOrSlug: string): Pr
 
   const row = rows[0];
   if (!row) return null;
-  const roles = parseRoles(row.role);
-  const role = primaryRole(roles);
+  let roles = parseRoles(row.role);
+  let role = primaryRole(roles);
   if (!role) return null; // unknown role string: fail closed
+  let assignments: RoleAssignment[] | undefined;
+  if (usesCoreRoles('crm') || usesCoreRoles('core')) {
+    const legacy = roles.flatMap((r) => roleTemplates(r).map((t) => assignmentOf(t)));
+    const inputs = { orgId: row.orgId, userId };
+    assignments = unscopedAssignments([
+      ...(await resolveAppAssignments(db, { ...inputs, app: 'crm' }, legacy)),
+      ...(await resolveAppAssignments(db, { ...inputs, app: 'core' }, legacy)),
+    ]);
+    if (usesCoreRoles('crm')) {
+      // Only an actual CRM template may imply workspace or private board visibility.
+      const active = assignments.filter((a) => a.app === 'crm' && a.permissions.length);
+      if (!active.length) return null;
+      roles = parseRoles(active.map((a) => a.role.replace(/^crm\./, '')).join(','));
+      if (!roles.length) roles = ['guest'];
+      role = primaryRole(roles) ?? 'guest';
+    }
+  }
   return {
     organization: { id: row.orgId, name: row.orgName, slug: row.orgSlug, logo: row.orgLogo },
     memberId: row.memberId,
     roles,
     role,
     roleString: row.role,
-    permissions: permissionsFor(roles),
+    ...(assignments ? { assignments } : {}),
+    permissions: assignments
+      ? PERMISSIONS.filter((p) => permissionIds(p).every((id) => holds({ assignments }, id)))
+      : permissionsFor(roles),
   };
 }
 

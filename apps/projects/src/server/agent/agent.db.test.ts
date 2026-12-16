@@ -88,7 +88,8 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
       },
       body: typeof input === 'string' ? input : JSON.stringify(input),
     });
-    const response = await endpoint.runAgentAction(request, action);
+    const { POST } = await import('@/app/api/v1/agent/[action]/route');
+    const response = await POST(request, { params: Promise.resolve({ action }) });
     return {
       status: response.status,
       retryAfter: response.headers.get('retry-after'),
@@ -154,7 +155,7 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
     const { createProject } = await import('@/server/domain');
     const theirs = await createProject(stranger, { name: 'Theirs', key: 'THR' });
     ids.theirs = theirs.id;
-  });
+  }, 240_000);
 
   afterAll(async () => {
     vi.unstubAllEnvs();
@@ -744,6 +745,19 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
     expect(last).toMatchObject({ status: 429, error: { code: 'RATE_LIMITED' } });
     expect(Number(last!.retryAfter)).toBeGreaterThan(0);
     expect((await events('flood')).every((event) => event.error_code === 'NOT_FOUND')).toBe(true);
+  });
+
+  it('T-08 route status manifest for projects agent tokens', async () => {
+    const manifest = [
+      ['read', 'projects.list', 200],
+      ['crm', 'projects.list', 403],
+      ['viewer', 'projects.create', 403],
+    ] as const;
+    for (const [key, action, status] of manifest) {
+      const reply = await call(key, action, action === 'projects.create' ? { name: 'Denied' } : {});
+      expect(reply.status, key + ' ' + action).toBe(status);
+      if (status !== 200) expect(reply.data).toBeUndefined();
+    }
   });
 
   it('a revoked token, and an owner who must change their password, stop at once', async () => {

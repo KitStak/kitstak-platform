@@ -88,6 +88,27 @@ runs `db:migrate` against `DIRECT_URL` before `next build`, so merging a PR appl
 migration to every warehouse schema. A failed migration fails the build, and the previous
 deploy stays live. Preview builds never migrate (they share the production database).
 
+### Export downloads after tenant migration 0024
+
+The `0024_export_policy` migration adds a nullable `background_tasks.export_policy`
+column. Each new workbook or scheduled CSV stores a digest of its owner's permissions,
+field restrictions and warehouse and client scopes, including the active selection. On
+download, the task must own that file and the signed-in owner must still match the digest.
+Use the same warehouse and client selection as the export, including a scheduled report's
+client selection. If permissions changed, generate a fresh export.
+
+**Historical exports without a policy return 404.** Their tasks and files are retained.
+Regenerate them under current permissions. Backfilling a digest from today's roles could
+expose data the owner can no longer see.
+
+To reverse in a controlled environment, disable export generation and downloads, stop
+scheduled deliveries and revert readers and writers before running
+`psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f scripts/0024_export_policy_reverse.sql`
+from `apps/wms`. The script drops the column and ledger entry only in migrated WMS
+schemas. A rollback removes the download protection and all stored digests. Keep downloads
+disabled until the migration and protected readers are restored. Reapply with
+`npm run db:migrate` and regenerate affected exports.
+
 ## Identities are shared — guarded
 
 Users are platform-wide (`core."user"`), and one person can belong to several orgs. A WMS

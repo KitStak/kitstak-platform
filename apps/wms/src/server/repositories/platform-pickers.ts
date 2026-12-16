@@ -187,36 +187,49 @@ const lps: PickerFn = async (db, scope, query, raw) => {
   );
 };
 
-const users: PickerFn = async (db, scope, query) => {
+const users: PickerFn = (db, scope, query) => userOptions(db, scope, query, false);
+export async function userOptions(db: AppDb, scope: Scope, query: PickerQuery, showEmail: boolean) {
   const t = s.users;
-  const wh = query.warehouseId ? narrow(scope, query).warehouseIds : null;
-  const linked = wh
-    ? or(
-        eq(t.role, 'admin'),
-        inArray(
-          t.id,
-          db
-            .select({ id: s.userWarehouses.userId })
-            .from(s.userWarehouses)
-            .where(inArray(s.userWarehouses.warehouseId, [...wh])),
-        ),
-      )
-    : undefined;
+  const { warehouseIds: wh, clientIds } = narrow(scope, query);
+  if (!wh.length || clientIds.length === 0) return [];
+  const sharedClient =
+    clientIds === 'all'
+      ? undefined
+      : or(
+          eq(t.allClients, true),
+          inArray(
+            t.id,
+            db
+              .select({ id: s.userClients.userId })
+              .from(s.userClients)
+              .where(inArray(s.userClients.clientId, [...clientIds])),
+          ),
+        );
+  const linked = or(
+    eq(t.role, 'admin'),
+    inArray(
+      t.id,
+      db
+        .select({ id: s.userWarehouses.userId })
+        .from(s.userWarehouses)
+        .where(inArray(s.userWarehouses.warehouseId, [...wh])),
+    ),
+  );
   return await runPicker(
     db,
     {
       table: t,
       id: t.id,
       label: t.name,
-      sublabel: t.email,
-      search: [t.name, t.email],
+      sublabel: showEmail ? t.email : null,
+      search: showEmail ? [t.name, t.email] : [t.name],
       order: t.name,
       active: t.isActive,
-      filters: [linked, eq(t.isApiUser, false)],
+      filters: [linked, sharedClient, eq(t.isApiUser, false)],
     },
     query,
   );
-};
+}
 
 const products: PickerFn = async (db, scope, query) => {
   const t = s.products;

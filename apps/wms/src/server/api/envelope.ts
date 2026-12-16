@@ -20,6 +20,7 @@ export interface ApiMeta {
 export interface ApiSuccess<T> {
   readonly success: true;
   readonly data: T;
+  readonly hiddenFields?: readonly string[];
   readonly meta?: ApiMeta;
 }
 
@@ -67,12 +68,18 @@ export function failureBody(error: AppError, requestId?: string): ApiFailure {
 
 export function jsonOk<T>(
   data: T,
-  init?: { status?: number; meta?: ApiMeta; headers?: HeadersInit },
+  init?: { status?: number; meta?: ApiMeta; hiddenFields?: readonly string[]; headers?: HeadersInit },
 ): NextResponse<ApiSuccess<T>> {
-  return NextResponse.json(successBody(data, init?.meta), {
-    status: init?.status ?? 200,
-    headers: init?.headers,
-  });
+  return NextResponse.json(
+    {
+      ...successBody(data, init?.meta),
+      ...(init?.hiddenFields?.length ? { hiddenFields: init.hiddenFields } : {}),
+    },
+    {
+      status: init?.status ?? 200,
+      headers: init?.headers,
+    },
+  );
 }
 
 export function jsonError(error: AppError, requestId?: string): NextResponse<ApiFailure> {

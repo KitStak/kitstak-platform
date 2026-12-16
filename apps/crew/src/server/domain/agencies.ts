@@ -7,6 +7,7 @@
  */
 import { editVendor, setVendorArchived } from '@kitstak/db/master-data';
 import 'server-only';
+import { crewForAction } from '@kitstak/crew-bridge';
 import { and, asc, desc, eq, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import { vendors, type Vendor } from '@kitstak/db/schema';
 import { getAgencyHours } from '@kitstak/crew-bridge';
@@ -26,8 +27,8 @@ import { upsertVendorKind } from './vendors';
 export const LINK_DAYS_DEFAULT = 14;
 
 async function requireManage(ctx: DomainContext) {
-  const access = await crewAccessFor(ctx);
-  if (!canCrew(access.role, 'person:manage')) throw accessDenied(access.role);
+  const access = crewForAction(await crewAccessFor(ctx), 'person:manage');
+  if (!canCrew(access, 'person:manage')) throw accessDenied(access.role);
   return access;
 }
 
@@ -43,12 +44,12 @@ export interface AgencyRow {
 
 /** A supervisor with sites sees and changes only the links (and what came in through them) of those sites. */
 function linkScope(access: CrewAccess): SQL | undefined {
-  if (access.role !== 'supervisor' || !access.siteIds) return undefined;
+  if (!access.siteIds) return undefined;
   return access.siteIds.length > 0 ? inArray(agencyLinks.siteId, [...access.siteIds]) : sql`false`;
 }
 
 /** The vendor row is the whole company's, and Ledger pays from it: only a role with every site changes it. */
-const managesVendors = (access: CrewAccess): boolean => !(access.role === 'supervisor' && access.siteIds);
+const managesVendors = (access: CrewAccess): boolean => !access.siteIds;
 function requireVendorManage(access: CrewAccess): void {
   if (!managesVendors(access))
     throw forbidden('This agency is shared by every site. Ask someone who runs all sites to change it.');

@@ -11,6 +11,7 @@ import { defineRoute } from '@/server/api/define-route';
 import { applySetupGuideAction, loadSetupGuide } from '@/server/setup/setup-guide';
 
 export const GET = defineRoute({
+  permission: 'session',
   handler: async ({ db }) => await loadSetupGuide(db),
 });
 

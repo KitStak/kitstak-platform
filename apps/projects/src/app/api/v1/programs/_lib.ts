@@ -3,6 +3,7 @@
  * File routes use the same session and entitlement checks as `apiRoute`, then answer with the file.
  */
 import 'server-only';
+import { requirePermission, type Permission } from '@/server/request-permission';
 import { NextResponse } from 'next/server';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { orgHasProjectsModule } from '@/server/entitlements';
@@ -50,6 +51,7 @@ export function fileRoute<P>(
     searchParams: URLSearchParams;
     request: Request;
   }) => Promise<FileBody>,
+  options: { permission: Permission },
 ) {
   return async (request: Request, route: { params: Promise<P> }): Promise<Response> => {
     try {
@@ -57,12 +59,10 @@ export function fileRoute<P>(
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
       if (!(await orgHasProjectsModule(context.org.id)))
         throw new DomainError('NOT_ENTITLED', 'KitStak Projects is not turned on for this organization.');
-      const file = await handler({
-        ctx: toDomainContext(context),
-        params: await route.params,
-        searchParams: new URL(request.url).searchParams,
-        request,
-      });
+      const ctx = toDomainContext(context);
+      const params = await route.params;
+      await requirePermission(ctx, options.permission, params);
+      const file = await handler({ ctx, params, searchParams: new URL(request.url).searchParams, request });
       const body =
         typeof file.body === 'string'
           ? file.body

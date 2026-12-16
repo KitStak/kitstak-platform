@@ -36,6 +36,8 @@ export const PULSE_ROLES = ['owner', 'admin', 'manager', 'supervisor', 'viewer',
 export type PulseRole = (typeof PULSE_ROLES)[number];
 
 export interface PulseAccess {
+  /** Present after switching to Core, including false after the last grant is removed. */
+  readonly canRead?: boolean;
   readonly role: PulseRole;
   /** Revenue, cost, profit and margin fields are filled in for this person. */
   readonly seesMoney: boolean;

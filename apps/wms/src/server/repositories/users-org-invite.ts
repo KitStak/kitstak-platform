@@ -98,6 +98,7 @@ export async function resendPendingOrgInvite(
     readonly door: (db: AppDb) => InviteDoor;
     /** The person who pressed Resend. They become the inviter, as in the Portal and the CRM. */
     readonly actorUserId: string;
+    readonly sessionId?: string;
     readonly now?: Date;
   },
 ): Promise<ResentOrgInvite> {
@@ -122,15 +123,24 @@ export async function resendPendingOrgInvite(
     // it was. Inside the transaction, as the CRM does, so a failed write counts nothing.
     // A local database with no billing tables (dev without DATABASE_URL) has no plan and no
     // invite counter, as in `@/server/auth/plan`: there only the owner rule is checked.
+    const invitationId = crypto.randomUUID();
     if (await hasBillingTables(tx)) {
       try {
-        await deps
-          .door(tx)
-          .check({ orgId, inviterId: deps.actorUserId, email, role: latest.role ?? 'member' });
+        await deps.door(tx).check({
+          invitationId,
+          teamId: latest.teamId,
+          orgId,
+          inviterId: deps.actorUserId,
+          email,
+          role: latest.role ?? 'member',
+          ...(deps.sessionId ? { sessionId: deps.sessionId } : {}),
+        });
       } catch (error: unknown) {
         throw fromSharedDoor(error);
       }
     } else {
+      if (process.env.KITSTAK_CORE_ROLE_APPS?.trim())
+        throw new AppError('FORBIDDEN', 'The shared invitation service is unavailable.');
       await requireMayResendInvite(tx, { orgId, actorUserId: deps.actorUserId, role: latest.role });
     }
     await tx
@@ -146,6 +156,7 @@ export async function resendPendingOrgInvite(
     const [row] = await tx
       .insert(invitation)
       .values({
+        id: invitationId,
         organizationId: orgId,
         email,
         role: latest.role,

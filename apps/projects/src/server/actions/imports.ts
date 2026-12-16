@@ -15,6 +15,7 @@ const previewSchema = z.object({
 });
 export async function previewOutputImportAction(input: z.input<typeof previewSchema>) {
   return runAction(previewSchema, input, (data, ctx) => previewOutputImport(ctx, data.key, data.text), {
+    permission: 'core.org.read',
     revalidate: false,
   });
 }
@@ -25,18 +26,20 @@ export async function previewPlanImportAction(input: z.input<typeof planPreviewS
     planPreviewSchema,
     input,
     (data, ctx) => previewPlanImport(ctx, data.key, data.text, { dates: data.dates }),
-    { revalidate: false },
+    { permission: 'core.org.read', revalidate: false },
   );
 }
 
 const commitSchema = z.object({ key: programKey, token: z.string().min(10).max(4_000_000) });
 export async function commitOutputImportAction(input: z.input<typeof commitSchema>) {
   return runAction(commitSchema, input, (data, ctx) => commitOutputImport(ctx, data.key, data.token), {
+    permission: 'core.org.read',
     revalidate: false,
   });
 }
 export async function commitPlanImportAction(input: z.input<typeof commitSchema>) {
   return runAction(commitSchema, input, (data, ctx) => commitPlanImport(ctx, data.key, data.token), {
+    permission: 'core.org.read',
     revalidate: false,
   });
 }

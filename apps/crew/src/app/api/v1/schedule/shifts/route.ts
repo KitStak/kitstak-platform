@@ -22,9 +22,12 @@ const body = z.object({
   note: z.string().max(500).nullable().optional(),
 });
 
-export const PUT = apiRoute(async ({ ctx, request }) => {
-  const parsed = body.safeParse(await readJson(request));
-  if (!parsed.success) throw new DomainError('VALIDATION', 'Some fields need another look.');
-  const { shiftId, version, ...patch } = parsed.data;
-  return updateShift(ctx, shiftId, version, patch);
-});
+export const PUT = apiRoute(
+  async ({ ctx, request }) => {
+    const parsed = body.safeParse(await readJson(request));
+    if (!parsed.success) throw new DomainError('VALIDATION', 'Some fields need another look.');
+    const { shiftId, version, ...patch } = parsed.data;
+    return updateShift(ctx, shiftId, version, patch);
+  },
+  { permission: 'schedule:draft' },
+);

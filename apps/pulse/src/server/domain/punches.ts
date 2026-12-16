@@ -84,7 +84,7 @@ function toPunchDTO(
     moneyHidden: !access.seesWages,
     workDate: row.workDate,
     employeeCode: row.employeeCode,
-    employeeName: canPulse(access.role, 'production:edit_any') ? row.employeeName : null,
+    employeeName: canPulse(access, 'production:edit_any') ? row.employeeName : null,
     jobId: row.jobId,
     jobNumber: job?.number ?? null,
     jobName: job?.name ?? null,

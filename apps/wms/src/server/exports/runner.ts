@@ -1,3 +1,4 @@
+import { exportPolicy, recheckExport } from './access';
 /**
  * Async xlsx export runner (BUILD_PLAN F6 `exports/`).
  *
@@ -110,6 +111,8 @@ export async function queueExport(db: AppDb, input: QueueExportInput): Promise<B
 
 export interface RunExportDeps {
   readonly auth: AuthContext;
+  /** The route rechecks session, plan and grants before reading and publishing. */
+  readonly refresh?: () => Promise<AuthContext | null>;
   readonly listFetcher?: ListFetcher;
   /** Visible grid columns from the client (order preserved). */
   readonly columns?: readonly ExportColumn[];
@@ -217,6 +220,7 @@ export async function runExport(db: AppDb, taskId: string, deps: RunExportDeps):
   try {
     const def = task.gridKey ? getGridExportDef(task.gridKey) : undefined;
     if (!def) throw new AppError('VALIDATION', `Unknown grid "${task.gridKey ?? ''}"`);
+    await recheckExport(deps.auth, task.userId, def.permission, deps.refresh);
     const rawQuery = task.query ?? '';
     const ctx: ExportContext = {
       db,
@@ -237,6 +241,7 @@ export async function runExport(db: AppDb, taskId: string, deps: RunExportDeps):
       deps.columns && deps.columns.length > 0 ? deps.columns : (provider.columns ?? inferColumns(rows)),
     );
     const bytes = await buildXlsx({ name: def.title, columns, rows });
+    await recheckExport(deps.auth, task.userId, def.permission, deps.refresh);
     const file = await (deps.store ?? fileStore()).store(db, {
       name: exportFileName(def.title, now(), deps.timeZone),
       bytes,
@@ -250,6 +255,7 @@ export async function runExport(db: AppDb, taskId: string, deps: RunExportDeps):
       progress: 100,
       rowCount: rows.length,
       fileId: file.id,
+      exportPolicy: exportPolicy(deps.auth),
       finishedAt: now().toISOString(),
     });
   } catch (error: unknown) {

@@ -9,20 +9,22 @@ import { JOB_STATUS_VALUES, JOB_TABS, PULSE_STATUSES } from '@/lib/constants';
  * `programJobs=exclude` leaves out program jobs (they live under Programs), as the Jobs list does.
  * `deleted=1` adds deleted jobs and needs the right to manage jobs (403 without it), like `/api/v1/jobs/deleted`.
  */
-export const GET = apiRoute(async ({ ctx, searchParams }) =>
-  listJobs(ctx, {
-    tab: oneOf(searchParams, 'tab', JOB_TABS) ?? 'all',
-    q: str(searchParams, 'q'),
-    clientId: uuidParam(searchParams, 'client'),
-    jobTypeId: uuidParam(searchParams, 'jobType'),
-    siteId: uuidParam(searchParams, 'site'),
-    ownerId: uuidParam(searchParams, 'owner'),
-    status: listOf(searchParams, 'status', JOB_STATUS_VALUES),
-    risk: listOf(searchParams, 'risk', PULSE_STATUSES),
-    includeArchived: flag(searchParams, 'archived'),
-    includeDeleted: flag(searchParams, 'deleted'),
-    fedByProgram: flag(searchParams, 'program'),
-    programJobs: oneOf(searchParams, 'programJobs', ['include', 'exclude'] as const) ?? 'include',
-    limit: intParam(searchParams, 'limit', 1000, 5000),
-  }),
+export const GET = apiRoute(
+  async ({ ctx, searchParams }) =>
+    listJobs(ctx, {
+      tab: oneOf(searchParams, 'tab', JOB_TABS) ?? 'all',
+      q: str(searchParams, 'q'),
+      clientId: uuidParam(searchParams, 'client'),
+      jobTypeId: uuidParam(searchParams, 'jobType'),
+      siteId: uuidParam(searchParams, 'site'),
+      ownerId: uuidParam(searchParams, 'owner'),
+      status: listOf(searchParams, 'status', JOB_STATUS_VALUES),
+      risk: listOf(searchParams, 'risk', PULSE_STATUSES),
+      includeArchived: flag(searchParams, 'archived'),
+      includeDeleted: flag(searchParams, 'deleted'),
+      fedByProgram: flag(searchParams, 'program'),
+      programJobs: oneOf(searchParams, 'programJobs', ['include', 'exclude'] as const) ?? 'include',
+      limit: intParam(searchParams, 'limit', 1000, 5000),
+    }),
+  { permission: 'pulse:read' },
 );

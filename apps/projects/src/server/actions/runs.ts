@@ -10,13 +10,14 @@ export async function moveRunAction(input: z.input<typeof moveSchema>) {
     moveSchema,
     input,
     (data, ctx) => moveRun(ctx, data.runId, { toDate: data.toDate, key: data.key }),
-    { revalidate: false },
+    { permission: 'core.org.read', revalidate: false },
   );
 }
 
 const cancelSchema = z.object({ runId: runIdSchema, key: programKey.optional() });
 export async function cancelRunAction(input: z.input<typeof cancelSchema>) {
   return runAction(cancelSchema, input, (data, ctx) => cancelRun(ctx, data.runId, { key: data.key }), {
+    permission: 'core.org.read',
     revalidate: false,
   });
 }
@@ -31,7 +32,7 @@ export async function copyRunAction(input: z.input<typeof copySchema>) {
     copySchema,
     input,
     (data, ctx) => copyRun(ctx, data.runId, { toDates: data.toDates, key: data.key }),
-    { revalidate: false },
+    { permission: 'core.org.read', revalidate: false },
   );
 }
 
@@ -54,6 +55,6 @@ export async function closeRunAction(input: z.input<typeof closeSchema>) {
     closeSchema,
     input,
     (data, ctx) => closeRun(ctx, data.runId, { key: data.key, decisions: data.decisions }),
-    { revalidate: false },
+    { permission: 'core.org.read', revalidate: false },
   );
 }

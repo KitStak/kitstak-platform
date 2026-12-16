@@ -10,14 +10,14 @@ import type { CrewAccess } from './types';
 /** Does this person hold the Crew action (`punch:edit`, `self:read`)? */
 export function crewAllows(
   reader: { readonly orgId: string; readonly userId: string },
-  access: Pick<CrewAccess, 'role' | 'siteIds' | 'linkedPersonId'>,
+  access: Pick<CrewAccess, 'role' | 'siteIds' | 'linkedPersonId' | 'assignments'>,
   action: string,
 ): boolean {
   const who = {
     kind: 'session',
     orgId: reader.orgId,
     userId: reader.userId,
-    assignments: crewAssignments(access),
+    assignments: access.assignments ?? crewAssignments(access),
   } as const;
   return domainAccess('crew', who, crewPermission(action), { orgId: reader.orgId }).allow;
 }

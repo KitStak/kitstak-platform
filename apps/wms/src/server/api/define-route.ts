@@ -76,7 +76,7 @@ export interface RouteConfig<QS extends Schema, BS extends Schema, PS extends Sc
   readonly name?: string;
   readonly auth?: A;
   /** Required permission (any-of when an array). */
-  readonly permission?: string | readonly string[];
+  readonly permission: string | readonly string[];
   readonly query?: QS;
   readonly body?: BS;
   readonly params?: PS;
@@ -134,11 +134,12 @@ function toResponse(value: unknown, requestId: string, auth: AuthContext | null)
   if (isRouteResult(value)) {
     return jsonOk(redact(value.data), {
       status: value.status,
-      meta: value.meta,
+      meta: redact(value.meta),
+      hiddenFields: auth?.restrictions,
       headers: { ...headers, ...(value.headers ?? {}) },
     });
   }
-  return jsonOk(redact(value ?? null), { headers });
+  return jsonOk(redact(value ?? null), { headers, hiddenFields: auth?.restrictions });
 }
 
 interface Guarded {
@@ -154,7 +155,7 @@ async function guard(
   request: NextRequest,
   config: {
     auth?: AuthMode;
-    permission?: string | readonly string[];
+    permission: string | readonly string[];
     csrf?: boolean;
     rateLimit?: RateLimitPolicy | false;
   },
@@ -216,7 +217,11 @@ async function guard(
     }
   }
 
-  if (config.permission) {
+  if (!config.permission || (config.permission === 'public') !== !required) throw forbiddenError();
+  // Session-only routes resolve permissions from the selected resource (e.g. files)
+  // or operate on the caller's own settings. They always require warehouse access.
+  if (config.permission === 'session' && (!auth || auth.permissions.size === 0)) throw forbiddenError();
+  if (config.permission !== 'session' && config.permission !== 'public') {
     const keys = typeof config.permission === 'string' ? [config.permission] : config.permission;
     // The central check (T-08): deny by default, through `authorize()` in @kitstak/permissions.
     if (!auth || !allows(auth, keys)) {

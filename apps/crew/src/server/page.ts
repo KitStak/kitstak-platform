@@ -11,12 +11,14 @@
  * read no crew data and send no page content, so a locked page renders nothing.
  */
 import 'server-only';
+import { crewForAction } from '@kitstak/crew-bridge';
 import { NO_CREW_ACCESS } from '@kitstak/crew-bridge';
 import { crewAccessFor, type CrewAccess } from '@/server/domain/access';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { orgCrewAccess } from '@/server/entitlements';
 import { requirePageContext, type CrewContext } from '@/server/session';
-import { canCrew, canSelf, type CrewAction } from '@/lib/permissions';
+import { crewAllows } from '@kitstak/crew-bridge/authorize';
+import { canSelf, type CrewAction } from '@/lib/permissions';
 
 export interface CrewPageContext {
   readonly ctx: DomainContext;
@@ -38,6 +40,9 @@ export async function pageFor(returnTo: string): Promise<CrewPageContext> {
     access,
     locked,
     can: (action) =>
-      !locked && (action === 'self' ? canSelf(access.linkedPersonId) : canCrew(access.role, action)),
+      !locked &&
+      (action === 'self'
+        ? canSelf(access.linkedPersonId) && crewAllows(ctx, access, 'self:read')
+        : crewAllows(ctx, crewForAction(access, action), action)),
   };
 }

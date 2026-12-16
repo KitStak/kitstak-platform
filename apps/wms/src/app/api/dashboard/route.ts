@@ -21,6 +21,7 @@ const idList = z
   );
 
 export const GET = defineRoute({
+  permission: 'session',
   name: 'GET /api/dashboard',
   query: z.object({ wh: idList, cl: idList }),
   handler: async ({ db, auth, query }) =>

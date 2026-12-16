@@ -166,12 +166,12 @@ describe('role helpers', () => {
     expect(seesEverySite({ role: 'supervisor', siteIds: [] })).toBe(false);
   });
 
-  it('a supervisor tied to sites opens only those; every other role is not limited by site', () => {
+  it('a site limit applies to all roles including leads', () => {
     expect(seesSite({ role: 'supervisor', siteIds: ['s1'] }, 's1')).toBe(true);
     expect(seesSite({ role: 'supervisor', siteIds: ['s1'] }, 's2')).toBe(false);
     expect(seesSite({ role: 'supervisor', siteIds: [] }, 's1')).toBe(false);
     expect(seesSite({ role: 'supervisor', siteIds: null }, 's1')).toBe(true);
-    expect(seesSite({ role: 'lead', siteIds: ['s1'] }, 's2')).toBe(true);
+    expect(seesSite({ role: 'lead', siteIds: ['s1'] }, 's2')).toBe(false);
   });
 
   it('sees every site exactly when a role other than none or lead is limited by no site', () => {

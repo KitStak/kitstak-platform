@@ -8,9 +8,11 @@
  * What a role may do comes from KitStak's central role templates (`@kitstak/permissions`):
  * `pulse.<role>`, plus `pulse.sees_money` for the per person switch. `resolveAccess` is the pure half.
  */
+import { holds } from '@kitstak/permissions/effective';
+import type { RoleAssignment } from '@kitstak/permissions/types';
 import { sql } from 'drizzle-orm';
 import { queryOne, type BridgeExecutor } from './executor';
-import { pulsePermission, pulsePermissions } from './permissions';
+import { pulsePermission, pulsePermissions, pulseGrants } from './permissions';
 import { PULSE_ROLES, type PulseAccess, type PulseReader, type PulseRole } from './types';
 
 export function isPulseRole(value: unknown): value is PulseRole {
@@ -118,12 +120,28 @@ export async function resolvePulseAccess(db: BridgeExecutor, who: PulseReader): 
     const orgRole = parseOrgRole(row.org_role);
     if (!orgRole) return NO_ACCESS;
     const explicit = row.pulse_role ? { role: row.pulse_role, seesMoney: Boolean(row.sees_money) } : null;
-    return resolveAccess({
+    const access = resolveAccess({
       explicit,
       orgRole,
       defaultMemberRole: isPulseRole(row.default_member_role) ? row.default_member_role : 'none',
     });
+    const { usesCoreRoles, resolveAppAssignments } = await import('@kitstak/db/member-roles');
+    if (!usesCoreRoles('pulse')) return access;
+    return projectPulseAccess(access, await resolveAppAssignments(db, { ...who, app: 'pulse' }, []));
   } catch {
     return NO_ACCESS;
   }
+}
+
+export function projectPulseAccess(access: PulseAccess, rows: readonly RoleAssignment[]): PulseAccess {
+  const { assignments, role, seesMoney, seesWages } = pulseGrants(rows);
+  return {
+    ...access,
+    role,
+    canRead: holds({ assignments }, pulsePermission('pulse:read')),
+    canLog: holds({ assignments }, pulsePermission('production:log')),
+    canManageJobs: holds({ assignments }, pulsePermission('job:manage')),
+    seesMoney,
+    seesWages,
+  };
 }
