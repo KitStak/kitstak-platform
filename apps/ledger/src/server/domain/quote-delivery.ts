@@ -39,7 +39,7 @@ async function mayRecordPricing(ctx: DomainContext) {
 }
 
 export const pricingPending = scoped(async function pricingPending(ctx: DomainContext, estimate: string) {
-  if (process.env.KITSTAK_QUOTE_OUTBOX !== '1' || !(await mayRecordPricing(ctx))) return false;
+  if (!(await mayRecordPricing(ctx))) return false;
   const access = await requireRight(ctx, 'money:read');
   if (!access.rights.includes('invoice:write')) return false;
   return hasPendingPricing(db, ctx.orgId, estimate);
@@ -47,6 +47,5 @@ export const pricingPending = scoped(async function pricingPending(ctx: DomainCo
 export const collectPricing = scoped(async function collectPricing(ctx: DomainContext, estimate: string) {
   await requireRight(ctx, 'money:read');
   await requireRight(ctx, 'invoice:write');
-  if (process.env.KITSTAK_QUOTE_OUTBOX !== '1') return 'held' as const;
   return recordQuoteApproval(db, ctx.orgId, estimate, () => mayRecordPricing(ctx));
 });
