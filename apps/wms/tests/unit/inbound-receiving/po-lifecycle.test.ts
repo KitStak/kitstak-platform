@@ -1,4 +1,5 @@
 /** M05 purchase order lifecycle against an in-memory migrated DB: create → partial receive → cancel receipt → full receive, guards, vendors. */
+import { readFileSync } from 'node:fs';
 import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '@/server/db/schema';
@@ -16,7 +17,14 @@ import {
 } from '@/server/repositories/purchase-orders-commands';
 import { receiveAll, receivePurchaseOrder } from '@/server/repositories/purchase-orders-receive';
 import { cancelReceipt, listReceipts, receiptsForPurchaseOrder } from '@/server/repositories/receipts';
-import { createVendor, listVendors, setVendorActive, updateVendor } from '@/server/repositories/vendors';
+import {
+  createVendor,
+  getVendor,
+  ensureVendor,
+  listVendors,
+  setVendorActive,
+  updateVendor,
+} from '@/server/repositories/vendors';
 import { poCreateSchema, receiveBodySchema } from '@/lib/grid-defs/receiving/po-schemas';
 import { vendorFormSchema } from '@/lib/grid-defs/receiving/vendors';
 import { createWorld, type World } from '../foundation/domain/fixtures';
@@ -280,6 +288,56 @@ describe('status guards', () => {
 });
 
 describe('vendors', () => {
+  it('T-10 rejects stale WMS forms after a Ledger rename or relink and preserves the shared name on PO import', async () => {
+    await w.t.pg.exec(readFileSync('../../packages/db/drizzle/0012_core_vendors.sql', 'utf8'));
+    await w.t.pg.exec(`
+      CREATE TABLE core.entity_sources (
+        org_id uuid NOT NULL, source text NOT NULL, source_id text NOT NULL,
+        vendor_id uuid NOT NULL REFERENCES core.vendors(id),
+        PRIMARY KEY(org_id, source, source_id)
+      )`);
+    const original = await vendor();
+    expect(original).toMatchObject({ coreId: original.id, coreVersion: 1 });
+    const edit = (input: unknown) =>
+      w.db.transaction(async (tx) =>
+        updateVendor(tx, w.ctx, auth.scope, original.id, vendorFormSchema.parse(input)),
+      );
+    const stale = { ...original, shipping: address, billing: undefined, displayName: 'WMS nickname' };
+    await w.t.pg.query("UPDATE core.vendors SET name='Ledger renamed', version=version+1 WHERE id=$1", [
+      original.coreId,
+    ]);
+    const conflict = { code: 'CONFLICT' };
+    await expect(edit(stale)).rejects.toMatchObject(conflict);
+    await expect(edit({ ...stale, coreId: undefined, coreVersion: undefined })).rejects.toMatchObject(
+      conflict,
+    );
+    await expect(
+      ensureVendor(w.db, w.ctx, auth.scope, w.clientId, original.displayName, original.vendorName),
+    ).resolves.toEqual({ id: original.id, created: false });
+    const fresh = await getVendor(w.db, auth.scope, original.id);
+    expect(fresh).toMatchObject({
+      vendorName: 'Ledger renamed',
+      coreVersion: 2,
+      version: original.version,
+      displayName: original.displayName,
+    });
+    const saved = await edit({ ...stale, coreVersion: fresh.coreVersion, vendorName: 'Current edit' });
+    expect(saved).toMatchObject({ vendorName: 'Current edit', coreVersion: 3, displayName: 'WMS nickname' });
+    const another = await vendor(w.clientId, 'Another supplier');
+    await w.t.pg.query('UPDATE core.vendors SET version=$1 WHERE id=$2', [saved.coreVersion, another.coreId]);
+    await w.t.pg.query(
+      "UPDATE core.entity_sources SET vendor_id=$1 WHERE source='wms.vendors' AND source_id=$2",
+      [another.coreId, original.id],
+    );
+    await expect(
+      edit({ ...stale, version: saved.version, coreVersion: saved.coreVersion }),
+    ).rejects.toMatchObject(conflict);
+    expect(await getVendor(w.db, auth.scope, original.id)).toMatchObject({
+      coreId: another.id,
+      vendorName: another.vendorName,
+    });
+  });
+
   it('scopes the PO wizard list to the client and blocks deactivation with open POs', async () => {
     const mine = await vendor();
     await vendor(w.otherClientId, 'Beta Parts');

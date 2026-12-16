@@ -385,6 +385,8 @@ export const clientSchema = z.object({
   version: versionField,
   coreVersion: versionField.nullable(),
 });
+/** A full edit must identify the shared identity the user saw. Creation has no prior identity. */
+export const clientPatchSchema = clientSchema.required({ coreVersion: true });
 export type ClientInput = z.input<typeof clientSchema>;
 export type ClientSave = z.output<typeof clientSchema>;
 

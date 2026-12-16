@@ -96,20 +96,31 @@ export async function saveWarehouseCustomer(
     contactEmail,
     contactName,
   };
-  const [saved] = await tx
+  // Either unique key can race with enrollment in another app. Do not abort the
+  // caller's transaction on a code collision or update the other code holder.
+  const [created] = await tx
     .insert(customers)
     .values({ orgId, id, code, name, phone, ...fields })
-    .onConflictDoUpdate({
-      target: customers.id,
-      set: {
-        ...fields,
-        name: previous?.name === name ? undefined : name,
-        phone: previous?.phone === phone ? undefined : phone,
-        updatedAt: new Date(),
-        version: sql`${customers.version}+1`,
-      },
-      setWhere: and(eq(customers.orgId, orgId), eq(customers.code, code), isNull(customers.deletedAt)),
+    .onConflictDoNothing()
+    .returning({ id: customers.id });
+  if (created) return true;
+  const [saved] = await tx
+    .update(customers)
+    .set({
+      ...fields,
+      name: previous?.name === name ? undefined : name,
+      phone: previous?.phone === phone ? undefined : phone,
+      updatedAt: new Date(),
+      version: sql`${customers.version}+1`,
     })
+    .where(
+      and(
+        eq(customers.id, id),
+        eq(customers.orgId, orgId),
+        eq(customers.code, code),
+        isNull(customers.deletedAt),
+      ),
+    )
     .returning({ id: customers.id });
   return !!saved;
 }

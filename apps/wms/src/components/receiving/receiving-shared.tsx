@@ -133,6 +133,8 @@ export interface VendorRow {
 }
 
 export interface VendorDetail extends VendorRow {
+  readonly coreId: string | null;
+  readonly coreVersion: number | null;
   readonly shipping: VendorAddress | null;
   readonly billing: VendorAddress | null;
 }

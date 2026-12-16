@@ -69,6 +69,8 @@ export const vendorFormSchema = z
     shipping: vendorAddressSchema,
     billing: vendorAddressSchema.optional(),
     version: z.number().int().min(1).optional(),
+    coreId: z.string().uuid().nullable().optional(),
+    coreVersion: z.number().int().positive().nullable().optional(),
   })
   .superRefine((v, ctx) => {
     if (v.useShipAsBilling) return;

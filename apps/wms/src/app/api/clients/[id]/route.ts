@@ -1,7 +1,7 @@
 /** `GET|PATCH|DELETE /api/clients/[id]` — detail (KPIs, settings, addresses, users, contracts), full edit (optimistic `version`), guarded delete. */
 import { defineRoute } from '@/server/api/define-route';
 import { AppError } from '@/server/api/errors';
-import { clientSchema } from '@/lib/grid-defs/organization/clients';
+import { clientPatchSchema } from '@/lib/grid-defs/organization/clients';
 import { idParamsSchema } from '@/server/repositories/platform-common';
 import { deleteClients, getClient, updateClient } from '@/server/repositories/clients';
 
@@ -14,7 +14,7 @@ export const GET = defineRoute({
 export const PATCH = defineRoute({
   permission: 'settings.clients.edit',
   params: idParamsSchema,
-  body: clientSchema,
+  body: clientPatchSchema,
   handler: async ({ db, auth, actor, params, body }) => await updateClient(db, auth, actor, params.id, body),
 });
 

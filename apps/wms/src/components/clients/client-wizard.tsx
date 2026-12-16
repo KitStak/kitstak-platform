@@ -446,6 +446,7 @@ function OthersStep({ form }: { readonly form: UseFormReturn<F> }) {
 
 export function detailToClientForm(d: ClientDetail): F {
   return {
+    coreVersion: d.coreVersion,
     name: d.name,
     code: d.code,
     officialName: d.officialName ?? d.name,

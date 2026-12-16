@@ -584,12 +584,11 @@ export async function updateClient(
     .innerJoin(master, customerJoin(orgId))
     .where(eq(c.id, id))
     .for('update');
-  // Older callers lack a Core version. Accept those only while both copies agree.
-  const stale =
-    input.coreVersion === undefined
-      ? shared && (local.name !== shared.name || local.phone !== (shared.phone ?? ''))
-      : input.coreVersion !== (shared?.version ?? null);
-  if (stale)
+  // A missing token cannot prove which identity was displayed. Only an explicit
+  // null represents an extension loaded before a shared identity existed.
+  if (input.coreVersion === undefined)
+    throw new AppError('CONFLICT', 'The shared customer version is missing. Reload and try again.');
+  if (input.coreVersion !== (shared?.version ?? null))
     throw new AppError('CONFLICT', 'This customer changed since you opened it. Reload and try again.');
   const before = shared ? { ...local, name: shared.name, phone: shared.phone ?? '' } : local;
   if (input.code !== before.code)

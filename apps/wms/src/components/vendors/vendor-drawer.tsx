@@ -71,6 +71,8 @@ export function vendorDefaults(vendor: VendorDetail | null, clientId: string | n
     shipping: toInput(vendor.shipping),
     billing: toInput(vendor.useShipAsBilling ? null : vendor.billing),
     version: vendor.version,
+    coreId: vendor.coreId,
+    coreVersion: vendor.coreVersion,
   };
 }
 
@@ -137,6 +139,12 @@ function VendorForm({
   const form = useZodForm(vendorFormSchema, vendorDefaults(vendor, defaultClientId));
   const useShip = useWatch({ control: form.control, name: 'useShipAsBilling' });
   const dirty = form.formState.isDirty;
+  const { reset } = form;
+  // Refresh a clean form as one snapshot. A dirty form must keep its own
+  // versions with its draft so a background refresh cannot authorize stale data.
+  React.useEffect(() => {
+    if (!dirty && vendor) reset(vendorDefaults(vendor, defaultClientId));
+  }, [defaultClientId, dirty, reset, vendor]);
   React.useEffect(() => onDirty(dirty), [dirty, onDirty]);
 
   const save = async (values: VendorFormInput) => {
@@ -275,7 +283,7 @@ export function VendorDrawer({
   } else {
     body = (
       <VendorForm
-        key={vendor ? `${vendor.id}:${vendor.version}` : `new:${defaultClientId ?? ''}`}
+        key={vendor?.id ?? `new:${defaultClientId ?? ''}`}
         vendor={vendor}
         defaultClientId={defaultClientId}
         lockClient={lockClient}
