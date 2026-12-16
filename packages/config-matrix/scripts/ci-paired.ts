@@ -2,21 +2,34 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import type { MatrixApp } from '../src/configurations';
-import { paired, type Manifest } from './paired';
+import { pairedCi, type Manifest } from './paired';
 
 const origins = { baseline: 'http://127.0.0.1:3741', candidate: 'http://127.0.0.1:3742' } as const;
 const northwind = 'northwind-robotics';
 const maya = { email: 'maya@northwind-robotics.example', slug: northwind };
 const lucas = { email: 'lucas@northwind-robotics.example', slug: northwind };
-const warehouse = { email: 'warehouse-owner@example.test', slug: 'kitstak' };
+const kitstak = (alias: string) => ({ email: alias + '@example.test', slug: 'kitstak' });
 type Fixture = typeof maya;
 type Case = Manifest['cases'][number];
-type Read = [Case['route'], 200 | 403, string?];
+type Read = [Case['route'], 200 | 403 | 404, string?];
 type Scenario = [Fixture, string, ...Read[]];
 
 const scenarios: Record<MatrixApp, Scenario[]> = {
   wms: [
-    [warehouse, 'admin', ['wms.warehouses', 200]],
+    [
+      kitstak('warehouse-owner'),
+      'admin',
+      ['wms.warehouses', 200],
+      ['wms.warehouse', 200, 'hiddenWarehouseId'],
+    ],
+    [
+      kitstak('warehouse-viewer'),
+      'viewer',
+      ['wms.warehouses', 200],
+      ['wms.users', 403],
+      ['wms.warehouse', 200, 'warehouseId'],
+      ['wms.warehouse', 404, 'hiddenWarehouseId'],
+    ],
     [maya, 'unprovisioned', ['wms.warehouses', 403]],
   ],
   portal: [
@@ -24,24 +37,32 @@ const scenarios: Record<MatrixApp, Scenario[]> = {
     [lucas, 'guest', ['portal.search', 200]],
   ],
   crm: [
-    [maya, 'owner', ['crm.boards', 200]],
-    [lucas, 'guest', ['crm.boards', 200]],
+    [maya, 'owner', ['crm.boards', 200], ['crm.board', 200, 'boardId']],
+    [lucas, 'guest', ['crm.boards', 200], ['crm.board', 404, 'boardId']],
   ],
   projects: [
-    [maya, 'owner', ['projects.projects', 200]],
-    [lucas, 'guest', ['projects.projects', 200]],
+    [maya, 'owner', ['projects.projects', 200], ['projects.project', 200, 'projectId']],
+    [lucas, 'guest', ['projects.projects', 200], ['projects.project', 404, 'projectId']],
   ],
   pulse: [
-    [maya, 'owner', ['pulse.jobs', 200]],
-    [lucas, 'none', ['pulse.jobs', 403]],
+    [maya, 'owner', ['pulse.jobs', 200], ['pulse.job', 200, 'jobId']],
+    [lucas, 'none', ['pulse.jobs', 403], ['pulse.job', 403, 'jobId']],
   ],
   ledger: [
     [maya, 'owner', ['ledger.invoices', 200]],
     [lucas, 'submitter', ['ledger.invoices', 403]],
+    [kitstak('ledger-owner'), 'kitstak-owner', ['ledger.invoice', 200, 'invoiceId']],
+    [kitstak('ledger-submitter'), 'kitstak-submitter', ['ledger.invoice', 403, 'invoiceId']],
   ],
   crew: [
-    [maya, 'owner', ['crew.me', 200, 'owner'], ['crew.people', 200]],
-    [lucas, 'none', ['crew.me', 200, 'none'], ['crew.people', 403]],
+    [
+      kitstak('crew-supervisor'),
+      'supervisor',
+      ['crew.time', 200, 'visiblePersonId'],
+      ['crew.time', 403, 'hiddenPersonId'],
+    ],
+    [maya, 'owner', ['crew.me', 200, 'owner'], ['crew.people', 200], ['crew.time', 200, 'personId']],
+    [lucas, 'none', ['crew.me', 200, 'none'], ['crew.people', 403], ['crew.time', 403, 'personId']],
   ],
 };
 
@@ -84,6 +105,41 @@ async function signIn(side: keyof typeof origins, fixture: Fixture, password: st
   return { cookie: cookie(), orgId: org.id };
 }
 
+async function recordFixtures(cases: Scenario[]) {
+  const keys = new Set(
+    cases.flatMap(([, , ...reads]) =>
+      reads.flatMap(([route, , key]) => (route !== 'crew.me' && key ? [key] : [])),
+    ),
+  );
+  async function load(path: string | undefined) {
+    if (!path) throw Error('Missing fixture path');
+    const input: unknown = JSON.parse(await readFile(path, 'utf8'));
+    if (
+      !input ||
+      typeof input !== 'object' ||
+      Array.isArray(input) ||
+      Object.keys(input).length !== keys.size
+    )
+      throw Error('Invalid fixture');
+    return input as Record<string, unknown>;
+  }
+  const base = await load(process.env.T08_BASE_FIXTURE);
+  const next = await load(process.env.T08_NEXT_FIXTURE);
+  const ids = new Map<string, string>();
+  for (const key of keys) {
+    const value = base[key];
+    if (
+      typeof value !== 'string' ||
+      !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(value) ||
+      value !== next[key]
+    )
+      throw Error('Missing or mismatched record');
+    ids.set(key, value);
+  }
+  if (new Set(ids.values()).size !== ids.size) throw Error('Expected distinct records');
+  return ids;
+}
+
 export async function compareCi(app: string, base: string, next: string) {
   if (
     process.env.CONFIG_MATRIX_ENVIRONMENT === 'production' ||
@@ -92,6 +148,8 @@ export async function compareCi(app: string, base: string, next: string) {
     base === next
   )
     throw Error('Invalid comparison');
+  const cases = scenarios[app as MatrixApp];
+  const ids = await recordFixtures(cases);
   const password = await demoPassword();
   const manifest: Manifest = {
     baseline: { revision: base, origins: { [app]: origins.baseline } },
@@ -99,8 +157,8 @@ export async function compareCi(app: string, base: string, next: string) {
     cases: [],
   };
   const sessions: Record<string, string> = {};
-  for (const [fixture, role, ...reads] of scenarios[app as MatrixApp]) {
-    const key = (app + '_C_63_' + role).toUpperCase();
+  for (const [fixture, role, ...reads] of cases) {
+    const key = (app + '_C_63_' + role).toUpperCase().replaceAll('-', '_');
     sessions['T08_' + key + '_EMAIL'] = fixture.email;
     for (const side of ['baseline', 'candidate'] as const) {
       const session = await signIn(side, fixture, password);
@@ -108,23 +166,29 @@ export async function compareCi(app: string, base: string, next: string) {
       sessions[prefix + '_COOKIE'] = session.cookie;
       sessions[prefix + '_ORG_ID'] = session.orgId;
     }
-    for (const [route, expected, expectedCrewRole] of reads) {
+    for (const [route, expected, key] of reads) {
+      const expectedCrewRole = route === 'crew.me' ? key : undefined;
+      const record = key && route !== 'crew.me' ? ids.get(key) : undefined;
+      const id = route + '.' + role + (record ? '.' + key!.toLowerCase() : '');
+      if (record) sessions['T08_' + id.toUpperCase().replace(/[.-]/g, '_') + '_FIXTURE'] = record;
       manifest.cases.push({
-        id: route + '.' + role,
+        id,
         route,
         plan: 'C-63',
         role,
         expected,
         expectedCrewRole,
+        ...(expected === 404 ? { expectedCode: 'NOT_FOUND' } : {}),
         ...(expected === 403 ? { expectedCode: 'FORBIDDEN' } : {}),
       });
     }
   }
-  const report = await paired(manifest, sessions);
+  const report = await pairedCi(manifest, sessions);
   // Do not include an unexpected server-supplied string in CI artifacts.
   for (const result of report.results) {
     for (const response of [result.baseline, result.candidate]) {
-      if (response.code && response.code !== 'FORBIDDEN') response.code = 'OTHER';
+      if (response.code && response.code !== 'FORBIDDEN' && response.code !== 'NOT_FOUND')
+        response.code = 'OTHER';
     }
   }
   return report;

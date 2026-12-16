@@ -1,8 +1,11 @@
 // Prepare ONE fresh CI clone for ONE app. Discard the clone on any error, including
 // a partial cutover (backfill commits one organization at a time).
 import { deepStrictEqual, ok } from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+import { isAbsolute } from 'node:path';
 import type { PoolClient } from 'pg';
 import { createPgPool } from '../src/client-pg';
+import { isUuid } from '../src/programs/executor';
 import { ENTITLEMENT_MODULES } from '../src/schema/core/billing';
 import { backfill, configureRoleBootstrap } from './role-backfill';
 
@@ -10,29 +13,138 @@ import { backfill, configureRoleBootstrap } from './role-backfill';
 let phase = 'checking CI configuration';
 const northwind = '0c4a7d2e-5b1f-4e8a-9d3c-6f2b8a1e4c70';
 
-async function warehouseLogin(c: PoolClient, maya: string) {
-  // Only the stock warehouse admin in the demo tenant. Reuse the synthetic CRM
-  // fixture credential inside Postgres. No credential material leaves the clone.
-  const { rows } = await c.query<{ id: string }>(`select u.id from core."user" u
-    join core.member m on m.user_id=u.id and m.role='owner'
+const accounts = {
+  admin: ['admin@kitstak.io', 'Mike', 'Lunsford', 'owner', 'admin'],
+  viewer: ['cs.team@kitstak.io', 'Evan', 'Brooks', 'viewer', 'viewer'],
+  operator: ['j.okafor@kitstak.io', 'Jonah', 'Okafor', 'member', 'operator'],
+} as const;
+
+async function demoLogin(c: PoolClient, maya: string, account: keyof typeof accounts, alias: string) {
+  // Only the stock demo tenant. Reuse the synthetic CRM credential inside Postgres.
+  const { rows } = await c.query<{ id: string }>(
+    `select u.id from core."user" u
+    join core.member m on m.user_id=u.id and m.role=$4
     join core.organization o on o.id=m.organization_id and o.slug='kitstak'
     join core.wms_tenants t on t.org_id=o.id and t.schema_name='wms' and t.status='active'
     join wms.users w on w.id=u.id::text and w.email=u.email and w.is_active
-    join wms.user_profiles p on p.user_id=u.id and p.legacy_role='admin'
-    where u.email='admin@kitstak.io' and w.first_name='Mike' and w.last_name='Lunsford'`);
-  const admin = rows[0]?.id;
-  ok(admin && rows.length === 1, 'Expected the seeded warehouse admin');
+    join wms.user_profiles p on p.user_id=u.id and p.legacy_role=$5
+    where u.email=$1 and w.first_name=$2 and w.last_name=$3`,
+    [...accounts[account]],
+  );
+  const id = rows[0]?.id;
+  ok(id && rows.length === 1, 'Expected a seeded demo user');
   const changed = await c.query(
     `update core.account target set password=demo.password
     from core.account demo where demo.user_id=$1 and demo.account_id=demo.user_id::text
     and demo.provider_id='credential' and demo.password is not null
     and target.user_id=$2 and target.provider_id='credential'`,
-    [maya, admin],
+    [maya, id],
   );
   ok(changed.rowCount === 1, 'Missing demo credentials');
-  const email = 'warehouse-owner@example.test';
-  await c.query('update core."user" set email=$1 where id=$2', [email, admin]);
-  await c.query('update wms.users set email=$1 where id=$2', [email, admin]);
+  const email = alias + '@example.test';
+  await c.query('update core."user" set email=$1 where id=$2', [email, id]);
+  await c.query('update wms.users set email=$1 where id=$2', [email, id]);
+  return id;
+}
+
+// Select the same live rows from both clones. Never export a name, login or credential.
+async function fixtureIds(
+  c: PoolClient,
+  app: string,
+  maya: string,
+  lucas: string,
+): Promise<Record<string, string>> {
+  async function first(sql: string, values: string[]) {
+    const { rows } = await c.query<{ id: string }>(sql + ' order by 1 limit 1', values);
+    const id = rows[0]?.id;
+    ok(isUuid(id), 'Missing record for HTTP smoke check');
+    return id;
+  }
+  switch (app) {
+    case 'portal':
+      return {};
+    case 'crm':
+      return {
+        boardId: await first(
+          `select b.id from crm.boards b
+      where b.org_id=$1 and b.deleted_at is null and b.archived_at is null
+      and exists(select from crm.board_members m where m.board_id=b.id and m.user_id=$2)
+      and not exists(select from crm.board_members m where m.board_id=b.id and m.user_id=$3)`,
+          [northwind, maya, lucas],
+        ),
+      };
+    case 'projects':
+      return {
+        projectId: await first(
+          `select p.id from pm.projects p
+      where p.org_id=$1 and p.kind='project' and p.status='active' and not p.is_template
+      and p.deleted_at is null and p.archived_at is null and p.owner_id is distinct from $3
+      and exists(select from pm.project_members m where m.project_id=p.id and m.user_id=$2)
+      and not exists(select from pm.project_members m where m.project_id=p.id and m.user_id=$3)`,
+          [northwind, maya, lucas],
+        ),
+      };
+    case 'pulse':
+      return {
+        jobId: await first(
+          `select id from pulse.jobs where org_id=$1
+      and status='active' and deleted_at is null and archived_at is null`,
+          [northwind],
+        ),
+      };
+    case 'ledger': {
+      // The CI seed has invoices in Kitstak only. Keep Northwind's guest/list case separate.
+      const owner = await demoLogin(c, maya, 'admin', 'ledger-owner');
+      const submitter = await demoLogin(c, maya, 'operator', 'ledger-submitter');
+      return {
+        invoiceId: await first(
+          `select i.id from ledger.invoices i
+        join core.organization o on o.id=i.org_id and o.slug='kitstak'
+        join ledger.member_roles a on a.org_id=i.org_id and a.user_id=$1 and a.role='owner'
+        join ledger.member_roles b on b.org_id=i.org_id and b.user_id=$2 and b.role='submitter'
+        where i.kind='invoice' and i.status='sent' and i.deleted_at is null`,
+          [owner, submitter],
+        ),
+      };
+    }
+    case 'crew': {
+      const personId = await first(
+        `select id from crew.people where org_id=$1 and deleted_at is null
+        and status='active' and user_id is distinct from $2`,
+        [northwind, lucas],
+      );
+      const supervisor = await demoLogin(c, maya, 'operator', 'crew-supervisor');
+      const personAtSite = (visible: boolean) =>
+        first(
+          `select p.id from crew.people p
+        join core.organization o on o.id=p.org_id and o.slug='kitstak'
+        join crew.member_roles r on r.org_id=p.org_id and r.user_id=$1 and r.role='supervisor'
+        where p.deleted_at is null and p.status='active' and p.user_id is distinct from $1
+        and (p.home_site_id=any(r.site_ids))=$2`,
+          [supervisor, String(visible)],
+        );
+      return {
+        personId,
+        visiblePersonId: await personAtSite(true),
+        hiddenPersonId: await personAtSite(false),
+      };
+    }
+    case 'wms': {
+      const owner = await demoLogin(c, maya, 'admin', 'warehouse-owner');
+      const viewer = await demoLogin(c, maya, 'viewer', 'warehouse-viewer');
+      const warehouse = (visible: boolean) =>
+        first(
+          `select w.id from wms.warehouses w
+        join wms.user_warehouses a on a.warehouse_id=w.id and a.user_id=$1
+        where w.is_active and (exists(select from wms.user_warehouses b
+        where b.warehouse_id=w.id and b.user_id=$2))=$3`,
+          [owner, viewer, String(visible)],
+        );
+      return { warehouseId: await warehouse(true), hiddenWarehouseId: await warehouse(false) };
+    }
+    default:
+      throw new Error('Unknown app');
+  }
 }
 
 async function prepare(c: PoolClient, database: string, app: string) {
@@ -69,7 +181,7 @@ async function prepare(c: PoolClient, database: string, app: string) {
     const lucas = people.rows.find((p) => p.role === 'guest')?.id;
     ok(maya && lucas && people.rowCount === 2, 'Expected Northwind CRM seed identities');
     phase = 'setting demo accounts';
-    if (app === 'wms') await warehouseLogin(c, maya);
+    const ids = await fixtureIds(c, app, maya, lucas);
     if (app === 'ledger')
       await c.query(
         `insert into ledger.member_roles(org_id,user_id,role)
@@ -91,7 +203,7 @@ async function prepare(c: PoolClient, database: string, app: string) {
     ok(plan.rowCount === orgs.length * ENTITLEMENT_MODULES.length, 'Incomplete CI plan');
     await c.query('update core.capability_settings set enabled=true where not enabled');
     await c.query('commit');
-    return orgs;
+    return { orgs, ids };
   } catch (e) {
     await c.query('rollback');
     throw e;
@@ -120,18 +232,21 @@ async function main() {
   );
   const database = url.pathname.slice(1);
   phase = 'connecting to the clone';
+  const path = process.env.T08_FIXTURE_PATH;
+  ok(path && isAbsolute(path), 'Expected an absolute temporary fixture path');
   const pool = createPgPool(connection, { max: 1 });
-  let orgs;
+  let prepared;
   try {
     const c = await pool.connect();
     try {
-      orgs = await prepare(c, database, app);
+      prepared = await prepare(c, database, app);
     } finally {
       c.release();
     }
   } finally {
     await pool.end();
   }
+  const { orgs, ids } = prepared;
   const activate = database === 'kitstak_http_next' ? (app === 'portal' ? ['core'] : ['core', app]) : [];
   for (const product of activate) {
     for (const org of orgs) {
@@ -145,6 +260,8 @@ async function main() {
     await configureRoleBootstrap(connection, product, 'activate');
     await configureRoleBootstrap(connection, product, 'ready');
   }
+  phase = 'writing fixture IDs';
+  await writeFile(path, JSON.stringify(ids), { flag: 'wx', mode: 0o600 });
   console.log(
     JSON.stringify({
       app,

@@ -1,18 +1,54 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { compareCi } from '../scripts/ci-paired';
 
+let dir: string;
+const uuid = (i: number) => '01234567-1234-4567-8901-12345678900' + i;
+const records: Record<string, Record<string, string>> = {
+  crm: { boardId: uuid(1) },
+  projects: { projectId: uuid(2) },
+  pulse: { jobId: uuid(3) },
+  ledger: { invoiceId: uuid(4) },
+  portal: {},
+  crew: { personId: uuid(5), visiblePersonId: uuid(6), hiddenPersonId: uuid(7) },
+  wms: { warehouseId: uuid(8), hiddenWarehouseId: uuid(9) },
+};
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'ci-paired-'));
+  vi.stubEnv('T08_BASE_FIXTURE', join(dir, 'base'));
+  vi.stubEnv('T08_NEXT_FIXTURE', join(dir, 'next'));
+});
 afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
 
-const run = (app: string) => compareCi(app, '123abcd', '456abcd');
+const run = (app: string, next = records[app]) => {
+  writeFileSync(join(dir, 'base'), JSON.stringify(records[app] ?? {}));
+  writeFileSync(join(dir, 'next'), JSON.stringify(next ?? {}));
+  return compareCi(app, '123abcd', '456abcd');
+};
+it('rejects missing, mismatched or unsafe fixture IDs before logging in', async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal('fetch', fetch);
+  for (const jobId of ['', uuid(4), '../unsafe']) {
+    await expect(run('pulse', { jobId })).rejects.toThrow('Missing or mismatched record');
+  }
+  await expect(run('crm', {})).rejects.toThrow('Invalid fixture');
+  const dup = { warehouseId: uuid(8), hiddenWarehouseId: uuid(8) };
+  for (const side of ['base', 'next']) writeFileSync(join(dir, side), JSON.stringify(dup));
+  await expect(compareCi('wms', '123abcd', '456abcd')).rejects.toThrow('distinct records');
+  expect(fetch).not.toHaveBeenCalled();
+});
 
 it('validates the job before attempting a demo login', async () => {
   const fetch = vi.fn();
   vi.stubGlobal('fetch', fetch);
   await expect(run('https://example.test')).rejects.toThrow();
-  await expect(run('constructor')).rejects.toThrow();
+  await expect(compareCi('constructor', '123abcd', '456abcd')).rejects.toThrow();
   await expect(compareCi('crew', '123abcd', '123abcd')).rejects.toThrow();
   vi.stubEnv('CONFIG_MATRIX_ENVIRONMENT', 'production');
   await expect(run('crew')).rejects.toThrow();
@@ -29,7 +65,15 @@ it('refuses an authentication redirect without following it', async () => {
   expect(calls).toEqual([['http://127.0.0.1:3741/api/auth/sign-in/email', 'manual']]);
 });
 
-function mockServers(options: { wrongUser?: boolean; unexpectedError?: boolean } = {}) {
+function mockServers(
+  options: {
+    wrongUser?: boolean;
+    unexpectedError?: boolean;
+    wrongRecord?: boolean;
+    wrongReason?: boolean;
+    allowedWrite?: boolean;
+  } = {},
+) {
   const identities = new Map<string, string>();
   const roles = new Set<string>();
   vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
@@ -52,7 +96,7 @@ function mockServers(options: { wrongUser?: boolean; unexpectedError?: boolean }
     if (!email || !cookie.startsWith('session=private-' + port + '-')) throw Error('Crossed sessions');
     const org = 'fixture-' + port;
     if (pathname === '/api/auth/organization/set-active') {
-      const slug = email.startsWith('warehouse-') ? 'kitstak' : 'northwind-robotics';
+      const slug = email.endsWith('@example.test') ? 'kitstak' : 'northwind-robotics';
       expect(JSON.parse(String(init.body))).toEqual({ organizationSlug: slug });
       identities.set(cookie + '-fresh', email);
       identities.delete(cookie);
@@ -66,35 +110,72 @@ function mockServers(options: { wrongUser?: boolean; unexpectedError?: boolean }
       });
     }
     roles.add(email.split('@')[0]!);
-    const owner = email.startsWith('maya@');
+    const owner = email.startsWith('maya@') || email.includes('-owner@');
+    const lucas = email.startsWith('lucas@');
+    const person = new URL(input).searchParams.get('person');
+    const id = person ?? pathname.split('/').at(-1);
+    const write = pathname === '/api/v1/teams';
+    if (write) {
+      expect(lucas).toBe(true);
+      expect(init.method).toBe('POST');
+      expect(JSON.parse(String(init.body))).toEqual({ name: 'T08 Guest Regression Team' });
+      if (options.allowedWrite) return Response.json({ data: {} }, { status: 201 });
+    } else if (pathname !== '/api/search') expect(init.method).toBe('GET');
+    const hidden = (lucas && (id === uuid(1) || id === uuid(2))) || (!owner && id === uuid(9));
     const denied =
-      (pathname === '/api/warehouses' && owner) ||
-      (!owner && ['/api/v1/jobs', '/api/v1/invoices', '/api/v1/export/people.csv'].includes(pathname));
-    if (denied)
+      write ||
+      pathname === '/api/users' ||
+      person === uuid(7) ||
+      (person && lucas) ||
+      (pathname === '/api/warehouses' && owner && email.startsWith('maya@')) ||
+      (!owner &&
+        ['/api/v1/jobs', '/api/v1/invoices', '/api/v1/export/people.csv'].some((p) =>
+          pathname.startsWith(p),
+        ));
+    if (denied || hidden)
       return Response.json(
-        { error: { code: options.unexpectedError ? 'secretResponse' : 'FORBIDDEN' } },
-        { status: 403 },
+        {
+          error: {
+            code: options.unexpectedError ? 'secretResponse' : hidden ? 'NOT_FOUND' : 'FORBIDDEN',
+            details: write && !options.wrongReason ? { permission: 'team:write' } : { reason: 'origin' },
+          },
+        },
+        { status: hidden ? 404 : 403 },
       );
+    const detail = { id: options.wrongRecord ? 'wrong' : id };
     if (pathname === '/api/search') return Response.json({ ok: true, results: [] });
     if (pathname.endsWith('.csv'))
       return new Response('private csv', { headers: { 'content-type': 'text/csv' } });
-    return Response.json({ data: { crewRole: owner ? 'owner' : 'none', private: 'private data' } });
+    return Response.json({
+      data: {
+        ...detail,
+        doc: detail,
+        person: detail,
+        crewRole: owner ? 'owner' : 'none',
+        private: 'private data',
+      },
+    });
   });
   return roles;
 }
 
-it.each(['wms', 'portal', 'crm', 'projects', 'pulse', 'crew', 'ledger'])(
-  'uses isolated demo sessions for %s',
-  async (app) => {
-    const roles = mockServers();
-    const report = await run(app);
-    expect(report.failed).toBe(0);
-    expect(report.pairs).toBe(app === 'crew' ? 4 : 2);
-    expect(roles.size).toBe(2);
-    expect(report.results.every((r) => r.app === app && r.plan === 'C-63')).toBe(true);
-    expect(JSON.stringify(report)).not.toMatch(/@|private|fixture-|127\.0\.0\.1/);
-  },
-);
+it.each([
+  ['wms', 7, 3],
+  ['portal', 2, 2],
+  ['crm', 5, 2],
+  ['projects', 4, 2],
+  ['pulse', 4, 2],
+  ['crew', 8, 3],
+  ['ledger', 4, 4],
+] as const)('uses isolated demo sessions for %s', async (app, pairs, count) => {
+  const roles = mockServers();
+  const report = await run(app);
+  expect(report.failed).toBe(0);
+  expect(report.pairs).toBe(pairs);
+  expect(roles.size).toBe(count);
+  expect(report.results.every((r) => r.app === app && r.plan === 'C-63')).toBe(true);
+  expect(JSON.stringify(report)).not.toMatch(/@|private|fixture-|01234567|127\.0\.0\.1/);
+});
 
 it('refuses mismatched identities', async () => {
   mockServers({ wrongUser: true });
@@ -104,6 +185,18 @@ it('refuses mismatched identities', async () => {
 it('fails unexpected denial codes without copying them into the report', async () => {
   mockServers({ unexpectedError: true });
   const report = await run('ledger');
-  expect(report.failed).toBe(1);
+  expect(report.failed).toBe(2);
   expect(JSON.stringify(report)).not.toContain('secretResponse');
+});
+
+it('fails an allowed write or an unrelated denial even when both servers agree', async () => {
+  for (const options of [{ wrongReason: true }, { allowedWrite: true }]) {
+    mockServers(options);
+    const report = await run('crm');
+    expect(report.results.filter((r) => !r.pass).map((r) => r.id)).toEqual(['crm.team.guest']);
+  }
+});
+it('fails if both servers return another record', async () => {
+  mockServers({ wrongRecord: true });
+  expect((await run('projects')).failed).toBe(1);
 });

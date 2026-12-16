@@ -43,14 +43,14 @@ pids=()
 cleanup() {
   for pid in "${pids[@]}"; do kill -TERM -- "-$pid" 2>/dev/null || true; done
   for pid in "${pids[@]}"; do wait "$pid" 2>/dev/null || true; done
-  rm -f -- "$scratch/base.log" "$scratch/next.log"
+  rm -f -- "$scratch/base.log" "$scratch/next.log" "$scratch/base.json" "$scratch/next.json"
   rmdir "$scratch"
 }
 trap cleanup EXIT
 trap 'exit 1' INT TERM
 for side in base next; do
   url="${DATABASE_URL%/*}/kitstak_http_$side"
-  DATABASE_URL="$url" DIRECT_URL="$url" pnpm --filter @kitstak/db exec tsx scripts/role-http-fixture.ts "$app"
+  T08_FIXTURE_PATH="$scratch/$side.json" DATABASE_URL="$url" DIRECT_URL="$url" pnpm --filter @kitstak/db exec tsx scripts/role-http-fixture.ts "$app"
   (
     if [[ "$side" == base ]]; then
       cd "$base/apps/$app"
@@ -78,4 +78,35 @@ for side in base next; do
     sleep 1
   done
 done
-pnpm --filter @kitstak/config-matrix exec tsx scripts/ci-paired.ts "$app"
+# A refused request must not persist a team. Use a fresh connection after
+# the response and check both copies, even if the status comparison fails.
+check_guest_write() {
+  [[ "$app" == crm ]] || return 0
+  (
+    cd packages/db
+    node <<'JS'
+const { Client } = require('pg');
+(async () => {
+  for (const side of ['base', 'next']) {
+    const url = new URL(process.env.DATABASE_URL);
+    url.pathname = '/kitstak_http_' + side;
+    const client = new Client({ connectionString: url.href });
+    await client.connect();
+    try {
+      const result = await client.query("SELECT 1 FROM core.team WHERE name = $1", ['T08 Guest Regression Team']);
+      if (result.rowCount !== 0) throw Error('Unexpected team');
+    } finally {
+      await client.end();
+    }
+  }
+})().catch(() => { console.error('Could not verify guest write isolation.'); process.exitCode = 1; });
+JS
+  )
+  echo "CRM guest test team absent on both sides ($1)"
+}
+check_guest_write before
+status=0
+T08_BASE_FIXTURE="$scratch/base.json" T08_NEXT_FIXTURE="$scratch/next.json" \
+  pnpm --filter @kitstak/config-matrix exec tsx scripts/ci-paired.ts "$app" || status=$?
+check_guest_write after
+exit "$status"

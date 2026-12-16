@@ -58,7 +58,8 @@ async function fixture(side: string) {
           results: [],
         }),
       );
-    } else send(200, { data: { crewRole: role, private: 'sensitive data' } });
+    } else
+      send(200, { data: { crewRole: role, person: { id: 'synthetic-person' }, private: 'sensitive data' } });
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -232,6 +233,7 @@ describe('T-08 paired local HTTP protocol', { timeout: 60_000 }, () => {
       [sample, sample],
       [{ ...sample, plan: 'unknown' }],
       [{ ...sample, route: '//example.test' }],
+      [{ ...sample, route: 'crm.guestTeam' }],
       [{ ...sample, expected: 422 }],
     ]) {
       await expect(paired({ ...manifest, cases: cases as Manifest['cases'] }, env)).rejects.toThrow();
