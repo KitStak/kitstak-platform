@@ -5,7 +5,12 @@
  * reported as NOT_FOUND. Writes log field-level change_log rows (entity "vendor").
  */
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
-import { enrollWarehouseVendor, hasVendorDirectory, renameWarehouseVendor } from '@kitstak/db/master-data';
+import {
+  enrollWarehouseVendor,
+  hasVendorDirectory,
+  warehouseVendorIdentity,
+  renameWarehouseVendor,
+} from '@kitstak/db/master-data';
 import { warehouseOrgId } from '@/server/auth/credentials';
 import { countryName, COUNTRIES } from '@/lib/countries';
 import {
@@ -16,7 +21,6 @@ import {
   type VendorFormValues,
 } from '@/lib/grid-defs/receiving/vendors';
 import type { AppDb } from '@/server/api/db';
-import { dbGet } from '@/server/db/sql';
 import { AppError, notFoundError } from '@/server/api/errors';
 import type { AuthContext } from '@/server/auth/context';
 import { assertInScope, hasClient, scopedWhere, type Scope } from '@/server/auth/scope';
@@ -230,14 +234,7 @@ async function readVendor(db: AppDb, scope: Scope, id: string, lock: boolean): P
   // Read name, identity and version from one snapshot. PATCH holds the mapping
   // and master locks through the write, including local-only nickname changes.
   const core = (await hasVendorDirectory(db))
-    ? await dbGet<{ id: string; version: number; name: string }>(
-        db,
-        sql`SELECT m.id, m.version, m.name FROM core.entity_sources e
-          JOIN core.vendors m ON m.org_id=e.org_id AND m.id=e.vendor_id
-          WHERE e.org_id=${await warehouseOrgId(db)}::uuid
-            AND e.source='wms.vendors' AND e.source_id=${id}
-          ${lock ? sql`FOR UPDATE OF e, m` : sql``}`,
-      )
+    ? await warehouseVendorIdentity(db, await warehouseOrgId(db), id, lock)
     : undefined;
   const addr = (await addressesOf(db, [id])).get(id) ?? {};
   const shipping = toAddress(addr.shipping);
