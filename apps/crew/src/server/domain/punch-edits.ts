@@ -7,7 +7,6 @@
  * database (trigger KC005). Needs `punch:edit` for the site.
  */
 import 'server-only';
-import { crewAtSite } from '@kitstak/crew-bridge';
 import { and, asc, eq, gte, isNull, lt, sql } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -26,7 +25,7 @@ import type { BreakKind } from '@/lib/time/presets';
 import { PUNCH_KINDS, type PunchKind } from '@/lib/time/segments';
 import { formatClock, parseClock, weekStartOf, zonedToUtc } from '@/lib/time/zone';
 import { logActivity } from './activity';
-import { requireCrew } from './access';
+import { canManageOwnRecord, requireCrew } from './access';
 import { inTx, isUuid, type DomainContext } from './_shared';
 import { siteInScope } from './people';
 import { isWeekApproved } from './punches';
@@ -141,8 +140,7 @@ export const editPunch = scoped(async function editPunch(
     // A different punch site must not bypass the restriction on the person's own time card.
     if (
       access.linkedPersonId === person.id &&
-      (crewAtSite(access, siteId).role === 'supervisor' ||
-        crewAtSite(access, person.homeSiteId).role === 'supervisor')
+      !canManageOwnRecord(access, 'punch:edit', siteId, person.homeSiteId)
     )
       throw forbidden('Ask another supervisor or payroll to fix your own time card.');
     const [site] = await tx

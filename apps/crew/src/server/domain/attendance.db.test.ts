@@ -39,6 +39,7 @@ import { assignPerson, createShift, unassignPerson } from './schedule';
 import { ensureSetup } from './settings';
 import { createSite } from './sites';
 import { readTodayBoard } from './today-board';
+import { readTimeCard } from './time-card-view';
 import { cancelTimeOff, decideTimeOff, previewTimeOff, requestTimeOff } from './time-off';
 import {
   checkBalanceImport,
@@ -749,6 +750,68 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
         orgId,
         userId,
       ]);
+    }
+  });
+
+  it('T-08 permits custom grants for colleagues but denies self-review even with an admin grant elsewhere', async () => {
+    const other = await createSite(owner, { code: 'ALT', name: 'Alternate', timezone: TZ, weekStart: 0 });
+    const date = addDays(FUTURE, 43);
+    const request = { typeId: await typeId('UNPAID'), startDate: date, endDate: date, approveNow: true };
+    const { orgId, userId } = worker;
+    const [role] = await org.query<{ id: string }>(
+      "insert into core.roles(org_id,app,label) values ($1,'crew','Reviewer') returning id",
+      [orgId],
+    );
+    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'crew');
+    try {
+      await org.query(
+        "insert into core.role_permissions(role_id,permission) values ($1,'crew.time_off.decide'),($1,'crew.punches.edit')",
+        [role!.id],
+      );
+      await org.query(
+        "insert into core.member_roles(org_id,user_id,app,role_id,scopes) values ($1,$2,'crew',$3,$4)",
+        [orgId, userId, role!.id, { site: [site] }],
+      );
+      const asked = await requestTimeOff(worker, { ...request, personId: ids.w!.toUpperCase() });
+      expect(asked.status).toBe('pending');
+      expect((await requestTimeOff(worker, { ...request, personId: ids.a! })).status).toBe('approved');
+      for (const siteId of [site, other.id]) {
+        if (siteId === other.id)
+          await org.query(
+            "insert into core.member_roles(org_id,user_id,app,template,scopes) values ($1,$2,'crew','crew.admin',$3)",
+            [orgId, userId, { site: [other.id] }],
+          );
+        await expect(decideTimeOff(worker, { requestId: asked.id, approve: true })).rejects.toMatchObject({
+          code: 'FORBIDDEN',
+          message: 'Someone else decides your own time off.',
+        });
+        expect(await readTimeCard(worker, ids.w!.toUpperCase(), today)).toMatchObject({
+          self: true,
+          canFix: false,
+        });
+        await expect(
+          editPunch(worker, {
+            personId: ids.w!,
+            siteId,
+            workDate: today,
+            action: 'add',
+            kind: 'out',
+            time: '15:30',
+            reasonCode: 'forgot_out',
+            reason: 'Left at 3:30',
+          }),
+        ).rejects.toMatchObject({
+          code: 'FORBIDDEN',
+          message: 'Ask another supervisor or payroll to fix your own time card.',
+        });
+      }
+    } finally {
+      vi.unstubAllEnvs();
+      await org.query("delete from core.member_roles where org_id=$1 and user_id=$2 and app='crew'", [
+        orgId,
+        userId,
+      ]);
+      await org.query('delete from core.roles where org_id=$1 and id=$2', [orgId, role!.id]);
     }
   });
 });

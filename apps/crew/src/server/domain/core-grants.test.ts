@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { crewAllows } from '@kitstak/crew-bridge/authorize';
-import { SYSTEM_ACCESS } from './access';
+import { canManageOwnRecord, SYSTEM_ACCESS } from './access';
 import { crewAssignments } from '@kitstak/crew-bridge/permissions';
 import { crewAtSite, crewForAction, projectCrewAccess, seesSite } from '@kitstak/crew-bridge';
 
@@ -130,4 +130,25 @@ it('keeps mixed lead restrictions on only the sites without a separate workspace
   expect(crewAtSite(access, 'north').role).toBe('supervisor');
   expect(crewAtSite(access, 'south').role).toBe('lead');
   expect(crewForAction(access, 'person:manage').siteIds).toEqual(['north']);
+});
+
+it('T-08 requires the elevated template itself to authorize the action at every affected site', () => {
+  const local = {
+    ...supervisor,
+    role: 'custom:review',
+    permissions: ['crew.punches.edit', 'crew.time_off.decide'],
+  };
+  for (const role of ['crew.admin', 'crew.payroll', 'crew.owner']) {
+    const elevated = { ...local, role };
+    const linked = { ...SYSTEM_ACCESS, linkedPersonId: 'self' };
+    const mixed = projectCrewAccess(linked, [
+      local,
+      { ...elevated, permissions: ['crew.time_off.decide'] },
+      { ...elevated, scopes: { site: ['south'] } },
+    ]);
+    expect(canManageOwnRecord(mixed, 'punch:edit', 'north')).toBe(false);
+    expect(canManageOwnRecord(mixed, 'punch:edit', 'south', 'north')).toBe(false);
+    expect(canManageOwnRecord(mixed, 'punch:edit', 'south')).toBe(true);
+    expect(canManageOwnRecord(mixed, 'timeoff:decide', 'north')).toBe(true);
+  }
 });

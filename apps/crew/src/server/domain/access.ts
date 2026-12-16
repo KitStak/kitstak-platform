@@ -4,7 +4,8 @@
  * Crew and every sibling app agree; this file only reads it for the current actor.
  */
 import 'server-only';
-import { crewForAction } from '@kitstak/crew-bridge';
+import { crewAssignments, crewPermission } from '@kitstak/crew-bridge/permissions';
+import { crewAtSite, crewForAction } from '@kitstak/crew-bridge';
 import { cache } from 'react';
 import { resolveCrewAccess, type CrewAccess } from '@kitstak/crew-bridge';
 import { crewAllows } from '@kitstak/crew-bridge/authorize';
@@ -72,3 +73,23 @@ export const requireSelf = scoped(async function requireSelf(
     throw forbidden('Your login is not linked to a person in Crew yet. Ask your supervisor to link it.');
   return { ...access, linkedPersonId: access.linkedPersonId };
 });
+
+/** Only an elevated template granting this action at every affected site permits self-review.
+ * A custom grant can authorize work on colleagues without conferring this exception. */
+export function canManageOwnRecord(
+  access: CrewAccess,
+  action: 'punch:edit' | 'timeoff:decide',
+  siteId: string,
+  ...otherSites: string[]
+): boolean {
+  const current = crewForAction(access, action);
+  return [siteId, ...otherSites].every((site) => {
+    const local = crewAtSite(current, site);
+    return (local.assignments ?? crewAssignments(local)).some(
+      (grant) =>
+        grant.app === 'crew' &&
+        ['crew.owner', 'crew.admin', 'crew.payroll'].includes(grant.role) &&
+        grant.permissions.includes(crewPermission(action)),
+    );
+  });
+}

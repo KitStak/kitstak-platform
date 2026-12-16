@@ -9,7 +9,7 @@
  * and the person or the supervisors get a notice.
  */
 import 'server-only';
-import { crewAtSite, crewForAction } from '@kitstak/crew-bridge';
+import { crewForAction } from '@kitstak/crew-bridge';
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -21,7 +21,7 @@ import { hoursText } from '@/lib/time/round';
 import { formatClock } from '@/lib/time/zone';
 import { canCrew } from '@/lib/permissions';
 import { logActivity } from './activity';
-import { crewAccessFor, type CrewAccess } from './access';
+import { canManageOwnRecord, crewAccessFor, type CrewAccess } from './access';
 import { decidersFor } from './deciders';
 import { addNotices, noticeSubject } from './notices';
 import { markChanged } from './schedule-core';
@@ -83,12 +83,12 @@ async function resolveTarget(
   personId: string | null | undefined,
 ): Promise<{ person: PersonBasis; access: CrewAccess; deciding: boolean }> {
   const access = crewForAction(await crewAccessFor(ctx), 'timeoff:decide');
-  const own = !personId || personId === access.linkedPersonId;
-  const id = own ? access.linkedPersonId : personId;
+  const id = personId || access.linkedPersonId;
   if (!id || !isUuid(id))
     throw forbidden('Your login is not linked to a person in Crew yet. Ask your supervisor to link it.');
   const person = await personBasis(db, ctx.orgId, id);
   if (!person) throw notFound('That person');
+  const own = person.id === access.linkedPersonId;
   const mayDecide = canCrew(access, 'timeoff:decide') && siteAllowed(access, person.homeSiteId);
   if (!own && !mayDecide) throw forbidden('You can enter time off only for people at your own sites.');
   return { person, access, deciding: mayDecide && !own };
@@ -176,7 +176,7 @@ export const previewTimeOff = scoped(async function previewTimeOff(
 ): Promise<TimeOffPreview> {
   const { person, deciding } = await resolveTarget(ctx, input.personId);
   const today = todayInZone(person.timezone);
-  checkDates(input.startDate, input.endDate, today, deciding || Boolean(input.personId));
+  checkDates(input.startDate, input.endDate, today, deciding);
   const minutesPerDay = checkMinutes(input.minutesPerDay);
   const type = await loadType(db, ctx.orgId, input.typeId);
   const days = await planDaysFor(db, ctx.orgId, person, {
@@ -340,9 +340,8 @@ export const requestTimeOff = scoped(async function requestTimeOff(
   ctx: DomainContext,
   input: TimeOffAskInput,
 ): Promise<{ readonly id: string; readonly status: 'pending' | 'approved'; readonly clearedShifts: number }> {
-  const { person, deciding } = await resolveTarget(ctx, input.personId);
+  const { person, deciding: forSomeone } = await resolveTarget(ctx, input.personId);
   if (person.status === 'ended') throw invalid('This person has ended. Time off is for current people.');
-  const forSomeone = Boolean(input.personId) && input.personId !== (await crewAccessFor(ctx)).linkedPersonId;
   const today = todayInZone(person.timezone);
   checkDates(input.startDate, input.endDate, today, forSomeone);
   const minutesPerDay = checkMinutes(input.minutesPerDay);
@@ -388,7 +387,7 @@ export const requestTimeOff = scoped(async function requestTimeOff(
         forSomeone,
       },
     });
-    if (input.approveNow && forSomeone && deciding) {
+    if (input.approveNow && forSomeone) {
       const result = await approveInTx(tx, ctx, made!, person, type, {
         clearShifts: input.clearShifts !== false,
         note: null,
@@ -445,7 +444,7 @@ export const decideTimeOff = scoped(async function decideTimeOff(
   if (!person) throw notFound('That person');
   if (!siteAllowed(access, person.homeSiteId))
     throw forbidden('You can decide time off only for people at your own sites.');
-  if (access.linkedPersonId === person.id && crewAtSite(access, person.homeSiteId).role === 'supervisor')
+  if (access.linkedPersonId === person.id && !canManageOwnRecord(access, 'timeoff:decide', person.homeSiteId))
     throw forbidden('Someone else decides your own time off.');
   const note = cleanText(input.note)?.slice(0, 500) ?? null;
   return inTx(async (tx) => {
