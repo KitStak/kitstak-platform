@@ -234,6 +234,26 @@ describe.skipIf(!ready)('core.api_tokens (database)', () => {
     },
   );
 
+  it('keeps the membership version write private and independent of caller UPDATE rights', async () => {
+    const guards = await org.query(`
+      select p.prosecdef as owner_rights, p.proconfig as settings,
+        exists(select from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+          where a.grantee=0 and a.privilege_type='EXECUTE') as public_execute
+      from pg_proc p where p.oid='core.check_delegate_membership()'::regprocedure
+    `);
+    expect(guards).toEqual([
+      { owner_rights: true, settings: ['search_path=pg_catalog'], public_execute: false },
+    ]);
+    // Updating only created_at must not sync templates or trigger a membership change.
+    const listeners = await org.query(`
+      select tgname from pg_trigger t
+      join pg_attribute a on a.attrelid=t.tgrelid and a.attname='created_at'
+      where t.tgrelid='core.member'::regclass and not t.tgisinternal and (t.tgtype & 16)<>0
+        and (t.tgattr::text='' or a.attnum=any(t.tgattr))
+    `);
+    expect(listeners).toEqual([]);
+  });
+
   it('stops working when the owner leaves, is deactivated or is switched off', async () => {
     const memberId = await org.addUser('member');
     const made = await createApiToken(org.db, {

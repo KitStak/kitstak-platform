@@ -1,4 +1,4 @@
--- 0054 is independent of the role cutover. Keep it when rolling back the
+-- 0054 and its 0055 privilege correction are independent of the role cutover. Keep it when rolling back the
 -- readers. Use this separate reversal only for a rollback of 0054 itself,
 -- with token issuance, billing delegation and membership changes paused until replay. The earlier triggers
 -- recognize only leading suspension markers. Retired credentials and
@@ -15,5 +15,5 @@ EXECUTE FUNCTION core.billing_manager_cleanup();
 DROP TRIGGER IF EXISTS require_member_for_token ON core.api_tokens;
 DROP TRIGGER IF EXISTS require_member_for_manager ON core.billing_managers;
 DROP FUNCTION IF EXISTS core.check_delegate_membership();
-DELETE FROM drizzle.__kitstak_db_migrations WHERE tag='0054_membership_revocation';
+DELETE FROM drizzle.__kitstak_db_migrations WHERE tag IN ('0054_membership_revocation','0055_delegate_guard_privileges');
 COMMIT;
