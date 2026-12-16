@@ -1,11 +1,13 @@
+import { feedRoute } from './feed-delivery';
+export { feedActivity, consumeFeeds } from './feed-delivery';
 import { sql } from 'drizzle-orm';
-import { workflowContracts } from '@kitstak/contracts';
+import { workflowContracts, signalContracts } from '@kitstak/contracts';
 import { authorizeDirectory, type DirectoryActor } from './shared-directory';
 import { queryRows, type Executor } from './programs/executor';
 
 const ledgerEvent = sql`((e.source='wms' and e.kind ~ '^warehouse_bill[.](sent|approved|moved_to_draft|recalculated|renumbered|canceled|deleted|exported)[.]v1$') or (e.source='crm' and e.kind='quote.approved.v1'))`;
 const workflowRoute = sql.join(
-  Object.entries(workflowContracts).map(
+  Object.entries({ ...workflowContracts, ...signalContracts }).map(
     ([kind, contract]) =>
       sql`(e.source=${contract.source} and e.kind=${kind} and d.consumer in (${sql.join(
         contract.consumers.map((c) => sql`${c}`),
@@ -14,7 +16,7 @@ const workflowRoute = sql.join(
   ),
   sql` or `,
 );
-const recoverable = sql`((${ledgerEvent} and d.consumer='ledger') or (${workflowRoute}))`;
+const recoverable = sql`((${ledgerEvent} and d.consumer='ledger') or (${workflowRoute}) or (${feedRoute}))`;
 export function failedDeliveries(db: Executor, actor: DirectoryActor) {
   return db.transaction(async (tx) => {
     await authorizeDirectory(tx, actor);
@@ -87,17 +89,17 @@ select id from core.event_recoveries where org_id=$1 and recovered_at<now()-inte
 order by recovered_at limit 100 for update skip locked)`;
 
 /** Pending work is distinct from parked failures. Never select a payload or customer ID. */
-export function pendingLedger(db: Executor, actor: DirectoryActor) {
+export function pendingDeliveries(db: Executor, actor: DirectoryActor) {
   return db.transaction(async (tx) => {
     await authorizeDirectory(tx, actor);
-    return queryRows<{ source: 'wms' | 'crm'; waiting: number; delayed: number }>(
+    return queryRows<{ source: string; consumer: string; waiting: number; delayed: number }>(
       tx,
       sql`
- select e.source,count(*) filter(where d.available_at<=now())::int waiting,
+ select e.source,d.consumer,count(*) filter(where d.available_at<=now())::int waiting,
  count(*) filter(where d.available_at>now())::int delayed
  from core.event_outbox e join core.event_deliveries d on (e.org_id,e.id)=(d.org_id,d.event_id)
- where e.org_id=${actor.orgId} and ${ledgerEvent} and d.consumer='ledger'
- and d.parked_at is null and d.processed_at is null group by e.source order by e.source`,
+ where e.org_id=${actor.orgId} and ${recoverable}
+ and d.parked_at is null and d.processed_at is null group by e.source,d.consumer order by e.source,d.consumer`,
     );
   });
 }
