@@ -1,5 +1,7 @@
 # Roadmap
 
+T-10 and T-08 are verified complete within the [December 16 scope](VERIFICATION.md#v-018-integrated-preview).
+
 See [V-017](VERIFICATION.md#v-017-restricted-lists-and-workflow-delivery) for the Preview checklist.
 
 - [x] T-06 / T-09. Exercise separate read-only service logins on the CRM and Projects list endpoints.
@@ -7,11 +9,11 @@ See [V-017](VERIFICATION.md#v-017-restricted-lists-and-workflow-delivery) for th
 - [x] T-23. Test transaction delivery and replay for seven contracts and 19 destinations.
 - [x] T-23. Scope operator requeue and audit to a single registered destination.
 - [x] T-13 / T-14. Consolidate JSON parsing and toast positioning in four apps.
-- [ ] Finish the remaining scoped paths, native workflows, permissions, recovery controls and shared UI coverage. All seven parent tickets remain open.
+- [ ] Finish the remaining scoped paths, native workflows, permissions, recovery controls and shared UI coverage.
 
 See [V-016](VERIFICATION.md#v-016-recovery-and-tenant-drills) for completed database, offline Storage and scoped isolation drills. Production deployment remains on hold.
 
-See [V-015](VERIFICATION.md#v-015-preview-isolation-and-order-permissions) for Preview tenant reads, WMS sessions, CRM order permissions, retention and shared access screens. T-06, T-09, T-10, T-11, T-23, T-13 and T-14 remain open.
+See [V-015](VERIFICATION.md#v-015-preview-isolation-and-order-permissions) for Preview tenant reads, WMS sessions, CRM order permissions, retention and shared access screens.
 
 See [V-014](VERIFICATION.md#v-014-protected-preview-and-navigation) for the seven-app Preview retest, Projects navigation and remaining rollout work.
 
@@ -96,9 +98,9 @@ These change contracts many apps share. Each starts from its Phase A deliverable
 | T-05 | One sibling-access rule in `@kitstak/entitlements`: integrations show read only when a sibling is view only, hide only when locked; bridges and apps use it                                                                                                                                                                    | AF-18                             | T-01                      |
 | T-06 | Tenant isolation at the database layer: Pulse guard on and fail closed in production; plan RLS for CRM and Projects; a cross-app isolation test suite                                                                                                                                                                          | AF-08                             | T-00                      |
 | T-07 | 64-configuration harness, a permanent CI gate: for every app set, each app's gate, nav, direct URLs, APIs, bridges, search and launcher behave; one owner for the module list CHECK                                                                                                                                            | AF-01, AF-14                      | T-00, T-05, T-19          |
-| T-08 | Central authorization in Core: one permission and role model (templates, custom, multi-role, app roles, scopes, field rules), Portal search calling it                                                                                                                                                                         | AF-10, AF-11                      | T-20                      |
+| T-08 | **Verified complete** · Central authorization in Core: one permission and role model (templates, custom, multi-role, app roles, scopes, field rules), Portal search calling it                                                                                                                                                 | AF-10, AF-11                      | T-20                      |
 | T-09 | Capability registry and `canAccess` in Core (CAP-01 to CAP-04): one server check resolving all six layers; org configuration beyond module on or off; move hardcoded rules (1099 threshold, time zone, currency) into configuration                                                                                            | AF-31                             | T-08, T-16                |
-| T-10 | Canonical entities: one owner per master entity (customers, products, vendors, contacts, employees, facilities, addresses); one link mechanism with integrity; uuid ids across apps; bridges instead of reading CRM internals; restore an archived customer under its own code (ADR-009)                                       | AF-02, AF-12, AF-13, AF-15, AF-17 | T-03, T-15, B-07 (closed) |
+| T-10 | **Verified complete** · Canonical entities: one owner per master entity (customers, products, vendors, contacts, employees, facilities, addresses); one link mechanism with integrity; uuid ids across apps; bridges instead of reading CRM internals; restore an archived customer under its own code (ADR-009)               | AF-02, AF-12, AF-13, AF-15, AF-17 | T-03, T-15, B-07 (closed) |
 | T-23 | Versioned event contracts and a transactional outbox with idempotent, retried consumers and failed-event recovery (EVT-01 to EVT-05)                                                                                                                                                                                           | AF-04, AF-05                      | T-04, T-17                |
 | T-27 | Entitlement enforcement apart from billing (ADR-026, [`ENTITLEMENT_ACTIVATION.md`](ENTITLEMENT_ACTIVATION.md)): a preview-only enforcement switch, T-07's harness in preview with enforcement on, manual entitlements for existing organizations, the activation runbook; production activation only with the owner's approval | AF-01 (B-02)                      | T-07, T-05                |
 
@@ -115,11 +117,9 @@ These change contracts many apps share. Each starts from its Phase A deliverable
 
 ## Next
 
-See the [December 13 execution record](EXECUTION_LOG.md#current-state) for the tested scope of T-06,
-T-07, T-09, F-25 and F-33. Finish the browser coverage and capability consumer review alongside
-T-10. See [the reconciliation and directory checks](VERIFICATION.md#v-004-t-10-reconciliation-and-directory).
-Monitor the identity job for new exceptions. Keep the remaining job and work order links in the T-10 plan.
-Keep the separate B-02 production activation decision with the owner.
+Continue browser coverage and capability consumer review under T-09. Monitor the identity job
+and the existing Pulse job to WMS work order link. T-11 covers opt-in work order creation.
+Keep production on hold.
 
 ## Prior plan and owner decisions
 

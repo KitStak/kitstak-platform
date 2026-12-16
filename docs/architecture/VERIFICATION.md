@@ -4,6 +4,75 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-018 Integrated Preview
+
+December 16, 2026. Protected Preview of main `76860b38`. The daily run used ten synthetic identities across Portal,
+CRM, Projects, Pulse, Crew, Ledger and WMS. All 70 sessions verified identity, active organization and sign-out.
+These checks distinguish successful sign-in from permission to read a resource. They sample application behavior.
+Production deployment and reader activation remain on hold.
+See [T-10](#v-019-canonical-entities) and [T-08](#v-020-central-authorization) for task decisions.
+The private evidence bundle uses paths relative to its root. It contains synthetic account screens and redacted test results.
+
+| Change                                                                             | Reviewed head | Hosted checks                                                              |
+| ---------------------------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------- |
+| [378](https://github.com/KitStak/kitstak-platform/pull/378) · Entity ownership     | `b1093c0f`    | [CI](https://github.com/KitStak/kitstak-platform/actions/runs/49806892486) |
+| [379](https://github.com/KitStak/kitstak-platform/pull/379) · Core permissions     | `371e22d0`    | [CI](https://github.com/KitStak/kitstak-platform/actions/runs/49882746310) |
+| [380](https://github.com/KitStak/kitstak-platform/pull/380) · CRM read adapter     | `6167c084`    | [CI](https://github.com/KitStak/kitstak-platform/actions/runs/49884272007) |
+| [381](https://github.com/KitStak/kitstak-platform/pull/381) · Customer scope       | `5114de56`    | [CI](https://github.com/KitStak/kitstak-platform/actions/runs/49887286419) |
+| [382](https://github.com/KitStak/kitstak-platform/pull/382) · Search and approvals | `5a399810`    | [CI](https://github.com/KitStak/kitstak-platform/actions/runs/49888179440) |
+
+The first two post-merge CI attempts on `76860b38` failed to start the database containers.
+[PR 383](https://github.com/KitStak/kitstak-platform/pull/383) uses the PostgreSQL 16 Docker Official Image
+on ECR Public. All 20 services initialized in the [replacement run](https://github.com/KitStak/kitstak-platform/actions/runs/49900093125).
+The workflow change leaves the application source, database settings and tests unchanged.
+
+## V-019 Canonical entities
+
+December 16, 2026. T-10. [Integrated run and PRs](#v-018-integrated-preview).
+The [task evidence](evidence/cross-application/T-10.md) covers registry writers, link integrity and recovery.
+Independent reviewers checked the adapter boundary and the signed-in Pulse screens. Crew owns worked hours
+while active. Pulse keeps reporting and costing and disables timekeeping kiosk, manual punches and punch imports.
+The Portal deployment declared the cleanup job every ten minutes. Local tests verified orphan selection,
+rollback and committed counts. The Preview check inspected the schedule without invoking it.
+
+WMS Preview restored a synthetic customer under its original code and ID. Renaming a supplier retained its Core
+identity and local alias and advanced the revision once. The two fixtures remain in Preview. The accepted ME-10
+to ME-12 exceptions cover 22 services, three Crew people and five documents. No links were guessed.
+Projects and Pulse use scoped CRM projections. Some consumers still interpret projected JSON. The T-10 decision
+on planning and execution leaves work order creation with T-11.
+
+Evidence files include `ci-http/entity-restore.png`, `ci-http/devices.png`, `ci-http/labor.png`
+and `ci-http/crm-reader-proof.png`. The first and last capture technical results.
+
+## V-020 Central authorization
+
+December 16, 2026. T-08. [Integrated run and PRs](#v-018-integrated-preview).
+At `371e22d0`, both assignment readers agreed across 98 configurations, with 5,111 passing and 1,651 inapplicable
+checks each. The 10,507 HTTP pairs matched the approved results. Four allowed status changes cover Pulse directory
+and WMS customer access, and two cases filter Pulse import summaries. The manifest exercises 478 methods.
+The static inventory classifies 1,290. Projects used scoped records without an HTTP exception.
+
+Protected Preview at `5114de56` showed 31 inventory rows across two customers, one row belonging to the assigned
+customer and 31 rows after restoration. The same account's customer picker returned 200, 403 and 200.
+The Pulse supervisor received four history summaries and three new import choices with Crew active. There were
+no past batches. Both temporary roles and their scopes were restored. Projects showed four owner automations and
+none for the guest. Database fixtures separately checked individual relationships.
+
+Reviewers identified missing customer filters on inventory and totals, a warehouse history regression and shared
+lookup handling. The fixes and regression tests include unassigned supply, mixed sales and purchase orders,
+kit demand, deleted history, VAS catalogs and Portal lookup predicates. Both readers reject unrelated and
+unassigned customers. Ledger approval tests verify one posting, refusal on replay and denial for a submitter.
+
+The ten field groups in the permission registry have populated search and applicable response and export tests.
+Search omits denied fields. Some exports reject the request. Ledger balances use a bridge with no standalone
+export. A balance denial hid totals and left invoices and CSV readable until money access was denied.
+Local domain fixtures and controlled route tests supplement the signed-in checks. Database policies, wider
+capability adoption and facility conversion remain under T-06, T-09 and T-15 respectively.
+
+The bundle contains `ci-http/main/live-main.png`, `ci-http/main/live-restrictions.png`
+and signed-in screens under `ci-http/integrated/`, including `operator.png`, `warehouse.png`
+and `pulse-supervisor.png`. See `ci-http/workfields.md` and `ci-http/moneyfields.md` for field checks.
+
 ## V-017 Restricted lists and workflow delivery
 
 December 14, 2026. [PR 375](https://github.com/KitStak/kitstak-platform/pull/375)
