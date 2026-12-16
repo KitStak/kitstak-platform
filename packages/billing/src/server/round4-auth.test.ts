@@ -88,6 +88,14 @@ describe('the organization a new session starts in', () => {
       ),
     ).toBe('a');
   });
+  it.each(['owner,deactivated:member', 'member, Deactivated:admin,owner'])(
+    'ignores a suspended last organization for %s',
+    (role) => {
+      const suspended = { orgId: 's', role, orgName: 'Suspended', joinedAt: at(1) };
+      expect(pickDefaultOrg([suspended], 's')).toBeNull();
+      expect(pickDefaultOrg([suspended, ...rows], 's')).toBe('z');
+    },
+  );
   it('never counts a deactivated membership, and is null for a person in no organization', () => {
     expect(
       pickDefaultOrg([{ orgId: 'z', role: 'deactivated:owner', orgName: 'Zeta', joinedAt: at(1) }], 'z'),

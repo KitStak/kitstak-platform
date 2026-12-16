@@ -1,0 +1,105 @@
+import type { Read, Scenario } from './ci-paired';
+import { reads } from './read-routes';
+
+const expensePermission = 'expense:submit | expense:approve | ap:read';
+export const ledgerReads = {
+  'ledger.me': { app: 'ledger', path: '/api/v1/me', permission: 'role' },
+  'ledger.invoices': { app: 'ledger', path: reads.ledger, permission: 'money:read' },
+  'ledger.invoice': { app: 'ledger', path: '/api/v1/invoices/:id', permission: 'money:read' },
+  'ledger.expenses': { app: 'ledger', path: '/api/v1/expenses', permission: expensePermission },
+  'ledger.expenses-all': { app: 'ledger', path: '/api/v1/expenses?tab=all', permission: expensePermission },
+  'ledger.expense': { app: 'ledger', path: '/api/v1/expenses/:id', permission: expensePermission },
+  'ledger.customer-code': {
+    app: 'ledger',
+    path: '/api/v1/customers/code-suggestion?name=Fixture',
+    permission: 'invoice:write',
+  },
+  'ledger.trial-balance': {
+    app: 'ledger',
+    path: '/api/v1/reports/trial-balance.csv',
+    permission: 'export:run',
+    format: 'csv',
+  },
+} as const;
+
+// Kitstak seeds five roles. The disposable fixture adds admin to a separate
+// demo membership. An unknown invoice must not disclose its absence to a
+// reader without money:read.
+const roles = ['owner', 'admin', 'bookkeeper', 'viewer', 'approver', 'submitter'] as const;
+function kitstak(role: (typeof roles)[number]): Scenario {
+  const money = role !== 'approver' && role !== 'submitter';
+  const checks: Read[] = [
+    ['ledger.me', 200],
+    ['ledger.invoices', money ? 200 : 403],
+    ['ledger.invoice', money ? 200 : 403, 'invoiceId'],
+    ['ledger.invoice', money ? 404 : 403, 'missingInvoiceId'],
+    ['ledger.expenses', 200],
+    ['ledger.expenses-all', 200],
+    ['ledger.expense', 404, 'missingExpenseId'],
+    ['ledger.customer-code', money && role !== 'viewer' ? 200 : 403],
+    ['ledger.trial-balance', money ? 200 : 403],
+  ];
+  return [{ email: 'ledger-' + role + '@example.test', slug: 'kitstak' }, 'kitstak-' + role, ...checks];
+}
+export const ledgerScenarios: Scenario[] = [
+  [
+    { email: 'maya@northwind-robotics.example', slug: 'northwind-robotics' },
+    'owner',
+    ['ledger.invoices', 200],
+  ],
+  [
+    { email: 'lucas@northwind-robotics.example', slug: 'northwind-robotics' },
+    'submitter',
+    ['ledger.invoices', 403],
+  ],
+  ...roles.map(kitstak),
+];
+
+function object(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+// Only successful JSON reads reach this check. The runner independently checks
+// CSV content type and the exact nested invoice identifier against the fixture.
+export function validLedgerRead(route: string, role: string, value: unknown, email: string, org: string) {
+  if (!object(value)) return false;
+  const actual = role.replace(/^kitstak-/, '');
+  switch (route) {
+    case 'ledger.me':
+      return (
+        object(value.user) &&
+        value.user.email === email &&
+        object(value.org) &&
+        value.org.id === org &&
+        value.role === actual &&
+        Array.isArray(value.rights) &&
+        value.rights.every((r) => typeof r === 'string') &&
+        typeof value.seesBalances === 'boolean'
+      );
+    case 'ledger.customer-code':
+      return typeof value.code === 'string';
+    case 'ledger.invoice':
+      return object(value.doc) && typeof value.doc.id === 'string';
+    case 'ledger.invoices':
+    case 'ledger.expenses':
+    case 'ledger.expenses-all': {
+      if (
+        !Array.isArray(value.rows) ||
+        !value.rows.every((r) => object(r) && typeof r.id === 'string') ||
+        !object(value.counts)
+      )
+        return false;
+      if (route === 'ledger.invoices') return typeof value.today === 'string';
+      const reach = actual === 'submitter' ? 'own' : actual === 'approver' ? 'queue' : 'all';
+      return (
+        value.reach === reach &&
+        Array.isArray(value.tabs) &&
+        value.tabs.includes('mine') &&
+        value.tabs.includes('all') === (reach === 'all') &&
+        (reach !== 'own' || value.rows.every((r) => r.isMine === true))
+      );
+    }
+    default:
+      return false;
+  }
+}

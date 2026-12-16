@@ -1,5 +1,8 @@
 // Prepare ONE fresh CI clone for ONE app. Discard the clone on any error, including
 // a partial cutover (backfill commits one organization at a time).
+import { crewRecords } from './crew-http-fixture';
+import { ledgerRecords } from './ledger-http-fixture';
+import { pulseHttpFixture } from './pulse-http-fixture';
 import { deepStrictEqual, ok } from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
@@ -59,11 +62,16 @@ async function verifyWorkspaceRoles(connection: string, products: readonly strin
 }
 
 const accounts = {
+  finance: ['finance@kitstak.io', 'Grace', 'Whitmore', 'viewer', 'viewer'],
+  manager: ['ops.manager@kitstak.io', 'Renata', 'Alvarez', 'member', 'manager'],
+  extraOperator: ['t.nguyen@kitstak.io', 'Thao', 'Nguyen', 'member', 'operator'],
+  client: ['marcus@novaforge.io', 'Marcus', 'Oyelaran', 'warehouse', 'viewer'],
   admin: ['admin@kitstak.io', 'Mike', 'Lunsford', 'owner', 'admin'],
   viewer: ['cs.team@kitstak.io', 'Evan', 'Brooks', 'viewer', 'viewer'],
   operator: ['j.okafor@kitstak.io', 'Jonah', 'Okafor', 'member', 'operator'],
 } as const;
 
+export type DemoLogin = typeof demoLogin;
 async function demoLogin(c: PoolClient, maya: string, account: keyof typeof accounts, alias: string) {
   // Only the stock demo tenant. Reuse the synthetic CRM credential inside Postgres.
   const { rows } = await c.query<{ id: string }>(
@@ -131,53 +139,17 @@ async function fixtureIds(
         ),
       };
     case 'pulse':
-      return {
-        jobId: await first(
-          `select id from pulse.jobs where org_id=$1
-      and status='active' and deleted_at is null and archived_at is null`,
-          [northwind],
-        ),
-      };
-    case 'ledger': {
-      // The CI seed has invoices in Kitstak only. Keep Northwind's guest/list case separate.
-      const owner = await demoLogin(c, maya, 'admin', 'ledger-owner');
-      const submitter = await demoLogin(c, maya, 'operator', 'ledger-submitter');
-      return {
-        invoiceId: await first(
-          `select i.id from ledger.invoices i
-        join core.organization o on o.id=i.org_id and o.slug='kitstak'
-        join ledger.member_roles a on a.org_id=i.org_id and a.user_id=$1 and a.role='owner'
-        join ledger.member_roles b on b.org_id=i.org_id and b.user_id=$2 and b.role='submitter'
-        where i.kind='invoice' and i.status='sent' and i.deleted_at is null`,
-          [owner, submitter],
-        ),
-      };
-    }
-    case 'crew': {
-      const personId = await first(
-        `select id from crew.people where org_id=$1 and deleted_at is null
-        and status='active' and user_id is distinct from $2`,
-        [northwind, lucas],
-      );
-      const supervisor = await demoLogin(c, maya, 'operator', 'crew-supervisor');
-      const personAtSite = (visible: boolean) =>
-        first(
-          `select p.id from crew.people p
-        join core.organization o on o.id=p.org_id and o.slug='kitstak'
-        join crew.member_roles r on r.org_id=p.org_id and r.user_id=$1 and r.role='supervisor'
-        where p.deleted_at is null and p.status='active' and p.user_id is distinct from $1
-        and (p.home_site_id=any(r.site_ids))=$2`,
-          [supervisor, String(visible)],
-        );
-      return {
-        personId,
-        visiblePersonId: await personAtSite(true),
-        hiddenPersonId: await personAtSite(false),
-      };
-    }
+      return pulseHttpFixture(c, northwind);
+    case 'ledger':
+      return ledgerRecords(c, maya, demoLogin);
+    case 'crew':
+      return crewRecords(c, maya, demoLogin);
     case 'wms': {
       const owner = await demoLogin(c, maya, 'admin', 'warehouse-owner');
       const viewer = await demoLogin(c, maya, 'viewer', 'warehouse-viewer');
+      await demoLogin(c, maya, 'manager', 'warehouse-manager');
+      await demoLogin(c, maya, 'operator', 'warehouse-operator');
+      await demoLogin(c, maya, 'client', 'warehouse-client');
       const warehouse = (visible: boolean) =>
         first(
           `select w.id from wms.warehouses w

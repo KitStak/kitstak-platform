@@ -4,6 +4,11 @@ import { pathToFileURL } from 'node:url';
 import type { MatrixApp } from '../src/configurations';
 import { pairedCi, projectReads, type Manifest } from './paired';
 
+import { wmsScenarios } from './wms-reads';
+import { pulseScenarios } from './pulse-reads';
+import { ledgerScenarios } from './ledger-reads';
+import { crewScenarios } from './crew-reads';
+
 const origins = { baseline: 'http://127.0.0.1:3741', candidate: 'http://127.0.0.1:3742' } as const;
 // Preserve known denial reasons even when the actual status or code regresses.
 const KNOWN_CODES = new Set([
@@ -16,12 +21,10 @@ const KNOWN_CODES = new Set([
 ]);
 const northwind = 'northwind-robotics';
 const maya = { email: 'maya@northwind-robotics.example', slug: northwind };
-const lucas = { email: 'lucas@northwind-robotics.example', slug: northwind };
-const kitstak = (alias: string) => ({ email: alias + '@example.test', slug: 'kitstak' });
 type Fixture = typeof maya;
 type Case = Manifest['cases'][number];
-type Read = [Case['route'], 200 | 403 | 404, string?];
-type Scenario = [Fixture, string, ...Read[]];
+export type Read = [Case['route'], 200 | 403 | 404, string?];
+export type Scenario = [Fixture, string, ...Read[]];
 
 const northwindAccounts = [
   ['maya', 'owner'],
@@ -44,50 +47,40 @@ function northwindScenarios(reads: Read[], detail?: [Case['route'], string]): Sc
   });
 }
 
+const crmScenarios = northwindAccounts.map(([alias, role]): Scenario => {
+  const member = role === 'guest' ? 403 : 200;
+  const scenario: Scenario = [
+    { email: alias + '@northwind-robotics.example', slug: northwind },
+    role,
+    ['crm.boards', 200],
+    ['crm.favorites', 200],
+    ['crm.audit', role === 'owner' || role === 'admin' ? 200 : 403],
+    ['crm.invitations', member],
+    ['crm.members', member],
+    ['crm.teams', member],
+    ['crm.workspaces', member],
+  ];
+  if (role === 'owner' || role === 'guest') {
+    for (const route of ['crm.board', 'crm.columns', 'crm.groups', 'crm.items'] as const)
+      scenario.push([route, role === 'owner' ? 200 : 404, 'boardId']);
+  }
+  return scenario;
+});
+
 const scenarios: Record<MatrixApp, Scenario[]> = {
-  wms: [
-    [
-      kitstak('warehouse-owner'),
-      'admin',
-      ['wms.warehouses', 200],
-      ['wms.warehouse', 200, 'hiddenWarehouseId'],
-    ],
-    [
-      kitstak('warehouse-viewer'),
-      'viewer',
-      ['wms.warehouses', 200],
-      ['wms.users', 403],
-      ['wms.warehouse', 200, 'warehouseId'],
-      ['wms.warehouse', 404, 'hiddenWarehouseId'],
-    ],
-    [maya, 'unprovisioned', ['wms.warehouses', 403]],
-  ],
-  portal: northwindScenarios([['portal.search', 200]]),
-  crm: northwindScenarios([['crm.boards', 200]], ['crm.board', 'boardId']),
+  wms: wmsScenarios,
+  ledger: ledgerScenarios,
+  pulse: pulseScenarios,
+  crew: crewScenarios,
+  portal: northwindScenarios([
+    ['portal.search', 200],
+    ['portal.recent', 200],
+  ]),
+  crm: crmScenarios,
   projects: northwindScenarios(
     (Object.keys(projectReads) as (keyof typeof projectReads)[]).map((route) => [route, 200]),
     ['projects.project', 'projectId'],
   ),
-  pulse: [
-    [maya, 'owner', ['pulse.jobs', 200], ['pulse.job', 200, 'jobId']],
-    [lucas, 'none', ['pulse.jobs', 403], ['pulse.job', 403, 'jobId']],
-  ],
-  ledger: [
-    [maya, 'owner', ['ledger.invoices', 200]],
-    [lucas, 'submitter', ['ledger.invoices', 403]],
-    [kitstak('ledger-owner'), 'kitstak-owner', ['ledger.invoice', 200, 'invoiceId']],
-    [kitstak('ledger-submitter'), 'kitstak-submitter', ['ledger.invoice', 403, 'invoiceId']],
-  ],
-  crew: [
-    [
-      kitstak('crew-supervisor'),
-      'supervisor',
-      ['crew.time', 200, 'visiblePersonId'],
-      ['crew.time', 403, 'hiddenPersonId'],
-    ],
-    [maya, 'owner', ['crew.me', 200, 'owner'], ['crew.people', 200], ['crew.time', 200, 'personId']],
-    [lucas, 'none', ['crew.me', 200, 'none'], ['crew.people', 403], ['crew.time', 403, 'personId']],
-  ],
 };
 
 // Parse the repository's demo defaults without importing the screenshot CLI.

@@ -841,6 +841,21 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
     expect(row).toEqual({ phone: '+1 555 0100', notes: 'Say "hi", then\nwait' });
   });
 
+  it('rejects document imports even when their filename has the token prefix', async () => {
+    const [batch] = await org.query<{ id: string }>(
+      "insert into ledger.import_batches(org_id,created_by,stream,file_name,status) values ($1,$2,'invoices','API token: invoices.csv','checked') returning id",
+      [org.orgId, owner.userId],
+    );
+    for (const action of ['imports.get', 'imports.rows', 'imports.commit', 'imports.discard'])
+      expect((await call('write', action, { batchId: batch!.id })).status, action).toBe(404);
+    expect(
+      await org.query('select status from ledger.import_batches where org_id=$1 and id=$2', [
+        org.orgId,
+        batch!.id,
+      ]),
+    ).toEqual([{ status: 'checked' }]);
+  });
+
   it('works only on imports a token opened', async () => {
     const { checkSetupImport } = await import('@/server/domain/setup-import');
     const mine = await checkSetupImport(owner, {

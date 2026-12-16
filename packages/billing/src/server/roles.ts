@@ -8,7 +8,7 @@ import { CATALOG } from '../catalog';
 export const DEACTIVATED_PREFIX = 'deactivated:';
 
 export function isActiveRole(role: string | null | undefined): boolean {
-  return typeof role === 'string' && !role.trim().toLowerCase().startsWith(DEACTIVATED_PREFIX);
+  return typeof role === 'string' && !roleParts(role).some((part) => part.startsWith(DEACTIVATED_PREFIX));
 }
 
 export function roleParts(role: string | null | undefined): string[] {

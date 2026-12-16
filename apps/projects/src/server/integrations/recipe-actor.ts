@@ -22,7 +22,7 @@ export async function recipeActor(
   )
     return null;
   const result = await db.execute<{ role: string }>(
-    sql`select role from core.member where organization_id=${orgId} and user_id=${userId} and role !~ '(^|,)\\s*deactivated:' limit 2`,
+    sql`select role from core.member where organization_id=${orgId} and user_id=${userId} and role !~* '(^|,)\\s*deactivated:' limit 2`,
   );
   if (result.rows.length !== 1) return null;
   const orgRole = parseOrgRole(result.rows[0]?.role);

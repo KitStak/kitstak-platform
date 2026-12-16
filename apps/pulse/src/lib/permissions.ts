@@ -36,7 +36,7 @@ export function parseOrgRole(raw: string | null | undefined): OrgRole | null {
   let best: OrgRole | null = null;
   for (const part of raw.split(',')) {
     const role = part.trim() as OrgRole;
-    if (!(role in ORG_ROLE_RANK)) continue;
+    if (!Object.hasOwn(ORG_ROLE_RANK, role)) continue;
     if (!best || ORG_ROLE_RANK[role] > ORG_ROLE_RANK[best]) best = role;
   }
   return best;
@@ -65,7 +65,7 @@ export const PULSE_ROLE_LABELS: Readonly<Record<PulseRole, string>> = {
 };
 
 export function isPulseRole(value: unknown): value is PulseRole {
-  return typeof value === 'string' && value in PULSE_ROLE_RANK;
+  return typeof value === 'string' && Object.hasOwn(PULSE_ROLE_RANK, value);
 }
 
 export type PulseAction =
@@ -141,10 +141,16 @@ export const SUPERVISOR_IMPORT_STREAMS = [
   'materials',
 ] as const;
 
-export function canImportStream(role: PulseRole | null | undefined, stream: string): boolean {
+export function canImportStream(
+  role: PulseRole | PulseGrantView | null | undefined,
+  stream: string,
+): boolean {
+  if (role && typeof role !== 'string' && !role.assignments) return canImportStream(role.role, stream);
   if (canPulse(role, 'import:run')) return true;
   return (
-    pulsePermissions(role).has(pulsePermission('canImportStream')) &&
+    (role && typeof role === 'object'
+      ? grantsAction(role, 'canImportStream')
+      : pulsePermissions(role).has(pulsePermission('canImportStream'))) &&
     (SUPERVISOR_IMPORT_STREAMS as readonly string[]).includes(stream)
   );
 }

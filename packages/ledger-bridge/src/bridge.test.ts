@@ -205,3 +205,12 @@ describe('links and words', () => {
     expect(LEDGER_STATUS_LABELS.partially_paid).toBe('Part paid');
   });
 });
+
+it('rejects inherited property names and treats any suspended role as a suspended membership', () => {
+  for (const key of ['constructor', 'toString', '__proto__']) {
+    expect(parseOrgRole(key)).toBeNull();
+    expect(parseOrgRole(key + ',member')).toBe('member');
+  }
+  expect(parseOrgRole('owner, DeAcTiVaTeD:member')).toBeNull();
+  expect(parseOrgRole('DEACTIVATED:member,admin')).toBeNull();
+});

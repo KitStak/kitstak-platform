@@ -1,0 +1,68 @@
+import type { Read, Scenario } from './ci-paired';
+import { reads } from './read-routes';
+
+const csv = (stream: string) =>
+  ({
+    app: 'crew',
+    path: '/api/v1/export/' + stream + '.csv',
+    format: 'csv',
+    permission: 'export:run',
+  }) as const;
+
+export const crewReads = {
+  'crew.me': { app: 'crew', path: reads.crew, permission: 'membership' },
+  'crew.notifications': { app: 'crew', path: '/api/v1/notifications', permission: 'membership' },
+  'crew.schedule': { app: 'crew', path: '/api/v1/schedule', permission: 'schedule:read' },
+  'crew.week': { app: 'crew', path: '/api/v1/time/week', permission: 'crew:read' },
+  'crew.time': { app: 'crew', path: '/api/v1/time/person?person=:id', permission: 'crew:read | self:read' },
+  'crew.people': csv('people'),
+  'crew.attendance': csv('attendance'),
+  'crew.certifications': csv('certifications'),
+  'crew.hours': csv('hours'),
+  'crew.plan-inputs': csv('plan_inputs'),
+  'crew.punches': csv('punches'),
+  'crew.skills': csv('skills'),
+} as const;
+
+type CrewRole = 'owner' | 'payroll' | 'supervisor' | 'lead' | 'viewer' | 'none';
+
+// Expected results from the Crew GET comparison, with an explicit Crew viewer
+// in addition to the workspace viewer. No demo login has the Crew admin role.
+function scenario(alias: string, label: string, role: CrewRole, kitstak = false): Scenario {
+  const fixture = kitstak
+    ? { email: alias + '@example.test', slug: 'kitstak' }
+    : { email: alias + '@northwind-robotics.example', slug: 'northwind-robotics' };
+  const time = role === 'none' || role === 'viewer' ? 403 : 200;
+  const download = role === 'owner' || role === 'supervisor' || role === 'payroll' ? 200 : 403;
+  const checks: Read[] = [
+    ['crew.me', 200, role],
+    ['crew.notifications', 200],
+    ['crew.schedule', role === 'none' ? 403 : 200],
+    ['crew.week', time],
+    ['crew.time', time, kitstak ? 'visiblePersonId' : 'personId'],
+    ['crew.people', download],
+    ['crew.attendance', download],
+    ['crew.certifications', download],
+    ['crew.hours', download],
+    ['crew.plan-inputs', download],
+    ['crew.punches', download],
+    ['crew.skills', download],
+  ];
+  if (kitstak && role === 'supervisor') checks.push(['crew.time', 403, 'hiddenPersonId']);
+  return [fixture, label, ...checks];
+}
+
+// Ten logins per server. Northwind's third unassigned member repeats the same
+// workspace and Crew roles as the first two, so keep that account out of the sweep.
+export const crewScenarios: Scenario[] = [
+  scenario('crew-supervisor', 'supervisor', 'supervisor', true),
+  scenario('crew-viewer', 'viewer', 'viewer', true),
+  scenario('crew-payroll', 'payroll', 'payroll', true),
+  scenario('maya', 'owner', 'owner'),
+  scenario('daniel', 'northwind-supervisor', 'supervisor'),
+  scenario('ethan', 'lead', 'lead'),
+  scenario('sofia', 'member1', 'none'),
+  scenario('liam', 'member2', 'none'),
+  scenario('aisha', 'org-viewer', 'none'),
+  scenario('lucas', 'none', 'none'),
+];

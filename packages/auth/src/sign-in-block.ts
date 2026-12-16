@@ -23,6 +23,7 @@
 import type { BetterAuthOptions, BetterAuthPlugin } from 'better-auth';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { sql } from 'drizzle-orm';
+import { isSuspendedMembership } from '@kitstak/permissions/effective';
 import {
   INVALID_CREDENTIALS_CODE,
   INVALID_CREDENTIALS_MESSAGE,
@@ -131,8 +132,6 @@ export interface OrgMembershipFact {
   readonly joinedAt: Date | string | null;
 }
 
-const DEACTIVATED_PREFIX = 'deactivated:';
-
 function time(value: Date | string | null): number {
   if (value === null) return Number.MAX_SAFE_INTEGER;
   const parsed = value instanceof Date ? value.getTime() : Date.parse(value);
@@ -149,7 +148,7 @@ export function pickDefaultOrg(
   memberships: readonly OrgMembershipFact[],
   lastOrgId: string | null | undefined,
 ): string | null {
-  const active = memberships.filter((row) => !row.role.trim().toLowerCase().startsWith(DEACTIVATED_PREFIX));
+  const active = memberships.filter((row) => !isSuspendedMembership(row.role));
   if (active.length === 0) return null;
   if (lastOrgId) {
     const last = active.find((row) => row.orgId === lastOrgId);

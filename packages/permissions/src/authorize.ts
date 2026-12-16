@@ -1,3 +1,4 @@
+import { tokenPermissions } from './token-policy';
 /**
  * `authorize()`: the one server check for layers 1, 4, 5 and 6 of the brief (B 18.1), in the order of T-20
  * section 5.1. Pure and deny by default: an unknown permission, a missing entitlement, a role from another app or
@@ -16,7 +17,8 @@ import type { AuthorizeContext, Decision, Principal, ResourceRef } from './types
 export const KIOSK_PERMISSIONS: readonly string[] = ['crew.self.clock', 'pulse.production.log'];
 
 /** No token manages roles, grants or changes a scope (PR-8, PR-10), whatever its scopes say. */
-const NEVER_BY_TOKEN = /\.(roles|project_members)\.|^core\.(members|invitations|billing|api_tokens)\./;
+const NEVER_BY_TOKEN =
+  /\.(roles|project_members)\.|^core\.(members\.(?!read$)|invitations\.|billing\.|api_tokens\.)/;
 
 const deny = (
   permission: string,
@@ -57,7 +59,13 @@ export function authorize(
   if (granting.length === 0) return deny(permission, 'permission', 403, 'forbidden');
   if (
     principal.kind === 'token' &&
-    (NEVER_BY_TOKEN.test(permission) || !principal.tokenAllows.includes(permission))
+    (NEVER_BY_TOKEN.test(permission) ||
+      def.token === 'never' ||
+      !principal.tokenRequest ||
+      !principal.tokenAllows.includes(permission) ||
+      !tokenPermissions(principal.tokenRequest).includes(permission) ||
+      (def.token === 'actions' &&
+        !def.tokenActions.includes(principal.tokenRequest.app + '.' + principal.tokenRequest.action)))
   )
     return deny(permission, 'token', 403, 'token_scope');
   if (principal.kind === 'kiosk') {

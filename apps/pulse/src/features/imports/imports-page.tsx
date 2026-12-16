@@ -33,7 +33,7 @@ export function DataTabs({ active }: { readonly active: 'import' | 'export' }) {
 function allowedStreams(page: PulsePage): readonly StreamInfo[] {
   return STREAMS.filter(
     (stream) =>
-      canImportStream(page.access.role, stream.id) &&
+      canImportStream(page.access, stream.id) &&
       (stream.id !== 'labor_rates' || canPulse(page.access, 'rate:manage')),
   );
 }

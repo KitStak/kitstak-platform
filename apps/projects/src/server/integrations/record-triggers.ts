@@ -868,6 +868,8 @@ async function wmsCandidates(
 
 async function runTrigger(ctx: DomainContext, trigger: TriggerRow, actor: DomainContext): Promise<number> {
   const config = trigger.config as unknown as RecordTriggerConfig;
+  // Automation attribution bypasses project membership. Recheck as the creator before reading or claiming records.
+  await checkTargets({ ...actor, actorKind: 'user' }, trigger.kind, config);
   const candidates =
     trigger.kind === 'crm_deal_won'
       ? await wonDeals(ctx, trigger.since, trigger.id)

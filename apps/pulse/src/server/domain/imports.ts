@@ -18,7 +18,7 @@
  */
 import 'server-only';
 import { unitCode } from '@kitstak/db/units';
-import { and, desc, eq, getTableColumns, getTableName, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, getTableName, inArray, sql, type SQL } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -2155,6 +2155,39 @@ function mappingOf(batch: BatchRow): (string | null)[] {
   return headers.map((_, index) => (typeof list[index] === 'string' ? (list[index] as string) : null));
 }
 
+// Batch rows can outlive the uploader's field permissions. Check both the saved
+// mapping and recognized file headers, including columns ignored by a preset.
+function importRowVisibility(batch: BatchRow, access: PulseAccess) {
+  const columns = anyStreamDef(batch.stream as StreamId).columns;
+  const hidden = new Set<string>(
+    columns.filter((c) => (c.wage && !access.seesWages) || (c.money && !access.seesMoney)).map((c) => c.key),
+  );
+  const mapped = mappingOf(batch);
+  // Map individually because whole-file matching skips duplicate aliases.
+  const recognized = hidden.size
+    ? (batch.header ?? []).map((header) => mapHeaders([header], columns, { fuzzy: true }).columns[0])
+    : [];
+  const restricted = (index: number) =>
+    hidden.has(mapped[index] ?? '') || hidden.has(recognized[index] ?? '');
+  const hiddenDiagnostics = new Set(hidden);
+  mapped.forEach((key, index) => {
+    if (key && restricted(index)) hiddenDiagnostics.add(key);
+  });
+  return {
+    restricted,
+    cells: (raw: unknown) =>
+      Array.isArray(raw) ? (raw as string[]).map((value, index) => (restricted(index) ? '' : value)) : [],
+    messages: (raw: unknown) =>
+      Array.isArray(raw)
+        ? (raw as ImportMessage[]).filter((message) => !hiddenDiagnostics.has(message.column ?? ''))
+        : [],
+    changes: (raw: unknown) =>
+      Array.isArray(raw)
+        ? (raw as ImportChange[]).filter((change) => !hiddenDiagnostics.has(change.column))
+        : [],
+  };
+}
+
 const RESULT_URLS: Partial<Record<StreamId, () => string>> = {
   jobs: () => routes.jobs(),
   clients: () => routes.profit({ by: 'client' }),
@@ -2232,11 +2265,18 @@ async function toBatchDTO(
   };
 }
 
+function allowedStreams(access: PulseAccess) {
+  return STREAM_IDS.filter(
+    (stream) =>
+      canImportStream(access, stream) && (stream !== 'labor_rates' || canPulse(access, 'rate:manage')),
+  );
+}
+
 async function accessFor(ctx: DomainContext, stream: string): Promise<PulseAccess> {
   const access = await pulseAccessFor(ctx);
   if (!isStreamId(stream))
     throw invalid(`There is no kind of data called ${stream}. Pick one of: ${STREAM_IDS.join(', ')}.`);
-  if (!canImportStream(access.role, stream))
+  if (!canImportStream(access, stream))
     throw forbidden('Your Pulse role cannot import this kind of file. Ask a manager to do it.');
   if (stream === 'labor_rates' && !canPulse(access, 'rate:manage'))
     throw forbidden('Only an admin can import labor rates, because they hold wages.');
@@ -2526,7 +2566,8 @@ export const getImportProgress = scoped(async function getImportProgress(
   ctx: DomainContext,
   batchId: string,
 ): Promise<ImportProgressDTO> {
-  await getBatchRow(db, ctx, batchId);
+  const batch = await getBatchRow(db, ctx, batchId);
+  await accessFor(ctx, batch.stream);
   return PROGRESS.get(batchId) ?? { phase: 'idle', done: 0, total: 0 };
 });
 
@@ -2557,6 +2598,11 @@ export const checkImportBatch = scoped(async function checkImportBatch(
           typeof input.mapping?.[index] === 'string' ? (input.mapping[index] as string) : null,
         )
       : mappingOf(batch);
+    if (input.mapping) {
+      const visibility = importRowVisibility(batch, access);
+      if (mappingOf(batch).some((key, index) => visibility.restricted(index) && key !== mapping[index]))
+        throw forbidden('Your role cannot remap a restricted import column.');
+    }
     const options: ImportOptions = { ...optionsOf(batch), ...(input.options ?? {}) };
     PROGRESS.set(batch.id, { phase: 'checking', done: 0, total: batch.totalRows });
     try {
@@ -2654,10 +2700,17 @@ export const importBatchExists = scoped(async function importBatchExists(
   batchId: string,
 ): Promise<boolean> {
   if (!isUuid(batchId)) return false;
+  const allowed = allowedStreams(await pulseAccessFor(ctx));
   const [row] = await db
     .select({ id: importBatches.id })
     .from(importBatches)
-    .where(and(eq(importBatches.orgId, ctx.orgId), eq(importBatches.id, batchId)));
+    .where(
+      and(
+        eq(importBatches.orgId, ctx.orgId),
+        eq(importBatches.id, batchId),
+        inArray(importBatches.stream, allowed),
+      ),
+    );
   return Boolean(row);
 });
 
@@ -2674,7 +2727,7 @@ export const listImportRows = scoped(async function listImportRows(
   filters: ImportRowFilters = {},
 ): Promise<ImportRowsPage> {
   const batch = await getBatchRow(db, ctx, batchId);
-  await accessFor(ctx, batch.stream);
+  const visibility = importRowVisibility(batch, await accessFor(ctx, batch.stream));
   const limit = Math.min(Math.max(filters.limit ?? 50, 1), 500);
   const offset = Math.max(filters.offset ?? 0, 0);
   const where =
@@ -2704,11 +2757,11 @@ export const listImportRows = scoped(async function listImportRows(
     cleared: (total?.n ?? 0) === 0 && (total?.cleared ?? 0) > 0,
     rows: found.map((row): ImportRowDTO => ({
       rowNumber: row.n,
-      cells: Array.isArray(row.raw?.c) ? (row.raw.c as string[]) : [],
+      cells: visibility.cells(row.raw?.c),
       action: (row.action as ImportAction | null) ?? null,
       skippedByUser: row.raw?.s === true,
-      messages: Array.isArray(row.messages) ? (row.messages as ImportMessage[]) : [],
-      changes: Array.isArray(row.parsed?.changes) ? (row.parsed.changes as ImportChange[]) : [],
+      messages: visibility.messages(row.messages),
+      changes: visibility.changes(row.parsed?.changes),
       entityId: row.entity_id,
     })),
   };
@@ -3370,7 +3423,7 @@ export const importErrorReport = scoped(async function importErrorReport(
   batchId: string,
 ): Promise<{ fileName: string; csv: string; rows: number }> {
   const batch = await getBatchRow(db, ctx, batchId);
-  await accessFor(ctx, batch.stream);
+  const visibility = importRowVisibility(batch, await accessFor(ctx, batch.stream));
   const headers = batch.header ?? [];
   const found = await rows<{
     n: number;
@@ -3384,10 +3437,12 @@ export const importErrorReport = scoped(async function importErrorReport(
   const body = toCsv(
     [...headers, 'problem'],
     found.map((row) => {
-      const cells = Array.isArray(row.raw?.c) ? (row.raw.c as string[]) : [];
-      const messages = (Array.isArray(row.messages) ? (row.messages as ImportMessage[]) : []).filter(
-        (message) => message.level === 'error' || row.action === 'lookalike' || row.action === 'skip',
-      );
+      const cells = visibility.cells(row.raw?.c);
+      const messages = visibility
+        .messages(row.messages)
+        .filter(
+          (message) => message.level === 'error' || row.action === 'lookalike' || row.action === 'skip',
+        );
       return [
         ...headers.map((_, index) => cleanCell(cells[index])),
         messages
@@ -3411,20 +3466,20 @@ export const listImportBatches = scoped(async function listImportBatches(
   filters: { limit?: number; stream?: string | null } = {},
 ): Promise<ImportBatchDTO[]> {
   const access = await pulseAccessFor(ctx);
-  if (!STREAM_IDS.some((stream) => canImportStream(access.role, stream)))
-    throw forbidden('Your Pulse role cannot see imports.');
-  const found = await db
+  const allowed = allowedStreams(access);
+  if (allowed.length === 0) throw forbidden('Your Pulse role cannot see imports.');
+  const visible = await db
     .select()
     .from(importBatches)
     .where(
       and(
         eq(importBatches.orgId, ctx.orgId),
+        inArray(importBatches.stream, allowed),
         filters.stream && isStreamId(filters.stream) ? eq(importBatches.stream, filters.stream) : undefined,
       ),
     )
     .orderBy(desc(importBatches.createdAt))
     .limit(Math.min(Math.max(filters.limit ?? 30, 1), 100));
-  const visible = found.filter((batch) => canImportStream(access.role, batch.stream));
   const people = await getPeople(
     visible.map((batch) => batch.createdBy).filter((id): id is string => Boolean(id)),
   );
@@ -3437,7 +3492,8 @@ export const listImportBatches = scoped(async function listImportBatches(
 export const listImportStreams = scoped(async function listImportStreams(
   ctx: DomainContext,
 ): Promise<ImportStreamSummaryDTO[]> {
-  const counts = await countStreamRows(ctx);
+  const allowed = allowedStreams(await pulseAccessFor(ctx));
+  const counts = (await countStreamRows(ctx)).filter((row) => allowed.includes(row.stream));
   const last = await rows<{ stream: string; id: string; at: Date; n: number }>(
     db,
     sql`SELECT DISTINCT ON (stream) stream, id, committed_at AS at, (create_count + update_count)::int AS n

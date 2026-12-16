@@ -6,6 +6,7 @@
  * nothing is reachable by default. On such a route a request still needs the token's app scope, the
  * permissions below, and the owner's own org role.
  */
+import { CRM_TOKEN_SCOPES } from '@kitstak/permissions/registry';
 import type { Permission } from '@/server/rbac/permissions';
 
 export { collectIds, DRY_RUN_HEADER, isPlatformBearer, wantsDryRun } from '@kitstak/db/api-token-write';
@@ -16,13 +17,14 @@ type CrmScope = 'crm:read' | 'crm:write';
  * No deletes, sharing, people, settings, imports, exports, automations, webhooks or tokens (W7 and
  * section 8). `crm:write` tokens always carry `crm:read` as well (`normalizeScopes`).
  */
-export const PLATFORM_SCOPE_PERMISSIONS: Readonly<Record<CrmScope, readonly Permission[]>> = {
-  'crm:read': ['org:read', 'workspace:read', 'board:read', 'item:read', 'update:read', 'member:read'],
-  'crm:write': ['board:create', 'board:write', 'item:write', 'update:write'],
-};
+export const PLATFORM_SCOPE_PERMISSIONS: Readonly<Record<CrmScope, readonly Permission[]>> = CRM_TOKEN_SCOPES;
 
 export function platformPermissions(scopes: readonly string[]): ReadonlySet<Permission> {
-  return new Set(scopes.flatMap((scope) => PLATFORM_SCOPE_PERMISSIONS[scope as CrmScope] ?? []));
+  return new Set(
+    scopes.flatMap((scope) =>
+      Object.hasOwn(PLATFORM_SCOPE_PERMISSIONS, scope) ? PLATFORM_SCOPE_PERMISSIONS[scope as CrmScope] : [],
+    ),
+  );
 }
 
 /**

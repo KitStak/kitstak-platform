@@ -5,6 +5,11 @@
 import { RELEASE_SET, type MatrixApp } from '../src/configurations';
 import { reads } from './read-routes';
 
+import { wmsReads } from './wms-reads';
+import { pulseReads, validPulseRead } from './pulse-reads';
+import { ledgerReads, validLedgerRead } from './ledger-reads';
+import { crewReads } from './crew-reads';
+
 type Route = {
   app: MatrixApp;
   path: string;
@@ -33,28 +38,24 @@ export const projectReads = {
 };
 
 export const routes = {
-  'crew.me': { app: 'crew', path: reads.crew, permission: 'membership' },
-  'crew.people': { app: 'crew', path: '/api/v1/export/people.csv', permission: 'export:run', format: 'csv' },
-  'crew.time': { app: 'crew', path: '/api/v1/time/person?person=:id', permission: 'crew:read | self:read' },
+  ...crewReads,
+  ...ledgerReads,
+  ...pulseReads,
+  ...wmsReads,
+  'crm.audit': { app: 'crm', path: '/api/v1/audit-log', permission: 'audit:read' },
+  'crm.favorites': { app: 'crm', path: '/api/v1/favorites', permission: 'org:read' },
+  'crm.invitations': { app: 'crm', path: '/api/v1/invitations', permission: 'member:read' },
+  'crm.members': { app: 'crm', path: '/api/v1/members', permission: 'member:read' },
+  'crm.teams': { app: 'crm', path: '/api/v1/teams', permission: 'team:read' },
+  'crm.workspaces': { app: 'crm', path: '/api/v1/workspaces', permission: 'workspace:read' },
+  'crm.columns': { app: 'crm', path: '/api/v1/boards/:id/columns', permission: 'board:read' },
+  'crm.groups': { app: 'crm', path: '/api/v1/boards/:id/groups', permission: 'board:read' },
+  'crm.items': { app: 'crm', path: '/api/v1/boards/:id/items', permission: 'item:read' },
   'crm.board': { app: 'crm', path: '/api/v1/boards/:id', permission: 'board:read' },
   'crm.boards': { app: 'crm', path: reads.crm, permission: 'board:read' },
   ...projectReads,
   'projects.project': { app: 'projects', path: '/api/v1/projects/:id', permission: 'project:read' },
-  'pulse.jobs': { app: 'pulse', path: reads.pulse, permission: 'pulse:read' },
-  'pulse.job': { app: 'pulse', path: '/api/v1/jobs/:id', permission: 'pulse:read' },
-  'ledger.invoices': { app: 'ledger', path: reads.ledger, permission: 'money:read' },
-  'ledger.invoice': { app: 'ledger', path: '/api/v1/invoices/:id', permission: 'money:read' },
-  'wms.users': { app: 'wms', path: '/api/users', permission: 'settings.users.view' },
-  'wms.warehouses': {
-    app: 'wms',
-    path: '/api/warehouses',
-    permission: 'settings.warehouse.view | inventory.inventory_by_location.view',
-  },
-  'wms.warehouse': {
-    app: 'wms',
-    path: '/api/warehouses/:id',
-    permission: 'settings.warehouse.view | inventory.inventory_by_location.view',
-  },
+  'portal.recent': { app: 'portal', path: '/api/search/recent', permission: 'canSearch' },
   'portal.search': { app: 'portal', path: '/api/search', permission: 'canSearch', method: 'POST' },
 } satisfies Record<string, Route>;
 
@@ -147,9 +148,39 @@ function count(value: unknown) {
 
 // Empty collections are legitimate for restricted users. Validate structure without
 // persisting response data or treating visibility changes as status changes.
-function validData(route: CiProbe['route'], value: unknown, fixture: RequestFixture) {
+function validData(route: CiProbe['route'], value: unknown, fixture: RequestFixture, role: string) {
   const data = record(value);
+  if (route.startsWith('pulse.')) return validPulseRead(route, role, value);
+  if (route.startsWith('ledger.')) return validLedgerRead(route, role, value, fixture.email, fixture.org);
+  if (route.startsWith('wms.') && route !== 'wms.warehouse')
+    return Array.isArray(value) && value.every((item) => Object.keys(record(item)).length > 0);
+  if (
+    route.startsWith('crm.') &&
+    route !== 'crm.board' &&
+    route !== 'crm.boards' &&
+    route !== 'crm.guestTeam'
+  )
+    return Array.isArray(value);
   switch (route) {
+    case 'crew.schedule':
+      return (
+        Array.isArray(data.sites) &&
+        typeof record(data.site).id === 'string' &&
+        Array.isArray(data.dates) &&
+        data.dates.length === 7 &&
+        typeof data.canPublish === 'boolean'
+      );
+    case 'crew.week':
+      return (
+        Array.isArray(data.rows) &&
+        Array.isArray(data.sites) &&
+        Array.isArray(data.weekDates) &&
+        data.weekDates.length === 7 &&
+        typeof data.readOnly === 'boolean'
+      );
+    case 'crew.notifications':
+      return rows(data.items) && count(data.unread);
+
     case 'projects.me':
       return (
         record(data.user).email === fixture.email &&
@@ -175,8 +206,41 @@ function validData(route: CiProbe['route'], value: unknown, fixture: RequestFixt
   }
 }
 
-type ProjectsChecks = { sessions: Set<string>; projectId?: string };
-async function probe(f: RequestFixture, c: CiProbe, route: Route, projects?: ProjectsChecks) {
+// People exports use fixed, machine-readable column keys. Inspect only a
+// bounded header and never put header or row values in the CI artifact.
+async function supervisorHeader(response: Response) {
+  const reader = response.body?.getReader();
+  if (!reader) return false;
+  try {
+    const decoder = new TextDecoder();
+    let header = '';
+    while (header.length < 2048) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      header += decoder.decode(chunk.value.subarray(0, 2048), { stream: true });
+      if (header.includes('\n')) break;
+    }
+    const first = header.split('\n')[0]!.trim();
+    if (!header.includes('\n') || first.length >= 2048) return false;
+    const columns = first.split(',').map((col) => col.trim().replace(/^"|"$/g, ''));
+    return (
+      columns[0] === 'employee_number' &&
+      !columns.some((col) =>
+        ['pay_type', 'overtime_exempt', 'wage_per_hour', 'salary_per_year'].includes(col),
+      )
+    );
+  } finally {
+    await reader.cancel();
+  }
+}
+
+type SessionChecks = {
+  sessions: Set<string>;
+  projectId?: string;
+  boardId?: string;
+  hiddenWarehouseId?: string;
+};
+async function probe(f: RequestFixture, c: CiProbe, route: Route, checks?: SessionChecks) {
   const headers = {
     cookie: f.cookie,
     origin: f.origin,
@@ -197,10 +261,10 @@ async function probe(f: RequestFixture, c: CiProbe, route: Route, projects?: Pro
           }
         : {}),
     });
-  // CI exercises 130 Projects reads. Authenticate each distinct session once per side
+  // Authenticate each distinct session once per side
   // within this comparison to stay below the auth endpoint's 120 requests/minute limit.
   const identityKey = JSON.stringify([f.origin, f.cookie, f.org, f.email]);
-  if (!projects?.sessions.has(identityKey)) {
+  if (!checks?.sessions.has(identityKey)) {
     const auth = await request('/api/auth/get-session');
     const identity = record(await auth.json().catch(() => null));
     check(
@@ -210,7 +274,7 @@ async function probe(f: RequestFixture, c: CiProbe, route: Route, projects?: Pro
       'Session does not match the fixture',
     );
 
-    projects?.sessions.add(identityKey);
+    checks?.sessions.add(identityKey);
   }
 
   const response = await request(f.path, route.method);
@@ -218,7 +282,10 @@ async function probe(f: RequestFixture, c: CiProbe, route: Route, projects?: Pro
   const csv = status === 200 && route.format === 'csv';
   const type = response.headers.get('content-type') ?? '';
   const body = csv ? null : await response.json().catch(() => null);
-  if (csv) await response.body?.cancel();
+  const checkHeader =
+    csv && c.route === 'crew.people' && ['supervisor', 'northwind-supervisor'].includes(c.role);
+  const headerOk = !checkHeader || (await supervisorHeader(response));
+  if (csv && !checkHeader) await response.body?.cancel();
   const json = record(body);
   const rawCode = status === 200 ? undefined : (record(json.error).code ?? json.code);
   const code = typeof rawCode === 'string' && codePattern.test(rawCode) ? rawCode : null;
@@ -233,23 +300,46 @@ async function probe(f: RequestFixture, c: CiProbe, route: Route, projects?: Pro
           (route.app === 'portal'
             ? json.ok === true &&
               Array.isArray(json.results) &&
+              (c.route !== 'portal.recent' || Array.isArray(json.suggested)) &&
               (json.failed === undefined || (Array.isArray(json.failed) && json.failed.length === 0))
-            : Object.hasOwn(json, 'data') && validData(c.route, json.data, f))
+            : Object.hasOwn(json, 'data') && validData(c.route, json.data, f, c.role))
         : Boolean(code || json.error || json.ok === false || json.success === false));
   const data = record(json.data);
   const detail =
     c.route === 'crew.time' ? record(data.person) : c.route === 'ledger.invoice' ? record(data.doc) : data;
-  const recordOk = !f.fixtureId || status !== 200 || detail.id === f.fixtureId;
+  // The three board collections are addressed by parent ID, not detail responses.
+  const collection = ['crm.groups', 'crm.columns', 'crm.items'].includes(c.route);
+  const recordOk =
+    !f.fixtureId ||
+    status !== 200 ||
+    (collection
+      ? Array.isArray(json.data) &&
+        json.data.every(
+          (row) => !Object.hasOwn(record(row), 'boardId') || record(row).boardId === f.fixtureId,
+        )
+      : detail.id === f.fixtureId);
   let projectOk = true;
-  if (projects && status === 200 && c.route === 'projects.me') {
+  if (checks && status === 200 && c.route === 'projects.me') {
     projectOk = data.orgRole === (/^member[1-4]$/.test(c.role) ? 'member' : c.role);
   }
-  if (projects && status === 200 && c.route === 'projects.projects' && ['owner', 'guest'].includes(c.role)) {
+  if (checks && status === 200 && c.route === 'projects.projects' && ['owner', 'guest'].includes(c.role)) {
     projectOk =
-      !!projects.projectId &&
+      !!checks.projectId &&
       Array.isArray(json.data) &&
-      json.data.some((item) => record(item).id === projects.projectId) === (c.role === 'owner');
+      json.data.some((item) => record(item).id === checks.projectId) === (c.role === 'owner');
   }
+  // A forbidden detail must also stay out of that user's collection.
+  // A paginated list need not contain every record the user can open.
+  const excluded =
+    c.route === 'crm.boards' && c.role === 'guest'
+      ? checks?.boardId
+      : c.route === 'wms.warehouses' && ['viewer', 'operator', 'client'].includes(c.role)
+        ? checks?.hiddenWarehouseId
+        : undefined;
+  const listOk =
+    status !== 200 ||
+    !excluded ||
+    (rows(json.data) && (json.data as unknown[]).every((item) => record(item).id !== excluded));
   const denialOk = status === 200 || (json.data == null && json.ok !== true && json.success !== true);
   const permissionOk =
     route !== guestTeam ||
@@ -266,8 +356,10 @@ async function probe(f: RequestFixture, c: CiProbe, route: Route, projects?: Pro
     code,
     pass:
       valid &&
+      headerOk &&
       denialOk &&
       projectOk &&
+      listOk &&
       permissionOk &&
       recordOk &&
       roleOk &&
@@ -356,13 +448,20 @@ async function compare(manifest: Manifest, env: Env, ci: boolean) {
     prepared.push({ c, route: guestTeam, before, after });
   }
   const project = prepared.find(({ c }) => c.route === 'projects.project' && c.role === 'owner');
-  const baselineChecks = { sessions: new Set<string>(), projectId: project?.before.fixtureId };
-  const candidateChecks = { sessions: new Set<string>(), projectId: project?.after.fixtureId };
+  const board = prepared.find(({ c }) => c.route === 'crm.board' && c.role === 'guest');
+  const warehouse = prepared.find(({ c }) => c.route === 'wms.warehouse' && c.role === 'admin');
+  const sessionChecks = (side: 'before' | 'after'): SessionChecks => ({
+    sessions: new Set<string>(),
+    projectId: project?.[side].fixtureId,
+    boardId: board?.[side].fixtureId,
+    hiddenWarehouseId: warehouse?.[side].fixtureId,
+  });
+  const baselineChecks = sessionChecks('before');
+  const candidateChecks = sessionChecks('after');
   const results = [];
   for (const { c, route, before, after } of prepared) {
-    const projects = ci && route.app === 'projects';
-    const a = await probe(before, c, route, projects ? baselineChecks : undefined);
-    const b = await probe(after, c, route, projects ? candidateChecks : undefined);
+    const a = await probe(before, c, route, ci ? baselineChecks : undefined);
+    const b = await probe(after, c, route, ci ? candidateChecks : undefined);
     results.push({
       id: c.id,
       role: c.role,

@@ -3,14 +3,19 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { compareCi } from '../scripts/ci-paired';
+import type { MatrixApp } from './configurations';
+import { crewMock } from './crew-mock';
+import { wmsMock } from './wms-mock';
+import { pulseMock } from './pulse-mock';
+import { ledgerMock } from './ledger-mock';
 
 let dir: string;
-const uuid = (i: number) => '01234567-1234-4567-8901-12345678900' + i;
-const records: Record<string, Record<string, string>> = {
+const uuid = (i: number) => '01234567-1234-4567-8901-' + String(i).padStart(12, '0');
+const records: Record<MatrixApp, Record<string, string>> = {
   crm: { boardId: uuid(1) },
   projects: { projectId: uuid(2) },
-  pulse: { jobId: uuid(3) },
-  ledger: { invoiceId: uuid(4) },
+  pulse: { jobId: uuid(3), missingJobId: uuid(10) },
+  ledger: { invoiceId: uuid(4), missingExpenseId: uuid(11), missingInvoiceId: uuid(12) },
   portal: {},
   crew: { personId: uuid(5), visiblePersonId: uuid(6), hiddenPersonId: uuid(7) },
   wms: { warehouseId: uuid(8), hiddenWarehouseId: uuid(9) },
@@ -26,7 +31,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const run = (app: string, next = records[app], state?: string) => {
+const run = (app: MatrixApp, next = records[app], state?: string) => {
   writeFileSync(join(dir, 'base'), JSON.stringify(records[app] ?? {}));
   writeFileSync(join(dir, 'next'), JSON.stringify(next ?? {}));
   return compareCi(app, '123abcd', '456abcd', state);
@@ -35,7 +40,7 @@ it('rejects missing, mismatched or unsafe fixture IDs before logging in', async 
   const fetch = vi.fn();
   vi.stubGlobal('fetch', fetch);
   for (const jobId of ['', uuid(4), '../unsafe']) {
-    await expect(run('pulse', { jobId })).rejects.toThrow('Missing or mismatched record');
+    await expect(run('pulse', { ...records.pulse, jobId })).rejects.toThrow('Missing or mismatched record');
   }
   await expect(run('crm', {})).rejects.toThrow('Invalid fixture');
   const dup = { warehouseId: uuid(8), hiddenWarehouseId: uuid(8) };
@@ -47,7 +52,7 @@ it('rejects missing, mismatched or unsafe fixture IDs before logging in', async 
 it('validates the job before attempting a demo login', async () => {
   const fetch = vi.fn();
   vi.stubGlobal('fetch', fetch);
-  await expect(run('https://example.test')).rejects.toThrow();
+  await expect(compareCi('https://example.test', '123abcd', '456abcd')).rejects.toThrow();
   await expect(compareCi('constructor', '123abcd', '456abcd')).rejects.toThrow();
   await expect(compareCi('crew', '123abcd', '123abcd')).rejects.toThrow();
   for (const state of ['V', 'L'])
@@ -70,12 +75,16 @@ it('refuses an authentication redirect without following it', async () => {
 });
 
 function mockServers(
+  app: MatrixApp,
   options: {
     state?: 'V' | 'L';
     leakedData?: boolean;
     wrongUser?: boolean;
     malformed?: boolean;
     wrongProjectAccess?: boolean;
+    wrongBoard?: boolean;
+    payColumn?: string;
+    leakedList?: 'both' | 'candidate';
     sessions?: string[];
     unexpectedError?: boolean;
     wrongRecord?: boolean;
@@ -86,7 +95,8 @@ function mockServers(
   const identities = new Map<string, string>();
   const roles = new Set<string>();
   vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
-    const { origin, pathname, port } = new URL(input);
+    const url = new URL(input);
+    const { origin, pathname, port } = url;
     const headers = new Headers(init.headers);
     expect(['http://127.0.0.1:3741', 'http://127.0.0.1:3742']).toContain(origin);
     expect(init.redirect).toBe('manual');
@@ -122,47 +132,85 @@ function mockServers(
     roles.add(email.split('@')[0]!);
     const owner = email.startsWith('maya@') || email.includes('-owner@');
     const lucas = email.startsWith('lucas@');
-    const person = new URL(input).searchParams.get('person');
-    const id = person ?? pathname.split('/').at(-1);
-    const write = pathname === '/api/v1/teams';
+    const write = app === 'crm' && pathname === '/api/v1/teams' && init.method === 'POST';
+    const leak = options.leakedList === 'both' || (options.leakedList === 'candidate' && port === '3742');
+    const malformed = options.malformed && port === '3742' && owner;
+    if (app === 'portal') {
+      if (pathname === '/api/search') {
+        expect(init.method).toBe('POST');
+        expect(JSON.parse(String(init.body))).toEqual({ q: 'matrix-fixture' });
+        return Response.json({ ok: true, results: [] });
+      }
+      expect(pathname).toBe('/api/search/recent');
+      expect(init.method).toBe('GET');
+      return Response.json({ ok: true, results: [], suggested: malformed ? null : [] });
+    }
     if (write) {
       expect(lucas).toBe(true);
-      expect(init.method).toBe('POST');
       expect(JSON.parse(String(init.body))).toEqual({ name: 'T08 Guest Regression Team' });
       if (options.allowedWrite) return Response.json({ data: {} }, { status: 201 });
-    } else if (pathname !== '/api/search') expect(init.method).toBe('GET');
-    const unprovisioned = pathname === '/api/warehouses' && email.startsWith('maya@');
+    } else expect(init.method).toBe('GET');
+    const unprovisioned = app === 'wms' && email.startsWith('maya@');
     if (!unprovisioned && (options.state === 'L' || (options.state === 'V' && write))) {
-      const wms = pathname.startsWith('/api/warehouses') || pathname === '/api/users';
-      const crm = write || pathname.startsWith('/api/v1/boards');
+      const crm = app === 'crm';
       const code = options.unexpectedError
         ? 'secretResponse'
         : options.state === 'V'
           ? 'plan.read_only'
-          : wms
+          : app === 'wms'
             ? 'ENTITLEMENT_MISSING'
             : crm
               ? 'entitlement.missing'
               : 'NOT_ENTITLED';
-      const denial = wms
-        ? { success: false, error: 'private', code }
-        : { error: { code, module: crm ? 'crm' : undefined } };
+      const denial =
+        app === 'wms'
+          ? { success: false, error: 'private', code }
+          : { error: { code, module: crm ? 'crm' : undefined } };
       return Response.json(
         { ...denial, ...(options.leakedData ? { data: { private: true } } : {}) },
         { status: 402 },
       );
     }
-    const hidden = (lucas && (id === uuid(1) || id === uuid(2))) || (!owner && id === uuid(9));
+    if (app !== 'projects' && app !== 'crm') {
+      const response = { crew: crewMock, wms: wmsMock, ledger: ledgerMock, pulse: pulseMock }[app]({
+        url,
+        email,
+        org,
+        init,
+        records: records[app],
+      });
+      if (leak && app === 'wms' && pathname === '/api/warehouses' && response.status === 200)
+        return Response.json({
+          success: true,
+          data: [{ id: records.wms.warehouseId }, { id: records.wms.hiddenWarehouseId }],
+        });
+      if (
+        app === 'crew' &&
+        options.payColumn &&
+        port === '3742' &&
+        pathname === '/api/v1/export/people.csv' &&
+        (email.startsWith('daniel@') || email.startsWith('crew-supervisor@'))
+      )
+        return new Response(
+          'employee_number,first_name,' + options.payColumn + '\r\nprivate,private,private\r\n',
+          { headers: { 'content-type': 'text/csv; charset=utf-8' } },
+        );
+      if (malformed && response.status === 200) return Response.json({ data: null });
+      if (options.unexpectedError && response.status >= 400)
+        return Response.json({ error: { code: 'secretResponse' } }, { status: response.status });
+      return response;
+    }
+    const id = pathname.split('/').at(-1);
+    const detail = { id: options.wrongRecord ? 'wrong' : id };
+    const path = pathname.slice('/api/v1/'.length);
+    const board = 'boards/' + records.crm.boardId;
+    const hidden =
+      lucas && (app === 'crm' ? path.startsWith(board) : path === 'projects/' + records.projects.projectId);
     const denied =
-      write ||
-      pathname === '/api/users' ||
-      person === uuid(7) ||
-      (person && lucas) ||
-      unprovisioned ||
-      (!owner &&
-        ['/api/v1/jobs', '/api/v1/invoices', '/api/v1/export/people.csv'].some((p) =>
-          pathname.startsWith(p),
-        ));
+      app === 'crm' &&
+      (write ||
+        (path === 'audit-log' && !owner && !email.startsWith('daniel@')) ||
+        (lucas && ['invitations', 'members', 'teams', 'workspaces'].includes(path)));
     if (denied || hidden)
       return Response.json(
         {
@@ -174,9 +222,30 @@ function mockServers(
         },
         { status: hidden ? 404 : 403 },
       );
-    const detail = { id: options.wrongRecord ? 'wrong' : id };
-    if (pathname === '/api/search') return Response.json({ ok: true, results: [] });
-    const malformed = options.malformed && port === '3742' && owner;
+    if (app === 'crm') {
+      if (path === board) return Response.json({ data: detail });
+      expect([
+        'boards',
+        'audit-log',
+        'members',
+        'teams',
+        'invitations',
+        'workspaces',
+        'favorites',
+        board + '/columns',
+        board + '/groups',
+        board + '/items',
+      ]).toContain(path);
+      if (path.startsWith(board + '/'))
+        return Response.json({
+          data: [{ id: 'private', boardId: options.wrongBoard ? uuid(5) : records.crm.boardId }],
+        });
+      if (path === 'boards' && !malformed)
+        return Response.json({
+          data: lucas && !leak ? [{ id: 'private' }] : [{ id: 'private' }, { id: records.crm.boardId }],
+        });
+      return Response.json({ data: malformed && path === 'boards' ? [{}] : [{ id: 'private' }] });
+    }
     const timer = owner
       ? {
           id: 'private',
@@ -186,7 +255,6 @@ function mockServers(
           endedAt: null,
         }
       : null;
-    const path = pathname.slice('/api/v1/'.length);
     switch (path) {
       case 'time/running':
         return Response.json(malformed ? {} : { data: timer });
@@ -211,7 +279,6 @@ function mockServers(
                       : 'member',
             unread: 1,
             runningTimer: timer,
-            crewRole: owner ? 'owner' : 'none',
           },
         });
       case 'notifications':
@@ -228,7 +295,6 @@ function mockServers(
     }
     if (
       [
-        'boards',
         'people',
         'forms',
         'automations',
@@ -241,37 +307,50 @@ function mockServers(
       ].includes(path)
     )
       return Response.json({ data: malformed ? [{}] : [detail] });
-    if (pathname.endsWith('.csv'))
-      return new Response('private csv', { headers: { 'content-type': 'text/csv' } });
-    return Response.json({
-      data: {
-        ...detail,
-        doc: detail,
-        person: detail,
-        crewRole: owner ? 'owner' : 'none',
-        private: 'private data',
-      },
-    });
+    expect(path).toBe('projects/' + records.projects.projectId);
+    return Response.json({ data: detail });
   });
   return roles;
 }
 
 it.each([
-  ['wms', 7, 3],
-  ['portal', 8, 8],
-  ['crm', 11, 8],
+  ['wms', 74, 6],
+  ['portal', 16, 8],
+  ['crm', 65, 8],
   ['projects', 130, 8],
-  ['pulse', 4, 2],
-  ['crew', 8, 3],
-  ['ledger', 4, 4],
+  ['pulse', 71, 6],
+  ['crew', 121, 10],
+  ['ledger', 56, 8],
 ] as const)('uses isolated demo sessions for %s', async (app, pairs, count) => {
-  const roles = mockServers();
+  const roles = mockServers(app);
   const report = await run(app);
+  expect(report.results.filter((r) => !r.pass).map((r) => r.id)).toEqual([]);
   expect(report.failed).toBe(0);
   expect(report.pairs).toBe(pairs);
+  expect(new Set(report.results.map((r) => r.id)).size).toBe(pairs);
   expect(roles.size).toBe(count);
-  if (count === 8)
+  if (['portal', 'projects', 'crm'].includes(app))
     expect([...roles]).toEqual(['maya', 'daniel', 'sofia', 'liam', 'hannah', 'ethan', 'aisha', 'lucas']);
+  if (app === 'portal' || app === 'crm') {
+    for (const role of ['owner', 'admin', 'member1', 'member2', 'member3', 'member4', 'viewer', 'guest']) {
+      const expected =
+        app === 'portal'
+          ? ['POST /api/search', 'GET /api/search/recent']
+          : ['boards', 'favorites', 'audit-log', 'invitations', 'members', 'teams', 'workspaces'].map(
+              (p) => 'GET /api/v1/' + p,
+            );
+      if (app === 'crm' && (role === 'owner' || role === 'guest'))
+        for (const suffix of ['', '/columns', '/groups', '/items'])
+          expected.push('GET /api/v1/boards/:id' + suffix);
+      if (app === 'crm' && role === 'guest') expected.push('POST /api/v1/teams');
+      expect(
+        report.results
+          .filter((r) => r.role === role)
+          .map((r) => r.method + ' ' + r.route)
+          .sort(),
+      ).toEqual(expected.sort());
+    }
+  }
   if (app === 'projects') {
     for (const role of ['owner', 'admin', 'member1', 'member2', 'member3', 'member4', 'viewer', 'guest']) {
       const paths = report.results
@@ -306,20 +385,22 @@ it.each([
 });
 
 it('refuses mismatched identities', async () => {
-  mockServers({ wrongUser: true });
+  mockServers('pulse', { wrongUser: true });
   await expect(run('pulse')).rejects.toThrow('Session does not match');
 });
 
 it('keeps known denial codes when the server answers for the wrong plan', async () => {
-  mockServers();
+  mockServers('crm');
   const locked = await run('crm', undefined, 'L');
-  const guestDenials = locked.results.filter((r) => r.role === 'guest' && r.baseline.status !== 200);
+  const guestDenials = locked.results.filter(
+    (r) => r.role === 'guest' && (r.route === '/api/v1/boards/:id' || r.method === 'POST'),
+  );
   expect(guestDenials.map((r) => [r.pass, r.baseline.code, r.candidate.code])).toEqual([
     [false, 'NOT_FOUND', 'NOT_FOUND'],
     [false, 'FORBIDDEN', 'FORBIDDEN'],
   ]);
 
-  mockServers({ state: 'L' });
+  mockServers('ledger', { state: 'L' });
   const full = await run('ledger');
   expect(full.failed).toBe(full.pairs);
   expect(
@@ -328,9 +409,10 @@ it('keeps known denial codes when the server answers for the wrong plan', async 
 });
 
 it('fails unexpected denial codes without copying them into the report', async () => {
-  mockServers({ unexpectedError: true });
+  mockServers('ledger', { unexpectedError: true });
   const report = await run('ledger');
-  expect(report.failed).toBe(2);
+  expect(report.failed).toBeGreaterThan(0);
+  expect(report.failed).toBe(report.results.filter((r) => r.expected >= 400).length);
   for (const row of report.results.filter((r) => !r.pass)) {
     expect([row.baseline.code, row.candidate.code]).toEqual(['OTHER', 'OTHER']);
   }
@@ -339,18 +421,18 @@ it('fails unexpected denial codes without copying them into the report', async (
 
 it('fails an allowed write or an unrelated denial even when both servers agree', async () => {
   for (const options of [{ wrongReason: true }, { allowedWrite: true }]) {
-    mockServers(options);
+    mockServers('crm', options);
     const report = await run('crm');
     expect(report.results.filter((r) => !r.pass).map((r) => r.id)).toEqual(['crm.team.guest']);
   }
 });
 it('fails if both servers return another record', async () => {
-  mockServers({ wrongRecord: true });
+  mockServers('projects', { wrongRecord: true });
   expect((await run('projects')).failed).toBe(1);
 });
 
 it('refuses malformed Projects and CRM reads even with successful statuses', async () => {
-  mockServers({ malformed: true });
+  mockServers('projects', { malformed: true });
   const report = await run('projects');
   expect(report.failed).toBe(16);
   expect(
@@ -358,12 +440,73 @@ it('refuses malformed Projects and CRM reads even with successful statuses', asy
       .filter((r) => !r.pass)
       .every((r) => r.role === 'owner' && r.baseline.pass && !r.candidate.pass),
   ).toBe(true);
+  mockServers('crm', { malformed: true });
   expect((await run('crm')).failed).toBe(1);
 });
 
+it.each([
+  ['crm', '/api/v1/boards', ['guest']],
+  ['wms', '/api/warehouses', ['client', 'operator', 'viewer']],
+] as const)(
+  'rejects hidden records in successful %s lists despite correct detail denials',
+  async (app, route, roles) => {
+    for (const leakedList of ['candidate', 'both'] as const) {
+      mockServers(app, { leakedList });
+      const report = await run(app);
+      const failed = report.results.filter((row) => !row.pass);
+      expect(failed.map((row) => row.role).sort()).toEqual(roles);
+      for (const row of failed) {
+        expect(row.route).toBe(route);
+        expect(row.baseline).toMatchObject({ status: 200, pass: leakedList === 'candidate' });
+        expect(row.candidate).toMatchObject({ status: 200, pass: false });
+      }
+      expect(JSON.stringify(report)).not.toMatch(/private|01234567/);
+    }
+  },
+);
+
+it.each(['pay_type', 'overtime_exempt', 'wage_per_hour', 'salary_per_year'])(
+  'rejects a Crew people CSV exposing %s to either supervisor',
+  async (payColumn) => {
+    mockServers('crew', { payColumn });
+    const report = await run('crew');
+    const failed = report.results.filter((row) => !row.pass);
+    expect(failed.map((r) => r.role).sort()).toEqual(['northwind-supervisor', 'supervisor']);
+    for (const row of failed) {
+      expect(row.route).toBe('/api/v1/export/people.csv');
+      expect(row.baseline).toMatchObject({ status: 200, pass: true });
+      expect(row.candidate).toMatchObject({ status: 200, pass: false });
+    }
+    expect(JSON.stringify(report)).not.toContain(payColumn);
+    expect(JSON.stringify(report)).not.toContain('private');
+  },
+);
+it('rejects CRM collections carrying a different board ID on both revisions', async () => {
+  mockServers('crm', { wrongBoard: true });
+  const report = await run('crm');
+  expect(
+    report.results
+      .filter((r) => !r.pass)
+      .map((r) => r.route)
+      .sort(),
+  ).toEqual(['/api/v1/boards/:id/columns', '/api/v1/boards/:id/groups', '/api/v1/boards/:id/items']);
+});
+it.each(['portal', 'wms', 'ledger', 'crew', 'pulse'] as const)(
+  'rejects malformed %s responses on one revision',
+  async (app) => {
+    mockServers(app, { malformed: true });
+    const report = await run(app);
+    expect(report.failed).toBeGreaterThan(0);
+    expect(
+      report.results
+        .filter((r) => !r.pass)
+        .every((r) => r.baseline.pass && !r.candidate.pass && r.expected === 200),
+    ).toBe(true);
+  },
+);
 it('checks Projects roles and visible IDs on both sides and verifies each distinct session once', async () => {
   const sessions: string[] = [];
-  mockServers({ wrongProjectAccess: true, sessions });
+  mockServers('projects', { wrongProjectAccess: true, sessions });
   const report = await run('projects');
   expect(sessions).toHaveLength(16);
   expect(new Set(sessions).size).toBe(16);
@@ -380,14 +523,14 @@ it('checks Projects roles and visible IDs on both sides and verifies each distin
   ]);
 });
 
-it.each(['crm', 'wms', 'projects', 'crew', 'pulse', 'ledger'])(
+it.each(['crm', 'wms', 'projects', 'crew', 'pulse', 'ledger'] as const)(
   'replays every %s case with distinct view-only and locked plans',
   async (app) => {
-    mockServers();
+    mockServers(app);
     const full = await run(app);
     const ids = new Set(full.results.map((r) => r.id));
     for (const state of ['V', 'L'] as const) {
-      mockServers({ state });
+      mockServers(app, { state });
       const report = await run(app, undefined, state);
       expect(report.pairs).toBe(full.pairs);
       expect(report.failed).toBe(0);
@@ -430,7 +573,7 @@ it.each(['crm', 'wms', 'projects', 'crew', 'pulse', 'ledger'])(
 it('refuses wrong plan denials, leaked response data and accepted writes on either restricted plan', async () => {
   for (const state of ['V', 'L'] as const) {
     for (const options of [{ unexpectedError: true }, { leakedData: true }, { allowedWrite: true }]) {
-      mockServers({ state, ...options });
+      mockServers('crm', { state, ...options });
       const report = await run('crm', undefined, state);
       expect(report.results.find((r) => r.method === 'POST')?.pass).toBe(false);
       expect(JSON.stringify(report)).not.toMatch(/secretResponse|private/);

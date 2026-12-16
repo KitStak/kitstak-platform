@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseOrgRole, pulseRoleFromWmsUser, resolveAccess } from './access';
+import { isPulseRole, parseOrgRole, pulseRoleFromWmsUser, resolveAccess } from './access';
 import { formatCents, formatMarginBp, statusTone } from './format';
 import { getOverheadSummary, lastDays, thisMonth } from './read';
 import type { BridgeExecutor } from './executor';
@@ -205,4 +205,14 @@ describe('getOverheadSummary', () => {
       ),
     ).toEqual({ available: false, reason: 'no_access' });
   });
+});
+
+it('rejects inherited property names and treats any suspended role as a suspended membership', () => {
+  for (const key of ['constructor', 'toString', '__proto__']) {
+    expect(parseOrgRole(key)).toBeNull();
+    expect(parseOrgRole(key + ',member')).toBe('member');
+    expect(isPulseRole(key)).toBe(false);
+  }
+  expect(parseOrgRole('owner, DeAcTiVaTeD:member')).toBeNull();
+  expect(parseOrgRole('DEACTIVATED:member,admin')).toBeNull();
 });
