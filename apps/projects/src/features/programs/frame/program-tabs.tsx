@@ -1,6 +1,6 @@
 'use client';
 /**
- * The program tab strip (docs/programs/SPEC.md 5.5): Overview, Builds, Variants, Price card,
+ * The program tab strip (docs/programs/SPEC.md 5.5): Overview, Production, Builds, Variants, Price card,
  * Schedule, Linked, Activity, Settings. Tabs that do not fit fold into a "More" menu (never cut at
  * the edge) and the active tab always stays visible. Same pattern as the project tabs.
  */
@@ -13,6 +13,7 @@ import {
   CalendarClock,
   ChevronDown,
   LayoutDashboard,
+  Factory,
   Link2,
   Receipt,
   Settings2,
@@ -38,9 +39,10 @@ export const PROGRAM_TAB_META: Readonly<
   >
 > = {
   overview: { label: 'Overview', icon: LayoutDashboard },
+  production: { label: 'Production', icon: Factory },
   builds: { label: 'Builds', icon: Boxes },
   variants: { label: 'Variants', icon: Shapes },
-  'price-card': { label: 'Price card', icon: Receipt },
+  'price-card': { label: 'Price Card', icon: Receipt },
   schedule: { label: 'Schedule', icon: CalendarClock },
   linked: { label: 'Linked', icon: Link2 },
   activity: { label: 'Activity', icon: Activity },

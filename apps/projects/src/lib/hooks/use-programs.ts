@@ -226,6 +226,18 @@ export const useDashboardPrograms = (opts?: Opts<DashboardProgramsDTO>) =>
 export const useProgram = (key: string, opts?: Opts<ProgramDetailDTO>) =>
   useQuery({ queryKey: qk.program(key), queryFn: () => apiGet<ProgramDetailDTO>(apiPath(p(key))), ...opts });
 
+export function useProduction(
+  initialData: Awaited<ReturnType<typeof import('@/server/domain/programs/production').getProduction>>,
+) {
+  const key = initialData.key;
+  return useQuery({
+    queryKey: [...qk.program(key), 'production'],
+    queryFn: () => apiGet<typeof initialData>(apiPath(p(key, '/production'))),
+    initialData,
+    staleTime: 0,
+  });
+}
+
 export const useProgramSummary = (key: string, month: IsoMonth, opts?: Opts<ProgramSummaryDTO>) =>
   useQuery({
     queryKey: qk.programSummary(key, month),

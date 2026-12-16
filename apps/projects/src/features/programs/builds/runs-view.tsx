@@ -6,6 +6,8 @@
  * their builds with an inline Built today cell (the day total, saved on Enter or when the cell
  * loses focus) like Monday items with subitems.
  */
+import { OrderProgress } from '@/features/programs/production/order-progress';
+import { progress } from '@/lib/production-progress';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, ClipboardPen } from 'lucide-react';
 import { formatQty, quantityToScaled, unitLabel } from '@kitstak/programs-engine';
@@ -19,7 +21,7 @@ import { useCardExtras } from '@/features/views/card-extras';
 import { useCurrentProgram } from '../program-context';
 import { RUN_STATE_TEXT, RUN_STATE_TONE, dayLabel, doneOfText, qtyOfText } from '../kit/format';
 import { LockIcon, VariantChip } from '../kit/chips';
-import { MoneyText, QtyProgress, RunRing } from '../kit/numbers';
+import { MoneyText, RunRing } from '../kit/numbers';
 import { OutputCell } from '../kit/output-cell';
 import { readQty, trimQty } from '../kit/qty-input';
 import { useProgramOverlays } from '../overlays/overlay-params';
@@ -103,7 +105,7 @@ function BuildRow({
       </button>
       <PersonAvatar userId={task.assigneeId} size="xs" />
       <span className="w-44 shrink-0 max-md:w-auto">
-        <QtyProgress built={build.builtQty} planned={build.plannedQty} unit={unit} />
+        <OrderProgress order={build} />
       </span>
       {!moneyHidden ? (
         <span className="w-24 shrink-0 text-right text-sm text-fg-secondary max-lg:hidden">
@@ -127,7 +129,7 @@ function BuildRow({
         ) : build.locked ? (
           <LockIcon reason="This day is closed." />
         ) : (
-          <span className="text-xs text-fg-muted tabular-nums">{formatQty(build.builtQty)}</span>
+          <span className="text-xs text-fg-muted tabular-nums">{formatQty(progress(build).total)}</span>
         )}
       </span>
     </div>
@@ -248,7 +250,7 @@ function RunBlock({
           >
             <span className="flex-1">Build</span>
             <span className="w-6" />
-            <span className="w-44">Built</span>
+            <span className="w-44">Progress</span>
             {!moneyHidden ? <span className="w-24 text-right max-lg:hidden">Revenue</span> : null}
             <span className="w-28 text-right">
               {loggable ? (run.date === today ? 'Built today' : `Built ${dayLabel(run.date)}`) : 'Built'}

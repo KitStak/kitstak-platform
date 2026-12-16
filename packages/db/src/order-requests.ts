@@ -32,7 +32,7 @@ async function sourceVersion(tx: Executor, r: Request) {
   const build = await queryFirst<{ revision: string }>(
     tx,
     sql`select encode(sha256(convert_to(jsonb_build_array(${active.version}::bigint,t.status_id,extract(epoch from t.updated_at),b.version,b.variant_id,b.planned_qty,b.built_qty,b.build_date,p.id)::text,'UTF8')),'hex') revision from pm.tasks t join pm.builds b on b.org_id=t.org_id and b.task_id=t.id and b.container_id=t.project_id join pm.statuses s on s.org_id=t.org_id and s.id=t.status_id and s.project_id=t.project_id join pm.projects p on p.org_id=t.org_id and p.id=t.project_id
- where t.org_id=${orgId} and t.id=${sourceId} and s.category not in ('done','cancelled') and b.finished_on is null and t.kind='build' and p.id=${r.containerId ?? null}::uuid and t.deleted_at is null and t.completed_at is null and p.deleted_at is null and p.archived_at is null and p.crm_customer_id=${customerId} and b.planned_qty>b.built_qty and not b.closed_short for share of t,b,p,s`,
+ where t.org_id=${orgId} and t.id=${sourceId} and s.category not in ('done','cancelled') and b.finished_on is null and t.kind='build' and p.id=${r.containerId ?? null}::uuid and t.deleted_at is null and t.completed_at is null and p.deleted_at is null and p.archived_at is null and p.crm_customer_id=${customerId} and b.planned_qty>b.built_qty+b.prior_qty and not b.closed_short for share of t,b,p,s`,
   );
   return build?.revision ?? null;
 }

@@ -140,7 +140,7 @@ export async function buildShortages(ctx: DomainContext, buildId: string) {
       ),
     );
   if (!variant) return { available: false as const, reason: 'not_linked' as const };
-  const remaining = Math.max(0, Number(build.plannedQty) - Number(build.builtQty));
+  const remaining = Math.max(0, Number(build.plannedQty) - Number(build.priorQty) - Number(build.builtQty));
   return variantKitShortages(ctx, variant, String(remaining));
 }
 
@@ -163,7 +163,7 @@ export async function plannerCapacity(
       ),
     );
   const planned = await db.execute(
-    sql`select b.variant_id::text as variant_id, coalesce(sum(b.planned_qty - b.built_qty), 0)::text as qty from pm.builds b join pm.tasks t on t.id = b.task_id and t.deleted_at is null
+    sql`select b.variant_id::text as variant_id, coalesce(sum(greatest(0,b.planned_qty - b.prior_qty - b.built_qty)), 0)::text as qty from pm.builds b join pm.tasks t on t.id = b.task_id and t.deleted_at is null
          where b.org_id=${ctx.orgId}::uuid and t.org_id=b.org_id and b.program_id = ${program.id}::uuid and b.build_date between ${range.from}::date and ${range.to}::date group by 1`,
   );
   const qtyBy = new Map(

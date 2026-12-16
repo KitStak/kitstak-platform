@@ -18,7 +18,7 @@ export interface PlannedBuild {
   readonly programName: string;
   readonly variantId: string | null;
   readonly variantName: string | null;
-  /** `planned_qty - built_qty`, never below 0 ("150"). */
+  /** `planned_qty - built_qty - prior_qty`, never below 0 ("150"). */
   readonly remainingQty: string;
   readonly plannedQty: string;
   readonly builtQty: string;
@@ -61,12 +61,13 @@ export async function listPlannedBuilds(
       variant_name: string | null;
       planned: string;
       built: string;
+      prior: string;
       finished: boolean;
       pulse_job_id: string | null;
     }>(
       db,
       sql`select b.task_id::text as task_id, t.title, to_char(b.build_date, 'YYYY-MM-DD') as build_date, b.program_id::text as program_id, p.name as program_name,
-                 b.variant_id::text as variant_id, v.name as variant_name, b.planned_qty::text as planned, b.built_qty::text as built,
+                 b.variant_id::text as variant_id, v.name as variant_name, b.planned_qty::text as planned, b.built_qty::text as built, b.prior_qty::text as prior,
                  (b.finished_on is not null or b.closed_short) as finished,
                  ${
                    links
@@ -84,7 +85,7 @@ export async function listPlannedBuilds(
     return {
       available: true,
       rows: found.map((row) => {
-        const remaining = Math.max(0, Number(row.planned) - Number(row.built));
+        const remaining = Math.max(0, Number(row.planned) - Number(row.built) - Number(row.prior));
         return {
           taskId: row.task_id,
           title: row.title,

@@ -8,6 +8,7 @@
  * - Busy days show "+3 more"; tasks without dates wait in the "No dates" tray.
  * Every change is optimistic (useTaskMutations) with an Undo toast.
  */
+import { OrderProgress } from '@/features/programs/production/order-progress';
 import {
   useCallback,
   useEffect,
@@ -543,6 +544,7 @@ export function CalendarView() {
               </span>
               <span className="flex min-w-0 items-center gap-1.5 text-2xs font-normal text-fg-muted">
                 <span className="font-key">{task.key}</span>
+                {task.build && task.projectKind === 'program' && <OrderProgress order={task.build} compact />}
                 {task.priority !== 'none' ? <PriorityIcon priority={task.priority} size={12} /> : null}
                 {overdue ? <span className="font-medium text-danger-text">Overdue</span> : null}
                 <span className="ml-auto">

@@ -12,6 +12,8 @@
  * - BuildKitSection: what WMS can build and the shortages for the remaining qty.
  * - BuildLinkedSection: the union of links for the build, with Link a record.
  */
+import { ProductionDetails } from '@/features/programs/production/production-details';
+import { progress } from '@/lib/production-progress';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -342,6 +344,15 @@ export function BuildProperties() {
       className="flex flex-col gap-0.5 rounded-xl border border-border-subtle bg-panel px-3 py-2"
       data-testid="build-block"
     >
+      {inProgram && (
+        <ProductionDetails
+          key={b.version}
+          build={b}
+          unit={unit.plural}
+          editable={canEdit && program.data?.capabilities.canPlan === true}
+          save={(priorQty) => patch({ priorQty }, 'Prior production saved')}
+        />
+      )}
       {inProgram ? (
         <PropertyRow icon={<Shapes aria-hidden />} label="Variant">
           {canPlan && (variants.data?.length ?? 0) > 1 ? (
@@ -434,7 +445,7 @@ export function BuildProperties() {
       </PropertyRow>
       <PropertyRow icon={<ClipboardPen aria-hidden />} label="Built">
         <span className="flex items-center gap-2 px-2">
-          <QtyProgress built={b.builtQty} planned={b.plannedQty} unit={unit} />
+          <QtyProgress built={progress(b).total} planned={b.plannedQty} unit={unit} />
         </span>
         {(program.data?.capabilities.canLog ?? canEdit) ? (
           <Link

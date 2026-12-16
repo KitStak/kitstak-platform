@@ -5,6 +5,7 @@
  * Updates on the left; Today's run, Price card, Statement, Pulse and Details on the right. Every
  * number is read from `/summary` (the same engine cents as the statement and Pulse).
  */
+import { Executive } from '../production/executive';
 import { useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -745,6 +746,12 @@ export function OverviewTab({ initialSummary, updateDraft, loadedAt }: OverviewT
       className="mx-auto grid w-full max-w-[1240px] gap-4 px-4 py-4 sm:px-6 sm:py-5 lg:grid-cols-[1.65fr_1fr]"
       data-testid="program-overview"
     >
+      <Executive
+        totals={summary.orderTotals}
+        orders={summary.openOrders ?? []}
+        unit={unit.plural}
+        open={(key) => drawer.openTask(key)}
+      />
       <AlertsStrip alerts={alerts} onAction={onAlert} />
       <SetupChecklist />
       <div className="flex min-w-0 flex-col gap-4">

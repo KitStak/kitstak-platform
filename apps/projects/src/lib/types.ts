@@ -192,6 +192,7 @@ export interface TaskBuildBlock {
   readonly variantColor: string | null;
   readonly buildDate: IsoDate;
   readonly plannedQty: string;
+  readonly priorQty?: string;
   readonly builtQty: string;
   readonly unplanned: boolean;
   /** Where the latest output went; null before any output. */

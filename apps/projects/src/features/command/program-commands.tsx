@@ -195,6 +195,7 @@ export function ProgramWorkspaceGroup({
   const caps = program.capabilities;
   const tabs: ProgramTab[] = [
     'overview',
+    'production',
     'builds',
     'variants',
     'price-card',

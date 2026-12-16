@@ -850,7 +850,7 @@ export async function setProgramStatus(
     if (cutoff && (options.futureBuilds ?? 'cancel') === 'cancel') {
       const result = await tx.execute(
         sql`select b.task_id::text as id from pm.builds b join pm.tasks t on t.id = b.task_id and t.deleted_at is null join pm.statuses s on s.id = t.status_id
-             where b.program_id = ${program.id}::uuid and b.build_date > ${cutoff}::date and s.category = 'todo' and b.built_qty = 0`,
+             where b.program_id = ${program.id}::uuid and b.build_date > ${cutoff}::date and s.category = 'todo' and b.built_qty = 0 and b.prior_qty = 0`,
       );
       cancelIds = (result as unknown as { rows: { id: string }[] }).rows.map((r) => r.id);
     }

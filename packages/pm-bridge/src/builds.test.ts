@@ -75,6 +75,7 @@ describe('listPlannedBuilds', () => {
             variant_name: 'Tee bundle L',
             planned: '150.000',
             built: '40.000',
+            prior: '10.000',
             finished: false,
             pulse_job_id: JOB,
           },
@@ -88,6 +89,7 @@ describe('listPlannedBuilds', () => {
             variant_name: null,
             planned: '100.000',
             built: '120.000',
+            prior: '0.000',
             finished: true,
             pulse_job_id: 'not-a-uuid',
           },
@@ -98,7 +100,7 @@ describe('listPlannedBuilds', () => {
     expect(result).toMatchObject({
       available: true,
       rows: [
-        { taskId: 't1', remainingQty: '110', pulseJobId: JOB, finished: false },
+        { taskId: 't1', remainingQty: '100', builtQty: '40', pulseJobId: JOB, finished: false },
         { taskId: 't2', remainingQty: '0', pulseJobId: null, finished: true },
       ],
     });
