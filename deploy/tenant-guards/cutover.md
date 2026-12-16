@@ -1,0 +1,76 @@
+# T-06 restricted database cutover
+
+This is the post-migration procedure for an isolated Preview. No production activation is implied.
+The production change requires a separate Tier 1 release under [DIRECTIVE §6.10](../../docs/architecture/DIRECTIVE.md#610-production-access-without-a-person).
+
+## Preconditions
+
+- Identify the target from the approved Preview project reference before connecting. Use PostgreSQL 16+
+  with a separate provisioning connection that owns the tables and can administer roles. Never give this
+  connection to a runtime. Confirm that all seven schema migrations are current, including Core 0038.
+- Verify the target and all warehouse mappings. No unclassified app tables, ambiguous personal assets or
+  orphaned tenants may receive blanket access. Add new tables to the explicit runtime registry only after
+  reviewing their scope. Rows with null organization IDs are inaccessible to workspace roles.
+- Inventory existing memberships and grants. Refuse existing unmanaged roles, conflicting policy names,
+  inherited owner privileges, broad default grants, unexpected schema owners or publicly writable schemas.
+  Keep workers paused while credentials and service readiness are changing.
+- On a disposable migrated database run
+  `pnpm --filter @kitstak/config-matrix exec tsx scripts/service-isolation.ts`.
+  This uses synthetic workspaces and rolls back. Run the full database matrix as well.
+
+## Provision once per target and after schema changes
+
+From repository root, with the owner connection configured through libpq's secure service mechanism,
+apply the files as one transaction. Never send connection details to logs.
+
+```sh
+psql -X -v ON_ERROR_STOP=1 --single-transaction \
+  -c "set local lock_timeout='3s'" -c "set local statement_timeout='90s'" \
+  -f deploy/tenant-guards/stage.sql -f deploy/tenant-guards/runtime.sql \
+  -f deploy/tenant-guards/bootstrap.sql -f deploy/tenant-guards/lookups.sql \
+  -f deploy/tenant-guards/work-queues.sql \
+  -f deploy/tenant-guards/portal.sql -f deploy/tenant-guards/wms.sql \
+  -f deploy/tenant-guards/preflight.sql
+```
+
+Repeat on the rehearsal database and compare effective grants and policies. The scripts replace named
+policies and preserve existing credentials. Reapply wms.sql after each new warehouse schema and before
+activating the corresponding tenant. Service logins must never run provisioning or migrations.
+
+Create separate high-entropy credentials in the target secret manager for kitstak_portal, kitstak_crm,
+kitstak_projects, kitstak_wms, kitstak_crew, kitstak_pulse and kitstak_ledger. Set expiry, renew ahead
+of expiry and use an encrypted channel. Each login starts without a password. Assign each project's
+Preview DATABASE_URL the matching transaction-pool username (including provider suffix) on port 6543.
+Remove migration and legacy reader URLs from runtime configuration. Redeploy each protected Preview
+from the reviewed revision. Verify the actual session_user and current_user, membership restrictions and
+row_security_active on both pooled and direct connections. Verify that no service owns tables, can become
+the owner, has BYPASSRLS, or inherits kitstak_auth.
+
+## Runtime and validation
+
+The authenticated server supplies membership and tenant context. A transaction sets core.org_id and
+the corresponding app settings. Scope lasts for that transaction only. Warehouse handles select an
+active registered schema. Cross-app bridges run with the same organization. A service may explicitly
+switch to kitstak_auth for identity bootstrap before scope exists. This grants access to global sign-in
+and organization membership records and exact public-handle lookups. Keep this path out of business
+queries. Role separation protects against accidental missing filters and reused connections. It depends
+on the server validating membership before setting scope.
+
+Check each protected deployment with two synthetic workspaces. Verify login, own reads, allowed writes,
+denied foreign reads and writes, pooled reuse after commit and rollback, worker dispatch, sign-out,
+and failed permission checks. Check warehouse schemas independently. Review database errors, blocked
+queries, application health and latency. Record deployment IDs, revisions, test counts and sanitized
+screenshots. Do not capture auth headers, customer data or connection strings.
+
+## Stop and recovery
+
+On wrong login, missing policy, unexpected visibility, grant failure or timeout, pause affected traffic
+and workers. Before commit, roll back the whole transaction. After commit, disable the affected login,
+drain pooled sessions and restore the previously verified restricted build and matching secret version
+or repair the grant and redeploy. Keep RLS enabled. Never retry as the owner. Restrict access until all
+checks pass again. For first cutover with no known guarded build, leave the service paused.
+
+Before any future production switch, rehearse on a fresh isolated restore with integrations disabled.
+Inventory existing policies and grants for reversal, retain a recoverable backup, rehearse the reverse
+procedure and follow the independent review, recorded evidence and approval requirements in §6.10.
+Production uses its own reviewed release and its own credentials.

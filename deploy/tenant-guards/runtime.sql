@@ -1,0 +1,179 @@
+-- Apply after all migrations and stage.sql in the same owner transaction.
+-- PostgreSQL 16+ for membership-specific INHERIT. No passwords or default privileges.
+DO $runtime$
+DECLARE
+  services constant text[] := ARRAY['portal','crm','wms','projects','pulse','crew','ledger'];
+  app text;
+  service text;
+  guard text;
+  home text;
+  rule text;
+  policy text;
+  siblings text;
+  tbl record;
+  org constant text := 'nullif(current_setting(''core.org_id'',true),'''')::uuid';
+  marker constant text := 'KitStak restricted service v1';
+  auth_tables constant text[] := string_to_array(
+    'account session user verification password_change_required password_policy_state rate_limit sign_in_blocks user_last_org organization member invitation team team_member',' ');
+  registry constant jsonb := $tables$
+{
+    "core": "account addresses api_token_events api_tokens ask_log billing_accounts billing_audit_log billing_cancel_feedback billing_emails billing_events billing_invoices billing_locks billing_managers billing_stamps billing_subscriptions billing_test_objects billing_trial_uses capability_settings catalog_bindings catalog_entries catalog_history contact_channels contact_owners contacts customers directory_history entitlements entity_sources event_deliveries event_outbox event_recoveries facilities identity_sync_runs invitation items link_owners member member_roles onboarding_progress order_requests organization organization_defaults password_change_required password_policy_state people rate_limit record_links role_bootstrap role_change_log role_cutover role_permissions roles search_log search_pick search_shortcut session sign_in_blocks signup_intents stripe_customers tax_thresholds team team_member user user_last_org vendors verification wms_tenants",
+    "crew": "activity agency_links agency_submissions areas attachments attendance_events break_rules certification_types dismissals import_batches import_presets import_rows kiosk_devices labor_classes member_roles notifications outbox_email payroll_exports people person_availability person_certifications person_pay person_private person_skills person_wages plan_days plan_inputs plan_paces plan_signals plan_snapshots published_assignments published_shifts punch_edits punches requirements schedule_weeks settings shift_assignments shift_requests shift_templates shifts site_rules sites skills sync_runs sync_state time_days time_off_ledger time_off_requests time_off_types time_segments user_prefs week_approvals",
+    "crm": "activity_log api_tokens assets audit_log automation_runs automations board_members boards columns commercial_quotes core_item_links customer_links dashboard_widgets dashboards favorites files folders groups item_links items notifications recent_visits saved_filters update_reactions update_reads updates views webhooks workspace_members workspaces",
+    "ledger": "account_month_totals accounts accruals activity attachments bank_accounts bank_imports bank_lines bank_matches bank_rules bill_lines bill_payment_applications bill_payments bills bridge_events close_task_templates close_tasks customer_profiles deposits disputes emails estimate_lines estimate_links estimates expense_lines expenses import_batches import_presets import_rows invoice_lines invoice_sources invoices items journal_entries journal_lines member_roles notifications number_sequences payment_applications payments periods program_billing promises public_links reconciliations recurring_bill_lines recurring_bills recurring_invoice_lines recurring_invoices reimbursement_payments reminder_rules reminder_sends remote_changes settings source_mappings sync_connections sync_objects sync_parity sync_queue sync_remote_events sync_runs tax_rates terms transfers user_prefs vendor_profiles write_offs",
+    "pm": "activity attachments automation_runs automations build_output build_schedule_lines build_schedules builds comments custom_fields cycle_tasks cycles dashboards favorites form_submissions forms goal_key_results goal_projects goals integration_events integration_links labels milestones notifications org_calendar price_card_lines price_card_rules price_card_versions program_attributes program_closes program_ledger program_one_time_charges program_settings program_variants project_members projects recents record_trigger_runs record_triggers saved_views sections spaces statuses task_dependencies task_labels tasks templates time_entries triage_items user_prefs watchers wizard_drafts",
+    "pulse": "activity alert_rules alerts bridge_events clients company_days cost_entries day_reviews device_links dismissals fact_days import_batches import_presets import_rows indirect_entries items job_links job_plan_lines job_plans job_prices job_stats job_types jobs labor_classes labor_rates material_usage member_roles notifications paid_hours periods production_entries quote_scenarios recurring_costs report_runs report_schedules revenue_entries saved_views settings sites standards sync_runs sync_state targets time_punches user_prefs vas_entries vas_services"
+}
+  $tables$;
+BEGIN
+  IF current_setting('server_version_num')::int < 160000 THEN
+    RAISE EXCEPTION 'PostgreSQL 16 or later required for authentication role separation';
+  END IF;
+  FOREACH app IN ARRAY ARRAY['auth','scoped'] || services LOOP
+    service := 'kitstak_' || app;
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname=service) THEN
+      EXECUTE format('CREATE ROLE %I %s INHERIT NOCREATEDB NOCREATEROLE', service,
+                     CASE WHEN app IN ('auth','scoped') THEN 'NOLOGIN' ELSE 'LOGIN' END);
+      EXECUTE format('COMMENT ON ROLE %I IS %L',service,marker);
+    END IF;
+    IF NOT EXISTS (SELECT FROM pg_roles r WHERE r.rolname=service AND NOT r.rolsuper
+        AND NOT r.rolbypassrls AND NOT r.rolreplication AND NOT r.rolcreatedb AND NOT r.rolcreaterole
+        AND r.rolinherit AND r.rolcanlogin=(app=ANY(services))
+        AND shobj_description(r.oid,'pg_authid')=marker) THEN
+      RAISE EXCEPTION 'Unexpected service role %', service;
+    END IF;
+    IF app=ANY(services) THEN
+      EXECUTE format('GRANT kitstak_scoped TO %I WITH INHERIT TRUE, SET FALSE',service);
+      EXECUTE format('GRANT kitstak_auth TO %I WITH INHERIT FALSE, SET TRUE',service);
+      home := CASE WHEN app='projects' THEN 'pm' ELSE app END;
+      guard := CASE WHEN home IN ('pm','crm','crew','ledger','pulse') THEN home||'_app' END;
+      IF guard IS NOT NULL THEN
+        IF NOT EXISTS (SELECT FROM pg_roles r WHERE rolname=guard AND NOT rolcanlogin AND NOT rolsuper
+          AND NOT rolbypassrls AND NOT rolreplication AND NOT rolcreatedb AND NOT rolcreaterole
+          AND NOT EXISTS (SELECT FROM pg_auth_members WHERE member=r.oid)) THEN
+          RAISE EXCEPTION 'Missing or unexpected guard %',guard;
+        END IF;
+        EXECUTE format('GRANT %I TO %I WITH INHERIT TRUE, SET TRUE',guard,service);
+      END IF;
+    ELSE
+      guard := NULL;
+    END IF;
+    IF EXISTS (SELECT FROM pg_auth_members m JOIN pg_roles r ON m.roleid=r.oid
+        WHERE m.member=service::regrole AND (m.admin_option OR app IN ('auth','scoped')
+        OR r.rolname NOT IN ('kitstak_scoped','kitstak_auth',coalesce(guard,''))))
+        OR EXISTS (SELECT FROM pg_class WHERE relowner=service::regrole)
+        OR EXISTS (SELECT FROM pg_namespace WHERE nspowner=service::regrole) THEN
+      RAISE EXCEPTION 'Unexpected membership or ownership for %', service;
+    END IF;
+  END LOOP;
+  GRANT USAGE ON SCHEMA core TO kitstak_auth, kitstak_scoped;
+  FOR tbl IN
+    SELECT n.nspname AS ns,c.relname AS t,c.oid AS id,c.relrowsecurity AS secured,
+      EXISTS (SELECT FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attname='org_id'
+        AND NOT a.attisdropped AND a.atttypid='uuid'::regtype) AS direct
+    FROM pg_class c JOIN pg_namespace n ON c.relnamespace=n.oid
+    WHERE c.relkind IN ('r','p') AND registry ? n.nspname
+    ORDER BY 1,2
+  LOOP
+    IF NOT tbl.secured OR NOT tbl.t=ANY(string_to_array(registry->>tbl.ns,' ')) THEN
+      RAISE EXCEPTION 'Unclassified or unguarded table %.%',tbl.ns,tbl.t;
+    END IF;
+    IF tbl.ns='core' THEN
+      IF tbl.t=ANY(auth_tables) THEN
+        EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON core.%I TO kitstak_auth',tbl.t);
+        EXECUTE format('DROP POLICY IF EXISTS runtime_auth ON core.%I',tbl.t);
+        EXECUTE format('CREATE POLICY runtime_auth ON core.%I TO kitstak_auth USING(true) WITH CHECK(true)',tbl.t);
+      END IF;
+      rule := CASE
+        WHEN tbl.direct THEN 'org_id='||org
+        WHEN tbl.t='organization' THEN 'id='||org
+        WHEN tbl.t IN ('member','invitation','team') THEN 'organization_id='||org
+        WHEN tbl.t='team_member' THEN 'team_id IN (SELECT id FROM core.team WHERE organization_id='||org||')'
+        WHEN tbl.t='role_permissions' THEN 'role_id IN (SELECT id FROM core.roles WHERE org_id='||org||')'
+        WHEN tbl.t='user' THEN 'id IN (SELECT user_id FROM core.member WHERE organization_id='||org||')'
+        WHEN tbl.t IN ('tax_thresholds','role_bootstrap') THEN 'true'
+      END;
+      IF rule IS NULL THEN
+        IF NOT tbl.t=ANY(auth_tables) THEN RAISE EXCEPTION 'Missing core policy %',tbl.t; END IF;
+        CONTINUE;
+      END IF;
+      service := 'kitstak_scoped';
+      IF tbl.t NOT LIKE 'billing_%' AND tbl.t NOT IN
+        ('api_tokens','api_token_events','signup_intents','stripe_customers','search_log','search_pick',
+         'search_shortcut','ask_log','role_change_log','user_last_org','wms_tenants') THEN
+        EXECUTE format('GRANT SELECT ON core.%I TO kitstak_scoped',tbl.t);
+      END IF;
+      IF tbl.t NOT IN ('role_bootstrap','tax_thresholds','user','role_cutover','role_change_log') THEN
+        EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON core.%I TO kitstak_portal',tbl.t);
+      END IF;
+    ELSE
+      IF NOT tbl.direct THEN RAISE EXCEPTION 'Missing UUID scope %.%',tbl.ns,tbl.t; END IF;
+      service := 'kitstak_'||CASE WHEN tbl.ns='pm' THEN 'projects' ELSE tbl.ns END;
+      rule := format('org_id=nullif(current_setting(%L,true),'''')::uuid',tbl.ns||'.org_id');
+      EXECUTE format('GRANT USAGE ON SCHEMA %I TO %I, kitstak_scoped',tbl.ns,tbl.ns||'_app');
+      IF tbl.ns IN ('crm','pm') THEN
+        EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I.%I TO %I',tbl.ns,tbl.t,tbl.ns||'_app');
+      END IF;
+      -- A sibling login cannot inherit the home guard. It must supply the shared scope.
+      EXECUTE format('DROP POLICY IF EXISTS runtime_bridge ON %I.%I',tbl.ns,tbl.t);
+      EXECUTE format('CREATE POLICY runtime_bridge ON %I.%I TO kitstak_scoped USING(org_id=%s) WITH CHECK(org_id=%s)',
+                     tbl.ns,tbl.t,org,org);
+      SELECT string_agg(quote_ident('kitstak_'||v),',') INTO siblings
+        FROM unnest(services) v WHERE 'kitstak_'||v<>service;
+      EXECUTE format('DROP POLICY IF EXISTS runtime_bridge_limit ON %I.%I',tbl.ns,tbl.t);
+      EXECUTE format('CREATE POLICY runtime_bridge_limit ON %I.%I AS RESTRICTIVE TO %s USING(org_id=%s) WITH CHECK(org_id=%s)',
+                     tbl.ns,tbl.t,siblings,org,org);
+    END IF;
+    FOREACH policy IN ARRAY ARRAY['runtime_allow','runtime_limit'] LOOP
+      EXECUTE format('DROP POLICY IF EXISTS %I ON %I.%I',policy,tbl.ns,tbl.t);
+      EXECUTE format('CREATE POLICY %I ON %I.%I AS %s TO %I USING (%s) WITH CHECK (%s)',
+        policy,tbl.ns,tbl.t,CASE WHEN policy='runtime_allow' THEN 'PERMISSIVE' ELSE 'RESTRICTIVE' END,service,rule,rule);
+    END LOOP;
+  END LOOP;
+END
+$runtime$;
+
+-- Scoped plan checks, tenant routing, token audit and transactional outbox.
+GRANT SELECT ON core.billing_accounts, core.billing_stamps, core.billing_managers,
+  core.billing_subscriptions, core.wms_tenants TO kitstak_scoped;
+GRANT INSERT ON core.event_outbox, core.event_deliveries TO kitstak_scoped;
+GRANT UPDATE ON core.event_deliveries TO kitstak_scoped;
+GRANT USAGE ON SEQUENCE core.event_outbox_sequence_no_seq TO kitstak_scoped;
+GRANT SELECT ON core.role_change_log TO kitstak_portal;
+
+-- Shared directory and record graph writers. The same scope constrains both sides of an update.
+GRANT INSERT, UPDATE, DELETE ON core.record_links, core.link_owners, core.catalog_bindings,
+  core.order_requests, core.onboarding_progress TO kitstak_scoped;
+GRANT INSERT, UPDATE ON core.customers, core.items, core.facilities, core.people, core.vendors,
+  core.entity_sources TO kitstak_crm, kitstak_projects, kitstak_wms, kitstak_crew, kitstak_ledger;
+GRANT INSERT, UPDATE, DELETE ON core.addresses, core.contacts, core.contact_channels,
+  core.contact_owners, core.directory_history TO kitstak_crm, kitstak_wms;
+
+-- Bridge and search projections. No reads on sibling credentials, bank files or kiosk devices.
+GRANT SELECT ON crew.agency_links, crew.areas, crew.certification_types, crew.labor_classes,
+  crew.member_roles, crew.people, crew.person_certifications, crew.person_skills, crew.punches,
+  crew.schedule_weeks, crew.settings, crew.sites, crew.skills, crew.time_days, crew.time_off_requests,
+  crew.time_segments, crew.week_approvals TO kitstak_scoped;
+GRANT SELECT ON crm.board_members, crm.boards, crm.columns, crm.core_item_links, crm.customer_links,
+  crm.groups, crm.item_links, crm.items, crm.updates, crm.workspace_members, crm.workspaces TO kitstak_scoped;
+GRANT SELECT ON ledger.accounts, ledger.activity, ledger.bill_lines, ledger.bills, ledger.bridge_events,
+  ledger.customer_profiles, ledger.disputes, ledger.estimates, ledger.expense_lines, ledger.expenses,
+  ledger.invoice_lines, ledger.invoice_sources, ledger.invoices, ledger.items, ledger.journal_entries,
+  ledger.journal_lines, ledger.member_roles, ledger.payments, ledger.promises, ledger.settings,
+  ledger.write_offs TO kitstak_scoped;
+GRANT SELECT ON pm.activity, pm.attachments, pm.build_output, pm.builds, pm.integration_events,
+  pm.integration_links, pm.notifications, pm.org_calendar, pm.price_card_lines, pm.price_card_rules,
+  pm.price_card_versions, pm.program_closes, pm.program_ledger, pm.program_one_time_charges,
+  pm.program_settings, pm.program_variants, pm.project_members, pm.projects, pm.recents,
+  pm.record_triggers, pm.spaces, pm.statuses, pm.tasks, pm.time_entries, pm.user_prefs,
+  pm.watchers TO kitstak_scoped;
+GRANT SELECT ON pulse.alerts, pulse.bridge_events, pulse.clients, pulse.cost_entries, pulse.fact_days,
+  pulse.indirect_entries, pulse.items, pulse.job_links, pulse.job_plans, pulse.job_prices,
+  pulse.job_stats, pulse.jobs, pulse.labor_classes, pulse.labor_rates, pulse.member_roles,
+  pulse.paid_hours, pulse.periods, pulse.production_entries, pulse.revenue_entries, pulse.settings,
+  pulse.sites, pulse.time_punches, pulse.vas_services TO kitstak_scoped;
+GRANT SELECT, UPDATE(sent_to_pulse_at,updated_at) ON crew.person_wages TO kitstak_pulse;
+GRANT INSERT, UPDATE ON pulse.bridge_events, ledger.bridge_events TO kitstak_scoped;
+GRANT INSERT ON pm.notifications, pm.integration_events, pm.watchers, pm.tasks, pm.activity TO kitstak_scoped;
+GRANT INSERT, UPDATE, DELETE ON pm.integration_links TO kitstak_scoped;
+GRANT UPDATE(task_seq,updated_at,crm_customer_id,crm_item_id) ON pm.projects TO kitstak_scoped;
