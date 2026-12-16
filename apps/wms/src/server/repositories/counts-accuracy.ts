@@ -9,7 +9,8 @@ import { z } from 'zod';
 import type { AppDb } from '@/server/api/db';
 import { notFoundError } from '@/server/api/errors';
 import { hasWarehouse, type Scope } from '@/server/auth/scope';
-import { inList, raw } from './counts-grid';
+import { countPlanScope } from '@/server/domain/count-scope';
+import { raw } from './counts-grid';
 import { dbAll, dbGet } from '@/server/db/sql';
 
 export const countAccuracyQuerySchema = z.object({
@@ -60,9 +61,7 @@ export async function countAccuracy(
 ): Promise<CountAccuracy> {
   if (input.warehouseId && !hasWarehouse(scope, input.warehouseId)) throw notFoundError('Warehouse');
   const since = new Date(Date.now() - input.days * 86_400_000).toISOString();
-  const wh: SQL = input.warehouseId
-    ? sql`p.warehouse_id = ${input.warehouseId}`
-    : inList(raw('p.warehouse_id'), scope.warehouseIds);
+  const wh: SQL = countPlanScope(input.warehouseId ? { ...scope, warehouseIds: [input.warehouseId] } : scope);
   const base = sql`FROM count_line_entries e JOIN count_plan_lines l ON l.id = e.line_id JOIN count_plans p ON p.id = l.plan_id
     WHERE ${wh} AND e.counted_at >= ${since} AND l.status IN ('Count Completed', 'Inventory Updated')`;
   const measures =

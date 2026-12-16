@@ -1,0 +1,60 @@
+/** Checks used by these handlers, including conditional input branches. This
+ * declaration grants nothing. The endpoint refuses to expose a handler if
+ * its checks differ from the permissions approved in the central registry.
+ * The handlers still enforce the applicable checks on the current owner. */
+export const OPERATION_CHECKS = {
+  'crew.workspace.read': [
+    'agencies.list',
+    'labor_classes.list',
+    'people.get',
+    'people.list',
+    'sites.list',
+    'areas.update',
+    'labor_classes.update',
+    'people.create',
+    'people.create_many',
+    'people.update',
+    'people.update_many',
+    'sites.update',
+  ],
+  'crew.schedule.read': ['schedule.week', 'templates.list', 'templates.update'],
+  'crew.schedule.draft': [
+    'schedule.copy_last_week',
+    'shifts.add_from_templates',
+    'shifts.assign',
+    'shifts.assign_crew',
+    'shifts.create',
+    'shifts.update',
+    'templates.create',
+    'templates.update',
+  ],
+  'crew.people.manage': [
+    'agencies.list',
+    'agencies.create',
+    'agencies.update',
+    'people.create',
+    'people.create_many',
+    'people.update',
+    'people.update_many',
+  ],
+  'crew.agencies.manage_vendor': ['agencies.update'],
+  'crew.imports.run': [
+    'imports.get',
+    'imports.rows',
+    'imports.template',
+    'imports.add_rows',
+    'imports.check',
+    'imports.commit',
+    'imports.create',
+    'imports.discard',
+    'imports.undo',
+  ],
+  'crew.settings.manage': [
+    'areas.create',
+    'areas.update',
+    'labor_classes.create',
+    'labor_classes.update',
+    'sites.create',
+    'sites.update',
+  ],
+} as const;

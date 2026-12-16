@@ -5,6 +5,7 @@
  * for the apps that organization has. Making one needs a sign in from the last 15 minutes, like
  * setting a password. The person and org owners and admins can revoke a token.
  */
+import { portalAllows } from '@/server/portal-permissions';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { enforceRateLimit } from '@kitstak/billing/server';
@@ -14,7 +15,7 @@ import { db } from '@/server/db';
 import { resolveActiveOrg } from '@/server/orgs';
 import { getSession } from '@/server/session';
 import { tokenAppsFor } from '@/server/token-apps';
-import { TOKEN_APPS, isTokenManager, scopesFor, type TokenApp } from '@/features/api-tokens/token-model';
+import { TOKEN_APPS, scopesFor, type TokenApp } from '@/features/api-tokens/token-model';
 
 export interface ApiTokenActionResult {
   readonly ok: boolean;
@@ -71,6 +72,8 @@ export async function createApiTokenAction(input: unknown): Promise<ApiTokenActi
 
   const org = await resolveActiveOrg(session);
   if (!org) return fail('Join an organization first.');
+  if (!(await portalAllows(org, session.user.id, 'core.api_tokens.create')))
+    return fail('You cannot create API tokens.');
   const offered = new Set<TokenApp>(await tokenAppsFor(org.id));
   const missing = apps.filter((app) => !offered.has(app));
   if (missing.length > 0)
@@ -126,7 +129,7 @@ export async function revokeApiTokenAction(input: unknown): Promise<ApiTokenActi
       orgId: org.id,
       tokenId: parsed.data.tokenId,
       actorId: session.user.id,
-      actorIsManager: isTokenManager(org.roleString),
+      actorIsManager: await portalAllows(org, session.user.id, 'core.api_tokens.manage_all'),
     });
     revalidatePath(PAGE);
     return { ok: true };

@@ -257,11 +257,13 @@ describe('no query path around the database guard', () => {
   });
 
   it('runs API handlers and server actions inside withOrg', () => {
-    expect(read(path.join(SRC, 'server/http/api.ts'))).toMatch(
-      /withOrg\(context\.org\.id, async \(\) => \{\s*const access = await ledgerAccessFor\(ctx\);/,
-    );
+    expect(
+      read(path.join(SRC, 'server/http/api.ts')).match(
+        /withOrg\(context\.org\.id, async \(\) => \{\s*const access = await requireApiPermission\(ctx, options\.permission\);\s*return handler\(/g,
+      ),
+    ).toHaveLength(4);
     expect(read(path.join(SRC, 'server/actions/_action.ts'))).toMatch(
-      /withOrg\(context\.org\.id, \(\) => handler\(/,
+      /withOrg\(context\.org\.id, async \(\) => \{\s*await requirePermission\(ctx, options\.permission\);\s*return handler\(/,
     );
   });
 });

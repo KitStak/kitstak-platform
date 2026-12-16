@@ -1,4 +1,4 @@
-import { orgAllows } from '@/lib/org-permissions';
+import { portalAllows } from '@/server/portal-permissions';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -37,7 +37,7 @@ export default async function WelcomePage() {
   if (!context) redirect(resume.step === '/' ? '/' : '/signup/company');
 
   // Members without a managing role (and already profiled orgs) go straight to the launcher.
-  if (!orgAllows(context.org.roleString, 'portal.setup.manage')) redirect('/');
+  if (!(await portalAllows(context.org, session.user.id, 'portal.setup.manage'))) redirect('/');
   const [setup, intent] = await Promise.all([
     getSetupState(context.org, { timeZone: context.timeZone }),
     resume.intent ? Promise.resolve(resume.intent) : getOpenSignupIntent(db, session.user.id),

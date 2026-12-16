@@ -10,7 +10,7 @@ import { tenancyRoute } from '@/server/tenancy/routes';
 
 const bodySchema = z.object({ orgId: z.uuid() });
 
-export const POST = tenancyRoute('/api/tenancy/switch', async ({ platformDb, userId, body }) => {
+export const POST = tenancyRoute('/api/tenancy/switch', 'session', async ({ platformDb, userId, body }) => {
   const parsed = bodySchema.safeParse(body);
   if (!parsed.success) throw fromZodError(parsed.error);
   const target = (await accessibleWmsOrgs(platformDb, userId)).find((o) => o.orgId === parsed.data.orgId);

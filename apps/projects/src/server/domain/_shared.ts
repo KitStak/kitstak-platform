@@ -34,6 +34,8 @@ export interface DomainContext {
   readonly userId: string;
   readonly userName: string;
   readonly orgRole: OrgRole;
+  readonly coreAssignments?: ProjectsContext['coreAssignments'];
+  readonly assignments?: ProjectsContext['assignments'];
   /** `automation` / `integration` / `system` actors skip notifications to themselves and automations re-entry rules. */
   readonly actorKind: ActorKind;
   /** Automation recursion depth (executor sets it; user requests start at 0). */
@@ -49,6 +51,8 @@ export function toDomainContext(ctx: ProjectsContext): DomainContext {
     userId: ctx.user.id,
     userName: ctx.user.name,
     orgRole: ctx.orgRole,
+    coreAssignments: ctx.coreAssignments,
+    ...(ctx.assignments ? { assignments: ctx.assignments } : {}),
     actorKind: 'user',
   };
 }

@@ -15,10 +15,10 @@ import {
   programSettings,
   labels,
   milestones,
+  spaces,
   projectMembers,
   projects,
   sections,
-  spaces,
   statuses,
   tasks,
   type Project,
@@ -37,7 +37,8 @@ import {
   type ProjectVisibility,
 } from '@/lib/constants';
 import { isIsoDate, todayIso } from '@/lib/dates';
-import { projectCapabilities } from '@/lib/permissions';
+import { projectOrgRole } from '@kitstak/pm-bridge/permissions';
+import { effectiveProjectRole, projectCapabilities } from '@/lib/permissions';
 import { rankAfter, ranksBetween } from '@/lib/rank';
 import { suggestProjectKey } from '@/lib/task-key';
 import type { MilestoneDTO, ProjectDetail, ProjectMemberDTO, ProjectSummary } from '@/lib/types';
@@ -51,6 +52,7 @@ import {
   toStatusDTO,
   type DomainContext,
 } from './_shared';
+import { requireVisibleSpace } from './spaces';
 import { requireOrg, requireProject, roleForProject, visibleProjectsWhere, type KindFilter } from './access';
 import { logActivity } from './activity';
 import { notify } from './notifications';
@@ -239,19 +241,14 @@ async function explicitRoles(
 }
 
 function summaryRole(ctx: DomainContext, row: Project, explicit: ProjectRole | null): ProjectRole {
-  // Same rule as effectiveProjectRole; rows here are already visible so a role always exists.
-  if (ctx.orgRole === 'owner' || ctx.orgRole === 'admin' || row.ownerId === ctx.userId) return 'owner';
-  const implicit: ProjectRole | null =
-    row.visibility === 'org'
-      ? ctx.orgRole === 'member'
-        ? 'editor'
-        : ctx.orgRole === 'viewer'
-          ? 'commenter'
-          : null
-      : null;
-  const rank: Record<ProjectRole, number> = { owner: 4, editor: 3, commenter: 2, viewer: 1 };
-  if (explicit && implicit) return rank[explicit] >= rank[implicit] ? explicit : implicit;
-  return explicit ?? implicit ?? 'viewer';
+  return (
+    effectiveProjectRole({
+      orgRole: projectOrgRole(ctx.assignments, ctx.orgRole, row.id),
+      memberRole: explicit,
+      visibility: row.visibility,
+      isProjectOwner: row.ownerId === ctx.userId,
+    }) ?? 'viewer'
+  );
 }
 
 async function milestoneDTOs(projectId: string): Promise<MilestoneDTO[]> {
@@ -280,16 +277,19 @@ async function milestoneDTOs(projectId: string): Promise<MilestoneDTO[]> {
 
 export async function listProjectMembers(ctx: DomainContext, projectId: string): Promise<ProjectMemberDTO[]> {
   await requireProject(ctx, { id: projectId });
-  return membersOf(projectId);
+  return membersOf(ctx, projectId);
 }
 
-async function membersOf(projectId: string): Promise<ProjectMemberDTO[]> {
+async function membersOf(ctx: DomainContext, projectId: string): Promise<ProjectMemberDTO[]> {
   const rows = await db
     .select()
     .from(projectMembers)
     .where(eq(projectMembers.projectId, projectId))
     .orderBy(asc(projectMembers.createdAt));
-  const people = await getPeople(rows.map((row) => row.userId));
+  const people = await getPeople(
+    ctx,
+    rows.map((row) => row.userId),
+  );
   return rows.flatMap((row) => {
     const person = people.get(row.userId);
     return person
@@ -338,7 +338,7 @@ export async function getProjectDetail(
         )
         .orderBy(sql`${customFields.position} COLLATE "C"`),
       milestoneDTOs(project.id),
-      membersOf(project.id),
+      membersOf(ctx, project.id),
       progressFor([project.id]),
       starredSet(ctx),
     ]);
@@ -473,13 +473,7 @@ export async function insertProject(
   }
   if (taken.has(key))
     throw conflict(`The key ${key} is already used by another project. Pick a different one.`);
-  if (input.spaceId) {
-    const [space] = await tx
-      .select({ id: spaces.id })
-      .from(spaces)
-      .where(and(eq(spaces.id, input.spaceId), eq(spaces.orgId, ctx.orgId), isNull(spaces.deletedAt)));
-    if (!space) throw invalid('That space no longer exists.');
-  }
+  if (input.spaceId) await requireVisibleSpace(ctx, input.spaceId, tx);
   if (input.crmCustomerId) await assertCustomerInWorkspace(tx, ctx, input.crmCustomerId);
   const kind: ProjectKind = input.kind ?? 'project';
   const ownerId = input.ownerId ?? ctx.userId;
@@ -710,7 +704,11 @@ export async function updateProject(
     else if (project.archivedAt) set.archivedAt = null;
   }
   await db.transaction(async (tx) => {
-    await tx.update(projects).set(set).where(eq(projects.id, projectId));
+    if (set.spaceId) await requireVisibleSpace(ctx, set.spaceId, tx);
+    await tx
+      .update(projects)
+      .set(set)
+      .where(and(eq(projects.orgId, ctx.orgId), eq(projects.id, projectId)));
     if (changed.includes('ownerId') && next.ownerId) {
       await tx
         .insert(projectMembers)
@@ -811,7 +809,19 @@ export async function restoreProject(ctx: DomainContext, projectId: string): Pro
     throw conflict(`Another project now uses the key ${row.key}. Change that project's key first.`);
   }
   await db.transaction(async (tx) => {
-    await tx.update(projects).set({ deletedAt: null }).where(eq(projects.id, projectId));
+    // A restricted space manager cannot detach trashed projects. Restore a project
+    // ungrouped if its space was deleted while the project was in the trash.
+    const [space] = row.spaceId
+      ? await tx
+          .select({ id: spaces.id })
+          .from(spaces)
+          .where(and(eq(spaces.id, row.spaceId), eq(spaces.orgId, ctx.orgId), isNull(spaces.deletedAt)))
+          .for('key share')
+      : [];
+    await tx
+      .update(projects)
+      .set({ deletedAt: null, ...(row.spaceId && !space ? { spaceId: null } : {}) })
+      .where(and(eq(projects.orgId, ctx.orgId), eq(projects.id, projectId)));
     await logActivity(tx, ctx, {
       verb: 'project.restored',
       entityType: 'project',
@@ -830,10 +840,13 @@ export async function reorderProject(
   spaceId?: string | null,
 ): Promise<void> {
   await requireProject(ctx, { id: projectId }, 'project:update');
-  await db
-    .update(projects)
-    .set({ position, ...(spaceId !== undefined ? { spaceId } : {}), updatedAt: new Date() })
-    .where(eq(projects.id, projectId));
+  await db.transaction(async (tx) => {
+    if (spaceId) await requireVisibleSpace(ctx, spaceId, tx);
+    await tx
+      .update(projects)
+      .set({ position, ...(spaceId !== undefined ? { spaceId } : {}), updatedAt: new Date() })
+      .where(and(eq(projects.orgId, ctx.orgId), eq(projects.id, projectId)));
+  });
 }
 
 export async function starProject(ctx: DomainContext, projectId: string, starred: boolean): Promise<void> {
@@ -879,7 +892,7 @@ export async function addProjectMembers(
       projectId,
     });
   });
-  return membersOf(projectId);
+  return membersOf(ctx, projectId);
 }
 
 export async function updateProjectMemberRole(
@@ -909,7 +922,7 @@ export async function updateProjectMemberRole(
       after: { userId, role },
     });
   });
-  return membersOf(projectId);
+  return membersOf(ctx, projectId);
 }
 
 async function assertAnotherOwner(projectId: string, leavingUserId: string): Promise<void> {
@@ -946,7 +959,7 @@ export async function removeProjectMember(
       before: { userId },
     });
   });
-  return membersOf(projectId);
+  return membersOf(ctx, projectId);
 }
 
 // --- Duplicate ------------------------------------------------------------------------------

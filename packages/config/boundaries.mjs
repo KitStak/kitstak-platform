@@ -1,4 +1,5 @@
 import ts from 'typescript';
+import { permissionCopy } from './permission-lint.mjs';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { resolve, relative, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +20,8 @@ function violations(file, source, legacy = {}) {
   const errors = [];
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false);
   function walk(node) {
+    if (owner && !tests && permissionCopy(node))
+      errors.push('Derive ' + node.name.text + ' from @kitstak/permissions');
     let ref;
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) ref = node.moduleSpecifier;
     if (ts.isExternalModuleReference(node)) ref = node.expression;
@@ -71,6 +74,10 @@ function violations(file, source, legacy = {}) {
 }
 const probe = 'apps/crm/src/server/a.ts';
 for (const code of [
+  "const ROLE_PERMISSIONS = Object.freeze({admin:['item:write']})",
+  "const access = { viewer: ['crm.boards.read'] } as const",
+  "const APP_ACTION_MIN = { 'board:read': 'viewer' }",
+
   "import type {A} from '../../../pulse/src/a'",
   "export * from 'kitstak-wms'",
   "require('kitstak-crew/a')",

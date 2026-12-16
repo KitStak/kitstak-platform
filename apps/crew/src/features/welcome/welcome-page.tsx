@@ -30,7 +30,7 @@ export async function WelcomePage() {
         orgName={context.org.name}
         role={access.role}
         state={state}
-        canSetUp={canCrew(access.role, 'settings:manage')}
+        canSetUp={canCrew(access, 'settings:manage')}
         steps={setupChecklist(signals)}
       />
     </Page>

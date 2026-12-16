@@ -10,6 +10,7 @@
  *
  * The plan lives in `core` tables, so every read here uses the PLATFORM handle, never a tenant one.
  */
+import { isSuspendedMember } from '@/server/auth/member-status';
 import { and, eq, sql } from 'drizzle-orm';
 import { member } from '@kitstak/db/schema';
 import { CATALOG, formatDay, formatMoney } from '@kitstak/billing/catalog';
@@ -73,7 +74,7 @@ export async function memberRole(platformDb: AppDb, orgId: string, userId: strin
       .where(and(eq(member.organizationId, orgId), eq(member.userId, userId)))
       .limit(1)
   )[0];
-  return row?.role ?? '';
+  return row && !isSuspendedMember(row.role) ? row.role : '';
 }
 
 /** A view with nothing to say: full access, no banner. Used when the gate is off and nothing is readable. */

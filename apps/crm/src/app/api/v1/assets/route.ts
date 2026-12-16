@@ -10,7 +10,7 @@ const MULTIPART_OVERHEAD = 16 * 1024;
  * org header (a logo) it is visible to that organization's members; without it (a profile photo)
  * to everyone who shares an organization with the uploader.
  */
-export const POST = withApi({ org: 'optional' }, async (ctx) => {
+export const POST = withApi({ permission: 'session', org: 'optional' }, async (ctx) => {
   const contentType = ctx.request.headers.get('content-type') ?? '';
   if (!contentType.toLowerCase().startsWith('multipart/form-data'))
     throw new BadRequestError('Expected multipart/form-data');

@@ -7,6 +7,7 @@
  * Publishing lives in `publish.ts`, shift requests in `shift-requests.ts`.
  */
 import 'server-only';
+import { crewAtSite } from '@kitstak/crew-bridge';
 import { approvedTimeOffBetween } from './time-off-days';
 import { and, asc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
@@ -77,11 +78,7 @@ export async function scheduleSites(
     .from(sites)
     .where(and(eq(sites.orgId, orgId), isNull(sites.deletedAt), isNull(sites.archivedAt)))
     .orderBy(sql`${sites.isDefault} desc`, asc(sites.name));
-  return found.filter((site) =>
-    (access.role === 'supervisor' || access.role === 'lead') && access.siteIds
-      ? access.siteIds.includes(site.id)
-      : true,
-  );
+  return found.filter((site) => (access.siteIds ? access.siteIds.includes(site.id) : true));
 }
 
 export interface ScheduleWeekDto extends ScheduleWeekBody {
@@ -159,14 +156,15 @@ export const getScheduleWeek = scoped(async function getScheduleWeek(
   ctx: DomainContext,
   input: { readonly siteId?: string | null; readonly week?: string | null } = {},
 ): Promise<ScheduleWeekDto> {
-  const access = await requireCrew(ctx, 'schedule:read');
-  const visibleSites = await scheduleSites(db, ctx.orgId, access);
+  const reader = await requireCrew(ctx, 'schedule:read');
+  const visibleSites = await scheduleSites(db, ctx.orgId, reader);
   if (visibleSites.length === 0) throw notFound('A site');
   const site = visibleSites.find((entry) => entry.id === input.siteId) ?? visibleSites[0]!;
+  const access = crewAtSite(reader, site.id);
   const today = todayInZone(site.timezone);
   const weekStart = weekStartOf(input.week && isRealDate(input.week) ? input.week : today, site.weekStart);
   const dates = weekDates(weekStart);
-  const draft = canCrew(access.role, 'schedule:draft');
+  const draft = canCrew(access, 'schedule:draft');
   const sight = scheduleSight(access, siteInScope(access, site.id), { draft });
   const week = await findWeek(db, ctx.orgId, site.id, weekStart);
   const state: WeekState = week
@@ -240,7 +238,7 @@ export const getScheduleWeek = scoped(async function getScheduleWeek(
       .from(areas)
       .where(and(eq(areas.orgId, ctx.orgId), eq(areas.siteId, site.id), isNull(areas.deletedAt)))
       .orderBy(asc(areas.position), asc(areas.name)),
-    canCrew(access.role, 'request:decide') && sight.canDraft
+    canCrew(access, 'request:decide') && sight.canDraft
       ? db
           .select({ n: sql<number>`count(*)::int` })
           .from(shiftRequests)
@@ -266,7 +264,7 @@ export const getScheduleWeek = scoped(async function getScheduleWeek(
           body.people.map((person) => person.id),
         )
       : [];
-  const showType = canCrew(access.role, 'timeoff:decide');
+  const showType = canCrew(access, 'timeoff:decide');
   const out: Record<string, Record<string, string>> = {};
   for (const row of outRows) {
     for (const date of dates) {
@@ -286,7 +284,7 @@ export const getScheduleWeek = scoped(async function getScheduleWeek(
     templates,
     areas: areaRows,
     pendingRequests: pending[0]?.n ?? 0,
-    canPublish: sight.canDraft && canCrew(access.role, 'schedule:publish'),
+    canPublish: sight.canDraft && canCrew(access, 'schedule:publish'),
   };
 });
 
@@ -692,7 +690,7 @@ async function requirePeopleInScope(
   access: CrewAccess,
   personIds: readonly string[],
 ): Promise<void> {
-  if (access.role !== 'supervisor' || !access.siteIds) return;
+  if (!access.siteIds) return;
   const ids = personIds.filter(isUuid);
   if (ids.length === 0) return;
   const found = await executor

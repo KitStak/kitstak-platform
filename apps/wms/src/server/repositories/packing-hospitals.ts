@@ -11,7 +11,7 @@
  * This file lists each hospital with the stock in it (and the pack-short order it is held for),
  * and moves free stock back to a storage / picking location (ledger Inventory Movement + change log).
  */
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AppDb } from '@/server/api/db';
 import type { Scope } from '@/server/auth/scope';
@@ -20,8 +20,7 @@ import { changeLog, ledger } from '@/server/domain';
 import { DomainError } from '@/server/domain/errors';
 import type { DomainCtx } from '@/server/domain/types';
 import { validationError } from '@/server/api/errors';
-import { idSchema } from './platform-common';
-import { dbAll, dbGet, mapSeq } from '@/server/db/sql';
+import { dbAll, mapSeq } from '@/server/db/sql';
 import { hospitalDesignation, isHospitalLocation } from '@/lib/hospital-locations';
 
 type Ctx = DomainCtx & { readonly scope: Scope };
@@ -147,31 +146,59 @@ export async function isHospitalLocationId(db: AppDb, locationId: string): Promi
   return r ? isHospitalLocation(r) : false;
 }
 
-/** Per in-scope warehouse: how many hospital locations it has and the units in them (warehouse picker default). */
+// Legacy inventory can have no client. A restricted user needs an explicit
+// owner on the stock bucket matching the product owner, even when moving it.
+function stockOwner(scope: Scope) {
+  if (scope.clientIds === 'all') return undefined;
+  return and(
+    inArray(schema.inventory.clientId, [...scope.clientIds]),
+    eq(schema.inventory.clientId, schema.products.clientId),
+  );
+}
+
+async function stockUnits(
+  db: AppDb,
+  scope: Scope,
+  warehouseId: string,
+  locationIds: string[],
+  productId?: string,
+) {
+  if (!locationIds.length) return 0;
+  const [row] = await db
+    .select({ units: sql`coalesce(sum(${schema.inventory.onHand}), 0)`.mapWith(Number) })
+    .from(schema.inventory)
+    .innerJoin(schema.products, eq(schema.products.id, schema.inventory.productId))
+    .where(
+      and(
+        eq(schema.inventory.warehouseId, warehouseId),
+        inArray(schema.inventory.locationId, locationIds),
+        gt(schema.inventory.onHand, 0),
+        productId ? eq(schema.inventory.productId, productId) : undefined,
+        stockOwner(scope),
+      ),
+    );
+  return row?.units ?? 0;
+}
+
+/** Dashboard and warehouse picker both use the same stock scope as the hospital list. */
+export async function hospitalSummary(db: AppDb, scope: Scope, warehouseId: string) {
+  if (!scope.warehouseIds.includes(warehouseId)) throw new DomainError('NOT_FOUND', 'Warehouse not found');
+  const locs = await hospitalLocations(db, warehouseId);
+  const units = await stockUnits(
+    db,
+    scope,
+    warehouseId,
+    locs.map((l) => l.id),
+  );
+  return { warehouseId, hospitals: locs.length, units };
+}
+
 export async function hospitalWarehouses(
   db: AppDb,
   scope: Scope,
 ): Promise<{ readonly warehouseId: string; readonly hospitals: number; readonly units: number }[]> {
-  return await mapSeq(scope.warehouseIds, async (warehouseId) => {
-    const locs = await hospitalLocations(db, warehouseId);
-    const units =
-      locs.length === 0
-        ? 0
-        : ((
-            await dbGet<{ n: number }>(
-              db,
-              sql`SELECT COALESCE(SUM(on_hand), 0) AS n FROM inventory WHERE location_id IN (${sql.join(
-                locs.map((l) => sql`${l.id}`),
-                sql`, `,
-              )})`,
-            )
-          )?.n ?? 0);
-    return { warehouseId, hospitals: locs.length, units };
-  });
+  return await mapSeq(scope.warehouseIds, (warehouseId) => hospitalSummary(db, scope, warehouseId));
 }
-
-const inClientScope = (scope: Scope, clientId: string | null): boolean =>
-  !clientId || scope.clientIds === 'all' || scope.clientIds.includes(clientId);
 
 export async function listHospitals(
   db: AppDb,
@@ -181,27 +208,27 @@ export async function listHospitals(
   if (!scope.warehouseIds.includes(warehouseId)) throw new DomainError('NOT_FOUND', 'Warehouse not found');
   const locs = await hospitalLocations(db, warehouseId);
   if (locs.length === 0) return [];
-  const rows = (
-    await db
-      .select({
-        inv: schema.inventory,
-        sku: schema.products.sku,
-        name: schema.products.name,
-        clientName: schema.clients.name,
-      })
-      .from(schema.inventory)
-      .innerJoin(schema.products, eq(schema.products.id, schema.inventory.productId))
-      .leftJoin(schema.clients, eq(schema.clients.id, schema.inventory.clientId))
-      .where(
-        and(
-          inArray(
-            schema.inventory.locationId,
-            locs.map((l) => l.id),
-          ),
-          sql`${schema.inventory.onHand} > 0`,
+  const rows = await db
+    .select({
+      inv: schema.inventory,
+      sku: schema.products.sku,
+      name: schema.products.name,
+      clientName: schema.clients.name,
+    })
+    .from(schema.inventory)
+    .innerJoin(schema.products, eq(schema.products.id, schema.inventory.productId))
+    .leftJoin(schema.clients, eq(schema.clients.id, schema.inventory.clientId))
+    .where(
+      and(
+        inArray(
+          schema.inventory.locationId,
+          locs.map((l) => l.id),
         ),
-      )
-  ).filter((r) => inClientScope(scope, r.inv.clientId));
+        eq(schema.inventory.warehouseId, warehouseId),
+        gt(schema.inventory.onHand, 0),
+        stockOwner(scope),
+      ),
+    );
   const invIds = rows.map((r) => r.inv.id);
   const allocs = invIds.length
     ? await db
@@ -215,6 +242,10 @@ export async function listHospitals(
         .innerJoin(schema.shipmentOrders, eq(schema.shipmentOrders.id, schema.inventoryAllocations.orderId))
         .where(
           and(
+            eq(schema.shipmentOrders.warehouseId, warehouseId),
+            scope.clientIds === 'all'
+              ? undefined
+              : inArray(schema.shipmentOrders.clientId, [...scope.clientIds]),
             inArray(schema.inventoryAllocations.inventoryId, invIds),
             inArray(schema.inventoryAllocations.status, ['Allocated', 'Picked', 'Sorted']),
           ),
@@ -278,15 +309,24 @@ export async function moveBackFromHospital(
   ctx: Ctx,
   input: z.output<typeof moveBackSchema>,
 ): Promise<{ readonly moved: number; readonly toCode: string }> {
-  const inv = (
-    await tx.select().from(schema.inventory).where(eq(schema.inventory.id, input.inventoryId)).limit(1)
-  )[0];
-  if (!inv || !ctx.scope.warehouseIds.includes(inv.warehouseId) || !inClientScope(ctx.scope, inv.clientId))
-    throw new DomainError('NOT_FOUND', 'Stock not found');
+  const [stock] = await tx
+    .select({ inv: schema.inventory, sku: schema.products.sku })
+    .from(schema.inventory)
+    .innerJoin(schema.products, eq(schema.products.id, schema.inventory.productId))
+    .where(
+      and(
+        eq(schema.inventory.id, input.inventoryId),
+        inArray(schema.inventory.warehouseId, [...ctx.scope.warehouseIds]),
+        stockOwner(ctx.scope),
+      ),
+    )
+    .limit(1);
+  if (!stock) throw new DomainError('NOT_FOUND', 'Stock not found');
+  const { inv, sku } = stock;
   const from = (
     await tx.select().from(schema.locations).where(eq(schema.locations.id, inv.locationId)).limit(1)
   )[0];
-  if (!from || !(await isHospitalLocationId(tx, from.id)))
+  if (!from || from.warehouseId !== inv.warehouseId || !(await isHospitalLocationId(tx, from.id)))
     throw new DomainError('INVALID_STATE', 'This stock is not in a hospital location.');
   const to = (
     await tx.select().from(schema.locations).where(eq(schema.locations.id, input.toLocationId)).limit(1)
@@ -314,21 +354,8 @@ export async function moveBackFromHospital(
     );
   if (input.qty > free)
     throw validationError(`Max ${free} free unit${free === 1 ? '' : 's'}`, { qty: [`Max ${free}`] });
-  const product = (
-    await tx
-      .select({ sku: schema.products.sku })
-      .from(schema.products)
-      .where(eq(schema.products.id, inv.productId))
-      .limit(1)
-  )[0];
-  const sku = product?.sku ?? 'Product';
-  const onHandAt = async (locationId: string): Promise<number> =>
-    (
-      await dbGet<{ n: number }>(
-        tx,
-        sql`SELECT coalesce(sum(on_hand), 0) AS n FROM inventory WHERE location_id = ${locationId} AND product_id = ${inv.productId}`,
-      )
-    )?.n ?? 0;
+  const onHandAt = (locationId: string) =>
+    stockUnits(tx, ctx.scope, inv.warehouseId, [locationId], inv.productId);
   const toBefore = await onHandAt(to.id);
   const fromBefore = await onHandAt(from.id);
   await ledger.move(tx, ctx, {

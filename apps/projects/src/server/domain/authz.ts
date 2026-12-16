@@ -5,9 +5,10 @@
  * so it is passed as gated. Money on a program stays its own rule (`canReadMoney`).
  */
 import 'server-only';
+import { projectReach } from '@kitstak/pm-bridge/permissions';
 import { domainAccess } from '@kitstak/capabilities';
 import { NAMES, TEMPLATES } from '@kitstak/permissions/apps/projects';
-import { assignmentOf } from '@kitstak/permissions/effective';
+import { assignmentOf, unscopedAssignments } from '@kitstak/permissions/effective';
 import type { RoleAssignment, Scopes } from '@kitstak/permissions/types';
 import type { OrgAction, OrgRole, ProjectAction } from '@/lib/permissions';
 import type { ProjectRole } from '@/lib/constants';
@@ -31,21 +32,61 @@ function allows(
 
 /** May this org role do this workspace action? */
 export function orgAllows(
-  reader: { readonly orgId: string; readonly userId: string },
+  reader: {
+    readonly orgId: string;
+    readonly userId: string;
+    readonly assignments?: readonly RoleAssignment[];
+  },
   orgRole: OrgRole | null,
   action: OrgAction,
 ): boolean {
-  return orgRole ? allows(reader, assignment('projects.' + orgRole), action) : false;
+  if (!orgRole) return false;
+  const grants = reader.assignments
+    ? unscopedAssignments(reader.assignments)
+    : assignment('projects.' + orgRole);
+  return allows(reader, grants, action);
 }
+
+// A live Projects template permits record access through the project relationship.
+// A custom role must explicitly grant read. Neither can escape its own project scopes.
+const baseRole = (grant: RoleAssignment) =>
+  grant.app === 'projects' && TEMPLATES.some((t) => t.id === grant.role && !t.relation);
+export { projectReach };
 
 /** May this project role do this action on this project? */
 export function projectAllows(
-  reader: { readonly orgId: string; readonly userId: string },
+  reader: {
+    readonly orgId: string;
+    readonly userId: string;
+    readonly assignments?: readonly RoleAssignment[];
+  },
   projectId: string,
   role: ProjectRole | null,
   action: ProjectAction,
 ): boolean {
   if (!role) return false;
-  const held = assignment('projects.project_' + role, { project: [projectId] });
+  const reach = projectReach(reader.assignments);
+  if (reach !== 'all' && !reach.includes(projectId)) return false;
+  const relation = projectReach(reader.assignments?.filter(baseRole));
+  const held =
+    relation === 'all' || relation.includes(projectId)
+      ? assignment('projects.project_' + role, { project: [projectId] })
+      : [];
+  // A project assignment augments the relation only after the caller verified visibility.
+  if (reader.assignments) held.push(...unscopedAssignments(reader.assignments, { project: [projectId] }));
   return allows(reader, held, action, { project: projectId });
+}
+
+/** Undefined means the legacy reader. An empty Core result is a revocation.
+ * Guest templates remain eligible for project relationships, never workspace-wide reads. */
+export function admittedToProjects(grants: readonly RoleAssignment[] | undefined): boolean {
+  const reach = projectReach(grants);
+  if (reach === 'all' || reach.length) return true;
+  return unscopedAssignments(grants ?? []).some(
+    (grant) =>
+      grant.app === 'projects' &&
+      grant.permissions.some((permission) =>
+        TEMPLATES.some((template) => !template.relation && template.permissions.includes(permission)),
+      ),
+  );
 }

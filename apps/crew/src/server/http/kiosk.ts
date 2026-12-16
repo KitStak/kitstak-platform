@@ -41,8 +41,8 @@ export function kioskTokenOf(request: Request): string {
 
 export function kioskRoute<S extends z.ZodType, T>(
   schema: S,
-  options: { readonly limit: number },
-  handler: (token: string, data: z.output<S>) => Promise<T>,
+  options: { readonly permission: 'crew.self.clock'; readonly limit: number },
+  handler: (token: string, data: z.output<S>, permission: string) => Promise<T>,
 ) {
   return async (request: Request): Promise<NextResponse> => {
     try {
@@ -60,7 +60,7 @@ export function kioskRoute<S extends z.ZodType, T>(
         throw new DomainError('VALIDATION', 'Some answers need another look.', fields);
       }
       return NextResponse.json(
-        { data: (await handler(token, parsed.data)) ?? null },
+        { data: (await handler(token, parsed.data, options.permission ?? '')) ?? null },
         { headers: KIOSK_HEADERS },
       );
     } catch (error) {

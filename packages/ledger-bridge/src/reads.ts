@@ -47,11 +47,11 @@ async function open(
   const availability = await ledgerAvailability(db);
   if (!availability.available) return unavailable(availability.reason);
   const access = await resolveLedgerAccess(db, who);
-  if (access.role === 'none' && !access.seesBalances) return unavailable('no_access');
+  if (access.rights.length === 0 && !access.seesBalances) return unavailable('no_access');
   return { access };
 }
 
-const seesAr = (access: LedgerAccess): boolean => access.seesBalances || access.rights.includes('money:read');
+const seesAr = (access: LedgerAccess): boolean => access.seesBalances;
 const seesAp = (access: LedgerAccess): boolean => access.rights.includes('ap:read');
 const money = (shown: boolean, value: unknown): string | null => (shown ? String(value ?? '0') : null);
 

@@ -2,7 +2,7 @@
  * Server action plumbing (NOT a 'use server' file). Every action in src/server/actions/*.ts:
  *
  *   export async function updateTaskAction(input: UpdateTaskActionInput) {
- *     return runAction(updateTaskSchema, input, (data, ctx) => updateTask(ctx, data.taskId, data.patch));
+ *     return runAction(updateTaskSchema, input, (data, ctx) => updateTask(ctx, data.taskId, data.patch), { permission: 'task:update' });
  *   }
  *
  * runAction: zod-validates the input, resolves the signed-in context + plan gate, calls the
@@ -11,6 +11,7 @@
  * A save slower than SLOW_ACTION_MS logs its name and duration (console.info) for the Vercel logs.
  */
 import 'server-only';
+import { requirePermission, type Permission } from '@/server/request-permission';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
@@ -28,6 +29,7 @@ export type ActionResult<T> =
   { readonly ok: true; readonly data: T } | { readonly ok: false; readonly error: ActionError };
 
 export interface RunActionOptions {
+  readonly permission: Permission;
   /** Revalidate the whole app layout after success (default true). Pass false for chatty actions (timers, visits). */
   readonly revalidate?: boolean;
   /**
@@ -71,7 +73,7 @@ export async function runAction<S extends z.ZodType, T>(
   schema: S,
   input: unknown,
   handler: (data: z.output<S>, ctx: DomainContext) => Promise<T>,
-  options: RunActionOptions = {},
+  options: RunActionOptions,
 ): Promise<ActionResult<T>> {
   const started = performance.now();
   let ok = false;
@@ -89,7 +91,9 @@ export async function runAction<S extends z.ZodType, T>(
     }
     const context = await requireActionContext();
     await assertPlanAllows(context.org.id, { write: options.read !== true });
-    const data = await handler(parsed.data, toDomainContext(context));
+    const ctx = toDomainContext(context);
+    await requirePermission(ctx, options.permission, parsed.data);
+    const data = await handler(parsed.data, ctx);
     if (options.revalidate !== false) revalidatePath('/', 'layout');
     ok = true;
     return { ok: true, data };
@@ -105,8 +109,10 @@ export async function runPublicAction<S extends z.ZodType, T>(
   schema: S,
   input: unknown,
   handler: (data: z.output<S>) => Promise<T>,
+  options: { permission: 'public-form' },
 ): Promise<ActionResult<T>> {
   try {
+    if (options.permission !== 'public-form') throw new Error('Missing public permission');
     const parsed = schema.safeParse(input);
     if (!parsed.success) {
       return {

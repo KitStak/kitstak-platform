@@ -1,3 +1,4 @@
+import { usesCoreRoles } from '@kitstak/db/member-roles';
 /**
  * Roles repository (M14): grid with restriction pills, detail with the granted permission
  * keys, create / edit (permission matrix), duplicate, Manage Restrictions and a guarded
@@ -264,6 +265,8 @@ export async function createRole(
   actor: Actor,
   input: RoleSave,
 ): Promise<{ id: string; name: string }> {
+  if (usesCoreRoles('wms'))
+    throw new AppError('INVALID_STATE', 'Warehouse roles and scopes are managed in Core.');
   // F-110: a role can only hold permissions the person creating it has.
   const perms = withImpliedViews(input.permissions);
   assertCanGrant(auth, perms, { field: 'permissions' });
@@ -308,6 +311,8 @@ export async function updateRole(
   id: string,
   input: RoleSave,
 ): Promise<{ id: string; version: number }> {
+  if (usesCoreRoles('wms'))
+    throw new AppError('INVALID_STATE', 'Warehouse roles and scopes are managed in Core.');
   const before = await loadRole(tx, id);
   assertEditable(before);
   assertVersion(before.version, input.version);
@@ -355,6 +360,8 @@ export async function duplicateRole(
   actor: Actor,
   id: string,
 ): Promise<{ id: string; name: string }> {
+  if (usesCoreRoles('wms'))
+    throw new AppError('INVALID_STATE', 'Warehouse roles and scopes are managed in Core.');
   const source = await loadRole(tx, id);
   // F-110: the copy grants everything the source holds, so the copier must hold it all.
   const perms = withImpliedViews(await rolePermissionKeys(tx, id));
@@ -404,6 +411,8 @@ export async function setRestrictions(
   ids: readonly string[],
   restrictions: readonly Restriction[],
 ): Promise<BulkResult> {
+  if (usesCoreRoles('wms'))
+    throw new AppError('INVALID_STATE', 'Warehouse roles and scopes are managed in Core.');
   const ctx = domainCtxOf(actor, auth);
   const label = (list: readonly string[]) =>
     list.map((k) => RESTRICTION_DEFS.find((d) => d.key === k)?.label ?? k).join(', ') || 'None';
@@ -454,6 +463,8 @@ export async function deleteRoles(
   actor: Actor,
   ids: readonly string[],
 ): Promise<BulkResult> {
+  if (usesCoreRoles('wms'))
+    throw new AppError('INVALID_STATE', 'Warehouse roles and scopes are managed in Core.');
   const ctx = domainCtxOf(actor, auth);
   return await runBulk(tx, ids, async (inner, id) => {
     const row = await loadRole(inner, id);

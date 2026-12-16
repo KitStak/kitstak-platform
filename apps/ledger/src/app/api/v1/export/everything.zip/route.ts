@@ -9,5 +9,5 @@ export const GET = apiFileRoute(
     const zip = await exportEverything(ctx);
     return { fileName: zip.fileName, contentType: 'application/zip', body: zip.body };
   },
-  { rights: ['export:run'] },
+  { permission: ['export:run'] },
 );

@@ -3,6 +3,7 @@
  * errors (docs/integration/AGENT_WRITE_API.md section 3).
  */
 import 'server-only';
+import { OPERATION_CHECKS } from './operation-checks';
 import { revalidatePath } from 'next/cache';
 import { createAgentEndpoint } from '@kitstak/db/agent-endpoint';
 import { toActionError } from '@/server/actions/_action';
@@ -17,6 +18,7 @@ import { AGENT_ACTIONS } from './actions';
 const endpoint = createAgentEndpoint<DomainContext>({
   app: 'projects',
   actions: AGENT_ACTIONS,
+  checks: OPERATION_CHECKS,
   withCore: (work) => work(db),
   caller: async (userId, orgId) => {
     const context = await tokenContext(userId, orgId);

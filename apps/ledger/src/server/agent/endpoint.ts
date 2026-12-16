@@ -4,6 +4,7 @@
  * so the database guard ties it to the token's workspace.
  */
 import 'server-only';
+import { OPERATION_CHECKS } from './operation-checks';
 import { revalidatePath } from 'next/cache';
 import { createAgentEndpoint } from '@kitstak/db/agent-endpoint';
 import { asLoginRole } from '@kitstak/db/login-role';
@@ -21,6 +22,7 @@ import { AGENT_ACTIONS } from './actions';
 const endpoint = createAgentEndpoint<DomainContext>({
   app: 'ledger',
   actions: AGENT_ACTIONS,
+  checks: OPERATION_CHECKS,
   withCore: (work) => asSystem('platform API tokens and their log live in core', () => work(db)),
   caller: async (userId, orgId) => {
     const context = await tokenContext(userId, orgId);

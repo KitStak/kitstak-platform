@@ -339,6 +339,27 @@
       "breakpoints": true
     },
     {
+      "idx": 48,
+      "version": "7",
+      "when": 1797465619000,
+      "tag": "0046_role_lifecycle",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1797465620000,
+      "tag": "0047_role_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797465621000,
+      "tag": "0048_role_bootstrap",
+      "breakpoints": true
+    },
+    {
       "idx": 51,
       "version": "7",
       "when": 1797465622000,
@@ -346,10 +367,45 @@
       "breakpoints": true
     },
     {
+      "idx": 52,
+      "version": "7",
+      "when": 1797465623000,
+      "tag": "0050_role_guard",
+      "breakpoints": true
+    },
+    {
       "idx": 53,
       "version": "7",
       "when": 1797465624000,
       "tag": "0051_execution_direction",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797465625000,
+      "tag": "0052_last_core_owner",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1797465626000,
+      "tag": "0053_last_product_owner",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1797465627000,
+      "tag": "0054_membership_revocation",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1797465628000,
+      "tag": "0055_delegate_guard_privileges",
       "breakpoints": true
     }
   ]

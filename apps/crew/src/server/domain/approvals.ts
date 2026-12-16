@@ -13,7 +13,7 @@
 import 'server-only';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { vendors } from '@kitstak/db/schema';
-import { seesSite } from '@kitstak/crew-bridge';
+import { crewAtSite, crewForAction, seesSite } from '@kitstak/crew-bridge';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import {
@@ -248,24 +248,28 @@ export const readTimesheet = scoped(async function readTimesheet(
   ctx: DomainContext,
   filters: SheetFilters = {},
 ): Promise<TimesheetDto> {
-  const access = await requireCrew(ctx, 'crew:read');
-  if (access.role === 'viewer')
+  const reader = await requireCrew(ctx, 'crew:read');
+  const siteList = (await sheetSites(ctx, reader)).filter((site) => {
+    const atSite = crewAtSite(reader, site.id);
+    return atSite.role === 'lead' || canCrew(atSite, 'hours:approve') || canCrew(atSite, 'punch:edit');
+  });
+  if (!siteList.length && reader.role !== 'lead')
     throw forbidden(
       'Your Crew role does not show time cards. Ask an admin of your workspace if you need them.',
     );
-  const siteList = await sheetSites(ctx, access);
   const chosen =
     (filters.siteId && siteList.find((site) => site.id === filters.siteId)) || siteList[0] || null;
+  const access = chosen ? crewAtSite(reader, chosen.id) : reader;
   const agencies = await db
     .select({ id: vendors.id, name: vendors.name })
     .from(vendors)
     .where(and(eq(vendors.orgId, ctx.orgId), sql`'temp_agency' = any(${vendors.kinds})`))
     .orderBy(asc(vendors.name));
   const can = {
-    approve: canCrew(access.role, 'hours:approve') && Boolean(chosen && seesSite(access, chosen.id)),
-    reopen: canCrew(access.role, 'week:reopen'),
-    fix: canCrew(access.role, 'punch:edit') && Boolean(chosen && seesSite(access, chosen.id)),
-    export: canCrew(access.role, 'export:payroll'),
+    approve: canCrew(access, 'hours:approve') && Boolean(chosen && seesSite(access, chosen.id)),
+    reopen: canCrew(access, 'week:reopen'),
+    fix: canCrew(access, 'punch:edit') && Boolean(chosen && seesSite(access, chosen.id)),
+    export: canCrew(access, 'export:payroll'),
   };
   if (!chosen) {
     const today = todayInZone('UTC');
@@ -644,7 +648,8 @@ export const reopenWeek = scoped(async function reopenWeek(
   ctx: DomainContext,
   input: { readonly siteId: string; readonly weekStart: string; readonly reason: string },
 ): Promise<ReopenResult> {
-  await requireCrew(ctx, 'week:reopen');
+  const access = await requireCrew(ctx, 'week:reopen');
+  if (!seesSite(access, input.siteId)) throw forbidden('You can reopen weeks only for your own sites.');
   const site = await loadSiteFor(ctx, input.siteId);
   const reason = input.reason.trim();
   if (reason.length < 3)
@@ -712,8 +717,8 @@ export const readWeeksToApprove = scoped(async function readWeeksToApprove(ctx: 
     readonly reopened: boolean;
   }[]
 > {
-  const access = await crewAccessFor(ctx);
-  if (!canCrew(access.role, 'hours:approve')) return [];
+  const access = crewForAction(await crewAccessFor(ctx), 'hours:approve');
+  if (!canCrew(access, 'hours:approve')) return [];
   const siteList = await sheetSites(ctx, access);
   const out: {
     siteId: string;

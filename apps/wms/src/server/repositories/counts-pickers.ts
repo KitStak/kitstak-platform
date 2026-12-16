@@ -6,6 +6,7 @@
 import { sql } from 'drizzle-orm';
 import type { AppDb } from '@/server/api/db';
 import { notFoundError } from '@/server/api/errors';
+import { countPlanScope, countClientScope, requireLocationCountScope } from '@/server/domain/count-scope';
 import { hasWarehouse, type Scope } from '@/server/auth/scope';
 import type { GridQuery } from '@/server/query/grid-query';
 import {
@@ -45,6 +46,8 @@ export async function listPickLocations(
   exceptPlanId: string | null = null,
 ): Promise<GridPage<LocationPickRow>> {
   if (!hasWarehouse(scope, warehouseId)) throw notFoundError('Warehouse');
+  requireLocationCountScope(scope);
+  const pickerScope = { ...scope, warehouseIds: [warehouseId] };
   const spec: GridSpec = {
     from: sql`FROM locations lo LEFT JOIN lookup_values lg ON lg.id = lo.location_group_id LEFT JOIN clients dc ON dc.id = lo.dedicated_client_id LEFT JOIN (SELECT i.location_id AS lid, SUM(i.on_hand) AS on_hand, SUM(i.allocated) AS allocated, COUNT(DISTINCT i.product_id) AS skus FROM inventory i WHERE i.warehouse_id = ${warehouseId} AND i.on_hand > 0 GROUP BY i.location_id) inv ON inv.lid = lo.id
       LEFT JOIN (SELECT cl.location_id AS lid, MAX(COALESCE(cl.completed_at, cl.inventory_updated_at)) AS at FROM count_plan_lines cl WHERE cl.location_id IS NOT NULL AND cl.status IN ('Count Completed', 'Inventory Updated') GROUP BY cl.location_id) lc ON lc.lid = lo.id`,
@@ -88,8 +91,8 @@ export async function listPickLocations(
       allocated: raw('COALESCE(inv.allocated, 0)'),
       skuCount: raw('COALESCE(inv.skus, 0)'),
       hasInventory: raw('(CASE WHEN inv.lid IS NULL THEN 0 ELSE 1 END)'),
-      openCountCode: openCountForLocation(exceptPlanId),
-      inOpenCount: sql`(CASE WHEN ${openCountForLocation(exceptPlanId)} IS NULL THEN 0 ELSE 1 END)`,
+      openCountCode: openCountForLocation(pickerScope, exceptPlanId),
+      inOpenCount: sql`(CASE WHEN ${openCountForLocation(pickerScope, exceptPlanId)} IS NULL THEN 0 ELSE 1 END)`,
       lastCountedAt: raw('lc.at'),
       stockClientName: sql`(SELECT string_agg(DISTINCT (sc.name)::text, ',') FROM inventory si JOIN clients sc ON sc.id = si.client_id WHERE si.location_id = lo.id AND si.on_hand > 0)`,
     },
@@ -147,9 +150,10 @@ export async function listPickProducts(
 ): Promise<GridPage<ProductPickRow>> {
   if (!hasWarehouse(scope, warehouseId)) throw notFoundError('Warehouse');
   const clientScope = scope.clientIds === 'all' ? raw('1 = 1') : inList(raw('pr.client_id'), scope.clientIds);
+  const pickerScope = { ...scope, warehouseIds: [warehouseId] };
   const spec: GridSpec = {
-    from: sql`FROM products pr JOIN clients c ON c.id = pr.client_id LEFT JOIN lookup_values pt ON pt.id = pr.product_type_id LEFT JOIN lookup_values pg ON pg.id = pr.product_group_id LEFT JOIN (SELECT i.product_id AS pid, SUM(i.on_hand) AS on_hand, SUM(i.allocated) AS allocated FROM inventory i WHERE i.warehouse_id = ${warehouseId} AND i.on_hand > 0 GROUP BY i.product_id) inv ON inv.pid = pr.id
-      LEFT JOIN (SELECT e.product_id AS pid, MAX(e.counted_at) AS at FROM count_line_entries e JOIN count_plan_lines cl ON cl.id = e.line_id WHERE cl.status IN ('Count Completed', 'Inventory Updated') GROUP BY e.product_id) lc ON lc.pid = pr.id`,
+    from: sql`FROM products pr JOIN clients c ON c.id = pr.client_id LEFT JOIN lookup_values pt ON pt.id = pr.product_type_id LEFT JOIN lookup_values pg ON pg.id = pr.product_group_id LEFT JOIN (SELECT i.product_id AS pid, SUM(i.on_hand) AS on_hand, SUM(i.allocated) AS allocated FROM inventory i WHERE i.warehouse_id = ${warehouseId} AND ${countClientScope(scope, raw('i.client_id'))} AND i.on_hand > 0 GROUP BY i.product_id) inv ON inv.pid = pr.id
+      LEFT JOIN (SELECT e.product_id AS pid, MAX(e.counted_at) AS at FROM count_line_entries e JOIN count_plan_lines cl ON cl.id = e.line_id JOIN count_plans p ON p.id = cl.plan_id WHERE ${countPlanScope(pickerScope)} AND cl.status IN ('Count Completed', 'Inventory Updated') GROUP BY e.product_id) lc ON lc.pid = pr.id`,
     columns: {
       id: raw('pr.id'),
       sku: raw('pr.sku'),
@@ -175,8 +179,8 @@ export async function listPickProducts(
       trackSerial: raw('pr.track_serial'),
       onHand: raw('COALESCE(inv.on_hand, 0)'),
       allocated: raw('COALESCE(inv.allocated, 0)'),
-      openCountCode: openCountForProduct(exceptPlanId),
-      inOpenCount: sql`(CASE WHEN ${openCountForProduct(exceptPlanId)} IS NULL THEN 0 ELSE 1 END)`,
+      openCountCode: openCountForProduct(pickerScope, exceptPlanId),
+      inOpenCount: sql`(CASE WHEN ${openCountForProduct(pickerScope, exceptPlanId)} IS NULL THEN 0 ELSE 1 END)`,
       hasInventory: raw('(CASE WHEN inv.pid IS NULL THEN 0 ELSE 1 END)'),
       category: raw('COALESCE(pr.product_category, pr.category)'),
       isHazmat: raw('pr.is_hazmat'),
@@ -224,7 +228,13 @@ export async function listPickLps(
   const clientScope =
     scope.clientIds === 'all'
       ? raw('1 = 1')
-      : sql`(lp.client_id IS NULL OR ${inList(raw('lp.client_id'), scope.clientIds)})`;
+      : sql`${inList(raw('lp.client_id'), scope.clientIds)} AND NOT EXISTS (
+          SELECT 1 FROM inventory i LEFT JOIN products pr ON pr.id = i.product_id
+          WHERE i.lp_id = lp.id AND (
+            i.client_id IS DISTINCT FROM lp.client_id OR pr.client_id IS DISTINCT FROM lp.client_id
+            OR i.warehouse_id IS DISTINCT FROM lp.warehouse_id
+          ))`;
+  const pickerScope = { ...scope, warehouseIds: [warehouseId] };
   const spec: GridSpec = {
     from: sql`FROM license_plates lp JOIN locations lo ON lo.id = lp.location_id LEFT JOIN lp_types t ON t.id = lp.lp_type_id LEFT JOIN clients c ON c.id = lp.client_id LEFT JOIN (SELECT i.lp_id AS lid, SUM(i.on_hand) AS on_hand, SUM(i.allocated) AS allocated, COUNT(DISTINCT i.product_id) AS skus FROM inventory i WHERE i.warehouse_id = ${warehouseId} AND i.on_hand > 0 AND i.lp_id IS NOT NULL GROUP BY i.lp_id) inv ON inv.lid = lp.id`,
     columns: {
@@ -237,7 +247,7 @@ export async function listPickLps(
       onHand: raw('COALESCE(inv.on_hand, 0)'),
       allocated: raw('COALESCE(inv.allocated, 0)'),
       skuCount: raw('COALESCE(inv.skus, 0)'),
-      openCountCode: openCountForLp(exceptPlanId),
+      openCountCode: openCountForLp(pickerScope, exceptPlanId),
     },
     fields: COUNT_LP_PICKER_FIELDS,
     sortable: ['number', 'lpType', 'locationCode', 'clientName', 'onHand', 'skuCount'],

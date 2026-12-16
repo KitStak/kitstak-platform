@@ -727,8 +727,7 @@ async function detail(
  * The one rule for deleted jobs: only a person who may manage jobs can list or read one. For
  * everyone else a deleted job is not there (NOT_FOUND), the same as a job that never was.
  */
-export const seesDeletedJobs = (access: Pick<PulseAccess, 'role'>): boolean =>
-  canPulse(access.role, 'job:manage');
+export const seesDeletedJobs = (access: Pick<PulseAccess, 'role'>): boolean => canPulse(access, 'job:manage');
 
 /** A job row for a reader: a deleted job is found only for a person who may manage jobs. */
 export const getJobRowForReader = scoped(async function getJobRowForReader(

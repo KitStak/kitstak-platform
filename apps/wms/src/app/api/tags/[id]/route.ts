@@ -10,6 +10,7 @@ import {
 } from '@/server/repositories/platform-tags';
 
 export const GET = defineRoute({
+  permission: 'session',
   params: idParamsSchema,
   handler: async ({ db, params }) => await getTag(db, params.id),
 });

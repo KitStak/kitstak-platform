@@ -610,7 +610,7 @@ This fills the `permission` field T-16 left described (`CAPABILITY_REGISTRY.md` 
 
 ### 4.9 Access differences the migration would cause
 
-The goal is none. These are every place where a straight mapping would change access, and what the migration does.
+Preserve existing access except for the approved changes below. The table describes the effects of a straight mapping and how the migration handles them.
 
 | #   | Who                                                                                                             | Straight mapping would                                                                              | Migration does                                                                                                                                                                                                                                                                                                                        | Decision |
 | --- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
@@ -646,6 +646,24 @@ through `imports.commit` is unverified (`apps/crew/src/server/domain/imports.ts:
 | Pulse    | `costs.save`, `costs.save_many`                                 | `pulse.costs.manage`      | `apps/pulse/src/server/domain/entries.ts:449`                                                  | Guarded saves (`apps/pulse/src/server/agent/guarded.ts`)                     |
 | Pulse    | `revenue.save`, `revenue.save_many`, `jobs.set_price`           | `pulse.revenue.manage`    | `apps/pulse/src/server/domain/entries.ts:688`; `apps/pulse/src/server/domain/jobs.ts:1665`     | Guarded saves (`apps/pulse/src/server/agent/guarded.ts`)                     |
 | Projects | `price_card.publish`                                            | `projects.pricing.manage` | `apps/projects/src/server/domain/programs/price-cards.ts:768`                                  | Publishes an existing draft version; deletes are left out (`actions.ts:6-8`) |
+
+#### Owner-approved restrictions for T-08 (2026-12-16)
+
+The owner approved these four restrictions for PR #379. They apply wherever the same information is returned.
+The original permission snapshots remain frozen. Compare each change against its original behavior and reject
+other differences.
+
+- **T08-01 — Pulse directory.** A signed-in member without Pulse access previously received staff names and
+  email addresses. Require Pulse access to read the directory. The API returns 403 without it.
+- **T08-02 — Pulse imports.** Supervisors previously received counts and last-import details for all streams.
+  Show only import types the caller can use, including summaries and history. The supervisor fixture retains
+  four authorized streams and a successful response.
+- **T08-03 — WMS customer picker.** A Client could previously search scoped customer names and emails without
+  Customers View. Require `settings.customers.view` and retain the caller's record scope. Deny requests without
+  the permission with 403.
+- **T08-04 — Projects visibility.** Restrict results to records within the caller's permitted scope. Apply this
+  to automations, runs, goals and spaces, including linked records. Omit runs for trashed tasks. Seeing a run
+  does not grant access to the full rule. Test record membership even on successful responses.
 
 ## 5. Authorization policy matrix
 

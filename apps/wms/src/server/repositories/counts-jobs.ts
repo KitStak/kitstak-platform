@@ -14,6 +14,7 @@ import { lineRecountReason, planCreateJobReason } from '@/lib/grid-defs/counts/c
 import * as schema from '@/server/db/schema';
 import { notFoundError } from '@/server/api/errors';
 import type { AuthContext } from '@/server/auth/context';
+import { canReadCountPlan } from '@/server/domain/count-scope';
 import { hasWarehouse } from '@/server/auth/scope';
 import * as changeLog from '@/server/domain/change-log';
 import * as sequences from '@/server/domain/sequences';
@@ -225,14 +226,19 @@ export async function insertCountJob(
   return job.id;
 }
 
-async function stockAt(tx: Tx, locationId: string, productId: string | null): Promise<number> {
+async function stockAt(
+  tx: Tx,
+  locationId: string,
+  productId: string | null,
+  lpId: string | null,
+): Promise<number> {
   return (
     (
       await dbGet<{ n: number | null }>(
         tx,
-        productId
-          ? sql`SELECT SUM(on_hand) AS n FROM inventory WHERE location_id = ${locationId} AND product_id = ${productId} AND on_hand > 0`
-          : sql`SELECT SUM(on_hand) AS n FROM inventory WHERE location_id = ${locationId} AND on_hand > 0`,
+        sql`SELECT SUM(on_hand) AS n FROM inventory WHERE location_id = ${locationId} AND on_hand > 0
+           ${productId ? sql`AND product_id = ${productId}` : sql``}
+           ${lpId ? sql`AND lp_id = ${lpId}` : sql``}`,
       )
     )?.n ?? 0
   );
@@ -249,7 +255,7 @@ async function expandSkuLines(
   for (const line of lines) {
     if (line.locationId || !line.productId) {
       const fresh = line.locationId
-        ? await stockAt(tx, line.locationId, line.productId)
+        ? await stockAt(tx, line.locationId, line.productId, line.lpId)
         : line.initialStockQty;
       out.push(
         (
@@ -419,7 +425,7 @@ export async function previewCountJobs(
 
 async function ownPlan(tx: Tx, auth: AuthContext, id: string): Promise<CountPlanRow> {
   const plan = (await tx.select().from(schema.countPlans).where(eq(schema.countPlans.id, id)).limit(1))[0];
-  if (!plan || !hasWarehouse(auth.scope, plan.warehouseId)) throw notFoundError('Count plan');
+  if (!plan || !(await canReadCountPlan(tx, auth.scope, plan))) throw notFoundError('Count plan');
   return plan;
 }
 
@@ -561,7 +567,9 @@ export async function createRecounts(
                 productId: line.productId,
                 lpId: line.lpId,
                 status: 'Ready To Count',
-                initialStockQty: line.locationId ? await stockAt(inner, line.locationId, line.productId) : 0,
+                initialStockQty: line.locationId
+                  ? await stockAt(inner, line.locationId, line.productId, line.lpId)
+                  : 0,
                 isRecountLine: true,
                 recountOfLineId: line.id,
                 createdBy: ctx.userId,

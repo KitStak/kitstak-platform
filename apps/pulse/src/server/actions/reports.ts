@@ -32,6 +32,7 @@ export type SaveReportScheduleInput = z.input<typeof scheduleSchema>;
 /** Creates or edits a report schedule ("Build on a schedule"). */
 export async function saveReportScheduleAction(input: SaveReportScheduleInput) {
   return runAction(scheduleSchema, input, (data, ctx) => saveReportSchedule(ctx, data), {
+    permission: 'pulse:read',
     revalidate: false,
   });
 }
@@ -39,6 +40,7 @@ export async function saveReportScheduleAction(input: SaveReportScheduleInput) {
 const scheduleIdSchema = z.object({ scheduleId: uuid });
 export async function deleteReportScheduleAction(input: z.input<typeof scheduleIdSchema>) {
   return runAction(scheduleIdSchema, input, (data, ctx) => deleteReportSchedule(ctx, data.scheduleId), {
+    permission: 'pulse:read',
     revalidate: false,
   });
 }
@@ -46,6 +48,7 @@ export async function deleteReportScheduleAction(input: z.input<typeof scheduleI
 /** Undo of a deleted schedule. */
 export async function restoreReportScheduleAction(input: z.input<typeof scheduleIdSchema>) {
   return runAction(scheduleIdSchema, input, (data, ctx) => restoreReportSchedule(ctx, data.scheduleId), {
+    permission: 'pulse:read',
     revalidate: false,
   });
 }
@@ -56,11 +59,13 @@ export async function setReportScheduleEnabledAction(input: z.input<typeof enabl
     enabledSchema,
     input,
     (data, ctx) => setReportScheduleEnabled(ctx, data.scheduleId, data.enabled),
-    { revalidate: false },
+    { permission: 'pulse:read', revalidate: false },
   );
 }
 
 /** "Build now": builds the schedule's report right away and tells its recipients. */
 export async function runReportScheduleAction(input: z.input<typeof scheduleIdSchema>) {
-  return runAction(scheduleIdSchema, input, (data, ctx) => runReportSchedule(ctx, data.scheduleId));
+  return runAction(scheduleIdSchema, input, (data, ctx) => runReportSchedule(ctx, data.scheduleId), {
+    permission: 'pulse:read',
+  });
 }

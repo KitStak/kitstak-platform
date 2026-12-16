@@ -9,6 +9,7 @@ import {
 } from '@/server/repositories/platform-custom-fields';
 
 export const GET = defineRoute({
+  permission: 'session',
   params: idParamsSchema,
   handler: async ({ db, params }) => await getCustomField(db, params.id),
 });

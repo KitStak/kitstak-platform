@@ -26,6 +26,7 @@ import {
   type ResolvedApiToken,
 } from '../api-tokens';
 import { isPasswordChangeRequired, type PasswordChangeDb } from '../password-change';
+import { tokenPermissions, getPermission } from '@kitstak/permissions/registry';
 import { unknownFields } from './unknown-fields';
 
 export interface AgentAction<Ctx> {
@@ -48,6 +49,7 @@ export interface AgentWriteOptions<D> {
 
 export function agentAction<Ctx, D>(
   level: ApiTokenLevel,
+  permission: (ctx: Ctx, data: D) => Promise<void>,
   operation: {
     readonly schema: { parse(input: unknown): D };
     readonly run: (data: D, ctx: Ctx) => Promise<unknown>;
@@ -58,7 +60,12 @@ export function agentAction<Ctx, D>(
   return {
     level,
     schema: operation.schema,
-    run: (data, ctx) => operation.run(data as D, ctx),
+    run: async (data, ctx) => {
+      // The token scope limits the operation. Its owner's current permission
+      // must still authorize this input, including on dry runs and bulk writes.
+      await permission(ctx, data as D);
+      return operation.run(data as D, ctx);
+    },
     records: (data) => Math.max(1, options.records?.(data as D) ?? 1),
     refuse: (data) => options.refuse?.(data as D) ?? null,
     ...(options.timeoutSeconds !== undefined && { timeoutSeconds: options.timeoutSeconds }),
@@ -87,7 +94,32 @@ export interface AgentWrite {
   readonly beforeCommit: (executor: Executor, output: unknown) => Promise<void>;
 }
 
+type OperationChecks = Readonly<Record<string, readonly string[]>>;
+
+/** Neither the client nor the token supplies these checks. A registry change
+ * cannot silently expand what the deployed handlers are permitted to do. */
+export function matchesActionPolicy(
+  app: ApiTokenApp,
+  name: string,
+  level: ApiTokenLevel,
+  checks: OperationChecks,
+): boolean {
+  const allowed = tokenPermissions({ app, action: name, level });
+  const required = Object.keys(checks).filter((id) => checks[id]!.includes(name));
+  return (
+    required.length > 0 &&
+    required.length === allowed.length &&
+    required.every((id) => {
+      const def = getPermission(id);
+      return (
+        allowed.includes(id) && !!def && def.token !== 'never' && def.tokenActions.includes(app + '.' + name)
+      );
+    })
+  );
+}
+
 export interface AgentApp<Ctx> {
+  readonly checks: OperationChecks;
   readonly app: ApiTokenApp;
   readonly actions: Readonly<Record<string, AgentAction<Ctx>>>;
   /** Runs `work` with a handle that may use the core token tables. */
@@ -318,7 +350,8 @@ export function createAgentEndpoint<Ctx>(app: AgentApp<Ctx>): AgentEndpoint {
     let log: WriteLog | null = null;
     try {
       const token = await authenticate(request);
-      const action = findAgentAction(app.actions, name);
+      const found = findAgentAction(app.actions, name);
+      const action = found && matchesActionPolicy(app.app, name, found.level, app.checks) ? found : null;
       const level = action?.level ?? 'write';
       const dryRun = wantsDryRun(request.headers);
       if (level === 'write') {
@@ -377,7 +410,10 @@ export function createAgentEndpoint<Ctx>(app: AgentApp<Ctx>): AgentEndpoint {
             user: { id: user.id, name: user.name },
             role,
             actions: Object.entries(app.actions).flatMap(([key, action]) =>
-              action.level === 'read' || canWrite ? [key] : [],
+              matchesActionPolicy(app.app, key, action.level, app.checks) &&
+              (action.level === 'read' || canWrite)
+                ? [key]
+                : [],
             ),
           },
         },

@@ -18,6 +18,7 @@ export interface DomainContext {
   readonly userId: string;
   readonly userName: string;
   readonly orgRole: OrgRole;
+  readonly signedInAt?: Date | string | null;
   /** `device`, `integration` and `system` actors are treated as the workspace owner. */
   readonly actorKind: ActorKind;
 }
@@ -29,6 +30,7 @@ export function toDomainContext(ctx: CrewContext): DomainContext {
     userId: ctx.user.id,
     userName: ctx.user.name,
     orgRole: ctx.orgRole,
+    signedInAt: ctx.session?.session?.createdAt ?? null,
     actorKind: 'user',
   };
 }

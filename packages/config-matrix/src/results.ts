@@ -3,6 +3,7 @@
  * read (configuration x surface x expected x actual), written when `CONFIG_MATRIX_RESULTS_DIR` is
  * set. CI uploads the folder as an artifact; nothing is committed (ADR-002, CM-10).
  */
+import { ROLE_APPS, usesCoreRoles } from '@kitstak/db/member-roles';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ConfigurationKind, MatrixApp, StateVector } from './configurations';
@@ -60,6 +61,7 @@ export async function writeResults(
     task: 'T-07',
     app,
     layer: 'server',
+    coreReaders: ROLE_APPS.filter(usesCoreRoles),
     environment: env.CONFIG_MATRIX_ENVIRONMENT?.trim() || (env.CI === 'true' ? 'ci' : 'local'),
     revision: env.GITHUB_SHA?.trim() || null,
     durationMs,

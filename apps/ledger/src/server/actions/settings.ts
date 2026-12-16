@@ -26,23 +26,33 @@ const generalSchema = z.object({
 export async function saveGeneralSettingsAction(
   input: z.input<typeof generalSchema>,
 ): Promise<ActionResult<null>> {
-  return runAction(generalSchema, input, async ({ version, ...rest }, ctx) => {
-    await saveGeneralSettings(ctx, rest, version);
-    return null;
-  });
+  return runAction(
+    generalSchema,
+    input,
+    async ({ version, ...rest }, ctx) => {
+      await saveGeneralSettings(ctx, rest, version);
+      return null;
+    },
+    { permission: 'settings:manage' },
+  );
 }
 
 export async function loadSampleAction(): Promise<ActionResult<SampleState>> {
-  return runAction(z.object({}), {}, (_data, ctx) => loadSample(ctx));
+  return runAction(z.object({}), {}, (_data, ctx) => loadSample(ctx), { permission: 'settings:manage' });
 }
 
 export async function clearSampleAction(): Promise<ActionResult<{ readonly removed: number }>> {
-  return runAction(z.object({}), {}, (_data, ctx) => clearSample(ctx));
+  return runAction(z.object({}), {}, (_data, ctx) => clearSample(ctx), { permission: 'settings:manage' });
 }
 
 export async function removeLogoAction(): Promise<ActionResult<null>> {
-  return runAction(z.object({}), {}, async (_data, ctx) => {
-    await removeLogo(ctx);
-    return null;
-  });
+  return runAction(
+    z.object({}),
+    {},
+    async (_data, ctx) => {
+      await removeLogo(ctx);
+      return null;
+    },
+    { permission: 'settings:manage' },
+  );
 }

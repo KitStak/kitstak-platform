@@ -15,5 +15,5 @@ export const GET = apiRoute(
       customerId: customer && isUuid(customer) ? customer : null,
     });
   },
-  { rights: ['money:read'] },
+  { permission: ['money:read'] },
 );

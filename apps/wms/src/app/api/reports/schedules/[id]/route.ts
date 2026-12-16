@@ -6,6 +6,7 @@ import { deleteSchedule, schedulePatchSchema, updateSchedule } from '@/server/re
 const params = z.object({ id: z.string().uuid() });
 
 export const PATCH = defineRoute({
+  permission: 'session',
   name: 'PATCH /api/reports/schedules/[id]',
   params,
   body: schedulePatchSchema,
@@ -13,6 +14,7 @@ export const PATCH = defineRoute({
 });
 
 export const DELETE = defineRoute({
+  permission: 'session',
   name: 'DELETE /api/reports/schedules/[id]',
   params,
   handler: async ({ db, auth, params: p }) => await deleteSchedule(db, auth, p.id),

@@ -52,20 +52,29 @@ function deliverLater(ctx: DomainContext, emailId: string | null, token: string 
 export async function createEstimateAction(
   input: z.input<typeof estimateSchema>,
 ): Promise<ActionResult<{ id: string }>> {
-  return runAction(estimateSchema, input, async (data, ctx) => ({ id: await createEstimate(ctx, data) }));
+  return runAction(estimateSchema, input, async (data, ctx) => ({ id: await createEstimate(ctx, data) }), {
+    permission: 'invoice:write',
+  });
 }
 
 const updateSchema = estimateSchema.extend({ id: z.uuid(), version: z.number().int().min(0) });
 
 export async function updateEstimateAction(input: z.input<typeof updateSchema>): Promise<ActionResult<void>> {
-  return runAction(updateSchema, input, (data, ctx) => {
-    const { id, version, ...rest } = data;
-    return updateEstimate(ctx, id, rest, version);
-  });
+  return runAction(
+    updateSchema,
+    input,
+    (data, ctx) => {
+      const { id, version, ...rest } = data;
+      return updateEstimate(ctx, id, rest, version);
+    },
+    { permission: 'invoice:write' },
+  );
 }
 
 export async function deleteEstimateAction(input: { id: string }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => deleteEstimate(ctx, data.id));
+  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => deleteEstimate(ctx, data.id), {
+    permission: 'invoice:write',
+  });
 }
 
 const sendSchema = z.object({ id: z.uuid(), email: z.boolean(), message: optionalText(4000) });
@@ -73,11 +82,16 @@ const sendSchema = z.object({ id: z.uuid(), email: z.boolean(), message: optiona
 export async function sendEstimateAction(
   input: z.input<typeof sendSchema>,
 ): Promise<ActionResult<{ number: string; emailed: boolean }>> {
-  return runAction(sendSchema, input, async (data, ctx) => {
-    const sent = await sendEstimate(ctx, data.id, { email: data.email, message: data.message });
-    deliverLater(ctx, sent.emailId, sent.token);
-    return { number: sent.number, emailed: sent.emailId !== null };
-  });
+  return runAction(
+    sendSchema,
+    input,
+    async (data, ctx) => {
+      const sent = await sendEstimate(ctx, data.id, { email: data.email, message: data.message });
+      deliverLater(ctx, sent.emailId, sent.token);
+      return { number: sent.number, emailed: sent.emailId !== null };
+    },
+    { permission: 'invoice:write' },
+  );
 }
 
 const decideSchema = z.object({
@@ -87,21 +101,34 @@ const decideSchema = z.object({
 });
 
 export async function decideEstimateAction(input: z.input<typeof decideSchema>): Promise<ActionResult<void>> {
-  return runAction(decideSchema, input, (data, ctx) =>
-    decideEstimate(ctx, data.id, data.decision, data.note),
+  return runAction(
+    decideSchema,
+    input,
+    (data, ctx) => decideEstimate(ctx, data.id, data.decision, data.note),
+    { permission: 'invoice:write' },
   );
 }
 
 export async function turnEstimateIntoInvoiceAction(input: {
   id: string;
 }): Promise<ActionResult<{ invoiceId: string }>> {
-  return runAction(z.object({ id: z.uuid() }), input, async (data, ctx) => ({
-    invoiceId: await turnEstimateIntoInvoice(ctx, data.id, await orgToday(ctx)),
-  }));
+  return runAction(
+    z.object({ id: z.uuid() }),
+    input,
+    async (data, ctx) => ({
+      invoiceId: await turnEstimateIntoInvoice(ctx, data.id, await orgToday(ctx)),
+    }),
+    { permission: 'invoice:write' },
+  );
 }
 
 export async function collectPricingAction(input: { id: string }) {
-  return runAction(z.object({ id: z.uuid() }), input, async (data, ctx) => ({
-    outcome: await collectPricing(ctx, data.id),
-  }));
+  return runAction(
+    z.object({ id: z.uuid() }),
+    input,
+    async (data, ctx) => ({
+      outcome: await collectPricing(ctx, data.id),
+    }),
+    { permission: ['money:read', 'invoice:write'] },
+  );
 }

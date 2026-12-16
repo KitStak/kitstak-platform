@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { MONEY_READ_CASES, canReadProgramMoney } from '@kitstak/db/programs';
-import { canEditProject, canSeeProgramMoney, effectiveProjectRole, parseOrgRole } from './permissions';
+import {
+  canEditProject,
+  canSeeProgramMoney,
+  effectiveProjectRole,
+  isProjectRole,
+  parseOrgRole,
+} from './permissions';
 import { plainTextToHtml } from './write';
 import { rowsOf } from './executor';
 
@@ -83,4 +89,14 @@ describe('canSeeProgramMoney (shared table with Projects)', () => {
             expect(canSeeProgramMoney(input)).toBe(canReadProgramMoney(input));
           }
   });
+});
+
+it('rejects inherited property names and treats any suspended role as a suspended membership', () => {
+  for (const key of ['constructor', 'toString', '__proto__']) {
+    expect(parseOrgRole(key)).toBeNull();
+    expect(parseOrgRole(key + ',member')).toBe('member');
+    expect(isProjectRole(key)).toBe(false);
+  }
+  expect(parseOrgRole('owner, DeAcTiVaTeD:member')).toBeNull();
+  expect(parseOrgRole('DEACTIVATED:member,admin')).toBeNull();
 });

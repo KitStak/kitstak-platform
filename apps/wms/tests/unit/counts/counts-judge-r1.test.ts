@@ -33,7 +33,7 @@ beforeEach(async () => {
   auth = {
     scope,
     viewScope: scope,
-    permissions: new Set<string>(),
+    permissions: new Set<string>(['mobile.cycle_count.view_job_pool']),
     restrictions: [],
     user: { id: w.userId, role: 'admin' },
     context: { warehouseId: null, clientId: null },
@@ -212,11 +212,15 @@ describe('ledger count lock (REQ-1)', () => {
     await mk('JR1-LOCK', [w.loc.storageA], true);
     await expect(
       async () =>
-        await ledger.move(w.db, w.ctx, {
-          inventoryId: bucket.bucket.id,
-          qty: 1,
-          toLocationId: w.loc.storageB,
-        }),
+        await ledger.move(
+          w.db,
+          { ...w.ctx, scope: auth.scope },
+          {
+            inventoryId: bucket.bucket.id,
+            qty: 1,
+            toLocationId: w.loc.storageB,
+          },
+        ),
     ).rejects.toThrow(/locked by count plan JR1-LOCK/);
   });
 });

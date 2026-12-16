@@ -17,7 +17,7 @@ import {
 } from '@/server/domain/setup-import';
 import { forbidden, invalid, notFound } from '@/server/errors';
 import { readChoiceList } from '@/server/csv/cells';
-import { KIND_ALIASES, SETUP_STREAMS, STREAMS, type SetupStream } from '@/server/csv/streams';
+import { isSetupStream, KIND_ALIASES, SETUP_STREAMS, STREAMS, type SetupStream } from '@/server/csv/streams';
 import { VENDOR_KINDS } from '@/lib/vendor-kinds';
 import { operation } from '@/server/operations/_operation';
 import { NO_LINKS, NO_TEMP_AGENCY } from './words';
@@ -36,7 +36,11 @@ const stream = z.enum(SETUP_STREAMS);
 
 async function ownBatch(ctx: DomainContext, wanted: string) {
   const found = await getImportBatch(ctx, wanted);
-  if (found.batch.createdBy !== ctx.userId || !found.batch.fileName?.startsWith(MARK))
+  if (
+    !isSetupStream(found.batch.stream) ||
+    found.batch.createdBy !== ctx.userId ||
+    !found.batch.fileName?.startsWith(MARK)
+  )
     throw notFound('That import');
   return found;
 }

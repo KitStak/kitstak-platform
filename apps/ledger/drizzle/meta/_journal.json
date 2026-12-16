@@ -169,6 +169,34 @@
       "when": 1797465612000,
       "tag": "0023_quote_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797465613000,
+      "tag": "0024_core_role_reads",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797465614000,
+      "tag": "0025_core_role_templates",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797465615000,
+      "tag": "0026_core_bookkeeper_switch",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797465616000,
+      "tag": "0027_core_role_functions",
+      "breakpoints": true
     }
   ]
 }

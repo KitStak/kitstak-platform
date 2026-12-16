@@ -299,6 +299,20 @@ describe('writes before the database', () => {
     ).rejects.toThrow('no transaction expected');
   });
 
+  it('reports a concurrent last-admin departure as a refused edit', async () => {
+    const cause = { code: '23514', constraint_name: 'active_product_owner' };
+    await expect(
+      removeRole(failing(new Error('role write failed', { cause })), {
+        orgId: owner.principal.orgId,
+        id: '00000000-0000-4000-8000-000000000003',
+        grantor: owner,
+      }),
+    ).rejects.toMatchObject({
+      code: 'REFUSED',
+      message: 'Keep at least one active administrator for this app.',
+    });
+  });
+
   it('turns a deadlock into a readable error', async () => {
     for (const code of ['40P01', '40001']) {
       const error = await removeRole(failing(Object.assign(new Error('deadlock detected'), { code })), {

@@ -428,7 +428,7 @@ export async function changeQuantity(
   assertStock(bucket);
   assertVersion(bucket, input.version);
   // Quantity changes mid-count would corrupt the variance: same lock as transfers.
-  await assertNotCountLocked(tx, await getLocation(tx, bucket.locationId));
+  await assertNotCountLocked(tx, await getLocation(tx, bucket.locationId), ctx.scope);
   if (!bucket.clientId) throw invalidState('This row has no client.');
   const refs = { adjustmentReasonId: input.reasonId ?? null, note: input.note ?? null };
   const units = await toUom(tx, bucket, input.qty);
@@ -524,7 +524,7 @@ export async function addInventory(
     throw new DomainError('VALIDATION', 'The location belongs to another warehouse', {
       fieldErrors: { locationId: ['Pick a location in this warehouse'] },
     });
-  await assertNotCountLocked(tx, location);
+  await assertNotCountLocked(tx, location, ctx.scope);
   if (input.lpId) {
     const lp = await getLp(tx, input.lpId);
     if (lp.warehouseId !== input.warehouseId)
@@ -919,7 +919,7 @@ export async function changeAttributes(
     const bucket = await getBucket(inner, bucketId);
     checkScope(ctx, bucket, 'Inventory');
     assertStock(bucket);
-    await assertNotCountLocked(inner, await getLocation(inner, bucket.locationId));
+    await assertNotCountLocked(inner, await getLocation(inner, bucket.locationId), ctx.scope);
     if (value !== null) {
       const untracked = untrackedAttributeMessage(await productOf(inner, bucket.productId), input.attribute);
       if (untracked) throw ruleViolation(untracked);

@@ -4,7 +4,7 @@
  * a lead finds only their own crew, a supervisor tied to sites finds only people of those sites.
  * Only names, numbers and the home site are read. Email, phone and pay never are.
  */
-import { searchChecker, searchRoles } from '../permissions';
+import { sourceAccess, searchRoles } from '../permissions';
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
 import { crewUrls, resolveCrewAccess, type BridgeExecutor } from '@kitstak/crew-bridge';
@@ -15,7 +15,7 @@ import {
   bestFirst,
   keywordsOf,
   label,
-  matchesQuery,
+  matchesRecord,
   subtitleOf,
   text,
   type SearchSource,
@@ -28,7 +28,8 @@ export const searchCrew: SearchSource = async (ctx) => {
     orgId: ctx.orgId,
     userId: ctx.userId,
   });
-  const can = searchChecker(ctx, 'crew', searchRoles(['crew.' + access.role]));
+  if (access.role === 'none' && !access.assignments?.length) return [];
+  const { check: can, where } = await sourceAccess(ctx, 'crew', searchRoles(['crew.' + access.role]));
   if (!can('crew.workspace.read')) return [];
   const urls = crewUrls(ctx.appUrl.crew);
   const root = ctx.appUrl.crew;
@@ -44,11 +45,19 @@ export const searchCrew: SearchSource = async (ctx) => {
   // The same narrowing as Crew's own people list (apps/crew/src/server/domain/people.ts, peopleScope).
   let scope: SQL = sql`true`;
   if (access.role === 'lead') {
-    if (!access.linkedPersonId) return pages;
-    scope = sql`p.lead_person_id = ${access.linkedPersonId}::uuid`;
-  } else if (access.siteIds !== null) {
+    const independent = access.independentSites ?? [];
+    if (!access.linkedPersonId && !independent.length) return pages;
+    const direct = independent.length
+      ? sql`p.home_site_id in (${sql.join(
+          independent.map((id) => sql`${id}::uuid`),
+          sql`, `,
+        )})`
+      : sql`false`;
+    scope = sql`(${direct} or p.lead_person_id = ${access.linkedPersonId}::uuid)`;
+  }
+  if (access.siteIds !== null) {
     if (access.siteIds.length === 0) return pages;
-    scope = sql`p.home_site_id in (${sql.join(
+    scope = sql`${scope} and p.home_site_id in (${sql.join(
       access.siteIds.map((id) => sql`${id}::uuid`),
       sql`, `,
     )})`;
@@ -57,11 +66,11 @@ export const searchCrew: SearchSource = async (ctx) => {
   const people = await ctx.db.execute<PersonRow>(sql`
     select p.id, p.first_name, p.last_name, p.preferred_name, p.number, p.kind, p.status, s.name as site
       from crew.people p
-      left join crew.sites s on s.id = p.home_site_id
+      left join crew.sites s on s.id = p.home_site_id and s.org_id = p.org_id
      where p.org_id = ${ctx.orgId}::uuid
        and p.deleted_at is null
-       and ${scope}
-       and ${matchesQuery(ctx.query, [sql`p.first_name`, sql`p.preferred_name`, sql`p.last_name`, sql`p.number`])}
+       and ${scope} and ${where('crew.workspace.read', { site: sql`p.home_site_id` })}
+       and ${matchesRecord(ctx, sql`p.id`, [sql`p.first_name`, sql`p.preferred_name`, sql`p.last_name`, sql`p.number`])}
      order by ${bestFirst(ctx.query, sql`p.last_name`)}, (p.status = 'active') desc, p.last_name, p.first_name
      limit ${ROWS_PER_KIND}`);
 

@@ -1,5 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
-import { pmAvailability, queryOne, type BridgeExecutor } from './executor';
+import { implicitProjectReach, projectOrgRole, projectReach } from './permissions';
+import type { RoleAssignment } from '@kitstak/db/member-roles';
+import { list, pmAvailability, queryOne, type BridgeExecutor } from './executor';
 import {
   effectiveProjectRole,
   isProjectRole,
@@ -28,24 +30,50 @@ export function isBridgeError(error: unknown): error is BridgeError {
 }
 
 /** The actor's org role from core.member (null = not a member / deactivated). */
-export async function orgRoleOf(db: BridgeExecutor, actor: BridgeActor): Promise<OrgRole | null> {
+export interface ProjectViewer {
+  role: OrgRole;
+  grants?: readonly RoleAssignment[];
+}
+export async function projectViewer(db: BridgeExecutor, actor: BridgeActor): Promise<ProjectViewer | null> {
   const row = await queryOne<{ role: string | null }>(
     db,
     sql`select role from core.member where organization_id = ${actor.orgId}::uuid and user_id = ${actor.userId}::uuid limit 1`,
   );
-  return parseOrgRole(row?.role ?? null);
+  const membership = parseOrgRole(row?.role ?? null);
+  if (!membership) return null;
+  const { usesCoreRoles, resolveAppAssignments } = await import('@kitstak/db/member-roles');
+  if (!usesCoreRoles('projects')) return { role: membership };
+  const grants = await resolveAppAssignments(db, { ...actor, app: 'projects' }, []);
+  const reach = projectReach(grants);
+  if (reach !== 'all' && !reach.length) return null;
+  const role = projectOrgRole(grants, 'guest');
+  return { role, grants };
 }
 
-/**
- * WHERE fragment for projects (alias `p`) the actor can see; mirrors Projects'
- * `visibleProjectsWhere`.
- */
-export function visibleProjects(role: OrgRole, userId: string): SQL {
-  const base = sql`p.deleted_at is null`;
-  if (role === 'owner' || role === 'admin') return base;
-  const member = sql`exists (select 1 from pm.project_members vm where vm.project_id = p.id and vm.user_id = ${userId}::uuid)`;
-  if (role === 'guest') return sql`${base} and (${member} or p.owner_id = ${userId}::uuid)`;
-  return sql`${base} and (p.visibility = 'org' or ${member} or p.owner_id = ${userId}::uuid)`;
+/** Shared by the Projects domain and bridge queries, including Portal search. */
+export function projectVisibility(viewer: ProjectViewer, id: SQL, visibility: SQL, related: SQL): SQL {
+  const within = (reach: 'all' | string[]) =>
+    reach === 'all' ? sql`true` : reach.length ? sql`${id} in ${list(reach)}` : sql`false`;
+  const allowed = projectReach(viewer.grants);
+  if (allowed !== 'all' && !allowed.length) return sql`false`;
+  const admin = implicitProjectReach(viewer.grants, viewer.role, 'private');
+  if (admin === 'all') return sql`true`;
+  const org = implicitProjectReach(viewer.grants, viewer.role, 'org');
+  const conditions = [related];
+  if (admin.length) conditions.push(within(admin));
+  if (org === 'all' || org.length) conditions.push(sql`(${visibility} = 'org' and ${within(org)})`);
+  return sql`(${within(allowed)} and (${sql.join(conditions, sql` or `)}))`;
+}
+
+export function visibleProjects(viewer: OrgRole | ProjectViewer, userId: string): SQL {
+  const related = sql`exists (select 1 from pm.project_members vm where vm.project_id = p.id and vm.user_id = ${userId}::uuid) or p.owner_id = ${userId}::uuid`;
+  const access = projectVisibility(
+    typeof viewer === 'string' ? { role: viewer } : viewer,
+    sql`p.id`,
+    sql`p.visibility`,
+    related,
+  );
+  return sql`p.deleted_at is null and ${access}`;
 }
 
 export interface ProjectRow {
@@ -67,9 +95,18 @@ export async function projectAccess(
   db: BridgeExecutor,
   actor: BridgeActor,
   projectId: string,
-  orgRole?: OrgRole | null,
+  viewer?: ProjectViewer | null,
+  permission = 'projects.projects.update',
 ): Promise<{ project: ProjectRow; role: ProjectRole | null }> {
-  const role = orgRole === undefined ? await orgRoleOf(db, actor) : orgRole;
+  const current = viewer === undefined ? await projectViewer(db, actor) : viewer;
+  if (!current) throw new BridgeError('FORBIDDEN', 'You do not have access to Projects.');
+  const role = projectOrgRole(current.grants, current.role, projectId);
+  const reach = projectReach(current.grants);
+  if (reach !== 'all' && !reach.includes(projectId))
+    throw new BridgeError('NOT_FOUND', 'That project no longer exists.');
+  const allowed = projectReach(current.grants, permission);
+  if (allowed !== 'all' && !allowed.includes(projectId))
+    throw new BridgeError('FORBIDDEN', 'You cannot change this project.');
   const { kinds } = await pmAvailability(db);
   const project = await queryOne<ProjectRow>(
     db,

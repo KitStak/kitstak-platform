@@ -67,3 +67,5 @@ export function usesSeat(role: LedgerRole): boolean {
 }
 
 export const LEDGER_SEATS = 5;
+
+export { isSuspendedMembership } from '@kitstak/permissions/effective';

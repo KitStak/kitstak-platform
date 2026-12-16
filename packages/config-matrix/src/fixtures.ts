@@ -8,7 +8,17 @@
  * `setEntitlement`, `revokeModule`), never through hand-written inserts.
  */
 import { randomBytes } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
+import { sql } from 'drizzle-orm';
+import {
+  ROLE_APPS,
+  assignRole,
+  listMemberRoles,
+  templateAssignment,
+  usesCoreRoles,
+  type StoredScopes,
+} from '@kitstak/db/member-roles';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import {
   MODULES,
@@ -136,6 +146,55 @@ export async function createMatrixOrg(pool: pg.Pool, label: string): Promise<Mat
 }
 
 /**
+ * Test runner only. A new owner's legacy membership supplies the initial authority.
+ * Seed only the readers under test. Preview creation and plan changes never call this.
+ */
+export async function setupMatrixOwner(pool: pg.Pool, org: MatrixOrg): Promise<void> {
+  const apps = ROLE_APPS.filter(usesCoreRoles);
+  if (!apps.length) return;
+  const { orgId, userId } = org;
+  await drizzle(pool).transaction(async (tx) => {
+    // Only the active owner of a throwaway fixture can bootstrap these assignments.
+    const owner = await tx.execute(sql`select 1 from core.member m
+      join core.organization o on o.id=m.organization_id join core."user" u on u.id=m.user_id
+      where o.id=${orgId}::uuid and m.user_id=${userId}::uuid and m.role='owner'
+      and o.slug=${org.slug} and o.metadata=${matrixOrgMetadata()} and u.email=${matrixOwnerEmail(org.slug)}
+      for share of m`);
+    if (!MATRIX_SLUG.test(org.slug) || org.slug.startsWith('matrix-preview-') || owner.rowCount !== 1)
+      throw Error('Expected a disposable matrix owner');
+    // A database with new-organization bootstrap enabled may already have these rows.
+    const existing = await listMemberRoles(tx, orgId, userId);
+    for (const app of apps) {
+      const template = app === 'wms' ? 'wms.admin' : app + '.owner';
+      if (existing.some((row) => row.app === app && row.template === template)) continue;
+      const scopes: StoredScopes =
+        app === 'crew'
+          ? { site: 'all' }
+          : app === 'projects'
+            ? { project: 'all' }
+            : app === 'wms'
+              ? { warehouse: 'all', client: 'all' }
+              : {};
+      const ownerRole = templateAssignment(app, template, scopes);
+      if (!ownerRole) throw Error('Missing owner template for ' + app);
+      await assignRole(tx, {
+        orgId,
+        userId,
+        app,
+        template,
+        scopes,
+        grantor: {
+          principal: { kind: 'session', orgId, userId, assignments: [ownerRole] },
+          orgOwnerOrAdmin: true,
+          appOwner: true,
+          freshSession: true,
+        },
+      });
+    }
+  });
+}
+
+/**
  * Gives the organization an active warehouse: a `wms_<org hex>` schema with every table of the
  * platform `wms` schema (structure only, no rows, no foreign keys) and its `core.wms_tenants` row.
  * That is what every sibling gate asks before it reads WMS data ("installed", CR-5). The schema name
@@ -205,7 +264,17 @@ export async function deleteMatrixOrg(pool: pg.Pool, org: MatrixOrg): Promise<vo
       }
     }
   }
-  await pool.query('delete from core.organization where id = $1', [org.orgId]);
+  // Concurrent suites can deadlock while cascading organization deletes. PostgreSQL
+  // rolls back this standalone statement, so only retry that statement, at most twice.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await pool.query('delete from core.organization where id = $1', [org.orgId]);
+      break;
+    } catch (error) {
+      if (attempt >= 3 || (error as { code?: unknown } | null)?.code !== '40P01') throw error;
+      await delay(50 * attempt);
+    }
+  }
   await pool.query('delete from core."user" where id = $1', [org.userId]);
 }
 

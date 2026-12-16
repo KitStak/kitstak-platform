@@ -80,5 +80,5 @@ export const POST = apiUploadRoute(
       bytes,
     });
   },
-  { rights: ['bill:enter', 'expense:submit', 'settings:manage', 'invoice:write'] },
+  { permission: ['bill:enter', 'expense:submit', 'settings:manage', 'invoice:write'] },
 );

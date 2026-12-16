@@ -58,7 +58,7 @@ type DomainContext = import('@/server/domain/_shared').DomainContext;
 const ORIGIN = LOCAL_URLS.pulse;
 // The undo probe saves a job file in many configurations, past the hourly upload limit.
 process.env.PULSE_IMPORT_UPLOADS_PER_HOUR = '1000';
-const handler = apiRoute(async () => ({ ok: true }));
+const handler = apiRoute(async () => ({ ok: true }), { permission: 'pulse:read' });
 const ctx = (org: MatrixOrg) => ownerDomainContext(org) as unknown as DomainContext;
 const plan = (org: MatrixOrg) => getPlanView({ orgId: org.orgId, userId: org.userId, role: 'owner' });
 

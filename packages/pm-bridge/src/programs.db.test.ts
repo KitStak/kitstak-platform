@@ -164,6 +164,54 @@ describe.skipIf(!ready)('pm-bridge programs (database)', () => {
     expect(shown.available && shown.programs[0]?.moneyHidden).toBe(false);
   });
 
+  it('rechecks live Core scopes and field denials on linked counts and money snapshots', async () => {
+    const target = [{ type: 'crm_account', id: accountId }] as const;
+    const actor = owner();
+    const read = () => listLinkedPrograms(db, actor, target, URLS, { now: NOW });
+    const count = () => countLinkedPrograms(db, actor, target);
+    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'projects');
+    try {
+      expect(await count()).toBe(0);
+      await org.query(
+        "insert into core.member_roles(org_id,user_id,app,template,scopes) values($1,$2,'projects','projects.owner',$3)",
+        [org.orgId, actor.userId, { project: [glove.projectId] }],
+      );
+      expect(await count()).toBe(0);
+      await org.query("update core.member_roles set scopes=$2 where org_id=$1 and app='projects'", [
+        org.orgId,
+        { project: 'all' },
+      ]);
+      expect(await count()).toBe(1);
+      const shown = await read();
+      expect(shown.available && shown.programs[0]?.moneyHidden).toBe(false);
+      const role = randomUUID();
+      await org.query("insert into core.roles(id,org_id,app,label) values($1,$2,'projects','No money')", [
+        role,
+        org.orgId,
+      ]);
+      await org.query(
+        "insert into core.role_permissions(role_id,permission,effect) values($1,'projects.money','deny'),($1,'projects.projects.read','grant')",
+        [role],
+      );
+      await org.query(
+        "insert into core.member_roles(org_id,user_id,app,role_id,scopes) values($1,$2,'projects',$3,$4)",
+        [org.orgId, actor.userId, role, { project: 'all' }],
+      );
+      const hidden = await read();
+      expect(hidden.available && hidden.programs[0]).toMatchObject({
+        moneyHidden: true,
+        cardSummary: null,
+        deal: null,
+        month: { revenueCents: null, forecastCents: null, targetCents: null },
+      });
+      await org.query("delete from core.member_roles where org_id=$1 and app='projects'", [org.orgId]);
+      expect(await count()).toBe(0);
+      expect((await read()).available).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('keeps programs out of project lists, counts and writes', async () => {
     const work = await listLinkedWork(db, owner(), [{ type: 'crm_account', id: legacyAccountId }], URLS);
     expect(work.projects.map((p) => p.id)).toEqual([glove.projectId]);

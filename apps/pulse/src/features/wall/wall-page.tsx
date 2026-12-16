@@ -66,7 +66,7 @@ export async function WallPage({ searchParams }: { readonly searchParams?: Searc
   const context = await requirePageContext(routes.wall());
   const ctx = toDomainContext(context);
   const access = await pulseAccessFor(ctx);
-  if (access.role === 'none') {
+  if (!canPulse(access, 'pulse:read')) {
     return (
       <WallMessage
         heading={context.org.name}
@@ -92,7 +92,7 @@ export async function WallPage({ searchParams }: { readonly searchParams?: Searc
           siteId={siteId}
           showMoney={board.showMoney}
           canSeeMoney={access.seesMoney}
-          canManageLinks={canPulse(access.role, 'device:manage')}
+          canManageLinks={canPulse(access, 'device:manage')}
         />
       }
     />

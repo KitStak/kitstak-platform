@@ -1,7 +1,7 @@
 /**
  * The people export (docs/crew/SPEC.md section 7 and 6.1 `/export`): the People file in its
  * template columns, so an export imported again changes nothing. Needs `export:run`. Pay columns
- * are dropped for a reader without pay rights and emergency columns without private rights (3.3:
+ * are dropped for a reader without pay rights and contact columns without private rights (3.3:
  * exports drop the columns). The badge column is always empty: Crew keeps only a hash.
  */
 import 'server-only';

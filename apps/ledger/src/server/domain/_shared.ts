@@ -17,6 +17,7 @@ export interface DomainContext {
   readonly userId: string;
   readonly userName: string;
   readonly orgRole: OrgRole;
+  readonly signedInAt?: Date | string | null;
   readonly actorKind: ActorKind;
 }
 
@@ -27,6 +28,7 @@ export function toDomainContext(ctx: LedgerContext): DomainContext {
     userId: ctx.user.id,
     userName: ctx.user.name,
     orgRole: ctx.orgRole,
+    signedInAt: ctx.session?.session?.createdAt ?? null,
     actorKind: 'user',
   };
 }

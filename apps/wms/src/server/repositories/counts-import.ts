@@ -9,6 +9,7 @@ import { hasClient, hasWarehouse } from '@/server/auth/scope';
 import * as changeLog from '@/server/domain/change-log';
 import { DomainError } from '@/server/domain/errors';
 import type { ImportApplyContext, ImportApplyResult, ImportRowValues } from '@/server/imports/types';
+import { canReadCountPlan, requireLocationCountScope } from '@/server/domain/count-scope';
 import { openCountConflicts } from './counts-conflicts';
 import { COUNT_NAME_MAX } from './counts-plans';
 import { dbGet } from '@/server/db/sql';
@@ -69,6 +70,7 @@ async function planFor(
       .limit(1)
   )[0];
   if (existing) {
+    if (!(await canReadCountPlan(db, auth.scope, existing))) fail('Count plan unavailable');
     if (existing.status !== 'Pending')
       fail(`Count plan ${existing.code} is ${existing.status}; lines can only be added to pending plans`);
     if (existing.countType !== countType)
@@ -118,6 +120,7 @@ export async function importLocationRow(
   ctx: ImportApplyContext,
   row: ImportRowValues,
 ): Promise<ImportApplyResult> {
+  requireLocationCountScope(ctx.auth.scope);
   const { plan, warehouseId, created } = await planFor(ctx, row, 'Location');
   const code = str(row.locationCode) ?? fail('Location Code is required');
   const loc =
@@ -137,7 +140,11 @@ export async function importLocationRow(
   )[0];
   if (dup) fail(`Location ${code} is already in count plan ${plan.code}`);
   const other = (
-    await openCountConflicts(ctx.db, { warehouseId, locationIds: [loc.id], exceptPlanId: plan.id })
+    await openCountConflicts(
+      ctx.db,
+      { warehouseId, locationIds: [loc.id], exceptPlanId: plan.id },
+      ctx.auth.scope,
+    )
   )[0];
   if (other) fail(`Location ${code} is already in open count plan ${other.planCode}`);
   await ctx.db.insert(schema.countPlanLines).values({
@@ -187,7 +194,11 @@ export async function importSkuRow(
   )[0];
   if (dup) fail(`SKU ${sku} is already in count plan ${plan.code}`);
   const other = (
-    await openCountConflicts(ctx.db, { warehouseId, productIds: [product.id], exceptPlanId: plan.id })
+    await openCountConflicts(
+      ctx.db,
+      { warehouseId, productIds: [product.id], exceptPlanId: plan.id },
+      ctx.auth.scope,
+    )
   )[0];
   if (other) fail(`SKU ${sku} is already in open count plan ${other.planCode}`);
   await ctx.db.insert(schema.countPlanLines).values({

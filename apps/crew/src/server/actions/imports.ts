@@ -29,21 +29,32 @@ const batchSchema = z.object({
   options: importOptions.optional(),
 });
 export async function createImportBatchAction(input: z.input<typeof batchSchema>) {
-  return runAction(batchSchema, input, (data, ctx) => createImportBatch(ctx, data), { revalidate: false });
+  return runAction(batchSchema, input, (data, ctx) => createImportBatch(ctx, data), {
+    permission: 'import:run',
+    revalidate: false,
+  });
 }
 
 const checkSchema = z.object({ batchId: id, options: importOptions.optional() });
 export async function checkImportAction(input: z.input<typeof checkSchema>) {
-  return runAction(checkSchema, input, (data, ctx) => checkImport(ctx, data.batchId, data.options));
+  return runAction(checkSchema, input, (data, ctx) => checkImport(ctx, data.batchId, data.options), {
+    permission: 'import:run',
+  });
 }
 
 const batchIdSchema = z.object({ batchId: id });
 export async function commitImportAction(input: z.input<typeof batchIdSchema>) {
-  return runAction(batchIdSchema, input, (data, ctx) => commitImport(ctx, data.batchId));
+  return runAction(batchIdSchema, input, (data, ctx) => commitImport(ctx, data.batchId), {
+    permission: 'import:run',
+  });
 }
 export async function undoImportAction(input: z.input<typeof batchIdSchema>) {
-  return runAction(batchIdSchema, input, (data, ctx) => undoImport(ctx, data.batchId));
+  return runAction(batchIdSchema, input, (data, ctx) => undoImport(ctx, data.batchId), {
+    permission: 'import:run',
+  });
 }
 export async function discardImportAction(input: z.input<typeof batchIdSchema>) {
-  return runAction(batchIdSchema, input, (data, ctx) => discardImport(ctx, data.batchId));
+  return runAction(batchIdSchema, input, (data, ctx) => discardImport(ctx, data.batchId), {
+    permission: 'import:run',
+  });
 }

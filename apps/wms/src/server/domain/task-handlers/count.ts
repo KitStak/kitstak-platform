@@ -23,6 +23,7 @@ import type { CountLineStatus, CountPlanStatus } from '@/lib/enums';
 import { impliedPlanStatus } from '@/lib/grid-defs/counts/count-math';
 import * as schema from '@/server/db/schema';
 import { recordLine, recordUpdate } from '../change-log';
+import { requireCountPlanScope } from '../count-scope';
 import { DomainError } from '../errors';
 import { stateMachines } from '../state-machines';
 import { nowIso, type DomainCtx, type Tx } from '../types';
@@ -329,6 +330,46 @@ function fromBucket(b: InventoryRow, countedQty: number): ResolvedEntry {
   };
 }
 
+/** Check plate placement and owner both when a counter enters stock and before
+ * posting it. A count may sit pending while the plate moves to another client. */
+export async function assertCountPlate(
+  tx: Tx,
+  line: CountLineRow,
+  locationId: string,
+  entry: { productId: string; lpId: string | null },
+  bucket?: InventoryRow,
+): Promise<void> {
+  if (line.productId && entry.productId !== line.productId)
+    throw new DomainError('VALIDATION', 'This count line only accepts its own SKU');
+  if (line.lpId && (entry.lpId !== line.lpId || line.locationId !== locationId))
+    throw new DomainError('VALIDATION', 'This count line only accepts its own license plate');
+  if (!entry.lpId) return;
+  const [valid] = await tx
+    .select({ clientId: schema.products.clientId, warehouseId: schema.locations.warehouseId })
+    .from(schema.licensePlates)
+    .innerJoin(schema.locations, eq(schema.locations.id, schema.licensePlates.locationId))
+    .innerJoin(schema.products, eq(schema.products.id, entry.productId))
+    .where(
+      and(
+        eq(schema.licensePlates.id, entry.lpId),
+        eq(schema.licensePlates.locationId, locationId),
+        eq(schema.licensePlates.warehouseId, schema.locations.warehouseId),
+        sql`(${schema.licensePlates.clientId} IS NULL OR ${schema.licensePlates.clientId} = ${schema.products.clientId})`,
+      ),
+    )
+    .limit(1);
+  if (
+    !valid ||
+    (bucket &&
+      (bucket.warehouseId !== valid.warehouseId ||
+        bucket.clientId !== valid.clientId ||
+        bucket.lpId !== entry.lpId ||
+        bucket.productId !== entry.productId ||
+        bucket.locationId !== locationId))
+  )
+    throw new DomainError('VALIDATION', 'The license plate, location and product client must match');
+}
+
 async function resolveEntry(
   tx: Tx,
   line: CountLineRow,
@@ -342,6 +383,12 @@ async function resolveEntry(
     )[0];
     if (!b || b.locationId !== locationId)
       throw new DomainError('VALIDATION', 'A counted bucket is not in this location');
+    if ((e.lpId && b.lpId !== e.lpId) || (e.productId && e.productId !== b.productId))
+      throw new DomainError(
+        'VALIDATION',
+        'The counted bucket does not match the submitted product or license plate',
+      );
+    await assertCountPlate(tx, line, locationId, b, b);
     if (line.productId && b.productId !== line.productId)
       throw new DomainError('VALIDATION', 'A counted bucket belongs to another SKU');
     return fromBucket(b, e.countedQty);
@@ -364,6 +411,7 @@ async function resolveEntry(
     damageReason: e.damageReason?.trim() || null,
   };
   const existing = await findEntryBucket(tx, spec);
+  await assertCountPlate(tx, line, locationId, spec, existing);
   return { ...spec, systemQty: existing?.onHand ?? 0, countedQty: e.countedQty };
 }
 
@@ -413,6 +461,7 @@ export const executeCount: TaskHandler = async (tx, ctx, task, input) => {
     throw new DomainError('INVALID_STATE', `This count line is ${line.status.toLowerCase()}.`);
   }
   const plan = await getCountPlanRow(tx, line.planId);
+  if (ctx.scope) await requireCountPlanScope(tx, ctx.scope, plan);
   if (plan.status === 'Cancelled' || plan.status === 'Inventory Updated')
     throw new DomainError('INVALID_STATE', `Count plan ${plan.code} is ${plan.status.toLowerCase()}.`);
   const locationId = line.locationId ?? input.targetLocationId;
@@ -440,7 +489,7 @@ export const executeCount: TaskHandler = async (tx, ctx, task, input) => {
       .where(and(eq(schema.jobs.id, task.jobId), isNull(schema.jobs.startedAt)));
   await completeTask(tx, ctx, task, { doneQty: counted, targetLocationId: locationId });
 
-  let updated = await moveLine(tx, ctx, line, 'Count Completed', {
+  const updated = await moveLine(tx, ctx, line, 'Count Completed', {
     locationId,
     countedQty: counted,
     approvedStockQty: system,
@@ -452,7 +501,7 @@ export const executeCount: TaskHandler = async (tx, ctx, task, input) => {
   });
   const noDifference = entries.every((e) => e.countedQty === e.systemQty);
   if (noDifference && (await autoUpdatesNoDifference(tx, task.jobId))) {
-    updated = await moveLine(tx, ctx, updated, 'Inventory Updated', {
+    await moveLine(tx, ctx, updated, 'Inventory Updated', {
       inventoryUpdatedAt: now,
       inventoryUpdatedBy: ctx.userId,
     });

@@ -18,7 +18,7 @@
  * Pure: no database, no server imports.
  */
 import { NAMES as WMS_NAMES, TEMPLATES as WMS_TEMPLATES } from '@kitstak/permissions/apps/wms';
-import { assignmentOf, effectivePermissions } from '@kitstak/permissions/effective';
+import { assignmentOf, effectivePermissions, isSuspendedMembership } from '@kitstak/permissions/effective';
 import type { RoleAssignment } from '@kitstak/permissions/types';
 import {
   DEFAULT_ROLE_KEYS,
@@ -30,6 +30,21 @@ import {
 
 /** The legacy profile role that holds every permission and every warehouse. */
 export const WMS_ADMIN_ROLE = 'admin';
+/** The Core template ID, distinct from the short legacy profile role. */
+export const WMS_ADMIN_TEMPLATE = 'wms.admin';
+
+/** A warehouse or client selection cannot turn a scoped grant into global
+ * administrator authority, even when it covers the entire selected range. */
+export function isGlobalWmsAdmin(assignment: RoleAssignment): boolean {
+  return (
+    assignment.app === 'wms' &&
+    assignment.role === WMS_ADMIN_TEMPLATE &&
+    assignment.permissions.length > 0 &&
+    assignment.scopes?.warehouse === 'all' &&
+    assignment.scopes.client === 'all' &&
+    Object.values(assignment.scopes).every((scope) => scope === 'all')
+  );
+}
 
 export const isWmsAdminRole = (legacyRole: string): boolean => legacyRole === WMS_ADMIN_ROLE;
 
@@ -93,7 +108,7 @@ const toIds = (keys: readonly (string | null)[]): string[] =>
 export function wmsAssignments(
   input: WmsPermissionInputs & { readonly restrictions?: readonly string[] },
 ): readonly RoleAssignment[] {
-  if (isWmsAdminRole(input.legacyRole)) return [wmsTemplate('wms.admin')];
+  if (isWmsAdminRole(input.legacyRole)) return [wmsTemplate(WMS_ADMIN_TEMPLATE)];
   if (input.roleCount === 0) {
     if (!input.hasProfile || !isDefaultRoleKey(input.legacyRole)) return [];
     return [wmsTemplate('wms.' + input.legacyRole)];
@@ -127,6 +142,7 @@ export const WMS_SETUP_ROLES: ReadonlySet<string> = new Set(['owner', 'admin']);
 
 /** True when a `core.member.role` string ('owner', 'warehouse,billing') holds a setup role. */
 export const isWmsSetupRole = (memberRole: string): boolean =>
+  !isSuspendedMembership(memberRole) &&
   memberRole.split(',').some((role) => WMS_SETUP_ROLES.has(role.trim()));
 
 export interface WmsSetupCandidate {

@@ -1,0 +1,128 @@
+// Exact T-10 observations for the disposable CI fixtures. T08-04 (Projects)
+// has no paired HTTP exception. Its regular checks apply on both revisions.
+export const decisions = [
+  {
+    id: 'T08-01',
+    app: 'pulse',
+    route: 'pulse.people',
+    path: '/api/v1/people',
+    permission: 'pulse:read',
+    role: 'none',
+    email: 'lucas@northwind-robotics.example',
+    candidate: 403,
+  },
+  {
+    id: 'T08-02',
+    app: 'pulse',
+    route: 'pulse.import-history',
+    path: '/api/v1/import',
+    permission: 'pulse:read',
+    role: 'supervisor',
+    email: 'hannah@northwind-robotics.example',
+    candidate: 200,
+  },
+  {
+    id: 'T08-03',
+    app: 'wms',
+    route: 'wms.list-picker-customers',
+    path: '/api/pickers/customers',
+    permission: 'settings.customers.view',
+    role: 'client',
+    email: 'warehouse-client@example.test',
+    candidate: 403,
+  },
+] as const;
+export type HttpDecision = (typeof decisions)[number]['id'];
+
+export function approvedHttp(
+  revision: string,
+  probe: { id: string; role: string; plan: string; route: string; expected: number; expectedCode?: string },
+  route: { app: string; path: string; permission: string; method?: string },
+  beforeEmail: string,
+  afterEmail: string,
+): HttpDecision | undefined {
+  if (revision !== 'b1093c0fbf4731b1dcad539c50e1f2ad026d983b' || route.method !== undefined) return;
+  return decisions.find(
+    (d) =>
+      route.app === d.app &&
+      route.path === d.path &&
+      route.permission === d.permission &&
+      probe.route === d.route &&
+      probe.role === d.role &&
+      (probe.plan === 'C-63' || probe.plan === 'V-' + d.app) &&
+      probe.id === (probe.plan === 'C-63' ? '' : 'v.') + d.route + '.' + d.role &&
+      probe.expected === d.candidate &&
+      probe.expectedCode === (d.candidate === 403 ? 'FORBIDDEN' : undefined) &&
+      beforeEmail === d.email &&
+      afterEmail === d.email,
+  )?.id;
+}
+
+const floor = ['production', 'indirect_time', 'time_punches', 'materials'];
+const legacy = [
+  ...floor,
+  'clients',
+  'job_types',
+  'jobs',
+  'job_plans',
+  'labor_rates',
+  'paid_hours',
+  'items',
+  'costs',
+  'revenue',
+  'services',
+  'services_done',
+  'target_pace',
+  'goals',
+];
+const row = (v: unknown): v is Record<string, unknown> =>
+  v !== null && typeof v === 'object' && !Array.isArray(v);
+const text = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
+
+// Both revisions already restrict individual batches. Only the summary cards changed.
+export function supervisorHistory(data: unknown, side: 'baseline' | 'candidate') {
+  if (!row(data) || !Array.isArray(data.batches) || !Array.isArray(data.streams)) return false;
+  const expected = side === 'baseline' ? legacy : floor;
+  const actual = new Set<string>();
+  for (const item of data.streams) {
+    if (
+      !row(item) ||
+      !text(item.stream) ||
+      !expected.includes(item.stream) ||
+      actual.has(item.stream) ||
+      typeof item.rows !== 'number' ||
+      !Number.isSafeInteger(item.rows) ||
+      item.rows < 0
+    )
+      return false;
+    actual.add(item.stream);
+  }
+  return (
+    actual.size === expected.length &&
+    data.batches.every((b: unknown) => row(b) && text(b.id) && text(b.stream) && floor.includes(b.stream))
+  );
+}
+
+export function approvedBaselineData(decision: HttpDecision, data: unknown) {
+  switch (decision) {
+    case 'T08-01':
+      return (
+        Array.isArray(data) &&
+        data.length > 0 &&
+        data.every((p: unknown) => row(p) && text(p.id) && text(p.email) && text(p.orgRole))
+      );
+    case 'T08-02':
+      return supervisorHistory(data, 'baseline');
+    case 'T08-03':
+      return (
+        Array.isArray(data) &&
+        data.every(
+          (p: unknown) =>
+            row(p) &&
+            text(p.id) &&
+            typeof p.label === 'string' &&
+            (p.sublabel === null || typeof p.sublabel === 'string'),
+        )
+      );
+  }
+}

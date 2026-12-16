@@ -2,13 +2,13 @@
  * JSON route handler wrapper for /api/v1/*. Envelope: `{ data }` on success,
  * `{ error: { code, message, fields? } }` with the matching HTTP status on failure.
  *
- *   export const GET = apiRoute(async ({ ctx }) => listOrgPeople(ctx));
+ *   export const GET = apiRoute(async ({ ctx }) => listOrgPeople(ctx), { permission: 'role' });
  *
  * Auth: the shared KitStak session cookie, same-org only (the active org of the session).
  * The Ledger API is same origin only (SPEC 9.9): sibling apps read through `@kitstak/ledger-bridge`
  * on their own servers, so routes send no CORS headers. Every call checks the session, the plan
  * gate (`assertPlanAllows`: 402 NOT_ENTITLED when Ledger is not in the plan, 402 `plan.read_only`
- * for a write in view only) and, when the route names one, a Ledger right.
+ * for a write in view only) and a mandatory Ledger role or right.
  * Writes also pass the CSRF guard (`assertSafeOrigin`) and must send `Content-Type: application/json`.
  *
  * CSV downloads use `csvResponse` (the JSON envelope does not apply to files).
@@ -47,8 +47,8 @@ export interface ApiArgs<P> {
 export interface ApiOptions {
   /** Allow credentialed calls from trusted sibling origins. Off for every Ledger route today. */
   readonly cors?: boolean;
-  /** The person needs any one of these rights (403 otherwise). Omitted: any Ledger role. */
-  readonly rights?: readonly LedgerRight[];
+  /** The person needs any one of these rights (403 otherwise). Use 'role' for any Ledger role. */
+  readonly permission: readonly LedgerRight[] | 'role';
 }
 
 function corsHeaders(request: Request, enabled: boolean): Record<string, string> {
@@ -90,9 +90,18 @@ function isWithMeta(value: unknown): value is WithMeta<unknown> {
   return typeof value === 'object' && value !== null && META in value;
 }
 
+async function requireApiPermission(ctx: DomainContext, permission: ApiOptions['permission']) {
+  const access = await ledgerAccessFor(ctx);
+  if (!access.rights.length) throw new DomainError('FORBIDDEN', 'Ask an admin for access to Ledger.');
+  if (permission !== 'role' && (!permission || !ledgerAllows(ctx, access.assignments, ...permission))) {
+    throw new DomainError('FORBIDDEN', "Your Ledger role doesn't include this.");
+  }
+  return access;
+}
+
 export function apiRoute<P = Record<string, never>, T = unknown>(
   handler: (args: ApiArgs<P>) => Promise<T>,
-  options: ApiOptions = {},
+  options: ApiOptions,
 ) {
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
     const cors = corsHeaders(request, Boolean(options.cors));
@@ -107,11 +116,7 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
       const searchParams = new URL(request.url).searchParams;
       // The whole handler runs for one workspace: the database guard ties every statement to it.
       const data = await withOrg(context.org.id, async () => {
-        const access = await ledgerAccessFor(ctx);
-        if (access.role === 'none') throw new DomainError('FORBIDDEN', 'Ask an admin for access to Ledger.');
-        if (options.rights && !ledgerAllows(ctx, access.assignments, ...options.rights)) {
-          throw new DomainError('FORBIDDEN', "Your Ledger role doesn't include this.");
-        }
+        const access = await requireApiPermission(ctx, options.permission);
         return handler({ ctx, context, access, request, params, searchParams });
       });
       const body = isWithMeta(data) ? { data: data.data ?? null, meta: data[META] } : { data: data ?? null };
@@ -128,7 +133,7 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
  */
 export function apiCsvRoute<P = Record<string, never>>(
   handler: (args: ApiArgs<P>) => Promise<{ readonly fileName: string; readonly csv: string }>,
-  options: ApiOptions = {},
+  options: ApiOptions,
 ) {
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
     try {
@@ -139,11 +144,7 @@ export function apiCsvRoute<P = Record<string, never>>(
       const ctx = toDomainContext(context);
       const searchParams = new URL(request.url).searchParams;
       const file = await withOrg(context.org.id, async () => {
-        const access = await ledgerAccessFor(ctx);
-        if (access.role === 'none') throw new DomainError('FORBIDDEN', 'Ask an admin for access to Ledger.');
-        if (options.rights && !ledgerAllows(ctx, access.assignments, ...options.rights)) {
-          throw new DomainError('FORBIDDEN', "Your Ledger role doesn't include this.");
-        }
+        const access = await requireApiPermission(ctx, options.permission);
         return handler({ ctx, context, access, request, params, searchParams });
       });
       return csvResponse(file.fileName, file.csv);
@@ -212,7 +213,7 @@ export function fileResponse(file: FileAnswer, headers: Record<string, string> =
 /** A file download route (an invoice PDF): the same session, plan gate and rights checks as `apiRoute`. */
 export function apiFileRoute<P = Record<string, never>>(
   handler: (args: ApiArgs<P>) => Promise<FileAnswer>,
-  options: ApiOptions = {},
+  options: ApiOptions,
 ) {
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
     try {
@@ -223,11 +224,7 @@ export function apiFileRoute<P = Record<string, never>>(
       const ctx = toDomainContext(context);
       const searchParams = new URL(request.url).searchParams;
       const file = await withOrg(context.org.id, async () => {
-        const access = await ledgerAccessFor(ctx);
-        if (access.role === 'none') throw new DomainError('FORBIDDEN', 'Ask an admin for access to Ledger.');
-        if (options.rights && !ledgerAllows(ctx, access.assignments, ...options.rights)) {
-          throw new DomainError('FORBIDDEN', "Your Ledger role doesn't include this.");
-        }
+        const access = await requireApiPermission(ctx, options.permission);
         return handler({ ctx, context, access, request, params, searchParams });
       });
       return fileResponse(file);
@@ -252,7 +249,7 @@ function assertSafeUpload(request: Request): void {
  */
 export function apiUploadRoute<P = Record<string, never>, T = unknown>(
   handler: (args: ApiArgs<P> & { readonly form: FormData }) => Promise<T>,
-  options: ApiOptions = {},
+  options: ApiOptions,
 ) {
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
     try {
@@ -270,11 +267,7 @@ export function apiUploadRoute<P = Record<string, never>, T = unknown>(
         throw new DomainError('VALIDATION', 'The file did not arrive. Try again.');
       }
       const data = await withOrg(context.org.id, async () => {
-        const access = await ledgerAccessFor(ctx);
-        if (access.role === 'none') throw new DomainError('FORBIDDEN', 'Ask an admin for access to Ledger.');
-        if (options.rights && !ledgerAllows(ctx, access.assignments, ...options.rights)) {
-          throw new DomainError('FORBIDDEN', "Your Ledger role doesn't include this.");
-        }
+        const access = await requireApiPermission(ctx, options.permission);
         return handler({ ctx, context, access, request, params, searchParams, form });
       });
       return NextResponse.json({ data: data ?? null });

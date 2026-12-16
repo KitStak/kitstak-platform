@@ -48,11 +48,14 @@ const FILTERS: Readonly<Record<string, readonly string[] | undefined>> = {
 };
 
 /** GET /api/v1/programs/:key/activity?cursor=&filter= (money stripped per 4.10). */
-export const GET = apiRoute<{ key: string }>(async ({ ctx, params, searchParams }) => {
-  const { program } = await requireProgram(ctx, decodeURIComponent(params.key));
-  const filter = searchParams.get('filter') ?? 'all';
-  return listProjectActivity(ctx, program.id, {
-    before: searchParams.get('cursor') ?? undefined,
-    verbs: FILTERS[filter],
-  });
-});
+export const GET = apiRoute<{ key: string }>(
+  async ({ ctx, params, searchParams }) => {
+    const { program } = await requireProgram(ctx, decodeURIComponent(params.key));
+    const filter = searchParams.get('filter') ?? 'all';
+    return listProjectActivity(ctx, program.id, {
+      before: searchParams.get('cursor') ?? undefined,
+      verbs: FILTERS[filter],
+    });
+  },
+  { permission: 'project:read' },
+);

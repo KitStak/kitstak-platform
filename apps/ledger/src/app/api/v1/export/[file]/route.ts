@@ -10,5 +10,5 @@ export const GET = apiCsvRoute<{ file: string }>(
     if (stream) return exportSetupStream(ctx, stream);
     return exportBookFile(ctx, params.file);
   },
-  { rights: ['export:run'] },
+  { permission: ['export:run'] },
 );

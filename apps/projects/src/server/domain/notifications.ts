@@ -16,6 +16,7 @@ import { notifications, userPrefs, watchers } from '@/server/db/schema';
 import type { NotificationKind } from '@/lib/constants';
 import type { NotificationDTO } from '@/lib/types';
 import { iso, isoRequired, type DomainContext } from './_shared';
+import { visibleNotificationsWhere } from './notification-visibility';
 import { requireTask } from './access';
 import { scheduleAutomationSweep } from './automation-sweep';
 import { scheduleIntegrationEvents } from '@/server/integrations/events';
@@ -118,7 +119,7 @@ async function inboxCounts(ctx: DomainContext, unread: number): Promise<Record<I
       archived: when(sql`${notifications.archivedAt} is not null`),
     })
     .from(notifications)
-    .where(and(eq(notifications.orgId, ctx.orgId), eq(notifications.userId, ctx.userId)));
+    .where(visibleNotificationsWhere(ctx));
   return { ...(row ?? none), unread };
 }
 
@@ -128,7 +129,7 @@ export async function listNotifications(
 ): Promise<InboxPage> {
   const filter = options.filter ?? 'all';
   const limit = Math.min(options.limit ?? 50, 200);
-  const conditions: SQL[] = [eq(notifications.orgId, ctx.orgId), eq(notifications.userId, ctx.userId)];
+  const conditions: SQL[] = [visibleNotificationsWhere(ctx)];
   if (filter === 'archived') conditions.push(isNotNull(notifications.archivedAt));
   else conditions.push(isNull(notifications.archivedAt));
   if (filter === 'unread') conditions.push(isNull(notifications.readAt));
@@ -168,22 +169,13 @@ export async function unreadCount(ctx: DomainContext): Promise<number> {
     .select({ n: count() })
     .from(notifications)
     .where(
-      and(
-        eq(notifications.orgId, ctx.orgId),
-        eq(notifications.userId, ctx.userId),
-        isNull(notifications.readAt),
-        isNull(notifications.archivedAt),
-      ),
+      and(visibleNotificationsWhere(ctx), isNull(notifications.readAt), isNull(notifications.archivedAt)),
     );
   return Number(row?.n ?? 0);
 }
 
 function own(ctx: DomainContext, ids: readonly string[]): SQL {
-  return and(
-    eq(notifications.orgId, ctx.orgId),
-    eq(notifications.userId, ctx.userId),
-    inArray(notifications.id, [...ids]),
-  ) as SQL;
+  return and(visibleNotificationsWhere(ctx), inArray(notifications.id, [...ids])) as SQL;
 }
 
 export async function markNotificationsRead(
@@ -203,12 +195,7 @@ export async function markAllNotificationsRead(ctx: DomainContext): Promise<numb
     .update(notifications)
     .set({ readAt: new Date() })
     .where(
-      and(
-        eq(notifications.orgId, ctx.orgId),
-        eq(notifications.userId, ctx.userId),
-        isNull(notifications.readAt),
-        isNull(notifications.archivedAt),
-      ),
+      and(visibleNotificationsWhere(ctx), isNull(notifications.readAt), isNull(notifications.archivedAt)),
     )
     .returning({ id: notifications.id });
   return rows.length;

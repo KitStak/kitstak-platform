@@ -146,9 +146,11 @@ export const PEOPLE_COLUMNS: readonly PeopleColumn[] = [
     aliases: ['end', 'term date', 'last day'],
   }),
   col('email', 'Email', 'Used for schedule notices.', ['maria@example.com', ''], {
+    right: 'private',
     aliases: ['email address', 'e-mail'],
   }),
   col('phone', 'Phone', 'A phone number.', ['555-0101', '555-0144'], {
+    right: 'private',
     aliases: ['phone number', 'mobile', 'cell'],
   }),
   col('language', 'Language', 'en for English or es for Spanish, on the time clock.', ['en', 'es'], {
@@ -210,7 +212,7 @@ export const PEOPLE_COLUMN_BY_KEY: Readonly<Record<PeopleColumnKey, PeopleColumn
   PEOPLE_COLUMNS.map((column) => [column.key, column]),
 ) as Record<PeopleColumnKey, PeopleColumn>;
 
-/** The columns a reader may see in a file: pay columns need pay rights, emergency columns private rights. */
+/** The columns a reader may see in a file: pay columns need pay rights, contact columns private rights. */
 export function peopleColumnsFor(rights: {
   readonly canSeePay: boolean;
   readonly canSeePrivate: boolean;

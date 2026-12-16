@@ -6,6 +6,7 @@ import { db, type Executor } from '@/server/db';
 import { parseOrgRole } from '@/lib/permissions';
 import type { OrgPerson, PersonRef } from '@/lib/types';
 import type { DomainContext } from './_shared';
+import { admittedToProjects } from './authz';
 import { wmsTable } from '@kitstak/db/wms-tenants';
 import { wmsTableExists, wmsTenantSchemaFor } from '@/server/integrations/detect';
 
@@ -31,6 +32,13 @@ async function serviceAccountEmails(orgId: string): Promise<Set<string>> {
 
 /** Every active human member of the org, alphabetical (service accounts are left out of pickers). */
 export async function listOrgPeople(ctx: DomainContext, executor: Executor = db): Promise<OrgPerson[]> {
+  // PR-11 leaves member:read unenforced. The directory remains available to
+  // active workspace members admitted to Projects, including project guests.
+  if (
+    ctx.actorKind === 'user' &&
+    (!admittedToProjects(ctx.assignments) || !(await isOrgMember(ctx, ctx.userId, executor)))
+  )
+    return [];
   const [rows, serviceEmails] = await Promise.all([
     executor
       .select({
@@ -84,15 +92,21 @@ export async function filterOrgMembers(
   return rows.filter((row) => parseOrgRole(row.role)).map((row) => row.userId);
 }
 
+/** Resolve references from visible records only against this workspace's active members. */
 export async function getPeople(
+  ctx: DomainContext,
   ids: readonly string[],
   executor: Executor = db,
 ): Promise<Map<string, PersonRef>> {
+  if (ctx.actorKind === 'user' && !admittedToProjects(ctx.assignments)) return new Map();
   const unique = [...new Set(ids.filter(Boolean))];
   if (unique.length === 0) return new Map();
   const rows = await executor
-    .select({ id: user.id, name: user.name, email: user.email, image: user.image })
-    .from(user)
-    .where(inArray(user.id, unique));
-  return new Map(rows.map((row) => [row.id, row]));
+    .select({ id: user.id, name: user.name, email: user.email, image: user.image, role: member.role })
+    .from(member)
+    .innerJoin(user, eq(member.userId, user.id))
+    .where(and(eq(member.organizationId, ctx.orgId), inArray(member.userId, unique)));
+  const people = new Map<string, PersonRef>();
+  for (const { role, ...person } of rows) if (parseOrgRole(role)) people.set(person.id, person);
+  return people;
 }

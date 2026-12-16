@@ -15,7 +15,7 @@ export async function TodayPage() {
   if (locked) return null;
   if (!can('crew:read')) return <BlockedPage title="Today" role={access.role} />;
   const sites = await readTodayBoard(ctx);
-  const canOpenCards = access.role !== 'viewer' && access.role !== 'none';
+  const canOpenCards = access.role === 'lead' || can('hours:approve') || can('punch:edit');
   return (
     <Page
       title="Today"

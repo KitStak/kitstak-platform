@@ -11,14 +11,19 @@ export async function markNotificationsReadAction(input: z.input<typeof idsSchem
     idsSchema,
     input,
     (data, ctx) => markNotificationsRead(ctx, data.ids, data.value ?? true),
-    { read: true },
+    { permission: 'core.org.read', read: true },
   );
 }
 
 export async function markAllNotificationsReadAction() {
-  return runAction(z.object({}), {}, (_data, ctx) => markAllNotificationsRead(ctx), { read: true });
+  return runAction(z.object({}), {}, (_data, ctx) => markAllNotificationsRead(ctx), {
+    permission: 'core.org.read',
+    read: true,
+  });
 }
 
 export async function archiveNotificationsAction(input: z.input<typeof idsSchema>) {
-  return runAction(idsSchema, input, (data, ctx) => archiveNotifications(ctx, data.ids, data.value ?? true));
+  return runAction(idsSchema, input, (data, ctx) => archiveNotifications(ctx, data.ids, data.value ?? true), {
+    permission: 'core.org.read',
+  });
 }

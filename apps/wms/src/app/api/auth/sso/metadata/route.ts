@@ -3,6 +3,7 @@ import { defineRoute } from '@/server/api/define-route';
 import { samlMetadataXml } from '@/server/repositories/apps-sso';
 
 export const GET = defineRoute({
+  permission: 'public',
   auth: 'public',
   handler: ({ request }) =>
     new Response(samlMetadataXml(new URL(request.url).origin), {

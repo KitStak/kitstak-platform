@@ -50,6 +50,7 @@ export async function saveMappingAction(input: {
     }),
     input,
     (data, ctx) => saveMapping(ctx, data),
+    { permission: 'sync:manage' },
   );
 }
 
@@ -57,38 +58,56 @@ export async function saveSyncSettingsAction(input: {
   startDate: string;
   taxMode: 'item_liability' | 'clearing_journal';
 }): Promise<ActionResult<void>> {
-  return runAction(z.object({ startDate: iso, taxMode }), input, (data, ctx) => saveSyncSettings(ctx, data));
+  return runAction(z.object({ startDate: iso, taxMode }), input, (data, ctx) => saveSyncSettings(ctx, data), {
+    permission: 'sync:manage',
+  });
 }
 
 export async function sendNowAction(): Promise<ActionResult<WorkerResult>> {
-  return runAction(z.object({}), {}, async (_data, ctx) => {
-    await requireRight(ctx, 'sync:manage');
-    return runSyncWorker(ctx, { limit: 200 });
-  });
+  return runAction(
+    z.object({}),
+    {},
+    async (_data, ctx) => {
+      await requireRight(ctx, 'sync:manage');
+      return runSyncWorker(ctx, { limit: 200 });
+    },
+    { permission: 'sync:manage' },
+  );
 }
 
 export async function checkChangesAction(): Promise<
   ActionResult<{ conflicts: number; madeInRemote: number }>
 > {
-  return runAction(z.object({}), {}, async (_data, ctx) => {
-    await requireRight(ctx, 'sync:manage');
-    const result = await readRemoteChanges(ctx, { force: true, settleSeconds: 0 });
-    return { conflicts: result.conflicts, madeInRemote: result.madeInRemote };
-  });
+  return runAction(
+    z.object({}),
+    {},
+    async (_data, ctx) => {
+      await requireRight(ctx, 'sync:manage');
+      const result = await readRemoteChanges(ctx, { force: true, settleSeconds: 0 });
+      return { conflicts: result.conflicts, madeInRemote: result.madeInRemote };
+    },
+    { permission: 'sync:manage' },
+  );
 }
 
 export async function sendAgainAction(input: {
   localType: string;
   localId: string;
 }): Promise<ActionResult<void>> {
-  return runAction(z.object({ localType: z.string().max(40), localId: z.uuid() }), input, (data, ctx) =>
-    sendAgain(ctx, data.localType, data.localId),
+  return runAction(
+    z.object({ localType: z.string().max(40), localId: z.uuid() }),
+    input,
+    (data, ctx) => sendAgain(ctx, data.localType, data.localId),
+    { permission: 'sync:manage' },
   );
 }
 
 export async function sendAgainRangeAction(input: { month: string | null }): Promise<ActionResult<number>> {
-  return runAction(z.object({ month: month.nullable() }), input, (data, ctx) =>
-    sendAgainRange(ctx, data.month),
+  return runAction(
+    z.object({ month: month.nullable() }),
+    input,
+    (data, ctx) => sendAgainRange(ctx, data.month),
+    { permission: 'sync:manage' },
   );
 }
 
@@ -105,37 +124,49 @@ export async function resolveConflictAction(input: {
     }),
     input,
     (data, ctx) => resolveConflict(ctx, data.id, data.choice, data.note),
+    { permission: 'sync:manage' },
   );
 }
 
 export async function bringInAction(input: {
   id: string;
 }): Promise<ActionResult<{ localType: string; localId: string }>> {
-  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => bringIntoLedger(ctx, data.id));
+  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => bringIntoLedger(ctx, data.id), {
+    permission: 'sync:manage',
+  });
 }
 
 export async function ignoreRemoteAction(input: { id: string }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => ignoreRemote(ctx, data.id));
+  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => ignoreRemote(ctx, data.id), {
+    permission: 'sync:manage',
+  });
 }
 
 export async function checkParityAction(input: { month: string }): Promise<ActionResult<ParityReport>> {
-  return runAction(z.object({ month }), input, (data, ctx) => checkParity(ctx, data.month));
+  return runAction(z.object({ month }), input, (data, ctx) => checkParity(ctx, data.month), {
+    permission: ['period:close', 'sync:manage'],
+  });
 }
 
 export async function setPausedAction(input: { paused: boolean }): Promise<ActionResult<void>> {
-  return runAction(z.object({ paused: z.boolean() }), input, (data, ctx) => setPaused(ctx, data.paused));
+  return runAction(z.object({ paused: z.boolean() }), input, (data, ctx) => setPaused(ctx, data.paused), {
+    permission: 'sync:manage',
+  });
 }
 
 export async function disconnectAction(): Promise<ActionResult<void>> {
-  return runAction(z.object({}), {}, (_data, ctx) => disconnect(ctx));
+  return runAction(z.object({}), {}, (_data, ctx) => disconnect(ctx), { permission: 'sync:manage' });
 }
 
 export async function startFreshAction(input: { companyName: string }): Promise<ActionResult<void>> {
-  return runAction(z.object({ companyName: z.string().max(200) }), input, (data, ctx) =>
-    startFresh(ctx, data.companyName),
+  return runAction(
+    z.object({ companyName: z.string().max(200) }),
+    input,
+    (data, ctx) => startFresh(ctx, data.companyName),
+    { permission: 'sync:manage' },
   );
 }
 
 export async function dropPendingCompanyAction(): Promise<ActionResult<void>> {
-  return runAction(z.object({}), {}, (_data, ctx) => dropPendingCompany(ctx));
+  return runAction(z.object({}), {}, (_data, ctx) => dropPendingCompany(ctx), { permission: 'sync:manage' });
 }

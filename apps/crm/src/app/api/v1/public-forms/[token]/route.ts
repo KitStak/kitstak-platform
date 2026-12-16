@@ -7,8 +7,9 @@ import { getPublicForm, isAutomatedSubmission, submitPublicForm } from '@/server
 const params = z.object({ token: z.string().max(200) });
 
 /** Public (no session) form definition. */
-export const GET = withApi({ auth: 'none', org: 'none', rateLimit: 'search', params }, (ctx) =>
-  getPublicForm(ctx.params.token),
+export const GET = withApi(
+  { permission: 'public', auth: 'none', org: 'none', rateLimit: 'search', params },
+  (ctx) => getPublicForm(ctx.params.token),
 );
 
 /**
@@ -18,6 +19,7 @@ export const GET = withApi({ auth: 'none', org: 'none', rateLimit: 'search', par
  */
 export const POST = withApi(
   {
+    permission: 'public',
     auth: 'none',
     org: 'none',
     rateLimit: 'auth',

@@ -10,7 +10,7 @@
  * An approver's own queue (bills sent to them without `ap:read`) is left to Ledger for now.
  */
 import { NAMES } from '@kitstak/permissions/apps/ledger';
-import { searchChecker } from '../permissions';
+import { sourceAccess } from '../permissions';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { ledgerUrls, resolveLedgerAccess, type BridgeExecutor } from '@kitstak/ledger-bridge';
@@ -21,7 +21,7 @@ import {
   bestFirst,
   keywordsOf,
   label,
-  matchesQuery,
+  matchesRecord,
   subtitleOf,
   text,
   type SearchContext,
@@ -36,10 +36,10 @@ async function receivables(ctx: SearchContext, root: string): Promise<SearchResu
     ctx.db.execute<Row>(sql`
       select i.id, i.number, i.kind, i.status, i.po_number, coalesce(i.bill_to_name, c.name) as customer
         from ledger.invoices i
-        join core.customers c on c.id = i.customer_id
+        join core.customers c on c.id = i.customer_id and c.org_id = i.org_id
        where i.org_id = ${ctx.orgId}::uuid
          and i.deleted_at is null
-         and ${matchesQuery(ctx.query, [sql`i.number`, sql`i.po_number`, sql`i.bill_to_name`, sql`c.name`])}
+         and ${matchesRecord(ctx, sql`coalesce(nullif(i.number,''), i.id::text)`, [sql`i.number`, sql`i.po_number`, sql`i.bill_to_name`, sql`c.name`])}
        order by ${bestFirst(ctx.query, sql`i.number`)}, i.issue_date desc nulls last, i.created_at desc
        limit ${ROWS_PER_KIND}`),
     ctx.db.execute<Row>(sql`
@@ -47,7 +47,7 @@ async function receivables(ctx: SearchContext, root: string): Promise<SearchResu
         from core.customers c
        where c.org_id = ${ctx.orgId}::uuid
          and c.deleted_at is null
-         and ${matchesQuery(ctx.query, [sql`c.name`, sql`c.code`, sql`c.official_name`])}
+         and ${matchesRecord(ctx, sql`c.id`, [sql`c.name`, sql`c.code`, sql`c.official_name`])}
        order by ${bestFirst(ctx.query, sql`c.name`)}, c.name
        limit ${ROWS_PER_KIND}`),
   ]);
@@ -83,10 +83,10 @@ async function payables(ctx: SearchContext, root: string): Promise<SearchResult[
     ctx.db.execute<Row>(sql`
       select b.id, b.number, b.kind, b.status, b.vendor_ref, v.name as vendor
         from ledger.bills b
-        join core.vendors v on v.id = b.vendor_id
+        join core.vendors v on v.id = b.vendor_id and v.org_id = b.org_id
        where b.org_id = ${ctx.orgId}::uuid
          and b.deleted_at is null
-         and ${matchesQuery(ctx.query, [sql`b.number`, sql`b.vendor_ref`, sql`v.name`])}
+         and ${matchesRecord(ctx, sql`coalesce(nullif(b.number,''), b.id::text)`, [sql`b.number`, sql`b.vendor_ref`, sql`v.name`])}
        order by ${bestFirst(ctx.query, sql`b.number`)}, b.bill_date desc nulls last, b.created_at desc
        limit ${ROWS_PER_KIND}`),
     ctx.db.execute<Row>(sql`
@@ -95,7 +95,7 @@ async function payables(ctx: SearchContext, root: string): Promise<SearchResult[
        where v.org_id = ${ctx.orgId}::uuid
          and v.deleted_at is null
          and v.archived_at is null
-         and ${matchesQuery(ctx.query, [sql`v.name`])}
+         and ${matchesRecord(ctx, sql`v.id`, [sql`v.name`])}
        order by ${bestFirst(ctx.query, sql`v.name`)}, v.name
        limit ${ROWS_PER_KIND}`),
   ]);
@@ -128,11 +128,12 @@ export const searchLedger: SearchSource = async (ctx) => {
     orgId: ctx.orgId,
     userId: ctx.userId,
   });
-  if (access.role === 'none') return [];
+
   const rights = new Set<string>(access.rights);
-  const can = searchChecker(ctx, 'ledger', [
+  const { check: can } = await sourceAccess(ctx, 'ledger', [
     { app: 'ledger', role: access.role, permissions: [...rights].flatMap((key) => NAMES[key] ?? []) },
   ]);
+  if (!rights.size) return [];
   const root = ctx.appUrl.ledger;
   const pages = pagesFor(
     'ledger',
@@ -140,8 +141,8 @@ export const searchLedger: SearchSource = async (ctx) => {
     (path) => `${root}${path}`,
   );
   const [money, ap] = await Promise.all([
-    can('ledger.money.read') ? receivables(ctx, root) : [],
-    can('ledger.payables.read') ? payables(ctx, root) : [],
+    rights.has('money:read') && can('ledger.money.read') ? receivables(ctx, root) : [],
+    rights.has('ap:read') && can('ledger.payables.read') ? payables(ctx, root) : [],
   ]);
   return [...pages, ...money, ...ap];
 };

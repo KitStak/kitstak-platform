@@ -9,6 +9,7 @@
  * no way back on a screen, so for a token it is a delete.
  */
 import 'server-only';
+import { requirePermission, type Permission } from '@/server/request-permission';
 import { agentAction, type AgentAction, type AgentWriteOptions } from '@kitstak/db/agent-endpoint';
 import { z } from 'zod';
 import type { DomainContext } from '@/server/domain/_shared';
@@ -68,11 +69,13 @@ const ROWS_PER_RECORD = 10;
 
 type Action = AgentAction<DomainContext>;
 const write = <S extends z.ZodType, T>(
+  permission: Permission,
   op: Operation<S, T>,
   options: AgentWriteOptions<z.output<S>> = {},
-): Action => agentAction<DomainContext, z.output<S>>('write', op, options);
-const read = <S extends z.ZodType, T>(op: Operation<S, T>): Action =>
-  agentAction<DomainContext, z.output<S>>('read', op);
+): Action =>
+  agentAction<DomainContext, z.output<S>>('write', (ctx) => requirePermission(ctx, permission), op, options);
+const read = <S extends z.ZodType, T>(permission: Permission, op: Operation<S, T>): Action =>
+  agentAction<DomainContext, z.output<S>>('read', (ctx) => requirePermission(ctx, permission), op);
 
 const NO_DEFAULT = 'An API token cannot change which one is the default. Do that in Crew.';
 const NO_REASON =
@@ -90,58 +93,58 @@ const scheduleWeek = operation(
 
 export const AGENT_ACTIONS: Readonly<Record<string, Action>> = {
   // Reads: what a writer needs to look up first. As the token's owner, never more.
-  'sites.list': read(sitesList),
-  'labor_classes.list': read(laborClassesList),
-  'agencies.list': read(agenciesList),
-  'people.list': read(peopleList),
-  'people.get': read(peopleGet),
-  'templates.list': read(templatesList),
-  'schedule.week': read(scheduleWeek),
-  'imports.template': read(importTemplate),
-  'imports.get': read(importGet),
-  'imports.rows': read(importRows),
+  'sites.list': read('crew:read', sitesList),
+  'labor_classes.list': read('crew:read', laborClassesList),
+  'agencies.list': read('crew:read', agenciesList),
+  'people.list': read('crew:read', peopleList),
+  'people.get': read('crew:read', peopleGet),
+  'templates.list': read('schedule:read', templatesList),
+  'schedule.week': read('schedule:read', scheduleWeek),
+  'imports.template': read('import:run', importTemplate),
+  'imports.get': read('import:run', importGet),
+  'imports.rows': read('import:run', importRows),
 
   // Setup
-  'sites.create': write(createSiteOperation, { refuse: refuseDefault }),
-  'sites.update': write(guardedUpdateSite),
-  'areas.create': write(createAreaOperation),
-  'areas.update': write(guardedUpdateArea),
-  'labor_classes.create': write(createLaborClassOperation, { refuse: refuseDefault }),
-  'labor_classes.update': write(guardedUpdateLaborClass),
-  'agencies.create': write(guardedCreateAgency),
-  'agencies.update': write(guardedUpdateAgency),
+  'sites.create': write('settings:manage', createSiteOperation, { refuse: refuseDefault }),
+  'sites.update': write('settings:manage', guardedUpdateSite),
+  'areas.create': write('settings:manage', createAreaOperation),
+  'areas.update': write('settings:manage', guardedUpdateArea),
+  'labor_classes.create': write('settings:manage', createLaborClassOperation, { refuse: refuseDefault }),
+  'labor_classes.update': write('settings:manage', guardedUpdateLaborClass),
+  'agencies.create': write('person:manage', guardedCreateAgency),
+  'agencies.update': write('person:manage', guardedUpdateAgency),
 
   // People
-  'people.create': write(createOnePerson, { refuse: refuseNewPerson }),
-  'people.create_many': write(createManyPeople, {
+  'people.create': write('person:manage', createOnePerson, { refuse: refuseNewPerson }),
+  'people.create_many': write('person:manage', createManyPeople, {
     records: (data) => data.people.length,
     refuse: (data) => data.people.map(refuseNewPerson).find((refusal) => refusal !== null) ?? null,
   }),
-  'people.update': write(updateOnePerson),
-  'people.update_many': write(updateManyPeople, { records: (data) => data.people.length }),
+  'people.update': write('person:manage', updateOnePerson),
+  'people.update_many': write('person:manage', updateManyPeople, { records: (data) => data.people.length }),
 
   // The working schedule. Nobody is told until a person sends the week in Crew.
-  'templates.create': write(createTemplateOperation, { refuse: refuseDefault }),
-  'templates.update': write(guardedUpdateTemplate),
-  'shifts.add_from_templates': write(addFromTemplatesOperation),
-  'shifts.create': write(createShiftOperation),
-  'shifts.update': write(updateShiftOperation, {
+  'templates.create': write('schedule:draft', createTemplateOperation, { refuse: refuseDefault }),
+  'templates.update': write('schedule:draft', guardedUpdateTemplate),
+  'shifts.add_from_templates': write('schedule:draft', addFromTemplatesOperation),
+  'shifts.create': write('schedule:draft', createShiftOperation),
+  'shifts.update': write('schedule:draft', updateShiftOperation, {
     refuse: (data) => (data.note === undefined ? null : NO_NOTE),
   }),
-  'shifts.assign': write(assignPersonOperation, { refuse: refuseReason }),
-  'shifts.assign_crew': write(assignCrewOperation, {
+  'shifts.assign': write('schedule:draft', assignPersonOperation, { refuse: refuseReason }),
+  'shifts.assign_crew': write('schedule:draft', assignCrewOperation, {
     records: (data) => data.personIds.length,
     refuse: refuseReason,
   }),
-  'schedule.copy_last_week': write(copyLastWeekOperation),
+  'schedule.copy_last_week': write('schedule:draft', copyLastWeekOperation),
 
   // The People import
-  'imports.create': write(importCreate),
-  'imports.add_rows': write(importAddRows, {
+  'imports.create': write('import:run', importCreate),
+  'imports.add_rows': write('import:run', importAddRows, {
     records: (data) => Math.ceil(data.rows.length / ROWS_PER_RECORD),
   }),
-  'imports.check': write(importCheck, { timeoutSeconds: IMPORT_TIMEOUT_SECONDS }),
-  'imports.commit': write(importCommit, { timeoutSeconds: IMPORT_TIMEOUT_SECONDS }),
-  'imports.undo': write(importUndo, { timeoutSeconds: IMPORT_TIMEOUT_SECONDS }),
-  'imports.discard': write(importDiscard),
+  'imports.check': write('import:run', importCheck, { timeoutSeconds: IMPORT_TIMEOUT_SECONDS }),
+  'imports.commit': write('import:run', importCommit, { timeoutSeconds: IMPORT_TIMEOUT_SECONDS }),
+  'imports.undo': write('import:run', importUndo, { timeoutSeconds: IMPORT_TIMEOUT_SECONDS }),
+  'imports.discard': write('import:run', importDiscard),
 };

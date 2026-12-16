@@ -10,7 +10,7 @@ import { membershipRoles } from '@/lib/org-permissions';
  *     that they belong to.
  * Only an item's name is matched and shown. Its other cells (emails, amounts, notes) are not read.
  */
-import { searchChecker, searchRoles } from '../permissions';
+import { sourceAccess, searchRoles } from '../permissions';
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
 import { parseOrgRole, type OrgRole } from '@kitstak/pm-bridge/permissions';
@@ -20,7 +20,7 @@ import {
   ROWS_PER_KIND,
   bestFirst,
   label,
-  matchesQuery,
+  matchesRecord,
   subtitleOf,
   text,
   type SearchSource,
@@ -49,11 +49,27 @@ function itemKind(boardKind: unknown): SearchKind {
 }
 
 export const searchCrm: SearchSource = async (ctx) => {
-  const role = parseOrgRole(ctx.orgRoleRaw);
-  if (!role) return [];
-  const can = searchChecker(ctx, 'crm', searchRoles(membershipRoles(ctx.orgRoleRaw).map((r) => 'crm.' + r)));
-  const readAll = can('crm.boards.read_all');
-  if (!can('crm.boards.read') || !can('crm.items.read')) return [];
+  const membership = parseOrgRole(ctx.orgRoleRaw);
+  if (!membership) return [];
+  const {
+    check: can,
+    active,
+    assignments,
+  } = await sourceAccess(ctx, 'crm', searchRoles(membershipRoles(ctx.orgRoleRaw).map((r) => 'crm.' + r)));
+  // CRM derives workspace membership from actual templates. A custom-only user
+  // needs an explicit board relationship, even with an old admin session.
+  const role = active
+    ? (parseOrgRole(
+        assignments
+          .filter((a) => a.permissions.length && Object.values(a.scopes ?? {}).every((v) => v === 'all'))
+          .map((a) => a.role.replace(/^crm\./, ''))
+          .join(','),
+      ) ?? 'guest')
+    : membership;
+  const readAll = (role === 'owner' || role === 'admin') && can('crm.boards.read_all');
+  const canBoards = can('crm.boards.read');
+  const canItems = can('crm.items.read');
+  if (!canBoards && !canItems) return [];
   const root = `${ctx.appUrl.crm}/${encodeURIComponent(ctx.orgSlug)}`;
   const visible = visibleBoards(role, ctx.orgId, ctx.userId, readAll);
 
@@ -62,23 +78,24 @@ export const searchCrm: SearchSource = async (ctx) => {
       select b.id, b.name, b.kind::text as kind, w.name as workspace
         from ${crmRead.boards(ctx.orgId)} b
         left join ${crmRead.workspaces(ctx.orgId)} w on w.id = b.workspace_id and w.org_id = b.org_id
-       where ${visible}
+       where ${visible} and ${canBoards}
          and b.archived_at is null
-         and ${matchesQuery(ctx.query, [sql`b.name`])}
+         and ${matchesRecord(ctx, sql`b.id`, [sql`b.name`])}
        order by ${bestFirst(ctx.query, sql`b.name`)}, b.name
        limit ${ROWS_PER_KIND}`),
     ctx.db.execute<Row>(sql`
-      select i.id, i.name, i.board_id, b.name as board, b.kind::text as board_kind, g.title as group_title
+      select i.id, i.name, i.board_id, case when ${canBoards} then b.name end as board,
+          b.kind::text as board_kind, case when ${canBoards} then g.title end as group_title
         from ${crmRead.items(ctx.orgId)} i
         join ${crmRead.boards(ctx.orgId)} b on b.id = i.board_id and b.org_id=i.org_id
         left join ${crmRead.groups(ctx.orgId)} g on g.id = i.group_id and g.org_id=i.org_id
        where i.org_id = ${ctx.orgId}::uuid
-         and i.deleted_at is null
+         and ${canItems} and i.deleted_at is null
          and i.archived_at is null
          and i.parent_item_id is null
          and ${visible}
          and b.archived_at is null
-         and ${matchesQuery(ctx.query, [sql`i.name`])}
+         and ${matchesRecord(ctx, sql`i.id`, [sql`i.name`])}
        order by ${bestFirst(ctx.query, sql`i.name`)}, i.updated_at desc
        limit ${ROWS_PER_KIND}`),
     ctx.db.execute<{ live: boolean } & Record<string, unknown>>(sql`
@@ -88,7 +105,7 @@ export const searchCrm: SearchSource = async (ctx) => {
   const gates = new Set<string>();
   if (role !== 'guest') gates.add('member');
   if (readAll) gates.add('admin');
-  if (role !== 'guest' && deals.rows[0]?.live) gates.add('deals');
+  if (canBoards && canItems && role !== 'guest' && deals.rows[0]?.live) gates.add('deals');
   const pages = pagesFor('crm', gates, (path) => `${root}${path}`);
 
   const boardRows: SearchResult[] = boards.rows.map((row) => ({

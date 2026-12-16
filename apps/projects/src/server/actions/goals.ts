@@ -38,7 +38,7 @@ const goalFields = {
 
 const createSchema = z.object(goalFields);
 export async function createGoalAction(input: z.input<typeof createSchema>) {
-  return runAction(createSchema, input, (data, ctx) => createGoal(ctx, data));
+  return runAction(createSchema, input, (data, ctx) => createGoal(ctx, data), { permission: 'goal:manage' });
 }
 
 const updateSchema = z.object({
@@ -46,15 +46,21 @@ const updateSchema = z.object({
   patch: z.object({ ...goalFields, name: name(200).optional(), position: rank.optional() }),
 });
 export async function updateGoalAction(input: z.input<typeof updateSchema>) {
-  return runAction(updateSchema, input, (data, ctx) => updateGoal(ctx, data.goalId, data.patch));
+  return runAction(updateSchema, input, (data, ctx) => updateGoal(ctx, data.goalId, data.patch), {
+    permission: 'goal:manage',
+  });
 }
 
 const idSchema = z.object({ goalId: uuid });
 export async function deleteGoalAction(input: z.input<typeof idSchema>) {
-  return runAction(idSchema, input, (data, ctx) => deleteGoal(ctx, data.goalId));
+  return runAction(idSchema, input, (data, ctx) => deleteGoal(ctx, data.goalId), {
+    permission: 'goal:manage',
+  });
 }
 export async function restoreGoalAction(input: z.input<typeof idSchema>) {
-  return runAction(idSchema, input, (data, ctx) => restoreGoal(ctx, data.goalId));
+  return runAction(idSchema, input, (data, ctx) => restoreGoal(ctx, data.goalId), {
+    permission: 'goal:manage',
+  });
 }
 
 const krFields = {
@@ -68,26 +74,38 @@ const krFields = {
 };
 const addKrSchema = z.object({ goalId: uuid, ...krFields });
 export async function addKeyResultAction(input: z.input<typeof addKrSchema>) {
-  return runAction(addKrSchema, input, (data, ctx) => {
-    const { goalId, ...rest } = data;
-    return addKeyResult(ctx, goalId, rest);
-  });
+  return runAction(
+    addKrSchema,
+    input,
+    (data, ctx) => {
+      const { goalId, ...rest } = data;
+      return addKeyResult(ctx, goalId, rest);
+    },
+    { permission: 'core.org.read' },
+  );
 }
 const updateKrSchema = z.object({
   keyResultId: uuid,
   patch: z.object({ ...krFields, name: name(200).optional(), position: rank.optional() }),
 });
 export async function updateKeyResultAction(input: z.input<typeof updateKrSchema>) {
-  return runAction(updateKrSchema, input, (data, ctx) => updateKeyResult(ctx, data.keyResultId, data.patch));
+  return runAction(updateKrSchema, input, (data, ctx) => updateKeyResult(ctx, data.keyResultId, data.patch), {
+    permission: 'core.org.read',
+  });
 }
 const krIdSchema = z.object({ keyResultId: uuid });
 export async function deleteKeyResultAction(input: z.input<typeof krIdSchema>) {
-  return runAction(krIdSchema, input, (data, ctx) => deleteKeyResult(ctx, data.keyResultId));
+  return runAction(krIdSchema, input, (data, ctx) => deleteKeyResult(ctx, data.keyResultId), {
+    permission: 'goal:manage',
+  });
 }
 
 const linkSchema = z.object({ goalId: uuid, projectId: uuid, linked: z.boolean() });
 export async function linkGoalProjectAction(input: z.input<typeof linkSchema>) {
-  return runAction(linkSchema, input, (data, ctx) =>
-    linkGoalProject(ctx, data.goalId, data.projectId, data.linked),
+  return runAction(
+    linkSchema,
+    input,
+    (data, ctx) => linkGoalProject(ctx, data.goalId, data.projectId, data.linked),
+    { permission: 'core.org.read' },
   );
 }

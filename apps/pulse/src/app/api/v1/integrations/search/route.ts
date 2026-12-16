@@ -6,9 +6,12 @@ import { searchRecords } from '@/server/integrations';
 import { LINKABLE_TYPES } from '@/features/integrations/types';
 
 /** Records a job can be linked to: `?type=crm_deal|wms_work_order|pm_project&q=`. Empty when that app cannot be read. */
-export const GET = apiRoute(async ({ ctx, searchParams }) => {
-  await requirePulse(ctx, 'job:manage');
-  const type = oneOf(searchParams, 'type', LINKABLE_TYPES);
-  if (!type) throw invalid('Pick what to search: a CRM deal, a work order or a project.');
-  return searchRecords(ctx, type, str(searchParams, 'q') ?? '', intParam(searchParams, 'limit', 12, 50));
-});
+export const GET = apiRoute(
+  async ({ ctx, searchParams }) => {
+    await requirePulse(ctx, 'job:manage');
+    const type = oneOf(searchParams, 'type', LINKABLE_TYPES);
+    if (!type) throw invalid('Pick what to search: a CRM deal, a work order or a project.');
+    return searchRecords(ctx, type, str(searchParams, 'q') ?? '', intParam(searchParams, 'limit', 12, 50));
+  },
+  { permission: 'job:manage' },
+);

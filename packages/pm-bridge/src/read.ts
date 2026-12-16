@@ -4,7 +4,8 @@
  * throws) when the pm schema is missing.
  */
 import { sql, type SQL } from 'drizzle-orm';
-import { orgRoleOf, visibleProjects } from './access';
+import { projectOrgRole, projectReach } from './permissions';
+import { projectViewer, visibleProjects } from './access';
 import { isUuid, list, pmAvailability, query, queryOne, type BridgeExecutor } from './executor';
 import { canEditProject, effectiveProjectRole, isProjectRole } from './permissions';
 import type {
@@ -255,9 +256,10 @@ export async function listLinkedWork(
   const wanted = cleanTargets(targets);
   if (wanted.length === 0 || !(await pmAvailability(db)).installed) return EMPTY;
   try {
-    const role = await orgRoleOf(db, actor);
-    if (!role) return EMPTY;
-    const visible = visibleProjects(role, actor.userId);
+    const viewer = await projectViewer(db, actor);
+    const role = viewer?.role;
+    if (!role || !viewer) return EMPTY;
+    const visible = visibleProjects(viewer, actor.userId);
     const linkRows = await query<{ id: string; project_id: string }>(
       db,
       sql`select l.id, l.project_id from ${await projectLinks(db, actor.orgId)} l
@@ -305,8 +307,9 @@ export async function countLinkedWork(
   const availability = await pmAvailability(db);
   if (wanted.length === 0 || !availability.installed) return {};
   try {
-    const role = await orgRoleOf(db, actor);
-    if (!role) return {};
+    const viewer = await projectViewer(db, actor);
+    const role = viewer?.role;
+    if (!role || !viewer) return {};
     const kinds = availability.kinds;
     const rows = await query<{
       target_id: string;
@@ -325,7 +328,7 @@ export async function countLinkedWork(
             join pm.projects p on p.id = coalesce(l.project_id, t.project_id) and p.org_id=l.org_id
            where l.org_id = ${actor.orgId}::uuid and l.target_type = ${type} and l.target_id in ${list(wanted)}
              and (l.task_id is not null and t.deleted_at is null or (l.task_id is null ${projectKindOnly(kinds)}))
-             and ${visibleProjects(role, actor.userId)}
+             and ${visibleProjects(viewer, actor.userId)}
            group by l.target_id`,
     );
     return Object.fromEntries(
@@ -349,8 +352,9 @@ export async function listWritableProjects(
   const availability = await pmAvailability(db);
   if (!availability.installed) return [];
   try {
-    const role = await orgRoleOf(db, actor);
-    if (!role) return [];
+    const viewer = await projectViewer(db, actor);
+    const role = viewer?.role;
+    if (!role || !viewer) return [];
     const term = (options.query ?? '').trim();
     const like = `%${term.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
     const rows = await query<{
@@ -370,22 +374,25 @@ export async function listWritableProjects(
             from pm.projects p
             left join pm.spaces sp on sp.id = p.space_id and sp.deleted_at is null
            where p.org_id = ${actor.orgId}::uuid and p.archived_at is null and p.is_template = false ${projectKindOnly(availability.kinds)}
-             and p.status not in ('completed', 'archived') and ${visibleProjects(role, actor.userId)}
+             and p.status not in ('completed', 'archived') and ${visibleProjects(viewer, actor.userId)}
              ${term ? sql`and (p.name ilike ${like} or p.key ilike ${like})` : sql``}
            order by (select max(r.visited_at) from pm.recents r where r.user_id = ${actor.userId}::uuid and r.entity_id = p.id) desc nulls last,
                     p.name
            limit 200`,
     );
+    const taskReach = projectReach(viewer.grants, 'projects.tasks.create');
     const writable = rows
-      .filter((row) =>
-        canEditProject(
-          effectiveProjectRole({
-            orgRole: role,
-            memberRole: isProjectRole(row.member_role) ? row.member_role : null,
-            visibility: row.visibility,
-            isProjectOwner: row.owner_id === actor.userId,
-          }),
-        ),
+      .filter(
+        (row) =>
+          (taskReach === 'all' || taskReach.includes(row.id)) &&
+          canEditProject(
+            effectiveProjectRole({
+              orgRole: projectOrgRole(viewer.grants, role, row.id),
+              memberRole: isProjectRole(row.member_role) ? row.member_role : null,
+              visibility: row.visibility,
+              isProjectOwner: row.owner_id === actor.userId,
+            }),
+          ),
       )
       .slice(0, Math.min(options.limit ?? 50, 100));
     if (writable.length === 0) return [];
@@ -459,7 +466,7 @@ export async function listOrgPeople(db: BridgeExecutor, orgId: string): Promise<
     const rows = await query<{ id: string; name: string | null; email: string; image: string | null }>(
       db,
       sql`select u.id, u.name, u.email, u.image from core.member m join core."user" u on u.id = m.user_id
-           where m.organization_id = ${orgId}::uuid and m.role not like 'deactivated:%' ${notService}
+           where m.organization_id = ${orgId}::uuid and lower(m.role) !~ '(^|,)[[:space:]]*deactivated:' ${notService}
            order by lower(coalesce(nullif(u.name, ''), u.email)) limit 500`,
     );
     return rows.map((row) => person(row.id, row.name, row.email, row.image) as BridgePerson);

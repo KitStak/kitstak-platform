@@ -36,7 +36,7 @@ import {
   type PlanActivity,
   type SignalMonth,
 } from '@/lib/plan';
-import { requireCrew, type CrewAccess } from './access';
+import { accessDenied, requireCrew, type CrewAccess } from './access';
 import { exportFileName, toCsv } from '@/lib/csv/write';
 import { PLAN_INPUT_COLUMNS } from '@/lib/csv/plan-inputs';
 import { fromScaled, toScaled } from '@/lib/money';
@@ -161,7 +161,7 @@ export const readPlanPage = scoped(async function readPlanPage(
 ): Promise<PlanPageDto> {
   const access = await requireCrew(ctx, 'plan:read');
   const { site, visible } = await readableSite(ctx, access, input.siteId);
-  const pay = canCrew(access.role, 'pay:read');
+  const pay = canCrew(access, 'pay:read');
   const today = todayInZone(site.timezone);
   const planSite = toPlanSite(site);
   const run = await planDays(db, ctx.orgId, planSite, datesFrom(today, PLAN_DAYS_AHEAD), {
@@ -227,8 +227,8 @@ export const readPlanPage = scoped(async function readPlanPage(
       version: signal.version,
     }));
   const paceRows = await loadPaces(db, ctx.orgId);
-  const manage = canCrew(access.role, 'plan:manage') && siteInScope(access, site.id);
-  const pulseConnected = canCrew(access.role, 'settings:manage')
+  const manage = canCrew(access, 'plan:manage') && siteInScope(access, site.id);
+  const pulseConnected = canCrew(access, 'settings:manage')
     ? await isAppConnected(ctx.orgId, 'pulse')
     : false;
   return {
@@ -274,10 +274,10 @@ export const readPlanPage = scoped(async function readPlanPage(
       })),
     can: {
       manage,
-      fill: canCrew(access.role, 'schedule:draft') && siteInScope(access, site.id),
+      fill: canCrew(access, 'schedule:draft') && siteInScope(access, site.id),
       pay,
-      payManage: canCrew(access.role, 'pay:manage'),
-      settings: canCrew(access.role, 'settings:manage'),
+      payManage: canCrew(access, 'pay:manage'),
+      settings: canCrew(access, 'settings:manage'),
     },
     pulseConnected,
   };
@@ -350,7 +350,7 @@ export const readPlanGaps = scoped(async function readPlanGaps(
   const access = await requireCrew(ctx, 'plan:read').catch(() => null);
   if (!access || !siteInScope(access, siteId)) return null;
   const site = await loadSite(db, ctx.orgId, siteId);
-  const canSeePay = canCrew(access.role, 'pay:read');
+  const canSeePay = canCrew(access, 'pay:read');
   const run = await planDays(db, ctx.orgId, toPlanSite(site), dates, { canSeePay, pulseUse: 'read' });
   return run.days.map((day) => ({
     date: day.date,
@@ -468,7 +468,7 @@ export const readPacesPage = scoped(async function readPacesPage(ctx: DomainCont
       ),
     sites: visible.map((site) => ({ id: site.id, code: site.code, name: site.name })),
     today,
-    canManage: canCrew(access.role, 'plan:manage'),
+    canManage: canCrew(access, 'plan:manage'),
   };
 });
 
@@ -761,7 +761,7 @@ export const savePace = scoped(async function savePace(
   const access = await requireCrew(ctx, 'plan:manage');
   const siteId = input.siteId || null;
   // A pace for every site changes the plan of sites a limited supervisor does not run.
-  if (siteId === null && access.role === 'supervisor' && access.siteIds)
+  if (siteId === null && access.siteIds)
     throw invalid('Pick one of your sites. A pace for all sites needs someone who runs every site.', {
       siteId: 'Pick one of your sites.',
     });
@@ -868,8 +868,7 @@ export const removePace = scoped(async function removePace(
       .for('update');
     if (!current) throw notFound('That pace');
     if (current.siteId) requireSiteScope(access, current.siteId);
-    else if (access.role === 'supervisor' && access.siteIds)
-      throw invalid('A pace for all sites needs someone who runs every site.');
+    else if (access.siteIds) throw invalid('A pace for all sites needs someone who runs every site.');
     await tx
       .update(planPaces)
       .set({
@@ -970,7 +969,8 @@ export const setTempRate = scoped(async function setTempRate(
   ctx: DomainContext,
   input: { readonly classId: string; readonly wage: string | number },
 ): Promise<void> {
-  await requireCrew(ctx, 'pay:manage');
+  const access = await requireCrew(ctx, 'pay:manage');
+  if (access.siteIds) throw accessDenied(access.role);
   if (!isUuid(input.classId)) throw invalid('Pick a labor class.', { classId: 'Pick a labor class.' });
   const wage = readDecimal(input.wage, { places: 2, min: 0, max: 10000 });
   if (!wage.ok) throw invalid('Some fields need another look.', { wage: wage.message });

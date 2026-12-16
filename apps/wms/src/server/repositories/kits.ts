@@ -461,6 +461,7 @@ export async function getKitDetail(
     warehouseId ? stock.get(key3(warehouseId, kit.clientId, productId)) : undefined;
   const avail = warehouseId
     ? await componentAvailability(db as unknown as Tx, {
+        scope,
         warehouseId,
         clientId: kit.clientId,
         productIds: bom.map((b) => b.p.id),
@@ -588,7 +589,7 @@ export async function listStockBucketsFor(
   // One lock lookup per distinct location (count plans lock whole locations).
   const locks = new Map<string, string | null>();
   for (const r of rows)
-    if (!locks.has(r.i.locationId)) locks.set(r.i.locationId, await countLockFor(db, r.i.locationId));
+    if (!locks.has(r.i.locationId)) locks.set(r.i.locationId, await countLockFor(db, r.i.locationId, scope));
   const held = await locationsHeldForOrders(db as unknown as Tx, [...locks.keys()]);
   for (const r of rows) {
     (out[r.i.productId] ??= []).push({

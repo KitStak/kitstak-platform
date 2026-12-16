@@ -182,8 +182,8 @@ export const getCloseBoard = scoped(async function getCloseBoard(ctx: DomainCont
       };
     }),
     today,
-    canClose: canPulse(access.role, 'period:close'),
-    canReopen: canPulse(access.role, 'period:reopen'),
+    canClose: canPulse(access, 'period:close'),
+    canReopen: canPulse(access, 'period:reopen'),
     moneyHidden: !access.seesMoney,
   };
 });

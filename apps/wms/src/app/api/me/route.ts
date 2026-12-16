@@ -78,11 +78,12 @@ async function contextOptions(db: AppDb, auth: AuthContext) {
  * header context. Feeds F4's `useCan` / `<Can>` and the context switcher.
  */
 export const GET = defineRoute({
+  permission: 'session',
   name: 'GET /api/me',
   handler: async ({ db, auth }) => {
     const { profile, preferences } = await loadProfile(db, auth);
     return {
-      user: profile,
+      user: { ...profile, role: auth.user.role },
       permissions: [...auth.permissions].sort(),
       roles: auth.roleKeys,
       restrictions: auth.restrictions,
@@ -110,6 +111,7 @@ const patchSchema = z
 
 /** PATCH /api/me — merges preferences; sets/clears the context cookies (scope-checked). */
 export const PATCH = defineRoute({
+  permission: 'session',
   name: 'PATCH /api/me',
   body: patchSchema,
   handler: async ({ db, auth, body }) => {

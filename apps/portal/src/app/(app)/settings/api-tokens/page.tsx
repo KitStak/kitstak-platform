@@ -1,8 +1,9 @@
+import { portalAllows } from '@/server/portal-permissions';
 import type { Metadata } from 'next';
 import { listApiTokens, type ApiTokenSummary } from '@kitstak/db/api-tokens';
 import { Badge, Card, Eyebrow, Notice } from '@/components/ui';
 import { CreateTokenForm, RevokeTokenButton } from '@/features/api-tokens/api-token-forms';
-import { describeScopes, isTokenManager, tokenDate } from '@/features/api-tokens/token-model';
+import { describeScopes, tokenDate } from '@/features/api-tokens/token-model';
 import { db } from '@/server/db';
 import { resolveActiveOrg } from '@/server/orgs';
 import { requirePageSession } from '@/server/session';
@@ -39,7 +40,7 @@ export default async function ApiTokensPage() {
     );
   }
 
-  const manager = isTokenManager(org.roleString);
+  const manager = await portalAllows(org, session.user.id, 'core.api_tokens.manage_all');
   const [apps, tokens] = await Promise.all([
     tokenAppsFor(org.id),
     listApiTokens(db, { orgId: org.id, userId: session.user.id, includeOthers: manager }),

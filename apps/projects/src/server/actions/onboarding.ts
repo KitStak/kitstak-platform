@@ -7,10 +7,15 @@ import { uuid } from './schemas';
 const sampleSchema = z.object({ spaceId: uuid.nullable().optional() });
 /** "Create sample project": a practice project from the Product launch template. Returns its key. */
 export async function createSampleProjectAction(input: z.input<typeof sampleSchema> = {}) {
-  return runAction(sampleSchema, input, async (data, ctx) => {
-    const project = await createSampleProject(ctx, { spaceId: data.spaceId ?? null });
-    return { id: project.id, key: project.key, name: project.name };
-  });
+  return runAction(
+    sampleSchema,
+    input,
+    async (data, ctx) => {
+      const project = await createSampleProject(ctx, { spaceId: data.spaceId ?? null });
+      return { id: project.id, key: project.key, name: project.name };
+    },
+    { permission: 'project:create' },
+  );
 }
 
 const onboardingSchema = z.object({
@@ -32,6 +37,6 @@ export async function updateOnboardingAction(input: z.input<typeof onboardingSch
     },
     // A personal "seen it" marker: it must still save while the plan is view only, or the
     // welcome dialog would come back on every page.
-    { revalidate: false, read: true },
+    { permission: 'core.org.read', revalidate: false, read: true },
   );
 }

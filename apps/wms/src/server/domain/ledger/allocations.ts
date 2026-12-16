@@ -58,7 +58,7 @@ export async function allocate(
   if (bucket.damageReason) throw ruleViolation("Damaged inventory can't be allocated.");
   const loc = await getLocation(tx, bucket.locationId);
   if (loc.isLocked) throw ruleViolation(`Location ${loc.code} is locked.`);
-  await assertNotCountLocked(tx, loc);
+  await assertNotCountLocked(tx, loc, ctx.scope);
   if (freeQty(bucket) < input.qty) {
     throw insufficientStock(
       `Only ${freeQty(bucket)} units are free in this bucket; ${input.qty} requested.`,

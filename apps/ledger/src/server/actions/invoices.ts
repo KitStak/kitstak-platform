@@ -57,7 +57,9 @@ function deliverLater(ctx: DomainContext, emailId: string | null, token: string 
 export async function createInvoiceAction(
   input: z.input<typeof createInvoiceDraftOperation.schema>,
 ): Promise<ActionResult<{ id: string }>> {
-  return runAction(createInvoiceDraftOperation.schema, input, createInvoiceDraftOperation.run);
+  return runAction(createInvoiceDraftOperation.schema, input, createInvoiceDraftOperation.run, {
+    permission: 'invoice:write',
+  });
 }
 
 const updateSchema = invoiceSchema.extend({ id: z.uuid(), version: z.number().int().min(0) });
@@ -65,10 +67,15 @@ const updateSchema = invoiceSchema.extend({ id: z.uuid(), version: z.number().in
 export async function updateInvoiceDraftAction(
   input: z.input<typeof updateSchema>,
 ): Promise<ActionResult<void>> {
-  return runAction(updateSchema, input, (data, ctx) => {
-    const { id, version, ...rest } = data;
-    return updateInvoiceDraft(ctx, id, rest, version);
-  });
+  return runAction(
+    updateSchema,
+    input,
+    (data, ctx) => {
+      const { id, version, ...rest } = data;
+      return updateInvoiceDraft(ctx, id, rest, version);
+    },
+    { permission: 'invoice:write' },
+  );
 }
 
 const editSentSchema = updateSchema.extend({ resend: z.boolean().default(false) });
@@ -76,17 +83,24 @@ const editSentSchema = updateSchema.extend({ resend: z.boolean().default(false) 
 export async function editSentInvoiceAction(
   input: z.input<typeof editSentSchema>,
 ): Promise<ActionResult<{ emailed: boolean }>> {
-  return runAction(editSentSchema, input, async (data, ctx) => {
-    const { id, version, resend, ...rest } = data;
-    const done = await editSentInvoice(ctx, id, rest, version, { resend });
-    deliverLater(ctx, done.emailId, done.token);
-    after(() => notePulseLedgerChange(ctx, id));
-    return { emailed: done.emailId !== null };
-  });
+  return runAction(
+    editSentSchema,
+    input,
+    async (data, ctx) => {
+      const { id, version, resend, ...rest } = data;
+      const done = await editSentInvoice(ctx, id, rest, version, { resend });
+      deliverLater(ctx, done.emailId, done.token);
+      after(() => notePulseLedgerChange(ctx, id));
+      return { emailed: done.emailId !== null };
+    },
+    { permission: 'invoice:write' },
+  );
 }
 
 export async function deleteInvoiceDraftAction(input: { id: string }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => deleteInvoiceDraft(ctx, data.id));
+  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => deleteInvoiceDraft(ctx, data.id), {
+    permission: 'invoice:write',
+  });
 }
 
 const sendSchema = z.object({
@@ -98,23 +112,33 @@ const sendSchema = z.object({
 export async function sendInvoiceAction(
   input: z.input<typeof sendSchema>,
 ): Promise<ActionResult<{ number: string; emailed: boolean; link: string }>> {
-  return runAction(sendSchema, input, async (data, ctx) => {
-    const sent = await sendInvoice(ctx, data.id, { email: data.email, version: data.version ?? null });
-    deliverLater(ctx, sent.emailId, sent.token);
-    after(() => notePulseLedgerChange(ctx, data.id));
-    return {
-      number: sent.number,
-      emailed: sent.emailId !== null,
-      link: `${appOrigin()}${publicInvoicePath(sent.token)}`,
-    };
-  });
+  return runAction(
+    sendSchema,
+    input,
+    async (data, ctx) => {
+      const sent = await sendInvoice(ctx, data.id, { email: data.email, version: data.version ?? null });
+      deliverLater(ctx, sent.emailId, sent.token);
+      after(() => notePulseLedgerChange(ctx, data.id));
+      return {
+        number: sent.number,
+        emailed: sent.emailId !== null,
+        link: `${appOrigin()}${publicInvoicePath(sent.token)}`,
+      };
+    },
+    { permission: 'invoice:write' },
+  );
 }
 
 export async function resendInvoiceAction(input: { id: string }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid() }), input, async (data, ctx) => {
-    const done = await resendInvoice(ctx, data.id);
-    deliverLater(ctx, done.emailId, done.token);
-  });
+  return runAction(
+    z.object({ id: z.uuid() }),
+    input,
+    async (data, ctx) => {
+      const done = await resendInvoice(ctx, data.id);
+      deliverLater(ctx, done.emailId, done.token);
+    },
+    { permission: 'invoice:write' },
+  );
 }
 
 export async function copyLinkAction(input: { id: string }): Promise<ActionResult<{ link: string }>> {
@@ -122,7 +146,7 @@ export async function copyLinkAction(input: { id: string }): Promise<ActionResul
     z.object({ id: z.uuid() }),
     input,
     async (data, ctx) => ({ link: `${appOrigin()}${publicInvoicePath(await newViewLink(ctx, data.id))}` }),
-    { revalidate: false },
+    { permission: 'invoice:write', revalidate: false },
   );
 }
 
@@ -134,6 +158,7 @@ export async function voidInvoiceAction(input: { id: string; reason: string }): 
       await voidInvoice(ctx, data.id, data.reason);
       after(() => notePulseLedgerChange(ctx, data.id));
     },
+    { permission: 'invoice:write' },
   );
 }
 
@@ -141,9 +166,14 @@ export async function creditLineAction(input: {
   invoiceId: string;
   lineId: string;
 }): Promise<ActionResult<{ id: string }>> {
-  return runAction(z.object({ invoiceId: z.uuid(), lineId: z.uuid() }), input, async (data, ctx) => ({
-    id: await creditInvoiceLine(ctx, data.invoiceId, data.lineId),
-  }));
+  return runAction(
+    z.object({ invoiceId: z.uuid(), lineId: z.uuid() }),
+    input,
+    async (data, ctx) => ({
+      id: await creditInvoiceLine(ctx, data.invoiceId, data.lineId),
+    }),
+    { permission: 'invoice:write' },
+  );
 }
 
 export async function applyCreditNoteAction(input: {
@@ -162,6 +192,7 @@ export async function applyCreditNoteAction(input: {
         ]);
       return applyCreditNote(ctx, data.creditNoteId, data.invoiceId, cents);
     },
+    { permission: 'invoice:write' },
   );
 }
 
@@ -188,27 +219,40 @@ const recurringSchema = z.object({
 export async function saveRecurringAction(
   input: z.input<typeof recurringSchema>,
 ): Promise<ActionResult<{ id: string }>> {
-  return runAction(recurringSchema, input, async (data, ctx) => {
-    const { id, version, ...rest } = data;
-    return { id: await saveRecurring(ctx, id, rest, version) };
-  });
+  return runAction(
+    recurringSchema,
+    input,
+    async (data, ctx) => {
+      const { id, version, ...rest } = data;
+      return { id: await saveRecurring(ctx, id, rest, version) };
+    },
+    { permission: 'invoice:write' },
+  );
 }
 
 export async function setRecurringActiveAction(input: {
   id: string;
   active: boolean;
 }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid(), active: z.boolean() }), input, (data, ctx) =>
-    setRecurringActive(ctx, data.id, data.active),
+  return runAction(
+    z.object({ id: z.uuid(), active: z.boolean() }),
+    input,
+    (data, ctx) => setRecurringActive(ctx, data.id, data.active),
+    { permission: 'invoice:write' },
   );
 }
 
 export async function runRecurringNowAction(): Promise<ActionResult<RecurringRunResult>> {
-  return runAction(z.object({}), {}, async (_data, ctx) => {
-    const run = await runRecurringNow(ctx);
-    for (const email of run.emails) deliverLater(ctx, email.emailId, email.token);
-    return run;
-  });
+  return runAction(
+    z.object({}),
+    {},
+    async (_data, ctx) => {
+      const run = await runRecurringNow(ctx);
+      for (const email of run.emails) deliverLater(ctx, email.emailId, email.token);
+      return run;
+    },
+    { permission: 'invoice:write' },
+  );
 }
 
 const manualSchema = z.object({
@@ -230,33 +274,43 @@ const manualSchema = z.object({
 export async function postManualEntryAction(
   input: z.input<typeof manualSchema>,
 ): Promise<ActionResult<{ number: string }>> {
-  return runAction(manualSchema, input, async (data, ctx) => {
-    const lines = data.lines.map((line, index) => {
-      const debit = line.debit === '' ? BigInt(0) : parseMoney(line.debit);
-      const credit = line.credit === '' ? BigInt(0) : parseMoney(line.credit);
-      if (debit === null || credit === null || debit < BigInt(0) || credit < BigInt(0)) {
-        throw new z.ZodError([
-          {
-            code: 'custom',
-            path: ['lines', index, 'debit'],
-            message: 'Type an amount, like 125.00.',
-            input: line.debit,
-          },
-        ]);
-      }
-      return { accountId: line.accountId, debitCents: debit, creditCents: credit, memo: line.memo };
-    });
-    return { number: await postManualEntry(ctx, { date: data.date, memo: data.memo, lines }) };
-  });
+  return runAction(
+    manualSchema,
+    input,
+    async (data, ctx) => {
+      const lines = data.lines.map((line, index) => {
+        const debit = line.debit === '' ? BigInt(0) : parseMoney(line.debit);
+        const credit = line.credit === '' ? BigInt(0) : parseMoney(line.credit);
+        if (debit === null || credit === null || debit < BigInt(0) || credit < BigInt(0)) {
+          throw new z.ZodError([
+            {
+              code: 'custom',
+              path: ['lines', index, 'debit'],
+              message: 'Type an amount, like 125.00.',
+              input: line.debit,
+            },
+          ]);
+        }
+        return { accountId: line.accountId, debitCents: debit, creditCents: credit, memo: line.memo };
+      });
+      return { number: await postManualEntry(ctx, { date: data.date, memo: data.memo, lines }) };
+    },
+    { permission: 'journal:post' },
+  );
 }
 
 export async function reverseEntryAction(input: {
   id: string;
   date: string;
 }): Promise<ActionResult<{ number: string }>> {
-  return runAction(z.object({ id: z.uuid(), date: iso }), input, async (data, ctx) => ({
-    number: await reverseManualEntry(ctx, data.id, data.date),
-  }));
+  return runAction(
+    z.object({ id: z.uuid(), date: iso }),
+    input,
+    async (data, ctx) => ({
+      number: await reverseManualEntry(ctx, data.id, data.date),
+    }),
+    { permission: 'journal:post' },
+  );
 }
 
 /** Ticks or clears "Send with the email" on an invoice file. */
@@ -264,12 +318,17 @@ export async function setInvoiceFileSendAction(input: {
   id: string;
   send: boolean;
 }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid(), send: z.boolean() }), input, (data, ctx) =>
-    setInvoiceFileSend(ctx, data.id, data.send),
+  return runAction(
+    z.object({ id: z.uuid(), send: z.boolean() }),
+    input,
+    (data, ctx) => setInvoiceFileSend(ctx, data.id, data.send),
+    { permission: 'invoice:write' },
   );
 }
 
 /** Takes a file off an invoice. */
 export async function removeInvoiceFileAction(input: { id: string }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => removeInvoiceFile(ctx, data.id));
+  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => removeInvoiceFile(ctx, data.id), {
+    permission: 'invoice:write',
+  });
 }

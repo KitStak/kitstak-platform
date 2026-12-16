@@ -3,6 +3,7 @@ import { defineRoute } from '@/server/api/define-route';
 import { globalSearch, searchQuerySchema } from '@/server/search';
 
 export const GET = defineRoute({
+  permission: 'session',
   query: searchQuerySchema,
   handler: async ({ db, auth, query }) => {
     const keys = query.types

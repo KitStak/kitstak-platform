@@ -75,7 +75,7 @@ export const readHome = scoped(async function readHome(ctx: DomainContext): Prom
     readWeeksToApprove(ctx),
     countTimeOffWaiting(ctx),
   ]);
-  const attendanceWeek = canCrew(access.role, 'attendance:read')
+  const attendanceWeek = canCrew(access, 'attendance:read')
     ? await readAttendance(ctx, {})
         .then((dto) => ({
           late: dto.totals.late,

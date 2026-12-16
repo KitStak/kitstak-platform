@@ -1,3 +1,4 @@
+import { canCrew } from '@/lib/permissions';
 import { headers } from 'next/headers';
 import { AppShell, LockedFrame, NoAccessScreen } from '@/features/shell';
 import { loadShell } from '@/features/shell/shell-frame';
@@ -18,7 +19,7 @@ export default async function AppLayout({ children }: { readonly children: React
   const context = await requirePageContext(path);
   const shell = await loadShell(context);
   if (shell.lock) return <LockedFrame lock={shell.lock} context={shell.shellContext} />;
-  if (shell.access.role === 'none' && !OPEN_TO_EVERY_MEMBER.test(path)) {
+  if (!canCrew(shell.access, 'crew:read') && !OPEN_TO_EVERY_MEMBER.test(path)) {
     return (
       <AppShell context={shell.shellContext}>
         <NoAccessScreen orgName={context.org.name} portalUrl={shell.urls.portal} />

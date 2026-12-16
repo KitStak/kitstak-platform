@@ -55,13 +55,15 @@ export function useNavGroups(): {
   readonly more: readonly NavEntry[];
   readonly badges: ShellBadges | undefined;
 } {
-  const { pulseRole, seesMoney, badges, programs } = useShell();
+  const { can, pulseRole, seesMoney, badges, programs } = useShell();
   return useMemo(() => {
-    const entries = navFor(pulseRole, seesMoney, { programs });
+    const entries = navFor(pulseRole === 'none' && can('pulse:read') ? 'viewer' : pulseRole, seesMoney, {
+      programs,
+    });
     return {
       main: entries.filter((entry) => entry.group === 'main'),
       more: entries.filter((entry) => entry.group === 'more'),
       badges,
     };
-  }, [pulseRole, seesMoney, badges, programs]);
+  }, [can, pulseRole, seesMoney, badges, programs]);
 }

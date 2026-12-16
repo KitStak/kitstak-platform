@@ -7,9 +7,11 @@
 import 'server-only';
 import { projectFeatureEnabled } from '@/server/entitlements';
 import { forbidden as featureDenied } from '@/server/errors';
-import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, count, max, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import {
+  activity,
+  programVariants,
   automationRuns,
   automations,
   labels,
@@ -40,7 +42,7 @@ import { routes } from '@/lib/routes';
 import { taskKey } from '@/lib/task-key';
 import type { AutomationDTO, AutomationRunDTO, AutomationRunRowDTO } from '@/lib/types';
 import { cleanText, iso, isoRequired, type DomainContext } from './_shared';
-import { requireOrg, requireProject } from './access';
+import { requireOrg, requireProject, visibleProjectsWhere, readsWorkspaceRows } from './access';
 import { logActivity } from './activity';
 import { addWatchers, listWatcherIds, notify } from './notifications';
 import { getPeople } from './people';
@@ -64,36 +66,116 @@ function toDTO(row: Automation): AutomationDTO {
 
 // --- CRUD -----------------------------------------------------------------------------------
 
-/** Rules for one project (its own + org-wide), or every rule in the org when projectId is omitted. */
+// Join before filtering, ordering, counting or limiting. A summary contains task
+// keys from the time of execution, so current task visibility alone is insufficient.
+function visibleRuns(ctx: DomainContext) {
+  const visible = visibleProjectsWhere(ctx, { kind: 'any' });
+  const projectIds = db.select({ id: projects.id }).from(projects).where(visible);
+  const projectTexts = db
+    .select({ id: sql<string>`${projects.id}::text` })
+    .from(projects)
+    .where(visible);
+  // Older runs share the transaction timestamp of their automation.ran activity.
+  // An unpaired legacy global fixture may use the current project only if the
+  // task has no move history. Never cast untrusted JSON values to uuid.
+  const source = sql<string>`coalesce(
+    ${automationRuns.detail}->>'projectId', ${automations.projectId}::text,
+    (select a.project_id::text from ${activity} a
+      where a.org_id=${automationRuns.orgId} and a.task_id=${tasks.id}
+        and a.verb='automation.ran' and a.entity_id=${automationRuns.automationId}
+        and a.created_at=${automationRuns.createdAt} limit 1),
+    case when not exists (select from ${activity} m
+      where m.org_id=${automationRuns.orgId} and m.task_id=${tasks.id}
+        and m.verb in ('task.moved_project','build.moved')) then ${tasks.projectId}::text end)`;
+  return db
+    .select({
+      id: automationRuns.id,
+      automationId: automationRuns.automationId,
+      taskId: automationRuns.taskId,
+      status: automationRuns.status,
+      createdAt: automationRuns.createdAt,
+      // Legacy cross-project actions did not record all destination projects.
+      summary: sql<
+        string | null
+      >`case when ${automationRuns.detail}->'actions' ?| array['move_to_project','create_follow_up']
+       and not (${automationRuns.detail} ? 'targetProjectIds') then null else ${automationRuns.summary} end`.as(
+        'summary',
+      ),
+      taskNumber: tasks.number,
+      taskTitle: tasks.title,
+      projectKey: projects.key,
+      projectId: automations.projectId,
+      detail: automationRuns.detail,
+    })
+    .from(automationRuns)
+    .innerJoin(automations, eq(automations.id, automationRuns.automationId))
+    .innerJoin(tasks, eq(tasks.id, automationRuns.taskId))
+    .innerJoin(projects, eq(projects.id, tasks.projectId))
+    .where(
+      and(
+        eq(automationRuns.orgId, ctx.orgId),
+        eq(automations.orgId, ctx.orgId),
+        isNull(automations.deletedAt),
+        eq(tasks.orgId, ctx.orgId),
+        isNull(tasks.deletedAt),
+        visible,
+        or(isNull(automations.projectId), inArray(automations.projectId, projectIds)),
+        inArray(source, projectTexts),
+        sql`not exists (select from jsonb_array_elements_text(${automationRuns.detail}->'targetProjectIds') dest(id)
+        where dest.id not in (${projectTexts}))`,
+      ),
+    )
+    .as('visible_runs');
+}
+
+async function listedRules(ctx: DomainContext, projectId?: string | null) {
+  const visibleProjects = db
+    .select({ id: projects.id })
+    .from(projects)
+    .where(visibleProjectsWhere(ctx, { kind: 'any' }));
+  const rows = await db
+    .select()
+    .from(automations)
+    .where(
+      and(
+        eq(automations.orgId, ctx.orgId),
+        isNull(automations.deletedAt),
+        or(
+          projectId ? eq(automations.projectId, projectId) : inArray(automations.projectId, visibleProjects),
+          readsWorkspaceRows(ctx, 'automation:manage_global') ? isNull(automations.projectId) : undefined,
+        ),
+      ),
+    )
+    .orderBy(desc(automations.createdAt));
+  return visibleConfigurations(ctx, rows);
+}
+
+async function ruleDTOs(ctx: DomainContext, rows: Automation[]) {
+  if (!rows.length) return [];
+  const runs = visibleRuns(ctx);
+  const totals = await db
+    .select({ id: runs.automationId, runCount: count(), lastRunAt: max(runs.createdAt) })
+    .from(runs)
+    .where(
+      inArray(
+        runs.automationId,
+        rows.map((r) => r.id),
+      ),
+    )
+    .groupBy(runs.automationId);
+  const byRule = new Map(totals.map((t) => [t.id, t]));
+  return rows.map((row) => {
+    const total = byRule.get(row.id);
+    return toDTO({ ...row, runCount: total?.runCount ?? 0, lastRunAt: total?.lastRunAt ?? null });
+  });
+}
+
 export async function listAutomations(
   ctx: DomainContext,
   projectId?: string | null,
 ): Promise<AutomationDTO[]> {
   if (projectId) await requireProject(ctx, { id: projectId });
-  const where = projectId
-    ? and(
-        eq(automations.orgId, ctx.orgId),
-        isNull(automations.deletedAt),
-        or(eq(automations.projectId, projectId), isNull(automations.projectId)),
-      )
-    : and(eq(automations.orgId, ctx.orgId), isNull(automations.deletedAt));
-  const rows = await db.select().from(automations).where(where).orderBy(desc(automations.createdAt));
-  if (projectId) return rows.map(toDTO);
-  // Org-wide listing: hide rules on projects the actor cannot see.
-  const visible: AutomationDTO[] = [];
-  for (const row of rows) {
-    if (!row.projectId) {
-      visible.push(toDTO(row));
-      continue;
-    }
-    try {
-      await requireProject(ctx, { id: row.projectId });
-      visible.push(toDTO(row));
-    } catch {
-      // not visible
-    }
-  }
-  return visible;
+  return ruleDTOs(ctx, await listedRules(ctx, projectId));
 }
 
 export interface AutomationInput {
@@ -161,6 +243,7 @@ export async function updateAutomation(
 ): Promise<AutomationDTO> {
   const current = await loadAutomation(ctx, id);
   await assertCanManage(ctx, current.projectId);
+  if (!(await visibleConfigurations(ctx, [current])).length) throw notFound('That automation');
   const set: Partial<typeof automations.$inferInsert> = { updatedAt: new Date() };
   if (patch.name !== undefined) {
     const name = cleanText(patch.name);
@@ -191,7 +274,7 @@ export async function updateAutomation(
     });
     return updated;
   });
-  return toDTO(row);
+  return (await ruleDTOs(ctx, [row]))[0];
 }
 
 export async function deleteAutomation(ctx: DomainContext, id: string): Promise<void> {
@@ -216,12 +299,13 @@ export async function restoreAutomation(ctx: DomainContext, id: string): Promise
     .where(and(eq(automations.id, id), eq(automations.orgId, ctx.orgId)));
   if (!row) throw notFound('That automation');
   await assertCanManage(ctx, row.projectId);
+  if (!(await visibleConfigurations(ctx, [row])).length) throw notFound('That automation');
   const [restored] = await db
     .update(automations)
     .set({ deletedAt: null })
     .where(eq(automations.id, id))
     .returning();
-  return toDTO(restored);
+  return (await ruleDTOs(ctx, [restored]))[0];
 }
 
 export async function listAutomationRuns(
@@ -231,11 +315,12 @@ export async function listAutomationRuns(
 ): Promise<AutomationRunDTO[]> {
   const rule = await loadAutomation(ctx, automationId);
   if (rule.projectId) await requireProject(ctx, { id: rule.projectId });
+  const runs = visibleRuns(ctx);
   const rows = await db
     .select()
-    .from(automationRuns)
-    .where(eq(automationRuns.automationId, automationId))
-    .orderBy(desc(automationRuns.createdAt))
+    .from(runs)
+    .where(eq(runs.automationId, automationId))
+    .orderBy(desc(runs.createdAt))
     .limit(Math.min(limit, 200));
   return rows.map((row) => ({
     id: row.id,
@@ -259,42 +344,24 @@ export async function listRecentAutomationRuns(
     readonly limit?: number;
   } = {},
 ): Promise<AutomationRunRowDTO[]> {
-  const visible = await listAutomations(ctx);
-  const ids = options.automationId
-    ? visible.filter((rule) => rule.id === options.automationId).map((rule) => rule.id)
-    : visible.map((rule) => rule.id);
-  if (ids.length === 0) return [];
-  const byId = new Map(visible.map((rule) => [rule.id, rule]));
+  if (options.automationId && !uuid.test(options.automationId)) return [];
+  const runs = visibleRuns(ctx);
   const rows = await db
-    .select({
-      id: automationRuns.id,
-      automationId: automationRuns.automationId,
-      taskId: automationRuns.taskId,
-      status: automationRuns.status,
-      summary: automationRuns.summary,
-      detail: automationRuns.detail,
-      createdAt: automationRuns.createdAt,
-      taskNumber: tasks.number,
-      taskTitle: tasks.title,
-      taskDeletedAt: tasks.deletedAt,
-      projectKey: projects.key,
-    })
-    .from(automationRuns)
-    .leftJoin(tasks, eq(tasks.id, automationRuns.taskId))
-    .leftJoin(projects, eq(projects.id, tasks.projectId))
+    .select()
+    .from(runs)
     .where(
       and(
-        eq(automationRuns.orgId, ctx.orgId),
-        inArray(automationRuns.automationId, ids),
-        options.status ? eq(automationRuns.status, options.status) : undefined,
+        options.automationId ? eq(runs.automationId, options.automationId) : undefined,
+        options.status ? eq(runs.status, options.status) : undefined,
       ),
     )
-    .orderBy(desc(automationRuns.createdAt))
+    .orderBy(desc(runs.createdAt))
     .limit(Math.min(options.limit ?? 100, 300));
+  if (!rows.length) return [];
+  const byId = new Map((await listedRules(ctx)).map((rule) => [rule.id, rule]));
   return rows.map((row) => {
     const rule = byId.get(row.automationId);
     const detail = (row.detail ?? {}) as { event?: unknown };
-    const live = row.taskNumber !== null && row.projectKey !== null && !row.taskDeletedAt;
     return {
       id: row.id,
       automationId: row.automationId,
@@ -303,58 +370,119 @@ export async function listRecentAutomationRuns(
       summary: row.summary,
       createdAt: isoRequired(row.createdAt),
       automationName: rule?.name ?? 'Automation',
-      projectId: rule?.projectId ?? null,
-      taskKey: live ? taskKey(row.projectKey as string, row.taskNumber as number) : null,
-      taskTitle: live ? row.taskTitle : null,
+      projectId: row.projectId,
+      taskKey: taskKey(row.projectKey, row.taskNumber),
+      taskTitle: row.taskTitle,
       event: typeof detail.event === 'string' ? detail.event : null,
     };
   });
 }
 
-/** Plain-language sentence for a rule, resolving names from the database. */
-export async function describeAutomationRule(
-  ctx: DomainContext,
-  rule: Pick<AutomationDTO, 'trigger' | 'conditions' | 'actions'>,
-): Promise<string> {
-  const json = JSON.stringify(rule);
-  const ids = [
-    ...new Set(json.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) ?? []),
-  ];
-  if (ids.length === 0) return describeAutomation(rule);
-  const [statusRows, labelRows, sectionRows, people, projectRows] = await Promise.all([
+type RuleConfig = Pick<AutomationDTO, 'trigger' | 'conditions' | 'actions'>;
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function references(rule: RuleConfig) {
+  const ids: string[] = [];
+  for (const step of [rule.trigger, ...rule.actions]) {
+    for (const [key, value] of Object.entries(step)) {
+      if (key.endsWith('Id') && typeof value === 'string' && uuid.test(value)) ids.push(value.toLowerCase());
+    }
+  }
+  for (const { field, value } of rule.conditions) {
+    if (
+      ['project', 'assignee', 'section', 'label', 'status', 'variant'].includes(field) &&
+      typeof value === 'string' &&
+      uuid.test(value)
+    )
+      ids.push(value.toLowerCase());
+  }
+  return ids;
+}
+
+async function lookups(ctx: DomainContext, ids: string[]) {
+  const visible = visibleProjectsWhere(ctx, { kind: 'any' });
+  const projectIds = db.select({ id: projects.id }).from(projects).where(visible);
+  const [statusRows, labelRows, sectionRows, people, projectRows, variantRows] = await Promise.all([
     db
       .select({ id: statuses.id, name: statuses.name })
       .from(statuses)
-      .where(and(eq(statuses.orgId, ctx.orgId), inArray(statuses.id, ids))),
+      .where(
+        and(
+          eq(statuses.orgId, ctx.orgId),
+          inArray(statuses.id, ids),
+          inArray(statuses.projectId, projectIds),
+        ),
+      ),
     db
       .select({ id: labels.id, name: labels.name })
       .from(labels)
-      .where(and(eq(labels.orgId, ctx.orgId), inArray(labels.id, ids))),
+      .where(
+        and(
+          eq(labels.orgId, ctx.orgId),
+          inArray(labels.id, ids),
+          or(isNull(labels.projectId), inArray(labels.projectId, projectIds)),
+        ),
+      ),
     db
       .select({ id: sections.id, name: sections.name })
       .from(sections)
-      .where(and(eq(sections.orgId, ctx.orgId), inArray(sections.id, ids))),
-    getPeople(ids),
+      .where(
+        and(
+          eq(sections.orgId, ctx.orgId),
+          inArray(sections.id, ids),
+          inArray(sections.projectId, projectIds),
+        ),
+      ),
+    getPeople(ctx, ids),
     db
       .select({ id: projects.id, name: projects.name })
       .from(projects)
-      .where(and(eq(projects.orgId, ctx.orgId), inArray(projects.id, ids))),
+      .where(and(visible, inArray(projects.id, ids))),
+    db
+      .select({ id: programVariants.id, name: programVariants.name })
+      .from(programVariants)
+      .where(
+        and(
+          eq(programVariants.orgId, ctx.orgId),
+          inArray(programVariants.id, ids),
+          inArray(programVariants.programId, projectIds),
+        ),
+      ),
   ]);
   const map = (rows: { id: string; name: string }[]) => new Map(rows.map((r) => [r.id, r.name]));
-  const proj = map(projectRows);
-  const s = map(statusRows);
-  const l = map(labelRows);
-  const sec = map(sectionRows);
-  return describeAutomation(rule, {
-    status: (id) => s.get(id),
-    label: (id) => l.get(id),
-    section: (id) => sec.get(id),
-    person: (id) => people.get(id)?.name,
-    project: (id) => proj.get(id),
-  });
+  return {
+    status: map(statusRows),
+    label: map(labelRows),
+    section: map(sectionRows),
+    people,
+    project: map(projectRows),
+    variant: map(variantRows),
+  };
 }
 
-// --- Executor -------------------------------------------------------------------------------
+// A readable rule may still refer to a different, private project. Do not
+// return its name, description, conditions or action payload in that case.
+async function visibleConfigurations(ctx: DomainContext, rows: Automation[]) {
+  const refs = rows.map(references);
+  const ids = [...new Set(refs.flat())];
+  if (!ids.length) return rows;
+  const names = await lookups(ctx, ids);
+  return rows.filter((_, i) => refs[i].every((id) => Object.values(names).some((group) => group.has(id))));
+}
+
+export async function describeAutomationRule(ctx: DomainContext, rule: RuleConfig): Promise<string> {
+  const ids = references(rule);
+  if (!ids.length) return describeAutomation(rule);
+  const names = await lookups(ctx, ids);
+  return describeAutomation(rule, {
+    status: (id) => names.status.get(id),
+    label: (id) => names.label.get(id),
+    section: (id) => names.section.get(id),
+    person: (id) => names.people.get(id)?.name,
+    project: (id) => names.project.get(id),
+    variant: (id) => names.variant.get(id),
+  });
+}
 
 async function rulesFor(ctx: DomainContext, projectIds: readonly string[]): Promise<EngineRule[]> {
   const rows = await db
@@ -653,6 +781,10 @@ export async function runAutomationsForEvents(
           break;
         }
       }
+      const targetProjectIds = run.actions.flatMap((action) =>
+        'projectId' in action && action.projectId ? [action.projectId] : [],
+      );
+      const global = rules.find((rule) => rule.id === run.ruleId)?.projectId === null;
       await db.transaction(async (tx) => {
         await tx.insert(automationRuns).values({
           orgId: ctx.orgId,
@@ -661,6 +793,8 @@ export async function runAutomationsForEvents(
           status,
           summary: status === 'success' ? summaries.join('. ') : `Stopped: ${errorMessage}`,
           detail: {
+            projectId: event.task.projectId,
+            targetProjectIds,
             event: event.type,
             actions: run.actions.map((a) => a.type),
             error: errorMessage ?? null,
@@ -679,7 +813,7 @@ export async function runAutomationsForEvents(
           entityId: run.ruleId,
           projectId: event.task.projectId,
           taskId: event.task.id,
-          meta: { name: ruleName, status, summary: summaries.join('. ') },
+          meta: { global, targetProjectIds, name: ruleName, status, summary: summaries.join('. ') },
         });
       });
     }

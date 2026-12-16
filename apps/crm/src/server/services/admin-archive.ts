@@ -10,7 +10,7 @@ import 'server-only';
 import { and, desc, eq, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import { boards, groups, items, user, workspaces } from '@/server/db/schema';
 import { NotFoundError } from '@/server/http/errors';
-import { hasPermission } from '@/server/rbac';
+import { contextHasPermission } from '@/server/rbac/permissions';
 import { visibleBoardsPredicate } from './access';
 import type { ArchiveEntryDto, TrashEntriesInput, TrashResultDto, TrashType } from './admin-contracts';
 import { boardRoleSql, canEditBoard, deleters, person, runEach } from './admin-trash';
@@ -60,7 +60,7 @@ async function listArchivedBoards(ctx: ServiceContext): Promise<ArchiveEntryDto[
       itemCount: Number(row.itemCount),
       archivedAt: (row.archivedAt as Date).toISOString(),
       archivedBy: by ? person(by.id, by.name) : null,
-      canRestore: hasPermission(ctx.roles, 'board:write') && ownsBoard(ctx, row.createdBy, row.boardRole),
+      canRestore: contextHasPermission(ctx, 'board:write') && ownsBoard(ctx, row.createdBy, row.boardRole),
     };
   });
 }
@@ -102,7 +102,7 @@ async function listArchivedGroups(ctx: ServiceContext): Promise<ArchiveEntryDto[
     itemCount: Number(row.itemCount),
     archivedAt: (row.archivedAt as Date).toISOString(),
     archivedBy: null,
-    canRestore: hasPermission(ctx.roles, 'board:write') && canEditBoard(ctx, row.boardRole),
+    canRestore: contextHasPermission(ctx, 'board:write') && canEditBoard(ctx, row.boardRole),
   }));
 }
 
@@ -199,10 +199,10 @@ async function unarchiveItem(ctx: ServiceContext, itemId: string): Promise<void>
 
 async function unarchiveOne(ctx: ServiceContext, type: TrashType, id: string): Promise<void> {
   if (type === 'board') {
-    if (!hasPermission(ctx.roles, 'board:write')) throw new NotFoundError('Board');
+    if (!contextHasPermission(ctx, 'board:write')) throw new NotFoundError('Board');
     await changeBoardLifecycle(ctx, id, 'unarchive');
   } else if (type === 'group') {
-    if (!hasPermission(ctx.roles, 'board:write')) throw new NotFoundError('Group');
+    if (!contextHasPermission(ctx, 'board:write')) throw new NotFoundError('Group');
     await unarchiveGroup(ctx, id);
   } else {
     await unarchiveItem(ctx, id);

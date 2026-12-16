@@ -11,11 +11,14 @@ const body = z.object({
 });
 
 /** POST /api/v1/programs/:key/schedules/preview (read only). */
-export const POST = apiRoute<{ key: string }>(async ({ ctx, params, request }) => {
-  const parsed = body.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) throw new DomainError('VALIDATION', 'Some fields need another look.');
-  return previewSchedule(ctx, decodeURIComponent(params.key), parsed.data.input, {
-    from: parsed.data.from,
-    to: parsed.data.to,
-  });
-});
+export const POST = apiRoute<{ key: string }>(
+  async ({ ctx, params, request }) => {
+    const parsed = body.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) throw new DomainError('VALIDATION', 'Some fields need another look.');
+    return previewSchedule(ctx, decodeURIComponent(params.key), parsed.data.input, {
+      from: parsed.data.from,
+      to: parsed.data.to,
+    });
+  },
+  { permission: 'project:read' },
+);

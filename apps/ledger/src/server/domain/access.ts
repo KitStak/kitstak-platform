@@ -4,6 +4,7 @@
  * changes. Every export is scoped to one workspace.
  */
 import 'server-only';
+import { replaceAppTemplate, roleEditorFailure, usesCoreRoles } from '@kitstak/db/member-roles';
 import { and, eq } from 'drizzle-orm';
 import {
   canClaim,
@@ -44,6 +45,7 @@ export const listMemberAccess = scoped(async function listMemberAccess(
 
 /** True when this person may run the claim step ("Run Ledger for this workspace"). */
 export const canClaimLedger = scoped(async function canClaimLedger(ctx: DomainContext): Promise<boolean> {
+  if (usesCoreRoles('ledger')) return false;
   return canClaim(await listLedgerAccess(bridgeDb(), ctx.orgId), ctx.userId);
 });
 
@@ -66,6 +68,16 @@ async function upsertRole(
   before: LedgerRole | null,
 ): Promise<void> {
   await db.transaction(async (tx) => {
+    const [existing] =
+      usesCoreRoles('ledger') && role === 'bookkeeper'
+        ? await tx
+            .select({ canApproveBills: memberRoles.canApproveBills })
+            .from(memberRoles)
+            .where(and(eq(memberRoles.orgId, ctx.orgId), eq(memberRoles.userId, userId)))
+        : [];
+    await replaceAppTemplate(tx, ctx, 'ledger', userId, role, {
+      canApproveBills: existing?.canApproveBills ?? false,
+    }).catch(roleEditorFailure(forbidden));
     await tx
       .insert(memberRoles)
       .values({ orgId: ctx.orgId, userId, role, updatedBy: ctx.userId })
@@ -89,7 +101,7 @@ async function upsertRole(
  */
 export const claimLedger = scoped(async function claimLedger(ctx: DomainContext): Promise<void> {
   const members = await listLedgerAccess(bridgeDb(), ctx.orgId);
-  if (!canClaim(members, ctx.userId))
+  if (usesCoreRoles('ledger') || !canClaim(members, ctx.userId))
     throw new DomainError('CONFLICT', 'Someone already runs Ledger for this workspace.');
   await upsertRole(ctx, ctx.userId, 'owner', 'admin');
 });
@@ -101,7 +113,7 @@ export const setMemberRole = scoped(async function setMemberRole(
   role: LedgerRole,
 ): Promise<void> {
   const access = await requireRight(ctx, 'roles:manage');
-  if (!assignableRoles(access.role).includes(role))
+  if (!assignableRoles(access.role === 'owner' ? 'owner' : 'admin').includes(role))
     throw forbidden('Only the owner can make someone an owner.');
   const members = await listLedgerAccess(bridgeDb(), ctx.orgId);
   const target = members.find((member) => member.userId === userId);

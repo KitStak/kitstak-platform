@@ -101,6 +101,17 @@ describe('who may set up the first warehouse', () => {
     expect(maySetUpWmsWarehouse({ ...org, memberRole: 'member,admin' })).toBe(true);
   });
 
+  test('a suspension anywhere in the role list blocks owner and admin setup', () => {
+    for (const memberRole of [
+      'owner, DEACTIVATED:member',
+      'deactivated:viewer,admin',
+      'billing, Deactivated:member, owner',
+    ]) {
+      expect(isWmsSetupRole(memberRole)).toBe(false);
+      expect(maySetUpWmsWarehouse({ ...org, memberRole })).toBe(false);
+    }
+  });
+
   test('not while the plan is view only', () => {
     expect(maySetUpWmsWarehouse({ ...org, viewOnly: true })).toBe(false);
   });

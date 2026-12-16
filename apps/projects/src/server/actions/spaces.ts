@@ -6,7 +6,9 @@ import { runAction } from './_action';
 import { name, rank, uuid } from './schemas';
 
 export async function createSpaceAction(input: z.input<typeof createSchema>) {
-  return runAction(createSpaceOperation.schema, input, createSpaceOperation.run);
+  return runAction(createSpaceOperation.schema, input, createSpaceOperation.run, {
+    permission: 'space:manage',
+  });
 }
 
 const updateSchema = z.object({
@@ -19,10 +21,14 @@ const updateSchema = z.object({
   }),
 });
 export async function updateSpaceAction(input: z.input<typeof updateSchema>) {
-  return runAction(updateSchema, input, (data, ctx) => updateSpace(ctx, data.spaceId, data.patch));
+  return runAction(updateSchema, input, (data, ctx) => updateSpace(ctx, data.spaceId, data.patch), {
+    permission: 'space:manage',
+  });
 }
 
 const idSchema = z.object({ spaceId: uuid });
 export async function deleteSpaceAction(input: z.input<typeof idSchema>) {
-  return runAction(idSchema, input, (data, ctx) => deleteSpace(ctx, data.spaceId));
+  return runAction(idSchema, input, (data, ctx) => deleteSpace(ctx, data.spaceId), {
+    permission: 'space:manage',
+  });
 }

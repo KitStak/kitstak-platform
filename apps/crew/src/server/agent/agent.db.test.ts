@@ -7,6 +7,7 @@
 import { createApiToken, revokeApiToken } from '@kitstak/db/api-tokens';
 import { clearEntitlementsCache } from '@kitstak/entitlements';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import type { DomainContext } from '@/server/domain/_shared';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 
@@ -56,6 +57,35 @@ const nextWeek = new Date(Date.parse(WEEK) + 7 * 86_400_000).toISOString().slice
  */
 const WAGE_CENTS = /(?<![0-9a-f-])2345(?![0-9a-f-])/;
 
+// The writes below touch at most two records apiece. Only their UUIDs and
+// counts belong in the log. A substring scan mistakes random UUIDs for input.
+const writeTarget = z.strictObject({
+  ids: z.array(z.uuid()).max(2),
+  count: z.int().min(0).max(2),
+  siteId: z.uuid().optional(),
+  areaId: z.uuid().optional(),
+  vendorId: z.uuid().optional(),
+  classId: z.uuid().optional(),
+  personId: z.uuid().optional(),
+  templateId: z.uuid().optional(),
+  shiftId: z.uuid().optional(),
+  batchId: z.uuid().optional(),
+});
+
+it('allows employee number digits inside UUIDs but rejects private values in write targets', () => {
+  const areaId = '20017daf-6d63-450d-a411-18e8d8009a06';
+  const target = { ids: [areaId], count: 1, areaId };
+  expect(writeTarget.safeParse(target).success).toBe(true);
+  for (const leak of [
+    { ids: ['2001'] },
+    { areaId: 'employee 2001' },
+    { count: 2001 },
+    { employeeNumber: '2001' },
+    { notes: { name: 'Maria Lopez', email: 'maria@example.com' } },
+  ])
+    expect(writeTarget.safeParse({ ...target, ...leak }).success).toBe(false);
+});
+
 describe.skipIf(!ready)('agent endpoint (database)', () => {
   let org: TestOrg;
   let other: TestOrg;
@@ -90,7 +120,8 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
       },
       body: typeof input === 'string' ? input : JSON.stringify(input),
     });
-    const response = await endpoint.runAgentAction(request, action);
+    const { POST } = await import('@/app/api/v1/agent/[action]/route');
+    const response = await POST(request, { params: Promise.resolve({ action }) });
     return {
       status: response.status,
       retryAfter: response.headers.get('retry-after'),
@@ -391,20 +422,7 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
         [step.action, false, true],
       ]),
     );
-    // Ids only: no names, contact details, notes or times.
-    const text = JSON.stringify(logged.map((event) => event.target));
-    for (const word of [
-      'Maria',
-      'Lopez',
-      'maria@example.com',
-      '555-01',
-      'Brightway',
-      'Truck',
-      'Monday',
-      'FIRST',
-      '2001',
-    ])
-      expect(text).not.toContain(word);
+    for (const event of logged) expect(writeTarget.safeParse(event.target).success, event.action).toBe(true);
     expect(logged.find((event) => event.action === 'people.create' && !event.dry_run)?.target).toMatchObject({
       ids: [ids.maria],
     });
@@ -470,6 +488,8 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
       'overtime_exempt',
       'emergency_name',
       'emergency_phone',
+      'email',
+      'phone',
       'badge',
     ])
       expect(columns).not.toContain(key);
@@ -831,7 +851,7 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
     const open = async (rows: string[][]) => {
       const batch = await save('imports.create', {
         headers: ['n', 'f', 'l', 'p'],
-        columns: ['employee_number', 'first_name', 'last_name', 'phone'],
+        columns: ['employee_number', 'first_name', 'last_name', 'preferred_name'],
       });
       await save('imports.add_rows', {
         batchId: batch.id,
@@ -841,7 +861,7 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
     };
     const before = await snapshot();
     const id = await open([
-      ['1001', 'Maria', 'Lopez', '555 9999'],
+      ['900', 'Sam', 'Secret', 'Sammy'],
       ['3001', 'New', 'Person', ''],
     ]);
     expect(await save('imports.check', { batchId: id })).toMatchObject({ update: 1, create: 1 });
@@ -856,14 +876,14 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
   });
 
   it('an import tells nothing about someone who is there', async () => {
-    const ask = async (email: string, phone: string) => {
+    const ask = async (firstName: string, lastName: string) => {
       const batch = await save('imports.create', {
-        headers: ['n', 'f', 'l', 'e', 'p'],
-        columns: ['employee_number', 'first_name', 'last_name', 'email', 'phone'],
+        headers: ['n', 'f', 'l'],
+        columns: ['employee_number', 'first_name', 'last_name'],
       });
       await save('imports.add_rows', {
         batchId: batch.id,
-        rows: [{ n: 2, cells: ['900', 'Sam', 'Secret', email, phone] }],
+        rows: [{ n: 2, cells: ['900', firstName, lastName] }],
       });
       const checked = await save('imports.check', { batchId: batch.id });
       const got = await call('read', 'imports.get', { batchId: batch.id });
@@ -878,7 +898,7 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
         commit.error,
       ]);
     };
-    expect(await ask('sam.secret@example.com', '555-0199')).toBe(await ask('wrong@example.com', '555-0000'));
+    expect(await ask('Sam', 'Secret')).toBe(await ask('Other', 'Name'));
   }, 60_000);
 
   it('a file named like a token import gets nowhere with columns a token may not import', async () => {
@@ -927,6 +947,8 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
       'overtime_exempt',
       'emergency_name',
       'emergency_phone',
+      'email',
+      'phone',
       'badge',
     ]) {
       expect(
@@ -1021,6 +1043,114 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
     eventLog.broken = false;
     expect(reply.status).toBe(500);
     expect(await snapshot()).toEqual(before);
+  });
+
+  it('T-08 route status manifest for crew agent tokens', async () => {
+    const manifest = [
+      ['read', 'people.list', 200],
+      ['crm', 'people.list', 403],
+      ['viewer', 'people.list', 403],
+    ] as const;
+    for (const [key, action, status] of manifest) {
+      const reply = await call(key, action, {});
+      expect(reply.status, key + ' ' + action).toBe(status);
+      if (status !== 200) expect(reply.data).toBeUndefined();
+      if (status === 200) {
+        const result = JSON.stringify(reply.data);
+        expect(result).toContain('Secret');
+        expect(result).not.toMatch(WAGE_CENTS);
+        for (const value of ['Private words', 'Ana Emergency', '555-0177', 'BADGE-77'])
+          expect(result).not.toContain(value);
+      }
+    }
+  });
+
+  it('DYN-26 rechecks Crew grants and active membership on every read and write with the same tokens', async () => {
+    const actor = await org.member('member', 'Crew token holder');
+    const pair = [org.orgId, actor.userId];
+    await org.query("insert into crew.member_roles(org_id,user_id,role) values($1,$2,'admin')", pair);
+    const grant = () =>
+      org.query(
+        `insert into core.member_roles(org_id,user_id,app,template,scopes) values($1,$2,'crew','crew.admin','{"site":"all"}')`,
+        pair,
+      );
+    await grant();
+    await org.query("insert into core.role_cutover(org_id,app) values($1,'crew')", [org.orgId]);
+    const previous = process.env.KITSTAK_CORE_ROLE_APPS;
+    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'crew');
+    try {
+      await makeToken('liveRead', actor, ['crew:read']);
+      await makeToken('liveWrite', actor, ['crew:write']);
+      async function checkAccess(code: string, status: 200 | 401 | 403) {
+        const expected = status === 401 ? 'UNAUTHENTICATED' : 'FORBIDDEN';
+        for (const key of ['liveRead', 'liveWrite']) {
+          const read = await call(key, 'people.list');
+          expect(read.status, key + ' ' + code).toBe(status);
+          if (status === 200) expect(JSON.stringify(read.data)).toContain(ids.secret);
+          else {
+            expect(read.error?.code).toBe(expected);
+            expect(read.data).toBeUndefined();
+          }
+        }
+        const write = await call('liveWrite', 'sites.create', {
+          code,
+          name: 'Test site ' + code,
+          timezone: 'America/New_York',
+          weekStart: 1,
+        });
+        expect(write.status, code).toBe(status);
+        const saved = await org.query('select id from crew.sites where org_id=$1 and code=$2', [
+          org.orgId,
+          code,
+        ]);
+        if (status === 200) expect(saved).toEqual([{ id: write.data.id }]);
+        else {
+          expect(write.error?.code).toBe(expected);
+          expect(write.data).toBeUndefined();
+          expect(saved).toEqual([]);
+        }
+      }
+
+      await checkAccess('DYN1', 200);
+      await org.query("delete from core.member_roles where org_id=$1 and user_id=$2 and app='crew'", pair);
+      expect(
+        await org.query('select role from crew.member_roles where org_id=$1 and user_id=$2', pair),
+      ).toEqual([{ role: 'admin' }]);
+      await checkAccess('DYN2', 403);
+      await grant();
+      await checkAccess('DYN3', 200);
+      await org.query(
+        "update core.member set role='deactivated:member' where organization_id=$1 and user_id=$2",
+        pair,
+      );
+      expect(
+        await org.query(
+          "select template from core.member_roles where org_id=$1 and user_id=$2 and app='crew'",
+          pair,
+        ),
+      ).toEqual([{ template: 'crew.admin' }]);
+      await checkAccess('DYN4', 401);
+      await org.query("update core.member set role='member' where organization_id=$1 and user_id=$2", pair);
+      // Deactivation permanently revokes personal tokens (0012), even after reactivation.
+      await checkAccess('DYN5', 401);
+      await makeToken('liveRead', actor, ['crew:read']);
+      await makeToken('liveWrite', actor, ['crew:write']);
+      await checkAccess('DYN6', 200);
+      for (const key of ['liveRead', 'liveWrite']) {
+        await scope.asSystem('test: revoke a Crew API token', () =>
+          revokeApiToken(database.db, {
+            orgId: org.orgId,
+            tokenId: tokens[key]!.id,
+            actorId: actor.userId,
+            actorIsManager: false,
+          }),
+        );
+      }
+      await checkAccess('DYN7', 401);
+    } finally {
+      vi.stubEnv('KITSTAK_CORE_ROLE_APPS', previous);
+      await org.query("delete from core.role_cutover where org_id=$1 and app='crew'", [org.orgId]);
+    }
   });
 
   it('a revoked token, and an owner who must change their password, stop at once', async () => {

@@ -12,11 +12,14 @@ const FILTERS: readonly InboxFilter[] = [
   'due',
 ];
 
-export const GET = apiRoute(async ({ ctx, searchParams }) => {
-  scheduleProgramSweep(ctx);
-  const filter = searchParams.get('filter') as InboxFilter | null;
-  return listNotifications(ctx, {
-    filter: filter && FILTERS.includes(filter) ? filter : 'all',
-    before: searchParams.get('before') ?? undefined,
-  });
-});
+export const GET = apiRoute(
+  async ({ ctx, searchParams }) => {
+    scheduleProgramSweep(ctx);
+    const filter = searchParams.get('filter') as InboxFilter | null;
+    return listNotifications(ctx, {
+      filter: filter && FILTERS.includes(filter) ? filter : 'all',
+      before: searchParams.get('before') ?? undefined,
+    });
+  },
+  { permission: 'core.org.read' },
+);

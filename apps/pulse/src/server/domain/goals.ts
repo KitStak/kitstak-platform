@@ -234,7 +234,7 @@ export const getGoalsBoard = scoped(async function getGoalsBoard(
     totalWorkDays,
     rows: out,
     options: { sites, clients, jobTypes, services },
-    canManage: canPulse(access.role, 'target:manage'),
+    canManage: canPulse(access, 'target:manage'),
     moneyHidden: !access.seesMoney,
   };
 });

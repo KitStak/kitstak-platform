@@ -25,7 +25,7 @@ import type { BreakKind } from '@/lib/time/presets';
 import { PUNCH_KINDS, type PunchKind } from '@/lib/time/segments';
 import { formatClock, parseClock, weekStartOf, zonedToUtc } from '@/lib/time/zone';
 import { logActivity } from './activity';
-import { requireCrew } from './access';
+import { canManageOwnRecord, requireCrew } from './access';
 import { inTx, isUuid, type DomainContext } from './_shared';
 import { siteInScope } from './people';
 import { isWeekApproved } from './punches';
@@ -119,8 +119,6 @@ export const editPunch = scoped(async function editPunch(
       .from(people)
       .where(and(eq(people.orgId, ctx.orgId), eq(people.id, input.personId), isNull(people.deletedAt)));
     if (!person) throw notFound('That person');
-    if (access.role === 'supervisor' && access.linkedPersonId === person.id)
-      throw forbidden('Ask another supervisor or payroll to fix your own time card.');
 
     let old: PunchRecord | null = null;
     if (input.action !== 'add') {
@@ -137,8 +135,14 @@ export const editPunch = scoped(async function editPunch(
       old = row;
     }
     const siteId = old?.siteId ?? (input.siteId && isUuid(input.siteId) ? input.siteId : person.homeSiteId);
-    if (!siteInScope(access, siteId) && !siteInScope(access, person.homeSiteId))
+    if (!siteInScope(access, siteId) && (access.siteGrants || !siteInScope(access, person.homeSiteId)))
       throw forbidden('You can fix time cards only for your own sites.');
+    // A different punch site must not bypass the restriction on the person's own time card.
+    if (
+      access.linkedPersonId === person.id &&
+      !canManageOwnRecord(access, 'punch:edit', siteId, person.homeSiteId)
+    )
+      throw forbidden('Ask another supervisor or payroll to fix your own time card.');
     const [site] = await tx
       .select({ id: sites.id, timezone: sites.timezone, weekStart: sites.weekStart })
       .from(sites)

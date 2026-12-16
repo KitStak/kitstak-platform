@@ -2,7 +2,7 @@
  * JSON route handler wrapper for /api/v1/*. Envelope: `{ data }` on success,
  * `{ error: { code, message, fields? } }` with the matching HTTP status on failure.
  *
- *   export const GET = apiRoute(async ({ ctx }) => listOrgPeople(ctx));
+ *   export const GET = apiRoute(async ({ ctx }) => listOrgPeople(ctx), { permission: 'pulse:read' });
  *
  * Auth: the shared KitStak session cookie, same-org only (the active org of the session).
  * The Pulse API is same origin by design: sibling apps read through `@kitstak/pulse-bridge` on
@@ -13,6 +13,7 @@
  * CSV downloads use `csvResponse` (the JSON envelope does not apply to files).
  */
 import 'server-only';
+import { requirePermission, type Permission } from '@/server/request-permission';
 import { apiErrorBody } from '@kitstak/auth/domain-errors';
 import { NextResponse } from 'next/server';
 import { withOrg } from '@/server/db/scope';
@@ -38,6 +39,7 @@ export interface ApiArgs<P> {
 }
 
 export interface ApiOptions {
+  readonly permission: Permission;
   /** Allow credentialed calls from trusted sibling origins (Portal, CRM, WMS, Projects). */
   readonly cors?: boolean;
   /**
@@ -84,7 +86,7 @@ function isWithMeta(value: unknown): value is WithMeta<unknown> {
 
 export function apiRoute<P = Record<string, never>, T = unknown>(
   handler: (args: ApiArgs<P>) => Promise<T>,
-  options: ApiOptions = {},
+  options: ApiOptions,
 ) {
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
     const cors = corsHeaders(request, Boolean(options.cors));
@@ -102,6 +104,7 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
       const searchParams = new URL(request.url).searchParams;
       // The whole handler runs for one workspace: the database guard ties every statement to it.
       const data = await withOrg(context.org.id, async () => {
+        await requirePermission(ctx, options.permission);
         // A deleted job or client named in the address is not there for most readers (domain/deleted.ts).
         await assertAddressRefsReadable(ctx, searchParams);
         return handler({ ctx, context, request, params, searchParams });

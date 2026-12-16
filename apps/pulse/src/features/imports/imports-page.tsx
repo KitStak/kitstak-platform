@@ -33,8 +33,8 @@ export function DataTabs({ active }: { readonly active: 'import' | 'export' }) {
 async function allowedStreams(page: PulsePage) {
   const allowed: readonly StreamInfo[] = STREAMS.filter(
     (stream) =>
-      canImportStream(page.access.role, stream.id) &&
-      (stream.id !== 'labor_rates' || canPulse(page.access.role, 'rate:manage')),
+      canImportStream(page.access, stream.id) &&
+      (stream.id !== 'labor_rates' || canPulse(page.access, 'rate:manage')),
   );
   const crewTime = allowed.some((stream) => stream.id === 'time_punches') && (await crewReady(page.ctx));
   return {

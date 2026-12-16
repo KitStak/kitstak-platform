@@ -14,25 +14,33 @@ import { runAction, type ActionResult } from './_action';
 export async function createCustomerAction(
   input: z.input<typeof createCustomerOperation.schema>,
 ): Promise<ActionResult<{ id: string }>> {
-  return runAction(createCustomerOperation.schema, input, createCustomerOperation.run);
+  return runAction(createCustomerOperation.schema, input, createCustomerOperation.run, {
+    permission: 'invoice:write',
+  });
 }
 
 export async function updateCustomerAction(
   input: z.input<typeof updateCustomerOperation.schema>,
 ): Promise<ActionResult<void>> {
-  return runAction(updateCustomerOperation.schema, input, updateCustomerOperation.run);
+  return runAction(updateCustomerOperation.schema, input, updateCustomerOperation.run, {
+    permission: 'invoice:write',
+  });
 }
 
 export async function createVendorAction(
   input: z.input<typeof createVendorOperation.schema>,
 ): Promise<ActionResult<{ id: string }>> {
-  return runAction(createVendorOperation.schema, input, createVendorOperation.run);
+  return runAction(createVendorOperation.schema, input, createVendorOperation.run, {
+    permission: 'bill:enter',
+  });
 }
 
 export async function updateVendorAction(
   input: z.input<typeof updateVendorOperation.schema>,
 ): Promise<ActionResult<void>> {
-  return runAction(updateVendorOperation.schema, input, updateVendorOperation.run);
+  return runAction(updateVendorOperation.schema, input, updateVendorOperation.run, {
+    permission: 'bill:enter',
+  });
 }
 
 const archiveSchema = z.object({ id: z.uuid(), archived: z.boolean(), confirmCrew: z.boolean().optional() });
@@ -40,10 +48,14 @@ const archiveSchema = z.object({ id: z.uuid(), archived: z.boolean(), confirmCre
 export async function setVendorArchivedAction(
   input: z.input<typeof archiveSchema>,
 ): Promise<ActionResult<void>> {
-  return runAction(archiveSchema, input, (data, ctx) =>
-    data.archived
-      ? archiveVendor(ctx, data.id, { confirmCrew: data.confirmCrew })
-      : restoreVendor(ctx, data.id),
+  return runAction(
+    archiveSchema,
+    input,
+    (data, ctx) =>
+      data.archived
+        ? archiveVendor(ctx, data.id, { confirmCrew: data.confirmCrew })
+        : restoreVendor(ctx, data.id),
+    { permission: 'bill:enter' },
   );
 }
 
@@ -53,7 +65,12 @@ const fromCrmSchema = z.object({ itemId: z.uuid(), code: z.string().trim().max(4
 export async function addCustomerFromCrmAction(
   input: z.input<typeof fromCrmSchema>,
 ): Promise<ActionResult<{ id: string }>> {
-  return runAction(fromCrmSchema, input, async (data, ctx) => ({
-    id: await addCustomerFromCrm(ctx, data.itemId, data.code ?? null),
-  }));
+  return runAction(
+    fromCrmSchema,
+    input,
+    async (data, ctx) => ({
+      id: await addCustomerFromCrm(ctx, data.itemId, data.code ?? null),
+    }),
+    { permission: 'invoice:write' },
+  );
 }

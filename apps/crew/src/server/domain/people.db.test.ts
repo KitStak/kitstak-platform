@@ -4,7 +4,7 @@
  * per row, commit, undo), the export round trip, and an agency link submission that becomes people.
  * Runs with the database guard on (the plain role crew_app). Skipped when no database answers.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { dbGuardStatus } from '@/server/db/system';
 import { parseCsv } from '@/lib/csv/parse';
 import { mapHeaders } from '@/lib/csv/headers';
@@ -127,6 +127,76 @@ describe.skipIf(!ready)('Crew Phase 1: people and import', () => {
         },
       )
     ).id;
+  }, 120_000);
+
+  it('T-08 masks restricted Core fields in responses and CSV, then revokes access', async () => {
+    const reader = owner;
+    const { orgId, userId } = reader;
+    const results = await org.query<{ id: string }>(
+      "insert into core.roles(org_id,app,label) values ($1,'crew','Export restrictions') returning id",
+      [orgId],
+    );
+    const roleId = results[0]!.id;
+    const scopes = { site: 'all' };
+    await org.query(
+      "insert into core.member_roles(org_id,user_id,app,template,scopes) values($1,$2,'crew','crew.owner',$3)",
+      [orgId, userId, scopes],
+    );
+    await org.query(
+      "insert into core.member_roles(org_id,user_id,app,role_id,scopes) values($1,$2,'crew',$3,$4)",
+      [orgId, userId, roleId, scopes],
+    );
+    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'crew');
+    try {
+      const restrict = async (key: string) =>
+        org.query("insert into core.role_permissions(role_id,permission,effect) values($1,$2,'deny')", [
+          roleId,
+          key,
+        ]);
+      const download = () => exportPeopleCsv(reader);
+      const detail = async () => (await getPerson(reader, crewPersonId)).person;
+      expect(await detail()).toMatchObject({
+        wageCents: 1950,
+        emergencyName: 'Luis Lopez',
+        privateHidden: false,
+        payHidden: false,
+      });
+      expect((await download()).csv).toContain('Luis Lopez');
+      await restrict('crew.pay');
+      expect(await detail()).toMatchObject({
+        wageCents: null,
+        wages: null,
+        payHidden: true,
+        privateHidden: false,
+        emergencyName: 'Luis Lopez',
+      });
+      const noPay = (await download()).csv;
+      expect(noPay).toContain('Luis Lopez');
+      expect(noPay).not.toMatch(/wage_per_hour|19\.50/);
+      await restrict('crew.private');
+      expect(await detail()).toMatchObject({
+        phone: null,
+        email: null,
+        emergencyName: null,
+        privateHidden: true,
+        payHidden: true,
+      });
+      const masked = (await download()).csv;
+      expect(masked).toContain('Maria');
+      expect(masked).not.toMatch(/wage_per_hour|19\.50|emergency_name|Luis Lopez|555-01|maria@example/);
+      await org.query("delete from core.member_roles where org_id=$1 and user_id=$2 and app='crew'", [
+        orgId,
+        userId,
+      ]);
+      await expect(download()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    } finally {
+      vi.unstubAllEnvs();
+      await org.query("delete from core.member_roles where org_id=$1 and user_id=$2 and app='crew'", [
+        orgId,
+        userId,
+      ]);
+      await org.query('delete from core.roles where id=$1', [roleId]);
+    }
   }, 120_000);
 
   afterAll(async () => {
@@ -801,4 +871,54 @@ describe.skipIf(!ready)('Crew Phase 1: people and import', () => {
       });
     });
   });
+
+  it('T-08 combines supervisor and viewer sites for people but limits editing, private details and CSV to supervisor sites', async () => {
+    const away = await createPerson(owner, {
+      number: 'MIXED02',
+      firstName: 'South',
+      lastName: 'MixedScope',
+      homeSiteId: otherSite,
+      phone: '555-9999',
+    });
+    const { orgId, userId } = supervisor;
+    await org.query(
+      "insert into core.member_roles(org_id,user_id,app,template,scopes) values($1,$2,'crew','crew.supervisor',$3),($1,$2,'crew','crew.viewer',$4)",
+      [orgId, userId, { site: [mainSite] }, { site: [otherSite] }],
+    );
+    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'crew');
+    try {
+      const local = await createPerson(supervisor, {
+        number: 'MIXED01',
+        firstName: 'North',
+        lastName: 'MixedScope',
+        homeSiteId: mainSite,
+        phone: '555-8888',
+      });
+      expect((await listPeople(supervisor)).items.map((p) => p.id)).toEqual(
+        expect.arrayContaining([away.id, local.id]),
+      );
+      expect((await getPerson(supervisor, local.id)).person.phone).toBe('555-8888');
+      const hidden = (await getPerson(supervisor, away.id)).person;
+      expect(hidden.phone).toBeNull();
+      await expect(
+        updatePerson(supervisor, away.id, hidden.version, { firstName: 'Blocked', lastName: 'MixedScope' }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      const csv = (await exportPeopleCsv(supervisor)).csv;
+      expect(csv).toContain('MIXED01');
+      expect(csv).not.toContain('MIXED02');
+      await org.query(
+        "update core.member_roles set template='crew.lead' where org_id=$1 and user_id=$2 and app='crew' and template='crew.viewer'",
+        [orgId, userId],
+      );
+      const restricted = (await listPeople(supervisor)).items.map((p) => p.id);
+      expect(restricted).toContain(local.id);
+      expect(restricted).not.toContain(away.id);
+    } finally {
+      vi.unstubAllEnvs();
+      await org.query("delete from core.member_roles where org_id=$1 and user_id=$2 and app='crew'", [
+        orgId,
+        userId,
+      ]);
+    }
+  }, 120_000);
 });

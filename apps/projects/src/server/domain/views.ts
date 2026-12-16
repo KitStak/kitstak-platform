@@ -1,9 +1,10 @@
 /** Saved views (per project or cross-project; personal or shared) and dashboards. */
 import 'server-only';
-import { and, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import {
   dashboards,
+  projects,
   savedViews,
   type Dashboard,
   type DashboardWidget,
@@ -15,7 +16,7 @@ import { rankAfter } from '@/lib/rank';
 import type { DashboardDTO, SavedViewDTO } from '@/lib/types';
 import type { ViewConfig } from '@/lib/view-config';
 import { cleanText, type DomainContext } from './_shared';
-import { requireOrg, requireProject } from './access';
+import { readsWorkspaceRows, requireOrg, requireProject, visibleProjectsWhere } from './access';
 import { logActivity } from './activity';
 
 function viewDTO(row: SavedView): SavedViewDTO {
@@ -200,6 +201,23 @@ function dashboardDTO(row: Dashboard): DashboardDTO {
   };
 }
 
+export function visibleDashboards(ctx: DomainContext) {
+  return and(
+    eq(dashboards.orgId, ctx.orgId),
+    isNull(dashboards.deletedAt),
+    or(
+      readsWorkspaceRows(ctx, 'dashboard:manage') ? isNull(dashboards.projectId) : undefined,
+      inArray(
+        dashboards.projectId,
+        db
+          .select({ id: projects.id })
+          .from(projects)
+          .where(visibleProjectsWhere(ctx, { kind: 'any' })),
+      ),
+    ),
+  );
+}
+
 export async function listDashboards(ctx: DomainContext, projectId?: string | null): Promise<DashboardDTO[]> {
   if (projectId) await requireProject(ctx, { id: projectId });
   const rows = await db
@@ -207,8 +225,7 @@ export async function listDashboards(ctx: DomainContext, projectId?: string | nu
     .from(dashboards)
     .where(
       and(
-        eq(dashboards.orgId, ctx.orgId),
-        isNull(dashboards.deletedAt),
+        visibleDashboards(ctx),
         projectId === undefined
           ? undefined
           : projectId === null
@@ -224,7 +241,7 @@ export async function getDashboard(ctx: DomainContext, id: string): Promise<Dash
   const [row] = await db
     .select()
     .from(dashboards)
-    .where(and(eq(dashboards.id, id), eq(dashboards.orgId, ctx.orgId), isNull(dashboards.deletedAt)));
+    .where(and(eq(dashboards.id, id), visibleDashboards(ctx)));
   if (!row) throw notFound('That dashboard');
   if (row.projectId) await requireProject(ctx, { id: row.projectId });
   return dashboardDTO(row);

@@ -85,6 +85,13 @@ describe('Crew devices and agency links need full access', () => {
     state.writes = 0;
   });
 
+  it('denies a non-clock permission on a valid device before writing', async () => {
+    await expect(
+      kioskPunch(TOKEN, { clientRef: 'punch-0002', kind: 'in' }, 'crew.kiosks.manage'),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(state.writes).toBe(0);
+  });
+
   it('a kiosk works at full access', async () => {
     expect(await findDevice(TOKEN)).toMatchObject({ id: 'device', orgId: ORG });
     expect(await lookupDevice(TOKEN)).toMatchObject({ paused: false });

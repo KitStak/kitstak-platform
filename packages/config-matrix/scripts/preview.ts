@@ -41,6 +41,7 @@ import type pg from 'pg';
 import { MODULES, type Module } from '@kitstak/entitlements';
 import { CI_SET, RELEASE_SET, type Configuration } from '../src/configurations';
 import { applyStates, createMatrixOrg, matrixPool } from '../src/fixtures';
+import { reads } from './read-routes';
 import { expectedApi } from '../src/oracle';
 import {
   matrixOrgProblem,
@@ -58,11 +59,11 @@ interface Route {
 
 /** Paths that exist today (GET for reads, POST for writes). Override with --routes. */
 const DEFAULT_ROUTES: Partial<Record<Module, Route>> = {
-  crm: { read: '/api/v1/boards', write: '/api/v1/boards' },
-  projects: { read: '/api/v1/projects', write: '/api/v1/tasks' },
-  pulse: { read: '/api/v1/jobs', write: '/api/v1/import' },
-  crew: { read: '/api/v1/me' },
-  ledger: { read: '/api/v1/invoices', write: '/api/v1/import' },
+  crm: { read: reads.crm, write: '/api/v1/boards' },
+  projects: { read: reads.projects, write: '/api/v1/tasks' },
+  pulse: { read: reads.pulse, write: '/api/v1/import' },
+  crew: { read: reads.crew },
+  ledger: { read: reads.ledger, write: '/api/v1/import' },
 };
 
 /** The refusal codes of each app's plan gate. */

@@ -19,35 +19,38 @@ const FORMATS = ['json', 'csv', 'html', 'pdf'] as const;
  * labor, profit or margin). It reads the same three reads as the program page, so the totals
  * equal the page to the cent. Money stays hidden for a reader without money rights.
  */
-export const GET = fileRoute<{ key: string }>(async ({ ctx, context, params, searchParams }) => {
-  const key = decodeURIComponent(params.key);
-  const month = str(searchParams, 'month');
-  const format = oneOf(searchParams, 'format', FORMATS) ?? 'json';
-  const report = await loadProgramReport(
-    ctx,
-    key,
-    month,
-    oneOf(searchParams, 'version', PROGRAM_REPORT_VERSIONS),
-  );
-  if (format === 'json') return report;
-  await logProgramReportExport(ctx, report, format);
-  if (format === 'csv')
-    return csvResponse(
-      programReportFileName(report, 'csv'),
-      programReportToCsv(report, { orgName: context.org.name }),
+export const GET = fileRoute<{ key: string }>(
+  async ({ ctx, context, params, searchParams }) => {
+    const key = decodeURIComponent(params.key);
+    const month = str(searchParams, 'month');
+    const format = oneOf(searchParams, 'format', FORMATS) ?? 'json';
+    const report = await loadProgramReport(
+      ctx,
+      key,
+      month,
+      oneOf(searchParams, 'version', PROGRAM_REPORT_VERSIONS),
     );
-  if (format === 'html')
-    return htmlResponse(
-      programReportToHtml(report, { orgName: context.org.name, autoPrint: flag(searchParams, 'print') }),
-    );
-  const pdf = programReportToPdf(report, { orgName: context.org.name });
-  return new NextResponse(pdf as unknown as BodyInit, {
-    status: 200,
-    headers: {
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': `${flag(searchParams, 'inline') ? 'inline' : 'attachment'}; filename="${programReportFileName(report, 'pdf')}"`,
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
-    },
-  });
-});
+    if (format === 'json') return report;
+    await logProgramReportExport(ctx, report, format);
+    if (format === 'csv')
+      return csvResponse(
+        programReportFileName(report, 'csv'),
+        programReportToCsv(report, { orgName: context.org.name }),
+      );
+    if (format === 'html')
+      return htmlResponse(
+        programReportToHtml(report, { orgName: context.org.name, autoPrint: flag(searchParams, 'print') }),
+      );
+    const pdf = programReportToPdf(report, { orgName: context.org.name });
+    return new NextResponse(pdf as unknown as BodyInit, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `${flag(searchParams, 'inline') ? 'inline' : 'attachment'}; filename="${programReportFileName(report, 'pdf')}"`,
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
+  },
+  { permission: 'pulse:read' },
+);

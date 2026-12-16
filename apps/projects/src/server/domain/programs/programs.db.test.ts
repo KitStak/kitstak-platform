@@ -6,6 +6,13 @@ import { vi, afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from '../_shared';
 
+const { getApiContext } = vi.hoisted(() => ({ getApiContext: vi.fn() }));
+vi.mock('@/server/session', () => ({ getApiContext }));
+vi.mock('@/server/entitlements', () => ({ orgHasProjectsModule: async () => true }));
+vi.mock('@/server/plan-gate', () => ({
+  assertPlanAllows: async () => undefined,
+  isPlanSafeMethod: (method: string) => method === 'GET',
+}));
 const ready = await databaseReady([
   'pm.projects',
   'pm.builds',
@@ -181,6 +188,57 @@ describe.skipIf(!ready)('programs: create, isolation and guards', () => {
     // Name changes still pass through.
     const renamed = await projectsDomain.updateProject(owner, programId, { name: 'Glove kits' });
     expect(renamed.name).toBe('Glove kits');
+  });
+
+  it('hides denied money on API DTOs and refuses statement exports for otherwise authorized owners', async () => {
+    const actor = {
+      ...owner,
+      assignments: [
+        {
+          app: 'projects',
+          role: 'projects.owner',
+          permissions: ['projects.members.read'],
+          scopes: { project: 'all' },
+        },
+        {
+          app: 'projects',
+          role: 'custom:restricted',
+          permissions: ['projects.projects.read'],
+          denies: ['projects.money'],
+          scopes: { project: [programId] },
+        },
+      ],
+    } as const;
+    const { GET: summary } = await import('@/app/api/v1/programs/[key]/summary/route');
+    const { GET: statement } = await import('@/app/api/v1/programs/[key]/statement/route');
+    getApiContext.mockResolvedValue({
+      org: { id: owner.orgId, slug: owner.orgSlug },
+      user: { id: owner.userId, name: owner.userName },
+      orgRole: owner.orgRole,
+      assignments: actor.assignments,
+    });
+    const route = { params: Promise.resolve({ key: 'GLOVE' }) };
+    const url = 'https://projects.test/api/v1/programs/GLOVE/';
+    const response = await summary(new Request(url + 'summary?month=2026-11'), route);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      data: { moneyHidden: true, result: { totalCents: null } },
+    });
+    for (const format of ['json', 'csv', 'pdf']) {
+      const blocked = await statement(new Request(url + 'statement?month=2026-11&format=' + format), route);
+      expect(blocked.status).toBe(403);
+      expect(blocked.headers.get('content-disposition')).toBeNull();
+    }
+    const detail = await programs.getProgramDetail(actor, 'GLOVE');
+    expect(detail.moneyHidden).toBe(true);
+    expect(detail.month.revenueCents).toBeNull();
+    expect((await programs.getProgramSummary(actor, 'GLOVE')).result.totalCents).toBeNull();
+    await expect(programs.statementCsv(actor, 'GLOVE', '2026-11')).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    await expect(programs.statementPdf(actor, 'GLOVE', '2026-11')).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
   });
 
   it('hides money from an org member without a program membership', async () => {

@@ -31,6 +31,8 @@ vi.mock('@/server/session', async (importOriginal) => ({
   getApiContext: vi.fn(async () => session.current),
 }));
 
+const { coreAccess } = await import('@kitstak/db/member-roles');
+const { db } = await import('@/server/db');
 const { apiRoute } = await import('@/server/http/api');
 const { orgModuleFlags, orgProjectsAccess } = await import('@/server/entitlements');
 const { getPlanView } = await import('@/server/plan');
@@ -40,7 +42,7 @@ const { readCrewTimeOff } = await import('@/server/integrations/crew-time-off');
 type DomainContext = import('@/server/domain/_shared').DomainContext;
 
 const ORIGIN = LOCAL_URLS.projects;
-const handler = apiRoute(async () => ({ ok: true }));
+const handler = apiRoute(async () => ({ ok: true }), { permission: 'core.org.read' });
 const domainContext = (org: MatrixOrg) => ownerDomainContext(org) as unknown as DomainContext;
 const level = levelOf;
 
@@ -149,7 +151,9 @@ await describeMatrix(vitest, {
   app: 'projects',
   warehouse: true,
   checks,
-  beforeEach: (org) => {
-    session.current = ownerContext(org);
+  beforeEach: async (org) => {
+    const owner = ownerContext(org);
+    const { assignments: coreAssignments } = await coreAccess(db, org.orgId, org.userId, [owner.orgRole]);
+    session.current = { ...owner, coreAssignments };
   },
 });

@@ -475,6 +475,21 @@ describe.skipIf(!available)('platform API tokens (integration)', async () => {
     );
   });
 
+  it('T-08 route status manifest for CRM board items', async () => {
+    const params = { boardId };
+    for (const [key, status] of [
+      ['read', 200],
+      ['viewer', 200],
+      ['projects', 403],
+    ] as const) {
+      const reply = await call(itemsRoute.GET, key, 'GET', { params });
+      expect(reply.status, key).toBe(status);
+    }
+    expect((await call(itemsRoute.POST, 'viewer', 'POST', { params, body: { name: 'Denied' } })).status).toBe(
+      403,
+    );
+  });
+
   it('a revoked token fails at once', async () => {
     await makeToken('revoked', org, 'owner', ['crm:write']);
     expect((await call(infoRoute.GET, 'revoked', 'GET')).status).toBe(200);
@@ -486,5 +501,102 @@ describe.skipIf(!available)('platform API tokens (integration)', async () => {
     });
     expect((await call(infoRoute.GET, 'revoked', 'GET')).status).toBe(401);
     expect((await call(infoRoute.GET, 'ks_pat_short', 'GET')).status).toBe(401);
+  });
+
+  it('DYN-26 rechecks CRM assignments and active membership on every use of the same platform token', async () => {
+    const isolated = await createTestOrgs([{ key: 'dynamic', users: { owner: 'owner', backup: 'owner' } }]);
+    const previousRoles = process.env.KITSTAK_CORE_ROLE_APPS;
+    try {
+      const tenant = isolated.orgs.dynamic!;
+      const owner = await ctxFor(tenant, 'owner');
+      const { orgId, userId } = owner;
+      const backup = tenant.users.backup!.id;
+      const workspace = await createWorkspace(owner, { name: 'Sales', color: 'blue', kind: 'open' });
+      const board = await createBoard(owner, {
+        workspaceId: workspace.id,
+        name: 'Leads',
+        privacy: 'main',
+        withSampleData: false,
+      });
+      await makeToken('dynamic', tenant, 'owner', ['crm:write']);
+      await db.execute(sql`insert into core.entitlements(org_id,module,status,source,seats)
+        values(${orgId},'crm','active','manual',10)`);
+      await db.execute(
+        sql`insert into core.role_cutover(org_id,app) values (${orgId},'core'),(${orgId},'crm')`,
+      );
+      // The backup keeps both owner safeguards in force during revocation and suspension.
+      await db.execute(sql`insert into core.member_roles(org_id,user_id,app,template) values
+        (${orgId},${backup},'core','core.owner'),(${orgId},${backup},'crm','crm.owner'),
+        (${orgId},${userId},'core','core.owner')`);
+      const grant = () =>
+        db.execute(sql`insert into core.member_roles(org_id,user_id,app,template)
+        values (${orgId},${userId},'crm','crm.owner')`);
+      await grant();
+      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+      vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'core,crm');
+      const params = { boardId: board.id };
+      const info = (key: string) => call(infoRoute.GET, key, 'GET');
+      const read = (key: string) => call(itemsRoute.GET, key, 'GET', { params });
+      const write = (key: string, name: string) =>
+        call(itemsRoute.POST, key, 'POST', { params, body: { name } });
+      const allowed = async (name: string, key = 'dynamic') => {
+        expect(await info(key)).toMatchObject({
+          status: 200,
+          data: { role: 'owner', user: { id: userId }, permissions: expect.arrayContaining(['item:write']) },
+        });
+        const made = await write(key, name);
+        expect(made.status).toBe(201);
+        const list = await read(key);
+        expect(list.status).toBe(200);
+        expect(list.data).toContainEqual(expect.objectContaining({ id: made.data.id, name }));
+      };
+      const denied = async (status: number, code: string) => {
+        for (const response of [
+          await read('dynamic'),
+          await write('dynamic', 'Forbidden item'),
+          await info('dynamic'),
+        ]) {
+          expect(response).toMatchObject({ status, error: { code } });
+          expect(response.data).toBeUndefined();
+        }
+        expect(
+          (
+            await db.execute(
+              sql`select id from crm.items where board_id=${board.id} and name='Forbidden item'`,
+            )
+          ).rows,
+        ).toEqual([]);
+      };
+
+      await allowed('Before revocation');
+      await db.execute(
+        sql`delete from core.member_roles where org_id=${orgId} and user_id=${userId} and app='crm'`,
+      );
+      expect(
+        (
+          await db.execute(
+            sql`select role from core.member where organization_id=${orgId} and user_id=${userId}`,
+          )
+        ).rows,
+      ).toEqual([{ role: 'owner' }]);
+      await denied(404, 'NOT_FOUND');
+      await grant();
+      await allowed('After grant restoration');
+      await db.execute(
+        sql`update core.member set role='deactivated:owner' where organization_id=${orgId} and user_id=${userId}`,
+      );
+      await denied(401, 'UNAUTHENTICATED');
+      await db.execute(
+        sql`update core.member set role='owner' where organization_id=${orgId} and user_id=${userId}`,
+      );
+      // Migration 0012 makes deactivation permanent for previously issued tokens.
+      await denied(401, 'UNAUTHENTICATED');
+      await makeToken('replacement', tenant, 'owner', ['crm:write']);
+      await allowed('After reactivation', 'replacement');
+    } finally {
+      vi.stubEnv('KITSTAK_CORE_ROLE_APPS', previousRoles);
+      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
+      await isolated.cleanup();
+    }
   });
 });

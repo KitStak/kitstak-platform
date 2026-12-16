@@ -10,7 +10,8 @@
  * token here. The KitStak apps themselves may read it (their app switcher searches from here), and
  * only they: see `@/server/search/cors`. Nothing is cached.
  */
-import { canSearch, orgAllows, searchModules } from '@/lib/org-permissions';
+import { portalAllows } from '@/server/portal-permissions';
+import { canSearch, searchModules } from '@/lib/org-permissions';
 import { enforceRateLimit } from '@kitstak/billing/server';
 import { recordQuery } from '@/lib/search/query';
 import type { SearchResponse } from '@/lib/search/types';
@@ -116,7 +117,7 @@ async function search(request: Request): Promise<Response> {
         return null;
       }),
     ]);
-    const isAdmin = orgAllows(activeOrg.roleString, 'core.invitations.create');
+    const isAdmin = await portalAllows(activeOrg, session.user.id, 'core.invitations.create');
     const portalGates = new Set<string>([
       ...(billing?.access.canView ? ['billing'] : []),
       ...(isAdmin ? ['invite'] : []),

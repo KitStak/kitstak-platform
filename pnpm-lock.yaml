@@ -1054,6 +1054,9 @@ importers:
       '@kitstak/mail':
         specifier: workspace:*
         version: link:../../packages/mail
+      '@kitstak/pm-bridge':
+        specifier: workspace:*
+        version: link:../../packages/pm-bridge
       '@kitstak/programs-engine':
         specifier: workspace:*
         version: link:../../packages/programs-engine
@@ -1477,6 +1480,9 @@ importers:
 
   packages/auth:
     dependencies:
+      '@kitstak/permissions':
+        specifier: workspace:*
+        version: link:../permissions
       bcryptjs:
         specifier: ^3.0.3
         version: 3.0.3
@@ -1612,6 +1618,9 @@ importers:
       '@kitstak/capabilities':
         specifier: workspace:*
         version: link:../platform/capabilities
+      '@kitstak/db':
+        specifier: workspace:*
+        version: link:../db
       '@kitstak/permissions':
         specifier: workspace:*
         version: link:../permissions
@@ -1880,6 +1889,9 @@ importers:
       '@kitstak/db':
         specifier: workspace:*
         version: link:../db
+      '@kitstak/permissions':
+        specifier: workspace:*
+        version: link:../permissions
       '@kitstak/programs-engine':
         specifier: workspace:*
         version: link:../programs-engine
@@ -1935,6 +1947,9 @@ importers:
       '@kitstak/capabilities':
         specifier: workspace:*
         version: link:../platform/capabilities
+      '@kitstak/db':
+        specifier: workspace:*
+        version: link:../db
       '@kitstak/entitlements':
         specifier: workspace:*
         version: link:../entitlements

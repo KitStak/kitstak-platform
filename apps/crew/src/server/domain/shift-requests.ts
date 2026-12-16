@@ -511,7 +511,7 @@ async function toDto(
 }
 
 function siteFilter(access: CrewAccess) {
-  if (access.role === 'supervisor' && access.siteIds)
+  if (access.siteIds)
     return access.siteIds.length > 0 ? inArray(shifts.siteId, [...access.siteIds]) : sql`false`;
   return undefined;
 }

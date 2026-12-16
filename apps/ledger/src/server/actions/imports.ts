@@ -10,7 +10,10 @@ const commitSchema = z.object({ batchId: z.uuid(), skipBadRows: z.boolean() });
 export async function commitImportAction(
   input: z.input<typeof commitSchema>,
 ): Promise<ActionResult<ImportCounts>> {
-  return runAction(commitSchema, input, (data, ctx) =>
-    commitImport(ctx, data.batchId, { skipBadRows: data.skipBadRows }),
+  return runAction(
+    commitSchema,
+    input,
+    (data, ctx) => commitImport(ctx, data.batchId, { skipBadRows: data.skipBadRows }),
+    { permission: 'import:run' },
   );
 }

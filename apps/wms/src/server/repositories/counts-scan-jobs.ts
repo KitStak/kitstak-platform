@@ -12,6 +12,7 @@ import type { AppDb } from '@/server/api/db';
 import { forbiddenError, notFoundError } from '@/server/api/errors';
 import type { AuthContext } from '@/server/auth/context';
 import { canAny } from '@/server/auth/permissions';
+import { countPlanScope } from '@/server/domain/count-scope';
 import { hasWarehouse } from '@/server/auth/scope';
 import * as jobs from '@/server/domain/jobs';
 import { DomainError } from '@/server/domain/errors';
@@ -46,7 +47,6 @@ export interface ScanJobRow {
 
 /** Who may see each view: the Logiwa mobile page actions, or desktop count rights. */
 export function scanViewAllowed(auth: AuthContext, view: 'mine' | 'pool'): boolean {
-  if (auth.user.role === 'admin') return true;
   const own = view === 'mine' ? P.mobileYourJobs : P.mobileJobPool;
   return canAny(auth, [own, P.edit, P.updateInv] as never);
 }
@@ -91,7 +91,7 @@ async function queryScanJobs(
       (SELECT string_agg((code)::text, ', ' ORDER BY wp NULLS FIRST, code) FROM (SELECT lo.code AS code, MIN(lo.walking_path_priority) AS wp FROM tasks t JOIN locations lo ON lo.id = t.source_location_id
          WHERE t.job_id = j.id AND t.status IN ('Pending', 'Started') GROUP BY lo.code ORDER BY MIN(lo.walking_path_priority) NULLS FIRST, lo.code LIMIT 3) x) AS "nextLocations"
     FROM jobs j JOIN count_plans p ON p.id = j.count_plan_id JOIN warehouses w ON w.id = j.warehouse_id LEFT JOIN users u ON u.id = j.assigned_to_user_id
-    WHERE j.status NOT IN ('Completed', 'Cancelled') AND p.status IN ('Ready To Count', 'Count Started') AND ${who}
+    WHERE j.status NOT IN ('Completed', 'Cancelled') AND p.status IN ('Ready To Count', 'Count Started') AND ${countPlanScope(auth.scope)} AND ${who}
     ORDER BY ${PRIORITY_ORDER}, j.created_at, j.code
     LIMIT 200`,
   );
@@ -106,10 +106,19 @@ export async function takeScanJob(
   jobId: string,
 ): Promise<ScanJobRow> {
   if (!scanViewAllowed(auth, 'pool')) throw forbiddenError("You can't take jobs from the count job pool");
-  if (auth.user.role !== 'admin' && !canAny(auth, COUNT_EXECUTE_PERMISSIONS as never))
+  if (!canAny(auth, COUNT_EXECUTE_PERMISSIONS as never))
     throw forbiddenError("You can't enter counts, so you can't take a count job");
   const job = (await tx.select().from(schema.jobs).where(eq(schema.jobs.id, jobId)).limit(1))[0];
   if (!job || !job.countPlanId || !hasWarehouse(auth.scope, job.warehouseId))
+    throw notFoundError('Count job');
+  if (
+    !(
+      await dbAll(
+        tx,
+        sql`SELECT 1 FROM count_plans p WHERE p.id = ${job.countPlanId} AND ${countPlanScope(auth.scope)}`,
+      )
+    ).length
+  )
     throw notFoundError('Count job');
   if (job.status === 'Completed' || job.status === 'Cancelled')
     throw new DomainError(

@@ -20,6 +20,8 @@ export interface SearchContext {
   readonly orgRoleRaw: string;
   /** The cleaned query (lib/search/query.ts). */
   readonly query: string;
+  /** Only the server's history reader supplies a persisted route reference. */
+  readonly remembered?: { key: string; parent: string };
   /** Origin of each app, without a trailing slash. */
   readonly appUrl: Readonly<Record<Module, string>>;
 }
@@ -97,4 +99,12 @@ export function label(value: unknown): string | null {
 export function keywordsOf(...parts: readonly unknown[]): { readonly keywords?: readonly string[] } {
   const words = parts.map(text).filter((part): part is string => part !== null);
   return words.length > 0 ? { keywords: words } : {};
+}
+
+/** Replace only the text predicate. Tenant, live grants and visibility remain in the original query. */
+export function matchesRecord(ctx: SearchContext, key: SQL, fields: readonly SQL[], parent?: SQL): SQL {
+  const ref = ctx.remembered;
+  if (!ref) return matchesQuery(ctx.query, fields);
+  const exact = sql`(${key})::text = ${ref.key}`;
+  return parent ? sql`(${exact} and (${parent})::text = ${ref.parent})` : exact;
 }

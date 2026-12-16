@@ -1,0 +1,2609 @@
+{
+  "portal": [
+    {
+      "inputs": [
+        "",
+        " ",
+        ",,",
+        "unknown",
+        "unknown, other",
+        "ownerish",
+        "ADMIN",
+        "aDmIn, MEMBER",
+        "deactivated:",
+        "deactivated:owner",
+        "deactivated:member,admin",
+        "member, deactivated:admin",
+        "admin,deactivated:owner,member",
+        "owner,deactivated:admin",
+        "warehouse,deactivated:guest",
+        "constructor",
+        "toString",
+        "__proto__"
+      ],
+      "access": {
+        "roles": [],
+        "grants": [],
+        "tokens": false,
+        "search": false
+      }
+    },
+    {
+      "inputs": ["owner"],
+      "access": {
+        "roles": ["owner"],
+        "grants": [
+          "core.api_tokens.create",
+          "core.api_tokens.manage_all",
+          "core.billing.assign_managers",
+          "core.billing.manage",
+          "core.billing.read",
+          "core.billing.start_trial",
+          "core.invitations.cancel",
+          "core.invitations.create",
+          "core.members.create",
+          "core.members.delete",
+          "core.members.read",
+          "core.members.update",
+          "core.org.delete",
+          "core.org.read",
+          "core.org.update",
+          "core.roles.create",
+          "core.roles.delete",
+          "core.roles.read",
+          "core.roles.update",
+          "core.teams.create",
+          "core.teams.delete",
+          "core.teams.read",
+          "core.teams.update",
+          "portal.setup.manage"
+        ],
+        "tokens": true,
+        "search": true
+      }
+    },
+    {
+      "inputs": ["admin", "DEACTIVATED:member,admin"],
+      "access": {
+        "roles": ["admin"],
+        "grants": [
+          "core.api_tokens.create",
+          "core.api_tokens.manage_all",
+          "core.billing.read",
+          "core.billing.start_trial",
+          "core.invitations.cancel",
+          "core.invitations.create",
+          "core.members.create",
+          "core.members.delete",
+          "core.members.read",
+          "core.members.update",
+          "core.org.read",
+          "core.org.update",
+          "core.roles.create",
+          "core.roles.delete",
+          "core.roles.read",
+          "core.roles.update",
+          "core.teams.create",
+          "core.teams.delete",
+          "core.teams.read",
+          "core.teams.update",
+          "portal.setup.manage"
+        ],
+        "tokens": true,
+        "search": true
+      }
+    },
+    {
+      "inputs": ["member", " member , DeActivated:admin"],
+      "access": {
+        "roles": ["member"],
+        "grants": [
+          "core.api_tokens.create",
+          "core.members.read",
+          "core.org.read",
+          "core.roles.read",
+          "core.teams.read"
+        ],
+        "tokens": false,
+        "search": true
+      }
+    },
+    {
+      "inputs": ["guest"],
+      "access": {
+        "roles": ["guest"],
+        "grants": ["core.api_tokens.create", "core.org.read"],
+        "tokens": false,
+        "search": true
+      }
+    },
+    {
+      "inputs": ["viewer"],
+      "access": {
+        "roles": ["viewer"],
+        "grants": [
+          "core.api_tokens.create",
+          "core.members.read",
+          "core.org.read",
+          "core.roles.read",
+          "core.teams.read"
+        ],
+        "tokens": false,
+        "search": true
+      }
+    },
+    {
+      "inputs": ["billing", "billing, DEACTIVATED:member"],
+      "access": {
+        "roles": ["billing"],
+        "grants": [
+          "core.api_tokens.create",
+          "core.billing.manage",
+          "core.billing.read",
+          "core.billing.start_trial"
+        ],
+        "tokens": false,
+        "search": false
+      }
+    },
+    {
+      "inputs": ["warehouse"],
+      "access": {
+        "roles": ["warehouse"],
+        "grants": ["core.api_tokens.create"],
+        "tokens": false,
+        "search": true
+      }
+    },
+    {
+      "inputs": ["  owner , , admin  "],
+      "access": {
+        "roles": ["owner", "admin"],
+        "grants": [
+          "core.api_tokens.create",
+          "core.api_tokens.manage_all",
+          "core.billing.assign_managers",
+          "core.billing.manage",
+          "core.billing.read",
+          "core.billing.start_trial",
+          "core.invitations.cancel",
+          "core.invitations.create",
+          "core.members.create",
+          "core.members.delete",
+          "core.members.read",
+          "core.members.update",
+          "core.org.delete",
+          "core.org.read",
+          "core.org.update",
+          "core.roles.create",
+          "core.roles.delete",
+          "core.roles.read",
+          "core.roles.update",
+          "core.teams.create",
+          "core.teams.delete",
+          "core.teams.read",
+          "core.teams.update",
+          "portal.setup.manage"
+        ],
+        "tokens": true,
+        "search": true
+      }
+    },
+    {
+      "inputs": ["unknown,member,guest,member"],
+      "access": {
+        "roles": ["member", "guest"],
+        "grants": [
+          "core.api_tokens.create",
+          "core.members.read",
+          "core.org.read",
+          "core.roles.read",
+          "core.teams.read"
+        ],
+        "tokens": false,
+        "search": true
+      }
+    },
+    {
+      "inputs": ["member,admin", "admin,member"],
+      "access": {
+        "roles": ["admin", "member"],
+        "grants": [
+          "core.api_tokens.create",
+          "core.api_tokens.manage_all",
+          "core.billing.read",
+          "core.billing.start_trial",
+          "core.invitations.cancel",
+          "core.invitations.create",
+          "core.members.create",
+          "core.members.delete",
+          "core.members.read",
+          "core.members.update",
+          "core.org.read",
+          "core.org.update",
+          "core.roles.create",
+          "core.roles.delete",
+          "core.roles.read",
+          "core.roles.update",
+          "core.teams.create",
+          "core.teams.delete",
+          "core.teams.read",
+          "core.teams.update",
+          "portal.setup.manage"
+        ],
+        "tokens": true,
+        "search": true
+      }
+    },
+    {
+      "inputs": ["billing,member"],
+      "access": {
+        "roles": ["member", "billing"],
+        "grants": [
+          "core.api_tokens.create",
+          "core.billing.manage",
+          "core.billing.read",
+          "core.billing.start_trial",
+          "core.members.read",
+          "core.org.read",
+          "core.roles.read",
+          "core.teams.read"
+        ],
+        "tokens": false,
+        "search": true
+      }
+    },
+    {
+      "inputs": ["guest,viewer"],
+      "access": {
+        "roles": ["viewer", "guest"],
+        "grants": [
+          "core.api_tokens.create",
+          "core.members.read",
+          "core.org.read",
+          "core.roles.read",
+          "core.teams.read"
+        ],
+        "tokens": false,
+        "search": true
+      }
+    },
+    {
+      "inputs": ["warehouse,admin"],
+      "access": {
+        "roles": ["admin", "warehouse"],
+        "grants": [
+          "core.api_tokens.create",
+          "core.api_tokens.manage_all",
+          "core.billing.read",
+          "core.billing.start_trial",
+          "core.invitations.cancel",
+          "core.invitations.create",
+          "core.members.create",
+          "core.members.delete",
+          "core.members.read",
+          "core.members.update",
+          "core.org.read",
+          "core.org.update",
+          "core.roles.create",
+          "core.roles.delete",
+          "core.roles.read",
+          "core.roles.update",
+          "core.teams.create",
+          "core.teams.delete",
+          "core.teams.read",
+          "core.teams.update",
+          "portal.setup.manage"
+        ],
+        "tokens": true,
+        "search": true
+      }
+    },
+    {
+      "inputs": ["billing,warehouse", "warehouse,billing"],
+      "access": {
+        "roles": ["billing", "warehouse"],
+        "grants": [
+          "core.api_tokens.create",
+          "core.billing.manage",
+          "core.billing.read",
+          "core.billing.start_trial"
+        ],
+        "tokens": false,
+        "search": true
+      }
+    },
+    {
+      "inputs": ["viewer,billing,unknown"],
+      "access": {
+        "roles": ["viewer", "billing"],
+        "grants": [
+          "core.api_tokens.create",
+          "core.billing.manage",
+          "core.billing.read",
+          "core.billing.start_trial",
+          "core.members.read",
+          "core.org.read",
+          "core.roles.read",
+          "core.teams.read"
+        ],
+        "tokens": false,
+        "search": true
+      }
+    },
+    {
+      "inputs": ["guest, viewer, member, admin, owner"],
+      "access": {
+        "roles": ["owner", "admin", "member", "viewer", "guest"],
+        "grants": [
+          "core.api_tokens.create",
+          "core.api_tokens.manage_all",
+          "core.billing.assign_managers",
+          "core.billing.manage",
+          "core.billing.read",
+          "core.billing.start_trial",
+          "core.invitations.cancel",
+          "core.invitations.create",
+          "core.members.create",
+          "core.members.delete",
+          "core.members.read",
+          "core.members.update",
+          "core.org.delete",
+          "core.org.read",
+          "core.org.update",
+          "core.roles.create",
+          "core.roles.delete",
+          "core.roles.read",
+          "core.roles.update",
+          "core.teams.create",
+          "core.teams.delete",
+          "core.teams.read",
+          "core.teams.update",
+          "portal.setup.manage"
+        ],
+        "tokens": true,
+        "search": true
+      }
+    },
+    {
+      "inputs": ["guest, DeAcTiVaTeD:member, owner"],
+      "access": {
+        "roles": ["owner", "guest"],
+        "grants": [
+          "core.api_tokens.create",
+          "core.api_tokens.manage_all",
+          "core.billing.assign_managers",
+          "core.billing.manage",
+          "core.billing.read",
+          "core.billing.start_trial",
+          "core.invitations.cancel",
+          "core.invitations.create",
+          "core.members.create",
+          "core.members.delete",
+          "core.members.read",
+          "core.members.update",
+          "core.org.delete",
+          "core.org.read",
+          "core.org.update",
+          "core.roles.create",
+          "core.roles.delete",
+          "core.roles.read",
+          "core.roles.update",
+          "core.teams.create",
+          "core.teams.delete",
+          "core.teams.read",
+          "core.teams.update",
+          "portal.setup.manage"
+        ],
+        "tokens": true,
+        "search": true
+      }
+    }
+  ],
+  "billing": [
+    {
+      "inputs": [
+        "",
+        " ",
+        ",,",
+        "unknown",
+        "unknown, other",
+        "ownerish",
+        "member",
+        "guest",
+        "viewer",
+        "warehouse",
+        "unknown,member,guest,member",
+        "guest,viewer",
+        " member , DeActivated:admin",
+        "member, deactivated:admin",
+        "warehouse,deactivated:guest",
+        "constructor",
+        "toString",
+        "__proto__"
+      ],
+      "access": [
+        {
+          "isOwner": false,
+          "isAdmin": false,
+          "isBillingManager": false,
+          "canView": false,
+          "canManage": false,
+          "canStartTrial": false,
+          "canAssignManagers": false,
+          "ownerName": null
+        },
+        {
+          "isOwner": false,
+          "isAdmin": false,
+          "isBillingManager": true,
+          "canView": true,
+          "canManage": true,
+          "canStartTrial": true,
+          "canAssignManagers": false,
+          "ownerName": null
+        }
+      ]
+    },
+    {
+      "inputs": [
+        "ADMIN",
+        "aDmIn, MEMBER",
+        "admin",
+        "member,admin",
+        "admin,member",
+        "warehouse,admin",
+        "admin,deactivated:owner,member"
+      ],
+      "access": [
+        {
+          "isOwner": false,
+          "isAdmin": true,
+          "isBillingManager": false,
+          "canView": true,
+          "canManage": false,
+          "canStartTrial": true,
+          "canAssignManagers": false,
+          "ownerName": null
+        },
+        {
+          "isOwner": false,
+          "isAdmin": true,
+          "isBillingManager": true,
+          "canView": true,
+          "canManage": true,
+          "canStartTrial": true,
+          "canAssignManagers": false,
+          "ownerName": null
+        }
+      ]
+    },
+    {
+      "inputs": ["owner", "owner,deactivated:admin", "guest, DeAcTiVaTeD:member, owner"],
+      "access": [
+        {
+          "isOwner": true,
+          "isAdmin": false,
+          "isBillingManager": false,
+          "canView": true,
+          "canManage": true,
+          "canStartTrial": true,
+          "canAssignManagers": true,
+          "ownerName": null
+        },
+        {
+          "isOwner": true,
+          "isAdmin": false,
+          "isBillingManager": true,
+          "canView": true,
+          "canManage": true,
+          "canStartTrial": true,
+          "canAssignManagers": true,
+          "ownerName": null
+        }
+      ]
+    },
+    {
+      "inputs": [
+        "billing",
+        "billing,member",
+        "billing,warehouse",
+        "warehouse,billing",
+        "viewer,billing,unknown",
+        "billing, DEACTIVATED:member"
+      ],
+      "access": [
+        {
+          "isOwner": false,
+          "isAdmin": false,
+          "isBillingManager": true,
+          "canView": true,
+          "canManage": true,
+          "canStartTrial": true,
+          "canAssignManagers": false,
+          "ownerName": null
+        },
+        {
+          "isOwner": false,
+          "isAdmin": false,
+          "isBillingManager": true,
+          "canView": true,
+          "canManage": true,
+          "canStartTrial": true,
+          "canAssignManagers": false,
+          "ownerName": null
+        }
+      ]
+    },
+    {
+      "inputs": ["  owner , , admin  ", "guest, viewer, member, admin, owner"],
+      "access": [
+        {
+          "isOwner": true,
+          "isAdmin": true,
+          "isBillingManager": false,
+          "canView": true,
+          "canManage": true,
+          "canStartTrial": true,
+          "canAssignManagers": true,
+          "ownerName": null
+        },
+        {
+          "isOwner": true,
+          "isAdmin": true,
+          "isBillingManager": true,
+          "canView": true,
+          "canManage": true,
+          "canStartTrial": true,
+          "canAssignManagers": true,
+          "ownerName": null
+        }
+      ]
+    },
+    {
+      "inputs": ["deactivated:", "deactivated:owner", "deactivated:member,admin", "DEACTIVATED:member,admin"],
+      "access": [
+        {
+          "isOwner": false,
+          "isAdmin": false,
+          "isBillingManager": false,
+          "canView": false,
+          "canManage": false,
+          "canStartTrial": false,
+          "canAssignManagers": false,
+          "ownerName": null
+        },
+        {
+          "isOwner": false,
+          "isAdmin": false,
+          "isBillingManager": false,
+          "canView": false,
+          "canManage": false,
+          "canStartTrial": false,
+          "canAssignManagers": false,
+          "ownerName": null
+        }
+      ]
+    }
+  ],
+  "crm": [
+    {
+      "inputs": [
+        "",
+        " ",
+        ",,",
+        "unknown",
+        "unknown, other",
+        "ownerish",
+        "ADMIN",
+        "aDmIn, MEMBER",
+        "billing",
+        "warehouse",
+        "billing,warehouse",
+        "warehouse,billing",
+        "deactivated:",
+        "deactivated:owner",
+        "billing, DEACTIVATED:member",
+        "warehouse,deactivated:guest",
+        "constructor",
+        "toString",
+        "__proto__"
+      ],
+      "access": []
+    },
+    {
+      "inputs": [
+        "owner",
+        "  owner , , admin  ",
+        "guest, viewer, member, admin, owner",
+        "owner,deactivated:admin",
+        "guest, DeAcTiVaTeD:member, owner"
+      ],
+      "access": [
+        "api_token:manage",
+        "audit:read",
+        "automation:read",
+        "automation:write",
+        "board:create",
+        "board:delete",
+        "board:read",
+        "board:share",
+        "board:write",
+        "dashboard:read",
+        "dashboard:write",
+        "data:export",
+        "data:import",
+        "file:read",
+        "file:write",
+        "item:delete",
+        "item:read",
+        "item:write",
+        "member:invite",
+        "member:read",
+        "member:remove",
+        "member:update",
+        "org:billing",
+        "org:delete",
+        "org:read",
+        "org:update",
+        "team:read",
+        "team:write",
+        "update:moderate",
+        "update:read",
+        "update:write",
+        "webhook:manage",
+        "workspace:delete",
+        "workspace:read",
+        "workspace:write"
+      ]
+    },
+    {
+      "inputs": [
+        "admin",
+        "member,admin",
+        "admin,member",
+        "warehouse,admin",
+        "deactivated:member,admin",
+        "DEACTIVATED:member,admin",
+        "admin,deactivated:owner,member"
+      ],
+      "access": [
+        "api_token:manage",
+        "audit:read",
+        "automation:read",
+        "automation:write",
+        "board:create",
+        "board:delete",
+        "board:read",
+        "board:share",
+        "board:write",
+        "dashboard:read",
+        "dashboard:write",
+        "data:export",
+        "data:import",
+        "file:read",
+        "file:write",
+        "item:delete",
+        "item:read",
+        "item:write",
+        "member:invite",
+        "member:read",
+        "member:remove",
+        "member:update",
+        "org:read",
+        "org:update",
+        "team:read",
+        "team:write",
+        "update:moderate",
+        "update:read",
+        "update:write",
+        "webhook:manage",
+        "workspace:delete",
+        "workspace:read",
+        "workspace:write"
+      ]
+    },
+    {
+      "inputs": [
+        "member",
+        "unknown,member,guest,member",
+        "billing,member",
+        " member , DeActivated:admin",
+        "member, deactivated:admin"
+      ],
+      "access": [
+        "api_token:manage",
+        "automation:read",
+        "automation:write",
+        "board:create",
+        "board:delete",
+        "board:read",
+        "board:share",
+        "board:write",
+        "dashboard:read",
+        "dashboard:write",
+        "data:export",
+        "data:import",
+        "file:read",
+        "file:write",
+        "item:delete",
+        "item:read",
+        "item:write",
+        "member:read",
+        "org:read",
+        "team:read",
+        "update:read",
+        "update:write",
+        "workspace:read",
+        "workspace:write"
+      ]
+    },
+    {
+      "inputs": ["guest"],
+      "access": [
+        "board:read",
+        "file:read",
+        "file:write",
+        "item:read",
+        "item:write",
+        "org:read",
+        "update:read",
+        "update:write"
+      ]
+    },
+    {
+      "inputs": ["viewer", "viewer,billing,unknown"],
+      "access": [
+        "automation:read",
+        "board:read",
+        "dashboard:read",
+        "file:read",
+        "item:read",
+        "member:read",
+        "org:read",
+        "team:read",
+        "update:read",
+        "update:write",
+        "workspace:read"
+      ]
+    },
+    {
+      "inputs": ["guest,viewer"],
+      "access": [
+        "automation:read",
+        "board:read",
+        "dashboard:read",
+        "file:read",
+        "file:write",
+        "item:read",
+        "item:write",
+        "member:read",
+        "org:read",
+        "team:read",
+        "update:read",
+        "update:write",
+        "workspace:read"
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "inputs": [
+        "",
+        " ",
+        ",,",
+        "unknown",
+        "unknown, other",
+        "ownerish",
+        "ADMIN",
+        "aDmIn, MEMBER",
+        "billing",
+        "warehouse",
+        "billing,warehouse",
+        "warehouse,billing",
+        "deactivated:",
+        "deactivated:owner",
+        "deactivated:member,admin",
+        "billing, DEACTIVATED:member",
+        "warehouse,deactivated:guest"
+      ],
+      "access": {
+        "role": null,
+        "bridge": null,
+        "actions": [],
+        "money": [false, false]
+      }
+    },
+    {
+      "inputs": [
+        "owner",
+        "  owner , , admin  ",
+        "guest, viewer, member, admin, owner",
+        "owner,deactivated:admin",
+        "guest, DeAcTiVaTeD:member, owner"
+      ],
+      "access": {
+        "role": "owner",
+        "bridge": "owner",
+        "actions": [
+          "workspace:manage",
+          "space:manage",
+          "project:create",
+          "template:manage",
+          "goal:manage",
+          "dashboard:manage",
+          "automation:manage_global",
+          "member:read"
+        ],
+        "money": [true, true]
+      }
+    },
+    {
+      "inputs": [
+        "admin",
+        "member,admin",
+        "admin,member",
+        "warehouse,admin",
+        "DEACTIVATED:member,admin",
+        "admin,deactivated:owner,member"
+      ],
+      "access": {
+        "role": "admin",
+        "bridge": "admin",
+        "actions": [
+          "workspace:manage",
+          "space:manage",
+          "project:create",
+          "template:manage",
+          "goal:manage",
+          "dashboard:manage",
+          "automation:manage_global",
+          "member:read"
+        ],
+        "money": [true, true]
+      }
+    },
+    {
+      "inputs": [
+        "member",
+        "unknown,member,guest,member",
+        "billing,member",
+        " member , DeActivated:admin",
+        "member, deactivated:admin"
+      ],
+      "access": {
+        "role": "member",
+        "bridge": "member",
+        "actions": [
+          "space:manage",
+          "project:create",
+          "template:manage",
+          "goal:manage",
+          "dashboard:manage",
+          "member:read"
+        ],
+        "money": [false, true]
+      }
+    },
+    {
+      "inputs": ["guest"],
+      "access": {
+        "role": "guest",
+        "bridge": "guest",
+        "actions": [],
+        "money": [false, false]
+      }
+    },
+    {
+      "inputs": ["viewer", "guest,viewer", "viewer,billing,unknown"],
+      "access": {
+        "role": "viewer",
+        "bridge": "viewer",
+        "actions": ["member:read"],
+        "money": [false, true]
+      }
+    },
+    {
+      "inputs": ["constructor"],
+      "access": {
+        "role": "constructor",
+        "bridge": "constructor",
+        "actions": [],
+        "money": [false, true]
+      }
+    },
+    {
+      "inputs": ["toString"],
+      "access": {
+        "role": "toString",
+        "bridge": "toString",
+        "actions": [],
+        "money": [false, true]
+      }
+    },
+    {
+      "inputs": ["__proto__"],
+      "access": {
+        "role": "__proto__",
+        "bridge": "__proto__",
+        "actions": [],
+        "money": [false, true]
+      }
+    }
+  ],
+  "crew": [
+    {
+      "inputs": [
+        "",
+        " ",
+        ",,",
+        "unknown",
+        "unknown, other",
+        "ownerish",
+        "ADMIN",
+        "aDmIn, MEMBER",
+        "billing",
+        "deactivated:",
+        "deactivated:owner",
+        "deactivated:member,admin",
+        "billing, DEACTIVATED:member"
+      ],
+      "access": {
+        "role": null,
+        "defaults": ["none", "none", "none", "none", "none", "none", "none"],
+        "scoped": [
+          {
+            "role": "none",
+            "siteIds": null,
+            "canSeePay": false,
+            "canSeePrivate": false,
+            "source": "org",
+            "linkedPersonId": null
+          },
+          {
+            "role": "none",
+            "siteIds": null,
+            "canSeePay": false,
+            "canSeePrivate": false,
+            "source": "org",
+            "linkedPersonId": null
+          },
+          {
+            "role": "none",
+            "siteIds": null,
+            "canSeePay": false,
+            "canSeePrivate": false,
+            "source": "org",
+            "linkedPersonId": null
+          }
+        ]
+      }
+    },
+    {
+      "inputs": [
+        "owner",
+        "  owner , , admin  ",
+        "guest, viewer, member, admin, owner",
+        "owner,deactivated:admin",
+        "guest, DeAcTiVaTeD:member, owner"
+      ],
+      "access": {
+        "role": "owner",
+        "defaults": ["owner", "owner", "owner", "owner", "owner", "owner", "owner"],
+        "scoped": [
+          {
+            "role": "supervisor",
+            "siteIds": null,
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          },
+          {
+            "role": "supervisor",
+            "siteIds": [],
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          },
+          {
+            "role": "supervisor",
+            "siteIds": ["one"],
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          }
+        ]
+      }
+    },
+    {
+      "inputs": [
+        "admin",
+        "member,admin",
+        "admin,member",
+        "warehouse,admin",
+        "DEACTIVATED:member,admin",
+        "admin,deactivated:owner,member"
+      ],
+      "access": {
+        "role": "admin",
+        "defaults": ["admin", "admin", "admin", "admin", "admin", "admin", "admin"],
+        "scoped": [
+          {
+            "role": "supervisor",
+            "siteIds": null,
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          },
+          {
+            "role": "supervisor",
+            "siteIds": [],
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          },
+          {
+            "role": "supervisor",
+            "siteIds": ["one"],
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          }
+        ]
+      }
+    },
+    {
+      "inputs": [
+        "member",
+        "unknown,member,guest,member",
+        "billing,member",
+        " member , DeActivated:admin",
+        "member, deactivated:admin"
+      ],
+      "access": {
+        "role": "member",
+        "defaults": ["none", "none", "none", "supervisor", "lead", "viewer", "none"],
+        "scoped": [
+          {
+            "role": "supervisor",
+            "siteIds": null,
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          },
+          {
+            "role": "supervisor",
+            "siteIds": [],
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          },
+          {
+            "role": "supervisor",
+            "siteIds": ["one"],
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          }
+        ]
+      }
+    },
+    {
+      "inputs": ["guest"],
+      "access": {
+        "role": "guest",
+        "defaults": ["none", "none", "none", "none", "none", "none", "none"],
+        "scoped": [
+          {
+            "role": "supervisor",
+            "siteIds": null,
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          },
+          {
+            "role": "supervisor",
+            "siteIds": [],
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          },
+          {
+            "role": "supervisor",
+            "siteIds": ["one"],
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          }
+        ]
+      }
+    },
+    {
+      "inputs": ["viewer", "guest,viewer", "viewer,billing,unknown"],
+      "access": {
+        "role": "viewer",
+        "defaults": ["none", "none", "none", "none", "none", "none", "none"],
+        "scoped": [
+          {
+            "role": "supervisor",
+            "siteIds": null,
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          },
+          {
+            "role": "supervisor",
+            "siteIds": [],
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          },
+          {
+            "role": "supervisor",
+            "siteIds": ["one"],
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          }
+        ]
+      }
+    },
+    {
+      "inputs": ["warehouse", "billing,warehouse", "warehouse,billing", "warehouse,deactivated:guest"],
+      "access": {
+        "role": "warehouse",
+        "defaults": ["none", "none", "none", "supervisor", "lead", "viewer", "none"],
+        "scoped": [
+          {
+            "role": "supervisor",
+            "siteIds": null,
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          },
+          {
+            "role": "supervisor",
+            "siteIds": [],
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          },
+          {
+            "role": "supervisor",
+            "siteIds": ["one"],
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          }
+        ]
+      }
+    },
+    {
+      "inputs": ["constructor"],
+      "access": {
+        "role": "constructor",
+        "defaults": ["none", "none", "none", "none", "none", "none", "none"],
+        "scoped": [
+          {
+            "role": "supervisor",
+            "siteIds": null,
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          },
+          {
+            "role": "supervisor",
+            "siteIds": [],
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          },
+          {
+            "role": "supervisor",
+            "siteIds": ["one"],
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          }
+        ]
+      }
+    },
+    {
+      "inputs": ["toString"],
+      "access": {
+        "role": "toString",
+        "defaults": ["none", "none", "none", "none", "none", "none", "none"],
+        "scoped": [
+          {
+            "role": "supervisor",
+            "siteIds": null,
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          },
+          {
+            "role": "supervisor",
+            "siteIds": [],
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          },
+          {
+            "role": "supervisor",
+            "siteIds": ["one"],
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          }
+        ]
+      }
+    },
+    {
+      "inputs": ["__proto__"],
+      "access": {
+        "role": "__proto__",
+        "defaults": ["none", "none", "none", "none", "none", "none", "none"],
+        "scoped": [
+          {
+            "role": "supervisor",
+            "siteIds": null,
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          },
+          {
+            "role": "supervisor",
+            "siteIds": [],
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          },
+          {
+            "role": "supervisor",
+            "siteIds": ["one"],
+            "canSeePay": false,
+            "canSeePrivate": true,
+            "source": "explicit",
+            "linkedPersonId": "self"
+          }
+        ]
+      }
+    }
+  ],
+  "pulse": [
+    {
+      "inputs": [
+        "",
+        " ",
+        ",,",
+        "unknown",
+        "unknown, other",
+        "ownerish",
+        "ADMIN",
+        "aDmIn, MEMBER",
+        "billing",
+        "warehouse",
+        "billing,warehouse",
+        "warehouse,billing",
+        "deactivated:",
+        "deactivated:owner",
+        "deactivated:member,admin",
+        "billing, DEACTIVATED:member",
+        "warehouse,deactivated:guest"
+      ],
+      "access": {
+        "role": null,
+        "bridge": null,
+        "defaults": ["none", "none", "none", "none", "none", "none"],
+        "explicit": [
+          {
+            "role": "none",
+            "source": "org",
+            "seesMoney": false,
+            "seesWages": false,
+            "canLog": false,
+            "canManageJobs": false
+          },
+          {
+            "role": "none",
+            "source": "org",
+            "seesMoney": false,
+            "seesWages": false,
+            "canLog": false,
+            "canManageJobs": false
+          }
+        ]
+      }
+    },
+    {
+      "inputs": [
+        "owner",
+        "  owner , , admin  ",
+        "guest, viewer, member, admin, owner",
+        "owner,deactivated:admin",
+        "guest, DeAcTiVaTeD:member, owner"
+      ],
+      "access": {
+        "role": "owner",
+        "bridge": "owner",
+        "defaults": ["owner", "owner", "owner", "owner", "owner", "owner"],
+        "explicit": [
+          {
+            "role": "viewer",
+            "source": "explicit",
+            "seesMoney": false,
+            "seesWages": false,
+            "canLog": false,
+            "canManageJobs": false
+          },
+          {
+            "role": "viewer",
+            "source": "explicit",
+            "seesMoney": true,
+            "seesWages": false,
+            "canLog": false,
+            "canManageJobs": false
+          }
+        ]
+      }
+    },
+    {
+      "inputs": [
+        "admin",
+        "member,admin",
+        "admin,member",
+        "warehouse,admin",
+        "DEACTIVATED:member,admin",
+        "admin,deactivated:owner,member"
+      ],
+      "access": {
+        "role": "admin",
+        "bridge": "admin",
+        "defaults": ["admin", "admin", "admin", "admin", "admin", "admin"],
+        "explicit": [
+          {
+            "role": "viewer",
+            "source": "explicit",
+            "seesMoney": false,
+            "seesWages": false,
+            "canLog": false,
+            "canManageJobs": false
+          },
+          {
+            "role": "viewer",
+            "source": "explicit",
+            "seesMoney": true,
+            "seesWages": false,
+            "canLog": false,
+            "canManageJobs": false
+          }
+        ]
+      }
+    },
+    {
+      "inputs": [
+        "member",
+        "unknown,member,guest,member",
+        "billing,member",
+        " member , DeActivated:admin",
+        "member, deactivated:admin"
+      ],
+      "access": {
+        "role": "member",
+        "bridge": "member",
+        "defaults": ["owner", "admin", "manager", "supervisor", "viewer", "none"],
+        "explicit": [
+          {
+            "role": "viewer",
+            "source": "explicit",
+            "seesMoney": false,
+            "seesWages": false,
+            "canLog": false,
+            "canManageJobs": false
+          },
+          {
+            "role": "viewer",
+            "source": "explicit",
+            "seesMoney": true,
+            "seesWages": false,
+            "canLog": false,
+            "canManageJobs": false
+          }
+        ]
+      }
+    },
+    {
+      "inputs": ["guest"],
+      "access": {
+        "role": "guest",
+        "bridge": "guest",
+        "defaults": ["none", "none", "none", "none", "none", "none"],
+        "explicit": [
+          {
+            "role": "viewer",
+            "source": "explicit",
+            "seesMoney": false,
+            "seesWages": false,
+            "canLog": false,
+            "canManageJobs": false
+          },
+          {
+            "role": "viewer",
+            "source": "explicit",
+            "seesMoney": true,
+            "seesWages": false,
+            "canLog": false,
+            "canManageJobs": false
+          }
+        ]
+      }
+    },
+    {
+      "inputs": ["viewer", "guest,viewer", "viewer,billing,unknown"],
+      "access": {
+        "role": "viewer",
+        "bridge": "viewer",
+        "defaults": ["none", "none", "none", "none", "none", "none"],
+        "explicit": [
+          {
+            "role": "viewer",
+            "source": "explicit",
+            "seesMoney": false,
+            "seesWages": false,
+            "canLog": false,
+            "canManageJobs": false
+          },
+          {
+            "role": "viewer",
+            "source": "explicit",
+            "seesMoney": true,
+            "seesWages": false,
+            "canLog": false,
+            "canManageJobs": false
+          }
+        ]
+      }
+    },
+    {
+      "inputs": ["constructor"],
+      "access": {
+        "role": "constructor",
+        "bridge": "constructor",
+        "defaults": ["none", "none", "none", "none", "none", "none"],
+        "explicit": [
+          {
+            "role": "viewer",
+            "source": "explicit",
+            "seesMoney": false,
+            "seesWages": false,
+            "canLog": false,
+            "canManageJobs": false
+          },
+          {
+            "role": "viewer",
+            "source": "explicit",
+            "seesMoney": true,
+            "seesWages": false,
+            "canLog": false,
+            "canManageJobs": false
+          }
+        ]
+      }
+    },
+    {
+      "inputs": ["toString"],
+      "access": {
+        "role": "toString",
+        "bridge": "toString",
+        "defaults": ["none", "none", "none", "none", "none", "none"],
+        "explicit": [
+          {
+            "role": "viewer",
+            "source": "explicit",
+            "seesMoney": false,
+            "seesWages": false,
+            "canLog": false,
+            "canManageJobs": false
+          },
+          {
+            "role": "viewer",
+            "source": "explicit",
+            "seesMoney": true,
+            "seesWages": false,
+            "canLog": false,
+            "canManageJobs": false
+          }
+        ]
+      }
+    },
+    {
+      "inputs": ["__proto__"],
+      "access": {
+        "role": "__proto__",
+        "bridge": "__proto__",
+        "defaults": ["none", "none", "none", "none", "none", "none"],
+        "explicit": [
+          {
+            "role": "viewer",
+            "source": "explicit",
+            "seesMoney": false,
+            "seesWages": false,
+            "canLog": false,
+            "canManageJobs": false
+          },
+          {
+            "role": "viewer",
+            "source": "explicit",
+            "seesMoney": true,
+            "seesWages": false,
+            "canLog": false,
+            "canManageJobs": false
+          }
+        ]
+      }
+    }
+  ],
+  "ledger": [
+    {
+      "inputs": [
+        "",
+        " ",
+        ",,",
+        "unknown",
+        "unknown, other",
+        "ownerish",
+        "ADMIN",
+        "aDmIn, MEMBER",
+        "billing",
+        "warehouse",
+        "billing,warehouse",
+        "warehouse,billing",
+        "deactivated:",
+        "deactivated:owner",
+        "deactivated:member,admin",
+        "billing, DEACTIVATED:member",
+        "warehouse,deactivated:guest"
+      ],
+      "access": {
+        "role": null,
+        "bridge": null,
+        "defaults": ["none", "none", "none", "none", "none", "none", "none"],
+        "explicit": [
+          {
+            "role": "none",
+            "rights": [],
+            "seesBalances": false
+          },
+          {
+            "role": "none",
+            "rights": [],
+            "seesBalances": false
+          },
+          {
+            "role": "none",
+            "rights": [],
+            "seesBalances": false
+          },
+          {
+            "role": "none",
+            "rights": [],
+            "seesBalances": false
+          },
+          {
+            "role": "none",
+            "rights": [],
+            "seesBalances": false
+          },
+          {
+            "role": "none",
+            "rights": [],
+            "seesBalances": false
+          },
+          {
+            "role": "none",
+            "rights": [],
+            "seesBalances": false
+          },
+          {
+            "role": "none",
+            "rights": [],
+            "seesBalances": false
+          }
+        ]
+      }
+    },
+    {
+      "inputs": [
+        "owner",
+        "  owner , , admin  ",
+        "guest, viewer, member, admin, owner",
+        "owner,deactivated:admin",
+        "guest, DeAcTiVaTeD:member, owner"
+      ],
+      "access": {
+        "role": "owner",
+        "bridge": "owner",
+        "defaults": ["owner", "owner", "owner", "owner", "owner", "owner", "owner"],
+        "explicit": [
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": false
+          },
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": true
+          },
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": false
+          },
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:approve",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:approve",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          }
+        ]
+      }
+    },
+    {
+      "inputs": [
+        "admin",
+        "member,admin",
+        "admin,member",
+        "warehouse,admin",
+        "DEACTIVATED:member,admin",
+        "admin,deactivated:owner,member"
+      ],
+      "access": {
+        "role": "admin",
+        "bridge": "admin",
+        "defaults": ["admin", "admin", "admin", "admin", "admin", "admin", "admin"],
+        "explicit": [
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": false
+          },
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": true
+          },
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": false
+          },
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:approve",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:approve",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          }
+        ]
+      }
+    },
+    {
+      "inputs": [
+        "member",
+        "unknown,member,guest,member",
+        "billing,member",
+        " member , DeActivated:admin",
+        "member, deactivated:admin"
+      ],
+      "access": {
+        "role": "member",
+        "bridge": "member",
+        "defaults": ["none", "none", "none", "none", "none", "submitter", "none"],
+        "explicit": [
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": false
+          },
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": true
+          },
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": false
+          },
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:approve",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:approve",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          }
+        ]
+      }
+    },
+    {
+      "inputs": ["guest"],
+      "access": {
+        "role": "guest",
+        "bridge": "guest",
+        "defaults": ["none", "none", "none", "none", "none", "submitter", "none"],
+        "explicit": [
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": false
+          },
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": true
+          },
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": false
+          },
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:approve",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:approve",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          }
+        ]
+      }
+    },
+    {
+      "inputs": ["viewer", "guest,viewer", "viewer,billing,unknown"],
+      "access": {
+        "role": "viewer",
+        "bridge": "viewer",
+        "defaults": ["none", "none", "none", "none", "none", "submitter", "none"],
+        "explicit": [
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": false
+          },
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": true
+          },
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": false
+          },
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:approve",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:approve",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          }
+        ]
+      }
+    },
+    {
+      "inputs": ["constructor"],
+      "access": {
+        "role": "constructor",
+        "bridge": "constructor",
+        "defaults": ["none", "none", "none", "none", "none", "submitter", "none"],
+        "explicit": [
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": false
+          },
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": true
+          },
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": false
+          },
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:approve",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:approve",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          }
+        ]
+      }
+    },
+    {
+      "inputs": ["toString"],
+      "access": {
+        "role": "toString",
+        "bridge": "toString",
+        "defaults": ["none", "none", "none", "none", "none", "submitter", "none"],
+        "explicit": [
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": false
+          },
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": true
+          },
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": false
+          },
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:approve",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:approve",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          }
+        ]
+      }
+    },
+    {
+      "inputs": ["__proto__"],
+      "access": {
+        "role": "__proto__",
+        "bridge": "__proto__",
+        "defaults": ["none", "none", "none", "none", "none", "submitter", "none"],
+        "explicit": [
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": false
+          },
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": true
+          },
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": false
+          },
+          {
+            "role": "submitter",
+            "rights": ["expense:submit"],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:approve",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          },
+          {
+            "role": "bookkeeper",
+            "rights": [
+              "ap:queue",
+              "ap:read",
+              "bank:reconcile",
+              "bill:approve",
+              "bill:enter",
+              "bill:pay",
+              "collections:manage",
+              "expense:approve",
+              "expense:submit",
+              "export:run",
+              "import:run",
+              "invoice:write",
+              "journal:post",
+              "money:read",
+              "payment:record"
+            ],
+            "seesBalances": true
+          }
+        ]
+      }
+    }
+  ],
+  "wms": [
+    {
+      "inputs": [
+        "",
+        " ",
+        ",,",
+        "unknown",
+        "unknown, other",
+        "ownerish",
+        "ADMIN",
+        "aDmIn, MEMBER",
+        "member",
+        "guest",
+        "viewer",
+        "billing",
+        "warehouse",
+        "unknown,member,guest,member",
+        "billing,member",
+        "guest,viewer",
+        "billing,warehouse",
+        "warehouse,billing",
+        "viewer,billing,unknown",
+        "deactivated:",
+        "deactivated:owner",
+        " member , DeActivated:admin",
+        "member, deactivated:admin",
+        "billing, DEACTIVATED:member",
+        "warehouse,deactivated:guest",
+        "constructor",
+        "toString",
+        "__proto__"
+      ],
+      "access": false
+    },
+    {
+      "inputs": [
+        "owner",
+        "admin",
+        "  owner , , admin  ",
+        "member,admin",
+        "admin,member",
+        "warehouse,admin",
+        "guest, viewer, member, admin, owner",
+        "deactivated:member,admin",
+        "DEACTIVATED:member,admin",
+        "admin,deactivated:owner,member",
+        "owner,deactivated:admin",
+        "guest, DeAcTiVaTeD:member, owner"
+      ],
+      "access": true
+    }
+  ]
+}

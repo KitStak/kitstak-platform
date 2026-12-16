@@ -1,0 +1,152 @@
+/**
+ * Frozen Pulse agent actions and their possible permission checks.
+ * requireMoney checks workspace access and the money switch. Other DTOs can
+ * hide money or wages without rejecting the action. Guarded price and plan
+ * writes always read the current values. Paid hours do so only without a version.
+ * Conditional import checks use full or floor rights, depending on the stream.
+ * Labor rates also check rates.manage. Check and commit can create missing
+ * references or apply floor edit rules. See domain/imports.ts accessFor and planBatch.
+ */
+export const PULSE_TOKEN_ACTIONS = {
+  'settings.get': { level: 'read', permissions: ['pulse.workspace.read'] },
+  'people.list': { level: 'read', permissions: ['pulse.workspace.read'] },
+  'sites.list': { level: 'read', permissions: ['pulse.workspace.read'] },
+  'clients.list': { level: 'read', permissions: ['pulse.workspace.read'] },
+  'job_types.list': { level: 'read', permissions: ['pulse.workspace.read'] },
+  'labor_classes.list': { level: 'read', permissions: ['pulse.workspace.read'] },
+  'labor_rates.list': { level: 'read', permissions: ['pulse.workspace.read', 'pulse.money.read'] },
+  'labor_rates.preview': { level: 'read', permissions: ['pulse.rates.manage'] },
+  'items.list': { level: 'read', permissions: ['pulse.workspace.read'] },
+  'services.list': { level: 'read', permissions: ['pulse.workspace.read'] },
+  'jobs.list': { level: 'read', permissions: ['pulse.workspace.read'] },
+  'jobs.get': { level: 'read', permissions: ['pulse.workspace.read'] },
+  'production.list': { level: 'read', permissions: ['pulse.workspace.read'] },
+  'production.day': { level: 'read', permissions: ['pulse.workspace.read'] },
+  'indirect.list': { level: 'read', permissions: ['pulse.workspace.read'] },
+  'paid_hours.list': { level: 'read', permissions: ['pulse.workspace.read'] },
+  'materials.list': { level: 'read', permissions: ['pulse.workspace.read'] },
+  'costs.list': { level: 'read', permissions: ['pulse.workspace.read'] },
+  'revenue.list': { level: 'read', permissions: ['pulse.workspace.read'] },
+  'service_entries.list': { level: 'read', permissions: ['pulse.workspace.read'] },
+  'imports.streams': {
+    level: 'read',
+    permissions: [
+      'pulse.workspace.read',
+      'pulse.imports.run',
+      'pulse.imports.run_floor',
+      'pulse.rates.manage',
+    ],
+  },
+  'imports.template': { level: 'read', permissions: ['pulse.workspace.read'] },
+  'imports.get': {
+    level: 'read',
+    permissions: [
+      'pulse.workspace.read',
+      'pulse.imports.run',
+      'pulse.imports.run_floor',
+      'pulse.rates.manage',
+    ],
+  },
+  'imports.rows': {
+    level: 'read',
+    permissions: [
+      'pulse.workspace.read',
+      'pulse.imports.run',
+      'pulse.imports.run_floor',
+      'pulse.rates.manage',
+    ],
+  },
+  'sites.create': { level: 'write', permissions: ['pulse.settings.manage'] },
+  'sites.update': { level: 'write', permissions: ['pulse.settings.manage'] },
+  'clients.create': { level: 'write', permissions: ['pulse.jobs.manage'] },
+  'clients.update': { level: 'write', permissions: ['pulse.jobs.manage'] },
+  'job_types.create': { level: 'write', permissions: ['pulse.jobs.manage'] },
+  'job_types.update': { level: 'write', permissions: ['pulse.jobs.manage'] },
+  'labor_classes.create': { level: 'write', permissions: ['pulse.rates.manage'] },
+  'labor_classes.update': { level: 'write', permissions: ['pulse.rates.manage'] },
+  'labor_rates.create': { level: 'write', permissions: ['pulse.rates.manage'] },
+  'labor_rates.update': { level: 'write', permissions: ['pulse.rates.manage'] },
+  'items.create': { level: 'write', permissions: ['pulse.costs.manage'] },
+  'items.update': { level: 'write', permissions: ['pulse.costs.manage'] },
+  'services.create': { level: 'write', permissions: ['pulse.vas.manage'] },
+  'services.update': { level: 'write', permissions: ['pulse.vas.manage'] },
+  'jobs.create': { level: 'write', permissions: ['pulse.jobs.manage'] },
+  'jobs.update': { level: 'write', permissions: ['pulse.jobs.manage'] },
+  'jobs.set_status': { level: 'write', permissions: ['pulse.jobs.manage'] },
+  'jobs.set_price': { level: 'write', permissions: ['pulse.revenue.manage', 'pulse.workspace.read'] },
+  'jobs.save_plan': { level: 'write', permissions: ['pulse.plans.manage', 'pulse.workspace.read'] },
+  'jobs.archive': { level: 'write', permissions: ['pulse.jobs.manage'] },
+  'notes.add': { level: 'write', permissions: ['pulse.production.log'] },
+  'production.save': { level: 'write', permissions: ['pulse.production.log'] },
+  'production.save_many': { level: 'write', permissions: ['pulse.production.log'] },
+  'indirect.save': { level: 'write', permissions: ['pulse.production.log'] },
+  'indirect.save_many': { level: 'write', permissions: ['pulse.production.log'] },
+  'paid_hours.save': { level: 'write', permissions: ['pulse.production.log'] },
+  'paid_hours.save_many': { level: 'write', permissions: ['pulse.production.log'] },
+  'materials.save': { level: 'write', permissions: ['pulse.materials.log'] },
+  'materials.save_many': { level: 'write', permissions: ['pulse.materials.log'] },
+  'costs.save': { level: 'write', permissions: ['pulse.costs.manage'] },
+  'costs.save_many': { level: 'write', permissions: ['pulse.costs.manage'] },
+  'revenue.save': { level: 'write', permissions: ['pulse.revenue.manage'] },
+  'revenue.save_many': { level: 'write', permissions: ['pulse.revenue.manage'] },
+  'service_entries.save': { level: 'write', permissions: ['pulse.vas.manage'] },
+  'service_entries.save_many': { level: 'write', permissions: ['pulse.vas.manage'] },
+  'imports.create': {
+    level: 'write',
+    permissions: [
+      'pulse.workspace.read',
+      'pulse.imports.run',
+      'pulse.imports.run_floor',
+      'pulse.rates.manage',
+    ],
+  },
+  'imports.add_rows': {
+    level: 'write',
+    permissions: [
+      'pulse.workspace.read',
+      'pulse.imports.run',
+      'pulse.imports.run_floor',
+      'pulse.rates.manage',
+    ],
+  },
+  'imports.check': {
+    level: 'write',
+    permissions: [
+      'pulse.workspace.read',
+      'pulse.imports.run',
+      'pulse.imports.run_floor',
+      'pulse.rates.manage',
+      'pulse.jobs.manage',
+      'pulse.production.edit_any',
+    ],
+  },
+  'imports.commit': {
+    level: 'write',
+    permissions: [
+      'pulse.workspace.read',
+      'pulse.imports.run',
+      'pulse.imports.run_floor',
+      'pulse.rates.manage',
+      'pulse.jobs.manage',
+      'pulse.production.edit_any',
+    ],
+  },
+  'imports.undo': {
+    level: 'write',
+    permissions: [
+      'pulse.workspace.read',
+      'pulse.imports.run',
+      'pulse.imports.run_floor',
+      'pulse.rates.manage',
+    ],
+  },
+  'imports.discard': {
+    level: 'write',
+    permissions: [
+      'pulse.workspace.read',
+      'pulse.imports.run',
+      'pulse.imports.run_floor',
+      'pulse.rates.manage',
+    ],
+  },
+} as const;

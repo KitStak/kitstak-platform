@@ -159,6 +159,9 @@ describe('the People columns', () => {
     expect(keys({ canSeePay: true, canSeePrivate: true })).toHaveLength(PEOPLE_COLUMNS.length);
     expect(keys({ canSeePay: false, canSeePrivate: true })).not.toContain('wage_per_hour');
     expect(keys({ canSeePay: false, canSeePrivate: true })).toContain('emergency_name');
-    expect(keys({ canSeePay: false, canSeePrivate: false })).not.toContain('emergency_phone');
+    for (const key of ['email', 'phone', 'emergency_name', 'emergency_phone']) {
+      expect(keys({ canSeePay: false, canSeePrivate: false })).not.toContain(key);
+      expect(keys({ canSeePay: true, canSeePrivate: false })).not.toContain(key);
+    }
   });
 });

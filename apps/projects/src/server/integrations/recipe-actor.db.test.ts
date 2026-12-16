@@ -1,4 +1,4 @@
-import { it, expect } from 'vitest';
+import { it, expect, vi } from 'vitest';
 import { createTestOrg, databaseReady } from '@/test/db';
 import { recipeActor } from './recipe-actor';
 it.skipIf(!(await databaseReady(['core.member', 'pm.record_triggers'])))(
@@ -11,7 +11,15 @@ it.skipIf(!(await databaseReady(['core.member', 'pm.record_triggers'])))(
       const check = () =>
         recipeActor(caller, { orgId: org.orgId, createdBy: creator.userId, kind: 'crm_deal_won' });
       expect(await check()).toMatchObject({ orgRole: 'member', userId: creator.userId });
-      for (const role of ['viewer', 'deactivated:owner', 'member,deactivated:admin']) {
+      for (const role of [
+        'viewer',
+        'deactivated:owner',
+        'member,deactivated:admin',
+        'owner, DeAcTiVaTeD:member',
+        'constructor',
+        '__proto__',
+        'toString',
+      ]) {
         await org.query('update core.member set role=$3 where organization_id=$1 and user_id=$2', [
           org.orgId,
           creator.userId,
@@ -63,6 +71,48 @@ it.skipIf(!(await databaseReady(['crm.items', 'pm.record_trigger_runs'])))(
         { name: 'Sale 51' },
       ]);
     } finally {
+      await org.destroy();
+    }
+  },
+);
+
+it.skipIf(!(await databaseReady(['pm.projects', 'pm.record_triggers'])))(
+  'holds a private WMS target before reading candidates after the recipe creator loses project access',
+  async () => {
+    const { runRecordTriggers } = await import('./record-triggers');
+    const { createProject, addProjectMembers, removeProjectMember } =
+      await import('@/server/domain/projects');
+    const detect = await import('./detect');
+    const org = await createTestOrg('recipe-target');
+    const available = vi.spyOn(detect, 'integrationAvailability').mockResolvedValue({
+      crm: false,
+      wms: true,
+      readOnly: { crm: false, wms: false },
+    });
+    const candidates = vi.spyOn(detect, 'wmsSchemaFor').mockResolvedValue(null);
+    try {
+      const caller = await org.member('owner');
+      const creator = await org.member('member');
+      const target = await createProject(caller, { key: 'PVT', name: 'Private', visibility: 'private' });
+      const grant = () => addProjectMembers(caller, target.id, [{ userId: creator.userId, role: 'editor' }]);
+      await grant();
+      const [recipe] = await org.query<{ id: string }>(
+        `insert into pm.record_triggers(org_id,kind,name,config,created_by)
+          values ($1,'wms_count_variance','Test',jsonb_build_object('projectId',$2::text,'thresholdPercent',1),$3) returning id`,
+        [org.orgId, target.id, creator.userId],
+      );
+      const run = () => runRecordTriggers(caller, { triggerId: recipe!.id, force: true, manual: true });
+      expect(await run()).toBe(0);
+      expect(candidates).toHaveBeenCalledTimes(1);
+      await removeProjectMember(caller, target.id, creator.userId);
+      await expect(run()).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      expect(candidates).toHaveBeenCalledTimes(1);
+      await grant();
+      expect(await run()).toBe(0);
+      expect(candidates).toHaveBeenCalledTimes(2);
+    } finally {
+      available.mockRestore();
+      candidates.mockRestore();
       await org.destroy();
     }
   },

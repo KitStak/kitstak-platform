@@ -1,9 +1,14 @@
 /** Lookups over the permission registry. Pure. */
-import { PERMISSIONS } from './registry.data';
+import { PERMISSIONS as definitions } from './registry.data';
 import { appOf } from './ids';
 import type { App, PermissionDef } from './types';
 
-export { PERMISSIONS };
+import { tokenPolicy } from './token-policy';
+export { CRM_TOKEN_SCOPES, registeredAction, tokenPermissions, type TokenRequest } from './token-policy';
+export const PERMISSIONS: readonly PermissionDef[] = definitions.map((def) => ({
+  ...def,
+  ...tokenPolicy(def.id, def.risk),
+}));
 export { appOf, homeApp, PERMISSION_ID } from './ids';
 
 const BY_ID: ReadonlyMap<string, PermissionDef> = new Map(PERMISSIONS.map((p) => [p.id, p]));

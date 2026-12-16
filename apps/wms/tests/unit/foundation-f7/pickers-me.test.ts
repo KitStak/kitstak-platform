@@ -128,8 +128,25 @@ describe('/api/pickers/*', () => {
 
   it("users filter by warehouse; carrier services follow their connection's warehouse", async () => {
     const w = current();
-    const inWh = labels(await pick('users', `warehouseId=${w.warehouseId}`));
+    const [unrelated] = await w.db
+      .insert(schema.users)
+      .values({
+        email: 'other-client@example.test',
+        name: 'Unrelated',
+        passwordHash: 'x',
+        role: 'viewer',
+        allClients: false,
+      })
+      .returning();
+    await w.db.insert(schema.userWarehouses).values({ userId: unrelated!.id, warehouseId: w.warehouseId });
+    await w.db.insert(schema.userClients).values({ userId: unrelated!.id, clientId: w.otherClientId });
+    const viewerOptions = await pick('users', `warehouseId=${w.warehouseId}`);
+    const inWh = labels(viewerOptions);
+    expect(asArray(viewerOptions.data).every((option) => option.sublabel === null)).toBe(true);
     expect(inWh).toEqual(expect.arrayContaining(['Admin', 'Operator', 'Viewer']));
+    expect(inWh).not.toContain('Unrelated');
+    expect(labels(await pick('users', `ids=${unrelated!.id}`))).toEqual([]);
+    expect(labels(await pick('users', 'q=unrelated', w.userId))).toEqual(['Unrelated']);
     expect(labels(await pick('carrier-services', 'q=ground'))).toEqual(['Ground']);
     expect(labels(await pick('carrier-services', `connectionId=${w.carrierConnectionId}`))).toHaveLength(3);
   });

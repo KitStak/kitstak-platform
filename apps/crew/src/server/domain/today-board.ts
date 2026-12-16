@@ -6,6 +6,7 @@
  * a lead sees their crew only; a supervisor their sites. No pay or private field.
  */
 import 'server-only';
+import { crewAtSite } from '@kitstak/crew-bridge';
 import { and, asc, desc, eq, gte, inArray, isNull, lt, or } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -372,7 +373,7 @@ export const readTodayBoard = scoped(async function readTodayBoard(
     .where(and(eq(sites.orgId, ctx.orgId), isNull(sites.deletedAt), isNull(sites.archivedAt)))
     .orderBy(asc(sites.name));
   const inScope = siteRows
-    .filter((site) => access.role !== 'supervisor' || !access.siteIds || access.siteIds.includes(site.id))
+    .filter((site) => !access.siteIds || access.siteIds.includes(site.id))
     .sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.name.localeCompare(b.name));
   const wanted = options.siteId ? inScope.filter((site) => site.id === options.siteId) : inScope;
   let crew: Set<string> | null = null;
@@ -395,13 +396,18 @@ export const readTodayBoard = scoped(async function readTodayBoard(
     crew.has(personId) ||
     (access.linkedPersonId !== null && shiftLead === access.linkedPersonId);
   const now = new Date();
-  const sight = {
-    reasons: canCrew(access.role, 'attendance:read'),
-    callOut: canCrew(access.role, 'attendance:edit'),
-    role: access.role,
-    readerPersonId: access.linkedPersonId,
-  };
-  return Promise.all(wanted.map((site) => boardFor(site, visible, ctx, now, sight)));
+  return Promise.all(
+    wanted.map((site) => {
+      const local = crewAtSite(access, site.id);
+      const sight = {
+        reasons: canCrew(local, 'attendance:read'),
+        callOut: canCrew(local, 'attendance:edit'),
+        role: local.role,
+        readerPersonId: local.linkedPersonId,
+      };
+      return boardFor(site, local.role === 'lead' ? visible : () => true, ctx, now, sight);
+    }),
+  );
 });
 
 export interface NeedsFixRow {
@@ -447,8 +453,10 @@ export const readNeedsFix = scoped(async function readNeedsFix(
     .orderBy(asc(timeDays.workDate));
   const mine = rows.filter((row) => {
     if (row.exceptions.length === 0) return false;
-    if (access.role === 'supervisor' && access.siteIds) return access.siteIds.includes(row.homeSiteId);
-    if (access.role === 'lead')
+    if (access.siteIds && !access.siteIds.includes(row.homeSiteId)) return false;
+    const local = crewAtSite(access, row.homeSiteId);
+    if (local.role === 'viewer' || local.role === 'none') return false;
+    if (local.role === 'lead')
       return Boolean(access.linkedPersonId) && row.leadPersonId === access.linkedPersonId;
     return true;
   });

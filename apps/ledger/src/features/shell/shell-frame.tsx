@@ -42,7 +42,7 @@ export async function loadShell(context: LedgerContext) {
   const canApprove = access.rights.includes('bill:approve');
   const canApproveExpenses = access.rights.includes('expense:approve');
   const [overdue, notifications, billsWaiting, expensesWaiting, unmatched] =
-    access.role === 'none'
+    access.rights.length === 0
       ? [null, { rows: [], unread: 0 }, null, null, null]
       : await Promise.all([
           overdueCount(ctx, seesMoney),

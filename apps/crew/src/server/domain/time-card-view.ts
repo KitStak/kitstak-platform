@@ -6,6 +6,7 @@
  * Viewers do not see punches (3.2). No pay field is ever here.
  */
 import 'server-only';
+import { crewAtSite, crewForAction } from '@kitstak/crew-bridge';
 import { and, asc, eq, gte, inArray, isNull, lt } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -18,7 +19,7 @@ import { describeRules } from '@/lib/time/presets';
 import { formatClock, wallClock, weekDates } from '@/lib/time/zone';
 import { canCrew } from '@/lib/permissions';
 import { sumDayHours100 } from '@/lib/time/hours';
-import { crewAccessFor } from './access';
+import { canManageOwnRecord, crewAccessFor } from './access';
 import { approvalForDay } from './approvals';
 import { editHistory, type EditHistoryEntry } from './punch-edits';
 import { siteInScope } from './people';
@@ -135,13 +136,13 @@ async function canReadPerson(
   ctx: DomainContext,
   person: { readonly id: string; readonly homeSiteId: string; readonly leadPersonId: string | null },
 ): Promise<boolean> {
-  const access = await crewAccessFor(ctx);
-  if (access.linkedPersonId === person.id) return true;
-  if (access.role === 'owner' || access.role === 'admin' || access.role === 'payroll') return true;
-  if (access.role === 'supervisor') return !access.siteIds || access.siteIds.includes(person.homeSiteId);
+  const reader = await crewAccessFor(ctx);
+  if (reader.linkedPersonId === person.id) return true;
+  const access = crewAtSite(reader, person.homeSiteId);
+  if (access.siteIds && !access.siteIds.includes(person.homeSiteId)) return false;
   if (access.role === 'lead')
     return Boolean(access.linkedPersonId) && person.leadPersonId === access.linkedPersonId;
-  return false;
+  return canCrew(access, 'hours:approve') || canCrew(access, 'punch:edit');
 }
 
 export const readTimeCard = scoped(async function readTimeCard(
@@ -168,7 +169,8 @@ export const readTimeCard = scoped(async function readTimeCard(
   if (!person) throw notFound('That person');
   if (!(await canReadPerson(ctx, person)))
     throw forbidden('Your Crew role does not show time cards for this person.');
-  const access = await crewAccessFor(ctx);
+  const reader = await crewAccessFor(ctx);
+  const access = crewAtSite(crewForAction(reader, 'punch:edit'), person.homeSiteId);
   const today = todayInZone(person.timezone);
   const basis = await personWeekBasis(db, ctx.orgId, personId, week && isRealDate(week) ? week : today);
   if (!basis) throw notFound('That person');
@@ -300,7 +302,7 @@ export const readTimeCard = scoped(async function readTimeCard(
     dtMinutes: card.dtMinutes,
     blocking: card.days.filter((day) => day.workDate !== openDate && day.exceptions.some(isBlocking)).length,
     rules: describeRules(rules),
-    self: access.linkedPersonId === personId,
+    self: reader.linkedPersonId === person.id,
     hours100: (() => {
       // Worked is the sum of the three buckets, each day converted once: the timesheet and file total.
       const regular = sumDayHours100(card.days.map((day) => day.regularMinutes));
@@ -311,9 +313,9 @@ export const readTimeCard = scoped(async function readTimeCard(
     locked: locked ? { approvedBy: locked.approvedBy, approvedAt: locked.approvedAt } : null,
     canFix:
       !locked &&
-      canCrew(access.role, 'punch:edit') &&
+      canCrew(access, 'punch:edit') &&
       siteInScope(access, person.homeSiteId) &&
-      !(access.role === 'supervisor' && access.linkedPersonId === personId),
+      (reader.linkedPersonId !== person.id || canManageOwnRecord(reader, 'punch:edit', person.homeSiteId)),
     history,
     areas: areaRows
       .filter((row) => row.siteId === person.homeSiteId)

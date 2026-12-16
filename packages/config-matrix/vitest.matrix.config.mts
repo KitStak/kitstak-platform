@@ -7,6 +7,8 @@ export default defineConfig({
     ...sharedTestOptions,
     environment: 'node',
     include: ['src/**/*.matrix.test.ts'],
+    // The isolation suite rehearses DDL while the fixture suite deletes tenant rows.
+    fileParallelism: false,
     testTimeout: 60_000,
     hookTimeout: 120_000,
   },

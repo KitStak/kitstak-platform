@@ -19,6 +19,14 @@ const empty: PaletteSearchDto = {
 };
 
 describe('palette group permissions', () => {
+  it('uses only current grants and respects token limits after custom role projection', () => {
+    const grants = [{ app: 'crm', role: 'custom:item', permissions: ['crm.items.read'] }] as const;
+    const person = { roles: ['guest'], userId: 'u1', assignments: grants } as const;
+    expect([...allowedPaletteGroups(person)]).toEqual(['items']);
+    expect([...allowedPaletteGroups({ ...person, permissions: [] })]).toEqual([]);
+    expect([...allowedPaletteGroups({ ...person, roles: ['owner'], assignments: [] })]).toEqual([]);
+  });
+
   it('gives owners, members and viewers every group', () => {
     for (const role of ['owner', 'member', 'viewer'] as const) {
       expect([...allowedPaletteGroups({ roles: [role], userId: 'u1' })].sort()).toEqual([

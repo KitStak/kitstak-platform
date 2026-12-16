@@ -2,7 +2,7 @@
  * core.roles, core.role_permissions and core.member_roles: the shared role tables of the central permissions
  * (drizzle/0022_core_roles.sql, PERMISSION_REGISTRY.md PR-2). The SQL file is the source of truth; this mirror is
  * for typed reads. Read and write them through `../../member-roles.ts`, which checks ids against the registry and
- * the grant rule (F-110) before it writes. No app reads them yet.
+ * the grant rule (F-110) before it writes.
  */
 import { sql } from 'drizzle-orm';
 import {

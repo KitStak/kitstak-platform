@@ -9,6 +9,7 @@ import { idParamsSchema } from '@/server/repositories/platform-common';
 import { authorizeFileRead, fileResponse } from '@/server/repositories/platform-files';
 
 export const GET = defineRoute({
+  permission: 'session',
   params: idParamsSchema,
   query: z.object({ inline: z.enum(['0', '1']).default('0') }),
   handler: async ({ db, auth, params, query }) => {

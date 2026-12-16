@@ -19,7 +19,7 @@ export default async function AppLayout({ children }: { readonly children: React
   if (shell.shellContext === null)
     return <LockedFrame orgName={context.org.name} lock={shell.lock} {...shell.switcher} />;
   // No Ledger role: a friendly screen, never a money page. (An admin always has a role, so the claim step is on Home and Welcome.)
-  if (shell.access.role === 'none') {
+  if (shell.access.rights.length === 0) {
     return (
       <AppShell context={shell.shellContext}>
         <NoAccessScreen orgName={context.org.name} portalUrl={shell.urls.portal} />

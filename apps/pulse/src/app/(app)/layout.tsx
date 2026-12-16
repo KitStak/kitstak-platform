@@ -1,3 +1,4 @@
+import { canPulse } from '@/lib/permissions';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { AppShell, LockedFrame, NoAccessScreen } from '@/features/shell';
@@ -31,7 +32,7 @@ export default async function AppLayout({ children }: { readonly children: React
   // Not in the plan: the lock screen in the same quiet frame as the CRM and the WMS. No navigation
   // and no "New job" or "Log work" button, because nothing can be opened or made in a locked app.
   if (shell.plan.lock) return <LockedFrame lock={shell.plan.lock} context={shell.shellContext} />;
-  if (shell.access.role === 'none') {
+  if (!canPulse(shell.access, 'pulse:read')) {
     return (
       <AppShell context={shell.shellContext}>
         <NoAccessScreen orgName={context.org.name} portalUrl={shell.urls.portal} />

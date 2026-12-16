@@ -10,6 +10,7 @@ import {
 } from '@/server/repositories/platform-tags';
 
 export const GET = defineRoute({
+  permission: 'session',
   query: tagListQuerySchema,
   handler: async ({ db, query }) => await listTags(db, query),
 });

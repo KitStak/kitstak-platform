@@ -1946,6 +1946,7 @@ async function readyToBill(ctx: DomainContext, filters: ReportFilters): Promise<
   ]);
   const billNote = (jobId: string): string | null => {
     const program = programOf.get(jobId);
+    if (program === null) return 'This job bills through a program. Invoice it from the program.';
     return program ? `This job bills through program ${program}. Invoice it from the program.` : null;
   };
   return {
@@ -2404,7 +2405,7 @@ export const listReportSchedules = scoped(async function listReportSchedules(
     .from(reportSchedules)
     .where(and(eq(reportSchedules.orgId, ctx.orgId), isNull(reportSchedules.deletedAt)))
     .orderBy(reportSchedules.name);
-  const manage = canPulse(access.role, 'job:manage');
+  const manage = canPulse(access, 'job:manage');
   return found
     .filter((row) => access.seesMoney || !row.includeMoney)
     .map((row) => toScheduleDTO(row, ctx, manage));
@@ -2458,7 +2459,7 @@ export const saveReportSchedule = scoped(async function saveReportSchedule(
     [...new Set((input.recipientUserIds ?? []).filter(isUuid))].slice(0, 50),
   );
   const finalRecipients = recipients.length > 0 ? recipients : [ctx.userId];
-  const manage = canPulse(access.role, 'job:manage');
+  const manage = canPulse(access, 'job:manage');
   const zone = await siteZone(ctx, input.siteId);
   const enabled = input.enabled ?? true;
   const values = {
@@ -2535,7 +2536,7 @@ async function ownScheduleRow(
   deleted: boolean,
 ): Promise<{ row: ScheduleRow; manage: boolean }> {
   const access = await requirePulse(ctx, 'pulse:read');
-  const manage = canPulse(access.role, 'job:manage');
+  const manage = canPulse(access, 'job:manage');
   const [row] = isUuid(scheduleId)
     ? await db
         .select()

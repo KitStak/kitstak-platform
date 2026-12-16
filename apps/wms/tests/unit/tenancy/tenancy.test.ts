@@ -22,6 +22,7 @@ import {
 import { migrateTenantSchema, TENANT_MIGRATIONS } from '@/server/tenancy/migrations';
 import { provisionWarehouse } from '@/server/tenancy/provision';
 import {
+  isSetupRole,
   listWmsOrgs,
   pickWmsOrg,
   rankWmsOrgs,
@@ -421,11 +422,16 @@ describe('org choice', () => {
   it('leaves out orgs where the member is switched off', async () => {
     const onId = await addOrg('on-org');
     const offId = await addOrg('off-org');
+    const secondary = await addOrg('secondary-off');
+    const suspended = 'owner,  DEACTIVATED:admin,member';
     const userId = await addUser('switched@off.example', [
       [onId, 'admin'],
       [offId, 'deactivated:admin'],
+      [secondary, suspended],
     ]);
     expect((await listWmsOrgs(platform, userId)).map((c) => c.orgId)).toEqual([onId]);
+    expect(isSetupRole(suspended)).toBe(false);
+    expect(setupCandidates([choice({ memberRole: suspended })])).toEqual([]);
   });
   it('lists the platform org as owning wms even before it is registered', async () => {
     const orgId = await addOrg('kitstak');

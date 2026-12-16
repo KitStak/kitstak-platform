@@ -5,6 +5,7 @@ import {
   canPulse,
   canSeeMoney,
   canSeeWages,
+  isPulseRole,
   parseOrgRole,
   pulseRoleFromOrgRole,
   type PulseAction,
@@ -68,4 +69,14 @@ describe('permissions', () => {
     expect(pulseRoleFromOrgRole('viewer')).toBe('none');
     expect(pulseRoleFromOrgRole('guest')).toBe('none');
   });
+});
+
+it('rejects inherited property names and treats any suspended role as a suspended membership', () => {
+  for (const key of ['constructor', 'toString', '__proto__']) {
+    expect(parseOrgRole(key)).toBeNull();
+    expect(parseOrgRole(key + ',member')).toBe('member');
+    expect(isPulseRole(key)).toBe(false);
+  }
+  expect(parseOrgRole('owner, DeAcTiVaTeD:member')).toBeNull();
+  expect(parseOrgRole('DEACTIVATED:member,admin')).toBeNull();
 });

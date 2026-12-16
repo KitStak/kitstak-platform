@@ -7,6 +7,7 @@
  *     for the approver, `settings:manage` to trust a vendor with auto approval).
  */
 import 'server-only';
+import { replaceAppTemplate, roleEditorFailure, usesCoreRoles } from '@kitstak/db/member-roles';
 import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -150,15 +151,24 @@ export const setCanApproveBills = scoped(async function setCanApproveBills(
   await requireRight(ctx, 'roles:manage');
   if (!isUuid(userId)) throw notFound('That person');
   await db.transaction(async (tx) => {
-    const found = await tx.execute<{ role: string }>(
-      sql`select role from ledger.member_roles where org_id = ${ctx.orgId}::uuid and user_id = ${userId}::uuid for update`,
-    );
-    const role = found.rows[0]?.role;
-    if (role !== 'bookkeeper')
-      throw conflict('The switch is for bookkeepers. Owners, admins and approvers approve bills already.');
-    await tx.execute(
-      sql`update ledger.member_roles set can_approve_bills = ${on}, updated_by = ${actorUserId(ctx)}::uuid, updated_at = now() where org_id = ${ctx.orgId}::uuid and user_id = ${userId}::uuid`,
-    );
+    if (usesCoreRoles('ledger')) {
+      await replaceAppTemplate(tx, ctx, 'ledger', userId, 'bookkeeper', {
+        canApproveBills: on,
+        addOnOnly: true,
+      }).catch(roleEditorFailure(forbidden));
+      // A bookkeeper assigned directly in Core may have no legacy row yet.
+      await tx.execute(sql`insert into ledger.member_roles (org_id, user_id, role, can_approve_bills, updated_by)
+        values (${ctx.orgId}::uuid, ${userId}::uuid, 'bookkeeper', ${on}, ${actorUserId(ctx)}::uuid)
+        on conflict (org_id, user_id) do update set "role" = excluded.role,
+          can_approve_bills = excluded.can_approve_bills, updated_by = excluded.updated_by, updated_at = now()`);
+    } else {
+      const changed = await tx.execute(sql`update ledger.member_roles
+        set can_approve_bills = ${on}, updated_by = ${actorUserId(ctx)}::uuid, updated_at = now()
+        where org_id = ${ctx.orgId}::uuid and user_id = ${userId}::uuid and role = 'bookkeeper'
+        returning id`);
+      if (!changed.rows.length)
+        throw conflict('The switch is for bookkeepers. Owners, admins and approvers approve bills already.');
+    }
     await logActivity(tx, ctx, {
       verb: 'role.approve_bills_changed',
       entityType: 'member',

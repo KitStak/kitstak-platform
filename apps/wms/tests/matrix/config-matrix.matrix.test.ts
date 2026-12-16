@@ -15,6 +15,10 @@
  * Runs with `pnpm --filter kitstak-wms test:matrix` against DATABASE_URL.
  */
 import * as vitest from 'vitest';
+import { eq } from 'drizzle-orm';
+import { userProfiles } from '@kitstak/db/schema';
+import { usesCoreRoles } from '@kitstak/db/member-roles';
+import { isGlobalWmsAdmin } from '@kitstak/db/wms-access';
 import {
   describeMatrix,
   expectedApi,
@@ -25,6 +29,7 @@ import {
 } from '@kitstak/config-matrix';
 
 const { getPlatformDb, getTenantDbFor } = await import('@/server/api/db');
+const { allows, loadPermissions } = await import('@/server/auth/permissions');
 const { ledgerLineReach, ledgerSendReach } = await import('@/server/ledger/bridge');
 const { requireWmsEntitlement, wmsAccessForOrg } = await import('@/server/auth/entitlements');
 const { getPlanView } = await import('@/server/auth/plan');
@@ -75,6 +80,28 @@ const checks: MatrixCheck[] = [
     surface: 'api.write',
     expected: (s) => expectedApi(s, 'wms', 'write'),
     actual: (org) => guard(org, 'POST'),
+  },
+  {
+    // A new tenant has no warehouses yet. Check the first warehouse permission
+    // independently of the plan gate, without creating a warehouse or inventing scope.
+    surface: 'permission:settings.warehouse.create',
+    expected: () => 'allowed',
+    actual: async (org) => {
+      const db = await warehouse(org);
+      const [profile] = await db
+        .select({
+          id: userProfiles.userId,
+          role: userProfiles.legacyRole,
+          allClients: userProfiles.allClients,
+        })
+        .from(userProfiles)
+        .where(eq(userProfiles.userId, org.userId));
+      if (!profile) return 'missing profile';
+      const user = { ...profile, orgId: org.orgId };
+      const grant = await loadPermissions(db, user);
+      if (usesCoreRoles('wms') && !grant.assignments?.some(isGlobalWmsAdmin)) return 'missing Core admin';
+      return allows({ ...grant, user }, ['settings.warehouse.create']) ? 'allowed' : 'denied';
+    },
   },
   {
     // The bill's Ledger line: shown at full access, read only while Ledger is view only, off when locked.

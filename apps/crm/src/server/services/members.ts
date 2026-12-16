@@ -3,6 +3,12 @@
  * Better Auth's own invitation acceptance flow (`/api/auth/organization/accept-invitation`)
  * works with invitations created here.
  */
+import {
+  canChangeMembership,
+  canDelegateInheritedRoles,
+  coreAccess,
+  usesCoreRoles,
+} from '@kitstak/db/member-roles';
 import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { invitation, member, organization, team, teamMember, user } from '@/server/db/schema';
@@ -106,6 +112,63 @@ async function ownerCount(ctx: ServiceContext): Promise<number> {
   return rows.filter((row) => parseRoles(row.role).includes('owner')).length;
 }
 
+export async function checkMembershipChange(
+  ctx: ServiceContext,
+  targetId: string,
+  action: 'update' | 'remove' | 'activate' | 'deactivate',
+  keepsOwner = false,
+) {
+  if (!ctx.userId || ctx.viaToken) throw new ForbiddenError();
+  if (!process.env.KITSTAK_CORE_ROLE_APPS?.trim()) return;
+  if (
+    !(await canChangeMembership(ctx.db, {
+      orgId: ctx.orgId,
+      actorId: ctx.userId,
+      targetId,
+      action,
+      keepsOwner,
+      signedInAt: ctx.signedInAt ?? null,
+    }))
+  )
+    throw new ForbiddenError('You cannot change this membership.');
+}
+
+// A CRM change also affects the account's Core membership and inherited app defaults.
+// Re-read the actor inside the transaction, never promote a CRM role to a Core role.
+async function checkDelegation(
+  ctx: ServiceContext,
+  role: OrgRole,
+  target?: { userId: string; role: string },
+): Promise<void> {
+  if (!ctx.userId || ctx.viaToken) throw new ForbiddenError();
+  const [me] = await ctx.db
+    .select({ role: member.role })
+    .from(member)
+    .where(and(eq(member.organizationId, ctx.orgId), eq(member.userId, ctx.userId)));
+  if (!me || /(^|,)\s*deactivated:/i.test(me.role)) throw new ForbiddenError();
+  const access = await coreAccess(ctx.db, ctx.orgId, ctx.userId, parseRoles(me.role));
+  const signedInAt = ctx.signedInAt ?? null;
+  if (target && usesCoreRoles('core') && !access.hasTemplate('owner')) {
+    const current = await coreAccess(ctx.db, ctx.orgId, target.userId, parseRoles(target.role));
+    if (current.hasTemplate('owner') || parseRoles(target.role).includes('owner')) throw new ForbiddenError();
+  }
+  const action = target ? 'core.members.update' : 'core.invitations.create';
+  if (usesCoreRoles('core') && (!access.can(action) || !access.canDelegate(role, signedInAt)))
+    throw new ForbiddenError('You cannot assign this organization role.');
+  if (
+    !(await canDelegateInheritedRoles(ctx.db, {
+      orgId: ctx.orgId,
+      actorId: ctx.userId,
+      targetId: target?.userId,
+      previous: target ? parseRoles(target.role) : [],
+      next: [role],
+      orgOwnerOrAdmin: access.hasTemplate('owner') || access.hasTemplate('admin'),
+      signedInAt,
+    }))
+  )
+    throw new ForbiddenError('You cannot assign the permissions that come with this role.');
+}
+
 export async function updateMemberRole(
   ctx: ServiceContext,
   memberId: string,
@@ -128,6 +191,9 @@ export async function updateMemberRole(
     if (target.role === 'owner' && role !== 'owner' && (await ownerCount(tx)) <= 1) {
       throw new BadRequestError('An organization must keep at least one owner');
     }
+    if (/(^|,)\s*deactivated:/i.test(target.row.role)) throw new ForbiddenError();
+    await checkMembershipChange(tx, target.row.userId, 'update', role === 'owner');
+    await checkDelegation(tx, role, target.row);
     // A guest is free. Moving a guest to a paid role needs a free seat on the plan.
     const freeRoles: readonly string[] = CATALOG.freeRoles;
     if (freeRoles.includes(target.role) && !freeRoles.includes(role)) await assertSeatAvailable(tx, { role });
@@ -154,6 +220,7 @@ export async function removeMember(ctx: ServiceContext, memberId: string): Promi
       throw new BadRequestError('An organization must keep at least one owner');
     // Removing a billing manager is an owner's call. A person may still leave by themselves.
     if (!isSelf) await assertMayChangeBillingManager(tx, target.row);
+    await checkMembershipChange(tx, target.row.userId, 'remove');
     await tx.db.delete(member).where(eq(member.id, memberId));
     const orgTeams = await tx.db.select({ id: team.id }).from(team).where(eq(team.organizationId, tx.orgId));
     if (orgTeams.length > 0) {
@@ -230,7 +297,7 @@ export async function createInvitation(
 ): Promise<InvitationDto> {
   const billing = await hasBillingTables(ctx);
   const created = await inTransaction(ctx, async (tx) => {
-    if (!tx.userId) throw new ForbiddenError();
+    if (!tx.userId || tx.viaToken) throw new ForbiddenError();
     const actor = actorRole(tx);
     if (!canManageRole(actor, input.role))
       throw new ForbiddenError('You cannot invite people with this role');
@@ -248,17 +315,23 @@ export async function createInvitation(
     await assertSeatAvailable(tx, { role: input.role, ignoreInviteEmail: input.email });
     // The rules every other invite door runs: a verified inviter, and the day's count (last, so a
     // refused invite does not use it up). Inside the transaction, so a failed write counts nothing.
+    const invitationId = crypto.randomUUID();
     if (billing) {
       try {
         await sharedInviteDoor(tx).check({
+          invitationId,
+          teamId: input.teamId ?? null,
           orgId: tx.orgId,
           inviterId: tx.userId,
+          signedInAt: tx.signedInAt ?? null,
           email: input.email,
           role: input.role,
         });
       } catch (error: unknown) {
         throw fromSharedDoor(error);
       }
+    } else {
+      await checkDelegation(tx, input.role);
     }
     await tx.db
       .update(invitation)
@@ -273,6 +346,7 @@ export async function createInvitation(
     const [row] = await tx.db
       .insert(invitation)
       .values({
+        id: invitationId,
         organizationId: tx.orgId,
         email: input.email,
         role: input.role,

@@ -1,5 +1,6 @@
 /** The frozen list of what a platform API token can run here. Change it on purpose, or not at all. */
-import { findAgentAction } from '@kitstak/db/agent-endpoint';
+import { OPERATION_CHECKS } from './operation-checks';
+import { matchesActionPolicy, findAgentAction } from '@kitstak/db/agent-endpoint';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/server/auth', () => ({ auth: {} }));
@@ -102,4 +103,11 @@ describe('agent actions', () => {
       );
     expect(AGENT_ACTIONS['people.create']!.refuse({ person: PERSON })).toBeNull();
   });
+});
+
+it('binds every frozen action to its registered checks and scope', () => {
+  expect([...new Set(Object.values(OPERATION_CHECKS).flat())].sort()).toEqual([...READS, ...WRITES].sort());
+  for (const [name, action] of Object.entries(AGENT_ACTIONS)) {
+    expect(matchesActionPolicy('crew', name, action.level, OPERATION_CHECKS), name).toBe(true);
+  }
 });

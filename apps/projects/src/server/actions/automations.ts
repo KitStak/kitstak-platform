@@ -32,13 +32,17 @@ const ruleFields = {
 
 const createSchema = z.object({ projectId: uuid.nullable(), ...ruleFields });
 export async function createAutomationAction(input: z.input<typeof createSchema>) {
-  return runAction(createSchema, input, (data, ctx) =>
-    createAutomation(ctx, {
-      ...data,
-      trigger: data.trigger as unknown as AutomationTrigger,
-      conditions: data.conditions as AutomationCondition[] | undefined,
-      actions: data.actions as unknown as AutomationAction[],
-    }),
+  return runAction(
+    createSchema,
+    input,
+    (data, ctx) =>
+      createAutomation(ctx, {
+        ...data,
+        trigger: data.trigger as unknown as AutomationTrigger,
+        conditions: data.conditions as AutomationCondition[] | undefined,
+        actions: data.actions as unknown as AutomationAction[],
+      }),
+    { permission: 'core.org.read' },
   );
 }
 
@@ -52,22 +56,30 @@ const updateSchema = z.object({
   }),
 });
 export async function updateAutomationAction(input: z.input<typeof updateSchema>) {
-  return runAction(updateSchema, input, (data, ctx) =>
-    updateAutomation(ctx, data.automationId, {
-      ...data.patch,
-      trigger: data.patch.trigger as unknown as AutomationTrigger | undefined,
-      conditions: data.patch.conditions as AutomationCondition[] | undefined,
-      actions: data.patch.actions as unknown as AutomationAction[] | undefined,
-    }),
+  return runAction(
+    updateSchema,
+    input,
+    (data, ctx) =>
+      updateAutomation(ctx, data.automationId, {
+        ...data.patch,
+        trigger: data.patch.trigger as unknown as AutomationTrigger | undefined,
+        conditions: data.patch.conditions as AutomationCondition[] | undefined,
+        actions: data.patch.actions as unknown as AutomationAction[] | undefined,
+      }),
+    { permission: 'core.org.read' },
   );
 }
 
 const idSchema = z.object({ automationId: uuid });
 export async function deleteAutomationAction(input: z.input<typeof idSchema>) {
-  return runAction(idSchema, input, (data, ctx) => deleteAutomation(ctx, data.automationId));
+  return runAction(idSchema, input, (data, ctx) => deleteAutomation(ctx, data.automationId), {
+    permission: 'core.org.read',
+  });
 }
 export async function restoreAutomationAction(input: z.input<typeof idSchema>) {
-  return runAction(idSchema, input, (data, ctx) => restoreAutomation(ctx, data.automationId));
+  return runAction(idSchema, input, (data, ctx) => restoreAutomation(ctx, data.automationId), {
+    permission: 'core.org.read',
+  });
 }
 
 const describeSchema = z.object({
@@ -86,13 +98,18 @@ export async function describeAutomationAction(input: z.input<typeof describeSch
         conditions: data.conditions as AutomationCondition[],
         actions: data.actions as unknown as AutomationAction[],
       }),
-    { revalidate: false, read: true },
+    { permission: 'core.org.read', revalidate: false, read: true },
   );
 }
 
 /** "Check now" on the Automations page: runs due-date and CRM/WMS triggers right away. */
 export async function runScheduledAutomationsAction() {
-  return runAction(z.object({}), {}, async (_data, ctx) => ({
-    checked: await sweepAutomations(ctx, { force: true }),
-  }));
+  return runAction(
+    z.object({}),
+    {},
+    async (_data, ctx) => ({
+      checked: await sweepAutomations(ctx, { force: true }),
+    }),
+    { permission: 'core.org.read' },
+  );
 }

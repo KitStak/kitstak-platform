@@ -29,7 +29,7 @@ export default async function LockedPage({ params }: LockedPageProps) {
   const { orgSlug } = await params;
   const session = await getSession();
   if (!session) redirect(`/login?next=${encodeURIComponent(`/${orgSlug}`)}`);
-  const membership = await findOrgMembership(session.user.id, orgSlug);
+  const membership = await findOrgMembership(session.user.id, orgSlug, 'membership');
   if (!membership) {
     // A person who only works in the warehouse: no seat here, the WMS and Crew are theirs. The same
     // frame, with a way back to their apps in the Portal.

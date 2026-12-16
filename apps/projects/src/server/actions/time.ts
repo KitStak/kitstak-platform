@@ -7,15 +7,19 @@ import { uuid } from './schemas';
 
 const startSchema = z.object({ taskId: uuid, note: z.string().max(500).nullable().optional() });
 export async function startTimerAction(input: z.input<typeof startSchema>) {
-  return runAction(startSchema, input, (data, ctx) => startTimer(ctx, data.taskId, data.note));
+  return runAction(startSchema, input, (data, ctx) => startTimer(ctx, data.taskId, data.note), {
+    permission: 'core.org.read',
+  });
 }
 
 export async function stopTimerAction() {
-  return runAction(z.object({}), {}, (_data, ctx) => stopTimer(ctx));
+  return runAction(z.object({}), {}, (_data, ctx) => stopTimer(ctx), { permission: 'core.org.read' });
 }
 
 export async function addManualTimeAction(input: z.input<typeof manualSchema>) {
-  return runAction(addManualTimeOperation.schema, input, addManualTimeOperation.run);
+  return runAction(addManualTimeOperation.schema, input, addManualTimeOperation.run, {
+    permission: 'core.org.read',
+  });
 }
 
 const updateSchema = z.object({
@@ -25,13 +29,20 @@ const updateSchema = z.object({
   billable: z.boolean().optional(),
 });
 export async function updateTimeEntryAction(input: z.input<typeof updateSchema>) {
-  return runAction(updateSchema, input, (data, ctx) => {
-    const { entryId, ...patch } = data;
-    return updateTimeEntry(ctx, entryId, patch);
-  });
+  return runAction(
+    updateSchema,
+    input,
+    (data, ctx) => {
+      const { entryId, ...patch } = data;
+      return updateTimeEntry(ctx, entryId, patch);
+    },
+    { permission: 'core.org.read' },
+  );
 }
 
 const idSchema = z.object({ entryId: uuid });
 export async function deleteTimeEntryAction(input: z.input<typeof idSchema>) {
-  return runAction(idSchema, input, (data, ctx) => deleteTimeEntry(ctx, data.entryId));
+  return runAction(idSchema, input, (data, ctx) => deleteTimeEntry(ctx, data.entryId), {
+    permission: 'core.org.read',
+  });
 }

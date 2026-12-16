@@ -10,7 +10,9 @@
  * Runs with `pnpm --filter kitstak-crm test:matrix` against DATABASE_URL.
  */
 import * as vitest from 'vitest';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
+import { usesCoreRoles } from '@kitstak/db/member-roles';
+import type { OrgMembership } from '@/server/auth/session';
 import { switcherApps } from '@kitstak/ui/app-switcher';
 import {
   LOCAL_URLS,
@@ -28,9 +30,11 @@ import {
 
 const sessionMock = vi.hoisted(() => ({
   getSessionFromHeaders: vi.fn(),
-  findOrgMembership: vi.fn(),
 }));
-vi.mock('@/server/auth/session', () => sessionMock);
+vi.mock('@/server/auth/session', async (original) => ({
+  ...(await original<typeof import('@/server/auth/session')>()),
+  ...sessionMock,
+}));
 vi.mock('@/server/audit', () => ({ recordAudit: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('@/server/services/admin-org', () => ({
   enforceNetworkPolicy: vi.fn().mockResolvedValue(undefined),
@@ -42,20 +46,23 @@ const { getPlanView } = await import('@/server/plan');
 const { db } = await import('@/server/db');
 const { ledgerOpen } = await import('@/server/services/ledger-bridge');
 const { availability: programsAvailability } = await import('@/server/services/programs-bridge');
-type ServiceContext = import('@/server/services/context').ServiceContext;
+const { findOrgMembership } = await import('@/server/auth/session');
+const { serviceContext } = await import('@/server/services/context');
 
 const ORIGIN = LOCAL_URLS.crm;
 const CRM_CODES: ApiCodes = { locked: 'entitlement.missing', readOnly: 'plan.read_only' };
 const reader = withApi({ permission: 'board:read', rateLimit: false }, async () => ({ ok: true }));
-const plan = (org: MatrixOrg) => getPlanView({ orgId: org.orgId, userId: org.userId, role: 'owner' });
-const service = (org: MatrixOrg) =>
-  ({ db, orgId: org.orgId, userId: org.userId, roles: ['owner'] }) as unknown as ServiceContext;
+const writer = withApi({ permission: 'board:write', rateLimit: false }, async () => ({ ok: true }));
 
-/** withApi reads the org from the x-org-id header; the matrix org is set per configuration. */
-let currentOrg = '';
+// Use the same membership as the shell. withApi resolves it again on each request.
+let owner: OrgMembership;
+const plan = (org: MatrixOrg) =>
+  getPlanView({ orgId: org.orgId, userId: org.userId, role: owner.roleString });
+const service = (org: MatrixOrg) => serviceContext({ db, org: owner, user: { id: org.userId } });
+
 const handler = (request: Request, route: { params: Promise<Record<string, never>> }) => {
-  request.headers.set('x-org-id', currentOrg);
-  return reader(request, route);
+  request.headers.set('x-org-id', owner.organization.id);
+  return (request.method === 'POST' ? writer : reader)(request, route);
 };
 
 const checks: MatrixCheck[] = [
@@ -115,19 +122,27 @@ const checks: MatrixCheck[] = [
 await describeMatrix(vitest, {
   app: 'crm',
   checks,
-  beforeEach: (org) => {
-    currentOrg = org.orgId;
+  beforeEach: async (org) => {
     sessionMock.getSessionFromHeaders.mockResolvedValue({
       user: { id: org.userId, name: org.userName, email: org.userEmail },
       session: { id: `matrix-${org.orgId}` },
     });
-    sessionMock.findOrgMembership.mockResolvedValue({
-      organization: { id: org.orgId, name: org.name, slug: org.slug, logo: null },
-      memberId: `matrix-${org.orgId}`,
-      roles: ['owner'],
-      role: 'owner',
-      roleString: 'owner',
-      permissions: [],
-    });
+    const membership = await findOrgMembership(org.userId, org.orgId);
+    if (!membership) throw new Error('Missing CRM matrix owner');
+    expect(membership.organization.id).toBe(org.orgId);
+    expect(membership.role).toBe('owner');
+    expect(membership.permissions).toEqual(expect.arrayContaining(['board:read', 'board:write']));
+    if (usesCoreRoles('crm') || usesCoreRoles('core')) {
+      for (const app of ['crm', 'core'] as const) {
+        if (usesCoreRoles(app)) {
+          expect(membership.assignments).toContainEqual(
+            expect.objectContaining({ app, role: app + '.owner' }),
+          );
+        }
+      }
+    } else {
+      expect(membership.assignments).toBeUndefined();
+    }
+    owner = membership;
   },
 });

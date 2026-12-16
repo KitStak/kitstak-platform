@@ -1,7 +1,7 @@
 /**
  * Count assignees (M07): the "Assign to" list of Create Job / Create Recount. Only warehouse
  * staff who can actually count: active, not API or client-portal users, assigned to the
- * warehouse (admins and users without warehouse links see every warehouse, the same rule
+ * warehouse (only admins see every warehouse by default, the same rule
  * `assertUserInWarehouse` enforces on save), and holding a count-execution permission.
  */
 import { and, eq, inArray } from 'drizzle-orm';
@@ -20,7 +20,12 @@ export interface CountAssignee {
   readonly email: string;
 }
 
-export async function countAssignees(db: AppDb, scope: Scope, warehouseId: string): Promise<CountAssignee[]> {
+export async function countAssignees(
+  db: AppDb,
+  scope: Scope,
+  warehouseId: string,
+  orgId?: string,
+): Promise<CountAssignee[]> {
   if (!hasWarehouse(scope, warehouseId)) throw notFoundError('Warehouse');
   const users = (
     await db
@@ -29,6 +34,7 @@ export async function countAssignees(db: AppDb, scope: Scope, warehouseId: strin
         name: schema.users.name,
         email: schema.users.email,
         role: schema.users.role,
+        allClients: schema.users.allClients,
         userType: schema.users.userType,
       })
       .from(schema.users)
@@ -54,8 +60,13 @@ export async function countAssignees(db: AppDb, scope: Scope, warehouseId: strin
         (u) => u.role === 'admin' || (byUser.get(u.id) ?? []).includes(warehouseId),
       ),
       async (u) => {
-        const perms = (await loadPermissions(db, { id: u.id, role: u.role }))
-          .permissions as ReadonlySet<string>;
+        const perms = (
+          await loadPermissions(
+            db,
+            { id: u.id, role: u.role, allClients: u.allClients, ...(orgId ? { orgId } : {}) },
+            { warehouseId },
+          )
+        ).permissions as ReadonlySet<string>;
         return COUNT_EXECUTE_PERMISSIONS.some((p) => perms.has(p));
       },
     )

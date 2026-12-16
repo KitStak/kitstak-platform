@@ -1,8 +1,8 @@
 /**
  * Server action plumbing (NOT a 'use server' file). Every action in src/server/actions/*.ts:
  *
- *   export async function updateJobAction(input: UpdateJobActionInput) {
- *     return runAction(updateJobSchema, input, (data, ctx) => updateJob(ctx, data.jobId, data.patch));
+ *   export async function claimCrewAction(input: ClaimInput) {
+ *     return runAction(claimSchema, input, (data, ctx) => claimCrewOwnership(ctx, data), { permission: 'claim' });
  *   }
  *
  * runAction: zod-validates the input, resolves the signed-in context + entitlement, calls the
@@ -10,6 +10,7 @@
  * revalidates the app layout so server components refresh. Actions never throw to the client.
  */
 import 'server-only';
+import { requirePermission, type Permission } from '@/server/request-permission';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { withOrg } from '@/server/db/scope';
@@ -28,6 +29,7 @@ export type ActionResult<T> =
   { readonly ok: true; readonly data: T } | { readonly ok: false; readonly error: ActionError };
 
 export interface RunActionOptions {
+  readonly permission: Permission;
   /** Revalidate the whole app layout after success (default true). Pass false for chatty actions (autosave of a log row). */
   readonly revalidate?: boolean;
   /**
@@ -60,7 +62,7 @@ export async function runAction<S extends z.ZodType, T>(
   schema: S,
   input: unknown,
   handler: (data: z.output<S>, ctx: DomainContext) => Promise<T>,
-  options: RunActionOptions = {},
+  options: RunActionOptions,
 ): Promise<ActionResult<T>> {
   try {
     const parsed = schema.safeParse(input);
@@ -76,7 +78,11 @@ export async function runAction<S extends z.ZodType, T>(
     }
     const context = await requireActionContext();
     await assertPlanAllows(context.org, { write: options.read !== true });
-    const data = await withOrg(context.org.id, () => handler(parsed.data, toDomainContext(context)));
+    const data = await withOrg(context.org.id, async () => {
+      const ctx = toDomainContext(context);
+      await requirePermission(ctx, options.permission);
+      return handler(parsed.data, ctx);
+    });
     if (options.revalidate !== false) revalidatePath('/', 'layout');
     return { ok: true, data };
   } catch (error) {

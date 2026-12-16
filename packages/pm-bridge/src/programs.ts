@@ -17,7 +17,8 @@ import { fromScaled, quantityToScaled, ZERO, type Cents } from '@kitstak/program
 import { cardSummary, versionFor } from '@kitstak/programs-engine/price';
 import { todayIn } from '@kitstak/programs-engine/schedule';
 import type { IsoDate, IsoMonth } from '@kitstak/programs-engine/types';
-import { orgRoleOf, visibleProjects } from './access';
+import { projectFieldVisible, projectOrgRole } from './permissions';
+import { type ProjectViewer, projectViewer, visibleProjects } from './access';
 import { isUuid, list, pmAvailability, query, type BridgeExecutor } from './executor';
 import { programMonthStats, storedMonthsCents } from './month-stats';
 import { canSeeProgramMoney, isProjectRole, type OrgRole, type ProjectRole } from './permissions';
@@ -253,7 +254,7 @@ interface ProgramRow {
 async function loadPrograms(
   db: BridgeExecutor,
   actor: BridgeActor,
-  role: OrgRole,
+  viewer: ProjectViewer,
   where: SQL,
 ): Promise<ProgramRow[]> {
   const hasLinks = await hasTable(db, 'core.record_links');
@@ -279,7 +280,7 @@ async function loadPrograms(
           left join pm.program_settings ps on ps.program_id = p.id
           left join pm.org_calendar oc on oc.org_id = p.org_id
          where p.org_id = ${actor.orgId}::uuid and p.kind = 'program' and p.is_template = false
-           and ${visibleProjects(role, actor.userId)} and ${where}
+           and ${visibleProjects(viewer, actor.userId)} and ${where}
          order by (p.archived_at is not null), (p.status in ('completed', 'archived')), p.name
          limit ${MAX_PROGRAMS}`,
   );
@@ -346,14 +347,15 @@ export async function listLinkedPrograms(
   try {
     if (!isUuid(actor.orgId) || !isUuid(actor.userId)) return NO_ACCESS;
     if (!(await pmAvailability(db)).programs) return NOT_INSTALLED;
-    const role = await orgRoleOf(db, actor);
-    if (!role) return NO_ACCESS;
+    const viewer = await projectViewer(db, actor);
+    const role = viewer?.role;
+    if (!role || !viewer) return NO_ACCESS;
     const roleHidden = role !== 'owner' && role !== 'admin';
     const wanted = cleanTargets(targets);
     if (wanted.length === 0) return { available: true, moneyHidden: roleHidden, programs: [] };
     const via = await linkedProgramIds(db, actor.orgId, wanted);
     if (via.size === 0) return { available: true, moneyHidden: roleHidden, programs: [] };
-    const rows = await loadPrograms(db, actor, role, sql`p.id::text in ${list([...via.keys()])}`);
+    const rows = await loadPrograms(db, actor, viewer, sql`p.id::text in ${list([...via.keys()])}`);
     const dealTarget = wanted.find((target) => target.type === 'crm_item' && isUuid(target.id));
     let deal: CrmDealFacts | null = null;
     if (dealTarget) {
@@ -363,7 +365,9 @@ export async function listLinkedPrograms(
     const now = options.now ?? new Date();
     const programs: BridgeProgram[] = [];
     for (const row of rows) {
-      const hidden = moneyHiddenFor(role, row, actor.userId);
+      const hidden =
+        !projectFieldVisible(viewer.grants, row.id) ||
+        moneyHiddenFor(projectOrgRole(viewer.grants, role, row.id), row, actor.userId);
       const today = todayIn(zone(row), now);
       const stats = await programMonthStats(
         db,
@@ -452,8 +456,9 @@ export async function countLinkedPrograms(
   try {
     if (!isUuid(actor.orgId) || !isUuid(actor.userId)) return 0;
     if (!(await pmAvailability(db)).programs) return 0;
-    const role = await orgRoleOf(db, actor);
-    if (!role) return 0;
+    const viewer = await projectViewer(db, actor);
+    const role = viewer?.role;
+    if (!role || !viewer) return 0;
     const wanted = cleanTargets(targets);
     if (wanted.length === 0) return 0;
     const via = await linkedProgramIds(db, actor.orgId, wanted);
@@ -462,7 +467,7 @@ export async function countLinkedPrograms(
       db,
       sql`select count(*)::int as n from pm.projects p
            where p.org_id = ${actor.orgId}::uuid and p.kind = 'program' and p.is_template = false
-             and ${visibleProjects(role, actor.userId)} and p.id::text in ${list([...via.keys()])}`,
+             and ${visibleProjects(viewer, actor.userId)} and p.id::text in ${list([...via.keys()])}`,
     );
     return Number(row?.n ?? 0);
   } catch (error) {
@@ -485,8 +490,9 @@ export async function listProgramsForKit(
   try {
     if (!isUuid(actor.orgId) || !isUuid(actor.userId)) return NO_ACCESS;
     if (!(await pmAvailability(db)).programs) return NOT_INSTALLED;
-    const role = await orgRoleOf(db, actor);
-    if (!role) return NO_ACCESS;
+    const viewer = await projectViewer(db, actor);
+    const role = viewer?.role;
+    if (!role || !viewer) return NO_ACCESS;
     const coreItemId = kit.coreItemId && isUuid(kit.coreItemId) ? kit.coreItemId : null;
     const wmsProductId = kit.wmsProductId ? String(kit.wmsProductId).slice(0, 64) : null;
     if (!coreItemId && !wmsProductId) return { available: true, programs: [] };
@@ -527,7 +533,7 @@ export async function listProgramsForKit(
             left join pm.program_settings ps on ps.program_id = p.id
             left join pm.org_calendar oc on oc.org_id = p.org_id
            where v.org_id = ${actor.orgId}::uuid and v.deleted_at is null and p.kind = 'program' and p.is_template = false
-             and p.archived_at is null and ${visibleProjects(role, actor.userId)} and (${sql.join(match, sql` or `)})
+             and p.archived_at is null and ${visibleProjects(viewer, actor.userId)} and (${sql.join(match, sql` or `)})
            order by p.name, v.position collate "C"
            limit 50`,
     );

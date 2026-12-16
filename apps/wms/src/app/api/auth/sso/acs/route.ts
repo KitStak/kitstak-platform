@@ -8,6 +8,7 @@ import { defineRoute } from '@/server/api/define-route';
 import { writeAudit } from '@/server/auth/audit';
 
 export const POST = defineRoute({
+  permission: 'public',
   auth: 'public',
   csrf: false,
   transaction: false,

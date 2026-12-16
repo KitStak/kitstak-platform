@@ -7,6 +7,7 @@
  * the user is a MEMBER of, that hold the `wms` entitlement and whose warehouse is provisioned
  * are selectable; an entitled org without a warehouse is offered for setup to its owners/admins.
  */
+import { isSuspendedMember } from '@/server/auth/member-status';
 import { asc, eq, sql } from 'drizzle-orm';
 import { member, organization, wmsTenants } from '@kitstak/db/schema';
 import { assertWmsSchemaName, isWmsSchemaName, WMS_PLATFORM_SCHEMA } from '@kitstak/db/wms-tenants';
@@ -61,7 +62,7 @@ export async function listWmsOrgs(platformDb: AppDb, userId: string): Promise<Wm
   const choices: WmsOrgChoice[] = [];
   for (const r of rows) {
     // A switched off member (CRM "Deactivate", role `deactivated:<role>`) has no seat here.
-    if (r.memberRole.startsWith('deactivated:')) continue;
+    if (isSuspendedMember(r.memberRole)) continue;
     // The platform org owns `wms` even before its registry row exists (fresh dev/test DBs).
     const registered =
       r.status === 'active' && r.schemaName && isWmsSchemaName(r.schemaName) ? r.schemaName : null;

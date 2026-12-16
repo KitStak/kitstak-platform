@@ -359,7 +359,7 @@ async function kioskPeople(
   };
   const members = await resolveAllAccess(probe);
   return members
-    .filter((member) => member.hasKioskPin && canPulse(member.access.role, 'production:log'))
+    .filter((member) => member.hasKioskPin && canPulse(member.access, 'production:log'))
     .map((member) => ({ id: member.person.id, name: member.person.name, orgRole: member.person.orgRole }));
 }
 
@@ -799,7 +799,7 @@ const readKioskPin = scoped(async function readKioskPin(
     .select({ hash: memberRoles.kioskPinHash })
     .from(memberRoles)
     .where(and(eq(memberRoles.orgId, ctx.orgId), eq(memberRoles.userId, ctx.userId)));
-  return { hasKioskPin: Boolean(row?.hash), canUseKiosk: canPulse(access.role, 'production:log') };
+  return { hasKioskPin: Boolean(row?.hash), canUseKiosk: canPulse(access, 'production:log') };
 });
 
 export const myKioskPinState = scoped(async function myKioskPinState(ctx: DomainContext) {

@@ -32,6 +32,7 @@ import type { SiblingUse } from '@kitstak/entitlements';
 import { orgSiblingLevels } from '@/server/entitlements';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
+import { readPrograms } from '@/server/integrations/programs';
 import { siblingDb, tableExists } from '@/server/integrations/detect';
 import { logSoftFail } from '@/server/integrations/log';
 import { isDomainError } from '@/server/errors';
@@ -539,20 +540,20 @@ export const getLedgerConnection = scoped(async function getLedgerConnection(
 
 /**
  * Jobs that bill through a KitStak Projects program (`core.record_links` bills_to), with the
- * program's name: Ledger invoices those from the program, never as a Pulse job (SPEC 9.5). Empty
+ * program's name only when visible. Ledger invoices those from the program, never as a Pulse job (SPEC 9.5). Empty
  * when the link or program tables are missing. Never throws.
  */
 export const jobsBilledThroughPrograms = scoped(async function jobsBilledThroughPrograms(
   ctx: DomainContext,
   jobIds: readonly string[],
-): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
+): Promise<Map<string, string | null>> {
+  const out = new Map<string, string | null>();
   const ids = [...new Set(jobIds)].filter((id) => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id));
   if (ids.length === 0) return out;
   try {
     if (!(await tableExists('core.record_links')) || !(await tableExists('pm.projects'))) return out;
-    const found = await siblingDb.execute<{ job_id: string; name: string }>(
-      sql`select distinct on (l.to_uuid) l.to_uuid as job_id, p.name
+    const found = await siblingDb.execute<{ job_id: string; program_id: string }>(
+      sql`select distinct on (l.to_uuid) l.to_uuid as job_id, p.id as program_id
             from core.record_links l join pm.projects p on p.org_id = l.org_id and p.id = l.from_uuid and p.deleted_at is null
            where l.org_id = ${ctx.orgId} and l.from_type = 'pm_program' and l.to_type = 'pulse_job' and l.relation = 'bills_to'
              and l.to_uuid in (${sql.join(
@@ -561,7 +562,16 @@ export const jobsBilledThroughPrograms = scoped(async function jobsBilledThrough
              )})
            order by l.to_uuid, l.created_at`,
     );
-    for (const row of found.rows) out.set(row.job_id, row.name);
+    // The billing instruction survives a lost grant or failed name lookup.
+    for (const row of found.rows) out.set(row.job_id, null);
+    const programs = await readPrograms(
+      ctx,
+      found.rows.map((row) => row.program_id),
+    );
+    for (const row of found.rows) {
+      const program = programs.get(row.program_id);
+      if (program && !program.deleted) out.set(row.job_id, program.name);
+    }
   } catch (error) {
     logSoftFail(ctx.orgId, 'ledger.programJobs', error);
   }

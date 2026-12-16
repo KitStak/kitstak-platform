@@ -289,12 +289,12 @@ describe('no query path around the database guard', () => {
   });
 
   it('runs API handlers and server actions inside withOrg', () => {
-    // The address check for deleted jobs and clients runs first, inside the same scope.
+    // The address check for deleted jobs and clients runs after authorization, inside the same scope.
     expect(read(path.join(SRC, 'server/http/api.ts'))).toMatch(
-      /withOrg\(context\.org\.id, async \(\) => \{\s*(\/\/[^\n]*\s*)?await assertAddressRefsReadable\(ctx, searchParams\);\s*return handler\(/,
+      /withOrg\(context\.org\.id, async \(\) => \{\s*await requirePermission\(ctx, options\.permission\);\s*(\/\/[^\n]*\s*)?await assertAddressRefsReadable\(ctx, searchParams\);\s*return handler\(/,
     );
     expect(read(path.join(SRC, 'server/actions/_action.ts'))).toMatch(
-      /withOrg\(context\.org\.id, \(\) => handler\(/,
+      /withOrg\(context\.org\.id, async \(\) => \{\s*const ctx = toDomainContext\(context\);\s*await requirePermission\(ctx, options\.permission\);\s*return handler\(/,
     );
   });
 });

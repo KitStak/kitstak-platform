@@ -21,5 +21,7 @@ const schema = z.object({
   }),
 });
 export async function updateOrgCalendarAction(input: z.input<typeof schema>) {
-  return runAction(schema, input, (data, ctx) => updateOrgCalendar(ctx, data.patch, data.expectedVersion));
+  return runAction(schema, input, (data, ctx) => updateOrgCalendar(ctx, data.patch, data.expectedVersion), {
+    permission: 'workspace:manage',
+  });
 }

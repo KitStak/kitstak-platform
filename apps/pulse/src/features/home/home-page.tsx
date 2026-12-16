@@ -49,7 +49,7 @@ export async function HomePage({
   const page = await pulsePage(routes.home(), 'home');
   const floor = searchGetter(query)('floor') === '1';
   if (page.access.role === 'supervisor' && !floor) redirect(landingPath(page.access.role));
-  if (page.access.role === 'none' || (page.blocked && page.access.role !== 'supervisor'))
+  if (!page.can('pulse:read') || (page.blocked && page.access.role !== 'supervisor'))
     return <PageBlocked title="Home" role={page.access.role} />;
   const [settings, sites] = await Promise.all([soft(getSettings(page.ctx)), soft(listSites(page.ctx))]);
   const site = sites?.find((item) => item.isDefault) ?? sites?.[0];

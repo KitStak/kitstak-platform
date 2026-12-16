@@ -276,5 +276,6 @@ describe('canResendInvite (F-46): the same rule as sending the invite', () => {
 
   test('a switched off member cannot resend', () => {
     expect(canResendInvite({ viewerRoles: 'deactivated:owner', inviteRole: 'member' })).toBe(false);
+    expect(canResendInvite({ viewerRoles: 'owner, DeActivated:member', inviteRole: 'member' })).toBe(false);
   });
 });

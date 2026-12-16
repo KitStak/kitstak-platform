@@ -11,5 +11,5 @@ export const GET = apiRoute<{ ref: string }>(
     // The logo bytes stay on the server; the PDF route carries them.
     return { ...rest, doc: { ...doc, shop: { ...doc.shop, logo: null } } };
   },
-  { rights: ['money:read'] },
+  { permission: ['money:read'] },
 );

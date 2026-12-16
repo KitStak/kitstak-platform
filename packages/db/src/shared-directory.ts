@@ -1,3 +1,4 @@
+import { coreAccess } from './member-roles';
 import { sql } from 'drizzle-orm';
 import { queryFirst, queryRows, type Executor } from './programs/executor';
 
@@ -24,12 +25,23 @@ type Head = { id: string; version: number };
 
 // Recheck active membership in the transaction, including for calls outside Portal.
 export async function authorizeDirectory(tx: Executor, actor: DirectoryActor) {
-  const member = await queryFirst(
+  const member = await queryFirst<{ role: string }>(
     tx,
-    sql`select 1 from core.member where organization_id=${actor.orgId} and user_id=${actor.userId}
- and role !~ '(^|,)\\s*deactivated:' and regexp_split_to_array(role,',\\s*') && array['owner','admin'] for share`,
+    sql`select role from core.member where organization_id=${actor.orgId} and user_id=${actor.userId}
+      and lower(role) !~ '(^|,)[[:space:]]*deactivated:' for share`,
   );
-  if (!member) throw new Error('Directory access denied');
+  if (
+    !member ||
+    !(
+      await coreAccess(
+        tx,
+        actor.orgId,
+        actor.userId,
+        member.role.split(',').map((r) => r.trim()),
+      )
+    ).can('core.org.update')
+  )
+    throw new Error('Directory access denied');
 }
 
 async function checkOwner(tx: Executor, org: string, o: DirectoryOwner) {

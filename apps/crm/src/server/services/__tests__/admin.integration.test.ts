@@ -327,7 +327,7 @@ describe.skipIf(!available)('admin services (integration)', async () => {
     // Scope not granted → 403 (audited); route without a permission → 403.
     const writeRoute = withApi({ permission: 'item:write' }, () => ({ wrote: true }));
     expect((await call(writeRoute, created.token)).status).toBe(403);
-    const plainRoute = withApi({}, () => ({ plain: true }));
+    const plainRoute = withApi({ permission: 'session' }, () => ({ plain: true }));
     expect((await call(plainRoute, created.token)).status).toBe(403);
 
     // Garbage and revoked tokens → 401.

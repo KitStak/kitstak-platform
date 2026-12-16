@@ -40,5 +40,5 @@ export const POST = apiRoute(
       });
     return checkSetupImport(ctx, { stream, fileName: fileName ?? null, text });
   },
-  { rights: ['import:run'] },
+  { permission: ['import:run'] },
 );

@@ -190,6 +190,7 @@ export const backgroundTasks = wmsSchema.table(
     status: text('status', { enum: BG_TASK_STATUSES }).notNull().default('queued'),
     progress: integer('progress').notNull().default(0),
     rowCount: integer('row_count'),
+    exportPolicy: text('export_policy'),
     errorMessage: text('error_message'),
     fileId: text('file_id').references(() => files.id),
     userId: text('user_id')

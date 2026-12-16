@@ -1,3 +1,4 @@
+import { canCrew, CREW_ACTION_MIN, type CrewAction } from '@/lib/permissions';
 import 'server-only';
 import { isWarehouseOnlyRole } from '@kitstak/auth/access-control';
 import type { PlanLock } from '@kitstak/billing/plan-state';
@@ -54,7 +55,7 @@ export async function loadShell(context: CrewContext): Promise<LoadedShell> {
   const urls = appUrls();
   const unreadNotices = entitled ? await unreadNoticeCount(ctx).catch(() => 0) : 0;
   // Nav badges: time cards that need a fix (Time) and time off waiting (Time off). A failed count shows no badge.
-  const hasRole = entitled && access.role !== 'none';
+  const hasRole = entitled && canCrew(access, 'crew:read');
   const [needsFix, timeOff] = hasRole
     ? await Promise.all([
         readNeedsFix(ctx, { limit: 1 })
@@ -71,6 +72,9 @@ export async function loadShell(context: CrewContext): Promise<LoadedShell> {
     orgRole: context.orgRole,
     orgs: context.orgs,
     crewRole: access.role,
+    grantedActions: (Object.keys(CREW_ACTION_MIN) as CrewAction[]).filter((action) =>
+      canCrew(access, action),
+    ),
     canSeePay: access.canSeePay,
     linkedPersonId: access.linkedPersonId,
     appUrls: urls,

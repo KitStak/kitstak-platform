@@ -366,11 +366,9 @@ export interface TaskView {
   readonly doneAt: string | null;
   readonly doneByName: string | null;
   readonly fromTemplate: boolean;
-  readonly pmTaskId?: string | null;
+  readonly pmTask?: { readonly key: string; readonly url: string };
+  readonly canLinkProjectTask?: boolean;
 }
-
-/** A close task's Projects task, by Projects task id. */
-export type ProjectsTaskLinks = Readonly<Record<string, { readonly key: string; readonly url: string }>>;
 
 export function TaskList({
   month,
@@ -380,7 +378,6 @@ export function TaskList({
   locked,
   people,
   projects = null,
-  projectsLinks = {},
 }: {
   readonly month: string;
   readonly tasks: readonly TaskView[];
@@ -390,7 +387,6 @@ export function TaskList({
   readonly people: readonly { readonly id: string; readonly name: string }[];
   /** Null when KitStak Projects is not set up here: no Projects buttons. */
   readonly projects?: ProjectsChoices | null;
-  readonly projectsLinks?: ProjectsTaskLinks;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -440,18 +436,18 @@ export function TaskList({
                     .join(', ')}
                   data-testid="close-task"
                 />
-                {task.pmTaskId && projectsLinks[task.pmTaskId] ? (
+                {task.pmTask ? (
                   <a
-                    href={projectsLinks[task.pmTaskId]?.url}
+                    href={task.pmTask.url}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 text-sm font-medium text-fg-link hover:underline"
                     data-testid="close-task-projects"
                   >
-                    In Projects: {projectsLinks[task.pmTaskId]?.key}
+                    In Projects: {task.pmTask.key}
                     <ArrowUpRight aria-hidden className="size-3.5" />
                   </a>
-                ) : projects && canClose && !locked && !task.pmTaskId && !task.doneAt ? (
+                ) : projects && canClose && !locked && task.canLinkProjectTask && !task.doneAt ? (
                   <Button
                     variant="ghost"
                     size="sm"

@@ -79,7 +79,9 @@ const settingsSchema = z
 export type UpdateSettingsActionInput = z.input<typeof settingsSchema>;
 /** Saves org settings. A change to a cost rule, a default rate or a threshold recalculates every open month. */
 export async function updateSettingsAction(input: UpdateSettingsActionInput) {
-  return runAction(settingsSchema, input, (data, ctx) => updateSettings(ctx, data));
+  return runAction(settingsSchema, input, (data, ctx) => updateSettings(ctx, data), {
+    permission: 'settings:manage',
+  });
 }
 
 const onboardingSchema = z.object({
@@ -89,42 +91,54 @@ const onboardingSchema = z.object({
 /** Marks a welcome or checklist step (for example the browser time zone, or "added a client"). */
 export async function setOnboardingAction(input: z.input<typeof onboardingSchema>) {
   return runAction(onboardingSchema, input, (data, ctx) => setOnboarding(ctx, data.key, data.value ?? true), {
+    permission: 'pulse:read',
     revalidate: false,
     read: true,
   });
 }
 
 export async function createSiteAction(input: z.input<typeof createSiteSchema>) {
-  return runAction(createSiteOperation.schema, input, createSiteOperation.run);
+  return runAction(createSiteOperation.schema, input, createSiteOperation.run, {
+    permission: 'settings:manage',
+  });
 }
 
 export async function updateSiteAction(input: z.input<typeof updateSiteSchema>) {
-  return runAction(updateSiteOperation.schema, input, updateSiteOperation.run);
+  return runAction(updateSiteOperation.schema, input, updateSiteOperation.run, {
+    permission: 'settings:manage',
+  });
 }
 
 const siteIdSchema = z.object({ siteId: uuid });
 export async function deleteSiteAction(input: z.input<typeof siteIdSchema>) {
-  return runAction(siteIdSchema, input, (data, ctx) => deleteSite(ctx, data.siteId));
+  return runAction(siteIdSchema, input, (data, ctx) => deleteSite(ctx, data.siteId), {
+    permission: 'settings:manage',
+  });
 }
 
 const roleSchema = z.object({ userId: uuid, role: pulseRole.optional(), seesMoney: z.boolean().optional() });
 /** Sets a person's Pulse role and the "sees money" switch. */
 export async function setMemberRoleAction(input: z.input<typeof roleSchema>) {
-  return runAction(roleSchema, input, (data, ctx) =>
-    setMemberRole(ctx, data.userId, { role: data.role, seesMoney: data.seesMoney }),
+  return runAction(
+    roleSchema,
+    input,
+    (data, ctx) => setMemberRole(ctx, data.userId, { role: data.role, seesMoney: data.seesMoney }),
+    { permission: 'roles:manage' },
   );
 }
 
 const userIdSchema = z.object({ userId: uuid });
 /** Removes the explicit role, so the person follows the warehouse or the org role again. */
 export async function clearMemberRoleAction(input: z.input<typeof userIdSchema>) {
-  return runAction(userIdSchema, input, (data, ctx) => clearMemberRole(ctx, data.userId));
+  return runAction(userIdSchema, input, (data, ctx) => clearMemberRole(ctx, data.userId), {
+    permission: 'roles:manage',
+  });
 }
 
 const emptySchema = z.object({}).optional();
 /** "Run Pulse for this workspace". */
 export async function claimPulseOwnershipAction() {
-  return runAction(emptySchema, {}, (_data, ctx) => claimPulseOwnership(ctx));
+  return runAction(emptySchema, {}, (_data, ctx) => claimPulseOwnership(ctx), { permission: 'claim' });
 }
 
 const pinSchema = z.object({
@@ -136,6 +150,7 @@ const pinSchema = z.object({
 });
 export async function setKioskPinAction(input: z.input<typeof pinSchema>) {
   return runAction(pinSchema, input, (data, ctx) => setKioskPin(ctx, data.userId, data.pin), {
+    permission: 'roles:manage',
     revalidate: false,
   });
 }

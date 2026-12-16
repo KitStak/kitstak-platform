@@ -136,7 +136,9 @@ const options = (data: z.output<typeof billSchema>) => ({
 });
 
 export async function createBillAction(input: z.input<typeof billSchema>): Promise<ActionResult<SavedBill>> {
-  return runAction(billSchema, input, (data, ctx) => createBill(ctx, toInput(data), options(data)));
+  return runAction(billSchema, input, (data, ctx) => createBill(ctx, toInput(data), options(data)), {
+    permission: 'bill:enter',
+  });
 }
 
 const updateSchema = billSchema.extend({ id: z.uuid(), version: z.number().int().min(1) });
@@ -144,32 +146,45 @@ const updateSchema = billSchema.extend({ id: z.uuid(), version: z.number().int()
 export async function updateBillAction(
   input: z.input<typeof updateSchema>,
 ): Promise<ActionResult<SavedBill>> {
-  return runAction(updateSchema, input, (data, ctx) =>
-    updateBill(ctx, data.id, toInput(data), data.version, options(data)),
+  return runAction(
+    updateSchema,
+    input,
+    (data, ctx) => updateBill(ctx, data.id, toInput(data), data.version, options(data)),
+    { permission: 'bill:enter' },
   );
 }
 
 export async function deleteBillAction(input: { id: string }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => deleteBillDraft(ctx, data.id));
+  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => deleteBillDraft(ctx, data.id), {
+    permission: 'bill:enter',
+  });
 }
 
 export async function requestApprovalAction(input: {
   id: string;
   approverId: string | null;
 }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid(), approverId: z.uuid().nullable() }), input, (data, ctx) =>
-    requestApproval(ctx, data.id, data.approverId),
+  return runAction(
+    z.object({ id: z.uuid(), approverId: z.uuid().nullable() }),
+    input,
+    (data, ctx) => requestApproval(ctx, data.id, data.approverId),
+    { permission: 'bill:enter' },
   );
 }
 
 export async function approveBillAction(input: {
   id: string;
 }): Promise<ActionResult<{ entryNumber: string }>> {
-  return runAction(z.object({ id: z.uuid() }), input, async (data, ctx) => {
-    const done = await approveBill(ctx, data.id);
-    after(() => notePulseLedgerChange(ctx, data.id));
-    return done;
-  });
+  return runAction(
+    z.object({ id: z.uuid() }),
+    input,
+    async (data, ctx) => {
+      const done = await approveBill(ctx, data.id);
+      after(() => notePulseLedgerChange(ctx, data.id));
+      return done;
+    },
+    { permission: 'bill:approve' },
+  );
 }
 
 export async function sendBackBillAction(input: { id: string; note: string }): Promise<ActionResult<void>> {
@@ -177,6 +192,7 @@ export async function sendBackBillAction(input: { id: string; note: string }): P
     z.object({ id: z.uuid(), note: z.string().trim().min(1, 'Say what needs to change.').max(1000) }),
     input,
     (data, ctx) => sendBackBill(ctx, data.id, data.note),
+    { permission: 'bill:approve' },
   );
 }
 
@@ -185,6 +201,7 @@ export async function voidBillAction(input: { id: string; reason: string }): Pro
     z.object({ id: z.uuid(), reason: z.string().trim().min(1, 'Say why it is void.').max(500) }),
     input,
     (data, ctx) => voidBill(ctx, data.id, data.reason),
+    { permission: 'bill:enter' },
   );
 }
 
@@ -192,13 +209,18 @@ export async function scheduleBillAction(input: {
   id: string;
   payOn: string | null;
 }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid(), payOn: iso.nullable() }), input, (data, ctx) =>
-    scheduleBill(ctx, data.id, data.payOn),
+  return runAction(
+    z.object({ id: z.uuid(), payOn: iso.nullable() }),
+    input,
+    (data, ctx) => scheduleBill(ctx, data.id, data.payOn),
+    { permission: 'bill:pay' },
   );
 }
 
 export async function recheckBillAction(input: { id: string }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => recheckBill(ctx, data.id));
+  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => recheckBill(ctx, data.id), {
+    permission: ['bill:enter', 'bill:approve'],
+  });
 }
 
 export async function applyVendorCreditAction(input: {
@@ -214,14 +236,18 @@ export async function applyVendorCreditAction(input: {
     }),
     input,
     (data, ctx) => applyVendorCredit(ctx, data.creditId, data.billId, money(data.amount, ['amount'])!),
+    { permission: 'bill:pay' },
   );
 }
 
 export async function removeVendorCreditAction(input: {
   applicationId: string;
 }): Promise<ActionResult<void>> {
-  return runAction(z.object({ applicationId: z.uuid() }), input, (data, ctx) =>
-    removeVendorCreditApplication(ctx, data.applicationId),
+  return runAction(
+    z.object({ applicationId: z.uuid() }),
+    input,
+    (data, ctx) => removeVendorCreditApplication(ctx, data.applicationId),
+    { permission: 'bill:pay' },
   );
 }
 
@@ -241,14 +267,18 @@ const paymentSchema = z.object({
 export async function recordBillPaymentAction(
   input: z.input<typeof paymentSchema>,
 ): Promise<ActionResult<{ id: string; number: string }>> {
-  return runAction(paymentSchema, input, (data, ctx) =>
-    recordBillPayment(ctx, {
-      ...data,
-      applications: data.applications.map((row, index) => ({
-        billId: row.billId,
-        amountCents: money(row.amount, ['applications', index, 'amount'])!,
-      })),
-    }),
+  return runAction(
+    paymentSchema,
+    input,
+    (data, ctx) =>
+      recordBillPayment(ctx, {
+        ...data,
+        applications: data.applications.map((row, index) => ({
+          billId: row.billId,
+          amountCents: money(row.amount, ['applications', index, 'amount'])!,
+        })),
+      }),
+    { permission: 'bill:pay' },
   );
 }
 
@@ -267,14 +297,18 @@ const payRunSchema = z.object({
 export async function runPayRunAction(
   input: z.input<typeof payRunSchema>,
 ): Promise<ActionResult<PayRunResult>> {
-  return runAction(payRunSchema, input, (data, ctx) =>
-    runPayRun(ctx, {
-      ...data,
-      items: data.items.map((row, index) => ({
-        billId: row.billId,
-        amountCents: money(row.amount, ['items', index, 'amount'])!,
-      })),
-    }),
+  return runAction(
+    payRunSchema,
+    input,
+    (data, ctx) =>
+      runPayRun(ctx, {
+        ...data,
+        items: data.items.map((row, index) => ({
+          billId: row.billId,
+          amountCents: money(row.amount, ['items', index, 'amount'])!,
+        })),
+      }),
+    { permission: 'bill:pay' },
   );
 }
 
@@ -286,17 +320,21 @@ export async function voidBillPaymentAction(input: {
     z.object({ id: z.uuid(), reason: z.string().trim().min(1, 'Say why it is void.').max(500) }),
     input,
     (data, ctx) => voidBillPayment(ctx, data.id, data.reason),
+    { permission: 'bill:pay' },
   );
 }
 
 export async function removeBillFileAction(input: { id: string }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => removeBillFile(ctx, data.id));
+  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => removeBillFile(ctx, data.id), {
+    permission: 'bill:enter',
+  });
 }
 
 export async function searchPoLinesAction(input: {
   q: string;
 }): Promise<ActionResult<readonly PoLineOption[]>> {
   return runAction(z.object({ q: z.string().max(60) }), input, (data, ctx) => searchPoLines(ctx, data.q), {
+    permission: 'bill:enter',
     revalidate: false,
   });
 }
@@ -320,19 +358,23 @@ const approvalSchema = z.object({
 export async function saveApprovalSettingsAction(
   input: z.input<typeof approvalSchema>,
 ): Promise<ActionResult<void>> {
-  return runAction(approvalSchema, input, (data, ctx) =>
-    saveApprovalSettings(ctx, {
-      separateApproval: data.separateApproval,
-      autoApproveBelowCents: money(data.autoApproveBelow, ['autoApproveBelow'], { optional: true }),
-      writeOffLimitCents: money(data.writeOffLimit, ['writeOffLimit'])!,
-      priceToleranceBp: Math.round(Number(data.pricePercent) * 100),
-      agencyHoursTolerance: data.agencyHoursTolerance,
-      receiptLimitCents:
-        data.receiptLimit === undefined || data.receiptLimit === ''
-          ? undefined
-          : money(data.receiptLimit, ['receiptLimit'])!,
-      mileageRate: data.mileageRate === undefined || data.mileageRate === '' ? undefined : data.mileageRate,
-    }),
+  return runAction(
+    approvalSchema,
+    input,
+    (data, ctx) =>
+      saveApprovalSettings(ctx, {
+        separateApproval: data.separateApproval,
+        autoApproveBelowCents: money(data.autoApproveBelow, ['autoApproveBelow'], { optional: true }),
+        writeOffLimitCents: money(data.writeOffLimit, ['writeOffLimit'])!,
+        priceToleranceBp: Math.round(Number(data.pricePercent) * 100),
+        agencyHoursTolerance: data.agencyHoursTolerance,
+        receiptLimitCents:
+          data.receiptLimit === undefined || data.receiptLimit === ''
+            ? undefined
+            : money(data.receiptLimit, ['receiptLimit'])!,
+        mileageRate: data.mileageRate === undefined || data.mileageRate === '' ? undefined : data.mileageRate,
+      }),
+    { permission: 'settings:manage' },
   );
 }
 
@@ -340,8 +382,11 @@ export async function setCanApproveBillsAction(input: {
   userId: string;
   on: boolean;
 }): Promise<ActionResult<void>> {
-  return runAction(z.object({ userId: z.uuid(), on: z.boolean() }), input, (data, ctx) =>
-    setCanApproveBills(ctx, data.userId, data.on),
+  return runAction(
+    z.object({ userId: z.uuid(), on: z.boolean() }),
+    input,
+    (data, ctx) => setCanApproveBills(ctx, data.userId, data.on),
+    { permission: 'roles:manage' },
   );
 }
 
@@ -358,5 +403,6 @@ export async function saveVendorBillSettingsAction(input: {
         defaultApproverId: data.defaultApproverId,
         autoApprove: data.autoApprove,
       }),
+    { permission: 'bill:enter' },
   );
 }

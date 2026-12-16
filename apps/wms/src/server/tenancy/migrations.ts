@@ -256,6 +256,10 @@ ALTER TABLE __TENANT__.shipments ADD COLUMN IF NOT EXISTS shipment_mail_note tex
   },
   // F-110: the built-in Supervisor role gets the Warehouse Clerk permissions it lacked.
   { name: '0023_supervisor_clerk_permissions', sql: SUPERVISOR_CLERK_PERMISSIONS },
+  {
+    name: '0024_export_policy',
+    sql: 'ALTER TABLE __TENANT__.background_tasks ADD COLUMN IF NOT EXISTS export_policy text',
+  },
 ];
 
 const BREAKPOINT = '--> statement-breakpoint';

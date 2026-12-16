@@ -26,19 +26,25 @@ const archiveSchema = z.object({ id: z.uuid(), archived: z.boolean() });
 export async function createItemAction(
   input: z.input<typeof createItemOperation.schema>,
 ): Promise<ActionResult<{ id: string }>> {
-  return runAction(createItemOperation.schema, input, createItemOperation.run);
+  return runAction(createItemOperation.schema, input, createItemOperation.run, {
+    permission: 'settings:manage',
+  });
 }
 
 export async function updateItemAction(
   input: z.input<typeof updateItemOperation.schema>,
 ): Promise<ActionResult<void>> {
-  return runAction(updateItemOperation.schema, input, updateItemOperation.run);
+  return runAction(updateItemOperation.schema, input, updateItemOperation.run, {
+    permission: 'settings:manage',
+  });
 }
 
 export async function setItemArchivedAction(
   input: z.input<typeof archiveSchema>,
 ): Promise<ActionResult<void>> {
-  return runAction(archiveSchema, input, (data, ctx) => setItemArchived(ctx, data.id, data.archived));
+  return runAction(archiveSchema, input, (data, ctx) => setItemArchived(ctx, data.id, data.archived), {
+    permission: 'settings:manage',
+  });
 }
 
 /* --------------------------------------------------------------------------- tax rates */
@@ -46,19 +52,25 @@ export async function setItemArchivedAction(
 export async function createTaxRateAction(
   input: z.input<typeof createTaxRateOperation.schema>,
 ): Promise<ActionResult<{ id: string }>> {
-  return runAction(createTaxRateOperation.schema, input, createTaxRateOperation.run);
+  return runAction(createTaxRateOperation.schema, input, createTaxRateOperation.run, {
+    permission: 'settings:manage',
+  });
 }
 
 export async function updateTaxRateAction(
   input: z.input<typeof updateTaxRateOperation.schema>,
 ): Promise<ActionResult<void>> {
-  return runAction(updateTaxRateOperation.schema, input, updateTaxRateOperation.run);
+  return runAction(updateTaxRateOperation.schema, input, updateTaxRateOperation.run, {
+    permission: 'settings:manage',
+  });
 }
 
 export async function setTaxRateArchivedAction(
   input: z.input<typeof archiveSchema>,
 ): Promise<ActionResult<void>> {
-  return runAction(archiveSchema, input, (data, ctx) => setTaxRateArchived(ctx, data.id, data.archived));
+  return runAction(archiveSchema, input, (data, ctx) => setTaxRateArchived(ctx, data.id, data.archived), {
+    permission: 'settings:manage',
+  });
 }
 
 /* ------------------------------------------------------------------------------- terms */
@@ -66,23 +78,31 @@ export async function setTaxRateArchivedAction(
 export async function createTermsAction(
   input: z.input<typeof createTermsOperation.schema>,
 ): Promise<ActionResult<{ id: string }>> {
-  return runAction(createTermsOperation.schema, input, createTermsOperation.run);
+  return runAction(createTermsOperation.schema, input, createTermsOperation.run, {
+    permission: 'settings:manage',
+  });
 }
 
 export async function updateTermsAction(
   input: z.input<typeof updateTermsOperation.schema>,
 ): Promise<ActionResult<void>> {
-  return runAction(updateTermsOperation.schema, input, updateTermsOperation.run);
+  return runAction(updateTermsOperation.schema, input, updateTermsOperation.run, {
+    permission: 'settings:manage',
+  });
 }
 
 export async function setDefaultTermsAction(input: { readonly id: string }): Promise<ActionResult<void>> {
-  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => setDefaultTerms(ctx, data.id));
+  return runAction(z.object({ id: z.uuid() }), input, (data, ctx) => setDefaultTerms(ctx, data.id), {
+    permission: 'settings:manage',
+  });
 }
 
 export async function setTermsArchivedAction(
   input: z.input<typeof archiveSchema>,
 ): Promise<ActionResult<void>> {
-  return runAction(archiveSchema, input, (data, ctx) => setTermsArchived(ctx, data.id, data.archived));
+  return runAction(archiveSchema, input, (data, ctx) => setTermsArchived(ctx, data.id, data.archived), {
+    permission: 'settings:manage',
+  });
 }
 
 /* ---------------------------------------------------------------------------- accounts */
@@ -90,19 +110,25 @@ export async function setTermsArchivedAction(
 export async function createAccountAction(
   input: z.input<typeof createAccountOperation.schema>,
 ): Promise<ActionResult<{ id: string }>> {
-  return runAction(createAccountOperation.schema, input, createAccountOperation.run);
+  return runAction(createAccountOperation.schema, input, createAccountOperation.run, {
+    permission: 'settings:manage',
+  });
 }
 
 export async function updateAccountAction(
   input: z.input<typeof updateAccountOperation.schema>,
 ): Promise<ActionResult<void>> {
-  return runAction(updateAccountOperation.schema, input, updateAccountOperation.run);
+  return runAction(updateAccountOperation.schema, input, updateAccountOperation.run, {
+    permission: 'settings:manage',
+  });
 }
 
 export async function setAccountArchivedAction(
   input: z.input<typeof archiveSchema>,
 ): Promise<ActionResult<void>> {
-  return runAction(archiveSchema, input, (data, ctx) => setAccountArchived(ctx, data.id, data.archived));
+  return runAction(archiveSchema, input, (data, ctx) => setAccountArchived(ctx, data.id, data.archived), {
+    permission: 'settings:manage',
+  });
 }
 
 /* ---------------------------------------------------------------------------- mappings */
@@ -114,5 +140,7 @@ const mappingSchema = z.object({
 });
 
 export async function setMappingAction(input: z.input<typeof mappingSchema>): Promise<ActionResult<void>> {
-  return runAction(mappingSchema, input, (data, ctx) => setMapping(ctx, data.source, data.key, data.itemId));
+  return runAction(mappingSchema, input, (data, ctx) => setMapping(ctx, data.source, data.key, data.itemId), {
+    permission: 'settings:manage',
+  });
 }

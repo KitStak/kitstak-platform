@@ -1,13 +1,14 @@
 /** Spaces: team / department groupings of projects shown in the sidebar. */
 import 'server-only';
-import { and, eq, isNull, notInArray, sql } from 'drizzle-orm';
-import { db } from '@/server/db';
-import { projects, spaces, type Space } from '@/server/db/schema';
-import { invalid, notFound } from '@/server/errors';
+import { and, eq, inArray, isNull, notInArray, or, sql } from 'drizzle-orm';
+import { db, type Executor, type Transaction } from '@/server/db';
+import { projectMembers, projects, spaces, type Space } from '@/server/db/schema';
+import { forbidden, invalid, notFound } from '@/server/errors';
 import { rankAfter } from '@/lib/rank';
 import type { SpaceDTO } from '@/lib/types';
 import { cleanText, iso, type DomainContext } from './_shared';
-import { requireOrg, visibleProjectsWhere } from './access';
+import { implicitProjectReach } from '@kitstak/pm-bridge/permissions';
+import { readsWorkspaceRows, requireOrg, visibleProjectsWhere } from './access';
 import { logActivity } from './activity';
 
 function toDTO(row: Space, projectCount: number): SpaceDTO {
@@ -24,6 +25,37 @@ function toDTO(row: Space, projectCount: number): SpaceDTO {
   };
 }
 
+export function visibleSpaces(ctx: DomainContext) {
+  return and(
+    eq(spaces.orgId, ctx.orgId),
+    isNull(spaces.deletedAt),
+    implicitProjectReach(ctx.assignments, ctx.orgRole, 'private') === 'all'
+      ? undefined
+      : or(
+          readsWorkspaceRows(ctx, 'space:manage')
+            ? or(eq(spaces.isPrivate, false), eq(spaces.createdBy, ctx.userId))
+            : undefined,
+          inArray(
+            spaces.id,
+            db
+              .select({ spaceId: projects.spaceId })
+              .from(projects)
+              .where(visibleProjectsWhere(ctx, { kind: 'any' })),
+          ),
+        ),
+  );
+}
+
+// Moving a visible project into an unreadable space would make that space visible.
+export async function requireVisibleSpace(ctx: DomainContext, id: string, executor: Executor) {
+  const [space] = await executor
+    .select({ id: spaces.id })
+    .from(spaces)
+    .where(and(eq(spaces.id, id), visibleSpaces(ctx)))
+    .for('key share');
+  if (!space) throw invalid('That space no longer exists.');
+}
+
 export async function listSpaces(
   ctx: DomainContext,
   options: { includeArchived?: boolean } = {},
@@ -31,13 +63,7 @@ export async function listSpaces(
   const rows = await db
     .select()
     .from(spaces)
-    .where(
-      and(
-        eq(spaces.orgId, ctx.orgId),
-        isNull(spaces.deletedAt),
-        options.includeArchived ? undefined : isNull(spaces.archivedAt),
-      ),
-    )
+    .where(and(visibleSpaces(ctx), options.includeArchived ? undefined : isNull(spaces.archivedAt)))
     .orderBy(sql`${spaces.position} COLLATE "C"`);
   const counts = await db
     .select({ spaceId: projects.spaceId, n: sql<number>`count(*)::int` })
@@ -99,17 +125,52 @@ export async function createSpace(ctx: DomainContext, input: SpaceInput): Promis
   return toDTO(row, 0);
 }
 
+const attached = (ctx: DomainContext, spaceId: string) =>
+  and(eq(projects.orgId, ctx.orgId), eq(projects.spaceId, spaceId));
+
+/** Readers can see a space through one project. Changing the whole space requires
+ * visibility of all its live projects.
+ * Lock the space first (matching the key-share lock on new attachments), then
+ * its projects and the membership rows that may grant private access. Recheck
+ * visibility in a fresh statement after any concurrent change has committed. */
+async function lockEditableSpace(tx: Transaction, ctx: DomainContext, spaceId: string) {
+  const [space] = await tx
+    .select()
+    .from(spaces)
+    .where(and(eq(spaces.id, spaceId), visibleSpaces(ctx)))
+    .for('update');
+  if (!space) throw notFound('That space');
+  const all = attached(ctx, spaceId);
+  await tx.select({ id: projects.id }).from(projects).where(all).orderBy(projects.id).for('update');
+  await tx
+    .select({ id: projectMembers.projectId })
+    .from(projectMembers)
+    .where(
+      and(
+        eq(projectMembers.orgId, ctx.orgId),
+        eq(projectMembers.userId, ctx.userId),
+        inArray(projectMembers.projectId, tx.select({ id: projects.id }).from(projects).where(all)),
+      ),
+    )
+    .orderBy(projectMembers.projectId)
+    .for('key share');
+  const [hidden] = await tx
+    .select({ id: projects.id })
+    .from(projects)
+    .where(
+      and(all, isNull(projects.deletedAt), sql`(${visibleProjectsWhere(ctx, { kind: 'any' })}) is not true`),
+    )
+    .limit(1);
+  if (hidden) throw forbidden('Ask a workspace administrator to change this space.');
+  return space;
+}
+
 export async function updateSpace(
   ctx: DomainContext,
   spaceId: string,
   patch: Partial<SpaceInput> & { readonly position?: string; readonly archived?: boolean },
 ): Promise<SpaceDTO> {
   requireOrg(ctx, 'space:manage');
-  const [current] = await db
-    .select()
-    .from(spaces)
-    .where(and(eq(spaces.id, spaceId), eq(spaces.orgId, ctx.orgId), isNull(spaces.deletedAt)));
-  if (!current) throw notFound('That space');
   const set: Partial<typeof spaces.$inferInsert> = { updatedAt: new Date() };
   if (patch.name !== undefined) {
     const name = cleanText(patch.name);
@@ -123,7 +184,13 @@ export async function updateSpace(
   if (patch.position !== undefined) set.position = patch.position;
   if (patch.archived !== undefined) set.archivedAt = patch.archived ? new Date() : null;
   const [row] = await db.transaction(async (tx) => {
-    const updated = await tx.update(spaces).set(set).where(eq(spaces.id, spaceId)).returning();
+    const current = await lockEditableSpace(tx, ctx, spaceId);
+    const updated = await tx
+      .update(spaces)
+      .set(set)
+      .where(and(eq(spaces.id, spaceId), visibleSpaces(ctx)))
+      .returning();
+    if (!updated.length) throw notFound('That space');
     await logActivity(tx, ctx, {
       verb: 'space.updated',
       entityType: 'space',
@@ -140,14 +207,19 @@ export async function updateSpace(
 /** Deletes a space; its projects stay and become ungrouped. */
 export async function deleteSpace(ctx: DomainContext, spaceId: string): Promise<void> {
   requireOrg(ctx, 'space:manage');
-  const [current] = await db
-    .select()
-    .from(spaces)
-    .where(and(eq(spaces.id, spaceId), eq(spaces.orgId, ctx.orgId), isNull(spaces.deletedAt)));
-  if (!current) throw notFound('That space');
   await db.transaction(async (tx) => {
-    await tx.update(projects).set({ spaceId: null }).where(eq(projects.spaceId, spaceId));
-    await tx.update(spaces).set({ deletedAt: new Date() }).where(eq(spaces.id, spaceId));
+    const current = await lockEditableSpace(tx, ctx, spaceId);
+    // Verify current space visibility before removing the links that may confer it.
+    const [deleted] = await tx
+      .update(spaces)
+      .set({ deletedAt: new Date() })
+      .where(and(eq(spaces.id, spaceId), visibleSpaces(ctx)))
+      .returning({ id: spaces.id });
+    if (!deleted) throw notFound('That space');
+    await tx
+      .update(projects)
+      .set({ spaceId: null })
+      .where(and(attached(ctx, spaceId), visibleProjectsWhere(ctx, { kind: 'any' })));
     await logActivity(tx, ctx, {
       verb: 'space.deleted',
       entityType: 'space',

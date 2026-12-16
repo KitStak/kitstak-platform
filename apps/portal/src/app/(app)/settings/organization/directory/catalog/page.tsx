@@ -6,7 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { catalogKinds, listCatalog, writeCatalog } from '@kitstak/db/catalog';
 import { db } from '@/server/db';
-import { canManageDirectory } from '@/lib/org-permissions';
+import { portalAllows } from '@/server/portal-permissions';
 import { listUserOrgs, resolveActiveOrg } from '@/server/orgs';
 import { requirePageSession } from '@/server/session';
 
@@ -14,7 +14,7 @@ const path = '/settings/organization/directory/catalog';
 async function actor() {
   const session = await requirePageSession(path);
   const org = await resolveActiveOrg(session, await listUserOrgs(session.user.id));
-  if (!org || !canManageDirectory(org.roleString)) notFound();
+  if (!org || !(await portalAllows(org, session.user.id, 'core.org.update'))) notFound();
   return { orgId: org.id, userId: session.user.id };
 }
 const fields = z.object({

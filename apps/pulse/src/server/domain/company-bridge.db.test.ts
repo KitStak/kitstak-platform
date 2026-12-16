@@ -4,7 +4,7 @@
  * cent, and a range with no company costs has no overhead step.
  * The suite makes its own organization and removes it at the end. Skipped when no database answers.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { CompanyBridgeDTO } from '@/lib/types';
 import { todayInZone, type DomainContext } from './_shared';
@@ -62,6 +62,67 @@ describe.skipIf(!ready)('company bridge for part months (database)', () => {
     await domain.saveCost(owner, { costDate: '2025-09-28', category: 'utilities', amountCents: 10001 });
     // October company costs: $310.00, so one day is $10.00.
     await domain.saveCost(owner, { costDate: '2025-10-15', category: 'rent', amountCents: 31000 });
+  }, 120_000);
+
+  it('T-08 masks restricted Core fields in responses and CSV, then revokes access', async () => {
+    const reader = owner;
+    const { orgId, userId } = reader;
+    const results = await org.query<{ id: string }>(
+      "insert into core.roles(org_id,app,label) values ($1,'pulse','Export restrictions') returning id",
+      [orgId],
+    );
+    const roleId = results[0]!.id;
+    const scopes = {};
+    await org.query(
+      "insert into core.member_roles(org_id,user_id,app,template,scopes) values($1,$2,'pulse','pulse.owner',$3)",
+      [orgId, userId, scopes],
+    );
+    await org.query(
+      "insert into core.member_roles(org_id,user_id,app,role_id,scopes) values($1,$2,'pulse',$3,$4)",
+      [orgId, userId, roleId, scopes],
+    );
+    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'pulse');
+    try {
+      const restrict = async (key: string) =>
+        org.query("insert into core.role_permissions(role_id,permission,effect) values($1,$2,'deny')", [
+          roleId,
+          key,
+        ]);
+      const download = () => domain.exportStream(reader, 'labor_rates');
+      const rates = () => domain.listLaborRates(reader);
+      expect((await rates())[0]).toMatchObject({ wageCents: 2000, wagesHidden: false, moneyHidden: false });
+      expect((await download()).csv).toContain('wage_per_hour');
+      await restrict('pulse.wages');
+      expect((await rates())[0]).toMatchObject({
+        wageCents: null,
+        payrollTaxBp: null,
+        wagesHidden: true,
+        moneyHidden: false,
+        loadedRateCents: 2500,
+      });
+      const noWages = (await download()).csv;
+      expect(noWages).toContain('PACK');
+      expect(noWages).not.toMatch(/wage_per_hour|payroll_tax_pct|20\.00/);
+      await restrict('pulse.money');
+      await expect(download()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+      await expect(rates()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+      const jobs = await domain.exportStream(reader, 'jobs');
+      expect(jobs.withMoney).toBe(false);
+      expect(jobs.csv).not.toContain('unit_price');
+      expect(jobs.csv).toContain('Autumn kits');
+      await org.query("delete from core.member_roles where org_id=$1 and user_id=$2 and app='pulse'", [
+        orgId,
+        userId,
+      ]);
+      await expect(download()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    } finally {
+      vi.unstubAllEnvs();
+      await org.query("delete from core.member_roles where org_id=$1 and user_id=$2 and app='pulse'", [
+        orgId,
+        userId,
+      ]);
+      await org.query('delete from core.roles where id=$1', [roleId]);
+    }
   }, 120_000);
 
   afterAll(async () => {

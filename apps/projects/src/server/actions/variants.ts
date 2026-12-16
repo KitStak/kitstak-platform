@@ -18,11 +18,17 @@ import { runAction } from './_action';
 import { programKey, uuid } from './program-schemas';
 
 export async function createVariantsAction(input: z.input<typeof createSchema>) {
-  return runAction(createVariantsOperation.schema, input, createVariantsOperation.run, { revalidate: false });
+  return runAction(createVariantsOperation.schema, input, createVariantsOperation.run, {
+    permission: 'project:update',
+    revalidate: false,
+  });
 }
 
 export async function updateVariantAction(input: z.input<typeof updateSchema>) {
-  return runAction(updateVariantOperation.schema, input, updateVariantOperation.run, { revalidate: false });
+  return runAction(updateVariantOperation.schema, input, updateVariantOperation.run, {
+    permission: 'core.org.read',
+    revalidate: false,
+  });
 }
 
 const reorderSchema = z.object({ key: programKey, ids: z.array(uuid).max(500) });
@@ -34,15 +40,21 @@ export async function reorderVariantsAction(input: z.input<typeof reorderSchema>
       await reorderVariants(ctx, data.key, data.ids);
       return {};
     },
-    { revalidate: false },
+    { permission: 'project:update', revalidate: false },
   );
 }
 
 export async function retireVariantAction(input: z.input<typeof idOnly>) {
-  return runAction(retireVariantOperation.schema, input, retireVariantOperation.run, { revalidate: false });
+  return runAction(retireVariantOperation.schema, input, retireVariantOperation.run, {
+    permission: 'core.org.read',
+    revalidate: false,
+  });
 }
 export async function restoreVariantAction(input: z.input<typeof idOnly>) {
-  return runAction(restoreVariantOperation.schema, input, restoreVariantOperation.run, { revalidate: false });
+  return runAction(restoreVariantOperation.schema, input, restoreVariantOperation.run, {
+    permission: 'core.org.read',
+    revalidate: false,
+  });
 }
 export async function deleteVariantAction(input: z.input<typeof idOnly>) {
   return runAction(
@@ -52,7 +64,7 @@ export async function deleteVariantAction(input: z.input<typeof idOnly>) {
       await deleteVariant(ctx, data.id);
       return {};
     },
-    { revalidate: false },
+    { permission: 'core.org.read', revalidate: false },
   );
 }
 
@@ -65,14 +77,21 @@ const kitSchema = z.object({
 });
 export async function linkVariantKitAction(input: z.input<typeof kitSchema>) {
   return runAction(kitSchema, input, (data, ctx) => linkVariantKit(ctx, data.id, data), {
+    permission: 'core.org.read',
     revalidate: false,
   });
 }
 
 export async function saveAttributesAction(input: z.input<typeof attributesSchema>) {
-  return runAction(saveAttributesOperation.schema, input, saveAttributesOperation.run, { revalidate: false });
+  return runAction(saveAttributesOperation.schema, input, saveAttributesOperation.run, {
+    permission: 'project:update',
+    revalidate: false,
+  });
 }
 
 export async function setVariantRateAction(input: z.input<typeof rateSchema>) {
-  return runAction(setVariantRateOperation.schema, input, setVariantRateOperation.run, { revalidate: false });
+  return runAction(setVariantRateOperation.schema, input, setVariantRateOperation.run, {
+    permission: 'core.org.read',
+    revalidate: false,
+  });
 }

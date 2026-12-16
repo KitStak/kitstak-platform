@@ -7,6 +7,7 @@ import { importKeyParamsSchema, requireImport } from '@/server/repositories/plat
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 export const GET = defineRoute({
+  permission: 'session',
   params: importKeyParamsSchema,
   handler: async ({ auth, params }) => {
     const def = requireImport(auth, params.key);

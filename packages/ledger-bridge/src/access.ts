@@ -7,22 +7,29 @@
  * Money is never inherited from another app: a WMS manager or a Pulse supervisor gets none.
  * `resolveAccess` is the pure half; `resolveLedgerAccess` is one SQL statement plus that function.
  */
+import {
+  holds,
+  fieldDenies,
+  unscopedAssignments,
+  isSuspendedMembership,
+} from '@kitstak/permissions/effective';
+import type { RoleAssignment } from '@kitstak/permissions/types';
 import { sql } from 'drizzle-orm';
 import { isUuid, query, queryOne, type BridgeExecutor } from './executor';
-import { holds } from '@kitstak/permissions/effective';
-import { BALANCES_PERMISSION, ledgerAssignments, rightsOf } from './rights';
-import { isLedgerRole, type LedgerAccess, type LedgerReader, type LedgerRole } from './types';
+
+import { LEDGER_PERMISSION, BALANCES_PERMISSION, ledgerAssignments, rightsOf } from './rights';
+import { LEDGER_ROLES, isLedgerRole, type LedgerAccess, type LedgerReader, type LedgerRole } from './types';
 
 export type OrgRole = 'owner' | 'admin' | 'member' | 'viewer' | 'guest';
 const ORG_RANK: Readonly<Record<OrgRole, number>> = { owner: 5, admin: 4, member: 3, viewer: 2, guest: 1 };
 
 /** Better Auth stores roles as a comma list ("admin,member"); CRM prefixes deactivated members. */
 export function parseOrgRole(raw: string | null | undefined): OrgRole | null {
-  if (!raw || raw.startsWith('deactivated:')) return null;
+  if (!raw || isSuspendedMembership(raw)) return null;
   let best: OrgRole | null = null;
   for (const part of raw.split(',')) {
     const role = part.trim() as OrgRole;
-    if (!(role in ORG_RANK)) continue;
+    if (!Object.hasOwn(ORG_RANK, role)) continue;
     if (!best || ORG_RANK[role] > ORG_RANK[best]) best = role;
   }
   return best;
@@ -113,7 +120,11 @@ export async function resolveLedgerAccess(db: BridgeExecutor, who: LedgerReader)
            where m.organization_id = ${who.orgId}::uuid and m.user_id = ${who.userId}::uuid
            limit 1`,
     );
-    return row ? resolveAccess(inputsOf(row)) : NO_ACCESS;
+    if (!row) return NO_ACCESS;
+    const access = resolveAccess(inputsOf(row));
+    const { usesCoreRoles, resolveAppAssignments } = await import('@kitstak/db/member-roles');
+    if (!usesCoreRoles('ledger')) return access;
+    return projectLedgerAccess(access, await resolveAppAssignments(db, { ...who, app: 'ledger' }, []));
   } catch {
     return NO_ACCESS;
   }
@@ -139,7 +150,15 @@ export async function listLedgerAccess(
             left join ledger.settings s on s.org_id = m.organization_id
            where m.organization_id = ${orgId}::uuid`,
     );
-    return rows.map((row) => ({ userId: row.user_id, access: resolveAccess(inputsOf(row)) }));
+    const { usesCoreRoles, assignmentsByMember } = await import('@kitstak/db/member-roles');
+    const grants = usesCoreRoles('ledger') ? await assignmentsByMember(db, orgId, 'ledger') : undefined;
+    return rows.map((row) => {
+      const access = resolveAccess(inputsOf(row));
+      return {
+        userId: row.user_id,
+        access: grants ? projectLedgerAccess(access, grants.get(row.user_id) ?? []) : access,
+      };
+    });
   } catch {
     return [];
   }
@@ -152,4 +171,33 @@ export async function listLedgerAccess(
 export function canClaim(members: readonly ResolvedMember[], userId: string): boolean {
   if (members.some((member) => member.access.role === 'owner')) return false;
   return members.find((member) => member.userId === userId)?.access.role === 'admin';
+}
+
+export function projectLedgerAccess(access: LedgerAccess, rows: readonly RoleAssignment[]): LedgerAccess {
+  const raw = unscopedAssignments(rows);
+  const blocked = fieldDenies({ assignments: raw }, 'ledger');
+  // Filter the grants too, so both the domain gate and export projections agree.
+  const assignments = raw.map((a) => ({
+    ...a,
+    permissions: a.permissions.filter(
+      (id) =>
+        !(blocked.includes('ledger.money') && id === LEDGER_PERMISSION['money:read']) &&
+        !(blocked.includes('ledger.balances') && id === BALANCES_PERMISSION),
+    ),
+  }));
+  const rights = rightsOf(assignments);
+  const role =
+    LEDGER_ROLES.find((name) =>
+      assignments.some((grant) => grant.role === 'ledger.' + name && grant.permissions.length > 0),
+    ) ?? 'none';
+  const denies = fieldDenies({ assignments }, 'ledger');
+  return {
+    ...access,
+    role,
+    assignments,
+    rights,
+    seesBalances:
+      !denies.includes('ledger.balances') &&
+      (rights.includes('money:read') || holds({ assignments }, BALANCES_PERMISSION)),
+  };
 }

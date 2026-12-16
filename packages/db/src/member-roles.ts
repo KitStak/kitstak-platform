@@ -19,11 +19,13 @@
  * request.
  *
  * Every query is scoped to the organization, and every value is a parameter. Raw `sql` over a structural
- * executor (like `record-links.ts`), so any app's driver or transaction can call it. No app calls it yet.
+ * executor (like `record-links.ts`), so any app's driver or transaction can call it. The rollout selects the role source per app.
  */
 import { sql } from 'drizzle-orm';
 import {
   appOf,
+  authorize,
+  unscopedAssignments,
   fieldDenies,
   getTemplate,
   grantRefusal,
@@ -39,6 +41,7 @@ import {
   type ScopeValue,
 } from '@kitstak/permissions';
 import { isUuid, isoTimestampOf, pgErrorOf, queryFirst, queryRows, type Executor } from './programs/executor';
+import { isGlobalWmsAdmin } from './wms-access';
 import { ROLE_APPS, type RoleApp, type StoredScopes } from './schema/core/roles';
 
 export { ROLE_APPS, type RoleApp, type StoredScopes } from './schema/core/roles';
@@ -246,7 +249,10 @@ export interface LoadAssignmentsInput {
   readonly app?: App;
 }
 
+const ALL_MEMBERS = Symbol('all-active-members');
+
 interface RawAssignment {
+  user_id: string;
   id: string;
   app: string;
   template: string | null;
@@ -256,15 +262,21 @@ interface RawAssignment {
 }
 
 async function assignmentRows(
-  db: Executor,
+  db: Pick<Executor, 'execute'>,
   orgId: string,
-  userId: string,
+  userId: string | typeof ALL_MEMBERS,
   app: RoleApp | null,
   activeOnly: boolean,
 ): Promise<RawAssignment[]> {
+  // Installed role rows are inert until PR-4 marks the tenant ready. Guard single,
+  // batch and cross-app reads alike, including callers subject to table RLS.
+  const requireMarker =
+    activeOnly &&
+    process.env.NODE_ENV === 'production' &&
+    (app === null ? !!process.env.KITSTAK_CORE_ROLE_APPS?.trim() : usesCoreRoles(app));
   return queryRows<RawAssignment>(
     db,
-    sql`SELECT mr.id::text AS id, mr.app, mr.template, mr.role_id::text AS role_id, mr.scopes,
+    sql`SELECT mr.id::text AS id, mr.user_id::text AS user_id, mr.app, mr.template, mr.role_id::text AS role_id, mr.scopes,
                CASE WHEN mr.role_id IS NULL THEN NULL ELSE (
                  SELECT coalesce(json_agg(json_build_object('permission', rp.permission, 'effect', rp.effect)
                                           ORDER BY rp.permission), '[]'::json)
@@ -274,7 +286,8 @@ async function assignmentRows(
                ) END AS permissions
           FROM core.member_roles mr
          WHERE mr.org_id = CAST(${orgId} AS uuid)
-           AND mr.user_id = CAST(${userId} AS uuid)
+           ${requireMarker ? sql`AND core.role_enabled(mr.org_id,mr.app)` : sql``}
+           ${userId === ALL_MEMBERS ? sql`` : sql`AND mr.user_id = CAST(${userId} AS uuid)`}
            ${app === null ? sql`` : sql`AND mr.app = ${app}`}
            ${
              activeOnly
@@ -282,6 +295,7 @@ async function assignmentRows(
                    SELECT 1 FROM core.member m
                     WHERE m.organization_id = mr.org_id AND m.user_id = mr.user_id
                       AND lower(btrim(m.role)) NOT LIKE ${DEACTIVATED}
+                      AND lower(m.role) !~ '(^|,)[[:space:]]*deactivated:'
                  )`
                : sql``
            }
@@ -303,6 +317,33 @@ function assignmentsOf(rows: readonly RawAssignment[]): Map<string, RoleAssignme
       out.set(row.id, customAssignment(rowApp, row.role_id, permissionRowsOf(row.permissions), scopes));
     }
   }
+  // A switch only applies with its own qualifying role. A switch left behind by
+  // a removal is visible for cleanup but contributes no permission, even on batch reads.
+  const bookkeepers = new Set(
+    rows.filter((r) => out.get(r.id)?.role === 'ledger.bookkeeper').map((r) => r.user_id),
+  );
+  const pulseMembers = new Set(
+    rows
+      .filter((r) => {
+        const a = out.get(r.id);
+        return (
+          a?.app === 'pulse' &&
+          a.permissions.length > 0 &&
+          getTemplate(a.role)?.addOn === undefined &&
+          !a.role.startsWith('custom:')
+        );
+      })
+      .map((r) => r.user_id),
+  );
+  for (const row of rows) {
+    const grant = out.get(row.id);
+    if (
+      grant &&
+      ((grant.role === 'ledger.approves_bills' && !bookkeepers.has(row.user_id)) ||
+        (grant.role === 'pulse.sees_money' && !pulseMembers.has(row.user_id)))
+    )
+      out.set(row.id, { ...grant, permissions: [] });
+  }
   return out;
 }
 
@@ -310,11 +351,29 @@ function assignmentsOf(rows: readonly RawAssignment[]): Map<string, RoleAssignme
  * Every role the person holds in the organization (or in one app of it), as `authorize()` reads them. Empty for a
  * person who is not an active member. Never returns a permission of another app than the assignment's own.
  */
-export async function loadAssignments(db: Executor, input: LoadAssignmentsInput): Promise<RoleAssignment[]> {
+export async function loadAssignments(
+  db: Pick<Executor, 'execute'>,
+  input: LoadAssignmentsInput,
+): Promise<RoleAssignment[]> {
   if (!isUuid(input.orgId) || !isUuid(input.userId)) return [];
   const app = input.app === undefined ? null : roleAppOf(input.app);
   if (input.app !== undefined && app === null) return [];
   return [...assignmentsOf(await assignmentRows(db, input.orgId, input.userId, app, true)).values()];
+}
+
+/**
+ * Run inside the WMS status-change transaction. Lock the member before reading
+ * active grants so that assignRole's FOR SHARE cannot race a local deactivation.
+ */
+export async function lockAndCheckWmsAdmin(
+  tx: Pick<Executor, 'execute'>,
+  orgId: string,
+  userId: string,
+): Promise<boolean> {
+  await tx.execute(sql`SELECT id FROM core.member
+      WHERE organization_id=${orgId}::uuid AND user_id=${userId}::uuid FOR UPDATE`);
+  const grants = await loadAssignments(tx, { orgId, userId, app: 'wms' });
+  return grants.some(isGlobalWmsAdmin);
 }
 
 export interface CustomRole {
@@ -428,6 +487,8 @@ function mapWriteError(error: unknown, taken: string): never {
   const pg = pgErrorOf(error);
   if (pg?.code === '23505') throw new RoleStoreError('TAKEN', taken);
   if (pg?.code === '23503') throw new RoleStoreError('NOT_FOUND', 'That person or role was not found.');
+  if (pg?.code === '23514' && pg.constraint === 'active_product_owner')
+    throw new RoleStoreError('REFUSED', 'Keep at least one active administrator for this app.');
   if (pg?.code === '23514' || pg?.code === '22P02')
     throw new RoleStoreError('INVALID', 'That role is not valid.');
   if (pg?.code === '40P01' || pg?.code === '40001')
@@ -447,6 +508,7 @@ async function lockActiveMember(tx: Executor, orgId: string, userId: string): Pr
     sql`SELECT true AS ok FROM core.member m
          WHERE m.organization_id = CAST(${orgId} AS uuid) AND m.user_id = CAST(${userId} AS uuid)
            AND lower(btrim(m.role)) NOT LIKE ${DEACTIVATED}
+                      AND lower(m.role) !~ '(^|,)[[:space:]]*deactivated:'
          LIMIT 1
          FOR SHARE OF m`,
   );
@@ -505,7 +567,7 @@ export async function createCustomRole(db: Executor, input: CreateCustomRoleInpu
   // The creator's own restrictions are added, and the whole set is checked (caps included), so a role is never
   // saved that the same denies would be refused for on an edit.
   const denies = checkedDenies(app, [...(input.denies ?? []), ...fieldDenies(input.grantor.principal, app)]);
-  const refusal = grantRefusal(input.grantor, { app, permissions: grants });
+  const refusal = grantRefusal(input.grantor, { app, permissions: grants, denies });
   if (refusal) refuse(refusal);
   const createdBy = isUuid(input.grantor.principal.userId) ? input.grantor.principal.userId : null;
   try {
@@ -568,7 +630,7 @@ export async function setRolePermissions(db: Executor, input: SetRolePermissions
       const changed = [...gained, ...lost];
       const kept = new Set(denies);
       const lifted = current.denies.filter((d) => !kept.has(d));
-      const refusal = grantRefusal(input.grantor, { app, permissions: gained, liftsDenies: lifted });
+      const refusal = grantRefusal(input.grantor, { app, permissions: gained, denies, liftsDenies: lifted });
       if (refusal) refuse(refusal);
       if (changed.length && !input.grantor.appOwner) {
         // The role row is locked FOR UPDATE above, so no new holder can be assigned until this commits
@@ -716,6 +778,7 @@ export async function assignRole(db: Executor, input: AssignRoleInput): Promise<
     return await db.transaction(async (tx) => {
       await lockActiveGrantor(tx, input.grantor, input.orgId);
       let permissions: readonly string[];
+      let denies: readonly string[] = [];
       let makesOwner = false;
       if (hasTemplate) {
         const template = templateFor(app, input.template!);
@@ -733,10 +796,11 @@ export async function assignRole(db: Executor, input: AssignRoleInput): Promise<
         const role = locked ? await getCustomRole(tx, input.orgId, input.roleId!) : null;
         if (!role || role.app !== app) throw new RoleStoreError('NOT_FOUND', 'That role was not found.');
         permissions = role.permissions;
+        denies = role.denies;
       }
       if (!(await lockActiveMember(tx, input.orgId, input.userId)))
         throw new RoleStoreError('NOT_FOUND', 'That person was not found.');
-      const refusal = grantRefusal(input.grantor, { app, permissions, makesOwner });
+      const refusal = grantRefusal(input.grantor, { app, permissions, denies, makesOwner });
       if (refusal) refuse(refusal);
       if (permissionsNotReached(input.grantor, app, permissions, scopes).length)
         throw new RoleStoreError('REFUSED', 'You can only give a role where you have access yourself.');
@@ -784,6 +848,9 @@ export async function removeRole(db: Executor, input: RemoveRoleInput): Promise<
       if (!found) return false;
       const app = roleAppOf(found.app);
       if (!app) return false;
+      // Take the editor lock before reading dependent grants. Row locks alone miss an
+      // approval switch inserted while this transaction waits on the bookkeeper row.
+      if (app === 'ledger') await lockAppEditor(tx, app, input.orgId);
       // Lock every row of the person in the app, the target among them, in one statement in id order, so two
       // removals take the locks in the same order and cannot each think a restriction stays.
       const locked = await queryRows<RawMemberRole>(
@@ -812,6 +879,45 @@ export async function removeRole(db: Executor, input: RemoveRoleInput): Promise<
         throw new RoleStoreError('REFUSED', 'You can only take away a role where you have access yourself.');
       if (permissionsNotReached(input.grantor, app, removed?.permissions ?? [], removed?.scopes ?? {}).length)
         throw new RoleStoreError('REFUSED', 'You can only take away a role where you have access yourself.');
+      // WMS has an admin template instead of an owner template. Only count active
+      // members with a global grant. The database trigger also covers concurrent
+      // departures and direct edits, including changes to the assignment's scopes.
+      if (removed && isGlobalWmsAdmin(removed)) {
+        const active = await queryFirst<{ replacement: boolean }>(
+          tx,
+          sql`SELECT core.has_other_wms_admin(m.organization_id, m.user_id) AS replacement
+              FROM core.member m
+              WHERE m.organization_id = ${input.orgId}::uuid AND m.user_id = ${target.user_id}::uuid
+                AND m.role !~* '(^|,)[[:space:]]*deactivated:'
+                AND core.role_enabled(m.organization_id, 'wms')`,
+        );
+        if (active && !active.replacement)
+          throw new RoleStoreError('REFUSED', 'Keep at least one active warehouse administrator.');
+      }
+      // The two switches depend on a base role. Delete them in this transaction,
+      // preventing a later promotion from silently reviving a revoked permission.
+      const isPulseBase = (id: string | null) => {
+        const template = id ? getTemplate(id) : undefined;
+        return template?.app === 'pulse' && !template.addOn;
+      };
+      const dependent =
+        target.template === 'ledger.bookkeeper'
+          ? 'ledger.approves_bills'
+          : isPulseBase(target.template) && !locked.some((r) => r.id !== target.id && isPulseBase(r.template))
+            ? 'pulse.sees_money'
+            : null;
+      if (dependent) {
+        for (const row of locked.filter((r) => r.template === dependent)) {
+          const addon = held.get(row.id);
+          if (
+            !addon ||
+            permissionsNotReached(input.grantor, app, addon.permissions, addon.scopes ?? {}).length
+          )
+            throw new RoleStoreError('REFUSED', 'You cannot revoke the attached permission.');
+          await tx.execute(sql`DELETE FROM core.member_roles
+            WHERE org_id = ${input.orgId}::uuid AND id = ${row.id}::uuid`);
+        }
+      }
       const rows = await queryRows<{ id: string }>(
         tx,
         sql`DELETE FROM core.member_roles
@@ -835,4 +941,500 @@ export async function listMemberRoles(db: Executor, orgId: string, userId: strin
          ORDER BY app, created_at, id`,
   );
   return rows.map(toMemberRole);
+}
+
+/**
+ * Roll out an app only after its guard policies and reviewed backfill are installed.
+ * Never switch sources by looking for a row: revoking the last grant must revoke access.
+ */
+export function usesCoreRoles(app: App): boolean {
+  const enabled = (process.env.KITSTAK_CORE_ROLE_APPS ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (enabled.some((name) => !roleAppOf(name))) throw new Error('Invalid KITSTAK_CORE_ROLE_APPS');
+  return enabled.some((name) => roleAppOf(name) === homeApp(app));
+}
+
+export async function resolveAppAssignments(
+  db: Pick<Executor, 'execute'>,
+  input: LoadAssignmentsInput & { readonly app: App },
+  fallback: readonly RoleAssignment[],
+): Promise<readonly RoleAssignment[]> {
+  return usesCoreRoles(input.app)
+    ? loadAssignments(db, input)
+    : fallback.filter((a) => homeApp(a.app) === homeApp(input.app));
+}
+
+export { unscopedAssignments, holds, fieldDenies } from '@kitstak/permissions/effective';
+export type { RoleAssignment } from '@kitstak/permissions/types';
+
+/** Resolve the app-independent organization grants once for a single server request. */
+export async function coreAccess(
+  db: Pick<Executor, 'execute'>,
+  orgId: string,
+  userId: string,
+  roles: readonly string[],
+) {
+  const legacy = roles.flatMap((role) => templateAssignment('core', 'core.' + role) ?? []);
+  const assignments = roles.length
+    ? unscopedAssignments(await resolveAppAssignments(db, { app: 'core', orgId, userId }, legacy))
+    : [];
+  const principal = { kind: 'session', orgId, userId, assignments } as const;
+  const hasTemplate = (role: string) =>
+    assignments.some((a) => a.role === 'core.' + role && a.permissions.length > 0);
+  return {
+    assignments,
+    can: (permission: string) => authorize(principal, permission, { orgId }, { entitlements: {} }).allow,
+    hasTemplate,
+    canDelegate: (role: string, signedInAt: Date | string | null) => {
+      const template = templateFor('core', 'core.' + role);
+      if (!template) return false;
+      const age = Date.now() - new Date(signedInAt ?? '').getTime();
+      const grantor = {
+        principal,
+        appOwner: hasTemplate('owner'),
+        orgOwnerOrAdmin: hasTemplate('owner') || hasTemplate('admin'),
+        freshSession: age >= 0 && age <= 15 * 60_000,
+      };
+      return !grantRefusal(grantor, {
+        app: 'core',
+        permissions: template.permissions,
+        makesOwner: role === 'owner',
+      });
+    },
+  };
+}
+
+/** Batch equivalent of loadAssignments for the people directory and scheduled role notifications. */
+export async function assignmentsByMember(
+  db: Pick<Executor, 'execute'>,
+  orgId: string,
+  app: RoleApp,
+): Promise<Map<string, RoleAssignment[]>> {
+  const members = new Map<string, RoleAssignment[]>();
+  if (!isUuid(orgId) || !ROLE_APPS.includes(app)) return members;
+  const rows = await assignmentRows(db, orgId, ALL_MEMBERS, app, true);
+  const grants = assignmentsOf(rows);
+  for (const row of rows) {
+    const grant = grants.get(row.id);
+    if (!grant) continue;
+    const current = members.get(row.user_id) ?? [];
+    current.push(grant);
+    members.set(row.user_id, current);
+  }
+  return members;
+}
+
+type EditorApp = 'crew' | 'pulse' | 'ledger';
+export interface RoleEditorActor {
+  readonly orgId: string;
+  readonly userId: string;
+  readonly actorKind: string;
+  readonly signedInAt?: Date | string | null;
+}
+
+async function lockAppEditor(tx: Pick<Executor, 'execute'>, app: EditorApp, orgId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${'app-roles:' + app + ':' + orgId}))`);
+}
+
+/**
+ * For the single-role editors only, inside the transaction which writes their audit and
+ * legacy mirror. The editor must never silently replace a multi-role or custom grant.
+ * The same app-specific list is enforced by each guard role's INSERT and DELETE policy.
+ */
+export async function replaceAppTemplate(
+  tx: Pick<Executor, 'execute'>,
+  actor: RoleEditorActor,
+  app: EditorApp,
+  userId: string,
+  role: string,
+  options: {
+    siteIds?: readonly string[] | null;
+    seesMoney?: boolean;
+    canApproveBills?: boolean;
+    addOnOnly?: boolean;
+  } = {},
+): Promise<void> {
+  if (!usesCoreRoles(app)) return;
+  const { orgId } = actor;
+  const age = Date.now() - new Date(actor.signedInAt ?? '').getTime();
+  if (actor.actorKind !== 'user' || !Number.isFinite(age) || age < 0 || age > 15 * 60_000) {
+    refuse({ code: 'sensitive_needs_fresh_session', permissions: [app + '.roles.manage'] });
+  }
+  if (![orgId, userId, actor.userId].every(isUuid)) throw new RoleStoreError('INVALID', 'Invalid member.');
+  await lockAppEditor(tx, app, orgId);
+  await tx.execute(sql`select set_config('kitstak.role_actor',${actor.userId},true)`);
+  const members = await queryRows<{ user_id: string; role: string }>(
+    tx,
+    sql`
+    SELECT user_id, role FROM core.member WHERE organization_id=${orgId}::uuid
+      AND user_id IN (${userId}::uuid, ${actor.userId}::uuid)
+      AND lower(role) !~ '(^|,)[[:space:]]*deactivated:'`,
+  );
+  const me = members.find((m) => m.user_id === actor.userId);
+  if (!me || !members.some((m) => m.user_id === userId))
+    throw new RoleStoreError('NOT_FOUND', 'That member is unavailable.');
+  const assigned = await assignmentsByMember(tx, orgId, app);
+  const target = assigned.get(userId) ?? [];
+  const assignments = unscopedAssignments(
+    assigned.get(actor.userId) ?? [],
+    app === 'crew' ? { site: 'all' } : {},
+  );
+  const principal = { kind: 'session', orgId, userId: actor.userId, assignments } as const;
+  const owner = app + '.owner';
+  const grantor: Grantor = {
+    principal,
+    freshSession: true,
+    appOwner: assignments.some((a) => a.role === owner && a.permissions.length),
+    orgOwnerOrAdmin: usesCoreRoles('core')
+      ? (
+          await queryRows<{ allowed: boolean }>(
+            tx,
+            sql`select core.role_editor_admin(${orgId}::uuid,${actor.userId}::uuid) as allowed`,
+          )
+        )[0]?.allowed === true
+      : me.role.split(',').some((r) => ['owner', 'admin'].includes(r.trim())),
+  };
+  if (!authorize(principal, app + '.roles.manage', { orgId }, { entitlements: 'gated' }).allow) {
+    throw new RoleStoreError('REFUSED', 'You cannot change roles.');
+  }
+  const prior = target.filter((a) => !getTemplate(a.role)?.addOn);
+  if (
+    prior.length > 1 ||
+    prior.some(
+      (a) => !getTemplate(a.role) || Object.keys(a.scopes ?? {}).some((k) => app !== 'crew' || k !== 'site'),
+    )
+  ) {
+    throw new RoleStoreError('REFUSED', 'Manage this member’s multiple or custom grants in Core.');
+  }
+  if (
+    prior.some((a) => a.role === owner) &&
+    role !== 'owner' &&
+    ![...assigned].some(([id, grants]) => id !== userId && grants.some((a) => a.role === owner))
+  ) {
+    throw new RoleStoreError('REFUSED', 'Keep at least one owner.');
+  }
+  const template = role === 'none' ? null : templateFor(app, app + '.' + role);
+  if (role !== 'none' && (!template || template.addOn)) throw new RoleStoreError('INVALID', 'Invalid role.');
+  // A switch may change a dependent grant only while its base template is still present.
+  if (options.addOnOnly && (!template || prior[0]?.role !== template.id))
+    throw new RoleStoreError('REFUSED', 'The role changed. Refresh and try again.');
+  const next = template ? [template] : [];
+  if (app === 'ledger' && role === 'bookkeeper' && options.canApproveBills)
+    next.push(getTemplate('ledger.approves_bills')!);
+  if (app === 'pulse' && template && options.seesMoney) next.push(getTemplate('pulse.sees_money')!);
+  const scopes: Scopes =
+    app === 'crew'
+      ? { site: role === 'supervisor' || role === 'lead' ? (options.siteIds ?? 'all') : 'all' }
+      : {};
+  // Switching an add-on off keeps the existing base assignment in place.
+  const permissions = options.addOnOnly && next.length === 1 ? [] : next.flatMap((t) => t.permissions);
+  const refusal = grantRefusal(grantor, {
+    app,
+    permissions,
+    makesOwner: role === 'owner' || prior.some((a) => a.role === owner),
+  });
+  if (refusal) refuse(refusal);
+  if (
+    permissionsNotReached(grantor, app, permissions, scopes).length ||
+    prior.some((a) => permissionsNotReached(grantor, app, a.permissions, a.scopes ?? {}).length)
+  ) {
+    throw new RoleStoreError('REFUSED', 'You cannot change roles outside your scope.');
+  }
+  for (const current of target) {
+    if (options.addOnOnly && current.role === template?.id) continue;
+    if (
+      getTemplate(current.role)?.addOn &&
+      current.role !== 'pulse.sees_money' &&
+      current.role !== 'ledger.approves_bills'
+    )
+      continue;
+    const [result] = await queryRows(
+      tx,
+      sql`delete from core.member_roles where org_id=${orgId}::uuid
+      and app=${app} and user_id=${userId}::uuid and template=${current.role} returning id`,
+    );
+    if (!result) throw new RoleStoreError('BUSY', 'The role changed. Refresh and try again.');
+  }
+  for (const t of next) {
+    if (options.addOnOnly && t === template) continue;
+    await tx.execute(sql`insert into core.member_roles(org_id,user_id,app,template,scopes,granted_by)
+      values(${orgId}::uuid,${userId}::uuid,${app},${t.id},${JSON.stringify(normalizeScopes(scopes))}::jsonb,${actor.userId}::uuid)`);
+  }
+}
+
+/** Map safe, expected role editor refusals to the caller's domain error, preserving unexpected exceptions. */
+export function roleEditorFailure(forbidden: (message: string) => Error) {
+  return (error: unknown): never => {
+    if (error instanceof RoleStoreError) throw forbidden(error.message);
+    throw error;
+  };
+}
+
+/**
+ * Better Auth writes core.member. Check exactly the additional assignments the
+ * lifecycle trigger can issue as a consequence, even before a reader switch.
+ * No grants are inferred from the actor's legacy membership in other apps.
+ */
+export async function canDelegateInheritedRoles(
+  db: Pick<Executor, 'execute'>,
+  input: InheritedRoleInput,
+): Promise<boolean> {
+  const age = Date.now() - new Date(input.signedInAt ?? '').getTime();
+  return checkInheritedRoles(db, input, age >= 0 && age <= 15 * 60_000);
+}
+
+interface InheritedRoleInput {
+  orgId: string;
+  actorId: string;
+  targetId?: string;
+  previous: readonly string[];
+  next: readonly string[];
+  orgOwnerOrAdmin: boolean;
+  signedInAt: Date | string | null;
+}
+
+/**
+ * A suspension hides the member from active readers, but never erases explicit,
+ * custom or scoped assignments. Check those rows before they become live again.
+ * Owner checks also cover removal and suspension, which take away app ownership.
+ */
+export async function canChangeMembership(
+  db: Pick<Executor, 'execute'>,
+  input: {
+    orgId: string;
+    actorId: string;
+    targetId: string;
+    action: 'activate' | 'deactivate' | 'update' | 'remove';
+    keepsOwner?: boolean;
+    signedInAt: Date | string | null;
+  },
+): Promise<boolean> {
+  const { orgId, actorId, targetId, action } = input;
+  if (![orgId, actorId, targetId].every(isUuid)) return false;
+  const [row] = await queryRows<{ actor: string; target: string; billing: boolean }>(
+    db,
+    sql`SELECT a.role AS actor,m.role AS target,
+    EXISTS(SELECT FROM core.billing_managers b WHERE b.org_id=m.organization_id AND b.user_id=m.user_id) AS billing
+    FROM core.member a JOIN core.member m ON m.organization_id=a.organization_id
+    WHERE a.organization_id=${orgId}::uuid AND a.user_id=${actorId}::uuid AND m.user_id=${targetId}::uuid`,
+  );
+  const suspended = /(^|,)\s*deactivated:/i;
+  if (
+    !row ||
+    suspended.test(row.actor) ||
+    (action !== 'remove' && suspended.test(row.target) !== (action === 'activate'))
+  )
+    return false;
+  const parts = (role: string) =>
+    role
+      .toLowerCase()
+      .split(',')
+      .map((r) => r.trim())
+      .filter(Boolean);
+  const access = await coreAccess(db, orgId, actorId, parts(row.actor));
+  const targetRoles = parts(row.target.replace(/^deactivated:/i, ''));
+  const owner = access.hasTemplate('owner');
+  const leaving = action === 'remove' && actorId === targetId;
+  if (!leaving && !access.can(action === 'remove' ? 'core.members.delete' : 'core.members.update'))
+    return false;
+  if (
+    !leaving &&
+    !owner &&
+    (targetRoles.includes('owner') ||
+      (action !== 'update' && (row.billing || targetRoles.includes('billing'))))
+  )
+    return false;
+  const retained = assignmentsOf(await assignmentRows(db, orgId, targetId, null, false));
+  // Self-service leave needs no member administration right, but it deletes
+  // product ownership as well. A scoped or suspended owner cannot take over.
+  for (const assignment of retained.values()) {
+    if (!isOwnerTemplate(assignment.role) || suspended.test(row.target)) continue;
+    const requiredScope =
+      assignment.app === 'crew' ? 'site' : assignment.app === 'projects' ? 'project' : null;
+    const protectsOwner =
+      assignment.role === 'core.owner'
+        ? action === 'remove' ||
+          action === 'deactivate' ||
+          (action === 'update' && targetRoles.includes('owner') && !input.keepsOwner)
+        : leaving &&
+          usesCoreRoles(assignment.app) &&
+          (!requiredScope || assignment.scopes?.[requiredScope] === 'all') &&
+          Object.values(assignment.scopes ?? {}).every((scope) => scope === 'all');
+    if (!protectsOwner) continue;
+    const [other] = await queryRows<{ id: string }>(
+      db,
+      sql`SELECT mr.id FROM core.member_roles mr
+      JOIN core.member m ON m.organization_id=mr.org_id AND m.user_id=mr.user_id
+      WHERE mr.org_id=${orgId}::uuid AND mr.user_id<>${targetId}::uuid
+      AND mr.app=${assignment.app} AND mr.template=${assignment.role}
+      ${requiredScope ? sql`AND mr.scopes->>${requiredScope}::text = 'all'` : sql``}
+      AND lower(m.role) !~ '(^|,)[[:space:]]*deactivated:'
+      AND NOT EXISTS(SELECT FROM jsonb_each(mr.scopes) d WHERE d.value <> '"all"'::jsonb) LIMIT 1`,
+    );
+    if (!other) return false;
+  }
+  if (leaving) return true;
+  const age = Date.now() - new Date(input.signedInAt ?? '').getTime();
+  const grants = await loadAssignments(db, { orgId, userId: actorId });
+  // Reactivation restores the entire retained set at once, including the
+  // deny-only rows created alongside scoped grants by the WMS backfill.
+  const restored = { assignments: [...retained.values()] };
+  for (const assignment of retained.values()) {
+    const app = roleAppOf(assignment.app);
+    if (!app) return false;
+    const owns = isOwnerTemplate(assignment.role);
+    if (assignment.role === 'core.billing' && action !== 'update' && !owner) return false;
+    if (action !== 'activate' && !owns) continue;
+    // A normal role edit can demote an inherited app owner only when the old
+    // membership supplied the owner template. Explicit product roles survive.
+    if (action === 'update' && app !== 'core' && !targetRoles.includes('owner')) continue;
+    const scopes = assignment.scopes ?? {};
+    const assignments =
+      app === 'core'
+        ? access.assignments
+        : unscopedAssignments(
+            grants.filter((g) => g.app === app),
+            scopes,
+          );
+    const grantor: Grantor = {
+      principal: { kind: 'session', orgId, userId: actorId, assignments },
+      orgOwnerOrAdmin: owner || access.hasTemplate('admin'),
+      appOwner: assignments.some((a) => a.role === app + '.owner' && a.permissions.length > 0),
+      freshSession: age >= 0 && age <= 15 * 60_000,
+    };
+    if (owns && !grantor.appOwner) return false;
+    if (
+      action === 'activate' &&
+      (grantRefusal(grantor, {
+        app,
+        permissions: assignment.permissions,
+        denies: fieldDenies(restored, app),
+        makesOwner: owns,
+      }) ||
+        permissionsNotReached(grantor, app, assignment.permissions, scopes).length)
+    )
+      return false;
+  }
+  return action !== 'activate' || targetRoles.every((role) => access.canDelegate(role, input.signedInAt));
+}
+
+/** Revalidate only an existing pending invitation. Never use for issuing new grants. */
+export async function canAcceptInvitationGrant(
+  db: Pick<Executor, 'execute'>,
+  input: { orgId: string; invitationId: string; actorId: string; role: string },
+): Promise<boolean> {
+  const { orgId, invitationId, actorId, role } = input;
+  if (![orgId, invitationId, actorId].every(isUuid)) return false;
+  const [row] = await queryRows<{ member_role: string; team_id: string | null; fresh: boolean }>(
+    db,
+    sql`SELECT m.role AS member_role, i.team_id,
+          EXISTS (SELECT FROM core.verification v
+            WHERE v.identifier='invite-grant:' || i.id::text AND v.expires_at > now()
+              AND v.value=jsonb_build_array(i.organization_id,i.inviter_id,lower(i.email),coalesce(i.role,'member'),i.team_id)::text
+          ) AS fresh
+        FROM core.invitation i JOIN core.member m
+          ON m.organization_id=i.organization_id AND m.user_id=i.inviter_id
+        WHERE i.organization_id=${orgId}::uuid AND i.id=${invitationId}::uuid
+          AND i.inviter_id=${actorId}::uuid AND coalesce(i.role,'member')=${role}
+          AND i.status='pending' AND i.expires_at > now()`,
+  );
+  if (!row || /(^|,)\s*deactivated:/i.test(row.member_role)) return false;
+  const parts = (text: string) =>
+    text
+      .toLowerCase()
+      .split(',')
+      .map((r) => r.trim())
+      .filter(Boolean);
+  const next = parts(role);
+  const access = await coreAccess(db, orgId, actorId, parts(row.member_role));
+  if (
+    !next.length ||
+    !access.can('core.invitations.create') ||
+    (row.team_id && !access.can('core.teams.update'))
+  )
+    return false;
+  const grantor: Grantor = {
+    principal: { kind: 'session', orgId, userId: actorId, assignments: access.assignments },
+    appOwner: access.hasTemplate('owner'),
+    orgOwnerOrAdmin: access.hasTemplate('owner') || access.hasTemplate('admin'),
+    freshSession: row.fresh,
+  };
+  for (const name of next) {
+    const template = templateFor('core', 'core.' + name);
+    if (
+      !template ||
+      !template.permissions.every(access.can) ||
+      grantRefusal(grantor, {
+        app: 'core',
+        permissions: template.permissions,
+        makesOwner: name === 'owner',
+      })
+    )
+      return false;
+  }
+  return checkInheritedRoles(
+    db,
+    { orgId, actorId, previous: [], next, orgOwnerOrAdmin: grantor.orgOwnerOrAdmin, signedInAt: null },
+    row.fresh,
+  );
+}
+
+async function checkInheritedRoles(
+  db: Pick<Executor, 'execute'>,
+  input: InheritedRoleInput,
+  freshSession: boolean,
+): Promise<boolean> {
+  const { orgId, actorId, targetId } = input;
+  const products = await queryRows<{ app: RoleApp }>(
+    db,
+    sql`SELECT app FROM core.role_cutover WHERE org_id=${orgId}::uuid AND app NOT IN ('core','wms')`,
+  );
+  for (const { app } of products) {
+    // The same rule and allowlist as core.sync_member_templates in 0050.
+    let fallback: string | null = null;
+    if (app === 'pulse' || app === 'crew' || app === 'ledger') {
+      const schema = sql.identifier(app);
+      const [settings] = await queryRows<{ explicit: boolean; fallback: string | null }>(
+        db,
+        sql`SELECT EXISTS(SELECT FROM ${schema}.member_roles WHERE org_id=${orgId}::uuid
+          AND user_id=${targetId ?? null}::uuid) AS explicit,
+          (SELECT default_member_role FROM ${schema}.settings WHERE org_id=${orgId}::uuid) AS fallback`,
+      );
+      if (settings?.explicit) continue;
+      fallback = settings?.fallback ?? null;
+    }
+    const gained = await queryRows<{ role: string }>(
+      db,
+      sql`SELECT unnest(core.inherited_templates(${app}, string_to_array(${input.next.join(',')},','), ${fallback})) AS role
+          EXCEPT SELECT unnest(core.inherited_templates(${app}, string_to_array(${input.previous.join(',')},','), ${fallback}))`,
+    );
+    if (!gained.length) continue;
+    const scopes: Scopes = app === 'crew' ? { site: 'all' } : app === 'projects' ? { project: 'all' } : {};
+    const assignments = unscopedAssignments(
+      await loadAssignments(db, { orgId, userId: actorId, app }),
+      scopes,
+    );
+    const grantor: Grantor = {
+      principal: { kind: 'session', orgId, userId: actorId, assignments },
+      appOwner: assignments.some((a) => a.role === app + '.owner' && a.permissions.length > 0),
+      orgOwnerOrAdmin: input.orgOwnerOrAdmin,
+      freshSession,
+    };
+    for (const { role } of gained) {
+      const template = templateFor(app, app + '.' + role);
+      if (
+        !template ||
+        grantRefusal(grantor, {
+          app,
+          permissions: template.permissions,
+          makesOwner: role === 'owner',
+        }) ||
+        permissionsNotReached(grantor, app, template.permissions, scopes).length
+      )
+        return false;
+    }
+  }
+  return true;
 }

@@ -14,7 +14,7 @@ export async function closeMonthAction(input: z.input<typeof closeSchema>) {
     closeSchema,
     input,
     (data, ctx) => closeMonth(ctx, data.key, data.month, { adjustmentsReviewed: data.adjustmentsReviewed }),
-    { revalidate: false },
+    { permission: 'core.org.read', revalidate: false },
   );
 }
 
@@ -25,6 +25,7 @@ const reopenSchema = z.object({
 });
 export async function reopenMonthAction(input: z.input<typeof reopenSchema>) {
   return runAction(reopenSchema, input, (data, ctx) => reopenMonth(ctx, data.key, data.month, data.reason), {
+    permission: 'core.org.read',
     revalidate: false,
   });
 }

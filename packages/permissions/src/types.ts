@@ -3,13 +3,15 @@
  * Design: `docs/architecture/PERMISSION_REGISTRY.md` (T-20) sections 3 to 5 and decisions PR-1 to PR-12.
  */
 
+import type { TokenPolicy, TokenRequest } from './token-policy';
+
 export const APPS = ['core', 'portal', 'crm', 'wms', 'projects', 'pulse', 'crew', 'ledger'] as const;
 export type App = (typeof APPS)[number];
 
 /** H is sensitive (AZ-22): money posting, payroll and pay, inventory adjustment, deletion, roles, closed periods. */
 export type Risk = 'H' | 'M' | 'L';
 
-export interface PermissionDef {
+export interface PermissionDef extends TokenPolicy {
   /** `app.resource.action` (PR-1). The app is the first segment. */
   readonly id: string;
   readonly risk: Risk;
@@ -23,7 +25,7 @@ export interface PermissionDef {
   readonly unnamed?: true;
   /** Today's names, `model key` (`ledger invoice:write`, `better_auth member:update`, `fn canView`). */
   readonly today: readonly string[];
-  readonly description?: string;
+  readonly description: string;
 }
 
 /** Layer 1 (B 18.1): what the organization has of the app. */
@@ -70,6 +72,8 @@ export type Principal =
       readonly assignments: readonly RoleAssignment[];
       /** The registry ids today's scope lists allow (`tokenPermissions`). */
       readonly tokenAllows: readonly string[];
+      /** The concrete endpoint being authorized. Omission fails closed. */
+      readonly tokenRequest?: TokenRequest;
     }
   | {
       /** A kiosk or floor tablet bound to one site, acting for the person picked on it. */

@@ -10,6 +10,7 @@ import { defineRoute } from '@/server/api/define-route';
 import { parseDemoImageKey, renderDemoImage } from '@/lib/grid-defs/products/demo-images';
 
 export const GET = defineRoute({
+  permission: 'session',
   params: z.object({ key: z.string().max(64) }),
   rateLimit: { name: 'product-demo-image', limit: 900, windowMs: 60_000 },
   handler: ({ params }) => {

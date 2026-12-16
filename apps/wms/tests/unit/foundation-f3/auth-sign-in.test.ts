@@ -8,9 +8,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { isBcryptHash } from '@kitstak/auth';
 import type { AppDb } from '@/server/api/db';
-import { auditLog } from '@/server/db/schema';
+import { resolveAppAssignments } from '@kitstak/db/member-roles';
+import { TEMPLATES } from '@kitstak/permissions/apps/wms';
+import { apps, users, auditLog } from '@/server/db/schema';
 import { account, passwordPolicyState } from '@kitstak/db/schema';
 import { seededDb, TEST_PASSWORD, type SeededDb } from './fixtures';
+
+vi.mock('@kitstak/db/member-roles', async (original) => ({
+  ...(await original<typeof import('@kitstak/db/member-roles')>()),
+  resolveAppAssignments: vi.fn(),
+}));
 
 let current: SeededDb;
 vi.mock('@/server/api/db', () => {
@@ -19,7 +26,7 @@ vi.mock('@/server/api/db', () => {
 });
 
 const { getWmsAuth } = await import('@/server/auth/auth');
-const { verifyCredentialPassword } = await import('@/server/auth/credentials');
+const { verifyCredentialPassword, upsertCoreIdentity } = await import('@/server/auth/credentials');
 const { signInCookie, forgetSignInCookies } = await import('../../setup/auth-session');
 
 let ipCounter = 0;
@@ -84,6 +91,63 @@ describe('Better Auth sign-in (WMS instance)', () => {
   afterEach(async () => {
     forgetSignInCookies(current.db);
     await current.close();
+  });
+
+  it('T-08 enforced SSO checks the Core identity even without a matching legacy WMS user', async () => {
+    current = await seededDb();
+    const { db, ids } = current;
+    await db.insert(apps).values({
+      key: 'sso',
+      name: 'SSO',
+      description: 'Test',
+      category: 'Test',
+      isActive: true,
+      settings: { issuer: 'https://identity.example', clientId: 'wms', enforce: true },
+    });
+    await db.update(users).set({ email: 'old-address@kitstak.io' }).where(eq(users.id, ids.admin));
+    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'wms');
+    try {
+      vi.mocked(resolveAppAssignments).mockResolvedValueOnce([]);
+      expect(await signInStatus('admin@kitstak.io', TEST_PASSWORD)).toBe(401);
+      const profileId = crypto.randomUUID();
+      const email = 'profile-only@kitstak.io';
+      await upsertCoreIdentity(db, {
+        userId: profileId,
+        email,
+        name: 'Profile Only',
+        legacyRole: 'admin',
+        userType: 'Operation',
+        allClients: true,
+        isApiUser: false,
+        password: TEST_PASSWORD,
+      });
+      const admin = {
+        app: 'wms',
+        role: 'wms.admin',
+        permissions: TEMPLATES.find((t) => t.id === 'wms.admin')!.permissions,
+      } as const;
+      vi.mocked(resolveAppAssignments).mockResolvedValueOnce([
+        { ...admin, scopes: { warehouse: [ids.wh1], client: 'all' } },
+      ]);
+      expect(await signInStatus(email, TEST_PASSWORD)).toBe(401);
+      const [refusal] = await db
+        .select()
+        .from(auditLog)
+        .where(and(eq(auditLog.entityId, profileId), eq(auditLog.outcome, 'failure')));
+      expect(refusal?.userId).toBeNull();
+      expect(refusal?.detail).toContain('sso_required');
+      vi.mocked(resolveAppAssignments).mockResolvedValueOnce([
+        { ...admin, scopes: { warehouse: 'all', client: 'all' } },
+      ]);
+      expect(await signInStatus(email, TEST_PASSWORD)).toBe(200);
+      expect(resolveAppAssignments).toHaveBeenCalledWith(
+        db,
+        expect.objectContaining({ userId: profileId, app: 'wms' }),
+        [],
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('round-trips the seeded bcrypt credential and rehashes it to scrypt (M1)', async () => {

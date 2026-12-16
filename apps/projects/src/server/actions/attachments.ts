@@ -20,23 +20,31 @@ export async function uploadAttachmentAction(formData: FormData) {
     taskId: (formData.get('taskId') as string | null) || null,
     projectId: (formData.get('projectId') as string | null) || undefined,
   };
-  return runAction(uploadSchema, input, async (data, ctx) =>
-    uploadAttachment(ctx, {
-      taskId: data.taskId ?? null,
-      projectId: data.projectId,
-      name: data.file.name,
-      contentType: data.file.type || 'application/octet-stream',
-      bytes: new Uint8Array(await data.file.arrayBuffer()),
-    }),
+  return runAction(
+    uploadSchema,
+    input,
+    async (data, ctx) =>
+      uploadAttachment(ctx, {
+        taskId: data.taskId ?? null,
+        projectId: data.projectId,
+        name: data.file.name,
+        contentType: data.file.type || 'application/octet-stream',
+        bytes: new Uint8Array(await data.file.arrayBuffer()),
+      }),
+    { permission: 'core.org.read' },
   );
 }
 
 const idSchema = z.object({ attachmentId: uuid });
 export async function deleteAttachmentAction(input: z.input<typeof idSchema>) {
-  return runAction(idSchema, input, (data, ctx) => deleteAttachment(ctx, data.attachmentId));
+  return runAction(idSchema, input, (data, ctx) => deleteAttachment(ctx, data.attachmentId), {
+    permission: 'core.org.read',
+  });
 }
 export async function restoreAttachmentAction(input: z.input<typeof idSchema>) {
-  return runAction(idSchema, input, (data, ctx) => restoreAttachment(ctx, data.attachmentId));
+  return runAction(idSchema, input, (data, ctx) => restoreAttachment(ctx, data.attachmentId), {
+    permission: 'core.org.read',
+  });
 }
 
 const linkSchema = z.object({
@@ -45,5 +53,7 @@ const linkSchema = z.object({
   previous: z.string().max(64).nullable(),
 });
 export async function linkDocumentAction(input: z.input<typeof linkSchema>) {
-  return runAction(linkSchema, input, (data, ctx) => linkDocument(ctx, data.id, data.next, data.previous));
+  return runAction(linkSchema, input, (data, ctx) => linkDocument(ctx, data.id, data.next, data.previous), {
+    permission: 'core.org.read',
+  });
 }

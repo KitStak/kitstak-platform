@@ -1,6 +1,6 @@
 /** Goals (OKRs) with key results, linked projects and progress rollups (src/lib/rollups.ts). */
 import 'server-only';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, isNotNull, notInArray, or, sql } from 'drizzle-orm';
 import { workDaysInMonth } from '@kitstak/programs-engine/calendar';
 import { db } from '@/server/db';
 import {
@@ -21,7 +21,7 @@ import { rankAfter } from '@/lib/rank';
 import { goalProgress, keyResultProgress, projectPercent } from '@/lib/rollups';
 import type { GoalDTO, KeyResultDTO } from '@/lib/types';
 import { cleanText, isoRequired, type DomainContext } from './_shared';
-import { requireOrg, requireProject, visibleProjectsWhere } from './access';
+import { readsWorkspaceRows, requireOrg, requireProject, visibleProjectsWhere } from './access';
 import { logActivity } from './activity';
 import { seesMoneyFor } from './programs/access';
 import { programMonthStats } from './programs/stats';
@@ -130,12 +130,67 @@ function krDTO(row: GoalKeyResult, percents: Map<string, number>): KeyResultDTO 
   };
 }
 
+function readableProjects(ctx: DomainContext) {
+  return db
+    .select({ id: projects.id })
+    .from(projects)
+    .where(visibleProjectsWhere(ctx, { kind: 'any' }));
+}
+
+/** A linked goal needs a visible project. Unlinked goals belong to the workspace.
+ * Check-in snapshots cannot be recalculated after filtering so require the whole goal. */
+export function visibleGoalsWhere(
+  ctx: DomainContext,
+  options: { history?: boolean; includeDeleted?: boolean } = {},
+) {
+  const links = db.select({ id: goalProjects.goalId }).from(goalProjects);
+  const krs = db.select({ id: goalKeyResults.goalId }).from(goalKeyResults);
+  const readable = readableProjects(ctx);
+  const linked = inArray(goals.id, links.where(inArray(goalProjects.projectId, readable)));
+  const tracked = inArray(goals.id, krs.where(inArray(goalKeyResults.projectId, readable)));
+  const workspace = readsWorkspaceRows(ctx, 'goal:manage')
+    ? and(
+        notInArray(goals.id, db.select({ id: goalProjects.goalId }).from(goalProjects)),
+        notInArray(
+          goals.id,
+          db
+            .select({ id: goalKeyResults.goalId })
+            .from(goalKeyResults)
+            .where(isNotNull(goalKeyResults.projectId)),
+        ),
+      )
+    : undefined;
+  return and(
+    eq(goals.orgId, ctx.orgId),
+    options.includeDeleted ? undefined : isNull(goals.deletedAt),
+    or(linked, tracked, workspace),
+    options.history
+      ? and(
+          notInArray(
+            goals.id,
+            db
+              .select({ id: goalProjects.goalId })
+              .from(goalProjects)
+              .where(notInArray(goalProjects.projectId, readable)),
+          ),
+          notInArray(
+            goals.id,
+            db
+              .select({ id: goalKeyResults.goalId })
+              .from(goalKeyResults)
+              .where(notInArray(goalKeyResults.projectId, readable)),
+          ),
+        )
+      : undefined,
+  );
+}
+
 /** Every goal with rolled-up progress (child goals roll into parents). */
 export async function listGoals(ctx: DomainContext): Promise<GoalDTO[]> {
   const goalRows = await db
     .select()
     .from(goals)
-    .where(and(eq(goals.orgId, ctx.orgId), isNull(goals.deletedAt)))
+    .where(visibleGoalsWhere(ctx))
     .orderBy(sql`${goals.position} COLLATE "C"`);
   if (goalRows.length === 0) return [];
   const ids = goalRows.map((g) => g.id);
@@ -143,9 +198,24 @@ export async function listGoals(ctx: DomainContext): Promise<GoalDTO[]> {
     db
       .select()
       .from(goalKeyResults)
-      .where(inArray(goalKeyResults.goalId, ids))
+      .where(
+        and(
+          eq(goalKeyResults.orgId, ctx.orgId),
+          inArray(goalKeyResults.goalId, ids),
+          or(isNull(goalKeyResults.projectId), inArray(goalKeyResults.projectId, readableProjects(ctx))),
+        ),
+      )
       .orderBy(sql`${goalKeyResults.position} COLLATE "C"`),
-    db.select().from(goalProjects).where(inArray(goalProjects.goalId, ids)),
+    db
+      .select()
+      .from(goalProjects)
+      .where(
+        and(
+          eq(goalProjects.orgId, ctx.orgId),
+          inArray(goalProjects.goalId, ids),
+          inArray(goalProjects.projectId, readableProjects(ctx)),
+        ),
+      ),
   ]);
   const projectIds = [
     ...new Set([
@@ -236,6 +306,7 @@ export async function createGoal(ctx: DomainContext, input: GoalInput): Promise<
   const name = cleanText(input.name);
   if (!name) throw invalid('Give the goal a name.', { name: 'Give the goal a name.' });
   checkDates(input.startDate, input.dueDate);
+  if (input.parentGoalId) await loadGoal(ctx, input.parentGoalId);
   const [row] = await db.transaction(async (tx) => {
     const [last] = await tx
       .select({ position: goals.position })
@@ -277,7 +348,7 @@ async function loadGoal(ctx: DomainContext, goalId: string): Promise<Goal> {
   const [row] = await db
     .select()
     .from(goals)
-    .where(and(eq(goals.id, goalId), eq(goals.orgId, ctx.orgId), isNull(goals.deletedAt)));
+    .where(and(eq(goals.id, goalId), visibleGoalsWhere(ctx)));
   if (!row) throw notFound('That goal');
   return row;
 }
@@ -299,6 +370,7 @@ export async function updateGoal(
   if (patch.ownerId !== undefined) set.ownerId = patch.ownerId;
   if (patch.parentGoalId !== undefined) {
     if (patch.parentGoalId === goalId) throw invalid('A goal can’t be inside itself.');
+    if (patch.parentGoalId) await loadGoal(ctx, patch.parentGoalId);
     set.parentGoalId = patch.parentGoalId;
   }
   if (patch.period !== undefined) set.period = cleanText(patch.period);
@@ -347,7 +419,7 @@ export async function restoreGoal(ctx: DomainContext, goalId: string): Promise<G
   await db
     .update(goals)
     .set({ deletedAt: null })
-    .where(and(eq(goals.id, goalId), eq(goals.orgId, ctx.orgId)));
+    .where(and(eq(goals.id, goalId), visibleGoalsWhere(ctx, { includeDeleted: true })));
   return getGoal(ctx, goalId);
 }
 
@@ -413,6 +485,8 @@ export async function updateKeyResult(
     .from(goalKeyResults)
     .where(and(eq(goalKeyResults.id, keyResultId), eq(goalKeyResults.orgId, ctx.orgId)));
   if (!current) throw notFound('That key result');
+  await loadGoal(ctx, current.goalId);
+  if (current.projectId) await requireProject(ctx, { id: current.projectId });
   const set: Partial<typeof goalKeyResults.$inferInsert> = { updatedAt: new Date() };
   if (patch.name !== undefined) {
     const name = cleanText(patch.name);
@@ -450,6 +524,8 @@ export async function deleteKeyResult(ctx: DomainContext, keyResultId: string): 
     .from(goalKeyResults)
     .where(and(eq(goalKeyResults.id, keyResultId), eq(goalKeyResults.orgId, ctx.orgId)));
   if (!current) throw notFound('That key result');
+  await loadGoal(ctx, current.goalId);
+  if (current.projectId) await requireProject(ctx, { id: current.projectId });
   await db.delete(goalKeyResults).where(eq(goalKeyResults.id, keyResultId));
   return getGoal(ctx, current.goalId);
 }

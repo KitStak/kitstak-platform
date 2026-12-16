@@ -11,6 +11,7 @@ import {
 } from '@/server/repositories/platform-lookups';
 
 export const GET = defineRoute({
+  permission: 'session',
   params: lookupItemParamsSchema,
   handler: async ({ db, auth, params }) => await getLookup(db, auth.scope, params.type, params.id),
 });

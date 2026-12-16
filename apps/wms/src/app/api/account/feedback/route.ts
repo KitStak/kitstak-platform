@@ -10,6 +10,7 @@ import { FEEDBACK_TYPE_LABELS, feedbackSchema } from '@/lib/grid-defs/admin/acco
 const FEEDBACK_LIMIT = { name: 'account-feedback', limit: 10, windowMs: 60 * 60_000 } as const;
 
 export const POST = defineRoute({
+  permission: 'session',
   body: feedbackSchema,
   rateLimit: FEEDBACK_LIMIT,
   handler: async ({ db, auth, body, audit }) => {

@@ -12,6 +12,7 @@ const bodySchema = z.object({
 
 /** POST /api/auth/reset — consumes a reset token; every existing session is revoked. */
 export const POST = defineRoute({
+  permission: 'public',
   name: 'POST /api/auth/reset',
   auth: 'public',
   csrf: false,

@@ -23,8 +23,13 @@ export interface CrewReader {
 }
 
 export interface CrewAccess {
+  /** Core rows for re-evaluating a different action. Only assignments authorize the current range. */
+  readonly siteGrants?: readonly import('@kitstak/permissions/types').RoleAssignment[];
+  /** Where this range has a separate grant that does not require the lead relationship. */
+  readonly independentSites?: readonly string[];
+  readonly assignments?: readonly import('@kitstak/permissions/types').RoleAssignment[];
   readonly role: CrewRole;
-  /** Sites the role covers. `null` = all sites. Only narrows supervisor and lead. */
+  /** Sites the current action covers. `null` = all sites. */
   readonly siteIds: readonly string[] | null;
   /** Pay type, wages and payroll exports (owner, admin, payroll). */
   readonly canSeePay: boolean;

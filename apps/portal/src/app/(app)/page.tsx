@@ -1,5 +1,5 @@
+import { portalAllows } from '@/server/portal-permissions';
 import { isBillingOnlyRole } from '@kitstak/billing/server';
-import { orgAllows } from '@/lib/org-permissions';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -31,8 +31,8 @@ import { firstNameOf, pickGreeting } from '@/lib/greetings';
 import { buildSearchHints } from '@/lib/search-hints';
 import { getSearchHintNames } from '@/server/search-hints';
 import { crewTileTagline } from '@/lib/crew-tile';
-import { crewShowsWeeksToApprove, launcherTileAccess } from '@/lib/launcher-access';
-import { readLauncherAppRoles } from '@/server/app-access';
+import { crewShowsWeeksToApprove, launcherTiles } from '@/lib/launcher-access';
+import { launcherGrants, readLauncherAppRoles } from '@/server/app-access';
 import { ledgerTileStat, type LedgerTileCounts } from '@/lib/ledger-tile';
 
 export const metadata: Metadata = { title: 'Apps' };
@@ -264,8 +264,8 @@ export default async function LauncherPage() {
     { orgId: activeOrg.id, userId: session.user.id, roleString: activeOrg.roleString, wmsViewOnly },
     offered,
   );
-  const tileFor = (module: Module) =>
-    offered(module) ? launcherTileAccess(module, roles) : ({ opens: false } as const);
+  const grants = await launcherGrants(activeOrg.id, session.user.id, offered);
+  const tileFor = launcherTiles(offered, roles, grants, activeOrg.roleString);
   const live = (module: Module): boolean => {
     const tile = tileFor(module);
     return tile.opens && tile.live;
@@ -279,7 +279,12 @@ export default async function LauncherPage() {
     live('projects') && projectsRole
       ? getProjectsCardCounts(activeOrg.id, { role: projectsRole, userId: session.user.id })
       : null,
-    getSearchHintNames(activeOrg.id),
+    getSearchHintNames(activeOrg.id, {
+      directory: await portalAllows(activeOrg, session.user.id, 'core.org.update'),
+      pulse:
+        live('pulse') &&
+        (grants.get('pulse')?.some((a) => a.permissions.includes('pulse.workspace.read')) ?? true),
+    }),
     live('crew') ? crewTagline(activeOrg.id, crewShowsWeeksToApprove(roles)) : null,
     live('ledger') ? ledgerCounts(activeOrg.id, session.user.id) : null,
   ]);
@@ -305,7 +310,7 @@ export default async function LauncherPage() {
   });
 
   // Quick action pills under the search box. Inviting is for owners and admins; Billing for whoever can see it.
-  const canInvite = orgAllows(activeOrg.roleString, 'core.invitations.create');
+  const canInvite = await portalAllows(activeOrg, session.user.id, 'core.invitations.create');
   const actions: readonly LauncherAction[] = [
     ...(canInvite ? [{ id: 'invite', label: 'Invite a teammate', href: '/settings/organization' }] : []),
     ...(access?.canView ? [{ id: 'billing', label: 'Plan and billing', href: '/billing' }] : []),

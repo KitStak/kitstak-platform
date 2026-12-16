@@ -8,20 +8,23 @@ export const dynamic = 'force-dynamic';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const uuidOrNull = (value: string | null): string | null => (value && UUID.test(value) ? value : null);
 
-export const GET = csvRoute(async ({ ctx, searchParams }) => {
-  const kind = searchParams.get('kind');
-  const status = searchParams.get('status');
-  return exportPeopleCsv(ctx, {
-    q: searchParams.get('q'),
-    siteId: uuidOrNull(searchParams.get('site')),
-    agencyId: uuidOrNull(searchParams.get('agency')),
-    laborClassId: uuidOrNull(searchParams.get('class')),
-    kind: kind && (PERSON_KINDS as readonly string[]).includes(kind) ? (kind as PersonKind) : null,
-    status:
-      status === 'all'
-        ? 'all'
-        : status && (PERSON_STATUSES as readonly string[]).includes(status)
-          ? (status as PersonStatus)
-          : 'current',
-  });
-});
+export const GET = csvRoute(
+  async ({ ctx, searchParams }) => {
+    const kind = searchParams.get('kind');
+    const status = searchParams.get('status');
+    return exportPeopleCsv(ctx, {
+      q: searchParams.get('q'),
+      siteId: uuidOrNull(searchParams.get('site')),
+      agencyId: uuidOrNull(searchParams.get('agency')),
+      laborClassId: uuidOrNull(searchParams.get('class')),
+      kind: kind && (PERSON_KINDS as readonly string[]).includes(kind) ? (kind as PersonKind) : null,
+      status:
+        status === 'all'
+          ? 'all'
+          : status && (PERSON_STATUSES as readonly string[]).includes(status)
+            ? (status as PersonStatus)
+            : 'current',
+    });
+  },
+  { permission: 'export:run' },
+);

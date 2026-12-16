@@ -14,17 +14,27 @@
  */
 import { eq, inArray } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
+import { cookies } from 'next/headers';
 import { userProfiles } from '@kitstak/db/schema';
-import { isWmsAdminRole, wmsAssignments, wmsEffectivePermissions } from '@kitstak/db/wms-access';
+import {
+  isWmsAdminRole,
+  wmsAssignments,
+  wmsEffectivePermissions,
+  WMS_ADMIN_TEMPLATE,
+} from '@kitstak/db/wms-access';
 import { domainAccess } from '@kitstak/capabilities';
 import { authorize } from '@kitstak/permissions';
 import { NAMES as WMS_NAMES } from '@kitstak/permissions/apps/wms';
 import type { RoleAssignment } from '@kitstak/permissions/types';
 import { rolePermissions, roles, userRoles } from '@/server/db/schema';
-import type { ROLE_RESTRICTIONS } from '@/lib/enums';
+import { resolveAppAssignments, usesCoreRoles } from '@kitstak/db/member-roles';
+import { coveringAssignments, effectivePermissions, fieldDenies } from '@kitstak/permissions/effective';
+import { CONTEXT_CLIENT_COOKIE, CONTEXT_WAREHOUSE_COOKIE, getScope, narrowScope, type Scope } from './scope';
+import { LEGACY_USER_ROLES, ROLE_RESTRICTIONS } from '@/lib/enums';
 import { getAppDb, type AppDb } from '@/server/api/db';
 import { forbiddenError } from '@/server/api/errors';
-import type { PermissionKey } from './permission-catalog';
+import { isGlobalWmsAdmin } from './core-admin';
+import { PERMISSION_KEYS, type PermissionKey } from './permission-catalog';
 import { getSessionUser, type SessionUser } from './session';
 
 export type Restriction = (typeof ROLE_RESTRICTIONS)[number];
@@ -33,6 +43,8 @@ export interface PermissionGrant {
   readonly permissions: ReadonlySet<PermissionKey>;
   readonly restrictions: readonly Restriction[];
   readonly roleKeys: readonly string[];
+  /** Upper bound for both point lookups and list filters after intersecting Core grants. */
+  readonly permissionScope?: Scope;
   /** The central role assignments the permissions come from (T-08). Set for every signed-in person. */
   readonly assignments?: readonly RoleAssignment[];
 }
@@ -42,10 +54,73 @@ export interface HasPermissions {
   readonly permissions: ReadonlySet<PermissionKey>;
 }
 
+/**
+ * A legacy profile bounds the reachable warehouses/clients. A narrower Core role
+ * can only reduce that range. Discard grants missing either dimension, then
+ * check every combination in this rectangle per permission before using it.
+ */
+function intersectScope(profile: Scope, assignments: readonly RoleAssignment[]): Scope {
+  const warehouses = new Set<string>();
+  const clients = new Set<string>();
+  let everyClient = false;
+  for (const row of assignments) {
+    if (row.app !== 'wms' || !row.permissions.length) continue;
+    const w = row.scopes?.warehouse;
+    const c = row.scopes?.client;
+    if (!w || !c) continue;
+    const matchingWarehouses = profile.warehouseIds.filter((id) => w === 'all' || w.includes(id));
+    const matchingClients =
+      c === 'all'
+        ? profile.clientIds
+        : c.filter((id) => id && (profile.clientIds === 'all' || profile.clientIds.includes(id)));
+    if (!matchingWarehouses.length || (c !== 'all' && !matchingClients.length)) continue;
+    for (const id of matchingWarehouses) warehouses.add(id);
+    if (matchingClients === 'all') everyClient = true;
+    else for (const id of matchingClients) clients.add(id);
+  }
+  return { warehouseIds: [...warehouses], clientIds: everyClient ? 'all' : [...clients] };
+}
+
 export async function loadPermissions(
   db: AppDb,
-  user: Pick<SessionUser, 'id' | 'role'>,
+  user: Pick<SessionUser, 'id' | 'role'> & Partial<Pick<SessionUser, 'orgId' | 'allClients'>>,
+  requested?: Scope | { readonly warehouseId: string },
 ): Promise<PermissionGrant> {
+  if (usesCoreRoles('wms')) {
+    if (!user.orgId || user.allClients === undefined) {
+      return { permissions: new Set<string>(), restrictions: [], roleKeys: [], assignments: [] };
+    }
+    const scope =
+      requested && 'warehouseIds' in requested
+        ? requested
+        : await getScope(db, { id: user.id, role: user.role, allClients: user.allClients });
+    let warehouse = scope.warehouseIds;
+    if (requested && 'warehouseId' in requested) {
+      if (!warehouse.includes(requested.warehouseId))
+        return { permissions: new Set<string>(), restrictions: [], roleKeys: [], assignments: [] };
+      warehouse = [requested.warehouseId];
+    }
+    const rows = await resolveAppAssignments(db, { orgId: user.orgId, userId: user.id, app: 'wms' }, []);
+    // Each permission must cover every place the warehouse query can return.
+    const permissionScope = intersectScope({ warehouseIds: warehouse, clientIds: scope.clientIds }, rows);
+    const assignments = coveringAssignments(rows, {
+      warehouse: permissionScope.warehouseIds,
+      client: permissionScope.clientIds,
+    });
+    const held = effectivePermissions({ assignments }, 'wms');
+    const denies = fieldDenies({ assignments }, 'wms');
+    return {
+      assignments,
+      permissionScope,
+      permissions: new Set(PERMISSION_KEYS.filter((key) => held.has(WMS_NAMES[key] ?? ''))),
+      restrictions: ROLE_RESTRICTIONS.filter((key) => denies.includes('wms.' + key)),
+      roleKeys: assignments
+        // Only an explicitly unbounded template carries the global admin label.
+        // Scoped admins retain all actions covered by the selected range.
+        .filter((a) => a.permissions.length && (a.role !== WMS_ADMIN_TEMPLATE || isGlobalWmsAdmin(a)))
+        .map((a) => a.role.replace(/^wms\./, '')),
+    };
+  }
   const assigned = await db
     .select({ id: roles.id, key: roles.key, restrictions: roles.restrictions })
     .from(userRoles)
@@ -86,6 +161,14 @@ export async function loadPermissions(
   const inputs = { legacyRole: user.role, hasProfile, roleCount: assigned.length, granted, restrictions };
   const permissions = wmsEffectivePermissions(inputs);
   return { permissions, restrictions, roleKeys, assignments: wmsAssignments(inputs) };
+}
+
+/** The legacy profile limits reach. Only current Core assignments confer a role
+ * on the request, including for callers with a stale legacy admin profile. */
+export function sessionForGrant(user: SessionUser, grant: PermissionGrant): SessionUser {
+  if (!usesCoreRoles('wms')) return user;
+  const role = LEGACY_USER_ROLES.find((key) => grant.roleKeys.includes(key)) ?? 'viewer';
+  return { ...user, role };
 }
 
 export function can(subject: HasPermissions, key: PermissionKey): boolean {
@@ -140,6 +223,17 @@ export interface PageAuth extends PermissionGrant {
   readonly user: SessionUser;
 }
 
+/** Match the same selected permission range as buildAuthContext on page entry. */
+async function loadPagePermissions(db: AppDb, user: SessionUser): Promise<PermissionGrant> {
+  if (!usesCoreRoles('wms')) return loadPermissions(db, user);
+  const [scope, store] = await Promise.all([getScope(db, user), cookies()]);
+  return loadPermissions(
+    db,
+    user,
+    narrowScope(scope, store.get(CONTEXT_WAREHOUSE_COOKIE)?.value, store.get(CONTEXT_CLIENT_COOKIE)?.value),
+  );
+}
+
 /**
  * For server components: ensures a session (else redirect to /login) and the permission
  * (else redirect to the shared 403 page `/forbidden`, owned by F4). Returns the grant.
@@ -150,11 +244,12 @@ export async function requirePagePermission(
 ): Promise<PageAuth> {
   const user = await getSessionUser();
   if (!user) redirect(from ? `/login?next=${encodeURIComponent(from)}` : '/login');
-  const grant = await loadPermissions(await getAppDb(), user);
+  const db = await getAppDb();
+  const grant = await loadPagePermissions(db, user);
   const keys = typeof key === 'string' ? [key] : key;
   if (!allows({ ...grant, user }, keys))
     redirect(from ? `${FORBIDDEN_PATH}?from=${encodeURIComponent(from)}` : FORBIDDEN_PATH);
-  return { user, ...grant };
+  return { user: sessionForGrant(user, grant), ...grant };
 }
 
 /* ------------------------------ Data restrictions ------------------------------ */

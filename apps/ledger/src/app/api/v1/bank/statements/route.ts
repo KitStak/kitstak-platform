@@ -49,5 +49,5 @@ export const POST = apiUploadRoute(
     const input = { bankAccountId, fileName: file.name, text, columns };
     return form.get('mode') === 'import' ? importStatement(ctx, input) : checkStatement(ctx, input);
   },
-  { rights: ['bank:reconcile'] },
+  { permission: ['bank:reconcile'] },
 );

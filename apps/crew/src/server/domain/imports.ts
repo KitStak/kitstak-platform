@@ -11,9 +11,10 @@
  *
  * Rows match by `employee_number`, else `(agency, agency_person_id)`, else the exact name with the
  * agency, which is only flagged "looks the same" and skipped. Pay columns need `pay:manage` and
- * emergency columns `person:private_read`, else those cells are refused. A file never sets a PIN.
+ * contact columns `person:private_read`, else those cells are refused. A file never sets a PIN.
  */
 import 'server-only';
+import { crewForAction } from '@kitstak/crew-bridge';
 import { and, asc, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { user, vendors } from '@kitstak/db/schema';
@@ -119,8 +120,8 @@ function readOptions(raw: unknown): ImportOptions {
 }
 
 async function requireImport(ctx: DomainContext): Promise<CrewAccess> {
-  const access = await crewAccessFor(ctx);
-  if (!canCrew(access.role, 'import:run')) throw accessDenied(access.role);
+  const access = crewForAction(await crewAccessFor(ctx), 'import:run');
+  if (!canCrew(access, 'import:run')) throw accessDenied(access.role);
   return access;
 }
 
@@ -188,7 +189,7 @@ export const createImportBatch = scoped(async function createImportBatch(
 
 /** A role limited to sites works with its own imports only: a file can hold people of any site. */
 const ownBatchesOnly = (ctx: DomainContext, access: CrewAccess) =>
-  access.role === 'supervisor' && access.siteIds ? eq(importBatches.createdBy, ctx.userId) : undefined;
+  access.siteIds ? eq(importBatches.createdBy, ctx.userId) : undefined;
 
 async function loadBatch(executor: Executor, ctx: DomainContext, access: CrewAccess, batchId: string) {
   if (!isUuid(batchId)) throw notFound('That import');
@@ -363,8 +364,8 @@ export function planRow(
 ): RowPlan {
   const { access, options } = context;
   const read = readPeopleRow(raw, {
-    canManagePay: canCrew(access.role, 'pay:manage'),
-    canSeePrivate: canCrew(access.role, 'person:private_read'),
+    canManagePay: canCrew(access, 'pay:manage'),
+    canSeePrivate: canCrew(access, 'person:private_read'),
   });
   const issues = [...read.issues];
   const values = read.values;
@@ -1078,7 +1079,8 @@ const PAY_CHANGES: readonly PeopleColumnKey[] = [
   'wage_per_hour',
   'salary_per_year',
 ];
-const PRIVATE_CHANGES: readonly PeopleColumnKey[] = ['emergency_name', 'emergency_phone'];
+const EMERGENCY_CHANGES: readonly PeopleColumnKey[] = ['emergency_name', 'emergency_phone'];
+const PRIVATE_CHANGES: readonly PeopleColumnKey[] = ['email', 'phone', ...EMERGENCY_CHANGES];
 
 type ImportRowRecord = typeof importRows.$inferSelect;
 const changesOf = (row: ImportRowRecord): readonly string[] =>
@@ -1099,9 +1101,9 @@ async function checkUndo(
   committedAt: Date,
   rows: readonly ImportRowRecord[],
 ): Promise<void> {
-  if (rows.some((row) => touched(row, PAY_CHANGES)) && !canCrew(access.role, 'pay:manage'))
+  if (rows.some((row) => touched(row, PAY_CHANGES)) && !canCrew(access, 'pay:manage'))
     throw forbidden('This file changed pay. Ask someone with the Payroll role to undo it.');
-  if (rows.some((row) => touched(row, PRIVATE_CHANGES)) && !canCrew(access.role, 'person:private_read'))
+  if (rows.some((row) => touched(row, PRIVATE_CHANGES)) && !canCrew(access, 'person:private_read'))
     throw forbidden('This file changed private details. Ask a supervisor to undo it.');
   const ids = rows.flatMap((row) => (row.entityId ? [row.entityId] : []));
   if (ids.length === 0) return;
@@ -1294,7 +1296,7 @@ export const undoImport = scoped(async function undoImport(
           .set({ ...set, updatedAt: new Date(), version: sql`${people.version} + 1` })
           .where(and(eq(people.orgId, ctx.orgId), eq(people.id, personId)));
         // Only what the file changed goes back; a row the file made leaves again.
-        if (touched(row, PRIVATE_CHANGES)) {
+        if (touched(row, EMERGENCY_CHANGES)) {
           const at = and(eq(personPrivate.orgId, ctx.orgId), eq(personPrivate.personId, personId));
           const p = before.private as Record<string, string | null> | null;
           if (p)

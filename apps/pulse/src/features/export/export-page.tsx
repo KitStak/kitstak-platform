@@ -12,7 +12,7 @@ import { ExportView } from './export-view';
 export async function ExportPage() {
   const page = await pulsePage(routes.exportCenter(), 'import');
   if (page.blocked || !page.can('export:run')) return <PageBlocked title="Export" role={page.access.role} />;
-  const canImport = STREAMS.some((stream) => canImportStream(page.access.role, stream.id));
+  const canImport = STREAMS.some((stream) => canImportStream(page.access, stream.id));
   const counts = await countStreamRows(page.ctx);
   return (
     <Page title="Import and export" tabs={<DataTabs active="export" />}>

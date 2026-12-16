@@ -80,7 +80,7 @@ describe('withApi', () => {
 
   it('supports meta and custom status via apiResult', async () => {
     const handler = withApi(
-      { rateLimit: false, query: z.object({ limit: z.coerce.number() }) },
+      { permission: 'session', rateLimit: false, query: z.object({ limit: z.coerce.number() }) },
       async (ctx) => apiResult([ctx.query.limit], { meta: { nextCursor: null }, status: 201 }),
     );
     const response = await handler(request('GET'), noParams);
@@ -90,7 +90,10 @@ describe('withApi', () => {
 
   it('returns 401 when unauthenticated', async () => {
     sessionMock.getSessionFromHeaders.mockResolvedValue(null);
-    const response = await withApi({ rateLimit: false }, async () => 'x')(request('GET'), noParams);
+    const response = await withApi({ permission: 'session', rateLimit: false }, async () => 'x')(
+      request('GET'),
+      noParams,
+    );
     expect(response.status).toBe(401);
     expect((await json(response)).error?.code).toBe('UNAUTHENTICATED');
   });
@@ -110,10 +113,10 @@ describe('withApi', () => {
 
   it('does not check for a required password change on a public endpoint', async () => {
     passwordChangeMock.mustChangePassword.mockClear();
-    const response = await withApi({ auth: 'none', org: 'none', rateLimit: false }, async () => 'x')(
-      new Request('http://localhost:3100/api/v1/test'),
-      noParams,
-    );
+    const response = await withApi(
+      { permission: 'public', auth: 'none', org: 'none', rateLimit: false },
+      async () => 'x',
+    )(new Request('http://localhost:3100/api/v1/test'), noParams);
 
     expect(response.status).toBe(200);
     expect(passwordChangeMock.mustChangePassword).not.toHaveBeenCalled();
@@ -149,7 +152,7 @@ describe('withApi', () => {
   });
 
   it('blocks cross-origin mutations', async () => {
-    const response = await withApi({ rateLimit: false }, async () => 'x')(
+    const response = await withApi({ permission: 'session', rateLimit: false }, async () => 'x')(
       request('POST', {}, { origin: 'https://evil.test' }),
       noParams,
     );
@@ -175,13 +178,13 @@ describe('withApi', () => {
   });
 
   it('maps thrown AppErrors and hides unexpected errors', async () => {
-    const notFound = await withApi({ rateLimit: false }, async () => {
+    const notFound = await withApi({ permission: 'session', rateLimit: false }, async () => {
       throw new NotFoundError('Board');
     })(request('GET'), noParams);
     expect(notFound.status).toBe(404);
 
     const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
-    const crash = await withApi({ rateLimit: false }, async () => {
+    const crash = await withApi({ permission: 'session', rateLimit: false }, async () => {
       throw new Error('db password=hunter2');
     })(request('GET'), noParams);
     expect(crash.status).toBe(500);
@@ -219,7 +222,7 @@ describe('withApi', () => {
       user: { ...USER, id: crypto.randomUUID() },
       session: {},
     });
-    const handler = withApi({ rateLimit: 'auth' }, async () => 'ok');
+    const handler = withApi({ permission: 'session', rateLimit: 'auth' }, async () => 'ok');
     let last: Response | undefined;
     for (let i = 0; i < 11; i += 1) last = await handler(request('GET'), noParams);
     expect(last?.status).toBe(429);
@@ -228,7 +231,7 @@ describe('withApi', () => {
 
   it('passes raw Responses through', async () => {
     const response = await withApi(
-      { auth: 'none', org: 'none', rateLimit: false },
+      { permission: 'public', auth: 'none', org: 'none', rateLimit: false },
       async () => new Response('stream'),
     )(request('GET'), noParams);
     expect(await response.text()).toBe('stream');

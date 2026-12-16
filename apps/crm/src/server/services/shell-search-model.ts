@@ -1,7 +1,7 @@
 /**
  * Client-safe types and pure matching helpers for the command palette (no db imports).
  */
-import { hasPermission, type OrgRole, type Permission } from '@/server/rbac/permissions';
+import { contextHasPermission, type PermissionContext, type Permission } from '@/server/rbac/permissions';
 import type { BoardKind } from './contracts/dto';
 
 export interface PaletteStatusDto {
@@ -71,12 +71,15 @@ export const PALETTE_GROUP_PERMISSION: Readonly<Record<PaletteGroup, Permission>
 };
 
 /** Groups the caller is allowed to search (system contexts see everything). */
-export function allowedPaletteGroups(ctx: {
-  readonly roles: readonly OrgRole[];
-  readonly userId: string | null;
-}): ReadonlySet<PaletteGroup> {
+export function allowedPaletteGroups(
+  ctx: PermissionContext & {
+    readonly userId: string | null;
+  },
+): ReadonlySet<PaletteGroup> {
   if (ctx.userId === null) return new Set(PALETTE_GROUPS);
-  return new Set(PALETTE_GROUPS.filter((group) => hasPermission(ctx.roles, PALETTE_GROUP_PERMISSION[group])));
+  return new Set(
+    PALETTE_GROUPS.filter((group) => contextHasPermission(ctx, PALETTE_GROUP_PERMISSION[group])),
+  );
 }
 
 export interface PaletteSearchDto {

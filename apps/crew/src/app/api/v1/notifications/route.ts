@@ -4,4 +4,6 @@ import { apiRoute } from '@/server/http/api';
 
 export const dynamic = 'force-dynamic';
 
-export const GET = apiRoute(async ({ ctx }) => listMyNotices(ctx, { limit: 20 }));
+export const GET = apiRoute(async ({ ctx }) => listMyNotices(ctx, { limit: 20 }), {
+  permission: 'membership',
+});

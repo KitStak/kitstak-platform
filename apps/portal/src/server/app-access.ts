@@ -7,6 +7,8 @@
  * (fail closed).
  */
 import 'server-only';
+import { sql } from 'drizzle-orm';
+import { visibleProjects } from '@kitstak/pm-bridge';
 import type { Module } from '@kitstak/entitlements';
 import { findWmsTenantSchema } from '@kitstak/db/wms-tenants';
 import { maySetUpWmsWarehouse } from '@kitstak/db/wms-access';
@@ -78,4 +80,58 @@ export async function readLauncherAppRoles(
     ledger: ledger?.role ?? null,
     wms,
   };
+}
+
+/** Core grants control tiles too. Never use a legacy org role to count scoped records. */
+export async function launcherGrants(orgId: string, userId: string, offered: (app: Module) => boolean) {
+  const { usesCoreRoles, resolveAppAssignments } = await import('@kitstak/db/member-roles');
+  const modules: Module[] = ['crm', 'projects', 'pulse', 'crew', 'ledger', 'wms'];
+  const selected = modules.filter((app) => offered(app) && usesCoreRoles(app));
+  const grants = new Map<Module, readonly import('@kitstak/permissions').RoleAssignment[]>();
+  await Promise.all(
+    selected.map(async (app) => {
+      const rows = await resolveAppAssignments(db, { orgId, userId, app }, []).catch(() => []);
+      // Projects guests derive their permissions from ownership or membership on a live project.
+      const guests = app === 'projects' ? rows.filter((row) => row.role === 'projects.guest') : [];
+      const guestProject = guests.length
+        ? await db
+            .execute<{ id: string }>(
+              sql`
+            select p.id from pm.projects p
+            where p.org_id = ${orgId}::uuid
+              and ${visibleProjects({ role: 'guest', grants: guests }, userId)}
+            limit 1
+          `,
+            )
+            .then((result) => result.rows[0]?.id)
+            .catch(() => undefined)
+        : undefined;
+      grants.set(
+        app,
+        rows.filter((row) => {
+          const required =
+            app === 'projects'
+              ? ['project']
+              : app === 'crew'
+                ? ['site']
+                : app === 'wms'
+                  ? ['client', 'warehouse']
+                  : [];
+          const project = row.scopes?.project;
+          const related =
+            guestProject &&
+            row.role === 'projects.guest' &&
+            (project === 'all' || project?.includes(guestProject));
+          return (
+            (row.permissions.length > 0 || related) &&
+            required.every((key) => row.scopes?.[key] === 'all' || !!row.scopes?.[key]?.length) &&
+            Object.entries(row.scopes ?? {}).every(
+              ([k, ids]) => ids === 'all' || (required.includes(k) && ids.length > 0),
+            )
+          );
+        }),
+      );
+    }),
+  );
+  return grants;
 }

@@ -1,3 +1,5 @@
+import { provisionFirstWarehouseAdmin } from '@kitstak/db/wms-provision';
+import { usesCoreRoles } from '@kitstak/db/member-roles';
 /**
  * Starter data for a brand-new organization's warehouse: everything the WMS needs to work,
  * none of the demo dataset. Runs on the NEW tenant's handle, inside one transaction.
@@ -241,6 +243,10 @@ export async function seedStarterWarehouse(
     passwordChangedAt: new Date(now),
   });
   await tx.insert(schema.userRoles).values({ userId: input.admin.userId, roleId: adminRoleId });
+
+  if (usesCoreRoles('wms')) {
+    await provisionFirstWarehouseAdmin(tx, { orgId: input.orgId, userId: input.admin.userId });
+  }
 
   // The org's first warehouse, through the same path the Warehouses screen uses.
   const auth = await buildAuthContext(tx, {

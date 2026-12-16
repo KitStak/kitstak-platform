@@ -5,6 +5,7 @@
  * refreshes the ledger when money can change, and tells Pulse after commit.
  */
 import 'server-only';
+import { projectFieldVisible, projectOrgRole } from '@kitstak/pm-bridge/permissions';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { runId as engineRunId } from '@kitstak/programs-engine/runs';
 import { addDays, monthOf } from '@kitstak/programs-engine/calendar';
@@ -182,6 +183,7 @@ export async function requireContainer(
   );
   const timezone =
     (zone as unknown as { rows: { timezone: string }[] }).rows[0]?.timezone ?? 'America/Chicago';
+  const orgRole = projectOrgRole(ctx.assignments, ctx.orgRole, project.id);
   // Builds in a project carry no card; money there is the build rate and the job price.
   return {
     project,
@@ -189,9 +191,8 @@ export async function requireContainer(
     programId: null,
     seesMoney:
       ctx.actorKind !== 'user' ||
-      ctx.orgRole === 'owner' ||
-      ctx.orgRole === 'admin' ||
-      project.ownerId === ctx.userId,
+      (projectFieldVisible(ctx.assignments, project.id) &&
+        (orgRole === 'owner' || orgRole === 'admin' || project.ownerId === ctx.userId)),
     timezone,
   };
 }

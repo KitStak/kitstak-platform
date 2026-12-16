@@ -4,6 +4,7 @@
  * see money never receives it. The actor is never notified.
  */
 import 'server-only';
+import { pulseAllows } from '@kitstak/pulse-bridge/authorize';
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -65,7 +66,7 @@ export const listNotifications = scoped(async function listNotifications(
   options: { unreadOnly?: boolean; limit?: number } = {},
 ): Promise<NotificationDTO[]> {
   const access = await pulseAccessFor(ctx);
-  if (access.role === 'none') return [];
+  if (!pulseAllows(ctx, access.role, access.seesMoneySwitch, 'pulse:read', access.assignments)) return [];
   const found = await db
     .select()
     .from(notifications)

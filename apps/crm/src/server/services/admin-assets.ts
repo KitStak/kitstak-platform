@@ -79,7 +79,7 @@ export async function canViewAsset(executor: Executor, id: string, viewerId: str
          (a.org_id is not null and exists (
            select 1 from core.member m
             where m.organization_id = a.org_id and m.user_id = ${viewerId}::uuid
-              and m.role not like 'deactivated:%'
+              and lower(m.role) !~ '(^|,)[[:space:]]*deactivated:'
          ))
          or (a.org_id is null and a.uploaded_by is not null and (
            a.uploaded_by = ${viewerId}::uuid
@@ -88,7 +88,7 @@ export async function canViewAsset(executor: Executor, id: string, viewerId: str
                from core.member mine
                join core.member theirs on theirs.organization_id = mine.organization_id
               where mine.user_id = ${viewerId}::uuid and theirs.user_id = a.uploaded_by
-                and mine.role not like 'deactivated:%' and theirs.role not like 'deactivated:%'
+                and lower(mine.role) !~ '(^|,)[[:space:]]*deactivated:' and lower(theirs.role) !~ '(^|,)[[:space:]]*deactivated:'
            )
          ))
        )

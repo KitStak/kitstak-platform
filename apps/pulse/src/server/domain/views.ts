@@ -68,7 +68,7 @@ export const saveView = scoped(async function saveView(
   if (!name) throw invalid('Give the view a name.', { name: 'Give the view a name.' });
   if (JSON.stringify(input.config ?? {}).length > 20_000)
     throw invalid('That view holds too much. Remove some filters and try again.');
-  if (input.shared && !canPulse(access.role, 'job:manage'))
+  if (input.shared && !canPulse(access, 'job:manage'))
     throw forbidden('Only a manager can share a view with the workspace.');
   return inTx(async (tx) => {
     if (input.isDefault)
@@ -92,7 +92,7 @@ export const saveView = scoped(async function saveView(
             )
         : [];
       if (!before) throw notFound('That view');
-      if (before.userId !== ctx.userId && !canPulse(access.role, 'job:manage'))
+      if (before.userId !== ctx.userId && !canPulse(access, 'job:manage'))
         throw forbidden('You can only change your own views.');
       const [row] = await tx
         .update(savedViews)
@@ -152,7 +152,7 @@ export const deleteView = scoped(async function deleteView(
           )
       : [];
     if (!before) throw notFound('That view');
-    if (before.userId !== ctx.userId && !canPulse(access.role, 'job:manage'))
+    if (before.userId !== ctx.userId && !canPulse(access, 'job:manage'))
       throw forbidden('You can only delete your own views.');
     await softDeleteRow(tx, ctx.orgId, 'saved_views', viewId, 'That view');
     await logActivity(tx, ctx, {

@@ -152,6 +152,108 @@ describe.skipIf(!ready)('core.api_tokens (database)', () => {
     ).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
   });
 
+  it.each(['member, DeAcTiVaTeD:owner', '  DEACTIVATED:member', 'billing,member, deactivated:viewer'])(
+    'blocks issuance and permanently retires tokens and billing grants for %s',
+    async (role) => {
+      const memberId = await org.addUser('member');
+      const args = [org.orgId, memberId];
+      const issue = () =>
+        createApiToken(org.db, {
+          orgId: org.orgId,
+          userId: memberId,
+          name: 'Suspension',
+          scopes: ['crm:read'],
+          days: 7,
+        });
+      const makeManager = () =>
+        org.query('insert into core.billing_managers(org_id,user_id) values ($1,$2)', args);
+      await makeManager();
+      const original = await issue();
+      const change = (next: string) =>
+        org.query('update core.member set role=$3 where organization_id=$1 and user_id=$2', [...args, next]);
+      await change(role);
+      const revoked = await org.query('select revoked_at from core.api_tokens where id=$1', [
+        original.record.id,
+      ]);
+      expect.soft(revoked[0]?.revoked_at).toBeTruthy();
+      const managers = () =>
+        org.query('select user_id from core.billing_managers where org_id=$1 and user_id=$2', args);
+      expect.soft(await managers()).toEqual([]);
+      await expect(resolveApiToken(org.db, bearer(original.token))).rejects.toMatchObject({
+        code: 'UNAUTHENTICATED',
+      });
+      await expect(issue()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+      await expect(makeManager()).rejects.toMatchObject({ code: '23514' });
+      await change('member');
+      await expect(resolveApiToken(org.db, bearer(original.token))).rejects.toMatchObject({
+        code: 'UNAUTHENTICATED',
+      });
+      expect(await managers()).toEqual([]);
+      const fresh = await issue();
+      await expect(resolveApiToken(org.db, bearer(fresh.token))).resolves.toMatchObject({ userId: memberId });
+    },
+  );
+
+  it.each(['token', 'manager'])(
+    'requires an older suspension snapshot to retry after a %s grant',
+    async (kind) => {
+      const userId = await org.addUser('member');
+      const args = [org.orgId, userId];
+      const suspend =
+        "update core.member set role='member, deactivated:viewer' where organization_id=$1 and user_id=$2";
+      // Issue the grant from a different connection after the suspending
+      // transaction has taken its snapshot. It must not commit invisibly.
+      await expect(
+        org.tx(async (client) => {
+          await client.query('set transaction isolation level repeatable read');
+          await client.query('select role from core.member where organization_id=$1 and user_id=$2', args);
+          if (kind === 'token') {
+            await createApiToken(org.db, {
+              orgId: org.orgId,
+              userId,
+              name: 'Race',
+              scopes: ['crm:read'],
+              days: 7,
+            });
+          } else {
+            await org.query('insert into core.billing_managers(org_id,user_id) values ($1,$2)', args);
+          }
+          await client.query(suspend, args);
+        }),
+      ).rejects.toMatchObject({ code: '40001' });
+      await org.query(suspend, args);
+      expect(
+        await org.query(
+          'select id from core.api_tokens where org_id=$1 and user_id=$2 and revoked_at is null',
+          args,
+        ),
+      ).toEqual([]);
+      expect(
+        await org.query('select user_id from core.billing_managers where org_id=$1 and user_id=$2', args),
+      ).toEqual([]);
+    },
+  );
+
+  it('keeps the membership version write private and independent of caller UPDATE rights', async () => {
+    const guards = await org.query(`
+      select p.prosecdef as owner_rights, p.proconfig as settings,
+        exists(select from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+          where a.grantee=0 and a.privilege_type='EXECUTE') as public_execute
+      from pg_proc p where p.oid='core.check_delegate_membership()'::regprocedure
+    `);
+    expect(guards).toEqual([
+      { owner_rights: true, settings: ['search_path=pg_catalog'], public_execute: false },
+    ]);
+    // Updating only created_at must not sync templates or trigger a membership change.
+    const listeners = await org.query(`
+      select tgname from pg_trigger t
+      join pg_attribute a on a.attrelid=t.tgrelid and a.attname='created_at'
+      where t.tgrelid='core.member'::regclass and not t.tgisinternal and (t.tgtype & 16)<>0
+        and (t.tgattr::text='' or a.attnum=any(t.tgattr))
+    `);
+    expect(listeners).toEqual([]);
+  });
+
   it('stops working when the owner leaves, is deactivated or is switched off', async () => {
     const memberId = await org.addUser('member');
     const made = await createApiToken(org.db, {

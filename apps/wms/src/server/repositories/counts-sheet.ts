@@ -26,7 +26,8 @@ import {
 } from '@/server/domain/task-handlers/count';
 import { nowIso, type DomainCtx, type Tx } from '@/server/domain/types';
 import { defaultCountJobType, insertCountJob } from './counts-jobs';
-import { postCountLine } from './counts-ops';
+import { canSelfApprove, postCountLine } from './counts-ops';
+import { requireLocationCountScope, requireCountPlanScope } from '@/server/domain/count-scope';
 import { countLockFor } from './counts-lock';
 import { recordEntryEvent, recordJobEvent } from './counts-events';
 import { dbAll, dbGet, mapSeq } from '@/server/db/sql';
@@ -142,6 +143,7 @@ const blindBuckets = (buckets: readonly SheetBucket[]): SheetBucket[] =>
 export async function countSheet(db: AppDb, scope: Scope, planId: string): Promise<SheetLine[]> {
   const plan = await getCountPlanRow(db, planId);
   if (!hasWarehouse(scope, plan.warehouseId)) throw notFoundError('Count plan');
+  await requireCountPlanScope(db, scope, plan);
   const rows = await dbAll<{
     lineId: string;
     status: string;
@@ -203,6 +205,7 @@ export async function submitSheetLine(
 ): Promise<{ lineId: string; status: string }> {
   const plan = await getCountPlanRow(tx, planId);
   if (!hasWarehouse(auth.scope, plan.warehouseId)) throw notFoundError('Count plan');
+  await requireCountPlanScope(tx, auth.scope, plan);
   const line = await getCountLine(tx, input.lineId);
   if (line.planId !== plan.id) throw notFoundError('Count line');
   const task = (
@@ -257,6 +260,7 @@ export async function instantLocation(
   code: string,
 ): Promise<InstantLocation> {
   if (!hasWarehouse(scope, warehouseId)) throw notFoundError('Warehouse');
+  requireLocationCountScope(scope);
   const loc = (
     await db
       .select()
@@ -292,7 +296,7 @@ export async function instantLocation(
     warehouseId,
     buckets: blind ? blindBuckets(buckets) : buckets,
     openCount: open?.code ?? null,
-    lockedBy: await countLockFor(db, loc.id),
+    lockedBy: await countLockFor(db, loc.id, scope),
     blind,
   };
 }
@@ -312,9 +316,10 @@ export async function createInstantCount(
   auth: AuthContext,
   input: z.output<typeof instantCountSchema>,
   canUpdateInventory: boolean,
-  selfApprove = true,
+  selfApprove = canSelfApprove(auth),
 ): Promise<InstantResult> {
   if (!hasWarehouse(auth.scope, input.warehouseId)) throw notFoundError('Warehouse');
+  requireLocationCountScope(auth.scope);
   const loc = (
     await tx.select().from(schema.locations).where(eq(schema.locations.id, input.locationId)).limit(1)
   )[0];
@@ -322,7 +327,7 @@ export async function createInstantCount(
     throw new DomainError('VALIDATION', 'Scan a location in the selected warehouse');
   if (input.updateInventory && !canUpdateInventory)
     throw new DomainError('FORBIDDEN', "You can't update inventory from a count");
-  const lockedBy = await countLockFor(tx, loc.id);
+  const lockedBy = await countLockFor(tx, loc.id, auth.scope);
   if (lockedBy)
     throw new DomainError(
       'RULE_VIOLATION',

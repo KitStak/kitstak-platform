@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import { authorizeFileRead } from '@/server/repositories/platform-files';
+import { migrateTenantSchema } from '@/server/tenancy/migrations';
 import ExcelJS from 'exceljs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isPermissionKey } from '@/server/auth/permission-catalog';
@@ -153,6 +155,82 @@ describe('export runner', () => {
   afterEach(async () => {
     await testDb.close();
     temp.cleanup();
+  });
+
+  it('T-08 reverses and reapplies the tenant migration without changing task history', async () => {
+    const auth = await authFor(testDb, testDb.ids.admin);
+    const task = await queueExport(testDb.db, { auth, gridKey: 'orders-backlog', query: '' });
+    const undo = fs.readFileSync('scripts/0024_export_policy_reverse.sql', 'utf8');
+    await testDb.pg.exec(undo);
+    await testDb.pg.exec(undo);
+    expect(
+      (
+        await testDb.pg.query(
+          "select column_name from information_schema.columns where table_schema='wms' and table_name='background_tasks' and column_name='export_policy'",
+        )
+      ).rows,
+    ).toEqual([]);
+    expect((await migrateTenantSchema(testDb.db, 'wms')).applied).toEqual(['0024_export_policy']);
+    expect((await migrateTenantSchema(testDb.db, 'wms')).applied).toEqual([]);
+    expect((await testDb.db.select().from(backgroundTasks)).find((t) => t.id === task.id)).toEqual(task);
+  });
+  it('T-08 hides flattened and nested carrier fields in the stored workbook', async () => {
+    const admin = await authFor(testDb, testDb.ids.admin);
+    const row = {
+      code: 'SO1',
+      'package.shipping_cost': 23,
+      carrierAccountNumber: 'hidden-account',
+      rateShoppingResult: { price: 49 },
+    };
+    for (const restricted of [true, false]) {
+      const auth = restricted
+        ? { ...admin, restrictions: ['carrier_cost', 'carrier_account_data', 'rate_shopping_data'] as const }
+        : admin;
+      const task = await queueExport(testDb.db, { auth, gridKey: 'orders-backlog', query: '' });
+      const done = await runExport(testDb.db, task.id, {
+        auth,
+        store: temp.store,
+        provider: { fetchPage: () => ({ rows: [row], total: 1 }) },
+        columns: ['code', 'package.shipping_cost', 'carrierAccountNumber', 'rateShoppingResult.price'].map(
+          (key) => ({ key, label: key }),
+        ),
+      });
+      expect(done.status).toBe('completed');
+      const sheet = await loadSheet((await temp.store.read(testDb.db, done.fileId!)).bytes);
+      expect(sheet.columnCount).toBe(restricted ? 1 : 4);
+      await expect(authorizeFileRead(testDb.db, temp.store, auth, done.fileId!)).resolves.toMatchObject({
+        id: done.fileId,
+      });
+      if (!restricted) {
+        for (const changed of [
+          { ...auth, restrictions: ['carrier_cost'] as const },
+          { ...auth, permissions: new Set<string>() },
+          { ...auth, scope: { ...auth.scope, clientIds: ['other'] } },
+        ])
+          await expect(authorizeFileRead(testDb.db, temp.store, changed, done.fileId!)).rejects.toMatchObject(
+            { code: 'NOT_FOUND' },
+          );
+      }
+      expect(sheet.getRow(2).getCell(1).value).toBe('SO1');
+      if (!restricted) expect(sheet.getRow(2).getCell(3).value).toBe('hidden-account');
+    }
+  });
+  it('T-08 refuses to publish if a restriction arrives during generation', async () => {
+    const auth = await authFor(testDb, testDb.ids.admin);
+    const refresh = vi
+      .fn()
+      .mockResolvedValueOnce(auth)
+      .mockResolvedValueOnce({ ...auth, restrictions: ['carrier_cost'] });
+    const task = await queueExport(testDb.db, { auth, gridKey: 'orders-backlog', query: '' });
+    const done = await runExport(testDb.db, task.id, {
+      auth,
+      refresh,
+      store: temp.store,
+      provider: { fetchPage: () => ({ rows: [{ shippingCost: 12 }], total: 1 }) },
+    });
+    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(done.fileId).toBeNull();
+    expect(done.errorMessage).toMatch(/access has changed/);
   });
 
   it('queues, validates gridKey/permission/query', async () => {

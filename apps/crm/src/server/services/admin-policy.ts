@@ -73,7 +73,14 @@ export function encodeDeactivatedRole(previous: OrgRole): string {
 export function decodeMemberRole(raw: string): { role: OrgRole; deactivated: boolean } {
   if (raw.startsWith(DEACTIVATED_PREFIX)) {
     const previous = raw.slice(DEACTIVATED_PREFIX.length);
-    return { role: isOrgRole(previous) ? previous : 'member', deactivated: true };
+    return {
+      role: previous.includes(',')
+        ? decodeMemberRole(previous).role
+        : isOrgRole(previous)
+          ? previous
+          : 'member',
+      deactivated: true,
+    };
   }
   const roles = raw
     .split(',')

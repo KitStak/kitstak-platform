@@ -9,6 +9,7 @@ import { NextResponse } from 'next/server';
 import { defineRoute } from '@/server/api/define-route';
 
 export const GET = defineRoute({
+  permission: 'public',
   auth: 'public',
   transaction: false,
   handler: ({ request }) => {

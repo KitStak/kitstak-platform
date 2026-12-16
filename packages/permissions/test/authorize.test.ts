@@ -138,6 +138,7 @@ describe('authorize', () => {
       orgId: ORG,
       assignments: [assignTemplate('ledger.bookkeeper')],
       tokenAllows: allows,
+      tokenRequest: { app: 'ledger', action: 'invoices.create_draft', level: 'write' },
     });
     expect(authorize(token(['ledger.invoices.write']), 'ledger.invoices.write', here, full)).toMatchObject({
       allow: true,

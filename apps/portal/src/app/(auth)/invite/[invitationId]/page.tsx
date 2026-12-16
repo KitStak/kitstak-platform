@@ -1,3 +1,4 @@
+import { isSuspendedMembership } from '@/lib/org-permissions';
 import type { Metadata } from 'next';
 import { and, eq } from 'drizzle-orm';
 import { MailX, UsersRound } from 'lucide-react';
@@ -33,7 +34,7 @@ async function isMember(orgId: string, userId: string): Promise<boolean> {
     .from(member)
     .where(and(eq(member.organizationId, orgId), eq(member.userId, userId)))
     .limit(1);
-  return rows[0] !== undefined && !rows[0].role.startsWith('deactivated:');
+  return rows[0] !== undefined && !isSuspendedMembership(rows[0].role);
 }
 
 /**

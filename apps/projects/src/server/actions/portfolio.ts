@@ -12,10 +12,15 @@ const updateSchema = z.object({
   status: projectStatus.optional(),
 });
 export async function postProjectUpdateAction(input: z.input<typeof updateSchema>) {
-  return runAction(updateSchema, input, (data, ctx) => {
-    const { projectId, ...rest } = data;
-    return postProjectUpdate(ctx, projectId, rest);
-  });
+  return runAction(
+    updateSchema,
+    input,
+    (data, ctx) => {
+      const { projectId, ...rest } = data;
+      return postProjectUpdate(ctx, projectId, rest);
+    },
+    { permission: 'core.org.read' },
+  );
 }
 
 const checkInSchema = z.object({
@@ -29,8 +34,13 @@ const checkInSchema = z.object({
   manualProgress: z.number().min(0).max(100).optional(),
 });
 export async function checkInGoalAction(input: z.input<typeof checkInSchema>) {
-  return runAction(checkInSchema, input, (data, ctx) => {
-    const { goalId, ...rest } = data;
-    return checkInGoal(ctx, goalId, rest);
-  });
+  return runAction(
+    checkInSchema,
+    input,
+    (data, ctx) => {
+      const { goalId, ...rest } = data;
+      return checkInGoal(ctx, goalId, rest);
+    },
+    { permission: 'goal:manage' },
+  );
 }

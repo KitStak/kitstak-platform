@@ -6,11 +6,14 @@ import { str } from '@/server/http/params';
 import { parseBody } from '@/features/imports/server/body';
 
 /** `GET /api/v1/import/presets?stream=`: the saved column mappings of a stream. */
-export const GET = apiRoute(async ({ ctx, searchParams }) => {
-  const stream = str(searchParams, 'stream');
-  if (!stream) throw invalid('Say which kind of file: add ?stream= to the address.');
-  return listImportPresets(ctx, stream);
-});
+export const GET = apiRoute(
+  async ({ ctx, searchParams }) => {
+    const stream = str(searchParams, 'stream');
+    if (!stream) throw invalid('Say which kind of file: add ?stream= to the address.');
+    return listImportPresets(ctx, stream);
+  },
+  { permission: 'pulse:read' },
+);
 
 const schema = z.object({
   stream: z.string().min(1).max(40),
@@ -30,6 +33,7 @@ const schema = z.object({
 });
 
 /** `POST /api/v1/import/presets`: saves a mapping under a name (the same name saves over it). */
-export const POST = apiRoute(async ({ ctx, request }) =>
-  saveImportPreset(ctx, await parseBody(request, schema)),
+export const POST = apiRoute(
+  async ({ ctx, request }) => saveImportPreset(ctx, await parseBody(request, schema)),
+  { permission: 'pulse:read' },
 );

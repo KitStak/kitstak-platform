@@ -8,7 +8,7 @@ import { ASSET_ID_RE, readImageAsset } from '@/server/services/admin-assets';
  * owner. Anyone else gets the same 404 as for a missing asset. No org header: `<img>` sends none.
  */
 export const GET = withApi(
-  { org: 'none', params: z.object({ assetId: z.string().regex(ASSET_ID_RE) }) },
+  { permission: 'session', org: 'none', params: z.object({ assetId: z.string().regex(ASSET_ID_RE) }) },
   async (ctx) => {
     const asset = await readImageAsset(ctx.params.assetId, ctx.user.id, ctx.db);
     return new Response(Buffer.from(asset.body), {

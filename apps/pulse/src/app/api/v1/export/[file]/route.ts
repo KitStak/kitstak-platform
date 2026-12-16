@@ -30,71 +30,74 @@ const AUDIT_CAP = 20_000;
  *   `/api/v1/export/audit.csv?actor&entityType&verb&q&from&to`           the audit log
  * `money=0` leaves the money columns out. Permission and money are checked on the server.
  */
-export const GET = fileRoute<{ file: string }>(async ({ ctx, params, searchParams }) => {
-  const file = decodeURIComponent(params.file);
-  const filters: ExportFilters = {
-    from: dateParam(searchParams, 'from'),
-    to: dateParam(searchParams, 'to'),
-    clientId: uuidParam(searchParams, 'client'),
-    jobTypeId: uuidParam(searchParams, 'jobType'),
-    siteId: uuidParam(searchParams, 'site'),
-    status: oneOf(searchParams, 'status', JOB_STATUS_VALUES),
-    layout: oneOf(searchParams, 'layout', ['totals', 'lines'] as const) ?? undefined,
-    hideMoney: searchParams.get('money') === '0' || flag(searchParams, 'noMoney'),
-  };
-  if (file === 'everything.zip') {
-    const files = await exportEverything(ctx, filters);
-    const note = [
-      'KitStak Pulse export',
-      `Workspace: ${ctx.orgSlug}`,
-      `Made: ${new Date().toISOString()}`,
-      filters.from || filters.to
-        ? `Dates: ${filters.from ?? 'the start'} to ${filters.to ?? 'today'}`
-        : 'Dates: everything',
-      '',
-      'Each file has the same columns as its import template, so you can fix a file and import it back.',
-      ...files.map(
-        (entry) => `${entry.fileName}: ${entry.rowCount} rows${entry.cut ? ' (cut at 200,000 rows)' : ''}`,
-      ),
-      files.length === 0 ? 'There were no rows to export.' : '',
-    ].join('\r\n');
-    return zipResponse(
-      exportFileName('everything', ctx.orgSlug, filters.from, filters.to).replace(/\.csv$/, '.zip'),
-      [
-        { name: 'READ ME.txt', content: note },
-        ...files.map((entry) => ({ name: entry.fileName, content: entry.csv })),
-      ],
-    );
-  }
-  if (file === 'audit.csv') {
-    const rows: string[][] = [];
-    let cursor: string | null = null;
-    do {
-      const page = await listActivity(ctx, {
-        actorId: uuidParam(searchParams, 'actor'),
-        entityType: str(searchParams, 'entityType'),
-        verbPrefix: str(searchParams, 'verb'),
-        q: str(searchParams, 'q'),
-        from: filters.from,
-        to: filters.to,
-        cursor,
-        limit: 200,
+export const GET = fileRoute<{ file: string }>(
+  async ({ ctx, params, searchParams }) => {
+    const file = decodeURIComponent(params.file);
+    const filters: ExportFilters = {
+      from: dateParam(searchParams, 'from'),
+      to: dateParam(searchParams, 'to'),
+      clientId: uuidParam(searchParams, 'client'),
+      jobTypeId: uuidParam(searchParams, 'jobType'),
+      siteId: uuidParam(searchParams, 'site'),
+      status: oneOf(searchParams, 'status', JOB_STATUS_VALUES),
+      layout: oneOf(searchParams, 'layout', ['totals', 'lines'] as const) ?? undefined,
+      hideMoney: searchParams.get('money') === '0' || flag(searchParams, 'noMoney'),
+    };
+    if (file === 'everything.zip') {
+      const files = await exportEverything(ctx, filters);
+      const note = [
+        'KitStak Pulse export',
+        `Workspace: ${ctx.orgSlug}`,
+        `Made: ${new Date().toISOString()}`,
+        filters.from || filters.to
+          ? `Dates: ${filters.from ?? 'the start'} to ${filters.to ?? 'today'}`
+          : 'Dates: everything',
+        '',
+        'Each file has the same columns as its import template, so you can fix a file and import it back.',
+        ...files.map(
+          (entry) => `${entry.fileName}: ${entry.rowCount} rows${entry.cut ? ' (cut at 200,000 rows)' : ''}`,
+        ),
+        files.length === 0 ? 'There were no rows to export.' : '',
+      ].join('\r\n');
+      return zipResponse(
+        exportFileName('everything', ctx.orgSlug, filters.from, filters.to).replace(/\.csv$/, '.zip'),
+        [
+          { name: 'READ ME.txt', content: note },
+          ...files.map((entry) => ({ name: entry.fileName, content: entry.csv })),
+        ],
+      );
+    }
+    if (file === 'audit.csv') {
+      const rows: string[][] = [];
+      let cursor: string | null = null;
+      do {
+        const page = await listActivity(ctx, {
+          actorId: uuidParam(searchParams, 'actor'),
+          entityType: str(searchParams, 'entityType'),
+          verbPrefix: str(searchParams, 'verb'),
+          q: str(searchParams, 'q'),
+          from: filters.from,
+          to: filters.to,
+          cursor,
+          limit: 200,
+        });
+        for (const item of page.items) rows.push(auditCsvRow(item));
+        cursor = page.nextCursor;
+      } while (cursor && rows.length < AUDIT_CAP);
+      await logActivity(db, ctx, {
+        verb: 'export.run',
+        entityType: 'export',
+        meta: { stream: 'audit_log', rows: rows.length, from: filters.from ?? null, to: filters.to ?? null },
       });
-      for (const item of page.items) rows.push(auditCsvRow(item));
-      cursor = page.nextCursor;
-    } while (cursor && rows.length < AUDIT_CAP);
-    await logActivity(db, ctx, {
-      verb: 'export.run',
-      entityType: 'export',
-      meta: { stream: 'audit_log', rows: rows.length, from: filters.from ?? null, to: filters.to ?? null },
-    });
-    return csvResponse(
-      exportFileName('audit-log', ctx.orgSlug, filters.from, filters.to),
-      toCsv([...AUDIT_CSV_HEADERS], rows),
-    );
-  }
-  const match = /^([a-z_]+)\.csv$/.exec(file);
-  if (!match || !isStreamId(match[1])) throw notFound('That file');
-  const out = await exportStream(ctx, match[1], filters);
-  return csvResponse(out.fileName, out.csv);
-});
+      return csvResponse(
+        exportFileName('audit-log', ctx.orgSlug, filters.from, filters.to),
+        toCsv([...AUDIT_CSV_HEADERS], rows),
+      );
+    }
+    const match = /^([a-z_]+)\.csv$/.exec(file);
+    if (!match || !isStreamId(match[1])) throw notFound('That file');
+    const out = await exportStream(ctx, match[1], filters);
+    return csvResponse(out.fileName, out.csv);
+  },
+  { permission: 'export:run' },
+);

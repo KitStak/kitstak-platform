@@ -94,7 +94,7 @@ async function platformOrgId(db: AppDb): Promise<string | null> {
 async function isMember(db: AppDb, orgId: string, userId: string): Promise<boolean> {
   const rows = rowsOf<{ ok: boolean }>(
     await db.execute(sql`select exists (select 1 from core.member where organization_id = ${orgId}::uuid and user_id = ${userId}::uuid
-                          and role not like 'deactivated:%') as ok`),
+                          and lower(role) !~ '(^|,)[[:space:]]*deactivated:') as ok`),
   );
   return rows[0]?.ok === true;
 }

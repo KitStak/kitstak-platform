@@ -7,7 +7,8 @@
 import { sql } from 'drizzle-orm';
 import type { AppDb } from '@/server/api/db';
 import type { Tx } from '@/server/domain/types';
-import { countLockFor, countLockMessage } from '@/server/repositories/counts-lock';
+import type { Scope } from '@/server/auth/scope';
+import { countLockHolder, countLockMessage, HIDDEN_COUNT_PLAN } from '@/server/domain/ledger/count-locks';
 import { dbAll, dbGet } from '@/server/db/sql';
 
 export interface CountLockInfo {
@@ -25,16 +26,16 @@ type Reader = AppDb | Tx;
 export async function locationLock(
   db: Reader,
   locationId: string | null | undefined,
+  scope?: Scope,
 ): Promise<CountLockInfo | null> {
   if (!locationId) return null;
-  const plan = await countLockFor(db, locationId);
-  if (!plan) return null;
+  const holder = await countLockHolder(db, locationId, scope);
+  if (!holder) return null;
+  const plan = holder.code ?? HIDDEN_COUNT_PLAN;
   const code =
     (await dbGet<{ code: string }>(db, sql`SELECT code FROM locations WHERE id = ${locationId}`))?.code ??
     locationId;
-  const planId =
-    (await dbGet<{ id: string }>(db, sql`SELECT id FROM count_plans WHERE code = ${plan} LIMIT 1`))?.id ??
-    null;
+  const planId = holder.id;
   return { locationId, locationCode: code, planCode: plan, planId, message: countLockMessage(code, plan) };
 }
 
@@ -54,13 +55,14 @@ export async function packLock(
   db: Reader,
   orderId: string,
   stationId?: string | null,
+  scope?: Scope,
 ): Promise<CountLockInfo | null> {
   const ids = [...(stationId ? [stationId] : []), ...(await packSourceLocations(db, orderId))];
   const seen = new Set<string>();
   for (const id of ids) {
     if (seen.has(id)) continue;
     seen.add(id);
-    const lock = await locationLock(db, id);
+    const lock = await locationLock(db, id, scope);
     if (lock) return lock;
   }
   return null;

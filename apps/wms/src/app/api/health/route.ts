@@ -59,6 +59,7 @@ function schedulerStatus(): Record<string, unknown> {
 
 /** GET /api/health — public liveness/readiness: DB, migration version, scheduler heartbeat. */
 export const GET = defineRoute({
+  permission: 'public',
   name: 'GET /api/health',
   auth: 'public',
   handler: async ({ db }) => {

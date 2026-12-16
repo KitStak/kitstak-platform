@@ -23,7 +23,9 @@ import { runAction } from './_action';
 import { isoDate, programKey, uuid, version } from './program-schemas';
 
 export async function createProgramAction(input: unknown) {
-  return runAction(createProgramOperation.schema, input, createProgramOperation.run);
+  return runAction(createProgramOperation.schema, input, createProgramOperation.run, {
+    permission: 'project:create',
+  });
 }
 
 const draftSchema = z.object({
@@ -43,7 +45,7 @@ export async function saveProgramDraftAction(input: z.input<typeof draftSchema>)
         { id: data.id, title: data.title, step: data.step, payload: data.payload },
         data.expectedVersion,
       ),
-    { revalidate: false },
+    { permission: 'core.org.read', revalidate: false },
   );
 }
 
@@ -55,12 +57,14 @@ export async function deleteProgramDraftAction(input: { id: string }) {
       await deleteDraft(ctx, data.id);
       return {};
     },
-    { revalidate: false },
+    { permission: 'core.org.read', revalidate: false },
   );
 }
 
 export async function updateProgramAction(input: z.input<typeof updateSchema>) {
-  return runAction(updateProgramOperation.schema, input, updateProgramOperation.run);
+  return runAction(updateProgramOperation.schema, input, updateProgramOperation.run, {
+    permission: 'project:update',
+  });
 }
 
 const statusSchema = z.object({
@@ -70,29 +74,48 @@ const statusSchema = z.object({
   endsOn: isoDate.nullable().optional(),
 });
 export async function setProgramStatusAction(input: z.input<typeof statusSchema>) {
-  return runAction(statusSchema, input, (data, ctx) =>
-    setProgramStatus(ctx, data.key, data.status, { futureBuilds: data.futureBuilds, endsOn: data.endsOn }),
+  return runAction(
+    statusSchema,
+    input,
+    (data, ctx) =>
+      setProgramStatus(ctx, data.key, data.status, { futureBuilds: data.futureBuilds, endsOn: data.endsOn }),
+    { permission: 'project:manage_members' },
   );
 }
 
 const keyOnly = z.object({ key: programKey });
 export async function archiveProgramAction(input: z.input<typeof keyOnly>) {
-  return runAction(keyOnly, input, async (data, ctx) => {
-    await archiveProgram(ctx, data.key);
-    return {};
-  });
+  return runAction(
+    keyOnly,
+    input,
+    async (data, ctx) => {
+      await archiveProgram(ctx, data.key);
+      return {};
+    },
+    { permission: 'project:manage_members' },
+  );
 }
 export async function restoreProgramAction(input: z.input<typeof keyOnly>) {
-  return runAction(keyOnly, input, async (data, ctx) => {
-    await restoreProgram(ctx, data.key);
-    return {};
-  });
+  return runAction(
+    keyOnly,
+    input,
+    async (data, ctx) => {
+      await restoreProgram(ctx, data.key);
+      return {};
+    },
+    { permission: 'core.org.read' },
+  );
 }
 export async function deleteProgramAction(input: z.input<typeof keyOnly>) {
-  return runAction(keyOnly, input, async (data, ctx) => {
-    await deleteProgram(ctx, data.key);
-    return {};
-  });
+  return runAction(
+    keyOnly,
+    input,
+    async (data, ctx) => {
+      await deleteProgram(ctx, data.key);
+      return {};
+    },
+    { permission: 'project:delete' },
+  );
 }
 
 const copySchema = z.object({
@@ -109,13 +132,17 @@ const copySchema = z.object({
   }),
 });
 export async function copyProgramAction(input: z.input<typeof copySchema>) {
-  return runAction(copySchema, input, (data, ctx) =>
-    copyProgram(ctx, data.key, {
-      name: data.name,
-      key: data.newKey,
-      startDate: data.startDate,
-      include: data.include,
-    }),
+  return runAction(
+    copySchema,
+    input,
+    (data, ctx) =>
+      copyProgram(ctx, data.key, {
+        name: data.name,
+        key: data.newKey,
+        startDate: data.startDate,
+        include: data.include,
+      }),
+    { permission: 'project:create' },
   );
 }
 
@@ -129,12 +156,13 @@ export async function saveProgramTemplateAction(input: z.input<typeof templateSc
     templateSchema,
     input,
     (data, ctx) => saveProgramTemplate(ctx, data.key, { name: data.name, description: data.description }),
-    { revalidate: false },
+    { permission: 'template:manage', revalidate: false },
   );
 }
 
 export async function updateProgramSettingsAction(input: z.input<typeof settingsSchema>) {
   return runAction(updateProgramSettingsOperation.schema, input, updateProgramSettingsOperation.run, {
+    permission: 'core.org.read',
     revalidate: false,
   });
 }
@@ -153,6 +181,6 @@ export async function postProgramUpdateAction(input: z.input<typeof updatePostSc
       const posted = await postProjectUpdate(ctx, detail.id, { health: data.health, note: data.body });
       return posted.update;
     },
-    { revalidate: false },
+    { permission: 'project:update', revalidate: false },
   );
 }

@@ -13,6 +13,8 @@ import { sql, type SQL } from 'drizzle-orm';
 import type { AppDb } from '@/server/api/db';
 import { AppError } from '@/server/api/errors';
 import { DomainError } from '@/server/domain/errors';
+import type { Scope } from '@/server/auth/scope';
+import { countPlanScope } from '@/server/domain/count-scope';
 import type { Tx } from '@/server/domain/types';
 import { dbAll, dbGet } from '@/server/db/sql';
 
@@ -22,21 +24,23 @@ export const OPEN_PLAN_STATUSES_SQL = "('Pending', 'Ready To Count', 'Count Star
 export const RELEASED_LINE_STATUSES_SQL = "('Cancelled', 'Inventory Updated', 'Recount Created')";
 
 const openLineOf = (
+  scope: Scope,
   match: SQL,
   exceptPlanId: string | null | undefined,
-): SQL => sql`(SELECT cp.code FROM count_plan_lines cl JOIN count_plans cp ON cp.id = cl.plan_id
-  WHERE ${match} AND cp.status IN ${sql.raw(OPEN_PLAN_STATUSES_SQL)} AND cl.status NOT IN ${sql.raw(RELEASED_LINE_STATUSES_SQL)}
-  ${exceptPlanId ? sql`AND cp.id <> ${exceptPlanId}` : sql``} ORDER BY cp.created_at LIMIT 1)`;
+): SQL => sql`(SELECT p.code FROM count_plan_lines cl JOIN count_plans p ON p.id = cl.plan_id
+  WHERE ${match} AND ${countPlanScope(scope)} AND p.status IN ${sql.raw(OPEN_PLAN_STATUSES_SQL)} AND cl.status NOT IN ${sql.raw(RELEASED_LINE_STATUSES_SQL)}
+  ${exceptPlanId ? sql`AND p.id <> ${exceptPlanId}` : sql``} ORDER BY p.created_at LIMIT 1)`;
 
 /** Picker column: code of the open count plan holding the location (`lo` alias), else NULL. */
-export const openCountForLocation = (exceptPlanId?: string | null): SQL =>
-  openLineOf(sql.raw('cl.location_id = lo.id'), exceptPlanId);
+export const openCountForLocation = (scope: Scope, exceptPlanId?: string | null): SQL =>
+  openLineOf(scope, sql.raw('cl.location_id = lo.id'), exceptPlanId);
 /** Picker column: code of the open count plan holding the product (`pr` alias), else NULL. */
-export const openCountForProduct = (exceptPlanId?: string | null): SQL =>
-  openLineOf(sql.raw('cl.product_id = pr.id'), exceptPlanId);
+export const openCountForProduct = (scope: Scope, exceptPlanId?: string | null): SQL =>
+  openLineOf(scope, sql.raw('cl.product_id = pr.id'), exceptPlanId);
 /** Picker column: code of the open count plan holding the LP (`lp` alias) or its whole location, else NULL. */
-export const openCountForLp = (exceptPlanId?: string | null): SQL =>
+export const openCountForLp = (scope: Scope, exceptPlanId?: string | null): SQL =>
   openLineOf(
+    scope,
     sql.raw(
       '(cl.lp_id = lp.id OR (cl.lp_id IS NULL AND cl.product_id IS NULL AND cl.location_id = lp.location_id))',
     ),
@@ -69,7 +73,11 @@ const list = (ids: readonly string[]) =>
 const except = (id: string | null | undefined) => (id ? sql`AND cp.id <> ${id}` : sql``);
 
 /** Open plans (other than `exceptPlanId`) in the warehouse that already cover the given locations, SKUs or LPs. */
-export async function openCountConflicts(tx: Tx | AppDb, q: ConflictQuery): Promise<CountConflict[]> {
+export async function openCountConflicts(
+  tx: Tx | AppDb,
+  q: ConflictQuery,
+  scope?: Scope,
+): Promise<CountConflict[]> {
   const out: CountConflict[] = [];
   const open = sql.raw(OPEN_PLAN_STATUSES_SQL);
   const released = sql.raw(RELEASED_LINE_STATUSES_SQL);
@@ -123,6 +131,17 @@ export async function openCountConflicts(tx: Tx | AppDb, q: ConflictQuery): Prom
       ).map((r) => ({ ...r, kind: 'lp' as const })),
     );
   }
+  // Preserve conflict detection for hidden plans. Do not expose their codes,
+  // labels or structured field errors to the caller.
+  if (scope && out.length) {
+    const ids = [...new Set(out.map((c) => c.planId))];
+    const visible = await dbAll(
+      tx,
+      sql`SELECT p.id FROM count_plans p WHERE p.id IN (${list(ids)}) AND ${countPlanScope(scope)}`,
+    );
+    if (visible.length !== ids.length)
+      throw new AppError('VALIDATION', 'A selection is already in an open count plan.');
+  }
   return out;
 }
 
@@ -143,8 +162,12 @@ const NOUN = {
 } as const;
 
 /** Rejects a plan write when any location / SKU / LP is already in another open count plan. */
-export async function assertNoOpenCountConflicts(tx: Tx | AppDb, q: ConflictQuery): Promise<void> {
-  const conflicts = await openCountConflicts(tx, q);
+export async function assertNoOpenCountConflicts(
+  tx: Tx | AppDb,
+  q: ConflictQuery,
+  scope: Scope,
+): Promise<void> {
+  const conflicts = await openCountConflicts(tx, q, scope);
   if (conflicts.length === 0) return;
   const kind = conflicts[0]!.kind;
   const [one, many] = NOUN[kind];
@@ -173,11 +196,15 @@ export async function foreignCountLock(
   tx: Tx | AppDb,
   plan: { readonly id: string; readonly lockLocations: boolean; readonly createdAt: string },
   locationId: string,
+  scope?: Scope,
 ): Promise<string | null> {
-  const row = await dbGet<{ code: string }>(
+  const visibleCode = scope
+    ? sql`CASE WHEN EXISTS (SELECT 1 FROM count_plans p WHERE p.id = cp.id AND ${countPlanScope(scope)}) THEN cp.code END`
+    : sql`cp.code`;
+  const row = await dbGet<{ code: string | null }>(
     tx,
     sql`
-    SELECT cp.code AS code FROM count_plan_lines cl JOIN count_plans cp ON cp.id = cl.plan_id
+    SELECT ${visibleCode} AS code FROM count_plan_lines cl JOIN count_plans cp ON cp.id = cl.plan_id
     WHERE cp.id <> ${plan.id} AND cp.lock_locations = true
       AND cp.status IN ${sql.raw(OPEN_PLAN_STATUSES_SQL)} AND cl.status NOT IN ${sql.raw(RELEASED_LINE_STATUSES_SQL)}
       AND (cl.location_id = ${locationId}
@@ -186,6 +213,8 @@ export async function foreignCountLock(
       AND (${plan.lockLocations ? 0 : 1} = 1 OR cp.created_at < ${plan.createdAt} OR (cp.created_at = ${plan.createdAt} AND cp.id < ${plan.id}))
     ORDER BY cp.created_at LIMIT 1`,
   );
+  if (row?.code === null)
+    throw new DomainError('RULE_VIOLATION', 'This location is locked by another count plan.');
   return row?.code ?? null;
 }
 
@@ -198,9 +227,10 @@ export async function assertPostAllowed(
   tx: Tx | AppDb,
   plan: { readonly id: string; readonly lockLocations: boolean; readonly createdAt: string },
   locations: readonly { readonly id: string; readonly code: string }[],
+  scope?: Scope,
 ): Promise<void> {
   for (const loc of locations) {
-    const holder = await foreignCountLock(tx, plan, loc.id);
+    const holder = await foreignCountLock(tx, plan, loc.id, scope);
     if (holder)
       throw new DomainError('RULE_VIOLATION', foreignLockMessage(loc.code, holder), {
         countPlanCode: holder,

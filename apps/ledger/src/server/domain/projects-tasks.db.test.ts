@@ -10,6 +10,7 @@ import { ensureLedgerSetup } from '@/server/domain/setup';
 import { createCustomer } from '@/server/domain/customers';
 import { createInvoiceDraft } from '@/server/domain/invoices';
 import { sendInvoice } from '@/server/domain/invoice-posting';
+import { auditLog, auditLogCsv } from './report-reads';
 import { addCloseTask, closeMonthView } from '@/server/domain/close';
 import {
   closeTaskLinks,
@@ -203,6 +204,106 @@ describe.skipIf(!base)('Ledger tasks in Projects', () => {
       dueDate: null,
     }).catch((error: unknown) => error);
     expect(isDomainError(again) && again.code).toBe('VALIDATION');
+  });
+
+  it('checks live Projects grants for open and closed months, picker, audit and CSV', async ({ skip }) => {
+    if (!ready) return skip('Projects integration links require the sibling schema');
+    const month = today.slice(0, 7);
+    const input = { projectId, title: 'Check the drawer', assigneeId: null, dueDate: today };
+    const closeId = await addCloseTask(owner, month, {
+      title: input.title,
+      ownerId: owner.userId,
+      dueDate: today,
+    });
+    const made = await makeCloseTaskInProjects(owner, closeId, input);
+    const followUp = await makeFollowUpTask(owner, invoiceId, input);
+    const detail = async () => (await closeMonthView(owner, month)).tasks.find((t) => t.id === closeId)!;
+    const linked = await detail();
+    const id = linked.pmTaskId!;
+    expect(id).toBeTruthy();
+    expect(linked.pmTask).toEqual(made);
+    expect(Object.keys(made).sort()).toEqual(['key', 'url']);
+    const links = (ctx: DomainContext) => closeTaskLinks(ctx, [id]);
+    expect(await links({ ...owner, actorKind: 'system' })).toEqual(new Map());
+    const initialFlags = process.env.KITSTAK_CORE_ROLE_APPS;
+    const [other] = await org.query<{ id: string }>(
+      "insert into pm.projects (org_id,key,name,position) values ($1,'ELSE','Other','a2') returning id",
+      [org.orgId],
+    );
+    const keys = async () => JSON.stringify((await auditLog(owner, {})).rows.map((row) => row.meta));
+    const hidden = async () => {
+      expect(await links(owner)).toEqual(new Map());
+      const task = await detail();
+      expect(task).toMatchObject({ pmTaskId: null, canLinkProjectTask: false });
+      expect(JSON.stringify(task)).not.toContain(id);
+      expect(task.pmTask).toBeUndefined();
+      const page = await auditLog(owner, {});
+      expect(
+        page.rows.find((row) => row.entityId === closeId && row.verb === 'close.task_in_projects')?.meta,
+      ).toEqual({ month });
+      const csv = (await auditLogCsv(owner, {})).csv;
+      for (const key of [made.key, followUp.key]) {
+        expect(JSON.stringify(page)).not.toContain(key);
+        expect(csv).not.toContain(key);
+      }
+    };
+    try {
+      await org.query("update pm.projects set visibility='private' where id=$1", [projectId]);
+      expect(await links(viewer)).toEqual(new Map());
+      await org.query("update pm.projects set visibility='org' where id=$1", [projectId]);
+      expect((await links(viewer)).get(id)).toEqual(made);
+      await org.query(
+        "update core.member set role='member,deactivated:viewer' where organization_id=$1 and user_id=$2",
+        [org.orgId, viewer.userId],
+      );
+      expect(await links(viewer)).toEqual(new Map());
+      expect(await projectsForTasks(viewer)).toEqual({ available: false });
+      vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'projects');
+      await org.query(
+        "insert into core.member_roles(org_id,user_id,app,template,scopes) values ($1,$2,'projects','projects.owner',$3)",
+        [org.orgId, owner.userId, { project: [other!.id] }],
+      );
+      await hidden();
+      // A frozen checklist retains its source ID. It must use current grants when rendered.
+      const frozen = { id: closeId, title: 'Saved title', pmTaskId: id, doneAt: null };
+      await org.query(
+        "update ledger.periods set status='closed', closed_at=now(), checklist=$3 where org_id=$1 and period_month=$2 returning id",
+        [org.orgId, month + '-01', { tasks: [frozen], steps: [] }],
+      );
+      expect((await detail()).title).toBe('Saved title');
+      await hidden();
+      const choices = await projectsForTasks(owner);
+      expect(JSON.stringify(choices)).not.toContain(projectId);
+      await org.query(
+        "update core.member_roles set scopes=$3 where org_id=$1 and user_id=$2 and app='projects'",
+        [org.orgId, owner.userId, { project: [projectId] }],
+      );
+      expect((await links(owner)).get(id)).toEqual(made);
+      expect((await detail()).pmTaskId).toBe(id);
+      const visible = await keys();
+      expect(visible).toContain(made.key);
+      expect(visible).toContain(followUp.key);
+      expect((await auditLogCsv(owner, {})).csv).toContain(made.key);
+      await org.query("delete from core.member_roles where org_id=$1 and user_id=$2 and app='projects'", [
+        org.orgId,
+        owner.userId,
+      ]);
+      await hidden();
+      expect(await projectsForTasks(owner)).toEqual({ available: false });
+      expect(
+        await org.query(
+          "select checklist->'tasks'->0->>'pmTaskId' as id from ledger.periods where org_id=$1 and period_month=$2",
+          [org.orgId, month + '-01'],
+        ),
+      ).toEqual([{ id }]);
+    } finally {
+      vi.stubEnv('KITSTAK_CORE_ROLE_APPS', initialFlags);
+      await org.query("update core.member set role='member' where organization_id=$1 and user_id=$2", [
+        org.orgId,
+        viewer.userId,
+      ]);
+      await org.query("update pm.projects set visibility='org' where id=$1", [projectId]);
+    }
   });
 
   it('refuses a person without the right, and a project in another workspace', async () => {

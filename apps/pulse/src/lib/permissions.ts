@@ -1,3 +1,10 @@
+import {
+  grantsAction,
+  type PulseGrantView,
+  minimumRoles,
+  PULSE_NAMES,
+  PULSE_TEMPLATES,
+} from '@kitstak/pulse-bridge/permissions';
 /**
  * Permission model (pure; safe in client code to hide buttons. The server check in
  * src/server/domain/access.ts is the only one that counts). See docs/pulse/SPEC.md section 3.
@@ -10,7 +17,7 @@
  *     person has an explicit Pulse role. What each role may do comes from the central role
  *     templates (T-08, `@kitstak/permissions`), read through `@kitstak/pulse-bridge/permissions`.
  */
-import { pulsePermission, pulsePermissions } from '@kitstak/pulse-bridge/permissions';
+import { pulsePermission, pulsePermissions, isSuspendedMembership } from '@kitstak/pulse-bridge/permissions';
 
 export const ORG_ROLES = ['owner', 'admin', 'member', 'viewer', 'guest'] as const;
 export type OrgRole = (typeof ORG_ROLES)[number];
@@ -25,11 +32,11 @@ const ORG_ROLE_RANK: Readonly<Record<OrgRole, number>> = {
 
 /** Better Auth stores roles as a comma list ("admin,member"); CRM prefixes deactivated members. */
 export function parseOrgRole(raw: string | null | undefined): OrgRole | null {
-  if (!raw || raw.startsWith('deactivated:')) return null;
+  if (!raw || isSuspendedMembership(raw)) return null;
   let best: OrgRole | null = null;
   for (const part of raw.split(',')) {
     const role = part.trim() as OrgRole;
-    if (!(role in ORG_ROLE_RANK)) continue;
+    if (!Object.hasOwn(ORG_ROLE_RANK, role)) continue;
     if (!best || ORG_ROLE_RANK[role] > ORG_ROLE_RANK[best]) best = role;
   }
   return best;
@@ -58,7 +65,7 @@ export const PULSE_ROLE_LABELS: Readonly<Record<PulseRole, string>> = {
 };
 
 export function isPulseRole(value: unknown): value is PulseRole {
-  return typeof value === 'string' && value in PULSE_ROLE_RANK;
+  return typeof value === 'string' && Object.hasOwn(PULSE_ROLE_RANK, value);
 }
 
 export type PulseAction =
@@ -87,33 +94,41 @@ export type PulseAction =
   | 'data:purge';
 
 /** Lowest Pulse role that may perform each action (SPEC section 3 action table). */
-export const PULSE_ACTION_MIN: Readonly<Record<PulseAction, PulseRole>> = {
-  'pulse:read': 'viewer',
-  'production:log': 'supervisor',
-  'production:edit_any': 'manager',
-  'material:log': 'supervisor',
-  'day:review': 'manager',
-  'job:manage': 'manager',
-  'plan:manage': 'manager',
-  'cost:manage': 'manager',
-  'revenue:manage': 'manager',
-  'vas:manage': 'manager',
-  'standard:manage': 'manager',
-  'target:manage': 'manager',
-  'alert:manage': 'manager',
-  'import:run': 'manager',
-  'export:run': 'viewer',
-  'device:manage': 'manager',
-  'rate:manage': 'admin',
-  'period:close': 'admin',
-  'roles:manage': 'admin',
-  'settings:manage': 'admin',
-  'sample:manage': 'admin',
-  'period:reopen': 'owner',
-  'data:purge': 'owner',
-};
+export const PULSE_ACTION_MIN: Readonly<Record<PulseAction, PulseRole>> = minimumRoles(
+  PULSE_NAMES,
+  PULSE_TEMPLATES,
+  'pulse.',
+  ['viewer', 'supervisor', 'manager', 'admin', 'owner'] as const,
+  [
+    'pulse:read',
+    'production:log',
+    'production:edit_any',
+    'material:log',
+    'day:review',
+    'job:manage',
+    'plan:manage',
+    'cost:manage',
+    'revenue:manage',
+    'vas:manage',
+    'standard:manage',
+    'target:manage',
+    'alert:manage',
+    'import:run',
+    'export:run',
+    'device:manage',
+    'rate:manage',
+    'period:close',
+    'roles:manage',
+    'settings:manage',
+    'sample:manage',
+    'period:reopen',
+    'data:purge',
+  ] as const,
+);
 
-export function canPulse(role: PulseRole | null | undefined, action: PulseAction): boolean {
+export function canPulse(role: PulseRole | PulseGrantView | null | undefined, action: PulseAction): boolean {
+  if (role && typeof role !== 'string')
+    return role.assignments ? grantsAction(role, action) : canPulse(role.role, action);
   // The central role template decides (T-08); `PULSE_ACTION_MIN` documents it, and a test keeps the two equal.
   return pulsePermissions(role).has(pulsePermission(action));
 }
@@ -126,10 +141,16 @@ export const SUPERVISOR_IMPORT_STREAMS = [
   'materials',
 ] as const;
 
-export function canImportStream(role: PulseRole | null | undefined, stream: string): boolean {
+export function canImportStream(
+  role: PulseRole | PulseGrantView | null | undefined,
+  stream: string,
+): boolean {
+  if (role && typeof role !== 'string' && !role.assignments) return canImportStream(role.role, stream);
   if (canPulse(role, 'import:run')) return true;
   return (
-    pulsePermissions(role).has(pulsePermission('canImportStream')) &&
+    (role && typeof role === 'object'
+      ? grantsAction(role, 'canImportStream')
+      : pulsePermissions(role).has(pulsePermission('canImportStream'))) &&
     (SUPERVISOR_IMPORT_STREAMS as readonly string[]).includes(stream)
   );
 }

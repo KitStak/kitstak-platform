@@ -40,7 +40,7 @@ export async function ledgerPage(returnTo: string, nav?: NavId): Promise<LedgerP
   if (locked) return { ctx, context, access: NO_ACCESS, locked, blocked: true, can: () => false };
   const access = await ledgerAccessFor(ctx);
   const entry = nav ? NAV.find((item) => item.id === nav) : undefined;
-  const blocked = access.role === 'none' || Boolean(entry && !canSee(entry, access.rights));
+  const blocked = access.rights.length === 0 || Boolean(entry && !canSee(entry, access.rights));
   return {
     ctx,
     context,

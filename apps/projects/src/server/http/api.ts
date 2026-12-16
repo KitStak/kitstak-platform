@@ -2,13 +2,14 @@
  * JSON route handler wrapper for /api/v1/*. Envelope: `{ data }` on success,
  * `{ error: { code, message, fields? } }` with the matching HTTP status on failure.
  *
- *   export const GET = apiRoute(async ({ ctx, request, params }) => listSpaces(ctx));
+ *   export const GET = apiRoute(async ({ ctx, request, params }) => listSpaces(ctx), { permission: 'core.org.read' });
  *
  * Auth: the shared KitStak session cookie (works for same-site sibling apps), same-org only
  * (the active org of the session). Optional `cors: true` lets the trusted sibling origins
  * (Portal/CRM/WMS) call with credentials; every other origin gets no CORS headers.
  */
 import 'server-only';
+import { requirePermission, type Permission } from '@/server/request-permission';
 import { apiErrorBody } from '@kitstak/auth/domain-errors';
 import { NextResponse } from 'next/server';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
@@ -32,6 +33,7 @@ export interface ApiArgs<P> {
 }
 
 export interface ApiOptions {
+  readonly permission: Permission;
   /** Allow credentialed calls from trusted sibling origins (Portal/CRM/WMS). */
   readonly cors?: boolean;
   /**
@@ -63,7 +65,7 @@ type RouteContext<P> = { params: Promise<P> };
 
 export function apiRoute<P = Record<string, never>, T = unknown>(
   handler: (args: ApiArgs<P>) => Promise<T>,
-  options: ApiOptions = {},
+  options: ApiOptions,
 ) {
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
     const cors = corsHeaders(request, Boolean(options.cors));
@@ -77,8 +79,10 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
         write: !isPlanSafeMethod(request.method) && options.planRead !== true,
       });
       const params = route?.params ? await route.params : ({} as P);
+      const ctx = toDomainContext(context);
+      await requirePermission(ctx, options.permission, params);
       const data = await handler({
-        ctx: toDomainContext(context),
+        ctx,
         context,
         request,
         params,

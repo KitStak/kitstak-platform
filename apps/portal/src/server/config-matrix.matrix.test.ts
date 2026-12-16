@@ -18,8 +18,9 @@ import {
 } from '@kitstak/config-matrix';
 
 const { getOrgPlan } = await import('@/server/entitlements');
-const { readLauncherAppRoles } = await import('@/server/app-access');
-const { launcherTileAccess } = await import('@/lib/launcher-access');
+const { usesCoreRoles } = await import('@kitstak/db/member-roles');
+const { launcherGrants, readLauncherAppRoles } = await import('@/server/app-access');
+const { launcherTiles } = await import('@/lib/launcher-access');
 
 const { getPool } = await import('@/server/db');
 const checks: MatrixCheck[] = [
@@ -38,7 +39,14 @@ const checks: MatrixCheck[] = [
         { orgId: org.orgId, userId: org.userId, roleString: 'owner', wmsViewOnly },
         offered,
       );
-      return appList(MODULES.filter((module) => offered(module) && launcherTileAccess(module, roles).opens));
+      const grants = await launcherGrants(org.orgId, org.userId, offered);
+      // A missing entry would silently exercise the legacy tile instead of the Core reader.
+      for (const app of MODULES) {
+        if (offered(app) && usesCoreRoles(app))
+          vitest.expect(grants.get(app)?.length, app).toBeGreaterThan(0);
+      }
+      const tileFor = launcherTiles(offered, roles, grants, 'owner');
+      return appList(MODULES.filter((module) => tileFor(module).opens));
     },
   },
   {

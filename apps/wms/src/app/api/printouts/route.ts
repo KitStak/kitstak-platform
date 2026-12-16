@@ -20,6 +20,7 @@ const query = z
   .passthrough();
 
 export const GET = defineRoute({
+  permission: 'session',
   query,
   handler: async ({ db, auth, query: q, grid }) => {
     if (q.typeKeys !== undefined)

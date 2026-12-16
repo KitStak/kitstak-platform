@@ -52,5 +52,5 @@ export const POST = apiRoute(
       : null;
     return { task, link, url: `/p/${project.key}/${task.number}` };
   },
-  { cors: true },
+  { permission: 'core.org.read', cors: true },
 );

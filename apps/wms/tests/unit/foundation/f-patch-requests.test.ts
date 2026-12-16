@@ -52,18 +52,27 @@ describe('count-plan location locks in the ledger (counts REQ-1)', () => {
       locationIds: [w.loc.storageA],
       productIds: [],
     });
-    expect(await countLockFor(w.db, w.loc.storageA)).toBe('CNT-LOCK-1');
+    expect(await countLockFor(w.db, w.loc.storageA, auth.scope)).toBe('CNT-LOCK-1');
     await expect(
       async () =>
-        await ledger.move(w.db, w.ctx, { inventoryId: bucket.id, qty: 2, toLocationId: w.loc.storageB }),
+        await ledger.move(
+          w.db,
+          { ...w.ctx, scope: auth.scope },
+          { inventoryId: bucket.id, qty: 2, toLocationId: w.loc.storageB },
+        ),
     ).rejects.toThrow(/locked by count plan CNT-LOCK-1/);
     const other = (await stock(3, w.loc.storageB)).bucket;
     await expect(
       async () =>
-        await ledger.move(w.db, w.ctx, { inventoryId: other.id, qty: 1, toLocationId: w.loc.storageA }),
+        await ledger.move(
+          w.db,
+          { ...w.ctx, scope: auth.scope },
+          { inventoryId: other.id, qty: 1, toLocationId: w.loc.storageA },
+        ),
     ).rejects.toThrow(/locked by count plan CNT-LOCK-1/);
     await expect(
-      async () => await ledger.allocate(w.db, w.ctx, { inventoryId: bucket.id, qty: 1 }),
+      async () =>
+        await ledger.allocate(w.db, { ...w.ctx, scope: auth.scope }, { inventoryId: bucket.id, qty: 1 }),
     ).rejects.toThrow(/locked by count plan/);
     expect(
       (await ledger.adjustTo(w.db, w.ctx, { inventoryId: bucket.id, targetQty: 8, type: 'Count' })).bucket
@@ -83,7 +92,7 @@ describe('count-plan location locks in the ledger (counts REQ-1)', () => {
       locationIds: [w.loc.storageA],
       productIds: [],
     });
-    expect(await countLockFor(w.db, w.loc.storageA)).toBeNull();
+    expect(await countLockFor(w.db, w.loc.storageA, auth.scope)).toBeNull();
   });
 });
 

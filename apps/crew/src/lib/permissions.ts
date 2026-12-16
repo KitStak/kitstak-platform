@@ -1,3 +1,10 @@
+import {
+  grantsAction,
+  type CrewGrantView,
+  minimumRoles,
+  CREW_NAMES,
+  CREW_TEMPLATES,
+} from '@kitstak/crew-bridge/permissions';
 /**
  * Permission model (pure; safe in client code to hide buttons. The server check in
  * src/server/domain/access.ts is the only one that counts). docs/crew/SPEC.md section 3.
@@ -69,44 +76,52 @@ export type CrewAction =
   | 'data:purge';
 
 /** Lowest Crew role that may perform each action (SPEC 3.3 action table). */
-export const CREW_ACTION_MIN: Readonly<Record<CrewAction, CrewRole>> = {
-  'crew:read': 'viewer',
-  'schedule:read': 'viewer',
-  'schedule:draft': 'supervisor',
-  'schedule:publish': 'supervisor',
-  'request:decide': 'supervisor',
-  'person:manage': 'supervisor',
-  'person:private_read': 'supervisor',
-  'punch:edit': 'supervisor',
-  'hours:approve': 'supervisor',
-  'attendance:read': 'supervisor',
-  'attendance:edit': 'supervisor',
-  'timeoff:decide': 'supervisor',
-  'skills:manage': 'supervisor',
-  'plan:read': 'lead',
-  'plan:manage': 'supervisor',
-  'import:run': 'supervisor',
-  'export:run': 'supervisor',
-  'pay:read': 'payroll',
-  'pay:manage': 'payroll',
-  'week:reopen': 'payroll',
-  'export:payroll': 'payroll',
-  'timeoff:balance': 'payroll',
-  'kiosk:manage': 'admin',
-  'rules:manage': 'admin',
-  'certtype:manage': 'admin',
-  'roles:manage': 'admin',
-  'settings:manage': 'admin',
-  'sample:manage': 'admin',
-  'data:purge': 'owner',
-};
+export const CREW_ACTION_MIN: Readonly<Record<CrewAction, CrewRole>> = minimumRoles(
+  CREW_NAMES,
+  CREW_TEMPLATES,
+  'crew.',
+  ['viewer', 'lead', 'supervisor', 'payroll', 'admin', 'owner'] as const,
+  [
+    'crew:read',
+    'schedule:read',
+    'schedule:draft',
+    'schedule:publish',
+    'request:decide',
+    'person:manage',
+    'person:private_read',
+    'punch:edit',
+    'hours:approve',
+    'attendance:read',
+    'attendance:edit',
+    'timeoff:decide',
+    'skills:manage',
+    'plan:read',
+    'plan:manage',
+    'import:run',
+    'export:run',
+    'pay:read',
+    'pay:manage',
+    'week:reopen',
+    'export:payroll',
+    'timeoff:balance',
+    'kiosk:manage',
+    'rules:manage',
+    'certtype:manage',
+    'roles:manage',
+    'settings:manage',
+    'sample:manage',
+    'data:purge',
+  ] as const,
+);
 
 /**
  * A lead outranks a viewer, but the sight matrix (SPEC 3.2) gives a viewer the whole published
  * schedule and skills while a lead sees only their crew. `crew:read` and `schedule:read` are
  * therefore allowed for both; the crew scope narrows a lead's rows on the server.
  */
-export function canCrew(role: CrewRole | null | undefined, action: CrewAction): boolean {
+export function canCrew(role: CrewRole | CrewGrantView | null | undefined, action: CrewAction): boolean {
+  if (role && typeof role !== 'string')
+    return role.assignments ? grantsAction(role, action) : canCrew(role.role, action);
   // The central role template decides (T-08); `CREW_ACTION_MIN` documents it, and a test keeps the two equal.
   return crewRoleCan(role, action);
 }

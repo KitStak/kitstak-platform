@@ -3,7 +3,7 @@
  * (`resolvePulseAccess`): a person with no Pulse role gets nothing, a person who does not see money
  * gets no client pages or money pages. Rows never carry prices, costs or margins.
  */
-import { searchChecker, searchRoles } from '../permissions';
+import { sourceAccess, searchRoles } from '../permissions';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { pulseUrls, resolvePulseAccess, type BridgeExecutor } from '@kitstak/pulse-bridge';
@@ -14,7 +14,7 @@ import {
   bestFirst,
   keywordsOf,
   label,
-  matchesQuery,
+  matchesRecord,
   subtitleOf,
   text,
   type SearchSource,
@@ -41,7 +41,11 @@ export const searchPulse: SearchSource = async (ctx) => {
     orgId: ctx.orgId,
     userId: ctx.userId,
   });
-  const can = searchChecker(
+  const {
+    check: can,
+    where,
+    denies,
+  } = await sourceAccess(
     ctx,
     'pulse',
     searchRoles(['pulse.' + access.role, ...(access.seesMoney ? ['pulse.sees_money'] : [])]),
@@ -50,7 +54,7 @@ export const searchPulse: SearchSource = async (ctx) => {
   const urls = pulseUrls(ctx.appUrl.pulse);
   const office = access.role !== 'supervisor';
   // Pulse's own search calls this "sees the catalog": money, and a role that has the Profit page.
-  const seesCatalog = can('pulse.money.read') && office;
+  const seesCatalog = can('pulse.money.read') && !denies.includes('pulse.money') && office;
 
   const gates = new Set<string>();
   if (office) gates.add('office');
@@ -64,18 +68,18 @@ export const searchPulse: SearchSource = async (ctx) => {
       select j.id, j.number, j.name, j.status, c.name as client,
              concat_ws(' ', j.kit_name, j.kit_sku, j.po_number, c.code) as extra
         from pulse.jobs j
-        join pulse.clients c on c.id = j.client_id
+        join pulse.clients c on c.id = j.client_id and c.org_id = j.org_id
        where j.org_id = ${ctx.orgId}::uuid
-         and j.deleted_at is null
-         and ${matchesQuery(ctx.query, [sql`j.number`, sql`j.name`, sql`c.name`, sql`c.code`, sql`j.kit_name`, sql`j.kit_sku`, sql`j.po_number`])}
+         and ${where('pulse.workspace.read', {})} and j.deleted_at is null
+         and ${matchesRecord(ctx, sql`coalesce(nullif(j.number::text,''), j.id::text)`, [sql`j.number`, sql`j.name`, sql`c.name`, sql`c.code`, sql`j.kit_name`, sql`j.kit_sku`, sql`j.po_number`])}
        order by ${bestFirst(ctx.query, sql`j.number`)}, ${bestFirst(ctx.query, sql`j.name`)}, (j.status in ('active', 'on_hold')) desc, j.updated_at desc
        limit ${ROWS_PER_KIND}`),
     ctx.db.execute<ClientRow & Record<string, unknown>>(sql`
       select c.id, c.name, c.code, c.status
         from pulse.clients c
        where c.org_id = ${ctx.orgId}::uuid
-         and c.deleted_at is null
-         and ${matchesQuery(ctx.query, [sql`c.name`, sql`c.code`])}
+         and ${where('pulse.workspace.read', {})} and c.deleted_at is null
+         and ${matchesRecord(ctx, seesCatalog ? sql`c.id` : sql`c.name`, [sql`c.name`, sql`c.code`])}
        order by ${bestFirst(ctx.query, sql`c.name`)}, (c.status = 'active') desc, c.name
        limit ${ROWS_PER_KIND}`),
   ]);

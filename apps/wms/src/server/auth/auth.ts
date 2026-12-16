@@ -52,7 +52,9 @@ import {
   userProfiles,
   verification,
 } from '@kitstak/db/schema';
-import { getPlatformDb, type AppDb } from '@/server/api/db';
+import { usesCoreRoles } from '@kitstak/db/member-roles';
+import { WMS_PLATFORM_SCHEMA } from '@kitstak/db/wms-tenants';
+import { getPlatformDb, getTenantDbFor, type AppDb } from '@/server/api/db';
 import { entitlementsAllowAll } from '@/server/auth/entitlements';
 import { users } from '@/server/db/schema';
 import { log } from '@/server/log';
@@ -167,6 +169,52 @@ const BLOCKED_BETTER_AUTH_PATHS = new Set(['/change-password', '/update-user']);
 export const USE_ACCOUNT_ENDPOINT_MESSAGE =
   'This endpoint is disabled. Change your password at /api/account/password.';
 
+/** Core-only users do not have a local audit_log.user_id foreign key. */
+async function auditUserId(db: AppDb, id: string): Promise<string | null> {
+  const [local] = await db.select({ id: users.id }).from(users).where(eq(users.id, id)).limit(1);
+  return local?.id ?? null;
+}
+
+/** A WMS password session can switch organizations. Evaluate the shared identity
+ * by ID against each openable warehouse before issuing it. An admin exception
+ * for one tenant never exempts another. Other apps own their login hooks. */
+async function passwordRefusal(db: AppDb, email: string) {
+  if (!usesCoreRoles('wms')) {
+    const [legacy] = await db
+      .select({ id: users.id, isActive: users.isActive })
+      .from(users)
+      .where(eq(users.email, email))
+      .limit(1);
+    if (!legacy) return null;
+    if (!legacy.isActive) return { id: legacy.id, reason: 'user_inactive' };
+    const { passwordLoginBlockedBySso } = await import('@/server/repositories/apps-sso');
+    return (await passwordLoginBlockedBySso(db, legacy.id))
+      ? { id: legacy.id, reason: 'sso_required' }
+      : null;
+  }
+
+  const [identity] = await db.select({ id: user.id }).from(user).where(eq(user.email, email)).limit(1);
+  if (!identity) return null;
+  const { id } = identity;
+  const { listWmsOrgs, openableOrgs } = await import('@/server/tenancy/registry');
+  const { loadWarehouseAccess } = await import('./session-store');
+  const { passwordLoginBlockedBySso } = await import('@/server/repositories/apps-sso');
+  let active = false;
+  let inactive = false;
+  for (const org of openableOrgs(await listWmsOrgs(db, id))) {
+    if (!org.schemaName) continue;
+    const tenant = org.schemaName === WMS_PLATFORM_SCHEMA ? db : await getTenantDbFor(org.schemaName);
+    const access = await loadWarehouseAccess(db, org.schemaName, id, async () => tenant);
+    if (!access.ok) {
+      if (access.reason === 'user_inactive') inactive = true;
+      continue;
+    }
+    active = true;
+    if (await passwordLoginBlockedBySso(tenant, id)) return { id, reason: 'sso_required' };
+  }
+  return inactive && !active ? { id, reason: 'user_inactive' } : null;
+}
+
 /**
  * before hook (WMS-local policy, kept out of the shared package):
  *  - /change-password and /update-user are 403 (see BLOCKED_BETTER_AUTH_PATHS);
@@ -188,12 +236,8 @@ function wmsSignInGate(db: AppDb) {
     if (ctx.path !== '/sign-in/email') return;
     const email = normalizeEmail((ctx.body as { email?: unknown } | undefined)?.email);
     if (!email) return;
-    const [legacy] = await db
-      .select({ id: users.id, isActive: users.isActive })
-      .from(users)
-      .where(eq(users.email, email))
-      .limit(1);
-    if (!legacy) return;
+    const refused = await passwordRefusal(db, email);
+    if (!refused) return;
     const genericRejection = async (reason: string): Promise<APIError> => {
       // Audit first (best effort, AWAITED), then the uniform refusal. Fire-and-forget left
       // the INSERT in flight when the 401 ended the response; on Vercel the instance is then
@@ -201,8 +245,8 @@ function wmsSignInGate(db: AppDb) {
       await writeAudit(db, {
         action: 'auth.login',
         entity: 'user',
-        entityId: legacy.id,
-        userId: legacy.id,
+        entityId: refused.id,
+        userId: await auditUserId(db, refused.id),
         outcome: 'failure',
         detail: { email, reason },
         ip: ctx.headers?.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
@@ -214,20 +258,9 @@ function wmsSignInGate(db: AppDb) {
       });
     };
     const password = (ctx.body as { password?: unknown } | undefined)?.password;
-    if (!legacy.isActive) {
-      // NEW-5: this gate rejects before Better Auth ever hashes anything, so a fast
-      // answer is a timing oracle separating "inactive account" from "wrong password"
-      // (which costs a full scrypt verify). Burn one dummy KDF run before throwing.
-      await burnDummyPasswordVerify(password);
-      throw await genericRejection('user_inactive');
-    }
-    // Lazy import: apps-sso pulls the integrations crypto module; only load it on sign-in.
-    const { passwordLoginBlockedBySso } = await import('@/server/repositories/apps-sso');
-    if (await passwordLoginBlockedBySso(db, legacy.id)) {
-      // NEW-5: same timing equalizer as the inactive-user rejection above.
-      await burnDummyPasswordVerify(password);
-      throw await genericRejection('sso_required');
-    }
+    // Match the wrong-password verifier's cost even when the before hook rejects.
+    await burnDummyPasswordVerify(password);
+    throw await genericRejection(refused.reason);
   });
 }
 
@@ -278,10 +311,7 @@ function buildAuth(db: AppDb): KitstakAuth {
         // with no wms.users row). audit_log.user_id FKs wms.users, so inserting that id
         // would fail and DROP the event — write userId null instead; the email stays in
         // `detail` so the row remains attributable.
-        const wmsUserId = event.userId
-          ? ((await db.select({ id: users.id }).from(users).where(eq(users.id, event.userId)).limit(1))[0]
-              ?.id ?? null)
-          : null;
+        const wmsUserId = event.userId ? await auditUserId(db, event.userId) : null;
         await writeAudit(db, {
           action: event.action,
           entity: 'user',
@@ -308,8 +338,8 @@ export type WmsAuth = KitstakAuth;
 const instances = new WeakMap<object, WmsAuth>();
 
 export async function getWmsAuth(): Promise<WmsAuth> {
-  // Platform handle: Better Auth reads/writes core tables; its sign-in gate and audit
-  // hooks act on the platform warehouse (per-org access is enforced at session resolution).
+  // Better Auth reads shared identity tables on the platform handle. The Core
+  // password gate checks each applicable tenant before creating a session.
   const db = await getPlatformDb();
   let auth = instances.get(db as object);
   if (!auth) {

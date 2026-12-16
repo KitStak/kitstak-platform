@@ -20,6 +20,7 @@ export const POST = defineRoute({
     const result = await resendPendingOrgInvite(db, body.email, {
       door: orgInviteDoor,
       actorUserId: auth.user.id,
+      sessionId: auth.user.sessionId,
     });
     await audit({
       action: 'user.org_invite_resent',

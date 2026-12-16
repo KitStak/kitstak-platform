@@ -685,8 +685,10 @@ export const exportAttendanceCsv = scoped(async function exportAttendanceCsv(
   ctx: DomainContext,
   filters: AttendanceFilters,
 ): Promise<{ readonly fileName: string; readonly csv: string }> {
-  await requireCrew(ctx, 'export:run');
+  const access = await requireCrew(ctx, 'export:run');
   const dto = await readAttendance(ctx, { ...filters, state: filters.state ?? 'all' });
+  if (dto.events.some((row) => !seesSite(access, row.siteId)))
+    throw forbidden('You can export attendance only for your own sites.');
   const headers = [
     'work_date',
     'employee_number',

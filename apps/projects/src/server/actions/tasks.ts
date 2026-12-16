@@ -41,11 +41,15 @@ const edit = (name: string) => ({ name, revalidate: false }) as const;
 
 export type CreateTaskActionInput = z.input<typeof createSchema>;
 export async function createTaskAction(input: CreateTaskActionInput) {
-  return runAction(createTaskOperation.schema, input, createTaskOperation.run, { name: 'createTask' });
+  return runAction(createTaskOperation.schema, input, createTaskOperation.run, {
+    permission: 'task:create',
+    name: 'createTask',
+  });
 }
 
 export async function createSubtaskAction(input: z.input<typeof subtaskSchema>) {
   return runAction(createSubtaskOperation.schema, input, createSubtaskOperation.run, {
+    permission: 'task:create',
     name: 'createSubtask',
   });
 }
@@ -53,7 +57,10 @@ export async function createSubtaskAction(input: z.input<typeof subtaskSchema>) 
 export type TaskPatch = z.input<typeof patchSchema>;
 
 export async function updateTaskAction(input: z.input<typeof updateSchema>) {
-  return runAction(updateTaskOperation.schema, input, updateTaskOperation.run, edit('updateTask'));
+  return runAction(updateTaskOperation.schema, input, updateTaskOperation.run, {
+    ...edit('updateTask'),
+    permission: 'task:update',
+  });
 }
 
 const bulkSchema = z.object({
@@ -64,17 +71,18 @@ const bulkSchema = z.object({
   }),
 });
 export async function bulkUpdateTasksAction(input: z.input<typeof bulkSchema>) {
-  return runAction(
-    bulkSchema,
-    input,
-    (data, ctx) => bulkUpdateTasks(ctx, data.taskIds, data.patch),
-    edit('bulkUpdateTasks'),
-  );
+  return runAction(bulkSchema, input, (data, ctx) => bulkUpdateTasks(ctx, data.taskIds, data.patch), {
+    ...edit('bulkUpdateTasks'),
+    permission: 'task:update',
+  });
 }
 
 export type MoveTaskActionInput = z.input<typeof moveSchema>;
 export async function moveTaskAction(input: MoveTaskActionInput) {
-  return runAction(moveTaskOperation.schema, input, moveTaskOperation.run, edit('moveTask'));
+  return runAction(moveTaskOperation.schema, input, moveTaskOperation.run, {
+    ...edit('moveTask'),
+    permission: 'task:update',
+  });
 }
 
 const moveProjectSchema = z.object({ taskId: uuid, projectId: uuid, statusId: uuid.optional() });
@@ -83,7 +91,7 @@ export async function moveTaskToProjectAction(input: z.input<typeof moveProjectS
     moveProjectSchema,
     input,
     (data, ctx) => moveTaskToProject(ctx, data.taskId, data.projectId, { statusId: data.statusId }),
-    { name: 'moveTaskToProject' },
+    { permission: 'core.org.read', name: 'moveTaskToProject' },
   );
 }
 
@@ -94,6 +102,7 @@ const duplicateSchema = z.object({
 });
 export async function duplicateTaskAction(input: z.input<typeof duplicateSchema>) {
   return runAction(duplicateSchema, input, (data, ctx) => duplicateTask(ctx, data.taskId, data), {
+    permission: 'task:create',
     name: 'duplicateTask',
   });
 }
@@ -101,16 +110,23 @@ export async function duplicateTaskAction(input: z.input<typeof duplicateSchema>
 const idsSchema = z.object({ taskIds: z.array(uuid).min(1).max(500) });
 /** Soft delete; returns every id removed (incl. subtasks) — pass them to restoreTasksAction for Undo. */
 export async function deleteTasksAction(input: z.input<typeof idsSchema>) {
-  return runAction(idsSchema, input, (data, ctx) => deleteTasks(ctx, data.taskIds), { name: 'deleteTasks' });
+  return runAction(idsSchema, input, (data, ctx) => deleteTasks(ctx, data.taskIds), {
+    permission: 'core.org.read',
+    name: 'deleteTasks',
+  });
 }
 export async function restoreTasksAction(input: z.input<typeof idsSchema>) {
   return runAction(idsSchema, input, (data, ctx) => restoreTasks(ctx, data.taskIds), {
+    permission: 'core.org.read',
     name: 'restoreTasks',
   });
 }
 
 export async function setTaskLabelsAction(input: z.input<typeof labelsSchema>) {
-  return runAction(setTaskLabelsOperation.schema, input, setTaskLabelsOperation.run, edit('setTaskLabels'));
+  return runAction(setTaskLabelsOperation.schema, input, setTaskLabelsOperation.run, {
+    ...edit('setTaskLabels'),
+    permission: 'task:update',
+  });
 }
 
 const labelSchema = z.object({ taskId: uuid, labelId: uuid, on: z.boolean() });
@@ -122,12 +138,13 @@ export async function toggleTaskLabelAction(input: z.input<typeof labelSchema>) 
       data.on
         ? addTaskLabel(ctx, data.taskId, data.labelId)
         : removeTaskLabel(ctx, data.taskId, data.labelId),
-    { name: 'toggleTaskLabel' },
+    { permission: 'task:update', name: 'toggleTaskLabel' },
   );
 }
 
 export async function addDependencyAction(input: z.input<typeof depSchema>) {
   return runAction(addDependencyOperation.schema, input, addDependencyOperation.run, {
+    permission: 'core.org.read',
     name: 'addDependency',
   });
 }
@@ -135,6 +152,7 @@ export async function addDependencyAction(input: z.input<typeof depSchema>) {
 const removeDepSchema = z.object({ dependencyId: uuid });
 export async function removeDependencyAction(input: z.input<typeof removeDepSchema>) {
   return runAction(removeDepSchema, input, (data, ctx) => removeDependency(ctx, data.dependencyId), {
+    permission: 'core.org.read',
     name: 'removeDependency',
   });
 }
@@ -145,11 +163,14 @@ export async function setWatchingAction(input: z.input<typeof watchSchema>) {
     watchSchema,
     input,
     (data, ctx) => setWatching(ctx, data.taskId, data.watching, data.userId),
-    edit('setWatching'),
+    { ...edit('setWatching'), permission: 'project:read' },
   );
 }
 
 /** Checkbox complete/reopen without knowing the project's statuses. */
 export async function setTaskDoneAction(input: z.input<typeof doneSchema>) {
-  return runAction(setTaskDoneOperation.schema, input, setTaskDoneOperation.run, edit('setTaskDone'));
+  return runAction(setTaskDoneOperation.schema, input, setTaskDoneOperation.run, {
+    ...edit('setTaskDone'),
+    permission: 'task:update',
+  });
 }

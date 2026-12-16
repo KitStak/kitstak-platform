@@ -20,7 +20,7 @@ import { routes } from '@/lib/routes';
 import { taskKey } from '@/lib/task-key';
 import type { FormDTO, PublicFormDTO } from '@/lib/types';
 import { cleanText, isoRequired, type DomainContext } from './_shared';
-import { requireProject } from './access';
+import { requireProject, visibleProjectsWhere } from './access';
 import { logActivity } from './activity';
 import { addLink } from './links';
 import { notify } from './notifications';
@@ -204,25 +204,28 @@ export async function listFormSubmissions(ctx: DomainContext, formId: string, li
       submission: formSubmissions,
       taskNumber: tasks.number,
       taskTitle: tasks.title,
-      taskDeletedAt: tasks.deletedAt,
+      taskId: tasks.id,
       projectKey: projects.key,
     })
     .from(formSubmissions)
-    .leftJoin(tasks, eq(tasks.id, formSubmissions.taskId))
-    .leftJoin(projects, eq(projects.id, tasks.projectId))
-    .where(eq(formSubmissions.formId, formId))
+    .leftJoin(
+      tasks,
+      and(eq(tasks.id, formSubmissions.taskId), eq(tasks.orgId, ctx.orgId), isNull(tasks.deletedAt)),
+    )
+    .leftJoin(projects, and(eq(projects.id, tasks.projectId), visibleProjectsWhere(ctx, { kind: 'any' })))
+    .where(and(eq(formSubmissions.formId, formId), eq(formSubmissions.orgId, ctx.orgId)))
     .orderBy(desc(formSubmissions.createdAt))
     .limit(Math.min(limit, 500));
-  return rows.map(({ submission: row, taskNumber, taskTitle, taskDeletedAt, projectKey }) => ({
+  return rows.map(({ submission: row, taskNumber, taskTitle, taskId, projectKey }) => ({
     id: row.id,
-    taskId: row.taskId,
+    taskId: projectKey ? taskId : null,
     data: row.data,
     submitterName: row.submitterName,
     submitterEmail: row.submitterEmail,
     createdAt: isoRequired(row.createdAt),
-    /** `OPS-42` of the task it created (null if that task was deleted). */
-    taskKey: taskNumber !== null && projectKey && !taskDeletedAt ? taskKey(projectKey, taskNumber) : null,
-    taskTitle: taskDeletedAt ? null : taskTitle,
+    /** `OPS-42` of the task it created (null for deleted or inaccessible tasks). */
+    taskKey: taskNumber !== null && projectKey ? taskKey(projectKey, taskNumber) : null,
+    taskTitle: projectKey ? taskTitle : null,
   }));
 }
 

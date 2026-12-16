@@ -9,6 +9,7 @@ import { defineRoute } from '@/server/api/define-route';
 import { ImageProxyError, getProductImage } from '@/server/repositories/products-image';
 
 export const GET = defineRoute({
+  permission: 'session',
   query: z.object({ u: z.string().trim().min(1).max(2000) }),
   rateLimit: { name: 'product-image', limit: 900, windowMs: 60_000 },
   handler: async ({ query }) => {

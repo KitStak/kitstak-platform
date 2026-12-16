@@ -1,3 +1,4 @@
+import { canPulse, PULSE_ACTION_MIN, type PulseAction } from '@/lib/permissions';
 import 'server-only';
 import { AppShell } from './app-shell';
 import type { ShellContextValue } from './shell-context';
@@ -26,10 +27,10 @@ export async function loadShell(context: PulseContext) {
   const entitled = plan.access !== 'locked';
   const urls = appUrls();
   // Counts for the Jobs entry and the bell. Never blocks the shell: a failed read shows no badge.
-  const counts = entitled && access.role !== 'none' ? await getBadges(ctx).catch(() => null) : null;
+  const counts = entitled && canPulse(access, 'pulse:read') ? await getBadges(ctx).catch(() => null) : null;
   // Programs in the top bar only when the tracker can be shown here. Never blocks the shell either.
   const programs =
-    entitled && access.role !== 'none'
+    entitled && canPulse(access, 'pulse:read')
       ? await getProgramsAvailability(ctx)
           .then((state) => state.available)
           .catch(() => false)
@@ -40,6 +41,9 @@ export async function loadShell(context: PulseContext) {
     orgRole: context.orgRole,
     orgs: context.orgs,
     pulseRole: access.role,
+    grantedActions: (Object.keys(PULSE_ACTION_MIN) as PulseAction[]).filter((action) =>
+      canPulse(access, action),
+    ),
     seesMoney: access.seesMoney,
     seesWages: access.seesWages,
     appUrls: urls,
