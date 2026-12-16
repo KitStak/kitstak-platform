@@ -9,7 +9,7 @@
  * warns about time off and asks for a reason; leads and viewers never read attendance or time off types.
  * Runs with the database guard on. Skipped with no database.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { db } from '@/server/db';
 import { withOrg } from '@/server/db/scope';
 import { dbGuardStatus } from '@/server/db/system';
@@ -37,6 +37,7 @@ import { recordPunch } from './punches';
 import { setMemberRole } from './roles';
 import { assignPerson, createShift, unassignPerson } from './schedule';
 import { ensureSetup } from './settings';
+import { createSite } from './sites';
 import { readTodayBoard } from './today-board';
 import { cancelTimeOff, decideTimeOff, previewTimeOff, requestTimeOff } from './time-off';
 import {
@@ -697,5 +698,57 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
     // Checked again, the same file changes nothing.
     const again = await checkBalanceImport(payroll, rows);
     expect(again).toMatchObject({ ok: 0, unchanged: 3, errors: 0 });
+  });
+
+  it('T-08 keeps a supervisor from approving their own leave or editing their own punches despite higher roles elsewhere', async () => {
+    const other = await createSite(owner, { code: 'OTHER', name: 'Other', timezone: TZ, weekStart: 0 });
+    const date = addDays(FUTURE, 36);
+    const asked = await requestTimeOff(worker, {
+      typeId: await typeId('UNPAID'),
+      startDate: date,
+      endDate: date,
+    });
+    const { orgId, userId } = worker;
+    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'crew');
+    try {
+      await org.query(
+        "insert into core.member_roles(org_id,user_id,app,template,scopes) values($1,$2,'crew','crew.supervisor',$3),($1,$2,'crew','crew.admin',$4)",
+        [orgId, userId, { site: [site] }, { site: [other.id] }],
+      );
+      for (const role of ['crew.admin', 'crew.payroll']) {
+        if (role === 'crew.payroll')
+          await org.query(
+            "update core.member_roles set template=$3 where org_id=$1 and user_id=$2 and app='crew' and template='crew.admin'",
+            [orgId, userId, role],
+          );
+        await expect(decideTimeOff(worker, { requestId: asked.id, approve: true })).rejects.toMatchObject({
+          code: 'FORBIDDEN',
+          message: 'Someone else decides your own time off.',
+        });
+        for (const siteId of [site, other.id]) {
+          await expect(
+            editPunch(worker, {
+              personId: ids.w!,
+              siteId,
+              workDate: today,
+              action: 'add',
+              kind: 'out',
+              time: '15:30',
+              reasonCode: 'forgot_out',
+              reason: 'Left at 3:30',
+            }),
+          ).rejects.toMatchObject({
+            code: 'FORBIDDEN',
+            message: 'Ask another supervisor or payroll to fix your own time card.',
+          });
+        }
+      }
+    } finally {
+      vi.unstubAllEnvs();
+      await org.query("delete from core.member_roles where org_id=$1 and user_id=$2 and app='crew'", [
+        orgId,
+        userId,
+      ]);
+    }
   });
 });

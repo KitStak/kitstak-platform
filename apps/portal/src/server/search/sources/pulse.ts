@@ -14,7 +14,7 @@ import {
   bestFirst,
   keywordsOf,
   label,
-  matchesQuery,
+  matchesRecord,
   subtitleOf,
   text,
   type SearchSource,
@@ -71,7 +71,7 @@ export const searchPulse: SearchSource = async (ctx) => {
         join pulse.clients c on c.id = j.client_id and c.org_id = j.org_id
        where j.org_id = ${ctx.orgId}::uuid
          and ${where('pulse.workspace.read', {})} and j.deleted_at is null
-         and ${matchesQuery(ctx.query, [sql`j.number`, sql`j.name`, sql`c.name`, sql`c.code`, sql`j.kit_name`, sql`j.kit_sku`, sql`j.po_number`])}
+         and ${matchesRecord(ctx, sql`coalesce(nullif(j.number::text,''), j.id::text)`, [sql`j.number`, sql`j.name`, sql`c.name`, sql`c.code`, sql`j.kit_name`, sql`j.kit_sku`, sql`j.po_number`])}
        order by ${bestFirst(ctx.query, sql`j.number`)}, ${bestFirst(ctx.query, sql`j.name`)}, (j.status in ('active', 'on_hold')) desc, j.updated_at desc
        limit ${ROWS_PER_KIND}`),
     ctx.db.execute<ClientRow & Record<string, unknown>>(sql`
@@ -79,7 +79,7 @@ export const searchPulse: SearchSource = async (ctx) => {
         from pulse.clients c
        where c.org_id = ${ctx.orgId}::uuid
          and ${where('pulse.workspace.read', {})} and c.deleted_at is null
-         and ${matchesQuery(ctx.query, [sql`c.name`, sql`c.code`])}
+         and ${matchesRecord(ctx, seesCatalog ? sql`c.id` : sql`c.name`, [sql`c.name`, sql`c.code`])}
        order by ${bestFirst(ctx.query, sql`c.name`)}, (c.status = 'active') desc, c.name
        limit ${ROWS_PER_KIND}`),
   ]);

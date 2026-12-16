@@ -9,7 +9,7 @@
  * and the person or the supervisors get a notice.
  */
 import 'server-only';
-import { crewForAction } from '@kitstak/crew-bridge';
+import { crewAtSite, crewForAction } from '@kitstak/crew-bridge';
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -445,7 +445,7 @@ export const decideTimeOff = scoped(async function decideTimeOff(
   if (!person) throw notFound('That person');
   if (!siteAllowed(access, person.homeSiteId))
     throw forbidden('You can decide time off only for people at your own sites.');
-  if (access.linkedPersonId === person.id && access.role === 'supervisor')
+  if (access.linkedPersonId === person.id && crewAtSite(access, person.homeSiteId).role === 'supervisor')
     throw forbidden('Someone else decides your own time off.');
   const note = cleanText(input.note)?.slice(0, 500) ?? null;
   return inTx(async (tx) => {

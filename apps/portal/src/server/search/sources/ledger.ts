@@ -21,7 +21,7 @@ import {
   bestFirst,
   keywordsOf,
   label,
-  matchesQuery,
+  matchesRecord,
   subtitleOf,
   text,
   type SearchContext,
@@ -39,7 +39,7 @@ async function receivables(ctx: SearchContext, root: string): Promise<SearchResu
         join core.customers c on c.id = i.customer_id and c.org_id = i.org_id
        where i.org_id = ${ctx.orgId}::uuid
          and i.deleted_at is null
-         and ${matchesQuery(ctx.query, [sql`i.number`, sql`i.po_number`, sql`i.bill_to_name`, sql`c.name`])}
+         and ${matchesRecord(ctx, sql`coalesce(nullif(i.number,''), i.id::text)`, [sql`i.number`, sql`i.po_number`, sql`i.bill_to_name`, sql`c.name`])}
        order by ${bestFirst(ctx.query, sql`i.number`)}, i.issue_date desc nulls last, i.created_at desc
        limit ${ROWS_PER_KIND}`),
     ctx.db.execute<Row>(sql`
@@ -47,7 +47,7 @@ async function receivables(ctx: SearchContext, root: string): Promise<SearchResu
         from core.customers c
        where c.org_id = ${ctx.orgId}::uuid
          and c.deleted_at is null
-         and ${matchesQuery(ctx.query, [sql`c.name`, sql`c.code`, sql`c.official_name`])}
+         and ${matchesRecord(ctx, sql`c.id`, [sql`c.name`, sql`c.code`, sql`c.official_name`])}
        order by ${bestFirst(ctx.query, sql`c.name`)}, c.name
        limit ${ROWS_PER_KIND}`),
   ]);
@@ -86,7 +86,7 @@ async function payables(ctx: SearchContext, root: string): Promise<SearchResult[
         join core.vendors v on v.id = b.vendor_id and v.org_id = b.org_id
        where b.org_id = ${ctx.orgId}::uuid
          and b.deleted_at is null
-         and ${matchesQuery(ctx.query, [sql`b.number`, sql`b.vendor_ref`, sql`v.name`])}
+         and ${matchesRecord(ctx, sql`coalesce(nullif(b.number,''), b.id::text)`, [sql`b.number`, sql`b.vendor_ref`, sql`v.name`])}
        order by ${bestFirst(ctx.query, sql`b.number`)}, b.bill_date desc nulls last, b.created_at desc
        limit ${ROWS_PER_KIND}`),
     ctx.db.execute<Row>(sql`
@@ -95,7 +95,7 @@ async function payables(ctx: SearchContext, root: string): Promise<SearchResult[
        where v.org_id = ${ctx.orgId}::uuid
          and v.deleted_at is null
          and v.archived_at is null
-         and ${matchesQuery(ctx.query, [sql`v.name`])}
+         and ${matchesRecord(ctx, sql`v.id`, [sql`v.name`])}
        order by ${bestFirst(ctx.query, sql`v.name`)}, v.name
        limit ${ROWS_PER_KIND}`),
   ]);

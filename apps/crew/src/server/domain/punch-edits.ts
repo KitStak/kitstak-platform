@@ -7,6 +7,7 @@
  * database (trigger KC005). Needs `punch:edit` for the site.
  */
 import 'server-only';
+import { crewAtSite } from '@kitstak/crew-bridge';
 import { and, asc, eq, gte, isNull, lt, sql } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -119,8 +120,6 @@ export const editPunch = scoped(async function editPunch(
       .from(people)
       .where(and(eq(people.orgId, ctx.orgId), eq(people.id, input.personId), isNull(people.deletedAt)));
     if (!person) throw notFound('That person');
-    if (access.role === 'supervisor' && access.linkedPersonId === person.id)
-      throw forbidden('Ask another supervisor or payroll to fix your own time card.');
 
     let old: PunchRecord | null = null;
     if (input.action !== 'add') {
@@ -139,6 +138,13 @@ export const editPunch = scoped(async function editPunch(
     const siteId = old?.siteId ?? (input.siteId && isUuid(input.siteId) ? input.siteId : person.homeSiteId);
     if (!siteInScope(access, siteId) && (access.siteGrants || !siteInScope(access, person.homeSiteId)))
       throw forbidden('You can fix time cards only for your own sites.');
+    // A different punch site must not bypass the restriction on the person's own time card.
+    if (
+      access.linkedPersonId === person.id &&
+      (crewAtSite(access, siteId).role === 'supervisor' ||
+        crewAtSite(access, person.homeSiteId).role === 'supervisor')
+    )
+      throw forbidden('Ask another supervisor or payroll to fix your own time card.');
     const [site] = await tx
       .select({ id: sites.id, timezone: sites.timezone, weekStart: sites.weekStart })
       .from(sites)

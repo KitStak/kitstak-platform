@@ -828,6 +828,9 @@ export async function removeRole(db: Executor, input: RemoveRoleInput): Promise<
       if (!found) return false;
       const app = roleAppOf(found.app);
       if (!app) return false;
+      // Take the editor lock before reading dependent grants. Row locks alone miss an
+      // approval switch inserted while this transaction waits on the bookkeeper row.
+      if (app === 'ledger') await lockAppEditor(tx, app, input.orgId);
       // Lock every row of the person in the app, the target among them, in one statement in id order, so two
       // removals take the locks in the same order and cannot each think a restriction stays.
       const locked = await queryRows<RawMemberRole>(
@@ -996,6 +999,10 @@ export interface RoleEditorActor {
   readonly signedInAt?: Date | string | null;
 }
 
+async function lockAppEditor(tx: Pick<Executor, 'execute'>, app: EditorApp, orgId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${'app-roles:' + app + ':' + orgId}))`);
+}
+
 /**
  * For the single-role editors only, inside the transaction which writes their audit and
  * legacy mirror. The editor must never silently replace a multi-role or custom grant.
@@ -1007,7 +1014,12 @@ export async function replaceAppTemplate(
   app: EditorApp,
   userId: string,
   role: string,
-  options: { siteIds?: readonly string[] | null; seesMoney?: boolean; canApproveBills?: boolean } = {},
+  options: {
+    siteIds?: readonly string[] | null;
+    seesMoney?: boolean;
+    canApproveBills?: boolean;
+    addOnOnly?: boolean;
+  } = {},
 ): Promise<void> {
   if (!usesCoreRoles(app)) return;
   const { orgId } = actor;
@@ -1016,7 +1028,7 @@ export async function replaceAppTemplate(
     refuse({ code: 'sensitive_needs_fresh_session', permissions: [app + '.roles.manage'] });
   }
   if (![orgId, userId, actor.userId].every(isUuid)) throw new RoleStoreError('INVALID', 'Invalid member.');
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${'app-roles:' + app + ':' + orgId}))`);
+  await lockAppEditor(tx, app, orgId);
   await tx.execute(sql`select set_config('kitstak.role_actor',${actor.userId},true)`);
   const members = await queryRows<{ user_id: string; role: string }>(
     tx,
@@ -1070,6 +1082,9 @@ export async function replaceAppTemplate(
   }
   const template = role === 'none' ? null : templateFor(app, app + '.' + role);
   if (role !== 'none' && (!template || template.addOn)) throw new RoleStoreError('INVALID', 'Invalid role.');
+  // A switch may change a dependent grant only while its base template is still present.
+  if (options.addOnOnly && (!template || prior[0]?.role !== template.id))
+    throw new RoleStoreError('REFUSED', 'The role changed. Refresh and try again.');
   const next = template ? [template] : [];
   if (app === 'ledger' && role === 'bookkeeper' && options.canApproveBills)
     next.push(getTemplate('ledger.approves_bills')!);
@@ -1092,6 +1107,7 @@ export async function replaceAppTemplate(
     throw new RoleStoreError('REFUSED', 'You cannot change roles outside your scope.');
   }
   for (const current of target) {
+    if (options.addOnOnly && current.role === template?.id) continue;
     if (
       getTemplate(current.role)?.addOn &&
       current.role !== 'pulse.sees_money' &&
@@ -1106,6 +1122,7 @@ export async function replaceAppTemplate(
     if (!result) throw new RoleStoreError('BUSY', 'The role changed. Refresh and try again.');
   }
   for (const t of next) {
+    if (options.addOnOnly && t === template) continue;
     await tx.execute(sql`insert into core.member_roles(org_id,user_id,app,template,scopes,granted_by)
       values(${orgId}::uuid,${userId}::uuid,${app},${t.id},${JSON.stringify(normalizeScopes(scopes))}::jsonb,${actor.userId}::uuid)`);
   }

@@ -35,7 +35,7 @@ import {
   bestFirst,
   keywordsOf,
   label,
-  matchesQuery,
+  matchesRecord,
   subtitleOf,
   text,
   type SearchContext,
@@ -65,7 +65,7 @@ async function orders(
        and ${access.clients(sql`o.client_id`)}
        and ${access.warehouses(sql`o.warehouse_id`)}
        and ${where(NAMES[VIEW_ORDERS]!, { warehouse: sql`o.warehouse_id`, client: sql`o.client_id` })}
-       and ${matchesQuery(ctx.query, [sql`o.code`, sql`o.store_order_number`, sql`o.tracking_number`, sql`o.customer_name`])}
+       and ${matchesRecord(ctx, sql`coalesce(nullif(o.code,''),o.id)`, [sql`o.code`, sql`o.store_order_number`, sql`o.tracking_number`, sql`o.customer_name`])}
      order by ${bestFirst(ctx.query, sql`o.code`)}, o.created_at desc
      limit ${ROWS_PER_KIND}`);
   return found.rows.map((row) => ({
@@ -102,7 +102,7 @@ async function workOrders(
      where ${access.clients(sql`w.client_id`)}
        and ${access.warehouses(sql`w.warehouse_id`)}
        and ${where(NAMES[VIEW_WORK_ORDERS]!, { warehouse: sql`w.warehouse_id`, client: sql`w.client_id` })}
-       and ${matchesQuery(ctx.query, [sql`w.code`, sql`p.sku`, sql`p.name`])}
+       and ${matchesRecord(ctx, sql`coalesce(nullif(w.code,''),w.id)`, [sql`w.code`, sql`p.sku`, sql`p.name`])}
      order by ${bestFirst(ctx.query, sql`w.code`)}, w.created_at desc
      limit ${ROWS_PER_KIND}`);
   return found.rows.map((row) => ({
@@ -129,7 +129,7 @@ async function products(
       left join ${wmsTable(schema, 'clients')} c on c.id = p.client_id
       ${customerJoin(ctx.orgId)}
      where ${access.clients(sql`p.client_id`)} and ${where(NAMES[VIEW_PRODUCTS]!, { client: sql`p.client_id` })}
-       and ${matchesQuery(ctx.query, [sql`p.sku`, sql`p.name`, sql`p.barcode`])}
+       and ${matchesRecord(ctx, sql`p.id`, [sql`p.sku`, sql`p.name`, sql`p.barcode`])}
      order by ${bestFirst(ctx.query, sql`p.sku`)}, ${bestFirst(ctx.query, sql`p.name`)}, (p.status = 'active') desc, p.sku
      limit ${ROWS_PER_KIND}`);
   return found.rows.map((row) => ({
@@ -155,7 +155,7 @@ async function clients(
       from ${wmsTable(schema, 'clients')} c
       ${customerJoin(ctx.orgId)}
      where ${access.clients(sql`c.id`)} and ${where(NAMES[VIEW_CLIENTS]!, { client: sql`c.id` })}
-       and ${matchesQuery(ctx.query, [customerName, sql`c.code`])}
+       and ${matchesRecord(ctx, sql`c.id`, [customerName, sql`c.code`])}
      order by ${bestFirst(ctx.query, customerName)}, ${customerName}
      limit ${ROWS_PER_KIND}`);
   return found.rows.map((row) => ({

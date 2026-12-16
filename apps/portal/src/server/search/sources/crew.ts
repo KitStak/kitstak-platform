@@ -15,7 +15,7 @@ import {
   bestFirst,
   keywordsOf,
   label,
-  matchesQuery,
+  matchesRecord,
   subtitleOf,
   text,
   type SearchSource,
@@ -70,7 +70,7 @@ export const searchCrew: SearchSource = async (ctx) => {
      where p.org_id = ${ctx.orgId}::uuid
        and p.deleted_at is null
        and ${scope} and ${where('crew.workspace.read', { site: sql`p.home_site_id` })}
-       and ${matchesQuery(ctx.query, [sql`p.first_name`, sql`p.preferred_name`, sql`p.last_name`, sql`p.number`])}
+       and ${matchesRecord(ctx, sql`p.id`, [sql`p.first_name`, sql`p.preferred_name`, sql`p.last_name`, sql`p.number`])}
      order by ${bestFirst(ctx.query, sql`p.last_name`)}, (p.status = 'active') desc, p.last_name, p.first_name
      limit ${ROWS_PER_KIND}`);
 

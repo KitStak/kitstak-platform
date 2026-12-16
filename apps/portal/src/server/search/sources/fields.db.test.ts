@@ -78,6 +78,15 @@ test.skipIf(!connectionString)(
         ...(await searchPulse({ ...ctx, query })),
         ...(await searchLedger({ ...ctx, query })),
       ];
+      const recall = async () =>
+        (
+          await searchLedger({
+            ...ctx,
+            query: 'Invoice INV-ZL',
+            remembered: { key: 'INV-ZL', parent: 'invoices' },
+          })
+        ).filter((item) => item.id === invoice);
+      expect(await recall()).toHaveLength(1);
       const initial = await read();
       expect(initial.map((r) => r.id)).toEqual(expect.arrayContaining([client, person, invoice, customer]));
       expect(initial.some((r) => r.title === 'Profit')).toBe(true);
@@ -104,6 +113,7 @@ test.skipIf(!connectionString)(
         );
       }
       const restricted = await read();
+      expect(await recall()).toEqual([]);
       expect(restricted.some((r) => r.id === person)).toBe(true);
       expect(restricted.find((r) => r.id === client)?.href).toContain('/jobs?');
       expect(restricted.some((r) => r.id === invoice || r.id === customer || r.title === 'Profit')).toBe(

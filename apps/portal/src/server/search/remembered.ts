@@ -12,7 +12,7 @@ import type { OrgSummary } from '../orgs';
 /**
  * A saved pick is a ranking hint, never evidence of current access. Resolve it against
  * today's source with the same session, scoped SQL and plan filter as a fresh search.
- * Only return the newly fetched fields. Renamed, missing and unavailable rows drop out.
+ * Only return the newly fetched fields. Missing and unavailable rows drop out.
  */
 export async function visiblePicks(org: OrgSummary, userId: string, rows: readonly RememberedRow[]) {
   if (!rows.length || !canSearch(org.roleString)) return [];
@@ -35,7 +35,21 @@ export async function visiblePicks(org: OrgSummary, userId: string, rows: readon
       const pending = new Set(candidates.map((row) => row.result.href));
       for (const { result } of candidates) {
         if (!pending.has(result.href)) continue;
-        const query = result.title.trim().slice(0, 120);
+        // Picks persist the canonical href, not the source table UUID. Reuse the
+        // source's route key (including opaque WMS codes and draft Ledger UUIDs).
+        let remembered: { key: string; parent: string };
+        try {
+          const url = new URL(result.href, 'https://portal.invalid');
+          const parts = url.pathname.split('/');
+          const key =
+            (app === 'crm' && url.searchParams.get('item')) ||
+            (app === 'pulse' && url.searchParams.get('q')) ||
+            decodeURIComponent(parts.at(-1) ?? '');
+          remembered = { key, parent: decodeURIComponent(parts.at(-2) ?? '') };
+        } catch {
+          continue;
+        }
+        const query = remembered.key || result.title.trim().slice(0, 120);
         if (!query) continue;
         const live =
           app === 'portal'
@@ -51,6 +65,7 @@ export async function visiblePicks(org: OrgSummary, userId: string, rows: readon
                 userId,
                 appUrl,
                 query,
+                remembered,
               }).catch(() => null);
         if (!live) break;
         for (const item of live) {

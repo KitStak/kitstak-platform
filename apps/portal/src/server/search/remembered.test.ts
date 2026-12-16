@@ -30,4 +30,7 @@ it('uses live fields and hides a cached title immediately after revocation or lo
     await visiblePicks({ ...org, roleString: 'deactivated:member' }, 'user', [{ result, stat }]),
   ).toEqual([]);
   expect(source).toHaveBeenCalledTimes(3);
+  expect(source).toHaveBeenCalledWith(
+    expect.objectContaining({ remembered: { key: 'board', parent: 'demo' } }),
+  );
 });

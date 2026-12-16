@@ -20,7 +20,7 @@ import {
   ROWS_PER_KIND,
   bestFirst,
   label,
-  matchesQuery,
+  matchesRecord,
   subtitleOf,
   text,
   type SearchSource,
@@ -80,7 +80,7 @@ export const searchCrm: SearchSource = async (ctx) => {
         left join ${crmRead.workspaces(ctx.orgId)} w on w.id = b.workspace_id and w.org_id = b.org_id
        where ${visible} and ${canBoards}
          and b.archived_at is null
-         and ${matchesQuery(ctx.query, [sql`b.name`])}
+         and ${matchesRecord(ctx, sql`b.id`, [sql`b.name`])}
        order by ${bestFirst(ctx.query, sql`b.name`)}, b.name
        limit ${ROWS_PER_KIND}`),
     ctx.db.execute<Row>(sql`
@@ -95,7 +95,7 @@ export const searchCrm: SearchSource = async (ctx) => {
          and i.parent_item_id is null
          and ${visible}
          and b.archived_at is null
-         and ${matchesQuery(ctx.query, [sql`i.name`])}
+         and ${matchesRecord(ctx, sql`i.id`, [sql`i.name`])}
        order by ${bestFirst(ctx.query, sql`i.name`)}, i.updated_at desc
        limit ${ROWS_PER_KIND}`),
     ctx.db.execute<{ live: boolean } & Record<string, unknown>>(sql`

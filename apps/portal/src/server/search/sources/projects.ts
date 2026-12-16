@@ -20,7 +20,7 @@ import {
   ROWS_PER_KIND,
   bestFirst,
   label,
-  matchesQuery,
+  matchesRecord,
   subtitleOf,
   text,
   type SearchSource,
@@ -62,7 +62,7 @@ export const searchProjects: SearchSource = async (ctx) => {
          and ${visible}
          and p.archived_at is null
          and p.is_template = false
-         and ${matchesQuery(ctx.query, [sql`p.name`, sql`p.key`])}
+         and ${matchesRecord(ctx, sql`p.key`, [sql`p.name`, sql`p.key`])}
        order by ${bestFirst(ctx.query, sql`p.name`)}, (p.status = 'active') desc, p.name
        limit ${ROWS_PER_KIND}`),
     ctx.db.execute<Row>(sql`
@@ -75,7 +75,7 @@ export const searchProjects: SearchSource = async (ctx) => {
          and ${visible}
          and p.archived_at is null
          and p.is_template = false
-         and ${matchesQuery(ctx.query, [sql`t.title`, sql`p.key || '-' || t.number`])}
+         and ${matchesRecord(ctx, sql`t.number`, [sql`t.title`, sql`p.key || '-' || t.number`], sql`p.key`)}
        order by ${bestFirst(ctx.query, sql`t.title`)}, (t.completed_at is null) desc, t.updated_at desc
        limit ${ROWS_PER_KIND}`),
     ctx.db.execute<{ live: boolean } & Record<string, unknown>>(sql`

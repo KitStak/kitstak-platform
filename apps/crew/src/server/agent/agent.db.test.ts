@@ -844,7 +844,7 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
     };
     const before = await snapshot();
     const id = await open([
-      ['1001', 'Maria', 'Lopez', 'Mary'],
+      ['900', 'Sam', 'Secret', 'Sammy'],
       ['3001', 'New', 'Person', ''],
     ]);
     expect(await save('imports.check', { batchId: id })).toMatchObject({ update: 1, create: 1 });
