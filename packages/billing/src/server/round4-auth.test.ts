@@ -639,8 +639,10 @@ describe.skipIf(!available)('a real auth instance (database)', () => {
           ]);
         await grant('core');
         await grant('crm');
+        // Keep an independent owner in both apps while revoking the inviter's grants.
         await pool.query(
-          "insert into core.member_roles(org_id,user_id,app,template) values ($1,$2,'core','core.owner')",
+          `insert into core.member_roles(org_id,user_id,app,template)
+           values ($1,$2,'core','core.owner'), ($1,$2,'crm','crm.owner')`,
           [org.orgId, org.people[1]!.id],
         );
         const legacy = (

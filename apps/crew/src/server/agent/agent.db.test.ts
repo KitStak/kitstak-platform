@@ -7,6 +7,7 @@
 import { createApiToken, revokeApiToken } from '@kitstak/db/api-tokens';
 import { clearEntitlementsCache } from '@kitstak/entitlements';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import type { DomainContext } from '@/server/domain/_shared';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 
@@ -55,6 +56,35 @@ const nextWeek = new Date(Date.parse(WEEK) + 7 * 86_400_000).toISOString().slice
  * such as b2234539-..., so hex digits and dashes on either side do not count.
  */
 const WAGE_CENTS = /(?<![0-9a-f-])2345(?![0-9a-f-])/;
+
+// The writes below touch at most two records apiece. Only their UUIDs and
+// counts belong in the log. A substring scan mistakes random UUIDs for input.
+const writeTarget = z.strictObject({
+  ids: z.array(z.uuid()).max(2),
+  count: z.int().min(0).max(2),
+  siteId: z.uuid().optional(),
+  areaId: z.uuid().optional(),
+  vendorId: z.uuid().optional(),
+  classId: z.uuid().optional(),
+  personId: z.uuid().optional(),
+  templateId: z.uuid().optional(),
+  shiftId: z.uuid().optional(),
+  batchId: z.uuid().optional(),
+});
+
+it('allows employee number digits inside UUIDs but rejects private values in write targets', () => {
+  const areaId = '20017daf-6d63-450d-a411-18e8d8009a06';
+  const target = { ids: [areaId], count: 1, areaId };
+  expect(writeTarget.safeParse(target).success).toBe(true);
+  for (const leak of [
+    { ids: ['2001'] },
+    { areaId: 'employee 2001' },
+    { count: 2001 },
+    { employeeNumber: '2001' },
+    { notes: { name: 'Maria Lopez', email: 'maria@example.com' } },
+  ])
+    expect(writeTarget.safeParse({ ...target, ...leak }).success).toBe(false);
+});
 
 describe.skipIf(!ready)('agent endpoint (database)', () => {
   let org: TestOrg;
@@ -392,20 +422,7 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
         [step.action, false, true],
       ]),
     );
-    // Ids only: no names, contact details, notes or times.
-    const text = JSON.stringify(logged.map((event) => event.target));
-    for (const word of [
-      'Maria',
-      'Lopez',
-      'maria@example.com',
-      '555-01',
-      'Brightway',
-      'Truck',
-      'Monday',
-      'FIRST',
-      '2001',
-    ])
-      expect(text).not.toContain(word);
+    for (const event of logged) expect(writeTarget.safeParse(event.target).success, event.action).toBe(true);
     expect(logged.find((event) => event.action === 'people.create' && !event.dry_run)?.target).toMatchObject({
       ids: [ids.maria],
     });

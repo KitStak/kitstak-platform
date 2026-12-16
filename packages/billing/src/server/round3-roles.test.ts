@@ -363,7 +363,7 @@ describe.skipIf(!available)('the real endpoints, called as an admin with a real 
         await signedIn(admin, org.orgId),
       );
       expect([leave.status, leave.json.code]).toEqual([403, 'CORE_PERMISSION_DENIED']);
-      // Keep this independent owner in place when revoking the other owner's grants below.
+      // The admin retains Core ownership when the signed-in owner's grants are revoked.
       await pool.query(
         "insert into core.member_roles(org_id,user_id,app,template) values($1,$2,'core','core.owner')",
         [org.orgId, owner.id],
@@ -381,6 +381,10 @@ describe.skipIf(!available)('the real endpoints, called as an admin with a real 
       };
       // A Core owner without CRM access cannot delegate a CRM template via membership.
       await pool.query("insert into core.role_cutover(org_id,app) values($1,'crm')", [org.orgId]);
+      await pool.query(
+        "insert into core.member_roles(org_id,user_id,app,template) values($1,$2,'crm','crm.owner')",
+        [org.orgId, admin.id],
+      );
       expect((await update(target.id)).status).toBe(403);
       await expect(invite.check(direct)).rejects.toMatchObject({ statusCode: 403 });
       await pool.query(
@@ -405,6 +409,9 @@ describe.skipIf(!available)('the real endpoints, called as an admin with a real 
       expect(stale.status).toBe(403);
       await expect(invite.check(direct)).rejects.toMatchObject({ statusCode: 403 });
       expect(stale.json).toMatchObject({ code: 'CORE_PERMISSION_DENIED' });
+      // Prove revocation separately from the stale-session denial on this same cookie.
+      await pool.query('update core.session set created_at=now() where id=$1', [sessionId]);
+      await expect(invite.check(direct)).resolves.toBeUndefined();
       await pool.query('delete from core.member_roles where org_id=$1 and user_id=$2', [org.orgId, owner.id]);
       for (const [path, payload] of [
         ['update-member-role', { memberId: target.id, role: 'admin' }],
