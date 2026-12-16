@@ -43,7 +43,7 @@ function executor(orgOfTransaction: { current: string | null }) {
               name: 'Lauren',
               timezone: 'UTC',
               org_name: 'Team',
-              member: true,
+              role: 'member',
               active: true,
               digest: null,
               last_sent: null,
@@ -69,6 +69,11 @@ function executor(orgOfTransaction: { current: string | null }) {
   };
 }
 
+vi.mock('./notification-visibility', () => ({
+  visibleMailIds: vi.fn(
+    async (_tx: unknown, _org: string, _user: string, _role: string, ids: string[]) => new Set(ids),
+  ),
+}));
 vi.mock('@/server/db', () => ({
   db: {
     execute: (query: SQL) => executor({ current: null }).execute(query),
@@ -131,6 +136,17 @@ describe('deliverNotificationEmails and the access level (LC-2)', () => {
     expect(state.handled).toContainEqual({ ids: ['n-org-full'], emailed: true });
     expect(state.handled.flatMap((entry) => entry.ids)).not.toContain('n-org-broken');
     expect(state.transactions).not.toContain('org-broken');
+  });
+
+  it('settles hidden rows without sending their contents', async () => {
+    const { visibleMailIds } = await import('./notification-visibility');
+    vi.mocked(visibleMailIds).mockResolvedValueOnce(new Set());
+    state.recipients = [{ org_id: 'org-full', user_id: 'user-org-full' }];
+    const send = vi.fn();
+    const result = await deliverNotificationEmails({ ready: true, send });
+    expect(send).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ sent: 0, handled: 1 });
+    expect(state.handled).toEqual([{ ids: ['n-org-full'], emailed: false }]);
   });
 
   it('reads each org once per run', async () => {

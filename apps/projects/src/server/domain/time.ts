@@ -1,42 +1,51 @@
 /** Time tracking: one running timer per person, manual entries, per-task and per-person totals. */
 import 'server-only';
-import { and, desc, eq, gte, isNull, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, isNull, lt, sql, type SQL } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { projects, tasks, timeEntries, type TimeEntry } from '@/server/db/schema';
 import { forbidden, invalid, notFound } from '@/server/errors';
 import type { TimeEntryDTO } from '@/lib/types';
 import { timerMinutes } from '@/lib/dates';
 import { cleanText, toTimeEntryDTO, type DomainContext } from './_shared';
-import { requireTask } from './access';
+import { requireTask, visibleProjectsWhere } from './access';
 import { logActivity } from './activity';
 import { assertTimeOpen, lockedTimeScopes, refreshTimeLedger, type TimeScope } from './programs/build-hooks';
 
 // A stopped timer logs at least one minute, with the same rounding the UI shows right away.
 const minutesBetween = (start: Date, end: Date): number => timerMinutes(end.getTime() - start.getTime());
 
-/** The actor's running timer anywhere in the org, or null. */
-export async function getRunningTimer(ctx: DomainContext): Promise<TimeEntryDTO | null> {
-  // The task's key and title ride along, so the top-bar timer pill needs no second request.
-  const [row] = await db
+// A task can move to a project the person who started the timer cannot see.
+// Keep the task and its denormalized project in agreement before returning either id.
+function visibleEntry(ctx: DomainContext, filter: SQL, executor: Executor = db) {
+  return executor
     .select({ entry: timeEntries, number: tasks.number, title: tasks.title, projectKey: projects.key })
     .from(timeEntries)
-    .leftJoin(tasks, eq(tasks.id, timeEntries.taskId))
-    .leftJoin(projects, eq(projects.id, tasks.projectId))
+    .innerJoin(tasks, and(eq(tasks.id, timeEntries.taskId), eq(tasks.projectId, timeEntries.projectId)))
+    .innerJoin(projects, eq(projects.id, tasks.projectId))
     .where(
       and(
+        filter,
         eq(timeEntries.orgId, ctx.orgId),
-        eq(timeEntries.userId, ctx.userId),
-        isNull(timeEntries.endedAt),
         isNull(timeEntries.deletedAt),
+        eq(tasks.orgId, ctx.orgId),
+        isNull(tasks.deletedAt),
+        visibleProjectsWhere(ctx, { kind: 'any' }),
       ),
     )
     .limit(1);
+}
+
+/** The actor's running timer on a visible task, or null. */
+export async function getRunningTimer(ctx: DomainContext): Promise<TimeEntryDTO | null> {
+  const [row] = await visibleEntry(
+    ctx,
+    sql`${timeEntries.userId} = ${ctx.userId} and ${timeEntries.endedAt} is null`,
+  );
   if (!row) return null;
-  const task =
-    row.projectKey && row.number !== null && row.title !== null
-      ? { key: `${row.projectKey}-${row.number}`, title: row.title }
-      : null;
-  return { ...toTimeEntryDTO(row.entry), task };
+  return {
+    ...toTimeEntryDTO(row.entry),
+    task: { key: `${row.projectKey}-${row.number}`, title: row.title },
+  };
 }
 
 /** The actor's running timer, read inside the caller's transaction. */
@@ -58,13 +67,16 @@ async function runningTimerFor(tx: Executor, ctx: DomainContext): Promise<TimeEn
 
 /** A live time entry of the org, row locked, inside the caller's transaction (after the settings lock). */
 async function lockedEntry(tx: Executor, ctx: DomainContext, entryId: string): Promise<TimeEntry> {
-  const [row] = await tx
-    .select()
+  // Lock only the entry. Recheck its current project after any concurrent move finishes.
+  const [locked] = await tx
+    .select({ id: timeEntries.id })
     .from(timeEntries)
     .where(and(eq(timeEntries.id, entryId), eq(timeEntries.orgId, ctx.orgId), isNull(timeEntries.deletedAt)))
     .for('update');
+  if (!locked) throw notFound('That time entry');
+  const [row] = await visibleEntry(ctx, eq(timeEntries.id, locked.id), tx);
   if (!row) throw notFound('That time entry');
-  return row;
+  return row.entry;
 }
 
 /**
@@ -150,7 +162,9 @@ export async function stopTimer(ctx: DomainContext): Promise<TimeEntryDTO | null
   });
   if (!stopped) return null;
   await timeChanged(ctx, stopped.projectId);
-  return toTimeEntryDTO(stopped);
+  // Stopping one's own stale timer must still work without revealing the moved task.
+  const [row] = await visibleEntry(ctx, eq(timeEntries.id, stopped.id));
+  return row ? toTimeEntryDTO(row.entry) : null;
 }
 
 export async function addManualTime(
@@ -202,10 +216,8 @@ export async function addManualTime(
 }
 
 async function ownEntry(ctx: DomainContext, entryId: string): Promise<TimeEntry> {
-  const [row] = await db
-    .select()
-    .from(timeEntries)
-    .where(and(eq(timeEntries.id, entryId), eq(timeEntries.orgId, ctx.orgId), isNull(timeEntries.deletedAt)));
+  const [result] = await visibleEntry(ctx, eq(timeEntries.id, entryId));
+  const row = result?.entry;
   if (!row) throw notFound('That time entry');
   if (row.userId !== ctx.userId) {
     const { capabilities } = await requireTask(ctx, row.taskId);

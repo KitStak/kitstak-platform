@@ -117,6 +117,7 @@ async function listItems(
         ),
       ),
     getPeople(
+      ctx,
       rows.map((row) => row.ownerId).filter((id): id is string => Boolean(id)),
       executor,
     ),

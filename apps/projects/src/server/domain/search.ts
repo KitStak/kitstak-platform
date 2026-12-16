@@ -83,7 +83,7 @@ export async function search(ctx: DomainContext, rawQuery: string, limit = 8): P
     const rows = await db
       .select({ id: projects.id, name: projects.name })
       .from(projects)
-      .where(eq(projects.orgId, ctx.orgId));
+      .where(visibleProjectsWhere(ctx, { kind: 'any' }));
     for (const row of rows) projectNames.set(row.id, row.name);
   }
   const lower = query.toLowerCase();

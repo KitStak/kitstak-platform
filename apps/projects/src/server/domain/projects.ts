@@ -277,16 +277,19 @@ async function milestoneDTOs(projectId: string): Promise<MilestoneDTO[]> {
 
 export async function listProjectMembers(ctx: DomainContext, projectId: string): Promise<ProjectMemberDTO[]> {
   await requireProject(ctx, { id: projectId });
-  return membersOf(projectId);
+  return membersOf(ctx, projectId);
 }
 
-async function membersOf(projectId: string): Promise<ProjectMemberDTO[]> {
+async function membersOf(ctx: DomainContext, projectId: string): Promise<ProjectMemberDTO[]> {
   const rows = await db
     .select()
     .from(projectMembers)
     .where(eq(projectMembers.projectId, projectId))
     .orderBy(asc(projectMembers.createdAt));
-  const people = await getPeople(rows.map((row) => row.userId));
+  const people = await getPeople(
+    ctx,
+    rows.map((row) => row.userId),
+  );
   return rows.flatMap((row) => {
     const person = people.get(row.userId);
     return person
@@ -335,7 +338,7 @@ export async function getProjectDetail(
         )
         .orderBy(sql`${customFields.position} COLLATE "C"`),
       milestoneDTOs(project.id),
-      membersOf(project.id),
+      membersOf(ctx, project.id),
       progressFor([project.id]),
       starredSet(ctx),
     ]);
@@ -889,7 +892,7 @@ export async function addProjectMembers(
       projectId,
     });
   });
-  return membersOf(projectId);
+  return membersOf(ctx, projectId);
 }
 
 export async function updateProjectMemberRole(
@@ -919,7 +922,7 @@ export async function updateProjectMemberRole(
       after: { userId, role },
     });
   });
-  return membersOf(projectId);
+  return membersOf(ctx, projectId);
 }
 
 async function assertAnotherOwner(projectId: string, leavingUserId: string): Promise<void> {
@@ -956,7 +959,7 @@ export async function removeProjectMember(
       before: { userId },
     });
   });
-  return membersOf(projectId);
+  return membersOf(ctx, projectId);
 }
 
 // --- Duplicate ------------------------------------------------------------------------------

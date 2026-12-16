@@ -6,7 +6,7 @@
 import 'server-only';
 import { projectVisibility } from '@kitstak/pm-bridge';
 import { projectOrgRole } from '@kitstak/pm-bridge/permissions';
-import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { projectMembers, projects, tasks, type Project, type Task } from '@/server/db/schema';
 import { forbidden, notFound } from '@/server/errors';
@@ -44,7 +44,7 @@ export interface RequireProjectOptions {
 // Unlinked workspace rows are not part of a project-specific grant.
 export function readsWorkspaceRows(
   ctx: DomainContext,
-  action: 'space:manage' | 'goal:manage' | 'dashboard:manage',
+  action: 'space:manage' | 'goal:manage' | 'dashboard:manage' | 'automation:manage_global',
 ): boolean {
   return (
     ctx.actorKind !== 'user' ||
@@ -162,6 +162,27 @@ export function visibleProjectsWhere(ctx: DomainContext, options: { readonly kin
     related,
   );
   return and(base, access) as SQL;
+}
+
+/** Reusable subqueries for references stored outside a project's own tables. */
+export function visibleProjectIds(ctx: DomainContext) {
+  return db
+    .select({ id: projects.id })
+    .from(projects)
+    .where(visibleProjectsWhere(ctx, { kind: 'any' }));
+}
+
+export function visibleTaskIds(ctx: DomainContext) {
+  return db
+    .select({ id: tasks.id })
+    .from(tasks)
+    .where(
+      and(
+        eq(tasks.orgId, ctx.orgId),
+        isNull(tasks.deletedAt),
+        inArray(tasks.projectId, visibleProjectIds(ctx)),
+      ),
+    );
 }
 
 function forbiddenMessage(action: ProjectAction): string {

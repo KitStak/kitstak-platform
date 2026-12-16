@@ -27,6 +27,7 @@ import {
 import { jobAccess } from '@kitstak/entitlements';
 import { db, type Executor } from '@/server/db';
 import { appUrl } from '@/server/env';
+import { visibleMailIds } from './notification-visibility';
 import { orgProjectsAccess } from '@/server/entitlements';
 
 /** The kinds that are emailed. Everything else stays in the inbox only. */
@@ -78,7 +79,7 @@ type Person = {
   readonly name: string | null;
   readonly timezone: string | null;
   readonly org_name: string;
-  readonly member: boolean;
+  readonly role: string | null;
   readonly active: boolean;
   readonly digest: string | null;
   readonly last_sent: Date | null;
@@ -112,7 +113,7 @@ async function markHandled(executor: Executor, ids: readonly string[], emailed: 
 /** Splits locked rows into the ones to email and the ones to set aside. Pure, for tests. */
 export function sortRows(
   rows: readonly PendingRow[],
-  person: Pick<Person, 'email' | 'member' | 'active' | 'digest'>,
+  person: Pick<Person, 'email' | 'active' | 'digest'> & { member: boolean },
 ): { send: PendingRow[]; settle: PendingRow[] } {
   const allowed =
     Boolean(person.email) && person.member && person.active && frequencyOf(person.digest) !== 'off';
@@ -198,7 +199,7 @@ export async function deliverNotificationEmails(options: DeliverOptions = {}): P
       if (locked.rows.length === 0) return null;
       const people = await tx.execute<Person>(sql`
         select u.email, u.name, u.timezone, o.name as org_name,
-          exists (select 1 from core.member m where m.organization_id = o.id and m.user_id = u.id and lower(m.role) !~ '(^|,)[[:space:]]*deactivated:') as member,
+          (select m.role from core.member m where m.organization_id = o.id and m.user_id = u.id and lower(m.role) !~ '(^|,)[[:space:]]*deactivated:') as role,
           (exists (select 1 from core.session s where s.user_id = u.id)
             or exists (select 1 from pm.notifications r where r.user_id = u.id and (r.read_at is not null or r.emailed_at is not null))) as active,
           (select p.prefs ->> 'emailDigest' from pm.user_prefs p where p.org_id = o.id and p.user_id = u.id) as digest,
@@ -214,7 +215,16 @@ export async function deliverNotificationEmails(options: DeliverOptions = {}): P
         );
         return { handled: locked.rows.length } as const;
       }
-      const { send: toSend, settle } = sortRows(locked.rows, person);
+      const { send: candidates, settle } = sortRows(locked.rows, { ...person, member: Boolean(person.role) });
+      const visible = await visibleMailIds(
+        tx,
+        orgId,
+        userId,
+        person.role,
+        candidates.map((row) => row.id),
+      );
+      const toSend = candidates.filter((row) => visible.has(row.id));
+      settle.push(...candidates.filter((row) => !visible.has(row.id)));
       await markHandled(
         tx,
         settle.map((row) => row.id),

@@ -32,10 +32,10 @@
 import 'server-only';
 import { and, desc, eq, inArray, lt, or, sql, type SQL } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
-import { activity } from '@/server/db/schema';
+import { activity, goals, projects, tasks } from '@/server/db/schema';
 import type { ActivityDTO } from '@/lib/types';
 import { isoRequired, type DomainContext } from './_shared';
-import { requireProject, requireTask } from './access';
+import { readsWorkspaceRows, requireProject, requireTask, visibleProjectsWhere } from './access';
 
 export interface ActivityEntry {
   readonly verb: string;
@@ -88,7 +88,12 @@ function toDTO(row: typeof activity.$inferSelect): ActivityDTO {
     field: row.field,
     before: row.before,
     after: row.after,
-    meta: row.meta,
+    // Older runs did not record destination projects. Their summaries and rule
+    // names cannot be checked against current access.
+    meta:
+      row.verb === 'automation.ran' && !Array.isArray(row.meta.targetProjectIds)
+        ? { status: row.meta.status }
+        : row.meta,
     createdAt: isoRequired(row.createdAt),
   };
 }
@@ -133,21 +138,57 @@ export async function stripActivityMoney(
   );
 }
 
+/** History stays in the original project when a task moves. Check both locations
+ * before pagination, including the two project keys stored on each move event. */
+async function visibleActivity(ctx: DomainContext): Promise<SQL> {
+  // Check-ins can contain snapshots from several projects and have no projectId.
+  const { visibleGoalsWhere } = await import('./goals');
+  const readableGoals = db
+    .select({ id: goals.id })
+    .from(goals)
+    .where(visibleGoalsWhere(ctx, { history: true }));
+  const visible = visibleProjectsWhere(ctx, { kind: 'any' });
+  const projectIds = sql`select ${projects.id} from ${projects} where ${visible}`;
+  const projectKeys = sql`select ${projects.id}::text from ${projects} where ${visible}`;
+  return sql`(
+    (${activity.projectId} is null or ${activity.projectId} in (${projectIds}))
+    and (${activity.entityType} <> 'goal' or ${inArray(activity.entityId, readableGoals)})
+    and (${activity.taskId} is null or exists (
+      select 1 from ${tasks}
+       where ${tasks.id} = ${activity.taskId}
+         and ${tasks.orgId} = ${ctx.orgId}
+         and ${tasks.deletedAt} is null
+         and ${tasks.projectId} in (${projectIds})
+    ))
+    and (${activity.verb} <> 'automation.ran' or not (${activity.meta} ? 'targetProjectIds') or (
+      (${readsWorkspaceRows(ctx, 'automation:manage_global')} or ${activity.meta} ->> 'global' = 'false')
+      and not exists (
+        select from jsonb_array_elements_text(${activity.meta} -> 'targetProjectIds') dest(id)
+         where dest.id is null or dest.id not in (${projectKeys})
+      )
+    ))
+    and (${activity.verb} not in ('task.moved_project', 'build.moved') or (
+      ${activity.before} ->> 'projectId' in (${projectKeys})
+      and ${activity.after} ->> 'projectId' in (${projectKeys})
+    ))
+  )`;
+}
+
 async function page(
   where: SQL,
   before: string | undefined,
   limit: number,
-  ctx?: DomainContext,
+  ctx: DomainContext,
 ): Promise<ActivityPage> {
   const conditions = before ? and(where, lt(activity.createdAt, new Date(before))) : where;
   const rows = await db
     .select()
     .from(activity)
-    .where(conditions)
+    .where(and(conditions, await visibleActivity(ctx)))
     .orderBy(desc(activity.createdAt))
     .limit(limit + 1);
   const raw = rows.slice(0, limit).map(toDTO);
-  const items = ctx ? await stripActivityMoney(ctx, raw) : raw;
+  const items = await stripActivityMoney(ctx, raw);
   return { items, nextCursor: rows.length > limit ? (raw.at(-1)?.createdAt ?? null) : null };
 }
 
@@ -188,7 +229,7 @@ export async function listMyActivity(ctx: DomainContext, limit = 30): Promise<re
   const rows = await db
     .select()
     .from(activity)
-    .where(and(eq(activity.orgId, ctx.orgId), eq(activity.actorId, ctx.userId)))
+    .where(and(eq(activity.orgId, ctx.orgId), eq(activity.actorId, ctx.userId), await visibleActivity(ctx)))
     .orderBy(desc(activity.createdAt))
     .limit(limit);
   return stripActivityMoney(ctx, rows.map(toDTO));

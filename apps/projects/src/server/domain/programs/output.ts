@@ -127,6 +127,7 @@ async function outputSheet(
   });
   const versions = await versionsFor(executor, ctx, container.programId);
   const people = await getPeople(
+    ctx,
     rows.flatMap((row) => [row.assignee_id, row.today_entered_by]).filter((id): id is string => Boolean(id)),
     executor,
   );

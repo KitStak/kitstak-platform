@@ -25,7 +25,7 @@ function toDTO(row: Space, projectCount: number): SpaceDTO {
   };
 }
 
-function visibleSpaces(ctx: DomainContext) {
+export function visibleSpaces(ctx: DomainContext) {
   return and(
     eq(spaces.orgId, ctx.orgId),
     isNull(spaces.deletedAt),

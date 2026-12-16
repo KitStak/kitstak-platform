@@ -20,7 +20,8 @@ import { isWonStage } from '@kitstak/programs-engine/deal';
 import { db, getPool } from '@/server/db';
 import { projects, recordTriggerRuns, recordTriggers } from '@/server/db/schema';
 import type { DomainContext } from '@/server/domain/_shared';
-import { invalid, notFound } from '@/server/errors';
+import { readsWorkspaceRows, visibleProjectsWhere } from '@/server/domain/access';
+import { forbidden, invalid, notFound } from '@/server/errors';
 import { PRIORITIES, type Priority } from '@/lib/constants';
 import { addDaysIso, todayIso } from '@/lib/dates';
 import type { ProgramWizardPayload } from '@/lib/program-types';
@@ -145,19 +146,47 @@ async function requireManager(ctx: DomainContext) {
   requireOrg(ctx, 'project:create');
 }
 
+// A warehouse recipe targets one existing project. A deal recipe is a workspace
+// configuration and can also name a private program as its copy source.
+function visibleRecipes(ctx: DomainContext) {
+  const config = recordTriggers.config;
+  return sql`(
+    (${recordTriggers.kind} <> 'crm_deal_won' and ${config}->>'projectId' in
+      (select id::text from pm.projects where ${visibleProjectsWhere(ctx, { kind: 'any' })}))
+    or (${recordTriggers.kind} = 'crm_deal_won' and ${readsWorkspaceRows(ctx, 'automation:manage_global')}
+      and (${config}->>'copyProgramKey' is null or ${config}->>'copyProgramKey' in
+        (select key from pm.projects where ${visibleProjectsWhere(ctx, { kind: 'program' })})))
+  )`;
+}
+
+// History outlives configuration changes. A recipe can be visible while an
+// earlier result points at a project, program or task the reader cannot open.
+function visibleResults(ctx: DomainContext) {
+  const url = recordTriggerRuns.resultUrl;
+  return sql`(${url} is null or exists (
+    select 1 from pm.projects where ${visibleProjectsWhere(ctx, { kind: 'any' })}
+    and (
+      ${url} = (case when kind='program' then '/programs/' else '/p/' end) || key
+      or exists (select 1 from pm.tasks t where t.org_id = ${ctx.orgId}
+        and t.project_id = pm.projects.id and t.deleted_at is null
+        and ${url} = '/p/' || pm.projects.key || '/' || t.number::text)
+    )))`;
+}
+
 export async function listRecordTriggers(ctx: DomainContext): Promise<RecordTriggerDTO[]> {
   const rows = await db
     .select()
     .from(recordTriggers)
-    .where(and(eq(recordTriggers.orgId, ctx.orgId), isNull(recordTriggers.deletedAt)))
+    .where(and(eq(recordTriggers.orgId, ctx.orgId), isNull(recordTriggers.deletedAt), visibleRecipes(ctx)))
     .orderBy(recordTriggers.createdAt);
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.id);
+  const results = visibleResults(ctx);
   const [runs, counts] = await Promise.all([
     db
       .select()
       .from(recordTriggerRuns)
-      .where(and(eq(recordTriggerRuns.orgId, ctx.orgId), inArray(recordTriggerRuns.triggerId, ids)))
+      .where(and(eq(recordTriggerRuns.orgId, ctx.orgId), inArray(recordTriggerRuns.triggerId, ids), results))
       .orderBy(desc(recordTriggerRuns.createdAt))
       .limit(60),
     db
@@ -168,6 +197,7 @@ export async function listRecordTriggers(ctx: DomainContext): Promise<RecordTrig
           eq(recordTriggerRuns.orgId, ctx.orgId),
           inArray(recordTriggerRuns.triggerId, ids),
           eq(recordTriggerRuns.status, 'created'),
+          results,
         ),
       )
       .groupBy(recordTriggerRuns.triggerId),
@@ -182,11 +212,12 @@ export async function listRecordTriggers(ctx: DomainContext): Promise<RecordTrig
           await db
             .select({ id: projects.id, name: projects.name })
             .from(projects)
-            .where(and(eq(projects.orgId, ctx.orgId), inArray(projects.id, projectIds)))
+            .where(and(visibleProjectsWhere(ctx, { kind: 'any' }), inArray(projects.id, projectIds)))
         ).map((row) => [row.id, row.name] as const)
       : [],
   );
   const people = await getPeople(
+    ctx,
     rows
       .map((row) => (row.config as { assigneeId?: string }).assigneeId)
       .filter((id): id is string => Boolean(id)),
@@ -290,6 +321,8 @@ export async function createRecordTrigger(
   input: CreateRecordTriggerInput,
 ): Promise<RecordTriggerDTO> {
   await requireManager(ctx);
+  if (input.kind === 'crm_deal_won' && !readsWorkspaceRows(ctx, 'automation:manage_global'))
+    throw forbidden();
   if (!KINDS.includes(input.kind)) throw invalid('Pick a recipe.');
   const availability = await integrationAvailability(ctx);
   if (!availability[RECORD_TRIGGER_APP[input.kind]]) {
@@ -329,7 +362,12 @@ export async function updateRecordTrigger(
     .select()
     .from(recordTriggers)
     .where(
-      and(eq(recordTriggers.id, id), eq(recordTriggers.orgId, ctx.orgId), isNull(recordTriggers.deletedAt)),
+      and(
+        eq(recordTriggers.id, id),
+        eq(recordTriggers.orgId, ctx.orgId),
+        isNull(recordTriggers.deletedAt),
+        visibleRecipes(ctx),
+      ),
     );
   if (!row) throw notFound('That recipe');
   let config: RecordTriggerConfig | undefined;
@@ -345,7 +383,14 @@ export async function updateRecordTrigger(
       ...(config ? { config: config as unknown as Record<string, unknown> } : {}),
       updatedAt: new Date(),
     })
-    .where(eq(recordTriggers.id, id));
+    .where(
+      and(
+        eq(recordTriggers.id, id),
+        eq(recordTriggers.orgId, ctx.orgId),
+        isNull(recordTriggers.deletedAt),
+        visibleRecipes(ctx),
+      ),
+    );
 }
 
 export async function deleteRecordTrigger(ctx: DomainContext, id: string): Promise<void> {
@@ -354,7 +399,12 @@ export async function deleteRecordTrigger(ctx: DomainContext, id: string): Promi
     .update(recordTriggers)
     .set({ deletedAt: new Date(), enabled: false })
     .where(
-      and(eq(recordTriggers.id, id), eq(recordTriggers.orgId, ctx.orgId), isNull(recordTriggers.deletedAt)),
+      and(
+        eq(recordTriggers.id, id),
+        eq(recordTriggers.orgId, ctx.orgId),
+        isNull(recordTriggers.deletedAt),
+        visibleRecipes(ctx),
+      ),
     )
     .returning({ id: recordTriggers.id });
   if (result.length === 0) throw notFound('That recipe');
@@ -883,6 +933,7 @@ export async function runRecordTriggers(
           eq(recordTriggers.enabled, true),
           isNull(recordTriggers.deletedAt),
           options.triggerId ? eq(recordTriggers.id, options.triggerId) : undefined,
+          options.manual ? visibleRecipes(ctx) : undefined,
         ),
       );
     if (rows.length === 0) return 0;

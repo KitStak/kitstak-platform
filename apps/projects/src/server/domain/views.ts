@@ -201,7 +201,7 @@ function dashboardDTO(row: Dashboard): DashboardDTO {
   };
 }
 
-function visibleDashboards(ctx: DomainContext) {
+export function visibleDashboards(ctx: DomainContext) {
   return and(
     eq(dashboards.orgId, ctx.orgId),
     isNull(dashboards.deletedAt),
