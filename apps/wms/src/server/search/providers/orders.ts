@@ -3,6 +3,7 @@
  * order number, tracking numbers (order, multi-package list and shipment labels) and
  * customer / client name inside the caller's scope. Soft-deleted orders never match.
  */
+import { master, customerJoin, displayName } from '@/server/repositories/customer-label';
 import { and, eq, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { desc } from '@/server/db/order';
 import { scopedWhere } from '@/server/auth/scope';
@@ -24,7 +25,7 @@ function where({ auth, q }: Pick<SearchContext, 'auth' | 'q'>): SQL {
     containsText(shipmentOrders.trackingNumber, q),
     trackingMatch(q),
     containsText(shipmentOrders.customerName, q),
-    containsText(clients.name, q),
+    containsText(displayName, q),
   ) as SQL;
   return and(text, isNull(shipmentOrders.deletedAt), scopedWhere(shipmentOrders, auth.scope)) as SQL;
 }
@@ -43,6 +44,7 @@ export const provider: SearchProvider = {
         .select({ n: COUNT_ALL })
         .from(shipmentOrders)
         .innerJoin(clients, eq(clients.id, shipmentOrders.clientId))
+        .leftJoin(master, customerJoin())
         .where(where(ctx))
         .limit(1)
     )[0]?.n ?? 0,
@@ -55,11 +57,12 @@ export const provider: SearchProvider = {
           storeOrderNumber: shipmentOrders.storeOrderNumber,
           status: shipmentOrders.status,
           customerName: shipmentOrders.customerName,
-          clientName: clients.name,
+          clientName: displayName,
           trackingNumber: shipmentOrders.trackingNumber,
         })
         .from(shipmentOrders)
         .innerJoin(clients, eq(clients.id, shipmentOrders.clientId))
+        .leftJoin(master, customerJoin())
         .where(where(ctx))
         .orderBy(matchRank(shipmentOrders.code, ctx.q), desc(shipmentOrders.orderDate))
         .limit(ctx.limit)

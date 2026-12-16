@@ -295,6 +295,62 @@
       "when": 1797465612000,
       "tag": "0039_recovery_consumer",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797465613000,
+      "tag": "0040_record_uuid",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797465614000,
+      "tag": "0041_link_graph",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797465615000,
+      "tag": "0042_link_cardinality",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1797465616000,
+      "tag": "0043_symmetric_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1797465617000,
+      "tag": "0044_link_ownership",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797465618000,
+      "tag": "0045_execution_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1797465622000,
+      "tag": "0049_preserve_link_pairs",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1797465624000,
+      "tag": "0051_execution_direction",
+      "breakpoints": true
     }
   ]
 }

@@ -69,15 +69,15 @@ export async function getReadyToBill(
       db,
       sql`select j.id::text as job_id, j.number, j.name, j.status, j.po_number, c.core_customer_id::text as core_customer_id, c.name as client_name,
                  (coalesce(s.revenue_cents, 0))::text as earned, (coalesce(s.billed_cents, 0))::text as billed,
-                 ${links ? sql`pl.from_id` : sql`null::text`} as program_id, ${links ? sql`pp.name` : sql`null::text`} as program_name
+                 ${links ? sql`pl.from_uuid` : sql`null::text`} as program_id, ${links ? sql`pp.name` : sql`null::text`} as program_name
             from pulse.jobs j
             join pulse.job_stats s on s.org_id = j.org_id and s.job_id = j.id
             left join pulse.clients c on c.org_id = j.org_id and c.id = j.client_id
             ${
               links
-                ? sql`left join lateral (select l.from_id from core.record_links l where l.org_id = j.org_id and l.from_type = 'pm_program'
-                                           and l.to_type = 'pulse_job' and l.to_id = j.id::text and l.relation = 'bills_to' order by l.created_at limit 1) pl on true
-                      left join pm.projects pp on pp.org_id = j.org_id and pp.id::text = pl.from_id`
+                ? sql`left join lateral (select l.from_uuid from core.record_links l where l.org_id = j.org_id and l.from_type = 'pm_program'
+                                           and l.to_type = 'pulse_job' and l.to_uuid = j.id and l.relation = 'bills_to' order by l.created_at limit 1) pl on true
+                      left join pm.projects pp on pp.org_id = j.org_id and pp.id = pl.from_uuid`
                 : sql``
             }
            where j.org_id = ${orgId}::uuid and j.deleted_at is null and not j.is_sample and j.status <> 'cancelled'

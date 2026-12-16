@@ -5,6 +5,13 @@
  * reported as NOT_FOUND. Writes log field-level change_log rows (entity "vendor").
  */
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import {
+  enrollWarehouseVendor,
+  hasVendorDirectory,
+  warehouseVendorIdentity,
+  renameWarehouseVendor,
+} from '@kitstak/db/master-data';
+import { warehouseOrgId } from '@/server/auth/credentials';
 import { countryName, COUNTRIES } from '@/lib/countries';
 import {
   VENDOR_GRID_FIELDS,
@@ -21,9 +28,29 @@ import * as schema from '@/server/db/schema';
 import { changeLog, type DomainCtx } from '@/server/domain';
 import type { GridQuery } from '@/server/query/grid-query';
 import { compileGrid, type GridSpec } from './purchase-orders-grid';
+import { companyName } from './vendor-company';
 import { assertVersion } from './platform-common';
 
 const v = schema.vendors;
+async function saveSupplier(tx: AppDb, id: string, name: string, previous?: string) {
+  if (!(await hasVendorDirectory(tx))) return;
+  const orgId = await warehouseOrgId(tx);
+  const ok =
+    previous === undefined
+      ? await enrollWarehouseVendor(tx, orgId, id, name)
+      : await renameWarehouseVendor(tx, orgId, id, previous, name);
+  if (!ok)
+    throw new AppError(
+      'DUPLICATE',
+      'This company needs a shared vendor review. Check its name and link before saving.',
+      {
+        fieldErrors: {
+          vendorName: ['Check the shared vendor name or ask your administrator to review its link.'],
+        },
+      },
+    );
+}
+
 const OPEN_PO_SQL: SQL = sql`(SELECT count(*) FROM purchase_orders p WHERE p.vendor_id = ${v.id} AND p.status IN ('Pending','Started','Receiving'))`;
 const CLIENT_NAME_SQL: SQL = sql`(SELECT c.name FROM clients c WHERE c.id = ${v.clientId})`;
 
@@ -74,6 +101,8 @@ export interface VendorRow {
 }
 
 export interface VendorDetail extends VendorRow {
+  readonly coreId: string | null;
+  readonly coreVersion: number | null;
   readonly shipping: VendorAddress | null;
   readonly billing: VendorAddress | null;
 }
@@ -159,7 +188,8 @@ export async function listVendors(
     options.clientId ? eq(v.clientId, options.clientId) : undefined,
     options.activeOnly ? eq(v.isActive, true) : undefined,
   ];
-  const { where, orderBy } = compileGrid(SPEC, query, extra);
+  const vendorName = await companyName(db);
+  const { where, orderBy } = compileGrid({ ...SPEC, exprs: { ...SPEC.exprs, vendorName } }, query, extra);
   const total =
     (
       await db
@@ -169,7 +199,7 @@ export async function listVendors(
         .limit(1)
     )[0]?.n ?? 0;
   const base = await db
-    .select(SELECT)
+    .select({ ...SELECT, vendorName })
     .from(v)
     .where(where)
     .orderBy(...orderBy)
@@ -193,14 +223,27 @@ export async function listVendors(
 }
 
 export async function getVendor(db: AppDb, scope: Scope, id: string): Promise<VendorDetail> {
-  const row = (await db.select(SELECT).from(v).where(eq(v.id, id)).limit(1))[0];
+  return readVendor(db, scope, id, false);
+}
+
+async function readVendor(db: AppDb, scope: Scope, id: string, lock: boolean): Promise<VendorDetail> {
+  const query = db.select(SELECT).from(v).where(eq(v.id, id)).limit(1);
+  const [row] = await (lock ? query.for('update') : query);
   if (!row) throw notFoundError('Vendor');
   assertInScope(scope, { clientId: row.clientId }, 'Vendor');
+  // Read name, identity and version from one snapshot. PATCH holds the mapping
+  // and master locks through the write, including local-only nickname changes.
+  const core = (await hasVendorDirectory(db))
+    ? await warehouseVendorIdentity(db, await warehouseOrgId(db), id, lock)
+    : undefined;
   const addr = (await addressesOf(db, [id])).get(id) ?? {};
   const shipping = toAddress(addr.shipping);
   const billing = row.useShipAsBilling ? shipping : toAddress(addr.billing);
   return {
     ...row,
+    coreId: core?.id ?? null,
+    coreVersion: core?.version ?? null,
+    vendorName: core?.name ?? row.vendorName,
     isActive: Boolean(row.isActive),
     useShipAsBilling: Boolean(row.useShipAsBilling),
     city: shipping?.city || null,
@@ -330,6 +373,7 @@ export async function createVendor(
       })
       .returning()
   )[0];
+  await saveSupplier(tx, row.id, row.vendorName);
   await upsertAddress(tx, ctx, row.id, 'Shipping', values.shipping);
   await upsertAddress(tx, ctx, row.id, 'Billing', values.useShipAsBilling ? null : (values.billing ?? null));
   await changeLog.recordCreate(tx, ctx, {
@@ -347,14 +391,23 @@ export async function updateVendor(
   id: string,
   values: Omit<VendorFormValues, 'clientId'> & { clientId?: string },
 ): Promise<VendorDetail> {
-  const before = await getVendor(tx, scope, id);
+  const before = await readVendor(tx, scope, id, true);
   assertVersion(before.version, values.version);
+  if (
+    (values.coreId ?? null) !== before.coreId ||
+    (values.coreVersion ?? null) !== before.coreVersion ||
+    (before.coreId !== null && values.version === undefined)
+  ) {
+    throw new AppError('CONFLICT', 'This vendor changed since you opened it. Reload and try again.');
+  }
   if (values.clientId && values.clientId !== before.clientId) {
     throw new AppError('VALIDATION', "The client of a vendor can't be changed.", {
       fieldErrors: { clientId: ["The client of a vendor can't be changed."] },
     });
   }
   await assertUniqueName(tx, before.clientId, values.displayName, id);
+  if (values.vendorName !== before.vendorName)
+    await saveSupplier(tx, id, values.vendorName, before.coreId ? before.vendorName : undefined);
   await tx
     .update(v)
     .set({
@@ -440,6 +493,9 @@ export async function ensureVendor(
   displayName: string,
   vendorName?: string | null,
 ): Promise<{ id: string; created: boolean }> {
+  // PO imports reuse the scoped nickname only. They never overwrite a shared
+  // supplier name from a spreadsheet that has no Core version.
+  assertInScope(scope, { clientId }, 'Client');
   const existing = (
     await tx
       .select({ id: v.id })
@@ -448,7 +504,6 @@ export async function ensureVendor(
       .limit(1)
   )[0];
   if (existing) return { id: existing.id, created: false };
-  assertInScope(scope, { clientId }, 'Client');
   const row = (
     await tx
       .insert(v)
@@ -463,6 +518,7 @@ export async function ensureVendor(
       })
       .returning()
   )[0];
+  await saveSupplier(tx, row.id, row.vendorName);
   await changeLog.recordCreate(tx, ctx, {
     entityType: 'vendor',
     entityId: row.id,

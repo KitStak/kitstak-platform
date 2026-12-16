@@ -16,6 +16,7 @@
 import 'server-only';
 import { and, asc, desc, eq, gte, inArray, isNull, lte, sql, type SQL } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
+import { crewOwnsTime } from '@/server/integrations/crew';
 import { scoped } from '@/server/db/scope';
 import { indirectEntries, jobs, paidHours, productionEntries, timePunches } from '@/server/db/schema';
 import { invalid, notFound } from '@/server/errors';
@@ -61,6 +62,13 @@ const PUNCH_FIELDS = ['hours', 'overtimeHours', 'headcount'] as const;
 /** Hours that came from KitStak Crew are fixed in Crew, then approved again there (docs/crew/SPEC.md 8.2). */
 const CREW_OWNED =
   'These hours come from KitStak Crew. Fix them on the Crew time card, then approve the week again.';
+
+// OR-92. Check at the write boundary, including files prepared before Crew was enabled.
+// Crew sync writes its own source rows and calls only the shared rollup.
+export const requireStandalonePunches = scoped(async function requireStandalonePunches(ctx: DomainContext) {
+  if (await crewOwnsTime(ctx.orgId))
+    throw invalid('Use KitStak Crew to record or correct worked time in this workspace.');
+});
 
 function toPunchDTO(
   row: PunchRow,
@@ -590,6 +598,7 @@ export const rollupPunches = scoped(async function rollupPunches(
 }, 1);
 
 function checkPunch(input: PunchInput): void {
+  if (input.source === 'crew' || input.sourceRef?.startsWith('crew:')) throw invalid(CREW_OWNED);
   if (!cleanText(input.employeeCode))
     throw invalid('Each punch needs an employee id.', { employeeCode: 'This cannot be empty.' });
   if (!(Number(input.hours) >= 0))
@@ -617,6 +626,7 @@ export const savePunches = scoped(async function savePunches(
   const access = await requirePulse(ctx, 'production:log');
   if (inputs.length === 0) throw invalid('There are no punches to save.');
   if (inputs.length > 5000) throw invalid('That is more than 5,000 punches at once. Split the file.');
+  await requireStandalonePunches(ctx);
   inputs.forEach(checkPunch);
   return inTx(async (tx) => {
     const days: Day[] = [];
@@ -790,6 +800,7 @@ async function togglePunches(
   const access = await requirePulse(ctx, 'production:log');
   const unique = [...new Set(ids)].filter(isUuid);
   if (unique.length === 0) return [];
+  await requireStandalonePunches(ctx);
   return inTx(async (tx) => {
     const found = await tx
       .select()

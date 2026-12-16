@@ -3,16 +3,12 @@
  * billing contracts), 4-step create, full edit, settings-only edit, bulk activate /
  * deactivate and guarded delete. Every write logs field-level change_log on "client".
  *
- * Shared core registry (BLUEPRINT.md §2.4, adapted): every write path here ALSO upserts
- * (or archives) the client's core.customers copy in the same transaction via
- * repositories/core-sync.ts. Read paths deliberately stay on wms.clients — the
- * blueprint's "replace wms.clients with a view over core.customers" idea was rejected as
- * higher risk (a view breaks drizzle table metadata and puts a shared table in the hot
- * path of every client query); write-through keeps wms.clients the operational source of
- * truth while core carries an always-current identity copy.
+ * Core owns identity. Display current shared name and phone even when edited by
+ * Ledger. WMS keeps operational settings and its extension for offline fixtures.
  */
+import { restoreCustomer } from '@kitstak/db/master-data';
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
-import { customers as master } from '@kitstak/db/schema';
+import { master, customerJoin, displayName } from '@/server/repositories/customer-label';
 import { asc } from '@/server/db/order';
 import type { AppDb } from '@/server/api/db';
 import { AppError, notFoundError } from '@/server/api/errors';
@@ -72,7 +68,7 @@ const createdByNameSql = sql<string | null>`(SELECT u.name FROM users u WHERE u.
 const BINDING: GridBinding = {
   exprs: {
     code: sql`${c.code}`,
-    name: sql`${c.name}`,
+    name: displayName,
     officialName: sql`${c.officialName}`,
     taxId: sql`${c.taxId}`,
     status: sql`${c.status}`,
@@ -112,14 +108,14 @@ export interface ClientListRow {
 const ROW = {
   id: c.id,
   code: c.code,
-  name: c.name,
+  name: displayName,
   officialName: c.officialName,
   taxId: c.taxId,
   status: c.status,
   currency: c.currency,
   contactName: c.contactName,
   contactEmail: c.contactEmail,
-  phone: c.phone,
+  phone: sql<string>`case when ${master.id} is null then ${c.phone} else coalesce(${master.phone},'') end`,
   billingPlan: c.billingPlan,
   productCount: productCountSql,
   openOrders: openOrdersSql,
@@ -148,6 +144,7 @@ export async function listClients(
   rawQuery: GridQuery,
 ): Promise<{ rows: ClientListRow[]; total: number }> {
   const { query, activeOnly } = pickerFilter(rawQuery);
+  const owner = customerJoin(await warehouseOrgId(db));
   const grid = compileGrid(BINDING, query, [
     clientScope(auth),
     activeOnly ? eq(c.status, 'Active') : undefined,
@@ -156,6 +153,7 @@ export async function listClients(
     db
       .select(ROW)
       .from(c)
+      .leftJoin(master, owner)
       .where(grid.where)
       .orderBy(...grid.orderBy)
       .$dynamic(),
@@ -164,6 +162,7 @@ export async function listClients(
         await db
           .select({ n: sql<number>`count(*)` })
           .from(c)
+          .leftJoin(master, owner)
           .where(grid.where)
           .limit(1)
       )[0]?.n ?? 0,
@@ -276,6 +275,7 @@ export async function usersWithAccess(db: AppDb, clientId: string): Promise<Clie
 }
 
 export interface ClientDetail extends ClientListRow {
+  readonly coreVersion: number | null;
   readonly settings: ClientSettingsForm;
   readonly sscc: ClientSscc;
   readonly customFields: Readonly<Record<string, unknown>>;
@@ -288,10 +288,14 @@ export interface ClientDetail extends ClientListRow {
 
 export async function getClient(db: AppDb, auth: AuthContext, id: string): Promise<ClientDetail> {
   const row = await loadClient(db, auth, id);
-  const view = (await db.select(ROW).from(c).where(eq(c.id, id)).limit(1))[0] as Omit<
-    ClientListRow,
-    'fullName'
-  >;
+  const view = (
+    await db
+      .select({ ...ROW, coreVersion: master.version })
+      .from(c)
+      .leftJoin(master, customerJoin(await warehouseOrgId(db)))
+      .where(eq(c.id, id))
+      .limit(1)
+  )[0] as Omit<ClientListRow, 'fullName'> & Pick<ClientDetail, 'coreVersion'>;
   return {
     ...view,
     fullName: fullName(view),
@@ -516,10 +520,8 @@ export async function restoreClient(
     createdBy: actor.userId,
     updatedBy: actor.userId,
   });
-  await tx
-    .update(master)
-    .set({ deletedAt: null, version: m.version + 1, updatedAt: new Date() })
-    .where(and(eq(master.orgId, orgId), eq(master.id, m.id)));
+  if (!(await restoreCustomer(tx, orgId, m)))
+    throw new AppError('INVALID_STATE', 'The archived client changed. Search again.');
   await logUpdate(
     tx,
     domainCtxOf(actor, auth),
@@ -570,8 +572,25 @@ export async function updateClient(
   id: string,
   input: ClientSave,
 ): Promise<{ id: string; code: string; name: string; version: number }> {
-  const before = await loadClient(tx, auth, id);
-  assertVersion(before.version, input.version);
+  // Lock in WMS → Core order, like settings/status writes. A full edit compares
+  // against the shared identity the editor saw, not a stale extension copy.
+  const [local] = await tx.select().from(c).where(eq(c.id, id)).for('update');
+  if (!local || !hasClient(auth.scope, local.id)) throw notFoundError('Client');
+  assertVersion(local.version, input.version);
+  const orgId = await warehouseOrgId(tx);
+  const [shared] = await tx
+    .select({ name: master.name, phone: master.phone, version: master.version })
+    .from(c)
+    .innerJoin(master, customerJoin(orgId))
+    .where(eq(c.id, id))
+    .for('update');
+  // A missing token cannot prove which identity was displayed. Only an explicit
+  // null represents an extension loaded before a shared identity existed.
+  if (input.coreVersion === undefined)
+    throw new AppError('CONFLICT', 'The shared customer version is missing. Reload and try again.');
+  if (input.coreVersion !== (shared?.version ?? null))
+    throw new AppError('CONFLICT', 'This customer changed since you opened it. Reload and try again.');
+  const before = shared ? { ...local, name: shared.name, phone: shared.phone ?? '' } : local;
   if (input.code !== before.code)
     throw new AppError('VALIDATION', "Client code can't change", {
       fieldErrors: { code: ["Client code can't change after creation"] },
@@ -584,7 +603,7 @@ export async function updateClient(
       .where(eq(c.id, id))
       .returning()
   )[0];
-  await syncClientToCore(tx, id);
+  await syncClientToCore(tx, id, orgId, before);
   const ctx = domainCtxOf(actor, auth);
   await logUpdate(tx, ctx, CLIENT_ENTITY, id, after.code, snapshot(before), snapshot(after));
   await saveAddresses(
@@ -618,7 +637,7 @@ export async function updateClientSettings(
       .where(eq(c.id, id))
       .returning()
   )[0];
-  await syncClientToCore(tx, id);
+  await syncClientToCore(tx, id, undefined, before);
   await logUpdate(
     tx,
     domainCtxOf(actor, auth),
@@ -662,7 +681,7 @@ export async function setClientStatus(
       .update(c)
       .set({ status, updatedBy: actor.userId, version: sql`${c.version} + 1` })
       .where(eq(c.id, id));
-    await syncClientToCore(inner, id);
+    await syncClientToCore(inner, id, undefined, row);
     await logUpdate(inner, ctx, CLIENT_ENTITY, id, row.code, { status: row.status }, { status });
     // The billing-periods scheduler skips contracts of Inactive clients: say so on each Approved contract's change log.
     const approved = await inner
@@ -757,11 +776,13 @@ export async function listClientsForCaller(
   if (auth.permissions.has('settings.clients.view')) return await listClients(db, auth, query);
   // Never select PII for these callers: the SQL itself only reads the picker-safe columns.
   const { query: q, activeOnly } = pickerFilter(query);
+  const owner = customerJoin(await warehouseOrgId(db));
   const grid = compileGrid(BINDING, q, [clientScope(auth), activeOnly ? eq(c.status, 'Active') : undefined]);
   const result = await paginate(
     db
       .select(SLIM_ROW)
       .from(c)
+      .leftJoin(master, owner)
       .where(grid.where)
       .orderBy(...grid.orderBy)
       .$dynamic(),
@@ -770,6 +791,7 @@ export async function listClientsForCaller(
         await db
           .select({ n: sql<number>`count(*)` })
           .from(c)
+          .leftJoin(master, owner)
           .where(grid.where)
           .limit(1)
       )[0]?.n ?? 0,
@@ -784,7 +806,7 @@ export async function listClientsForCaller(
 const SLIM_ROW = {
   id: c.id,
   code: c.code,
-  name: c.name,
+  name: displayName,
   officialName: c.officialName,
   status: c.status,
   currency: c.currency,
@@ -820,10 +842,11 @@ export async function clientOptions(
   includeInactive = false,
 ): Promise<{ id: string; code: string; name: string; status: ClientStatus; currency: string }[]> {
   return await db
-    .select({ id: c.id, code: c.code, name: c.name, status: c.status, currency: c.currency })
+    .select({ id: c.id, code: c.code, name: displayName, status: c.status, currency: c.currency })
     .from(c)
+    .leftJoin(master, customerJoin())
     .where(and(clientScope(auth, false), includeInactive ? undefined : eq(c.status, 'Active')))
-    .orderBy(asc(c.name));
+    .orderBy(asc(displayName));
 }
 
 export async function clientsByIds(

@@ -2,6 +2,7 @@
  * §2.4 core sync: client and product CRUD in the WMS repositories round-trips into the
  * shared core registry (core.customers / core.items) in the same transaction.
  */
+import { editCustomer } from '@kitstak/db/master-data';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { customers as coreCustomers, items as coreItems } from '@kitstak/db/schema';
@@ -9,7 +10,7 @@ import type { AuthContext } from '@/server/auth/context';
 import { linkCrmAccount } from '@/server/crm/accounts';
 import { upsertCoreIdentity, warehouseOrgId } from '@/server/auth/credentials';
 import * as schema from '@/server/db/schema';
-import { CLIENT_DEFAULTS, clientSchema } from '@/lib/grid-defs/organization/clients';
+import { CLIENT_DEFAULTS, clientPatchSchema, clientSchema } from '@/lib/grid-defs/organization/clients';
 import {
   emptyProductForm,
   newPackType,
@@ -17,8 +18,10 @@ import {
   type ProductInput,
 } from '@/lib/grid-defs/products/product-form';
 import {
+  clientOptions,
   clientCodeCheck,
   createClient,
+  getClient,
   deleteClients,
   restoreClient,
   setClientStatus,
@@ -36,7 +39,13 @@ import {
   setProductStatus,
   updateProductFromWizard,
 } from '@/server/repositories/products-commands';
-import { createWorld, type World } from '../foundation/domain/fixtures';
+import { getGridOptions } from '@/server/repositories/products-options';
+import { orderFormOptions } from '@/server/repositories/orders-options';
+import { provider as clientSearch } from '@/server/search/providers/clients';
+import { provider as productSearch } from '@/server/search/providers/products';
+import { provider as orderSearch } from '@/server/search/providers/orders';
+import { createOrder } from '@/server/domain/orders';
+import { createWorld, orderInput, type World } from '../foundation/domain/fixtures';
 
 let w: World;
 let auth: AuthContext;
@@ -97,6 +106,97 @@ const productInput = (sku: string, extra: Partial<ProductFormValues> = {}): Prod
   }) as ProductInput;
 
 describe('client core sync (wms.clients → core.customers)', () => {
+  it('resolves a Ledger rename in scoped options, record labels, search and counts without rewriting local names', async () => {
+    const db = w.db;
+    const [local] = await db.select().from(schema.clients).where(eq(schema.clients.id, w.clientId));
+    const [product] = await db.select().from(schema.products).where(eq(schema.products.id, w.productId));
+    await syncClientToCore(db, w.clientId);
+    const orgId = await warehouseOrgId(db);
+    const q = 'Ledger Renamed';
+    await editCustomer(db, orgId, w.clientId, null, { name: q, phone: local.phone });
+    const ctx = { db, auth, q, limit: 10 };
+    expect((await clientOptions(db, auth)).find((c) => c.id === w.clientId)?.name).toBe(q);
+    expect((await getGridOptions(db, auth.scope)).clients.find((c) => c.value === w.clientId)?.label).toBe(q);
+    expect(
+      (await orderFormOptions(db, auth.scope, {})).clients.find((c) => c.value === w.clientId)?.label,
+    ).toBe(q);
+    expect(await clientSearch.count!(ctx)).toBe(1);
+    expect(await clientSearch.search(ctx)).toMatchObject([{ id: w.clientId, title: q }]);
+    expect(await clientSearch.search({ ...ctx, q: local.name })).not.toContainEqual(
+      expect.objectContaining({ id: w.clientId }),
+    );
+    expect(
+      (await productSearch.search({ ...ctx, q: product.sku })).find((r) => r.id === w.productId)?.subtitle,
+    ).toContain(q);
+    await createOrder(db, w.ctx, orderInput(w, [{ productId: w.productId, quantity: 1 }]));
+    expect(await orderSearch.count!(ctx)).toBe(1);
+    expect((await orderSearch.search(ctx))[0].subtitle).toContain(q);
+    const blocked = { ...ctx, auth: { ...auth, scope: { ...auth.scope, clientIds: [w.otherClientId] } } };
+    expect(await clientSearch.count!(blocked)).toBe(0);
+    expect(await clientSearch.search(blocked)).toEqual([]);
+    expect(await orderSearch.search(blocked)).toEqual([]);
+    expect((await db.select().from(schema.clients).where(eq(schema.clients.id, w.clientId)))[0].name).toBe(
+      local.name,
+    );
+  });
+  it('allows a full WMS edit to revert the Ledger name and phone to their original values', async () => {
+    const original = clientInput();
+    expect(clientPatchSchema.safeParse(original).success).toBe(false);
+    expect(clientPatchSchema.parse({ ...original, coreVersion: null }).coreVersion).toBeNull();
+    const { id } = await createClient(w.db, auth, actor(), original);
+    // Even if both copies agree, a caller missing the Core version must reload.
+    await expect(
+      updateClient(w.db, auth, actor(), id, clientInput({ version: await clientVersion(id) })),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    await editCustomer(w.db, await warehouseOrgId(w.db), id, null, { name: 'Ledger B', phone: null });
+    const shown = await getClient(w.db, auth, id);
+    expect(shown).toMatchObject({ name: 'Ledger B', phone: '' });
+    const input = clientPatchSchema.parse({
+      ...original,
+      version: shown.version,
+      coreVersion: shown.coreVersion,
+    });
+    await updateClient(w.db, auth, actor(), id, input);
+    const expected = { name: original.name, phone: original.phone };
+    expect(await coreCustomer(id)).toMatchObject(expected);
+    expect(await getClient(w.db, auth, id)).toMatchObject(expected);
+  });
+  it('rejects a stale full WMS edit without overwriting a newer Ledger identity', async () => {
+    const { id } = await createClient(w.db, auth, actor(), clientInput());
+    const orgId = await warehouseOrgId(w.db);
+    await editCustomer(w.db, orgId, id, null, { name: 'Ledger B', phone: '555-0101' });
+    const shown = await getClient(w.db, auth, id);
+    const newer = { name: 'Ledger C', phone: '555-0102' };
+    await editCustomer(w.db, orgId, id, null, newer);
+    for (const coreVersion of [shown.coreVersion, undefined]) {
+      const input = clientInput({
+        name: shown.name,
+        phone: shown.phone,
+        currency: 'EUR',
+        version: shown.version,
+        coreVersion,
+      });
+      await expect(updateClient(w.db, auth, actor(), id, input)).rejects.toMatchObject({ code: 'CONFLICT' });
+    }
+    expect(await coreCustomer(id)).toMatchObject(newer);
+    expect(await getClient(w.db, auth, id)).toMatchObject({
+      ...newer,
+      version: shown.version,
+      currency: 'USD',
+    });
+  });
+  it('shows changes from Ledger and keeps them when WMS edits settings', async () => {
+    const { id } = await createClient(w.db, auth, actor(), clientInput());
+    const shared = { name: 'Ledger identity', phone: '(512) 555-0101' };
+    await editCustomer(w.db, await warehouseOrgId(w.db), id, null, shared);
+    await updateClientSettings(w.db, auth, actor(), id, {
+      currency: 'EUR',
+      settings: clientInput().settings,
+      version: await clientVersion(id),
+    });
+    expect(await getClient(w.db, auth, id)).toMatchObject({ ...shared, currency: 'EUR' });
+    expect(await coreCustomer(id)).toMatchObject(shared);
+  });
   it('create, update, settings edit, status change and delete round-trip into core.customers', async () => {
     const { id } = await createClient(w.db, auth, actor(), clientInput());
     let core = await coreCustomer(id);
@@ -121,6 +221,7 @@ describe('client core sync (wms.clients → core.customers)', () => {
         name: 'Core Sync Co Renamed',
         contactName: 'Bea Cruz',
         version: await clientVersion(id),
+        coreVersion: core.version,
       }),
     );
     core = await coreCustomer(id);
@@ -156,6 +257,28 @@ describe('client core sync with customers other apps made (AF-02, AF-03)', () =>
         .returning()
     )[0];
 
+  it('keeps mixed-case warehouse UUIDs in scope while reading the canonical customer label', async () => {
+    const orgId = await warehouseOrgId(w.db);
+    const id = 'ABCD1234-5678-4DEF-8123-112233445566';
+    const code = 'UPPER';
+    await w.db.insert(schema.clients).values({
+      id,
+      code,
+      name: 'Old local name',
+      contactName: 'C',
+      contactEmail: 'user@example.test',
+      phone: '1',
+      billingPlan: 'per-order',
+      status: 'Active',
+    });
+    await w.db.insert(coreCustomers).values({ id: id.toLowerCase(), orgId, code, name: 'Current label' });
+    const scoped = { ...auth, scope: { ...auth.scope, clientIds: [id] } };
+    const ctx = { db: w.db, auth: scoped, q: 'Current label', limit: 10 };
+    expect(await clientSearch.count!(ctx)).toBe(1);
+    expect(await clientSearch.search(ctx)).toMatchObject([{ id, title: ctx.q }]);
+    expect(await clientOptions(w.db, scoped)).toMatchObject([{ id, name: ctx.q }]);
+    expect(await getClient(w.db, scoped, id)).toMatchObject({ id, name: ctx.q });
+  });
   it('preserves other applications and archives on seed, then restores the original identity exactly once', async () => {
     const other = await otherAppCustomer('LEDG', 'Other company');
     const { id } = await createClient(w.db, auth, actor(), clientInput());
@@ -268,7 +391,12 @@ describe('client core sync with customers other apps made (AF-02, AF-03)', () =>
       auth,
       actor(),
       id,
-      clientInput({ code: 'CASE1', name: 'Case Renamed', version: await clientVersion(id) }),
+      clientInput({
+        code: 'CASE1',
+        name: 'Case Renamed',
+        version: await clientVersion(id),
+        coreVersion: (await coreCustomer(id)).version,
+      }),
     );
     expect(await coreCustomer(id)).toMatchObject({ name: 'Case Renamed' });
   });

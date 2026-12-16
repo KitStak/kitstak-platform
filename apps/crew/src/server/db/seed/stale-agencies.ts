@@ -6,6 +6,7 @@
  *   its name is in LEGACY_AGENCY_NAMES, temp_agency is its one kind (Ledger does not pay it as a
  *   supplier), no person points at it, it has no agency link, and Ledger has no bill for it.
  */
+import { archiveUnusedAgencies } from '@kitstak/db/master-data';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import type { Transaction } from '@/server/db';
@@ -22,22 +23,5 @@ export async function archiveStaleAgencies(tx: Transaction, ctx: DomainContext):
   );
   // Ledger is there but this login cannot see its bills: it cannot prove an agency is unpaid, so it keeps them all.
   if (ledger?.bills && !ledger.usable) return 0;
-  const noBills = ledger?.bills
-    ? sql`and not exists (select 1 from ledger.bills b where b.org_id = v.org_id and b.vendor_id = v.id)`
-    : sql``;
-  const names = sql.join(
-    LEGACY_AGENCY_NAMES.map((name) => sql`${name}`),
-    sql`, `,
-  );
-  const archived = await rows<{ id: string }>(
-    tx,
-    sql`update core.vendors v set archived_at = now(), updated_at = now()
-         where v.org_id = ${ctx.orgId} and v.archived_at is null and v.deleted_at is null
-           and v.name in (${names}) and v.kinds = array['temp_agency']::text[]
-           and not exists (select 1 from crew.people p where p.org_id = v.org_id and p.agency_vendor_id = v.id)
-           and not exists (select 1 from crew.agency_links l where l.org_id = v.org_id and l.vendor_id = v.id)
-           ${noBills}
-        returning v.id::text as id`,
-  );
-  return archived.length;
+  return archiveUnusedAgencies(tx, ctx.orgId, LEGACY_AGENCY_NAMES, !!ledger?.bills);
 }

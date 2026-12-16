@@ -426,6 +426,7 @@ describe('clients and addresses', () => {
         code: 'SLIM',
         officialName: 'Slim Co LLC',
         version: detail.version,
+        coreVersion: detail.coreVersion,
         addresses: [
           ...detail.addresses.map((a) => ({
             ...a,

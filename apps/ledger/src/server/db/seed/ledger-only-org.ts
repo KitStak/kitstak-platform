@@ -5,6 +5,7 @@
  * two people (one owner, one bookkeeper) with a sign in, and its 4 typed customers. Idempotent: a
  * second run finds every row by its natural key and adds only what is missing. Dev only.
  */
+import { seedCustomer } from '@kitstak/db/master-data';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { hashPassword } from 'better-auth/crypto';
@@ -84,11 +85,7 @@ export async function ensureLedgerOnlyOrg(): Promise<LedgerOnlyOrg> {
     }
     let customers = 0;
     for (const customer of CUSTOMERS) {
-      const result = await db.execute<{ id: string }>(
-        sql`insert into core.customers (org_id, code, name, phone) values (${orgId}::uuid, ${customer.code}, ${customer.name}, ${customer.phone})
-            on conflict (org_id, code) do nothing returning id`,
-      );
-      customers += result.rows.length;
+      customers += await seedCustomer(db, orgId, customer);
     }
     return { orgId, made: { org: madeOrg, people, customers } };
   });

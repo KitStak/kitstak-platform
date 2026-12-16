@@ -5,6 +5,7 @@
  * (`customer_profiles.external_refs.qbo_customer_id`, `core.vendors.external_refs.qbo_vendor_id`,
  * `accounts.external_refs.qbo_account_id`), always merged so another app's keys stay.
  */
+import { setVendorAccountingRef } from '@kitstak/db/master-data';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
@@ -322,10 +323,7 @@ export const writeExternalRef = scoped(async function writeExternalRef(
     await ex.execute(
       sql`update ledger.customer_profiles set external_refs = ${value}, updated_at = now() where org_id = ${ctx.orgId}::uuid and customer_id = ${localId}::uuid`,
     );
-  else if (kind === 'vendor')
-    await ex.execute(
-      sql`update core.vendors set external_refs = ${value}, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${localId}::uuid`,
-    );
+  else if (kind === 'vendor') await setVendorAccountingRef(ex, ctx.orgId, localId, remoteId);
   else if (kind === 'account')
     await ex.execute(
       sql`update ledger.accounts set external_refs = ${value}, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${localId}::uuid`,

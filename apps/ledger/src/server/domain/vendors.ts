@@ -9,6 +9,11 @@
  *
  * Seeing vendors needs `ap:read`; adding, changing and archiving them needs `bill:enter`.
  */
+import {
+  createVendor as createMasterVendor,
+  editVendor as editMasterVendor,
+  setVendorArchived,
+} from '@kitstak/db/master-data';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { db, type Transaction } from '@/server/db';
@@ -203,13 +208,7 @@ export const insertVendor = scoped(async function insertVendor(
 ): Promise<string> {
   const input = normalize(raw);
   await assertNameFree(tx, ctx.orgId, input.name, null);
-  const result = await tx.execute<{ id: string }>(
-    sql`insert into core.vendors (org_id, name, kinds, email, phone, address, notes, created_by, updated_by)
-        values (${ctx.orgId}::uuid, ${input.name}, ${kindsArray(input.kinds)}, ${input.email}, ${input.phone},
-                ${input.address ? JSON.stringify(input.address) : null}::jsonb, ${input.notes}, ${actorUserId(ctx)}::uuid, ${actorUserId(ctx)}::uuid)
-        returning id`,
-  );
-  const id = result.rows[0]!.id;
+  const { id } = await createMasterVendor(tx, ctx.orgId, actorUserId(ctx), input);
   await writeProfile(tx, ctx, id, input, input.kinds);
   await logActivity(tx, ctx, {
     verb: 'vendor.created',
@@ -273,10 +272,7 @@ export const saveVendor = scoped(async function saveVendor(
     (kind) => (before.ledgerKinds.includes(kind) || added.includes(kind)) && kinds.includes(kind),
   );
 
-  await tx.execute(sql`update core.vendors set name = ${input.name}, kinds = ${kindsArray(kinds)}, email = ${input.email}, phone = ${input.phone},
-                              address = ${input.address ? JSON.stringify(input.address) : null}::jsonb, notes = ${input.notes},
-                              updated_by = ${actorUserId(ctx)}::uuid, version = version + 1, updated_at = now()
-                        where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`);
+  await editMasterVendor(tx, ctx.orgId, id, actorUserId(ctx), { ...input, kinds });
   await writeProfile(tx, ctx, id, input, ledgerKinds);
   await logActivity(tx, ctx, {
     verb: 'vendor.updated',
@@ -349,8 +345,7 @@ export const archiveVendor = scoped(async function archiveVendor(
         { confirmCrew: 'Needed.' },
       );
     }
-    await tx.execute(sql`update core.vendors set archived_at = now(), updated_by = ${actorUserId(ctx)}::uuid, version = version + 1, updated_at = now()
-                          where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`);
+    await setVendorArchived(tx, ctx.orgId, id, actorUserId(ctx), true);
     await logActivity(tx, ctx, {
       verb: 'vendor.archived',
       entityType: 'vendor',
@@ -377,8 +372,7 @@ export const restoreVendor = scoped(async function restoreVendor(
     if (!row) throw notFound('That vendor');
     if (!row.archived_at) return;
     await assertNameFree(tx, ctx.orgId, row.name, id);
-    await tx.execute(sql`update core.vendors set archived_at = null, updated_by = ${actorUserId(ctx)}::uuid, version = version + 1, updated_at = now()
-                          where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`);
+    await setVendorArchived(tx, ctx.orgId, id, actorUserId(ctx), false);
     await logActivity(tx, ctx, {
       verb: 'vendor.restored',
       entityType: 'vendor',

@@ -5,6 +5,7 @@
  * entries under the purge switch, then rebuilds the month totals from the journal, so the books
  * balance after it as before. The activity log keeps its rows: it records that this happened.
  */
+import { restoreCustomer, archiveSampleCustomer, archiveSampleVendor } from '@kitstak/db/master-data';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { db, type Transaction } from '@/server/db';
@@ -129,10 +130,18 @@ async function sampleCustomer(
   ctx: DomainContext,
   spec: (typeof SAMPLE_CUSTOMERS)[number],
 ): Promise<string> {
-  const found = await tx.execute<{ id: string }>(
-    sql`update core.customers set deleted_at = null where org_id = ${ctx.orgId}::uuid and code = ${spec.code} returning id`,
+  const found = await tx.execute<{ id: string; code: string; version: number; archived: boolean }>(
+    sql`select c.id,c.code,c.version,c.deleted_at is not null as archived from core.customers c
+      where c.org_id=${ctx.orgId}::uuid and c.code=${spec.code}
+      and exists(select 1 from ledger.activity a where a.org_id=c.org_id and a.entity_id=c.id
+        and a.verb='customer.created' and a.meta @> '{"sample":true}'::jsonb) for update`,
   );
-  if (found.rows[0]) return found.rows[0].id;
+  const row = found.rows[0];
+  if (row) {
+    if (row.archived && !(await restoreCustomer(tx, ctx.orgId, row)))
+      throw conflict('The sample customer changed. Try again.');
+    return row.id;
+  }
   return insertCustomer(
     tx,
     ctx,
@@ -160,7 +169,9 @@ async function sampleVendor(
   spec: (typeof SAMPLE_VENDORS)[number],
 ): Promise<string> {
   const found = await tx.execute<{ id: string }>(
-    sql`select id from core.vendors where org_id = ${ctx.orgId}::uuid and lower(name) = lower(${spec.name}) and deleted_at is null and archived_at is null`,
+    sql`select id from core.vendors v where org_id = ${ctx.orgId}::uuid and lower(name) = lower(${spec.name}) and deleted_at is null and archived_at is null
+      and exists(select 1 from ledger.activity a where a.org_id=v.org_id and a.entity_id=v.id
+        and a.verb='vendor.created' and a.meta @> '{"sample":true}'::jsonb)`,
   );
   if (found.rows[0]) return found.rows[0].id;
   return insertVendor(
@@ -396,15 +407,8 @@ async function clearSampleRows(
     const customers = parties.rows[0]?.customers ?? [];
     const vendors = parties.rows[0]?.vendors ?? [];
     // A sample customer or vendor leaves the lists unless a real document uses it now.
-    for (const id of customers) {
-      await tx.execute(sql`update core.customers c set deleted_at = now() where c.org_id = ${org}::uuid and c.id = ${id}::uuid and c.deleted_at is null
-                            and not exists (select 1 from ledger.invoices i where i.org_id = c.org_id and i.customer_id = c.id)
-                            and not exists (select 1 from ledger.payments p where p.org_id = c.org_id and p.customer_id = c.id)`);
-    }
-    for (const id of vendors) {
-      await tx.execute(sql`update core.vendors v set deleted_at = now() where v.org_id = ${org}::uuid and v.id = ${id}::uuid and v.deleted_at is null
-                            and not exists (select 1 from ledger.bills b where b.org_id = v.org_id and b.vendor_id = v.id)`);
-    }
+    for (const id of customers) await archiveSampleCustomer(tx, org, id);
+    for (const id of vendors) await archiveSampleVendor(tx, org, id);
     await tx.execute(
       sql`update ledger.settings set sample_loaded_at = null, onboarding = onboarding - 'sample', updated_at = now() where org_id = ${org}::uuid`,
     );

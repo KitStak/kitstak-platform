@@ -21,7 +21,18 @@ export async function GET(request: Request): Promise<Response> {
     return Response.json({ ok: false, error: 'preview_target_mismatch' }, { status: 503, headers });
   }
   const pool = getPool();
-  let programsLinked = 0,
+  // Keep the queue untouched until Core has installed the owner index and
+  // projection guards. An older graph function alone does not enforce uniqueness.
+  const graph = await pool.query<{ ready: boolean }>(`select
+    to_regclass('core.link_owners') is not null and
+    to_regprocedure('core.link_graph(uuid)') is not null and
+    to_regprocedure('core.prune_dead_links(uuid)') is not null and
+    to_regprocedure('core.reject_link_truncate()') is not null as ready`);
+  if (graph.rows[0]?.ready !== true) {
+    return Response.json({ ok: false, error: 'link_graph_unavailable' }, { status: 503, headers });
+  }
+  let linksRemoved = 0,
+    programsLinked = 0,
     added = 0,
     failed = 0,
     processed = 0;
@@ -49,10 +60,15 @@ export async function GET(request: Request): Promise<Response> {
       await client.query("set local lock_timeout='2s'");
       const result = await client.query<{ n: number }>('select core.reconcile_identities($1::uuid) n', [id]);
       await client.query('select core.complete_extension_links($1::uuid)', [id]);
+      const pruned = await client.query<{ removed: number }>(
+        'select core.prune_dead_links($1::uuid) removed',
+        [id],
+      );
       const linked = await completeProgramCustomers(client, id);
       await client.query('update core.identity_sync_runs set succeeded_at=now() where org_id=$1', [id]);
       await client.query('commit');
       added += result.rows[0]!.n;
+      linksRemoved += pruned.rows[0]!.removed;
       programsLinked += linked;
       processed++;
       if (process.env.KITSTAK_BILL_RETENTION === '1' && Date.now() < until) {
@@ -104,6 +120,7 @@ export async function GET(request: Request): Promise<Response> {
       failed,
       added,
       programsLinked,
+      linksRemoved,
       ...(process.env.KITSTAK_BILL_RETENTION === '1' ? { expired } : {}),
       ...(retentionFailures ? { retentionFailures } : {}),
     },

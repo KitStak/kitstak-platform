@@ -130,7 +130,13 @@ function Stepper({ step }: { readonly step: Step }) {
   );
 }
 
-export function ImportBatch({ initial }: { readonly initial: ImportBatchDTO }) {
+export function ImportBatch({
+  initial,
+  crewTime,
+}: {
+  readonly initial: ImportBatchDTO;
+  readonly crewTime: boolean;
+}) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const query = useQuery({
@@ -140,6 +146,7 @@ export function ImportBatch({ initial }: { readonly initial: ImportBatchDTO }) {
     staleTime: 30_000,
   });
   const batch = query.data;
+  const [historyFilter, setHistoryFilter] = useState<Filter>('all');
   const [remap, setRemap] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -168,6 +175,17 @@ export function ImportBatch({ initial }: { readonly initial: ImportBatchDTO }) {
       setBusy(false);
     }
   };
+
+  if (crewTime) {
+    return (
+      <Panel>
+        <p className="mb-3 text-sm text-fg-muted">
+          Enter and correct time in Crew. You can still review this file here.
+        </p>
+        <RowsTable batch={batch} filter={historyFilter} onFilter={setHistoryFilter} readOnly />
+      </Panel>
+    );
+  }
 
   if (batch.status === 'uploading') {
     return (

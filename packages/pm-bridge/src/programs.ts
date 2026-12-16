@@ -147,7 +147,7 @@ function cleanTargets(targets: readonly BridgeTarget[]): BridgeTarget[] {
   const seen = new Set<string>();
   return targets.filter((target) => {
     const key = `${target.type}:${target.id}`;
-    if (!target.id || !PROGRAM_TARGET_TYPES.has(target.type) || seen.has(key)) return false;
+    if (!target.id?.trim() || !PROGRAM_TARGET_TYPES.has(target.type) || seen.has(key)) return false;
     seen.add(key);
     return true;
   });
@@ -186,15 +186,15 @@ async function linkedProgramIds(
       sql.join(
         edges.map(
           (edge) =>
-            sql`(${sql.raw(`${side}_type`)} = ${edge.type} and ${sql.raw(`${side}_id`)} = ${edge.id})`,
+            sql`(${sql.raw(`${side}_type`)} = ${edge.type} and ${sql.raw(`${side}_uuid`)} = core.record_uuid(org_id,${edge.type},${edge.id}))`,
         ),
         sql` or `,
       );
     const rows = await query<{ id: string }>(
       db,
-      sql`select to_id as id from core.record_links where org_id = ${orgId}::uuid and to_type = 'pm_program' and (${match('from')})
+      sql`select to_uuid as id from core.record_links where org_id = ${orgId}::uuid and to_type = 'pm_program' and (${match('from')})
           union
-          select from_id as id from core.record_links where org_id = ${orgId}::uuid and from_type = 'pm_program' and (${match('to')})`,
+          select from_uuid as id from core.record_links where org_id = ${orgId}::uuid and from_type = 'pm_program' and (${match('to')})`,
     );
     for (const row of rows) note(row.id, 'record_link');
   }
@@ -203,7 +203,10 @@ async function linkedProgramIds(
     sql`select l.project_id::text as id from pm.integration_links l
          where l.org_id = ${orgId}::uuid and l.project_id is not null
            and (${sql.join(
-             targets.map((target) => sql`(l.target_type = ${target.type} and l.target_id = ${target.id})`),
+             targets.map(
+               (target) =>
+                 sql`(l.target_type = ${target.type} and core.record_uuid(l.org_id,l.target_type,l.target_id) = core.record_uuid(l.org_id,l.target_type,${target.id}))`,
+             ),
              sql` or `,
            )})`,
   );
@@ -215,11 +218,11 @@ async function linkedProgramIds(
   if (crmIds.length > 0 || customerIds.length > 0) {
     const pointers = await query<{ id: string; deal: boolean }>(
       db,
-      sql`select p.id::text as id, ${crmIds.length ? sql`p.crm_item_id::text in ${list(crmIds)}` : sql`false`} as deal
+      sql`select p.id::text as id, ${crmIds.length ? sql`p.crm_item_id in ${list(crmIds)}` : sql`false`} as deal
             from pm.projects p
            where p.org_id = ${orgId}::uuid and p.kind = 'program'
-             and (${crmIds.length ? sql`p.crm_item_id::text in ${list(crmIds)}` : sql`false`}
-               or ${customerIds.length ? sql`p.crm_customer_id::text in ${list(customerIds)}` : sql`false`})`,
+             and (${crmIds.length ? sql`p.crm_item_id in ${list(crmIds)}` : sql`false`}
+               or ${customerIds.length ? sql`p.crm_customer_id in ${list(customerIds)}` : sql`false`})`,
     );
     for (const row of pointers) note(row.id, row.deal ? 'deal_pointer' : 'customer_pointer');
   }
@@ -264,11 +267,11 @@ async function loadPrograms(
                ${hasCustomers ? sql`(select c.name from core.customers c where c.id = p.crm_customer_id and c.deleted_at is null)` : sql`null::text`} as core_customer_name,
                ${
                  hasLinks
-                   ? sql`(select coalesce(l.cached_title, (select i.name from ${crmRead.items(actor.orgId)} i where i.id::text = case when l.from_type = 'crm_account' then l.from_id else l.to_id end))
+                   ? sql`(select coalesce(l.cached_title, (select i.name from ${crmRead.items(actor.orgId)} i where i.id = case when l.from_type = 'crm_account' then l.from_uuid else l.to_uuid end))
                             from core.record_links l
                            where l.org_id = p.org_id and l.relation = 'belongs_to'
-                             and ((l.from_type = 'pm_program' and l.from_id = p.id::text and l.to_type = 'crm_account')
-                               or (l.to_type = 'pm_program' and l.to_id = p.id::text and l.from_type = 'crm_account'))
+                             and ((l.from_type = 'pm_program' and l.from_uuid = p.id and l.to_type = 'crm_account')
+                               or (l.to_type = 'pm_program' and l.to_uuid = p.id and l.from_type = 'crm_account'))
                            order by l.created_at limit 1)`
                    : sql`null::text`
                } as account_name
@@ -493,11 +496,14 @@ export async function listProgramsForKit(
     if (wmsProductId) match.push(sql`v.wms_product_id = ${wmsProductId}`);
     if (hasLinks) {
       const kits: SQL[] = [];
-      if (coreItemId) kits.push(sql`(l.to_type = 'core_item' and l.to_id = ${coreItemId})`);
-      if (wmsProductId) kits.push(sql`(l.to_type = 'wms_product' and l.to_id = ${wmsProductId})`);
+      if (coreItemId) kits.push(sql`(l.to_type = 'core_item' and l.to_uuid = ${coreItemId}::uuid)`);
+      if (wmsProductId)
+        kits.push(
+          sql`(l.to_type = 'wms_product' and l.to_uuid = core.record_uuid(l.org_id,'wms_product',${wmsProductId}))`,
+        );
       match.push(
         sql`exists (select 1 from core.record_links l where l.org_id = v.org_id and l.relation = 'uses_kit'
-                     and l.from_type = 'pm_variant' and l.from_id = v.id::text and (${sql.join(kits, sql` or `)}))`,
+                     and l.from_type = 'pm_variant' and l.from_uuid = v.id and (${sql.join(kits, sql` or `)}))`,
       );
     }
     const rows = await query<{

@@ -112,7 +112,7 @@ import { insertLaborClass } from './labor';
 import { getPeople } from './people';
 import { upsertPlan, type PlanInput, type PlanLineInput } from './plans';
 import { dayLockReason } from './production';
-import { rollupPunches } from './punches';
+import { requireStandalonePunches, rollupPunches } from './punches';
 import {
   closedMonths,
   finishWrite,
@@ -2787,6 +2787,36 @@ const tableName = (handler: Handler): SQL => sql.raw(`pulse.${getTableName(handl
 const stampExpr = (handler: Handler, alias = 't'): SQL =>
   sql.raw(handler.stamp === 'version' ? `${alias}.version::text` : `${alias}.updated_at::text`);
 
+// Both entry_id and natural-key matches resolve to entity_id. Crew hours stay
+// protected after disconnection. A payroll file cannot replace a punch rollup.
+async function assertImportTimeOwnership(
+  tx: Executor,
+  ctx: DomainContext,
+  batchId: string,
+  stream: StreamId,
+) {
+  if (stream !== 'time_punches' && stream !== 'paid_hours') return;
+  if (stream === 'time_punches') await requireStandalonePunches(ctx);
+  const derived = stream === 'paid_hours' ? sql`or t.meta->>'punch'='true'` : sql``;
+  const [protectedRow] = await rows<{ id: string }>(
+    tx,
+    sql`
+    with targets as materialized (
+      select t.id,(t.source='crew' ${derived}) as owned
+      from ${tableName(HANDLERS[stream])} t
+      join pulse.import_rows ir on ir.entity_id=t.id
+      where ir.batch_id=${batchId} and t.org_id=${ctx.orgId}
+        and ir.action in ('update','create')
+      order by t.id for update of t
+    )
+    select id from targets where owned limit 1`,
+  );
+  if (protectedRow)
+    throw invalid(
+      'This file would change hours from KitStak Crew or time punches. Correct those hours at their source.',
+    );
+}
+
 /** Snapshots for undo: the whole row, plus the price, quote and links of a job, or the lines of a plan. */
 async function snapshotBefore(
   tx: Executor,
@@ -2980,6 +3010,7 @@ export const commitImportBatch = scoped(async function commitImportBatch(
         );
       }
       await writePlan(tx, batch.id, plan);
+      await assertImportTimeOwnership(tx, ctx, batch.id, stream);
       await snapshotBefore(tx, batch.id, stream, handler);
       const made = await ensurePending(tx, plan.env);
       // A labor class made on the fly by an earlier file (a job type or a job named it) only has its
@@ -3069,6 +3100,8 @@ export const commitImportBatch = scoped(async function commitImportBatch(
                 hasEntryId && typeof planned.rec.entryId === 'string'
                   ? planned.rec.entryId.toLowerCase()
                   : null;
+              if (stream === 'time_punches' && entryId?.startsWith('crew:'))
+                throw invalid('Use the KitStak Crew time card to change these hours.');
               return {
                 orgId: ctx.orgId,
                 ...base(),
@@ -3224,6 +3257,7 @@ export const undoImportBatch = scoped(async function undoImportBatch(
       );
     const stream = batch.stream as StreamId;
     const handler = HANDLERS[stream];
+    await assertImportTimeOwnership(tx, ctx, batch.id, stream);
     const table = tableName(handler);
     const stamp = stampExpr(handler);
     const alive = handler.softDelete ? sql`AND t.deleted_at IS NULL` : sql``;

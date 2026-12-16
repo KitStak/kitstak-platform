@@ -26,7 +26,7 @@ export function parseCodeQuery(q: string): { readonly prefix: string; readonly d
  * Zero-insensitive code prefix: `PO0002` and `PO22` both find `PO002210`, because codes are
  * zero-padded to different widths than people type them.
  */
-function codeNumberMatch(column: PgColumn, q: string): SQL | null {
+function codeNumberMatch(column: PgColumn | SQL, q: string): SQL | null {
   const code = parseCodeQuery(q);
   if (!code) return null;
   const n = code.prefix.length;
@@ -34,14 +34,14 @@ function codeNumberMatch(column: PgColumn, q: string): SQL | null {
 }
 
 /** `column ILIKE '%q%'` (SQLite LIKE was case-insensitive), plus zero-insensitive code prefixes. */
-export function containsText(column: PgColumn, q: string): SQL {
+export function containsText(column: PgColumn | SQL, q: string): SQL {
   const contains = sql`${column} ILIKE ${`%${escapeLike(q)}%`} ESCAPE ${LIKE_ESCAPE}`;
   const code = codeNumberMatch(column, q);
   return code ? sql`(${contains} OR ${code})` : contains;
 }
 
 /** Sort key: 0 = exact, 1 = prefix, 2 = contains (lower ranks first). */
-export function matchRank(column: PgColumn, q: string): SQL<number> {
+export function matchRank(column: PgColumn | SQL, q: string): SQL<number> {
   return sql<number>`CASE WHEN lower(${column}) = lower(${q}) THEN 0 WHEN ${column} ILIKE ${`${escapeLike(q)}%`} ESCAPE ${LIKE_ESCAPE} THEN 1 ELSE 2 END`;
 }
 

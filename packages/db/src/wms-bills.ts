@@ -16,6 +16,11 @@ import { sql, type SQL } from 'drizzle-orm';
 import { queryFirst, queryRows, type Executor } from './programs/executor';
 import { isWmsSchemaName, wmsTable } from './wms-tenants';
 
+// A warehouse may retain an opaque legacy client key. Only an actual UUID
+// can identify a Core customer. Never infer a customer from a legacy string.
+const customerKey = sql`case when r.client_id ~* '^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$'
+  then core.record_uuid(c.org_id, 'core_customer', r.client_id) end`;
+
 /** One consolidated bill line (detail lines are left out). */
 export interface WmsBillLineRecord {
   readonly id: string;
@@ -91,7 +96,7 @@ export async function readWmsBillRecord(
                coalesce(r.exported_to_integration, false) as exported,
                round(coalesce(nullif(r.total_price::text, '')::numeric, 0) * 100)::bigint::text as total
           from ${wmsTable(input.schemaName, 'billing_reports')} r
-          left join core.customers c on c.org_id = ${input.orgId}::uuid and c.id::text = r.client_id::text and c.deleted_at is null
+          left join core.customers c on c.org_id = ${input.orgId}::uuid and c.id = ${customerKey} and c.deleted_at is null
          where r.id::text = ${input.billId}${options.lock === 'share' ? sql` for share of r` : sql``}`,
   );
   if (!head || !head.period_end) return null;
@@ -202,7 +207,7 @@ export async function listApprovedWmsBills(
                round(coalesce(nullif(r.total_price::text, '')::numeric, 0) * 100)::bigint::text as total,
                ${exported} as exported
           from ${wmsTable(input.schemaName, 'billing_reports')} r
-          left join core.customers c on c.org_id = ${input.orgId}::uuid and c.id::text = r.client_id::text
+          left join core.customers c on c.org_id = ${input.orgId}::uuid and c.id = ${customerKey}
          where ${sql.join(filters, sql` and `)}
          order by ${order} limit ${limit}`,
   );

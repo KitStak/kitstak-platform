@@ -3,6 +3,7 @@
  * warehouses, clients, Data Setup lookups, carrier connections + services, rate
  * shopping presets, shipment packages, retailers and return addresses.
  */
+import { master, customerJoin, displayName } from '@/server/repositories/customer-label';
 import { and, eq, inArray, isNull, or } from 'drizzle-orm';
 import { asc, desc } from '@/server/db/order';
 import { z } from 'zod';
@@ -97,15 +98,16 @@ export async function orderFormOptions(
   const c = schema.clients;
   const clients = (
     await db
-      .select()
+      .select({ id: c.id, name: displayName, code: c.code })
       .from(c)
+      .leftJoin(master, customerJoin())
       .where(
         and(
           eq(c.status, 'Active'),
           scope.clientIds === 'all' ? undefined : inArray(c.id, [...scope.clientIds, '-']),
         ),
       )
-      .orderBy(asc(c.name))
+      .orderBy(asc(displayName))
   ).map((x) => ({ value: x.id, label: x.name, description: x.code }));
 
   const cc = schema.carrierConnections;

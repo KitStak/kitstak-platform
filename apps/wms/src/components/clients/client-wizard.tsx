@@ -446,6 +446,7 @@ function OthersStep({ form }: { readonly form: UseFormReturn<F> }) {
 
 export function detailToClientForm(d: ClientDetail): F {
   return {
+    coreVersion: d.coreVersion,
     name: d.name,
     code: d.code,
     officialName: d.officialName ?? d.name,
@@ -501,6 +502,7 @@ function Body({
   const editId = detail?.id ?? null;
   // Version of the record the form was opened on (optimistic concurrency), fixed for this mount.
   const [version] = React.useState(detail?.version);
+  const [coreVersion] = React.useState(detail?.coreVersion);
   const goToRef = React.useRef<((key: string) => void) | null>(null);
   const [taken, setTaken] = React.useState<ReadonlySet<string>>(() => new Set());
   const onCodeChecked = React.useCallback((code: string, available: boolean) => {
@@ -569,7 +571,7 @@ function Body({
     try {
       const { data } = await apiRequest<{ id: string; name: string }>(
         editId ? `/api/clients/${editId}` : '/api/clients',
-        { method: editId ? 'PATCH' : 'POST', body: { ...values, version } },
+        { method: editId ? 'PATCH' : 'POST', body: { ...values, version, coreVersion } },
       );
       toast.success(
         'Success',

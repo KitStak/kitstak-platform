@@ -187,7 +187,7 @@ async function dealLine(ctx: DomainContext, key: string): Promise<string | null>
   const deal = await db.execute<{
     id: string;
   }>(sql`select to_id as id from core.record_links where org_id = ${ctx.orgId}::uuid and relation = 'created_from' and to_type = 'crm_deal'
-    and from_type = 'pm_program' and from_id = (select id::text from pm.projects where org_id = ${ctx.orgId}::uuid and key = ${key} and kind = 'program')`);
+    and from_type = 'pm_program' and from_uuid = (select id from pm.projects where org_id = ${ctx.orgId}::uuid and key = ${key} and kind = 'program')`);
   const dealId = deal.rows[0]?.id;
   if (!dealId) return null;
   const listed = await listLinkedPrograms(

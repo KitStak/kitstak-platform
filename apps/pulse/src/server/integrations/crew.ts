@@ -7,6 +7,7 @@
  */
 import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
+import { sql } from 'drizzle-orm';
 import {
   crewAvailability,
   getClassWages,
@@ -27,6 +28,23 @@ import { siblingDb } from './detect';
 import { logSoftFail } from './log';
 
 const crewDb = (): BridgeExecutor => siblingDb as unknown as BridgeExecutor;
+
+/**
+ * Check ownership again before a fallback write. A confirmed absence of Crew
+ * reopens Pulse. A failed lookup must stop the write, so do not reuse the
+ * cached, fail-soft availability checks for reads below.
+ */
+export const crewOwnsTime = scoped(async function crewOwnsTime(orgId: string): Promise<boolean> {
+  const level = await orgSiblingLevel(orgId, ...integration('pulse.labor.from_crew', 'closes_fallback'));
+  if (level !== 'full') return false;
+  const result = await siblingDb.execute<{ installed: boolean }>(
+    sql`select to_regclass('crew.people') is not null
+         and to_regclass('crew.week_approvals') is not null as installed`,
+  );
+  const installed = result.rows[0]?.installed;
+  if (typeof installed !== 'boolean') throw new Error('Could not check Crew availability.');
+  return installed;
+});
 
 /**
  * Crew is in this workspace's plan at full access and its approval tables are in this database.

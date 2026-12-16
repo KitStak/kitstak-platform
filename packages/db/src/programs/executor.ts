@@ -23,7 +23,7 @@ export function rowsOf<T>(result: unknown): T[] {
   return [];
 }
 
-export async function queryRows<T>(db: Executor, statement: SQL): Promise<T[]> {
+export async function queryRows<T>(db: Pick<Executor, 'execute'>, statement: SQL): Promise<T[]> {
   return rowsOf<T>(await db.execute(statement));
 }
 

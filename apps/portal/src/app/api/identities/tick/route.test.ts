@@ -19,21 +19,44 @@ it('rejects missing configuration and incorrect authorization before database ac
   expect(m.query).not.toHaveBeenCalled();
 });
 
+it('leaves the queue untouched when the link owner migration is missing', async () => {
+  m.env.CRON_SECRET = 'test-only';
+  m.query.mockClear().mockResolvedValueOnce({ rows: [{ ready: false }] });
+  m.connect.mockClear();
+  const result = await GET(
+    new Request('https://example.invalid', { headers: { authorization: 'Bearer test-only' } }),
+  );
+  expect(result.status).toBe(503);
+  expect(await result.json()).toEqual({ ok: false, error: 'link_graph_unavailable' });
+  expect(m.query).toHaveBeenCalledOnce();
+  expect(m.connect).not.toHaveBeenCalled();
+});
+
 it('discards disconnected clients and processes the next organization', async () => {
   m.env.CRON_SECRET = 'test-only';
   const broken = { query: vi.fn().mockRejectedValue(new Error('closed')), release: vi.fn() };
   const ok = {
-    query: vi.fn().mockResolvedValue({ rows: [{ n: 3, ready: true }], rowCount: 2 }),
+    query: vi.fn().mockResolvedValue({ rows: [{ n: 3, ready: true, removed: 4 }], rowCount: 2 }),
     release: vi.fn(),
   };
-  m.query.mockResolvedValueOnce({ rows: [{ id: 'a' }, { id: 'b' }] });
+  m.query
+    .mockResolvedValueOnce({ rows: [{ ready: true }] })
+    .mockResolvedValueOnce({ rows: [{ id: 'a' }, { id: 'b' }] });
   m.connect.mockResolvedValueOnce(broken).mockResolvedValueOnce(ok);
   const result = await GET(
     new Request('https://example.invalid', { headers: { authorization: 'Bearer test-only' } }),
   );
-  expect(await result.json()).toEqual({ ok: false, added: 3, programsLinked: 2, processed: 1, failed: 1 });
+  expect(await result.json()).toEqual({
+    ok: false,
+    added: 3,
+    programsLinked: 2,
+    linksRemoved: 4,
+    processed: 1,
+    failed: 1,
+  });
   expect(broken.release).toHaveBeenCalledWith(true);
   expect(ok.query).toHaveBeenCalledWith('select core.complete_extension_links($1::uuid)', ['b']);
+  expect(ok.query).toHaveBeenCalledWith('select core.prune_dead_links($1::uuid) removed', ['b']);
   expect(ok.release).toHaveBeenCalledWith(false);
 });
 
@@ -46,12 +69,19 @@ it('rolls back both steps when a verified extension cannot be saved', async () =
     }),
     release: vi.fn(),
   };
-  m.query.mockResolvedValueOnce({ rows: [{ id: 'a' }] });
+  m.query.mockResolvedValueOnce({ rows: [{ ready: true }] }).mockResolvedValueOnce({ rows: [{ id: 'a' }] });
   m.connect.mockResolvedValueOnce(client);
   const result = await GET(
     new Request('https://example.invalid', { headers: { authorization: 'Bearer test-only' } }),
   );
-  expect(await result.json()).toEqual({ ok: false, added: 0, programsLinked: 0, processed: 0, failed: 1 });
+  expect(await result.json()).toEqual({
+    ok: false,
+    added: 0,
+    programsLinked: 0,
+    linksRemoved: 0,
+    processed: 0,
+    failed: 1,
+  });
   expect(client.query).toHaveBeenCalledWith('rollback');
   expect(client.query).not.toHaveBeenCalledWith('commit');
   expect(client.query.mock.calls.some(([sql]) => sql.includes('succeeded_at'))).toBe(false);
@@ -64,11 +94,11 @@ it('commits identity work before opt-in retention and reports cleanup failure se
     const client = {
       query: vi.fn(async (statement: string) => {
         if (statement.includes('delete from core.event_outbox')) throw Error('retention failed');
-        return { rows: [{ n: 2 }] };
+        return { rows: [{ n: 2, removed: 0 }] };
       }),
       release: vi.fn(),
     };
-    m.query.mockResolvedValueOnce({ rows: [{ id: 'a' }] });
+    m.query.mockResolvedValueOnce({ rows: [{ ready: true }] }).mockResolvedValueOnce({ rows: [{ id: 'a' }] });
     m.connect.mockResolvedValueOnce(client);
     const res = await GET(
       new Request('https://example.invalid', { headers: { authorization: 'Bearer test-only' } }),
@@ -97,12 +127,12 @@ it('rejects a misdirected Preview scheduler before connecting', async () => {
     expect(m.query).not.toHaveBeenCalled();
     m.env.DATABASE_URL =
       'postgresql://postgres.umnaggtdhbchktjuqwef@aws-1-us-west-1.pooler.supabase.com:6543/postgres';
-    m.query.mockResolvedValueOnce({ rows: [] });
+    m.query.mockResolvedValueOnce({ rows: [{ ready: true }] }).mockResolvedValueOnce({ rows: [] });
     const valid = await GET(
       new Request('https://example.invalid', { headers: { authorization: 'Bearer test-only' } }),
     );
     expect(valid.status).toBe(200);
-    expect(m.query).toHaveBeenCalledOnce();
+    expect(m.query).toHaveBeenCalledTimes(2);
   } finally {
     m.env.DATABASE_URL = previous;
     vi.unstubAllEnvs();
@@ -127,7 +157,9 @@ it('reports only committed cleanup counts across tenants', async () => {
   vi.stubEnv('KITSTAK_QUOTE_RETENTION', '1');
   try {
     m.env.CRON_SECRET = 'test-only';
-    m.query.mockResolvedValueOnce({ rows: [{ id: 'a' }, { id: 'b' }] });
+    m.query
+      .mockResolvedValueOnce({ rows: [{ ready: true }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'a' }, { id: 'b' }] });
     for (const fail of [false, true]) {
       let commits = 0;
       m.connect.mockResolvedValueOnce({
@@ -135,7 +167,7 @@ it('reports only committed cleanup counts across tenants', async () => {
         query: async (s: string) => {
           if (s === 'commit' && ++commits === 2 && fail) throw Error('commit failed');
           return {
-            rows: [{ n: 0 }],
+            rows: [{ n: 0, removed: 0 }],
             rowCount: s.includes('delete from core.event_recoveries')
               ? 3
               : s.includes('quote.approved')

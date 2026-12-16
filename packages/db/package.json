@@ -35,6 +35,7 @@
     "./program-customers": "./src/program-customers.ts",
     "./crm-deal-facts": "./src/crm-deal-facts.ts",
     "./customer-codes": "./src/customer-codes.ts",
+    "./master-data": "./src/master-data.ts",
     "./programs": "./src/programs/index.ts",
     "./rank": "./src/rank.ts",
     "./client-pg": "./src/client-pg.ts",

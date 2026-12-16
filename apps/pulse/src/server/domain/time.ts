@@ -313,12 +313,19 @@ export interface PaidHoursInput {
   isSample?: boolean;
 }
 
+// Payroll reconciliation is independent, except for rows now owned by punches.
+function assertIndependentPay(row: PaidRow) {
+  if (row.source === 'crew' || row.meta?.punch === true)
+    throw invalid('These hours come from time punches. Correct the punches at their source.');
+}
+
 /** Sets the paid hours of a site, day and labor class (one row per key, so this is an upsert). */
 export const savePaidHours = scoped(async function savePaidHours(
   ctx: DomainContext,
   input: PaidHoursInput,
 ): Promise<PaidHoursDTO> {
   const access = await requirePulse(ctx, 'production:log');
+  if (input.source === 'crew') throw invalid('KitStak Crew hours can only come from Crew.');
   return inTx(async (tx) => {
     const site = await resolveSite(ctx, input.siteId, tx);
     // Paid hours are one row per site, day and labor class, so a save never moves a row to another day.
@@ -337,7 +344,9 @@ export const savePaidHours = scoped(async function savePaidHours(
           classId ? eq(paidHours.laborClassId, classId) : isNull(paidHours.laborClassId),
           isNull(paidHours.deletedAt),
         ),
-      );
+      )
+      .for('update');
+    if (existing) assertIndependentPay(existing);
     if (existing) assertVersion(existing.version, input.version);
     const paidCents =
       !access.seesMoney || input.paidCents === undefined
@@ -408,8 +417,10 @@ async function togglePaid(ctx: DomainContext, id: string, restore: boolean): Pro
           .select()
           .from(paidHours)
           .where(and(eq(paidHours.orgId, ctx.orgId), eq(paidHours.id, id)))
+          .for('update')
       : [];
     if (!row || (row.deletedAt !== null) !== restore) throw notFound('That row');
+    assertIndependentPay(row);
     const site = await getSiteRow(ctx, row.siteId, tx);
     await assertCanLogDay(tx, ctx, access, site.id, site.timezone, row.workDate);
     await assertOpen(tx, ctx.orgId, [row.workDate]);

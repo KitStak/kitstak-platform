@@ -94,6 +94,11 @@ jobs:
         if: ${{ matrix.db }}
         run: deploy/ci/db-setup.sh
 
+      # The writer check reads every app, including changes outside the Core package cache key.
+      - name: Check canonical writers against the entity registry
+        if: matrix.name == 'packages'
+        run: pnpm --filter @kitstak/db exec vitest run src/master-writers.test.ts
+
       # --continue: one failing package does not hide the results of the others.
       - name: Typecheck
         run: pnpm exec turbo run typecheck --filter='${{ matrix.filter }}' --cache-dir=.turbo/cache --ui=stream --continue

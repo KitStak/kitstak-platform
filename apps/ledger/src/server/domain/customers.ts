@@ -6,6 +6,10 @@
  * never deletes one. Seeing customers needs `money:read`; adding and changing them needs
  * `invoice:write`.
  */
+import {
+  createCustomer as createMasterCustomer,
+  editCustomer as editMasterCustomer,
+} from '@kitstak/db/master-data';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { db, type Executor, type Transaction } from '@/server/db';
@@ -262,13 +266,13 @@ export const insertCustomer = scoped(async function insertCustomer(
   const input = normalize(raw);
   await assertUnique(tx, ctx.orgId, input, null);
   await assertCodeNotArchived(tx, ctx.orgId, input.code);
-  const result = await tx.execute<{ id: string }>(
-    sql`insert into core.customers (org_id, code, name, phone, contact_name, contact_email, created_by, updated_by)
-        values (${ctx.orgId}::uuid, ${input.code}, ${input.name}, ${input.phone}, ${input.billingContactName}, ${input.billingEmails[0] ?? null},
-                ${actorUserId(ctx)}::uuid, ${actorUserId(ctx)}::uuid)
-        returning id`,
-  );
-  const id = result.rows[0]!.id;
+  const id = await createMasterCustomer(tx, ctx.orgId, actorUserId(ctx), {
+    code: input.code,
+    name: input.name,
+    phone: input.phone,
+    contactName: input.billingContactName,
+    contactEmail: input.billingEmails[0] ?? null,
+  });
   await writeProfile(tx, ctx, id, input);
   await logActivity(tx, ctx, {
     verb: 'customer.created',
@@ -310,9 +314,7 @@ export const saveCustomer = scoped(async function saveCustomer(
   }
   await assertUnique(tx, ctx.orgId, input, id);
   if (input.name !== before.name || input.phone !== before.phone) {
-    await tx.execute(sql`update core.customers set name = ${input.name}, phone = ${input.phone}, updated_by = ${actorUserId(ctx)}::uuid,
-                                version = version + 1, updated_at = now()
-                          where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`);
+    await editMasterCustomer(tx, ctx.orgId, id, actorUserId(ctx), input);
   }
   await writeProfile(tx, ctx, id, { ...input, code: before.code });
   await logActivity(tx, ctx, {

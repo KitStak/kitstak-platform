@@ -424,7 +424,7 @@ export class ProgramBuilder {
     await db
       .execute(
         sql`update core.record_links l set cached_title = i.name, cached_status = case when l.to_type = 'crm_deal' then 'Won' else l.cached_status end, cached_at = now()
-      from crm.items i where l.org_id = ${this.orgId}::uuid and l.from_type = 'pm_program' and l.from_id = ${id} and l.to_type in ('crm_account', 'crm_deal') and i.id::text = l.to_id`,
+      from crm.items i where l.org_id = ${this.orgId}::uuid and l.from_type = 'pm_program' and l.from_id = ${id} and l.to_type in ('crm_account', 'crm_deal') and i.id = l.to_uuid`,
       )
       .catch(() => undefined);
     const { requireProgram } = await import('@/server/domain/programs/access');
@@ -817,7 +817,7 @@ export class ProgramBuilder {
           .execute<{ id: string; core_id: string; name: string }>(
             sql`select p.id::text, i.id::text core_id, coalesce(p.name,p.sku) as name
                 from wms.products p join core.items i on i.id=p.core_item_id and i.org_id=${this.orgId}::uuid
-                and i.customer_id::text=p.client_id::text and i.is_kit and i.deleted_at is null
+                and i.customer_id=core.record_uuid(i.org_id,'core_customer',p.client_id) and i.is_kit and i.deleted_at is null
                 where p.sku = ${wmsSku} and p.is_kit limit 2`,
           )
           .catch(() => ({ rows: [] as { id: string; core_id: string; name: string }[] }));

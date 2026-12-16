@@ -3,6 +3,7 @@
  * operation, roles and users for the Assign step, order-merge rules, lookups for the typed
  * filter editors, and whether the AI Jobs app is active.
  */
+import { master, customerJoin, displayName } from '@/server/repositories/customer-label';
 import { and, eq, inArray } from 'drizzle-orm';
 import { asc } from '@/server/db/order';
 import type { AppDb } from '@/server/api/db';
@@ -159,9 +160,10 @@ export async function waveRuleOptions(db: AppDb, auth: AuthContext, warehouseId:
       .orderBy(asc(schema.lookupValues.sortOrder));
   const clients = (
     await db
-      .select({ value: schema.clients.id, label: schema.clients.name })
+      .select({ value: schema.clients.id, label: displayName })
       .from(schema.clients)
-      .orderBy(asc(schema.clients.name))
+      .leftJoin(master, customerJoin())
+      .orderBy(asc(displayName))
   ).filter((c) => auth.scope.clientIds === 'all' || auth.scope.clientIds.includes(c.value));
   const base = {
     warehouses,

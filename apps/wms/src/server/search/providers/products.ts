@@ -2,6 +2,7 @@
  * Search provider "products" (Products / SKUs), owner M09. Matches SKU, primary barcode,
  * any pack-type barcode, FNSKU and name inside the caller's client scope.
  */
+import { master, customerJoin, displayName } from '@/server/repositories/customer-label';
 import { PRODUCT_READ_PERMISSIONS } from '@/lib/grid-defs/products/permissions';
 import { and, eq, or, sql, type SQL } from 'drizzle-orm';
 import { asc } from '@/server/db/order';
@@ -60,10 +61,11 @@ export const provider: SearchProvider = {
           barcode: products.barcode,
           name: products.name,
           status: products.status,
-          clientName: clients.name,
+          clientName: displayName,
         })
         .from(products)
         .innerJoin(clients, eq(clients.id, products.clientId))
+        .leftJoin(master, customerJoin())
         .where(where(ctx))
         .orderBy(matchRank(products.sku, ctx.q), asc(products.sku))
         .limit(ctx.limit)

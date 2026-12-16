@@ -205,7 +205,7 @@ await flow('wizard-deal', async (page) => {
     .waitFor({ timeout: 15_000 });
   const edges = Number(
     sql(
-      `select count(*) from core.record_links l join pm.projects p on p.id::text = l.from_id where p.key = '${dealKey}' and l.relation in ('created_from', 'belongs_to')`,
+      `select count(*) from core.record_links l join pm.projects p on p.id = l.from_uuid where p.key = '${dealKey}' and l.relation in ('created_from', 'belongs_to')`,
     ),
   );
   assert(edges === 2, `the deal program has ${edges} of 2 CRM links`);
