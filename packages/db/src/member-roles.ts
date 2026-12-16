@@ -567,7 +567,7 @@ export async function createCustomRole(db: Executor, input: CreateCustomRoleInpu
   // The creator's own restrictions are added, and the whole set is checked (caps included), so a role is never
   // saved that the same denies would be refused for on an edit.
   const denies = checkedDenies(app, [...(input.denies ?? []), ...fieldDenies(input.grantor.principal, app)]);
-  const refusal = grantRefusal(input.grantor, { app, permissions: grants });
+  const refusal = grantRefusal(input.grantor, { app, permissions: grants, denies });
   if (refusal) refuse(refusal);
   const createdBy = isUuid(input.grantor.principal.userId) ? input.grantor.principal.userId : null;
   try {
@@ -630,7 +630,7 @@ export async function setRolePermissions(db: Executor, input: SetRolePermissions
       const changed = [...gained, ...lost];
       const kept = new Set(denies);
       const lifted = current.denies.filter((d) => !kept.has(d));
-      const refusal = grantRefusal(input.grantor, { app, permissions: gained, liftsDenies: lifted });
+      const refusal = grantRefusal(input.grantor, { app, permissions: gained, denies, liftsDenies: lifted });
       if (refusal) refuse(refusal);
       if (changed.length && !input.grantor.appOwner) {
         // The role row is locked FOR UPDATE above, so no new holder can be assigned until this commits
@@ -778,6 +778,7 @@ export async function assignRole(db: Executor, input: AssignRoleInput): Promise<
     return await db.transaction(async (tx) => {
       await lockActiveGrantor(tx, input.grantor, input.orgId);
       let permissions: readonly string[];
+      let denies: readonly string[] = [];
       let makesOwner = false;
       if (hasTemplate) {
         const template = templateFor(app, input.template!);
@@ -795,10 +796,11 @@ export async function assignRole(db: Executor, input: AssignRoleInput): Promise<
         const role = locked ? await getCustomRole(tx, input.orgId, input.roleId!) : null;
         if (!role || role.app !== app) throw new RoleStoreError('NOT_FOUND', 'That role was not found.');
         permissions = role.permissions;
+        denies = role.denies;
       }
       if (!(await lockActiveMember(tx, input.orgId, input.userId)))
         throw new RoleStoreError('NOT_FOUND', 'That person was not found.');
-      const refusal = grantRefusal(input.grantor, { app, permissions, makesOwner });
+      const refusal = grantRefusal(input.grantor, { app, permissions, denies, makesOwner });
       if (refusal) refuse(refusal);
       if (permissionsNotReached(input.grantor, app, permissions, scopes).length)
         throw new RoleStoreError('REFUSED', 'You can only give a role where you have access yourself.');
@@ -1126,7 +1128,8 @@ export async function replaceAppTemplate(
     app === 'crew'
       ? { site: role === 'supervisor' || role === 'lead' ? (options.siteIds ?? 'all') : 'all' }
       : {};
-  const permissions = next.flatMap((t) => t.permissions);
+  // Switching an add-on off keeps the existing base assignment in place.
+  const permissions = next.flatMap((t) => (options.addOnOnly && t === template ? [] : t.permissions));
   const refusal = grantRefusal(grantor, {
     app,
     permissions,
@@ -1275,6 +1278,9 @@ export async function canChangeMembership(
   if (leaving) return true;
   const age = Date.now() - new Date(input.signedInAt ?? '').getTime();
   const grants = await loadAssignments(db, { orgId, userId: actorId });
+  // Reactivation restores the entire retained set at once, including the
+  // deny-only rows created alongside scoped grants by the WMS backfill.
+  const restored = { assignments: [...retained.values()] };
   for (const assignment of retained.values()) {
     const app = roleAppOf(assignment.app);
     if (!app) return false;
@@ -1301,7 +1307,12 @@ export async function canChangeMembership(
     if (owns && !grantor.appOwner) return false;
     if (
       action === 'activate' &&
-      (grantRefusal(grantor, { app, permissions: assignment.permissions, makesOwner: owns }) ||
+      (grantRefusal(grantor, {
+        app,
+        permissions: assignment.permissions,
+        denies: fieldDenies(restored, app),
+        makesOwner: owns,
+      }) ||
         permissionsNotReached(grantor, app, assignment.permissions, scopes).length)
     )
       return false;

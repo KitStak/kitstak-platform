@@ -59,6 +59,43 @@ describe('grantRefusal', () => {
     expect(grantRefusal(token, role('ledger.viewer'))).toMatchObject({ code: 'token' });
   });
 
+  it('requires every deny for this app on the granted role, including scope-limited and deny-only rows', () => {
+    const actor = as('wms.admin');
+    const restricted: Grantor = {
+      ...actor,
+      principal: {
+        kind: 'session',
+        userId: 'u',
+        orgId: 'o',
+        assignments: [
+          ...actor.principal.assignments,
+          {
+            app: 'wms',
+            role: 'cost',
+            permissions: [],
+            denies: ['wms.carrier_cost'],
+            scopes: { warehouse: ['east'] },
+          },
+          { app: 'wms', role: 'rate', permissions: [], denies: ['wms.rate_shopping_data'] },
+          { app: 'ledger', role: 'other', permissions: [], denies: ['ledger.cost'] },
+        ],
+      },
+    };
+    const grant = { app: 'wms', permissions: assignTemplate('wms.viewer').permissions } as const;
+    expect(grantRefusal(restricted, grant)).toEqual({
+      code: 'restriction_held',
+      denies: ['wms.carrier_cost', 'wms.rate_shopping_data'],
+    });
+    expect(grantRefusal(restricted, { ...grant, denies: ['wms.rate_shopping_data'] })).toEqual({
+      code: 'restriction_held',
+      denies: ['wms.carrier_cost'],
+    });
+    expect(
+      grantRefusal(restricted, { ...grant, denies: ['wms.carrier_cost', 'wms.rate_shopping_data'] }),
+    ).toBeNull();
+    expect(grantRefusal(restricted, { app: 'wms', permissions: [] })).toBeNull();
+  });
+
   it('never lets a grantor lift a restriction they carry', () => {
     const restricted: Grantor = {
       ...as('wms.admin'),

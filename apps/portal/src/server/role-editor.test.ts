@@ -22,6 +22,7 @@ vi.mock('@kitstak/db/member-roles', () => ({
       app: 'wms',
       role: 'custom:floor',
       permissions: ['wms.add_ons.view'],
+      denies: ['wms.carrier_cost'],
       scopes: { warehouse: ['north'], client: 'all' },
     },
     { app: 'core', role: 'core.owner', permissions: ['core.roles.read', 'core.roles.update'] },
@@ -91,6 +92,7 @@ it('passes the finite grant through to the store for scope checks while blocking
   expect(assignRole).toHaveBeenCalledTimes(1);
   expect(assignRole.mock.calls[0]?.[1].grantor.principal.assignments[0]).toMatchObject({
     permissions: ['wms.add_ons.view'],
+    denies: ['wms.carrier_cost'],
     scopes: { warehouse: ['north'], client: 'all' },
   });
 });
