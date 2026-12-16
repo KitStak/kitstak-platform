@@ -104,3 +104,47 @@ describe.skipIf(!ready)('Core role adoption', () => {
     );
   }
 });
+
+it.skipIf(!ready)('T-08 Core cannot revoke the last active global warehouse administrator', async () => {
+  const org = await createTestOrg('wms-last-admin');
+  const { orgId, db } = org;
+  try {
+    const admin = await org.addUser('member');
+    const scoped = await org.addUser('member');
+    const dormant = await org.addUser('admin, Deactivated:owner');
+    const global = { warehouse: 'all', client: 'all' } as const;
+    const grantor: Grantor = {
+      principal: {
+        kind: 'session',
+        orgId,
+        userId: org.userId,
+        assignments: [assignTemplate('wms.admin', global)],
+      },
+      orgOwnerOrAdmin: true,
+      appOwner: false,
+      freshSession: true,
+    };
+    const grant = async (userId: string, scopes: object) => {
+      const [row] = await org.query<{ id: string }>(
+        `insert into core.member_roles(org_id,user_id,app,template,scopes)
+          values ($1,$2,'wms','wms.admin',$3) returning id`,
+        [orgId, userId, JSON.stringify(scopes)],
+      );
+      return row!.id;
+    };
+    await org.query("insert into core.role_cutover(org_id,app) values ($1,'wms')", [orgId]);
+    const id = await grant(admin, global);
+    await grant(dormant, global);
+    const restricted = await grant(scoped, { ...global, client: ['one'] });
+    const remove = (id: string) => removeRole(db, { orgId, id, grantor });
+    await expect(remove(id)).rejects.toMatchObject({
+      code: 'REFUSED',
+      message: 'Keep at least one active warehouse administrator.',
+    });
+    expect(await remove(restricted)).toBe(true);
+    await grant(scoped, global);
+    expect(await remove(id)).toBe(true);
+  } finally {
+    await org.destroy();
+  }
+});

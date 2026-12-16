@@ -1,5 +1,7 @@
 import { provisionWarehouseProfile } from '@kitstak/db/wms-provision';
-import { usesCoreRoles } from '@kitstak/db/member-roles';
+import { isGlobalWmsAdmin } from '@/server/auth/core-admin';
+import { dbGet } from '@/server/db/sql';
+import { loadAssignments, usesCoreRoles } from '@kitstak/db/member-roles';
 /**
  * Users repository (M14): grid, detail, create (4-step wizard), edit, activate/deactivate
  * (bumps the session version), reset password (temporary password, forced change) and
@@ -599,8 +601,31 @@ export async function createUser(
 }
 
 /** Last active admin can't be removed, deactivated or demoted. */
-async function assertNotLastAdmin(db: AppDb, userId: string, willStayAdmin: boolean): Promise<void> {
-  if (willStayAdmin) return;
+async function assertNotLastAdmin(
+  db: AppDb,
+  userId: string,
+  active: boolean,
+  legacyRole: string,
+): Promise<void> {
+  if (usesCoreRoles('wms')) {
+    if (active) return;
+    // A local status change cannot transfer an administrator's authority. Require
+    // Core to do that first, under its replacement check. Lock against new grants.
+    const orgId = await warehouseOrgId(db);
+    await dbGet(
+      db,
+      sql`SELECT id FROM core.member
+        WHERE organization_id=${orgId}::uuid AND user_id=${userId}::uuid FOR UPDATE`,
+    );
+    const grants = await loadAssignments(db, { orgId, userId, app: 'wms' });
+    if (grants.some(isGlobalWmsAdmin))
+      throw new AppError(
+        'INVALID_STATE',
+        'Remove this person’s warehouse administrator role in Core before deactivating them.',
+      );
+    return;
+  }
+  if (active && legacyRole === 'admin') return;
   const target = await loadUser(db, userId);
   if (target.role !== 'admin' || !target.isActive) return;
   const others =
@@ -688,7 +713,7 @@ export async function updateUser(
     throw fieldError('roleIds', 'Only an administrator can assign the Admin role');
   if (id === auth.user.id && !input.isActive)
     throw fieldError('isActive', "You can't deactivate your own account");
-  await assertNotLastAdmin(tx, id, role === 'admin' && input.isActive);
+  await assertNotLastAdmin(tx, id, input.isActive, role);
 
   const prev = await snapshot(tx, id);
   const prevAccess = JSON.stringify([prev.roles, prev.warehouses, prev.clients, before.isActive]);
@@ -778,7 +803,7 @@ export async function setUsersActive(
       throw new AppError('INVALID_STATE', `${row.name} is already ${isActive ? 'active' : 'inactive'}`);
     if (!isActive && id === auth.user.id)
       throw new AppError('INVALID_STATE', "You can't deactivate your own account");
-    if (!isActive) await assertNotLastAdmin(inner, id, false);
+    if (!isActive) await assertNotLastAdmin(inner, id, false, row.role);
     await inner
       .update(u)
       .set({

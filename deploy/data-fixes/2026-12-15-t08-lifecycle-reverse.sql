@@ -19,6 +19,12 @@ BEGIN
   END IF;
   RAISE NOTICE 'Removing role lifecycle and audit triggers. Existing audit records will be retained.';
 END $$;
+DROP TRIGGER IF EXISTS keep_dormant_wms_admin_assignment ON core.member_roles;
+DROP TRIGGER IF EXISTS keep_active_wms_admin_assignment ON core.member_roles;
+DROP TRIGGER IF EXISTS keep_active_wms_admin_membership ON core.member;
+DROP FUNCTION IF EXISTS core.keep_active_wms_admin();
+DROP FUNCTION IF EXISTS core.has_other_wms_admin(uuid,uuid);
+DROP FUNCTION IF EXISTS core.active_wms_admin_scope(uuid,uuid,jsonb);
 DROP TRIGGER IF EXISTS keep_active_product_owner_membership ON core.member;
 DROP FUNCTION IF EXISTS core.keep_active_product_owner();
 DROP TRIGGER IF EXISTS keep_active_owner_membership ON core.member;

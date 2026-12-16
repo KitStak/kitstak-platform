@@ -108,7 +108,7 @@ jobs:
           KITSTAK_ROLE_REPORT_DIR: ${{ runner.temp }}
         run: |
           pnpm --filter @kitstak/permissions exec vitest run --reporter=default --reporter=junit --outputFile.junit="$RUNNER_TEMP/roles-unit.xml"
-          pnpm --filter @kitstak/db exec vitest run src/role-regression.db.test.ts src/member-roles.db.test.ts src/role-backfill.db.test.ts src/app-template.db.test.ts src/app-guard-rollback.db.test.ts --reporter=default --reporter=junit --outputFile.junit="$RUNNER_TEMP/roles-db.xml"
+          pnpm --filter @kitstak/db exec vitest run src/role-regression.db.test.ts src/member-roles.db.test.ts src/role-backfill.db.test.ts src/app-template.db.test.ts src/app-guard-rollback.db.test.ts src/last-core-owner.db.test.ts src/last-product-owner.db.test.ts --reporter=default --reporter=junit --outputFile.junit="$RUNNER_TEMP/roles-db.xml"
 
       - name: Role regression results
         if: ${{ !cancelled() && matrix.name == 'packages' }}

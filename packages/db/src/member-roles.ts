@@ -41,6 +41,7 @@ import {
   type ScopeValue,
 } from '@kitstak/permissions';
 import { isUuid, isoTimestampOf, pgErrorOf, queryFirst, queryRows, type Executor } from './programs/executor';
+import { isGlobalWmsAdmin } from './wms-access';
 import { ROLE_APPS, type RoleApp, type StoredScopes } from './schema/core/roles';
 
 export { ROLE_APPS, type RoleApp, type StoredScopes } from './schema/core/roles';
@@ -471,6 +472,8 @@ function mapWriteError(error: unknown, taken: string): never {
   const pg = pgErrorOf(error);
   if (pg?.code === '23505') throw new RoleStoreError('TAKEN', taken);
   if (pg?.code === '23503') throw new RoleStoreError('NOT_FOUND', 'That person or role was not found.');
+  if (pg?.code === '23514' && pg.constraint === 'active_product_owner')
+    throw new RoleStoreError('REFUSED', 'Keep at least one active administrator for this app.');
   if (pg?.code === '23514' || pg?.code === '22P02')
     throw new RoleStoreError('INVALID', 'That role is not valid.');
   if (pg?.code === '40P01' || pg?.code === '40001')
@@ -859,6 +862,21 @@ export async function removeRole(db: Executor, input: RemoveRoleInput): Promise<
         throw new RoleStoreError('REFUSED', 'You can only take away a role where you have access yourself.');
       if (permissionsNotReached(input.grantor, app, removed?.permissions ?? [], removed?.scopes ?? {}).length)
         throw new RoleStoreError('REFUSED', 'You can only take away a role where you have access yourself.');
+      // WMS has an admin template instead of an owner template. Only count active
+      // members with a global grant. The database trigger also covers concurrent
+      // departures and direct edits, including changes to the assignment's scopes.
+      if (removed && isGlobalWmsAdmin(removed)) {
+        const active = await queryFirst<{ replacement: boolean }>(
+          tx,
+          sql`SELECT core.has_other_wms_admin(m.organization_id, m.user_id) AS replacement
+              FROM core.member m
+              WHERE m.organization_id = ${input.orgId}::uuid AND m.user_id = ${target.user_id}::uuid
+                AND m.role !~* '(^|,)[[:space:]]*deactivated:'
+                AND core.role_enabled(m.organization_id, 'wms')`,
+        );
+        if (active && !active.replacement)
+          throw new RoleStoreError('REFUSED', 'Keep at least one active warehouse administrator.');
+      }
       // The two switches depend on a base role. Delete them in this transaction,
       // preventing a later promotion from silently reviving a revoked permission.
       const isPulseBase = (id: string | null) => {
