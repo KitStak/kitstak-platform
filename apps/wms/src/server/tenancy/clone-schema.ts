@@ -164,7 +164,8 @@ async function cloneTriggers(db: AppDb, target: string): Promise<number> {
     db,
     sql`SELECT pg_get_triggerdef(t.oid) AS def FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
         JOIN pg_namespace n ON n.oid = c.relnamespace
-        WHERE n.nspname = ${SOURCE} AND NOT t.tgisinternal`,
+        WHERE n.nspname = ${SOURCE} AND NOT t.tgisinternal
+          AND t.tgname NOT IN ('kitstak_feed_insert','kitstak_feed_update','kitstak_feed_delete')`,
   );
   await execAll(
     db,
