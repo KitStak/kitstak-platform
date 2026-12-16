@@ -9,6 +9,7 @@
  */
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
+import { projectViewer, projectVisibility } from '@kitstak/pm-bridge';
 import type { SiblingUse } from '@kitstak/entitlements';
 import { scoped } from '@/server/db/scope';
 import { rows, type DomainContext } from '@/server/domain/_shared';
@@ -83,12 +84,18 @@ async function kindColumns(ctx: DomainContext): Promise<boolean> {
   return kindCache.ready;
 }
 
-/** Projects the reader can see in Projects itself: owners and admins all, others the org visible ones plus their own. */
-function visible(ctx: DomainContext): SQL {
-  if (ctx.actorKind !== 'user' || ctx.orgRole === 'owner' || ctx.orgRole === 'admin') return sql`true`;
-  const mine = sql`(p.owner_id = ${ctx.userId} or exists (select 1 from pm.project_members m where m.project_id = p.id and m.user_id = ${ctx.userId}))`;
-  return ctx.orgRole === 'guest' ? mine : sql`(p.visibility = 'org' or ${mine})`;
-}
+/**
+ * Resolve Projects access on each request, independently of the Pulse role.
+ * The caller supplies the org and lifecycle predicates (program history includes
+ * deleted programs). Sync runs with its own integration actor, never as a user.
+ */
+export const projectAccessWhere = scoped(async function projectAccessWhere(ctx: DomainContext): Promise<SQL> {
+  if (ctx.actorKind !== 'user') return sql`true`;
+  const viewer = await projectViewer(siblingDb, ctx);
+  if (!viewer) return sql`false`;
+  const related = sql`p.owner_id = ${ctx.userId} or exists (select 1 from pm.project_members m where m.project_id = p.id and m.user_id = ${ctx.userId})`;
+  return projectVisibility(viewer, sql`p.id`, sql`p.visibility`, related);
+});
 
 async function projectRows(ctx: DomainContext, where: SQL, limit: number): Promise<PmProject[]> {
   // Programs live in the same table; they link to a job through the Program link, never as a project.
@@ -112,7 +119,7 @@ async function projectRows(ctx: DomainContext, where: SQL, limit: number): Promi
                (select count(*)::int from pm.tasks t join pm.statuses s on s.id = t.status_id
                  where t.project_id = p.id and t.deleted_at is null and t.parent_task_id is null and s.category = 'done') as done
           from pm.projects p
-         where p.org_id = ${ctx.orgId} and p.deleted_at is null and p.is_template = false and ${onlyProjects} and ${visible(ctx)} and ${where}
+         where p.org_id = ${ctx.orgId} and p.deleted_at is null and p.is_template = false and ${onlyProjects} and ${await projectAccessWhere(ctx)} and ${where}
          order by (p.status in ('completed', 'archived')), p.updated_at desc
          limit ${limit}`,
   );
@@ -185,27 +192,46 @@ export const projectTimeByDay = scoped(async function projectTimeByDay(
   options: { throwOnError?: boolean } = {},
 ): Promise<PmTimeDay[]> {
   const clean = [...new Set(projectIds.filter((id) => UUID.test(id)))];
-  if (clean.length === 0 || !(await projectsReady(ctx))) return [];
+  if (clean.length === 0) return [];
+  if (!(await projectsReady(ctx))) {
+    if (options.throwOnError) throw new Error('Projects is unavailable.');
+    return [];
+  }
   try {
-    const found = await rows<{ project_id: string; work_date: string; minutes: number; people: number }>(
+    const found = await rows<{
+      project_id: string;
+      work_date: string | null;
+      minutes: number;
+      people: number;
+    }>(
       siblingDb,
-      sql`select te.project_id::text as project_id, ((te.started_at at time zone ${timezone})::date)::text as work_date,
+      sql`select p.id::text as project_id, ((te.started_at at time zone ${timezone})::date)::text as work_date,
                  sum(te.duration_minutes)::int as minutes, count(distinct te.user_id)::int as people
-            from pm.time_entries te
-           where te.org_id = ${ctx.orgId} and te.deleted_at is null and te.ended_at is not null and coalesce(te.duration_minutes, 0) > 0
-             and te.project_id in (${sql.join(
+            from pm.projects p
+            left join pm.time_entries te on te.project_id = p.id and te.org_id = p.org_id
+             and te.deleted_at is null and te.ended_at is not null and coalesce(te.duration_minutes, 0) > 0
+           where p.org_id = ${ctx.orgId} and p.deleted_at is null and ${await projectAccessWhere(ctx)}
+             and p.id in (${sql.join(
                clean.map((id) => sql`${id}::uuid`),
                sql`, `,
              )})
            group by 1, 2
            order by 1, 2`,
     );
-    return found.map((row) => ({
-      projectId: row.project_id,
-      workDate: row.work_date,
-      minutes: Number(row.minutes) || 0,
-      people: Number(row.people) || 0,
-    }));
+    // A visible project without time has one null day. Missing projects must
+    // abort strict reconciliation before it treats hidden time as removed.
+    if (options.throwOnError && new Set(found.map((row) => row.project_id)).size !== clean.length)
+      throw new Error('Could not read every linked project.');
+    return found.flatMap((row) =>
+      row.work_date === null
+        ? []
+        : {
+            projectId: row.project_id,
+            workDate: row.work_date,
+            minutes: Number(row.minutes) || 0,
+            people: Number(row.people) || 0,
+          },
+    );
   } catch (error) {
     logSoftFail(ctx.orgId, 'projects.projectTimeByDay', error);
     if (options.throwOnError) throw error;
@@ -252,8 +278,8 @@ export function pickableTasks(tasks: readonly PmTask[], keepIds: ReadonlySet<str
 
 /**
  * The tasks of the given projects (or programs), for tagging production entries (0014). Read as
- * the system: the job's link to the project already decides who works on it, so the picker is the
- * same for everyone who can log the job. Deleted tasks are left out unless their id is in
+ * the viewer: a job link cannot expand their Projects access.
+ * Deleted tasks are left out unless their id is in
  * `keepIds` (an entry already points at it, so its name must still show). `include: 'tasks'`
  * (the Log work picker) leaves builds out, since build lines come from Projects; `'all'` (checks)
  * keeps them. `use` is `write` (pickers, checks and imports) unless the caller only shows task
@@ -295,8 +321,8 @@ export const tasksOfProjects = scoped(async function tasksOfProjects(
             join pm.projects p on p.id = t.project_id
             left join pm.statuses s on s.id = t.status_id
             left join pm.sections sec on sec.id = t.section_id
-           where t.org_id = ${ctx.orgId}
-             and t.project_id in (${sql.join(
+           where t.org_id = ${ctx.orgId} and p.org_id = t.org_id and p.deleted_at is null
+             and ${await projectAccessWhere(ctx)} and t.project_id in (${sql.join(
                clean.map((id) => sql`${id}::uuid`),
                sql`, `,
              )})

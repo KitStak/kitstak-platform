@@ -310,10 +310,30 @@ it('refuses mismatched identities', async () => {
   await expect(run('pulse')).rejects.toThrow('Session does not match');
 });
 
+it('keeps known denial codes when the server answers for the wrong plan', async () => {
+  mockServers();
+  const locked = await run('crm', undefined, 'L');
+  const guestDenials = locked.results.filter((r) => r.role === 'guest' && r.baseline.status !== 200);
+  expect(guestDenials.map((r) => [r.pass, r.baseline.code, r.candidate.code])).toEqual([
+    [false, 'NOT_FOUND', 'NOT_FOUND'],
+    [false, 'FORBIDDEN', 'FORBIDDEN'],
+  ]);
+
+  mockServers({ state: 'L' });
+  const full = await run('ledger');
+  expect(full.failed).toBe(full.pairs);
+  expect(
+    full.results.every((r) => r.baseline.code === 'NOT_ENTITLED' && r.candidate.code === 'NOT_ENTITLED'),
+  ).toBe(true);
+});
+
 it('fails unexpected denial codes without copying them into the report', async () => {
   mockServers({ unexpectedError: true });
   const report = await run('ledger');
   expect(report.failed).toBe(2);
+  for (const row of report.results.filter((r) => !r.pass)) {
+    expect([row.baseline.code, row.candidate.code]).toEqual(['OTHER', 'OTHER']);
+  }
   expect(JSON.stringify(report)).not.toContain('secretResponse');
 });
 

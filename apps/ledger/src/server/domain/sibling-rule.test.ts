@@ -74,6 +74,8 @@ vi.mock('@kitstak/pulse-bridge', () => {
   };
 });
 vi.mock('@kitstak/pm-bridge', () => ({
+  projectViewer: async () => ({ role: 'member' }),
+  visibleProjects: () => sql`true`,
   pmAvailability: async () => ({ installed: true }),
   listWritableProjects: async () => [{ id: 'p1', key: 'OPS', name: 'Ops' }],
   listOrgPeople: async () => [],

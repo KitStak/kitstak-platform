@@ -22,6 +22,7 @@ import {
   type CashWeek,
 } from '@/lib/calc/report-math';
 import { ledgerAccessFor, requireRight } from './access';
+import { visibleAuditTaskEvents } from './projects-tasks';
 import { logActivity } from './activity';
 import { orgToday } from './invoices';
 import { pulseEarnedBilled } from './pulse-jobs';
@@ -731,7 +732,34 @@ export const auditLog = scoped(async function auditLog(
     sql`select distinct u.id, u.name from ledger.activity a join core."user" u on u.id = a.actor_id where a.org_id = ${ctx.orgId}::uuid order by u.name limit 200`,
   );
   const more = result.rows.length > limit;
-  const rows = (more ? result.rows.slice(0, limit) : result.rows).map((row) => ({
+  const page = more ? result.rows.slice(0, limit) : result.rows;
+  // Preserve the append-only activity record. The report and its CSV share this projection.
+  const events = page.flatMap((row) => {
+    const target =
+      row.verb === 'close.task_in_projects'
+        ? 'ledger_close_task'
+        : row.verb === 'collections.task_made'
+          ? 'ledger_invoice'
+          : null;
+    if (
+      !target ||
+      !row.meta ||
+      typeof row.meta !== 'object' ||
+      !('task' in row.meta) ||
+      typeof row.meta.task !== 'string'
+    )
+      return [];
+    return [{ id: row.id, target, entity: row.entity_id ?? '', key: row.meta.task }];
+  });
+  const visible = await visibleAuditTaskEvents(ctx, events);
+  const hidden = new Set(events.filter((e) => !visible.has(e.id)).map((e) => e.id));
+  const details = (row: (typeof page)[number]) => {
+    if (!hidden.has(row.id)) return row.meta;
+    const copy = { ...(row.meta as Record<string, unknown>) };
+    delete copy.task;
+    return copy;
+  };
+  const rows = page.map((row) => ({
     id: row.id,
     at: row.at,
     actor: row.actor,
@@ -741,7 +769,7 @@ export const auditLog = scoped(async function auditLog(
     entityId: row.entity_id,
     before: row.before,
     after: row.after,
-    meta: row.meta,
+    meta: details(row),
   }));
   return { from, to, area, person, rows, people: people.rows, next: more ? (rows.at(-1)?.at ?? null) : null };
 });

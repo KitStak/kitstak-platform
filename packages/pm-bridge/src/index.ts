@@ -15,6 +15,7 @@ export { pmAvailability, rowsOf, resetAvailabilityCache, type BridgeExecutor } f
 export {
   BridgeError,
   isBridgeError,
+  projectViewer,
   projectVisibility,
   visibleProjects,
   type BridgeErrorCode,

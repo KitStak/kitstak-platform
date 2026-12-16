@@ -8,7 +8,7 @@ import { Badge, ProgressBar } from '@/components/ui';
 import { PageBlocked } from '@/features/access/page-blocked';
 import { ProfitAndLossTable } from '@/features/reports/statement-tables';
 import { accrualWords, closeMonthView, type CloseMonthView, type CloseStepView } from '@/server/domain/close';
-import { closeTaskLinks, projectsForTasks } from '@/server/domain/projects-tasks';
+import { projectsForTasks } from '@/server/domain/projects-tasks';
 import { isDomainError } from '@/server/errors';
 import { ledgerPage } from '@/server/page';
 import { reversalDate } from '@/lib/calc/accrual';
@@ -241,11 +241,7 @@ export async function CloseMonthPage({ month }: { readonly month: string }) {
   const percent =
     view.readiness.total === 0 ? 100 : Math.round((view.readiness.clear / view.readiness.total) * 100);
   const accrualStep = view.steps.find((step) => step.key === 'accrual');
-  const [projects, links] = await Promise.all([
-    canClose && !closed ? projectsForTasks(page.ctx) : Promise.resolve({ available: false as const }),
-    closeTaskLinks(page.ctx, view.tasks.map((task) => task.pmTaskId ?? '').filter(Boolean)),
-  ]);
-  const projectsLinks = Object.fromEntries(links);
+  const projects = canClose && !closed ? await projectsForTasks(page.ctx) : { available: false as const };
   return (
     <Page
       title={`Close ${view.label}`}
@@ -362,7 +358,6 @@ export async function CloseMonthPage({ month }: { readonly month: string }) {
                 projects={
                   projects.available ? { projects: projects.projects, people: projects.people } : null
                 }
-                projectsLinks={projectsLinks}
               />
               {page.can('settings:manage') ? (
                 <Link

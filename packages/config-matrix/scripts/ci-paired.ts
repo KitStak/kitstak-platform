@@ -5,6 +5,15 @@ import type { MatrixApp } from '../src/configurations';
 import { pairedCi, projectReads, type Manifest } from './paired';
 
 const origins = { baseline: 'http://127.0.0.1:3741', candidate: 'http://127.0.0.1:3742' } as const;
+// Preserve known denial reasons even when the actual status or code regresses.
+const KNOWN_CODES = new Set([
+  'FORBIDDEN',
+  'NOT_FOUND',
+  'NOT_ENTITLED',
+  'ENTITLEMENT_MISSING',
+  'entitlement.missing',
+  'plan.read_only',
+]);
 const northwind = 'northwind-robotics';
 const maya = { email: 'maya@northwind-robotics.example', slug: northwind };
 const lucas = { email: 'lucas@northwind-robotics.example', slug: northwind };
@@ -214,10 +223,10 @@ export async function compareCi(app: string, base: string, next: string, state =
     }
   }
   const report = await pairedCi(manifest, sessions);
-  // Do not include an unexpected server-supplied string in CI artifacts.
+  // Never publish arbitrary server-supplied strings in CI artifacts.
   for (const result of report.results) {
     for (const response of [result.baseline, result.candidate]) {
-      if (response.code && response.code !== result.expectedCode) response.code = 'OTHER';
+      if (response.code && !KNOWN_CODES.has(response.code)) response.code = 'OTHER';
     }
   }
   return report;

@@ -20,6 +20,8 @@ import {
   listOrgPeople,
   listWritableProjects,
   pmAvailability,
+  projectViewer,
+  visibleProjects,
   type BridgeExecutor,
   type BridgeLinkSnapshot,
 } from '@kitstak/pm-bridge';
@@ -62,8 +64,9 @@ export interface MadeTask {
   readonly url: string;
 }
 
-function softFail(where: string, error: unknown): void {
-  console.error(`[ledger] Projects read failed (${where})`, error instanceof Error ? error.message : error);
+function softFail(where: string): void {
+  // A database error may include task keys and invoice identifiers from query parameters.
+  console.error(`[ledger] Projects read failed (${where})`);
 }
 
 /** True when the workspace may use Projects this way and the database has its tables. Never throws. */
@@ -78,8 +81,8 @@ export const projectsAvailable = scoped(async function projectsAvailable(
       pmAvailability(bridgeDb()),
     );
     return state.installed;
-  } catch (error) {
-    softFail('availability', error);
+  } catch {
+    softFail('availability');
     return false;
   }
 });
@@ -91,21 +94,22 @@ export const projectsForTasks = scoped(async function projectsForTasks(
   const userId = actorUserId(ctx);
   if (!userId || !(await projectsAvailable(ctx))) return { available: false };
   try {
-    const [projects, people] = await asSystem(
-      'sibling read: this workspace own Projects projects and people (the pm schema has no Ledger policy)',
-      () =>
-        Promise.all([
-          listWritableProjects(bridgeDb(), { orgId: ctx.orgId, userId }, { limit: 100 }),
-          listOrgPeople(bridgeDb(), ctx.orgId),
-        ]),
+    return await asSystem(
+      'sibling read: writable Projects and assignees for this workspace member',
+      async (): Promise<ProjectsForTasks> => {
+        const actor = { orgId: ctx.orgId, userId };
+        if (!(await projectViewer(bridgeDb(), actor))) return { available: false };
+        const projects = await listWritableProjects(bridgeDb(), actor, { limit: 100 });
+        const people = projects.length ? await listOrgPeople(bridgeDb(), ctx.orgId) : [];
+        return {
+          available: true,
+          projects: projects.map((row) => ({ id: row.id, key: row.key, name: row.name })),
+          people: people.map((row) => ({ id: row.id, name: row.name || row.email })),
+        };
+      },
     );
-    return {
-      available: true,
-      projects: projects.map((row) => ({ id: row.id, key: row.key, name: row.name })),
-      people: people.map((row) => ({ id: row.id, name: row.name || row.email })),
-    };
-  } catch (error) {
-    softFail('projects', error);
+  } catch {
+    softFail('projects');
     return { available: false };
   }
 });
@@ -133,7 +137,7 @@ function checkInput(input: TaskInput): { readonly title: string } {
 async function makeTask(
   ctx: DomainContext,
   input: TaskInput & { readonly description: string; readonly link: BridgeLinkSnapshot },
-): Promise<MadeTask> {
+): Promise<MadeTask & { id: string }> {
   const userId = actorUserId(ctx);
   if (!userId) throw forbidden('Only a signed in person can make a task in Projects.');
   if (!(await projectsAvailable(ctx)))
@@ -157,7 +161,7 @@ async function makeTask(
           { projectsUrl: appUrls().projects },
         ),
     );
-    return { key: made.task.key, url: made.task.url };
+    return { id: made.task.id, key: made.task.key, url: made.task.url };
   } catch (error) {
     if (isBridgeError(error)) {
       if (error.code === 'FORBIDDEN') throw forbidden(error.message);
@@ -213,7 +217,7 @@ export const makeFollowUpTask = scoped(async function makeFollowUpTask(
       meta: { task: made.key },
     }),
   );
-  return made;
+  return { key: made.key, url: made.url };
 });
 
 /**
@@ -253,20 +257,9 @@ export const makeCloseTaskInProjects = scoped(async function makeCloseTaskInProj
       url: `/close/${task.month}`,
     },
   });
-  const taskId = await asSystem(
-    'sibling read: the id of the Projects task just made for this workspace close task (the pm schema has no Ledger policy)',
-    async () => {
-      const row = await db.execute<{ id: string }>(
-        sql`select l.task_id::text as id from pm.integration_links l
-           where l.org_id = ${ctx.orgId}::uuid and l.target_type = 'ledger_close_task' and l.target_id = ${task.id} and l.task_id is not null
-           order by l.created_at desc limit 1`,
-      );
-      return row.rows[0]?.id ?? null;
-    },
-  );
   await db.transaction(async (tx) => {
     await tx.execute(
-      sql`update ledger.close_tasks set pm_task_id = ${taskId}, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${task.id}::uuid`,
+      sql`update ledger.close_tasks set pm_task_id = ${made.id}, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${task.id}::uuid`,
     );
     await logActivity(tx, ctx, {
       verb: 'close.task_in_projects',
@@ -275,8 +268,43 @@ export const makeCloseTaskInProjects = scoped(async function makeCloseTaskInProj
       meta: { month: task.month, task: made.key },
     });
   });
-  return made;
+  return { key: made.key, url: made.url };
 });
+
+// The Ledger database guard does not scope the sibling schema. Check both sides
+// of the join and resolve the actor's current Projects grants on every read.
+type AuditTaskRef = { id: string; target: string; entity: string; key: string };
+async function visibleTasks(
+  ctx: DomainContext,
+  lookup: { ids: string[] } | { events: readonly AuditTaskRef[] },
+) {
+  const userId = actorUserId(ctx);
+  if (!userId || !(await projectsAvailable(ctx, 'read'))) return [];
+  try {
+    return await asSystem('sibling read: Projects tasks visible to the signed in Ledger member', async () => {
+      const viewer = await projectViewer(bridgeDb(), { orgId: ctx.orgId, userId });
+      if (!viewer) return [];
+      const audit = 'events' in lookup;
+      const rows = await db.execute<{ id: string; key: string; number: number }>(
+        sql`select ${audit ? sql`e.id` : sql`t.id::text`} as id,p.key,t.number
+             from pm.tasks t join pm.projects p on p.id=t.project_id and p.org_id=t.org_id
+             ${
+               audit
+                 ? sql`join pm.integration_links l on l.org_id=t.org_id and l.task_id=t.id
+                  join jsonb_to_recordset(${JSON.stringify(lookup.events)}::jsonb) e(id text,target text,entity text,key text)
+                  on e.target=l.target_type and e.entity=l.target_id and e.key=(p.key || '-' || t.number::text)`
+                 : sql``
+             }
+        where t.org_id=${ctx.orgId}::uuid and t.deleted_at is null and ${visibleProjects(viewer, userId)}
+          ${audit ? sql`` : sql`and t.id=any(${sql.param(lookup.ids)}::uuid[])`}`,
+      );
+      return rows.rows;
+    });
+  } catch {
+    softFail('visible tasks');
+    return [];
+  }
+}
 
 /** The Projects task key and link for close tasks that have one (the chip on the close page). */
 export const closeTaskLinks = scoped(async function closeTaskLinks(
@@ -284,28 +312,23 @@ export const closeTaskLinks = scoped(async function closeTaskLinks(
   pmTaskIds: readonly string[],
 ): Promise<ReadonlyMap<string, MadeTask>> {
   const ids = [...new Set(pmTaskIds.filter(isUuid))];
-  if (ids.length === 0 || !(await projectsAvailable(ctx, 'read'))) return new Map();
-  try {
-    const rows = await asSystem(
-      'sibling read: keys of this workspace own Projects tasks made from close tasks (the pm schema has no Ledger policy)',
-      () =>
-        db.execute<{ id: string; key: string; number: number }>(
-          sql`select t.id::text, p.key, t.number from pm.tasks t join pm.projects p on p.id = t.project_id
-             where t.org_id = ${ctx.orgId}::uuid and t.id in (${sql.join(
-               ids.map((id) => sql`${id}::uuid`),
-               sql`, `,
-             )}) and t.deleted_at is null`,
-        ),
-    );
-    const base = appUrls().projects;
-    return new Map(
-      rows.rows.map((row) => [
-        row.id,
-        { key: `${row.key}-${row.number}`, url: `${base}/p/${row.key}/${row.number}` },
-      ]),
-    );
-  } catch (error) {
-    softFail('close task links', error);
-    return new Map();
-  }
+  if (!ids.length) return new Map();
+  const rows = await visibleTasks(ctx, { ids });
+  const base = appUrls().projects;
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      { key: `${row.key}-${row.number}`, url: `${base}/p/${row.key}/${row.number}` },
+    ]),
+  );
+});
+
+// A task number can be reused after deletion. Match the Ledger record as well as the key.
+export const visibleAuditTaskEvents = scoped(async function visibleAuditTaskEvents(
+  ctx: DomainContext,
+  events: readonly AuditTaskRef[],
+): Promise<ReadonlySet<string>> {
+  if (!events.length) return new Set();
+  const rows = await visibleTasks(ctx, { events });
+  return new Set(rows.map((row) => row.id));
 });

@@ -42,7 +42,7 @@ import { siblingDb, tableExists } from './detect';
 import { logSoftFail } from './log';
 import { integration } from '@kitstak/capabilities/registry';
 import { orgSiblingLevel } from '@/server/entitlements';
-import { projectsReady } from './projects';
+import { projectAccessWhere, projectsReady } from './projects';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const uuidList = (ids: readonly string[]) =>
@@ -244,7 +244,7 @@ export const readPrograms = scoped(async function readPrograms(
                  ps.settled_through::text as settled_through, p.crm_customer_id::text as core_customer_id
             from pm.projects p
             left join pm.program_settings ps on ps.program_id = p.id
-           where p.org_id = ${ctx.orgId}::uuid and p.kind = 'program' and p.id in (${uuidList(ids)})`,
+           where p.org_id = ${ctx.orgId}::uuid and ${await projectAccessWhere(ctx)} and p.kind = 'program' and p.id in (${uuidList(ids)})`,
     );
     for (const row of found) {
       out.set(row.id, {
@@ -297,7 +297,8 @@ export const readBuilds = scoped(async function readBuilds(
             from pm.builds b
             join pm.tasks t on t.id = b.task_id
             join pm.projects p on p.id = t.project_id
-           where b.org_id = ${ctx.orgId}::uuid and b.task_id in (${uuidList(ids)})`,
+           where b.org_id = ${ctx.orgId}::uuid and t.org_id = b.org_id and p.org_id = t.org_id
+             and ${await projectAccessWhere(ctx)} and b.task_id in (${uuidList(ids)})`,
     );
     for (const row of found) {
       const number = Number(row.number);
@@ -390,7 +391,8 @@ export const programVariants = scoped(async function programVariants(
       sql`select v.id::text as id, v.program_id::text as program_id, v.key, v.name, v.sku, v.color, v.position, v.status,
                  (v.deleted_at is not null) as deleted, v.material_cost_per_unit::text as material_cost_per_unit
             from pm.program_variants v
-           where v.org_id = ${ctx.orgId}::uuid and v.program_id in (${uuidList(programIds)})
+            join pm.projects p on p.id = v.program_id and p.org_id = v.org_id
+           where v.org_id = ${ctx.orgId}::uuid and ${await projectAccessWhere(ctx)} and v.program_id in (${uuidList(programIds)})
            order by v.position, v.name`,
     );
     for (const row of found) {
@@ -453,7 +455,8 @@ export const programTaskNames = scoped(async function programTaskNames(
       siblingDb,
       sql`select t.id::text as id, t.number, t.title, p.key as container_key, (t.deleted_at is not null or p.deleted_at is not null) as deleted
             from pm.tasks t join pm.projects p on p.id = t.project_id
-           where t.org_id = ${ctx.orgId}::uuid and t.id in (${uuidList(taskIds)})`,
+           where t.org_id = ${ctx.orgId}::uuid and p.org_id = t.org_id
+             and ${await projectAccessWhere(ctx)} and t.id in (${uuidList(taskIds)})`,
     );
     for (const row of found)
       out.set(row.id, {
@@ -547,7 +550,7 @@ export const listProgramsForPicker = scoped(async function listProgramsForPicker
             from pm.projects p
             left join pm.program_settings ps on ps.program_id = p.id
             left join core.customers c on c.id = p.crm_customer_id
-           where p.org_id = ${ctx.orgId}::uuid and p.kind = 'program' and p.deleted_at is null and p.is_template = false
+           where p.org_id = ${ctx.orgId}::uuid and ${await projectAccessWhere(ctx)} and p.kind = 'program' and p.deleted_at is null and p.is_template = false
              and p.status not in ('archived', 'completed')
              and ${text ? sql`(p.name ilike ${`%${text}%`} or p.key ilike ${`${text}%`})` : sql`true`}
            order by ${customer ? sql`(p.crm_customer_id = ${customer}::uuid) desc nulls last,` : sql``} p.name
@@ -732,7 +735,7 @@ export const programDirectory = scoped(async function programDirectory(
             from pm.projects p
             left join pm.program_settings ps on ps.program_id = p.id
             left join core.customers c on c.id = p.crm_customer_id
-           where p.org_id = ${ctx.orgId}::uuid and p.kind = 'program' and p.is_template = false
+           where p.org_id = ${ctx.orgId}::uuid and ${await projectAccessWhere(ctx)} and p.kind = 'program' and p.is_template = false
              ${key ? sql`and upper(p.key) = upper(${key})` : sql``}
              ${ids ? sql`and p.id in (${uuidList(ids)})` : sql``}
            order by (p.deleted_at is not null), p.deleted_at desc nulls first, p.name, p.key`,
@@ -829,7 +832,8 @@ export const programTimeByPerson = scoped(async function programTimeByPerson(
             join pm.tasks t on t.id = te.task_id and t.deleted_at is null
             join pm.projects p on p.id = t.project_id and p.deleted_at is null
             left join core."user" u on u.id = te.user_id
-           where te.org_id = ${ctx.orgId}::uuid and (t.project_id = ${input.programId}::uuid
+           where te.org_id = ${ctx.orgId}::uuid and t.org_id = te.org_id and p.org_id = t.org_id
+             and ${await projectAccessWhere(ctx)} and (t.project_id = ${input.programId}::uuid
                  or t.id in (select b.task_id from pm.builds b where b.org_id = ${ctx.orgId}::uuid and b.program_id = ${input.programId}::uuid))
              and te.deleted_at is null and te.ended_at is not null and te.duration_minutes > 0
              and te.started_at >= (${input.from}::date::timestamp at time zone ${zone})

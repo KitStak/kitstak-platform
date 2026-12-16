@@ -1946,6 +1946,7 @@ async function readyToBill(ctx: DomainContext, filters: ReportFilters): Promise<
   ]);
   const billNote = (jobId: string): string | null => {
     const program = programOf.get(jobId);
+    if (program === null) return 'This job bills through a program. Invoice it from the program.';
     return program ? `This job bills through program ${program}. Invoice it from the program.` : null;
   };
   return {
