@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { backfill, configureRoleBootstrap } from '../scripts/role-backfill';
-import { loadAssignments } from './member-roles';
+import { loadAssignments, ROLE_APPS } from './member-roles';
 import { wmsSchemaNameForOrg } from './wms-tenants';
 import { coveringAssignments, effectivePermissions, fieldDenies } from '@kitstak/permissions/effective';
 import { createTestOrg, databaseReady, TEST_DATABASE_URL } from './programs/test-support';
@@ -149,3 +149,54 @@ describe.skipIf(!ready)('PR-4 membership migration', () => {
     }
   }, 120000);
 });
+
+// The frozen backfill resolves each app in TypeScript. Membership changes use the SQL
+// trigger instead. Compare the resulting grants including scopes, denies and empty sets.
+it.skipIf(!ready).each([
+  ['none', 'none', 'none'],
+  ['viewer', 'viewer', 'submitter'],
+  ['lead', 'supervisor', 'submitter'],
+])(
+  'T-08 new and returning members match backfill with Crew %s, Pulse %s, Ledger %s',
+  async (crew, pulse, ledger) => {
+    const org = await createTestOrg('member-lifecycle');
+    const { orgId, query, db } = org;
+    const single = ['owner', 'admin', 'member', 'viewer', 'guest', 'warehouse', 'billing'];
+    const roles = [
+      ...single,
+      ...single.flatMap((a) => single.filter((b) => a !== b).map((b) => a + ',' + b)),
+    ];
+    const grants = async (userId: string) =>
+      (await loadAssignments(db, { orgId, userId })).sort((a, b) => a.role.localeCompare(b.role));
+    try {
+      await query('insert into crew.settings(org_id,default_member_role) values ($1,$2)', [orgId, crew]);
+      await query('insert into pulse.settings(org_id,default_member_role) values ($1,$2)', [orgId, pulse]);
+      await query("insert into ledger.settings(org_id,default_member_role,timezone) values ($1,$2,'UTC')", [
+        orgId,
+        ledger,
+      ]);
+      const existing = new Map<string, string>();
+      for (const role of roles) existing.set(role, await org.addUser(role));
+      for (const app of ROLE_APPS) await backfill(TEST_DATABASE_URL, orgId, app, 'apply');
+      const expected = new Map<string, Awaited<ReturnType<typeof grants>>>();
+      for (const [role, id] of existing) expected.set(role, await grants(id));
+      expect(expected.get('owner')?.map((a) => a.role)).toContain('core.owner');
+      for (const [i, role] of roles.entries()) {
+        const id = await org.addUser(role);
+        const change = (value: string) =>
+          query('update core.member set role=$3 where organization_id=$1 and user_id=$2', [orgId, id, value]);
+        expect(await grants(id), 'join ' + role).toEqual(expected.get(role));
+        const next = roles[(i + 13) % roles.length]!;
+        await change(next);
+        expect(await grants(id), role + ' to ' + next).toEqual(expected.get(next));
+        await change('deactivated:' + next);
+        expect(await grants(id), 'suspend ' + next).toEqual([]);
+        await change(role);
+        expect(await grants(id), 'restore ' + role).toEqual(expected.get(role));
+      }
+    } finally {
+      await org.destroy();
+    }
+  },
+  120000,
+);

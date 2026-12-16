@@ -29,6 +29,55 @@ describe.skipIf(!ready)('Core role adoption', () => {
     vi.unstubAllEnvs();
   });
 
+  it('combines custom warehouse grants without extending edit rights or losing carrier cost restrictions', async () => {
+    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'wms');
+    const { db, orgId } = org;
+    const userId = await org.addUser('member');
+    const input = { orgId, userId, app: 'wms' } as const;
+    const grantor: Grantor = {
+      principal: {
+        kind: 'session',
+        orgId,
+        userId: org.userId,
+        assignments: [assignTemplate('wms.admin', { warehouse: 'all', client: 'all' })],
+      },
+      orgOwnerOrAdmin: true,
+      appOwner: true,
+      freshSession: true,
+    };
+    const view = 'wms.shipment_orders.view';
+    const edit = 'wms.shipment_orders.edit';
+    const deny = 'wms.carrier_cost';
+    const grant = async (warehouse: string, label: string, permissions: string[], denies: string[]) => {
+      const role = await createCustomRole(db, { orgId, app: 'wms', label, permissions, denies, grantor });
+      return assignRole(db, {
+        ...input,
+        grantor,
+        roleId: role.id,
+        scopes: { warehouse: [warehouse], client: 'all' },
+      });
+    };
+    const north = randomUUID();
+    const south = randomUUID();
+    await grant(north, 'Shipment reader', [view], []);
+    const editor = await grant(south, 'Restricted shipment editor', [view, edit], [deny]);
+    const decide = async (warehouse: string, permission: string) =>
+      authorize(
+        { kind: 'session', userId, orgId, assignments: await resolveAppAssignments(db, input, []) },
+        permission,
+        { orgId, scope: { warehouse } },
+        { entitlements: 'gated' },
+      );
+    for (const id of [north, south])
+      expect(await decide(id, view)).toMatchObject({ allow: true, denies: [deny] });
+    expect(await decide(north, edit)).toMatchObject({ allow: false, status: 404, layer: 'scope' });
+    expect(await decide(south, edit)).toMatchObject({ allow: true });
+    await removeRole(db, { orgId, id: editor.id, grantor });
+    expect(await decide(north, view)).toMatchObject({ allow: true, denies: [] });
+    expect(await decide(south, view)).toMatchObject({ allow: false, status: 404, layer: 'scope' });
+    expect(await decide(south, edit)).toMatchObject({ allow: false, status: 403, layer: 'permission' });
+  });
+
   for (const [app, template, permission, dimension] of cases) {
     it(
       app + ' enforces scoped roles and revokes on the next lookup without restoring old rights',

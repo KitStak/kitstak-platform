@@ -159,7 +159,7 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/kitstak_http_seed
-      T08_BASE_REVISION: aa258414375efac852ec223989156b0ea9959580
+      T08_BASE_REVISION: b1093c0fbf4731b1dcad539c50e1f2ad026d983b
       T08_NEXT_REVISION: ${{ github.sha }}
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
