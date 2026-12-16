@@ -108,8 +108,8 @@ function columnsOf(table: object, explicit?: ScopeColumns): ScopeColumns {
 
 /**
  * WHERE fragment restricting `table` to the scope. Uses the table's `warehouseId` /
- * `clientId` columns when present (or the explicit `columns`). Rows with a NULL
- * client are global (e.g. shared lookups) and stay visible. Returns undefined when
+ * `clientId` columns when present (or the explicit `columns`). Customer-scoped users
+ * must have an explicit match. Global lookups use their own visibility rules. Returns undefined when
  * nothing needs filtering.
  */
 export function scopedWhere(table: object, scope: Scope, columns?: ScopeColumns): SQL | undefined {
@@ -119,11 +119,7 @@ export function scopedWhere(table: object, scope: Scope, columns?: ScopeColumns)
     parts.push(scope.warehouseIds.length === 0 ? FALSE_SQL : inIds(cols.warehouseId, scope.warehouseIds));
   }
   if (cols.clientId && scope.clientIds !== 'all') {
-    parts.push(
-      scope.clientIds.length === 0
-        ? sql`${cols.clientId} IS NULL`
-        : sql`(${cols.clientId} IS NULL OR ${inIds(cols.clientId, scope.clientIds)})`,
-    );
+    parts.push(scope.clientIds.length === 0 ? FALSE_SQL : inIds(cols.clientId, scope.clientIds));
   }
   if (parts.length === 0) return undefined;
   return parts.length === 1 ? parts[0] : and(...parts);
@@ -137,5 +133,10 @@ export function assertInScope(
 ): void {
   if (!record) throw notFoundError(what);
   if (record.warehouseId && !hasWarehouse(scope, record.warehouseId)) throw notFoundError(what);
-  if (record.clientId && !hasClient(scope, record.clientId)) throw notFoundError(what);
+  if (
+    'clientId' in record &&
+    scope.clientIds !== 'all' &&
+    (!record.clientId || !hasClient(scope, record.clientId))
+  )
+    throw notFoundError(what);
 }

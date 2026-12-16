@@ -9,7 +9,7 @@ import { carrierSettingsSchema, type CarrierSettings } from '@/lib/domain-types'
 import type { AppDb } from '@/server/api/db';
 import { AppError } from '@/server/api/errors';
 import type { AuthContext } from '@/server/auth/context';
-import { hasWarehouse } from '@/server/auth/scope';
+import { scopedWhere, type Scope } from '@/server/auth/scope';
 import * as s from '@/server/db/schema';
 import { runBulk } from '@/server/domain/bulk';
 import { CarrierError } from '@/server/domain/carriers/adapter';
@@ -124,7 +124,7 @@ export function connectionLabelOf(setupName: string, provider: string): string {
   return !name ? carrier : name.toLowerCase().includes(carrier.toLowerCase()) ? name : `${name} - ${carrier}`;
 }
 
-async function enrich(db: AppDb, rows: readonly Row[]): Promise<CarrierConnectionRow[]> {
+async function enrich(db: AppDb, rows: readonly Row[], scope: Scope): Promise<CarrierConnectionRow[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
   const wh = await labelsOf(
@@ -156,6 +156,7 @@ async function enrich(db: AppDb, rows: readonly Row[]): Promise<CarrierConnectio
     .where(
       and(
         inArray(s.carrierCallLogs.connectionId, ids),
+        scopedWhere(s.carrierCallLogs, scope),
         eq(s.carrierCallLogs.status, 'Error'),
         sql`${s.carrierCallLogs.at} >= ${since}`,
       ),
@@ -195,7 +196,7 @@ export async function listCarrierConnections(
       ),
     )
     .orderBy(asc(t.setupName));
-  return await enrich(db, rows);
+  return await enrich(db, rows, auth.viewScope);
 }
 
 export async function loadCarrierConnection(db: AppDb, auth: AuthContext, id: string): Promise<Row> {
@@ -274,7 +275,7 @@ export async function getCarrierConnection(
 ): Promise<CarrierConnectionDetail> {
   const r = await loadCarrierConnection(db, auth, id);
   await syncCarrierCatalog(db, r);
-  const base = (await enrich(db, [r]))[0] as CarrierConnectionRow;
+  const base = (await enrich(db, [r], auth.scope))[0] as CarrierConnectionRow;
   const access = await db
     .select()
     .from(s.carrierConnectionClients)
@@ -733,16 +734,9 @@ export async function listCallLogs(
   query: GridQuery,
 ): Promise<{ rows: CallLogRow[]; total: number }> {
   const statusFiltered = query.filters.some((f) => f.field === 'status');
-  const cl = auth.viewScope.clientIds;
   const grid = compileGrid(CALL_BINDING, query, [
     eq(lg.step, step),
-    inArray(
-      lg.warehouseId,
-      auth.viewScope.warehouseIds.length > 0 ? [...auth.viewScope.warehouseIds] : ['-'],
-    ),
-    cl === 'all'
-      ? undefined
-      : sql`(${lg.clientId} IS NULL OR ${inArray(lg.clientId, cl.length > 0 ? [...cl] : ['-'])})`,
+    scopedWhere(lg, auth.viewScope),
     statusFiltered ? undefined : eq(lg.status, 'Error'),
   ]);
   const ex = CALL_BINDING.exprs;
@@ -808,11 +802,15 @@ export interface CallLogDetail extends CallLogRow {
 
 export async function getCallLog(db: AppDb, auth: AuthContext, id: string): Promise<CallLogDetail> {
   const row = assertFound(
-    (await db.select().from(lg).where(eq(lg.id, id)).limit(1))[0],
+    (
+      await db
+        .select()
+        .from(lg)
+        .where(and(eq(lg.id, id), scopedWhere(lg, auth.scope)))
+        .limit(1)
+    )[0],
     'Carrier transaction',
   );
-  if (!hasWarehouse(auth.scope, row.warehouseId))
-    throw new AppError('NOT_FOUND', 'Carrier transaction not found');
   const conn = (await db.select().from(t).where(eq(t.id, row.connectionId)).limit(1))[0];
   const code = row.orderId
     ? ((

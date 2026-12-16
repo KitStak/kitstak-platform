@@ -90,14 +90,13 @@ export function inList(expr: SQL, ids: readonly string[]): SQL {
   )})`;
 }
 
-/** Scope fragment for a warehouse + client column pair (client NULL stays visible). */
+/** Scope fragment for a warehouse + client column pair. */
 export function scopeSql(
   warehouse: SQL,
   client: SQL | null,
   scope: { readonly warehouseIds: readonly string[]; readonly clientIds: readonly string[] | 'all' },
 ): SQL {
   const parts = [inList(warehouse, scope.warehouseIds)];
-  if (client && scope.clientIds !== 'all')
-    parts.push(sql`(${client} IS NULL OR ${inList(client, scope.clientIds)})`);
+  if (client && scope.clientIds !== 'all') parts.push(inList(client, scope.clientIds));
   return sql.join(parts, sql` AND `);
 }
