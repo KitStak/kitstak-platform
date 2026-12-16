@@ -27,11 +27,18 @@ export function crewMock({ url, email, org, init, records }: MockRequest): Respo
   )
     throw Error('Unexpected Crew request');
   const deny = () => Response.json({ error: { code: 'FORBIDDEN' } }, { status: 403 });
+  const absent = () => Response.json({ error: { code: 'NOT_FOUND' } }, { status: 404 });
   const ok = (data: unknown) => Response.json({ data });
   const site = { id: 'site' };
   const dates = Array.from({ length: 7 }, (_, i) => '2026-10-0' + (i + 1));
   const canSeeTime = ['owner', 'admin', 'supervisor', 'lead', 'payroll'].includes(role);
   switch (url.pathname) {
+    case '/api/v1/files/' + records.missingFileId:
+      return absent();
+    case '/api/v1/payroll/' + records.missingPayrollId + '.csv':
+      return ['owner', 'admin', 'payroll'].includes(role) ? absent() : deny();
+    case '/api/v1/import/' + records.missingBatchId + '/errors.csv':
+      return ['owner', 'admin', 'payroll', 'supervisor'].includes(role) ? absent() : deny();
     case '/api/v1/me':
       return ok({
         user: { email },

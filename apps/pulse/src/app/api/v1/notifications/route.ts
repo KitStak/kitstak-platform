@@ -9,5 +9,6 @@ export const GET = apiRoute(
       unreadOnly: flag(searchParams, 'unread'),
       limit: intParam(searchParams, 'limit', 50, 200),
     }),
-  { permission: 'pulse:read' },
+  // listNotifications checks pulse:read before querying and returns an empty inbox without it.
+  { permission: 'membership' },
 );

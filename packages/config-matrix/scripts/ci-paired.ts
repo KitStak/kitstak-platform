@@ -8,6 +8,10 @@ import { pairedCi, projectReads, type Manifest } from './paired';
 import { wmsScenarios } from './wms-reads';
 import { pulseScenarios } from './pulse-reads';
 import { ledgerScenarios } from './ledger-reads';
+import { extraProjectChecks } from './project-extra-reads';
+import { crmChecks } from './crm-reads';
+import { extraPulseChecks } from './pulse-extra-reads';
+import { extraWmsChecks } from './wms-extra-reads';
 import { crewScenarios } from './crew-reads';
 
 const origins = { baseline: 'http://127.0.0.1:3741', candidate: 'http://127.0.0.1:3742' } as const;
@@ -42,7 +46,8 @@ function northwindScenarios(reads: Read[], detail?: [Case['route'], string]): Sc
   return northwindAccounts.map(([alias, role]): Scenario => {
     const fixture = { email: alias + '@northwind-robotics.example', slug: northwind };
     const scenario: Scenario = [fixture, role, ...reads];
-    if (detail) scenario.push([detail[0], role === 'guest' ? 404 : 200, detail[1]]);
+    if (detail)
+      scenario.push([detail[0], role === 'guest' ? 404 : 200, detail[1]], ...extraProjectChecks(role));
     return scenario;
   });
 }
@@ -52,6 +57,7 @@ const crmScenarios = northwindAccounts.map(([alias, role]): Scenario => {
   const scenario: Scenario = [
     { email: alias + '@northwind-robotics.example', slug: northwind },
     role,
+    ...crmChecks(role),
     ['crm.boards', 200],
     ['crm.favorites', 200],
     ['crm.audit', role === 'owner' || role === 'admin' ? 200 : 403],
@@ -66,9 +72,19 @@ const crmScenarios = northwindAccounts.map(([alias, role]): Scenario => {
 });
 
 const scenarios: Record<MatrixApp, Scenario[]> = {
-  wms: wmsScenarios,
+  wms: wmsScenarios.map(([fixture, role, ...reads]): Scenario => [
+    fixture,
+    role,
+    ...reads,
+    ...extraWmsChecks(role),
+  ]),
   ledger: ledgerScenarios,
-  pulse: pulseScenarios,
+  pulse: pulseScenarios.map(([fixture, role, ...reads]): Scenario => [
+    fixture,
+    role,
+    ...reads,
+    ...extraPulseChecks(role),
+  ]),
   crew: crewScenarios,
   portal: northwindScenarios([
     ['portal.search', 200],

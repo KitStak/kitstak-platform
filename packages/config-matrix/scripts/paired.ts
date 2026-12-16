@@ -3,18 +3,23 @@
  * this process. Never follow redirects or accept a path or write body from a manifest.
  */
 import { RELEASE_SET, type MatrixApp } from '../src/configurations';
+import { supervisorHeader, zipHeader } from './download-checks';
 import { reads } from './read-routes';
 
 import { wmsReads } from './wms-reads';
 import { pulseReads, validPulseRead } from './pulse-reads';
 import { ledgerReads, validLedgerRead } from './ledger-reads';
+import { extraProjectReads, validExtraProjectRead } from './project-extra-reads';
+import { crmReads, validCrmRead } from './crm-reads';
+import { extraPulseReads, validExtraPulseRead } from './pulse-extra-reads';
+import { extraWmsReads, validExtraWmsRead } from './wms-extra-reads';
 import { crewReads } from './crew-reads';
 
 type Route = {
   app: MatrixApp;
   path: string;
   permission: string;
-  format?: 'csv';
+  format?: 'csv' | 'zip';
   method?: 'POST';
 };
 const projectRead = (path: string): Route => ({ app: 'projects', path, permission: 'core.org.read' });
@@ -38,6 +43,10 @@ export const projectReads = {
 };
 
 export const routes = {
+  ...extraProjectReads,
+  ...crmReads,
+  ...extraPulseReads,
+  ...extraWmsReads,
   ...crewReads,
   ...ledgerReads,
   ...pulseReads,
@@ -149,6 +158,10 @@ function count(value: unknown) {
 // Empty collections are legitimate for restricted users. Validate structure without
 // persisting response data or treating visibility changes as status changes.
 function validData(route: CiProbe['route'], value: unknown, fixture: RequestFixture, role: string) {
+  if (Object.hasOwn(extraProjectReads, route)) return validExtraProjectRead(route, value, fixture.fixtureId);
+  if (Object.hasOwn(crmReads, route)) return validCrmRead(route, value, fixture.email, role);
+  if (Object.hasOwn(extraPulseReads, route)) return validExtraPulseRead(route, value, role);
+  if (Object.hasOwn(extraWmsReads, route)) return validExtraWmsRead(route, value);
   const data = record(value);
   if (route.startsWith('pulse.')) return validPulseRead(route, role, value);
   if (route.startsWith('ledger.')) return validLedgerRead(route, role, value, fixture.email, fixture.org);
@@ -206,34 +219,6 @@ function validData(route: CiProbe['route'], value: unknown, fixture: RequestFixt
   }
 }
 
-// People exports use fixed, machine-readable column keys. Inspect only a
-// bounded header and never put header or row values in the CI artifact.
-async function supervisorHeader(response: Response) {
-  const reader = response.body?.getReader();
-  if (!reader) return false;
-  try {
-    const decoder = new TextDecoder();
-    let header = '';
-    while (header.length < 2048) {
-      const chunk = await reader.read();
-      if (chunk.done) break;
-      header += decoder.decode(chunk.value.subarray(0, 2048), { stream: true });
-      if (header.includes('\n')) break;
-    }
-    const first = header.split('\n')[0]!.trim();
-    if (!header.includes('\n') || first.length >= 2048) return false;
-    const columns = first.split(',').map((col) => col.trim().replace(/^"|"$/g, ''));
-    return (
-      columns[0] === 'employee_number' &&
-      !columns.some((col) =>
-        ['pay_type', 'overtime_exempt', 'wage_per_hour', 'salary_per_year'].includes(col),
-      )
-    );
-  } finally {
-    await reader.cancel();
-  }
-}
-
 type SessionChecks = {
   sessions: Set<string>;
   projectId?: string;
@@ -281,7 +266,10 @@ async function probe(f: RequestFixture, c: CiProbe, route: Route, checks?: Sessi
   const status = response.status;
   const csv = status === 200 && route.format === 'csv';
   const type = response.headers.get('content-type') ?? '';
-  const body = csv ? null : await response.json().catch(() => null);
+  const zip = status === 200 && route.format === 'zip';
+  const jsonResponse = type.includes('application/json') && !csv && !zip;
+  if (!jsonResponse && !csv && !zip) await response.body?.cancel();
+  const body = jsonResponse ? await response.json().catch(() => null) : null;
   const checkHeader =
     csv && c.route === 'crew.people' && ['supervisor', 'northwind-supervisor'].includes(c.role);
   const headerOk = !checkHeader || (await supervisorHeader(response));
@@ -289,27 +277,30 @@ async function probe(f: RequestFixture, c: CiProbe, route: Route, checks?: Sessi
   const json = record(body);
   const rawCode = status === 200 ? undefined : (record(json.error).code ?? json.code);
   const code = typeof rawCode === 'string' && codePattern.test(rawCode) ? rawCode : null;
-  const valid = csv
-    ? /^text\/csv\b/i.test(type)
-    : type.includes('application/json') &&
-      Object.keys(json).length > 0 &&
-      (status === 200
-        ? !json.error &&
-          json.ok !== false &&
-          json.success !== false &&
-          (route.app === 'portal'
-            ? json.ok === true &&
-              Array.isArray(json.results) &&
-              (c.route !== 'portal.recent' || Array.isArray(json.suggested)) &&
-              (json.failed === undefined || (Array.isArray(json.failed) && json.failed.length === 0))
-            : Object.hasOwn(json, 'data') && validData(c.route, json.data, f, c.role))
-        : Boolean(code || json.error || json.ok === false || json.success === false));
+  const valid = zip
+    ? await zipHeader(response)
+    : csv
+      ? /^text\/csv\b/i.test(type)
+      : type.includes('application/json') &&
+        Object.keys(json).length > 0 &&
+        (status === 200
+          ? !json.error &&
+            json.ok !== false &&
+            json.success !== false &&
+            (route.app === 'portal'
+              ? json.ok === true &&
+                Array.isArray(json.results) &&
+                (c.route !== 'portal.recent' || Array.isArray(json.suggested)) &&
+                (json.failed === undefined || (Array.isArray(json.failed) && json.failed.length === 0))
+              : Object.hasOwn(json, 'data') && validData(c.route, json.data, f, c.role))
+          : Boolean(code || json.error || json.ok === false || json.success === false));
   const data = record(json.data);
   const detail =
     c.route === 'crew.time' ? record(data.person) : c.route === 'ledger.invoice' ? record(data.doc) : data;
   // The three board collections are addressed by parent ID, not detail responses.
   const collection = ['crm.groups', 'crm.columns', 'crm.items'].includes(c.route);
   const recordOk =
+    Object.hasOwn(extraProjectReads, c.route) ||
     !f.fixtureId ||
     status !== 200 ||
     (collection
@@ -418,6 +409,7 @@ async function compare(manifest: Manifest, env: Env, ci: boolean, hiddenWarehous
         'Invalid expectation',
       );
       const route: Route = routes[c.route];
+      check(ci || route.format !== 'zip', 'Archive export requires the disposable CI fixture');
       const before = prepare(baseline, 'baseline', c, route, env);
       const after = prepare(candidate, 'candidate', c, route, env);
       return { c, route, before, after };

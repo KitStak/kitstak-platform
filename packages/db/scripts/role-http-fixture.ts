@@ -133,6 +133,7 @@ async function fixtureIds(
           `select p.id from pm.projects p
       where p.org_id=$1 and p.kind='project' and p.visibility='org' and p.status='active' and not p.is_template
       and p.deleted_at is null and p.archived_at is null and p.owner_id is distinct from $3
+      and exists(select from pm.tasks t where t.org_id=p.org_id and t.project_id=p.id and t.deleted_at is null)
       and exists(select from pm.project_members m where m.project_id=p.id and m.user_id=$2)
       and not exists(select from pm.project_members m where m.project_id=p.id and m.user_id=$3)`,
           [northwind, maya, lucas],

@@ -18,7 +18,7 @@ import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { assertPlanAllows, isPlanSafeMethod } from '@/server/plan-gate';
 import { trustedOrigins } from '@/server/env';
 import { jsonReader, CROSS_SITE_WRITE_MESSAGE, isAllowedWriteOrigin } from '@kitstak/auth/request-guards';
-import { DomainError, forbidden, isDomainError } from '@/server/errors';
+import { DomainError, forbidden, isDomainError, notFound } from '@/server/errors';
 import { getApiContext, type CrewContext } from '@/server/session';
 
 export interface ApiArgs<P> {
@@ -184,7 +184,13 @@ export function apiFileRoute<P = Record<string, never>>(
       await assertPlanAllows(context.org, { write: false });
       const params = route?.params ? await route.params : ({} as P);
       const ctx = toDomainContext(context);
-      await requirePermission(ctx, options.permission);
+      // Match readCard's response for an inaccessible card without reading the file.
+      try {
+        await requirePermission(ctx, options.permission);
+      } catch (error) {
+        if (isDomainError(error) && error.code === 'FORBIDDEN') throw notFound('That file');
+        throw error;
+      }
       const searchParams = new URL(request.url).searchParams;
       const file = await withOrg(context.org.id, () =>
         handler({ ctx, context, request, params, searchParams }),

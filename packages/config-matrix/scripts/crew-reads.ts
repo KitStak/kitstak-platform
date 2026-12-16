@@ -15,6 +15,19 @@ export const crewReads = {
   'crew.schedule': { app: 'crew', path: '/api/v1/schedule', permission: 'schedule:read' },
   'crew.week': { app: 'crew', path: '/api/v1/time/week', permission: 'crew:read' },
   'crew.time': { app: 'crew', path: '/api/v1/time/person?person=:id', permission: 'crew:read | self:read' },
+  'crew.file': { app: 'crew', path: '/api/v1/files/:id', permission: 'crew:read | self:read' },
+  'crew.payroll': {
+    app: 'crew',
+    path: '/api/v1/payroll/:id.csv',
+    format: 'csv',
+    permission: 'export:payroll',
+  },
+  'crew.import-errors': {
+    app: 'crew',
+    path: '/api/v1/import/:id/errors.csv',
+    format: 'csv',
+    permission: 'import:run',
+  },
   'crew.people': csv('people'),
   'crew.attendance': csv('attendance'),
   'crew.certifications': csv('certifications'),
@@ -41,6 +54,15 @@ function scenario(alias: string, label: string, role: CrewRole, kitstak = false)
     ['crew.schedule', role === 'none' ? 403 : 200],
     ['crew.week', time],
     ['crew.time', time, kitstak ? 'visiblePersonId' : 'personId'],
+    // The baseline conceals missing files from every role. Payroll and
+    // import check the role before looking for the missing record.
+    ['crew.file', 404, 'missingFileId'],
+    [
+      'crew.payroll',
+      role === 'owner' || role === 'admin' || role === 'payroll' ? 404 : 403,
+      'missingPayrollId',
+    ],
+    ['crew.import-errors', download === 200 ? 404 : 403, 'missingBatchId'],
     ['crew.people', download],
     ['crew.attendance', download],
     ['crew.certifications', download],

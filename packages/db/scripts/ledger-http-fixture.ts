@@ -41,16 +41,39 @@ export async function ledgerRecords(c: PoolClient, maya: string, demoLogin: Demo
   // Both copies must probe the same absent records. Prove absence before login.
   const missingInvoiceId = 'de000000-0000-4000-8000-000000000001';
   const missingExpenseId = 'de000000-0000-4000-8000-000000000002';
+  const missingAttachmentId = 'de000000-0000-4000-8000-000000000003';
+  const missingImportBatchId = 'de000000-0000-4000-8000-000000000004';
+  const missingCustomerId = 'de000000-0000-4000-8000-000000000005';
+  const missingEstimateId = 'de000000-0000-4000-8000-000000000006';
   const result = await c.query<{ id: string }>(
     `select i.id from ledger.invoices i
     join core.organization o on o.id=i.org_id and o.slug='kitstak'
     where i.kind='invoice' and i.status='sent' and i.deleted_at is null
       and not exists(select from ledger.invoices where id=$1)
       and not exists(select from ledger.expenses where id=$2)
+      and not exists(select from ledger.attachments where id=$3)
+      and not exists(select from ledger.import_batches where id=$4)
+      and not exists(select from core.customers where id=$5)
+      and not exists(select from ledger.estimates where id=$6)
     order by i.id limit 1`,
-    [missingInvoiceId, missingExpenseId],
+    [
+      missingInvoiceId,
+      missingExpenseId,
+      missingAttachmentId,
+      missingImportBatchId,
+      missingCustomerId,
+      missingEstimateId,
+    ],
   );
   const invoiceId = result.rows[0]?.id;
   ok(isUuid(invoiceId), 'Unexpected Ledger HTTP comparison records');
-  return { invoiceId, missingInvoiceId, missingExpenseId };
+  return {
+    invoiceId,
+    missingInvoiceId,
+    missingExpenseId,
+    missingAttachmentId,
+    missingImportBatchId,
+    missingCustomerId,
+    missingEstimateId,
+  };
 }

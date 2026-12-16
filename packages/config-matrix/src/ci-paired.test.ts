@@ -5,6 +5,14 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { compareCi } from '../scripts/ci-paired';
 import type { MatrixApp } from './configurations';
+import { extraProjectReads } from '../scripts/project-extra-reads';
+import { projectExtraMock } from './project-extra-mock';
+import { crmReads } from '../scripts/crm-reads';
+import { crmMock } from './crm-mock';
+import { extraPulseReads } from '../scripts/pulse-extra-reads';
+import { pulseExtraMock } from './pulse-extra-mock';
+import { extraWmsReads } from '../scripts/wms-extra-reads';
+import { wmsExtraMock } from './wms-extra-mock';
 import { crewMock } from './crew-mock';
 import { wmsMock } from './wms-mock';
 import { pulseMock } from './pulse-mock';
@@ -21,9 +29,24 @@ const records: Record<MatrixApp, Record<string, string>> = {
   crm: { boardId: uuid(1) },
   projects: { projectId: uuid(2) },
   pulse: { jobId: uuid(3), missingJobId: uuid(10) },
-  ledger: { invoiceId: uuid(4), missingExpenseId: uuid(11), missingInvoiceId: uuid(12) },
+  ledger: {
+    invoiceId: uuid(4),
+    missingExpenseId: uuid(11),
+    missingInvoiceId: uuid(12),
+    missingAttachmentId: uuid(13),
+    missingImportBatchId: uuid(14),
+    missingCustomerId: uuid(15),
+    missingEstimateId: uuid(16),
+  },
   portal: {},
-  crew: { personId: uuid(5), visiblePersonId: uuid(6), hiddenPersonId: uuid(7) },
+  crew: {
+    personId: uuid(5),
+    visiblePersonId: uuid(6),
+    hiddenPersonId: uuid(7),
+    missingFileId: uuid(17),
+    missingPayrollId: uuid(18),
+    missingBatchId: uuid(19),
+  },
   wms: { warehouseId: uuid(8), hiddenWarehouseId: uuid(9) },
 };
 beforeEach(() => {
@@ -178,6 +201,12 @@ function mockServers(
         { status: 402 },
       );
     }
+    if (app === 'crm' && Object.values(crmReads).some((r) => r.path === url.pathname + url.search))
+      return crmMock({ url, email, org, init, records: records[app] });
+    if (app === 'pulse' && Object.values(extraPulseReads).some((r) => r.path === url.pathname + url.search))
+      return pulseExtraMock({ url, email, org, init, records: records[app] });
+    if (app === 'wms' && Object.values(extraWmsReads).some((r) => r.path === url.pathname + url.search))
+      return wmsExtraMock({ url, email, org, init, records: records[app] });
     if (app !== 'projects' && app !== 'crm') {
       const response = { crew: crewMock, wms: wmsMock, ledger: ledgerMock, pulse: pulseMock }[app]({
         url,
@@ -206,6 +235,10 @@ function mockServers(
       if (options.unexpectedError && response.status >= 400)
         return Response.json({ error: { code: 'secretResponse' } }, { status: response.status });
       return response;
+    }
+    if (app === 'projects') {
+      const response = projectExtraMock(url, email, records.projects.projectId!);
+      if (response) return response;
     }
     const id = pathname.split('/').at(-1);
     const detail = { id: options.wrongRecord ? 'wrong' : id };
@@ -321,13 +354,13 @@ function mockServers(
 }
 
 it.each([
-  ['wms', 90, 6],
+  ['wms', 210, 6],
   ['portal', 16, 8],
-  ['crm', 89, 8],
-  ['projects', 136, 8],
-  ['pulse', 71, 6],
-  ['crew', 133, 11],
-  ['ledger', 72, 8],
+  ['crm', 257, 8],
+  ['projects', 296, 8],
+  ['pulse', 197, 6],
+  ['crew', 166, 11],
+  ['ledger', 128, 8],
 ] as const)('uses isolated demo sessions for %s', async (app, pairs, count) => {
   const roles = mockServers(app);
   const report = await run(app);
@@ -345,7 +378,7 @@ it.each([
   }
   if (app === 'wms') {
     const excluded = report.results.filter((r) => r.role === 'unprovisioned');
-    expect(excluded).toHaveLength(15);
+    expect(excluded).toHaveLength(35);
     expect(excluded.every((r) => r.expected === 403)).toBe(true);
   }
   if (app === 'ledger') {
@@ -372,6 +405,7 @@ it.each([
       if (app === 'crm')
         for (const suffix of ['', '/columns', '/groups', '/items'])
           expected.push('GET /api/v1/boards/:id' + suffix);
+      if (app === 'crm') expected.push(...Object.values(crmReads).map((r) => 'GET ' + r.path));
       if (app === 'crm' && role === 'guest') expected.push('POST /api/v1/teams');
       expect(
         report.results
@@ -407,7 +441,9 @@ it.each([
             'projects',
             'my-tasks',
             'me',
-          ].map((path) => '/api/v1/' + path),
+          ]
+            .map((path) => '/api/v1/' + path)
+            .concat(Object.values(extraProjectReads).map((r) => r.path)),
         ),
       );
     }

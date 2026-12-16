@@ -428,7 +428,7 @@
     "GET /api/v1/materials direct apiRoute 'pulse:read' => pulse.workspace.read",
     "GET /api/v1/materials/wms-preview direct apiRoute 'pulse:read' => pulse.workspace.read",
     "GET /api/v1/me direct apiRoute 'membership' => -",
-    "GET /api/v1/notifications direct apiRoute 'pulse:read' => pulse.workspace.read",
+    "GET /api/v1/notifications direct apiRoute 'membership' => -",
     "GET /api/v1/overhead direct apiRoute 'pulse:read' => pulse.workspace.read",
     "GET /api/v1/pace-board direct apiRoute 'pulse:read' => pulse.workspace.read",
     "GET /api/v1/paid-hours direct apiRoute 'pulse:read' => pulse.workspace.read",

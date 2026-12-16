@@ -32,6 +32,7 @@
   ],
   "pulse": [
     "app/api/v1/me/route.ts apiRoute GET 'membership'",
+    "app/api/v1/notifications/route.ts apiRoute GET 'membership'",
     "app/api/v1/roles/run-state/route.ts apiRoute GET 'membership'",
     "server/actions/settings.ts runAction - 'claim'",
     "server/agent/actions.ts agentAction read (ctx) => requirePermission(ctx, permission)",

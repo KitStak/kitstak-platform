@@ -46,6 +46,21 @@ export function ledgerMock({ url, email, org, init, records }: MockRequest): Res
       return fail(404);
     case '/api/v1/customers/code-suggestion?name=Fixture':
       return ['owner', 'admin', 'bookkeeper'].includes(role) ? ok({ code: 'FIX' }) : fail(403);
+    case '/api/v1/attachments/' + records.missingAttachmentId:
+      return fail(404);
+    case '/api/v1/import/' + records.missingImportBatchId + '/errors.csv':
+      return fail(['owner', 'admin', 'bookkeeper'].includes(role) ? 404 : 403);
+    case '/api/v1/customers/' + records.missingCustomerId + '/statement':
+    case '/api/v1/invoices/' + records.missingInvoiceId + '/pdf':
+    case '/api/v1/estimates/' + records.missingEstimateId + '/pdf':
+      return fail(money ? 404 : 403);
+    case '/api/v1/export/everything.zip':
+      return money
+        ? new Response(new Uint8Array([0x50, 0x4b, 0x03, 0x04]), {
+            headers: { 'content-type': 'application/zip' },
+          })
+        : fail(403);
+    case '/api/v1/export/customers.csv':
     case '/api/v1/reports/trial-balance.csv':
       return money ? new Response('private csv', { headers: { 'content-type': 'text/csv' } }) : fail(403);
     default:

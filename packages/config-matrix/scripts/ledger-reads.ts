@@ -20,6 +20,28 @@ export const ledgerReads = {
     permission: 'export:run',
     format: 'csv',
   },
+  'ledger.export-csv': {
+    app: 'ledger',
+    path: '/api/v1/export/customers.csv',
+    permission: 'export:run',
+    format: 'csv',
+  },
+  'ledger.export-zip': {
+    app: 'ledger',
+    path: '/api/v1/export/everything.zip',
+    permission: 'export:run',
+    format: 'zip',
+  },
+  'ledger.attachment': { app: 'ledger', path: '/api/v1/attachments/:id', permission: 'role' },
+  'ledger.import-errors': {
+    app: 'ledger',
+    path: '/api/v1/import/:id/errors.csv',
+    permission: 'import:run',
+    format: 'csv',
+  },
+  'ledger.statement': { app: 'ledger', path: '/api/v1/customers/:id/statement', permission: 'money:read' },
+  'ledger.invoice-pdf': { app: 'ledger', path: '/api/v1/invoices/:id/pdf', permission: 'money:read' },
+  'ledger.estimate-pdf': { app: 'ledger', path: '/api/v1/estimates/:id/pdf', permission: 'money:read' },
 } as const;
 
 // Kitstak seeds five roles. The disposable fixture adds admin to a separate
@@ -39,6 +61,15 @@ function scenario(role: (typeof roles)[number], northwindAlias?: string): Scenar
     ['ledger.expense', 404, 'missingExpenseId'],
     ['ledger.customer-code', money && role !== 'viewer' ? 200 : 403],
     ['ledger.trial-balance', money ? 200 : 403],
+    ['ledger.export-csv', money ? 200 : 403],
+    ['ledger.export-zip', money ? 200 : 403],
+    // Individual downloads only probe confirmed missing records. A role is
+    // enough to reach attachment lookup, but import errors need import:run.
+    ['ledger.attachment', 404, 'missingAttachmentId'],
+    ['ledger.import-errors', money && role !== 'viewer' ? 404 : 403, 'missingImportBatchId'],
+    ['ledger.statement', money ? 404 : 403, 'missingCustomerId'],
+    ['ledger.invoice-pdf', money ? 404 : 403, 'missingInvoiceId'],
+    ['ledger.estimate-pdf', money ? 404 : 403, 'missingEstimateId'],
   ];
   if (northwindAlias)
     return [
@@ -59,7 +90,7 @@ function object(value: unknown): value is Record<string, unknown> {
 }
 
 // Only successful JSON reads reach this check. The runner independently checks
-// CSV content type and the exact nested invoice identifier against the fixture.
+// download content type and the exact nested invoice identifier against the fixture.
 export function validLedgerRead(route: string, role: string, value: unknown, email: string, org: string) {
   if (!object(value)) return false;
   const actual = role.replace(/^kitstak-/, '');
