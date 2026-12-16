@@ -3,6 +3,7 @@
  * this process. Never follow redirects or accept a path or write body from a manifest.
  */
 import { RELEASE_SET, type MatrixApp } from '../src/configurations';
+import { approvedHttp, approvedBaselineData, supervisorHistory, type HttpDecision } from './approved-http';
 import { supervisorHeader, zipHeader } from './download-checks';
 import { recordReads, validRecordRead } from './record-reads';
 import { reads } from './read-routes';
@@ -228,7 +229,13 @@ type SessionChecks = {
   boardId?: string;
   hiddenWarehouseId?: string;
 };
-async function probe(f: RequestFixture, c: CiProbe, route: Route, checks?: SessionChecks) {
+async function probe(
+  f: RequestFixture,
+  c: CiProbe,
+  route: Route,
+  checks?: SessionChecks,
+  approved?: { decision: HttpDecision; side: Side },
+) {
   const headers = {
     cookie: f.cookie,
     origin: f.origin,
@@ -280,6 +287,11 @@ async function probe(f: RequestFixture, c: CiProbe, route: Route, checks?: Sessi
   const json = record(body);
   const rawCode = status === 200 ? undefined : (record(json.error).code ?? json.code);
   const code = typeof rawCode === 'string' && codePattern.test(rawCode) ? rawCode : null;
+  const validPayload = () => {
+    if (approved?.side === 'baseline') return approvedBaselineData(approved.decision, json.data);
+    if (approved?.decision === 'T08-02' && !supervisorHistory(json.data, 'candidate')) return false;
+    return validData(c.route, json.data, f, c.role);
+  };
   const valid = zip
     ? await zipHeader(response)
     : csv
@@ -295,7 +307,7 @@ async function probe(f: RequestFixture, c: CiProbe, route: Route, checks?: Sessi
                 Array.isArray(json.results) &&
                 (c.route !== 'portal.recent' || Array.isArray(json.suggested)) &&
                 (json.failed === undefined || (Array.isArray(json.failed) && json.failed.length === 0))
-              : Object.hasOwn(json, 'data') && validData(c.route, json.data, f, c.role))
+              : Object.hasOwn(json, 'data') && validPayload())
           : Boolean(code || json.error || json.ok === false || json.success === false));
   const data = record(json.data);
   const detail =
@@ -473,8 +485,13 @@ async function compare(manifest: Manifest, env: Env, ci: boolean, hiddenWarehous
   const results = [];
   for (const { c, route, before, after } of prepared) {
     // The CI copies are isolated. Keep the sequence on each server, with one request per side.
+    const decision = ci ? approvedHttp(baseline.revision, c, route, before.email, after.email) : undefined;
+    const expectedBefore: CiProbe = decision ? { ...c, expected: 200, expectedCode: undefined } : c;
     const [a, b] = ci
-      ? await Promise.all([probe(before, c, route, baselineChecks), probe(after, c, route, candidateChecks)])
+      ? await Promise.all([
+          probe(before, expectedBefore, route, baselineChecks, decision && { decision, side: 'baseline' }),
+          probe(after, c, route, candidateChecks, decision && { decision, side: 'candidate' }),
+        ])
       : [await probe(before, c, route), await probe(after, c, route)];
     results.push({
       id: c.id,
@@ -487,9 +504,18 @@ async function compare(manifest: Manifest, env: Env, ci: boolean, hiddenWarehous
       expected: c.expected,
       expectedCrewRole: c.expectedCrewRole,
       expectedCode: c.expectedCode,
+      ...(decision ? { decision, baselineExpected: expectedBefore.expected } : {}),
       baseline: a,
       candidate: b,
-      pass: a.pass && b.pass && a.status === b.status && a.code === b.code,
+      pass:
+        a.pass &&
+        b.pass &&
+        (decision
+          ? a.status === 200 &&
+            a.code === null &&
+            b.status === c.expected &&
+            b.code === (c.expectedCode ?? null)
+          : a.status === b.status && a.code === b.code),
     });
   }
   return {

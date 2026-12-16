@@ -56,7 +56,12 @@ it('only changes Portal setup for the D2 role lists, across the entire frozen Co
   }
   // Exact equality catches both unapproved changes and stale exceptions.
   expect(seen).toEqual(
-    ACCEPTED_DIFFS.map(({ input, permission, before, after }) => ({ input, permission, before, after })),
+    ACCEPTED_DIFFS.filter((entry) => entry.decision === 'D2').map(({ input, permission, before, after }) => ({
+      input,
+      permission,
+      before,
+      after,
+    })),
   );
 });
 

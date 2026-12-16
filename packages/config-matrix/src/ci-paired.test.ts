@@ -67,7 +67,7 @@ afterEach(() => {
 const run = (app: MatrixApp, next = records[app], state?: string) => {
   writeFileSync(join(dir, 'base'), JSON.stringify(records[app] ?? {}));
   writeFileSync(join(dir, 'next'), JSON.stringify(next ?? {}));
-  return compareCi(app, '123abcd', '456abcd', state);
+  return compareCi(app, 'b1093c0fbf4731b1dcad539c50e1f2ad026d983b', '456abcd', state);
 };
 it('rejects missing, mismatched or unsafe fixture IDs before logging in', async () => {
   const fetch = vi.fn();
@@ -131,6 +131,8 @@ function mockServers(
     wrongRecord?: boolean;
     wrongReason?: boolean;
     allowedWrite?: boolean;
+    drift?:
+      'baseline-denied' | 'candidate-allowed' | 'wrong-code' | 'leak' | 'bad-streams' | 'missing-streams';
   } = {},
 ) {
   const mockRecord = recordMock(app, records[app]);
@@ -214,6 +216,47 @@ function mockServers(
         { ...denial, ...(options.leakedData ? { data: { private: true } } : {}) },
         { status: 402 },
       );
+    }
+    if (
+      (app === 'pulse' && lucas && pathname === '/api/v1/people') ||
+      (app === 'wms' && email.startsWith('warehouse-client@') && pathname === '/api/pickers/customers')
+    ) {
+      const visible =
+        app === 'pulse'
+          ? [{ id: 'private', email: 'private@example.test', orgRole: 'owner' }]
+          : [{ id: 'private', label: 'private', sublabel: null }];
+      if (port === '3741' ? options.drift !== 'baseline-denied' : options.drift === 'candidate-allowed')
+        return Response.json({ data: visible });
+      return Response.json(
+        {
+          error: { code: options.drift === 'wrong-code' ? 'NOT_FOUND' : 'FORBIDDEN' },
+          ...(options.drift === 'leak' ? { data: visible } : {}),
+        },
+        { status: 403 },
+      );
+    }
+    if (app === 'pulse' && email.startsWith('hannah@') && pathname === '/api/v1/import') {
+      const streams = ['production', 'indirect_time', 'time_punches', 'materials'];
+      if (port === '3741' || options.drift === 'bad-streams')
+        streams.push(
+          'clients',
+          'job_types',
+          'jobs',
+          'job_plans',
+          'labor_rates',
+          'paid_hours',
+          'items',
+          'costs',
+          'revenue',
+          'services',
+          'services_done',
+          'target_pace',
+          'goals',
+        );
+      if (port === '3741' && options.drift === 'missing-streams') streams.pop();
+      return Response.json({
+        data: { batches: [], streams: streams.map((stream) => ({ stream, rows: 0 })) },
+      });
     }
     const record = mockRecord(email, url);
     if (record) return record;
@@ -437,6 +480,10 @@ it.each([
     expect(report.results.find((r) => r.id === issue)).toMatchObject({
       expected: 403,
       expectedCode: 'FORBIDDEN',
+      decision: app === 'wms' ? 'T08-03' : 'T08-01',
+      baselineExpected: 200,
+      baseline: { status: 200, code: null, pass: true },
+      candidate: { status: 403, code: 'FORBIDDEN', pass: true },
     });
   }
   if (app === 'projects') {
@@ -654,6 +701,11 @@ it.each(['crm', 'wms', 'projects', 'crew', 'pulse', 'ledger'] as const)(
       mockServers(app, { state });
       const report = await run(app, undefined, state);
       expect(report.pairs).toBe(full.pairs);
+      const decisions = app === 'pulse' ? ['T08-01', 'T08-02'] : app === 'wms' ? ['T08-03'] : [];
+      expect(full.results.flatMap((r) => (r.decision ? [r.decision] : [])).sort()).toEqual(decisions);
+      expect(report.results.flatMap((r) => (r.decision ? [r.decision] : [])).sort()).toEqual(
+        state === 'L' ? [] : decisions,
+      );
       expect(report.failed).toBe(0);
       report.results.forEach((r, i) => {
         const original = full.results[i];
@@ -701,4 +753,18 @@ it('refuses wrong plan denials, leaked response data and accepted writes on eith
       expect(JSON.stringify(report)).not.toMatch(/secretResponse|private/);
     }
   }
+});
+
+it.each([
+  ['pulse', 'pulse.people.none', 'baseline-denied'],
+  ['wms', 'wms.list-picker-customers.client', 'candidate-allowed'],
+  ['pulse', 'pulse.people.none', 'wrong-code'],
+  ['wms', 'wms.list-picker-customers.client', 'leak'],
+  ['pulse', 'pulse.import-history.supervisor', 'bad-streams'],
+  ['pulse', 'pulse.import-history.supervisor', 'missing-streams'],
+] as const)('fails %s %s for %s even with an approved decision', async (app, id, drift) => {
+  mockServers(app, { drift });
+  const report = await run(app);
+  expect(report.results.filter((r) => !r.pass).map((r) => r.id)).toEqual([id]);
+  expect(JSON.stringify(report)).not.toMatch(/private|@/);
 });
