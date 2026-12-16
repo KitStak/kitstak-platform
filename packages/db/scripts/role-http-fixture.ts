@@ -203,7 +203,7 @@ async function prepare(c: PoolClient, database: string, app: string) {
     ok(maya && lucas && people.rowCount === 2, 'Expected Northwind CRM seed identities');
     phase = 'setting demo accounts';
     const ids = await fixtureIds(c, app, maya, lucas);
-    await recordFixtures(c, app, northwind, ids);
+    await recordFixtures(c, app, northwind, lucas, ids);
     if (app === 'crew') {
       const admin = await c.query(
         `insert into crew.member_roles(org_id,user_id,role)

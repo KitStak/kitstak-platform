@@ -14,6 +14,16 @@ export const crmRecordReads = {
   'crm.shell-home': get('shell/home?today=2026-01-05&weekEnd=2026-01-11&overdueFrom=2025-12-01', 'org:read'),
   'crm.duplicates': get('crm/duplicates?kind=contacts', 'item:read'),
 
+  'crm.admin-org': get('admin/org', 'org:update'),
+  'crm.project-options': get('crm/projects/options', 'item:read'),
+  'crm.wms-customers': get('crm/wms/customers', 'item:read'),
+  'crm.item-projects': get('crm/items/:id/projects', 'item:read', 'itemId'),
+  // One absent UUID for both labels parameters. Board access must fail first.
+  'crm.column-labels': get('cells/boards/:id/columns/:id/labels', 'item:read', 'missingRecordId'),
+  'crm.import-run': get('imports/runs?batchId=:id', 'data:import', 'missingRecordId'),
+  'crm.pipeline-default': get('crm/pipeline', 'item:read'),
+  'crm.pipeline': get('crm/pipeline?boardId=:id', 'item:read', 'missingRecordId'),
+
   'crm.workspace': get('workspaces/:id', 'workspace:read', 'workspaceId'),
   'crm.workspace-tree': get('workspaces/:id/tree', 'workspace:read', 'workspaceId'),
   'crm.workspace-members': get('shell/workspaces/:id/members', 'workspace:read', 'workspaceId'),
@@ -56,6 +66,8 @@ type Route = keyof typeof crmRecordReads;
 
 function expected(route: Route, role: string): 200 | 403 | 404 {
   const { fixture, permission } = crmRecordReads[route];
+  if (route === 'crm.pipeline-default' && role === 'guest') return 404;
+  if (permission === 'data:import' && (role === 'viewer' || role === 'guest')) return 403;
   if (permission === 'org:update') return role === 'owner' || role === 'admin' ? 200 : 403;
   if (role === 'guest' && ['automation:read', 'dashboard:read', 'workspace:read'].includes(permission))
     return 403;
@@ -93,6 +105,77 @@ export function validCrmRecordRead(route: string, data: unknown, role: string, i
   const key = route as Route;
   if (expected(key, role) !== 200 || (crmRecordReads[key].fixture && !id)) return false;
   switch (route) {
+    case 'crm.pipeline-default': {
+      if (!row(data) || !row(data.board) || !Array.isArray(data.dealBoards)) return false;
+      const board = data.board;
+      const dealBoard = (b: Row) => named(b) && b.kind === 'deals' && count(b.itemCount);
+      return (
+        dealBoard(board) &&
+        rows(data.dealBoards, dealBoard) &&
+        data.dealBoards.some((b) => b.id === board.id) &&
+        data.period === 'this_quarter' &&
+        text(data.currency) &&
+        typeof data.canEdit === 'boolean' &&
+        row(data.summary) &&
+        count(data.summary.openCount) &&
+        count(data.summary.wonCount) &&
+        count(data.summary.lostCount) &&
+        typeof data.summary.weighted === 'number' &&
+        rows(
+          data.funnel,
+          (s) => row(s.label) && text(s.label.id) && count(s.count) && typeof s.probability === 'number',
+        ) &&
+        rows(data.forecast, (f) => text(f.month) && count(f.count)) &&
+        rows(data.owners, named)
+      );
+    }
+    case 'crm.admin-org':
+      return (
+        row(data) &&
+        named(data) &&
+        data.slug === 'northwind-robotics' &&
+        text(data.createdAt) &&
+        text(data.region) &&
+        row(data.settings) &&
+        rows(data.workspaces, named)
+      );
+    case 'crm.wms-customers':
+      return rows(data, (customer) => named(customer) && text(customer.code) && text(customer.status));
+    case 'crm.project-options':
+      return (
+        row(data) &&
+        rows(
+          data.projects,
+          (p) => named(p) && text(p.key) && rows(p.statuses, (s) => named(s) && text(s.category)),
+        ) &&
+        rows(data.people, (p) => named(p) && text(p.email))
+      );
+    case 'crm.item-projects':
+      return (
+        row(data) &&
+        data.available === true &&
+        data.reason === null &&
+        data.readOnly === false &&
+        text(data.projectsUrl) &&
+        text(data.createProjectUrl) &&
+        row(data.target) &&
+        data.target.id === id &&
+        (data.target.type === 'crm_item' || data.target.type === 'crm_account') &&
+        text(data.target.title) &&
+        row(data.work) &&
+        count(data.work.openTasks) &&
+        rows(data.work.projects, (p) => named(p) && text(p.key) && text(p.url)) &&
+        rows(
+          data.work.tasks,
+          (t) =>
+            text(t.id) &&
+            text(t.projectId) &&
+            text(t.title) &&
+            typeof t.done === 'boolean' &&
+            row(t.status) &&
+            named(t.status),
+        )
+      );
     case 'crm.admin-usage':
       return (
         row(data) &&
@@ -240,6 +323,54 @@ export function mockCrmRecord(route: string, role: string, id?: string): unknown
     values: {},
   };
   switch (route) {
+    case 'crm.pipeline-default': {
+      const deals = { id: 'deals', name: 'Deals', kind: 'deals', itemCount: 2 };
+      return {
+        board: deals,
+        dealBoards: [deals],
+        period: 'this_quarter',
+        currency: 'USD',
+        canEdit: role !== 'viewer',
+        summary: { openCount: 2, wonCount: 0, lostCount: 0, weighted: 450 },
+        funnel: [{ label: { id: 'qualified' }, count: 2, probability: 0.5 }],
+        forecast: [{ month: '2026-01', count: 2 }],
+        owners: [],
+      };
+    }
+    case 'crm.admin-org':
+      return {
+        id: 'org',
+        name: 'Northwind',
+        slug: 'northwind-robotics',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        region: 'US',
+        settings: {},
+        workspaces: [{ ...space, id: 'space' }],
+      };
+    case 'crm.project-options':
+      return {
+        projects: [
+          {
+            id: 'project',
+            name: 'Project',
+            key: 'OPS',
+            statuses: [{ id: 'status', name: 'Open', category: 'todo' }],
+          },
+        ],
+        people: [{ id: 'person', name: 'Demo', email: 'person@example.test' }],
+      };
+    case 'crm.wms-customers':
+      return [{ id: 'customer', name: 'Customer', code: 'C001', status: 'active' }];
+    case 'crm.item-projects':
+      return {
+        available: true,
+        reason: null,
+        readOnly: false,
+        projectsUrl: 'http://localhost:3400',
+        createProjectUrl: 'http://localhost:3400/projects/new',
+        target: { type: 'crm_item', id, title: 'Item' },
+        work: { openTasks: 0, projects: [], tasks: [] },
+      };
     case 'crm.admin-usage':
       return {
         seats: { active: 8 },

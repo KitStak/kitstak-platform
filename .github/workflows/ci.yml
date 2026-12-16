@@ -139,7 +139,7 @@ jobs:
   role-http:
     name: role-http (${{ matrix.app }})
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ matrix.app == 'wms' && 45 || 35 }}
+    timeout-minutes: ${{ matrix.app == 'wms' && 70 || 50 }}
     strategy:
       fail-fast: false
       matrix:

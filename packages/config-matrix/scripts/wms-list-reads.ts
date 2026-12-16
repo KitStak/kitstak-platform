@@ -18,6 +18,17 @@ const countEditor = ['inventory.count_plans.create', 'inventory.count_plans.edit
 const vas = ['settings.vas_operations.view', 'settings.billing.view'];
 const warehouse = '?warehouseId=:id';
 
+const checkCode = '?code=T08FIXTURE';
+const scopedCode = warehouse + '&code=T08FIXTURE';
+const workEdit = ['inventory.work_orders.create', 'inventory.work_orders.edit'];
+const planEdit = ['fulfillment.shipment_plan.create', 'fulfillment.shipment_plan.edit'];
+const availability = (path: string, key: string) =>
+  list(
+    path + '/availability' + (key === 'warehouse' ? checkCode : scopedCode),
+    'settings.' + key + '.create',
+    'settings.' + key + '.edit',
+  );
+
 export const wmsListReads = {
   'wms.list-picker-customers': list('pickers/customers', 'settings.customers.view'),
   'wms.list-picker-locations': list('pickers/locations', 'settings.locations.view', byLocation),
@@ -116,6 +127,55 @@ export const wmsListReads = {
   'wms.list-pack-kpis': list('packing/kpis' + warehouse, packing),
   'wms.list-pack-orders': list('packing/orders' + warehouse, packing),
   'wms.list-pack-stations': list('packing/stations' + warehouse, packing),
+  'wms.list-destinations': list('inventory/destinations' + warehouse + '&kind=location', byLocation),
+  'wms.list-accuracy': list('counts/accuracy' + warehouse, ...countViews),
+  'wms.list-count-code': list('counts/next-code', ...countEditor),
+  'wms.list-work-code': list('work-orders/code-available' + checkCode, ...workEdit),
+  'wms.list-work-next': list('work-orders/next-code', ...workEdit),
+  'wms.list-po-code': list(
+    'purchase-orders/code-check' + checkCode,
+    'inventory.purchase_orders.create',
+    'inventory.purchase_orders.edit',
+  ),
+  'wms.list-order-jobs': list(
+    'orders/job-options' + warehouse,
+    'fulfillment.shipment_orders.picking_job_operations',
+  ),
+  'wms.list-hospitals': list('packing/hospitals' + warehouse, packing),
+  'wms.list-hospital-stock': list('packing/hospitals/stock' + warehouse, packing),
+  'wms.list-hospital-targets': list('packing/hospitals/targets' + warehouse, packing),
+  'wms.list-hospital-warehouses': list('packing/hospitals/warehouses', packing),
+  'wms.list-report-runs': list('reports/inventory-snapshot/runs', 'reports.inventory_snapshot_report.view'),
+  'wms.list-utilization': list('reports/location-utilization/summary', 'settings.locations.view'),
+  'wms.list-schedules': list('reports/schedules', 'session'),
+  'wms.list-overdue': list('end-of-day/overdue', 'fulfillment.end_of_day.view'),
+  'wms.list-shipment-history': list('shipments/history', 'fulfillment.shipment_history.view'),
+  'wms.list-shipment-facets': list(
+    'shipments/facets',
+    'fulfillment.carrier_shipment_details.view',
+    'fulfillment.end_of_day.view',
+    'fulfillment.shipment_history.view',
+    'fulfillment.shipment_plan.view',
+  ),
+  'wms.list-label-candidates': list('shipments/label-candidates', 'fulfillment.shipment_orders.create_label'),
+  'wms.list-plan-orders': list(
+    'shipment-plans/orders',
+    'fulfillment.shipment_plan.view_plan_orders',
+    'fulfillment.shipment_plan.view',
+  ),
+  'wms.list-plan-lps': list(
+    'shipment-plans/lps',
+    'fulfillment.shipment_plan.view_plan_lps',
+    'fulfillment.shipment_plan.view',
+  ),
+  'wms.list-eligible-orders': list('shipment-plans/eligible-orders' + warehouse, ...planEdit),
+  'wms.list-plan-options': list('shipment-plans/options' + warehouse, ...planEdit),
+  'wms.list-availability-warehouses': availability('warehouses', 'warehouse'),
+  'wms.list-availability-locations': availability('locations', 'locations'),
+  'wms.list-availability-lp-numbers': availability('lp-numbers', 'lp_numbers'),
+  'wms.list-availability-lp-types': availability('lp-types', 'lp_types'),
+  'wms.list-availability-mobile-carts': availability('mobile-carts', 'mobile_carts'),
+  'wms.list-availability-shipment-packages': availability('shipment-packages', 'shipment_packages'),
 } as const;
 
 type Route = keyof typeof wmsListReads;
@@ -126,6 +186,17 @@ function allowed(route: Route, role: string) {
   if (role === 'admin' || role === 'manager') return true;
   if (role !== 'operator' && role !== 'viewer' && role !== 'client') return false;
   switch (route) {
+    case 'wms.list-count-code':
+    case 'wms.list-work-code':
+    case 'wms.list-work-next':
+    case 'wms.list-eligible-orders':
+    case 'wms.list-plan-options':
+    case 'wms.list-availability-warehouses':
+    case 'wms.list-availability-locations':
+    case 'wms.list-availability-lp-numbers':
+    case 'wms.list-availability-lp-types':
+    case 'wms.list-availability-mobile-carts':
+    case 'wms.list-availability-shipment-packages':
     case 'wms.list-sequences':
     case 'wms.list-job-algorithms':
     case 'wms.list-count-assignees':
@@ -133,6 +204,9 @@ function allowed(route: Route, role: string) {
     case 'wms.list-count-pick-lps':
     case 'wms.list-count-pick-products':
       return false;
+    case 'wms.list-po-code':
+    case 'wms.list-order-jobs':
+    case 'wms.list-label-candidates':
     case 'wms.list-job-assignees':
     case 'wms.list-return-code-mode':
       return role === 'operator';
@@ -141,6 +215,7 @@ function allowed(route: Route, role: string) {
     case 'wms.list-vas-creators':
     case 'wms.list-vas-types':
       return role === 'viewer';
+    case 'wms.list-utilization':
     case 'wms.list-algorithms':
     case 'wms.list-workflows':
     case 'wms.list-methods':
@@ -168,6 +243,9 @@ const rows = (data: unknown, valid: (x: Row) => boolean) =>
 const text = (value: unknown) => typeof value === 'string' && value.trim().length > 0;
 const count = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 const tally = (value: unknown) => object(value) && Object.values(value).every(count);
+const nullableText = (x: unknown) => x === null || text(x);
+const options = (data: Row, keys: string[]) =>
+  keys.every((k) => rows(data[k], (x) => text(x.value) && text(x.label)));
 const named = (x: Row) => text(x.id) && text(x.name);
 
 // Minimal required identity fields for each row DTO. Empty collections are
@@ -203,11 +281,20 @@ const rowKeys = {
   'wms.list-return-stations': ['id', 'code'],
   'wms.list-pack-history': ['orderId', 'orderCode'],
   'wms.list-pack-orders': ['id', 'code'],
+  'wms.list-plan-orders': ['id', 'planId', 'orderId'],
+  'wms.list-plan-lps': ['id', 'planId', 'orderId', 'lpId'],
+  'wms.list-eligible-orders': ['id', 'code', 'status'],
+  'wms.list-label-candidates': ['id', 'code', 'warehouseCode', 'status'],
+  'wms.list-shipment-history': ['id', 'productId'],
+  'wms.list-schedules': ['id', 'gridKey', 'ownerId', 'cadence'],
+  'wms.list-hospital-targets': ['id', 'code', 'areaType'],
 } satisfies Partial<Record<Route, string[]>>;
 
 export function validWmsListRead(route: string, data: unknown, role: string, id?: string): boolean {
   if (!Object.hasOwn(wmsListReads, route) || !allowed(route as Route, role)) return false;
   if (wmsListReads[route as Route].path.includes(':id') && !text(id)) return false;
+  if (route.startsWith('wms.list-availability-'))
+    return object(data) && object(data.taken) && Object.values(data.taken).every(text);
   if (route.startsWith('wms.list-picker-'))
     return rows(
       data,
@@ -217,6 +304,101 @@ export function validWmsListRead(route: string, data: unknown, role: string, id?
   if (Object.hasOwn(rowKeys, route))
     return rows(data, (x) => rowKeys[route as keyof typeof rowKeys].every((k) => text(x[k])));
   switch (route) {
+    case 'wms.list-destinations':
+      return rows(
+        data,
+        (x) =>
+          text(x.id) &&
+          text(x.label) &&
+          typeof x.description === 'string' &&
+          nullableText(x.blocking) &&
+          Array.isArray(x.notes) &&
+          x.notes.every(text),
+      );
+    case 'wms.list-accuracy':
+      return (
+        object(data) &&
+        data.days === 90 &&
+        object(data.totals) &&
+        count(data.totals.buckets) &&
+        count(data.totals.lines) &&
+        count(data.totals.plans) &&
+        ['bySku', 'byLocation', 'byUser'].every((k) =>
+          rows(data[k], (x) => text(x.key) && count(x.buckets) && count(x.exactBuckets)),
+        ) &&
+        rows(data.weekly, (x) => text(x.week) && count(x.buckets) && count(x.exactBuckets))
+      );
+    case 'wms.list-count-code':
+      return object(data) && nullableText(data.code) && nullableText(data.defaultWarehouseId);
+    case 'wms.list-work-next':
+      return object(data) && nullableText(data.code);
+    case 'wms.list-work-code':
+      return object(data) && data.code === 'T08FIXTURE' && typeof data.available === 'boolean';
+    case 'wms.list-po-code':
+      return (
+        object(data) &&
+        data.code === 'T08FIXTURE' &&
+        typeof data.taken === 'boolean' &&
+        (data.taken ? text(data.message) : data.message === null)
+      );
+    case 'wms.list-order-jobs':
+      return (
+        object(data) &&
+        nullableText(data.defaultJobTypeId) &&
+        rows(data.jobTypes, (x) => text(x.id) && text(x.code)) &&
+        rows(data.mergeableJobs, (x) => text(x.id) && text(x.code) && x.status === 'Pending')
+      );
+    case 'wms.list-hospitals':
+      return rows(
+        data,
+        (x) => text(x.id) && text(x.code) && typeof x.detail === 'string' && typeof x.isDefault === 'boolean',
+      );
+    case 'wms.list-hospital-stock':
+      return rows(
+        data,
+        (x) =>
+          text(x.id) &&
+          text(x.code) &&
+          count(x.units) &&
+          count(x.skus) &&
+          rows(x.stock, (y) => text(y.inventoryId) && text(y.productId) && text(y.sku)),
+      );
+    case 'wms.list-hospital-warehouses':
+      return rows(data, (x) => text(x.warehouseId) && count(x.hospitals) && count(x.units));
+    case 'wms.list-report-runs':
+      return rows(
+        data,
+        (x) =>
+          text(x.warehouseId) &&
+          text(x.warehouse) &&
+          nullableText(x.latestDay) &&
+          count(x.days) &&
+          Array.isArray(x.missingDays) &&
+          x.missingDays.every(text),
+      );
+    case 'wms.list-utilization':
+      return (
+        object(data) &&
+        count(data.total) &&
+        count(data.estimated) &&
+        rows(data.bands, (x) => text(x.band) && count(x.count))
+      );
+    case 'wms.list-overdue':
+      return (
+        object(data) &&
+        count(data.count) &&
+        count(data.packages) &&
+        nullableText(data.oldestShipDate) &&
+        rows(data.rows, (x) => text(x.id) && text(x.warehouseCode))
+      );
+    case 'wms.list-shipment-facets':
+      return (
+        object(data) && options(data, ['warehouses', 'clients', 'carriers', 'carrierAccounts', 'services'])
+      );
+    case 'wms.list-plan-options':
+      return (
+        object(data) && nullableText(data.nextCode) && options(data, ['carriers', 'retailers', 'addresses'])
+      );
     case 'wms.list-zones':
       return rows(data, (x) => text(x.zone) && count(x.binCount));
     case 'wms.list-pack-stations':
@@ -266,10 +448,48 @@ export function validWmsListRead(route: string, data: unknown, role: string, id?
 export function mockWmsList(route: string, role: string, id?: string): unknown {
   if (!Object.hasOwn(wmsListReads, route) || !allowed(route as Route, role))
     throw Error('Unexpected WMS list success');
+  if (route.startsWith('wms.list-availability-')) return { taken: {} };
   if (route.startsWith('wms.list-picker-')) return [{ id: 'row', label: 'Fixture', sublabel: null }];
   if (Object.hasOwn(rowKeys, route))
     return [Object.fromEntries(rowKeys[route as keyof typeof rowKeys].map((k) => [k, 'fixture']))];
   switch (route) {
+    case 'wms.list-destinations':
+      return [{ id: 'row', label: 'A', description: 'Storage', blocking: null, notes: [] }];
+    case 'wms.list-accuracy':
+      return {
+        days: 90,
+        totals: { buckets: 0, lines: 0, plans: 0 },
+        bySku: [],
+        byLocation: [],
+        byUser: [],
+        weekly: [],
+      };
+    case 'wms.list-count-code':
+      return { code: null, defaultWarehouseId: null };
+    case 'wms.list-work-next':
+      return { code: 'WO1' };
+    case 'wms.list-work-code':
+      return { code: 'T08FIXTURE', available: true };
+    case 'wms.list-po-code':
+      return { code: 'T08FIXTURE', taken: false, message: null };
+    case 'wms.list-order-jobs':
+      return { defaultJobTypeId: null, jobTypes: [], mergeableJobs: [] };
+    case 'wms.list-hospitals':
+      return [{ id: 'row', code: 'HOSP', detail: 'Storage', isDefault: true }];
+    case 'wms.list-hospital-stock':
+      return [{ id: 'row', code: 'HOSP', units: 0, skus: 0, stock: [] }];
+    case 'wms.list-hospital-warehouses':
+      return [{ warehouseId: 'warehouse', hospitals: 1, units: 0 }];
+    case 'wms.list-report-runs':
+      return [{ warehouseId: 'warehouse', warehouse: 'A', latestDay: null, days: 0, missingDays: [] }];
+    case 'wms.list-utilization':
+      return { total: 1, estimated: 0, bands: [{ band: 'Empty', count: 1 }] };
+    case 'wms.list-overdue':
+      return { count: 0, packages: 0, oldestShipDate: null, rows: [] };
+    case 'wms.list-shipment-facets':
+      return { warehouses: [], clients: [], carriers: [], carrierAccounts: [], services: [] };
+    case 'wms.list-plan-options':
+      return { nextCode: null, carriers: [], retailers: [], addresses: [] };
     case 'wms.list-zones':
       return [{ zone: 'Fixture', binCount: 1 }];
     case 'wms.list-pack-stations':

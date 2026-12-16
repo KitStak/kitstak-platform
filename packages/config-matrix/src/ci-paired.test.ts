@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
@@ -193,6 +193,8 @@ function mockServers(
       if (options.allowedWrite) return Response.json({ data: {} }, { status: 201 });
     } else expect(init.method).toBe('GET');
     const unprovisioned = app === 'wms' && email.startsWith('maya@');
+    if (app === 'projects' && options.state === 'V' && /^\/api\/v1\/programs\/[^/]+\/report$/.test(pathname))
+      return Response.json({ error: { code: 'NOT_ENTITLED' } }, { status: 402 });
     if (!unprovisioned && (options.state === 'L' || (options.state === 'V' && write))) {
       const crm = app === 'crm';
       const code = options.unexpectedError
@@ -368,11 +370,11 @@ function mockServers(
 }
 
 it.each([
-  ['wms', 900, 6],
+  ['wms', 1206, 6],
   ['portal', 16, 8],
-  ['crm', 529, 8],
-  ['projects', 576, 8],
-  ['pulse', 444, 6],
+  ['crm', 593, 8],
+  ['projects', 720, 8],
+  ['pulse', 684, 6],
   ['crew', 166, 11],
   ['ledger', 128, 8],
 ] as const)('uses isolated demo sessions for %s', async (app, pairs, count) => {
@@ -392,7 +394,7 @@ it.each([
   }
   if (app === 'wms') {
     const excluded = report.results.filter((r) => r.role === 'unprovisioned');
-    expect(excluded).toHaveLength(150);
+    expect(excluded).toHaveLength(201);
     expect(excluded.every((r) => r.expected === 403)).toBe(true);
   }
   if (app === 'ledger') {
@@ -438,7 +440,32 @@ it.each([
     });
   }
   if (app === 'projects') {
+    const inventory: Record<string, string[]> = JSON.parse(
+      readFileSync(new URL('../../permissions/test/route-methods.json', import.meta.url), 'utf8'),
+    );
+    const direct = new Set(
+      inventory
+        .projects!.filter((line) => line.startsWith('GET ') && line.includes(' direct '))
+        .map((line) => line.split(' ')[1]!.replace(/\[[^/]+\]/g, ':id')),
+    );
+    expect(direct.size).toBeGreaterThan(0);
+    const sweeps = new Set([
+      '/api/v1/programs',
+      '/api/v1/programs/today',
+      '/api/v1/programs/:id',
+      '/api/v1/notifications',
+    ]);
+    expect(report.results.filter((r) => sweeps.has(r.route.split('?')[0]!))).toEqual(
+      report.results.slice(-32),
+    );
     for (const role of ['owner', 'admin', 'member1', 'member2', 'member3', 'member4', 'viewer', 'guest']) {
+      const actual = new Set(
+        report.results.filter((r) => r.role === role).map((r) => r.route.split('?')[0]!),
+      );
+      expect(
+        [...direct].filter((path) => !actual.has(path)),
+        role,
+      ).toEqual([]);
       const detail = report.results.filter((r) => r.role === role && r.route === '/api/v1/projects/:id');
       expect(detail.map((r) => r.expected)).toEqual([role === 'guest' ? 404 : 200]);
       const paths = report.results
@@ -638,7 +665,8 @@ it.each(['crm', 'wms', 'projects', 'crew', 'pulse', 'ledger'] as const)(
           original.method,
           state + '-' + app,
         ]);
-        if (r.role === 'unprovisioned' || (state === 'V' && r.method === 'GET')) {
+        const file = app === 'projects' && r.route.startsWith('/api/v1/programs/:id/report?');
+        if (r.role === 'unprovisioned' || (state === 'V' && r.method === 'GET' && !file)) {
           expect([r.expected, r.expectedCode, r.expectedCrewRole]).toEqual([
             original.expected,
             original.expectedCode,
@@ -647,7 +675,7 @@ it.each(['crm', 'wms', 'projects', 'crew', 'pulse', 'ledger'] as const)(
         } else {
           expect(r.expected).toBe(402);
           expect(r.expectedCode).toBe(
-            state === 'V'
+            state === 'V' && !file
               ? 'plan.read_only'
               : app === 'crm'
                 ? 'entitlement.missing'

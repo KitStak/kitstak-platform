@@ -49,7 +49,11 @@ it.each(['crew', 'ledger'] as const)(
 it('matches every added record case to a reviewed GET and its explicit action names', () => {
   const problems: string[] = [];
   for (const [name, spec] of Object.entries(recordReads)) {
-    const path = pattern(spec.path).replace('/periods/2026-04/', '/periods/:id/');
+    const path = name.startsWith('pulse.report.')
+      ? pattern(spec.path).replace(/\/reports\/[a-z-]+$/, '/reports/:id')
+      : pattern(spec.path)
+          .replace('/periods/2026-04/', '/periods/:id/')
+          .replace('/lookups/po_type/', '/lookups/:id/');
     const matched = inventory[spec.app]!.filter(
       (entry) => entry.startsWith('GET ') && pattern(entry.split(' ')[1]!) === path,
     );

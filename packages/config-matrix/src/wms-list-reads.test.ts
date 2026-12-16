@@ -5,6 +5,18 @@ import { extraWmsReads } from '../scripts/wms-extra-reads';
 
 it('pins the additional WMS GET paths and the only permitted query values', () => {
   const fixed = [
+    'counts/next-code',
+    'work-orders/next-code',
+    'packing/hospitals/warehouses',
+    'reports/inventory-snapshot/runs',
+    'reports/location-utilization/summary',
+    'reports/schedules',
+    'end-of-day/overdue',
+    'shipments/history',
+    'shipments/facets',
+    'shipments/label-candidates',
+    'shipment-plans/orders',
+    'shipment-plans/lps',
     'pickers/customers',
     'pickers/locations',
     'pickers/shipment-packages',
@@ -43,6 +55,13 @@ it('pins the additional WMS GET paths and the only permitted query values', () =
     'returns/summary',
   ];
   const byWarehouse = [
+    'counts/accuracy',
+    'orders/job-options',
+    'packing/hospitals',
+    'packing/hospitals/stock',
+    'packing/hospitals/targets',
+    'shipment-plans/eligible-orders',
+    'shipment-plans/options',
     'job-types/algorithms',
     'counts/assignees',
     'counts/job-types',
@@ -59,6 +78,15 @@ it('pins the additional WMS GET paths and the only permitted query values', () =
     'packing/stations',
   ];
   const expected = [
+    'shipment-packages/availability?warehouseId=:id&code=T08FIXTURE',
+    'mobile-carts/availability?warehouseId=:id&code=T08FIXTURE',
+    'lp-types/availability?warehouseId=:id&code=T08FIXTURE',
+    'lp-numbers/availability?warehouseId=:id&code=T08FIXTURE',
+    'locations/availability?warehouseId=:id&code=T08FIXTURE',
+    'warehouses/availability?code=T08FIXTURE',
+    'purchase-orders/code-check?code=T08FIXTURE',
+    'work-orders/code-available?code=T08FIXTURE',
+    'inventory/destinations?warehouseId=:id&kind=location',
     ...fixed,
     ...byWarehouse.map((path) => path + '?warehouseId=:id'),
     'jobs/assignees?warehouseId=:id&q=Ren',
@@ -74,8 +102,19 @@ it('pins the additional WMS GET paths and the only permitted query values', () =
   }
 });
 
-it('pins all 306 seeded outcomes, including the viewer billing exception and the unprovisioned user', () => {
+it('pins all 474 seeded outcomes, including the viewer billing exception and the unprovisioned user', () => {
   const managers = [
+    'count-code',
+    'work-code',
+    'work-next',
+    'eligible-orders',
+    'plan-options',
+    'availability-warehouses',
+    'availability-locations',
+    'availability-lp-numbers',
+    'availability-lp-types',
+    'availability-mobile-carts',
+    'availability-shipment-packages',
     'sequences',
     'job-algorithms',
     'count-assignees',
@@ -84,8 +123,8 @@ it('pins all 306 seeded outcomes, including the viewer billing exception and the
     'count-pick-lps',
   ];
   const finance = ['billing', 'billing-reports', 'vas-creators', 'vas-types'];
-  const operations = ['job-assignees', 'return-code-mode'];
-  const staff = ['picker-customers', 'algorithms', 'methods', 'workflows', 'preset-options'];
+  const operations = ['po-code', 'order-jobs', 'label-candidates', 'job-assignees', 'return-code-mode'];
+  const staff = ['utilization', 'picker-customers', 'algorithms', 'methods', 'workflows', 'preset-options'];
   const denied = {
     admin: [],
     manager: [],
@@ -96,7 +135,7 @@ it('pins all 306 seeded outcomes, including the viewer billing exception and the
   };
   for (const [role, blocked] of Object.entries(denied)) {
     const checks = wmsListChecks(role);
-    expect(checks).toHaveLength(51);
+    expect(checks).toHaveLength(79);
     expect(new Set(checks.map(([name]) => name))).toEqual(new Set(Object.keys(wmsListReads)));
     expect(
       checks
@@ -134,4 +173,21 @@ it('rejects missing picker fields, incorrect warehouse, and malformed summary da
   expect(valid('return-open', { rows: [{ id: 'rma' }], total: 1 })).toBe(false);
   expect(valid('return-summary', {})).toBe(true);
   expect(valid('picker-unknown', [])).toBe(false);
+});
+
+it('checks scoped warehouse and shipment DTOs beyond a successful status', () => {
+  const valid = (name: string, data: unknown) =>
+    validWmsListRead('wms.list-' + name, data, 'admin', 'assigned');
+  expect(valid('work-code', { code: 'other', available: true })).toBe(false);
+  expect(valid('availability-locations', { taken: { code: false } })).toBe(false);
+  expect(
+    valid('hospital-stock', [{ id: 'h', code: 'HOSP', units: 1, skus: 1, stock: [{ inventoryId: 'item' }] }]),
+  ).toBe(false);
+  expect(
+    valid('report-runs', [
+      { warehouseId: 'a', warehouse: 'A', latestDay: null, days: 0, missingDays: [null] },
+    ]),
+  ).toBe(false);
+  expect(valid('plan-lps', [{ id: 'id', planId: 'plan', orderId: 'order' }])).toBe(false);
+  expect(valid('utilization', { total: 1, estimated: 1, bands: [{ band: 'Empty', count: -1 }] })).toBe(false);
 });

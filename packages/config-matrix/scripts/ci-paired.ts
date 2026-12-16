@@ -228,7 +228,9 @@ export async function compareCi(app: string, base: string, next: string, state =
     }
     const locked = state === 'L' && !(app === 'wms' && role === 'unprovisioned');
     for (const [route, fullStatus, key] of reads) {
-      const expected = locked ? 402 : fullStatus;
+      // Projects fileRoute requires full access, including for this missing report.
+      const deniedByPlan = locked || (state === 'V' && route === 'projects.program-report');
+      const expected = deniedByPlan ? 402 : fullStatus;
       const expectedCrewRole = route === 'crew.me' && !locked ? key : undefined;
       const record = key && route !== 'crew.me' ? ids.get(key) : undefined;
       const id = idPrefix + route + '.' + role + (record ? '.' + key!.toLowerCase() : '');
@@ -240,11 +242,21 @@ export async function compareCi(app: string, base: string, next: string, state =
         role,
         expected,
         expectedCrewRole,
-        ...(locked ? { expectedCode: lockedCode(app) } : {}),
+        ...(deniedByPlan ? { expectedCode: lockedCode(app) } : {}),
         ...(expected === 404 ? { expectedCode: 'NOT_FOUND' } : {}),
         ...(expected === 403 ? { expectedCode: 'FORBIDDEN' } : {}),
       });
     }
+  }
+  // These reads can schedule a program sweep. Finish ordinary reads for all roles first.
+  if (app === 'projects') {
+    const sweep = new Set<string>([
+      'projects.programs',
+      'projects.today',
+      'projects.program',
+      'projects.notifications',
+    ]);
+    manifest.cases.sort((a, b) => Number(sweep.has(a.route)) - Number(sweep.has(b.route)));
   }
   const report = await pairedCi(manifest, sessions, ids.get('hiddenWarehouseId'));
   // Never publish arbitrary server-supplied strings in CI artifacts.

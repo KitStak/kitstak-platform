@@ -118,7 +118,7 @@ function prepare(target: Target, side: Side, c: CiProbe, route: Route, env: Env)
     const id = env['T08_' + slug(c.id) + '_FIXTURE'];
     check(id && /^[A-Za-z0-9_-]{1,80}$/.test(id), 'Missing synthetic fixture ID');
     fixtureId = id;
-    path = path.replace(':id', id);
+    path = path.replaceAll(':id', id);
   }
   return { origin, cookie, email, org, path, fixtureId };
 }

@@ -9,20 +9,36 @@ const detail = (path: string, ...checks: string[]) => ({
 // Group by which seeded profiles can reach the record lookup. A missing
 // record then returns 404. Profiles without the relevant grant stop at 403.
 // Calls that perform work during a read (e.g. GET jobs/:id) are excluded.
+const countView = [
+  'inventory.count_plans.view',
+  'inventory.count_location_details.view',
+  'inventory.count_sku_details.view',
+];
 const provisioned = {
+  'wms.missing-counts-ledger': detail('/api/counts/:id/ledger', ...countView),
+  'wms.missing-counts-sheet': detail('/api/counts/:id/sheet', ...countView),
+  'wms.missing-counts-tasks': detail('/api/counts/:id/project-tasks', ...countView),
+  'wms.missing-import-batch': detail('/api/imports/batches/:id', 'session'),
+  'wms.missing-locations-ledger': detail(
+    '/api/locations/:id/ledger',
+    'settings.locations.view',
+    'inventory.inventory_by_location.view',
+  ),
+  'wms.missing-lookup': detail('/api/lookups/po_type/:id', 'session'),
+  'wms.missing-orders-ledger': detail('/api/orders/:id/ledger', 'fulfillment.shipment_orders.view'),
+  'wms.missing-orders-tasks': detail('/api/orders/:id/project-tasks', 'fulfillment.shipment_orders.view'),
+  'wms.missing-packing-order': detail('/api/packing/orders/:id', 'fulfillment.packing_station.view'),
+  'wms.missing-product-programs': detail(
+    '/api/products/:id/programs',
+    'settings.products.view',
+    'inventory.total_inventory.view',
+  ),
+  'wms.missing-po-tasks': detail('/api/purchase-orders/:id/project-tasks', 'inventory.purchase_orders.view'),
+  'wms.missing-wo-tasks': detail('/api/work-orders/:id/project-tasks', 'inventory.work_orders.view'),
+  'wms.missing-wo-pulse': detail('/api/work-orders/:id/pulse', 'inventory.work_orders.view'),
   'wms.missing-background-tasks': detail('/api/background-tasks/:id', 'session'),
-  'wms.missing-counts': detail(
-    '/api/counts/:id',
-    'inventory.count_plans.view',
-    'inventory.count_location_details.view',
-    'inventory.count_sku_details.view',
-  ),
-  'wms.missing-counts-actors': detail(
-    '/api/counts/:id/actors',
-    'inventory.count_plans.view',
-    'inventory.count_location_details.view',
-    'inventory.count_sku_details.view',
-  ),
+  'wms.missing-counts': detail('/api/counts/:id', ...countView),
+  'wms.missing-counts-actors': detail('/api/counts/:id/actors', ...countView),
   'wms.missing-custom-fields': detail('/api/custom-fields/:id', 'session'),
   'wms.missing-inventory-buckets': detail(
     '/api/inventory/buckets/:id',
@@ -143,6 +159,17 @@ const provisioned = {
   'wms.missing-work-orders': detail('/api/work-orders/:id', 'inventory.work_orders.view'),
 };
 
+const managersAndOperator = {
+  'wms.missing-po-suggest': detail(
+    '/api/purchase-orders/:id/suggest',
+    'inventory.purchase_orders.receive_po',
+  ),
+  'wms.missing-pick-short': detail(
+    '/api/tasks/:id/pick-short-preview',
+    'fulfillment.task_details.execute_task',
+  ),
+};
+
 const staff = {
   'wms.missing-algorithms': detail('/api/algorithms/:id', 'automation.algorithms.view'),
   'wms.missing-customers': detail('/api/customers/:id', 'settings.customers.view'),
@@ -164,6 +191,15 @@ const staff = {
 };
 
 const managersAndViewer = {
+  'wms.missing-bill-ledger': detail(
+    '/api/billing-reports/:id/ledger',
+    'settings.billing_report.view',
+    'settings.billing.view',
+  ),
+  'wms.missing-billing-values': detail(
+    '/api/billing/:id/charge-if-values?field=carrier',
+    'settings.billing.view',
+  ),
   'wms.missing-billing': detail('/api/billing/:id', 'settings.billing.view'),
   'wms.missing-billing-log': detail(
     '/api/billing/:id/change-log',
@@ -193,6 +229,19 @@ const managersAndViewer = {
 };
 
 const managers = {
+  'wms.missing-client-crm': detail('/api/clients/:id/crm', 'settings.clients.view'),
+  'wms.missing-client-pulse': detail('/api/clients/:id/pulse', 'settings.clients.view'),
+  'wms.missing-company-lookup': detail('/api/company/lookups/po_type/:id', 'settings.data_setup.view'),
+  'wms.missing-company-lookup-log': detail(
+    '/api/company/lookups/po_type/:id/change-log',
+    'settings.data_setup.view',
+  ),
+  'wms.missing-printouts': detail('/api/printouts/:id', 'settings.printouts_labels.view'),
+  'wms.missing-printouts-log': detail(
+    '/api/printouts/:id/change-log',
+    'settings.printouts_labels.change_log',
+    'settings.printouts_labels.view',
+  ),
   'wms.missing-algorithms-log': detail('/api/algorithms/:id/change-log', 'automation.algorithms.change_log'),
   'wms.missing-clients': detail('/api/clients/:id', 'settings.clients.view'),
   'wms.missing-clients-log': detail(
@@ -220,7 +269,13 @@ const managers = {
   'wms.missing-workflows-log': detail('/api/workflows/:id/change-log', 'automation.workflows.change_log'),
 };
 
-export const wmsRecordReads = { ...provisioned, ...staff, ...managersAndViewer, ...managers } as const;
+export const wmsRecordReads = {
+  ...provisioned,
+  ...staff,
+  ...managersAndOperator,
+  ...managersAndViewer,
+  ...managers,
+} as const;
 
 export function wmsRecordChecks(role: string): Read[] {
   if (!['admin', 'manager', 'operator', 'viewer', 'client', 'unprovisioned'].includes(role))
@@ -232,6 +287,7 @@ export function wmsRecordChecks(role: string): Read[] {
       (manager ||
         Object.hasOwn(provisioned, route) ||
         (role !== 'client' && Object.hasOwn(staff, route)) ||
+        (role === 'operator' && Object.hasOwn(managersAndOperator, route)) ||
         (role === 'viewer' && Object.hasOwn(managersAndViewer, route)));
     return [route, allowed ? 404 : 403, 'missingRecordId'];
   });

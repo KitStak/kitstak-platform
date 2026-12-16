@@ -61,7 +61,7 @@ export function recordMock(app: MatrixApp, ids: Record<string, string>) {
           const id = key ? ids[key] : undefined;
           if (route.app !== app || route.path.includes(':id') !== Boolean(id))
             throw Error('Unexpected record fixture');
-          const lookup = alias + ' ' + route.path.replace(':id', id ?? '');
+          const lookup = alias + ' ' + route.path.replaceAll(':id', id ?? '');
           if (responses.has(lookup)) throw Error('Repeated record comparison ' + lookup.split(' ')[1]);
           responses.set(lookup, () =>
             status === 200

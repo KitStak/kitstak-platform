@@ -45,10 +45,56 @@ export const pulseRecordReads = {
   'pulse.service-entries': get('service-entries'),
   'pulse.suggest-all': get('standards/suggest-all'),
   'pulse.summary': get('summary'),
+  'pulse.bridge': get('company-bridge'),
+  'pulse.explain-profit': get('explain?metric=profit&job=:id'),
+  'pulse.import-history': get('import', 'pulse:read'),
+  'pulse.import-presets': get('import/presets?stream=production', 'pulse:read'),
+  'pulse.jobs-by-customer': get('jobs/by-link?type=core_customer&id=:id'),
+  'pulse.rate-for-entry': get('labor-rates/for-entry'),
+  'pulse.log-grid': get('log'),
+  'pulse.previous-crew': get('log/previous-crew?date=2026-04-15', 'production:log'),
+  'pulse.programs': get('programs'),
+  'pulse.program-count': get('programs/count'),
+  'pulse.program-availability': get('programs/availability'),
+  'pulse.job-program': get('jobs/:id/program'),
+  'pulse.job-shipments': get('jobs/:id/shipments'),
+  'pulse.job-tasks': get('jobs/:id/tasks'),
+  'pulse.job-task-costs': get('jobs/:id/tasks/costs'),
+  'pulse.suggest-pace': get('standards/suggest?jobType=:id'),
+  // These are JSON reads. CSV and HTML versions create an export audit entry.
+  // Use the default month-to-date range. Northwind is seeded relative to today,
+  // so a month boundary may produce zero rows. Populated protocol cases below
+  // exercise redaction independently of the running fixture's calendar.
+  'pulse.report.job-profit': get('reports/job-profit', 'pulse:read'),
+  'pulse.report.profit-by-client': get('reports/profit-by-client', 'pulse:read'),
+  'pulse.report.profit-by-job-type': get('reports/profit-by-job-type', 'pulse:read'),
+  'pulse.report.profit-by-service': get('reports/profit-by-service', 'pulse:read'),
+  'pulse.report.profit-by-site': get('reports/profit-by-site', 'pulse:read'),
+  'pulse.report.monthly-profit-and-loss': get('reports/monthly-profit-and-loss', 'pulse:read'),
+  'pulse.report.cost-to-serve': get('reports/cost-to-serve', 'pulse:read'),
+  'pulse.report.plan-vs-actual': get('reports/plan-vs-actual', 'pulse:read'),
+  'pulse.report.quote-vs-actual': get('reports/quote-vs-actual', 'pulse:read'),
+  'pulse.report.open-jobs-at-risk': get('reports/open-jobs-at-risk', 'pulse:read'),
+  'pulse.report.why-profit-changed': get('reports/why-profit-changed', 'pulse:read'),
+  'pulse.report.pace-vs-target': get('reports/pace-vs-target', 'pulse:read'),
+  'pulse.report.labor-summary': get('reports/labor-summary', 'pulse:read'),
+  'pulse.report.paid-time-not-on-any-job': get('reports/paid-time-not-on-any-job', 'pulse:read'),
+  'pulse.report.material-and-scrap': get('reports/material-and-scrap', 'pulse:read'),
+  'pulse.report.daily-production-log': get('reports/daily-production-log', 'pulse:read'),
+  'pulse.report.ready-to-bill': get('reports/ready-to-bill', 'pulse:read'),
+  'pulse.report.month-close-pack': get('reports/month-close-pack', 'pulse:read'),
+  'pulse.report.audit-log': get('reports/audit-log', 'pulse:read'),
 } as const;
 type Route = keyof typeof pulseRecordReads;
 const routes = Object.keys(pulseRecordReads) as Route[];
 const fixtures = {
+  'pulse.jobs-by-customer': ['missingRecordId'],
+  'pulse.suggest-pace': ['missingRecordId'],
+  'pulse.explain-profit': ['jobId', 'missingJobId'],
+  'pulse.job-program': ['jobId', 'missingJobId'],
+  'pulse.job-shipments': ['jobId', 'missingJobId'],
+  'pulse.job-tasks': ['jobId', 'missingJobId'],
+  'pulse.job-task-costs': ['jobId', 'missingJobId'],
   'pulse.client': ['missingRecordId'],
   'pulse.service': ['missingRecordId'],
   'pulse.quote': ['missingRecordId'],
@@ -59,6 +105,18 @@ const fixtures = {
   'pulse.job-prices': ['jobId', 'missingJobId'],
 } as const;
 
+// The fileRoute gate is pulse:read for every report. buildReport additionally
+// requires money:read for all but these four reports. The seeded viewer has
+// the money add-on, while the supervisor must receive blank money cells.
+// Both import endpoints similarly apply a stream grant after pulse:read.
+const reportPrefix = 'pulse.report.';
+const maskedReports = new Set<Route>([
+  'pulse.report.audit-log',
+  'pulse.report.daily-production-log',
+  'pulse.report.pace-vs-target',
+  'pulse.report.paid-time-not-on-any-job',
+]);
+
 export function pulseRecordChecks(role: string): Read[] {
   if (!['owner', 'admin', 'manager', 'supervisor', 'viewer', 'none'].includes(role))
     throw Error('Unknown Pulse role');
@@ -67,12 +125,19 @@ export function pulseRecordChecks(role: string): Read[] {
     const permission = pulseRecordReads[route].permission;
     const denied =
       role === 'none' ||
-      (permission === 'money:read' && role === 'supervisor') ||
+      (role === 'viewer' &&
+        (permission === 'production:log' ||
+          route === 'pulse.import-history' ||
+          route === 'pulse.import-presets')) ||
+      (role === 'supervisor' &&
+        (permission === 'money:read' || (route.startsWith(reportPrefix) && !maskedReports.has(route)))) ||
       (permission === 'job:manage' && (role === 'supervisor' || role === 'viewer'));
     if (Object.hasOwn(fixtures, route)) {
       for (const key of fixtures[route as keyof typeof fixtures]) {
-        // Similar jobs is a filtered list, so an absent job type yields no matches.
-        const absent = key !== 'jobId' && route !== 'pulse.quote-similar';
+        // Filters return an empty result for an unknown ID. Record reads return 404.
+        const absent =
+          key !== 'jobId' &&
+          !['pulse.quote-similar', 'pulse.jobs-by-customer', 'pulse.suggest-pace'].includes(route);
         result.push([route, denied ? 403 : absent ? 404 : 200, key]);
       }
     } else result.push([route, denied ? 403 : 200]);
@@ -107,6 +172,89 @@ const profitTotals = [
   'sharedCents',
 ];
 
+const bridgeMoney = [
+  'workProfitCents',
+  'sharedGapCents',
+  'missingCostCents',
+  'companyCostCents',
+  'overheadAbsorbedCents',
+  'overheadGapCents',
+  'companyProfitCents',
+  'indirectCents',
+  'sharedAppliedCents',
+  'paidCents',
+  'grossPayCents',
+  'payrollGapCents',
+];
+const reportCell = (value: unknown) => value === null || typeof value === 'string' || Number.isFinite(value);
+
+function validReportChart(chart: unknown, hidden: boolean) {
+  if (chart === null) return true;
+  if (!row(chart)) return false;
+  const axis = (format: unknown) =>
+    format === 'hours' || format === 'percent' || format === 'number' || (!hidden && format === 'money');
+  const series = (items: unknown) =>
+    records(
+      items,
+      (item) =>
+        strings(item, 'id', 'label') &&
+        Array.isArray(item.values) &&
+        item.values.every((value) => value === null || Number.isFinite(value)),
+    );
+  if (!axis(chart.format) || !series(chart.series)) return false;
+  // Combo charts have a second unit. A safe primary axis does not authorize
+  // showing currency on the line axis, including under a different series name.
+  if (chart.lines !== undefined && (!axis(chart.lineFormat) || !series(chart.lines))) return false;
+  if (chart.lineFormat !== undefined && !axis(chart.lineFormat)) return false;
+  return chart.start === undefined || (row(chart.start) && Number.isFinite(chart.start.value));
+}
+
+function validReport(slug: string, data: Row, hidden: boolean) {
+  if (
+    data.slug !== slug ||
+    !strings(data, 'name', 'generatedAt', 'from', 'to') ||
+    data.moneyHidden !== hidden ||
+    !Array.isArray(data.columns) ||
+    !data.columns.length
+  )
+    return false;
+  const known = new Set<string>();
+  const sensitive = new Set<string>();
+  for (const column of data.columns) {
+    if (
+      !row(column) ||
+      typeof column.key !== 'string' ||
+      !strings(column, 'key', 'label', 'kind') ||
+      known.has(column.key)
+    )
+      return false;
+    known.add(column.key);
+    if (column.money === true || column.kind === 'money') sensitive.add(column.key);
+  }
+  // Pin these fields independently of the producer's money annotations.
+  if (slug === 'audit-log' && (!sensitive.has('before') || !sensitive.has('after'))) return false;
+  if (slug === 'paid-time-not-on-any-job' && !sensitive.has('missing_cost')) return false;
+  const cells = (v: unknown) =>
+    row(v) &&
+    Object.entries(v).every(([key, value]) => known.has(key) && reportCell(value)) &&
+    (!hidden || [...sensitive].every((k) => v[k] === null));
+  return (
+    records(data.rows, (r) => strings(r, 'id') && cells(r.cells)) &&
+    (data.total === null || cells(data.total)) &&
+    records(
+      data.summary,
+      (r) =>
+        strings(r, 'kind', 'label') &&
+        reportCell(r.value) &&
+        (!hidden || r.kind !== 'money' || r.value === null),
+    ) &&
+    validReportChart(data.chart, hidden) &&
+    (!hidden ||
+      (data.invoiceLink === null &&
+        (data.aside === null || (row(data.aside) && data.aside.valueCents === null))))
+  );
+}
+
 export function validPulseRecordRead(route: string, data: unknown, role: string, id?: string): boolean {
   if (!Object.hasOwn(pulseRecordReads, route) || role === 'none') return false;
   const hidden = role === 'supervisor';
@@ -132,6 +280,12 @@ export function validPulseRecordRead(route: string, data: unknown, role: string,
       records(v.lines, (l) => money(l, ['amountCents', 'unitAmount'])));
   const profit = (v: unknown) => row(v) && money(v, profitTotals);
   switch (route) {
+    case 'pulse.previous-crew':
+      return records(data, (r) => strings(r, 'jobId', 'workDate') && lists(r, 'lines'));
+    case 'pulse.jobs-by-customer':
+      return Array.isArray(data) && data.length === 0;
+    case 'pulse.import-presets':
+      return records(data, (r) => strings(r, 'id', 'name') && r.stream === 'production');
     case 'pulse.job-prices':
       return (
         !!id && records(data, (r) => r.jobId === id && strings(r, 'id', 'effectiveFrom') && money(r, price))
@@ -165,7 +319,91 @@ export function validPulseRecordRead(route: string, data: unknown, role: string,
       return records(data, (r) => strings(r, 'jobTypeId', 'jobTypeName'));
   }
   if (!row(data)) return false;
+  if (route.startsWith(reportPrefix)) return validReport(route.slice(reportPrefix.length), data, hidden);
   switch (route) {
+    case 'pulse.bridge':
+      return (
+        strings(data, 'from', 'to', 'directHours') &&
+        data.moneyHidden === hidden &&
+        money(data, bridgeMoney) &&
+        records(data.companyCostParts, (r) => money(r, ['monthCostCents', 'countedCents']))
+      );
+    case 'pulse.explain-profit':
+      return (
+        data.metric === 'profit' &&
+        strings(data, 'formula', 'title') &&
+        data.moneyHidden === hidden &&
+        Array.isArray(data.lines) &&
+        data.lines.length > 0 &&
+        records(data.lines, (r) => strings(r, 'label', 'unit') && (!hidden || r.value === null)) &&
+        (!hidden || (Array.isArray(data.links) && data.links.length === 0))
+      );
+    case 'pulse.import-history': {
+      const allowed = (r: Record<string, unknown>) =>
+        strings(r, 'stream') &&
+        (!hidden || ['indirect_time', 'materials', 'production', 'time_punches'].includes(String(r.stream)));
+      return (
+        records(data.batches, (r) => strings(r, 'id') && allowed(r)) &&
+        Array.isArray(data.streams) &&
+        data.streams.length > 0 &&
+        records(data.streams, allowed)
+      );
+    }
+    case 'pulse.rate-for-entry':
+      return (
+        typeof data.found === 'boolean' &&
+        strings(data, 'source') &&
+        money(data, ['rateCents', 'overtimeRateCents'])
+      );
+    case 'pulse.log-grid':
+      return (
+        strings(data, 'siteId', 'date') &&
+        lists(data, 'rows', 'paid', 'indirect') &&
+        row(data.totals) &&
+        typeof data.canEdit === 'boolean'
+      );
+    case 'pulse.programs':
+      return (
+        lists(data, 'programs', 'notTracked') &&
+        typeof data.available === 'boolean' &&
+        data.moneyHidden === hidden &&
+        row(data.totals) &&
+        money(data.totals, profitMoney)
+      );
+    case 'pulse.program-count':
+      return counts(data, 'count');
+    case 'pulse.program-availability':
+      return typeof data.available === 'boolean' && typeof data.readOnly === 'boolean';
+    case 'pulse.job-program':
+      return (
+        !!id &&
+        data.jobId === id &&
+        data.moneyHidden === hidden &&
+        lists(data, 'blocks') &&
+        typeof data.available === 'boolean'
+      );
+    case 'pulse.job-shipments':
+      return (
+        typeof data.linked === 'boolean' &&
+        data.moneyHidden === hidden &&
+        records(data.rows, (r) => strings(r, 'orderId') && money(r, ['labelCents']))
+      );
+    case 'pulse.job-tasks':
+      return (
+        typeof data.hasProject === 'boolean' &&
+        records(data.tasks, (r) => strings(r, 'id', 'title') && typeof r.done === 'boolean')
+      );
+    case 'pulse.job-task-costs':
+      return (
+        typeof data.hasProject === 'boolean' &&
+        data.moneyHidden === hidden &&
+        counts(data, 'untaggedEntries') &&
+        records(data.rows, (r) => money(r, ['laborCostCents', 'sharePct']))
+      );
+    case 'pulse.suggest-pace':
+      return (
+        data.days === 0 && data.jobs === 0 && data.median === null && data.low === null && data.high === null
+      );
     case 'pulse.activity':
       return (
         records(data.items, (r) => strings(r, 'id', 'verb')) &&
@@ -260,7 +498,81 @@ export function mockPulseRecord(route: string, role: string, id?: string): unkno
   const from = '2026-04-01',
     to = '2026-04-30';
   const state = { loaded: false, jobs: 0, clients: 0, entries: 0 };
+  if (route.startsWith(reportPrefix)) {
+    const slug = route.slice(reportPrefix.length);
+    const fields = slug === 'audit-log' ? ['before', 'after'] : ['missing_cost'];
+    const cells = amounts(fields);
+    return {
+      slug,
+      name: 'Report',
+      from,
+      to,
+      moneyHidden,
+      generatedAt: from,
+      columns: fields.map((key) => ({
+        key,
+        label: key,
+        kind: slug === 'audit-log' ? 'text' : 'money',
+        money: true,
+      })),
+      rows: [{ id: 'r', cells }],
+      total: cells,
+      summary: [{ label: 'Cost', kind: 'money', value: amount }],
+      invoiceLink: null,
+      chart: null,
+      aside: null,
+    };
+  }
   switch (route) {
+    case 'pulse.bridge':
+      return {
+        from,
+        to,
+        directHours: '12.00',
+        moneyHidden,
+        ...amounts(bridgeMoney),
+        companyCostParts: [{ monthCostCents: amount, countedCents: amount }],
+      };
+    case 'pulse.explain-profit':
+      return {
+        metric: 'profit',
+        title: 'Profit',
+        formula: 'Revenue less costs',
+        moneyHidden,
+        lines: [{ label: 'Profit', unit: 'money', value: amount }],
+        links: [],
+      };
+    case 'pulse.import-history':
+      return { batches: [], streams: [{ stream: 'production' }] };
+    case 'pulse.import-presets':
+    case 'pulse.jobs-by-customer':
+    case 'pulse.previous-crew':
+      return [];
+    case 'pulse.rate-for-entry':
+      return { found: true, source: 'site', rateCents: amount, overtimeRateCents: amount };
+    case 'pulse.log-grid':
+      return { siteId: 's', date: from, rows: [], paid: [], indirect: [], totals: {}, canEdit: false };
+    case 'pulse.programs':
+      return { programs: [], notTracked: [], available: true, moneyHidden, totals: amounts(profitMoney) };
+    case 'pulse.program-count':
+      return { count: 0 };
+    case 'pulse.program-availability':
+      return { available: true, readOnly: false };
+    case 'pulse.job-program':
+      return { jobId: id, moneyHidden, blocks: [], available: false };
+    case 'pulse.job-shipments':
+      return { linked: true, moneyHidden, rows: [{ orderId: 'o', labelCents: amount }] };
+    case 'pulse.job-tasks':
+      return { hasProject: false, tasks: [] };
+    case 'pulse.job-task-costs':
+      return {
+        hasProject: true,
+        moneyHidden,
+        untaggedEntries: 0,
+        rows: [{ laborCostCents: amount, sharePct: amount }],
+      };
+    case 'pulse.suggest-pace':
+      return { days: 0, jobs: 0, median: null, low: null, high: null };
     case 'pulse.activity':
       return { items: [{ id: 'a', verb: 'job.created' }], nextCursor: null };
     case 'pulse.alert-counts':

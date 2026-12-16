@@ -16,7 +16,7 @@ const roles = ['owner', 'admin', 'member1', 'member2', 'member3', 'member4', 'vi
 
 it.each(roles)('checks all Projects record routes for %s', (role) => {
   const cases = projectsRecordChecks(role);
-  expect(cases).toHaveLength(35);
+  expect(cases).toHaveLength(53);
   expect(cases.filter(([route]) => route.startsWith('projects.record-links'))).toEqual([
     ['projects.record-links', role === 'guest' ? 404 : 200, 'projectKey'],
     ['projects.record-links-uuid', 404, 'projectId'],
@@ -28,19 +28,23 @@ it.each(roles)('checks all Projects record routes for %s', (role) => {
     const id = key ? ids.get(key) : undefined;
     expect(path.includes(':id')).toBe(!!id);
     const fixture =
-      route === 'projects.record-links'
-        ? 'projectKey'
-        : path.startsWith('/api/v1/tasks/')
-          ? 'taskId'
-          : path.startsWith('/api/v1/projects/')
-            ? 'projectId'
-            : path.includes(':id')
-              ? 'missingRecordId'
-              : undefined;
+      route === 'projects.cycles' || route === 'projects.triage'
+        ? 'missingRecordId'
+        : route === 'projects.report'
+          ? 'projectId'
+          : route === 'projects.record-links'
+            ? 'projectKey'
+            : path.startsWith('/api/v1/tasks/')
+              ? 'taskId'
+              : path.startsWith('/api/v1/projects/')
+                ? 'projectId'
+                : path.includes(':id')
+                  ? 'missingRecordId'
+                  : undefined;
     expect(key).toBe(fixture);
     const absent =
       route === 'projects.record-links-uuid' ||
-      (fixture === 'missingRecordId' && !path.startsWith('/api/v1/links?'));
+      (fixture === 'missingRecordId' && route !== 'projects.time-off' && route !== 'projects.linked-work');
     const hidden =
       role === 'guest' && (fixture === 'taskId' || fixture === 'projectId' || fixture === 'projectKey');
     const forbidden = role === 'viewer' && path.endsWith('/trash');
@@ -54,12 +58,22 @@ it.each(roles)('checks all Projects record routes for %s', (role) => {
     const data = mockProjectsRecord(route, role, id);
     expect(validProjectsRecordRead(route, data, role, id), route).toBe(status === 200);
     if (id) expect(validProjectsRecordRead(route, data, role)).toBe(false);
-    if (fixture === 'taskId' || fixture === 'missingRecordId')
+    if (
+      fixture === 'taskId' ||
+      route === 'projects.linked-work' ||
+      route === 'projects.report' ||
+      route === 'projects.pulse-profit'
+    )
       expect(validProjectsRecordRead(route, data, role, 'different'), route).toBe(false);
   }
-  expect(paths.size).toBe(34);
+  expect(paths.size).toBe(52);
+  expect(cases.slice(-3).map(([route]) => route)).toEqual([
+    'projects.programs',
+    'projects.today',
+    'projects.program',
+  ]);
   expect(cases.filter(([, status]) => status === 200)).toHaveLength(
-    role === 'guest' ? 2 : role === 'viewer' ? 8 : 9,
+    role === 'guest' ? 10 : role === 'viewer' ? 19 : 20,
   );
 });
 
@@ -99,4 +113,47 @@ it('rejects an unexpected linked record and a mismatched task capability', () =>
       'task',
     ),
   ).toBe(false);
+});
+
+it('uses the absent fixture for both program and variant and for the download boundary', () => {
+  const cases = projectsRecordChecks('owner');
+  expect(cases).toContainEqual(['projects.variant-kit', 404, 'missingRecordId']);
+  expect(projectsRecordReads['projects.variant-kit'].path.replaceAll(':id', 'missing')).toBe(
+    '/api/v1/programs/missing/variants/missing/kit',
+  );
+  expect(cases).toContainEqual(['projects.program-report', 404, 'missingRecordId']);
+  expect(projectsRecordReads['projects.program-report'].path).toBe('/api/v1/programs/:id/report?format=csv');
+});
+it('rejects mismatched bridge records and exposed money', () => {
+  const valid = (name: string, data: unknown) =>
+    validProjectsRecordRead('projects.' + name, data, 'member2', 'example');
+  expect(valid('time-off', { available: true, days: [{ userId: 'other' }] })).toBe(false);
+  expect(
+    valid('integration-search', [
+      { id: 'item', type: 'crm_account', title: 'Example', url: '/crm', meta: { boardId: 'board' } },
+    ]),
+  ).toBe(false);
+  expect(valid('program-pulse-jobs', { available: false, reason: 'no_access' })).toBe(false);
+  expect(validProjectsRecordRead('projects.program-pulse-jobs', { available: true, jobs: [] }, 'guest')).toBe(
+    false,
+  );
+  expect(
+    validProjectsRecordRead(
+      'projects.program-pulse-jobs',
+      { available: false, reason: 'no_access', jobs: [] },
+      'guest',
+    ),
+  ).toBe(false);
+  expect(valid('program-pulse-jobs', { available: false, reason: 'no_access', jobs: [] })).toBe(false);
+  const profit = mockProjectsRecord('projects.pulse-profit', 'member2', 'example') as {
+    totals: Record<string, unknown>;
+  };
+  expect(valid('pulse-profit', { ...profit, moneyHidden: false })).toBe(false);
+  expect(valid('pulse-profit', { ...profit, totals: { ...profit.totals, costCents: 50 } })).toBe(false);
+  const dashboard = mockProjectsRecord('projects.program-dashboard', 'member2') as {
+    month: Record<string, unknown>;
+  };
+  expect(valid('program-dashboard', { ...dashboard, month: { ...dashboard.month, revenueCents: '1' } })).toBe(
+    false,
+  );
 });
