@@ -287,7 +287,12 @@ export function ImportCenter({
                         <ImportStatusBadge status={batch.status} />
                       </TableCell>
                       <TableCell>
-                        <BatchActions batch={batch} onUndo={setUndoing} onDiscard={setDiscarding} />
+                        <BatchActions
+                          readOnly={batch.stream === 'time_punches' && !allowed.includes(batch.stream)}
+                          batch={batch}
+                          onUndo={setUndoing}
+                          onDiscard={setDiscarding}
+                        />
                       </TableCell>
                     </TableRow>
                   ))}
@@ -316,7 +321,12 @@ export function ImportCenter({
                     {batch.counts.create} new, {batch.counts.update} changed, {batch.counts.error} with
                     problems
                   </p>
-                  <BatchActions batch={batch} onUndo={setUndoing} onDiscard={setDiscarding} />
+                  <BatchActions
+                    readOnly={batch.stream === 'time_punches' && !allowed.includes(batch.stream)}
+                    batch={batch}
+                    onUndo={setUndoing}
+                    onDiscard={setDiscarding}
+                  />
                 </li>
               ))}
             </ul>
@@ -353,11 +363,13 @@ export function ImportCenter({
 }
 
 function BatchActions({
+  readOnly,
   batch,
   onUndo,
   onDiscard,
 }: {
   readonly batch: ImportBatchDTO;
+  readonly readOnly: boolean;
   readonly onUndo: (batch: ImportBatchDTO) => void;
   readonly onDiscard: (batch: ImportBatchDTO) => void;
 }) {
@@ -373,7 +385,7 @@ function BatchActions({
               variant="secondary"
               testId={`continue-${batch.id}`}
             >
-              Continue
+              {readOnly ? 'View' : 'Continue'}
             </ButtonLink>
           ) : null}
           <Button
@@ -398,7 +410,7 @@ function BatchActions({
               Rows left out
             </a>
           ) : null}
-          {batch.canUndo ? (
+          {!readOnly && batch.canUndo ? (
             <Button
               size="sm"
               variant="secondary"

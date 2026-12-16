@@ -4,7 +4,8 @@
  * and the floor tablet (PIN, lock out, a signed session, a retry that logs nothing twice, no
  * money), and the review queue. The suite makes its own organization and removes it at the end.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { clearEntitlementsCache } from '@kitstak/entitlements';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import { isDomainError } from '@/server/errors';
 import { laborHoursFromCrew } from '@/lib/profit';
@@ -19,6 +20,8 @@ import {
   createLaborRate,
   deletePunches,
   getKioskState,
+  getWallForDevice,
+  myKioskPinState,
   getPaceBoard,
   getReviewQueue,
   listDeviceLinks,
@@ -72,7 +75,12 @@ describe.skipIf(!ready)('production team domain (database)', () => {
   let jobB: string;
 
   beforeAll(async () => {
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
     org = await createTestOrg('pulse-floor');
+    await org.query(
+      "insert into core.entitlements(org_id,module,status,source) values ($1,'pulse','active','manual')",
+      [org.orgId],
+    );
     owner = await org.member('owner', 'Olive Owner');
     supervisor = await org.member('member', 'Sam Supervisor');
     viewer = await org.member('member', 'Vera Viewer');
@@ -130,6 +138,7 @@ describe.skipIf(!ready)('production team domain (database)', () => {
   }, 60_000);
 
   afterAll(async () => {
+    vi.unstubAllEnvs();
     await org?.destroy();
   });
 
@@ -362,6 +371,80 @@ describe.skipIf(!ready)('production team domain (database)', () => {
   describe('device links and the floor tablet', () => {
     let token: string;
     let linkId: string;
+
+    it('OR-92 closes existing and new tablets with full Crew while walls and ordinary production remain available', async () => {
+      const workspace = await createTestOrg('pulse-kiosk');
+      const { orgId } = workspace;
+      try {
+        await workspace.query(
+          `insert into core.entitlements(org_id,module,status,source,current_period_end) values
+          ($1,'pulse','active','manual',null),($1,'crew','trialing','trial',now()-interval '2 days')`,
+          [orgId],
+        );
+        const manager = await workspace.member('owner');
+        const [site] = await listSites(manager);
+        const client = await createClient(manager, { name: 'Tablet client' });
+        const job = await createJob(manager, {
+          clientId: client.id,
+          name: 'Tablet work',
+          status: 'active',
+          plannedUnits: '100',
+          unitPrice: '2.0000',
+        });
+        const credentials = { userId: manager.userId, pin: '4821' };
+        await setKioskPin(manager, manager.userId, credentials.pin);
+        const make = () => createDeviceLink(manager, { kind: 'kiosk', name: 'Tablet' });
+        const tablet = await make();
+        const { session } = await unlockKiosk(tablet.token, credentials);
+        expect((await myKioskPinState(manager)).canUseKiosk).toBe(true);
+
+        // Crew goes from view only to full while this tablet is unlocked.
+        await workspace.query(
+          "update core.entitlements set status='active',source='manual',current_period_end=null where org_id=$1 and module='crew'",
+          [orgId],
+        );
+        await expectError(make, 'FORBIDDEN', /Crew/);
+        await expectError(() => renewDeviceLink(manager, tablet.link.id), 'FORBIDDEN', /Crew/);
+        expect((await myKioskPinState(manager)).canUseKiosk).toBe(false);
+        expect(await getKioskState(tablet.token)).toBeNull();
+        await expectError(() => unlockKiosk(tablet.token, credentials), 'NOT_FOUND');
+        await expectError(() => listKioskJobs(tablet.token, session), 'NOT_FOUND');
+        await expectError(
+          () =>
+            saveKioskProduction(tablet.token, session, {
+              clientRef: 'queued-before-crew',
+              jobId: job.id,
+              unitsGood: '10',
+              headcount: '2',
+              hoursEach: '1',
+            }),
+          'NOT_FOUND',
+        );
+        expect(await listProduction(manager, { jobId: job.id })).toHaveLength(0);
+        const wall = await createDeviceLink(manager, { kind: 'wall', name: 'Floor board' });
+        expect((await renewDeviceLink(manager, wall.link.id)).status).toBe('active');
+        expect(await getWallForDevice(wall.token)).toMatchObject({ linkName: 'Floor board' });
+        await saveProductionEntry(manager, {
+          jobId: job.id,
+          workDate: todayInZone(site!.timezone),
+          unitsGood: '7',
+          hours: '0',
+        });
+        expect(await listProduction(manager, { jobId: job.id })).toMatchObject([{ unitsGood: '7.000' }]);
+        expect((await revokeDeviceLink(manager, tablet.link.id)).status).toBe('revoked');
+        await expectError(() => renewDeviceLink(manager, tablet.link.id), 'FORBIDDEN', /Crew/);
+        expect((await listDeviceLinks(manager, { kind: 'kiosk' })).map((link) => link.status)).toEqual([
+          'revoked',
+        ]);
+        await workspace.query("delete from core.entitlements where org_id=$1 and module='crew'", [orgId]);
+        clearEntitlementsCache(orgId);
+        expect((await renewDeviceLink(manager, tablet.link.id)).status).toBe('active');
+        expect(await getKioskState(tablet.token)).not.toBeNull();
+      } finally {
+        clearEntitlementsCache(orgId);
+        await workspace.destroy();
+      }
+    }, 60000);
 
     it('makes a link that only stores a hash of its secret', async () => {
       await expectError(() => createDeviceLink(supervisor, { kind: 'kiosk', name: 'Nope' }), 'FORBIDDEN');

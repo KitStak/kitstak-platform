@@ -52,9 +52,11 @@ const SOURCE_WORDS: Readonly<Record<MemberRoleDTO['source'], string>> = {
 };
 
 export function PeopleSection({
+  crewTime,
   settings,
   canEdit,
 }: {
+  readonly crewTime: boolean;
   readonly settings: SettingsDTO;
   readonly canEdit: boolean;
 }) {
@@ -394,7 +396,11 @@ export function PeopleSection({
         <DialogContent size="sm" data-testid="pin-dialog">
           <DialogHeader
             title={`Floor tablet PIN for ${pinFor?.name ?? ''}`}
-            description="The 4 digits this person types on the shared tablet to log work under their own name. Leave it empty to remove the PIN."
+            description={
+              crewTime
+                ? 'Floor tablets are paused while Crew tracks time. You can still change the PIN or leave it empty to remove it.'
+                : 'The 4 digits this person types on the shared tablet to log work under their own name. Leave it empty to remove the PIN.'
+            }
           />
           <DialogBody>
             <form

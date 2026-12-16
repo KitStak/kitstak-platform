@@ -96,20 +96,31 @@ export async function saveWarehouseCustomer(
     contactEmail,
     contactName,
   };
-  const [saved] = await tx
+  // Either unique key can race with enrollment in another app. Do not abort the
+  // caller's transaction on a code collision or update the other code holder.
+  const [created] = await tx
     .insert(customers)
     .values({ orgId, id, code, name, phone, ...fields })
-    .onConflictDoUpdate({
-      target: customers.id,
-      set: {
-        ...fields,
-        name: previous?.name === name ? undefined : name,
-        phone: previous?.phone === phone ? undefined : phone,
-        updatedAt: new Date(),
-        version: sql`${customers.version}+1`,
-      },
-      setWhere: and(eq(customers.orgId, orgId), eq(customers.code, code), isNull(customers.deletedAt)),
+    .onConflictDoNothing()
+    .returning({ id: customers.id });
+  if (created) return true;
+  const [saved] = await tx
+    .update(customers)
+    .set({
+      ...fields,
+      name: previous?.name === name ? undefined : name,
+      phone: previous?.phone === phone ? undefined : phone,
+      updatedAt: new Date(),
+      version: sql`${customers.version}+1`,
     })
+    .where(
+      and(
+        eq(customers.id, id),
+        eq(customers.orgId, orgId),
+        eq(customers.code, code),
+        isNull(customers.deletedAt),
+      ),
+    )
     .returning({ id: customers.id });
   return !!saved;
 }
@@ -335,6 +346,25 @@ export async function hasVendorDirectory(tx: Pick<Executor, 'execute'>) {
   if (!row?.available && process.env.NODE_ENV === 'production')
     throw new Error('Core vendor directory is unavailable');
   return row?.available === true;
+}
+
+/** Read a single vendor identity after the caller checks the extension's client scope.
+ * On an edit, hold both the mapping and the shared vendor until the transaction ends. */
+export async function warehouseVendorIdentity(
+  tx: Pick<Executor, 'execute'>,
+  orgId: string,
+  id: string,
+  lock: boolean,
+) {
+  const [row] = await queryRows<{ id: string; version: number; name: string }>(
+    tx,
+    sql`SELECT m.id, m.version, m.name FROM core.entity_sources e
+        JOIN core.vendors m ON m.org_id=e.org_id AND m.id=e.vendor_id
+        WHERE e.org_id=${orgId}::uuid
+          AND e.source='wms.vendors' AND e.source_id=${id}
+        ${lock ? sql`FOR UPDATE OF e, m` : sql``}`,
+  );
+  return row;
 }
 
 /** Authoritative company name for a scoped warehouse vendor. Only the extension nickname

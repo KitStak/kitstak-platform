@@ -43,10 +43,11 @@ export async function LaborPage({
   const tab = parseTab(requested, tabs[0] ?? 'time');
   if (!tabs.includes(tab))
     return <PageBlocked title={`Labor ${TAB_LABELS[tab].toLowerCase()}`} role={page.access.role} />;
-  const [sites, laborClasses, settings] = await Promise.all([
+  const [sites, laborClasses, settings, crewTime] = await Promise.all([
     listSites(page.ctx),
     listLaborClasses(page.ctx, { includeArchived: true }),
     getSettings(page.ctx),
+    tab === 'time' && crewReady(page.ctx),
   ]);
   const today = sites.find((site) => site.isDefault)?.today ?? sites[0]?.today ?? todayIso();
   const rates = tab === 'rates' ? await listLaborRates(page.ctx) : [];
@@ -104,6 +105,7 @@ export async function LaborPage({
         />
       ) : tab === 'time' ? (
         <TimeView
+          crewTime={crewTime}
           sites={sites}
           laborClasses={laborClasses}
           settings={settings}

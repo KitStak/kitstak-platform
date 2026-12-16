@@ -52,6 +52,9 @@ describe.skipIf(!ready)('Core master write adapters', () => {
       const tx = drizzle(client);
       const id = randomUUID();
       expect(await saveWarehouseCustomer(tx, orgId, id, extension)).toBe(true);
+      // A second UUID cannot take the same code. Both the incumbent and the
+      // outer transaction must survive the uniqueness conflict.
+      expect(await saveWarehouseCustomer(tx, orgId, randomUUID(), extension)).toBe(false);
       expect(await saveWarehouseCustomer(tx, foreign.orgId, id, extension)).toBe(false);
       expect(await saveWarehouseCustomer(tx, orgId, id, { ...extension, code: 'INTRUDER' })).toBe(false);
       await editCustomer(tx, orgId, id, null, { name: 'Ledger update', phone: '5550101' });

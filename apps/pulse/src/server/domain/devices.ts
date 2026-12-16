@@ -27,6 +27,7 @@ import {
 } from '@/server/db/schema';
 import { orgHasPulseModule } from '@/server/entitlements';
 import { env } from '@/server/env';
+import { crewOwnsTime } from '@/server/integrations/crew';
 import { DomainError, forbidden, invalid, notFound } from '@/server/errors';
 import { canPulse } from '@/lib/permissions';
 import { addDays, unitsPerHour } from '@/lib/profit';
@@ -133,6 +134,12 @@ function expiry(days: number | null | undefined): Date {
   return new Date(Date.now() + span * 86_400_000);
 }
 
+async function requireDeviceAvailable(orgId: string, kind: string): Promise<void> {
+  if (kind === 'kiosk' && (await crewOwnsTime(orgId))) {
+    throw forbidden('Use KitStak Crew to record time. Floor tablets are off while Crew is active.');
+  }
+}
+
 /** Makes a link and returns its secret once. Store the returned path on the device, not in Pulse. */
 export const createDeviceLink = scoped(async function createDeviceLink(
   ctx: DomainContext,
@@ -143,6 +150,7 @@ export const createDeviceLink = scoped(async function createDeviceLink(
   if (!name) throw invalid('Give the link a name, like "Line 2 tablet".', { name: 'This cannot be empty.' });
   if (input.kind !== 'kiosk' && input.kind !== 'wall')
     throw invalid('Pick a floor tablet or a wall display.');
+  await requireDeviceAvailable(ctx.orgId, input.kind);
   const config = publicConfig(input.config ?? null);
   return inTx(async (tx) => {
     const site = await resolveSite(ctx, input.siteId, tx);
@@ -219,6 +227,7 @@ export const renewDeviceLink = scoped(async function renewDeviceLink(
   await requirePulse(ctx, 'device:manage');
   return inTx(async (tx) => {
     const row = await getLinkRow(tx, ctx, linkId);
+    await requireDeviceAvailable(ctx.orgId, row.kind);
     const site = await getSiteRow(ctx, row.siteId, tx);
     const [after] = await tx
       .update(deviceLinks)
@@ -302,6 +311,9 @@ async function findDeviceLink(token: string, kind: DeviceKind): Promise<Resolved
     );
   if (!found || linkStatus(found.link) !== 'active') return null;
   if (!(await orgHasPulseModule(found.link.orgId))) return null;
+  // Every tablet request resolves the link again, including queued entries and
+  // sessions unlocked before Crew became the timekeeper.
+  if (kind === 'kiosk' && (await crewOwnsTime(found.link.orgId))) return null;
   const [org] = await rows<{ slug: string }>(
     db,
     sql`SELECT slug FROM core.organization WHERE id = ${found.link.orgId}`,
@@ -779,7 +791,7 @@ export const setMyKioskPin = scoped(async function setMyKioskPin(
 });
 
 /** Whether the signed in person has a kiosk PIN (the PIN itself is never readable). */
-export const myKioskPinState = scoped(async function myKioskPinState(
+const readKioskPin = scoped(async function readKioskPin(
   ctx: DomainContext,
 ): Promise<{ hasKioskPin: boolean; canUseKiosk: boolean }> {
   const access = await requirePulse(ctx, 'pulse:read');
@@ -788,4 +800,10 @@ export const myKioskPinState = scoped(async function myKioskPinState(
     .from(memberRoles)
     .where(and(eq(memberRoles.orgId, ctx.orgId), eq(memberRoles.userId, ctx.userId)));
   return { hasKioskPin: Boolean(row?.hash), canUseKiosk: canPulse(access, 'production:log') };
+});
+
+export const myKioskPinState = scoped(async function myKioskPinState(ctx: DomainContext) {
+  const state = await readKioskPin(ctx);
+  if (state.canUseKiosk && (await crewOwnsTime(ctx.orgId))) return { ...state, canUseKiosk: false };
+  return state;
 });

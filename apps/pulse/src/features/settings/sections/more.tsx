@@ -169,14 +169,14 @@ export function NotificationsSection() {
 /* Device links                                                                                */
 /* ------------------------------------------------------------------------------------------ */
 
-export function DevicesSection() {
+export function DevicesSection({ crewTime }: { readonly crewTime: boolean }) {
   return (
     <div className="flex flex-col gap-5">
       <Panel title="Floor tablets">
-        <DeviceLinksPanel kind="kiosk" />
+        <DeviceLinksPanel kind="kiosk" crewTime={crewTime} />
       </Panel>
       <Panel title="Wall displays">
-        <DeviceLinksPanel kind="wall" />
+        <DeviceLinksPanel kind="wall" crewTime={crewTime} />
       </Panel>
     </div>
   );

@@ -10,7 +10,7 @@ import type { AuthContext } from '@/server/auth/context';
 import { linkCrmAccount } from '@/server/crm/accounts';
 import { upsertCoreIdentity, warehouseOrgId } from '@/server/auth/credentials';
 import * as schema from '@/server/db/schema';
-import { CLIENT_DEFAULTS, clientSchema } from '@/lib/grid-defs/organization/clients';
+import { CLIENT_DEFAULTS, clientPatchSchema, clientSchema } from '@/lib/grid-defs/organization/clients';
 import {
   emptyProductForm,
   newPackType,
@@ -141,11 +141,21 @@ describe('client core sync (wms.clients → core.customers)', () => {
   });
   it('allows a full WMS edit to revert the Ledger name and phone to their original values', async () => {
     const original = clientInput();
+    expect(clientPatchSchema.safeParse(original).success).toBe(false);
+    expect(clientPatchSchema.parse({ ...original, coreVersion: null }).coreVersion).toBeNull();
     const { id } = await createClient(w.db, auth, actor(), original);
+    // Even if both copies agree, a caller missing the Core version must reload.
+    await expect(
+      updateClient(w.db, auth, actor(), id, clientInput({ version: await clientVersion(id) })),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
     await editCustomer(w.db, await warehouseOrgId(w.db), id, null, { name: 'Ledger B', phone: null });
     const shown = await getClient(w.db, auth, id);
     expect(shown).toMatchObject({ name: 'Ledger B', phone: '' });
-    const input = clientInput({ version: shown.version, coreVersion: shown.coreVersion });
+    const input = clientPatchSchema.parse({
+      ...original,
+      version: shown.version,
+      coreVersion: shown.coreVersion,
+    });
     await updateClient(w.db, auth, actor(), id, input);
     const expected = { name: original.name, phone: original.phone };
     expect(await coreCustomer(id)).toMatchObject(expected);
@@ -211,6 +221,7 @@ describe('client core sync (wms.clients → core.customers)', () => {
         name: 'Core Sync Co Renamed',
         contactName: 'Bea Cruz',
         version: await clientVersion(id),
+        coreVersion: core.version,
       }),
     );
     core = await coreCustomer(id);
@@ -380,7 +391,12 @@ describe('client core sync with customers other apps made (AF-02, AF-03)', () =>
       auth,
       actor(),
       id,
-      clientInput({ code: 'CASE1', name: 'Case Renamed', version: await clientVersion(id) }),
+      clientInput({
+        code: 'CASE1',
+        name: 'Case Renamed',
+        version: await clientVersion(id),
+        coreVersion: (await coreCustomer(id)).version,
+      }),
     );
     expect(await coreCustomer(id)).toMatchObject({ name: 'Case Renamed' });
   });

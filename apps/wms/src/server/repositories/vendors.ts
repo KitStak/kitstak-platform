@@ -5,7 +5,12 @@
  * reported as NOT_FOUND. Writes log field-level change_log rows (entity "vendor").
  */
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
-import { enrollWarehouseVendor, hasVendorDirectory, renameWarehouseVendor } from '@kitstak/db/master-data';
+import {
+  enrollWarehouseVendor,
+  hasVendorDirectory,
+  warehouseVendorIdentity,
+  renameWarehouseVendor,
+} from '@kitstak/db/master-data';
 import { warehouseOrgId } from '@/server/auth/credentials';
 import { countryName, COUNTRIES } from '@/lib/countries';
 import {
@@ -96,6 +101,8 @@ export interface VendorRow {
 }
 
 export interface VendorDetail extends VendorRow {
+  readonly coreId: string | null;
+  readonly coreVersion: number | null;
   readonly shipping: VendorAddress | null;
   readonly billing: VendorAddress | null;
 }
@@ -216,20 +223,27 @@ export async function listVendors(
 }
 
 export async function getVendor(db: AppDb, scope: Scope, id: string): Promise<VendorDetail> {
-  const row = (
-    await db
-      .select({ ...SELECT, vendorName: await companyName(db) })
-      .from(v)
-      .where(eq(v.id, id))
-      .limit(1)
-  )[0];
+  return readVendor(db, scope, id, false);
+}
+
+async function readVendor(db: AppDb, scope: Scope, id: string, lock: boolean): Promise<VendorDetail> {
+  const query = db.select(SELECT).from(v).where(eq(v.id, id)).limit(1);
+  const [row] = await (lock ? query.for('update') : query);
   if (!row) throw notFoundError('Vendor');
   assertInScope(scope, { clientId: row.clientId }, 'Vendor');
+  // Read name, identity and version from one snapshot. PATCH holds the mapping
+  // and master locks through the write, including local-only nickname changes.
+  const core = (await hasVendorDirectory(db))
+    ? await warehouseVendorIdentity(db, await warehouseOrgId(db), id, lock)
+    : undefined;
   const addr = (await addressesOf(db, [id])).get(id) ?? {};
   const shipping = toAddress(addr.shipping);
   const billing = row.useShipAsBilling ? shipping : toAddress(addr.billing);
   return {
     ...row,
+    coreId: core?.id ?? null,
+    coreVersion: core?.version ?? null,
+    vendorName: core?.name ?? row.vendorName,
     isActive: Boolean(row.isActive),
     useShipAsBilling: Boolean(row.useShipAsBilling),
     city: shipping?.city || null,
@@ -377,8 +391,15 @@ export async function updateVendor(
   id: string,
   values: Omit<VendorFormValues, 'clientId'> & { clientId?: string },
 ): Promise<VendorDetail> {
-  const before = await getVendor(tx, scope, id);
+  const before = await readVendor(tx, scope, id, true);
   assertVersion(before.version, values.version);
+  if (
+    (values.coreId ?? null) !== before.coreId ||
+    (values.coreVersion ?? null) !== before.coreVersion ||
+    (before.coreId !== null && values.version === undefined)
+  ) {
+    throw new AppError('CONFLICT', 'This vendor changed since you opened it. Reload and try again.');
+  }
   if (values.clientId && values.clientId !== before.clientId) {
     throw new AppError('VALIDATION', "The client of a vendor can't be changed.", {
       fieldErrors: { clientId: ["The client of a vendor can't be changed."] },
@@ -386,7 +407,7 @@ export async function updateVendor(
   }
   await assertUniqueName(tx, before.clientId, values.displayName, id);
   if (values.vendorName !== before.vendorName)
-    await saveSupplier(tx, id, values.vendorName, before.vendorName);
+    await saveSupplier(tx, id, values.vendorName, before.coreId ? before.vendorName : undefined);
   await tx
     .update(v)
     .set({
@@ -472,6 +493,9 @@ export async function ensureVendor(
   displayName: string,
   vendorName?: string | null,
 ): Promise<{ id: string; created: boolean }> {
+  // PO imports reuse the scoped nickname only. They never overwrite a shared
+  // supplier name from a spreadsheet that has no Core version.
+  assertInScope(scope, { clientId }, 'Client');
   const existing = (
     await tx
       .select({ id: v.id })
@@ -480,7 +504,6 @@ export async function ensureVendor(
       .limit(1)
   )[0];
   if (existing) return { id: existing.id, created: false };
-  assertInScope(scope, { clientId }, 'Client');
   const row = (
     await tx
       .insert(v)

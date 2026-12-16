@@ -29,10 +29,12 @@ import { SETTINGS_SECTIONS, SettingsFrame } from './settings-frame';
 const PULSE_SEATS = CATALOG.products.pulse.includedSeats;
 
 export function SettingsView({
+  crewTime,
   initialSettings,
   initialSample,
   planCard = null,
 }: {
+  readonly crewTime: boolean;
   readonly initialSettings: SettingsDTO;
   readonly initialSample: SampleStateDTO;
   /** The "Plan and payment" card, rendered on the server from `@kitstak/billing`. */
@@ -72,7 +74,7 @@ export function SettingsView({
                 </Link>
               </p>
             ) : null}
-            <PeopleSection settings={settings} canEdit={canRoles} />
+            <PeopleSection settings={settings} canEdit={canRoles} crewTime={crewTime} />
           </div>
         ) : (
           <Panel title="People and roles">
@@ -96,7 +98,7 @@ export function SettingsView({
         <CatalogsSection canEdit={shell.can('job:manage')} seesMoney={shell.seesMoney} />
       ) : null}
       {active === 'notifications' ? <NotificationsSection /> : null}
-      {active === 'devices' ? <DevicesSection /> : null}
+      {active === 'devices' ? <DevicesSection crewTime={crewTime} /> : null}
       {active === 'sample-data' ? <SampleDataSection initial={initialSample} canManage={canSample} /> : null}
       {active === 'danger' ? <DangerSection sample={initialSample} canManageSample={canSample} /> : null}
       {active === 'math' ? <MathSection /> : null}

@@ -27,6 +27,7 @@ const fake = vi.hoisted(() => ({
 
 vi.mock('@/server/integrations/crew', () => ({
   crewReady: async () => fake.ready,
+  crewOwnsTime: async () => fake.ready,
   crewApprovedHours: async (): Promise<CrewApprovedHours> =>
     fake.fail
       ? { available: false, reason: 'failed' }
@@ -58,6 +59,15 @@ const {
   crewJobSuggestions,
   saveProductionEntry,
   savePunches,
+  deletePunches,
+  restorePunches,
+  savePaidHours,
+  deletePaidHours,
+  createImportBatch,
+  appendImportRows,
+  checkImportBatch,
+  commitImportBatch,
+  undoImportBatch,
   setMemberRole,
   updateSettings,
 } = await import('./test-exports');
@@ -203,29 +213,94 @@ describe.skipIf(!ready)('Crew hours in Pulse (SPEC 8.2)', () => {
     expect((await punches()).find((item) => item.code === '1002')).toMatchObject({ hours: '6.00' });
   }, 60_000);
 
-  it('a typed punch never takes over Crew hours, and a Crew punch cannot be edited in Pulse', async () => {
+  const checkedFile = async (
+    headers: string[],
+    cells: string[],
+    stream: 'time_punches' | 'paid_hours' = 'time_punches',
+  ) => {
+    const { batch } = await createImportBatch(owner, {
+      stream,
+      fileName: 'hours.csv',
+      headers,
+      delimiter: ',',
+      fileSize: 128,
+    });
+    await appendImportRows(owner, batch.id, [{ n: 2, cells }], { done: true });
+    return checkImportBatch(owner, batch.id, { options: {} });
+  };
+
+  it('rejects manual and file writes, deletion, restore and undo after Crew takes over', async () => {
+    const date = day(7);
+    const input = { siteId, workDate: date, employeeCode: 'STANDALONE', hours: '2' };
+    fake.ready = false;
+    try {
+      const first = (await savePunches(owner, [input])).punches[0]!;
+      const archived = (await savePunches(owner, [{ ...input, employeeCode: 'ARCHIVE' }])).punches[0]!;
+      await deletePunches(owner, [archived.id]);
+      const headers = ['employee_id', 'work_date', 'hours', 'site_code'];
+      const old = await checkedFile(headers, ['PAST', date, '4', 'KS2']);
+      await commitImportBatch(owner, old.id);
+      const pending = await checkedFile(headers, ['NEW', date, '5', 'KS2']);
+      const before = await paid();
+      fake.ready = true;
+      await expect(savePunches(owner, [{ ...input, employeeCode: 'OTHER' }])).rejects.toThrow(/KitStak Crew/);
+      await expect(savePunches(owner, [{ ...input, id: first.id, hours: '3' }])).rejects.toThrow(
+        /KitStak Crew/,
+      );
+      await expect(savePunches(owner, [{ ...input, source: 'csv' }])).rejects.toThrow(/KitStak Crew/);
+      await expect(deletePunches(owner, [first.id])).rejects.toThrow(/KitStak Crew/);
+      await expect(restorePunches(owner, [archived.id])).rejects.toThrow(/KitStak Crew/);
+      await expect(commitImportBatch(owner, pending.id)).rejects.toThrow(/KitStak Crew/);
+      await expect(undoImportBatch(owner, old.id)).rejects.toThrow(/KitStak Crew/);
+      expect(await paid()).toEqual(before);
+      fake.ready = false;
+      await undoImportBatch(owner, old.id);
+      await deletePunches(owner, [first.id]);
+    } finally {
+      fake.ready = true;
+    }
+  }, 60_000);
+
+  it('protects synced punches and derived pay even when Crew is no longer available', async () => {
+    const date = thisWeek[0]!;
     const [crewRow] = await org.query<{ id: string; version: number }>(
-      `select id, version from pulse.time_punches where org_id = $1 and source = 'crew' and deleted_at is null limit 1`,
-      [org.orgId],
+      `select id,version from pulse.time_punches where org_id=$1 and source='crew' and deleted_at is null and employee_code='1001' and work_date=$2`,
+      [org.orgId, date],
     );
-    await expect(
-      savePunches(owner, [
-        {
-          id: crewRow!.id,
-          version: crewRow!.version,
-          workDate: thisWeek[0]!,
-          employeeCode: '1001',
-          hours: '1',
-        },
-      ]),
-    ).rejects.toThrow(/KitStak Crew/);
-    const typed = await savePunches(owner, [
-      { siteId, workDate: thisWeek[0]!, employeeCode: '1001', hours: '2' },
-    ]);
-    expect(typed.created).toBe(1);
-    expect((await punches()).filter((item) => item.code === '1001' && item.day === thisWeek[0])).toEqual([
-      { ref: `crew:${P1}:${thisWeek[0]}:none`, code: '1001', hours: '9.75', ot: '1.75', day: thisWeek[0] },
-    ]);
+    const [derived] = await org.query<{ id: string }>(
+      `select id from pulse.paid_hours where org_id=$1 and work_date=$2 and deleted_at is null`,
+      [org.orgId, date],
+    );
+    const before = await punches();
+    const input = { siteId, workDate: date, employeeCode: '1001', hours: '1' };
+    fake.ready = false;
+    try {
+      await expect(savePunches(owner, [{ ...input, ...crewRow! }])).rejects.toThrow(/KitStak Crew/);
+      await expect(savePunches(owner, [{ ...input, source: 'crew' }])).rejects.toThrow(/KitStak Crew/);
+      await expect(deletePunches(owner, [crewRow!.id])).rejects.toThrow(/KitStak Crew/);
+      await expect(savePaidHours(owner, { siteId, workDate: date, paidHours: '1' })).rejects.toThrow(
+        /punches/,
+      );
+      await expect(deletePaidHours(owner, derived!.id)).rejects.toThrow(/punches/);
+      const payroll = await checkedFile(
+        ['work_date', 'site_code', 'paid_hours'],
+        [date, 'KS2', '1'],
+        'paid_hours',
+      );
+      expect(payroll.counts.update).toBe(1);
+      await expect(commitImportBatch(owner, payroll.id)).rejects.toThrow(/punches/);
+      for (const byId of [true, false]) {
+        const batch = await checkedFile(
+          ['employee_id', 'work_date', 'hours', 'site_code', ...(byId ? ['entry_id'] : [])],
+          ['1001', date, '6', 'KS2', ...(byId ? [crewRow!.id] : [])],
+        );
+        expect(batch.counts.update).toBe(1);
+        await expect(commitImportBatch(owner, batch.id)).rejects.toThrow(/KitStak Crew/);
+      }
+      expect(await punches()).toEqual(before);
+    } finally {
+      fake.ready = true;
+    }
   }, 60_000);
 
   it('a Crew read that fails keeps every row and says so', async () => {

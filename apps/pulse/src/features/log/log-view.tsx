@@ -61,6 +61,7 @@ import { moneyReadout, type PaceThresholds } from './log-math';
 import { OtherTimeStrip } from './other-time';
 
 export interface LogViewProps {
+  readonly crewTime: boolean;
   readonly initial: LogGridDTO;
   readonly sites: readonly SiteDTO[];
   readonly laborClasses: readonly LaborClassDTO[];
@@ -103,7 +104,15 @@ function savedTotals(grid: LogGridDTO, seesMoney: boolean): GridTotals {
   };
 }
 
-export function LogView({ initial, sites, laborClasses, thresholds, focusJob, focus }: LogViewProps) {
+export function LogView({
+  crewTime,
+  initial,
+  sites,
+  laborClasses,
+  thresholds,
+  focusJob,
+  focus,
+}: LogViewProps) {
   const shell = useShell();
   const queryClient = useQueryClient();
   const [date, setDate] = useState(initial.date);
@@ -505,11 +514,15 @@ export function LogView({ initial, sites, laborClasses, thresholds, focusJob, fo
         <DialogContent size="lg">
           <DialogHeader
             title="Floor tablet"
-            description="A shared tablet on the floor for logging units, people and hours. It needs no sign in: people pick their name and type a 4 digit PIN."
+            description={
+              crewTime
+                ? 'Review existing links for shared floor tablets.'
+                : 'A shared tablet on the floor for logging units, people and hours. It needs no sign in: people pick their name and type a 4 digit PIN.'
+            }
             icon={<TabletSmartphone aria-hidden />}
           />
           <DialogBody>
-            <DeviceLinksPanel kind="kiosk" defaultSiteId={siteId} />
+            <DeviceLinksPanel kind="kiosk" crewTime={crewTime} defaultSiteId={siteId} />
           </DialogBody>
         </DialogContent>
       </Dialog>

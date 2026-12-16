@@ -6,6 +6,7 @@ import { PageBlocked } from '@/features/access/page-blocked';
 import { isIsoDate, todayIso } from '@/lib/dates';
 import { routes } from '@/lib/routes';
 import {
+  crewReady,
   getJob,
   getLogGrid,
   getReviewQueue,
@@ -119,14 +120,16 @@ export async function LogPage({
   // A "Log work" link opens the job's own site unless the link names one.
   const siteId =
     wantedSite && sites.some((site) => site.id === wantedSite) ? wantedSite : (focus?.siteId ?? undefined);
-  const [grid, laborClasses, settings] = await Promise.all([
+  const [grid, laborClasses, settings, crewTime] = await Promise.all([
     getLogGrid(page.ctx, { date, siteId }),
     listLaborClasses(page.ctx, { includeArchived: true }),
     getSettings(page.ctx),
+    crewReady(page.ctx),
   ]);
   return (
     <Frame page={page} view="day">
       <LogView
+        crewTime={crewTime}
         initial={grid}
         sites={sites}
         laborClasses={laborClasses}

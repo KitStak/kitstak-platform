@@ -73,6 +73,7 @@ describe.skipIf(!ready)('a workspace that licenses only Pulse', () => {
   let copyOwner: DomainContext;
 
   beforeAll(async () => {
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
     org = await createTestOrg('pulse-alone');
     copy = await createTestOrg('pulse-alone-copy');
     owner = await org.member('owner', 'Alone Owner');
@@ -85,7 +86,6 @@ describe.skipIf(!ready)('a workspace that licenses only Pulse', () => {
   });
 
   it('turns every sibling app off when entitlements are enforced', async () => {
-    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
     expect(await orgHasPulseModule(org.orgId)).toBe(false);
     await asSystem('test setup: grant the module in core.entitlements', () =>
       grantModule(db as never, org.orgId, 'pulse', 'manual'),
@@ -114,7 +114,7 @@ describe.skipIf(!ready)('a workspace that licenses only Pulse', () => {
     // A sync asked for anyway brings nothing in and does not fail.
     const runs = await runSync(owner, 'all');
     expect(runs.every((run) => run.created === 0 && run.updated === 0)).toBe(true);
-    vi.unstubAllEnvs();
+    // Keep Crew off for the standalone punch import and round trip below.
   });
 
   it('keeps the reason on a row that is left out, and lists it in the report', async () => {
