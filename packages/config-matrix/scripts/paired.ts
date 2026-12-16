@@ -373,11 +373,11 @@ export function paired(manifest: Manifest, env: Env) {
 }
 
 // Only the fixed CI job can append the guest probe. No write inputs come from a manifest.
-export function pairedCi(manifest: Manifest, env: Env) {
-  return compare(manifest, env, true);
+export function pairedCi(manifest: Manifest, env: Env, hiddenWarehouseId: string | undefined) {
+  return compare(manifest, env, true, hiddenWarehouseId);
 }
 
-async function compare(manifest: Manifest, env: Env, ci: boolean) {
+async function compare(manifest: Manifest, env: Env, ci: boolean, hiddenWarehouseId?: string) {
   check(env.CONFIG_MATRIX_ENVIRONMENT !== 'production', 'Production prohibited');
   const { baseline, candidate, cases } = manifest;
   check(
@@ -449,12 +449,24 @@ async function compare(manifest: Manifest, env: Env, ci: boolean) {
   }
   const project = prepared.find(({ c }) => c.route === 'projects.project' && c.role === 'owner');
   const board = prepared.find(({ c }) => c.route === 'crm.board' && c.role === 'guest');
-  const warehouse = prepared.find(({ c }) => c.route === 'wms.warehouse' && c.role === 'admin');
+  if (ci && prepared.some(({ c }) => c.route === 'wms.warehouses')) {
+    check(
+      hiddenWarehouseId &&
+        prepared.some(
+          ({ c, before, after }) =>
+            c.route === 'wms.warehouse' &&
+            c.role === 'admin' &&
+            before.fixtureId === hiddenWarehouseId &&
+            after.fixtureId === hiddenWarehouseId,
+        ),
+      'Missing hidden warehouse comparison',
+    );
+  }
   const sessionChecks = (side: 'before' | 'after'): SessionChecks => ({
     sessions: new Set<string>(),
     projectId: project?.[side].fixtureId,
     boardId: board?.[side].fixtureId,
-    hiddenWarehouseId: warehouse?.[side].fixtureId,
+    hiddenWarehouseId,
   });
   const baselineChecks = sessionChecks('before');
   const candidateChecks = sessionChecks('after');

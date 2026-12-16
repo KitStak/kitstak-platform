@@ -121,7 +121,7 @@ async function fixtureIds(
       return {
         boardId: await first(
           `select b.id from crm.boards b
-      where b.org_id=$1 and b.deleted_at is null and b.archived_at is null
+      where b.privacy='main' and exists(select from crm.workspaces w where w.id=b.workspace_id and w.kind='open') and b.org_id=$1 and b.deleted_at is null and b.archived_at is null
       and exists(select from crm.board_members m where m.board_id=b.id and m.user_id=$2)
       and not exists(select from crm.board_members m where m.board_id=b.id and m.user_id=$3)`,
           [northwind, maya, lucas],
@@ -131,7 +131,7 @@ async function fixtureIds(
       return {
         projectId: await first(
           `select p.id from pm.projects p
-      where p.org_id=$1 and p.kind='project' and p.status='active' and not p.is_template
+      where p.org_id=$1 and p.kind='project' and p.visibility='org' and p.status='active' and not p.is_template
       and p.deleted_at is null and p.archived_at is null and p.owner_id is distinct from $3
       and exists(select from pm.project_members m where m.project_id=p.id and m.user_id=$2)
       and not exists(select from pm.project_members m where m.project_id=p.id and m.user_id=$3)`,
@@ -200,6 +200,16 @@ async function prepare(c: PoolClient, database: string, app: string) {
     ok(maya && lucas && people.rowCount === 2, 'Expected Northwind CRM seed identities');
     phase = 'setting demo accounts';
     const ids = await fixtureIds(c, app, maya, lucas);
+    if (app === 'crew') {
+      const admin = await c.query(
+        `insert into crew.member_roles(org_id,user_id,role)
+        select m.organization_id,u.id,'admin' from core.member m join core."user" u on u.id=m.user_id
+        where m.organization_id=$1 and u.email='hannah@northwind-robotics.example' and m.role='member'
+        and not exists(select from crew.member_roles r where r.org_id=m.organization_id and r.user_id=u.id)`,
+        [northwind],
+      );
+      ok(admin.rowCount === 1, 'Expected one synthetic administrator');
+    }
     if (app === 'ledger')
       await c.query(
         `insert into ledger.member_roles(org_id,user_id,role)

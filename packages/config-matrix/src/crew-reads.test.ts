@@ -41,11 +41,12 @@ it('pairs each earlier Crew GET with its real permission and response format', (
 });
 
 it('covers the seeded Crew roles, distinguishing workspace and product viewers and both supervisor scopes', () => {
-  expect(new Set(crewScenarios.map(([fixture]) => fixture.email)).size).toBe(10);
-  expect(new Set(crewScenarios.map(([, role]) => role)).size).toBe(10);
-  expect(crewScenarios.flatMap(([, , ...checks]) => checks)).toHaveLength(121);
+  expect(new Set(crewScenarios.map(([fixture]) => fixture.email)).size).toBe(11);
+  expect(new Set(crewScenarios.map(([, role]) => role)).size).toBe(11);
+  expect(crewScenarios.flatMap(([, , ...checks]) => checks)).toHaveLength(133);
   const allowed: Record<string, number> = {
     owner: 12,
+    'synthetic-admin': 12,
     supervisor: 12,
     'northwind-supervisor': 12,
     payroll: 12,
@@ -60,6 +61,7 @@ it('covers the seeded Crew roles, distinguishing workspace and product viewers a
     expect(new Set(checks.map(([route]) => route))).toEqual(new Set(Object.keys(crewReads)));
     expect(checks.filter(([, status]) => status === 200)).toHaveLength(allowed[label]!);
     const role = checks.find(([route]) => route === 'crew.me')?.[2];
+    if (label === 'synthetic-admin') expect(role).toBe('admin');
     if (label === 'viewer') expect(role).toBe('viewer');
     if (label === 'org-viewer') expect(role).toBe('none');
     const person = fixture.slug === 'kitstak' ? 'visiblePersonId' : 'personId';

@@ -26,12 +26,13 @@ export const ledgerReads = {
 // demo membership. An unknown invoice must not disclose its absence to a
 // reader without money:read.
 const roles = ['owner', 'admin', 'bookkeeper', 'viewer', 'approver', 'submitter'] as const;
-function kitstak(role: (typeof roles)[number]): Scenario {
+function scenario(role: (typeof roles)[number], northwindAlias?: string): Scenario {
   const money = role !== 'approver' && role !== 'submitter';
   const checks: Read[] = [
     ['ledger.me', 200],
     ['ledger.invoices', money ? 200 : 403],
-    ['ledger.invoice', money ? 200 : 403, 'invoiceId'],
+    // The seeded invoice belongs to Kitstak. Northwind's owner cannot open it.
+    ['ledger.invoice', money ? (northwindAlias ? 404 : 200) : 403, 'invoiceId'],
     ['ledger.invoice', money ? 404 : 403, 'missingInvoiceId'],
     ['ledger.expenses', 200],
     ['ledger.expenses-all', 200],
@@ -39,20 +40,18 @@ function kitstak(role: (typeof roles)[number]): Scenario {
     ['ledger.customer-code', money && role !== 'viewer' ? 200 : 403],
     ['ledger.trial-balance', money ? 200 : 403],
   ];
+  if (northwindAlias)
+    return [
+      { email: northwindAlias + '@northwind-robotics.example', slug: 'northwind-robotics' },
+      role,
+      ...checks,
+    ];
   return [{ email: 'ledger-' + role + '@example.test', slug: 'kitstak' }, 'kitstak-' + role, ...checks];
 }
 export const ledgerScenarios: Scenario[] = [
-  [
-    { email: 'maya@northwind-robotics.example', slug: 'northwind-robotics' },
-    'owner',
-    ['ledger.invoices', 200],
-  ],
-  [
-    { email: 'lucas@northwind-robotics.example', slug: 'northwind-robotics' },
-    'submitter',
-    ['ledger.invoices', 403],
-  ],
-  ...roles.map(kitstak),
+  scenario('owner', 'maya'),
+  scenario('submitter', 'lucas'),
+  ...roles.map((role) => scenario(role)),
 ];
 
 function object(value: unknown): value is Record<string, unknown> {

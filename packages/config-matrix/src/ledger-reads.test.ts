@@ -1,9 +1,10 @@
 import { expect, it } from 'vitest';
 import { ledgerReads, ledgerScenarios, validLedgerRead } from '../scripts/ledger-reads';
 
-it('replays all nine Ledger reads for five stock roles and the synthetic admin, plus Northwind lists', () => {
-  const cases = ledgerScenarios.filter(([f]) => f.slug === 'kitstak');
-  expect(cases.map(([, role]) => role)).toEqual([
+it('pins all nine Ledger reads for six Kitstak roles and two Northwind identities', () => {
+  expect(ledgerScenarios.map(([, role]) => role)).toEqual([
+    'owner',
+    'submitter',
     'kitstak-owner',
     'kitstak-admin',
     'kitstak-bookkeeper',
@@ -11,28 +12,27 @@ it('replays all nine Ledger reads for five stock roles and the synthetic admin, 
     'kitstak-approver',
     'kitstak-submitter',
   ]);
-  expect(
-    ledgerScenarios
-      .filter(([f]) => f.slug === 'northwind-robotics')
-      .map(([, role, ...checks]) => [role, ...checks]),
-  ).toEqual([
-    ['owner', ['ledger.invoices', 200]],
-    ['submitter', ['ledger.invoices', 403]],
-  ]);
-  // Frozen status columns from the T10 paired Ledger probe, in role order above.
+  // The seeded invoice belongs to Kitstak. Northwind's owner gets 404
+  // for both foreign and absent invoices, its submitter gets 403 for both.
   const matrix = [
-    ['ledger.me', undefined, [200, 200, 200, 200, 200, 200]],
-    ['ledger.invoices', undefined, [200, 200, 200, 200, 403, 403]],
-    ['ledger.invoice', 'invoiceId', [200, 200, 200, 200, 403, 403]],
-    ['ledger.invoice', 'missingInvoiceId', [404, 404, 404, 404, 403, 403]],
-    ['ledger.expenses', undefined, [200, 200, 200, 200, 200, 200]],
-    ['ledger.expenses-all', undefined, [200, 200, 200, 200, 200, 200]],
-    ['ledger.expense', 'missingExpenseId', [404, 404, 404, 404, 404, 404]],
-    ['ledger.customer-code', undefined, [200, 200, 200, 403, 403, 403]],
-    ['ledger.trial-balance', undefined, [200, 200, 200, 200, 403, 403]],
+    ['ledger.me', undefined, [200, 200, 200, 200, 200, 200, 200, 200]],
+    ['ledger.invoices', undefined, [200, 403, 200, 200, 200, 200, 403, 403]],
+    ['ledger.invoice', 'invoiceId', [404, 403, 200, 200, 200, 200, 403, 403]],
+    ['ledger.invoice', 'missingInvoiceId', [404, 403, 404, 404, 404, 404, 403, 403]],
+    ['ledger.expenses', undefined, [200, 200, 200, 200, 200, 200, 200, 200]],
+    ['ledger.expenses-all', undefined, [200, 200, 200, 200, 200, 200, 200, 200]],
+    ['ledger.expense', 'missingExpenseId', [404, 404, 404, 404, 404, 404, 404, 404]],
+    ['ledger.customer-code', undefined, [200, 403, 200, 200, 200, 403, 403, 403]],
+    ['ledger.trial-balance', undefined, [200, 403, 200, 200, 200, 200, 403, 403]],
   ] as const;
-  for (const [index, [fixture, role, ...checks]] of cases.entries()) {
-    expect(fixture.email).toBe(role.replace('kitstak-', 'ledger-') + '@example.test');
+  const northwind = ['maya', 'lucas'];
+  for (const [index, [fixture, role, ...checks]] of ledgerScenarios.entries()) {
+    expect(fixture.slug).toBe(index < 2 ? 'northwind-robotics' : 'kitstak');
+    expect(fixture.email).toBe(
+      index < 2
+        ? northwind[index] + '@northwind-robotics.example'
+        : role.replace('kitstak-', 'ledger-') + '@example.test',
+    );
     expect(checks).toHaveLength(matrix.length);
     for (const [route, key, status] of matrix) {
       expect(checks.filter(([r, , k]) => r === route && k === key).map(([, s]) => s)).toEqual([

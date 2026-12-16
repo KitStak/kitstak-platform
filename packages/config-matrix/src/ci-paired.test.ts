@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as pause } from 'node:timers/promises';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { compareCi } from '../scripts/ci-paired';
 import type { MatrixApp } from './configurations';
@@ -8,6 +9,11 @@ import { crewMock } from './crew-mock';
 import { wmsMock } from './wms-mock';
 import { pulseMock } from './pulse-mock';
 import { ledgerMock } from './ledger-mock';
+
+vi.mock('node:timers/promises', async (original) => ({
+  ...(await original<typeof import('node:timers/promises')>()),
+  setTimeout: vi.fn(async () => {}),
+}));
 
 let dir: string;
 const uuid = (i: number) => '01234567-1234-4567-8901-' + String(i).padStart(12, '0');
@@ -21,6 +27,7 @@ const records: Record<MatrixApp, Record<string, string>> = {
   wms: { warehouseId: uuid(8), hiddenWarehouseId: uuid(9) },
 };
 beforeEach(() => {
+  vi.mocked(pause).mockClear();
   dir = mkdtempSync(join(tmpdir(), 'ci-paired-'));
   vi.stubEnv('T08_BASE_FIXTURE', join(dir, 'base'));
   vi.stubEnv('T08_NEXT_FIXTURE', join(dir, 'next'));
@@ -314,13 +321,13 @@ function mockServers(
 }
 
 it.each([
-  ['wms', 74, 6],
+  ['wms', 90, 6],
   ['portal', 16, 8],
-  ['crm', 65, 8],
-  ['projects', 130, 8],
+  ['crm', 89, 8],
+  ['projects', 136, 8],
   ['pulse', 71, 6],
-  ['crew', 121, 10],
-  ['ledger', 56, 8],
+  ['crew', 133, 11],
+  ['ledger', 72, 8],
 ] as const)('uses isolated demo sessions for %s', async (app, pairs, count) => {
   const roles = mockServers(app);
   const report = await run(app);
@@ -329,6 +336,29 @@ it.each([
   expect(report.pairs).toBe(pairs);
   expect(new Set(report.results.map((r) => r.id)).size).toBe(pairs);
   expect(roles.size).toBe(count);
+  expect(vi.mocked(pause).mock.calls).toEqual(app === 'crew' ? [[62_000]] : []);
+  if (app === 'crew') {
+    expect(roles.has('liam')).toBe(true);
+    expect(
+      report.results.find((r) => r.role === 'synthetic-admin' && r.route === '/api/v1/me'),
+    ).toMatchObject({ expectedCrewRole: 'admin' });
+  }
+  if (app === 'wms') {
+    const excluded = report.results.filter((r) => r.role === 'unprovisioned');
+    expect(excluded).toHaveLength(15);
+    expect(excluded.every((r) => r.expected === 403)).toBe(true);
+  }
+  if (app === 'ledger') {
+    // The seeded invoice belongs to Kitstak. Northwind cannot discover it.
+    for (const [role, status] of [
+      ['owner', 404],
+      ['submitter', 403],
+      ['kitstak-owner', 200],
+    ] as const)
+      expect(report.results.find((r) => r.id === 'ledger.invoice.' + role + '.invoiceid')?.expected).toBe(
+        status,
+      );
+  }
   if (['portal', 'projects', 'crm'].includes(app))
     expect([...roles]).toEqual(['maya', 'daniel', 'sofia', 'liam', 'hannah', 'ethan', 'aisha', 'lucas']);
   if (app === 'portal' || app === 'crm') {
@@ -339,7 +369,7 @@ it.each([
           : ['boards', 'favorites', 'audit-log', 'invitations', 'members', 'teams', 'workspaces'].map(
               (p) => 'GET /api/v1/' + p,
             );
-      if (app === 'crm' && (role === 'owner' || role === 'guest'))
+      if (app === 'crm')
         for (const suffix of ['', '/columns', '/groups', '/items'])
           expected.push('GET /api/v1/boards/:id' + suffix);
       if (app === 'crm' && role === 'guest') expected.push('POST /api/v1/teams');
@@ -353,6 +383,8 @@ it.each([
   }
   if (app === 'projects') {
     for (const role of ['owner', 'admin', 'member1', 'member2', 'member3', 'member4', 'viewer', 'guest']) {
+      const detail = report.results.filter((r) => r.role === role && r.route === '/api/v1/projects/:id');
+      expect(detail.map((r) => r.expected)).toEqual([role === 'guest' ? 404 : 200]);
       const paths = report.results
         .filter((r) => r.role === role && r.route !== '/api/v1/projects/:id')
         .map((r) => r.route);
@@ -428,7 +460,7 @@ it('fails an allowed write or an unrelated denial even when both servers agree',
 });
 it('fails if both servers return another record', async () => {
   mockServers('projects', { wrongRecord: true });
-  expect((await run('projects')).failed).toBe(1);
+  expect((await run('projects')).failed).toBe(7);
 });
 
 it('refuses malformed Projects and CRM reads even with successful statuses', async () => {
@@ -484,12 +516,16 @@ it.each(['pay_type', 'overtime_exempt', 'wage_per_hour', 'salary_per_year'])(
 it('rejects CRM collections carrying a different board ID on both revisions', async () => {
   mockServers('crm', { wrongBoard: true });
   const report = await run('crm');
-  expect(
-    report.results
-      .filter((r) => !r.pass)
-      .map((r) => r.route)
-      .sort(),
-  ).toEqual(['/api/v1/boards/:id/columns', '/api/v1/boards/:id/groups', '/api/v1/boards/:id/items']);
+  const failed = report.results.filter((r) => !r.pass);
+  expect(failed).toHaveLength(21);
+  for (const role of ['owner', 'admin', 'member1', 'member2', 'member3', 'member4', 'viewer']) {
+    expect(
+      failed
+        .filter((r) => r.role === role)
+        .map((r) => r.route)
+        .sort(),
+    ).toEqual(['/api/v1/boards/:id/columns', '/api/v1/boards/:id/groups', '/api/v1/boards/:id/items']);
+  }
 });
 it.each(['portal', 'wms', 'ledger', 'crew', 'pulse'] as const)(
   'rejects malformed %s responses on one revision',

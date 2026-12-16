@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { describe, it, expect } from 'vitest';
-import { paired, type Manifest } from '../scripts/paired';
+import { paired, pairedCi, type Manifest } from '../scripts/paired';
 
 // Independent loopback processes are not needed for protocol tests. Two real listeners
 // use disjoint cookie stores. Neither listener talks to KitStak or a database.
@@ -115,6 +115,25 @@ async function setup() {
 }
 
 describe('T-08 paired local HTTP protocol', { timeout: 60_000 }, () => {
+  it('refuses CI warehouse lists without the hidden warehouse detail before making requests', async ({
+    onTestFinished,
+  }) => {
+    const { manifest, env, before, after } = await setup();
+    onTestFinished(() => {
+      before.close();
+      after.close();
+    });
+    manifest.baseline.origins.wms = before.origin;
+    manifest.candidate.origins.wms = after.origin;
+    manifest.cases = [
+      { id: 'wms.warehouses.viewer', route: 'wms.warehouses', role: 'viewer', plan: 'C-63', expected: 200 },
+    ];
+    for (const [key, value] of Object.entries(env)) env[key.replace('_CREW_', '_WMS_')] = value;
+    for (const id of [undefined, 'hidden'])
+      await expect(pairedCi(manifest, env, id)).rejects.toThrow('Missing hidden warehouse comparison');
+    expect(before.calls).toEqual([]);
+    expect(after.calls).toEqual([]);
+  });
   it('pairs live authenticated requests with raw statuses and emits only the reviewed metadata', async ({
     onTestFinished,
   }) => {

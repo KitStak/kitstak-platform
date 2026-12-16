@@ -2,11 +2,17 @@ import type { MockRequest } from './ci-mock';
 
 export function ledgerMock({ url, email, org, init, records }: MockRequest): Response {
   if (init.method !== 'GET') throw Error('Unexpected Ledger method');
-  const role = email.startsWith('ledger-')
-    ? email.slice(7).split('@')[0]
-    : email.startsWith('maya@')
+  const kitstak = /^ledger-(owner|admin|bookkeeper|viewer|approver|submitter)@example\.test$/.exec(
+    email,
+  )?.[1];
+  const role =
+    kitstak ??
+    (email === 'maya@northwind-robotics.example'
       ? 'owner'
-      : 'submitter';
+      : email === 'lucas@northwind-robotics.example'
+        ? 'submitter'
+        : undefined);
+  if (!role) throw Error('Unexpected Ledger identity');
   const money = ['owner', 'admin', 'bookkeeper', 'viewer'].includes(role);
   const fail = (status: 403 | 404) =>
     Response.json({ error: { code: status === 403 ? 'FORBIDDEN' : 'NOT_FOUND' } }, { status });
@@ -24,7 +30,8 @@ export function ledgerMock({ url, email, org, init, records }: MockRequest): Res
     case '/api/v1/invoices':
       return money ? ok({ rows: [], counts: {}, today: '2026-11-01' }) : fail(403);
     case '/api/v1/invoices/' + records.invoiceId:
-      return money ? ok({ doc: { id: records.invoiceId } }) : fail(403);
+      if (!money) return fail(403);
+      return kitstak ? ok({ doc: { id: records.invoiceId } }) : fail(404);
     case '/api/v1/invoices/' + records.missingInvoiceId:
       return fail(money ? 404 : 403);
     case '/api/v1/expenses':

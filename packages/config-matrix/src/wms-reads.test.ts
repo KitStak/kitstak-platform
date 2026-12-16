@@ -41,28 +41,25 @@ it('compares all five seeded roles and preserves the missing profile and outside
   expect(wmsScenarios.map(([, role]) => role)).toEqual([...Object.keys(denied), 'unprovisioned']);
   expect(new Set(wmsScenarios.map(([login]) => login.email)).size).toBe(6);
   for (const [fixture, role, ...checks] of wmsScenarios) {
-    if (role === 'unprovisioned') {
-      expect(fixture.slug).toBe('northwind-robotics');
-      expect(checks).toEqual([['wms.warehouses', 403]]);
-      continue;
-    }
-    expect(fixture.slug).toBe('kitstak');
-    expect(fixture.email).toBe('warehouse-' + (role === 'admin' ? 'owner' : role) + '@example.test');
+    const missing = role === 'unprovisioned';
+    expect(fixture.slug).toBe(missing ? 'northwind-robotics' : 'kitstak');
+    expect(fixture.email).toBe(
+      missing
+        ? 'maya@northwind-robotics.example'
+        : 'warehouse-' + (role === 'admin' ? 'owner' : role) + '@example.test',
+    );
     expect(new Set(checks.map(([route]) => route))).toEqual(new Set(Object.keys(wmsReads)));
     const lists = checks.filter(([route]) => route !== 'wms.warehouse');
     expect(lists).toHaveLength(13);
     for (const [route, status, key] of lists) {
       expect(key).toBeUndefined();
-      expect(status).toBe(denied[role]!.includes(route) ? 403 : 200);
+      expect(status).toBe(missing || denied[role]!.includes(route) ? 403 : 200);
     }
-    expect(checks.filter(([route]) => route === 'wms.warehouse')).toEqual(
-      role === 'admin' || role === 'manager'
-        ? [['wms.warehouse', 200, 'hiddenWarehouseId']]
-        : [
-            ['wms.warehouse', 200, 'warehouseId'],
-            ['wms.warehouse', 404, 'hiddenWarehouseId'],
-          ],
-    );
+    const both = role === 'admin' || role === 'manager';
+    expect(checks.filter(([route]) => route === 'wms.warehouse')).toEqual([
+      ['wms.warehouse', missing ? 403 : 200, 'warehouseId'],
+      ['wms.warehouse', missing ? 403 : both ? 200 : 404, 'hiddenWarehouseId'],
+    ]);
   }
 });
 

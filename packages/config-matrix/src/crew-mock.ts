@@ -8,6 +8,7 @@ const roles = new Map([
   ['ethan', 'lead'],
   ['sofia', 'none'],
   ['liam', 'none'],
+  ['hannah', 'admin'],
   ['lucas', 'none'],
   ['aisha', 'none'],
   ['crew-supervisor', 'supervisor'],
@@ -29,7 +30,7 @@ export function crewMock({ url, email, org, init, records }: MockRequest): Respo
   const ok = (data: unknown) => Response.json({ data });
   const site = { id: 'site' };
   const dates = Array.from({ length: 7 }, (_, i) => '2026-10-0' + (i + 1));
-  const canSeeTime = ['owner', 'supervisor', 'lead', 'payroll'].includes(role);
+  const canSeeTime = ['owner', 'admin', 'supervisor', 'lead', 'payroll'].includes(role);
   switch (url.pathname) {
     case '/api/v1/me':
       return ok({
@@ -37,8 +38,8 @@ export function crewMock({ url, email, org, init, records }: MockRequest): Respo
         org: { id: org },
         crewRole: role,
         siteIds: role === 'supervisor' ? [site.id] : null,
-        canSeePay: role === 'owner' || role === 'payroll',
-        canSeePrivate: ['owner', 'payroll', 'supervisor'].includes(role),
+        canSeePay: ['owner', 'admin', 'payroll'].includes(role),
+        canSeePrivate: ['owner', 'admin', 'payroll', 'supervisor'].includes(role),
       });
     case '/api/v1/notifications':
       return ok({ items: [], unread: 0 });
@@ -78,7 +79,7 @@ export function crewMock({ url, email, org, init, records }: MockRequest): Respo
         )
       )
         throw Error('Unexpected Crew route');
-      if (!['owner', 'payroll', 'supervisor'].includes(role)) return deny();
+      if (!['owner', 'admin', 'payroll', 'supervisor'].includes(role)) return deny();
       const header =
         url.pathname !== '/api/v1/export/people.csv'
           ? 'id,name'

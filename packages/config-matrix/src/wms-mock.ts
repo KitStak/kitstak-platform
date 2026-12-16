@@ -12,17 +12,17 @@ export function wmsMock({ url, email, org, init, records }: MockRequest): Respon
       { success: false, code: status === 403 ? 'FORBIDDEN' : 'NOT_FOUND', error: 'Denied' },
       { status },
     );
-  const ok = (data: unknown) => Response.json({ success: true, data });
-  if (email === 'maya@northwind-robotics.example' && pathname === '/api/warehouses') return denied(403);
+  const unprovisioned = email === 'maya@northwind-robotics.example';
+  const ok = (data: unknown) => (unprovisioned ? denied(403) : Response.json({ success: true, data }));
   const alias = /^warehouse-(owner|manager|viewer|operator|client)@example\.test$/.exec(email)?.[1];
-  if (!alias) throw Error('Unexpected WMS identity');
+  if (!alias && !unprovisioned) throw Error('Unexpected WMS identity');
   const both = alias === 'owner' || alias === 'manager';
   const { warehouseId, hiddenWarehouseId } = records;
   if (!warehouseId || !hiddenWarehouseId || warehouseId === hiddenWarehouseId)
     throw Error('Missing WMS warehouse fixtures');
   if (pathname === '/api/warehouses/' + warehouseId) return ok({ id: warehouseId });
   if (pathname === '/api/warehouses/' + hiddenWarehouseId)
-    return both ? ok({ id: hiddenWarehouseId }) : denied(404);
+    return unprovisioned ? denied(403) : both ? ok({ id: hiddenWarehouseId }) : denied(404);
   switch (pathname) {
     case '/api/warehouses':
       return ok((both ? [warehouseId, hiddenWarehouseId] : [warehouseId]).map((id) => ({ id })));

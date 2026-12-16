@@ -1,5 +1,6 @@
 /** CI only. The setup step verifies the selected plan and provisions both disposable databases. */
 import { readFile, writeFile } from 'node:fs/promises';
+import { setTimeout as pause } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import type { MatrixApp } from '../src/configurations';
 import { pairedCi, projectReads, type Manifest } from './paired';
@@ -41,8 +42,7 @@ function northwindScenarios(reads: Read[], detail?: [Case['route'], string]): Sc
   return northwindAccounts.map(([alias, role]): Scenario => {
     const fixture = { email: alias + '@northwind-robotics.example', slug: northwind };
     const scenario: Scenario = [fixture, role, ...reads];
-    if (detail && (role === 'owner' || role === 'guest'))
-      scenario.push([detail[0], role === 'owner' ? 200 : 404, detail[1]]);
+    if (detail) scenario.push([detail[0], role === 'guest' ? 404 : 200, detail[1]]);
     return scenario;
   });
 }
@@ -60,10 +60,8 @@ const crmScenarios = northwindAccounts.map(([alias, role]): Scenario => {
     ['crm.teams', member],
     ['crm.workspaces', member],
   ];
-  if (role === 'owner' || role === 'guest') {
-    for (const route of ['crm.board', 'crm.columns', 'crm.groups', 'crm.items'] as const)
-      scenario.push([route, role === 'owner' ? 200 : 404, 'boardId']);
-  }
+  for (const route of ['crm.board', 'crm.columns', 'crm.groups', 'crm.items'] as const)
+    scenario.push([route, role === 'guest' ? 404 : 200, 'boardId']);
   return scenario;
 });
 
@@ -186,7 +184,9 @@ export async function compareCi(app: string, base: string, next: string, state =
     cases: [],
   };
   const sessions: Record<string, string> = {};
-  for (const [fixture, role, ...reads] of cases) {
+  for (const [i, [fixture, role, ...reads]] of cases.entries()) {
+    // Each server allows ten sign-ins per minute. Keep the real limiter in place.
+    if (i > 0 && i % 10 === 0) await pause(62_000);
     const key = (app + '_' + plan + '_' + role).toUpperCase().replaceAll('-', '_');
     sessions['T08_' + key + '_EMAIL'] = fixture.email;
     for (const side of ['baseline', 'candidate'] as const) {
@@ -215,7 +215,7 @@ export async function compareCi(app: string, base: string, next: string, state =
       });
     }
   }
-  const report = await pairedCi(manifest, sessions);
+  const report = await pairedCi(manifest, sessions, ids.get('hiddenWarehouseId'));
   // Never publish arbitrary server-supplied strings in CI artifacts.
   for (const result of report.results) {
     for (const response of [result.baseline, result.candidate]) {

@@ -24,16 +24,17 @@ export const crewReads = {
   'crew.skills': csv('skills'),
 } as const;
 
-type CrewRole = 'owner' | 'payroll' | 'supervisor' | 'lead' | 'viewer' | 'none';
+type CrewRole = 'admin' | 'owner' | 'payroll' | 'supervisor' | 'lead' | 'viewer' | 'none';
 
 // Expected results from the Crew GET comparison, with an explicit Crew viewer
-// in addition to the workspace viewer. No demo login has the Crew admin role.
+// in addition to the workspace viewer. The original demo has no Crew admin.
 function scenario(alias: string, label: string, role: CrewRole, kitstak = false): Scenario {
   const fixture = kitstak
     ? { email: alias + '@example.test', slug: 'kitstak' }
     : { email: alias + '@northwind-robotics.example', slug: 'northwind-robotics' };
   const time = role === 'none' || role === 'viewer' ? 403 : 200;
-  const download = role === 'owner' || role === 'supervisor' || role === 'payroll' ? 200 : 403;
+  const download =
+    role === 'admin' || role === 'owner' || role === 'supervisor' || role === 'payroll' ? 200 : 403;
   const checks: Read[] = [
     ['crew.me', 200, role],
     ['crew.notifications', 200],
@@ -52,8 +53,7 @@ function scenario(alias: string, label: string, role: CrewRole, kitstak = false)
   return [fixture, label, ...checks];
 }
 
-// Ten logins per server. Northwind's third unassigned member repeats the same
-// workspace and Crew roles as the first two, so keep that account out of the sweep.
+// Both disposable copies assign Hannah a synthetic Crew admin role before backfill.
 export const crewScenarios: Scenario[] = [
   scenario('crew-supervisor', 'supervisor', 'supervisor', true),
   scenario('crew-viewer', 'viewer', 'viewer', true),
@@ -63,6 +63,7 @@ export const crewScenarios: Scenario[] = [
   scenario('ethan', 'lead', 'lead'),
   scenario('sofia', 'member1', 'none'),
   scenario('liam', 'member2', 'none'),
+  scenario('hannah', 'synthetic-admin', 'admin'),
   scenario('aisha', 'org-viewer', 'none'),
   scenario('lucas', 'none', 'none'),
 ];

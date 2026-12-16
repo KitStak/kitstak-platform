@@ -64,8 +64,10 @@ function seeded(role: 'admin' | 'manager' | 'operator' | 'viewer' | 'client'): S
   ];
   // The second warehouse is linked to the admin and manager. Everyone
   // else here has just MLT1. Probe both sides of that membership boundary.
-  if (managesUsers) access.push(['wms.warehouse', 200, 'hiddenWarehouseId']);
-  else access.push(['wms.warehouse', 200, 'warehouseId'], ['wms.warehouse', 404, 'hiddenWarehouseId']);
+  access.push(
+    ['wms.warehouse', 200, 'warehouseId'],
+    ['wms.warehouse', managesUsers ? 200 : 404, 'hiddenWarehouseId'],
+  );
   return [fixture, role, ...shared, ...access];
 }
 
@@ -78,6 +80,11 @@ export const wmsScenarios: Scenario[] = [
   [
     { email: 'maya@northwind-robotics.example', slug: 'northwind-robotics' },
     'unprovisioned',
-    ['wms.warehouses', 403],
+    ...shared.map(([route]): Read => [route, 403]),
+    ['wms.roles', 403],
+    ['wms.users', 403],
+    ['wms.carriers', 403],
+    ['wms.warehouse', 403, 'warehouseId'],
+    ['wms.warehouse', 403, 'hiddenWarehouseId'],
   ],
 ];
