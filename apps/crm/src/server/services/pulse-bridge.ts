@@ -37,7 +37,7 @@ import { env } from '@/server/env';
 import { orgSiblingLevel } from '@/server/entitlements';
 import { ConflictError, ForbiddenError, NotFoundError } from '@/server/http/errors';
 import { linkableDealJobs } from '@/lib/pulse-links';
-import { logger } from '@/server/logger';
+
 import { requireItem } from './access';
 import type { ServiceContext } from './context';
 
@@ -354,7 +354,7 @@ export async function linkDealPulseJob(
 
 /**
  * Tells Pulse a deal's stage changed, so "won deals with no job yet" and linked jobs refresh on
- * its next page load. Fire and forget: never throws, and does nothing when Pulse is absent. The
+ * its next page load. It does nothing when Pulse is absent. The
  * event is a write into Pulse, so it is sent only while Pulse has full access (CR-4, F-127).
  */
 export async function notifyPulseOfStageChange(
@@ -362,17 +362,10 @@ export async function notifyPulseOfStageChange(
   itemId: string,
   stageLabelId: string | null,
 ): Promise<void> {
-  try {
-    if ((await orgSiblingLevel(ctx.orgId, ...integration('crm.pulse.profit', 'write'))) !== 'full') return;
-    await emitBridgeEvent(
-      bridgeDb(ctx),
-      { orgId: ctx.orgId },
-      { kind: 'crm_deal_stage_changed', targetId: itemId, payload: { stage: stageLabelId } },
-    );
-  } catch (error: unknown) {
-    logger.warn('pulse.stage_event_failed', {
-      itemId,
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
+  if ((await orgSiblingLevel(ctx.orgId, ...integration('crm.pulse.profit', 'write'))) !== 'full') return;
+  await emitBridgeEvent(
+    bridgeDb(ctx),
+    { orgId: ctx.orgId },
+    { kind: 'crm_deal_stage_changed', targetId: itemId, payload: { stage: stageLabelId } },
+  );
 }

@@ -27,6 +27,7 @@
     "@kitstak/billing": "workspace:*",
     "@kitstak/crew-bridge": "workspace:*",
     "@kitstak/db": "workspace:*",
+    "@kitstak/events": "workspace:*",
     "@kitstak/entitlements": "workspace:*",
     "@kitstak/log": "workspace:*",
     "@kitstak/ledger-bridge": "workspace:*",

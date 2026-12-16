@@ -1058,7 +1058,13 @@ export const pendingProgramEvents = scoped(async function pendingProgramEvents(
   const [row] = await rows<{ pending: number; since: string | null }>(
     executor,
     sql`SELECT count(*)::int AS pending, to_char(min(created_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS since
-          FROM pulse.bridge_events WHERE org_id = ${ctx.orgId} AND kind = 'pm_program_changed' AND processed_at IS NULL`,
+          FROM (
+          SELECT created_at FROM pulse.bridge_events WHERE org_id = ${ctx.orgId} AND kind = 'pm_program_changed' AND processed_at IS NULL
+          UNION ALL SELECT e.created_at FROM core.event_outbox e
+          JOIN core.event_deliveries d ON (e.org_id,e.id)=(d.org_id,d.event_id)
+          WHERE d.org_id=${ctx.orgId}::uuid AND e.kind='program.changed.v1' AND e.source='projects'
+          AND d.consumer='pulse' AND d.processed_at IS NULL
+        ) pending`,
   );
   return { pending: row?.pending ?? 0, since: row?.since ?? null };
 }, 1);

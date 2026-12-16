@@ -50,7 +50,7 @@ import {
   uniq,
 } from './_program';
 import { requireProgram, seesMoneyFor, type ProgramAccess } from './access';
-import { emitProgramChanged, emitProgramsChanged } from './events';
+import { emitProgramChanged } from './events';
 import { monthsFrom, refreshLedgerFor } from './ledger';
 import { assertOpen, programLocks } from './locks';
 import { programJobId } from './postings';
@@ -675,6 +675,7 @@ export async function createProgram(
       field: 'setup',
       after: { variants: variants.length, versionNumber, schedule: Boolean(scheduleId) },
     });
+    await emitProgramChanged(tx, ctx, project.id);
     return { project, scheduleId };
   });
   const access = await requireProgram(ctx, { id: created.project.id });
@@ -685,7 +686,6 @@ export async function createProgram(
     const { linkPulseJob } = await import('./links');
     await linkPulseJob(ctx, { programId: created.project.id }, payload.links.pulseJobId);
   }
-  await emitProgramsChanged(ctx, [created.project.id]);
   return { key: created.project.key, url: routes.program(created.project.key), generated };
 }
 

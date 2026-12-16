@@ -1,6 +1,6 @@
 /**
  * Deal won wake events (fix list F-44, KS-26): a CRM deal stage change queues one event for
- * Projects only when the org has an enabled deal won recipe, and never throws into the CRM write.
+ * Projects only when the org has an enabled deal won recipe, and reports a failed publication.
  */
 import { describe, expect, it } from 'vitest';
 import type { SQL } from 'drizzle-orm';
@@ -19,11 +19,20 @@ function fakeDb(options: { events?: boolean; recipe?: boolean; fail?: boolean } 
     async execute(query: SQL) {
       const { sql: text, params } = dialect.sqlToQuery(query);
       if (text.includes('as installed'))
-        return { rows: [{ installed: true, events: options.events ?? true, kinds: true, programs: true }] };
+        return {
+          rows: [
+            {
+              installed: options.events ?? true,
+              events: options.events ?? true,
+              kinds: true,
+              programs: true,
+            },
+          ],
+        };
       if (text.includes("to_regclass('pm.record_triggers')")) return { rows: [{ ok: true }] };
       if (text.includes('from pm.record_triggers'))
         return { rows: options.recipe === false ? [] : [{ id: 'r1' }] };
-      if (text.includes('insert into pm.integration_events')) {
+      if (text.includes('insert into core.event_outbox')) {
         if (options.fail) throw new Error('boom');
         inserts.push({ sql: text, params });
       }
@@ -42,11 +51,17 @@ describe('queueDealWonCheck', () => {
     );
     expect(inserts).toHaveLength(1);
     expect(inserts[0]?.params).toEqual(
-      expect.arrayContaining([ORG, DEAL, 'Acme', USER, '{"wake":"crm_deal_won"}']),
+      expect.arrayContaining([
+        ORG,
+        DEAL,
+        'deal.won_wake.v1',
+        expect.stringContaining('"title":"Acme"'),
+        expect.stringContaining(USER),
+      ]),
     );
   });
 
-  it('queues nothing without an enabled recipe or the events table', async () => {
+  it('queues nothing without an enabled recipe or Projects', async () => {
     const none = fakeDb({ recipe: false });
     expect(await queueDealWonCheck(none.db, { orgId: ORG, dealId: DEAL })).toBe(false);
     expect(none.inserts).toHaveLength(0);
@@ -55,8 +70,10 @@ describe('queueDealWonCheck', () => {
     expect(old.inserts).toHaveLength(0);
   });
 
-  it('ignores ids that are not uuids and never throws', async () => {
+  it('ignores invalid IDs and propagates failed publication', async () => {
     expect(await queueDealWonCheck(fakeDb().db, { orgId: 'nope', dealId: DEAL })).toBe(false);
-    expect(await queueDealWonCheck(fakeDb({ fail: true }).db, { orgId: ORG, dealId: DEAL })).toBe(false);
+    await expect(queueDealWonCheck(fakeDb({ fail: true }).db, { orgId: ORG, dealId: DEAL })).rejects.toThrow(
+      'boom',
+    );
   });
 });

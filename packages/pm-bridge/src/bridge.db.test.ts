@@ -109,11 +109,11 @@ describe.skipIf(!available)('pm-bridge (database)', () => {
         });
         expect(emitted).toEqual({ linksUpdated: 2, queued: true });
         const events = rowsOf<{ kind: string; before_status: string | null; after_status: string | null }>(
-          await tx.execute(sql`select kind, before_status, after_status from pm.integration_events
-                                where org_id = ${actor.orgId}::uuid and target_id = ${dealId} order by created_at, kind`),
+          await tx.execute(sql`select kind,body->'payload'->>'before' before_status,body->'payload'->>'after' after_status from core.event_outbox
+                                where org_id = ${actor.orgId}::uuid and (entity_id=${dealId} or body->'payload'->>'targetId'=${dealId}) order by created_at, kind`),
         );
-        expect(events.map((e) => e.kind).sort()).toEqual(['record_status_changed', 'task_created']);
-        expect(events.find((e) => e.kind === 'record_status_changed')).toMatchObject({
+        expect(events.map((e) => e.kind).sort()).toEqual(['crm_record.status_changed.v1', 'task.created.v1']);
+        expect(events.find((e) => e.kind === 'crm_record.status_changed.v1')).toMatchObject({
           before_status: 'Proposal',
           after_status: 'Won',
         });

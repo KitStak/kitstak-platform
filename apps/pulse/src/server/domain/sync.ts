@@ -19,11 +19,13 @@
  * read, its sync is skipped quietly and Pulse keeps working.
  */
 import 'server-only';
+import { runUnitOfWork } from '@/server/db/unit-of-work';
+import { deliverSignal } from '@kitstak/events';
 import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { appUrls } from '@/server/env';
-import { orgModuleFlags } from '@/server/entitlements';
+import { orgPulseAccess, orgModuleFlags } from '@/server/entitlements';
 import { integrationAvailability, tableExists } from '@/server/integrations/detect';
 import { getAccounts, getDeals, listWonDeals } from '@/server/integrations/crm';
 import { getProjects, projectTimeByDay } from '@/server/integrations/projects';
@@ -66,7 +68,7 @@ import {
 import { loadSettings } from './settings';
 import { syncPrograms } from './sync-programs';
 import { crewSyncIfStale } from './sync-crew';
-import { ledgerSyncIfStale } from './sync-ledger';
+import { ledgerReady, runLedgerSync, ledgerSyncIfStale } from './sync-ledger';
 import { BILL_REVENUE_PREFIX, billRevenueRef } from './warehouse-bill';
 import { applyWmsContractPrices, pullWmsServices } from './wms-services';
 
@@ -1278,6 +1280,7 @@ export const syncIfStale = scoped(async function syncIfStale(
   trigger: 'page' | 'cron' = 'page',
 ): Promise<void> {
   try {
+    await drainSignals(ctx, trigger);
     const claimed = await claimBridgeEvents(ctx);
     const state = await rows<{ source: SiblingApp; stale: boolean }>(
       db,
@@ -1315,6 +1318,46 @@ export const syncIfStale = scoped(async function syncIfStale(
     });
   }
 });
+
+// Pull current facts by external key. The body is a wake signal, never the financial source of truth.
+// A busy lease must be retried because its holder may have read before this change committed.
+async function drainSignals(ctx: DomainContext, trigger: 'page' | 'cron') {
+  const available = await integrationAvailability(ctx);
+  for (let i = 0; i < 10; i++) {
+    const result = await deliverSignal(
+      db,
+      ctx.orgId,
+      'pulse',
+      async () => (await orgPulseAccess(ctx.orgId)) === 'full',
+      (tx, event) =>
+        runUnitOfWork(
+          tx as typeof db,
+          async () => {
+            if (event.tenantId !== ctx.orgId) throw new Error('Wrong workspace');
+            if (event.type === 'ledger_document.changed.v1') {
+              if (!(await ledgerReady(ctx))) return;
+              if ((await runLedgerSync(ctx, trigger)).status !== 'ok')
+                throw new Error('Ledger refresh incomplete');
+              return;
+            }
+            const source =
+              event.type === 'work_order.changed.v1'
+                ? 'wms'
+                : event.type === 'deal.stage_changed.v1'
+                  ? 'crm'
+                  : event.type === 'project.time_logged.v1' || event.type === 'program.changed.v1'
+                    ? 'projects'
+                    : null;
+            if (!source) throw new Error('Unexpected Pulse event');
+            if (available[source] && (await runOne(ctx, source, 'event')).status !== 'ok')
+              throw new Error('Source refresh incomplete');
+          },
+          { dryRun: false, beforeCommit: async () => undefined },
+        ),
+    );
+    if (result !== 'delivered') break;
+  }
+}
 
 const EVENT_SOURCE: Readonly<Record<string, SiblingApp>> = {
   wms_work_order_changed: 'wms',

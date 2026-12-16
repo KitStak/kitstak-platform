@@ -47,7 +47,7 @@ export async function dispatchItemEvents(ctx: ServiceContext, events: readonly I
   // Board webhooks: outbox rows written in this transaction, delivered after commit (never throws).
   const outbox = await import('./automations-webhooks-outbox');
   await outbox.enqueueWebhookEvents(ctx, events);
-  // KitStak Projects: linked tasks follow stage changes ("when the deal moves to Won…"). Never throws.
+  // KitStak Projects: linked tasks follow stage changes ("when the deal moves to Won…").
   const stageChanges = events.filter(
     (event): event is Extract<ItemEvent, { type: 'column_changed' }> =>
       event.type === 'column_changed' && event.columnType === 'status',
@@ -58,7 +58,7 @@ export async function dispatchItemEvents(ctx: ServiceContext, events: readonly I
     // KitStak Programs: program chips cache the deal's title and stage on core.record_links. Never throws.
     const programs = await import('./programs-bridge');
     for (const change of stageChanges) await programs.refreshProgramLinks(ctx, change);
-    // KitStak Pulse: a deal that changes stage may now be won (a job to start) or reopened. Never throws.
+    // KitStak Pulse: a deal that changes stage may now be won (a job to start) or reopened.
     const dealStages = stageChanges.filter((change) => change.columnKey === 'stage');
     if (dealStages.length > 0) {
       const pulse = await import('./pulse-bridge');

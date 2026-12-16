@@ -124,4 +124,43 @@ describe.skipIf(!ready)('bridge events: lease, retry and park', () => {
     await syncIfStale({ ...owner, actorKind: 'system' });
     expect((await events())[0]).toMatchObject({ processed: true });
   }, 60_000);
+
+  it('routes a versioned signal without duplicating work in the old inbox', async () => {
+    await org.query(
+      "insert into core.entitlements(org_id,module,status,source) values ($1,'pulse','active','manual') on conflict do nothing",
+      [org.orgId],
+    );
+
+    const { drizzle } = await import('drizzle-orm/node-postgres');
+    const { emitBridgeEvent } = await import('@kitstak/pulse-bridge');
+    const client = drizzle(process.env.DATABASE_URL!);
+    try {
+      await expect(
+        client.transaction(async (tx) => {
+          await emitBridgeEvent(tx, org, { kind: 'crm_deal_stage_changed', targetId: TARGET });
+          throw new Error('Source rejected');
+        }),
+      ).rejects.toThrow('Source rejected');
+      expect(
+        await org.query('select id from core.event_outbox where org_id=$1 and entity_id=$2', [
+          org.orgId,
+          TARGET,
+        ]),
+      ).toHaveLength(0);
+      const result = await emitBridgeEvent(client, org, {
+        kind: 'crm_deal_stage_changed',
+        targetId: TARGET,
+      });
+      expect(result.queued).toBe(true);
+    } finally {
+      await client.$client.end();
+    }
+    expect(await events()).toHaveLength(0);
+    for (let i = 0; i < 2; i++) await syncIfStale({ ...owner, actorKind: 'system' });
+    const done = await org.query(
+      "select event_id from core.event_deliveries where org_id=$1 and consumer='pulse' and processed_at is not null and attempts=0",
+      [org.orgId],
+    );
+    expect(done).toHaveLength(1);
+  }, 60000);
 });

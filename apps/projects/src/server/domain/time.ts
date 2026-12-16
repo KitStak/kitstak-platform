@@ -107,13 +107,14 @@ async function stopRow(
     after: { minutes: updated[0].durationMinutes, source: 'timer' },
   });
   await refreshTimeLedger(tx, ctx, scope, [row.startedAt]);
+  await timeChanged(tx, ctx, row.projectId);
   return updated[0];
 }
 
-/** Tell KitStak Pulse (when installed) that this project's logged time changed. Never throws. */
-async function timeChanged(ctx: DomainContext, projectId: string): Promise<void> {
+/** Tell KitStak Pulse (when installed) that this project's logged time changed. */
+async function timeChanged(tx: Executor, ctx: DomainContext, projectId: string): Promise<void> {
   const { notifyPulseOfTime } = await import('@/server/integrations/pulse-profit');
-  await notifyPulseOfTime(db, ctx.orgId, projectId);
+  await notifyPulseOfTime(tx, ctx.orgId, projectId);
 }
 
 /**
@@ -149,7 +150,6 @@ export async function startTimer(
       .returning();
     return { row: inserted, stopped };
   });
-  if (result.stopped) await timeChanged(ctx, result.stopped.projectId);
   return toTimeEntryDTO(result.row);
 }
 
@@ -161,7 +161,6 @@ export async function stopTimer(ctx: DomainContext): Promise<TimeEntryDTO | null
     return stopRow(tx, ctx, running, scope ?? null);
   });
   if (!stopped) return null;
-  await timeChanged(ctx, stopped.projectId);
   // Stopping one's own stale timer must still work without revealing the moved task.
   const [row] = await visibleEntry(ctx, eq(timeEntries.id, stopped.id));
   return row ? toTimeEntryDTO(row.entry) : null;
@@ -209,9 +208,9 @@ export async function addManualTime(
       after: { minutes: Math.round(input.minutes), source: 'manual' },
     });
     await refreshTimeLedger(tx, ctx, scope, [start]);
+    await timeChanged(tx, ctx, task.projectId);
     return inserted;
   });
-  await timeChanged(ctx, task.projectId);
   return toTimeEntryDTO(row);
 }
 
@@ -254,23 +253,22 @@ export async function updateTimeEntry(
       .returning();
     if (!updated) throw notFound('That time entry');
     await refreshTimeLedger(tx, ctx, scope, [entry.startedAt]);
+    await timeChanged(tx, ctx, updated.projectId);
     return updated;
   });
-  await timeChanged(ctx, row.projectId);
   return toTimeEntryDTO(row);
 }
 
 export async function deleteTimeEntry(ctx: DomainContext, entryId: string): Promise<void> {
   const owned = await ownEntry(ctx, entryId);
-  const projectId = await db.transaction(async (tx) => {
+  await db.transaction(async (tx) => {
     const [scope = null] = await lockedTimeScopes(tx, ctx, [owned.taskId]);
     const entry = await lockedEntry(tx, ctx, entryId);
     await assertTimeOpen(tx, ctx, scope, [entry.startedAt]);
     await tx.update(timeEntries).set({ deletedAt: new Date() }).where(eq(timeEntries.id, entryId));
     await refreshTimeLedger(tx, ctx, scope, [entry.startedAt]);
-    return entry.projectId;
+    await timeChanged(tx, ctx, entry.projectId);
   });
-  await timeChanged(ctx, projectId);
 }
 
 export async function listTaskTime(ctx: DomainContext, taskId: string): Promise<TimeEntryDTO[]> {

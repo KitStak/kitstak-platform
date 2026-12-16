@@ -353,7 +353,7 @@ export async function recordUpdate(
       userId: ctx.userId,
     });
   }
-  // KitStak Pulse: a work order that changes status or finished quantity refreshes its job. Never throws.
+  // KitStak Pulse: a work order that changes status or finished quantity refreshes its job.
   if (
     ref.entityType === 'work_order' &&
     changes.some((c) => c.field === 'status' || c.field === 'processedQty')

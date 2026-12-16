@@ -1,5 +1,5 @@
 /**
- * Drains pm.integration_events, the inbox CRM and WMS write through @kitstak/pm-bridge:
+ * Drains pm.integration_events, the legacy inbox, alongside core outbox signals:
  *
  *   record_status_changed  a linked CRM deal/account moved stage, a WMS order shipped…
  *                          → "When the linked deal changes stage" / "When the linked order ships"
@@ -32,6 +32,8 @@
  * is back.
  */
 import 'server-only';
+import { runUnitOfWork } from '@/server/db/unit-of-work';
+import { deliverSignal, pendingSignalOrgs } from '@kitstak/events';
 import { routes } from '@/lib/routes';
 import { and, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { after } from 'next/server';
@@ -76,6 +78,10 @@ const RETRY_BASE_SECONDS = 30;
 const RETENTION_DAYS = 30;
 const lastDrain = new Map<string, number>();
 
+type StatusChange = Pick<
+  EventRow,
+  'targetType' | 'targetId' | 'title' | 'beforeStatus' | 'afterStatus' | 'actorId' | 'source'
+>;
 type EventRow = typeof integrationEvents.$inferSelect;
 
 const SOURCE_NAMES: Readonly<Record<string, string>> = {
@@ -198,7 +204,7 @@ async function dealWonRecipes(ctx: DomainContext): Promise<void> {
  * Runs the link automations of one status change and returns the inbox notes for it. The notes
  * are read first (before an automation moves a task) and written by `complete`, with the mark.
  */
-async function statusChange(ctx: DomainContext, event: EventRow): Promise<NotifyInput[]> {
+async function statusChange(ctx: DomainContext, event: StatusChange): Promise<NotifyInput[]> {
   if (!event.targetType || !event.targetId) return [];
   const links = await db
     .select({ taskId: integrationLinks.taskId })
@@ -226,7 +232,7 @@ async function statusChange(ctx: DomainContext, event: EventRow): Promise<Notify
 }
 
 /** "Acme renewal (CRM deal) moved to Won" for the assignees of open linked tasks. */
-async function assigneeNotes(event: EventRow, taskIds: readonly string[]): Promise<NotifyInput[]> {
+async function assigneeNotes(event: StatusChange, taskIds: readonly string[]): Promise<NotifyInput[]> {
   if (taskIds.length === 0 || !event.afterStatus) return [];
   const rows = await db
     .select({
@@ -267,7 +273,7 @@ async function assigneeNotes(event: EventRow, taskIds: readonly string[]): Promi
     });
 }
 
-async function createdTask(ctx: DomainContext, event: EventRow): Promise<void> {
+async function createdTask(ctx: DomainContext, event: Pick<EventRow, 'taskId'>): Promise<void> {
   if (!event.taskId) return;
   const summaries = await selectTaskSummaries(and(eq(tasks.orgId, ctx.orgId), eq(tasks.id, event.taskId)));
   if (summaries.length === 0) return;
@@ -279,6 +285,53 @@ async function createdTask(ctx: DomainContext, event: EventRow): Promise<void> {
       dedupeKey: `external-created:${summary.id}`,
     })),
   );
+}
+
+// Reuse the delivery connection for all domain writes so automations, notifications and
+// the delivery receipt commit together, even with a pool of one connection.
+async function drainSignals(ctx: DomainContext) {
+  let count = 0;
+  while (count < BATCH) {
+    const result = await deliverSignal(
+      db,
+      ctx.orgId,
+      'projects',
+      () => drainMayRun(ctx.orgId),
+      (tx, event) =>
+        runUnitOfWork(
+          tx as typeof db,
+          async () => {
+            if (event.tenantId !== ctx.orgId) throw new Error('Wrong workspace');
+            switch (event.type) {
+              case 'task.created.v1':
+                return createdTask(ctx, { taskId: event.entityId });
+              case 'deal.won_wake.v1':
+                return dealWonRecipes(ctx);
+              case 'crm_record.status_changed.v1':
+              case 'warehouse_record.status_changed.v1': {
+                const notes = await statusChange(ctx, {
+                  targetType: event.payload.targetType as IntegrationTargetType,
+                  targetId: event.entityId,
+                  title: event.payload.title,
+                  beforeStatus: event.payload.before,
+                  afterStatus: event.payload.after,
+                  actorId: event.actorId,
+                  source: event.source,
+                });
+                for (const note of notes) await notify(db, ctx, note);
+                return;
+              }
+              default:
+                throw new Error('Unexpected Projects event');
+            }
+          },
+          { dryRun: false, beforeCommit: async () => undefined },
+        ),
+    );
+    if (result !== 'delivered') break;
+    count++;
+  }
+  return count;
 }
 
 /**
@@ -295,10 +348,11 @@ export async function drainIntegrationEvents(
   lastDrain.set(ctx.orgId, now);
   if (lastDrain.size > 5000) lastDrain.clear();
   if (!(await drainMayRun(ctx.orgId))) return 0;
-  if (!(await tableExists('pm.integration_events'))) return 0;
   const runCtx = drainContext(ctx);
   let handled = 0;
   try {
+    handled += await drainSignals(runCtx);
+    if (!(await tableExists('pm.integration_events'))) return handled;
     for (let round = 0; round < 5; round += 1) {
       const claimed = await claim(ctx.orgId);
       if (!claimed) break;
@@ -357,14 +411,7 @@ export function scheduleIntegrationEvents(ctx: DomainContext): void {
   if (Date.now() - (lastDrain.get(ctx.orgId) ?? 0) < THROTTLE_MS) return;
   const run = async () => {
     try {
-      if (!(await tableExists('pm.integration_events'))) return;
-      const pending = await db
-        .select({ id: integrationEvents.id })
-        .from(integrationEvents)
-        .where(and(eq(integrationEvents.orgId, ctx.orgId), claimable()))
-        .limit(1);
-      if (pending.length) await drainIntegrationEvents(ctx);
-      else lastDrain.set(ctx.orgId, Date.now());
+      await drainIntegrationEvents(ctx);
     } catch (error) {
       console.error('[integrations] event check failed', error);
     }
@@ -386,17 +433,24 @@ const MAX_ORGS_SCANNED = 5_000;
  * taking a slot (LC-2): their events stay pending, and they never keep a full org waiting.
  */
 export async function orgsWithPendingEvents(limit = 50): Promise<string[]> {
-  if (!(await tableExists('pm.integration_events'))) return [];
+  const legacy = await tableExists('pm.integration_events');
   const chosen: string[] = [];
   let after: string | null = null;
   let scanned = 0;
   while (chosen.length < limit && scanned < MAX_ORGS_SCANNED) {
-    const rows: { orgId: string }[] = await db
-      .selectDistinct({ orgId: integrationEvents.orgId })
-      .from(integrationEvents)
-      .where(and(claimable(), after ? gt(integrationEvents.orgId, after) : undefined))
-      .orderBy(integrationEvents.orgId)
-      .limit(ORG_PAGE);
+    const rows: { orgId: string }[] = legacy
+      ? await db
+          .selectDistinct({ orgId: integrationEvents.orgId })
+          .from(integrationEvents)
+          .where(and(claimable(), after ? gt(integrationEvents.orgId, after) : undefined))
+          .orderBy(integrationEvents.orgId)
+          .limit(ORG_PAGE)
+      : [];
+    {
+      const core = await pendingSignalOrgs(db, 'projects', after, ORG_PAGE);
+      const page = [...new Set([...core, ...rows.map((r) => r.orgId)])].sort().slice(0, ORG_PAGE);
+      rows.splice(0, rows.length, ...page.map((orgId) => ({ orgId })));
+    }
     for (const { orgId } of rows) {
       scanned += 1;
       if (await drainMayRun(orgId)) chosen.push(orgId);

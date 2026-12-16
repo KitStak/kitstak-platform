@@ -167,7 +167,7 @@ describe.skipIf(!base)('Ledger tasks in Projects', () => {
     for (const text of [task!.title, task!.description, link!.cached_title])
       expect(text).not.toMatch(/\$|1,?234/);
     const [event] = await org.query<{ source: string; target_type: string }>(
-      `select source, target_type from pm.integration_events where org_id = $1`,
+      `select body->'payload'->>'source' as source, body->'payload'->>'targetType' as target_type from core.event_outbox where org_id = $1 and kind='task.created.v1'`,
       [org.orgId],
     );
     expect(event).toEqual({ source: 'ledger', target_type: 'ledger_invoice' });
