@@ -7,7 +7,7 @@ it.skipIf(process.env.REQUIRE_DB !== '1' && !(await databaseAvailable()))(
   'T-08 a Core owner with no CRM assignment retains membership and billing without CRM access',
   async () => {
     const session = await import('@/server/auth/session');
-    const fixture = await createTestOrgs([{ key: 'coreonly', users: { owner: 'owner' } }]);
+    const fixture = await createTestOrgs([{ key: 'coreonly', users: { owner: 'owner', backup: 'owner' } }]);
     try {
       vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'core,crm');
       vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
@@ -43,7 +43,10 @@ it.skipIf(process.env.REQUIRE_DB !== '1' && !(await databaseAvailable()))(
       expect((await home(req(), context)).status).toBe(404);
       expect((await boards(req(), context)).status).toBe(404);
       expect(await session.findOrgMembership(userId, orgId)).toBeNull();
-      await db.execute(sql`delete from core.member_roles where org_id=${orgId}`);
+      await db.execute(
+        sql`insert into core.member_roles(org_id,user_id,app,template) values (${orgId},${org.users.backup!.id},'core','core.owner')`,
+      );
+      await db.execute(sql`delete from core.member_roles where org_id=${orgId} and user_id=${userId}`);
       expect((await billing(req(), context)).status).toBe(404);
     } finally {
       vi.restoreAllMocks();

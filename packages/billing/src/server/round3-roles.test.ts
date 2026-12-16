@@ -260,7 +260,7 @@ describe.skipIf(!available)('the real endpoints, called as an admin with a real 
         await signedIn(admin, org.orgId),
       );
       expect([leave.status, leave.json.code]).toEqual([403, 'CORE_PERMISSION_DENIED']);
-      await pool.query('delete from core.member_roles where org_id=$1 and user_id=$2', [org.orgId, admin.id]);
+      // Keep this independent owner in place when revoking the other owner's grants below.
       await pool.query(
         "insert into core.member_roles(org_id,user_id,app,template) values($1,$2,'core','core.owner')",
         [org.orgId, owner.id],

@@ -631,6 +631,10 @@ describe.skipIf(!available)('a real auth instance (database)', () => {
           ]);
         await grant('core');
         await grant('crm');
+        await pool.query(
+          "insert into core.member_roles(org_id,user_id,app,template) values ($1,$2,'core','core.owner')",
+          [org.orgId, org.people[1]!.id],
+        );
         const legacy = (
           await pool.query(
             `insert into core.invitation (organization_id,email,role,status,expires_at,inviter_id,created_at)
