@@ -68,6 +68,9 @@ it('refuses an authentication redirect without following it', async () => {
 function mockServers(
   options: {
     wrongUser?: boolean;
+    malformed?: boolean;
+    wrongProjectAccess?: boolean;
+    sessions?: string[];
     unexpectedError?: boolean;
     wrongRecord?: boolean;
     wrongReason?: boolean;
@@ -104,6 +107,7 @@ function mockServers(
     }
     expect(headers.get('x-org-id')).toBe(org);
     if (pathname === '/api/auth/get-session') {
+      options.sessions?.push(cookie);
       return Response.json({
         user: { email: options.wrongUser ? 'wrong@example.test' : email },
         session: { activeOrganizationId: org },
@@ -135,6 +139,7 @@ function mockServers(
     if (denied || hidden)
       return Response.json(
         {
+          ...(hidden && options.wrongProjectAccess ? { data: { id } } : {}),
           error: {
             code: options.unexpectedError ? 'secretResponse' : hidden ? 'NOT_FOUND' : 'FORBIDDEN',
             details: write && !options.wrongReason ? { permission: 'team:write' } : { reason: 'origin' },
@@ -144,6 +149,71 @@ function mockServers(
       );
     const detail = { id: options.wrongRecord ? 'wrong' : id };
     if (pathname === '/api/search') return Response.json({ ok: true, results: [] });
+    const malformed = options.malformed && port === '3742' && owner;
+    const timer = owner
+      ? {
+          id: 'private',
+          taskId: 'private',
+          projectId: 'private',
+          startedAt: '2026-10-01T00:00:00Z',
+          endedAt: null,
+        }
+      : null;
+    const path = pathname.slice('/api/v1/'.length);
+    switch (path) {
+      case 'time/running':
+        return Response.json(malformed ? {} : { data: timer });
+      case 'projects':
+        return Response.json({
+          data: malformed ? [{}] : (options.wrongProjectAccess ? lucas : owner) ? [{ id: uuid(2) }] : [],
+        });
+      case 'me':
+        return Response.json({
+          data: {
+            user: { email: malformed ? 'wrong' : email },
+            org: { id: org },
+            orgRole:
+              owner || (lucas && options.wrongProjectAccess)
+                ? 'owner'
+                : lucas
+                  ? 'guest'
+                  : email.startsWith('daniel@')
+                    ? 'admin'
+                    : email.startsWith('aisha@')
+                      ? 'viewer'
+                      : 'member',
+            unread: 1,
+            runningTimer: timer,
+            crewRole: owner ? 'owner' : 'none',
+          },
+        });
+      case 'notifications':
+        return Response.json({ data: { items: malformed ? [{}] : [], unread: 0 } });
+      case 'notifications/unread':
+        return Response.json({ data: { count: malformed ? -1 : 0 } });
+      case 'search':
+        expect(new URL(input).search).toBe('?q=demo');
+        return Response.json({
+          data: { people: [], tasks: [], projects: [], programs: [], goals: malformed ? null : [] },
+        });
+      case 'recents':
+        return Response.json({ data: [malformed ? detail : { entityId: 'private' }] });
+    }
+    if (
+      [
+        'boards',
+        'people',
+        'forms',
+        'automations',
+        'automations/runs',
+        'goals',
+        'spaces',
+        'labels',
+        'dashboards',
+        'my-tasks',
+      ].includes(path)
+    )
+      return Response.json({ data: malformed ? [{}] : [detail] });
     if (pathname.endsWith('.csv'))
       return new Response('private csv', { headers: { 'content-type': 'text/csv' } });
     return Response.json({
@@ -161,9 +231,9 @@ function mockServers(
 
 it.each([
   ['wms', 7, 3],
-  ['portal', 2, 2],
-  ['crm', 5, 2],
-  ['projects', 4, 2],
+  ['portal', 8, 8],
+  ['crm', 11, 8],
+  ['projects', 130, 8],
   ['pulse', 4, 2],
   ['crew', 8, 3],
   ['ledger', 4, 4],
@@ -173,6 +243,37 @@ it.each([
   expect(report.failed).toBe(0);
   expect(report.pairs).toBe(pairs);
   expect(roles.size).toBe(count);
+  if (count === 8)
+    expect([...roles]).toEqual(['maya', 'daniel', 'sofia', 'liam', 'hannah', 'ethan', 'aisha', 'lucas']);
+  if (app === 'projects') {
+    for (const role of ['owner', 'admin', 'member1', 'member2', 'member3', 'member4', 'viewer', 'guest']) {
+      const paths = report.results
+        .filter((r) => r.role === role && r.route !== '/api/v1/projects/:id')
+        .map((r) => r.route);
+      expect(new Set(paths)).toEqual(
+        new Set(
+          [
+            'people',
+            'notifications',
+            'notifications/unread',
+            'time/running',
+            'recents',
+            'forms',
+            'automations',
+            'automations/runs',
+            'goals',
+            'spaces',
+            'labels',
+            'dashboards',
+            'search?q=demo',
+            'projects',
+            'my-tasks',
+            'me',
+          ].map((path) => '/api/v1/' + path),
+        ),
+      );
+    }
+  }
   expect(report.results.every((r) => r.app === app && r.plan === 'C-63')).toBe(true);
   expect(JSON.stringify(report)).not.toMatch(/@|private|fixture-|01234567|127\.0\.0\.1/);
 });
@@ -199,4 +300,35 @@ it('fails an allowed write or an unrelated denial even when both servers agree',
 it('fails if both servers return another record', async () => {
   mockServers({ wrongRecord: true });
   expect((await run('projects')).failed).toBe(1);
+});
+
+it('refuses malformed Projects and CRM reads even with successful statuses', async () => {
+  mockServers({ malformed: true });
+  const report = await run('projects');
+  expect(report.failed).toBe(16);
+  expect(
+    report.results
+      .filter((r) => !r.pass)
+      .every((r) => r.role === 'owner' && r.baseline.pass && !r.candidate.pass),
+  ).toBe(true);
+  expect((await run('crm')).failed).toBe(1);
+});
+
+it('checks Projects roles and visible IDs on both sides and verifies each distinct session once', async () => {
+  const sessions: string[] = [];
+  mockServers({ wrongProjectAccess: true, sessions });
+  const report = await run('projects');
+  expect(sessions).toHaveLength(16);
+  expect(new Set(sessions).size).toBe(16);
+  expect(
+    report.results
+      .filter((r) => !r.pass)
+      .map((r) => r.id)
+      .sort(),
+  ).toEqual([
+    'projects.me.guest',
+    'projects.project.guest.projectid',
+    'projects.projects.guest',
+    'projects.projects.owner',
+  ]);
 });

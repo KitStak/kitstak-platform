@@ -13,6 +13,51 @@ import { backfill, configureRoleBootstrap } from './role-backfill';
 let phase = 'checking CI configuration';
 const northwind = '0c4a7d2e-5b1f-4e8a-9d3c-6f2b8a1e4c70';
 
+// Match all eight demo sessions used in the workspace comparisons. Verify both
+// the original membership and the reader's actual template after cutover.
+const workspaceRoles = {
+  maya: 'owner',
+  daniel: 'admin',
+  sofia: 'member',
+  liam: 'member',
+  hannah: 'member',
+  ethan: 'member',
+  aisha: 'viewer',
+  lucas: 'guest',
+} as const;
+
+async function verifyWorkspaceRoles(connection: string, products: readonly string[]) {
+  const pool = createPgPool(connection, { max: 1 });
+  try {
+    const aliases = Object.keys(workspaceRoles);
+    const result = await pool.query(
+      `select u.email, m.role,
+         not exists (
+           select from unnest($3::text[]) as expected(product)
+           where not (
+             select count(*)=1 and count(*) filter (
+               where r.template=product||'.'||m.role and r.role_id is null
+                 and r.scopes=case when product='projects'
+                   then '{"project":"all"}'::jsonb else '{}'::jsonb end
+             )=1
+             from core.member_roles r
+             where r.org_id=m.organization_id and r.user_id=m.user_id and r.app=product
+           )
+         ) as ready
+       from core.member m join core."user" u on u.id=m.user_id
+       where m.organization_id=$1 and u.email=any($2::text[])`,
+      [northwind, aliases.map((alias) => alias + '@northwind-robotics.example'), products],
+    );
+    ok(result.rowCount === aliases.length, 'Incomplete workspace fixture');
+    for (const [alias, role] of Object.entries(workspaceRoles)) {
+      const row = result.rows.find((r) => r.email === alias + '@northwind-robotics.example');
+      ok(row?.role === role && row.ready, 'Unexpected workspace membership or role assignment');
+    }
+  } finally {
+    await pool.end();
+  }
+}
+
 const accounts = {
   admin: ['admin@kitstak.io', 'Mike', 'Lunsford', 'owner', 'admin'],
   viewer: ['cs.team@kitstak.io', 'Evan', 'Brooks', 'viewer', 'viewer'],
@@ -37,13 +82,14 @@ async function demoLogin(c: PoolClient, maya: string, account: keyof typeof acco
     `update core.account target set password=demo.password
     from core.account demo where demo.user_id=$1 and demo.account_id=demo.user_id::text
     and demo.provider_id='credential' and demo.password is not null
-    and target.user_id=$2 and target.provider_id='credential'`,
+    and target.user_id=$2 and target.account_id=target.user_id::text and target.provider_id='credential'`,
     [maya, id],
   );
   ok(changed.rowCount === 1, 'Missing demo credentials');
   const email = alias + '@example.test';
-  await c.query('update core."user" set email=$1 where id=$2', [email, id]);
-  await c.query('update wms.users set email=$1 where id=$2', [email, id]);
+  const coreUpdate = await c.query('update core."user" set email=$1 where id=$2', [email, id]);
+  const wmsUpdate = await c.query('update wms.users set email=$1 where id=$2', [email, id]);
+  ok(coreUpdate.rowCount === 1 && wmsUpdate.rowCount === 1, 'Missing demo alias');
   return id;
 }
 
@@ -259,6 +305,10 @@ async function main() {
     phase = 'activating ' + product + ' bootstrap';
     await configureRoleBootstrap(connection, product, 'activate');
     await configureRoleBootstrap(connection, product, 'ready');
+  }
+  if (['portal', 'crm', 'projects'].includes(app)) {
+    phase = 'verifying workspace roles';
+    await verifyWorkspaceRoles(connection, activate);
   }
   phase = 'writing fixture IDs';
   await writeFile(path, JSON.stringify(ids), { flag: 'wx', mode: 0o600 });

@@ -12,13 +12,33 @@ type Route = {
   format?: 'csv';
   method?: 'POST';
 };
+const projectRead = (path: string): Route => ({ app: 'projects', path, permission: 'core.org.read' });
+export const projectReads = {
+  'projects.people': projectRead('/api/v1/people'),
+  'projects.notifications': projectRead('/api/v1/notifications'),
+  'projects.unread': projectRead('/api/v1/notifications/unread'),
+  'projects.timer': projectRead('/api/v1/time/running'),
+  'projects.recents': projectRead('/api/v1/recents'),
+  'projects.forms': projectRead('/api/v1/forms'),
+  'projects.automations': projectRead('/api/v1/automations'),
+  'projects.runs': projectRead('/api/v1/automations/runs'),
+  'projects.goals': projectRead('/api/v1/goals'),
+  'projects.spaces': projectRead('/api/v1/spaces'),
+  'projects.labels': projectRead('/api/v1/labels'),
+  'projects.dashboards': projectRead('/api/v1/dashboards'),
+  'projects.search': projectRead('/api/v1/search?q=demo'),
+  'projects.projects': projectRead(reads.projects),
+  'projects.my-tasks': projectRead('/api/v1/my-tasks'),
+  'projects.me': projectRead('/api/v1/me'),
+};
+
 export const routes = {
   'crew.me': { app: 'crew', path: reads.crew, permission: 'membership' },
   'crew.people': { app: 'crew', path: '/api/v1/export/people.csv', permission: 'export:run', format: 'csv' },
   'crew.time': { app: 'crew', path: '/api/v1/time/person?person=:id', permission: 'crew:read | self:read' },
   'crm.board': { app: 'crm', path: '/api/v1/boards/:id', permission: 'board:read' },
   'crm.boards': { app: 'crm', path: reads.crm, permission: 'board:read' },
-  'projects.projects': { app: 'projects', path: reads.projects, permission: 'core.org.read' },
+  ...projectReads,
   'projects.project': { app: 'projects', path: '/api/v1/projects/:id', permission: 'project:read' },
   'pulse.jobs': { app: 'pulse', path: reads.pulse, permission: 'pulse:read' },
   'pulse.job': { app: 'pulse', path: '/api/v1/jobs/:id', permission: 'pulse:read' },
@@ -99,7 +119,64 @@ function record(input: unknown): Record<string, unknown> {
 }
 
 type CiProbe = Omit<Probe, 'route'> & { route: Probe['route'] | 'crm.guestTeam' };
-async function probe(f: RequestFixture, c: CiProbe, route: Route) {
+function rows(value: unknown, key = 'id') {
+  return (
+    Array.isArray(value) &&
+    value.every((item) => {
+      const id = record(item)[key];
+      return typeof id === 'string' && id.length > 0;
+    })
+  );
+}
+
+function timer(value: unknown) {
+  if (value === null) return true;
+  const entry = record(value);
+  return (
+    entry.endedAt === null &&
+    ['id', 'taskId', 'projectId', 'startedAt'].every((key) => {
+      const field = entry[key];
+      return typeof field === 'string' && field.length > 0;
+    })
+  );
+}
+
+function count(value: unknown) {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+// Empty collections are legitimate for restricted users. Validate structure without
+// persisting response data or treating visibility changes as status changes.
+function validData(route: CiProbe['route'], value: unknown, fixture: RequestFixture) {
+  const data = record(value);
+  switch (route) {
+    case 'projects.me':
+      return (
+        record(data.user).email === fixture.email &&
+        record(data.org).id === fixture.org &&
+        typeof data.orgRole === 'string' &&
+        count(data.unread) &&
+        timer(data.runningTimer)
+      );
+    case 'projects.timer':
+      return timer(value);
+    case 'projects.unread':
+      return count(data.count);
+    case 'projects.notifications':
+      return rows(data.items) && count(data.unread);
+    case 'projects.search':
+      return ['tasks', 'projects', 'programs', 'people', 'goals'].every((key) => rows(data[key]));
+    case 'projects.recents':
+      return rows(value, 'entityId');
+    case 'crm.boards':
+      return rows(value);
+    default:
+      return Object.hasOwn(projectReads, route) ? rows(value) : value !== null;
+  }
+}
+
+type ProjectsChecks = { sessions: Set<string>; projectId?: string };
+async function probe(f: RequestFixture, c: CiProbe, route: Route, projects?: ProjectsChecks) {
   const headers = {
     cookie: f.cookie,
     origin: f.origin,
@@ -120,14 +197,21 @@ async function probe(f: RequestFixture, c: CiProbe, route: Route) {
           }
         : {}),
     });
-  const auth = await request('/api/auth/get-session');
-  const identity = record(await auth.json().catch(() => null));
-  check(
-    auth.status === 200 &&
-      record(identity.user).email === f.email &&
-      record(identity.session).activeOrganizationId === f.org,
-    'Session does not match the fixture',
-  );
+  // CI exercises 130 Projects reads. Authenticate each distinct session once per side
+  // within this comparison to stay below the auth endpoint's 120 requests/minute limit.
+  const identityKey = JSON.stringify([f.origin, f.cookie, f.org, f.email]);
+  if (!projects?.sessions.has(identityKey)) {
+    const auth = await request('/api/auth/get-session');
+    const identity = record(await auth.json().catch(() => null));
+    check(
+      auth.status === 200 &&
+        record(identity.user).email === f.email &&
+        record(identity.session).activeOrganizationId === f.org,
+      'Session does not match the fixture',
+    );
+
+    projects?.sessions.add(identityKey);
+  }
 
   const response = await request(f.path, route.method);
   const status = response.status;
@@ -150,12 +234,25 @@ async function probe(f: RequestFixture, c: CiProbe, route: Route) {
             ? json.ok === true &&
               Array.isArray(json.results) &&
               (json.failed === undefined || (Array.isArray(json.failed) && json.failed.length === 0))
-            : Object.hasOwn(json, 'data') && json.data !== null)
+            : Object.hasOwn(json, 'data') && validData(c.route, json.data, f))
         : Boolean(code || json.error || json.ok === false || json.success === false));
   const data = record(json.data);
   const detail =
     c.route === 'crew.time' ? record(data.person) : c.route === 'ledger.invoice' ? record(data.doc) : data;
   const recordOk = !f.fixtureId || status !== 200 || detail.id === f.fixtureId;
+  let projectOk = true;
+  if (projects && status === 200 && c.route === 'projects.me') {
+    projectOk = data.orgRole === (/^member[1-4]$/.test(c.role) ? 'member' : c.role);
+  }
+  if (projects && status === 200 && c.route === 'projects.projects' && ['owner', 'guest'].includes(c.role)) {
+    projectOk =
+      !!projects.projectId &&
+      Array.isArray(json.data) &&
+      json.data.some((item) => record(item).id === projects.projectId) === (c.role === 'owner');
+  }
+  if (projects && status === 404 && c.route === 'projects.project') {
+    projectOk = json.data === null || json.data === undefined;
+  }
   const permissionOk =
     route !== guestTeam || record(record(json.error).details).permission === guestTeam.permission;
   const roleOk =
@@ -168,6 +265,7 @@ async function probe(f: RequestFixture, c: CiProbe, route: Route) {
     code,
     pass:
       valid &&
+      projectOk &&
       permissionOk &&
       recordOk &&
       roleOk &&
@@ -251,10 +349,14 @@ async function compare(manifest: Manifest, env: Env, ci: boolean) {
     );
     prepared.push({ c, route: guestTeam, before, after });
   }
+  const project = prepared.find(({ c }) => c.route === 'projects.project' && c.role === 'owner');
+  const baselineChecks = { sessions: new Set<string>(), projectId: project?.before.fixtureId };
+  const candidateChecks = { sessions: new Set<string>(), projectId: project?.after.fixtureId };
   const results = [];
   for (const { c, route, before, after } of prepared) {
-    const a = await probe(before, c, route);
-    const b = await probe(after, c, route);
+    const projects = ci && route.app === 'projects';
+    const a = await probe(before, c, route, projects ? baselineChecks : undefined);
+    const b = await probe(after, c, route, projects ? candidateChecks : undefined);
     results.push({
       id: c.id,
       role: c.role,

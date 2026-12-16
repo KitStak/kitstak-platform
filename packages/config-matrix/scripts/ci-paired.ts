@@ -2,7 +2,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import type { MatrixApp } from '../src/configurations';
-import { pairedCi, type Manifest } from './paired';
+import { pairedCi, projectReads, type Manifest } from './paired';
 
 const origins = { baseline: 'http://127.0.0.1:3741', candidate: 'http://127.0.0.1:3742' } as const;
 const northwind = 'northwind-robotics';
@@ -13,6 +13,27 @@ type Fixture = typeof maya;
 type Case = Manifest['cases'][number];
 type Read = [Case['route'], 200 | 403 | 404, string?];
 type Scenario = [Fixture, string, ...Read[]];
+
+const northwindAccounts = [
+  ['maya', 'owner'],
+  ['daniel', 'admin'],
+  ['sofia', 'member1'],
+  ['liam', 'member2'],
+  ['hannah', 'member3'],
+  ['ethan', 'member4'],
+  ['aisha', 'viewer'],
+  ['lucas', 'guest'],
+] as const;
+
+function northwindScenarios(reads: Read[], detail?: [Case['route'], string]): Scenario[] {
+  return northwindAccounts.map(([alias, role]): Scenario => {
+    const fixture = { email: alias + '@northwind-robotics.example', slug: northwind };
+    const scenario: Scenario = [fixture, role, ...reads];
+    if (detail && (role === 'owner' || role === 'guest'))
+      scenario.push([detail[0], role === 'owner' ? 200 : 404, detail[1]]);
+    return scenario;
+  });
+}
 
 const scenarios: Record<MatrixApp, Scenario[]> = {
   wms: [
@@ -32,18 +53,12 @@ const scenarios: Record<MatrixApp, Scenario[]> = {
     ],
     [maya, 'unprovisioned', ['wms.warehouses', 403]],
   ],
-  portal: [
-    [maya, 'owner', ['portal.search', 200]],
-    [lucas, 'guest', ['portal.search', 200]],
-  ],
-  crm: [
-    [maya, 'owner', ['crm.boards', 200], ['crm.board', 200, 'boardId']],
-    [lucas, 'guest', ['crm.boards', 200], ['crm.board', 404, 'boardId']],
-  ],
-  projects: [
-    [maya, 'owner', ['projects.projects', 200], ['projects.project', 200, 'projectId']],
-    [lucas, 'guest', ['projects.projects', 200], ['projects.project', 404, 'projectId']],
-  ],
+  portal: northwindScenarios([['portal.search', 200]]),
+  crm: northwindScenarios([['crm.boards', 200]], ['crm.board', 'boardId']),
+  projects: northwindScenarios(
+    (Object.keys(projectReads) as (keyof typeof projectReads)[]).map((route) => [route, 200]),
+    ['projects.project', 'projectId'],
+  ),
   pulse: [
     [maya, 'owner', ['pulse.jobs', 200], ['pulse.job', 200, 'jobId']],
     [lucas, 'none', ['pulse.jobs', 403], ['pulse.job', 403, 'jobId']],
