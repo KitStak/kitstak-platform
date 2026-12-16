@@ -107,44 +107,51 @@ async function run() {
       console.log('Applying Preview guard', name);
       await db.query(readFileSync('reviewed/deploy/tenant-guards/' + name + '.sql', 'utf8'));
     }
-    for (const { app, password } of plan) {
+    await db.query('commit');
+    // Only bootstrap new service logins. A rerun must never rotate a configured
+    // service out from under an existing Preview deployment. Keep the checkpoint
+    // in the same transaction as each role's password, never the password itself.
+    for (const { app, url, password, entries, projectId } of plan) {
       const role = 'kitstak_' + app;
+      await db.query('begin');
       const result = await db.query(
-        "select 1 from pg_roles where rolname=$1 and rolcanlogin and not (rolsuper or rolbypassrls or rolcreatedb or rolcreaterole or rolreplication) and shobj_description(oid,'pg_authid')='KitStak restricted service v1'",
+        "select coalesce('kitstak.preview_provisioned=v1'=any(rolconfig),false) as ready from pg_roles where rolname=$1 and rolcanlogin and not (rolsuper or rolbypassrls or rolcreatedb or rolcreaterole or rolreplication) and shobj_description(oid,'pg_authid')='KitStak restricted service v1'",
         [role],
       );
       if (result.rowCount !== 1) throw Error('Unexpected service login');
-      await db.query('alter role ' + role + " password '" + password + "'");
+      if (!result.rows[0].ready) {
+        console.log('Bootstrapping Preview only', app);
+        await db.query('alter role ' + role + " password '" + password + "'");
+        for (const { id, key } of entries) {
+          const fresh = targets(await api('v9/projects/' + projectId), app);
+          if (!fresh.some((e) => e.id === id && e.key === key)) throw Error('Preview settings changed');
+          await api('v9/projects/' + encodeURIComponent(projectId) + '/env/' + encodeURIComponent(id), {
+            value: serviceUrl(owner, app, key, password),
+            target: ['preview'],
+            type: 'sensitive',
+          });
+        }
+        await db.query('alter role ' + role + " set kitstak.preview_provisioned='v1'");
+        await db.query('commit');
+        const service = new Client({ connectionString: url, connectionTimeoutMillis: 20000 });
+        try {
+          await service.connect();
+          const res = await service.query(
+            'select current_user=session_user and session_user=$1 and not (rolsuper or rolbypassrls) as ok from pg_roles where rolname=session_user',
+            ['kitstak_' + app],
+          );
+          if (!res.rows[0]?.ok) throw Error('Unexpected Preview pool login');
+          console.log('Restricted Preview connection verified', app);
+        } finally {
+          await service.end();
+        }
+      } else {
+        await db.query('rollback');
+        console.log('Preserved existing Preview login', app);
+      }
     }
-    await db.query('commit');
   } finally {
     await db.end();
-  }
-  for (const { app, url } of plan) {
-    const service = new Client({ connectionString: url, connectionTimeoutMillis: 20000 });
-    try {
-      await service.connect();
-      const res = await service.query(
-        'select current_user=session_user and session_user=$1 and not (rolsuper or rolbypassrls) as ok from pg_roles where rolname=session_user',
-        ['kitstak_' + app],
-      );
-      if (!res.rows[0]?.ok) throw Error('Unexpected Preview pool login');
-      console.log('Restricted Preview connection verified', app);
-    } finally {
-      await service.end();
-    }
-  }
-  for (const { app, entries, password, projectId } of plan) {
-    for (const { id, key } of entries) {
-      const fresh = targets(await api('v9/projects/' + projectId), app);
-      if (!fresh.some((e) => e.id === id && e.key === key)) throw Error('Preview settings changed');
-      await api('v9/projects/' + encodeURIComponent(projectId) + '/env/' + encodeURIComponent(id), {
-        value: serviceUrl(owner, app, key, password),
-        target: ['preview'],
-        type: 'sensitive',
-      });
-    }
-    console.log('Configured Preview only', app);
   }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
