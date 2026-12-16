@@ -51,7 +51,7 @@ export async function wmsWarehouseOpens(ctx: WmsReader, schema: string): Promise
 
 export interface WmsAccess {
   readonly permissions: ReadonlySet<string>;
-  /** WHERE fragment over a `client_id` column expression. Rows without a client stay visible. */
+  /** WHERE fragment over a `client_id` column expression. Restricted profiles require a linked client. */
   readonly clients: (column: SQL) => SQL;
   /** WHERE fragment over a `warehouse_id` column expression. */
   readonly warehouses: (column: SQL) => SQL;
@@ -96,7 +96,7 @@ export async function resolveWmsAccess(ctx: WmsReader, schema: string): Promise<
   const clients = (column: SQL): SQL =>
     profile.all_clients
       ? sql`true`
-      : sql`(${column} is null or ${column} in (select uc.client_id from ${t('user_clients')} uc where uc.user_id = ${ctx.userId}))`;
+      : sql`${column} in (select uc.client_id from ${t('user_clients')} uc where uc.user_id = ${ctx.userId})`;
   // A non-admin sees only their linked warehouses; with none, the links match no rows (F-114).
   const warehouses = (column: SQL): SQL =>
     reach === 'all'

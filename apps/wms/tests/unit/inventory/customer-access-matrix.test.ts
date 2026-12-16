@@ -66,6 +66,21 @@ it('applies customer restrictions before listing, totaling and exporting invento
     await check('all', [mine, other, missing], 112);
     await check([clientId], [mine], 2);
     await check([], [], 0);
+    // The 100 units with NULL ownership and the 10 belonging to another client
+    // cannot contribute to the assigned SKU's availability.
+    const assigned = { clientIds: [clientId], productIds: [productId] };
+    expect(await getAtp(db, assigned)).toMatchObject([{ onHand: 2, currentAtp: 2 }]);
+    await db.update(inventory).set({ clientId: null }).where(eq(inventory.id, mine));
+    // No visible supply or demand remains, so ATP omits the SKU entirely.
+    expect(await getAtp(db, assigned)).toEqual([]);
+    const scope = { warehouseIds: [warehouseId], clientIds: [clientId] };
+    const auth = {
+      scope,
+      viewScope: scope,
+      context: { warehouseId: null, clientId: null },
+    } as unknown as AuthContext;
+    const totals = await listTotalInventory(db, auth, query);
+    expect(Number(totals.rows.find((r) => r.productId === productId)?.totalQty)).toBe(0);
   } finally {
     await w.close();
   }

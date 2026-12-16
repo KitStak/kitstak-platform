@@ -288,8 +288,7 @@ const DEFS: readonly EntityDef[] = [
     view: ['settings.customers.view'],
     edit: ['settings.customers.edit'],
   }),
-  // M12 automation + integrations (REQ-AI-R4-1): workflows / presets with a null warehouse or
-  // client apply to all, which the scope check treats as unscoped on that axis.
+  // M12 automation + integrations (REQ-AI-R4-1). Workflow defaults can apply to every customer.
   def('algorithm', {
     label: 'Algorithm',
     table: s.algorithms,
@@ -364,7 +363,7 @@ export interface EntityRecordRef {
   readonly entityId: string;
   readonly code: string | null;
   readonly warehouseId: string | null;
-  readonly clientId: string | null;
+  readonly clientId?: string | null;
 }
 
 const NULL_SQL: SQL = sql`NULL`;
@@ -391,7 +390,11 @@ export async function findEntity(db: AppDb, type: string, id: string): Promise<E
     entityId: id,
     code: text(row.code),
     warehouseId: text(row.warehouseId),
-    clientId: text(row.clientId),
+    // Only customer-owned entities carry this key. A workflow with no client is
+    // explicitly shared, while an unassigned business record must remain private.
+    ...(d.clientId && !(type === 'workflow' && row.clientId === null)
+      ? { clientId: text(row.clientId) }
+      : {}),
   };
 }
 
