@@ -4,7 +4,7 @@ import { decimalToCents } from '@kitstak/programs-engine/money';
  * and the line on the bill that says which invoice it is on. Everything goes through
  * @kitstak/ledger-bridge on the WMS's own database handle (one shared Postgres).
  *
- * Sending leaves a `wms_bill_sent` note in Ledger; Ledger drafts the invoice from the bill on its
+ * Sending queues a versioned bill event for Ledger; Ledger drafts the invoice from the bill on its
  * next tick or when someone opens its invoice list, with the bill's exact amounts. Every later
  * change to the bill (approved, moved back to Draft, recalculated, canceled, deleted) leaves
  * `wms_bill_changed` from the change itself (`bill-changes.ts`), so Ledger redraws, holds or removes
@@ -15,14 +15,9 @@ import { decimalToCents } from '@kitstak/programs-engine/money';
  * the server refuses it while Ledger is view only. A locked Ledger is off for both.
  *
  * Degrades quietly: no ledger schema, Ledger locked for this organization, or a person with no
- * Ledger role all read as `available: false` and the bill shows no Ledger line. Notes never throw.
+ * Ledger role all read as `available: false` and the bill shows no Ledger line. Publication failures abort the transaction.
  */
-import {
-  emitLedgerEvent,
-  getInvoiceForSource,
-  ledgerUrls,
-  type InvoiceForSource,
-} from '@kitstak/ledger-bridge';
+import { getInvoiceForSource, ledgerUrls, type InvoiceForSource } from '@kitstak/ledger-bridge';
 import { publishBill } from '@kitstak/events';
 import type { AppDb } from '@/server/api/db';
 import { AppError, validationError } from '@/server/api/errors';
@@ -106,29 +101,21 @@ export async function sendBillToLedger(
     return { sent: false, message: 'KitStak Ledger is not set up for this organization yet.' };
   }
   // The API supplies the open warehouse transaction. A failed outbox insert must propagate.
-  const sent =
-    process.env.KITSTAK_BILL_OUTBOX === '1'
-      ? Boolean(
-          await publishBill(bridgeDb(db), {
-            tenantId: reach.orgId,
-            actorId: auth.user.id,
-            entityVersion: bill.version,
-            payload: {
-              billId: bill.id,
-              billNumber: bill.billNumber,
-              customerId: bill.clientId,
-              periodStart: bill.periodStart,
-              periodEnd: bill.periodEnd,
-              totalCents: Number(decimalToCents(bill.totalPrice)),
-            },
-          }),
-        )
-      : await emitLedgerEvent(bridgeDb(db), {
-          orgId: reach.orgId,
-          kind: 'wms_bill_sent',
-          targetId: bill.id,
-          payload: { billNumber: bill.billNumber },
-        });
+  const sent = Boolean(
+    await publishBill(bridgeDb(db), {
+      tenantId: reach.orgId,
+      actorId: auth.user.id,
+      entityVersion: bill.version,
+      payload: {
+        billId: bill.id,
+        billNumber: bill.billNumber,
+        customerId: bill.clientId,
+        periodStart: bill.periodStart,
+        periodEnd: bill.periodEnd,
+        totalCents: Number(decimalToCents(bill.totalPrice)),
+      },
+    }),
+  );
   return sent
     ? {
         sent: true,
