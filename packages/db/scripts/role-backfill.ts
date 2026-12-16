@@ -243,6 +243,25 @@ async function reverse(c: PoolClient, args: [string, RoleApp], receipt: string) 
   ok(members.rowCount === current.count && roles.rowCount === current.custom, 'Undo mismatch');
 }
 
+/** 0052 preserves the last owner on updates and deletes. A new marker or
+ * pre-existing ownerless cutover also needs the same invariant on entry. */
+async function assertActiveCoreOwners(c: PoolClient, orgId?: string) {
+  const missing = await c.query(
+    `select 1 from core.role_cutover cutover
+      where cutover.app='core' and ($1::uuid is null or cutover.org_id=$1)
+        and not exists (
+          select from core.member_roles mr
+          join core.member m on m.organization_id=mr.org_id and m.user_id=mr.user_id
+          where mr.org_id=cutover.org_id and mr.app='core' and mr.template='core.owner'
+            and m.role !~* '(^|,)[[:space:]]*deactivated:'
+            and not exists (select from jsonb_each(mr.scopes) s where s.value <> '"all"'::jsonb)
+        )
+      limit 1`,
+    [orgId ?? null],
+  );
+  ok(missing.rowCount === 0, 'Each organization must have at least one active Core owner');
+}
+
 export async function backfill(
   connection: string,
   orgId: string,
@@ -311,6 +330,7 @@ export async function backfill(
       }
       const result = await records(c, args);
       ok(result.active, 'Cutover marker missing');
+      if (app === 'core') await assertActiveCoreOwners(c, orgId);
       ok(result.count === expectedCount, 'Assignment count mismatch');
       if (replay) deepStrictEqual(result, before);
       if (mode === 'rehearse') {
@@ -354,6 +374,7 @@ export async function configureRoleBootstrap(connection: string, appName: string
       if (mode === 'deactivate') {
         await c.query('delete from core.role_bootstrap where app=$1', [app]);
       } else {
+        if (app === 'core') await assertActiveCoreOwners(c);
         const gaps = await c.query(
           'select count(*)::int as missing from core.organization o where not exists(select from core.role_cutover where org_id=o.id and app=$1)',
           [app],

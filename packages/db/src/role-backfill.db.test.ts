@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { backfill } from '../scripts/role-backfill';
+import { backfill, configureRoleBootstrap } from '../scripts/role-backfill';
 import { loadAssignments } from './member-roles';
 import { wmsSchemaNameForOrg } from './wms-tenants';
 import { coveringAssignments, effectivePermissions, fieldDenies } from '@kitstak/permissions/effective';
@@ -13,6 +13,47 @@ const ready = await databaseReady([
 ]);
 
 describe.skipIf(!ready)('PR-4 membership migration', () => {
+  it('T-08 refuses ownerless Core cutovers and readiness despite a prior marker', async () => {
+    const org = await createTestOrg('pr4-owner');
+    const { orgId, userId } = org;
+    const migrate = (mode: string) => backfill(TEST_DATABASE_URL, orgId, 'core', mode);
+    try {
+      for (const role of ['admin', 'deactivated:owner']) {
+        await org.query('update core.member set role=$1 where organization_id=$2 and user_id=$3', [
+          role,
+          orgId,
+          userId,
+        ]);
+        await expect(migrate('rehearse')).rejects.toThrow('active Core owner');
+        await expect(migrate('apply')).rejects.toThrow('active Core owner');
+        expect(await org.query('select 1 from core.role_cutover where org_id=$1', [orgId])).toEqual([]);
+        expect(await org.query('select 1 from core.member_roles where org_id=$1', [orgId])).toEqual([]);
+      }
+      // Simulate a marker from before the preflight. The global ready operation
+      // is read-only. Never activate or deactivate a shared test database.
+      await org.query("update core.member set role='owner, DEACTIVATED:member' where organization_id=$1", [
+        orgId,
+      ]);
+      await org.query("insert into core.role_cutover (org_id,app) values ($1,'core')", [orgId]);
+      await org.query(
+        "insert into core.member_roles(org_id,user_id,app,template) values ($1,$2,'core','core.owner')",
+        [orgId, userId],
+      );
+      const check = () => configureRoleBootstrap(TEST_DATABASE_URL, 'core', 'ready');
+      await expect(check()).rejects.toThrow('active Core owner');
+      // A finite scope must not count even when the member becomes active.
+      await org.query("delete from core.role_cutover where org_id=$1 and app='core'", [orgId]);
+      await org.query(`update core.member_roles set scopes='{"site":["one"]}'::jsonb where org_id=$1`, [
+        orgId,
+      ]);
+      await org.query("update core.member set role='owner' where organization_id=$1", [orgId]);
+      await org.query("insert into core.role_cutover (org_id,app) values ($1,'core')", [orgId]);
+      await expect(check()).rejects.toThrow('active Core owner');
+    } finally {
+      await org.destroy();
+    }
+  }, 90_000);
+
   it('uses a frozen membership and undoes only its own unchanged assignments', async () => {
     const org = await createTestOrg('pr4');
     try {
