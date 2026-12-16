@@ -17,7 +17,8 @@ import {
 import type { CountLineListRow, CountPlanListRow } from '@/lib/grid-defs/counts/count-rows';
 
 export type { CountLineListRow, CountPlanListRow } from '@/lib/grid-defs/counts/count-rows';
-import { inList, raw, withBooleans, type GridSpec } from './counts-grid';
+import { countPlanScope } from '@/server/domain/count-scope';
+import { raw, withBooleans, type GridSpec } from './counts-grid';
 
 /** Display name for a user column; legacy rows that stored the email (old seed) resolve too. */
 const userName = (col: string): SQL =>
@@ -109,7 +110,7 @@ export function planGrid(scope: Scope): GridSpec {
     fields: COUNT_PLAN_FIELDS,
     sortable: COUNT_PLAN_SORT_FIELDS,
     search: COUNT_PLAN_SEARCH_FIELDS,
-    base: [inList(raw('p.warehouse_id'), scope.warehouseIds)],
+    base: [countPlanScope(scope)],
     defaultOrder: raw('p.created_at DESC, p.code DESC'),
   };
 }
@@ -224,7 +225,7 @@ export const SKU_LINES_SOURCE = `(
 )`;
 
 export function lineGrid(scope: Scope, kind: LineGridKind, planId?: string): GridSpec {
-  const base: SQL[] = [inList(raw('p.warehouse_id'), scope.warehouseIds)];
+  const base: SQL[] = [countPlanScope(scope)];
   if (planId) base.push(sql`l.plan_id = ${planId}`);
   // Location Details lists location lines only; SKU-count lines (no location) live on SKU Details.
   // Per-location slices of SKU-type plans are product lines too (Logiwa: location lines on

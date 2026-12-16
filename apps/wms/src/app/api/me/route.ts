@@ -83,7 +83,7 @@ export const GET = defineRoute({
   handler: async ({ db, auth }) => {
     const { profile, preferences } = await loadProfile(db, auth);
     return {
-      user: profile,
+      user: { ...profile, role: auth.user.role },
       permissions: [...auth.permissions].sort(),
       roles: auth.roleKeys,
       restrictions: auth.restrictions,

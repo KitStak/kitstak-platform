@@ -360,9 +360,16 @@ describe('F-110: tenant migration 0023 gives the built-in Supervisor the Clerk p
   });
   afterEach(() => w.close());
 
-  it('is registered last and adds the same keys as the catalog', () => {
+  it('is registered between 0022 and 0024 and adds the same keys as the catalog', () => {
     expect(migration).toBeDefined();
-    expect(TENANT_MIGRATIONS.at(-1)).toBe(migration);
+    const names = TENANT_MIGRATIONS.map((entry) => entry.name);
+    const start = names.indexOf('0022_plan_orders_shipped_at');
+    expect(names.slice(start, start + 3)).toEqual([
+      '0022_plan_orders_shipped_at',
+      '0023_supervisor_clerk_permissions',
+      '0024_export_policy',
+    ]);
+    expect(names.filter((name) => name === migration!.name)).toHaveLength(1);
     const keys = [...migration!.sql.matchAll(/\('([a-z_.]+)'\)/g)].map((m) => m[1]);
     expect(keys).toEqual(SUPERVISOR_CLERK_PERMISSIONS);
   });

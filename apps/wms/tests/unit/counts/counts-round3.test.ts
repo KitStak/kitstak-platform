@@ -15,16 +15,26 @@ import * as schema from '@/server/db/schema';
 import type { AuthContext } from '@/server/auth/context';
 import * as jobs from '@/server/domain/jobs';
 import * as tasks from '@/server/domain/tasks';
+import { resolveCountEntries } from '@/server/domain/task-handlers/count';
 import { ledger } from '@/server/domain/ledger';
 import { createCountPlanFromWave } from '@/server/repositories/counts-commands';
 import { foreignCountLock, openCountConflicts } from '@/server/repositories/counts-conflicts';
 import { createCountJobs, orphanedLines, previewCountJobs } from '@/server/repositories/counts-jobs';
 import {
+  canSelfApprove,
   updateInventoryForLines,
   updateInventoryForPlans,
   varianceSummary,
 } from '@/server/repositories/counts-ops';
-import { countPlansById, createCountPlan, updateCountPlan } from '@/server/repositories/counts-plans';
+import { countAccuracy } from '@/server/repositories/counts-accuracy';
+import { countStatusSummary } from '@/server/repositories/counts-summary';
+import {
+  countPlansById,
+  createCountPlan,
+  getCountPlanDetail,
+  stockHints,
+  updateCountPlan,
+} from '@/server/repositories/counts-plans';
 import {
   countSheet,
   createInstantCount,
@@ -354,12 +364,260 @@ describe('four-eyes rule on count variances', () => {
     expect((await updateInventoryForLines(w.db, w.ctx, supervisor, [line.id], rid)).failed).toEqual([]);
   });
 
-  it("an operator's quick count with a variance waits for approval", async () => {
+  it('T-08 scoped LP counts reject loose stock, changed ownership and foreign historical entries', async () => {
+    const warehouseId = w.warehouseId;
+    const locationId = w.loc.storageA;
+    const scope = { warehouseIds: [warehouseId], clientIds: [w.clientId] };
+    const counter = { ...supervisor, scope, viewScope: scope };
+    const [kind] = await w.db
+      .insert(schema.lpTypes)
+      .values({ warehouseId, code: 'PLT', numberPrefix: 'LP', numberLength: 6 })
+      .returning();
+    const [lp] = await w.db
+      .insert(schema.licensePlates)
+      .values({ warehouseId, locationId, clientId: w.clientId, number: 'LP000123', lpTypeId: kind.id })
+      .returning();
+    const loose = await stock(30, locationId);
+    const plate = (
+      await ledger.add(w.db, w.ctx, {
+        warehouseId,
+        locationId,
+        clientId: w.clientId,
+        productId: w.productId,
+        lpId: lp.id,
+        qty: 7,
+      })
+    ).bucket;
+    await w.db
+      .update(schema.products)
+      .set({ clientId: w.otherClientId })
+      .where(eq(schema.products.id, w.product2Id));
+    const plan = await createCountPlan(w.db, w.ctx, counter, {
+      warehouseId,
+      code: 'PLATE',
+      countType: 'LP',
+      description: null,
+      scheduledAt: new Date().toISOString(),
+      lockLocations: false,
+      locationIds: [],
+      productIds: [],
+      lpIds: [lp.id],
+    });
+    expect(
+      (
+        await createCountJobs(w.db, w.ctx, counter, {
+          ids: [plan.id],
+          jobTypeId: cycleType,
+          batchSize: 10,
+          assigneeUserId: null,
+        })
+      ).failed,
+    ).toEqual([]);
+    const [line] = await linesOf(plan.id);
+    expect(line.initialStockQty).toBe(7);
+    for (const entry of [
+      { inventoryId: loose.id },
+      { inventoryId: plate.id, productId: w.product2Id },
+      { lpId: 'wrong', productId: w.productId },
+      { productId: w.product2Id },
+    ]) {
+      await expect(
+        resolveCountEntries(w.db, line, locationId, {
+          targetLocationId: locationId,
+          countEntries: [{ ...entry, countedQty: 1 }],
+        }),
+      ).rejects.toMatchObject({ code: 'VALIDATION' });
+    }
+    await w.db
+      .update(schema.inventory)
+      .set({ clientId: w.otherClientId })
+      .where(eq(schema.inventory.id, plate.id));
+    expect(await countPlansById(w.db, scope, [plan.id])).toEqual([]);
+    await w.db
+      .update(schema.inventory)
+      .set({ clientId: w.clientId })
+      .where(eq(schema.inventory.id, plate.id));
+    await submitSheetLine(w.db, w.ctx, counter, plan.id, {
+      lineId: line.id,
+      entries: [{ inventoryId: plate.id, countedQty: 5 }],
+      note: null,
+    });
+    await w.db
+      .update(schema.countLineEntries)
+      .set({ productId: w.product2Id })
+      .where(eq(schema.countLineEntries.lineId, line.id));
+    expect(await countPlansById(w.db, scope, [plan.id])).toEqual([]);
+    expect((await updateInventoryForLines(w.db, w.ctx, supervisor, [line.id], rid)).failed[0]?.code).toBe(
+      'VALIDATION',
+    );
+    await w.db
+      .update(schema.countLineEntries)
+      .set({ productId: w.productId })
+      .where(eq(schema.countLineEntries.lineId, line.id));
+    expect((await updateInventoryForLines(w.db, w.ctx, counter, [line.id], rid)).failed).toEqual([]);
+    expect(
+      (await w.db.select().from(schema.inventory).where(eq(schema.inventory.id, plate.id)))[0]?.onHand,
+    ).toBe(5);
+    expect(
+      (await w.db.select().from(schema.inventory).where(eq(schema.inventory.id, loose.id)))[0]?.onHand,
+    ).toBe(30);
+  });
+
+  it('T-08 limits ordinary counts and stock hints to the selected warehouse and clients', async () => {
+    const warehouseId = w.warehouseId;
+    const scope = { warehouseIds: [warehouseId], clientIds: [w.clientId] };
+    const restricted = { ...supervisor, scope, viewScope: scope };
+    const other = { ...scope, clientIds: [w.otherClientId] };
+    const locationId = w.loc.storageA;
+    await stock(4, locationId);
+    await w.db
+      .update(schema.products)
+      .set({ clientId: w.otherClientId })
+      .where(eq(schema.products.id, w.product2Id));
+    await ledger.add(w.db, w.ctx, {
+      warehouseId,
+      clientId: w.otherClientId,
+      productId: w.product2Id,
+      locationId,
+      qty: 9,
+    });
+    expect(await stockHints(w.db, scope, warehouseId, [locationId], [w.productId, w.product2Id])).toEqual({
+      locations: { [locationId]: 4 },
+      products: { [w.productId]: 4 },
+    });
+    const otherWarehouse = 'second-warehouse';
+    await expect(stockHints(w.db, scope, otherWarehouse, [locationId], [])).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    expect(
+      await stockHints(
+        w.db,
+        { ...scope, warehouseIds: [warehouseId, otherWarehouse] },
+        otherWarehouse,
+        [locationId],
+        [w.productId],
+      ),
+    ).toEqual({ locations: {}, products: {} });
+    const details = {
+      warehouseId,
+      description: null,
+      scheduledAt: new Date().toISOString(),
+      lockLocations: false,
+    };
+    await expect(
+      createCountPlan(w.db, w.ctx, restricted, {
+        ...details,
+        code: 'Restricted',
+        countType: 'Location',
+        locationIds: [locationId],
+        productIds: [],
+      }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const loc = await locPlan('WIDE', [locationId]);
+    const sku = await createCountPlan(w.db, w.ctx, restricted, {
+      ...details,
+      code: 'OWN',
+      countType: 'SKU',
+      locationIds: [],
+      productIds: [w.productId],
+    });
+    expect((await countPlansById(w.db, scope, [loc.id, sku.id])).map((p) => p.id)).toEqual([sku.id]);
+    expect(await countPlansById(w.db, other, [loc.id, sku.id])).toEqual([]);
+    expect((await getCountPlanDetail(w.db, scope, sku.id)).plan.id).toBe(sku.id);
+    await expect(getCountPlanDetail(w.db, scope, loc.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(countSheet(w.db, other, sku.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(
+      (await updateInventoryForPlans(w.db, w.ctx, { ...restricted, scope: other }, [sku.id], rid)).failed[0]
+        ?.code,
+    ).toBe('NOT_FOUND');
+    expect((await updateInventoryForPlans(w.db, w.ctx, restricted, [loc.id], rid)).failed[0]?.code).toBe(
+      'FORBIDDEN',
+    );
+    await w.db
+      .insert(schema.countPlanLines)
+      .values({ planId: sku.id, productId: w.product2Id, status: 'Pending' });
+    expect(await countPlansById(w.db, scope, [sku.id])).toEqual([]);
+    expect(await countPlansById(w.db, other, [sku.id])).toEqual([]);
+    expect(await countPlansById(w.db, supervisor.scope, [sku.id])).toHaveLength(1);
+  });
+
+  it('T-08 a mixed-client location requires all-client access to read, count and approve', async () => {
+    const locationId = w.loc.storageA;
+    const first = await stock(4, locationId);
+    await w.db
+      .update(schema.products)
+      .set({ clientId: w.otherClientId })
+      .where(eq(schema.products.id, w.product2Id));
+    const second = (
+      await ledger.add(w.db, w.ctx, {
+        warehouseId: w.warehouseId,
+        clientId: w.otherClientId,
+        productId: w.product2Id,
+        locationId,
+        qty: 7,
+      })
+    ).bucket;
+    const scope = { warehouseIds: [w.warehouseId], clientIds: [w.clientId] };
+    const restricted = { ...supervisor, scope, viewScope: scope };
+    const input = {
+      warehouseId: w.warehouseId,
+      locationId,
+      entries: [
+        { inventoryId: first.id, countedQty: 4 },
+        { inventoryId: second.id, countedQty: 5 },
+      ],
+      note: null,
+      updateInventory: true,
+      reasonId: rid,
+    };
+    const denied = { code: 'FORBIDDEN' };
+    await expect(instantLocation(w.db, scope, w.warehouseId, 'A-01-01')).rejects.toMatchObject(denied);
+    await expect(createInstantCount(w.db, w.ctx, restricted, input, true)).rejects.toMatchObject(denied);
+    expect(await w.db.select().from(schema.countPlans)).toHaveLength(0);
+    expect((await instantLocation(w.db, operator.scope, w.warehouseId, 'A-01-01')).buckets).toHaveLength(2);
+    const pending = await createInstantCount(w.db, w.ctx, operator, input, true);
+    expect(pending.awaitingApproval).toBe(true);
+    const line = (await linesOf(pending.planId))[0]!;
+    expect(await countPlansById(w.db, scope, [pending.planId])).toEqual([]);
+    await expect(getCountPlanDetail(w.db, scope, pending.planId)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    expect((await countStatusSummary(w.db, scope, 'plans')).total).toBe(0);
+    expect((await countAccuracy(w.db, scope, { days: 90, warehouseId: w.warehouseId })).totals.buckets).toBe(
+      0,
+    );
+    expect((await countAccuracy(w.db, operator.scope, { days: 90 })).totals.buckets).toBe(2);
+    await expect(countSheet(w.db, scope, pending.planId)).rejects.toMatchObject(denied);
+    expect((await updateInventoryForLines(w.db, w.ctx, restricted, [line.id], rid)).failed[0]).toMatchObject(
+      denied,
+    );
+    expect(
+      (await updateInventoryForPlans(w.db, w.ctx, restricted, [pending.planId], rid)).failed[0],
+    ).toMatchObject(denied);
+    expect(
+      (await w.db.select().from(schema.inventory).where(eq(schema.inventory.id, second.id)))[0]?.onHand,
+    ).toBe(7);
+    expect((await updateInventoryForLines(w.db, w.ctx, supervisor, [line.id], rid)).failed).toEqual([]);
+    expect(
+      (await w.db.select().from(schema.inventory).where(eq(schema.inventory.id, second.id)))[0]?.onHand,
+    ).toBe(5);
+  });
+
+  it('T-08 Instant Count variance stays pending despite a stale legacy admin label', async () => {
     const b = await stock(4, w.loc.storageA);
+    const demoted = {
+      ...operator,
+      user: { ...operator.user, role: 'admin' as const },
+      permissions: new Set([
+        'mobile.instant_count.create_new_instant_count',
+        'mobile.instant_count.complete_count_and_update_inventory',
+      ] as const),
+    };
+    expect(canSelfApprove(demoted)).toBe(false);
     const res = await createInstantCount(
       w.db,
       w.ctx,
-      operator,
+      demoted,
       {
         warehouseId: w.warehouseId,
         locationId: w.loc.storageA,
@@ -369,7 +627,7 @@ describe('four-eyes rule on count variances', () => {
         reasonId: rid,
       },
       true,
-      false,
+      canSelfApprove(demoted),
     );
     expect(res.awaitingApproval).toBe(true);
     expect(res.status).toBe('Count Completed');

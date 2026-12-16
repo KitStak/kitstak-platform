@@ -257,7 +257,7 @@ export async function deliverNotificationEmails(options: DeliverOptions = {}): P
       if (locked.rows.length === 0) return null;
       const people = await tx.execute<Person>(sql`
         select u.email, u.name, u.timezone, o.name as org_name, o.slug as org_slug,
-          exists (select 1 from core.member m where m.organization_id = o.id and m.user_id = u.id and m.role not like 'deactivated:%') as member,
+          exists (select 1 from core.member m where m.organization_id = o.id and m.user_id = u.id and lower(m.role) !~ '(^|,)[[:space:]]*deactivated:') as member,
           (exists (select 1 from core.session s where s.user_id = u.id)
             or exists (select 1 from crm.notifications r where r.user_id = u.id and (r.read_at is not null or r.emailed_at is not null))) as active,
           (select max(x.emailed_at) from crm.notifications x

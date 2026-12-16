@@ -5,7 +5,7 @@
 import { usesCoreRoles } from '@kitstak/db/member-roles';
 import { cookies } from 'next/headers';
 import { getAppDb, type AppDb } from '@/server/api/db';
-import { loadPermissions, type PermissionGrant } from './permissions';
+import { loadPermissions, sessionForGrant, type PermissionGrant } from './permissions';
 import { CONTEXT_CLIENT_COOKIE, CONTEXT_WAREHOUSE_COOKIE, getScope, narrowScope, type Scope } from './scope';
 import { getSessionUser, type SessionUser } from './session';
 
@@ -53,7 +53,13 @@ export async function buildAuthContext(
     viewScope.clientIds[0] === selection.clientId
       ? selection.clientId
       : null;
-  return { ...grant, user, scope, viewScope, context: { warehouseId: warehouseId ?? null, clientId } };
+  return {
+    ...grant,
+    user: sessionForGrant(user, grant),
+    scope,
+    viewScope,
+    context: { warehouseId: warehouseId ?? null, clientId },
+  };
 }
 
 /** Server components: the signed-in user's AuthContext, or null. */

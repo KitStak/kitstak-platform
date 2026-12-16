@@ -16,7 +16,9 @@ vi.mock('@/server/api/db', () => {
   return { getAppDb: get, getPlatformDb: get, getTenantDbFor: get };
 });
 
-const { orgRoleForWmsUser, upsertCoreIdentity } = await import('@/server/auth/credentials');
+const { orgRoleHoldsOwner } = await import('@/server/auth/user-type-guard');
+const { isWarehouseOrgMember, orgRoleForWmsUser, upsertCoreIdentity } =
+  await import('@/server/auth/credentials');
 const { orgIdForDb } = await import('@/server/tenancy/registry');
 
 describe('orgRoleForWmsUser (pure)', () => {
@@ -49,9 +51,10 @@ describe('orgRoleForWmsUser (pure)', () => {
     expect(orgRoleForWmsUser('billing,warehouse')).toBe('warehouse,billing');
   });
 
-  it('brings a switched off member back as warehouse only', () => {
-    expect(orgRoleForWmsUser('deactivated:member')).toBe('warehouse');
-    expect(orgRoleForWmsUser('deactivated:admin,billing')).toBe('warehouse');
+  it('keeps suspended members unchanged during WMS profile edits', () => {
+    expect(orgRoleForWmsUser('deactivated:member')).toBeNull();
+    expect(orgRoleForWmsUser('deactivated:admin,billing')).toBeNull();
+    expect(orgRoleForWmsUser('owner, DeAcTiVaTeD:member')).toBeNull();
   });
 });
 
@@ -82,6 +85,30 @@ describe('upsertCoreIdentity writes the warehouse org role', () => {
       allClients: true,
     });
   }
+
+  it('T-08 a secondary mixed-case suspension blocks owner rights and survives WMS profile updates', async () => {
+    current = await seededDb();
+    const { db } = current;
+    const orgId = (await orgIdForDb(db))!;
+    const id = randomUUID();
+    await upsert(db, id, 'operator');
+    const role = 'owner,  DeAcTiVaTeD:member';
+    await db
+      .update(member)
+      .set({ role })
+      .where(and(eq(member.organizationId, orgId), eq(member.userId, id)));
+    expect(orgRoleHoldsOwner(role)).toBe(false);
+    expect(await isWarehouseOrgMember(db, id)).toBe(false);
+    try {
+      for (const apps of ['core,ledger', 'wms', '']) {
+        vi.stubEnv('KITSTAK_CORE_ROLE_APPS', apps);
+        await upsert(db, id, 'admin');
+        expect(await orgRoleOf(db, id)).toBe(role);
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 
   it('a new WMS user of any WMS role is warehouse only in the org', async () => {
     current = await seededDb();

@@ -317,7 +317,7 @@ export const closeMonthView = scoped(async function closeMonthView(
       sql`select id, name from core.customers where org_id = ${ctx.orgId}::uuid and deleted_at is null order by name limit 500`,
     ),
     db.execute<{ id: string; name: string }>(
-      sql`select u.id, u.name from core.member m join core."user" u on u.id = m.user_id where m.organization_id = ${ctx.orgId}::uuid and m.role not like 'deactivated:%' order by u.name`,
+      sql`select u.id, u.name from core.member m join core."user" u on u.id = m.user_id where m.organization_id = ${ctx.orgId}::uuid and lower(m.role) !~ '(^|,)[[:space:]]*deactivated:' order by u.name`,
     ),
     db.execute<{ total: string; entry: string | null; reversal: string | null; note: string | null }>(
       sql`select a.total_cents::text as total, e.number as entry, r.number as reversal, a.note from ledger.accruals a

@@ -15,6 +15,12 @@ import { DomainError } from '@/server/domain/errors';
 import type { DomainCtx, Tx } from '@/server/domain/types';
 import type { GridQuery } from '@/server/query/grid-query';
 import { planDeleteReason, planEditReason, planNameLockedReason } from '@/lib/grid-defs/counts/count-math';
+import {
+  canReadCountPlan,
+  countClientScope,
+  countPlanScope,
+  requireLocationCountScope,
+} from '@/server/domain/count-scope';
 import { assertNoOpenCountConflicts } from './counts-conflicts';
 import { gridRowsById, raw, runGrid, type GridPage } from './counts-grid';
 import {
@@ -141,12 +147,11 @@ export interface CountPlanDetail {
 
 /** `:id` accepts the plan id or its code (deep links use the code). */
 export async function resolvePlanId(db: AppDb, scope: Scope, idOrCode: string): Promise<string> {
-  const p = (
-    await db
-      .select({ id: schema.countPlans.id, warehouseId: schema.countPlans.warehouseId })
-      .from(schema.countPlans)
-      .where(sql`${schema.countPlans.id} = ${idOrCode} OR ${schema.countPlans.code} = ${idOrCode}`)
-  ).find((r) => hasWarehouse(scope, r.warehouseId));
+  const p = await dbGet<{ id: string }>(
+    db,
+    sql`SELECT p.id FROM count_plans p
+    WHERE ${countPlanScope(scope)} AND (p.id = ${idOrCode} OR p.code = ${idOrCode}) LIMIT 1`,
+  );
   if (!p) throw notFoundError('Count plan');
   return p.id;
 }
@@ -227,7 +232,11 @@ export async function busiestWarehouseId(db: AppDb, scope: Scope): Promise<strin
       .select({ id: schema.inventory.warehouseId, n: sql<number>`SUM(${schema.inventory.onHand})` })
       .from(schema.inventory)
       .where(
-        and(inArray(schema.inventory.warehouseId, [...scope.warehouseIds]), gt(schema.inventory.onHand, 0)),
+        and(
+          inArray(schema.inventory.warehouseId, [...scope.warehouseIds]),
+          countClientScope(scope, sql`${schema.inventory.clientId}`),
+          gt(schema.inventory.onHand, 0),
+        ),
       )
       .groupBy(schema.inventory.warehouseId)
       .orderBy(sql`2 DESC`)
@@ -299,6 +308,7 @@ export async function buildPlanLines(
   if (input.countType === 'LP')
     return await buildLpLines(tx, scope, planId, input.warehouseId, input.lpIds ?? [], userId);
   if (input.countType === 'Location') {
+    requireLocationCountScope(scope);
     const ids = [...new Set(input.locationIds)];
     const locs = ids.length
       ? await tx.select().from(schema.locations).where(inArray(schema.locations.id, ids))
@@ -357,7 +367,7 @@ async function buildLpLines(
   const bad = (msg: string) => new AppError('VALIDATION', msg, { fieldErrors: { lpIds: [msg] } });
   if (lps.length !== ids.length || lps.some((l) => l.warehouseId !== warehouseId))
     throw bad('Some license plates are not in the selected warehouse');
-  if (lps.some((l) => l.clientId && !hasClient(scope, l.clientId)))
+  if (lps.some((l) => (l.clientId ? !hasClient(scope, l.clientId) : scope.clientIds !== 'all')))
     throw bad('Some license plates are not available to you');
   const unplaced = lps.find((l) => !l.locationId);
   if (unplaced) throw bad(`License plate ${unplaced.number} is not in a location, so it can't be counted`);
@@ -390,14 +400,19 @@ export async function assertPlanScopeFree(
     readonly lpIds?: readonly string[];
   },
   exceptPlanId: string | null,
+  scope: Scope,
 ): Promise<void> {
-  await assertNoOpenCountConflicts(tx, {
-    warehouseId: input.warehouseId,
-    exceptPlanId,
-    locationIds: input.countType === 'Location' ? input.locationIds : [],
-    productIds: input.countType === 'SKU' ? input.productIds : [],
-    lpIds: input.countType === 'LP' ? (input.lpIds ?? []) : [],
-  });
+  await assertNoOpenCountConflicts(
+    tx,
+    {
+      warehouseId: input.warehouseId,
+      exceptPlanId,
+      locationIds: input.countType === 'Location' ? input.locationIds : [],
+      productIds: input.countType === 'SKU' ? input.productIds : [],
+      lpIds: input.countType === 'LP' ? (input.lpIds ?? []) : [],
+    },
+    scope,
+  );
 }
 
 export async function createCountPlan(
@@ -407,8 +422,9 @@ export async function createCountPlan(
   input: CountPlanInput,
 ): Promise<CountPlanListRow> {
   assertWarehouse(auth.scope, input.warehouseId);
+  if (input.countType === 'Location') requireLocationCountScope(auth.scope);
   await assertUniqueCode(tx, input.warehouseId, input.code);
-  await assertPlanScopeFree(tx, input, null);
+  await assertPlanScopeFree(tx, input, null, auth.scope);
   await sequences.consumeIfSuggested(tx, 'count', input.code);
   const plan = (
     await tx
@@ -446,7 +462,7 @@ function chunks<T>(rows: readonly T[], size: number): T[][] {
 
 async function loadOwnPlan(tx: Tx, scope: Scope, id: string): Promise<typeof schema.countPlans.$inferSelect> {
   const plan = (await tx.select().from(schema.countPlans).where(eq(schema.countPlans.id, id)).limit(1))[0];
-  if (!plan || !hasWarehouse(scope, plan.warehouseId)) throw notFoundError('Count plan');
+  if (!plan || !(await canReadCountPlan(tx, scope, plan))) throw notFoundError('Count plan');
   return plan;
 }
 
@@ -462,9 +478,10 @@ export async function updateCountPlan(
   const reason = planEditReason(plan.status);
   if (reason) throw new DomainError('INVALID_STATE', reason);
   assertWarehouse(auth.scope, input.warehouseId);
+  if (input.countType === 'Location') requireLocationCountScope(auth.scope);
   if (input.code.toLowerCase() !== plan.code.toLowerCase() || input.warehouseId !== plan.warehouseId)
     await assertUniqueCode(tx, input.warehouseId, input.code, plan.id);
-  await assertPlanScopeFree(tx, input, id);
+  await assertPlanScopeFree(tx, input, id, auth.scope);
   const before = await tx.select().from(schema.countPlanLines).where(eq(schema.countPlanLines.planId, id));
   const updated = (
     await tx
@@ -605,17 +622,24 @@ export async function deleteCountPlan(
 /** Live stock per location for the wizard grid (Location Count) or per product in a warehouse (SKU Count). */
 export async function stockHints(
   db: AppDb,
+  scope: Scope,
   warehouseId: string,
   locationIds: readonly string[],
   productIds: readonly string[],
 ): Promise<{ locations: Record<string, number>; products: Record<string, number> }> {
+  if (!hasWarehouse(scope, warehouseId)) throw notFoundError('Warehouse');
+  const visible = and(
+    eq(schema.inventory.warehouseId, warehouseId),
+    countClientScope(scope, sql`${schema.inventory.clientId}`),
+    gt(schema.inventory.onHand, 0),
+  );
   const locations: Record<string, number> = {};
   const products: Record<string, number> = {};
   if (locationIds.length) {
     for (const r of await db
       .select({ id: schema.inventory.locationId, n: sql<number>`SUM(${schema.inventory.onHand})` })
       .from(schema.inventory)
-      .where(and(inArray(schema.inventory.locationId, [...locationIds]), gt(schema.inventory.onHand, 0)))
+      .where(and(inArray(schema.inventory.locationId, [...locationIds]), visible))
       .groupBy(schema.inventory.locationId))
       locations[r.id] = Number(r.n);
   }
@@ -623,13 +647,7 @@ export async function stockHints(
     for (const r of await db
       .select({ id: schema.inventory.productId, n: sql<number>`SUM(${schema.inventory.onHand})` })
       .from(schema.inventory)
-      .where(
-        and(
-          inArray(schema.inventory.productId, [...productIds]),
-          eq(schema.inventory.warehouseId, warehouseId),
-          gt(schema.inventory.onHand, 0),
-        ),
-      )
+      .where(and(inArray(schema.inventory.productId, [...productIds]), visible))
       .groupBy(schema.inventory.productId))
       products[r.id] = Number(r.n);
   }

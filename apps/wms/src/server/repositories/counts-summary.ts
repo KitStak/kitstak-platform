@@ -6,7 +6,8 @@
 import { sql } from 'drizzle-orm';
 import type { AppDb } from '@/server/api/db';
 import type { Scope } from '@/server/auth/scope';
-import { inList, raw } from './counts-grid';
+import { countPlanScope } from '@/server/domain/count-scope';
+import { raw } from './counts-grid';
 import { LOCATION_LINES_ONLY, SKU_LINES_SOURCE } from './counts-grids';
 import { dbAll } from '@/server/db/sql';
 
@@ -20,7 +21,7 @@ export interface StatusSummary {
 }
 
 export async function countStatusSummary(db: AppDb, scope: Scope, kind: SummaryKind): Promise<StatusSummary> {
-  const scoped = inList(raw('p.warehouse_id'), scope.warehouseIds);
+  const scoped = countPlanScope(scope);
   const rows =
     kind === 'plans'
       ? await dbAll<{ status: string; n: number; locked: number }>(

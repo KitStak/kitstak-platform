@@ -1,4 +1,5 @@
 import 'server-only';
+import { projectRef } from './http/project-param';
 import type { DomainContext } from './domain/_shared';
 import { forbidden } from './errors';
 import { authorize, unscopedAssignments } from '@kitstak/permissions';
@@ -43,7 +44,7 @@ export async function requirePermission(ctx: DomainContext, permission: Permissi
     permission === 'task:delete'
   ) {
     const ref = input as Record<string, unknown> | undefined;
-    if (typeof ref?.key === 'string') await requireProject(ctx, { key: ref.key }, permission);
+    if (typeof ref?.key === 'string') await requireProject(ctx, projectRef(ref.key), permission);
     else if (typeof ref?.projectId === 'string') await requireProject(ctx, { id: ref.projectId }, permission);
     else if (typeof ref?.parentTaskId === 'string' && permission === 'task:create')
       await requireTask(ctx, ref.parentTaskId, permission);

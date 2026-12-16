@@ -14,6 +14,7 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AppDb } from '@/server/api/db';
 import { notFoundError } from '@/server/api/errors';
+import { requireLocationCountScope } from '@/server/domain/count-scope';
 import { hasWarehouse, type Scope } from '@/server/auth/scope';
 import { scoreCountRisk } from '@/lib/grid-defs/counts/count-math';
 import { inList, raw } from './counts-grid';
@@ -60,6 +61,7 @@ export async function suggestCountTargets(
   input: z.output<typeof countSuggestQuerySchema>,
 ): Promise<CountSuggestion[]> {
   if (!hasWarehouse(scope, input.warehouseId)) throw notFoundError('Warehouse');
+  if (input.countType === 'Location') requireLocationCountScope(scope);
   const wh = input.warehouseId;
   const since30 = new Date(Date.now() - 30 * 86_400_000).toISOString();
   const since180 = new Date(Date.now() - 180 * 86_400_000).toISOString();

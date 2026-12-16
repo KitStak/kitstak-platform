@@ -6,6 +6,11 @@
 import { appOf, homeApp } from './ids';
 import type { App, Principal, ResourceRef, RoleAssignment, RoleTemplate, ScopeValue, Scopes } from './types';
 
+/** A suspension anywhere in Better Auth's comma-separated roles disables the whole membership. */
+export function isSuspendedMembership(raw: string): boolean {
+  return /(^|,)\s*deactivated:/i.test(raw);
+}
+
 /** The assignment a person holds through a template, with its scopes (PR-6). */
 export function assignmentOf(template: RoleTemplate, scopes?: Scopes): RoleAssignment {
   return {

@@ -83,7 +83,7 @@ async function isActiveMember(db: BridgeExecutor, orgId: string, userId: string)
   const row = await queryOne<{ ok: boolean }>(
     db,
     sql`select exists (select 1 from core.member where organization_id = ${orgId}::uuid and user_id = ${userId}::uuid
-                        and role not like 'deactivated:%') as ok`,
+                        and lower(role) !~ '(^|,)[[:space:]]*deactivated:') as ok`,
   );
   return row?.ok === true;
 }

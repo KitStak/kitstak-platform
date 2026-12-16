@@ -4,6 +4,7 @@
  * Cross-schema counts are defensive raw SQL: any failure → null, so the guide degrades
  * instead of breaking the page.
  */
+import { isSuspendedMembership } from '@/lib/org-permissions';
 import { availability } from '@kitstak/capabilities';
 import { crmRead } from '@kitstak/db/crm-read';
 import 'server-only';
@@ -38,8 +39,6 @@ import {
   type ProgressState,
 } from '@/lib/setup-model';
 
-const DEACTIVATED_PREFIX = 'deactivated:';
-
 async function countOrNull(query: ReturnType<typeof sql>, label: string): Promise<number | null> {
   try {
     const result = await db.execute<{ n: unknown }>(query);
@@ -67,7 +66,7 @@ async function teamSignals(orgId: string): Promise<{ memberCount: number; pendin
       ),
   ]);
   return {
-    memberCount: memberRows.filter((row) => !row.role.startsWith(DEACTIVATED_PREFIX)).length,
+    memberCount: memberRows.filter((row) => !isSuspendedMembership(row.role)).length,
     pendingInvites: inviteRows.length,
   };
 }

@@ -2,6 +2,7 @@
  * The pure parts of the invite form: reading several addresses from one field, and the one line
  * that says what sending does to the plan before anything is sent (docs/billing/SPEC.md 6.9).
  */
+import { isSuspendedMembership } from '@/lib/org-permissions';
 import { z } from 'zod';
 import { BILLING_ONLY_ROLE } from '@kitstak/auth/access-control';
 import { formatMoney } from '@kitstak/billing/catalog';
@@ -52,7 +53,7 @@ export function canResendInvite(input: {
   readonly viewerRoles: string;
   readonly inviteRole: string;
 }): boolean {
-  if (input.viewerRoles.trim().toLowerCase().startsWith('deactivated:')) return false;
+  if (isSuspendedMembership(input.viewerRoles)) return false;
   const viewer = roleParts(input.viewerRoles);
   const isOwner = viewer.includes('owner');
   if (!isOwner && !viewer.includes('admin')) return false;

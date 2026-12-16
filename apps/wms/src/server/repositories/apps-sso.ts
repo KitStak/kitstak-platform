@@ -15,6 +15,9 @@
 import { X509Certificate, createHash, randomBytes } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
+import { resolveAppAssignments, usesCoreRoles } from '@kitstak/db/member-roles';
+import { isGlobalWmsAdmin } from '@/server/auth/core-admin';
+import { orgIdForDb } from '@/server/tenancy/registry';
 import type { AppDb } from '@/server/api/db';
 import { AppError } from '@/server/api/errors';
 import * as s from '@/server/db/schema';
@@ -79,6 +82,12 @@ export async function ssoPublicStatus(
 /** Password sign-in is refused for non-admins while SSO is active and enforced. */
 export async function passwordLoginBlockedBySso(db: AppDb, userId: string): Promise<boolean> {
   if (!(await ssoPublicStatus(db)).enforced) return false;
+  if (usesCoreRoles('wms')) {
+    const orgId = await orgIdForDb(db);
+    if (!orgId) return true;
+    const assignments = await resolveAppAssignments(db, { orgId, userId, app: 'wms' }, []);
+    return !assignments.some(isGlobalWmsAdmin);
+  }
   const admin =
     (
       await dbGet<{ n: number }>(

@@ -72,13 +72,16 @@ async function warehouse(c: PoolClient, member: Member): Promise<readonly RoleAs
   };
   // Legacy admins bypass grants but still carry the original field restrictions.
   if ((!rows.length || admin) && !restrictions.length) return held.map((a) => ({ ...a, scopes }));
-  // One effective custom role for this profile. No two users become coupled by migration.
+  // A restricted admin still needs the real admin template for admin-only
+  // actions. Keep field denies in a separate assignment with no grants, so
+  // revoking that template can never leave a second copy of admin privileges.
   return [
+    ...(admin ? held.map((a) => ({ ...a, scopes })) : []),
     {
       app: 'wms',
       role: 'custom',
       scopes,
-      permissions: [...new Set(held.flatMap((a) => a.permissions))],
+      permissions: admin ? [] : [...new Set(held.flatMap((a) => a.permissions))],
       denies: [...new Set(restrictions.map((r) => 'wms.' + r))],
     },
   ];

@@ -1,3 +1,4 @@
+import { isSuspendedMembership } from '@kitstak/permissions/effective';
 import type { RoleAssignment } from '@kitstak/db/member-roles';
 /**
  * Project access rules, mirrored from apps/projects/src/lib/permissions.ts (keep in lockstep;
@@ -17,7 +18,7 @@ const PROJECT_RANK: Readonly<Record<ProjectRole, number>> = { owner: 4, editor: 
 
 /** Better Auth stores roles as a comma list ("admin,member"); CRM prefixes deactivated members. */
 export function parseOrgRole(raw: string | null | undefined): OrgRole | null {
-  if (!raw || raw.startsWith('deactivated:')) return null;
+  if (!raw || isSuspendedMembership(raw)) return null;
   let best: OrgRole | null = null;
   for (const part of raw.split(',')) {
     const role = part.trim() as OrgRole;

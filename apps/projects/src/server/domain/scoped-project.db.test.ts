@@ -6,6 +6,7 @@ import { projectOrgRole } from '@kitstak/pm-bridge/permissions';
 import { createTestOrg, databaseReady } from '@/test/db';
 import { createProject, listProjects } from './projects';
 import { requireProject } from './access';
+import { requirePermission } from '../request-permission';
 
 it.skipIf(!(await databaseReady()))(
   'keeps implicit Projects and bridge access local to each template scope',
@@ -25,6 +26,13 @@ it.skipIf(!(await databaseReady()))(
       expect(orgRole).toBe('guest');
       const ctx = { ...actor, orgRole, assignments };
       expect((await requireProject(ctx, { id: a.id }, 'task:create')).role).toBe('editor');
+      // The [key] route accepts both a human key and a UUID. Neither form may bypass project reach.
+      for (const key of ['AAA', a.id])
+        await expect(requirePermission(ctx, 'project:read', { key })).resolves.toBeUndefined();
+      for (const key of ['BBB', b.id, 'CCC', c.id])
+        await expect(requirePermission(ctx, 'project:read', { key })).rejects.toMatchObject({
+          code: 'NOT_FOUND',
+        });
       for (const id of [b.id, c.id])
         await expect(requireProject(ctx, { id })).rejects.toMatchObject({ code: 'NOT_FOUND' });
       expect(await listProjects(ctx)).toMatchObject([{ id: a.id, role: 'editor' }]);

@@ -18,7 +18,7 @@ import {
   NAMES as CRM_NAMES,
   TEMPLATES as CRM_TEMPLATES,
 } from '@kitstak/permissions/apps/crm';
-import { holds } from '@kitstak/permissions/effective';
+import { holds, isSuspendedMembership } from '@kitstak/permissions/effective';
 import type { RoleAssignment, RoleTemplate } from '@kitstak/permissions/types';
 
 export const ORG_ROLES = ['owner', 'admin', 'member', 'viewer', 'guest'] as const;
@@ -115,7 +115,7 @@ export function isOrgRole(value: unknown): value is OrgRole {
  * ignoring unknown values (fail closed).
  */
 export function parseRoles(raw: string | null | undefined): OrgRole[] {
-  if (!raw || /(^|,)\s*deactivated:/i.test(raw)) return [];
+  if (!raw || isSuspendedMembership(raw)) return [];
   return raw
     .split(',')
     .map((role) => role.trim())

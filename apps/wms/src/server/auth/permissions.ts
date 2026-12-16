@@ -25,9 +25,10 @@ import { rolePermissions, roles, userRoles } from '@/server/db/schema';
 import { resolveAppAssignments, usesCoreRoles } from '@kitstak/db/member-roles';
 import { coveringAssignments, effectivePermissions, fieldDenies } from '@kitstak/permissions/effective';
 import { CONTEXT_CLIENT_COOKIE, CONTEXT_WAREHOUSE_COOKIE, getScope, narrowScope, type Scope } from './scope';
-import { ROLE_RESTRICTIONS } from '@/lib/enums';
+import { LEGACY_USER_ROLES, ROLE_RESTRICTIONS } from '@/lib/enums';
 import { getAppDb, type AppDb } from '@/server/api/db';
 import { forbiddenError } from '@/server/api/errors';
+import { isGlobalWmsAdmin } from './core-admin';
 import { PERMISSION_KEYS, type PermissionKey } from './permission-catalog';
 import { getSessionUser, type SessionUser } from './session';
 
@@ -108,7 +109,11 @@ export async function loadPermissions(
       permissionScope,
       permissions: new Set(PERMISSION_KEYS.filter((key) => held.has(WMS_NAMES[key] ?? ''))),
       restrictions: ROLE_RESTRICTIONS.filter((key) => denies.includes('wms.' + key)),
-      roleKeys: assignments.filter((a) => a.permissions.length).map((a) => a.role.replace(/^wms\./, '')),
+      roleKeys: assignments
+        // Only an explicitly unbounded template carries the global admin label.
+        // Scoped admins retain all actions covered by the selected range.
+        .filter((a) => a.permissions.length && (a.role !== 'wms.admin' || isGlobalWmsAdmin(a)))
+        .map((a) => a.role.replace(/^wms\./, '')),
     };
   }
   const assigned = await db
@@ -151,6 +156,14 @@ export async function loadPermissions(
   const inputs = { legacyRole: user.role, hasProfile, roleCount: assigned.length, granted, restrictions };
   const permissions = wmsEffectivePermissions(inputs);
   return { permissions, restrictions, roleKeys, assignments: wmsAssignments(inputs) };
+}
+
+/** The legacy profile limits reach. Only current Core assignments confer a role
+ * on the request, including for callers with a stale legacy admin profile. */
+export function sessionForGrant(user: SessionUser, grant: PermissionGrant): SessionUser {
+  if (!usesCoreRoles('wms')) return user;
+  const role = LEGACY_USER_ROLES.find((key) => grant.roleKeys.includes(key)) ?? 'viewer';
+  return { ...user, role };
 }
 
 export function can(subject: HasPermissions, key: PermissionKey): boolean {
@@ -231,7 +244,7 @@ export async function requirePagePermission(
   const keys = typeof key === 'string' ? [key] : key;
   if (!allows({ ...grant, user }, keys))
     redirect(from ? `${FORBIDDEN_PATH}?from=${encodeURIComponent(from)}` : FORBIDDEN_PATH);
-  return { user, ...grant };
+  return { user: sessionForGrant(user, grant), ...grant };
 }
 
 /* ------------------------------ Data restrictions ------------------------------ */

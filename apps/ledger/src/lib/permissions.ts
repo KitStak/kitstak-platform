@@ -3,7 +3,13 @@
  * `@kitstak/ledger-bridge/rights`, so Ledger and the sibling apps can never disagree. Pure module,
  * safe in client components; the server re-checks every read and write.
  */
-import { rightsFor, roleHas, usesSeat, LEDGER_SEATS } from '@kitstak/ledger-bridge/rights';
+import {
+  rightsFor,
+  roleHas,
+  usesSeat,
+  LEDGER_SEATS,
+  isSuspendedMembership,
+} from '@kitstak/ledger-bridge/rights';
 import {
   LEDGER_RIGHTS,
   LEDGER_ROLES,
@@ -30,7 +36,7 @@ const ORG_RANK: Readonly<Record<OrgRole, number>> = { owner: 5, admin: 4, member
 
 /** Better Auth stores roles as a comma list ("admin,member"); CRM prefixes deactivated members. */
 export function parseOrgRole(raw: string | null | undefined): OrgRole | null {
-  if (!raw || raw.startsWith('deactivated:')) return null;
+  if (!raw || isSuspendedMembership(raw)) return null;
   let best: OrgRole | null = null;
   for (const part of raw.split(',')) {
     const role = part.trim() as OrgRole;

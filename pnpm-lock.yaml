@@ -1883,6 +1883,9 @@ importers:
       '@kitstak/db':
         specifier: workspace:*
         version: link:../db
+      '@kitstak/permissions':
+        specifier: workspace:*
+        version: link:../permissions
       '@kitstak/programs-engine':
         specifier: workspace:*
         version: link:../programs-engine

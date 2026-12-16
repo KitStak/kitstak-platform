@@ -7,7 +7,12 @@
  *
  * `resolveRole` is the pure half, so the Crew app, sibling apps and tests share the exact rule.
  */
-import { holds, fieldDenies, coveringAssignments } from '@kitstak/permissions/effective';
+import {
+  holds,
+  fieldDenies,
+  coveringAssignments,
+  isSuspendedMembership,
+} from '@kitstak/permissions/effective';
 import type { RoleAssignment } from '@kitstak/permissions/types';
 import { sql } from 'drizzle-orm';
 import { crewAssignments, crewPermission } from './permissions';
@@ -57,7 +62,7 @@ export function crewRoleAtLeast(role: CrewRole | null | undefined, min: CrewRole
 
 /** Better Auth stores roles as a comma list ("admin,member"); CRM prefixes deactivated members. */
 export function parseOrgRole(raw: string | null | undefined): OrgRole | null {
-  if (!raw || /(^|,)\s*deactivated:/i.test(raw)) return null;
+  if (!raw || isSuspendedMembership(raw)) return null;
   let best: OrgRole | null = null;
   for (const part of raw.split(',')) {
     const role = part.trim() as OrgRole;

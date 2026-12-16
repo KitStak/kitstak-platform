@@ -2,7 +2,7 @@ import { usesCoreRoles } from '@kitstak/db/member-roles';
 import { portalAllows } from '@/server/portal-permissions';
 import Link from 'next/link';
 import { isBillingOnlyRole } from '@kitstak/billing/server';
-import { orgAllows, membershipRoles } from '@/lib/org-permissions';
+import { isSuspendedMembership, orgAllows, membershipRoles } from '@/lib/org-permissions';
 import type { Metadata } from 'next';
 import { and, asc, eq } from 'drizzle-orm';
 import { invitation, member, organization, user } from '@kitstak/db/schema';
@@ -140,7 +140,7 @@ export default async function OrganizationSettingsPage() {
       .split(',')
       .map((part) => part.trim().toLowerCase())
       .filter(Boolean);
-    if (parts.some((part) => part.startsWith('deactivated:'))) return false;
+    if (isSuspendedMembership(role ?? 'member')) return false;
     return parts.length === 0 || !parts.every((part) => freeRoles.includes(part));
   };
   const seatsUsed =

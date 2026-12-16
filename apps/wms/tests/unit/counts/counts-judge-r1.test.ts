@@ -33,7 +33,7 @@ beforeEach(async () => {
   auth = {
     scope,
     viewScope: scope,
-    permissions: new Set<string>(),
+    permissions: new Set<string>(['mobile.cycle_count.view_job_pool']),
     restrictions: [],
     user: { id: w.userId, role: 'admin' },
     context: { warehouseId: null, clientId: null },

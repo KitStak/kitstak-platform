@@ -6,6 +6,8 @@ import { eq, sql } from 'drizzle-orm';
 import * as schema from '@/server/db/schema';
 import * as changeLog from '@/server/domain/change-log';
 import * as sequences from '@/server/domain/sequences';
+import { countClientScope, requireLocationCountScope } from '@/server/domain/count-scope';
+import { hasWarehouse, type Scope } from '@/server/auth/scope';
 import { DomainError } from '@/server/domain/errors';
 import { getCountPlanRow } from '@/server/domain/task-handlers/count';
 import type { DomainCtx, Tx } from '@/server/domain/types';
@@ -57,12 +59,12 @@ async function rotationLocations(tx: Tx, warehouseId: string): Promise<string[]>
   ).map((r) => r.id);
 }
 
-async function rotationProducts(tx: Tx, warehouseId: string): Promise<string[]> {
+async function rotationProducts(tx: Tx, warehouseId: string, scope: Scope): Promise<string[]> {
   return (
     await dbAll<{ id: string }>(
       tx,
       sql`
-    SELECT i.product_id AS id FROM inventory i WHERE i.warehouse_id = ${warehouseId} AND i.on_hand > 0
+    SELECT i.product_id AS id FROM inventory i WHERE i.warehouse_id = ${warehouseId} AND i.on_hand > 0 AND ${countClientScope(scope, sql`i.client_id`)}
       AND NOT EXISTS (SELECT 1 FROM count_plan_lines l JOIN count_plans p ON p.id = l.plan_id WHERE l.product_id = i.product_id
         AND p.status IN ('Pending','Ready To Count','Count Started','Count Completed') AND l.status NOT IN ('Cancelled','Inventory Updated','Recount Created'))
     GROUP BY i.product_id
@@ -73,6 +75,9 @@ async function rotationProducts(tx: Tx, warehouseId: string): Promise<string[]> 
 }
 
 export const createCountPlanFromWave: CreateCountPlanFromWave = async (tx, ctx, input) => {
+  const scope = ctx.scope ?? { warehouseIds: [input.warehouseId], clientIds: 'all' as const };
+  if (!hasWarehouse(scope, input.warehouseId)) throw new DomainError('NOT_FOUND', 'Warehouse not found');
+  if (input.countType === 'Location') requireLocationCountScope(scope);
   const wantedLocations = [
     ...new Set(
       input.locationIds?.length
@@ -87,7 +92,7 @@ export const createCountPlanFromWave: CreateCountPlanFromWave = async (tx, ctx, 
       input.productIds?.length
         ? input.productIds
         : input.countType === 'SKU'
-          ? await rotationProducts(tx, input.warehouseId)
+          ? await rotationProducts(tx, input.warehouseId, scope)
           : [],
     ),
   ];
@@ -150,7 +155,7 @@ export const createCountPlanFromWave: CreateCountPlanFromWave = async (tx, ctx, 
   )[0];
   const lines = await buildPlanLines(
     tx,
-    { warehouseIds: [input.warehouseId], clientIds: 'all' },
+    scope,
     plan.id,
     { countType: input.countType, warehouseId: input.warehouseId, locationIds, productIds },
     ctx.userId,

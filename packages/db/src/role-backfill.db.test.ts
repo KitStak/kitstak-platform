@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { backfill } from '../scripts/role-backfill';
 import { loadAssignments } from './member-roles';
+import { wmsSchemaNameForOrg } from './wms-tenants';
+import { coveringAssignments, effectivePermissions, fieldDenies } from '@kitstak/permissions/effective';
 import { createTestOrg, databaseReady, TEST_DATABASE_URL } from './programs/test-support';
 
 const ready = await databaseReady([
@@ -54,4 +56,55 @@ describe.skipIf(!ready)('PR-4 membership migration', () => {
       await org.destroy();
     }
   }, 90_000);
+  it('T-08 preserves WMS admin identity, client scope and field denies without duplicating grants', async () => {
+    const org = await createTestOrg('pr4-admin');
+    const { orgId, userId, pool } = org;
+    const schema = wmsSchemaNameForOrg(orgId);
+    const migrate = (mode: string, receipt?: string) =>
+      backfill(TEST_DATABASE_URL, orgId, 'wms', mode, receipt);
+    const read = () => loadAssignments(org.db, { orgId, userId, app: 'wms' });
+    try {
+      await pool.query(`create schema ${schema};
+        create table ${schema}.user_profiles(user_id uuid,legacy_role text,all_clients boolean);
+        create table ${schema}.users(id uuid,is_active boolean);
+        create table ${schema}.user_warehouses(user_id uuid,warehouse_id text);
+        create table ${schema}.user_clients(user_id uuid,client_id text);
+        create table ${schema}.user_roles(user_id uuid,role_id text);
+        create table ${schema}.roles(id text,restrictions text[]);
+        create table ${schema}.role_permissions(role_id text,permission text);
+        insert into ${schema}.roles values('restricted',array['carrier_cost','carrier_account_data'])`);
+      await pool.query("insert into core.wms_tenants(org_id,schema_name,status) values ($1,$2,'active')", [
+        orgId,
+        schema,
+      ]);
+      await pool.query(`insert into ${schema}.user_profiles values($1,'admin',false)`, [userId]);
+      await pool.query(`insert into ${schema}.users values($1,true)`, [userId]);
+      await pool.query(`insert into ${schema}.user_clients values($1,'client-a')`, [userId]);
+      await pool.query(`insert into ${schema}.user_roles values($1,'restricted')`, [userId]);
+      await expect(migrate('rehearse')).resolves.toMatchObject({ assignments: 2, custom: 1 });
+      expect(await read()).toEqual([]);
+      const result = await migrate('apply');
+      if (!('receipt' in result) || !result.receipt) throw Error('Missing apply receipt');
+      const rows = await read();
+      const admin = rows.find((a) => a.role === 'wms.admin');
+      expect(admin?.scopes).toEqual({ warehouse: 'all', client: ['client-a'] });
+      expect(rows.find((a) => a.role.startsWith('custom:'))?.permissions).toEqual([]);
+      const rights = (client: string) => ({
+        assignments: coveringAssignments(rows, { warehouse: ['warehouse-a'], client: [client] }),
+      });
+      expect(effectivePermissions(rights('client-a'), 'wms')).toContain('wms.warehouse.create');
+      expect(effectivePermissions(rights('client-b'), 'wms').size).toBe(0);
+      expect([...fieldDenies(rights('client-a'), 'wms')].sort()).toEqual([
+        'wms.carrier_account_data',
+        'wms.carrier_cost',
+      ]);
+      expect(effectivePermissions({ assignments: rows.filter((a) => a !== admin) }, 'wms').size).toBe(0);
+      await expect(migrate('apply', result.receipt)).resolves.toEqual(result);
+      await migrate('undo', result.receipt);
+      expect(await read()).toEqual([]);
+    } finally {
+      await pool.query(`drop schema if exists ${schema} cascade`);
+      await org.destroy();
+    }
+  }, 120000);
 });

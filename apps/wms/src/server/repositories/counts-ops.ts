@@ -32,6 +32,7 @@ import type { AppDb } from '@/server/api/db';
 import { notFoundError } from '@/server/api/errors';
 import type { AuthContext } from '@/server/auth/context';
 import { hasWarehouse, type Scope } from '@/server/auth/scope';
+import { requireCountPlanScope } from '@/server/domain/count-scope';
 import * as changeLog from '@/server/domain/change-log';
 import * as jobs from '@/server/domain/jobs';
 import { ledger } from '@/server/domain/ledger';
@@ -41,6 +42,7 @@ import * as tasks from '@/server/domain/tasks';
 import { DomainError, insufficientStock } from '@/server/domain/errors';
 import { rollupJob } from '@/server/domain/progress';
 import {
+  assertCountPlate,
   findEntryBucket,
   getCountLine,
   getCountPlanRow,
@@ -88,12 +90,14 @@ async function ownLine(
   if (!line) throw notFoundError('Count line');
   const plan = await getCountPlanRow(tx as Tx, line.planId);
   if (!hasWarehouse(scope, plan.warehouseId)) throw notFoundError('Count line');
+  await requireCountPlanScope(tx, scope, plan);
   return { line, plan };
 }
 
 async function ownPlan(tx: Db, scope: Scope, id: string): Promise<CountPlanRow> {
   const plan = (await tx.select().from(schema.countPlans).where(eq(schema.countPlans.id, id)).limit(1))[0];
   if (!plan || !hasWarehouse(scope, plan.warehouseId)) throw notFoundError('Count plan');
+  await requireCountPlanScope(tx, scope, plan);
   return plan;
 }
 
@@ -440,7 +444,7 @@ const shortedText = (rows: readonly ShortedAllocation[]): string =>
 /* ------------------------------------------------------------ update inv. */
 /** Supervisors (and admins) may post variances they counted; see COUNT_SELF_APPROVE_PERMISSIONS. */
 export const canSelfApprove = (auth: AuthContext): boolean =>
-  auth.user.role === 'admin' || canAny(auth, COUNT_SELF_APPROVE_PERMISSIONS as never);
+  canAny(auth, COUNT_SELF_APPROVE_PERMISSIONS as never);
 
 async function lineHasVariance(tx: Db, lineId: string): Promise<boolean> {
   return Boolean(
@@ -501,6 +505,10 @@ export async function postCountLine(
   note?: string | null,
 ): Promise<number> {
   const postings = await planLineEntries(tx, line.id);
+  for (const { entry } of postings) {
+    if (line.lpId || entry.lpId)
+      await assertCountPlate(tx, line, entry.locationId, entry, await findEntryBucket(tx, entry));
+  }
   const refs = { countPlanId: plan.id, jobId: line.jobId, note: note?.trim() || `Count plan ${plan.code}` };
   // Audit rule: a stock change from a count always carries an adjustment reason.
   if (!reasonId && postings.some((p) => p.delta !== 0))
@@ -515,7 +523,7 @@ export async function postCountLine(
       .select({ id: schema.locations.id, code: schema.locations.code })
       .from(schema.locations)
       .where(inArray(schema.locations.id, changed));
-    await assertPostAllowed(tx, plan, locs);
+    await assertPostAllowed(tx, plan, locs, ctx.scope);
   }
   let posted = 0;
   const shorted: ShortedAllocation[] = [];

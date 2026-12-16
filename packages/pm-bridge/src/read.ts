@@ -466,7 +466,7 @@ export async function listOrgPeople(db: BridgeExecutor, orgId: string): Promise<
     const rows = await query<{ id: string; name: string | null; email: string; image: string | null }>(
       db,
       sql`select u.id, u.name, u.email, u.image from core.member m join core."user" u on u.id = m.user_id
-           where m.organization_id = ${orgId}::uuid and m.role not like 'deactivated:%' ${notService}
+           where m.organization_id = ${orgId}::uuid and lower(m.role) !~ '(^|,)[[:space:]]*deactivated:' ${notService}
            order by lower(coalesce(nullif(u.name, ''), u.email)) limit 500`,
     );
     return rows.map((row) => person(row.id, row.name, row.email, row.image) as BridgePerson);

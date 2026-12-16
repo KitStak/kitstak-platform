@@ -7,6 +7,7 @@
  * the user is a MEMBER of, that hold the `wms` entitlement and whose warehouse is provisioned
  * are selectable; an entitled org without a warehouse is offered for setup to its owners/admins.
  */
+import { isSuspendedMember } from '@/server/auth/member-status';
 import { asc, eq, sql } from 'drizzle-orm';
 import { member, organization, wmsTenants } from '@kitstak/db/schema';
 import { assertWmsSchemaName, isWmsSchemaName, WMS_PLATFORM_SCHEMA } from '@kitstak/db/wms-tenants';
@@ -40,7 +41,7 @@ export interface WmsOrgChoice {
 }
 
 /** Org roles allowed to set up an org's warehouse: the shared rule (`@kitstak/db/wms-access`). */
-export const isSetupRole = isWmsSetupRole;
+export const isSetupRole = (role: string): boolean => !isSuspendedMember(role) && isWmsSetupRole(role);
 
 /** Every org the user belongs to, with its warehouse schema and WMS entitlement. */
 export async function listWmsOrgs(platformDb: AppDb, userId: string): Promise<WmsOrgChoice[]> {
@@ -61,7 +62,7 @@ export async function listWmsOrgs(platformDb: AppDb, userId: string): Promise<Wm
   const choices: WmsOrgChoice[] = [];
   for (const r of rows) {
     // A switched off member (CRM "Deactivate", role `deactivated:<role>`) has no seat here.
-    if (r.memberRole.startsWith('deactivated:')) continue;
+    if (isSuspendedMember(r.memberRole)) continue;
     // The platform org owns `wms` even before its registry row exists (fresh dev/test DBs).
     const registered =
       r.status === 'active' && r.schemaName && isWmsSchemaName(r.schemaName) ? r.schemaName : null;
@@ -138,7 +139,7 @@ export function pickWmsOrg(
  * Portal's WMS tile (`maySetUpWmsWarehouse` in `@kitstak/db/wms-access`).
  */
 export const setupCandidates = (choices: readonly WmsOrgChoice[]): WmsOrgChoice[] =>
-  choices.filter(maySetUpWmsWarehouse);
+  choices.filter((choice) => !isSuspendedMember(choice.memberRole) && maySetUpWmsWarehouse(choice));
 
 /** True when a `core.member.role` string is the billing only role and nothing else. */
 export function isBillingOnlyMemberRole(memberRole: string | null): boolean {

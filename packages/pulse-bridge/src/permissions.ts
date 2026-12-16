@@ -72,3 +72,5 @@ export type PulseGrantView = { readonly role: PulseRole; readonly assignments?: 
 export function grantsAction(view: PulseGrantView, action: string): boolean {
   return effectivePermissions({ assignments: view.assignments ?? [] }, 'pulse').has(pulsePermission(action));
 }
+
+export { isSuspendedMembership } from '@kitstak/permissions/effective';

@@ -99,7 +99,7 @@ async function crmAccess(db: AppDb, auth: AuthContext, use: SiblingUse = 'write'
       await db.execute(
         sql`select o.slug,
                    exists (select 1 from core.member m where m.organization_id = o.id and m.user_id = ${auth.user.id}::uuid
-                           and m.role not like 'deactivated:%') as member
+                           and lower(m.role) !~ '(^|,)[[:space:]]*deactivated:') as member
             from core.organization o where o.id = ${orgId}::uuid`,
       ),
     );

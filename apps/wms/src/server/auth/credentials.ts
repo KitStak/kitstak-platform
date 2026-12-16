@@ -9,6 +9,7 @@
  * New hashes are Better Auth scrypt; migrated/seeded bcrypt hashes verify through the
  * shared `passwordCompat` verifier (`$2a$/$2b$/$2y$` → bcryptjs).
  */
+import { isSuspendedMember } from '@/server/auth/member-status';
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, gt, ne, sql } from 'drizzle-orm';
 import { blockSignIn, isBcryptHash, unblockSignIn, type RawSqlExecutor } from '@kitstak/auth';
@@ -57,11 +58,11 @@ const FREE_ORG_ROLES: ReadonlySet<string> = new Set(['guest', BILLING_ONLY_ROLE,
  *    role and the seat they already have.
  *  - A person who holds only free roles (a guest, a person who only manages billing) gets
  *    `warehouse` in front of them: `warehouse,billing` still manages billing.
- *  - A member the CRM switched off (`deactivated:...`) comes back as `warehouse` only, never with
- *    their old role.
+ *  - A suspended member stays suspended. Only an explicit membership change may restore them.
  */
 export function orgRoleForWmsUser(current: string | null): string | null {
-  if (current === null || current.trim().toLowerCase().startsWith('deactivated:')) return WAREHOUSE_ONLY_ROLE;
+  if (current === null) return WAREHOUSE_ONLY_ROLE;
+  if (isSuspendedMember(current)) return null;
   const held = current
     .split(',')
     .map((part) => part.trim().toLowerCase())
@@ -197,12 +198,12 @@ export async function isWarehouseOrgMember(db: AppDb, userId: string): Promise<b
   const orgId = await warehouseOrgId(db);
   const row = (
     await db
-      .select({ id: member.id })
+      .select({ role: member.role })
       .from(member)
       .where(and(eq(member.userId, userId), eq(member.organizationId, orgId)))
       .limit(1)
   )[0];
-  return Boolean(row);
+  return !!row && !isSuspendedMember(row.role);
 }
 
 /**
@@ -363,7 +364,11 @@ export async function upsertCoreIdentity(db: AppDb, input: CoreIdentityInput): P
         createdAt,
       });
     } else {
-      await db.update(member).set({ role: orgRole }).where(eq(member.id, membership.id));
+      // A concurrent suspension or role change wins over this profile save.
+      await db
+        .update(member)
+        .set({ role: orgRole })
+        .where(and(eq(member.id, membership.id), eq(member.role, membership.role)));
     }
   }
 

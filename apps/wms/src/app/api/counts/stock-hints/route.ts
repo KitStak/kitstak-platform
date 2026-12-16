@@ -15,6 +15,6 @@ export const POST = defineRoute({
   rateLimit: false,
   handler: async ({ db, auth, body }) => {
     if (!hasWarehouse(auth.scope, body.warehouseId)) throw notFoundError('Warehouse');
-    return await stockHints(db, body.warehouseId, body.locationIds, body.productIds);
+    return await stockHints(db, auth.scope, body.warehouseId, body.locationIds, body.productIds);
   },
 });
