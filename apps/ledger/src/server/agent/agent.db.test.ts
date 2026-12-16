@@ -935,6 +935,94 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
     }
   });
 
+  it('rechecks Core grants and membership on every read and write with the same token', async () => {
+    const tenant = await createTestOrg('agent-grants');
+    const initialFlags = process.env.KITSTAK_CORE_ROLE_APPS;
+    try {
+      vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'ledger');
+      const { ensureLedgerSetup } = await import('@/server/domain/setup');
+      await ensureLedgerSetup(tenant.orgId);
+      const keeper = await tenant.member('member');
+      const params = [tenant.orgId, keeper.userId];
+      await tenant.query(
+        "insert into ledger.member_roles (org_id,user_id,role) values ($1,$2,'bookkeeper')",
+        params,
+      );
+      const grant = () =>
+        tenant.query(
+          "insert into core.member_roles (org_id,user_id,app,template) values ($1,$2,'ledger','ledger.bookkeeper')",
+          params,
+        );
+      await grant();
+      await tenant.query(
+        "insert into core.role_cutover(org_id,app) values ($1,'ledger') on conflict do nothing",
+        [tenant.orgId],
+      );
+      await makeToken('keeper', keeper, ['ledger:write']);
+
+      const check = async (name: string, status: 200 | 401 | 403, key = 'keeper') => {
+        const read = await call(key, 'invoices.list');
+        const write = await call(key, 'vendors.create', {
+          name,
+          kinds: ['supplier'],
+          tracks1099: false,
+          w9OnFile: false,
+        });
+        expect(read.status, name + ' read').toBe(status);
+        expect(write.status, name + ' write').toBe(status);
+        const vendors = await tenant.query('select id from core.vendors where org_id=$1 and name=$2', [
+          tenant.orgId,
+          name,
+        ]);
+        if (status === 200) {
+          expect(read.data.rows).toEqual([]);
+          expect(vendors).toEqual([{ id: write.data.id }]);
+        } else {
+          for (const reply of [read, write]) {
+            expect(reply.data).toBeUndefined();
+            expect(reply.error?.code).toBe(status === 401 ? 'UNAUTHENTICATED' : 'FORBIDDEN');
+          }
+          expect(vendors).toEqual([]);
+        }
+      };
+
+      await check('Initial grant', 200);
+      expect(
+        await tenant.query(
+          "delete from core.member_roles where org_id=$1 and user_id=$2 and app='ledger' returning template",
+          params,
+        ),
+      ).toEqual([{ template: 'ledger.bookkeeper' }]);
+      expect(
+        await tenant.query('select role from ledger.member_roles where org_id=$1 and user_id=$2', params),
+      ).toEqual([{ role: 'bookkeeper' }]);
+      await check('Revoked grant', 403);
+      await grant();
+      await check('Restored grant', 200);
+
+      const membership = (role: string) =>
+        tenant.query('update core.member set role=$3 where organization_id=$1 and user_id=$2', [
+          ...params,
+          role,
+        ]);
+      await membership('deactivated:member');
+      await check('Deactivated member', 401);
+      await membership('member');
+      // Unlike a grant change, suspension permanently revokes the token (0012_core_api_tokens).
+      expect(
+        await tenant.query('select revoked_at is not null as revoked from core.api_tokens where id=$1', [
+          tokens.keeper!.id,
+        ]),
+      ).toEqual([{ revoked: true }]);
+      await check('Reactivated member', 401);
+      await makeToken('replacement', keeper, ['ledger:write']);
+      await check('Replacement token', 200, 'replacement');
+    } finally {
+      vi.stubEnv('KITSTAK_CORE_ROLE_APPS', initialFlags);
+      await tenant.destroy();
+    }
+  }, 60_000);
+
   it('a revoked token, and an owner who must change their password, stop at once', async () => {
     await makeToken('gone', owner, ['ledger:write']);
     expect((await call('gone', 'customers.list')).status).toBe(200);

@@ -393,6 +393,13 @@
       "when": 1797465626000,
       "tag": "0053_last_product_owner",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1797465627000,
+      "tag": "0054_membership_revocation",
+      "breakpoints": true
     }
   ]
 }

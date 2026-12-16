@@ -1065,6 +1065,94 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
     }
   });
 
+  it('DYN-26 rechecks Crew grants and active membership on every read and write with the same tokens', async () => {
+    const actor = await org.member('member', 'Crew token holder');
+    const pair = [org.orgId, actor.userId];
+    await org.query("insert into crew.member_roles(org_id,user_id,role) values($1,$2,'admin')", pair);
+    const grant = () =>
+      org.query(
+        `insert into core.member_roles(org_id,user_id,app,template,scopes) values($1,$2,'crew','crew.admin','{"site":"all"}')`,
+        pair,
+      );
+    await grant();
+    await org.query("insert into core.role_cutover(org_id,app) values($1,'crew')", [org.orgId]);
+    const previous = process.env.KITSTAK_CORE_ROLE_APPS;
+    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'crew');
+    try {
+      await makeToken('liveRead', actor, ['crew:read']);
+      await makeToken('liveWrite', actor, ['crew:write']);
+      async function checkAccess(code: string, status: 200 | 401 | 403) {
+        const expected = status === 401 ? 'UNAUTHENTICATED' : 'FORBIDDEN';
+        for (const key of ['liveRead', 'liveWrite']) {
+          const read = await call(key, 'people.list');
+          expect(read.status, key + ' ' + code).toBe(status);
+          if (status === 200) expect(JSON.stringify(read.data)).toContain(ids.secret);
+          else {
+            expect(read.error?.code).toBe(expected);
+            expect(read.data).toBeUndefined();
+          }
+        }
+        const write = await call('liveWrite', 'sites.create', {
+          code,
+          name: 'Test site ' + code,
+          timezone: 'America/New_York',
+          weekStart: 1,
+        });
+        expect(write.status, code).toBe(status);
+        const saved = await org.query('select id from crew.sites where org_id=$1 and code=$2', [
+          org.orgId,
+          code,
+        ]);
+        if (status === 200) expect(saved).toEqual([{ id: write.data.id }]);
+        else {
+          expect(write.error?.code).toBe(expected);
+          expect(write.data).toBeUndefined();
+          expect(saved).toEqual([]);
+        }
+      }
+
+      await checkAccess('DYN1', 200);
+      await org.query("delete from core.member_roles where org_id=$1 and user_id=$2 and app='crew'", pair);
+      expect(
+        await org.query('select role from crew.member_roles where org_id=$1 and user_id=$2', pair),
+      ).toEqual([{ role: 'admin' }]);
+      await checkAccess('DYN2', 403);
+      await grant();
+      await checkAccess('DYN3', 200);
+      await org.query(
+        "update core.member set role='deactivated:member' where organization_id=$1 and user_id=$2",
+        pair,
+      );
+      expect(
+        await org.query(
+          "select template from core.member_roles where org_id=$1 and user_id=$2 and app='crew'",
+          pair,
+        ),
+      ).toEqual([{ template: 'crew.admin' }]);
+      await checkAccess('DYN4', 401);
+      await org.query("update core.member set role='member' where organization_id=$1 and user_id=$2", pair);
+      // Deactivation permanently revokes personal tokens (0012), even after reactivation.
+      await checkAccess('DYN5', 401);
+      await makeToken('liveRead', actor, ['crew:read']);
+      await makeToken('liveWrite', actor, ['crew:write']);
+      await checkAccess('DYN6', 200);
+      for (const key of ['liveRead', 'liveWrite']) {
+        await scope.asSystem('test: revoke a Crew API token', () =>
+          revokeApiToken(database.db, {
+            orgId: org.orgId,
+            tokenId: tokens[key]!.id,
+            actorId: actor.userId,
+            actorIsManager: false,
+          }),
+        );
+      }
+      await checkAccess('DYN7', 401);
+    } finally {
+      vi.stubEnv('KITSTAK_CORE_ROLE_APPS', previous);
+      await org.query("delete from core.role_cutover where org_id=$1 and app='crew'", [org.orgId]);
+    }
+  });
+
   it('a revoked token, and an owner who must change their password, stop at once', async () => {
     await makeToken('gone', owner, ['crew:write']);
     expect((await call('gone', 'people.list')).status).toBe(200);

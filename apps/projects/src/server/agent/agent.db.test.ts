@@ -31,6 +31,8 @@ const ready = await databaseReady([
   'pm.builds',
   'pm.program_ledger',
   'core.record_links',
+  'core.member_roles',
+  'core.role_cutover',
   'core.api_tokens',
   'core.api_token_events',
 ]);
@@ -783,4 +785,104 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
     await org.query('delete from core.password_change_required where user_id = $1', [owner.userId]);
     expect((await call('write', 'projects.list')).status).toBe(200);
   });
+
+  it('DYN-26 rechecks the same token on every read and write after Projects grant removal, suspension and restoration', async () => {
+    const roles = process.env.KITSTAK_CORE_ROLE_APPS;
+    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'core,projects');
+    try {
+      const actor = await org.member('admin', 'Agent Administrator');
+      const args = [org.orgId, actor.userId];
+      const grant = () =>
+        org.query(
+          `insert into core.member_roles(org_id,user_id,app,template,scopes)
+         values ($1,$2,'projects','projects.admin','{"project":"all"}')`,
+          args,
+        );
+      const membership = (role: string) =>
+        org.query('update core.member set role=$3 where organization_id=$1 and user_id=$2 returning role', [
+          ...args,
+          role,
+        ]);
+      await org.query(
+        "insert into core.member_roles(org_id,user_id,app,template) values($1,$2,'core','core.admin')",
+        args,
+      );
+      await grant();
+      await org.query("insert into core.role_cutover(org_id,app) values($1,'core'),($1,'projects')", [
+        org.orgId,
+      ]);
+      await makeToken('live', actor, ['projects:write']);
+      const list = (token = 'live') => call(token, 'projects.list');
+      const create = (key: string, token = 'live') =>
+        call(token, 'projects.create', { key, name: 'Agent ' + key });
+      const rows = (key: string) =>
+        org.query('select key from pm.projects where org_id=$1 and key=$2', [org.orgId, key]);
+      const allowed = async (key: string, token = 'live') => {
+        expect((await create(key, token)).status).toBe(200);
+        expect(await rows(key)).toEqual([{ key }]);
+        const reply = await list(token);
+        expect(reply.status).toBe(200);
+        expect(reply.data).toContainEqual(expect.objectContaining({ key }));
+      };
+      const refused = async (key: string, token = 'live') => {
+        for (const reply of [await list(token), await create(key, token)]) {
+          expect(reply).toMatchObject({ status: 401, error: { code: 'UNAUTHENTICATED' } });
+          expect(reply.data).toBeUndefined();
+        }
+        expect(await rows(key)).toEqual([]);
+      };
+      await allowed('BEF');
+      // A downgrade keeps read admission but strips write rights even though
+      // the legacy membership and the independent Core role are both admin.
+      await org.query(
+        "update core.member_roles set template='projects.viewer' where org_id=$1 and user_id=$2 and app='projects'",
+        args,
+      );
+      expect((await list()).status).toBe(200);
+      expect(await create('LOW')).toMatchObject({ status: 403, error: { code: 'FORBIDDEN' } });
+      expect(await rows('LOW')).toEqual([]);
+      await org.query(
+        "delete from core.member_roles where org_id=$1 and user_id=$2 and app='projects'",
+        args,
+      );
+      expect(
+        await org.query('select role from core.member where organization_id=$1 and user_id=$2', args),
+      ).toEqual([{ role: 'admin' }]);
+      await refused('OFF');
+      await grant();
+      await allowed('AGN');
+
+      // Suspension retains the assignment but revokes the credential permanently (0012).
+      expect(await membership('deactivated:admin')).toEqual([{ role: 'deactivated:admin' }]);
+      await refused('SUS');
+      expect(
+        await org.query(
+          "select template from core.member_roles where org_id=$1 and user_id=$2 and app='projects'",
+          args,
+        ),
+      ).toEqual([{ template: 'projects.admin' }]);
+      expect(
+        await org.query('select revoked_at is not null as revoked from core.api_tokens where id=$1', [
+          tokens.live!.id,
+        ]),
+      ).toEqual([{ revoked: true }]);
+      expect(await membership('admin')).toEqual([{ role: 'admin' }]);
+      await refused('OLD');
+      expect((await events('live')).filter((event) => event.ok)).toHaveLength(2);
+      await makeToken('fresh', actor, ['projects:write']);
+      await allowed('END', 'fresh');
+      // A mixed-case suspension later in the role list also permanently
+      // revokes the fresh credential (0054), even with an active-looking prefix.
+      await membership('admin, DeAcTiVaTeD:admin');
+      await refused('MIX', 'fresh');
+      await membership('admin');
+      await refused('RST', 'fresh');
+      expect(await events('fresh')).toMatchObject([{ action: 'projects.create', ok: true }]);
+    } finally {
+      vi.stubEnv('KITSTAK_CORE_ROLE_APPS', roles);
+      await org.query("delete from core.role_cutover where org_id=$1 and app in ('core','projects')", [
+        org.orgId,
+      ]);
+    }
+  }, 60_000);
 });

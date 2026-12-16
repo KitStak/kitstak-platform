@@ -890,6 +890,86 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
     await org.query('delete from core.password_change_required where user_id = $1', [owner.userId]);
     expect((await call('write', 'jobs.list')).status).toBe(200);
   });
+
+  it('rechecks Core assignments and active membership on every read and write with the same token', async () => {
+    const { createClient } = await import('@/server/domain');
+    const fixture = await createClient(owner, { name: 'Pulse agent read fixture' });
+    const agent = await org.member('admin', 'Pulse Token Admin');
+    const params = [agent.orgId, agent.userId];
+    // Keep both legacy grants intact. Neither may substitute for a missing Core assignment.
+    await org.query(
+      "insert into pulse.member_roles(org_id,user_id,role,sees_money) values($1,$2,'admin',true)",
+      params,
+    );
+    const grant = () =>
+      org.query(
+        "insert into core.member_roles(org_id,user_id,app,template,scopes) values($1,$2,'pulse','pulse.admin','{}')",
+        params,
+      );
+    const revoke = () =>
+      org.query(
+        "delete from core.member_roles where org_id=$1 and user_id=$2 and app='pulse' returning template",
+        params,
+      );
+    const membership = (role: string) =>
+      org.query('update core.member set role=$3 where organization_id=$1 and user_id=$2 returning role', [
+        ...params,
+        role,
+      ]);
+    const probe = async (name: string, status: 200 | 401 | 403, token = 'live') => {
+      const read = await call(token, 'clients.list', { q: fixture.name });
+      const write = await call(token, 'clients.create', { name });
+      for (const reply of [read, write]) {
+        expect(reply.status, name).toBe(status);
+        if (status !== 200) {
+          expect(reply.error?.code).toBe(status === 401 ? 'UNAUTHENTICATED' : 'FORBIDDEN');
+          expect(reply.data).toBeUndefined();
+        }
+      }
+      if (status === 200) expect(read.data).toEqual([expect.objectContaining({ id: fixture.id })]);
+      const rows = await org.query('select id from pulse.clients where org_id=$1 and name=$2', [
+        agent.orgId,
+        name,
+      ]);
+      expect(rows).toEqual(status === 200 ? [{ id: write.data.id }] : []);
+    };
+    await makeToken('live', agent, ['pulse:write']);
+    await org.query(
+      "insert into core.member_roles(org_id,user_id,app,template,scopes) values($1,$2,'pulse','pulse.owner','{}')",
+      [owner.orgId, owner.userId],
+    );
+    await org.query("insert into core.role_cutover(org_id,app) values($1,'pulse')", [agent.orgId]);
+    const previous = process.env.KITSTAK_CORE_ROLE_APPS;
+    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'pulse');
+    try {
+      await grant();
+      await probe('Initial assignment', 200);
+      expect(await revoke()).toEqual([{ template: 'pulse.admin' }]);
+      await probe('Revoked assignment', 403);
+      await grant();
+      await probe('Restored assignment', 200);
+      expect(await membership('deactivated:admin')).toEqual([{ role: 'deactivated:admin' }]);
+      await probe('Deactivated membership', 401);
+      expect(await membership('admin')).toEqual([{ role: 'admin' }]);
+      // Migration 0012 permanently revokes the old token, even after reactivation.
+      await probe('Reactivated with old token', 401);
+      expect(
+        await org.query('select revoked_at is not null as revoked from core.api_tokens where id=$1', [
+          tokens.live!.id,
+        ]),
+      ).toEqual([{ revoked: true }]);
+      await makeToken('replacement', agent, ['pulse:write']);
+      await probe('Restored membership', 200, 'replacement');
+    } finally {
+      vi.stubEnv('KITSTAK_CORE_ROLE_APPS', previous);
+      await org.query("delete from core.role_cutover where org_id=$1 and app='pulse'", [agent.orgId]);
+      await revoke();
+      await org.query("delete from core.member_roles where org_id=$1 and user_id=$2 and app='pulse'", [
+        owner.orgId,
+        owner.userId,
+      ]);
+    }
+  }, 120_000);
 });
 
 describe.skipIf(!ready)('unit of work under the database guard', async () => {
