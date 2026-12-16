@@ -51,7 +51,7 @@ export async function recordFixtures(c: PoolClient, app: string, org: string, id
   }
   if (app === 'projects') {
     const { rows } = await c.query(
-      `select id from pm.tasks
+      `select id, (select key from pm.projects where id=$2 and org_id=$1) as project_key from pm.tasks
     where org_id=$1 and project_id=$2 and kind='task' and parent_task_id is null and deleted_at is null
     and not exists(select from pm.projects where crm_item_id::text=$3)
     and not exists(select from pm.integration_links where target_id::text=$3)
@@ -59,6 +59,11 @@ export async function recordFixtures(c: PoolClient, app: string, org: string, id
       [org, ids.projectId, missingRecordId],
     );
     ok(isUuid(rows[0]?.id), 'Missing active project task or unexpected linked record');
+    ok(
+      typeof rows[0].project_key === 'string' && /^[A-Z][A-Z0-9]{1,5}$/.test(rows[0].project_key),
+      'Missing project key',
+    );
+    ids.projectKey = rows[0].project_key;
     ids.taskId = rows[0].id;
   }
 }

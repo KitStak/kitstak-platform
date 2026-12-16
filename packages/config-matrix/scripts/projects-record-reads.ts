@@ -47,6 +47,7 @@ const taskReads = {
 export const projectsRecordReads = {
   ...taskReads,
   'projects.record-links': read('projects/:id/record-links', 'project:read'),
+  'projects.record-links-uuid': read('projects/:id/record-links', 'project:read'),
   'projects.trash': read('projects/:id/trash', 'task:delete'),
   'projects.integration-status': read('integrations/status'),
   'projects.linked-work': read('links?type=crm_item&id=:id'),
@@ -61,7 +62,8 @@ export function projectsRecordChecks(role: string): Read[] {
       visible,
       'taskId',
     ]),
-    ['projects.record-links', visible, 'projectId'],
+    ['projects.record-links', visible, 'projectKey'],
+    ['projects.record-links-uuid', 404, 'projectId'],
     ['projects.trash', role === 'viewer' ? 403 : visible, 'projectId'],
     ['projects.integration-status', 200],
     ['projects.linked-work', 200, 'missingRecordId'],

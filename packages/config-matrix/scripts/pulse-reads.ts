@@ -43,8 +43,7 @@ export const pulseScenarios: Scenario[] = Object.entries(participants).map(([ali
     ['pulse.labor-rates', role === 'supervisor' ? 403 : access],
     ['pulse.job-types', access],
   ];
-  // The guest people directory changes from 200 to 403 and awaits a separate access decision.
-  if (role !== 'none') scenario.push(['pulse.people', 200]);
+  scenario.push(['pulse.people', access]);
   return scenario;
 });
 

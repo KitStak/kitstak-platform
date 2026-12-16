@@ -174,7 +174,9 @@ async function recordFixtures(cases: Scenario[]) {
     const value = base[key];
     if (
       typeof value !== 'string' ||
-      !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(value) ||
+      !(key === 'projectKey' ? /^[A-Z][A-Z0-9]{1,5}$/ : /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/).test(
+        value,
+      ) ||
       value !== next[key]
     )
       throw Error('Missing or mismatched record');

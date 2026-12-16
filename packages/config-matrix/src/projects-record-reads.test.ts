@@ -7,7 +7,8 @@ import {
 } from '../scripts/projects-record-reads';
 
 const ids = new Map([
-  ['projectId', 'project'],
+  ['projectId', '00000000-0000-4000-8000-000000000011'],
+  ['projectKey', 'FRA'],
   ['taskId', 'task'],
   ['missingRecordId', 'missing'],
 ]);
@@ -15,23 +16,33 @@ const roles = ['owner', 'admin', 'member1', 'member2', 'member3', 'member4', 'vi
 
 it.each(roles)('checks all Projects record routes for %s', (role) => {
   const cases = projectsRecordChecks(role);
-  expect(cases).toHaveLength(34);
+  expect(cases).toHaveLength(35);
+  expect(cases.filter(([route]) => route.startsWith('projects.record-links'))).toEqual([
+    ['projects.record-links', role === 'guest' ? 404 : 200, 'projectKey'],
+    ['projects.record-links-uuid', 404, 'projectId'],
+  ]);
   const paths = new Set<string>();
   for (const [route, status, key] of cases) {
     const { path } = projectsRecordReads[route as keyof typeof projectsRecordReads];
     paths.add(path);
     const id = key ? ids.get(key) : undefined;
     expect(path.includes(':id')).toBe(!!id);
-    const fixture = path.startsWith('/api/v1/tasks/')
-      ? 'taskId'
-      : path.startsWith('/api/v1/projects/')
-        ? 'projectId'
-        : path.includes(':id')
-          ? 'missingRecordId'
-          : undefined;
+    const fixture =
+      route === 'projects.record-links'
+        ? 'projectKey'
+        : path.startsWith('/api/v1/tasks/')
+          ? 'taskId'
+          : path.startsWith('/api/v1/projects/')
+            ? 'projectId'
+            : path.includes(':id')
+              ? 'missingRecordId'
+              : undefined;
     expect(key).toBe(fixture);
-    const absent = fixture === 'missingRecordId' && !path.startsWith('/api/v1/links?');
-    const hidden = role === 'guest' && (fixture === 'taskId' || fixture === 'projectId');
+    const absent =
+      route === 'projects.record-links-uuid' ||
+      (fixture === 'missingRecordId' && !path.startsWith('/api/v1/links?'));
+    const hidden =
+      role === 'guest' && (fixture === 'taskId' || fixture === 'projectId' || fixture === 'projectKey');
     const forbidden = role === 'viewer' && path.endsWith('/trash');
     expect(status, route).toBe(absent || hidden ? 404 : forbidden ? 403 : 200);
     expect(validProjectsRecordRead(route, {}, role, id)).toBe(false);

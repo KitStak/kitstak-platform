@@ -33,9 +33,9 @@ describe('Northwind Pulse reads', () => {
       }
     }
     expect(pulseScenarios).toHaveLength(6);
-    expect(keys.size).toBe(71);
-    expect(counts).toEqual({ 200: 50, 403: 16, 404: 5 });
-    expect(keys.has('none /api/v1/people')).toBe(false);
+    expect(keys.size).toBe(72);
+    expect(counts).toEqual({ 200: 50, 403: 17, 404: 5 });
+    expect(keys.has('none /api/v1/people')).toBe(true);
   });
   it('detects leaked or omitted wage fields even with matching visibility flags', () => {
     const rate = {

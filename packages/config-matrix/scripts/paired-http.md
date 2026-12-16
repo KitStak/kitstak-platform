@@ -38,9 +38,11 @@ Only the reviewed reads in `scripts/paired.ts` run, including a fixed read-only 
 
 The role-http CI matrix runs each application in a separate job. Each job checks out the pinned T-10 source and the candidate beside each other and verifies both commit IDs. It seeds one disposable PostgreSQL database using the candidate schema and copies it twice. The baseline uses the old role readers. Only the candidate copy gets Core role assignments and cutover markers. Both applications serve real requests on loopback. CI uses Next.js development servers with plan enforcement enabled.
 
-The 8,218 paired CI cases start with 2,750 synthetic comparisons on the full C-63 plan. For each metered app, the job repeats its cases after switching that app to view-only and then locked. This adds 2,734 comparisons in each phase. The other five products stay active. Portal runs once because it uses Core. New server processes discard plan caches between phases. The runner waits for the previous sign-in window to expire without disabling rate limits.
+The 8,245 paired CI cases start with 2,759 synthetic comparisons on the full C-63 plan. For each metered app, the job repeats its cases after switching that app to view-only and then locked. This adds 2,743 comparisons in each phase. The other five products stay active. Portal runs once because it uses Core. New server processes discard plan caches between phases. The runner waits for the previous sign-in window to expire without disabling rate limits.
 
-The fixture step checks both copies and passes record IDs to the runner in private, temporary files. The runner requires matching IDs. It checks Crew supervisor site scope, a WMS viewer's linked and unlinked warehouses, CRM and Projects guest visibility, Pulse job and Ledger invoice reads, and Portal search. A separate check covers a missing warehouse profile. Pulse checks the directory for five assigned roles. The sixth user has no Pulse role and the directory status change is tracked separately.
+The fixture step checks both copies and passes record IDs to the runner in private, temporary files. The runner requires matching IDs. It checks Crew supervisor site scope, a WMS viewer's linked and unlinked warehouses, CRM and Projects guest visibility, Pulse job and Ledger invoice reads, and Portal search. A separate check covers a missing warehouse profile. Pulse checks the directory for five assigned roles and one user without a Pulse role.
+
+Two differences still require an owner decision. A user with no Pulse role could read the directory on the baseline. The WMS Client role could use the customer picker without Customers view. Both routes now require their declared read permission. The comparison expects 403 for these users with full and view-only plans and fails on a baseline 200. Neither change is recorded as an accepted difference.
 
 | Application | Sessions | Cases per plan | Coverage                                                                             |
 | ----------- | -------: | -------------: | ------------------------------------------------------------------------------------ |
@@ -48,8 +50,8 @@ The fixture step checks both copies and passes record IDs to the runner in priva
 | CRM         |        8 |            529 | Board visibility, board contents, favorites, audit, membership, teams and workspaces |
 | Ledger      |        8 |            128 | Invoices, expenses, customer codes, session rights and trial balances                |
 | Portal      |        8 |             16 | Search and recent results on the full plan                                           |
-| Projects    |        8 |            568 | Workspace lists, session, search and visibility of one project                       |
-| Pulse       |        6 |            443 | Jobs, clients, sites, labor rates, settings, people, roles and job types             |
+| Projects    |        8 |            576 | Workspace lists, session, search and visibility of one project                       |
+| Pulse       |        6 |            444 | Jobs, clients, sites, labor rates, settings, people, roles and job types             |
 | WMS         |        6 |            900 | Warehouse visibility, setup, inventory, clients, orders and shipments                |
 
 Ledger adds an explicit admin to an unassigned demo member on each disposable copy alongside its five stock roles. Crew adds a synthetic admin on both copies and retains all ten previous sessions. Its eleventh sign-in waits for the next rate-limit window. Session identity is checked once per distinct cookie, origin, email and organization per plan. Every request still authenticates through its own route.
@@ -58,7 +60,7 @@ Every direct Crew and Ledger GET in the reviewed permission inventory has a case
 
 The CI runner also exercises record routes in CRM, Projects, Pulse and WMS. The fixture checks that the missing UUID is absent on both copies. These cases exercise the distinction between denied access and missing records. Only checks that use existing fixtures can establish access to an existing record. The two servers can respond concurrently to the same case. Cases within a server run sequentially.
 
-The CRM profile must match the expected signed-in email and workspace role. Projects checks both workspace and project-specific reads, including a board of tasks in a project visible to the organization. WMS includes inventory and fulfillment lists. Pulse returns an empty notification list for a member without Pulse access. A successful list response alone does not establish that two users can see the same records.
+The CRM profile must match the expected signed-in email and workspace role. Projects checks both workspace and project-specific reads, including a board of tasks in a project visible to the organization. Record links use the project key in the UI. The comparison also confirms that a UUID in that segment returns 404. WMS includes inventory and fulfillment lists. Pulse returns an empty notification list for a member without Pulse access. A successful list response alone does not establish that two users can see the same records.
 
 Only the CI runner submits the fixed CRM guest team creation request. Both servers must refuse it for the team:write permission on the full plan. The view-only and locked plans must return their respective 402 codes. The shell checks both databases before and after each phase to ensure no team was created. A custom manifest cannot request the mutation. A successful comparison must pass the expected status and response checks on each side. CI reports omit login details, session data, record IDs and response bodies. An incomplete run or missing report fails the job.
 

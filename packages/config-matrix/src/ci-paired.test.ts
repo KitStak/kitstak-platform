@@ -30,7 +30,7 @@ let dir: string;
 const uuid = (i: number) => '01234567-1234-4567-8901-' + String(i).padStart(12, '0');
 const records: Record<MatrixApp, Record<string, string>> = {
   crm: { boardId: uuid(1), itemId: uuid(20), workspaceId: uuid(21), missingRecordId: uuid(22) },
-  projects: { projectId: uuid(2), taskId: uuid(23), missingRecordId: uuid(22) },
+  projects: { projectId: uuid(2), projectKey: 'WEB', taskId: uuid(23), missingRecordId: uuid(22) },
   pulse: { jobId: uuid(3), missingJobId: uuid(10), missingRecordId: uuid(22) },
   ledger: {
     invoiceId: uuid(4),
@@ -74,6 +74,14 @@ it('rejects missing, mismatched or unsafe fixture IDs before logging in', async 
   vi.stubGlobal('fetch', fetch);
   for (const jobId of ['', uuid(4), '../unsafe']) {
     await expect(run('pulse', { ...records.pulse, jobId })).rejects.toThrow('Missing or mismatched record');
+  }
+  await expect(run('projects', { ...records.projects, projectKey: 'ALT' })).rejects.toThrow(
+    'Missing or mismatched record',
+  );
+  for (const projectKey of ['../unsafe', uuid(2), 'web']) {
+    for (const side of ['base', 'next'])
+      writeFileSync(join(dir, side), JSON.stringify({ ...records.projects, projectKey }));
+    await expect(compareCi('projects', '123abcd', '456abcd')).rejects.toThrow('Missing or mismatched record');
   }
   await expect(run('crm', {})).rejects.toThrow('Invalid fixture');
   const dup = { ...records.wms, warehouseId: uuid(8), hiddenWarehouseId: uuid(8) };
@@ -363,8 +371,8 @@ it.each([
   ['wms', 900, 6],
   ['portal', 16, 8],
   ['crm', 529, 8],
-  ['projects', 568, 8],
-  ['pulse', 443, 6],
+  ['projects', 576, 8],
+  ['pulse', 444, 6],
   ['crew', 166, 11],
   ['ledger', 128, 8],
 ] as const)('uses isolated demo sessions for %s', async (app, pairs, count) => {
@@ -421,6 +429,13 @@ it.each([
           .sort(),
       ).toEqual(expected.sort());
     }
+  }
+  if (app === 'wms' || app === 'pulse') {
+    const issue = app === 'wms' ? 'wms.list-picker-customers.client' : 'pulse.people.none';
+    expect(report.results.find((r) => r.id === issue)).toMatchObject({
+      expected: 403,
+      expectedCode: 'FORBIDDEN',
+    });
   }
   if (app === 'projects') {
     for (const role of ['owner', 'admin', 'member1', 'member2', 'member3', 'member4', 'viewer', 'guest']) {
