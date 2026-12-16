@@ -5,6 +5,7 @@ import { createPgDb } from '@kitstak/db/client-pg';
 import type { SearchContext } from '../context';
 import { searchCrew } from './crew';
 import { searchLedger } from './ledger';
+import { searchProjects } from './projects';
 import { searchPulse } from './pulse';
 
 vi.mock('server-only', () => ({}));
@@ -22,6 +23,7 @@ test.skipIf(!connectionString)(
       person = randomUUID(),
       client = randomUUID(),
       customer = randomUUID(),
+      program = randomUUID(),
       invoice = randomUUID();
     const ctx = {
       db: createPgDb(pool),
@@ -30,9 +32,14 @@ test.skipIf(!connectionString)(
       orgRoleRaw: 'owner',
       orgSlug: 'demo',
       query: 'Zephyr',
-      appUrl: { pulse: 'https://pulse.test', crew: 'https://crew.test', ledger: 'https://ledger.test' },
+      appUrl: {
+        projects: 'https://projects.test',
+        pulse: 'https://pulse.test',
+        crew: 'https://crew.test',
+        ledger: 'https://ledger.test',
+      },
     } as SearchContext;
-    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'crew,ledger,pulse');
+    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'crew,ledger,pulse,projects');
     try {
       await pool.query('begin');
       await pool.query("insert into core.organization(id,name,slug,created_at) values ($1,'Test',$2,now())", [
@@ -67,13 +74,24 @@ test.skipIf(!connectionString)(
         "insert into ledger.invoices(id,org_id,customer_id,kind,number,status,issue_date,bill_to_code,bill_to_name,bill_to_emails,total_cents,subtotal_cents,balance_cents) values($1,$2,$3,'invoice','INV-ZL','sent',current_date,'ZL','Zephyr Ledger','{}',873177,873177,873177)",
         [invoice, orgId, customer],
       );
-      for (const app of ['crew', 'pulse', 'ledger']) {
+      await pool.query(
+        "insert into pm.projects(id,org_id,key,name,position,visibility,kind) values ($1,$2,'ZPH','Zephyr program','1','org','program')",
+        [program, orgId],
+      );
+      await pool.query(
+        "insert into pm.program_settings(program_id,org_id,timezone,monthly_target_cents) values($1,$2,'UTC',754381)",
+        [program, orgId],
+      );
+      const scopes = (app: string) =>
+        app === 'crew' ? { site: 'all' } : app === 'projects' ? { project: [program] } : {};
+      for (const app of ['crew', 'pulse', 'ledger', 'projects']) {
         await pool.query(
           'insert into core.member_roles(org_id,user_id,app,template,scopes) values($1,$2,$3,$4,$5)',
-          [orgId, userId, app, app + '.owner', app === 'crew' ? { site: 'all' } : {}],
+          [orgId, userId, app, app + '.owner', scopes(app)],
         );
       }
       const read = async (query = ctx.query) => [
+        ...(await searchProjects({ ...ctx, query })),
         ...(await searchCrew({ ...ctx, query })),
         ...(await searchPulse({ ...ctx, query })),
         ...(await searchLedger({ ...ctx, query })),
@@ -88,13 +106,34 @@ test.skipIf(!connectionString)(
         ).filter((item) => item.id === invoice);
       expect(await recall()).toHaveLength(1);
       const initial = await read();
-      expect(initial.map((r) => r.id)).toEqual(expect.arrayContaining([client, person, invoice, customer]));
+      expect(initial.map((r) => r.id)).toEqual(
+        expect.arrayContaining([client, person, invoice, customer, program]),
+      );
       expect(initial.some((r) => r.title === 'Profit')).toBe(true);
-      expect(JSON.stringify(initial)).not.toMatch(/873177|confidential|5555550123/);
+      expect(JSON.stringify(initial)).not.toMatch(/754381|873177|confidential|5555550123/);
+      // A balance denial alone must not remove permitted invoice links.
+      const noBalances = randomUUID();
+      await pool.query("insert into core.roles(id,org_id,app,label) values($1,$2,'ledger','No balances')", [
+        noBalances,
+        orgId,
+      ]);
+      await pool.query(
+        "insert into core.role_permissions(role_id,permission,effect) values($1,'ledger.balances','deny')",
+        [noBalances],
+      );
+      await pool.query(
+        "insert into core.member_roles(org_id,user_id,app,role_id) values($1,$2,'ledger',$3)",
+        [orgId, userId, noBalances],
+      );
+      const links = await recall();
+      expect(links).toHaveLength(1);
+      expect(JSON.stringify(links)).not.toMatch(/873177|8,731/);
+      expect((await read('873177')).some((r) => r.id === invoice)).toBe(false);
       for (const [app, fields] of Object.entries({
+        projects: ['projects.money'],
         crew: ['crew.private', 'crew.pay'],
         pulse: ['pulse.money', 'pulse.wages'],
-        ledger: ['ledger.money', 'ledger.balances'],
+        ledger: ['ledger.money'],
       })) {
         const id = randomUUID();
         await pool.query("insert into core.roles(id,org_id,app,label) values($1,$2,$3,'Restricted')", [
@@ -109,17 +148,22 @@ test.skipIf(!connectionString)(
           );
         await pool.query(
           'insert into core.member_roles(org_id,user_id,app,role_id,scopes) values($1,$2,$3,$4,$5)',
-          [orgId, userId, app, id, app === 'crew' ? { site: 'all' } : {}],
+          [orgId, userId, app, id, scopes(app)],
         );
       }
       const restricted = await read();
       expect(await recall()).toEqual([]);
+      expect(restricted.find((r) => r.id === program)).toMatchObject({
+        title: 'Zephyr program',
+        href: 'https://projects.test/programs/ZPH',
+      });
+      expect((await read('754381')).some((r) => r.id === program)).toBe(false);
       expect(restricted.some((r) => r.id === person)).toBe(true);
       expect(restricted.find((r) => r.id === client)?.href).toContain('/jobs?');
       expect(restricted.some((r) => r.id === invoice || r.id === customer || r.title === 'Profit')).toBe(
         false,
       );
-      expect(JSON.stringify(restricted)).not.toMatch(/873177|confidential|5555550123/);
+      expect(JSON.stringify(restricted)).not.toMatch(/754381|873177|confidential|5555550123/);
       expect((await read('confidential')).some((r) => r.id === person || r.id === client)).toBe(false);
       await pool.query('delete from core.member_roles where org_id=$1', [orgId]);
       expect(await read()).toEqual([]);
@@ -156,18 +200,18 @@ test.skipIf(!connectionString)(
       await pool.query('update wms.clients set name=$1 where id=$2', [local, id]);
       await pool.query('update core.customers set name=$1 where id=$2 and org_id=$3', [shared, id, orgId]);
       const db = createPgDb(pool);
+      const search = async (query: string) =>
+        await searchWms({
+          db,
+          orgId,
+          userId,
+          orgRoleRaw: 'owner',
+          orgSlug: 'demo',
+          query,
+          appUrl: { wms: 'https://wms.test' },
+        } as SearchContext);
       const hits = async (query: string) =>
-        (
-          await searchWms({
-            db,
-            orgId,
-            userId,
-            orgRoleRaw: 'owner',
-            orgSlug: 'demo',
-            query,
-            appUrl: { wms: 'https://wms.test' },
-          } as SearchContext)
-        ).filter((row) => row.kind === 'customer' && row.id === id);
+        (await search(query)).filter((row) => row.kind === 'customer' && row.id === id);
       vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'wms');
       expect(await hits(shared)).toEqual([]);
       await pool.query(
@@ -176,6 +220,46 @@ test.skipIf(!connectionString)(
       );
       expect(await hits(shared)).toMatchObject([{ title: shared }]);
       expect(await hits(local)).toEqual([]);
+      // Keep the order searchable with all three carrier fields denied. Neither
+      // results nor keyword matches may include the underlying field values.
+      const {
+        rows: [order],
+      } = await pool.query(
+        'select id from wms.shipment_orders where deleted_at is null and warehouse_id is not null order by id limit 1',
+      );
+      const code = 'Order' + randomUUID().slice(0, 8);
+      await pool.query(
+        "update wms.shipment_orders set code=$1,client_id=$2,total_shipping_cost=873177,shipping_account_number='Account883220',rate=754381 where id=$3",
+        [code, id, order.id],
+      );
+      const mask = randomUUID();
+      await pool.query(
+        "insert into core.roles(id,org_id,app,label) values($1,$2,'wms','Restricted carrier')",
+        [mask, orgId],
+      );
+      await pool.query(
+        "insert into core.member_roles(org_id,user_id,app,role_id,scopes) values($1,$2,'wms',$3,$4)",
+        [orgId, userId, mask, { client: [id], warehouse: 'all' }],
+      );
+      const orders = async (query: string) => (await search(query)).filter((r) => r.id === order.id);
+      for (const field of ['carrier_cost', 'carrier_account_data', 'rate_shopping_data']) {
+        await pool.query(
+          "insert into core.role_permissions(role_id,permission,effect) values($1,$2,'deny')",
+          [mask, 'wms.' + field],
+        );
+        const visible = await orders(code);
+        expect(visible).toHaveLength(1);
+        expect(JSON.stringify(visible)).not.toMatch(/873177|Account883220|754381/);
+      }
+      for (const term of ['873177', 'Account883220', '754381']) expect(await orders(term)).toEqual([]);
+      await pool.query('delete from core.member_roles where role_id=$1', [mask]);
+      for (const scope of [{ warehouse: 'all' }, { warehouse: 'all', client: [randomUUID()] }]) {
+        await pool.query(
+          "update core.member_roles set scopes=$3 where org_id=$1 and user_id=$2 and app='wms'",
+          [orgId, userId, scope],
+        );
+        expect(await orders(code)).toEqual([]);
+      }
       // Restrict the live profile to one warehouse. A disjoint catalog grant
       // must not reveal this customer, even though the client itself matches.
       const {

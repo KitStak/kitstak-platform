@@ -20,8 +20,17 @@ let apiAs: LedgerContext | null = null;
 vi.mock('@/server/session', async (original) => ({
   ...(await original<typeof import('@/server/session')>()),
   getApiContext: async () => apiAs,
+  requireActionContext: async () => apiAs,
 }));
 
+// The test has no Next request lifecycle. Keep the real action, plan, permission and posting checks.
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('next/server', async (original) => ({
+  ...(await original<typeof import('next/server')>()),
+  after: vi.fn(),
+}));
+
+import { approveExpenseAction } from '@/server/actions/expenses';
 import { GET as listRoute } from '@/app/api/v1/expenses/route';
 import { GET as detailRoute } from '@/app/api/v1/expenses/[ref]/route';
 import { dbGuardStatus } from '@/server/db/system';
@@ -464,6 +473,55 @@ describe.skipIf(!ready)('expenses on the database', () => {
     );
     expect(future?.fields?.spentOn).toBeTruthy();
   });
+});
+
+describe.skipIf(!ready)('T-08 Ledger approval availability and writes', () => {
+  it.each(['legacy', 'core'])(
+    '%s detail agrees with the action before submission, by role and after posting',
+    async (reader) => {
+      const world = await makeWorld('expense-action');
+      try {
+        const { owner, roles, org } = world;
+        if (reader === 'core') {
+          await org.query(
+            `insert into core.member_roles(org_id, user_id, app, template) values
+            ($1, $2, 'ledger', 'ledger.owner'),
+            ($1, $3, 'ledger', 'ledger.submitter'),
+            ($1, $4, 'ledger', 'ledger.approver') on conflict do nothing`,
+            [org.orgId, owner.userId, roles.submitter.userId, roles.approver.userId],
+          );
+        }
+        vi.stubEnv('KITSTAK_CORE_ROLE_APPS', reader === 'core' ? 'ledger' : '');
+        const { id } = await createExpense(roles.submitter, reimbursement(world, 1250));
+        const check = async (
+          actor: DomainContext,
+          status: string,
+          denial: 'CONFLICT' | 'FORBIDDEN' | null,
+        ) => {
+          const detail = await getExpenseDetail(actor, id);
+          expect(detail?.status).toBe(status);
+          expect(detail?.approval.cannotApprove).toEqual(denial ? expect.any(String) : null);
+          apiAs = contextOf(world, actor);
+          const result = await approveExpenseAction({ id });
+          if (denial) expect(result).toMatchObject({ ok: false, error: { code: denial } });
+          else expect(result).toMatchObject({ ok: true, data: { entryNumber: expect.any(String) } });
+        };
+
+        await check(owner, 'draft', 'CONFLICT');
+        await submitExpense(roles.submitter, id, roles.approver.userId);
+        await check(roles.submitter, 'submitted', 'FORBIDDEN');
+        expect(await owedToPeople(world)).toBe(B(0));
+        await check(roles.approver, 'submitted', null);
+        expect(await owedToPeople(world)).toBe(B(1250));
+        await check(roles.approver, 'approved', 'CONFLICT');
+        expect(await owedToPeople(world)).toBe(B(1250));
+      } finally {
+        apiAs = null;
+        vi.unstubAllEnvs();
+        await world.org.destroy();
+      }
+    },
+  );
 });
 
 describe.skipIf(!ready)('expenses with one approver', () => {
