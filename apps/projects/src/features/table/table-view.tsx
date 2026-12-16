@@ -872,8 +872,13 @@ export function TableView() {
   }, [all]);
   const extraColumns = extras.extraColumns;
   const defs = useMemo(
-    () => [...buildColumns(project.customFields), ...(extraColumns ?? [])],
-    [extraColumns, project.customFields],
+    () => [
+      ...buildColumns(project.customFields).map((def) =>
+        def.key === TITLE_KEY && extras.titleColumnLabel ? { ...def, label: extras.titleColumnLabel } : def,
+      ),
+      ...(extraColumns ?? []),
+    ],
+    [extraColumns, extras.titleColumnLabel, project.customFields],
   );
   const defByKey = useMemo(() => new Map(defs.map((def) => [def.key, def])), [defs]);
   const defaultHidden = extras.defaultHiddenColumns;
@@ -884,9 +889,15 @@ export function TableView() {
       view.settings.columns.length === 0 ||
       JSON.stringify(view.settings.columns) ===
         JSON.stringify(settingsFromConfig('table', baseConfigFor('table')).columns);
-    if (!untouched || !defaultHidden) return list;
+    if (!untouched) return list;
+    if (extras.leadingColumns) {
+      const order = [TITLE_KEY, ...extras.leadingColumns];
+      const rank = (key: string) => (order.includes(key) ? order.indexOf(key) : order.length);
+      list.sort((a, b) => rank(a.key) - rank(b.key));
+    }
+    if (!defaultHidden) return list;
     return list.map((column) => (defaultHidden.includes(column.key) ? { ...column, hidden: true } : column));
-  }, [defaultHidden, defs, view.settings.columns]);
+  }, [defaultHidden, defs, extras.leadingColumns, view.settings.columns]);
   const [widthDraft, setWidthDraft] = useState<{ key: string; width: number } | null>(null);
   // The grid's visible width: the Task column grows to fill it, and an edge shadow shows when
   // more columns sit off to the right.

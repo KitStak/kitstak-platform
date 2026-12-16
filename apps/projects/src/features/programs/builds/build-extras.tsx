@@ -5,6 +5,8 @@
  * fold; build menu items; and the bulk bar actions. `useBuildExtras` returns the value for
  * `CardExtrasProvider`.
  */
+import { OrderProgress } from '@/features/programs/production/order-progress';
+import { progress } from '@/lib/production-progress';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import {
   Ban,
@@ -30,7 +32,6 @@ import {
   Badge,
   Button,
   cn,
-  ProgressBar,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -57,8 +58,8 @@ import type { ColumnDef } from '@/features/table/table-columns';
 import { BarButton } from '@/features/views/bulk-bar';
 import { useCurrentProgram } from '../program-context';
 import { LockIcon, PriceFromChip, RevenueGoesToChip, VariantChip, VariantDot } from '../kit/chips';
-import { MoneyText, QtyProgress, RunRing } from '../kit/numbers';
-import { dayLabel, doneOfText, qtyOfText, qtyPercent, qtyTone } from '../kit/format';
+import { MoneyText, RunRing } from '../kit/numbers';
+import { dayLabel, doneOfText, qtyOfText } from '../kit/format';
 import { useProgramOverlays } from '../overlays/overlay-params';
 import { BuildDangerItems, BuildMenuItems, hasOutput } from './build-menu';
 import { BuiltEditor, useLogEntries } from './built-editor';
@@ -146,11 +147,7 @@ export function BuildCardFacts({
       ) : null}
       {show.qty || revenue || rate || build.locked ? (
         <div className="flex min-w-0 items-center justify-between gap-2">
-          {show.qty ? (
-            <QtyProgress built={build.builtQty} planned={build.plannedQty} unit={unit} />
-          ) : (
-            <span />
-          )}
+          {show.qty ? <OrderProgress order={build} /> : <span />}
           <span className="flex shrink-0 items-center gap-1.5 text-2xs text-fg-muted">
             {build.locked ? (
               <LockIcon reason="This day is closed. Output and prices on it cannot change." />
@@ -199,7 +196,7 @@ export function BuildRowCells({
       ) : null}
       {show.qty ? (
         <span className="flex w-44 shrink-0 items-center px-1 max-md:w-auto">
-          {build ? <QtyProgress built={build.builtQty} planned={build.plannedQty} unit={unit} /> : null}
+          {build ? <OrderProgress order={build} /> : null}
         </span>
       ) : null}
       {show.rate && !moneyHidden ? (
@@ -225,7 +222,7 @@ function RowCellsHeader({ show = SHOW_ALL }: { readonly show?: BuildShow }) {
       {show.variant || show.sku ? (
         <span className="w-36 pl-1.5 max-lg:hidden">{show.variant ? 'Variant' : 'SKU'}</span>
       ) : null}
-      {show.qty ? <span className="w-44 pl-1.5 max-md:hidden">Built</span> : null}
+      {show.qty ? <span className="w-44 pl-1.5 max-md:hidden">Progress</span> : null}
       {show.rate && !moneyHidden ? <span className="w-24 pr-1 text-right max-xl:hidden">Rate</span> : null}
       {show.revenue && !moneyHidden ? (
         <span className="w-24 pr-1 text-right max-xl:hidden">Revenue</span>
@@ -354,7 +351,7 @@ function DayPopover({ date, tasks }: { readonly date: IsoDate; readonly tasks: r
                 <span className="block truncate text-sm text-fg">{build.variantName ?? task.title}</span>
                 <span className="block text-2xs text-fg-muted tabular-nums">
                   <span className="font-key">{task.key}</span> ·{' '}
-                  {qtyOfText(build.builtQty, build.plannedQty, unit)}
+                  {qtyOfText(progress(build).total, build.plannedQty, unit)}
                 </span>
               </span>
               {canLog && task.statusCategory !== 'cancelled' ? (
@@ -363,7 +360,7 @@ function DayPopover({ date, tasks }: { readonly date: IsoDate; readonly tasks: r
                   onChange={(value) => setValues((current) => ({ ...current, [task.id]: value }))}
                   label={`Add built on ${dayLabel(date)} for ${build.variantName ?? task.title}, ${task.key}`}
                   planned={build.plannedQty}
-                  builtBefore={build.builtQty}
+                  builtBefore={progress(build).total}
                   lockedReason={build.locked ? 'This day is closed.' : null}
                   size="sm"
                   className="w-20"
@@ -421,6 +418,7 @@ function DaySummary({ date, tasks }: { readonly date: IsoDate; readonly tasks: r
               <span className="@min-[125px]:hidden">of {formatQty(totals.planned)}</span>
               <span className="@max-[125px]:hidden"> · {totals.done} done</span>
             </span>
+            <OrderProgress compact order={{ builtQty: totals.built, plannedQty: totals.planned }} />
           </span>
         </button>
       </PopoverTrigger>
@@ -642,7 +640,7 @@ function useBuildColumns(actions: BuildActions, runName: (runId: string) => stri
       },
       {
         key: 'b:planned',
-        label: 'Planned',
+        label: 'Ordered',
         icon: <Hash aria-hidden />,
         defaultWidth: 108,
         minWidth: 104,
@@ -674,32 +672,28 @@ function useBuildColumns(actions: BuildActions, runName: (runId: string) => stri
         csv: (task) => buildOf(task)?.plannedFromText ?? '',
       },
       {
+        key: 'b:prior',
+        label: 'Prior',
+        icon: <Hash aria-hidden />,
+        defaultWidth: 100,
+        minWidth: 80,
+        align: 'right',
+        editor: 'readonly',
+        defaultVisible: true,
+        render: qty((b) => b.priorQty ?? '0'),
+        csv: qtyCsv((b) => b.priorQty ?? '0'),
+        sum: qtySum((b) => b.priorQty ?? '0'),
+      },
+      {
         key: 'b:built',
-        label: 'Built',
+        label: 'New',
         icon: <ClipboardPen aria-hidden />,
-        defaultWidth: 132,
-        minWidth: 116,
+        defaultWidth: 108,
+        minWidth: 88,
         align: 'right',
         editor: 'custom',
         defaultVisible: true,
-        render: (task) => {
-          const build = buildOf(task);
-          return build ? (
-            <span
-              className="flex w-full items-center justify-end gap-2"
-              title={qtyOfText(build.builtQty, build.plannedQty, unit)}
-            >
-              <span className="tabular-nums">{formatQty(build.builtQty)}</span>
-              <ProgressBar
-                value={qtyPercent(build.builtQty, build.plannedQty)}
-                size="sm"
-                tone={qtyTone(build.builtQty, build.plannedQty)}
-                label={qtyOfText(build.builtQty, build.plannedQty, unit)}
-                className="w-10 shrink-0"
-              />
-            </span>
-          ) : null;
-        },
+        render: qty((b) => b.builtQty),
         csv: qtyCsv((b) => b.builtQty),
         sum: qtySum((b) => b.builtQty),
         renderEditor: (task, close) => <BuiltCellEditor task={task} close={close} />,
@@ -716,6 +710,23 @@ function useBuildColumns(actions: BuildActions, runName: (runId: string) => stri
         render: qty((b) => b.remainingQty),
         csv: qtyCsv((b) => b.remainingQty),
         sum: qtySum((b) => b.remainingQty),
+      },
+      {
+        key: 'b:progress',
+        label: 'Progress',
+        icon: <ClipboardPen aria-hidden />,
+        defaultWidth: 152,
+        minWidth: 112,
+        editor: 'readonly',
+        defaultVisible: true,
+        render: (task) => {
+          const build = buildOf(task);
+          return build ? <OrderProgress order={build} /> : null;
+        },
+        csv: (task) => {
+          const build = buildOf(task);
+          return build ? progress(build).label : '';
+        },
       },
       {
         key: 'b:scrap',
@@ -1180,6 +1191,8 @@ export function useBuildExtras(input: BuildExtrasInput): CardExtrasValue {
         buildOf(task) ? <BuildDangerItems task={task} kind={parts.kind} actions={actions} /> : null,
       hideTaskMenuItems: (task) => (buildOf(task) ? ['duplicate', 'move', 'delete', 'due'] : []),
       extraColumns: columns,
+      titleColumnLabel: 'Work Order',
+      leadingColumns: ['b:planned', 'b:prior', 'b:built', 'b:remaining', 'b:progress'],
       defaultHiddenColumns: [
         'estimate',
         'estimateTime',
@@ -1201,7 +1214,7 @@ export function useBuildExtras(input: BuildExtrasInput): CardExtrasValue {
       moveToDate,
       calendarChipLabel: (task) => {
         const build = buildOf(task);
-        return build ? `${formatQty(build.builtQty)} of ${formatQty(build.plannedQty)}` : task.title;
+        return build ? `${progress(build).label} · ${task.title}` : task.title;
       },
       timelineGroup,
       renderBulkActions: (ids, clear) => (

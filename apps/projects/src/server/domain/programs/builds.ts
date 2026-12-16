@@ -373,6 +373,8 @@ interface FactsRow {
   build_date: string;
   planned_qty: string;
   planned_from: PlannedFrom;
+  prior_qty: string;
+  setup_open: boolean;
   built_qty: string;
   scrap_qty: string;
   unplanned: boolean;
@@ -403,6 +405,9 @@ async function buildFacts(
   const result = await executor.execute(
     sql`select b.task_id::text as task_id, p.kind as container_kind, b.program_id::text as program_id, b.variant_id::text as variant_id,
                v.name as variant_name, v.color as variant_color, b.build_date::text as build_date, b.planned_qty::text as planned_qty,
+               b.prior_qty::text as prior_qty,
+               (b.program_id is not null and s.category='todo' and b.first_finished_on is null and b.split_from_id is null
+                 and not exists(select 1 from pm.build_output o where o.build_id=b.task_id)) as setup_open,
                b.planned_from, b.built_qty::text as built_qty, b.scrap_qty::text as scrap_qty, b.unplanned, b.closed_short, b.close_reason,
                b.split_from_id::text as split_from_id, sp.key || '-' || st.number::text as split_key,
                b.rate_override::text as rate_override, b.rate_override_reason, b.finished_on::text as finished_on, b.first_finished_on::text as first_finished_on,
@@ -493,7 +498,12 @@ export async function loadBuildDTOs(
       }
     }
     const goesToJob = target.posting === 'build_job' || target.posting === 'program_job';
-    const remaining = maxCents(ZERO, quantityToScaled(fact.planned_qty) - quantityToScaled(fact.built_qty));
+    const remaining = maxCents(
+      ZERO,
+      quantityToScaled(fact.planned_qty) -
+        quantityToScaled(fact.built_qty) -
+        quantityToScaled(fact.prior_qty),
+    );
     out.push({
       ...summary,
       kind: 'build',
@@ -507,6 +517,8 @@ export async function loadBuildDTOs(
         plannedQty: fact.planned_qty,
         plannedFrom: fact.planned_from,
         plannedFromText: PLANNED_FROM_LABELS[fact.planned_from] ?? 'Typed',
+        priorQty: fact.prior_qty,
+        setupOpen: fact.setup_open,
         builtQty: fact.built_qty,
         remainingQty: fromScaled(
           fact.status_category === 'done' || fact.status_category === 'cancelled' ? ZERO : remaining,
@@ -1017,6 +1029,7 @@ export interface UpdateBuildPatch {
   readonly variantId?: string | null;
   readonly buildDate?: IsoDate;
   readonly plannedQty?: string;
+  readonly priorQty?: string;
   readonly rateOverride?: string | null;
   readonly rateOverrideReason?: string | null;
   readonly title?: string;
@@ -1099,6 +1112,29 @@ export async function updateBuild(
       set.plannedQty = patch.plannedQty;
       entries.push({ field: 'planned_qty', before: current.plannedQty, after: patch.plannedQty });
     }
+    if (patch.priorQty !== undefined) {
+      assertQty(patch.priorQty, 'priorQty');
+      if (
+        !current.programId ||
+        current.programId !== container.programId ||
+        current.splitFromId ||
+        current.firstFinishedOn ||
+        quantityToScaled(current.builtQty) > ZERO
+      )
+        throw invalid('Prior production can only change during setup.');
+      if (locks) assertOpen(locks, current.buildDate, { goesToJob: false });
+      const setup = await tx.execute(sql`select 1 from pm.tasks t join pm.statuses s on s.id=t.status_id
+        where t.id=${taskId}::uuid and t.org_id=${ctx.orgId}::uuid and t.deleted_at is null and s.category='todo'
+        and not exists(select 1 from pm.build_output o where o.build_id=t.id) for update of t`);
+      if (!setup.rows.length) throw invalid('Prior production can only change before work starts.');
+      set.priorQty = patch.priorQty;
+      entries.push({ field: 'prior_qty', before: current.priorQty, after: patch.priorQty });
+    }
+    if (
+      quantityToScaled(set.priorQty ?? current.priorQty) >
+      quantityToScaled(set.plannedQty ?? current.plannedQty)
+    )
+      throw invalid('Prior production cannot exceed the order quantity.');
     const taskSet: Partial<typeof tasks.$inferInsert> = {};
     if (patch.buildDate !== undefined && patch.buildDate !== current.buildDate) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(patch.buildDate))
@@ -1445,7 +1481,8 @@ export async function splitBuildIn(
   const [current] = await tx.select().from(builds).where(eq(builds.taskId, taskId)).for('update');
   const [task] = await tx.select().from(tasks).where(eq(tasks.id, taskId));
   if (!current || !task) throw notFound('That build');
-  const left = quantityToScaled(current.plannedQty) - quantityToScaled(current.builtQty);
+  const completed = quantityToScaled(current.builtQty) + quantityToScaled(current.priorQty);
+  const left = quantityToScaled(current.plannedQty) - completed;
   const qty = input.qty ? quantityToScaled(input.qty) : left;
   if (qty <= ZERO) throw invalid('Nothing is left to move on this build.');
   const locks = await containerLocks(ctx, container, tx);
@@ -1461,7 +1498,7 @@ export async function splitBuildIn(
     plannedFrom: 'split',
     splitFromId: taskId,
   });
-  const newPlanned = quantityToScaled(current.builtQty);
+  const newPlanned = completed;
   await tx
     .update(builds)
     // A build with nothing built is cancelled and keeps its plan (planned qty stays above 0).
@@ -1473,7 +1510,7 @@ export async function splitBuildIn(
       updatedAt: new Date(),
     })
     .where(eq(builds.taskId, taskId));
-  const doneOrCancel = quantityToScaled(current.builtQty) > ZERO ? 'done' : 'cancelled';
+  const doneOrCancel = completed > ZERO ? 'done' : 'cancelled';
   await setStatus(tx, ctx, container, taskId, await statusOf(tx, container.project.id, doneOrCancel));
   try {
     await linkRecords(shared(tx), {
@@ -1594,7 +1631,7 @@ export async function undoSplitBuilds(
         .for('update');
       const [originalTask] = await tx.select().from(tasks).where(eq(tasks.id, moved.splitFromId));
       if (!original || !originalTask || originalTask.deletedAt) throw notFound('The build it came from');
-      const built = quantityToScaled(original.builtQty);
+      const built = quantityToScaled(original.builtQty) + quantityToScaled(original.priorQty);
       // A build with output kept planned = built when it closed; one with none kept its plan.
       const planned =
         built > ZERO ? fromScaled(built + quantityToScaled(moved.plannedQty), 3) : original.plannedQty;

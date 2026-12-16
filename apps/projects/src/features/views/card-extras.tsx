@@ -112,6 +112,8 @@ export interface CardExtrasValue {
   readonly hideTaskMenuItems?: (task: TaskSummary) => readonly ('duplicate' | 'move' | 'delete' | 'due')[];
   /** Extra table columns (shown by default), and shared columns to hide until someone turns them on. */
   readonly extraColumns?: readonly ColumnDef[];
+  readonly titleColumnLabel?: string;
+  readonly leadingColumns?: readonly string[];
   readonly defaultHiddenColumns?: readonly string[];
   /** Extra groupings for List and Table; `defaultGrouping` picks one when the URL has none. */
   readonly groupings?: readonly ExtraGrouping[];

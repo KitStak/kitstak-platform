@@ -76,7 +76,7 @@ async function sheetRows(
   const result = await executor.execute(
     sql`select t.id::text as id, t.number, t.title, t.status_id::text as status_id, s.category, t.assignee_id::text as assignee_id,
                b.variant_id::text as variant_id, v.name as variant_name, v.color as variant_color, v.sku as variant_sku, v.key as variant_key,
-               v.pack_qty::text as pack_qty, b.build_date::text as build_date, b.planned_qty::text as planned_qty, b.built_qty::text as built_qty,
+               v.pack_qty::text as pack_qty, b.build_date::text as build_date, b.planned_qty::text as planned_qty, (b.built_qty+b.prior_qty)::text as built_qty,
                b.unplanned, b.schedule_id::text as schedule_id, b.version,
                o.id::text as today_id, o.qty::text as today_qty, o.scrap_qty::text as today_scrap, o.version as today_version,
                o.unit_price::text as today_price, o.price_source as today_source,
@@ -89,7 +89,7 @@ async function sheetRows(
          where b.org_id = ${ctx.orgId}::uuid and b.container_id = ${containerId}::uuid
            and (b.build_date = ${date}::date
                 or o.id is not null
-                or (b.build_date < ${date}::date and b.build_date >= (${date}::date - 31) and s.category in ('todo', 'in_progress') and b.built_qty < b.planned_qty))
+                or (b.build_date < ${date}::date and b.build_date >= (${date}::date - 31) and s.category in ('todo', 'in_progress') and b.built_qty+b.prior_qty < b.planned_qty))
          order by (b.build_date = ${date}::date) desc, v.position nulls last, t.position`,
   );
   const rows = (result as unknown as { rows: SheetRaw[] }).rows;
@@ -584,7 +584,7 @@ async function logOutputIn(
       sql`update pm.builds set built_qty = coalesce((select sum(qty) from pm.build_output where build_id = ${buildId}::uuid and deleted_at is null), 0),
                scrap_qty = coalesce((select sum(scrap_qty) from pm.build_output where build_id = ${buildId}::uuid and deleted_at is null), 0),
                version = version + 1, updated_at = now()
-           where task_id = ${buildId}::uuid returning built_qty::text as built_qty, planned_qty::text as planned_qty`,
+           where task_id = ${buildId}::uuid returning (built_qty+prior_qty)::text as built_qty, planned_qty::text as planned_qty`,
     );
     const after = (totals as unknown as { rows: { built_qty: string; planned_qty: string }[] }).rows[0];
     // Status: auto start, then done when full or asked.

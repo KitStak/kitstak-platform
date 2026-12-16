@@ -236,6 +236,7 @@ export function ProgramFrame({ children }: { readonly children: React.ReactNode 
 
   const tabs: ProgramTab[] = [
     'overview',
+    'production',
     'builds',
     'variants',
     'price-card',

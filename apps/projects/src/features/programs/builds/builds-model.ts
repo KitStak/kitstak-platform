@@ -3,6 +3,7 @@
  * in the URL (`bf`), run grouping, the Done fold rule, totals and CSV. No React; unit tested in
  * `builds-model.test.ts`. Quantities are 3 decimal strings and are summed as scaled bigints.
  */
+import { progress } from '@/lib/production-progress';
 import { fromScaled, quantityToScaled } from '@kitstak/programs-engine';
 import type { BuildBlockDTO, IsoDate } from '@/lib/program-types';
 import type { TaskSummary } from '@/lib/types';
@@ -67,7 +68,7 @@ export function buildOf(task: TaskSummary): BuildBlockDTO | null {
 /** Below plan on a closed build, or closed short. */
 export function isShort(build: BuildBlockDTO, closed: boolean): boolean {
   if (build.closedShort) return true;
-  return closed && quantityToScaled(build.builtQty) < quantityToScaled(build.plannedQty);
+  return closed && quantityToScaled(progress(build).total) < quantityToScaled(build.plannedQty);
 }
 
 export function matchesBuildFilters(task: TaskSummary, filters: BuildFilters): boolean {
@@ -156,7 +157,7 @@ export function totalsOf(tasks: readonly TaskSummary[]): QtyTotals {
     builds += 1;
     if (task.statusCategory === 'done') done += 1;
     planned += quantityToScaled(build.plannedQty);
-    built += quantityToScaled(build.builtQty);
+    built += quantityToScaled(progress(build).total);
     remaining += quantityToScaled(build.remainingQty);
     scrap += quantityToScaled(build.scrapQty);
     if (build.revenueCents === null) revenue = null;

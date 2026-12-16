@@ -14,6 +14,7 @@ import {
   addDays,
   firstDayOfMonth,
   isWorkDay,
+  isPausedOn,
   monthOf,
   monthsBetween,
   shortDate,
@@ -260,9 +261,9 @@ export async function getProgramSummary(
   if (missedCount > 0 && isWorkDay(stats.calendar, yesterday))
     alerts.push({ kind: 'no_output_yesterday', date: yesterday, builds: missedCount });
   const over = await db.execute(
-    sql`select b.task_id::text as id, p.key || '-' || t.number::text as key, (b.built_qty - b.planned_qty)::text as over, b.build_date::text as date
+    sql`select b.task_id::text as id, p.key || '-' || t.number::text as key, (b.built_qty + b.prior_qty - b.planned_qty)::text as over, b.build_date::text as date
           from pm.builds b join pm.tasks t on t.id = b.task_id and t.deleted_at is null join pm.projects p on p.id = t.project_id
-         where b.program_id = ${program.id}::uuid and b.build_date > ${addDays(today, -7)}::date and b.built_qty > b.planned_qty and not b.unplanned
+         where b.program_id = ${program.id}::uuid and b.build_date > ${addDays(today, -7)}::date and b.built_qty + b.prior_qty > b.planned_qty and not b.unplanned
          order by b.build_date desc limit 5`,
   );
   for (const row of (over as unknown as { rows: { id: string; key: string; over: string; date: string }[] })
@@ -305,7 +306,16 @@ export async function getProgramSummary(
     alerts.push({ kind: 'pulse_out_of_sync', deltaCents: pulse.deltaCents, reason: 'gap' });
   const { allLinkedWork } = await import('./links');
   const linkedWork = await allLinkedWork(ctx, program.key, stats.month).catch(() => null);
+  const held = program.status === 'on_hold' || isPausedOn(stats.calendar, today);
+  const orders = await db.execute(sql`select ${program.key}::text || '-' || t.number::text as key,t.title,
+    b.planned_qty::text as "plannedQty",b.prior_qty::text as "priorQty",b.built_qty::text as "builtQty",
+    s.category='in_progress' as active, (${held}::boolean or lower(trim(s.name)) in ('on hold','hold','paused')) as held
+    from pm.builds b join pm.tasks t on t.id=b.task_id and t.org_id=b.org_id and t.deleted_at is null
+    join pm.statuses s on s.id=t.status_id and s.category in ('todo','in_progress')
+    where b.org_id=${ctx.orgId}::uuid and b.program_id=${program.id}::uuid
+    order by b.build_date,t.number`);
   return {
+    openOrders: orders.rows as unknown as NonNullable<ProgramSummaryDTO['openOrders']>,
     month: stats.month,
     asOf: today,
     result: resultDTO(stats, hidden),

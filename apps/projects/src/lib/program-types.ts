@@ -36,7 +36,15 @@ export type Health = 'on_track' | 'at_risk' | 'off_track';
 export type HealthBasis = 'money_target' | 'unit_target' | 'plan';
 export type RunState = 'planned' | 'in_progress' | 'done' | 'short' | 'cancelled';
 export type ProgramTab =
-  'overview' | 'builds' | 'variants' | 'price-card' | 'schedule' | 'linked' | 'activity' | 'settings';
+  | 'overview'
+  | 'production'
+  | 'builds'
+  | 'variants'
+  | 'price-card'
+  | 'schedule'
+  | 'linked'
+  | 'activity'
+  | 'settings';
 export type BuildView = 'runs' | 'board' | 'list' | 'table' | 'calendar' | 'timeline';
 export type MinimumStatus = 'none' | 'met' | 'short' | 'pending';
 
@@ -304,6 +312,8 @@ export interface BuildBlockDTO {
   readonly plannedQty: string;
   readonly plannedFrom: PlannedFrom;
   readonly plannedFromText: string;
+  readonly priorQty?: string;
+  readonly setupOpen?: boolean;
   readonly builtQty: string;
   readonly remainingQty: string;
   readonly scrapQty: string;
@@ -597,7 +607,17 @@ export type ProgramAlertDTO =
       readonly date: IsoDate;
     };
 
+export interface OpenOrder {
+  readonly key: string;
+  readonly title: string;
+  readonly plannedQty: string;
+  readonly priorQty: string;
+  readonly builtQty: string;
+  readonly active: boolean;
+  readonly held: boolean;
+}
 export interface ProgramSummaryDTO {
+  readonly openOrders?: readonly OpenOrder[];
   readonly month: IsoMonth;
   readonly asOf: IsoDate;
   readonly result: MonthResultDTO;

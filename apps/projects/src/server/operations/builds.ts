@@ -54,6 +54,7 @@ export const updateSchema = z.object({
     variantId: uuid.nullable().optional(),
     buildDate: isoDate.optional(),
     plannedQty: qty.optional(),
+    priorQty: qty.optional(),
     rateOverride: price.nullable().optional(),
     rateOverrideReason: z.string().max(500).nullable().optional(),
     title: z.string().trim().min(1).max(500).optional(),

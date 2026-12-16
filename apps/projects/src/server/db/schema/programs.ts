@@ -448,6 +448,7 @@ export const builds = pmSchema.table(
     plannedFrom: text('planned_from', { enum: PLANNED_FROM }).notNull().default('manual'),
     /** Cache: sum of live output qty, changed as `built_qty + delta` under a row lock. */
     builtQty: qty('built_qty').notNull().default('0'),
+    priorQty: qty('prior_qty').notNull().default('0'),
     scrapQty: qty('scrap_qty').notNull().default('0'),
     rateOverride: price('rate_override'),
     rateOverrideReason: text('rate_override_reason'),

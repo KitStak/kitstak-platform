@@ -9,6 +9,7 @@ export type { BuildView, ProgramTab } from './program-types';
 
 export const PROGRAM_TABS: readonly ProgramTab[] = [
   'overview',
+  'production',
   'builds',
   'variants',
   'price-card',

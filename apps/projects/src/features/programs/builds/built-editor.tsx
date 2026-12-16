@@ -4,6 +4,7 @@
  * popover ("Built on Wed Nov 25", Add or Set) and the inline Built today inputs of the runs view
  * and the calendar popover. Saves through `logOutputAction` with Undo.
  */
+import { progress } from '@/lib/production-progress';
 import { useState } from 'react';
 import { formatQty, quantityToScaled } from '@kitstak/programs-engine';
 import { Button, ToggleGroup, toast } from '@/components/ui';
@@ -86,7 +87,7 @@ export function BuiltEditor({ task, onDone }: { readonly task: TaskSummary; read
         <p className="text-xs text-fg-muted">
           {future
             ? 'This build is planned later, so output goes on today.'
-            : `${formatQty(build.builtQty)} of ${formatQty(build.plannedQty)} ${unit.plural} so far.`}
+            : `${formatQty(progress(build).total)} of ${formatQty(build.plannedQty)} ${unit.plural} so far.`}
         </p>
       </div>
       <ToggleGroup
@@ -104,7 +105,7 @@ export function BuiltEditor({ task, onDone }: { readonly task: TaskSummary; read
         onChange={setValue}
         label={`Built on ${dayLabel(day)} for ${task.key}`}
         planned={build.plannedQty}
-        builtBefore={build.builtQty}
+        builtBefore={progress(build).total}
         onEnter={() => void save()}
         lockedReason={build.locked ? 'This day is closed.' : null}
         size="md"
