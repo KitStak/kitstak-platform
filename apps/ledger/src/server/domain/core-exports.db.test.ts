@@ -85,6 +85,8 @@ it.skipIf(!ready)(
         pastDueCents: null,
         inDisputeCents: null,
       });
+      expect((await invoices()).status).toBe(200);
+      expect((await request()).status).toBe(200);
       await org.query(
         "insert into core.role_permissions(role_id,permission,effect) values ($1,'ledger.money','deny')",
         [id],
