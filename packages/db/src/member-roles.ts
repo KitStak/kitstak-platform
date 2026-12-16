@@ -1211,20 +1211,29 @@ export async function canChangeMembership(
   )
     return false;
   const retained = assignmentsOf(await assignmentRows(db, orgId, targetId, null, false));
-  // Self-service leave does not require member administration, but cannot
-  // strand an organization whose only Core owner has a different legacy role.
-  if (
-    !suspended.test(row.target) &&
-    (action === 'remove' ||
-      action === 'deactivate' ||
-      (action === 'update' && targetRoles.includes('owner') && !input.keepsOwner)) &&
-    [...retained.values()].some((a) => a.role === 'core.owner')
-  ) {
+  // Self-service leave needs no member administration right, but it deletes
+  // product ownership as well. A scoped or suspended owner cannot take over.
+  for (const assignment of retained.values()) {
+    if (!isOwnerTemplate(assignment.role) || suspended.test(row.target)) continue;
+    const requiredScope =
+      assignment.app === 'crew' ? 'site' : assignment.app === 'projects' ? 'project' : null;
+    const protectsOwner =
+      assignment.role === 'core.owner'
+        ? action === 'remove' ||
+          action === 'deactivate' ||
+          (action === 'update' && targetRoles.includes('owner') && !input.keepsOwner)
+        : leaving &&
+          usesCoreRoles(assignment.app) &&
+          (!requiredScope || assignment.scopes?.[requiredScope] === 'all') &&
+          Object.values(assignment.scopes ?? {}).every((scope) => scope === 'all');
+    if (!protectsOwner) continue;
     const [other] = await queryRows<{ id: string }>(
       db,
       sql`SELECT mr.id FROM core.member_roles mr
       JOIN core.member m ON m.organization_id=mr.org_id AND m.user_id=mr.user_id
-      WHERE mr.org_id=${orgId}::uuid AND mr.user_id<>${targetId}::uuid AND mr.app='core' AND mr.template='core.owner'
+      WHERE mr.org_id=${orgId}::uuid AND mr.user_id<>${targetId}::uuid
+      AND mr.app=${assignment.app} AND mr.template=${assignment.role}
+      ${requiredScope ? sql`AND mr.scopes->>${requiredScope}::text = 'all'` : sql``}
       AND lower(m.role) !~ '(^|,)[[:space:]]*deactivated:'
       AND NOT EXISTS(SELECT FROM jsonb_each(mr.scopes) d WHERE d.value <> '"all"'::jsonb) LIMIT 1`,
     );

@@ -19,6 +19,8 @@ BEGIN
   END IF;
   RAISE NOTICE 'Removing role lifecycle and audit triggers. Existing audit records will be retained.';
 END $$;
+DROP TRIGGER IF EXISTS keep_active_product_owner_membership ON core.member;
+DROP FUNCTION IF EXISTS core.keep_active_product_owner();
 DROP TRIGGER IF EXISTS keep_active_owner_membership ON core.member;
 DROP TRIGGER IF EXISTS keep_active_owner_assignment ON core.member_roles;
 DROP FUNCTION IF EXISTS core.keep_active_owner();
@@ -39,5 +41,5 @@ DROP FUNCTION IF EXISTS core.role_enabled(uuid,text);
 DROP TABLE IF EXISTS core.pending_role_bootstrap;
 DROP TABLE IF EXISTS core.role_bootstrap;
 DROP TABLE IF EXISTS core.role_cutover;
-DELETE FROM drizzle.__kitstak_db_migrations WHERE tag IN ('0046_role_lifecycle','0047_role_audit','0048_role_bootstrap','0050_role_guard','0052_last_core_owner');
+DELETE FROM drizzle.__kitstak_db_migrations WHERE tag IN ('0046_role_lifecycle','0047_role_audit','0048_role_bootstrap','0050_role_guard','0052_last_core_owner','0053_last_product_owner');
 COMMIT;

@@ -236,6 +236,109 @@ describe.skipIf(!available)('the real endpoints, called as an admin with a real 
     return { status: response.status, json: text ? (JSON.parse(text) as Record<string, unknown>) : {} };
   }
 
+  it.each([
+    ['crew', 'site'],
+    ['projects', 'project'],
+  ] as const)(
+    'protects %s owners on removal and leave before Core membership reads switch',
+    async (app, dimension) => {
+      const { org, admin, member } = await team();
+      const { orgId } = org;
+      const target = await memberRow(orgId, member.id);
+      const adminCookie = await signedIn(admin, orgId);
+      const memberCookie = await signedIn(member, orgId);
+      const remove = (memberIdOrEmail: string) =>
+        call('/organization/remove-member', { memberIdOrEmail, organizationId: orgId }, adminCookie);
+      const leave = () => call('/organization/leave', { organizationId: orgId }, memberCookie);
+      const template = app + '.owner';
+      const grant = (id: string, scope: string | string[]) =>
+        pool.query(
+          'insert into core.member_roles(org_id,user_id,app,template,scopes) values($1,$2,$3,$4,$5)',
+          [orgId, id, app, template, JSON.stringify({ [dimension]: scope })],
+        );
+      const refused = async (response: Awaited<ReturnType<typeof call>>) => {
+        expect([response.status, response.json.code]).toEqual([403, 'CORE_PERMISSION_DENIED']);
+        expect(await memberRow(orgId, member.id)).toEqual(target);
+        expect(
+          (
+            await pool.query(
+              'select id from core.member_roles where org_id=$1 and user_id=$2 and template=$3',
+              [orgId, member.id, template],
+            )
+          ).rowCount,
+        ).toBe(1);
+      };
+      try {
+        vi.stubEnv('KITSTAK_CORE_ROLE_APPS', app);
+        vi.stubEnv('NODE_ENV', 'production');
+        await pool.query('insert into core.role_cutover(org_id,app) values($1,$2)', [orgId, app]);
+        await grant(member.id, 'all');
+        await refused(await remove(target.id));
+        await refused(await leave());
+        await grant(admin.id, ['north']);
+        await refused(await remove(member.email));
+        await refused(await leave());
+        const setScope = (scopes: Record<string, string>) =>
+          pool.query(
+            'update core.member_roles set scopes=$4 where org_id=$1 and user_id=$2 and template=$3',
+            [orgId, admin.id, template, JSON.stringify(scopes)],
+          );
+        await setScope({});
+        await refused(await remove(target.id));
+        await refused(await leave());
+        await setScope({ [dimension]: 'all' });
+        expect((await remove(target.id)).status).toBe(200);
+        expect(await memberRow(orgId, member.id)).toBeUndefined();
+        expect(
+          (
+            await pool.query('select user_id from core.member_roles where org_id=$1 and template=$2', [
+              orgId,
+              template,
+            ])
+          ).rows,
+        ).toEqual([{ user_id: admin.id }]);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+    120000,
+  );
+
+  it.each([
+    ['crew', { site: ['north'] }],
+    ['crew', {}],
+    ['projects', {}],
+  ] as const)(
+    'allows departure with limited %s ownership %j and ordinary removal',
+    async (app, scopes) => {
+      const { org, owner, admin, member } = await team();
+      const organizationId = org.orgId;
+      const adminCookie = await signedIn(admin, organizationId);
+      const ownerCookie = await signedIn(owner, organizationId);
+      try {
+        vi.stubEnv('KITSTAK_CORE_ROLE_APPS', app);
+        vi.stubEnv('NODE_ENV', 'production');
+        await pool.query('insert into core.role_cutover(org_id,app) values($1,$2)', [organizationId, app]);
+        await pool.query(
+          'insert into core.member_roles(org_id,user_id,app,template,scopes) values($1,$2,$3,$4,$5)',
+          [organizationId, admin.id, app, app + '.owner', JSON.stringify(scopes)],
+        );
+        expect((await call('/organization/leave', { organizationId }, adminCookie)).status).toBe(200);
+        expect(await memberRow(organizationId, admin.id)).toBeUndefined();
+        const removed = await call(
+          '/organization/remove-member',
+          { memberIdOrEmail: member.email, organizationId },
+          ownerCookie,
+        );
+        expect(removed.status).toBe(200);
+        expect(await memberRow(organizationId, member.id)).toBeUndefined();
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+    120000,
+  );
+
   it('enforces Core revocation and target tenancy on Better Auth endpoints with an existing cookie', async () => {
     const { org, owner, admin, member } = await team();
     const other = await team();

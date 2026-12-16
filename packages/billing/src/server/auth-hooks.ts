@@ -389,12 +389,19 @@ async function requireCoreAction(
   }
 }
 
-const GUARDED_PATHS = new Set([
+const MEMBERSHIP_WRITES = new Set([
   '/organization/invite-member',
   '/organization/update-member-role',
   '/organization/remove-member',
-  '/organization/cancel-invitation',
 ]);
+
+// Product grants can be issued or deleted before the Core reader switches.
+function requiresRoleCheck(path: string): boolean {
+  return usesCoreRoles('core')
+    ? CORE_ROUTES.has(path)
+    : (MEMBERSHIP_WRITES.has(path) || path === '/organization/leave') &&
+        !!process.env.KITSTAK_CORE_ROLE_APPS?.trim();
+}
 
 // PR-8: the recipient cannot prove the inviter's fresh sign-in. Store a short-lived,
 // server-only verification bound to this exact invitation. Missing proof can never
@@ -433,16 +440,13 @@ export function billingRoleGuardPlugin(db: BillingReadDb): BetterAuthPlugin {
         {
           matcher: (ctx) =>
             typeof ctx.path === 'string' &&
-            (GUARDED_PATHS.has(ctx.path) || (usesCoreRoles('core') && CORE_ROUTES.has(ctx.path))),
+            (ctx.path === '/organization/cancel-invitation' ||
+              MEMBERSHIP_WRITES.has(ctx.path) ||
+              requiresRoleCheck(ctx.path)),
           handler: createAuthMiddleware(async (ctx) => {
             const body = (ctx.body ?? {}) as Record<string, unknown>;
             const session = await getSessionFromCtx(ctx).catch(() => null);
-            // Membership writes can issue application roles before the Core reader itself switches.
-            const checkGrants =
-              usesCoreRoles('core') ||
-              ((ctx.path === '/organization/invite-member' ||
-                ctx.path === '/organization/update-member-role') &&
-                !!process.env.KITSTAK_CORE_ROLE_APPS?.trim());
+            const checkGrants = requiresRoleCheck(ctx.path ?? '');
             if (!session) {
               if (checkGrants) forbidden();
               return;
