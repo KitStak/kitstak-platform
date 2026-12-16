@@ -31,7 +31,7 @@ import { firstNameOf, pickGreeting } from '@/lib/greetings';
 import { buildSearchHints } from '@/lib/search-hints';
 import { getSearchHintNames } from '@/server/search-hints';
 import { crewTileTagline } from '@/lib/crew-tile';
-import { crewShowsWeeksToApprove, launcherTileAccess } from '@/lib/launcher-access';
+import { crewShowsWeeksToApprove, launcherTiles } from '@/lib/launcher-access';
 import { launcherGrants, readLauncherAppRoles } from '@/server/app-access';
 import { ledgerTileStat, type LedgerTileCounts } from '@/lib/ledger-tile';
 
@@ -265,26 +265,7 @@ export default async function LauncherPage() {
     offered,
   );
   const grants = await launcherGrants(activeOrg.id, session.user.id, offered);
-  const tileFor = (module: Module) => {
-    const hidden = { opens: false } as const;
-    if (!offered(module)) return hidden;
-    const tile = launcherTileAccess(module, roles);
-    const rows = grants.get(module);
-    if (!rows) return tile;
-    if (module === 'crew' && tile.opens && tile.path === '/me' && !rows.length) return tile;
-    if (!rows.length) return hidden;
-    if (module === 'wms') return tile;
-    if (
-      module === 'projects' &&
-      !rows.some(
-        (row) =>
-          row.scopes?.project === 'all' &&
-          row.role === 'projects.' + parseProjectsOrgRole(activeOrg.roleString),
-      )
-    )
-      return { opens: true, path: '/', live: false } as const;
-    return tile.opens ? tile : ({ opens: true, path: '/', live: false } as const);
-  };
+  const tileFor = launcherTiles(offered, roles, grants, activeOrg.roleString);
   const live = (module: Module): boolean => {
     const tile = tileFor(module);
     return tile.opens && tile.live;

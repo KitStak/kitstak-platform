@@ -19,6 +19,8 @@
  *     the projects the person may see (apps/portal/src/server/onboarding.ts).
  * A role that could not be read counts as `none` (fail closed): the tile and its numbers hide.
  */
+import type { RoleAssignment } from '@kitstak/permissions';
+import { parseOrgRole as parseProjectsOrgRole } from '@kitstak/pm-bridge/permissions';
 import type { Module } from '@kitstak/entitlements';
 import { canApproveHours, seesEverySite, type CrewRole } from '@kitstak/crew-bridge';
 import type { LedgerRole } from '@kitstak/ledger-bridge';
@@ -69,4 +71,31 @@ export function launcherTileAccess(module: Module, roles: LauncherAppRoles): Lau
 /** Whether the Crew tile may say how many weeks wait for approval: only to a person who approves them. */
 export function crewShowsWeeksToApprove(roles: LauncherAppRoles): boolean {
   return roles.crew !== null && canApproveHours(roles.crew.role);
+}
+
+/** A missing map entry uses the legacy reader. An empty entry means Core returned no usable grant. */
+export function launcherTiles(
+  offered: (module: Module) => boolean,
+  roles: LauncherAppRoles,
+  grants: ReadonlyMap<Module, readonly RoleAssignment[]>,
+  roleString: string,
+) {
+  return (module: Module): LauncherTileAccess => {
+    const hidden = { opens: false } as const;
+    if (!offered(module)) return hidden;
+    const tile = launcherTileAccess(module, roles);
+    const rows = grants.get(module);
+    if (!rows) return tile;
+    if (module === 'crew' && tile.opens && tile.path === '/me' && !rows.length) return tile;
+    if (!rows.length) return hidden;
+    if (module === 'wms') return tile;
+    if (
+      module === 'projects' &&
+      !rows.some(
+        (row) => row.scopes?.project === 'all' && row.role === 'projects.' + parseProjectsOrgRole(roleString),
+      )
+    )
+      return { opens: true, path: '/', live: false } as const;
+    return tile.opens ? tile : ({ opens: true, path: '/', live: false } as const);
+  };
 }

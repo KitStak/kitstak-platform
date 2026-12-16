@@ -14,6 +14,7 @@ import {
   matrixDatabaseReady,
   matrixPool,
   provisionWarehouse,
+  setupMatrixOwner,
   type MatrixOrg,
 } from './fixtures';
 import { matrixOrgProblem, readMatrixOrgFacts } from './preview-safety';
@@ -28,7 +29,9 @@ describe.skipIf(!ready)('matrix data setup (database)', () => {
 
   beforeAll(async () => {
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
-    org = await provisionWarehouse(pool, await createMatrixOrg(pool, 'fixtures'));
+    org = await createMatrixOrg(pool, 'fixtures');
+    org = await provisionWarehouse(pool, org);
+    await setupMatrixOwner(pool, org);
   });
 
   afterAll(async () => {
@@ -40,6 +43,47 @@ describe.skipIf(!ready)('matrix data setup (database)', () => {
     await pool.end();
     expect(left.rowCount).toBe(0);
     expect(schema.rowCount).toBe(0);
+  });
+
+  it('only provisions enabled Core readers and removes every assignment on teardown', async () => {
+    const owner = await createMatrixOrg(pool, 'fixtures');
+    const grants = async () =>
+      (
+        await pool.query(
+          'select app,template,scopes from core.member_roles where org_id=$1 and user_id=$2 order by app',
+          [owner.orgId, owner.userId],
+        )
+      ).rows;
+    const original = process.env.KITSTAK_CORE_ROLE_APPS;
+    try {
+      const before = await grants();
+      vi.stubEnv('KITSTAK_CORE_ROLE_APPS', '');
+      await setupMatrixOwner(pool, owner);
+      expect(await grants()).toEqual(before);
+      vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'crew');
+      await setupMatrixOwner(pool, owner);
+      expect((await grants()).filter((r) => r.app === 'crew')).toEqual([
+        { app: 'crew', template: 'crew.owner', scopes: { site: 'all' } },
+      ]);
+      expect((await grants()).filter((r) => r.app !== 'crew')).toEqual(
+        before.filter((r) => r.app !== 'crew'),
+      );
+      vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'core,crew,crm,ledger,projects,pulse,wms');
+      await setupMatrixOwner(pool, owner);
+      expect(await grants()).toEqual([
+        { app: 'core', template: 'core.owner', scopes: {} },
+        { app: 'crew', template: 'crew.owner', scopes: { site: 'all' } },
+        { app: 'crm', template: 'crm.owner', scopes: {} },
+        { app: 'ledger', template: 'ledger.owner', scopes: {} },
+        { app: 'projects', template: 'projects.owner', scopes: { project: 'all' } },
+        { app: 'pulse', template: 'pulse.owner', scopes: {} },
+        { app: 'wms', template: 'wms.admin', scopes: { warehouse: 'all', client: 'all' } },
+      ]);
+    } finally {
+      vi.stubEnv('KITSTAK_CORE_ROLE_APPS', original);
+      await deleteMatrixOrg(pool, owner);
+    }
+    expect(await grants()).toEqual([]);
   });
 
   it('gives the organization an active warehouse with the platform tables', async () => {

@@ -4,6 +4,7 @@ import {
   NO_APP_ROLES,
   crewShowsWeeksToApprove,
   launcherTileAccess,
+  launcherTiles,
   type LauncherAppRoles,
 } from './launcher-access';
 
@@ -67,5 +68,47 @@ describe('launcherTileAccess', () => {
     expect(crewShowsWeeksToApprove(crew('viewer', null))).toBe(false);
     expect(crewShowsWeeksToApprove(crew('supervisor', null))).toBe(true);
     expect(crewShowsWeeksToApprove(NO_APP_ROLES)).toBe(false);
+  });
+});
+
+describe('launcher tiles with Core grants', () => {
+  test('an empty Core result hides CRM even when the legacy owner could open it', () => {
+    const tile = launcherTiles(() => true, NO_APP_ROLES, new Map([['crm', []]]), 'owner');
+    expect(tile('crm')).toEqual({ opens: false });
+    expect(tile('projects')).toEqual({ opens: true, path: '/', live: true });
+  });
+
+  test('a project restriction disables totals and cannot override the plan', () => {
+    const tile = (offered: boolean, project: 'all' | string[]) =>
+      launcherTiles(
+        () => offered,
+        NO_APP_ROLES,
+        new Map([
+          [
+            'projects',
+            [
+              {
+                app: 'projects',
+                role: 'projects.owner',
+                permissions: ['projects.members.read'],
+                scopes: { project },
+              },
+            ],
+          ],
+        ]),
+        'owner',
+      )('projects');
+    expect(tile(true, ['one'])).toEqual({ opens: true, path: '/', live: false });
+    expect(tile(true, 'all')).toEqual({ opens: true, path: '/', live: true });
+    expect(tile(false, 'all')).toEqual({ opens: false });
+  });
+
+  test('a linked Crew member keeps only their personal page without a grant', () => {
+    const linked = roles({ crew: { role: 'none', siteIds: null, linkedPersonId: 'p1' } });
+    expect(launcherTiles(() => true, linked, new Map([['crew', []]]), 'member')('crew')).toEqual({
+      opens: true,
+      path: '/me',
+      live: false,
+    });
   });
 });

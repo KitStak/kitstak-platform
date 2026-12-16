@@ -27,7 +27,7 @@
       ]
     },
     "test:matrix": {
-      "dependsOn": [],
+      "dependsOn": ["^test:matrix"],
       "cache": false,
       "env": ["CI", "REQUIRE_DB"],
       "passThroughEnv": [
@@ -36,6 +36,7 @@
         "BETTER_AUTH_SECRET",
         "BETTER_AUTH_URL",
         "TZ",
+        "KITSTAK_CORE_ROLE_APPS",
         "CONFIG_MATRIX_RESULTS_DIR",
         "CONFIG_MATRIX_ENVIRONMENT",
         "GITHUB_SHA"

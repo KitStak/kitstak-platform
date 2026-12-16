@@ -17,6 +17,7 @@ import { RELEASE_SET, type Configuration, type MatrixApp, type StateVector } fro
 import {
   applyStates,
   createMatrixOrg,
+  setupMatrixOwner,
   deleteMatrixOrg,
   matrixDatabaseReady,
   matrixPool,
@@ -155,10 +156,10 @@ export async function describeMatrix(t: VitestApi, suite: MatrixSuite): Promise<
       // Each app's vitest config opens every module; the matrix runs with the gate on (CM-5).
       t.vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
       clearEntitlementsCache();
-      let made = await createMatrixOrg(pool, suite.app);
-      if (suite.warehouse) made = await provisionWarehouse(pool, made);
-      org = made;
-      await suite.setup?.(made);
+      org = await createMatrixOrg(pool, suite.app);
+      if (suite.warehouse) org = await provisionWarehouse(pool, org);
+      await setupMatrixOwner(pool, org);
+      await suite.setup?.(org);
     }, 120_000);
 
     t.afterAll(async () => {
@@ -167,8 +168,11 @@ export async function describeMatrix(t: VitestApi, suite: MatrixSuite): Promise<
       try {
         await writeResults(suite.app, results, Date.now() - started);
       } finally {
-        if (org) await deleteMatrixOrg(pool, org).catch((error: unknown) => console.error(error));
-        await pool.end();
+        try {
+          if (org) await deleteMatrixOrg(pool, org);
+        } finally {
+          await pool.end();
+        }
       }
     }, 120_000);
 

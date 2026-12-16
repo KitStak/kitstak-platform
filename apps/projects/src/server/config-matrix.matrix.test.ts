@@ -31,6 +31,8 @@ vi.mock('@/server/session', async (importOriginal) => ({
   getApiContext: vi.fn(async () => session.current),
 }));
 
+const { coreAccess } = await import('@kitstak/db/member-roles');
+const { db } = await import('@/server/db');
 const { apiRoute } = await import('@/server/http/api');
 const { orgModuleFlags, orgProjectsAccess } = await import('@/server/entitlements');
 const { getPlanView } = await import('@/server/plan');
@@ -149,10 +151,9 @@ await describeMatrix(vitest, {
   app: 'projects',
   warehouse: true,
   checks,
-  beforeEach: (org) => {
-    session.current = {
-      ...ownerContext(org),
-      coreAssignments: [{ app: 'core', role: 'core.owner', permissions: ['core.org.read'] }],
-    };
+  beforeEach: async (org) => {
+    const owner = ownerContext(org);
+    const { assignments: coreAssignments } = await coreAccess(db, org.orgId, org.userId, [owner.orgRole]);
+    session.current = { ...owner, coreAssignments };
   },
 });

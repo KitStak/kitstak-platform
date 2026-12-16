@@ -223,7 +223,7 @@ jobs:
   config-matrix:
     name: config-matrix
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16
@@ -260,8 +260,28 @@ jobs:
       - name: Database
         run: deploy/ci/db-setup.sh
 
-      - name: Configuration matrix
+      - name: Configuration matrix with legacy readers
+        env:
+          KITSTAK_CORE_ROLE_APPS: ''
         run: pnpm exec turbo run test:matrix --ui=stream --continue
+
+      - name: Configuration matrix with all Core readers
+        env:
+          KITSTAK_CORE_ROLE_APPS: core,crm,wms,projects,pulse,crew,ledger
+          CONFIG_MATRIX_RESULTS_DIR: ${{ github.workspace }}/config-matrix-core
+        run: pnpm exec turbo run test:matrix --ui=stream --continue
+
+      - name: Compare both reader modes for every app and plan
+        run: pnpm --filter @kitstak/config-matrix exec tsx scripts/compare-readers.ts
+
+      - name: Core results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: config-matrix-core
+          path: config-matrix-core/
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Results
         if: ${{ !cancelled() }}
