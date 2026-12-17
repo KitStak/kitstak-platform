@@ -30,6 +30,80 @@ async function denied(sql: string, params: string[]) {
   await run('rollback to denied');
 }
 
+/** A future migration must classify a table before any service can use it. */
+async function unclassifiedTable(runtime: string) {
+  await run('savepoint unclassified');
+  await run('create table crm.webhooks_test_quarantine(org_id uuid not null, memo text)');
+  await run("insert into crm.webhooks_test_quarantine values ($1,'owned'),($2,'other')", ids);
+  await run('alter table crm.webhooks_test_quarantine enable row level security');
+  await run('savepoint without_preview_opt_in');
+  await assert.rejects(client.query(runtime), { code: /^K4\d{3}$/ });
+  await run('rollback to without_preview_opt_in');
+  await run("set local kitstak.preview_quarantine='crm-149'");
+  await client.query(runtime);
+  await client.query(runtime);
+  for (const [change, code] of [
+    [
+      'create table crm.zz_second_unknown(org_id uuid); alter table crm.zz_second_unknown enable row level security',
+      /^K4\d{3}$/,
+    ],
+    [
+      'alter table crm.webhooks_test_quarantine add foreign key (org_id) references core.organization(id)',
+      /^K8\d{3}$/,
+    ],
+    [
+      'create table crm.zz_inherited() inherits (crm.webhooks_test_quarantine); alter table crm.zz_inherited enable row level security',
+      /^K8\d{3}$/,
+    ],
+    ['grant select on crm.webhooks_test_quarantine to kitstak_portal', /^K8\d{3}$/],
+    ['grant select on crm.webhooks_test_quarantine to crm_app', /^K8\d{3}$/],
+    ['grant update(memo) on crm.webhooks_test_quarantine to kitstak_crew', /^K8\d{3}$/],
+    ['grant select(memo) on crm.webhooks_test_quarantine to kitstak_scoped', /^K8\d{3}$/],
+    ['alter table crm.webhooks_test_quarantine disable row level security', /^K7\d{3}$/],
+  ] as const) {
+    await run('savepoint unsafe');
+    await run(change);
+    await assert.rejects(client.query(runtime), { code }, change);
+    await run('rollback to unsafe');
+  }
+
+  const roles = [
+    ...apps.map((app) => 'kitstak_' + app),
+    'kitstak_auth',
+    'kitstak_scoped',
+    'crew_app',
+    'ledger_app',
+    'pulse_app',
+    'crm_app',
+    'pm_app',
+  ];
+  const leaks = await client.query(
+    `select role_name from unnest($1::text[]) as roles(role_name)
+     where has_table_privilege(role_name,'crm.webhooks_test_quarantine',
+                               'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')
+        or has_any_column_privilege(role_name,'crm.webhooks_test_quarantine','SELECT, INSERT, UPDATE, REFERENCES')`,
+    [roles],
+  );
+  assert.deepEqual(leaks.rows, []);
+
+  // A later permissive policy and CRUD grant cannot relax a restrictive quarantine.
+  await run('grant usage on schema crm to ' + roles.join(','));
+  await run('create policy permissive_probe on crm.webhooks_test_quarantine using (true) with check (true)');
+  await run('grant select,insert,update,delete on crm.webhooks_test_quarantine to public');
+  for (const role of roles) {
+    await run('savepoint check_quarantine');
+    await run(`set local role ${role}`);
+    await drizzle(client).execute(tenantSettings(ids[0]!));
+    assert.equal((await run('select * from crm.webhooks_test_quarantine')).rowCount, 0, role);
+    assert.equal((await run("update crm.webhooks_test_quarantine set memo='edited'")).rowCount, 0, role);
+    assert.equal((await run('delete from crm.webhooks_test_quarantine')).rowCount, 0, role);
+    await denied('insert into crm.webhooks_test_quarantine(org_id) values ($1)', [ids[0]!]);
+    await run('rollback to check_quarantine');
+  }
+  await run('rollback to unclassified');
+  console.log('Unclassified table quarantine, grant checks and RLS preflight passed');
+}
+
 async function portalSignup() {
   const actor = randomUUID(),
     session = randomUUID();
@@ -100,6 +174,7 @@ async function main() {
         new URL('../../../deploy/tenant-guards/' + file + '.sql', import.meta.url),
         'utf8',
       );
+      if (file === 'runtime') await unclassifiedTable(body);
       await client.query(body);
       await client.query(body);
     }
