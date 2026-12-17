@@ -1,18 +1,24 @@
 #!/usr/bin/env node
 /**
- * Screenshot helper for the signup and billing work. Signs in for real, then captures each
+ * Screenshot helper for seeded apps. Signs in for real, then captures each
  * path in light and dark, at desktop and phone widths.
  *
  *   node deploy/dev/shot.mjs /billing
  *   node deploy/dev/shot.mjs --app crm /northwind-robotics
  *   node deploy/dev/shot.mjs --anon /signup /login
  *   node deploy/dev/shot.mjs --theme dark --size phone --full /billing
- *   node deploy/dev/shot.mjs --user admin@kitstak.io --password 'KitStak!demo2026' /
+ *   node deploy/dev/shot.mjs --app crew --manifest
+ *   node deploy/dev/shot.mjs --app ledger --manifest --size desktop --theme light
+ *   node deploy/dev/shot.mjs --app crm --manifest --org northwind-robotics
  *
  * Options
- *   --app <name>       portal (default), crm, wms, projects, pulse, web. Picks the port.
+ *   --app <name>       portal (default), crm, wms, projects, pulse, crew, ledger, web. Picks the port.
+ *   --manifest         verify local seeded owner routes in shot-routes.mjs
+ *   --org <slug>       workspace for manifest sign-in (default: northwind-robotics)
  *   --base <url>       use this origin instead of --app
- *   --user / --password  who signs in (default: Maya, owner of Northwind Robotics)
+ *   --user / --password  who signs in (default: seeded Northwind owner). In manifest mode,
+ *                      --user and --password can also be supplied via SHOT_USER and SHOT_PASSWORD.
+ *   Set CHROMIUM_EXECUTABLE_PATH to use system Chromium instead of Playwright's browser.
  *   --anon             do not sign in (public pages such as /signup)
  *   --theme <light|dark>   only one theme (default: both)
  *   --size <desktop|phone|tablet|WIDTHxHEIGHT>  repeatable (default: desktop and phone)
@@ -24,13 +30,16 @@
  *   --reduced-motion   emulate prefers-reduced-motion: reduce
  *
  * Files are named <prefix->-<path>-<size>-<theme>.png. The script prints the HTTP status of
- * every page plus any browser console errors, and exits 1 when a page answers 500 or above.
+ * every page, and exits 1 when a page answers 500 or above. Manifest mode also requires
+ * the expected path, successful response and visible page content. Files include the app
+ * name. Manifest sessions are kept in memory and console messages stay out of the log.
  *
  * Sign in goes through POST /api/auth/sign-in/email on the same origin, so the cookie is the
  * real Better Auth session. It is saved in deploy/dev/.run/sessions and reused, because sign
  * in is rate limited. The theme is the `kitstak-theme` cookie that every app reads.
  */
 import fs from 'node:fs';
+import { routes } from './shot-routes.mjs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -38,7 +47,16 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
-const PORTS = { portal: 3300, crm: 3100, wms: 3000, projects: 3400, pulse: 3500, web: 3600 };
+const PORTS = {
+  portal: 3300,
+  crm: 3100,
+  wms: 3000,
+  projects: 3400,
+  pulse: 3500,
+  web: 3600,
+  ledger: 3700,
+  crew: 3800,
+};
 const SIZES = {
   desktop: { width: 1440, height: 900, mobile: false },
   tablet: { width: 820, height: 1180, mobile: true },
@@ -46,7 +64,12 @@ const SIZES = {
 };
 
 function loadPlaywright() {
-  for (const name of ['playwright', '@playwright/test', '/opt/node-tools/node_modules/playwright']) {
+  for (const name of [
+    'playwright',
+    '@playwright/test',
+    '../../apps/portal/node_modules/@playwright/test',
+    '/opt/node-tools/node_modules/playwright',
+  ]) {
     try {
       return require(name);
     } catch {
@@ -69,8 +92,10 @@ function parseArgs(argv) {
     app: 'portal',
     base: null,
     out: path.join(HERE, '.run', 'shots'),
-    user: 'maya@northwind-robotics.example',
-    password: 'Northwind-Demo-2026!',
+    manifest: false,
+    org: 'northwind-robotics',
+    user: null,
+    password: null,
     anon: false,
     themes: ['light', 'dark'],
     sizes: [],
@@ -91,6 +116,12 @@ function parseArgs(argv) {
     switch (arg) {
       case '--app':
         options.app = next();
+        break;
+      case '--manifest':
+        options.manifest = true;
+        break;
+      case '--org':
+        options.org = next();
         break;
       case '--base':
         options.base = next();
@@ -144,12 +175,29 @@ function parseArgs(argv) {
         options.paths.push(arg);
     }
   }
+  if (options.manifest) {
+    if (!Object.hasOwn(routes, options.app)) throw new Error('No authenticated route manifest for this app.');
+    if (options.paths.length || options.anon || options.click)
+      throw new Error('--manifest requires sign-in and cannot be combined with paths or --click.');
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(options.org)) throw new Error('Invalid organization slug.');
+    options.paths = routes[options.app].map((route) => route.path.replace(':org', options.org));
+    options.prefix = options.prefix ? options.prefix + '-' + options.app : options.app;
+  }
   if (!options.base) {
     if (!PORTS[options.app])
       throw new Error(`Unknown --app "${options.app}". Use one of: ${Object.keys(PORTS).join(', ')}.`);
     options.base = `http://localhost:${PORTS[options.app]}`;
   }
   options.base = options.base.replace(/\/+$/, '');
+  if (options.manifest) {
+    const origin = new URL(options.base);
+    if (options.base !== origin.origin || !['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname))
+      throw new Error('--manifest expects a local app origin.');
+    options.user ??= process.env.SHOT_USER;
+    options.password ??= process.env.SHOT_PASSWORD;
+  }
+  options.user ??= 'maya@northwind-robotics.example';
+  options.password ??= 'Northwind-Demo-2026!';
   if (options.sizes.length === 0) options.sizes = [parseSize('desktop'), parseSize('phone')];
   if (options.paths.length === 0) options.paths = ['/'];
   if (options.app === 'web') options.anon = true;
@@ -175,7 +223,11 @@ async function signIn(context, options) {
   const dir = path.join(HERE, '.run', 'sessions');
   const key = `${new URL(options.base).host}-${options.user}`.replace(/[^A-Za-z0-9.@-]+/g, '_');
   const file = path.join(dir, `${key}.json`);
-  if (fs.existsSync(file)) {
+  if (options.session) {
+    await context.addCookies(options.session);
+    return;
+  }
+  if (!options.manifest && fs.existsSync(file)) {
     try {
       await context.addCookies(JSON.parse(fs.readFileSync(file, 'utf8')));
       const check = await context.request.get(`${options.base}/api/auth/get-session`);
@@ -187,7 +239,8 @@ async function signIn(context, options) {
     await context.clearCookies();
   }
   const response = await context.request.post(`${options.base}/api/auth/sign-in/email`, {
-    data: { email: options.user, password: options.password, rememberMe: true },
+    data: { email: options.user, password: options.password, rememberMe: !options.manifest },
+    maxRedirects: 0,
     headers: { origin: options.base, 'content-type': 'application/json' },
   });
   if (!response.ok()) {
@@ -195,9 +248,27 @@ async function signIn(context, options) {
       response.status() === 429
         ? ' Too many sign in tries. Wait a minute or run deploy/dev/rate-limit-reset.sh.'
         : '';
-    throw new Error(
-      `Sign in failed for ${options.user} (${response.status()}): ${await response.text()}${hint}`,
-    );
+    throw new Error(`Sign in failed (${response.status()}).${hint}`);
+  }
+  if (options.manifest) {
+    const active = await context.request.post(options.base + '/api/auth/organization/set-active', {
+      data: { organizationSlug: options.org },
+      maxRedirects: 0,
+      headers: { origin: options.base },
+    });
+    if (!active.ok()) throw new Error('Could not select the screenshot workspace.');
+    const org = await active.json();
+    const session = await context.request.get(options.base + '/api/auth/get-session', { maxRedirects: 0 });
+    const auth = session.ok() ? await session.json() : null;
+    if (
+      !org?.id ||
+      org.slug !== options.org ||
+      auth?.user?.email !== options.user ||
+      auth?.session?.activeOrganizationId !== org.id
+    )
+      throw new Error('Unexpected screenshot user or workspace.');
+    options.session = await context.cookies();
+    return;
   }
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(file, JSON.stringify(await context.cookies()), { mode: 0o600 });
@@ -207,7 +278,7 @@ async function main() {
   const options = parseArgs(process.argv.slice(2));
   const { chromium } = loadPlaywright();
   fs.mkdirSync(options.out, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE_PATH });
   let failed = false;
   try {
     for (const size of options.sizes) {
@@ -220,6 +291,16 @@ async function main() {
           colorScheme: theme === 'dark' ? 'dark' : 'light',
           reducedMotion: options.reducedMotion ? 'reduce' : 'no-preference',
         });
+        if (options.manifest) {
+          await context.route('**/*', (route) =>
+            route
+              .request()
+              .url()
+              .startsWith(options.base + '/')
+              ? route.continue()
+              : route.abort(),
+          );
+        }
         if (!options.anon) await signIn(context, options);
         await context.addCookies([
           { name: 'kitstak-theme', value: theme, domain: new URL(options.base).hostname, path: '/' },
@@ -230,9 +311,18 @@ async function main() {
         page.on('console', (message) => {
           if (message.type() === 'error') problems.push(`console error: ${message.text()}`);
         });
-        for (const route of options.paths) {
+        for (const [index, route] of options.paths.entries()) {
           const url = `${options.base}${route.startsWith('/') ? route : `/${route}`}`;
-          const response = await page.goto(url, { waitUntil: 'networkidle', timeout: 120_000 });
+          const response = await page.goto(url, {
+            waitUntil: options.manifest ? 'domcontentloaded' : 'networkidle',
+            timeout: 120_000,
+          });
+          const expected = options.manifest && routes[options.app][index];
+          if (expected) {
+            if (!response?.ok() || page.url() !== url)
+              throw new Error(`Unexpected response or redirect at ${route} (${response?.status()}).`);
+            await page.locator(expected.ready).first().waitFor({ state: 'visible' });
+          }
           // Hide the Next.js dev badge so it never covers the page in a capture.
           await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
           await page.waitForTimeout(options.wait);
@@ -241,14 +331,22 @@ async function main() {
             await page.waitForTimeout(400);
           }
           const file = path.join(options.out, fileName(options, route, size, theme));
-          await page.screenshot({ path: file, fullPage: options.full });
+          if (expected && (page.url() !== url || !(await page.locator(expected.ready).first().isVisible())))
+            throw new Error(`Lost authenticated content at ${route}.`);
+          await page.screenshot({
+            path: file,
+            fullPage: options.full,
+            mask: expected
+              ? [page.locator('input[type="password"], input[type="email"]'), page.getByText(/\S+@\S+\.\S+/)]
+              : [],
+          });
           const status = response?.status() ?? 0;
           if (status >= 500 || status === 0) failed = true;
           const landed = new URL(page.url()).pathname;
           const moved = landed === new URL(url).pathname ? '' : `  (ended on ${landed})`;
           process.stdout.write(`${status || '???'} ${route} ${size.name} ${theme}${moved}\n    ${file}\n`);
         }
-        if (problems.length)
+        if (!options.manifest && problems.length)
           process.stdout.write(
             `  browser problems (${size.name}, ${theme}):\n    ${[...new Set(problems)].join('\n    ')}\n`,
           );
