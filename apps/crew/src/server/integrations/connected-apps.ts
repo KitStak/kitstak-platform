@@ -187,34 +187,31 @@ export const linkSite = scoped(async function linkSite(
   input: { siteId: string; pulseSiteId: string | null; wmsWarehouseId: string | null },
 ): Promise<void> {
   await requireCrew(ctx, 'settings:manage');
-  const [current] = await db
-    .select({ pulseSiteId: sites.pulseSiteId, wmsWarehouseId: sites.wmsWarehouseId })
-    .from(sites)
-    .where(and(eq(sites.orgId, ctx.orgId), eq(sites.id, input.siteId), isNull(sites.deletedAt)));
-  const newPulse = input.pulseSiteId !== null && input.pulseSiteId !== (current?.pulseSiteId ?? null);
-  const newWms = input.wmsWarehouseId !== null && input.wmsWarehouseId !== (current?.wmsWarehouseId ?? null);
-  const [pulse, wms] = await Promise.all([
-    newPulse ? readPulseSetup(ctx.orgId) : null,
-    newWms ? readWmsSetup(ctx.orgId) : null,
-  ]);
-  if (newPulse && !(pulse?.available && pulse.sites.some((site) => site.id === input.pulseSiteId))) {
-    if (await isViewOnly(ctx.orgId, 'pulse')) throw viewOnly('Pulse', 'pulseSiteId');
-    throw invalid('That Pulse site was not found. Sync Pulse and try again.', {
-      pulseSiteId: 'Pick a Pulse site from the list',
-    });
-  }
-  if (newWms && !(wms?.available && wms.warehouses.some((house) => house.id === input.wmsWarehouseId))) {
-    if (await isViewOnly(ctx.orgId, 'wms')) throw viewOnly('WMS', 'wmsWarehouseId');
-    throw invalid('That WMS warehouse was not found. Try again in a minute.', {
-      wmsWarehouseId: 'Pick a warehouse from the list',
-    });
-  }
   await inTx(async (tx) => {
     const [before] = await tx
       .select({ pulseSiteId: sites.pulseSiteId, wmsWarehouseId: sites.wmsWarehouseId })
       .from(sites)
-      .where(and(eq(sites.orgId, ctx.orgId), eq(sites.id, input.siteId), isNull(sites.deletedAt)));
+      .where(and(eq(sites.orgId, ctx.orgId), eq(sites.id, input.siteId), isNull(sites.deletedAt)))
+      .for('update');
     if (!before) throw notFound('That site');
+    const newPulse = input.pulseSiteId !== null && input.pulseSiteId !== before.pulseSiteId;
+    const newWms = input.wmsWarehouseId !== null && input.wmsWarehouseId !== before.wmsWarehouseId;
+    const [pulse, wms] = await Promise.all([
+      newPulse ? readPulseSetup(ctx.orgId) : null,
+      newWms ? readWmsSetup(ctx.orgId) : null,
+    ]);
+    if (newPulse && !(pulse?.available && pulse.sites.some((site) => site.id === input.pulseSiteId))) {
+      if (await isViewOnly(ctx.orgId, 'pulse')) throw viewOnly('Pulse', 'pulseSiteId');
+      throw invalid('That Pulse site was not found. Sync Pulse and try again.', {
+        pulseSiteId: 'Pick a Pulse site from the list',
+      });
+    }
+    if (newWms && !(wms?.available && wms.warehouses.some((house) => house.id === input.wmsWarehouseId))) {
+      if (await isViewOnly(ctx.orgId, 'wms')) throw viewOnly('WMS', 'wmsWarehouseId');
+      throw invalid('That WMS warehouse was not found. Try again in a minute.', {
+        wmsWarehouseId: 'Pick a warehouse from the list',
+      });
+    }
     await tx
       .update(sites)
       .set({ pulseSiteId: input.pulseSiteId, wmsWarehouseId: input.wmsWarehouseId, updatedAt: new Date() })

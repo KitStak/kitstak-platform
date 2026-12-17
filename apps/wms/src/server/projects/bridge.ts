@@ -383,6 +383,8 @@ export async function notifyProjectsOfStatusChange(
   // schemas have no destination. Actual publication errors still abort the write.
   const orgId = await orgIdForDb(db);
   if (!orgId) return;
+  // Status notes are writes through the destination even when its data can still be shown.
+  if ((await wmsSiblingLevel(db, orgId, ...integration(WMS_PROVIDERS.tasks, 'write'))) !== 'full') return;
   await emitRecordStatusChange(bridgeDb(db), {
     orgId,
     source: 'wms',

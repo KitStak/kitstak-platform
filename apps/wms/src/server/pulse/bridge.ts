@@ -278,6 +278,8 @@ export async function notifyPulseOfWorkOrderChange(
   // schemas have no destination. Actual publication errors still abort the write.
   const orgId = await orgIdForDb(db);
   if (!orgId) return;
+  // Status notes are writes through the destination even when its data can still be shown.
+  if ((await wmsSiblingLevel(db, orgId, ...integration(WMS_PROVIDERS.profit, 'write'))) !== 'full') return;
   await emitBridgeEvent(
     bridgeDb(db),
     { orgId },

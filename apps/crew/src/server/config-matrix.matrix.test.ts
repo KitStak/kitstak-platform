@@ -44,12 +44,19 @@ function shown(state: 'connected' | 'not_set_up' | 'not_on_plan'): string {
   return state === 'not_on_plan' ? 'off' : `off (${state})`;
 }
 
-const sibling = (id: string, app: 'pulse' | 'projects' | 'wms' | 'crm'): MatrixCheck => ({
-  surface: `cap:${id}`,
-  expected: (s) => expectedCapability(id, s, { use: 'read', answers: 'boolean' }),
-  // The display reads (the plan, Connected apps) ask the read use since F-127 (#276).
-  actual: async (org) => shown((await siblingStates(org.orgId, 'read'))[app].state),
-});
+const sibling = (id: string, app: 'pulse' | 'projects' | 'wms' | 'crm'): MatrixCheck[] => [
+  {
+    surface: `cap:${id}`,
+    expected: (s) => expectedCapability(id, s, { use: 'read', answers: 'boolean' }),
+    actual: async (org) => shown((await siblingStates(org.orgId, 'read'))[app].state),
+  },
+  {
+    surface: `cap:${id}#write`,
+    expected: (s) => expectedCapability(id, s, { use: 'write', answers: 'boolean' }),
+    // Match the default access used by syncNow and the link pickers.
+    actual: async (org) => shown((await siblingStates(org.orgId))[app].state),
+  },
+];
 
 const checks: MatrixCheck[] = [
   {
@@ -91,10 +98,10 @@ const checks: MatrixCheck[] = [
       return switcherList(apps, 'crew');
     },
   },
-  sibling('crew.sites.from_wms', 'wms'),
-  sibling('crew.jobs.from_pulse', 'pulse'),
-  sibling('crew.builds.from_projects', 'projects'),
-  sibling('crew.crm.won_deals', 'crm'),
+  ...sibling('crew.sites.from_wms', 'wms'),
+  ...sibling('crew.jobs.from_pulse', 'pulse'),
+  ...sibling('crew.builds.from_projects', 'projects'),
+  ...sibling('crew.crm.won_deals', 'crm'),
   {
     surface: 'cap:crew.ledger.agency_check',
     expected: (s) => expectedCapability('crew.ledger.agency_check', s, { use: 'read', answers: 'boolean' }),

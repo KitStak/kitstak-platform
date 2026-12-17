@@ -259,7 +259,8 @@ const wantsPulseConnect = (signals: SetupSignals, profile: SetupProfile | null):
   wantsPulse(signals) && (wantsCrm(signals, profile) || wantsWms(signals, profile));
 const wantsCrew = (signals: SetupSignals): boolean => signals.crewEntitled === true;
 /** Sending hours to Pulse only makes sense when Pulse is in the plan too. */
-const wantsCrewConnect = (signals: SetupSignals): boolean => wantsCrew(signals) && wantsPulse(signals);
+const wantsCrewConnect = (signals: SetupSignals): boolean =>
+  wantsCrew(signals) && wantsPulse(signals) && signals.crewConnect !== null;
 const wantsLedger = (signals: SetupSignals): boolean => signals.ledgerEntitled === true;
 const yes = (value: boolean | null | undefined): boolean => value === true;
 /** Solo founders skip the invite step — unless a teammate or invite shows up anyway. */

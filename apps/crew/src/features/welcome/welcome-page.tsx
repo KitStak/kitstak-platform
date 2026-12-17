@@ -1,8 +1,6 @@
 import 'server-only';
-import { getSetupSignals, type BridgeExecutor } from '@kitstak/crew-bridge';
-import { siblingDb } from '@/server/integrations/sibling';
+import { crewSetupSignals } from '@/server/integrations/setup';
 import { Page } from '@/components/layout/page';
-import { db } from '@/server/db';
 import { withOrg } from '@/server/db/scope';
 import { whoRunsCrew } from '@/server/domain/roles';
 import { pageFor } from '@/server/page';
@@ -20,9 +18,7 @@ export async function WelcomePage() {
   if (locked) return null;
   const [state, signals] = await Promise.all([
     whoRunsCrew(ctx),
-    withOrg(ctx.orgId, () =>
-      getSetupSignals(db, { orgId: ctx.orgId, pulseDb: siblingDb as unknown as BridgeExecutor }),
-    ),
+    withOrg(ctx.orgId, () => crewSetupSignals(ctx.orgId)),
   ]);
   return (
     <Page title="Getting started" subtitle="Set Crew up for your floor in a few short steps." width="narrow">
