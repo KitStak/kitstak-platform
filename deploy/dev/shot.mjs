@@ -14,9 +14,9 @@
  * Options
  *   --app <name>       portal (default), crm, wms, projects, pulse, crew, ledger, web. Picks the port.
  *   --manifest         verify local seeded owner routes in shot-routes.mjs
- *   --org <slug>       workspace for manifest sign-in (default: northwind-robotics)
+ *   --org <slug>       workspace for manifest sign-in (WMS and Ledger use kitstak, others northwind-robotics)
  *   --base <url>       use this origin instead of --app
- *   --user / --password  who signs in (default: seeded Northwind owner). In manifest mode,
+ *   --user / --password  who signs in (default: seeded owner). In manifest mode,
  *                      --user and --password can also be supplied via SHOT_USER and SHOT_PASSWORD.
  *   Set CHROMIUM_EXECUTABLE_PATH to use system Chromium instead of Playwright's browser.
  *   --anon             do not sign in (public pages such as /signup)
@@ -39,6 +39,7 @@
  * in is rate limited. The theme is the `kitstak-theme` cookie that every app reads.
  */
 import fs from 'node:fs';
+import { demoPassword } from './demo-password.mjs';
 import { routes } from './shot-routes.mjs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -93,7 +94,7 @@ function parseArgs(argv) {
     base: null,
     out: path.join(HERE, '.run', 'shots'),
     manifest: false,
-    org: 'northwind-robotics',
+    org: null,
     user: null,
     password: null,
     anon: false,
@@ -175,14 +176,6 @@ function parseArgs(argv) {
         options.paths.push(arg);
     }
   }
-  if (options.manifest) {
-    if (!Object.hasOwn(routes, options.app)) throw new Error('No authenticated route manifest for this app.');
-    if (options.paths.length || options.anon || options.click)
-      throw new Error('--manifest requires sign-in and cannot be combined with paths or --click.');
-    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(options.org)) throw new Error('Invalid organization slug.');
-    options.paths = routes[options.app].map((route) => route.path.replace(':org', options.org));
-    options.prefix = options.prefix ? options.prefix + '-' + options.app : options.app;
-  }
   if (!options.base) {
     if (!PORTS[options.app])
       throw new Error(`Unknown --app "${options.app}". Use one of: ${Object.keys(PORTS).join(', ')}.`);
@@ -190,14 +183,23 @@ function parseArgs(argv) {
   }
   options.base = options.base.replace(/\/+$/, '');
   if (options.manifest) {
+    const warehouse = options.app === 'ledger' || options.app === 'wms';
+    options.org ??= warehouse ? 'kitstak' : 'northwind-robotics';
+    if (!Object.hasOwn(routes, options.app)) throw new Error('No authenticated route manifest for this app.');
+    if (options.paths.length || options.anon || options.click)
+      throw new Error('--manifest requires sign-in and cannot be combined with paths or --click.');
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(options.org)) throw new Error('Invalid organization slug.');
+    options.paths = routes[options.app].map((route) => route.path.replace(':org', options.org));
+    options.prefix = options.prefix ? options.prefix + '-' + options.app : options.app;
     const origin = new URL(options.base);
     if (options.base !== origin.origin || !['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname))
       throw new Error('--manifest expects a local app origin.');
-    options.user ??= process.env.SHOT_USER;
-    options.password ??= process.env.SHOT_PASSWORD;
+    options.user ??=
+      process.env.SHOT_USER ?? (warehouse ? 'admin@kitstak.io' : 'maya@northwind-robotics.example');
+    options.password ??= process.env.SHOT_PASSWORD ?? demoPassword(options.app);
   }
   options.user ??= 'maya@northwind-robotics.example';
-  options.password ??= 'Northwind-Demo-2026!';
+  if (!options.anon && options.app !== 'web') options.password ??= demoPassword('crm');
   if (options.sizes.length === 0) options.sizes = [parseSize('desktop'), parseSize('phone')];
   if (options.paths.length === 0) options.paths = ['/'];
   if (options.app === 'web') options.anon = true;

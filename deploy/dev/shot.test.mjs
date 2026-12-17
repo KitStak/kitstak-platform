@@ -84,7 +84,10 @@ test('the CLI waits for each expected page and refuses to capture a redirected l
     /Unexpected screenshot user or workspace/,
   );
   await run(out, '--app', 'crew', '--base', base);
-  await assert.rejects(run(out, '--app', 'wms', '--base', base), /Unexpected response or redirect/);
+  await assert.rejects(
+    run(out, '--app', 'wms', '--base', base, '--org', 'northwind-robotics'),
+    /Unexpected response or redirect/,
+  );
   assert.deepEqual((await readdir(out)).sort(), [
     'crew-home-desktop-light.png',
     'crew-time-desktop-light.png',
