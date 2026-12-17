@@ -22,7 +22,7 @@
 --   CRM       workspaces, boards, columns, groups, items, item links, updates
 --   Projects  projects, tasks, statuses, milestones, comments
 --   Core      wms_tenants and member; organization id, name and slug; entitlements without
---             the Stripe ids; user id, name and title
+--             the Stripe ids; app switches (org_id, capability, enabled); user id, name and title
 -- Never: sessions, accounts, passwords, verification tokens, CRM API tokens or webhooks,
 -- billing ids, audit logs, any write. New WMS tables are NOT granted automatically: when a
 -- tool starts reading another table, add it to the list here and re-run.
@@ -54,6 +54,7 @@ GRANT SELECT ON core.wms_tenants, core.member TO kitstak_mcp_ro;
 GRANT SELECT (id, name, slug) ON core.organization TO kitstak_mcp_ro;
 GRANT SELECT (org_id, module, status, source, seats, current_period_end) ON core.entitlements
   TO kitstak_mcp_ro;
+GRANT SELECT (org_id, capability, enabled) ON core.capability_settings TO kitstak_mcp_ro;
 GRANT SELECT (id, name, title) ON core."user" TO kitstak_mcp_ro;
 
 \if :{?tenant_schema}

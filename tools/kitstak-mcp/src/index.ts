@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * KitStak MCP server (stdio). Reads one organization's KitStak data: WMS, CRM, Projects and org
- * info, each only when the database role was granted it. With a platform API token it also offers
+ * info, when the database grants and current plan allow it. With a platform API token it also offers
  * write tools that call the apps' own APIs as that person; the database role stays read only.
  * Logs go to stderr only: stdout carries the MCP protocol.
  */
@@ -16,6 +16,8 @@ import {
   canReadColumns,
   canReadUserNames,
   connect,
+  readableApps,
+  readShared,
   resolveOrg,
   resolveTenant,
   type Org,
@@ -121,27 +123,38 @@ async function main(): Promise<void> {
   const config = loadConfig();
   const sql = connect(config);
   const org = await resolveOrg(sql, config);
-  const tenant = await resolveTenant(sql, org, config);
+  const readable = await readShared(sql, (tx) => readableApps(tx, org.id));
+  if (config.clientCodes.length > 0 && !readable.has('wms')) {
+    throw new Error('KITSTAK_MCP_CLIENTS requires a readable WMS warehouse.');
+  }
+  const tenant = readable.has('wms') ? await resolveTenant(sql, org, config) : null;
   const [crm, projects, canReadUsers, canReadEntitlements] = await Promise.all([
-    Promise.all(
-      ['crm.boards', 'crm.workspaces', 'crm.groups', 'crm.columns', 'crm.items'].map((t) => canRead(sql, t)),
-    ).then((r) => r.every(Boolean)),
-    Promise.all(['pm.projects', 'pm.tasks', 'pm.statuses'].map((t) => canRead(sql, t))).then((r) =>
-      r.every(Boolean),
-    ),
+    readable.has('crm') &&
+      Promise.all(
+        ['crm.boards', 'crm.workspaces', 'crm.groups', 'crm.columns', 'crm.items'].map((t) =>
+          canRead(sql, t),
+        ),
+      ).then((r) => r.every(Boolean)),
+    readable.has('projects') &&
+      Promise.all(['pm.projects', 'pm.tasks', 'pm.statuses'].map((t) => canRead(sql, t))).then((r) =>
+        r.every(Boolean),
+      ),
     canReadUserNames(sql),
     // Granted column by column (no Stripe ids), so check the columns org_overview reads.
     canReadColumns(sql, 'core.entitlements', ENTITLEMENT_COLUMNS),
   ]);
   const modules = [tenant && 'wms', crm && 'crm', projects && 'projects'].filter((m): m is string => !!m);
   if (modules.length === 0) {
-    throw new Error(`This role cannot read any KitStak app for "${org.slug}". Run sql/readonly-role.sql.`);
+    throw new Error(
+      `No readable KitStak app for "${org.slug}". Check plan, app settings and database grants.`,
+    );
   }
   const role = await assertReadOnlyRole(
     sql,
     [
       'core.organization',
       'core.entitlements',
+      'core.capability_settings',
       ...(tenant ? [`${tenant.schema}.shipment_orders`, `${tenant.schema}.inventory`] : []),
       'crm.items',
       'crm.boards',
