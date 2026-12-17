@@ -83,6 +83,14 @@ export function migrationEnv(owner) {
     CI: 'true',
   };
 }
+// Keep this exception transaction-local and exclusive to the verified Preview pool.
+export async function beginPreviewGuards(db, owner) {
+  if (!checkPreviewDatabaseUrl(owner).ok) throw Error('Unexpected guard target');
+  await db.query('begin');
+  await db.query("set local lock_timeout='5s'");
+  await db.query("set local kitstak.preview_quarantine='crm-149'");
+}
+
 async function run() {
   const { PREVIEW_DATABASE_URL: owner, PREVIEW_VERCEL_TOKEN: token } = process.env;
   if (!token || !checkPreviewDatabaseUrl(owner).ok || process.env.GITHUB_REF !== 'refs/heads/main')
@@ -138,12 +146,16 @@ async function run() {
         stdio: 'ignore',
       });
     }
-    await db.query('begin');
-    await db.query("set local lock_timeout='5s'");
+    await beginPreviewGuards(db, owner);
     for (const { name, sql } of scripts) {
       console.log('Applying Preview guard', name);
       await db.query(sql);
     }
+    const quarantine = await db.query(
+      `select count(*)::int as n from pg_policy p join pg_class c on c.oid=p.polrelid
+        where c.relnamespace='crm'::regnamespace and p.polname='runtime_quarantine' and not p.polpermissive`,
+    );
+    console.log('Denied CRM relations', quarantine.rows[0].n);
     await db.query('commit');
     const verify = async (url, role) => {
       const service = new Client({ connectionString: url, connectionTimeoutMillis: 20000 });

@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { apps, targets, serviceUrl, bootstrap, migrationEnv } from './restrict-preview.mjs';
+import {
+  apps,
+  targets,
+  serviceUrl,
+  bootstrap,
+  migrationEnv,
+  beginPreviewGuards,
+} from './restrict-preview.mjs';
 import { PREVIEW_REF, PRODUCTION_REF } from './preview-db.mjs';
 const owner =
   'postgres://postgres.' + PREVIEW_REF + ':demo@aws-1-us-west-1.pooler.supabase.com:5432/postgres';
@@ -91,4 +98,23 @@ test('CRM migration uses disposable auth configuration and the reviewed Preview 
   assert.ok(config.BETTER_AUTH_SECRET.length >= 32);
   assert.notEqual(config.BETTER_AUTH_SECRET, migrationEnv(owner).BETTER_AUTH_SECRET);
   assert.equal(config.PREVIEW_VERCEL_TOKEN, undefined);
+});
+
+test('only the protected Preview pool can enable the transaction-local deny policy', async () => {
+  const calls = [];
+  const db = { query: async (sql) => calls.push(sql) };
+  for (const invalid of [
+    owner.replace(PREVIEW_REF, PRODUCTION_REF),
+    owner.replace(PREVIEW_REF, 'unknown'),
+    '',
+  ]) {
+    await assert.rejects(beginPreviewGuards(db, invalid), /Unexpected guard target/);
+  }
+  assert.deepEqual(calls, []);
+  await beginPreviewGuards(db, owner);
+  assert.deepEqual(calls, [
+    'begin',
+    "set local lock_timeout='5s'",
+    "set local kitstak.preview_quarantine='crm-149'",
+  ]);
 });
