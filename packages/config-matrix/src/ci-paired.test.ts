@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { httpDiagnostic } from '../scripts/http-diagnostic';
 import { compareCi } from '../scripts/ci-paired';
 import type { MatrixApp } from './configurations';
 import { extraProjectReads } from '../scripts/project-extra-reads';
@@ -119,6 +120,46 @@ it('refuses an authentication redirect without following it', async () => {
   });
   await expect(run('crew')).rejects.toThrow('Demo authentication failed');
   expect(calls).toEqual([['http://127.0.0.1:3741/api/auth/sign-in/email', 'manual']]);
+});
+
+const sensitive = 'session=private; user@example.test /private/path';
+it.each([
+  ['ECONNRESET', 'reset'],
+  ['UND_ERR_SOCKET', 'socket'],
+  [sensitive, 'unknown'],
+])('reports only the transport class for a failed candidate probe (%#)', async (code, expected) => {
+  mockServers('projects', { state: 'V' });
+  const server = globalThis.fetch;
+  let failures = 0;
+  vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
+    if (input.startsWith('http://127.0.0.1:3742/api/v1/')) {
+      failures++;
+      throw new TypeError(sensitive, { cause: { code, message: sensitive } });
+    }
+    return server(input, init);
+  });
+  expect(await run('projects', undefined, 'V').catch(httpDiagnostic)).toBe(
+    'phase=probe side=candidate transport=' + expected,
+  );
+  expect(failures).toBe(1);
+});
+
+it.each([
+  ['sign-in/email', 'sign-in', 429],
+  ['organization/set-active', 'organization', 503],
+  ['get-session', 'session', 401],
+] as const)('reports only the phase, side and status for %s', async (endpoint, phase, status) => {
+  mockServers('pulse', { state: 'L' });
+  const server = globalThis.fetch;
+  vi.stubGlobal('fetch', async (input: string, init: RequestInit) =>
+    input.endsWith('/api/auth/' + endpoint)
+      ? new Response(sensitive, { status, statusText: sensitive, headers: { 'set-cookie': sensitive } })
+      : server(input, init),
+  );
+  expect(await run('pulse', undefined, 'L').catch(httpDiagnostic)).toBe(
+    'phase=' + phase + ' side=baseline status=' + status,
+  );
+  expect(httpDiagnostic(new Error(sensitive))).toBe('');
 });
 
 function mockServers(
