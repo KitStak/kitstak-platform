@@ -6,7 +6,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { MODULES, clearEntitlementsCache, getModuleAccess, type EntitlementsDb } from '@kitstak/entitlements';
-import { RELEASE_SET, accessFor } from './configurations';
+import { writePlan, scenario } from './dev-plan';
+import { RELEASE_SET, accessFor, uniformVector } from './configurations';
 import {
   applyStates,
   createMatrixOrg,
@@ -148,6 +149,13 @@ describe.skipIf(!ready)('matrix data setup (database)', () => {
       await pool.query('delete from core.organization where id = $1', [customerId]);
       await pool.query('delete from core."user" where id = $1', [ownerId]);
     }
+  });
+
+  it('reads trial, payment and cancellation fixtures through the production entitlement resolver', async () => {
+    await applyStates(pool, org.orgId, uniformVector('A'));
+    await writePlan(db(), org.orgId, scenario(['portal', 'TEDPUC']).states);
+    const levels = await Promise.all(MODULES.map((module) => getModuleAccess(db(), org.orgId, module)));
+    expect(levels).toEqual(['full', 'read_only', 'full', 'read_only', 'read_only', 'full']);
   });
 
   it('writes no row for an absent app and keeps a row for a locked one (CM-7)', async () => {
