@@ -39,6 +39,7 @@ import { sql } from 'drizzle-orm';
 import type { AppDb } from '@/server/api/db';
 import { AppError, notFoundError } from '@/server/api/errors';
 import type { AuthContext } from '@/server/auth/context';
+import { orgIdForDb } from '@/server/tenancy/registry';
 import { warehouseOrgId } from '@/server/auth/credentials';
 import { wmsSiblingLevel } from '@/server/auth/entitlements';
 import { assertInScope } from '@/server/auth/scope';
@@ -378,7 +379,10 @@ export async function notifyProjectsOfStatusChange(
     pmInstalled = { value: (await pmAvailability(bridgeDb(db), true)).installed, at: Date.now() };
   }
   if (!pmInstalled.value) return;
-  const orgId = await warehouseOrgId(db);
+  // A change hook must never provision a platform organization. Unregistered
+  // schemas have no destination. Actual publication errors still abort the write.
+  const orgId = await orgIdForDb(db);
+  if (!orgId) return;
   await emitRecordStatusChange(bridgeDb(db), {
     orgId,
     source: 'wms',

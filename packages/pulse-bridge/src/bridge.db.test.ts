@@ -283,6 +283,9 @@ describe.skipIf(!seed)('pulse-bridge (database)', () => {
     await drizzle(pool)
       .transaction(async (tx) => {
         const executor = tx as unknown as BridgeExecutor;
+        await tx.execute(
+          sql`insert into core.entitlements(org_id,module,status,source) values(${seed!.orgId}::uuid,'pulse','active','manual') on conflict do nothing`,
+        );
         const target = 'bridge-test-record';
         expect(
           await emitBridgeEvent(

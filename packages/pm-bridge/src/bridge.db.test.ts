@@ -53,6 +53,9 @@ describe.skipIf(!available)('pm-bridge (database)', () => {
         );
         expect(actorRow).toBeDefined();
         const actor = { orgId: actorRow!.org_id, userId: actorRow!.user_id };
+        await tx.execute(
+          sql`insert into core.entitlements(org_id,module,status,source) values(${actor.orgId}::uuid,'projects','active','manual') on conflict do nothing`,
+        );
         const [project] = rowsOf<{ id: string }>(
           await tx.execute(sql`insert into pm.projects (org_id, key, name, position, owner_id)
                                values (${actor.orgId}::uuid, 'ZZBRG', 'Bridge test', 'a0', ${actor.userId}::uuid) returning id`),

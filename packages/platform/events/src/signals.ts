@@ -9,7 +9,7 @@ function rows(value: unknown): Record<string, unknown>[] {
   if (value && typeof value === 'object' && 'rows' in value && Array.isArray(value.rows)) return value.rows;
   throw Error('Unexpected signal result');
 }
-// Each kind has one destination. Keep the event even when the destination is absent.
+// Each kind has one destination. Do not accumulate undeliverable events for absent destinations.
 export async function publishSignal(
   db: Executor,
   org: string,
@@ -36,19 +36,19 @@ export async function publishSignal(
     payload,
   });
   return db.transaction(async (tx) => {
-    await tx.execute(sql`with locked as materialized (
+    const inserted = rows(
+      await tx.execute(sql`with locked as materialized (
  select pg_advisory_xact_lock(hashtextextended(${'signal:' + org + ':' + kind + ':' + entityId},0))
  )
  insert into core.event_outbox(id,org_id,kind,source,entity_id,body)
  select ${eventId}::uuid,${org}::uuid,${kind},${source},${entityId},${JSON.stringify(body)}::jsonb from locked
- `);
-    const deliveries = rows(
-      await tx.execute(sql`
- insert into core.event_deliveries(org_id,event_id,consumer)
- select ${org}::uuid,${eventId}::uuid,${consumer} where exists(select from core.entitlements
- where org_id=${org}::uuid and module=${consumer} and revoked_at is null) returning 1`),
+ where exists (select from core.entitlements where org_id=${org}::uuid and module=${consumer} and revoked_at is null)
+ returning 1`),
     );
-    return deliveries.length ? eventId : null;
+    if (!inserted.length) return null;
+    await tx.execute(sql`insert into core.event_deliveries(org_id,event_id,consumer)
+      values(${org}::uuid,${eventId}::uuid,${consumer})`);
+    return eventId;
   });
 }
 function route(consumer: Consumer) {
@@ -93,7 +93,7 @@ export async function deliverSignal(
   if (!(await permit())) return 'held';
   return db.transaction(async (tx) => {
     const [row] = rows(
-      await tx.execute(sql`select e.kind,e.id,e.body,e.entity_id,d.attempts
+      await tx.execute(sql`select e.kind,e.id,e.body,e.entity_id,e.sequence_no,d.attempts
  from core.event_deliveries d join core.event_outbox e on (d.org_id,d.event_id)=(e.org_id,e.id)
  where d.org_id=${org}::uuid and d.consumer=${consumer} and (${route(consumer)})
  and d.processed_at is null and d.parked_at is null and d.available_at<=now()
@@ -118,6 +118,31 @@ export async function deliverSignal(
       );
       return 'parked';
     }
+    // Pulse rereads current facts instead of applying deltas. Only fold the contiguous,
+    // validated burst locked before the refresh. A change during the pull stays pending.
+    const ids = [parsed.data.eventId];
+    if (consumer === 'pulse') {
+      const next = rows(
+        await tx.execute(sql`
+        select e.id,e.body,d.available_at<=now() and d.parked_at is null as ready
+          from core.event_outbox e join core.event_deliveries d on (e.org_id,e.id)=(d.org_id,d.event_id)
+          where d.org_id=${org}::uuid and d.consumer=${consumer} and e.source=${contract.source}
+          and e.kind=${parsed.data.type} and e.entity_id=${parsed.data.entityId} and d.processed_at is null
+          and e.sequence_no>${String(row.sequence_no)}::bigint order by e.sequence_no limit 99 for update of d`),
+      );
+      for (const item of next) {
+        const signal = contract.schema.safeParse(item.body);
+        if (
+          !item.ready ||
+          !signal.success ||
+          signal.data.tenantId !== org ||
+          signal.data.entityId !== parsed.data.entityId ||
+          signal.data.eventId !== item.id
+        )
+          break;
+        ids.push(signal.data.eventId);
+      }
+    }
     try {
       await tx.transaction((inner) => handle(inner, parsed.data));
     } catch {
@@ -127,7 +152,44 @@ export async function deliverSignal(
  available_at=now()+make_interval(secs=>${30 * 2 ** Math.min(attempts - 1, 4)}::int) where ${key}`);
       return attempts >= 5 ? 'parked' : 'retry';
     }
-    await tx.execute(sql`update core.event_deliveries set processed_at=now(),reason=null where ${key}`);
+    await tx.execute(sql`update core.event_deliveries set processed_at=now(),reason=null where org_id=${org}::uuid and consumer=${consumer}
+      and event_id in (${sql.join(
+        ids.map((id) => sql`${id}::uuid`),
+        sql`,`,
+      )})`);
     return 'delivered';
+  });
+}
+
+// Initial program import reads every program in the workspace. Claim only the valid,
+// ready snapshot that precedes that read. A failed import leaves all receipts pending.
+export async function importProgramSignals(
+  db: Executor,
+  org: string,
+  refresh: (tx: Executor) => Promise<void>,
+) {
+  return db.transaction(async (tx) => {
+    const pending = rows(
+      await tx.execute(sql`
+     select e.id,e.entity_id,e.body,d.parked_at is null and d.available_at<=now() as ready
+     from core.event_deliveries d join core.event_outbox e on (d.org_id,d.event_id)=(e.org_id,e.id)
+     where d.org_id=${org}::uuid and d.consumer='pulse' and e.kind='program.changed.v1'
+       and e.source='projects' and d.processed_at is null order by e.sequence_no for update of d`),
+    );
+    const ids = pending.map((row) => {
+      const event = contracts['program.changed.v1'].schema.parse(row.body);
+      if (
+        !row.ready ||
+        event.tenantId !== org ||
+        event.eventId !== row.id ||
+        event.entityId !== row.entity_id
+      )
+        throw new Error('Program refresh requires delivery recovery');
+      return event.eventId;
+    });
+    await refresh(tx);
+    if (ids.length)
+      await tx.execute(sql`update core.event_deliveries set processed_at=now(),reason=null
+    where org_id=${org}::uuid and consumer='pulse' and event_id=any(${'{' + ids.join(',') + '}'}::uuid[])`);
   });
 }

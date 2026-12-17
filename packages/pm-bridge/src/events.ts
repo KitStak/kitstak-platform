@@ -61,7 +61,7 @@ export async function emitRecordStatusChange(
     if (!hasTasks || norm(previous) === norm(event.status)) {
       return { linksUpdated: updated.length, queued: false };
     }
-    await publishSignal(
+    const id = await publishSignal(
       tx,
       event.orgId,
       event.source === 'crm' ? 'crm_record.status_changed.v1' : 'warehouse_record.status_changed.v1',
@@ -75,7 +75,7 @@ export async function emitRecordStatusChange(
       },
       event.actorId && isUuid(event.actorId) ? event.actorId : null,
     );
-    return { linksUpdated: updated.length, queued: true };
+    return { linksUpdated: updated.length, queued: id !== null };
   });
 }
 
@@ -110,7 +110,7 @@ export async function queueDealWonCheck(
              where org_id = ${event.orgId}::uuid and kind = 'crm_deal_won' and enabled and deleted_at is null limit 1`,
     );
     if (!enabled) return false;
-    await publishSignal(
+    const id = await publishSignal(
       tx,
       event.orgId,
       'deal.won_wake.v1',
@@ -118,7 +118,7 @@ export async function queueDealWonCheck(
       { title: event.title ?? null },
       event.actorId && isUuid(event.actorId) ? event.actorId : null,
     );
-    return true;
+    return id !== null;
   });
 }
 

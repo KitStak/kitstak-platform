@@ -31,6 +31,7 @@ import type { SiblingUse } from '@kitstak/entitlements';
 import type { AppDb } from '@/server/api/db';
 import { notFoundError } from '@/server/api/errors';
 import type { AuthContext } from '@/server/auth/context';
+import { orgIdForDb } from '@/server/tenancy/registry';
 import { warehouseOrgId } from '@/server/auth/credentials';
 import { wmsSiblingLevel } from '@/server/auth/entitlements';
 import { assertInScope } from '@/server/auth/scope';
@@ -273,7 +274,10 @@ export async function notifyPulseOfWorkOrderChange(
     pulseInstalled = { value: (await pulseAvailability(bridgeDb(db), true)).installed, at: Date.now() };
   }
   if (!pulseInstalled.value) return;
-  const orgId = await warehouseOrgId(db);
+  // A change hook must never provision a platform organization. Unregistered
+  // schemas have no destination. Actual publication errors still abort the write.
+  const orgId = await orgIdForDb(db);
+  if (!orgId) return;
   await emitBridgeEvent(
     bridgeDb(db),
     { orgId },

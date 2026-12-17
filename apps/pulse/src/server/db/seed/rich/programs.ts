@@ -9,6 +9,9 @@
 import { sql } from 'drizzle-orm';
 import { linkRecords, type Executor as LinkExecutor } from '@kitstak/db/record-links';
 import { readProgramMonth, type Executor as ProgramsExecutor } from '@kitstak/db/programs';
+import { importProgramSignals } from '@kitstak/events';
+import { runUnitOfWork } from '@/server/db/unit-of-work';
+import { withOrg } from '@/server/db/scope';
 import { db } from '@/server/db';
 import { addDays, startOfMonth } from '@/lib/profit';
 import {
@@ -258,7 +261,17 @@ export async function seedProgramJobs(
     skippedClosed: 0,
     counts: {} as Record<string, number>,
   };
-  await syncPrograms(ctx, tally, { today: input.today });
+  await withOrg(ctx.orgId, () =>
+    importProgramSignals(db, ctx.orgId, (tx) =>
+      runUnitOfWork(
+        tx as typeof db,
+        async () => {
+          await syncPrograms(ctx, tally, { today: input.today });
+        },
+        { dryRun: false, beforeCommit: async () => undefined, timeoutSeconds: 240 },
+      ),
+    ),
+  );
   input.log(
     `programs synced: ${tally.created} rows made, ${tally.updated} updated, ${tally.skipped} skipped, ${tally.skippedClosed} in closed months`,
   );

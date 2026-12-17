@@ -18,6 +18,6 @@ export async function emitBridgeEvent(
     pm_program_changed: 'program.changed.v1',
     ledger_doc_changed: 'ledger_document.changed.v1',
   } as const;
-  await publishSignal(db, org.orgId, kinds[event.kind], targetId, { data: event.payload ?? {} });
-  return { queued: true };
+  const id = await publishSignal(db, org.orgId, kinds[event.kind], targetId, { data: event.payload ?? {} });
+  return { queued: id !== null };
 }

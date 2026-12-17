@@ -35,6 +35,7 @@ function fakeDb(options: { events?: boolean; recipe?: boolean; fail?: boolean } 
       if (text.includes('insert into core.event_outbox')) {
         if (options.fail) throw new Error('boom');
         inserts.push({ sql: text, params });
+        return { rows: [{}] };
       }
       return { rows: [] };
     },

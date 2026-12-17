@@ -4,7 +4,8 @@ import { Pool } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { sql } from 'drizzle-orm';
 import { expect, it, vi } from 'vitest';
-import { publishSignal, deliverSignal, pendingSignalOrgs } from '../src';
+import { importProgramSignals, publishSignal, deliverSignal, pendingSignalOrgs } from '../src';
+vi.setConfig({ testTimeout: 60_000 });
 const yes = async () => true;
 const status = { title: 'Test', targetType: 'item', before: null, after: 'Done', url: null };
 const cases = {
@@ -39,7 +40,11 @@ for (const kind of Object.keys(cases) as SignalKind[]) {
           await tx.execute(
             sql`insert into core.organization(id,name,slug,created_at) values(${org},'Signals',${org},now())`,
           );
-          await publishSignal(tx, org, kind, entity, cases[kind]);
+          expect(await publishSignal(tx, org, kind, entity, cases[kind])).toBeNull();
+          expect(
+            (await tx.execute(sql`select id from core.event_outbox where org_id=${org} and kind=${kind}`))
+              .rows,
+          ).toHaveLength(0);
           expect(await deliverSignal(tx, org, consumer, yes, handle)).toBe('empty');
           await tx.execute(
             sql`insert into core.entitlements(id,org_id,module,status,source) values(${randomUUID()},${org},${consumer},'active','manual')`,
@@ -65,6 +70,7 @@ for (const kind of Object.keys(cases) as SignalKind[]) {
           expect(await deliverSignal(tx, org, consumer, yes, handle)).toBe('empty');
           await tx.execute(sql`update core.event_deliveries set available_at=now() where event_id=${id}`);
           if (consumer === 'pulse') {
+            await publishSignal(tx, org, kind, entity, cases[kind]);
             await tx.execute(sql`select set_config('pulse.org_id',${org},true)`);
             await tx.execute(sql`set local role pulse_app`);
           }
@@ -79,6 +85,17 @@ for (const kind of Object.keys(cases) as SignalKind[]) {
           expect(handle).toHaveBeenCalledTimes(1);
           expect(await deliverSignal(tx, org, consumer, yes, handle)).toBe('delivered');
           expect(handle).toHaveBeenCalledTimes(2);
+          if (kind === 'program.changed.v1') {
+            await publishSignal(tx, org, kind, entity, cases[kind]);
+            await expect(
+              importProgramSignals(tx, org, async () => {
+                throw new Error('failed import');
+              }),
+            ).rejects.toThrow('failed import');
+            expect(await pendingSignalOrgs(tx, consumer, null, 10000)).toContain(org);
+            await importProgramSignals(tx, org, async () => undefined);
+            expect(await deliverSignal(tx, org, consumer, yes, handle)).toBe('empty');
+          }
           await tx.execute(sql`delete from core.organization where id=${org}`);
         });
       } finally {

@@ -125,6 +125,22 @@ describe.skipIf(!ready)('bridge events: lease, retry and park', () => {
     expect((await events())[0]).toMatchObject({ processed: true });
   }, 60_000);
 
+  it('does not queue for a workspace without Pulse', async () => {
+    const { drizzle } = await import('drizzle-orm/node-postgres');
+    const { emitBridgeEvent } = await import('@kitstak/pulse-bridge');
+    const client = drizzle(process.env.DATABASE_URL!);
+    try {
+      await client.transaction(async (tx) => {
+        const { sql } = await import('drizzle-orm');
+        await tx.execute(sql`delete from core.entitlements where org_id=${org.orgId} and module='pulse'`);
+        expect(await emitBridgeEvent(tx, org, { kind: 'crm_deal_stage_changed', targetId: TARGET })).toEqual({
+          queued: false,
+        });
+      });
+    } finally {
+      await client.$client.end();
+    }
+  });
   it('routes a versioned signal without duplicating work in the old inbox', async () => {
     await org.query(
       "insert into core.entitlements(org_id,module,status,source) values ($1,'pulse','active','manual') on conflict do nothing",
@@ -152,6 +168,9 @@ describe.skipIf(!ready)('bridge events: lease, retry and park', () => {
         targetId: TARGET,
       });
       expect(result.queued).toBe(true);
+      expect(
+        (await emitBridgeEvent(client, org, { kind: 'crm_deal_stage_changed', targetId: TARGET })).queued,
+      ).toBe(true);
     } finally {
       await client.$client.end();
     }
@@ -161,7 +180,7 @@ describe.skipIf(!ready)('bridge events: lease, retry and park', () => {
       "select event_id from core.event_deliveries where org_id=$1 and consumer='pulse' and processed_at is not null and attempts=0",
       [org.orgId],
     );
-    expect(done).toHaveLength(1);
+    expect(done).toHaveLength(2);
   }, 60000);
 
   it('retries uncertain Ledger and CRM availability before acknowledging either signal', async () => {

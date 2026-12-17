@@ -20,6 +20,7 @@
  */
 import 'server-only';
 import { runUnitOfWork } from '@/server/db/unit-of-work';
+import { runFeedPull } from '@kitstak/db/feed-pulls';
 import { deliverSignal } from '@kitstak/events';
 import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
@@ -1299,6 +1300,16 @@ export const syncIfStale = scoped(async function syncIfStale(
     for (const source of SOURCES) {
       if (!available[source]) continue;
       const events = claimed.bySource.get(source) ?? [];
+      if (source === 'wms' && (await orgPulseAccess(ctx.orgId)) === 'full') {
+        const pulled = await runFeedPull(
+          db,
+          ctx.orgId,
+          'pulse',
+          source,
+          async () => (await runOne(ctx, source, 'event')).status,
+        );
+        if (pulled && !events.length) continue;
+      }
       if (events.length > 0) {
         const result = await runOne(ctx, source, 'event');
         if (result.status === 'ok') await finishBridgeEvents(ctx, events, { outcome: 'done' });
