@@ -100,3 +100,54 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
 $$;
 REVOKE ALL ON FUNCTION core.scheduler_warehouses() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.scheduler_warehouses() TO kitstak_wms;
+
+-- A tenant-filtered membership lookup cannot answer whether a credential is
+-- shared. Return only the veto, never another organization's details.
+CREATE OR REPLACE FUNCTION core.wms_identity_shared(target uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+  SELECT session_user<>'kitstak_wms' OR target IS NULL
+    OR NOT EXISTS (SELECT FROM core.wms_tenants w WHERE w.status='active'
+      AND w.org_id=nullif(current_setting('core.org_id',true),'')::uuid)
+    OR EXISTS (SELECT FROM core.member m WHERE m.user_id=target
+      AND m.organization_id<>nullif(current_setting('core.org_id',true),'')::uuid)
+$$;
+REVOKE ALL ON FUNCTION core.wms_identity_shared(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.wms_identity_shared(uuid) TO kitstak_wms;
+
+-- A warehouse may add the warehouse role but cannot grant another platform
+-- role, reactivate a suspended person, or remove an existing billing grant.
+DROP POLICY IF EXISTS warehouse_join ON core.member;
+CREATE POLICY warehouse_join ON core.member AS RESTRICTIVE FOR INSERT TO kitstak_wms
+  WITH CHECK (role='warehouse');
+DROP POLICY IF EXISTS warehouse_add ON core.member;
+CREATE POLICY warehouse_add ON core.member AS RESTRICTIVE FOR UPDATE TO kitstak_wms
+  USING (true) WITH CHECK (role ~ '^warehouse(,(guest|billing))*$'
+    AND EXISTS (SELECT FROM core.member old WHERE old.id=member.id
+      AND array_remove(string_to_array(regexp_replace(lower(old.role),'[[:space:]]','','g'),','),'warehouse')
+        =array_remove(string_to_array(member.role,','),'warehouse')));
+
+-- A warehouse profile can only assign a WMS role inside the current organization.
+GRANT INSERT ON core.member_roles,core.roles,core.role_permissions TO kitstak_wms;
+DROP POLICY IF EXISTS warehouse_role ON core.member_roles;
+CREATE POLICY warehouse_role ON core.member_roles AS RESTRICTIVE FOR INSERT TO kitstak_wms
+  WITH CHECK (app='wms');
+DROP POLICY IF EXISTS warehouse_role ON core.roles;
+CREATE POLICY warehouse_role ON core.roles AS RESTRICTIVE FOR INSERT TO kitstak_wms
+  WITH CHECK (app='wms');
+DROP POLICY IF EXISTS warehouse_role ON core.role_permissions;
+CREATE POLICY warehouse_role ON core.role_permissions AS RESTRICTIVE FOR INSERT TO kitstak_wms
+  WITH CHECK (EXISTS (SELECT FROM core.roles r WHERE r.id=role_id AND r.app='wms'));
+-- PostgreSQL requires an UPDATE privilege for SELECT FOR SHARE. Permit locking
+-- an assigned WMS role without letting the profile writer change its definition.
+GRANT UPDATE(updated_at) ON core.roles TO kitstak_wms;
+DROP POLICY IF EXISTS warehouse_role_lock ON core.roles;
+CREATE POLICY warehouse_role_lock ON core.roles AS RESTRICTIVE FOR UPDATE TO kitstak_wms
+  USING (app='wms') WITH CHECK (false);
+
+-- Session freshness and counts do not need a token, address or device.
+GRANT SELECT(id,user_id,expires_at,created_at) ON core.session TO kitstak_wms;
+DROP POLICY IF EXISTS warehouse_sessions ON core.session;
+CREATE POLICY warehouse_sessions ON core.session FOR SELECT TO kitstak_wms
+  USING ((active_organization_id IS NULL OR active_organization_id=nullif(current_setting('core.org_id',true),''))
+    AND EXISTS (SELECT FROM core.member m WHERE m.user_id=session.user_id
+      AND m.organization_id=nullif(current_setting('core.org_id',true),'')::uuid));

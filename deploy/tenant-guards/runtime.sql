@@ -230,7 +230,7 @@ END
 $runtime$;
 
 -- A verified user can discover only their own memberships before workspace selection.
--- An unset actor produces an empty result. Team administration belongs to scoped Portal.
+-- An unset actor produces an empty result. Organization writes require a scoped service role.
 GRANT SELECT ON core.member, core.organization TO kitstak_auth;
 CREATE POLICY runtime_auth ON core.member FOR SELECT TO kitstak_auth
   USING (user_id=nullif(current_setting('core.actor_id',true),'')::uuid);
@@ -289,3 +289,59 @@ GRANT INSERT, UPDATE ON pulse.bridge_events, ledger.bridge_events TO kitstak_sco
 GRANT INSERT ON pm.notifications, pm.integration_events, pm.watchers, pm.tasks, pm.activity TO kitstak_scoped;
 GRANT INSERT, UPDATE, DELETE ON pm.integration_links TO kitstak_scoped;
 GRANT UPDATE(task_seq,updated_at,crm_customer_id,crm_item_id) ON pm.projects TO kitstak_scoped;
+
+-- Existing CRM administration and warehouse provisioning. runtime_limit still
+-- checks both sides of writes, including the parent team of a team membership.
+GRANT UPDATE(name,slug,logo,metadata) ON core.organization TO kitstak_crm;
+GRANT UPDATE(role) ON core.member TO kitstak_crm,kitstak_wms;
+GRANT DELETE ON core.member TO kitstak_crm;
+GRANT INSERT ON core.member TO kitstak_wms;
+GRANT INSERT,UPDATE(status) ON core.invitation TO kitstak_crm,kitstak_wms;
+GRANT INSERT,UPDATE(name,member_count,updated_at),DELETE ON core.team TO kitstak_crm;
+GRANT INSERT,DELETE ON core.team_member TO kitstak_crm;
+
+-- The membership cleanup triggers run as invoker. Allow their effects only
+-- inside triggers and only within the same organization as the parent write.
+GRANT DELETE ON core.member_roles,core.billing_managers TO kitstak_crm;
+GRANT INSERT ON core.billing_audit_log TO kitstak_crm;
+GRANT SELECT(org_id,user_id,revoked_at),UPDATE(revoked_at) ON core.api_tokens TO kitstak_crm;
+DROP POLICY IF EXISTS membership_cleanup ON core.member_roles;
+CREATE POLICY membership_cleanup ON core.member_roles AS RESTRICTIVE FOR DELETE TO kitstak_crm
+  USING (pg_trigger_depth()>0);
+DROP POLICY IF EXISTS membership_cleanup ON core.billing_managers;
+CREATE POLICY membership_cleanup ON core.billing_managers AS RESTRICTIVE FOR DELETE TO kitstak_crm
+  USING (pg_trigger_depth()>0);
+DROP POLICY IF EXISTS membership_cleanup ON core.billing_audit_log;
+CREATE POLICY membership_cleanup ON core.billing_audit_log AS RESTRICTIVE FOR INSERT TO kitstak_crm
+  WITH CHECK (pg_trigger_depth()>0);
+DROP POLICY IF EXISTS membership_cleanup ON core.api_tokens;
+CREATE POLICY membership_cleanup ON core.api_tokens AS RESTRICTIVE TO kitstak_crm
+  USING (pg_trigger_depth()>0);
+
+-- The three invitation writers share the same billing checks. Never expose
+-- unrelated sign-in counters, mailbox codes, or password reset records.
+GRANT SELECT(key,count,last_request),INSERT(key,count,last_request),UPDATE(count,last_request)
+  ON core.rate_limit TO kitstak_portal,kitstak_crm,kitstak_wms;
+DROP POLICY IF EXISTS invite_counter ON core.rate_limit;
+CREATE POLICY invite_counter ON core.rate_limit TO kitstak_portal,kitstak_crm,kitstak_wms
+  USING (key='billing:invite-day:'||nullif(current_setting('core.org_id',true),''));
+GRANT INSERT(identifier,value,expires_at) ON core.verification TO kitstak_portal,kitstak_crm,kitstak_wms;
+DROP POLICY IF EXISTS invite_proof ON core.verification;
+CREATE POLICY invite_proof ON core.verification FOR INSERT TO kitstak_portal,kitstak_crm,kitstak_wms
+  WITH CHECK (identifier ~ '^invite-grant:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+    AND value::jsonb->>0=nullif(current_setting('core.org_id',true),'')
+    AND EXISTS (SELECT FROM core.member m WHERE m.user_id::text=value::jsonb->>1
+      AND m.organization_id=nullif(current_setting('core.org_id',true),'')::uuid
+      AND m.role !~* '(^|,)[[:space:]]*deactivated:'));
+GRANT SELECT(identifier,value,expires_at) ON core.verification TO kitstak_portal;
+DROP POLICY IF EXISTS invite_accept ON core.verification;
+CREATE POLICY invite_accept ON core.verification FOR SELECT TO kitstak_portal
+  USING (EXISTS (SELECT FROM core.invitation i WHERE identifier='invite-grant:'||i.id::text
+    AND i.organization_id=nullif(current_setting('core.org_id',true),'')::uuid
+    AND value=jsonb_build_array(i.organization_id,i.inviter_id,lower(i.email),coalesce(i.role,'member'),i.team_id)::text));
+GRANT SELECT,INSERT,UPDATE ON core.billing_emails TO kitstak_crm,kitstak_wms;
+DROP POLICY IF EXISTS invite_delivery ON core.billing_emails;
+CREATE POLICY invite_delivery ON core.billing_emails AS RESTRICTIVE TO kitstak_crm,kitstak_wms
+  USING (template='invitation' AND EXISTS (SELECT FROM core.invitation i
+    WHERE dedupe_key='invite:'||i.id::text AND i.organization_id=billing_emails.org_id
+      AND lower(i.email)=lower(to_email)));

@@ -28,3 +28,23 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
 $$;
 REVOKE ALL ON FUNCTION core.scheduled_workspaces() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.scheduled_workspaces() TO kitstak_auth;
+
+-- No organization yet. A pending card is visible only to its verified recipient
+-- with a live, unblocked session. Acceptance remains a separate Portal operation.
+CREATE OR REPLACE FUNCTION core.pending_invitations(session_token text)
+RETURNS TABLE(id uuid, org_name text, inviter_name text)
+LANGUAGE sql STABLE STRICT SECURITY DEFINER SET search_path=pg_catalog AS $$
+  SELECT i.id,o.name,inviter.name
+  FROM core.session s JOIN core."user" recipient ON recipient.id=s.user_id
+  JOIN core.invitation i ON lower(i.email)=lower(recipient.email)
+  JOIN core.organization o ON o.id=i.organization_id
+  LEFT JOIN core."user" inviter ON inviter.id=i.inviter_id
+  WHERE session_user IN ('kitstak_crew','kitstak_ledger','kitstak_pulse')
+    AND s.user_id=nullif(current_setting('core.actor_id',true),'')::uuid
+    AND s.token=$1 AND $1<>'' AND s.expires_at>now() AND recipient.email_verified
+    AND NOT EXISTS (SELECT FROM core.sign_in_blocks b WHERE b.user_id=s.user_id)
+    AND i.status='pending' AND i.expires_at>now()
+  ORDER BY i.expires_at DESC,i.id LIMIT 5
+$$;
+REVOKE ALL ON FUNCTION core.pending_invitations(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.pending_invitations(text) TO kitstak_auth;
