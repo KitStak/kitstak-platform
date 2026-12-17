@@ -12,7 +12,7 @@ export function runAsActor<T>(userId: string, work: () => Promise<T>): Promise<T
   return actors.run(userId, work);
 }
 
-// Only Better Auth's member endpoints opt in. Selection and session writes use
+// Better Auth's member endpoints opt in. Selection and session writes use
 // the bootstrap role. Member administration uses the verified workspace.
 const authSlot = globalThis as typeof globalThis & {
   __kitstakMemberScope?: AsyncLocalStorage<{ orgId?: string }>;
@@ -24,4 +24,10 @@ export function authMemberScope() {
 
 export function runAuthMember<T>(userId: string, orgId: string | undefined, work: () => Promise<T>) {
   return runAsActor(userId, () => members.run(orgId ? { orgId } : {}, work));
+}
+
+/** Auth-only records such as throttle counters have no org_id. Keep the
+ * verified actor and restore the caller's workspace as soon as the query settles. */
+export function runAuthRecord<T>(work: () => Promise<T>): Promise<T> {
+  return members.run({}, work);
 }
