@@ -3,6 +3,7 @@
  * so tooling that only imports the module graph does not crash; real use fails fast listing
  * every invalid variable.
  */
+import { isTimeZone } from '@/lib/time-zone';
 import { z } from 'zod';
 import { withVercelPreviewOrigins } from '@kitstak/auth/vercel-preview';
 import { defaultAppOrigin, resolveAppOrigin } from '@kitstak/ui/app-urls';
@@ -18,6 +19,15 @@ const commaList = z
   );
 
 const envSchema = z.object({
+  // Only used when provisioning new books without organization defaults.
+  LEDGER_DEFAULT_TIMEZONE: z
+    .string()
+    .refine(isTimeZone, 'Expected an IANA time zone')
+    .default('America/Chicago'),
+  LEDGER_DEFAULT_CURRENCY: z
+    .string()
+    .regex(/^[A-Z]{3}$/)
+    .default('USD'),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DATABASE_URL: z
     .string()

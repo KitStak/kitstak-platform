@@ -9,6 +9,27 @@ import { ensureLedgerSetup } from './setup';
 
 const ready = (await databaseReady()) && (await dbGuardStatus()).ready;
 describe.runIf(ready)('Vendor reporting policy', () => {
+  it('preserves configured non-USD books and refuses a US-only report', async () => {
+    const org = await createTestOrg('threshold-cad');
+    try {
+      const owner = await org.member('owner', 'Report Owner');
+      await org.query(
+        "insert into core.organization_defaults(org_id,timezone,currency) values ($1,'America/Toronto','CAD')",
+        [org.orgId],
+      );
+      await ensureLedgerSetup(org.orgId);
+      await org.query("update core.organization_defaults set timezone='UTC',currency='USD' where org_id=$1", [
+        org.orgId,
+      ]);
+      expect(await ensureLedgerSetup(org.orgId)).toMatchObject({
+        timezone: 'America/Toronto',
+        currency: 'CAD',
+      });
+      await expect(vendor1099(owner, { year: '2026' })).rejects.toThrow(/USD workspace/);
+    } finally {
+      await org.destroy();
+    }
+  });
   it('applies first setup defaults and reads the selected year, while an org switch blocks both outputs', async () => {
     const org = await createTestOrg('threshold');
     const other = await createTestOrg('threshold-other');

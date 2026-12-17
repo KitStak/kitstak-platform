@@ -52,3 +52,14 @@ describe('Ledger sign in settings', () => {
     expect(env.TRUSTED_ORIGINS).toEqual(['https://crm.kitstak.app', 'https://wms.kitstak.app']);
   });
 });
+
+describe('Initial book configuration', () => {
+  it('validates explicit currency and time zone before use', () => {
+    const options = { LEDGER_DEFAULT_TIMEZONE: 'Asia/Tokyo', LEDGER_DEFAULT_CURRENCY: 'CAD' };
+    expect(loadEnv({ ...pushed, ...options })).toMatchObject(options);
+    expect(() => loadEnv({ ...pushed, LEDGER_DEFAULT_TIMEZONE: 'not/a-zone' })).toThrow(
+      /LEDGER_DEFAULT_TIMEZONE/,
+    );
+    expect(() => loadEnv({ ...pushed, LEDGER_DEFAULT_CURRENCY: '$' })).toThrow(/LEDGER_DEFAULT_CURRENCY/);
+  });
+});
