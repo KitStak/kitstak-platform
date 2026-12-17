@@ -124,7 +124,7 @@ it('skips unregistered warehouse schemas and propagates outbox failures', async 
 });
 
 it.each(['locked', 'read_only'] as const)(
-  'does not publish a status change to a %s sibling',
+  'checks %s access before queueing a status change in Core',
   async (level) => {
     const { notifyPulseOfWorkOrderChange } = await import('./bridge');
     const publish = () =>
@@ -138,6 +138,6 @@ it.each(['locked', 'read_only'] as const)(
     hooks.emit.mockClear();
     hooks.org.mockResolvedValueOnce('11111111-1111-4111-8111-111111111111');
     await publish();
-    expect(hooks.emit).not.toHaveBeenCalled();
+    expect(hooks.emit).toHaveBeenCalledTimes(level === 'read_only' ? 1 : 0);
   },
 );

@@ -278,8 +278,10 @@ export async function notifyPulseOfWorkOrderChange(
   // schemas have no destination. Actual publication errors still abort the write.
   const orgId = await orgIdForDb(db);
   if (!orgId) return;
-  // Status notes are writes through the destination even when its data can still be shown.
-  if ((await wmsSiblingLevel(db, orgId, ...integration(WMS_PROVIDERS.profit, 'write'))) !== 'full') return;
+  // T-23 now queues the note in Core. D5 holds it for a view-only sibling. OR-101's full-access
+  // check runs at delivery, before any destination write. A failed check must abort publication.
+  if ((await wmsSiblingLevel(db, orgId, ...integration(WMS_PROVIDERS.profit, 'read'), 'throw')) === 'off')
+    return;
   await emitBridgeEvent(
     bridgeDb(db),
     { orgId },

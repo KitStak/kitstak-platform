@@ -60,6 +60,7 @@ export async function wmsAccessForOrg(db: AppDb, orgId: string): Promise<ModuleA
 /**
  * The org's access level to a sibling app (CRM, Projects, Pulse, Crew, Ledger). Offline allow-all answers
  * `full`. A failed read answers `locked`, so a sibling never shows or takes a write on an error.
+ * Transactional publishers use `throw` so a failed check cannot silently lose a delivery.
  * `db` is any handle that reaches `core.entitlements` (the warehouse handle or the platform one).
  */
 export async function siblingAccessForOrg(
@@ -67,12 +68,14 @@ export async function siblingAccessForOrg(
   orgId: string,
   module: Module,
   capability?: string,
+  onFailure: 'lock' | 'throw' = 'lock',
 ): Promise<ModuleAccess> {
   if (offlineEntitlements()) return 'full';
   try {
     // getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
     return await getModuleAccess(db as EntitlementsDb, orgId, module, capability);
-  } catch {
+  } catch (error) {
+    if (onFailure === 'throw') throw error;
     return 'locked';
   }
 }
@@ -88,8 +91,9 @@ export async function wmsSiblingLevel(
   module: Module,
   use: SiblingUse,
   capability?: string,
+  onFailure: 'lock' | 'throw' = 'lock',
 ): Promise<SiblingLevel> {
-  return siblingLevel(await siblingAccessForOrg(db, orgId, module, capability), use);
+  return siblingLevel(await siblingAccessForOrg(db, orgId, module, capability, onFailure), use);
 }
 
 /** The one sentence every refused write shows in view only (SPEC 9.4). */

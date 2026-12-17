@@ -58,6 +58,13 @@ describe('wmsSiblingLevel', () => {
     expect(await wmsSiblingLevel(db, ORG, 'crew', 'read')).toBe('off');
   });
 
+  it('propagates a failed check for transactional event publishers', async () => {
+    mocks.throws = true;
+    await expect(wmsSiblingLevel(db, ORG, 'pulse', 'read', 'wms.pulse.profit', 'throw')).rejects.toThrow(
+      'database down',
+    );
+  });
+
   it('allow-all answers full with no read', async () => {
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
     mocks.access = 'locked';
