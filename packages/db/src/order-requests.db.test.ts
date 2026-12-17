@@ -44,6 +44,9 @@ it.skipIf(!(await databaseReady(['core.order_requests', 'pm.builds'])))(
       const { id, issued } = (await requestOrder(db, req))!;
       expect(issued).toBe(true);
       expect(id).not.toEqual(old.id);
+      await q('update pm.builds set prior_qty=1 where task_id=$1', [sourceId]);
+      expect(await send(id)).toBeNull();
+      await q('update pm.builds set prior_qty=0 where task_id=$1', [sourceId]);
       await q('update pm.builds set built_qty=5 where task_id=$1', [sourceId]);
       expect(await send(id)).toBeNull();
       expect(create).not.toHaveBeenCalled();

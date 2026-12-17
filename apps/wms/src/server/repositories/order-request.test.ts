@@ -4,8 +4,15 @@ import { fromRequest } from './order-request';
 import type { AuthContext } from '@/server/auth/context';
 import type { AppDb } from '@/server/api/db';
 
-const mocks = vi.hoisted(() => ({ plans: vi.fn(), fulfill: vi.fn(), level: vi.fn(), dev: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  enabled: vi.fn(),
+  plans: vi.fn(),
+  fulfill: vi.fn(),
+  level: vi.fn(),
+  dev: vi.fn(),
+}));
 vi.mock('@/server/auth/credentials', () => ({ warehouseOrgId: async () => 'tenant' }));
+vi.mock('@kitstak/db/sales-workflows', () => ({ salesEnabled: mocks.enabled }));
 vi.mock('@kitstak/db/order-requests', () => ({ fulfillOrder: mocks.fulfill }));
 vi.mock('@kitstak/entitlements', async (original) => ({
   ...(await original<typeof import('@kitstak/entitlements')>()),
@@ -29,6 +36,7 @@ describe.each(['deal', 'build'] as const)('%s order authorization', (source) => 
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.dev.mockReturnValue(false);
+    mocks.enabled.mockResolvedValue(true);
     mocks.plans.mockResolvedValue({ [app]: active, wms: active });
     mocks.fulfill.mockResolvedValue({ id: 'order' });
   });
@@ -41,7 +49,22 @@ describe.each(['deal', 'build'] as const)('%s order authorization', (source) => 
         ? { crm: 'crm.wms.order_request', wms: 'crm.wms.order_request' }
         : { projects: 'projects.workorders.request', wms: 'wms.workorders.request' },
     );
+    if (source === 'deal') expect(mocks.enabled).toHaveBeenCalledWith({}, 'tenant', 'crm.wms.order_request');
+    else expect(mocks.enabled).not.toHaveBeenCalled();
     expect(mocks.fulfill).toHaveBeenCalledTimes(1);
+  });
+  it('requires sales opt-in only for deals even under billing bypass', async () => {
+    mocks.dev.mockReturnValue(true);
+    mocks.level.mockResolvedValue('full');
+    if (source === 'build') {
+      expect(await send()).toEqual({ id: 'order' });
+      expect(mocks.enabled).not.toHaveBeenCalled();
+      return;
+    }
+    mocks.enabled.mockResolvedValueOnce(false).mockRejectedValueOnce(new Error('private'));
+    await expect(send()).rejects.toThrow('unavailable');
+    await expect(send()).rejects.toThrow('unavailable');
+    expect(mocks.fulfill).not.toHaveBeenCalled();
   });
   it('refuses unavailable plan reads without exposing the underlying error', async () => {
     mocks.plans.mockRejectedValueOnce(new Error('private'));

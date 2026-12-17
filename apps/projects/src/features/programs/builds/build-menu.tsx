@@ -120,7 +120,7 @@ export function BuildMenuItems({
   return (
     <>
       <Label>Build</Label>
-      {canPlan && shell.modules.wms && shell.integrations.wms ? (
+      {canPlan && capabilities.canRequestWorkOrder && shell.appUrls.wms ? (
         <Item
           icon={<Shapes aria-hidden />}
           onSelect={() => {
