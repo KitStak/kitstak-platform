@@ -86,7 +86,9 @@ describe('Export to accounting skips a bill Ledger holds (F-125)', () => {
       await w.t.pg.query<{ n: number }>(
         `select count(*)::int as n from core.event_outbox e
            join core.event_deliveries d on (d.org_id,d.event_id)=(e.org_id,e.id)
-          where e.entity_id = $1 and e.org_id = $2 and d.consumer = 'ledger' and e.kind = 'warehouse_bill.exported.v1'`,
+          where e.entity_id = $1 and e.org_id = $2 and d.consumer = 'ledger' and e.kind = 'warehouse_bill.exported.v1'
+            and e.source = 'wms' and d.processed_at is null and d.parked_at is null
+            and e.body#>>'{payload,change}' = 'exported' and e.body#>>'{payload,billId}' = $1`,
         [billId, orgId],
       )
     ).rows[0]!.n;
