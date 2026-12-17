@@ -4,6 +4,56 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-024 Cross-application workflows
+
+December 17, 2026. T-11 under DIRECTIVE §6.6. [PR 395](https://github.com/KitStak/kitstak-platform/pull/395) at `262de9cf` merged as `da77aa67`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50092725037).
+[Preview provisioning](https://github.com/KitStak/kitstak-platform/actions/runs/50093963838) applied the reviewed revision through the workflow enabled by [PR 393](https://github.com/KitStak/kitstak-platform/pull/393).
+
+The independent reviewers were `review1109` and `second1109`. The latter checked the final evidence.
+Playwright used protected destinations on the same revision with separate sessions. Creation used the
+Projects server action for the build and authenticated WMS endpoints for the orders. The screenshot
+bundle includes the browser captures, filtered test results and CI receipts.
+
+- DATA-05 and ACC-05. Playwright matched one customer across the approved 57250-cent CRM quote, QJ1,
+  QA16-WO-1 and Pulse J-1006. The separate Kestrel fixture covered new records.
+- DOM-02 and FB-07. The disabled shipment request returned 400. After opt-in, CRM approved and exported
+  the 285000-cent quote. Projects created a private project and reopened it on replay. WMS rejected
+  empty lines, created one order (201), rejected a duplicate (400) and returned the same order and price.
+  A browser timeout during cleanup required a fresh Portal session to restore and verify both switches.
+  Another run returned the existing records and verified both switches were off after reload.
+- DOM-03. Projects requested a one-unit build using QA16-KIT. WMS rejected two units, accepted one,
+  rejected the duplicate and returned the same work order to Projects on replay.
+- DATA-06. For the four T-11 paths, quote conversion checks the source revision, WMS writes the audit
+  and source link in the order transaction, and Crew retains the approval and reopening history.
+  The [order request test](../../packages/db/src/order-requests.db.test.ts) covers rollback and concurrent retries.
+- DB-10. The combined branch passed 52 Ledger tests in `posting.test.ts` and `bank.db.test.ts` against
+  a local database, including balance and reversal checks. See V-020 for posting controls.
+  Order lines and totals retain integer cents for deal orders. Independent review found
+  a carrier rounding issue and cost aliases needing redaction. Migration and reversal were exercised locally.
+  Native package records outside this path retain their existing storage.
+- Reopening a synthetic Crew hour reduced Pulse labor from 4000 to 2000 cents. Reapproval restored
+  4000 cents. Two more syncs preserved that amount. A fresh session verified automatic sync was off.
+  The screenshots cover synthetic data. No payroll export, shipment dispatch or production release.
+
+## V-023 Application capabilities
+
+December 17, 2026. T-09 under DIRECTIVE §6.6. [PR 394](https://github.com/KitStak/kitstak-platform/pull/394) at `2e1b502d` merged as `df3dadaf`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50093066372).
+
+- Two independent review agents (`review1109` and `second1109`) checked access and configuration changes.
+  See the [hosted reviews](https://github.com/KitStak/kitstak-platform/pull/394#issuecomment-7811647022).
+- CORE-08, CORE-09, DYN-02 and CAP-01 through CAP-04. Core resolves all six access layers. Registry tests
+  exercise 729 entitlement vectors. Hosted configuration tests and role checks cover the application gates.
+  Lint checks local bypasses. The [rollout instructions](T09_ROLLOUT.md) describe organization overrides.
+- Review exposed invalid organization time zones that could prevent Ledger setup. Tests cover the fallback,
+  existing books, configured currency and thresholds. Portal tests disable and restore token management.
+- MAINT-04. The 1099-NEC threshold remains provisional pending accountant review under ADR-021.
+  DIRECTIVE §6.6 explicitly accepts that limitation for T-09. The verified requirement covers configurability.
+- Protected Preview screenshots cover owner access across seven apps, the Portal launcher and the Ledger
+  report. The guest saw the access request screen instead of the report. One Crew request returned 500 when
+  Preview reached its database connection limit. [Crew logs](https://vercel.com/kitstakllc/crew/7TtNThm2g7raz2JZT81zFcMtxPqk/logs)
+  for request `tw2vv-1797522812648-9b3b24989026` at 15:53:33 UTC reported reserved connection slots.
+  A separate run returned 200. This verifies access in isolation. Concurrent capacity remains unverified.
+
 ## V-022 Tenant isolation
 
 December 17, 2026. T-06 under DIRECTIVE §6.6. [PR 388](https://github.com/KitStak/kitstak-platform/pull/388)
