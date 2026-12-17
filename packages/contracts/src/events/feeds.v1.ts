@@ -33,6 +33,7 @@ export const feedSources = {
   'projects_feed.invalidated.v1': {
     source: 'projects',
     tables: {
+      build_output: { flows: ['20'], consumers: ['ledger'] },
       program_ledger: { flows: ['20', '22'], consumers: ['ledger', 'crm', 'wms', 'portal'] },
       program_closes: { flows: ['20', '22'], consumers: ['ledger', 'crm', 'wms', 'portal'] },
       program_settings: { flows: ['20', '22'], consumers: ['ledger', 'crm', 'wms', 'portal'] },
@@ -82,6 +83,7 @@ export const feedSources = {
   'ledger_feed.invalidated.v1': {
     source: 'ledger',
     tables: {
+      bills: { flows: ['30'], consumers: ['pulse'] },
       periods: { flows: ['31'], consumers: ['pulse'] },
       invoices: { flows: ['32'], consumers: ['crm'] },
       payments: { flows: ['32'], consumers: ['crm'] },

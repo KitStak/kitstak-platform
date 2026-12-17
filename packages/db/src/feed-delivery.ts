@@ -1,3 +1,4 @@
+import { pullFilter } from './feed-pulls';
 import type { PoolClient } from 'pg';
 import { acceptsFeed, feedSources } from '@kitstak/contracts';
 import { sql } from 'drizzle-orm';
@@ -47,8 +48,10 @@ select e.id,e.kind,e.source,e.entity_id,e.body,d.consumer from core.event_delive
 join core.event_outbox e on (e.org_id,e.id)=(d.org_id,d.event_id)
 where d.org_id=$1 and e.kind=any($2::text[]) and d.processed_at is null
 and d.parked_at is null and d.available_at<=now()
+and not exists(select from jsonb_to_recordset($3::jsonb) r(kind text,consumer text,tables text[])
+ where r.kind=e.kind and r.consumer=d.consumer and e.body#>>'{payload,table}'=any(r.tables))
 order by d.available_at,e.sequence_no,d.consumer limit 500 for update of d skip locked`,
-    [org, kinds],
+    [org, kinds, JSON.stringify(pullFilter)],
   );
   if (!rows.length) return 0;
   const receipts = rows.map((r) => ({
