@@ -286,4 +286,28 @@ describe.skipIf(!ready)('integration events: lease, retry and one note', () => {
     expect(await run()).toBe(0);
     expect(await notes()).toBe(1);
   }, 60000);
+
+  it('keeps a failed recipe wake pending until a successful sweep', async () => {
+    await org.query(
+      "insert into core.entitlements(org_id,module,status,source) values ($1,'projects','active','manual') on conflict do nothing",
+      [org.orgId],
+    );
+    await org.query(
+      "insert into pm.record_triggers(org_id,kind,name,config,created_by) values($1,'crm_deal_won','Test','{}',null)",
+      [org.orgId],
+    );
+    const { db } = await import('@/server/db');
+    const { queueDealWonCheck } = await import('@kitstak/pm-bridge');
+    expect(await queueDealWonCheck(db, { orgId: org.orgId, dealId: TARGET })).toBe(true);
+    expect(await run()).toBe(0);
+    expect(
+      await org.query(
+        "update core.event_deliveries set available_at=now() where org_id=$1 and consumer='projects' and processed_at is null and attempts=1 returning event_id",
+        [org.orgId],
+      ),
+    ).toHaveLength(1);
+    await org.query('update pm.record_triggers set enabled=false where org_id=$1', [org.orgId]);
+    expect(await run()).toBe(1);
+    expect(await run()).toBe(0);
+  }, 60000);
 });

@@ -3,7 +3,7 @@
  * is done only once it was handled, a failure is tried again later, and five failed tries park it.
  * Skipped when no database answers.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
 import {
@@ -162,5 +162,55 @@ describe.skipIf(!ready)('bridge events: lease, retry and park', () => {
       [org.orgId],
     );
     expect(done).toHaveLength(1);
+  }, 60000);
+
+  it('retries uncertain Ledger and CRM availability before acknowledging either signal', async () => {
+    const detect = await import('@/server/integrations/detect');
+    const ledger = await import('./sync-ledger');
+    const { drizzle } = await import('drizzle-orm/node-postgres');
+    const { emitBridgeEvent } = await import('@kitstak/pulse-bridge');
+    const client = drizzle(process.env.DATABASE_URL!);
+    await org.query(
+      "insert into core.entitlements(org_id,module,status,source) values ($1,'pulse','active','manual') on conflict do nothing",
+      [org.orgId],
+    );
+    const target = TARGET + '-retry';
+    try {
+      for (const kind of ['ledger_doc_changed', 'crm_deal_stage_changed'] as const)
+        await emitBridgeEvent(client, org, { kind, targetId: target });
+    } finally {
+      await client.$client.end();
+    }
+    const current = await detect.integrationAvailability(owner);
+    const availability = vi
+      .spyOn(detect, 'integrationAvailability')
+      .mockResolvedValue({ ...current, crm: false });
+    const readiness = vi.spyOn(ledger, 'ledgerReadiness').mockResolvedValue(null);
+    const system = { ...owner, actorKind: 'system' as const };
+    const state = () =>
+      org.query(
+        "select attempts, processed_at is not null as done from core.event_deliveries d join core.event_outbox e on (d.org_id,d.event_id)=(e.org_id,e.id) where d.org_id=$1 and d.consumer='pulse' and e.entity_id=$2",
+        [org.orgId, target],
+      );
+    try {
+      await syncIfStale(system);
+      await syncIfStale(system);
+      expect(await state()).toEqual([
+        { attempts: 1, done: false },
+        { attempts: 1, done: false },
+      ]);
+    } finally {
+      availability.mockRestore();
+      readiness.mockRestore();
+    }
+    await org.query(
+      "update core.event_deliveries set available_at=now() where org_id=$1 and consumer='pulse' and processed_at is null",
+      [org.orgId],
+    );
+    await syncIfStale(system);
+    expect(await state()).toEqual([
+      { attempts: 1, done: true },
+      { attempts: 1, done: true },
+    ]);
   }, 60000);
 });

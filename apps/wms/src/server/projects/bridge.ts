@@ -375,7 +375,7 @@ export async function notifyProjectsOfStatusChange(
   const type = ENTITY_TARGETS[change.entityType];
   if (!type || typeof change.after !== 'string' || change.after === change.before) return;
   if (!pmInstalled || Date.now() - pmInstalled.at > ORG_TTL_MS) {
-    pmInstalled = { value: (await pmAvailability(bridgeDb(db))).installed, at: Date.now() };
+    pmInstalled = { value: (await pmAvailability(bridgeDb(db), true)).installed, at: Date.now() };
   }
   if (!pmInstalled.value) return;
   const orgId = await warehouseOrgId(db);

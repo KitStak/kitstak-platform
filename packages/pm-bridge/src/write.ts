@@ -63,7 +63,7 @@ function assertTarget(link: BridgeLinkSnapshot): void {
 }
 
 async function requireInstalled(db: BridgeExecutor): Promise<{ events: boolean; kinds: boolean }> {
-  const availability = await pmAvailability(db);
+  const availability = await pmAvailability(db, true);
   if (!availability.installed)
     throw new BridgeError('UNAVAILABLE', 'KitStak Projects isn’t set up for this workspace yet.');
   return { events: availability.events, kinds: availability.kinds };

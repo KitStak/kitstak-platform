@@ -70,6 +70,18 @@ describe('queueDealWonCheck', () => {
     expect(old.inserts).toHaveLength(0);
   });
 
+  it('does not cache a failed installation check or acknowledge a failed publish', async () => {
+    const { db } = fakeDb();
+    const original = db.execute;
+    db.execute = async () => {
+      throw new Error('availability failed');
+    };
+    const { pmAvailability } = await import('./executor');
+    expect((await pmAvailability(db)).installed).toBe(false);
+    await expect(queueDealWonCheck(db, { orgId: ORG, dealId: DEAL })).rejects.toThrow('availability failed');
+    db.execute = original;
+    expect(await queueDealWonCheck(db, { orgId: ORG, dealId: DEAL })).toBe(true);
+  });
   it('ignores invalid IDs and propagates failed publication', async () => {
     expect(await queueDealWonCheck(fakeDb().db, { orgId: 'nope', dealId: DEAL })).toBe(false);
     await expect(queueDealWonCheck(fakeDb({ fail: true }).db, { orgId: ORG, dealId: DEAL })).rejects.toThrow(

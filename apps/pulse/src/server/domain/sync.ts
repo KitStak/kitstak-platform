@@ -25,7 +25,7 @@ import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { appUrls } from '@/server/env';
-import { orgPulseAccess, orgModuleFlags } from '@/server/entitlements';
+import { orgPulseAccess, orgModuleFlags, orgSiblingLevels } from '@/server/entitlements';
 import { integrationAvailability, tableExists } from '@/server/integrations/detect';
 import { getAccounts, getDeals, listWonDeals } from '@/server/integrations/crm';
 import { getProjects, projectTimeByDay } from '@/server/integrations/projects';
@@ -68,7 +68,7 @@ import {
 import { loadSettings } from './settings';
 import { syncPrograms } from './sync-programs';
 import { crewSyncIfStale } from './sync-crew';
-import { ledgerReady, runLedgerSync, ledgerSyncIfStale } from './sync-ledger';
+import { ledgerReadiness, runLedgerSync, ledgerSyncIfStale } from './sync-ledger';
 import { BILL_REVENUE_PREFIX, billRevenueRef } from './warehouse-bill';
 import { applyWmsContractPrices, pullWmsServices } from './wms-services';
 
@@ -1319,10 +1319,17 @@ export const syncIfStale = scoped(async function syncIfStale(
   }
 });
 
+// An unavailable UI card may indicate a failed table or entitlement lookup. Only an
+// explicit opt-out permits acknowledging a refresh without running it.
+async function signalReadiness(ctx: DomainContext, source: SiblingApp): Promise<boolean | null> {
+  const levels = await orgSiblingLevels(ctx.orgId, [source], 'write', { recheck: true });
+  if (levels[source] === 'off') return false;
+  return (await integrationAvailability(ctx))[source] ? true : null;
+}
+
 // Pull current facts by external key. The body is a wake signal, never the financial source of truth.
 // A busy lease must be retried because its holder may have read before this change committed.
 async function drainSignals(ctx: DomainContext, trigger: 'page' | 'cron') {
-  const available = await integrationAvailability(ctx);
   for (let i = 0; i < 10; i++) {
     const result = await deliverSignal(
       db,
@@ -1335,7 +1342,9 @@ async function drainSignals(ctx: DomainContext, trigger: 'page' | 'cron') {
           async () => {
             if (event.tenantId !== ctx.orgId) throw new Error('Wrong workspace');
             if (event.type === 'ledger_document.changed.v1') {
-              if (!(await ledgerReady(ctx))) return;
+              const ready = await ledgerReadiness(ctx);
+              if (ready === null) throw new Error('Ledger availability unknown');
+              if (!ready) return;
               if ((await runLedgerSync(ctx, trigger)).status !== 'ok')
                 throw new Error('Ledger refresh incomplete');
               return;
@@ -1349,7 +1358,9 @@ async function drainSignals(ctx: DomainContext, trigger: 'page' | 'cron') {
                     ? 'projects'
                     : null;
             if (!source) throw new Error('Unexpected Pulse event');
-            if (available[source] && (await runOne(ctx, source, 'event')).status !== 'ok')
+            const ready = await signalReadiness(ctx, source);
+            if (ready === null) throw new Error('Source availability unknown');
+            if (ready && (await runOne(ctx, source, 'event')).status !== 'ok')
               throw new Error('Source refresh incomplete');
           },
           { dryRun: false, beforeCommit: async () => undefined },

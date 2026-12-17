@@ -28,7 +28,7 @@ export async function emitRecordStatusChange(
   event: RecordStatusEvent,
 ): Promise<EmitResult> {
   if (!isUuid(event.orgId) || !event.target.id) return NOTHING;
-  const availability = await pmAvailability(db);
+  const availability = await pmAvailability(db, true);
   if (!availability.installed) return NOTHING;
   // Own (nested) transaction: inside a host transaction this is a SAVEPOINT, so a failure here
   // propagates to the host transaction.
@@ -97,7 +97,7 @@ export async function queueDealWonCheck(
   },
 ): Promise<boolean> {
   if (!isUuid(event.orgId) || !isUuid(event.dealId)) return false;
-  if (!(await pmAvailability(db)).installed) return false;
+  if (!(await pmAvailability(db, true)).installed) return false;
   return await db.transaction(async (tx) => {
     const recipe = await queryOne<{ ok: boolean }>(
       tx,

@@ -366,7 +366,7 @@ export async function notifyProjectsOfStageChange(
   // Refreshing link caches and queueing automations writes into Projects: full access only (CR-4).
   if ((await orgSiblingLevel(ctx.orgId, ...integration('crm.projects.deal_won', 'write'))) !== 'full') return;
   const db = bridgeDb(ctx);
-  if (!(await pmAvailability(db)).installed) return;
+  if (!(await pmAvailability(db, true)).installed) return;
   const rows = rowsOf<{ name: string; board_id: string; kind: string; slug: string }>(
     await ctx.db.execute(sql`
         select i.name, i.board_id, b.kind, o.slug from crm.items i

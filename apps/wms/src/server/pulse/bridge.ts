@@ -270,7 +270,7 @@ export async function notifyPulseOfWorkOrderChange(
 ): Promise<void> {
   if (change.entityType !== 'work_order' || !change.entityId) return;
   if (!pulseInstalled || Date.now() - pulseInstalled.at > INSTALL_TTL_MS) {
-    pulseInstalled = { value: (await pulseAvailability(bridgeDb(db))).installed, at: Date.now() };
+    pulseInstalled = { value: (await pulseAvailability(bridgeDb(db), true)).installed, at: Date.now() };
   }
   if (!pulseInstalled.value) return;
   const orgId = await warehouseOrgId(db);

@@ -195,9 +195,9 @@ export function isDealWonWake(event: Pick<EventRow, 'kind' | 'payload'>): boolea
  */
 async function dealWonRecipes(ctx: DomainContext): Promise<void> {
   const { orgProjectsAccess } = await import('@/server/entitlements');
-  if ((await orgProjectsAccess(ctx.orgId)) !== 'full') return;
+  if ((await orgProjectsAccess(ctx.orgId)) !== 'full') throw new Error('Recipes unavailable');
   const { runRecordTriggers } = await import('./record-triggers');
-  await runRecordTriggers(ctx, { force: true });
+  await runRecordTriggers(ctx, { force: true, delivery: true });
 }
 
 /**
