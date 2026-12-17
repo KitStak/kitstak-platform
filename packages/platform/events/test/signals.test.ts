@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { signalContracts, type SignalKind } from '@kitstak/contracts';
+import { feedSources, signalContracts, type SignalKind } from '@kitstak/contracts';
 import { Pool } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { sql } from 'drizzle-orm';
@@ -116,13 +116,19 @@ it.skipIf(!process.env.DATABASE_URL && !process.env.REQUIRE_DB)(
         await tx.execute(
           sql`insert into core.organization(id,name,slug,created_at) values(${org},'Pending',${org},now())`,
         );
-        await tx.execute(sql`insert into core.event_outbox(id,org_id,source,kind,entity_id,body)
-          values(${id},${org},'wms','wms_feed.invalidated.v1',${org},'{"payload":{"table":"receipts"}}')`);
-        await tx.execute(
-          sql`insert into core.event_deliveries(org_id,event_id,consumer) values(${org},${id},'projects')`,
-        );
-        expect(await pendingSignalOrgs(tx, 'projects', null, 10000)).toContain(org);
-        expect(await deliverSignal(tx, org, 'projects', yes, vi.fn())).toBe('empty');
+        for (const [table, route] of Object.entries<{ flows: readonly string[] }>(
+          feedSources['wms_feed.invalidated.v1'].tables,
+        )) {
+          if (!route.flows.includes('10')) continue;
+          await tx.execute(sql`insert into core.event_outbox(id,org_id,source,kind,entity_id,body)
+          values(${id},${org},'wms','wms_feed.invalidated.v1',${org},${JSON.stringify({ payload: { table } })}::jsonb)`);
+          await tx.execute(
+            sql`insert into core.event_deliveries(org_id,event_id,consumer) values(${org},${id},'projects')`,
+          );
+          expect(await pendingSignalOrgs(tx, 'projects', null, 10000)).toContain(org);
+          expect(await deliverSignal(tx, org, 'projects', yes, vi.fn())).toBe('empty');
+          await tx.execute(sql`delete from core.event_outbox where id=${id}`);
+        }
         await tx.execute(sql`delete from core.organization where id=${org}`);
       });
     } finally {

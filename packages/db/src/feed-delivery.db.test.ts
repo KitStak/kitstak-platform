@@ -104,3 +104,25 @@ select $2::uuid,id,unnest(consumers) from ins join batch on id=(body->>'eventId'
     }
   },
 );
+
+testDb('restricted Projects discovery matches the warehouse pull contract', async () => {
+  const a = await createTestOrg('feed-route');
+  try {
+    const [fn] = await a.query<{ body: string }>(
+      "select pg_get_functiondef('core.pending_signal_orgs(text,uuid,integer)'::regprocedure) as body",
+    );
+    const tables = fn?.body.match(
+      /'wms_feed[.]invalidated[.]v1' AND e[.]body#>>'[{]payload,table[}]' IN [(]([^)]+)[)]/,
+    )?.[1];
+    const route = pulls.find((r) => r.consumer === 'projects' && r.source === 'wms');
+    expect(
+      tables
+        ?.replaceAll("'", '')
+        .split(',')
+        .map((t) => t.trim())
+        .sort(),
+    ).toEqual(route?.tables.slice().sort());
+  } finally {
+    await a.destroy();
+  }
+});

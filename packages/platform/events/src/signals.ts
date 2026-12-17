@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { signalContracts as contracts, type Signal, type SignalKind } from '@kitstak/contracts';
+import { feedSources, signalContracts as contracts, type Signal, type SignalKind } from '@kitstak/contracts';
 import { sql } from 'drizzle-orm';
 import type { Executor } from './index';
 export type { Signal, SignalKind } from '@kitstak/contracts';
@@ -60,6 +60,12 @@ function route(consumer: Consumer) {
   );
 }
 
+const warehouseTables = Object.entries<{ flows: readonly string[]; consumers: readonly string[] }>(
+  feedSources['wms_feed.invalidated.v1'].tables,
+)
+  .filter(([, route]) => route.consumers.includes('projects') && route.flows.includes('10'))
+  .map(([table]) => sql`${table}`);
+
 export async function pendingSignalOrgs(
   db: Pick<Executor, 'execute'>,
   consumer: Consumer,
@@ -77,7 +83,7 @@ export async function pendingSignalOrgs(
   return rows(
     await db.execute(sql`select distinct d.org_id from core.event_deliveries d
  join core.event_outbox e on (d.org_id,d.event_id)=(e.org_id,e.id)
- where d.consumer=${consumer} and (${route(consumer)} or (d.consumer='projects' and (e.source='wms' AND e.kind='wms_feed.invalidated.v1' AND e.body#>>'{payload,table}' IN ('receipts','purchase_order_lines','purchase_orders','count_plans','count_plan_lines')))) and d.processed_at is null and d.parked_at is null
+ where d.consumer=${consumer} and (${route(consumer)} or (d.consumer='projects' and (e.source='wms' AND e.kind='wms_feed.invalidated.v1' AND e.body#>>'{payload,table}' IN (${sql.join(warehouseTables, sql`,`)})))) and d.processed_at is null and d.parked_at is null
  and d.available_at<=now() and (${after}::uuid is null or d.org_id>${after}::uuid)
  order by d.org_id limit ${limit}`),
   ).map((r) => String(r.org_id));
