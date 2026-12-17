@@ -442,14 +442,6 @@ export const CAPABILITIES = {
     mode: 'read',
     fallback: 'No comparison shown',
   },
-  'projects.crm.quote_to_project': {
-    requires: ['projects', 'crm'],
-    description: 'Convert an approved CRM quote into a project (brief figure 3)',
-    mode: 'write',
-    fallback: 'Project made by hand (B 6)',
-    writes: 'projects',
-    planned: true,
-  },
   'ledger.crm.quote_to_invoice': {
     requires: ['ledger', 'crm'],
     description: 'Turn an approved CRM quote into a Ledger invoice (brief figure 3)',
@@ -498,11 +490,11 @@ export const MANIFESTS = {
       'crm.quotes.projects',
       'crm.quotes.priced',
     ],
-    owns: 'CRM accounts, opportunities (deals), CRM project boards, interactions; contacts until Core contacts exist; target: quotes (RC-06)',
+    owns: 'CRM accounts, opportunities (deals), CRM project boards, interactions; contacts until Core contacts exist; approved commercial quotes (RC-06)',
     extends: 'Customers (the CRM account becomes an extension of a core customer); target: contacts',
     reads: 'WMS orders and inventory, invoices, projects, jobs',
     publishes:
-      'Today: record status change and deal won into pm.integration_events (E-02); crm_deal_stage_changed into pulse.bridge_events (E-05). Target: quote.approved.v1 (B 7, RC-06)',
+      'Record status and deal won events, deal.won.v1 on confirmed order requests, quote.approved.v1 for Ledger pricing',
     consumes: 'Target: shipment.confirmed.v1, invoice.paid.v1 (B 7)',
     routes_nav:
       'Every page under /[orgSlug] (apps/crm/src/app/(app)); nav apps/crm/src/features/shell/nav-registry.ts',
@@ -567,7 +559,6 @@ export const MANIFESTS = {
       'projects.labor.track',
       'projects.billing.generate',
       'projects.profitability.full',
-      'projects.crm.quote_to_project',
     ],
     enhancesWith: [
       'projects.crm.deals',
@@ -579,7 +570,6 @@ export const MANIFESTS = {
       'projects.labor.track',
       'projects.billing.generate',
       'projects.profitability.full',
-      'projects.crm.quote_to_project',
     ],
     owns: 'Projects, programs, builds, tasks, task time entries; production planning (RC-01)',
     extends:

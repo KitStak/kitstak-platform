@@ -342,11 +342,13 @@ export async function dealFactsMany(
                  where cl.org_id = i.org_id and cl.item_id = coalesce(a.id, case when b.kind::text = 'accounts' then i.id end)
                  and cl.board_id = coalesce(a.board_id,i.board_id) having count(distinct cl.core_customer_id)=1) as core_customer_id
           from ${crmRead.items(orgId)} i
-          join ${crmRead.boards(orgId)} b on b.id = i.board_id and b.deleted_at is null
+          join ${crmRead.boards(orgId)} b on b.id = i.board_id and b.org_id=i.org_id and b.deleted_at is null and b.archived_at is null
           left join ${crmRead.items(orgId)} a on b.kind::text = 'deals' and a.id::text = ${singleAccountId(sql`i.values`)}
-                                and a.org_id = i.org_id and a.deleted_at is null and a.archived_at is null
+                                and a.org_id = i.org_id and a.deleted_at is null and a.archived_at is null and a.parent_item_id is null
+                                and exists (select 1 from ${crmRead.boards(orgId)} ab where ab.id=a.board_id and ab.org_id=a.org_id
+                                  and ab.kind='accounts' and ab.deleted_at is null and ab.archived_at is null)
          where i.org_id = ${orgId}::uuid and i.id in ${sqlUuidList(ids)} and i.deleted_at is null
-           and b.kind::text in ('deals', 'accounts')`,
+           and i.archived_at is null and i.parent_item_id is null and b.kind::text in ('deals', 'accounts')`,
   );
   const byId = new Map(rows.map((row) => [row.id, dealFactsFromRow(row)]));
   return ids.flatMap((id) => {

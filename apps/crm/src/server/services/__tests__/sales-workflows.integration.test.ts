@@ -59,14 +59,27 @@ describe.skipIf(!(await databaseAvailable()))('CRM sales workflows', async () =>
     expect(await quote(owner, deal)).toMatchObject(proposal);
     await expect(quote(viewer, deal, proposal)).rejects.toThrow();
     await expect(quote(owner, deal, { ...proposal, totalCents: '57251' })).rejects.toThrow();
+    for (const kind of ['deals', 'accounts']) {
+      await owner.db.execute(
+        sql`update crm.boards set archived_at=now() where org_id=${owner.orgId} and kind=${kind}`,
+      );
+      await expect(quote(owner, deal, proposal)).rejects.toThrow();
+      await owner.db.execute(
+        sql`update crm.boards set archived_at=null where org_id=${owner.orgId} and kind=${kind}`,
+      );
+    }
     const approved = await quote(owner, deal, proposal);
     expect(approved).toMatchObject({ projectUrl: null, priced: false, totalCents: '57250' });
     await expect(
       setSalesWorkflow(owner.db, owner.orgId, viewer.userId, 'crm.quotes.projects', true),
     ).rejects.toThrow();
     await setSalesWorkflow(owner.db, owner.orgId, owner.userId, 'crm.quotes.projects', true);
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('VERCEL_BRANCH_URL', 'crm-git-architecture-flow11-kitstakllc.vercel.app');
     expect(await quote(owner, deal)).toMatchObject({
-      projectUrl: expect.stringContaining('/projects/from-quote/'),
+      projectUrl: expect.stringContaining(
+        'https://projects-git-architecture-flow11-kitstakllc.vercel.app/projects/from-quote/',
+      ),
     });
   });
   it('never ships by default, rolls back receipts and deduplicates retries', async () => {
@@ -88,8 +101,12 @@ describe.skipIf(!(await databaseAvailable()))('CRM sales workflows', async () =>
       }),
     ).rejects.toThrow('cancel');
     expect(await count()).toHaveLength(0);
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('VERCEL_BRANCH_URL', 'crm-git-architecture-flow11-kitstakllc.vercel.app');
     const link = await startShipment(owner, deal);
-    expect(link.url).toContain('/orders/new?orderRequest=');
+    expect(link.url).toContain(
+      'https://wms-git-architecture-flow11-kitstakllc.vercel.app/orders/new?orderRequest=',
+    );
     expect(await startShipment(owner, deal)).toEqual(link);
     expect(await count()).toMatchObject([{ processed_at: expect.anything() }]);
     await setSalesWorkflow(db, orgId, userId, 'crm.wms.order_request', false);

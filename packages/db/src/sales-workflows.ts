@@ -44,6 +44,16 @@ export async function setSalesWorkflow(
   });
 }
 
+const accountJoins = sql`join crm.boards b on b.org_id=d.org_id and b.id=d.board_id and b.kind='deals'
+    join crm.items a on a.org_id=d.org_id and a.id::text=${singleAccountId(sql`d.values`)}
+    join crm.boards ab on ab.org_id=a.org_id and ab.id=a.board_id and ab.kind='accounts'
+    join crm.customer_links l on l.org_id=a.org_id and l.board_id=a.board_id and l.item_id=a.id
+    join core.customers c on c.org_id=l.org_id and c.id=l.core_customer_id`;
+const activeCustomer = sql`c.status='Active' and c.deleted_at is null
+      and d.parent_item_id is null and d.deleted_at is null and d.archived_at is null
+      and a.parent_item_id is null and a.deleted_at is null and a.archived_at is null
+      and b.archived_at is null and b.deleted_at is null and ab.archived_at is null and ab.deleted_at is null`;
+
 /** Revalidate the signed-in approver and active deal/account/customer under the same locks as creation.
  * The Projects role cannot select the approved price or the Ledger estimate. */
 export async function approvedProjectSource(db: Executor, org: string, user: string, quote: string) {
@@ -73,17 +83,28 @@ export async function approvedProjectSource(db: Executor, org: string, user: str
       encode(sha256(convert_to(jsonb_build_array(q.title,extract(epoch from q.approved_at),q.deal_id,q.customer_id,c.version,d.values,extract(epoch from d.updated_at),a.id,extract(epoch from a.updated_at))::text,'UTF8')),'hex') as revision
     from crm.commercial_quotes q
     join crm.items d on d.org_id=q.org_id and d.id=q.deal_id
-    join crm.boards b on b.org_id=q.org_id and b.id=d.board_id and b.kind='deals'
-    join crm.items a on a.org_id=q.org_id and a.id::text=${singleAccountId(sql`d.values`)}
-    join crm.boards ab on ab.org_id=q.org_id and ab.id=a.board_id and ab.kind='accounts'
-    join crm.customer_links l on l.org_id=q.org_id and l.board_id=a.board_id and l.item_id=a.id and l.core_customer_id=q.customer_id
-    join core.customers c on c.org_id=q.org_id and c.id=q.customer_id
+    ${accountJoins}
     where q.org_id=${org} and q.id=${quote} and q.approved_by=${user}
-      and c.status='Active' and c.deleted_at is null
-      and d.parent_item_id is null and d.deleted_at is null and d.archived_at is null
-      and a.parent_item_id is null and a.deleted_at is null and a.archived_at is null
-      and b.archived_at is null and b.deleted_at is null and ab.archived_at is null and ab.deleted_at is null
-    for share of q,d,a,l,c`,
+      and c.id=q.customer_id and ${activeCustomer}
+    for share of q,d,a,l,c,b,ab`,
   );
   return row ?? null;
+}
+
+/** Approval is serialized on the deal by CRM. Reject a moved account or a retired
+ * board, link or customer and keep those rows stable through the insert. */
+export async function lockQuoteCustomer(
+  db: Executor,
+  org: string,
+  deal: string,
+  account: string,
+  customer: string,
+) {
+  return !!(await queryFirst(
+    db,
+    sql`select d.id from crm.items d
+    ${accountJoins}
+    where d.org_id=${org} and d.id=${deal} and a.id=${account} and c.id=${customer} and ${activeCustomer}
+    for share of d,a,l,c,b,ab`,
+  ));
 }

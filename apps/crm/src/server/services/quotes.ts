@@ -1,4 +1,4 @@
-import { salesEnabled } from '@kitstak/db/sales-workflows';
+import { salesEnabled, lockQuoteCustomer } from '@kitstak/db/sales-workflows';
 import { projectsUrl } from './programs-bridge';
 import { publishPricing } from '@kitstak/events';
 import 'server-only';
@@ -73,6 +73,8 @@ export function quote(ctx: ServiceContext, dealId: string, approval?: Approval) 
       approval.currency !== proposal.currency ||
       approval.totalCents !== proposal.totalCents
     )
+      throw unavailable();
+    if (!(await lockQuoteCustomer(db, orgId, dealId, facts.accountItemId, proposal.customerId)))
       throw unavailable();
     let estimateId: string | null = null;
     if (approval.estimateNumber) {
