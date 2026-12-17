@@ -147,7 +147,7 @@ describe('kitstak-mcp', { skip: !roleUrl && 'KITSTAK_MCP_TEST_DATABASE_URL not s
     );
     assert.deepEqual(
       o.data.modules.map((m: { module: string }) => m.module),
-      ['crm', 'wms'],
+      ['crm', 'projects', 'wms'],
     );
     assert.ok(!o.text.includes('@'));
   });
@@ -261,6 +261,55 @@ describe('kitstak-mcp', { skip: !roleUrl && 'KITSTAK_MCP_TEST_DATABASE_URL not s
   });
 
   it(
+    'checks plan state and organization switches again on every database read',
+    { skip: !adminUrl && 'KITSTAK_MCP_TEST_ADMIN_URL not set' },
+    async () => {
+      const admin = postgres(adminUrl!, { onnotice: () => {} });
+      const org = '11111111-2222-4333-8444-555555555555';
+      const reads = ['crm_list_boards', 'projects_list', 'wms_list_customers'];
+      try {
+        await admin`UPDATE core.entitlements SET status = 'past_due', current_period_end = NULL WHERE org_id = ${org}`;
+        for (const tool of reads) assert.equal((await call(client, tool)).isError, false, tool);
+        await admin`UPDATE core.entitlements SET status = 'canceled', source = 'stripe',
+          current_period_end = now() - interval '1 day' WHERE org_id = ${org}`;
+        for (const tool of reads) assert.equal((await call(client, tool)).isError, false, tool);
+
+        await admin`INSERT INTO core.capability_settings (org_id, capability, enabled) VALUES (${org}, 'wms.app', false)`;
+        await assert.rejects(
+          start({
+            KITSTAK_MCP_DATABASE_URL: roleUrl!,
+            KITSTAK_MCP_ORG: 'acme-3pl',
+            KITSTAK_MCP_CLIENTS: 'ONYX',
+          }),
+        );
+        await admin`DELETE FROM core.entitlements WHERE org_id = ${org} AND module = 'crm'`;
+        await admin`UPDATE core.entitlements SET source = 'manual' WHERE org_id = ${org} AND module = 'projects'`;
+        for (const tool of reads) assert.equal((await call(client, tool)).isError, true, tool);
+        const who = await call(client, 'whoami');
+        assert.deepEqual(who.data.apps, []);
+        assert.equal(who.data.wms_clients, null);
+
+        await admin`DELETE FROM core.capability_settings WHERE org_id = ${org} AND capability = 'wms.app'`;
+        assert.equal((await call(client, 'wms_list_customers')).isError, false);
+        const restricted = await start({ KITSTAK_MCP_DATABASE_URL: roleUrl!, KITSTAK_MCP_ORG: 'acme-3pl' });
+        try {
+          const { tools } = await restricted.listTools();
+          assert.ok(tools.some((tool) => tool.name === 'wms_list_customers'));
+          assert.ok(!tools.some((tool) => /^(crm|projects)_/.test(tool.name)));
+        } finally {
+          await restricted.close();
+        }
+      } finally {
+        await admin`DELETE FROM core.capability_settings WHERE org_id = ${org} AND capability = 'wms.app'`;
+        await admin`INSERT INTO core.entitlements (org_id, module, status, source) VALUES (${org}, 'crm', 'active', 'manual')
+          ON CONFLICT (org_id, module) DO NOTHING`;
+        await admin`UPDATE core.entitlements SET status = 'active', source = 'manual', current_period_end = NULL WHERE org_id = ${org}`;
+        await admin.end();
+      }
+    },
+  );
+
+  it(
     'offers only the apps the role was granted',
     { skip: !adminUrl && 'KITSTAK_MCP_TEST_ADMIN_URL not set' },
     async () => {
@@ -277,6 +326,8 @@ describe('kitstak-mcp', { skip: !roleUrl && 'KITSTAK_MCP_TEST_DATABASE_URL not s
         CREATE ROLE kitstak_mcp_wms_only LOGIN BYPASSRLS PASSWORD 'wmsonly';
         GRANT USAGE ON SCHEMA core TO kitstak_mcp_wms_only;
         GRANT SELECT ON core.organization, core.wms_tenants TO kitstak_mcp_wms_only;
+        GRANT SELECT (org_id, module, status, source) ON core.entitlements TO kitstak_mcp_wms_only;
+        GRANT SELECT (org_id, capability, enabled) ON core.capability_settings TO kitstak_mcp_wms_only;
         GRANT USAGE ON SCHEMA wms_11111111222243338444555555555555 TO kitstak_mcp_wms_only;
         GRANT SELECT ON ALL TABLES IN SCHEMA wms_11111111222243338444555555555555 TO kitstak_mcp_wms_only;`);
       } finally {
@@ -288,6 +339,20 @@ describe('kitstak-mcp', { skip: !roleUrl && 'KITSTAK_MCP_TEST_DATABASE_URL not s
       const wmsOnly = await start({ KITSTAK_MCP_DATABASE_URL: url.toString(), KITSTAK_MCP_ORG: 'acme-3pl' });
       try {
         const { tools } = await wmsOnly.listTools();
+        assert.ok(tools.some((t) => t.name === 'wms_list_customers'));
+        assert.equal((await call(wmsOnly, 'wms_list_customers')).isError, false);
+        const grants = postgres(adminUrl!, { onnotice: () => {} });
+        try {
+          await grants.unsafe(
+            'REVOKE SELECT (enabled) ON core.capability_settings FROM kitstak_mcp_wms_only',
+          );
+          assert.equal((await call(wmsOnly, 'wms_list_customers')).isError, true);
+          await assert.rejects(
+            start({ KITSTAK_MCP_DATABASE_URL: url.toString(), KITSTAK_MCP_ORG: 'acme-3pl' }),
+          );
+        } finally {
+          await grants.end();
+        }
         assert.ok(
           tools.every((t) => t.name === 'whoami' || t.name.startsWith('wms_')),
           tools.map((t) => t.name).join(),

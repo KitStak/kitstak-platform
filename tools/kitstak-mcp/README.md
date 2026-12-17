@@ -13,7 +13,11 @@ Books and People are not covered yet.
 
 ## Tools
 
-The server offers a module's tools only when its database role can read that module.
+The server offers direct database tools for apps the role can read and the organization
+can use. Full and view-only plans allow reads. Missing entitlements, manual revocations
+and organization switches that disable the app block reads. Each call checks again
+in the same database snapshot as the data. A connected client may still list a tool
+after access ends, but calling it fails. Reconnect to discover newly available apps.
 
 | Tool                       | What it answers                                                                   |
 | -------------------------- | --------------------------------------------------------------------------------- |
@@ -150,6 +154,13 @@ unless `KITSTAK_MCP_INCLUDE_PRIVATE=1`.
 - No service role key, no Better Auth secret, nothing from the apps' env.
 
 ## Setup (once)
+
+**Upgrading an existing read role** requires `SELECT (org_id, capability, enabled)` on
+`core.capability_settings` in addition to the existing grants. For a custom role that
+does not read `org_overview`, grant at least `SELECT (org_id, module, status, source)`
+on `core.entitlements`. Missing access to either check prevents startup. If row security
+filters the settings table the server cannot verify switches and refuses direct reads. Keep existing
+schema and table restrictions in place when updating grants.
 
 1. Create the read-only role in Supabase (SQL editor or psql on the direct connection), with
    the org's WMS schema from `core.wms_tenants` (the platform org is `wms`). Add
