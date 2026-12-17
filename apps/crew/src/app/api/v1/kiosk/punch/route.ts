@@ -11,6 +11,7 @@ export const POST = kioskRoute(
     clientRef: z.string().min(8).max(80),
     kind: z.enum(PUNCH_KINDS),
     breakKind: z.enum(['meal', 'rest']).nullable().optional(),
+    pulseJobId: z.string().uuid().nullable().optional(),
     areaId: z.string().uuid().nullable().optional(),
     deviceTime: z.string().max(40).nullable().optional(),
     personToken: z.string().max(400).nullable().optional(),

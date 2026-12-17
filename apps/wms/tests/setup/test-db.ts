@@ -89,7 +89,9 @@ function template(migrationsFolder: string): Promise<Template> {
 async function reset(pg: PGlite, tables: readonly string[]): Promise<boolean> {
   const now = await appTables(pg);
   if (now.length !== tables.length || now.some((t, i) => t !== tables[i])) return false;
-  await pg.exec(`TRUNCATE ${tables.join(', ')} RESTART IDENTITY CASCADE`);
+  // Reusing a migrated template preserves the schema, so preserve its migration history too.
+  const data = tables.filter((t) => t !== 'wms.__tenant_migrations');
+  await pg.exec(`TRUNCATE ${data.join(', ')} RESTART IDENTITY CASCADE`);
   return true;
 }
 

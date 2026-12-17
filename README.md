@@ -131,16 +131,25 @@ Every screen below is the running app with demo data.
 
 ## How the apps work together
 
-When two or more apps are on the same account they link up on their own:
+Sharing a workspace does not turn on every integration. An owner chooses which handoffs to enable.
+Each app checks the current plan, permissions and source record before creating anything.
 
-- **A won deal can become an order.** The linked customer carries over to WMS, where you choose the items, and the account shows its warehouse orders and shipments.
-- **The delivery project starts itself.** Winning a deal can run a recipe that opens a project, and order numbers in a task turn into links.
-- **Problems on the floor become tasks.** Each one gets an owner and a due date, and links back to the receipt, order or count it came from.
-- **Work orders and shipments feed job profit.** Kits built on a work order land in Pulse as units for that day, and warehouse shipments show up on the job.
-- **Hours come from the clock.** Approved hours in Crew, and time logged in Projects, count as labor on the job in Pulse.
-- **Costs come from the books.** Bills and payroll in Ledger feed Pulse company costs and the Overhead view.
-- **Programs run across the stack.** One price card, builds planned in Projects, monthly charges, and profit tracked in Pulse.
-- **Job profit shows up everywhere.** The deal, the work order and the project each show what the job earned.
+- **Approved pricing.** Review a deal's customer and price in CRM. Approve the quote and export it
+  for standalone use. When quote conversion is enabled, open the approved quote in Projects and
+  confirm creation of a private project. The approval alone does not create a project or invoice.
+- **Won deals.** Winning a deal does not place an order. With shipment requests enabled, start a
+  request from a won deal with a linked warehouse customer. Choose the items and delivery details
+  in WMS and confirm there. A missing prerequisite leaves the deal won. A Projects recipe can also
+  respond to a win when the workspace has configured it.
+- **Builds.** Use **Request work order in WMS** on an eligible Projects build. The warehouse
+  reviews the linked customer, kit and quantity before creating the work order. Work can continue
+  in Projects when WMS is unavailable.
+- **Job labor.** Enable Crew job hours in Pulse before approving a week in Crew. Sync approved
+  hours in Pulse to see the time on the linked jobs. Unassigned hours stay unassigned. The sync
+  preserves manual entries and closed months. Enabling it does not backfill earlier approvals.
+
+Other integrations include warehouse issues linked to Projects tasks, Ledger costs in Pulse and
+program billing. Access to a related record still requires permission in its app.
 
 ## Architecture
 

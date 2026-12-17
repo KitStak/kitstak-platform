@@ -1,3 +1,5 @@
+import { salesEnabled, lockQuoteCustomer } from '@kitstak/db/sales-workflows';
+import { projectsUrl } from './programs-bridge';
 import { publishPricing } from '@kitstak/events';
 import 'server-only';
 import { and, eq, sql } from 'drizzle-orm';
@@ -38,9 +40,14 @@ export function quote(ctx: ServiceContext, dealId: string, approval?: Approval) 
       .select()
       .from(quotes)
       .where(and(eq(quotes.orgId, orgId), eq(quotes.dealId, dealId)));
-    function receipt(row: typeof quotes.$inferSelect) {
+    async function receipt(row: typeof quotes.$inferSelect) {
       if (row.customerId !== facts?.coreCustomerId) throw unavailable();
+      const projects =
+        row.approvedBy === userId &&
+        (await orgSiblingLevel(orgId, ...integration('crm.quotes.projects', 'write'))) === 'full' &&
+        (await salesEnabled(db, orgId, 'crm.quotes.projects'));
       return {
+        projectUrl: projects ? projectsUrl() + '/projects/from-quote/' + row.id : null,
         id: row.id,
         title: row.title,
         totalCents: String(row.totalCents),
@@ -66,6 +73,8 @@ export function quote(ctx: ServiceContext, dealId: string, approval?: Approval) 
       approval.currency !== proposal.currency ||
       approval.totalCents !== proposal.totalCents
     )
+      throw unavailable();
+    if (!(await lockQuoteCustomer(db, orgId, dealId, facts.accountItemId, proposal.customerId)))
       throw unavailable();
     let estimateId: string | null = null;
     if (approval.estimateNumber) {

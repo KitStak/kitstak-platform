@@ -24,8 +24,8 @@ export const POST = defineRoute({
   body: z.unknown(),
   handler: async ({ db, auth, actor, searchParams, body: raw }) => {
     const body = plannerBody(auth, workOrderInputSchema, raw);
-    const record = await fromRequest(db, auth, 'build', searchParams, body.clientId, () =>
-      createWorkOrder(db, woCtx(actor, auth), body),
+    const record = await fromRequest(db, auth, 'build', searchParams, body.clientId, (build) =>
+      createWorkOrder(db, woCtx(actor, auth), body, build),
     );
     return result(await getWorkOrderRow(db, auth.scope, record.id), { status: 201 });
   },

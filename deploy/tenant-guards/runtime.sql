@@ -371,3 +371,51 @@ BEGIN
 END
 $$;
 REVOKE ALL ON FUNCTION core.api_tokens_revoke_for_block() FROM PUBLIC;
+
+-- A handoff locks the source revision until the receiving transaction commits.
+-- PostgreSQL requires an UPDATE column privilege for SELECT FOR SHARE. The
+-- tenant policies scope the rows and the restrictive checks forbid all changes.
+GRANT UPDATE(id) ON core.member TO kitstak_projects;
+DROP POLICY IF EXISTS handoff_lock ON core.member;
+CREATE POLICY handoff_lock ON core.member AS RESTRICTIVE FOR UPDATE TO kitstak_projects
+  USING (true) WITH CHECK (false);
+
+GRANT UPDATE(id) ON pm.tasks,pm.statuses TO kitstak_wms;
+GRANT UPDATE(task_id) ON pm.builds TO kitstak_wms;
+DROP POLICY IF EXISTS handoff_lock ON pm.tasks;
+CREATE POLICY handoff_lock ON pm.tasks AS RESTRICTIVE FOR UPDATE TO kitstak_wms
+  USING (true) WITH CHECK (false);
+DROP POLICY IF EXISTS handoff_lock ON pm.statuses;
+CREATE POLICY handoff_lock ON pm.statuses AS RESTRICTIVE FOR UPDATE TO kitstak_wms
+  USING (true) WITH CHECK (false);
+DROP POLICY IF EXISTS handoff_lock ON pm.builds;
+CREATE POLICY handoff_lock ON pm.builds AS RESTRICTIVE FOR UPDATE TO kitstak_wms
+  USING (true) WITH CHECK (false);
+
+GRANT UPDATE(id) ON crm.items TO kitstak_wms,kitstak_projects;
+GRANT UPDATE(item_id) ON crm.customer_links TO kitstak_wms,kitstak_projects;
+DROP POLICY IF EXISTS handoff_lock ON crm.items;
+CREATE POLICY handoff_lock ON crm.items AS RESTRICTIVE FOR UPDATE TO kitstak_wms,kitstak_projects
+  USING (true) WITH CHECK (false);
+DROP POLICY IF EXISTS handoff_lock ON crm.customer_links;
+CREATE POLICY handoff_lock ON crm.customer_links AS RESTRICTIVE FOR UPDATE TO kitstak_wms,kitstak_projects
+  USING (true) WITH CHECK (false);
+
+-- The Projects quote preview excludes prices and financial identifiers.
+GRANT SELECT(id,org_id,deal_id,customer_id,title,approved_by,approved_at) ON crm.commercial_quotes TO kitstak_projects;
+GRANT UPDATE(id) ON ledger.estimates TO kitstak_crm;
+DROP POLICY IF EXISTS handoff_lock ON ledger.estimates;
+CREATE POLICY handoff_lock ON ledger.estimates AS RESTRICTIVE FOR UPDATE TO kitstak_crm
+  USING (true) WITH CHECK (false);
+GRANT UPDATE(id) ON crm.commercial_quotes TO kitstak_projects;
+DROP POLICY IF EXISTS handoff_lock ON crm.commercial_quotes;
+CREATE POLICY handoff_lock ON crm.commercial_quotes AS RESTRICTIVE FOR UPDATE TO kitstak_projects
+  USING (true) WITH CHECK (false);
+GRANT UPDATE(id) ON pm.program_variants TO kitstak_wms;
+DROP POLICY IF EXISTS handoff_lock ON pm.program_variants;
+CREATE POLICY handoff_lock ON pm.program_variants AS RESTRICTIVE FOR UPDATE TO kitstak_wms
+  USING (true) WITH CHECK (false);
+GRANT UPDATE(id) ON crm.boards TO kitstak_projects,kitstak_wms;
+DROP POLICY IF EXISTS handoff_lock ON crm.boards;
+CREATE POLICY handoff_lock ON crm.boards AS RESTRICTIVE FOR UPDATE TO kitstak_projects,kitstak_wms
+  USING (true) WITH CHECK (false);

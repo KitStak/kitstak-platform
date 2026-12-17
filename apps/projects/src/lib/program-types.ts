@@ -56,6 +56,7 @@ export interface UnitLabel {
 export interface ProgramCapabilities {
   readonly canEdit: boolean;
   readonly canPlan: boolean;
+  readonly canRequestWorkOrder?: boolean;
   readonly canLog: boolean;
   readonly canPropose: boolean;
   readonly canPrice: boolean;

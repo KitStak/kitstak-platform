@@ -6,6 +6,8 @@
  * Sibling rule (CR-4, F-127): a view only WMS still shows the linked client; the offer to start a
  * new one is a write into the WMS, so it shows only while the WMS has full access.
  */
+import { salesEnabled } from '@kitstak/db/sales-workflows';
+import { acceptWonDeal } from '@kitstak/events';
 import { requestOrder } from '@kitstak/db/order-requests';
 import { BadRequestError, ForbiddenError, NotFoundError } from '@/server/http/errors';
 import { contextHasPermission } from '@/server/rbac/permissions';
@@ -15,7 +17,7 @@ import { dealFacts, type Executor as DealFactsExecutor } from '@kitstak/db/crm-d
 import { orgSiblingLevel } from '@/server/entitlements';
 import { HIDDEN_DEAL_WMS_CLIENT, newWmsClientUrl, type DealWmsClientDto } from '@/lib/deal-wms-client';
 import { requireItem } from './access';
-import type { ServiceContext } from './context';
+import { inTransaction, type ServiceContext } from './context';
 import { canReadItem, linkedCustomer, wmsBase } from './wms-activity';
 
 async function canEditDeal(ctx: ServiceContext, itemId: string): Promise<boolean> {
@@ -30,7 +32,8 @@ async function canEditDeal(ctx: ServiceContext, itemId: string): Promise<boolean
 }
 
 export async function getDealWmsClient(ctx: ServiceContext, itemId: string): Promise<DealWmsClientDto> {
-  const { matchedCustomerId: _internal, ...dto } = await resolveDealWmsClient(ctx, itemId);
+  const dto = { ...(await resolveDealWmsClient(ctx, itemId)) };
+  delete dto.matchedCustomerId;
   return dto;
 }
 
@@ -58,6 +61,7 @@ async function resolveDealWmsClient(
         level === 'full' &&
         facts.coreCustomerId === client.id &&
         (await canEditDeal(ctx, itemId)) &&
+        (await salesEnabled(ctx.db, ctx.orgId, 'crm.wms.order_request')) &&
         (await orgSiblingLevel(ctx.orgId, ...integration('crm.wms.order_request', 'write'))) === 'full',
       client: {
         code: client.code,
@@ -81,7 +85,11 @@ async function resolveDealWmsClient(
 }
 
 export async function startShipment(ctx: ServiceContext, itemId: string) {
-  await requireItem(ctx, itemId, 'write');
+  return inTransaction(ctx, async (scope) => issueShipment(scope, itemId));
+}
+
+async function issueShipment(ctx: ServiceContext, itemId: string) {
+  const { board } = await requireItem(ctx, itemId, 'write');
   const state = await resolveDealWmsClient(ctx, itemId);
   if (!ctx.userId || !state.client || !state.canOrder)
     throw new BadRequestError('Check the won deal, customer and WMS access.');
@@ -94,13 +102,15 @@ export async function startShipment(ctx: ServiceContext, itemId: string) {
     !(await canReadItem(ctx, facts.accountItemId))
   )
     throw new BadRequestError('Link a customer first.');
-  const req = await requestOrder(ctx.db, {
-    orgId: ctx.orgId,
-    userId: ctx.userId,
-    source: 'deal',
-    sourceId: itemId,
-    customerId,
-  });
+  const who = { orgId: ctx.orgId, userId: ctx.userId };
+  const req = await acceptWonDeal(ctx.db, who, { dealId: itemId, boardId: board.id, customerId }, (payload) =>
+    requestOrder(ctx.db, {
+      ...who,
+      source: 'deal',
+      sourceId: payload.dealId,
+      customerId: payload.customerId,
+    }),
+  );
   if (!req) throw new BadRequestError('Check the customer or an existing order request.');
   return {
     url:

@@ -289,7 +289,8 @@ jobs:
             -f deploy/tenant-guards/stage.sql -f deploy/tenant-guards/runtime.sql \
             -f deploy/tenant-guards/bootstrap.sql -f deploy/tenant-guards/lookups.sql \
             -f deploy/tenant-guards/work-queues.sql -f deploy/tenant-guards/portal.sql -f deploy/tenant-guards/wms.sql
-          TENANT_TEST_DATABASE_URL="$DATABASE_URL" pnpm --filter @kitstak/db exec vitest run src/request-pool.db.test.ts src/portal-bootstrap.db.test.ts src/service-invitations.db.test.ts src/pending-invitations.db.test.ts --maxWorkers 1
+          TENANT_TEST_DATABASE_URL="$DATABASE_URL" pnpm --filter @kitstak/db exec vitest run src/request-pool.db.test.ts src/portal-bootstrap.db.test.ts src/service-invitations.db.test.ts src/pending-invitations.db.test.ts src/order-service.db.test.ts --maxWorkers 1
+          TENANT_TEST_DATABASE_URL="$DATABASE_URL" pnpm --filter kitstak-projects exec vitest run src/server/domain/quote-project.db.test.ts --maxWorkers 1
           TENANT_TEST_DATABASE_URL="$DATABASE_URL" pnpm --filter @kitstak/auth exec vitest run src/organization-scope.db.test.ts
           TENANT_TEST_DATABASE_URL="$DATABASE_URL" pnpm --filter @kitstak/billing exec vitest run src/server/organization-scope.db.test.ts
 

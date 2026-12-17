@@ -3,6 +3,8 @@
  * changes go through `stateMachines.workOrder`, codes through `sequences`, and every
  * write records field-level change log rows with human-readable values.
  */
+import { checkBuildSelection } from './build-selection';
+import type { RequestedBuild } from '@kitstak/db/order-requests';
 import { and, count, eq, inArray, ne, sql } from 'drizzle-orm';
 import { asc, desc } from '@/server/db/order';
 import type { AppDb } from '@/server/api/db';
@@ -1300,8 +1302,10 @@ export async function createWorkOrder(
   tx: Tx,
   ctx: DomainCtx & { scope: Scope },
   input: WorkOrderInput,
+  build?: RequestedBuild,
 ): Promise<WorkOrderRecord> {
-  const { bom } = await validateInput(tx, ctx.scope, input);
+  const { bom, kit } = await validateInput(tx, ctx.scope, input);
+  if (build) checkBuildSelection(build, kit, input.requestedQty);
   const code = input.code.trim();
   await assertUniqueCode(tx, code);
   await sequences.consumeIfSuggested(tx, 'workOrder', code);

@@ -59,7 +59,8 @@
 import { runFeedPull } from '@kitstak/db/feed-pulls';
 import { orgPulseAccess } from '@/server/entitlements';
 import 'server-only';
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
+import { settings } from '@/server/db/schema';
 import type { CrewSuggestedJobHours } from '@kitstak/crew-bridge';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -702,6 +703,15 @@ export const syncCrewHours = scoped(async function syncCrewHours(
   }
   tally.skipped += unmapped;
   await inTx(async (tx: Executor) => {
+    // The owner can revoke or restart the opt-in while Crew hours are being read.
+    // Hold the current decision through commit. Paid hours remain independent.
+    const [optIn] = autoJobHours
+      ? await tx
+          .select({ since: settings.crewAutoJobHoursSince })
+          .from(settings)
+          .where(and(eq(settings.orgId, ctx.orgId), eq(settings.crewAutoJobHours, true)))
+          .for('share')
+      : [];
     const closed = await closedMonths(tx, ctx.orgId);
     const held = await rows<Held>(
       tx,
@@ -760,14 +770,14 @@ export const syncCrewHours = scoped(async function syncCrewHours(
     }
     const touched = newTouched();
     if (days.length > 0) await rollupPunches(tx, ctx, days, touched);
-    if (autoJobHours)
+    if (optIn)
       tally.jobLines = await writeJobLines(
         tx,
         ctx,
         { from, to: today },
         closed,
         jobLines,
-        settingsRow.crewAutoJobHoursSince,
+        optIn.since,
         touched,
       );
     const lines = tally.jobLines;
@@ -841,6 +851,9 @@ export const runCrewSync = scoped(async function runCrewSync(
   if (!(await crewReady(ctx)))
     return { ...none, status: 'skipped', message: 'KitStak Crew is not connected for this workspace.' };
   try {
+    // Manual and queued runs must both stop when the destination is no longer writable.
+    if ((await orgPulseAccess(ctx.orgId)) !== 'full')
+      return { ...none, status: 'skipped', message: 'KitStak Pulse needs full access to sync hours.' };
     const [lease] = await rows<{ org_id: string }>(
       db,
       sql`INSERT INTO pulse.sync_state (org_id, source, locked_until) VALUES (${ctx.orgId}, 'crew', now() + make_interval(mins => ${LEASE_MINUTES}))

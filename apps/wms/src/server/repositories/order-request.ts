@@ -1,5 +1,6 @@
 import { canAccess, CAPABILITIES, ORDER_HANDOFFS } from '@kitstak/capabilities';
-import { fulfillOrder, type OrderOrigin } from '@kitstak/db/order-requests';
+import { salesEnabled } from '@kitstak/db/sales-workflows';
+import { fulfillOrder, type OrderOrigin, type RequestedBuild } from '@kitstak/db/order-requests';
 import { validationError } from '@/server/api/errors';
 import type { AppDb } from '@/server/api/db';
 import type { AuthContext } from '@/server/auth/context';
@@ -32,7 +33,7 @@ export async function fromRequest<T extends { id: string }>(
   source: OrderOrigin,
   query: URLSearchParams,
   clientId: string,
-  create: () => Promise<T>,
+  create: (build?: RequestedBuild) => Promise<T>,
 ) {
   const id = query.get('orderRequest');
   if (id === null) return create();
@@ -45,12 +46,16 @@ export async function fromRequest<T extends { id: string }>(
     !(await handoffEnabled(db, orgId, source).catch(() => false))
   )
     throw validationError('This order request is unavailable.');
+  // A won deal can only be redeemed while the workspace explicitly opts in.
+  // Hold the switch through the warehouse transaction, including order creation.
+  if (source === 'deal' && !(await salesEnabled(db, orgId, ORDER_HANDOFFS.deal.source).catch(() => false)))
+    throw validationError('This order request is unavailable.');
   // The native source session issued this request. Both plan and capability switches
   // have just been re-read. WMS owns the create right and validates line and site scope.
   if (
     !auth.assignments ||
     !canAccess(
-      { orgId, entitlements: { [app]: 'full', wms: 'full' }, settings: {} },
+      { orgId, entitlements: { [app]: 'full', wms: 'full' }, settings: { [cap]: true } },
       {
         apps: [app, 'wms'],
         principal: { kind: 'session', orgId, userId: auth.user.id, assignments: auth.assignments },

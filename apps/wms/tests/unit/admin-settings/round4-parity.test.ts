@@ -5,6 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
+import { redactFor } from '@/server/auth/permissions';
 import type { AuthContext } from '@/server/auth/context';
 import { AppError } from '@/server/api/errors';
 import * as schema from '@/server/db/schema';
@@ -133,6 +134,26 @@ describe('deep data-restriction redaction', () => {
     expect(deepRedactFor({ restrictions: ['carrier_account_data'] }, order).shippingAccountNumber).toBeNull();
     expect(deepRedactFor({ restrictions: [] }, order)).toBe(order);
     expect(deepRedactFor(null, order)).toBe(order);
+  });
+  it('masks deal carrier cents in API payloads, SQL aliases and flat exports', () => {
+    const subject = { restrictions: ['carrier_cost'] as const };
+    const row = {
+      totalShippingCostCents: 810,
+      rateCents: 90,
+      returnShippingCostCents: 215,
+      total_shipping_cost_cents: 810,
+      rate_cents: 90,
+      return_shipping_cost_cents: 215,
+    };
+    const masked = Object.fromEntries(Object.keys(row).map((k) => [k, null]));
+    expect(redactFor(subject, row)).toEqual(masked);
+    expect(deepRedactFor(subject, { order: row })).toEqual({ order: masked });
+    expect(
+      restrictedExportColumns(
+        subject,
+        Object.keys(row).map((k) => ({ key: 'order.' + k })),
+      ),
+    ).toEqual([]);
   });
   it('drops restricted export columns', () => {
     const cols = [{ key: 'code' }, { key: 'totalShippingCost' }, { key: 'carrier' }];

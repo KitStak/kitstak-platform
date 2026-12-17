@@ -485,7 +485,7 @@ async function detailLines(db: AppDb, order: OrderRecord): Promise<OrderDetailLi
     packType: r.line.packType,
     uomRatio: r.line.uomRatio,
     quantity: r.line.quantity,
-    unitPrice: r.line.unitPrice,
+    unitPrice: r.line.unitPriceCents == null ? r.line.unitPrice : r.line.unitPriceCents / 100,
     weightOz: Number(r.weightOz ?? 0),
     allocatedQuantity: r.line.allocatedQuantity,
     cancelledQuantity: r.line.cancelledQuantity,

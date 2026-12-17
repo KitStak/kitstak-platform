@@ -39,6 +39,7 @@
     "./crm-customer-links": "./src/crm-customer-links.ts",
     "./crm-read": "./src/crm-read.ts",
     "./program-customers": "./src/program-customers.ts",
+    "./sales-workflows": "./src/sales-workflows.ts",
     "./crm-deal-facts": "./src/crm-deal-facts.ts",
     "./customer-codes": "./src/customer-codes.ts",
     "./master-data": "./src/master-data.ts",

@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   execRows: [] as unknown[],
   requireItem: vi.fn(),
   dealFacts: vi.fn(),
+  workflow: vi.fn(async () => true),
   listLinkedWork: vi.fn(),
   createTaskFromExternal: vi.fn(),
   emitRecordStatusChange: vi.fn(),
@@ -50,6 +51,7 @@ vi.mock('@/server/entitlements', async () => {
       siblingLevel(mocks.access[module] ?? 'locked', use),
   };
 });
+vi.mock('@kitstak/db/sales-workflows', () => ({ salesEnabled: mocks.workflow }));
 vi.mock('../access', () => ({ requireItem: mocks.requireItem, requireBoard: vi.fn() }));
 vi.mock('@kitstak/db/crm-deal-facts', () => ({ dealFacts: mocks.dealFacts }));
 vi.mock('@kitstak/db/record-links', async (original) => ({
@@ -286,6 +288,8 @@ describe('WMS client on a won deal (F-29)', () => {
     mocks.dealFacts.mockResolvedValue(facts);
     const linked = await getDealWmsClient(ctx, DEAL);
     expect(linked).toMatchObject({ canOrder: true });
+    mocks.workflow.mockResolvedValueOnce(false);
+    expect(await getDealWmsClient(ctx, DEAL)).toMatchObject({ show: true, canOrder: false });
     expect(linked).not.toHaveProperty('matchedCustomerId');
     const viewer = { ...ctx, roles: ['viewer'] as const };
     expect(await getDealWmsClient(viewer, DEAL)).toMatchObject({ canOrder: false, show: true });

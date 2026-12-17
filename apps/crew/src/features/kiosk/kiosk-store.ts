@@ -12,6 +12,7 @@ export interface QueuedPunch {
   readonly kind: 'in' | 'out' | 'break_start' | 'break_end' | 'switch';
   readonly breakKind: 'meal' | 'rest' | null;
   readonly areaId: string | null;
+  readonly pulseJobId?: string | null;
   readonly deviceTime: string;
   readonly via: 'badge' | 'number';
   readonly pinCipher: string | null;

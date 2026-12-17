@@ -199,7 +199,7 @@ function fromEdge(
     direction: outbound ? 'out' : 'in',
     app: APP_OF[other.type] ?? 'core',
     moneyEdge: edge.relation === 'bills_to',
-    removable: true,
+    removable: !(edge.relation === 'created_from' && edge.meta.quoteId),
     createdAt: edge.createdAt,
     cachedTitle: edge.cachedTitle,
     cachedStatus: edge.cachedStatus,
@@ -283,7 +283,7 @@ export async function listRecordLinksFor(
       app: item.app,
       moneyEdge: item.moneyEdge,
       dangling,
-      removable: true,
+      removable: item.removable,
       createdAt: item.createdAt,
     });
   }
@@ -403,14 +403,23 @@ export async function unlinkRecord(ctx: DomainContext, linkId: string): Promise<
   }
   if (linkId.startsWith('legacy:')) throw invalid('This link lives in Pulse. Remove it there.');
   const result = await db.execute(
-    sql`select from_type, from_id, to_type, to_id, relation from core.record_links where id = ${linkId}::uuid and org_id = ${ctx.orgId}::uuid`,
+    sql`select from_type, from_id, to_type, to_id, relation, meta->>'quoteId' as quote_id from core.record_links where id = ${linkId}::uuid and org_id = ${ctx.orgId}::uuid`,
   );
   const edge = (
     result as unknown as {
-      rows: { from_type: string; from_id: string; to_type: string; to_id: string; relation: string }[];
+      rows: {
+        from_type: string;
+        from_id: string;
+        to_type: string;
+        to_id: string;
+        relation: string;
+        quote_id: string | null;
+      }[];
     }
   ).rows[0];
   if (!edge) throw notFound('That link');
+  if (edge.relation === 'created_from' && edge.quote_id)
+    throw invalid('The approved quote is part of the project history.');
   if (edge.relation === 'bills_to') {
     const target = edge.from_type === 'pm_program' ? { programId: edge.from_id } : { buildId: edge.from_id };
     await unlinkPulseJob(ctx, target);

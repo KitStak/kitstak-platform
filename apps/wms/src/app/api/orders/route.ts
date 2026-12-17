@@ -53,7 +53,7 @@ export const POST = defineRoute({
     const input = parseOrderBody(createOrderBodySchema, body);
     return created(
       await fromRequest(db, auth, 'deal', searchParams, input.clientId, () =>
-        createOrder(db, domainCtx(actor, auth), input),
+        createOrder(db, domainCtx(actor, auth), input, { dealHandoff: searchParams.has('orderRequest') }),
       ),
     );
   },

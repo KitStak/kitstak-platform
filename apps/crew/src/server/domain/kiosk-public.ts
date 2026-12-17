@@ -620,6 +620,7 @@ export interface KioskPunchInput {
   readonly kind: PunchKind;
   readonly breakKind?: BreakKind | null;
   readonly areaId?: string | null;
+  readonly pulseJobId?: string | null;
   readonly deviceTime?: string | null;
   /** Online: the token from identify. */
   readonly personToken?: string | null;
@@ -695,6 +696,17 @@ export async function kioskPunch(
           : null;
       verified = pin !== null && (await verifyPin(person.pinHash, pin));
     }
+    // Offline tablets can still hold yesterday's job list. Always keep the time,
+    // but only attach a job still offered at this device's linked site.
+    let activeJobs: string[] = [];
+    if ((input.kind === 'in' && input.pulseJobId) || input.kind === 'switch') {
+      const [site] = await db
+        .select({ pulseSiteId: sites.pulseSiteId })
+        .from(sites)
+        .where(and(eq(sites.orgId, device.orgId), eq(sites.id, device.siteId)));
+      const jobs = await readFloorJobs(device.orgId, site?.pulseSiteId ?? null);
+      activeJobs = jobs.map((job) => job.id);
+    }
     const result: PunchResult = await db.transaction((tx) =>
       recordPunch(tx, device.orgId, {
         personId: person.id,
@@ -703,6 +715,8 @@ export async function kioskPunch(
         breakKind: input.breakKind ?? null,
         at,
         areaId: input.areaId ?? null,
+        pulseJobId: input.pulseJobId,
+        activeJobs,
         source: 'kiosk',
         deviceId: device.id,
         clientRef: input.clientRef,

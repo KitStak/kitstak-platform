@@ -6,6 +6,7 @@
  */
 import 'server-only';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { workOrderRequestsEnabled } from '../../integrations/work-order-access';
 import { COUNTED_OUTPUT } from '@kitstak/db/programs';
 import { customers } from '@kitstak/db/schema';
 import { linkRecords, listRecordLinks, unlinkRecords } from '@kitstak/db/record-links';
@@ -330,34 +331,45 @@ export async function listPrograms(
 export async function programDetail(ctx: DomainContext, access: ProgramAccess): Promise<ProgramDetailDTO> {
   const { program, settings, caps } = access;
   const [item] = await listItems(db, ctx, [program]);
-  const [statusRows, members, calendar, locks, card, pending, variantCount, scheduleCount, links] =
-    await Promise.all([
-      db
-        .select()
-        .from(statuses)
-        .where(eq(statuses.projectId, program.id))
-        .orderBy(sql`${statuses.position} COLLATE "C"`),
-      listProjectMembers(ctx, program.id),
-      calendarFor(db, ctx, program, settings),
-      programLocks(ctx, program),
-      cardOverview(db, ctx, access),
-      pendingRateChanges(db, ctx, access),
-      db
-        .select({ n: sql<number>`count(*)::int` })
-        .from(programVariants)
-        .where(and(eq(programVariants.programId, program.id), isNull(programVariants.deletedAt))),
-      db
-        .select({ n: sql<number>`count(*)::int` })
-        .from(buildSchedules)
-        .where(
-          and(
-            eq(buildSchedules.programId, program.id),
-            isNull(buildSchedules.deletedAt),
-            eq(buildSchedules.status, 'active'),
-          ),
+  const [
+    statusRows,
+    members,
+    calendar,
+    locks,
+    card,
+    pending,
+    variantCount,
+    scheduleCount,
+    links,
+    canRequestWorkOrder,
+  ] = await Promise.all([
+    db
+      .select()
+      .from(statuses)
+      .where(eq(statuses.projectId, program.id))
+      .orderBy(sql`${statuses.position} COLLATE "C"`),
+    listProjectMembers(ctx, program.id),
+    calendarFor(db, ctx, program, settings),
+    programLocks(ctx, program),
+    cardOverview(db, ctx, access),
+    pendingRateChanges(db, ctx, access),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(programVariants)
+      .where(and(eq(programVariants.programId, program.id), isNull(programVariants.deletedAt))),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(buildSchedules)
+      .where(
+        and(
+          eq(buildSchedules.programId, program.id),
+          isNull(buildSchedules.deletedAt),
+          eq(buildSchedules.status, 'active'),
         ),
-      import('./links').then((m) => m.listRecordLinksFor(ctx, { type: 'pm_program', id: program.id })),
-    ]);
+      ),
+    import('./links').then((m) => m.listRecordLinksFor(ctx, { type: 'pm_program', id: program.id })),
+    caps.canPlan && program.crmCustomerId ? workOrderRequestsEnabled(ctx.orgId) : false,
+  ]);
   const today = todayInZone(settings.timezone);
   const pulseAvailable = locks.pulseApplies;
   const job = links.find((l) => l.type === 'pulse_job' && l.relation === 'bills_to') ?? null;
@@ -370,7 +382,7 @@ export async function programDetail(ctx: DomainContext, access: ProgramAccess): 
     calendar: toCalendarDTO(calendar, today, nextWorkDay(calendar, today)),
     statuses: statusRows.map(toStatusDTO),
     members,
-    capabilities: caps,
+    capabilities: { ...caps, canRequestWorkOrder },
     locks: {
       lockedThrough: locks.lockedThrough,
       programClosed: locks.programClosed,
