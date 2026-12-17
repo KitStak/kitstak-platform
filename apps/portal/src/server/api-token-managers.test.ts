@@ -10,6 +10,7 @@ const TOKEN = '22222222-2222-4222-8222-222222222222';
 
 const state = vi.hoisted(() => ({
   roleString: 'member',
+  disabled: [] as { capability: string }[],
   revokes: [] as { actorIsManager: boolean }[],
   lists: [] as { includeOthers: boolean }[],
 }));
@@ -20,7 +21,10 @@ const session = {
 };
 
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
-vi.mock('@/server/db', () => ({ db: {} }));
+// Keep the real capability and role checks, including per-request settings reads.
+vi.mock('@/server/db', () => ({
+  db: { select: () => ({ from: () => ({ where: async () => state.disabled }) }) },
+}));
 vi.mock('@/server/session', () => ({
   getSession: async () => session,
   requirePageSession: async () => session,
@@ -67,8 +71,21 @@ const { default: ApiTokensPage } = await import('@/app/(app)/settings/api-tokens
 
 describe('API token managers with several roles', () => {
   beforeEach(() => {
+    state.disabled.length = 0;
     state.revokes.length = 0;
     state.lists.length = 0;
+  });
+
+  it('withdraws manager access from the page and action while identity is disabled', async () => {
+    state.roleString = 'member,admin';
+    state.disabled.push({ capability: 'core.identity' });
+    await ApiTokensPage();
+    expect(await revokeApiTokenAction({ tokenId: TOKEN })).toEqual({ ok: true });
+    expect(state.lists[0]?.includeOthers).toBe(false);
+    expect(state.revokes[0]?.actorIsManager).toBe(false);
+    state.disabled.length = 0;
+    await ApiTokensPage();
+    expect(state.lists[1]?.includeOthers).toBe(true);
   });
 
   it.each([
