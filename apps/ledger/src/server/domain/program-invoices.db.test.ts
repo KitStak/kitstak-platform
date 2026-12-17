@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { draftFromProgramAction } from '@/server/actions/integrations';
 import type { LedgerContext } from '@/server/session';
 import { dbGuardStatus } from '@/server/db/system';
+import { requireProgramJob } from '@/server/domain/pulse-jobs';
 import { ensureLedgerSetup } from '@/server/domain/setup';
 import { createCustomer } from '@/server/domain/customers';
 import { deleteInvoiceDraft } from '@/server/domain/invoices';
@@ -454,6 +455,8 @@ describe.skipIf(!base)('Program cadence invoices', () => {
     const other = await createTestOrg('ledger-foreign-pulse');
     try {
       await setTarget(await makeJob(other));
+      // A preview saw the original, still-live job before the program link changed.
+      await expect(requireProgramJob(owner, programId, job)).rejects.toThrow(/Pulse job is unavailable/);
       await expect(draft()).rejects.toThrow(/Pulse job is unavailable/);
     } finally {
       await other.destroy();
@@ -462,7 +465,12 @@ describe.skipIf(!base)('Program cadence invoices', () => {
     await setTarget(job);
     await org.query('update pulse.jobs set deleted_at=now() where org_id=$1 and id=$2', [org.orgId, job]);
     await expect(draft()).rejects.toThrow(/Pulse job is unavailable/);
-    await org.query('update pulse.jobs set deleted_at=null where org_id=$1 and id=$2', [org.orgId, job]);
+    await org.query('update pulse.jobs set deleted_at=null, archived_at=now() where org_id=$1 and id=$2', [
+      org.orgId,
+      job,
+    ]);
+    await expect(draft()).rejects.toThrow(/Pulse job is unavailable/);
+    await org.query('update pulse.jobs set archived_at=null where org_id=$1 and id=$2', [org.orgId, job]);
     const id = await draft();
     expect(
       await org.query('select pulse_job_id from ledger.invoice_lines where org_id=$1 and invoice_id=$2', [

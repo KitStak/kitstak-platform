@@ -493,10 +493,10 @@ async function draftPeriod(ctx: DomainContext, programId: string, period: string
         : `${found.program.name} has nothing to bill for ${found.range.label}.`,
     );
   }
-  // A job tag feeds Pulse billing. Both manual and scheduled drafts need full access.
-  if (found.program.billsToJobId) await requireProgramJob(ctx, found.program.billsToJobId);
   const today = await orgToday(ctx);
   const serviceDate = found.range.to > today ? today : found.range.to;
+  // Check both the link and its job just before drafting. The Ledger transaction cannot read Pulse.
+  if (found.program.billsToJobId) await requireProgramJob(ctx, found.program.id, found.program.billsToJobId);
   try {
     return await db.transaction(async (tx) => {
       const fallback = await tx.execute<{ id: string }>(

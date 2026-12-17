@@ -71,6 +71,7 @@ export const pulseJobsAvailable = scoped(async function pulseJobsAvailable(
 /** A program link can outlive a job. Never tag a new invoice with a stale or foreign target. */
 export const requireProgramJob = scoped(async function requireProgramJob(
   ctx: DomainContext,
+  programId: string,
   jobId: string,
 ): Promise<void> {
   if (!(await pulseJobsAvailable(ctx, 'write')))
@@ -79,7 +80,7 @@ export const requireProgramJob = scoped(async function requireProgramJob(
     );
   const available = await asSystem(
     'sibling read: verify the program invoice job belongs to this workspace',
-    () => canTagProgramJob(db as unknown as BridgeExecutor, ctx.orgId, jobId),
+    () => canTagProgramJob(db as unknown as BridgeExecutor, ctx.orgId, programId, jobId),
   );
   if (!available) throw invalid('This Pulse job is unavailable. Check the program link in Projects.');
 });

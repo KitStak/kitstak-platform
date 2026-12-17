@@ -22,14 +22,23 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const firstOf = (month: string): string => `${month}-01`;
 
 /** A program must still bill to this workspace's own job when Ledger tags a new invoice. */
-export async function canTagProgramJob(db: BridgeExecutor, orgId: string, jobId: string): Promise<boolean> {
-  if (!isUuid(orgId) || !isUuid(jobId)) return false;
+export async function canTagProgramJob(
+  db: BridgeExecutor,
+  orgId: string,
+  programId: string,
+  jobId: string,
+): Promise<boolean> {
+  if (!isUuid(orgId) || !isUuid(programId) || !isUuid(jobId)) return false;
   try {
     if (!(await pulseAvailability(db)).installed) return false;
     const job = await queryOne<{ id: string }>(
       db,
-      sql`select id from pulse.jobs where org_id = ${orgId}::uuid and id = ${jobId}::uuid
-            and deleted_at is null and archived_at is null`,
+      sql`select j.id from pulse.jobs j
+            join core.record_links l on l.org_id = j.org_id and l.to_uuid = j.id
+           where j.org_id = ${orgId}::uuid and j.id = ${jobId}::uuid
+             and j.deleted_at is null and j.archived_at is null
+             and l.from_type = 'pm_program' and l.from_uuid = ${programId}::uuid
+             and l.to_type = 'pulse_job' and l.relation = 'bills_to'`,
     );
     return Boolean(job);
   } catch {
