@@ -71,6 +71,18 @@ export async function bootstrap({ db, api, verify, owner }, { app, url, password
     console.log('Preserved existing Preview login', app);
   }
 }
+export function migrationEnv(owner) {
+  return {
+    PATH: process.env.PATH,
+    HOME: process.env.HOME,
+    DATABASE_URL: owner,
+    DIRECT_URL: owner,
+    DATABASE_URL_UNPOOLED: owner,
+    BETTER_AUTH_URL: 'http://localhost:3000',
+    BETTER_AUTH_SECRET: randomBytes(36).toString('hex'),
+    CI: 'true',
+  };
+}
 async function run() {
   const { PREVIEW_DATABASE_URL: owner, PREVIEW_VERCEL_TOKEN: token } = process.env;
   if (!token || !checkPreviewDatabaseUrl(owner).ok || process.env.GITHUB_REF !== 'refs/heads/main')
@@ -122,13 +134,7 @@ async function run() {
       console.log('Preview migration', app);
       execFileSync('pnpm', ['--filter', app === 'core' ? '@kitstak/db' : 'kitstak-' + app, 'db:migrate'], {
         cwd: 'reviewed',
-        env: {
-          PATH: process.env.PATH,
-          HOME: process.env.HOME,
-          DATABASE_URL: owner,
-          DIRECT_URL: owner,
-          CI: 'true',
-        },
+        env: migrationEnv(owner),
         stdio: 'ignore',
       });
     }

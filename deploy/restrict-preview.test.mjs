@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { apps, targets, serviceUrl, bootstrap } from './restrict-preview.mjs';
+import { apps, targets, serviceUrl, bootstrap, migrationEnv } from './restrict-preview.mjs';
 import { PREVIEW_REF, PRODUCTION_REF } from './preview-db.mjs';
 const owner =
   'postgres://postgres.' + PREVIEW_REF + ':demo@aws-1-us-west-1.pooler.supabase.com:5432/postgres';
@@ -81,4 +81,14 @@ test('checkpoint follows pool verification and every Preview change', async () =
     const expected = ['password', 'login', 'DIRECT_URL', 'DATABASE_URL', 'checkpoint'];
     assert.deepEqual(calls, expected.slice(0, { ready: 0, login: 2, DATABASE_URL: 4, ok: 5 }[fail]));
   }
+});
+test('CRM migration uses disposable auth configuration and the reviewed Preview database only', () => {
+  const config = migrationEnv(owner);
+  assert.equal(config.DATABASE_URL_UNPOOLED, owner);
+  assert.equal(config.DIRECT_URL, owner);
+  assert.equal(config.DATABASE_URL, owner);
+  assert.equal(config.BETTER_AUTH_URL, 'http://localhost:3000');
+  assert.ok(config.BETTER_AUTH_SECRET.length >= 32);
+  assert.notEqual(config.BETTER_AUTH_SECRET, migrationEnv(owner).BETTER_AUTH_SECRET);
+  assert.equal(config.PREVIEW_VERCEL_TOKEN, undefined);
 });
