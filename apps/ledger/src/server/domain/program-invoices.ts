@@ -33,7 +33,7 @@ import { requireRight } from './access';
 import { logActivity } from './activity';
 import { insertDraft, prepareDocument, type InvoiceLineInput } from './invoice-core';
 import { orgToday } from './invoices';
-import { pulseJobsAvailable } from './pulse-jobs';
+import { requireProgramJob } from './pulse-jobs';
 import { asDomainError } from './posting';
 import { isUuid, type DomainContext } from './_shared';
 
@@ -494,10 +494,7 @@ async function draftPeriod(ctx: DomainContext, programId: string, period: string
     );
   }
   // A job tag feeds Pulse billing. Both manual and scheduled drafts need full access.
-  if (found.program.billsToJobId && !(await pulseJobsAvailable(ctx, 'write')))
-    throw invalid(
-      'This program bills to a Pulse job. Full access to KitStak Pulse is needed to draft this invoice.',
-    );
+  if (found.program.billsToJobId) await requireProgramJob(ctx, found.program.billsToJobId);
   const today = await orgToday(ctx);
   const serviceDate = found.range.to > today ? today : found.range.to;
   try {

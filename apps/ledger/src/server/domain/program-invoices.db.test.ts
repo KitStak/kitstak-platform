@@ -387,14 +387,27 @@ describe.skipIf(!base)('Program cadence invoices', () => {
     }
   });
 
+  async function makeJob(workspace: TestOrg) {
+    const [job] = await workspace.query<{ id: string }>(
+      `with c as (insert into pulse.clients (org_id, code, name) values ($1, 'NOR', 'Northwind') returning id),
+         t as (insert into pulse.job_types (org_id, code, name) values ($1, 'KIT', 'Kitting') returning id),
+         s as (insert into pulse.sites (org_id, code, name, timezone) values ($1, 'MAIN', 'Main', 'UTC') returning id)
+       insert into pulse.jobs (org_id, number, name, client_id, job_type_id, site_id, status)
+       select $1, 'J-1', 'Kit assembly', c.id, t.id, s.id, 'active' from c,t,s returning id`,
+      [workspace.orgId],
+    );
+    return job!.id;
+  }
+
   it('requires full Pulse access to draft program lines tagged to a job, including scheduled drafts', async () => {
     if (!ready) return;
     await output(programId, variants.red!, '2027-01-01', '1', '2.5', 250);
     await saveProgramBilling(owner, programId, { cadence: 'monthly', weekday: 1, customerId, active: true });
-    const [link] = await org.query<{ to_uuid: string }>(
+    const job = await makeJob(org);
+    const [link] = await org.query<{ id: string }>(
       `insert into core.record_links (org_id, from_type, from_id, to_type, to_id, relation)
-       values ($1, 'pm_program', $2, 'pulse_job', gen_random_uuid()::text, 'bills_to') returning to_uuid`,
-      [org.orgId, programId],
+       values ($1, 'pm_program', $2, 'pulse_job', $3, 'bills_to') returning id`,
+      [org.orgId, programId, job],
     );
     await org.query(
       `insert into core.entitlements (org_id, module, status, source, current_period_end)
@@ -436,12 +449,26 @@ describe.skipIf(!base)('Program cadence invoices', () => {
       "insert into core.entitlements(org_id,module,status,source) values($1,'pulse','active','manual')",
       [org.orgId],
     );
+    const setTarget = (id: string) =>
+      org.query('update core.record_links set to_id=$3 where org_id=$1 and id=$2', [org.orgId, link!.id, id]);
+    const other = await createTestOrg('ledger-foreign-pulse');
+    try {
+      await setTarget(await makeJob(other));
+      await expect(draft()).rejects.toThrow(/Pulse job is unavailable/);
+    } finally {
+      await other.destroy();
+    }
+    await expect(draft()).rejects.toThrow(/Pulse job is unavailable/);
+    await setTarget(job);
+    await org.query('update pulse.jobs set deleted_at=now() where org_id=$1 and id=$2', [org.orgId, job]);
+    await expect(draft()).rejects.toThrow(/Pulse job is unavailable/);
+    await org.query('update pulse.jobs set deleted_at=null where org_id=$1 and id=$2', [org.orgId, job]);
     const id = await draft();
     expect(
       await org.query('select pulse_job_id from ledger.invoice_lines where org_id=$1 and invoice_id=$2', [
         org.orgId,
         id,
       ]),
-    ).toEqual([{ pulse_job_id: link!.to_uuid }]);
+    ).toEqual([{ pulse_job_id: job }]);
   });
 });

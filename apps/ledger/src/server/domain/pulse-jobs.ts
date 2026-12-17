@@ -24,6 +24,7 @@ import {
   type PulseEarnedBilledRow,
   type PulseReadyToBillRow,
 } from '@kitstak/pulse-bridge';
+import { invalid } from '@/server/errors';
 import { orgSiblingLevel } from '@/server/entitlements';
 import type { SiblingUse } from '@kitstak/entitlements';
 import { isUuid, type DomainContext } from './_shared';
@@ -64,6 +65,22 @@ export const pulseJobsAvailable = scoped(async function pulseJobsAvailable(
     softFail('available', error);
     return false;
   }
+});
+
+/** A program link can outlive a job. Never tag a new invoice with a stale or foreign target. */
+export const requireProgramJob = scoped(async function requireProgramJob(
+  ctx: DomainContext,
+  jobId: string,
+): Promise<void> {
+  if (!(await pulseJobsAvailable(ctx, 'write')))
+    throw invalid(
+      'This program bills to a Pulse job. Full access to KitStak Pulse is needed to draft this invoice.',
+    );
+  const job = await pulseRead<{ id: string }>(
+    sql`select id from pulse.jobs where org_id = ${ctx.orgId}::uuid and id = ${jobId}::uuid
+          and deleted_at is null and archived_at is null`,
+  );
+  if (!job.rows.length) throw invalid('This Pulse job is unavailable. Check the program link in Projects.');
 });
 
 /** Open and planned jobs of this workspace, newest number first. Empty when there is no Pulse. */
