@@ -23,7 +23,12 @@ bundle includes the browser captures, filtered test results and CI receipts.
   Another run returned the existing records and verified both switches were off after reload.
 - DOM-03. Projects requested a one-unit build using QA16-KIT. WMS rejected two units, accepted one,
   rejected the duplicate and returned the same work order to Projects on replay.
-- DATA-06 and DB-10. Order lines and totals retain integer cents for deal orders. Independent review found
+- DATA-06. For the four T-11 paths, quote conversion checks the source revision, WMS writes the audit
+  and source link in the order transaction, and Crew retains the approval and reopening history.
+  The [order request test](../../packages/db/src/order-requests.db.test.ts) covers rollback and concurrent retries.
+- DB-10. The combined branch passed 52 Ledger tests in `posting.test.ts` and `bank.db.test.ts` against
+  a local database, including balance and reversal checks. See V-018 for posting controls.
+  Order lines and totals retain integer cents for deal orders. Independent review found
   a carrier rounding issue and cost aliases needing redaction. Migration and reversal were exercised locally.
   Native package records outside this path retain their existing storage.
 - Reopening a synthetic Crew hour reduced Pulse labor from 4000 to 2000 cents. Reapproval restored
