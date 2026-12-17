@@ -1064,7 +1064,9 @@ describe('a minimum in force in a month paused all month', () => {
   });
 });
 
-describe('A6 fixed lines never charge more than one month (Appendix B.1 property tests)', () => {
+// Keep every seeded case. The 8,000-case and 3,000-case checks exceed five seconds on shared runners.
+const a6 = 'A6 fixed lines never charge more than one month (Appendix B.1 property tests)';
+describe(a6, { timeout: 30_000 }, () => {
   const version = (
     id: string,
     from: IsoDate,
