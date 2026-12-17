@@ -1,14 +1,9 @@
 /**
- * F-119: every change to a WMS bill that KitStak Ledger may hold leaves a `wms_bill_changed` note
- * for Ledger, in the same transaction as the change: approved, moved back to Draft, recalculated in
- * place, renumbered in Edit Info, canceled, deleted. Notes that land on one pending row keep every
- * change in order. A change that rolls back leaves no note. An organization whose Ledger is view only or lapsed still gets the
- * note (Ledger takes it in once it is back), and one that never had Ledger gets none.
- *
- * Ledger is not in this test database, so the test makes the three Ledger tables the bridge looks
- * for (`ledger.invoices` and `ledger.member_roles` for "installed", `ledger.bridge_events` with its
- * pending key) and uses the real @kitstak/ledger-bridge.
+ * F-119: each change to a bill Ledger may hold produces a distinct ordered event
+ * and a pending Ledger delivery in the same transaction. Use the real publisher
+ * and outbox migrations, with just the Ledger tables needed for installation detection.
  */
+import { dropEventOutbox, setupEventOutbox } from './event-outbox';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
 import { clearEntitlementsCache, setEntitlement, type EntitlementsDb } from '@kitstak/entitlements';
@@ -36,7 +31,7 @@ interface Note {
   target_id: string;
   kind: string;
   attempts: number;
-  payload: { billNumber?: string; change?: string; changes?: { change: string }[] };
+  payload: { billNumber: string; change: string; billId: string };
 }
 
 describe('WMS bill changes reach Ledger (F-119)', () => {
@@ -47,12 +42,20 @@ describe('WMS bill changes reach Ledger (F-119)', () => {
   const notes = async (billId?: string): Promise<Note[]> =>
     (
       await w.t.pg.query<Note>(
-        `select org_id::text, target_id, kind, attempts, payload from ledger.bridge_events
-          where processed_at is null ${billId ? 'and target_id = $1' : ''} order by created_at`,
+        `select e.org_id::text, e.entity_id as target_id, e.kind, d.attempts, e.body->'payload' as payload
+         from core.event_outbox e join core.event_deliveries d on (e.org_id,e.id)=(d.org_id,d.event_id)
+         where d.consumer='ledger' and d.processed_at is null and d.parked_at is null
+         ${billId ? 'and e.entity_id = $1' : ''} order by e.sequence_no`,
         billId ? [billId] : [],
       )
     ).rows;
-  const changesOf = (note: Note | undefined) => (note?.payload.changes ?? []).map((entry) => entry.change);
+  const changesOf = (pending: Note[]) =>
+    pending.map((note) => {
+      expect(note.kind).toBe(`warehouse_bill.${note.payload.change}.v1`);
+      expect(note.payload.billId).toBe(note.target_id);
+      expect(note.attempts).toBe(0);
+      return note.payload.change;
+    });
 
   /** One calculated bill for October on its own contract; approved unless asked not to. */
   async function makeBill(approve: boolean): Promise<{ id: string; number: string; contractId: string }> {
@@ -105,27 +108,12 @@ describe('WMS bill changes reach Ledger (F-119)', () => {
   beforeEach(async () => {
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
     w = await createWorld();
+    await setupEventOutbox(w.t.pg);
     await w.t.pg.exec(`
       drop schema if exists ledger cascade;
       create schema ledger;
       create table ledger.invoices (id uuid primary key);
       create table ledger.member_roles (id uuid primary key);
-      create table ledger.bridge_events (
-        id uuid primary key default gen_random_uuid(),
-        org_id uuid not null,
-        kind text not null,
-        target_id text not null,
-        payload jsonb not null default '{}'::jsonb,
-        claimed_at timestamptz,
-        claimed_until timestamptz,
-        attempts int not null default 0,
-        last_error text,
-        parked_at timestamptz,
-        processed_at timestamptz,
-        created_at timestamptz not null default now(),
-        updated_at timestamptz not null default now()
-      );
-      create unique index bridge_events_pending_key on ledger.bridge_events (org_id, kind, target_id) where processed_at is null;
     `);
     const scope = { warehouseIds: [w.warehouseId], clientIds: 'all' as const };
     auth = {
@@ -141,6 +129,7 @@ describe('WMS bill changes reach Ledger (F-119)', () => {
     vi.unstubAllEnvs();
     // The pooled test database is reused by other files: leave no Ledger tables behind.
     await w.t.pg.exec('drop schema if exists ledger cascade; drop schema if exists ledger_away cascade');
+    await dropEventOutbox(w.t.pg);
     await w.close();
   });
 
@@ -148,7 +137,7 @@ describe('WMS bill changes reach Ledger (F-119)', () => {
     const bill = await makeBill(true);
     const [approved] = await notes(bill.id);
     expect(approved).toMatchObject({
-      kind: 'wms_bill_changed',
+      kind: 'warehouse_bill.approved.v1',
       target_id: bill.id,
       payload: { billNumber: bill.number, change: 'approved' },
     });
@@ -166,11 +155,11 @@ describe('WMS bill changes reach Ledger (F-119)', () => {
     expect(recalc.reports[0]!.reportId).toBe(bill.id);
     await moveTo(bill.id, 'Approved');
 
-    // One pending row for the bill (Ledger has not taken it in yet) carrying every change in order.
+    // Sequence numbers order changes even when their timestamps are identical.
     const pending = await notes(bill.id);
-    expect(pending).toHaveLength(1);
-    expect(changesOf(pending[0])).toEqual(['approved', 'moved_to_draft', 'recalculated', 'approved']);
-    expect(pending[0]!.payload).toMatchObject({ billNumber: bill.number, change: 'approved' });
+    expect(pending).toHaveLength(4);
+    expect(changesOf(pending)).toEqual(['approved', 'moved_to_draft', 'recalculated', 'approved']);
+    expect(pending.at(-1)!.payload).toMatchObject({ billNumber: bill.number, change: 'approved' });
   });
 
   it('a new bill number in Edit Info tells Ledger, alone or with a new status', async () => {
@@ -187,43 +176,48 @@ describe('WMS bill changes reach Ledger (F-119)', () => {
 
     // The number alone: Ledger may show the old one on an invoice.
     await rename(`${bill.number}-A`, 'Approved');
-    let [pending] = await notes(bill.id);
+    let pending = await notes(bill.id);
     expect(changesOf(pending)).toEqual(['approved', 'renumbered']);
-    expect(pending!.payload).toMatchObject({ billNumber: `${bill.number}-A`, change: 'renumbered' });
+    expect(pending.at(-1)!.payload).toMatchObject({ billNumber: `${bill.number}-A`, change: 'renumbered' });
 
     // The number and the status in one edit: both changes, the new number.
     await rename(`${bill.number}-B`, 'Draft');
-    [pending] = await notes(bill.id);
+    pending = await notes(bill.id);
     expect(changesOf(pending)).toEqual(['approved', 'renumbered', 'renumbered', 'moved_to_draft']);
-    expect(pending!.payload).toMatchObject({ billNumber: `${bill.number}-B`, change: 'moved_to_draft' });
+    expect(pending.at(-1)!.payload).toMatchObject({
+      billNumber: `${bill.number}-B`,
+      change: 'moved_to_draft',
+    });
 
     // Saving Edit Info with nothing changed tells Ledger nothing.
     await rename(`${bill.number}-B`, 'Draft');
-    expect(changesOf((await notes(bill.id))[0])).toHaveLength(4);
+    expect(changesOf(await notes(bill.id))).toHaveLength(4);
   });
 
   it('a change after Ledger took the last note in leaves a new note', async () => {
     const bill = await makeBill(true);
-    await w.t.pg.query(`update ledger.bridge_events set processed_at = now() where target_id = $1`, [
-      bill.id,
-    ]);
+    await w.t.pg.query(
+      `update core.event_deliveries d set processed_at = now() from core.event_outbox e
+      where d.event_id=e.id and d.org_id=e.org_id and d.consumer='ledger' and e.entity_id=$1`,
+      [bill.id],
+    );
     await moveTo(bill.id, 'Draft');
     const pending = await notes(bill.id);
     expect(pending).toHaveLength(1);
-    expect(changesOf(pending[0])).toEqual(['moved_to_draft']);
+    expect(changesOf(pending)).toEqual(['moved_to_draft']);
   });
 
   it('cancel and delete tell Ledger, with the bill number of a bill that is gone', async () => {
     const canceled = await makeBill(true);
     expect((await cancelReports(w.db, auth, actor(), [canceled.id])).failed).toEqual([]);
-    expect(changesOf((await notes(canceled.id))[0])).toEqual(['approved', 'canceled']);
+    expect(changesOf(await notes(canceled.id))).toEqual(['approved', 'canceled']);
 
     const demoted = await makeBill(true);
     await moveTo(demoted.id, 'Draft');
     expect((await deleteReports(w.db, auth, actor(), [demoted.id])).failed).toEqual([]);
-    const [gone] = await notes(demoted.id);
+    const gone = await notes(demoted.id);
     expect(changesOf(gone)).toEqual(['approved', 'moved_to_draft', 'deleted']);
-    expect(gone!.payload).toMatchObject({ billNumber: demoted.number, change: 'deleted' });
+    expect(gone.at(-1)!.payload).toMatchObject({ billNumber: demoted.number, change: 'deleted' });
   });
 
   it('the scheduler clean up tells Ledger about each Draft it cancels', async () => {
@@ -252,8 +246,10 @@ describe('WMS bill changes reach Ledger (F-119)', () => {
     )!;
     expect(await normalizeBillingReports(w.db, NOW)).toMatchObject({ canceled: 1 });
     expect(await notes(bill.id)).toHaveLength(0);
-    const [canceled] = await notes(older.id);
-    expect(canceled).toMatchObject({ payload: { billNumber: '2611100000000002', change: 'canceled' } });
+    const canceled = await notes(older.id);
+    expect(canceled.at(-1)).toMatchObject({
+      payload: { billNumber: '2611100000000002', change: 'canceled' },
+    });
     expect(changesOf(canceled)).toEqual(['canceled']);
   });
 
@@ -264,7 +260,7 @@ describe('WMS bill changes reach Ledger (F-119)', () => {
         await moveTo(bill.id, 'Approved', tx as unknown as AppDb);
         // The note is written inside the change's own transaction...
         const inside = await tx.execute(
-          sql`select count(*)::int as n from ledger.bridge_events where target_id = ${bill.id}`,
+          sql`select count(*)::int as n from core.event_outbox where entity_id = ${bill.id}`,
         );
         expect((inside as unknown as { rows: { n: number }[] }).rows[0]!.n).toBe(1);
         throw new Error('rollback');
@@ -284,7 +280,7 @@ describe('WMS bill changes reach Ledger (F-119)', () => {
     // With Ledger in the plan, the next change of the same bill is queued.
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
     await moveTo(bill.id, 'Approved');
-    expect(changesOf((await notes(bill.id))[0])).toEqual(['approved']);
+    expect(changesOf(await notes(bill.id))).toEqual(['approved']);
   });
 
   it('with Ledger view only, lapsed or canceled the change is still noted, so Ledger takes it in once it is back', async () => {
@@ -315,18 +311,13 @@ describe('WMS bill changes reach Ledger (F-119)', () => {
       await ledgerIs('trialing', true);
       const bill = await makeBill(true);
       await moveTo(bill.id, 'Draft');
-      expect(changesOf((await notes(bill.id))[0])).toEqual(['approved', 'moved_to_draft']);
-      // Past due long ago (view only), then canceled by hand (locked): still noted, on the same pending row.
+      expect(changesOf(await notes(bill.id))).toEqual(['approved', 'moved_to_draft']);
+      // Past due long ago (view only), then canceled by hand (locked): still noted in order.
       await ledgerIs('past_due', true);
       await moveTo(bill.id, 'Approved');
       await ledgerIs('canceled', true);
       expect((await cancelReports(w.db, auth, actor(), [bill.id])).failed).toEqual([]);
-      expect(changesOf((await notes(bill.id))[0])).toEqual([
-        'approved',
-        'moved_to_draft',
-        'approved',
-        'canceled',
-      ]);
+      expect(changesOf(await notes(bill.id))).toEqual(['approved', 'moved_to_draft', 'approved', 'canceled']);
     } finally {
       await w.t.pg.query(`delete from core.entitlements where org_id = $1 and module = 'ledger'`, [orgId]);
       if (check)
@@ -345,6 +336,6 @@ describe('WMS bill changes reach Ledger (F-119)', () => {
     // Ledger installed: the next change of the same bill is queued, and nothing came before it.
     await w.t.pg.exec('alter schema ledger_away rename to ledger');
     await moveTo(bill.id, 'Approved');
-    expect(changesOf((await notes(bill.id))[0])).toEqual(['approved']);
+    expect(changesOf(await notes(bill.id))).toEqual(['approved']);
   });
 });
