@@ -6,7 +6,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { inflateSync } from 'node:zlib';
+import { drawn } from '@/test/pdf';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { dbGuardStatus } from '@/server/db/system';
@@ -30,23 +30,6 @@ import { createTestOrg, databaseReady, TEST_DATABASE_URL, type TestOrg } from '@
 const ready = (await databaseReady()) && (await dbGuardStatus()).ready;
 const today = todayInZone('UTC');
 const MIGRATION = path.join(__dirname, '../../../drizzle/0018_ledger_invoice_bill_to.sql');
-
-/** The words drawn on the PDF pages: every `<hex> Tj` of every content stream. */
-function drawn(bytes: Uint8Array): string {
-  const raw = Buffer.from(bytes).toString('latin1');
-  let out = '';
-  for (const match of raw.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)) {
-    let content: string;
-    try {
-      content = inflateSync(Buffer.from(match[1]!, 'latin1')).toString('latin1');
-    } catch {
-      content = match[1]!;
-    }
-    for (const word of content.matchAll(/<([0-9A-Fa-f]+)> Tj/g))
-      out += `${Buffer.from(word[1]!, 'hex').toString('latin1')}\n`;
-  }
-  return out;
-}
 
 const OLD: CustomerInput = {
   code: 'BLU',
@@ -156,7 +139,7 @@ describe.skipIf(!ready)('an issued invoice keeps its customer header (AF-32)', (
 
     // The PDF and the email words.
     const doc = await readInvoiceDocument(owner, issuedId);
-    const words = drawn(await renderInvoicePdf(doc));
+    const words = await drawn(await renderInvoicePdf(doc));
     expect(words).toContain('Bluebird Goods');
     expect(words).toContain('Ana Ruiz');
     expect(words).toContain('1 Dock St');
@@ -276,7 +259,7 @@ describe.skipIf(!ready)('an issued invoice keeps its customer header (AF-32)', (
       billingEmails: [],
       sentTo: [],
     });
-    const words = drawn(await renderInvoicePdf(doc));
+    const words = await drawn(await renderInvoicePdf(doc));
     expect(words).toContain('Shared Only');
     expect(words).not.toContain('null');
     expect(factsOf(doc).customerName).toBe('Shared Only');

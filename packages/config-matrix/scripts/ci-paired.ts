@@ -3,6 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { setTimeout as pause } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import type { MatrixApp } from '../src/configurations';
+import { httpDiagnostic, httpStep } from './http-diagnostic';
 import { pairedCi, projectReads, type Manifest } from './paired';
 
 import { wmsScenarios } from './wms-reads';
@@ -124,28 +125,32 @@ async function signIn(side: keyof typeof origins, fixture: Fixture, password: st
   const jar = new Map<string, string>();
   const cookie = () => [...jar].map(([name, value]) => name + '=' + value).join('; ');
   async function post(path: 'sign-in/email' | 'organization/set-active', body: Record<string, string>) {
-    const response = await fetch(origin + '/api/auth/' + path, {
+    const step = httpStep(side, path === 'sign-in/email' ? 'sign-in' : 'organization');
+    const response = await step.request(origin + '/api/auth/' + path, {
       method: 'POST',
       redirect: 'manual',
       signal: AbortSignal.timeout(120_000),
       headers: { origin, 'content-type': 'application/json', ...(jar.size ? { cookie: cookie() } : {}) },
       body: JSON.stringify(body),
     });
-    if (response.status !== 200) throw Error('Demo authentication failed');
+    if (response.status !== 200) throw step.invalid('Demo authentication failed', response.status);
     for (const item of response.headers.getSetCookie()) {
       const pair = item.split(';', 1)[0]!;
       const index = pair.indexOf('=');
-      if (index <= 0) throw Error('Invalid cookie');
+      if (index <= 0) throw step.invalid('Invalid cookie', response.status);
       jar.set(pair.slice(0, index), pair.slice(index + 1));
     }
     return response;
   }
   const login = await post('sign-in/email', { email: fixture.email, password });
   await login.body?.cancel();
-  if (!jar.size) throw Error('Missing session');
+  if (!jar.size) throw httpStep(side, 'sign-in').invalid('Missing session', login.status);
   const active = await post('organization/set-active', { organizationSlug: fixture.slug });
-  const org = (await active.json()) as { id?: unknown; slug?: unknown };
-  if (org.slug !== fixture.slug || typeof org.id !== 'string') throw Error('Unexpected organization');
+  const invalidOrg = httpStep(side, 'organization').invalid('Unexpected organization', active.status);
+  const org = (await active.json().catch(() => {
+    throw invalidOrg;
+  })) as { id?: unknown; slug?: unknown };
+  if (org?.slug !== fixture.slug || typeof org.id !== 'string') throw invalidOrg;
   return { cookie: cookie(), orgId: org.id };
 }
 
@@ -283,7 +288,9 @@ async function main() {
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  main().catch(() => {
+  main().catch((error: unknown) => {
+    const diagnostic = httpDiagnostic(error);
+    if (diagnostic) console.error(diagnostic);
     console.error('Paired HTTP run refused or incomplete. Check the local servers and seeded fixtures.');
     process.exitCode = 2;
   });

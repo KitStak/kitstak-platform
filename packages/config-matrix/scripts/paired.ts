@@ -6,6 +6,7 @@ import { RELEASE_SET, type MatrixApp } from '../src/configurations';
 import { approvedHttp, approvedBaselineData, supervisorHistory, type HttpDecision } from './approved-http';
 import { supervisorHeader, zipHeader } from './download-checks';
 import { recordReads, validRecordRead } from './record-reads';
+import { httpStep } from './http-diagnostic';
 import { reads } from './read-routes';
 
 import { wmsReads } from './wms-reads';
@@ -121,7 +122,7 @@ function prepare(target: Target, side: Side, c: CiProbe, route: Route, env: Env)
     fixtureId = id;
     path = path.replaceAll(':id', id);
   }
-  return { origin, cookie, email, org, path, fixtureId };
+  return { side, origin, cookie, email, org, path, fixtureId };
 }
 
 type RequestFixture = ReturnType<typeof prepare>;
@@ -244,7 +245,7 @@ async function probe(
     'content-type': 'application/json',
   };
   const request = (path: string, method: 'GET' | 'POST' = 'GET') =>
-    fetch(f.origin + path, {
+    httpStep(f.side, path === '/api/auth/get-session' ? 'session' : 'probe').request(f.origin + path, {
       method,
       headers,
       redirect: 'manual',
@@ -263,12 +264,12 @@ async function probe(
   if (!checks?.sessions.has(identityKey)) {
     const auth = await request('/api/auth/get-session');
     const identity = record(await auth.json().catch(() => null));
-    check(
-      auth.status === 200 &&
-        record(identity.user).email === f.email &&
-        record(identity.session).activeOrganizationId === f.org,
-      'Session does not match the fixture',
-    );
+    if (
+      auth.status !== 200 ||
+      record(identity.user).email !== f.email ||
+      record(identity.session).activeOrganizationId !== f.org
+    )
+      throw httpStep(f.side, 'session').invalid('Session does not match the fixture', auth.status);
 
     checks?.sessions.add(identityKey);
   }

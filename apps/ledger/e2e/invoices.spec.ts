@@ -5,30 +5,13 @@
  * The invoice: Copperline Coffee, 10 x $25.00 taxed at Austin 8.25% ($20.625 rounds half away from
  * zero to $20.63) plus 2 x $100.00 with no tax. Subtotal $450.00, tax $20.63, total $470.63.
  */
-import { inflateSync } from 'node:zlib';
+import { drawn } from '../src/test/pdf';
 import { expect, newFlowContext, test } from './support/test';
 import { BASE_URL } from './support/env';
 import { one, resetToSeed } from './support/db';
 import { expectNoPageScroll, resetShots, shot } from './support/flow';
 
 const ORG = `(select id from core.organization where slug = 'kitstak')`;
-
-/** The words drawn on the PDF's pages: every `<hex> Tj` of every content stream (as src/server/pdf/invoice.test.ts reads them). */
-function drawn(bytes: Buffer): string {
-  const raw = bytes.toString('latin1');
-  let out = '';
-  for (const match of raw.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)) {
-    let content: string;
-    try {
-      content = inflateSync(Buffer.from(match[1]!, 'latin1')).toString('latin1');
-    } catch {
-      content = match[1]!;
-    }
-    for (const word of content.matchAll(/<([0-9A-Fa-f]+)> Tj/g))
-      out += `${Buffer.from(word[1]!, 'hex').toString('latin1')}\n`;
-  }
-  return out;
-}
 
 test.beforeEach(async () => {
   resetShots();
@@ -84,7 +67,7 @@ test('flow 2: an invoice made by hand with a taxed line is previewed, sent, adds
   const previewed = await page.request.get(previewUrl);
   expect(previewed.ok()).toBe(true);
   expect(previewed.headers()['content-type']).toContain('application/pdf');
-  const draftText = drawn(await previewed.body());
+  const draftText = await drawn(await previewed.body());
   for (const words of ['Copperline Coffee', 'Gift box assembly', '$470.63'])
     expect(draftText, `preview shows ${words}`).toContain(words);
   await expect(page).toHaveURL(/\/invoices\/[0-9a-f-]{36}$/);
@@ -138,7 +121,7 @@ test('flow 2: an invoice made by hand with a taxed line is previewed, sent, adds
   // 4. The PDF of the sent invoice: its number and the same totals.
   const pdf = await page.request.get(`/api/v1/invoices/${id}/pdf`);
   expect(pdf.ok()).toBe(true);
-  const text = drawn(await pdf.body());
+  const text = await drawn(await pdf.body());
   for (const words of [
     number,
     'Copperline Coffee',
@@ -192,7 +175,7 @@ test('flow 2: an invoice made by hand with a taxed line is previewed, sent, adds
         .then((href) => new URL(href!, BASE_URL).toString()),
     );
     expect(publicPdf.ok()).toBe(true);
-    expect(drawn(await publicPdf.body())).toContain('$470.63');
+    expect(await drawn(await publicPdf.body())).toContain('$470.63');
   } finally {
     await stranger.close();
   }
