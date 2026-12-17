@@ -14,6 +14,7 @@
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
+import { scheduledScopes } from '@kitstak/db/tenant-settings';
 import { db } from '@/server/db';
 import { asSystem, scoped } from '@/server/db/scope';
 import { conflict, invalid, notFound } from '@/server/errors';
@@ -126,13 +127,7 @@ export async function recordWebhook(body: unknown): Promise<number> {
   const entities = parseWebhook(body);
   if (entities.length === 0) return 0;
   return asSystem('QuickBooks webhook: find the workspaces connected to the company it names', async () => {
-    const targets: (string | undefined)[] = /^postgres(?:ql)?:\/\/kitstak_/.test(
-      process.env.DATABASE_URL ?? '',
-    )
-      ? (await db.execute<{ org_id: string }>(sql`select org_id from core.scheduled_workspaces()`)).rows.map(
-          (row) => row.org_id,
-        )
-      : [undefined];
+    const targets = await scheduledScopes(db);
     let saved = 0;
     for (const org of targets) {
       for (const entity of entities) {

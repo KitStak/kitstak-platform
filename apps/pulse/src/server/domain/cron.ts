@@ -6,6 +6,7 @@
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
+import { scheduledScopes } from '@kitstak/db/tenant-settings';
 import { db } from '@/server/db';
 import { asSystem, scoped } from '@/server/db/scope';
 import { orgHasPulseModule } from '@/server/entitlements';
@@ -47,7 +48,8 @@ export async function orgsUsingPulse(): Promise<string[]> {
       org,
     );
   const ids: string[] = [];
-  for (const org of await scheduledScopes()) ids.push(...(await load(org)).map((row) => row.org_id));
+  for (const org of await asSystem('cron: list scheduled workspace IDs', () => scheduledScopes(db)))
+    ids.push(...(await load(org)).map((row) => row.org_id));
   return ids;
 }
 
@@ -123,7 +125,7 @@ export async function runTick(budgetMs = 240_000): Promise<{
 
 /** Daily retention (SPEC 5.4): old import row bodies, report builds, read notifications, sync runs, bridge events, activity past 7 years. */
 export async function runCleanup(): Promise<Record<string, number>> {
-  const scopes = await scheduledScopes();
+  const scopes = await asSystem('cron: list scheduled workspace IDs', () => scheduledScopes(db));
   const count = async (query: ReturnType<typeof sql>): Promise<number> => {
     let total = 0;
     for (const org of scopes)
@@ -146,14 +148,4 @@ export async function runCleanup(): Promise<Record<string, number>> {
       sql`DELETE FROM pulse.activity WHERE created_at < date_trunc('month', now() - interval '7 years')`,
     ),
   };
-}
-
-// A restricted service obtains only IDs before entering each workspace.
-// The legacy owner path remains a single pass until the separate cutover.
-async function scheduledScopes(): Promise<(string | undefined)[]> {
-  if (!/^postgres(?:ql)?:\/\/kitstak_/.test(process.env.DATABASE_URL ?? '')) return [undefined];
-  const result = await asSystem('cron: list scheduled workspace IDs', () =>
-    db.execute<{ org_id: string }>(sql`select org_id from core.scheduled_workspaces()`),
-  );
-  return result.rows.map((row) => row.org_id);
 }

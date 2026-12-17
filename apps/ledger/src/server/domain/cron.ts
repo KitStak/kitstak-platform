@@ -17,6 +17,7 @@
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
+import { scheduledScopes } from '@kitstak/db/tenant-settings';
 import { db } from '@/server/db';
 import { asSystem } from '@/server/db/scope';
 import { orgLedgerAccess } from '@/server/entitlements';
@@ -261,14 +262,4 @@ async function cleanupWorkspace(scope: string | undefined) {
     },
     scope,
   );
-}
-
-// A restricted service obtains only IDs before entering each workspace.
-// The legacy owner path remains a single pass until the separate cutover.
-async function scheduledScopes(database: typeof db): Promise<(string | undefined)[]> {
-  if (!/^postgres(?:ql)?:\/\/kitstak_/.test(process.env.DATABASE_URL ?? '')) return [undefined];
-  const result = await asSystem('cron: list scheduled workspace IDs', () =>
-    database.execute<{ org_id: string }>(sql`select org_id from core.scheduled_workspaces()`),
-  );
-  return result.rows.map((row) => row.org_id);
 }
