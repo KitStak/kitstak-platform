@@ -202,11 +202,13 @@ describe.skipIf(!available)('outbox delivery below full access (integration)', a
   const delivered = (text: string) => received.some((body) => body.includes(text));
 
   // The test config turns allow-all on for every app (F-108), and the outbox's job rule honors it
-  // (F-122). The fixture is set up with it on; the deliveries below run with it off.
+  // (F-122) offline. Deliveries run with it off unless testing the hosted billing bypass.
   beforeEach(() => {
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
   });
   afterEach(() => {
+    vi.useRealTimers();
+    crmAccess.byOrg.clear();
     vi.unstubAllEnvs();
   });
 
@@ -246,6 +248,27 @@ describe.skipIf(!available)('outbox delivery below full access (integration)', a
     crmAccess.byOrg.clear();
     await fixture?.cleanup();
     await new Promise<void>((resolve) => server?.close(() => resolve()));
+  });
+
+  it('holds delivery for a disabled CRM on hosted Preview even with billing bypassed', async () => {
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
+    const { org, boardId, webhookId } = setups.full;
+    const owner = await ctxFor(org, 'owner');
+    setAccess(org.orgId, 'locked');
+    const item = await createItem(owner, boardId, { name: 'Held by workspace setting' });
+    await outbox.drainWebhookOutbox();
+    expect(delivered(item.id)).toBe(false);
+    expect(await outboxRows(webhookId)).toHaveLength(1);
+    setAccess(org.orgId, 'full');
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + outbox.HOLD_RECHECK_MS + 60_000 });
+    await vi.waitFor(
+      async () => {
+        await outbox.drainWebhookOutbox();
+        expect(delivered(item.id)).toBe(true);
+      },
+      { timeout: 5_000 },
+    );
   });
 
   it('holds a view only, locked or unreadable org, delivers the full org, then delivers the held rows once access is back', async () => {

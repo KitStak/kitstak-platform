@@ -1,7 +1,7 @@
 /**
  * The background job rule (SUBSCRIPTION_LIFECYCLE.md LC-2, OR-41): a job runs for an org only at
  * full access. View only, locked and a failed access read are skipped with one log line, and the
- * check never throws. `ENTITLEMENTS_DEV_ALLOW_ALL=1` runs without reading.
+ * check never throws. Offline fixtures can opt out of reads.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { jobAccess, jobMayRun, type JobLog } from './jobs';
@@ -48,7 +48,7 @@ describe('jobAccess', () => {
     expect(gate).toMatchObject({ run: false, access: null });
   });
 
-  it('runs without a read when ENTITLEMENTS_DEV_ALLOW_ALL is on', async () => {
+  it('runs offline without a read when ENTITLEMENTS_DEV_ALLOW_ALL is on', async () => {
     for (const value of ['1', 'true', ' TRUE ']) {
       const read = fails();
       expect(await jobAccess(read, { ENTITLEMENTS_DEV_ALLOW_ALL: value } as NodeJS.ProcessEnv)).toEqual({
@@ -58,6 +58,17 @@ describe('jobAccess', () => {
       expect(read).not.toHaveBeenCalled();
     }
   });
+
+  it.each([{ NODE_ENV: 'production' }, { VERCEL_ENV: 'preview' }, { VERCEL_ENV: 'production' }])(
+    'respects organization switches and read failures with billing bypassed in %o',
+    async (host) => {
+      const env = { ...ALLOW_ALL, ...host } as NodeJS.ProcessEnv;
+      expect(await jobAccess(reads('locked'), env)).toEqual({ run: false, access: 'locked' });
+      expect(await jobAccess(reads('read_only'), env)).toEqual({ run: false, access: 'read_only' });
+      expect(await jobAccess(fails(), env)).toMatchObject({ run: false, access: null });
+      expect(await jobAccess(reads('full'), env)).toEqual({ run: true, access: 'full' });
+    },
+  );
 
   it('reads when the switch is set to anything else', async () => {
     const read = reads('read_only');

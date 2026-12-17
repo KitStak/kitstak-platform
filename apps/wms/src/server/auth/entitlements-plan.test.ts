@@ -23,12 +23,13 @@ const {
   PLAN_READ_ONLY_MESSAGE,
   requireWmsEntitlement,
   wmsAccessForOrg,
+  wmsModuleEntitledForOrg,
 } = await import('./entitlements');
 
 const db = {} as AppDb;
 const ORG = '11111111-1111-4111-8111-111111111111';
 
-async function caught(run: () => Promise<void>): Promise<unknown> {
+async function caught(run: () => Promise<unknown>): Promise<unknown> {
   try {
     await run();
     return null;
@@ -47,16 +48,24 @@ describe('requireWmsEntitlement', () => {
     vi.unstubAllEnvs();
   });
 
+  it('checks the organization switch before provisioning in self-hosted production', async () => {
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('VERCEL_ENV', undefined);
+    access.current = 'locked';
+    expect(await wmsModuleEntitledForOrg(db, ORG)).toBe(false);
+  });
+
   it('lets every method through with full access', async () => {
     for (const method of ['GET', 'POST', 'PATCH', 'DELETE']) {
-      await expect(requireWmsEntitlement(db, ORG, '/api/orders', method)).resolves.toBeUndefined();
+      await expect(requireWmsEntitlement(db, ORG, '/api/orders', method)).resolves.toBe('full');
     }
   });
 
   it('view only: reads pass, every change is refused with the one plain sentence', async () => {
     access.current = 'read_only';
-    await expect(requireWmsEntitlement(db, ORG, '/api/orders', 'GET')).resolves.toBeUndefined();
-    await expect(requireWmsEntitlement(db, ORG, '/api/orders')).resolves.toBeUndefined();
+    await expect(requireWmsEntitlement(db, ORG, '/api/orders', 'GET')).resolves.toBe('read_only');
+    await expect(requireWmsEntitlement(db, ORG, '/api/orders')).resolves.toBe('read_only');
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
       const error = await caught(() => requireWmsEntitlement(db, ORG, '/api/orders', method));
       expect(error).toMatchObject({
@@ -85,7 +94,7 @@ describe('requireWmsEntitlement', () => {
       '/api/grid-prefs/orders',
       '/api/notifications/read',
     ]) {
-      await expect(requireWmsEntitlement(db, ORG, path, 'POST'), path).resolves.toBeUndefined();
+      await expect(requireWmsEntitlement(db, ORG, path, 'POST'), path).resolves.toBe('read_only');
     }
   });
 
@@ -112,7 +121,7 @@ describe('requireWmsEntitlement', () => {
     access.current = 'locked';
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
     expect(await wmsAccessForOrg(db, ORG)).toBe('full');
-    await expect(requireWmsEntitlement(db, ORG, '/api/orders', 'POST')).resolves.toBeUndefined();
+    await expect(requireWmsEntitlement(db, ORG, '/api/orders', 'POST')).resolves.toBe('full');
   });
 
   it('enforces the plan in development and test when the switch is unset', async () => {

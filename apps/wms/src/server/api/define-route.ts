@@ -50,6 +50,8 @@ export interface RouteCtx<Q, B, P, A extends AuthMode> {
   readonly method: string;
   /** Database or, for mutations, the open transaction. */
   readonly db: AppDb;
+  /** Background repairs on reads require a full plan. Public and exempt routes default to false. */
+  readonly hasFullPlan: boolean;
   readonly auth: A extends 'public' ? AuthContext | null : AuthContext;
   readonly query: Q;
   readonly body: B;
@@ -144,6 +146,7 @@ function toResponse(value: unknown, requestId: string, auth: AuthContext | null)
 }
 
 interface Guarded {
+  readonly hasFullPlan: boolean;
   readonly auth: AuthContext | null;
   /** The request's warehouse handle (the platform handle for anonymous requests). */
   readonly db: AppDb;
@@ -187,13 +190,15 @@ async function guard(
   // through and refuses every change with PLAN_READ_ONLY. `auth: 'public'` routes and the
   // exempt paths (health, cron tick, bootstrap) skip; dev/test default to allow-all (see
   // @/server/auth/entitlements).
-  if (required && session.ok)
-    await requireWmsEntitlement(
+  const hasFullPlan =
+    required &&
+    session.ok &&
+    (await requireWmsEntitlement(
       restrictedWarehouse() ? db : platformDb,
       session.user.orgId,
       new URL(request.url).pathname,
       request.method,
-    );
+    )) === 'full';
 
   const auth = session.ok
     ? await buildAuthContext(db, session.user, {
@@ -245,7 +250,7 @@ async function guard(
       });
     }
   }
-  return { auth, db, tenantSchema };
+  return { auth, db, tenantSchema, hasFullPlan };
 }
 
 export function defineRoute<
@@ -269,7 +274,7 @@ export function defineRoute<
 
     try {
       const platformDb = await getPlatformDb();
-      const { auth, db, tenantSchema } = await guard(platformDb, request, config, {
+      const { auth, db, tenantSchema, hasFullPlan } = await guard(platformDb, request, config, {
         ip,
         rateIp,
         userAgent,
@@ -292,6 +297,7 @@ export function defineRoute<
           requestId,
           method: request.method,
           db: handle,
+          hasFullPlan,
           auth,
           query,
           body,

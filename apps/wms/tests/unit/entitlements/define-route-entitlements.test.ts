@@ -130,6 +130,30 @@ describe('defineRoute entitlement gate', () => {
     });
   });
 
+  it('does not repair inventory or settle jobs during view-only reads, and resumes after a grant', async () => {
+    const orgId = await ensurePlatformOrg(current.db);
+    await endTrial(orgId);
+    const cookie = await signInCookieForUser(current.db, current.ids.admin);
+    const orders = await import('@/app/api/orders/route');
+    const jobs = await import('@/app/api/jobs/route');
+    const sweep = vi
+      .spyOn(await import('@/server/repositories/orders-commands'), 'sweepStrandedAllocations')
+      .mockResolvedValue([]);
+    const settle = vi.spyOn(await import('@/server/repositories/jobs-settle'), 'sweepDeadJobs');
+    try {
+      for (const authorized of [false, true]) {
+        if (authorized) await grantModule(entitlementsDb(), orgId, 'wms');
+        expect((await orders.GET(request('/api/orders', cookie))).status).toBe(200);
+        expect((await jobs.GET(request('/api/jobs', cookie))).status).toBe(200);
+        expect(sweep).toHaveBeenCalledTimes(authorized ? 1 : 0);
+        expect(settle).toHaveBeenCalledTimes(authorized ? 1 : 0);
+      }
+    } finally {
+      sweep.mockRestore();
+      settle.mockRestore();
+    }
+  }, 180_000);
+
   it('view only: exports and previews keep working', async () => {
     const orgId = await ensurePlatformOrg(current.db);
     await endTrial(orgId);

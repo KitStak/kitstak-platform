@@ -30,12 +30,13 @@ const querySchema = z
 export const GET = defineRoute({
   permission: ORDER_PERMISSIONS.view,
   query: querySchema,
-  handler: async ({ db, auth, query, grid, searchParams }) => {
+  handler: async ({ db, auth, hasFullPlan, query, grid, searchParams }) => {
     const parsed = grid();
     const legacySize = !searchParams.has('ps') && query.pageSize ? { pageSize: query.pageSize } : {};
     const view = query.view ?? (query.tab === 'shipped' ? 'shipped' : 'backlog');
     // Allocated-without-a-job orders go back to Open before the backlog is read (throttled, scope-limited).
-    if (view === 'backlog') await sweepStrandedAllocations(db, { ...systemCtx('System'), scope: auth.scope });
+    if (hasFullPlan && view === 'backlog')
+      await sweepStrandedAllocations(db, { ...systemCtx('System'), scope: auth.scope });
     const { rows, total } = await listOrders(db, auth.viewScope, {
       view,
       query: { ...parsed, ...legacySize },

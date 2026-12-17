@@ -1,11 +1,11 @@
 /**
  * CRM-side module entitlement gate (BLUEPRINT.md §3.3), backed by @kitstak/entitlements.
  *
- * `orgHasCrmModule` is the one question both choke points ask: `withApi()` (402 envelope)
- * and `getPageOrgMembership()` (redirect to /[orgSlug]/locked). `hasModule` caches
+ * `orgCrmAccess` is the one question both choke points ask: `withApi()` (402 envelope)
+ * and `getPageOrgMembership()` (redirect to /[orgSlug]/locked). `getModuleAccess` caches
  * `core.entitlements` reads for 60 seconds per process.
  *
- * Allow-all (one rule in every app, see `@kitstak/entitlements` dev.ts): the gate is bypassed
+ * Allow-all (one rule in every app, see `@kitstak/entitlements` dev.ts): billing is bypassed
  * exactly when `ENTITLEMENTS_DEV_ALLOW_ALL` is `1` or `true` (`isDevAllowAll`). Unset, empty or
  * any other value enforces the gate in every environment, whatever `NODE_ENV` says. Local dev
  * (`deploy/dev/env-init.sh`, .env.example) and the unit tests (vitest.config.mts) set it to 1;
@@ -18,7 +18,6 @@ import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import 'server-only';
 import {
   getModuleAccess,
-  hasModule,
   isDevAllowAll,
   siblingLevel,
   type EntitlementsDb,
@@ -29,21 +28,19 @@ import {
 } from '@kitstak/entitlements';
 import { db } from '@/server/db';
 
-/** True when the gate is bypassed: only when the flag is `1` or `true`, never by default. */
+/** True when billing is bypassed: only when the flag is `1` or `true`, never by default. */
 export function entitlementsAllowAll(env: NodeJS.ProcessEnv = process.env): boolean {
   return isDevAllowAll(env);
 }
 
-/** Whether the org may use the CRM module (allow-all short-circuits to true). */
+/** Whether the org may use the CRM module (offline allow-all short-circuits to true). */
 export async function orgHasCrmModule(orgId: string): Promise<boolean> {
-  if (process.env.VERCEL_ENV) return (await orgCrmAccess(orgId)) === 'full';
-  if (entitlementsAllowAll()) return true;
-  return hasModule(db as unknown as EntitlementsDb, orgId, 'crm');
+  return (await orgCrmAccess(orgId)) === 'full';
 }
 
 /**
  * The org's access level to the CRM (docs/billing/SPEC.md P14): `full`, `read_only` (view only:
- * trial over, payment late, paused, plan ended) or `locked` (not in the plan). Allow-all answers
+ * trial over, payment late, paused, plan ended) or `locked` (not in the plan). Offline allow-all answers
  * `full`. A cached answer that is not `full` is read again, so a payment shows on the next request.
  */
 export async function orgCrmAccess(orgId: string): Promise<ModuleAccess> {
@@ -101,7 +98,7 @@ export async function orgModuleFlags(orgId: string): Promise<OrgModuleFlags> {
  * What the CRM may do with a sibling app's data (CR-4, F-127), the same rule as Projects and
  * Pulse: `read` shows it at full access and read only at view only; `write` (creating tasks,
  * links or jobs in it, stage events and automations that write into it, background scans)
- * needs full access. A locked sibling is `off` for both. Allow-all answers `full`; a failed read
+ * needs full access. A locked sibling is `off` for both. Offline allow-all answers `full`; a failed read
  * answers `off`, so a billing hiccup only hides the integration.
  */
 export async function orgSiblingLevel(

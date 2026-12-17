@@ -2,11 +2,11 @@
  * WMS-side module entitlement gate (BLUEPRINT.md §3.3), backed by @kitstak/entitlements.
  *
  * One separate warehouse per organization: the gate asks
- * `hasModule(db, orgId, 'wms')` for the org a request works in (resolved with the session,
+ * `wmsAccessForOrg(db, orgId)` for the org a request works in (resolved with the session,
  * src/server/tenancy), which itself caches `core.entitlements` reads for 60 seconds per
  * process.
  *
- * Allow-all (one rule in every app, see `@kitstak/entitlements` dev.ts): the gate is bypassed
+ * Allow-all (one rule in every app, see `@kitstak/entitlements` dev.ts): billing is bypassed
  * exactly when `ENTITLEMENTS_DEV_ALLOW_ALL` is `1` or `true` (`isDevAllowAll`). Unset, empty or
  * any other value enforces the gate in every environment, whatever `NODE_ENV` says. Local dev
  * (`deploy/dev/env-init.sh`, .env.example) and the unit tests (vitest.config.ts) set it to 1;
@@ -21,7 +21,6 @@ import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import { WMS_APP } from '@kitstak/capabilities/registry';
 import {
   getModuleAccess,
-  hasModule,
   isDevAllowAll,
   siblingLevel,
   type EntitlementsDb,
@@ -39,20 +38,18 @@ import { AppError } from '@/server/api/errors';
  */
 const EXEMPT_PATHS: ReadonlySet<string> = new Set(['/api/health', '/api/cron/tick', '/api/admin/bootstrap']);
 
-/** True when the gate is bypassed: only when the flag is `1` or `true`, never by default. */
+/** True when billing is bypassed: only when the flag is `1` or `true`, never by default. */
 export function entitlementsAllowAll(env: NodeJS.ProcessEnv = process.env): boolean {
   return isDevAllowAll(env);
 }
 
-/** Whether an organization has FULL access to the WMS module (allow-all short-circuits to true). */
+/** Whether an organization has FULL access to the WMS module (offline allow-all short-circuits to true). */
 export async function wmsModuleEntitledForOrg(db: AppDb, orgId: string): Promise<boolean> {
-  if (process.env.VERCEL_ENV) return (await wmsAccessForOrg(db, orgId)) === 'full';
-  if (entitlementsAllowAll()) return true;
-  return hasModule(db as unknown as EntitlementsDb, orgId, 'wms');
+  return (await wmsAccessForOrg(db, orgId)) === 'full';
 }
 
 /**
- * The org's access level to the WMS. Allow-all answers `full`. A cached answer that is not
+ * The org's access level to the WMS. Offline allow-all answers `full`. A cached answer that is not
  * `full` is read again, so a payment or a new trial shows on the next request.
  */
 export async function wmsAccessForOrg(db: AppDb, orgId: string): Promise<ModuleAccess> {
@@ -61,7 +58,7 @@ export async function wmsAccessForOrg(db: AppDb, orgId: string): Promise<ModuleA
 }
 
 /**
- * The org's access level to a sibling app (CRM, Projects, Pulse, Crew, Ledger). Allow-all answers
+ * The org's access level to a sibling app (CRM, Projects, Pulse, Crew, Ledger). Offline allow-all answers
  * `full`. A failed read answers `locked`, so a sibling never shows or takes a write on an error.
  * `db` is any handle that reaches `core.entitlements` (the warehouse handle or the platform one).
  */
@@ -154,10 +151,11 @@ export async function requireWmsEntitlement(
   orgId: string,
   pathname: string,
   method: string = 'GET',
-): Promise<void> {
+): Promise<'full' | 'read_only' | undefined> {
   if (EXEMPT_PATHS.has(pathname)) return;
   const access = await wmsAccessForOrg(db, orgId);
   if (access === 'locked') throw entitlementMissingError();
   if (access === 'read_only' && !isSafeMethod(method) && !allowedInViewOnly(pathname))
     throw planReadOnlyError();
+  return access;
 }

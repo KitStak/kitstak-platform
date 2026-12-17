@@ -13,9 +13,10 @@ import { domainCtx, idParamsSchema } from '@/server/repositories/platform-common
 export const GET = defineRoute({
   permission: ORDER_PERMISSIONS.view,
   params: idParamsSchema,
-  handler: async ({ db, auth, params }) => {
+  handler: async ({ db, auth, hasFullPlan, params }) => {
     const detail = await getOrderDetail(db, auth, params.id);
     if (!detail) throw notFoundError('Shipment order');
+    if (!hasFullPlan) return detail;
     // Entries other modules wrote raw on this order (jobs, shipping, merge) are made readable
     // before the change log is opened. Idempotent; a no-op once the history is clean.
     try {
