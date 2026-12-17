@@ -123,7 +123,9 @@ function checkGrant(key: Scenario, grant: PermissionGrant, reader: 'legacy' | 'c
   // them in a second, deny-only assignment (role-backfill.db.test.ts).
   const expectedDenies = reader === 'legacy' && key === 'restrictedAdmin' ? [] : expected.restrictions;
   expect(fieldDenies(principal, 'wms')).toEqual(expectedDenies.map((k) => 'wms.' + k));
-  expect(PERMISSION_KEYS.filter((k) => allows(grant, [k])).sort()).toEqual(expected.permissions);
+  expect(
+    PERMISSION_KEYS.filter((k) => allows({ ...grant, user: { id: t.ids.operator, orgId } }, [k])).sort(),
+  ).toEqual(expected.permissions);
 }
 
 it.each(Object.keys(cases) as Scenario[])(

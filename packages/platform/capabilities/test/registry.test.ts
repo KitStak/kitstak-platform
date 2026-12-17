@@ -243,3 +243,59 @@ it('removes each disabled app across all 729 entitlement vectors', () => {
     }
   }
 }, 20000);
+
+it('never lets a tenant-supplied checkedApp field bypass the plan or the organization switch', () => {
+  const permission = action.permission;
+  const locked = { ...tenant, entitlements: {}, checkedApp: 'ledger' } as const;
+  const disabled = { ...tenant, settings: { 'ledger.app': false }, checkedApp: 'ledger' } as const;
+  expect(canAccess(locked, actor, { permission })).toMatchObject({ layer: 'entitlement' });
+  expect(canAccess(disabled, actor, { permission })).toMatchObject({ layer: 'configuration' });
+});
+
+it('requires real provider checks for cross-app grants even after a host gate', () => {
+  const permission = 'ledger.balances.read';
+  const principal = {
+    ...actor.principal,
+    assignments: [{ app: 'ledger', role: 'custom:balances', permissions: [permission] }],
+  } as const;
+  expect(domainAccess('ledger', principal, permission, { orgId: tenant.orgId })).toMatchObject({
+    allow: false,
+  });
+  const org = { ...tenant, entitlements: { ledger: 'full', crm: 'full' } } as const;
+  expect(canAccess(org, { principal, apps: ['crm', 'ledger'] }, { permission }).allow).toBe(true);
+  expect(canAccess(org, { principal, apps: ['ledger'] }, { permission })).toMatchObject({ layer: 'app' });
+});
+
+it.each(MODULES)('%s enforces all six layers before allowing a record', (app) => {
+  const capability = `${app}.app` as const;
+  const permission = permissionsOf(app).find((p) => p.capability === capability)!.id;
+  const enabled = { orgId: 'org', entitlements: { [app]: 'full' as const }, settings: {} };
+  const user: Actor = {
+    apps: [app],
+    principal: {
+      kind: 'session',
+      userId: 'user',
+      orgId: enabled.orgId,
+      assignments: [{ app, role: 'custom:reader', permissions: [permission], scopes: { site: ['north'] } }],
+    },
+  };
+  const record = { orgId: 'org', scope: { site: 'north' } };
+  const action = { permission, capability };
+  expect(canAccess(enabled, user, action, record)).toMatchObject({ allow: true });
+  expect(canAccess({ ...enabled, entitlements: {} }, user, action, record)).toMatchObject({
+    layer: 'entitlement',
+  });
+  expect(canAccess({ ...enabled, settings: { [capability]: false } }, user, action, record)).toMatchObject({
+    layer: 'configuration',
+  });
+  expect(canAccess(enabled, { ...user, apps: [] }, action, record)).toMatchObject({ layer: 'app' });
+  expect(
+    canAccess(enabled, { ...user, principal: { ...user.principal, assignments: [] } }, action, record),
+  ).toMatchObject({ layer: 'permission' });
+  expect(canAccess(enabled, user, action, { ...record, scope: { site: 'south' } })).toMatchObject({
+    layer: 'scope',
+  });
+  expect(canAccess(enabled, user, { ...action, state: () => 'closed' }, record)).toMatchObject({
+    layer: 'state',
+  });
+});

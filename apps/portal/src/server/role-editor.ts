@@ -11,7 +11,6 @@ import {
   type RoleApp,
 } from '@kitstak/db/member-roles';
 import {
-  authorize,
   effectivePermissions,
   getTemplate,
   homeApp,
@@ -19,6 +18,8 @@ import {
   type Grantor,
   type Scopes,
 } from '@kitstak/permissions';
+import { portalGrant } from './portal-permissions';
+import { disabledFeatures } from '@kitstak/entitlements';
 import { isFreshSession } from './account';
 import { db } from './db';
 import { getOrgPlan } from './entitlements';
@@ -47,13 +48,11 @@ export async function editorContext() {
     )
   )
     return null;
+  const plan = await getOrgPlan(org.id);
   if (
-    !['core.roles.read', 'core.roles.update'].every(
-      (id) => authorize(principal, id, { orgId: org.id }, { entitlements: {} }).allow,
-    )
+    !['core.roles.read', 'core.roles.update'].every((id) => portalGrant(principal, org.id, plan.disabled, id))
   )
     return null;
-  const plan = await getOrgPlan(org.id);
   const apps = ROLE_APPS.filter(
     (app) =>
       usesCoreRoles(app) &&
@@ -114,7 +113,9 @@ export async function changeRole(form: FormData) {
           : operation === 'remove'
             ? 'core.roles.delete'
             : 'core.roles.update';
-      if (!authorize(principal, permission, { orgId }, { entitlements: {} }).allow) return false;
+      const disabled = await disabledFeatures(tx, orgId);
+      if (app !== 'core' && disabled.has(app + '.app')) return false;
+      if (!portalGrant(principal, orgId, disabled, permission)) return false;
       const has = (id: string) =>
         principal.assignments.some((a) => a.role === id && a.permissions.length > 0);
       const grantor: Grantor = {

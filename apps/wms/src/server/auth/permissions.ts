@@ -23,7 +23,6 @@ import {
   WMS_ADMIN_TEMPLATE,
 } from '@kitstak/db/wms-access';
 import { domainAccess } from '@kitstak/capabilities';
-import { authorize } from '@kitstak/permissions';
 import { NAMES as WMS_NAMES } from '@kitstak/permissions/apps/wms';
 import type { RoleAssignment } from '@kitstak/permissions/types';
 import { rolePermissions, roles, userRoles } from '@/server/db/schema';
@@ -191,17 +190,17 @@ export function allows(
   },
   keys: readonly PermissionKey[],
 ): boolean {
-  if (!subject.assignments) return canAny(subject, keys);
+  if (!subject.assignments) return !subject.user && canAny(subject, keys);
+  if (!subject.user?.id || !subject.user.orgId) return false;
   const who = {
     kind: 'session',
-    orgId: subject.user?.orgId ?? '',
-    userId: subject.user?.id ?? '',
+    orgId: subject.user.orgId,
+    userId: subject.user.id,
     assignments: subject.assignments,
   } as const;
   return keys.some((key) => {
     const id = WMS_NAMES[key];
-    if (subject.user) return Boolean(id && domainAccess('wms', who, id, { orgId: subject.user.orgId }).allow);
-    return Boolean(id && authorize(who, id, undefined, { entitlements: 'gated' }).allow);
+    return Boolean(id && domainAccess('wms', who, id, { orgId: who.orgId }).allow);
   });
 }
 

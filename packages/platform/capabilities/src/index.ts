@@ -66,9 +66,13 @@ export interface Action {
   readonly permission: string;
   readonly state?: () => string | null;
 }
+// Only domainAccess can continue a request whose plan and app switch have already
+// been checked. A string property on a caller-supplied tenant must never skip them.
+const checkedApp = Symbol('checked app');
+
 /** T-08 owns permission bindings. Unmapped actions fail closed until an explicit binding exists. */
 export function canAccess(
-  tenant: Tenant | { orgId: string; checkedApp: Module },
+  tenant: Tenant | { orgId: string; [checkedApp]: Module },
   user: Actor,
   action: Action,
   resource?: ResourceRef,
@@ -84,12 +88,14 @@ export function canAccess(
     return { allow: false, permission, status: 403, layer: 'unknown', code: 'permission.unknown' };
   // The synchronous domain adapters run after the request's plan and configuration gate.
   // A host gate cannot substitute for a different application's permission.
-  if ('checkedApp' in tenant) {
+  if (checkedApp in tenant) {
+    const app = tenant[checkedApp];
     const owner = permission.split('.')[0];
     if (
       action.capability ||
-      (owner !== tenant.checkedApp && owner !== 'core') ||
-      !user.apps.includes(tenant.checkedApp)
+      (owner !== app && owner !== 'core') ||
+      !user.apps.includes(app) ||
+      (owner !== 'core' && binding !== app + '.app')
     )
       return { allow: false, permission, status: 403, layer: 'app', code: 'app.denied' };
     return authorize(principal, permission, resource, { entitlements: 'gated', ...(state ? { state } : {}) });
@@ -132,7 +138,7 @@ export function domainAccess(app: Module, principal: Principal, permission: stri
     ? [app]
     : [];
   return canAccess(
-    { orgId: principal.orgId, checkedApp: app },
+    { orgId: principal.orgId, [checkedApp]: app },
     { principal, apps },
     { permission },
     resource,
