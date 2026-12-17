@@ -3,7 +3,8 @@ import { admittedToProjects } from './domain/authz';
 import { projectRef } from './http/project-param';
 import type { DomainContext } from './domain/_shared';
 import { forbidden } from './errors';
-import { authorize, unscopedAssignments } from '@kitstak/permissions';
+import { domainAccess } from '@kitstak/capabilities';
+import { unscopedAssignments } from '@kitstak/permissions';
 import type { OrgAction } from '@/lib/permissions';
 
 export type Permission =
@@ -24,11 +25,11 @@ export async function requirePermission(ctx: DomainContext, permission: Permissi
   if (permission === 'core.org.read') {
     const assignments = unscopedAssignments(ctx.coreAssignments ?? []);
     if (
-      !authorize(
+      !domainAccess(
+        'projects',
         { kind: 'session', userId: ctx.userId, orgId: ctx.orgId, assignments },
         permission,
         { orgId: ctx.orgId },
-        { entitlements: 'gated' },
       ).allow
     )
       throw forbidden();

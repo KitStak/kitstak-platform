@@ -1,4 +1,4 @@
-import { runAsActor } from '@kitstak/db/request-actor';
+import { runAsActor, runAuthMember } from '@kitstak/db/request-actor';
 import { restrictedWarehouse } from '../db/restricted';
 /**
  * Organization ↔ WMS schema registry (core.wms_tenants) and per-user org choices.
@@ -77,7 +77,9 @@ export async function listWmsOrgs(platformDb: AppDb, userId: string): Promise<Wm
       schemaName && restrictedWarehouse()
         ? await (await import('../api/db')).getTenantDbFor(schemaName)
         : platformDb;
-    const access = await wmsAccessForOrg(planDb, r.orgId);
+    // An unprovisioned workspace has no warehouse handle. Scope the Core
+    // read only to the active membership returned by the actor lookup above.
+    const access = await runAuthMember(userId, r.orgId, () => wmsAccessForOrg(planDb, r.orgId));
     choices.push({
       orgId: r.orgId,
       name: r.name,

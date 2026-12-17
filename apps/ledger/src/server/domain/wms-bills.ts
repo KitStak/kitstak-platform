@@ -67,7 +67,7 @@ import type { SiblingLevel, SiblingUse } from '@kitstak/entitlements';
 import { db, narrowToWorkspace, type Executor, type Transaction } from '@/server/db';
 import { asSystem, scoped, withOrg } from '@/server/db/scope';
 import { currentUnitOfWork } from '@/server/db/unit-of-work';
-import { notFound } from '@/server/errors';
+import { invalid, notFound } from '@/server/errors';
 import { formatCents, mulQuantityPrice } from '@/lib/money';
 import { discountFromRef } from '@/lib/calc/discount';
 import { orgLedgerAccess, orgSiblingLevel } from '@/server/entitlements';
@@ -616,7 +616,8 @@ async function currencyOf(tx: Transaction, ctx: DomainContext, invoiceId: string
   const result = await tx.execute<{ currency: string }>(
     sql`select currency from ledger.invoices where org_id = ${ctx.orgId}::uuid and id = ${invoiceId}::uuid`,
   );
-  return result.rows[0]?.currency ?? 'USD';
+  if (!result.rows[0]?.currency) throw invalid('Complete Ledger setup before importing.');
+  return result.rows[0].currency;
 }
 
 /** Why Ledger does not draft a bill WMS exported to accounting (F-125, OR-75). */

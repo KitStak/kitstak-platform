@@ -201,10 +201,11 @@ export default async function LauncherPage() {
   const warehouseApps: readonly Module[] = WAREHOUSE_ONLY_APPS;
 
   // The billing context is cached per request: the shell notices read the same one.
-  const [billing, { modules, state: plan, devAllowAll }] = await Promise.all([
+  const [billing, { modules, state: plan, devAllowAll, controls }] = await Promise.all([
     getBillingContext(),
     getOrgPlan(activeOrg.id),
   ]);
+  if (!controls.launcher) redirect('/settings/account');
   const access = billing?.access ?? null;
   const timeZone = billing?.timeZone ?? 'UTC';
   const askWho = access?.ownerName ?? 'your organization owner';
@@ -279,12 +280,14 @@ export default async function LauncherPage() {
     live('projects') && projectsRole
       ? getProjectsCardCounts(activeOrg.id, { role: projectsRole, userId: session.user.id })
       : null,
-    getSearchHintNames(activeOrg.id, {
-      directory: await portalAllows(activeOrg, session.user.id, 'core.org.update'),
-      pulse:
-        live('pulse') &&
-        (grants.get('pulse')?.some((a) => a.permissions.includes('pulse.workspace.read')) ?? true),
-    }),
+    controls.search
+      ? getSearchHintNames(activeOrg.id, {
+          directory: await portalAllows(activeOrg, session.user.id, 'core.org.update'),
+          pulse:
+            live('pulse') &&
+            (grants.get('pulse')?.some((a) => a.permissions.includes('pulse.workspace.read')) ?? true),
+        })
+      : null,
     live('crew') ? crewTagline(activeOrg.id, crewShowsWeeksToApprove(roles)) : null,
     live('ledger') ? ledgerCounts(activeOrg.id, session.user.id) : null,
   ]);
@@ -349,12 +352,21 @@ export default async function LauncherPage() {
   const greeting = pickGreeting(new Date(), timeZone);
 
   // Questions about the team's own customers and job types, picked on the server like the greeting.
-  const searchHints = buildSearchHints(hintNames);
+  const searchHints = hintNames
+    ? buildSearchHints(
+        hintNames,
+        Math.random,
+        apps.map((app) => app.module),
+      )
+    : [];
 
   return (
     <AppLauncher
       greeting={greeting}
       firstName={firstNameOf(session.user.name)}
+      key={activeOrg.id + ':' + controls.search + ':' + controls.ask.join(',')}
+      searchEnabled={controls.search}
+      askEnabled={controls.ask.some(live)}
       searchHints={searchHints}
       apps={apps}
       actions={actions}

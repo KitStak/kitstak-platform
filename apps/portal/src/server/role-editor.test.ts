@@ -10,8 +10,15 @@ vi.mock('./db', () => ({ db: { transaction } }));
 vi.mock('./session', () => ({ getSession: session }));
 vi.mock('./orgs', () => ({ resolveActiveOrg: active }));
 vi.mock('./account', () => ({ isFreshSession: fresh }));
+vi.mock('@kitstak/entitlements', async (original) => ({
+  ...(await original<typeof import('@kitstak/entitlements')>()),
+  disabledFeatures: vi.fn(async () => new Set<string>()),
+}));
 vi.mock('./entitlements', () => ({
-  getOrgPlan: async () => ({ modules: [{ module: 'wms', entitled: true, plan: { access: 'full' } }] }),
+  getOrgPlan: async () => ({
+    disabled: new Set(),
+    modules: [{ module: 'wms', entitled: true, plan: { access: 'full' } }],
+  }),
 }));
 vi.mock('@kitstak/db/member-roles', () => ({
   ROLE_APPS: ['core', 'wms', 'projects', 'crew'],
@@ -28,6 +35,7 @@ vi.mock('@kitstak/db/member-roles', () => ({
     { app: 'core', role: 'core.owner', permissions: ['core.roles.read', 'core.roles.update'] },
   ],
 }));
+import { disabledFeatures } from '@kitstak/entitlements';
 import { changeRole, roleScopes } from './role-editor';
 const orgId = 'f23be990-88a0-4092-b171-3570d6dc8bc1';
 it('requires both WMS dimensions, preserving finite scope and explicit all', () => {
@@ -88,6 +96,10 @@ it('passes the finite grant through to the store for scope checks while blocking
   form.set('role', 'pulse.sees_money');
   expect(await changeRole(form)).toBe(false);
   form.set('role', orgId);
+  for (const disabled of ['core.org', 'wms.app']) {
+    vi.mocked(disabledFeatures).mockResolvedValueOnce(new Set([disabled]));
+    expect(await changeRole(form)).toBe(false);
+  }
   expect(await changeRole(form)).toBe(true);
   expect(assignRole).toHaveBeenCalledTimes(1);
   expect(assignRole.mock.calls[0]?.[1].grantor.principal.assignments[0]).toMatchObject({

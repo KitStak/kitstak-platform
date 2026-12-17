@@ -5,6 +5,7 @@
  * link), rename, edit choices (add / rename / recolor / remove), required flag, delete.
  * Workspace-wide labels and fields are listed read-only (they belong to every project).
  */
+import { useShell } from '@/features/shell/shell-context';
 import { useMemo, useState } from 'react';
 import {
   Calendar,
@@ -505,7 +506,7 @@ function FieldDialog({
 
 export function CustomFieldsSettings({ highlight }: { readonly highlight?: boolean }) {
   const { project, capabilities } = useCurrentProject();
-  const canEdit = capabilities['structure:manage'];
+  const canEdit = useShell().fieldManagementEnabled && capabilities['structure:manage'];
   const run = useSettingsRunner();
   const [editing, setEditing] = useState<CustomFieldDTO | null>(null);
   const [creating, setCreating] = useState(false);
@@ -536,7 +537,9 @@ export function CustomFieldsSettings({ highlight }: { readonly highlight?: boole
         <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border-default px-4 py-6 text-center">
           <ListChecks aria-hidden className="size-6 text-icon" />
           <p className="text-sm font-medium text-fg">No custom fields yet</p>
-          <p className="max-w-sm text-xs text-fg-muted">Add fields like “Region”, “Cost” or “Client PO”.</p>
+          {canEdit ? (
+            <p className="max-w-sm text-xs text-fg-muted">Add fields like “Region”, “Cost” or “Client PO”.</p>
+          ) : null}
           {canEdit ? (
             <Button
               variant="secondary"

@@ -11,6 +11,7 @@ export type { EntitlementsDb } from './db';
 export {
   GRACE_DAYS,
   clearEntitlementsCache,
+  disabledFeatures,
   getEntitlements,
   getEntitlementsFresh,
   getModuleAccess,

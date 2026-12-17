@@ -74,3 +74,11 @@ describe('GENERAL_HINTS', () => {
     }
   });
 });
+
+it('does not suggest hidden destinations', () => {
+  expect(buildSearchHints({ customers: [] }, seeded(), [])).toEqual(['Your account']);
+  expect([...buildSearchHints({ customers: [] }, seeded(), ['crew'])].sort()).toEqual([
+    'Schedule',
+    'Your account',
+  ]);
+});

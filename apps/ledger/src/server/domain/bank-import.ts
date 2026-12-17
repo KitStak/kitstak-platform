@@ -76,7 +76,8 @@ async function settingsCurrency(ctx: DomainContext): Promise<string> {
   const result = await db.execute<{ currency: string }>(
     sql`select currency from ledger.settings where org_id = ${ctx.orgId}::uuid`,
   );
-  return result.rows[0]?.currency ?? 'USD';
+  if (!result.rows[0]?.currency) throw invalid('Complete Ledger setup before importing.');
+  return result.rows[0].currency;
 }
 
 async function existingKeys(

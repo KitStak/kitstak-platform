@@ -248,6 +248,3 @@ export const DEFAULT_REMINDERS: readonly DefaultReminder[] = [
     body: BODY,
   },
 ];
-
-/** A safe default time zone until the welcome screen or the WMS default warehouse sets one. */
-export const FALLBACK_TIMEZONE = 'America/Chicago';

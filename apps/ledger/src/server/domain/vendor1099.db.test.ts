@@ -5,10 +5,52 @@ import { describe, expect, it } from 'vitest';
 import { dbGuardStatus } from '@/server/db/system';
 import { createTestOrg, databaseReady } from '@/test/db';
 import { vendor1099, vendor1099Csv } from './report-reads';
-import { ensureLedgerSetup } from './setup';
+import { env } from '@/server/env';
+import { ensureLedgerSetup, writeDefaults } from './setup';
 
 const ready = (await databaseReady()) && (await dbGuardStatus()).ready;
 describe.runIf(ready)('Vendor reporting policy', () => {
+  it('rejects an invalid selection but isolates a malformed stored zone from the currency', async () => {
+    const org = await createTestOrg('fallback-zone');
+    try {
+      await org.query(
+        "insert into core.organization_defaults(org_id,timezone,currency) values ($1,'Invalid/Zone','CAD')",
+        [org.orgId],
+      );
+      await expect(
+        withOrg(org.orgId, async () =>
+          db.transaction(async (tx) => writeDefaults(tx, org.orgId, 'Invalid/Selection')),
+        ),
+      ).rejects.toThrow(/Pick a time zone/);
+      expect(await ensureLedgerSetup(org.orgId)).toMatchObject({
+        timezone: env.LEDGER_DEFAULT_TIMEZONE,
+        currency: 'CAD',
+      });
+    } finally {
+      await org.destroy();
+    }
+  });
+  it('preserves configured non-USD books and refuses a US-only report', async () => {
+    const org = await createTestOrg('threshold-cad');
+    try {
+      const owner = await org.member('owner', 'Report Owner');
+      await org.query(
+        "insert into core.organization_defaults(org_id,timezone,currency) values ($1,'America/Toronto','CAD')",
+        [org.orgId],
+      );
+      await ensureLedgerSetup(org.orgId);
+      await org.query("update core.organization_defaults set timezone='UTC',currency='USD' where org_id=$1", [
+        org.orgId,
+      ]);
+      expect(await ensureLedgerSetup(org.orgId)).toMatchObject({
+        timezone: 'America/Toronto',
+        currency: 'CAD',
+      });
+      await expect(vendor1099(owner, { year: '2026' })).rejects.toThrow(/USD workspace/);
+    } finally {
+      await org.destroy();
+    }
+  });
   it('applies first setup defaults and reads the selected year, while an org switch blocks both outputs', async () => {
     const org = await createTestOrg('threshold');
     const other = await createTestOrg('threshold-other');

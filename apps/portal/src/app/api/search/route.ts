@@ -104,8 +104,9 @@ async function search(request: Request): Promise<Response> {
     // No organization, or a person who only manages billing: there are no apps to search.
     if (!activeOrg || !canSearch(activeOrg.roleString)) return answer({ ok: true, results: [] }, 200);
 
-    const [plan, billing, picks, shortcuts, completion] = await Promise.all([
-      getOrgPlan(activeOrg.id),
+    const plan = await getOrgPlan(activeOrg.id);
+    if (!plan.controls.search) return answer({ ok: true, results: [] }, 200);
+    const [billing, picks, shortcuts, completion] = await Promise.all([
       getBillingContext(),
       // What the person opens is a nicety: without it the search still ranks by the text.
       loadPickStats(db, activeOrg.id, session.user.id).catch((error: unknown) => {

@@ -9,7 +9,6 @@ import { eq } from 'drizzle-orm';
 import type { InitialShellContext } from '@/lib/context-label';
 import { getAppDb, getPlatformDb, type AppDb } from '@/server/api/db';
 import { getAuthContext } from '@/server/auth/context';
-import { entitlementsAllowAll } from '@/server/auth/entitlements';
 import { isWarehouseOnlyRole } from '@kitstak/auth/access-control';
 import {
   getPlanView,
@@ -18,7 +17,6 @@ import {
   wmsPlanLink,
   type WarehouseLimitNotice,
 } from '@/server/auth/plan';
-import { hasModule, type EntitlementsDb } from '@kitstak/entitlements';
 import { accessibleWmsOrgs } from '@/server/auth/session-store';
 import { getPasswordPolicy, isPasswordExpired } from '@/server/auth/password-policy';
 import { users } from '@/server/db/schema';
@@ -81,24 +79,18 @@ export interface ShellPlan {
   readonly warehouseOnly?: boolean;
 }
 
-/** Sibling modules the org holds (allow-all under ENTITLEMENTS_DEV_ALLOW_ALL, like the WMS gate). */
-async function loadEntitledApps(db: AppDb, orgId: string): Promise<NonNullable<ShellProps['entitledApps']>> {
-  if (entitlementsAllowAll())
-    return { crm: true, wms: true, projects: true, pulse: true, crew: true, ledger: true };
-  try {
-    const check = (module: 'crm' | 'projects' | 'pulse' | 'crew' | 'ledger') =>
-      hasModule(db as unknown as EntitlementsDb, orgId, module).catch(() => false);
-    const [crm, projects, pulse, crew, ledger] = await Promise.all([
-      check('crm'),
-      check('projects'),
-      check('pulse'),
-      check('crew'),
-      check('ledger'),
-    ]);
-    return { crm, wms: true, projects, pulse, crew, ledger };
-  } catch {
-    return { crm: false, wms: true, projects: false, pulse: false, crew: false, ledger: false };
-  }
+// Retain the full-access flags for legacy controls. The switcher uses the
+// same plan snapshot, including read-only destinations and app switches.
+function entitledApps(badges: AppPlanView['badges']): NonNullable<ShellProps['entitledApps']> {
+  const full = (m: keyof typeof badges) => badges[m] !== 'not_in_plan' && badges[m] !== 'view_only';
+  return {
+    crm: full('crm'),
+    wms: full('wms'),
+    projects: full('projects'),
+    ledger: full('ledger'),
+    crew: full('crew'),
+    pulse: full('pulse'),
+  };
 }
 
 async function loadBrandCss(db: AppDb): Promise<string | null> {
@@ -162,7 +154,7 @@ export async function loadShellProps(): Promise<ShellProps | null> {
     passwordChange: await loadPasswordChange(db, auth.user.id),
     idleMinutes: await getSessionIdleMinutes(db),
     brandCss: await loadBrandCss(db),
-    entitledApps: await loadEntitledApps(planDb, auth.user.orgId),
+    entitledApps: entitledApps(planView.badges),
     org: { id: auth.user.orgId, name: auth.user.orgName },
     orgs,
     plan: {

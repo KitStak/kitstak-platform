@@ -2,6 +2,7 @@
  * What the warehouse-setup page shows the signed-in user: organizations they may set up a
  * warehouse for (entitled, none yet, owner/admin) and whether they can already open one.
  */
+import { runAuthMember } from '@kitstak/db/request-actor';
 import 'server-only';
 import { headers } from 'next/headers';
 import type { AppPlanView } from '@kitstak/billing/server';
@@ -76,11 +77,13 @@ export async function loadSetupOffers(): Promise<SetupOffers> {
   let needsPlan: SetupOffers['needsPlan'] = null;
   let frame: SetupOffers['frame'] = null;
   if (held) {
-    const view = await getPlanView(platformDb, {
-      orgId: held.orgId,
-      userId: session.user.id,
-      role: held.memberRole,
-    }).catch(() => null);
+    const view = await runAuthMember(session.user.id, held.orgId, () =>
+      getPlanView(platformDb, {
+        orgId: held.orgId,
+        userId: session.user.id,
+        role: held.memberRole,
+      }),
+    ).catch(() => null);
     needsPlan = {
       orgName: held.name,
       text: view?.notice?.text ?? null,
@@ -96,11 +99,13 @@ export async function loadSetupOffers(): Promise<SetupOffers> {
     setupCandidates(choices)[0] ??
     choices.find((c) => c.entitled && !c.schemaName && c.orgId !== held?.orgId);
   if (!frame && about) {
-    const view = await getPlanView(platformDb, {
-      orgId: about.orgId,
-      userId: session.user.id,
-      role: about.memberRole,
-    }).catch(() => null);
+    const view = await runAuthMember(session.user.id, about.orgId, () =>
+      getPlanView(platformDb, {
+        orgId: about.orgId,
+        userId: session.user.id,
+        role: about.memberRole,
+      }),
+    ).catch(() => null);
     if (view) frame = { orgName: about.name, notice: view.notice, badges: view.badges };
   }
   return {

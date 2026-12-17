@@ -338,7 +338,7 @@ export function AutomationsView({
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { can, integrations, user } = useShell();
+  const { can, integrations, user, automationsEnabled } = useShell();
   const { params, set } = useUrlState();
   const programsQuery = usePrograms();
   const programs = useMemo(
@@ -364,7 +364,7 @@ export function AutomationsView({
   const [historyFor, setHistoryFor] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
 
-  const canManageGlobal = can('automation:manage_global');
+  const canManageGlobal = automationsEnabled && can('automation:manage_global');
   const editableProjects = useMemo(
     () => projects.filter((p) => !p.archivedAt && (p.role === 'owner' || p.role === 'editor')),
     [projects],
@@ -384,14 +384,16 @@ export function AutomationsView({
     () => programs.filter((program) => canManageGlobal || program.owner?.id === user.id),
     [canManageGlobal, programs, user.id],
   );
-  const canAdd = canManageGlobal || editableProjects.length > 0 || editablePrograms.length > 0;
+  const canAdd =
+    automationsEnabled && (canManageGlobal || editableProjects.length > 0 || editablePrograms.length > 0);
   const canEditRule = useCallback(
     (rule: AutomationDTO) =>
-      rule.projectId
+      automationsEnabled &&
+      (rule.projectId
         ? editableProjects.some((p) => p.id === rule.projectId) ||
           editablePrograms.some((p) => p.id === rule.projectId)
-        : canManageGlobal,
-    [canManageGlobal, editablePrograms, editableProjects],
+        : canManageGlobal),
+    [automationsEnabled, canManageGlobal, editablePrograms, editableProjects],
   );
 
   const list = useMemo(
@@ -467,7 +469,7 @@ export function AutomationsView({
       if (canAdd) setBuilder({ open: true, draft: blankDraft(defaultProjectId()) });
     } else {
       const rule = rules.find((r) => r.id === deepLink);
-      if (rule) setBuilder({ open: true, draft: draftFromRule(rule) });
+      if (rule && canEditRule(rule)) setBuilder({ open: true, draft: draftFromRule(rule) });
     }
   }
   useEffect(() => {
@@ -577,7 +579,7 @@ export function AutomationsView({
       title="Automations"
       actions={
         <>
-          {hasScheduled ? (
+          {automationsEnabled && hasScheduled ? (
             <Tooltip content="Run due-date and CRM/WMS checks right now">
               <Button
                 variant="secondary"
@@ -828,7 +830,7 @@ export function AutomationsView({
       ) : null}
 
       <AutomationBuilder
-        open={builder.open}
+        open={builder.open && automationsEnabled}
         onOpenChange={(open) => setBuilder((current) => ({ ...current, open }))}
         initial={builder.draft}
         recipeName={builder.recipeName}

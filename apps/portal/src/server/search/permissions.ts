@@ -2,7 +2,8 @@ import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
 import { resolveAppAssignments, usesCoreRoles } from '@kitstak/db/member-roles';
 import { fieldDenies, unscopedAssignments } from '@kitstak/permissions/effective';
-import { authorize, getTemplate, type RoleAssignment } from '@kitstak/permissions';
+import { domainAccess } from '@kitstak/capabilities';
+import { getTemplate, type RoleAssignment } from '@kitstak/permissions';
 import { assignmentOf } from '@kitstak/permissions/effective';
 import { canSearch } from '@/lib/org-permissions';
 import type { Module } from '@kitstak/entitlements';
@@ -29,8 +30,7 @@ export function searchChecker(
     assignments: assignments.filter((a) => a.app === app),
   } as const;
   const allowed = !!orgId && !!userId && canSearch(ctx.orgRoleRaw, app);
-  return (id: string | undefined) =>
-    allowed && !!id && authorize(who, id, { orgId }, { entitlements: 'gated' }).allow;
+  return (id: string | undefined) => allowed && !!id && domainAccess(app, who, id, { orgId }).allow;
 }
 
 /** Read the current grant set in the source transaction. A failed lookup is never a legacy grant. */

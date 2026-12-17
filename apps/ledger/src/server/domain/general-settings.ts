@@ -4,6 +4,7 @@
  * and time reminders, and the KitStak footer on PDFs. A save writes `settings.changed`.
  */
 import 'server-only';
+import { isTimeZone } from '@/lib/time-zone';
 import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -34,16 +35,6 @@ export interface GeneralInput {
   readonly timezone: string;
   readonly workingDays: readonly number[];
   readonly pdfFooterEnabled: boolean;
-}
-
-/** True when the runtime knows the zone (IANA names such as America/Chicago). */
-export function isTimeZone(zone: string): boolean {
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: zone });
-    return /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+)*$/.test(zone);
-  } catch {
-    return false;
-  }
 }
 
 export const getGeneralSettings = scoped(async function getGeneralSettings(

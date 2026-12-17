@@ -3,6 +3,7 @@
  * hands them to the pure `derivePlanState`. `getAppPlanView` is the one call a product app makes: it
  * returns the access level, the banner, the lock screen and the badges for the person looking.
  */
+import { navigation } from '@kitstak/capabilities/navigation';
 import { and, eq } from 'drizzle-orm';
 import {
   billingAccounts,
@@ -14,6 +15,7 @@ import {
   type BillingSubscription,
 } from '@kitstak/db/schema';
 import {
+  disabledFeatures,
   moduleAccess,
   readBillingStamp,
   type Module,
@@ -186,6 +188,7 @@ export interface AppPlanView {
   /** Set only when access is 'locked'. */
   readonly lock: PlanLock | null;
   readonly badges: Readonly<Record<ProductId, PlanBadge>>;
+  readonly nativeFeatures?: readonly string[];
   readonly usage: PlanUsage;
 }
 
@@ -231,18 +234,37 @@ async function loadCachedOrg(
   return entry;
 }
 
-function badgesFor(state: PlanState, allowAll: boolean): Record<ProductId, PlanBadge> {
+function shellExposure(
+  state: PlanState,
+  allowAll: boolean,
+  orgId: string,
+  disabled: ReadonlySet<string>,
+  current: ProductId,
+) {
   const badges = {} as Record<ProductId, PlanBadge>;
+  const visible = navigation(
+    orgId,
+    Object.fromEntries(
+      PRODUCT_IDS.map((product) => [product, allowAll ? 'full' : state.modules[product].access]),
+    ),
+    disabled,
+  );
   for (const product of PRODUCT_IDS) {
     const badge = planBadgeFor(state, product);
     // Under the dev switch every app is open, so "not in your plan" and "view only" would be wrong.
+    // Switcher badges take precedence over legacy full-access flags, including for read-only apps.
+    if (!visible.app(product)) {
+      badges[product] = 'not_in_plan';
+      continue;
+    }
     badges[product] = allowAll && (badge === 'not_in_plan' || badge === 'view_only') ? 'included' : badge;
   }
-  return badges;
+  return { badges, nativeFeatures: visible.nativeFeatures(current) };
 }
 
 function buildView(
   entry: CachedOrg,
+  disabled: ReadonlySet<string>,
   input: {
     orgId: string;
     module: ProductId;
@@ -272,7 +294,26 @@ function buildView(
     ...(input.timeZone ? { timeZone: input.timeZone } : {}),
   };
   const real = state.modules[input.module].access;
+  const exposure = shellExposure(state, input.allowAll, input.orgId, disabled, input.module);
 
+  // A hosted billing override never overrides the organization's app switch.
+  // Do not offer an upgrade for a disabled app. No payment can restore it.
+  if (disabled.has(`${input.module}.app`))
+    return {
+      access: 'locked',
+      notice: null,
+      lock: {
+        kind: 'not_in_plan',
+        title: 'This app is turned off',
+        body: 'Ask your organization owner about access.',
+        priceLine: null,
+        primary: null,
+        secondary: { label: 'Back to Portal', href: input.portalUrl },
+        testId: 'plan-lock',
+      },
+      ...exposure,
+      usage: state.usage,
+    };
   if (input.allowAll) {
     const hasPlanFacts = state.phase !== 'none';
     return {
@@ -280,7 +321,7 @@ function buildView(
       // Every app is open under the switch, so the banner must not say "view only" (review round 4).
       notice: hasPlanFacts ? planNoticeFor(state, { ...context, appsOpen: true }) : null,
       lock: null,
-      badges: badgesFor(state, true),
+      ...exposure,
       usage: state.usage,
     };
   }
@@ -288,7 +329,7 @@ function buildView(
     access: real,
     notice: planNoticeFor(state, context),
     lock: real === 'locked' ? planLockFor(state, context) : null,
-    badges: badgesFor(state, false),
+    ...exposure,
     usage: state.usage,
   };
 }
@@ -323,16 +364,17 @@ export async function getAppPlanView(
   // "Dec 9" here while billing and Stripe said Dec 8 (F-46, KS-04).
   const timeZone = input.timeZone || (await userTimeZone(db, input.userId));
   const request = timeZone ? { ...input, timeZone } : input;
+  const disabled = await disabledFeatures(db, request.orgId);
   const cached = cache.get(request.orgId);
   if (cached && cached.expiresAt > Date.now()) {
     const stamp = await readBillingStamp(db, request.orgId);
     if (stamp !== null && stamp !== cached.stamp)
-      return buildView(await loadCachedOrg(db, request.orgId, stamp), request);
-    const view = buildView(cached, request);
+      return buildView(await loadCachedOrg(db, request.orgId, stamp), disabled, request);
+    const view = buildView(cached, disabled, request);
     const good = view.access === 'full' && (view.notice === null || view.notice.tone === 'info');
     if (good) return view;
   }
-  return buildView(await loadCachedOrg(db, request.orgId), request);
+  return buildView(await loadCachedOrg(db, request.orgId), disabled, request);
 }
 
 /** A usable IANA zone name, or null for an empty or unknown one. PURE. */

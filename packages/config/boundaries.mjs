@@ -1,4 +1,5 @@
 import ts from 'typescript';
+import { capabilityViolation } from './capability-lint.mjs';
 import { permissionCopy } from './permission-lint.mjs';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { resolve, relative, dirname } from 'node:path';
@@ -19,7 +20,12 @@ function violations(file, source, legacy = {}) {
   const tests = /\.(?:test|spec)\.[cm]?[jt]sx?$|\/(?:test|tests|__tests__)\//.test(file);
   const errors = [];
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false);
+  const gate = !tests && (owner || /^packages\/[^/]+-bridge\/src\//.test(file));
   function walk(node) {
+    if (gate) {
+      const violation = capabilityViolation(node);
+      if (violation) errors.push(violation);
+    }
     if (owner && !tests && permissionCopy(node))
       errors.push('Derive ' + node.name.text + ' from @kitstak/permissions');
     let ref;
@@ -74,6 +80,17 @@ function violations(file, source, legacy = {}) {
 }
 const probe = 'apps/crm/src/server/a.ts';
 for (const code of [
+  'function canAccess(tenant, actor) { return true }',
+  'const domainAccess = () => true',
+  "class Gate { ['canAccess']() { return true } }",
+  "const overrides = { 'crm.wms.activity': { mode: 'read', requires: ['crm','wms'] } }",
+  "import { authorize as decision } from '@kitstak/permissions'",
+  "export { authorize } from '@kitstak/permissions'",
+  "const { authorize } = require('@kitstak/permissions')",
+  "const mod = await import('@kitstak/permissions')",
+  "import permissions = require('@kitstak/permissions')",
+  "export * as permissions from '@kitstak/permissions'",
+  "import * as permissions from '@kitstak/permissions'",
   "const ROLE_PERMISSIONS = Object.freeze({admin:['item:write']})",
   "const access = { viewer: ['crm.boards.read'] } as const",
   "const APP_ACTION_MIN = { 'board:read': 'viewer' }",
@@ -86,6 +103,9 @@ for (const code of [
   "import '../../../../packages/db/src/a'",
 ])
   assert.equal(violations(probe, code).length, 1, code);
+assert.deepEqual(violations(probe, "import { canAccess, domainAccess } from '@kitstak/capabilities'"), []);
+assert.equal(violations('packages/crew-bridge/src/auth.ts', 'const canAccess = () => true').length, 1);
+assert.deepEqual(violations(probe, "type Role = import('@kitstak/permissions').RoleAssignment"), []);
 assert.deepEqual(violations(probe, "import '@kitstak/db'; import './local';"), []);
 assert.equal(violations('packages/foo/src/x.ts', "import 'kitstak-wms'").length, 1);
 assert.equal(violations('apps/pulse/src/server/domain/a.ts', 'sql`select id from crm.items`').length, 1);

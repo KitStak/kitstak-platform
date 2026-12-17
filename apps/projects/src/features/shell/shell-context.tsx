@@ -18,6 +18,8 @@ export interface ShellOrg {
 }
 
 export interface ShellContextValue {
+  readonly automationsEnabled: boolean;
+  readonly fieldManagementEnabled: boolean;
   readonly user: {
     readonly id: string;
     readonly name: string;

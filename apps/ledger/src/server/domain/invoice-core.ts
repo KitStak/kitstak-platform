@@ -429,6 +429,7 @@ export const prepareDocument = scoped(async function prepareDocument(
   const settings = await tx.execute<{ currency: string }>(
     sql`select currency from ledger.settings where org_id = ${ctx.orgId}::uuid`,
   );
+  if (!settings.rows[0]?.currency) throw invalid('Complete Ledger setup before creating a document.');
   return {
     customerId: input.customerId,
     issueDate: input.issueDate,
@@ -441,7 +442,7 @@ export const prepareDocument = scoped(async function prepareDocument(
     poNumber: textOrNull(input.poNumber)?.slice(0, 100) ?? null,
     memo: textOrNull(input.memo)?.slice(0, 2000) ?? null,
     internalNote: textOrNull(input.internalNote)?.slice(0, 2000) ?? null,
-    currency: settings.rows[0]?.currency ?? 'USD',
+    currency: settings.rows[0].currency,
     ...totals,
     lines,
   };
