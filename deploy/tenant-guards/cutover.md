@@ -52,7 +52,9 @@ The authenticated server supplies membership and tenant context. A transaction s
 the corresponding app settings. Scope lasts for that transaction only. Warehouse handles select an
 active registered schema. Cross-app bridges run with the same organization. A service may explicitly
 switch to kitstak_auth for identity bootstrap before scope exists. This grants access to global sign-in
-and organization membership records and exact public-handle lookups. Keep this path out of business
+and exact public-handle lookups. Only set core.actor_id to a verified user ID. The auth role can then
+discover that actor’s own memberships and active organizations and remember their last selection.
+Team, invitation, membership and organization administration requires workspace scope. Keep this path out of business
 queries. Role separation protects against accidental missing filters and reused connections. It depends
 on the server validating membership before setting scope.
 

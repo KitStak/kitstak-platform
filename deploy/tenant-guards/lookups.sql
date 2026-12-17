@@ -58,3 +58,44 @@ $$;
 REVOKE ALL ON FUNCTION core.pending_signal_orgs(text,uuid,integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.pending_signal_orgs(text,uuid,integer) TO kitstak_auth;
 GRANT EXECUTE ON FUNCTION core.audit_token(uuid,uuid,text,text,boolean,boolean,text,jsonb) TO kitstak_scoped;
+
+-- A new workspace and its first owner are inseparable. Never mutate an existing membership.
+CREATE OR REPLACE FUNCTION core.crm_register_org(workspace uuid,actor uuid,label text,slug text,metadata text)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+BEGIN
+  IF session_user<>'kitstak_crm' OR workspace IS NULL OR actor IS NULL
+      OR workspace IS DISTINCT FROM nullif(current_setting('core.org_id',true),'')::uuid
+      OR actor IS DISTINCT FROM nullif(current_setting('core.actor_id',true),'')::uuid THEN
+    RAISE EXCEPTION 'Onboarding scope mismatch' USING ERRCODE='42501';
+  END IF;
+  INSERT INTO core.organization(id,name,slug,metadata,created_at) VALUES($1,$3,$4,$5,now());
+  INSERT INTO core.member(organization_id,user_id,role,created_at) VALUES($1,$2,'owner',now());
+END $$;
+CREATE OR REPLACE FUNCTION core.crm_slug_taken(slug text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+  SELECT EXISTS(SELECT FROM core.organization o WHERE o.slug=$1)
+$$;
+REVOKE ALL ON FUNCTION core.crm_register_org(uuid,uuid,text,text,text),core.crm_slug_taken(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.crm_register_org(uuid,uuid,text,text,text),core.crm_slug_taken(text) TO kitstak_crm;
+
+-- Profile photos are user-owned. Never return the matching workspace or uploader.
+CREATE OR REPLACE FUNCTION core.crm_asset_visible(id text,viewer uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+  SELECT session_user='kitstak_crm' AND $2=nullif(current_setting('core.actor_id',true),'')::uuid
+    AND EXISTS(SELECT FROM crm.assets a WHERE a.id=$1 AND (
+      (a.org_id IS NULL AND a.uploaded_by=$2)
+      OR EXISTS(SELECT FROM core.member m WHERE m.user_id=$2 AND m.role !~* '(^|,)[[:space:]]*deactivated:'
+        AND (m.organization_id=a.org_id OR (a.org_id IS NULL AND EXISTS(
+          SELECT FROM core.member u WHERE u.organization_id=m.organization_id
+            AND u.user_id=a.uploaded_by AND u.role !~* '(^|,)[[:space:]]*deactivated:'
+        ))))
+    ))
+$$;
+REVOKE ALL ON FUNCTION core.crm_asset_visible(text,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.crm_asset_visible(text,uuid) TO kitstak_crm, kitstak_auth;
+GRANT USAGE ON SCHEMA crm TO kitstak_auth;
+GRANT INSERT(id,org_id,uploaded_by) ON crm.assets TO kitstak_auth;
+DROP POLICY IF EXISTS profile_upload ON crm.assets;
+CREATE POLICY profile_upload ON crm.assets FOR INSERT TO kitstak_auth
+  WITH CHECK(session_user='kitstak_crm' AND org_id IS NULL
+    AND uploaded_by=nullif(current_setting('core.actor_id',true),'')::uuid);

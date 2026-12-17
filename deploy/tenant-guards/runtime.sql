@@ -14,7 +14,7 @@ DECLARE
   org constant text := 'nullif(current_setting(''core.org_id'',true),'''')::uuid';
   marker constant text := 'KitStak restricted service v1';
   auth_tables constant text[] := string_to_array(
-    'account session user verification password_change_required password_policy_state rate_limit sign_in_blocks user_last_org organization member invitation team team_member',' ');
+    'account session user verification password_change_required password_policy_state rate_limit sign_in_blocks',' ');
   registry constant jsonb := $tables$
 {
     "core": "account addresses api_token_events api_tokens ask_log billing_accounts billing_audit_log billing_cancel_feedback billing_emails billing_events billing_invoices billing_locks billing_managers billing_stamps billing_subscriptions billing_test_objects billing_trial_uses capability_settings catalog_bindings catalog_entries catalog_history contact_channels contact_owners contacts customers directory_history entitlements entity_sources event_deliveries event_outbox event_recoveries facilities identity_sync_runs invitation items link_owners member member_roles onboarding_progress order_requests organization organization_defaults password_change_required password_policy_state people rate_limit record_links role_bootstrap role_change_log role_cutover role_permissions roles search_log search_pick search_shortcut session sign_in_blocks signup_intents stripe_customers tax_thresholds team team_member user user_last_org vendors verification wms_tenants",
@@ -79,6 +79,11 @@ BEGIN
       RAISE EXCEPTION 'Unclassified or unguarded table %.%',tbl.ns,tbl.t;
     END IF;
     IF tbl.ns='core' THEN
+      IF tbl.t IN ('member','organization','team','team_member','invitation','user_last_org') THEN
+        -- Rehearsals may already have granted global identity bootstrap permissions.
+        EXECUTE format('REVOKE ALL ON core.%I FROM kitstak_auth',tbl.t);
+        EXECUTE format('DROP POLICY IF EXISTS runtime_auth ON core.%I',tbl.t);
+      END IF;
       IF tbl.t=ANY(auth_tables) THEN
         EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON core.%I TO kitstak_auth',tbl.t);
         EXECUTE format('DROP POLICY IF EXISTS runtime_auth ON core.%I',tbl.t);
@@ -132,6 +137,22 @@ BEGIN
   END LOOP;
 END
 $runtime$;
+
+-- A verified user can discover only their own memberships before workspace selection.
+-- An unset actor produces an empty result. Team administration belongs to scoped Portal.
+GRANT SELECT ON core.member, core.organization TO kitstak_auth;
+CREATE POLICY runtime_auth ON core.member FOR SELECT TO kitstak_auth
+  USING (user_id=nullif(current_setting('core.actor_id',true),'')::uuid);
+CREATE POLICY runtime_auth ON core.organization FOR SELECT TO kitstak_auth
+  USING (id IN (SELECT organization_id FROM core.member
+                WHERE user_id=nullif(current_setting('core.actor_id',true),'')::uuid
+                  AND role !~* '(^|,)[[:space:]]*deactivated:'));
+GRANT SELECT,INSERT,UPDATE ON core.user_last_org TO kitstak_auth;
+CREATE POLICY runtime_auth ON core.user_last_org TO kitstak_auth
+  USING (user_id=nullif(current_setting('core.actor_id',true),'')::uuid)
+  WITH CHECK (user_id=nullif(current_setting('core.actor_id',true),'')::uuid
+              AND org_id IN (SELECT id FROM core.organization));
+GRANT SELECT,INSERT,UPDATE ON core.user_last_org TO kitstak_scoped;
 
 -- Scoped plan checks, tenant routing, token audit and transactional outbox.
 GRANT SELECT ON core.billing_accounts, core.billing_stamps, core.billing_managers,
