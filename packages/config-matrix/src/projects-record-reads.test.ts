@@ -8,6 +8,7 @@ import {
 
 const ids = new Map([
   ['projectId', '00000000-0000-4000-8000-000000000011'],
+  ['programKey', 'DUDE'],
   ['projectKey', 'FRA'],
   ['taskId', 'task'],
   ['missingRecordId', 'missing'],
@@ -16,7 +17,7 @@ const roles = ['owner', 'admin', 'member1', 'member2', 'member3', 'member4', 'vi
 
 it.each(roles)('checks all Projects record routes for %s', (role) => {
   const cases = projectsRecordChecks(role);
-  expect(cases).toHaveLength(53);
+  expect(cases).toHaveLength(54);
   expect(cases.filter(([route]) => route.startsWith('projects.record-links'))).toEqual([
     ['projects.record-links', role === 'guest' ? 404 : 200, 'projectKey'],
     ['projects.record-links-uuid', 404, 'projectId'],
@@ -28,25 +29,31 @@ it.each(roles)('checks all Projects record routes for %s', (role) => {
     const id = key ? ids.get(key) : undefined;
     expect(path.includes(':id')).toBe(!!id);
     const fixture =
-      route === 'projects.cycles' || route === 'projects.triage'
-        ? 'missingRecordId'
-        : route === 'projects.report'
-          ? 'projectId'
-          : route === 'projects.record-links'
-            ? 'projectKey'
-            : path.startsWith('/api/v1/tasks/')
-              ? 'taskId'
-              : path.startsWith('/api/v1/projects/')
-                ? 'projectId'
-                : path.includes(':id')
-                  ? 'missingRecordId'
-                  : undefined;
+      route === 'projects.production'
+        ? 'programKey'
+        : route === 'projects.cycles' || route === 'projects.triage'
+          ? 'missingRecordId'
+          : route === 'projects.report'
+            ? 'projectId'
+            : route === 'projects.record-links'
+              ? 'projectKey'
+              : path.startsWith('/api/v1/tasks/')
+                ? 'taskId'
+                : path.startsWith('/api/v1/projects/')
+                  ? 'projectId'
+                  : path.includes(':id')
+                    ? 'missingRecordId'
+                    : undefined;
     expect(key).toBe(fixture);
     const absent =
       route === 'projects.record-links-uuid' ||
       (fixture === 'missingRecordId' && route !== 'projects.time-off' && route !== 'projects.linked-work');
     const hidden =
-      role === 'guest' && (fixture === 'taskId' || fixture === 'projectId' || fixture === 'projectKey');
+      role === 'guest' &&
+      (fixture === 'programKey' ||
+        fixture === 'taskId' ||
+        fixture === 'projectId' ||
+        fixture === 'projectKey');
     const forbidden = role === 'viewer' && path.endsWith('/trash');
     expect(status, route).toBe(absent || hidden ? 404 : forbidden ? 403 : 200);
     expect(validProjectsRecordRead(route, {}, role, id)).toBe(false);
@@ -59,6 +66,7 @@ it.each(roles)('checks all Projects record routes for %s', (role) => {
     expect(validProjectsRecordRead(route, data, role, id), route).toBe(status === 200);
     if (id) expect(validProjectsRecordRead(route, data, role)).toBe(false);
     if (
+      fixture === 'programKey' ||
       fixture === 'taskId' ||
       route === 'projects.linked-work' ||
       route === 'projects.report' ||
@@ -66,14 +74,14 @@ it.each(roles)('checks all Projects record routes for %s', (role) => {
     )
       expect(validProjectsRecordRead(route, data, role, 'different'), route).toBe(false);
   }
-  expect(paths.size).toBe(52);
+  expect(paths.size).toBe(53);
   expect(cases.slice(-3).map(([route]) => route)).toEqual([
     'projects.programs',
     'projects.today',
     'projects.program',
   ]);
   expect(cases.filter(([, status]) => status === 200)).toHaveLength(
-    role === 'guest' ? 10 : role === 'viewer' ? 19 : 20,
+    role === 'guest' ? 10 : role === 'viewer' ? 20 : 21,
   );
 });
 

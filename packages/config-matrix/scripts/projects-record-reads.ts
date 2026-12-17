@@ -75,6 +75,7 @@ export const projectsRecordReads = {
   'projects.customer-360': read('projects/:id/customer-360', 'project:read'),
   // Bridge scope: projects.pulse.profit.
   'projects.pulse-profit': read('projects/:id/pulse-profit', 'project:read'),
+  'projects.production': program('production'),
   ...missing,
   'projects.programs': read('programs'),
   'projects.today': read('programs/today?date=2026-01-05'),
@@ -98,6 +99,7 @@ export function projectsRecordChecks(role: string): Read[] {
     ['projects.time-off', 200, 'missingRecordId'],
     ['projects.customer-pulse', 200],
     ['projects.integration-search', 200],
+    ['projects.production', visible, 'programKey'],
     ['projects.program-dashboard', 200],
     ['projects.program-prefill', 200],
     ['projects.program-pulse-jobs', 200],
@@ -240,6 +242,30 @@ export function validProjectsRecordRead(route: string, data: unknown, role: stri
     );
   if (role === 'guest') return false;
   switch (route) {
+    case 'projects.production':
+      return (
+        object(data) &&
+        data.key === id &&
+        text(data.unit) &&
+        text(data.today) &&
+        typeof data.held === 'boolean' &&
+        Number.isFinite(data.planned) &&
+        Number.isFinite(data.built) &&
+        Array.isArray(data.schedule) &&
+        data.schedule.length === 14 &&
+        data.schedule.every(
+          (day) =>
+            object(day) &&
+            text(day.day) &&
+            typeof day.working === 'boolean' &&
+            Number.isFinite(day.remaining) &&
+            Array.isArray(day.orders),
+        ) &&
+        data.schedule[0].day === data.today &&
+        Array.isArray(data.days) &&
+        data.days.length === 7 &&
+        data.days.every((day) => object(day) && text(day.day) && Number.isFinite(day.units))
+      );
     case 'projects.report':
       return (
         object(data) &&
@@ -350,6 +376,24 @@ export function validProjectsRecordRead(route: string, data: unknown, role: stri
 // Synthetic successful bodies for the paired protocol tests. Denials are
 // constructed separately so a missing record never gets a sample success.
 export function mockProjectsRecord(route: string, role: string, id?: string): unknown {
+  if (route === 'projects.production') {
+    const day = (offset: number) => new Date(Date.UTC(2026, 0, 7 + offset)).toISOString().slice(0, 10);
+    return {
+      key: id,
+      unit: 'kits',
+      today: day(0),
+      held: false,
+      planned: 200,
+      built: 50,
+      schedule: Array.from({ length: 14 }, (_, i) => ({
+        day: day(i),
+        working: true,
+        remaining: 0,
+        orders: [],
+      })),
+      days: Array.from({ length: 7 }, (_, i) => ({ day: day(i - 6), units: 0 })),
+    };
+  }
   const entry = { id: 'entry', taskId: id };
   const available = { crm: true, wms: false };
   const today = { builds: 0, done: 0, programs: 0 };
