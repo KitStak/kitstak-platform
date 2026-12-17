@@ -47,10 +47,18 @@ December 17, 2026. T-00. [PR 397](https://github.com/KitStak/kitstak-platform/pu
   The seven screen artifacts include 29 authenticated captures and their manifests.
   In PR 397 the first Projects comparison stopped during view-only testing. A retry on the same revision
   passed all 2,184 comparisons across full, view-only and locked access.
+- [PR 401](https://github.com/KitStak/kitstak-platform/pull/401) at `655c2966` merged as `0cc34b7a` after
+  [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50137730288). A test misread compressed
+  PDF content when its last byte was a carriage return. The shared test reader now decodes page streams.
+  The Ledger invoice flow passed in both themes on desktop and phone using local synthetic data.
+  The A6 property tests keep all seeded cases with a 30-second suite allowance. An earlier Pulse
+  comparison also stopped without a result. Interrupted requests now report a limited diagnostic.
+  The original interruptions have no confirmed cause. The final Projects and Pulse comparisons passed.
 - Independent reviews by `audit0001` and `auditent01` led to safer browser errors, final route checks,
   standalone Portal handling and custom grant verification. The CI runs linked above carry the job logs.
   Both task evidence sets are also delivered in `KitStak-T00-T01-evidence.zip` with the handoff.
-  Keep that copy for 12 months under ADR-023 because public CI artifacts can expire earlier.
+  The owner will retain the workspace ZIP through December 17, 2027 under ADR-023. The hosted
+  captures expire on March 17, 2027.
 
 ## V-024 Cross-application workflows
 
