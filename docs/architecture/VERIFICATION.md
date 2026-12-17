@@ -27,7 +27,7 @@ bundle includes the browser captures, filtered test results and CI receipts.
   and source link in the order transaction, and Crew retains the approval and reopening history.
   The [order request test](../../packages/db/src/order-requests.db.test.ts) covers rollback and concurrent retries.
 - DB-10. The combined branch passed 52 Ledger tests in `posting.test.ts` and `bank.db.test.ts` against
-  a local database, including balance and reversal checks. See V-018 for posting controls.
+  a local database, including balance and reversal checks. See V-020 for posting controls.
   Order lines and totals retain integer cents for deal orders. Independent review found
   a carrier rounding issue and cost aliases needing redaction. Migration and reversal were exercised locally.
   Native package records outside this path retain their existing storage.
