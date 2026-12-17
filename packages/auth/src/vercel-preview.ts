@@ -108,14 +108,16 @@ export function withVercelPreviewOrigins<T extends VercelPreviewSource>(source: 
 
 /** Cross-app links may include private record IDs. Never fall back to public hosts on Preview. */
 export function siblingHandoffOrigin(
-  hostApp: 'crm' | 'projects',
+  hostApp: 'crm' | 'projects' | 'crew' | 'ledger' | 'pulse',
   target: 'projects' | 'pulse' | 'wms' | 'portal' | 'crew' | 'ledger' | 'crm',
   configured: string,
   source: VercelPreviewSource,
 ) {
   if (source.VERCEL_ENV !== 'preview') return configured;
   const host = source.VERCEL_BRANCH_URL ?? '';
-  const match = /^(crm|projects)-git-([a-z0-9][a-z0-9-]*)-kitstakllc\.vercel\.app$/.exec(host);
+  const match = /^(crm|projects|crew|ledger|pulse)-git-([a-z0-9][a-z0-9-]*)-kitstakllc\.vercel\.app$/.exec(
+    host,
+  );
   const label = match && match[1] === hostApp && `${target}-git-${match[2]}-kitstakllc`;
   if (!label || label.length > 63 || host.split('.')[0]?.length === 63)
     return 'https://preview-unavailable.invalid';

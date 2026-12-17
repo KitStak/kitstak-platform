@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { siblingHandoffOrigin } from '@kitstak/auth/vercel-preview';
 import { redirect } from 'next/navigation';
 import { Building2 } from 'lucide-react';
 import { isWarehouseOnlyRole } from '@kitstak/auth/access-control';
@@ -8,31 +9,13 @@ import { Logo } from '@/features/shell/logo';
 import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { asSystem } from '@/server/db/scope';
-import { appUrls } from '@/server/env';
+import { appUrls, env } from '@/server/env';
 import { getContext, getSession } from '@/server/session';
-import { JoinInvitations, type PendingInvitation } from './join-invitations';
+import { JoinInvitations } from '@kitstak/ui/join-invitations';
+import { pendingInvitations } from '@kitstak/db/pending-invitations';
+import { runAsActor } from '@kitstak/db/request-actor';
 
 export const metadata: Metadata = { title: 'Join an organization' };
-
-/** Invitations sent to this email that can still be accepted. Fails soft: no list, no card. */
-async function pendingInvitations(email: string): Promise<PendingInvitation[]> {
-  try {
-    // A person with no workspace yet: there is no org to scope to, and the tables are in core.
-    const result = await asSystem('invitations for a person with no workspace (core tables)', () =>
-      db.execute<{ id: string; org_name: string; inviter_name: string | null }>(
-        sql`SELECT i.id, o.name AS org_name, u.name AS inviter_name
-            FROM core.invitation i
-            JOIN core.organization o ON o.id = i.organization_id
-            LEFT JOIN core."user" u ON u.id = i.inviter_id
-           WHERE lower(i.email) = lower(${email}) AND i.status = 'pending' AND i.expires_at > now()
-           ORDER BY i.expires_at DESC LIMIT 5`,
-      ),
-    );
-    return result.rows.map((row) => ({ id: row.id, orgName: row.org_name, inviterName: row.inviter_name }));
-  } catch {
-    return [];
-  }
-}
 
 /**
  * The organization this person has no seat in Pulse for, and why, or null: they only manage billing
@@ -86,10 +69,12 @@ export default async function NoWorkspacePage() {
   if (!session) redirect('/login');
   if (await getContext()) redirect('/');
   const urls = appUrls();
-  const portal = urls.portal;
+  const portal = siblingHandoffOrigin('pulse', 'portal', urls.portal, process.env);
   // A person who only manages billing, or only works in the warehouse: the same lock frame as every
   // app, with a way back to Billing or to the apps they can open (the WMS and Crew).
-  const planOrg = await noSeatOrg(session.user.id, session.session.activeOrganizationId);
+  const planOrg = await runAsActor(session.user.id, () =>
+    noSeatOrg(session.user.id, session.session.activeOrganizationId),
+  );
   if (planOrg?.kind === 'billing') {
     return (
       <PlanLockFrame
@@ -112,7 +97,9 @@ export default async function NoWorkspacePage() {
       </PlanLockFrame>
     );
   }
-  const invitations = await pendingInvitations(session.user.email);
+  const invitations = await asSystem('pending invitations for the signed-in person', () =>
+    pendingInvitations(db, env.DATABASE_URL, session),
+  );
   if (invitations.length > 0) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center bg-app px-4">
@@ -127,7 +114,7 @@ export default async function NoWorkspacePage() {
           <p className="mt-2 text-base text-fg-secondary">
             Join the organization to open its KitStak apps. An admin there decides what you can see.
           </p>
-          <JoinInvitations invitations={invitations} />
+          <JoinInvitations invitations={invitations} portal={portal} />
         </div>
       </div>
     );
@@ -143,7 +130,7 @@ export default async function NoWorkspacePage() {
         </div>
         <h1 className="mt-4 text-xl font-semibold text-fg">You are not in an organization yet</h1>
         <p className="mt-2 text-base text-fg-secondary">
-          Create one in the Portal, or ask a teammate to invite you.
+          Open the invitation link in your email, or create an organization in the Portal.
         </p>
         <a
           href={portal}

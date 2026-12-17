@@ -20,3 +20,16 @@ it.each([
     siblingHandoffOrigin('projects', 'wms', live, { VERCEL_ENV: 'preview', VERCEL_BRANCH_URL: host }),
   ).toBe('https://preview-unavailable.invalid');
 });
+
+it.each(['crew', 'ledger', 'pulse'] as const)(
+  'keeps %s invitation links on the matching Portal preview',
+  (app) => {
+    const source = { VERCEL_ENV: 'preview', VERCEL_BRANCH_URL: VERCEL_BRANCH_URL.replace('projects', app) };
+    expect(siblingHandoffOrigin(app, 'portal', 'https://kitstak.app', source)).toBe(
+      'https://portal-git-qa-kitstak-workflows-kitstakllc.vercel.app',
+    );
+    expect(siblingHandoffOrigin(app, 'portal', 'https://kitstak.app', { ...source, VERCEL_BRANCH_URL })).toBe(
+      'https://preview-unavailable.invalid',
+    );
+  },
+);
