@@ -7,6 +7,7 @@ import {
   bootstrap,
   migrationEnv,
   beginPreviewGuards,
+  applyPreviewGuards,
 } from './restrict-preview.mjs';
 import { PREVIEW_REF, PRODUCTION_REF } from './preview-db.mjs';
 const owner =
@@ -117,4 +118,28 @@ test('only the protected Preview pool can enable the transaction-local deny poli
     "set local lock_timeout='5s'",
     "set local kitstak.preview_quarantine='crm-149'",
   ]);
+});
+
+test('confirm a deny policy per extra table before committing the Preview transaction', async () => {
+  const sql = '$tables$' + '{"crm":"workspaces"}' + '$tables$';
+  for (const sealed of [[], [true], [false], [true, true]]) {
+    const calls = [];
+    const db = {
+      query: async (statement) => {
+        calls.push(statement);
+        return { rows: sealed.map((value) => ({ sealed: value })) };
+      },
+    };
+    const result = applyPreviewGuards(db, owner, [{ name: 'runtime', sql }]);
+    if (sealed.length > 1 || sealed.includes(false)) {
+      await assert.rejects(result, /Unexpected CRM quarantine/);
+      assert.equal(calls.at(-1), 'rollback');
+      assert.ok(!calls.includes('commit'));
+    } else {
+      await result;
+      assert.equal(calls.at(-1), 'commit');
+    }
+    assert.equal(calls[2], "set local kitstak.preview_quarantine='crm-149'");
+    assert.equal(calls[3], sql);
+  }
 });
