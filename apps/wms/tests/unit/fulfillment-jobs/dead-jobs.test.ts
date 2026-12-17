@@ -55,8 +55,8 @@ beforeEach(async () => {
       })
       .returning()
   )[0].id;
-});
-afterEach(() => w.close());
+}, 180_000); // Cold PGlite migrations can exceed the default setup timeout.
+afterEach(() => w?.close());
 
 const stock = async (qty: number) =>
   await ledger.add(w.db, w.ctx, {
@@ -108,6 +108,9 @@ describe('dead jobs (zombie job settlement)', () => {
     // Other module's path (orders Cancel Picking): cancels the tasks and clears the order's job id only.
     expect((await cancelPicking(w.db, w.ctx, [order.id])).failed).toEqual([]);
     expect(await deadJobCandidates(w.db)).toContain(jobId);
+    const restricted = { ...w.ctx, scope: { warehouseIds: [], clientIds: 'all' as const } };
+    expect(await settleDeadJobs(w.db, restricted)).toEqual([]);
+    expect((await jobRow(jobId))?.status).toBe('Pending');
     const out = await settleDeadJobs(w.db, w.ctx);
     expect(out.map((o) => o.jobId)).toEqual([jobId]);
     const job = await jobRow(jobId);

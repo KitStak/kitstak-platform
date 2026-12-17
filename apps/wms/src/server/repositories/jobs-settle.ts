@@ -17,6 +17,7 @@
  * savepoint. It is called by M03 command paths, the Job Management read routes (throttled) and
  * the wave-rules scheduler tick, so paths owned by other modules are healed too.
  */
+import { scopedWhere, type Scope } from '@/server/auth/scope';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { AppDb } from '@/server/api/db';
 import * as schema from '@/server/db/schema';
@@ -107,7 +108,16 @@ async function closingReason(tx: Tx, jobId: string, released: number, to: JobSta
 
 /** Settles one job (see the module comment). Returns null when nothing changed. */
 export async function settleJob(tx: Tx, ctx: DomainCtx, jobId: string): Promise<SettleOutcome | null> {
-  const job = (await tx.select().from(schema.jobs).where(eq(schema.jobs.id, jobId)).limit(1))[0];
+  // Read-triggered repairs inherit the caller's scope. Check it inside the
+  // transaction before touching any order links or rolling up the job.
+  const allowed = ctx.scope ? scopedWhere(schema.jobs, ctx.scope) : undefined;
+  const job = (
+    await tx
+      .select()
+      .from(schema.jobs)
+      .where(and(eq(schema.jobs.id, jobId), allowed))
+      .limit(1)
+  )[0];
   if (!job || !LIVE_JOB.includes(job.status)) return null;
   const released = await dropReleasedOrders(tx, jobId);
   await rollupJob(tx, ctx, jobId);
@@ -225,11 +235,15 @@ const SWEEP_EVERY_MS = 5_000;
 let lastSweep = 0;
 
 /** Throttled self-heal for read routes: at most every 5 s per server process; never throws. */
-export async function sweepDeadJobs(db: AppDb, now: number = Date.now()): Promise<readonly SettleOutcome[]> {
+export async function sweepDeadJobs(
+  db: AppDb,
+  scope: Scope,
+  now: number = Date.now(),
+): Promise<readonly SettleOutcome[]> {
   if (now - lastSweep < SWEEP_EVERY_MS) return [];
   lastSweep = now;
   try {
-    return await settleDeadJobs(db, systemCtx('System'));
+    return await settleDeadJobs(db, { ...systemCtx('System'), scope });
   } catch (error) {
     console.warn('[jobs] dead-job sweep skipped', error);
     return [];

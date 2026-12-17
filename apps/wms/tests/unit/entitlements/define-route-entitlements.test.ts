@@ -136,6 +136,19 @@ describe('defineRoute entitlement gate', () => {
     const cookie = await signInCookieForUser(current.db, current.ids.admin);
     const orders = await import('@/app/api/orders/route');
     const jobs = await import('@/app/api/jobs/route');
+    const detail = await import('@/app/api/jobs/[id]/route');
+    const callback = await import('@/app/api/channels/shopify/callback/route');
+    const { jobs: jobTable } = await import('@/server/db/schema');
+    const id = 'test-job';
+    await current.db
+      .insert(jobTable)
+      .values({ id, code: 'JOB01', warehouseId: current.ids.wh1, jobType: 'Picking', status: 'Pending' });
+    const finish = vi
+      .spyOn(await import('@/server/repositories/channels'), 'finishShopifyInstall')
+      .mockRejectedValue(new Error('No external exchange in tests'));
+    const single = vi
+      .spyOn(await import('@/server/repositories/jobs-settle'), 'settleDeadJobs')
+      .mockResolvedValue([]);
     const sweep = vi
       .spyOn(await import('@/server/repositories/orders-commands'), 'sweepStrandedAllocations')
       .mockResolvedValue([]);
@@ -145,10 +158,18 @@ describe('defineRoute entitlement gate', () => {
         if (authorized) await grantModule(entitlementsDb(), orgId, 'wms');
         expect((await orders.GET(request('/api/orders', cookie))).status).toBe(200);
         expect((await jobs.GET(request('/api/jobs', cookie))).status).toBe(200);
+        expect(
+          (await detail.GET(request('/api/jobs/' + id, cookie), { params: Promise.resolve({ id }) })).status,
+        ).toBe(200);
+        expect((await callback.GET(request('/api/channels/shopify/callback', cookie))).status).toBe(303);
+        expect(single).toHaveBeenCalledTimes(authorized ? 1 : 0);
+        expect(finish).toHaveBeenCalledTimes(authorized ? 1 : 0);
         expect(sweep).toHaveBeenCalledTimes(authorized ? 1 : 0);
         expect(settle).toHaveBeenCalledTimes(authorized ? 1 : 0);
       }
     } finally {
+      finish.mockRestore();
+      single.mockRestore();
       sweep.mockRestore();
       settle.mockRestore();
     }
