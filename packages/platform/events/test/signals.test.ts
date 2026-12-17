@@ -104,3 +104,30 @@ for (const kind of Object.keys(cases) as SignalKind[]) {
     },
   );
 }
+
+it.skipIf(!process.env.DATABASE_URL && !process.env.REQUIRE_DB)(
+  'discovers a workspace with only a pending warehouse recipe, without claiming it as a direct signal',
+  async () => {
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    const org = randomUUID(),
+      id = randomUUID();
+    try {
+      await drizzle(pool).transaction(async (tx) => {
+        await tx.execute(
+          sql`insert into core.organization(id,name,slug,created_at) values(${org},'Pending',${org},now())`,
+        );
+        await tx.execute(sql`insert into core.event_outbox(id,org_id,source,kind,entity_id,body)
+          values(${id},${org},'wms','wms_feed.invalidated.v1',${org},'{"payload":{"table":"receipts"}}')`);
+        await tx.execute(
+          sql`insert into core.event_deliveries(org_id,event_id,consumer) values(${org},${id},'projects')`,
+        );
+        expect(await pendingSignalOrgs(tx, 'projects', null, 10000)).toContain(org);
+        expect(await deliverSignal(tx, org, 'projects', yes, vi.fn())).toBe('empty');
+        await tx.execute(sql`delete from core.organization where id=${org}`);
+      });
+    } finally {
+      await pool.end();
+    }
+  },
+  30000,
+);

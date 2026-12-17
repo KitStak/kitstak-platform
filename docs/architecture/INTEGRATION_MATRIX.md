@@ -497,15 +497,15 @@ Sections 2 and 3 are the historical inventory. This section supersedes their tra
 One row can participate in both a proactive delivery and a live view. A delivery to refresh a live
 view must never repeat the command responsible for the change.
 
-| Matrix rows                                                                            | Outbox contract                                                      | Delivery effect                                                                |
-| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| I-01, I-09                                                                             | `crm_record.status_changed.v1`, `warehouse_record.status_changed.v1` | Projects linked-task automation                                                |
-| I-02                                                                                   | `deal.won_wake.v1`                                                   | Projects recipe sweep                                                          |
-| I-03, I-11                                                                             | `deal.stage_changed.v1`, `work_order.changed.v1`                     | Pulse CRM and WMS synchronization                                              |
-| I-13                                                                                   | `warehouse_bill.sent.v1` and the seven registered change kinds       | Ledger draft and bill holds                                                    |
-| I-17                                                                                   | `task.created.v1`                                                    | Projects automation on the created task                                        |
-| I-18, I-19                                                                             | `program.changed.v1`, `project.time_logged.v1`                       | Pulse program and time synchronization                                         |
-| I-30                                                                                   | `ledger_document.changed.v1`                                         | Pulse accounting synchronization                                               |
+| Matrix rows                                                                            | Outbox contract                                                      | Delivery effect                                                                                 |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| I-01, I-09                                                                             | `crm_record.status_changed.v1`, `warehouse_record.status_changed.v1` | Projects linked-task automation                                                                 |
+| I-02                                                                                   | `deal.won_wake.v1`                                                   | Projects recipe sweep                                                                           |
+| I-03, I-11                                                                             | `deal.stage_changed.v1`, `work_order.changed.v1`                     | Pulse CRM and WMS synchronization                                                               |
+| I-13                                                                                   | `warehouse_bill.sent.v1` and the seven registered change kinds       | Ledger draft and bill holds                                                                     |
+| I-17                                                                                   | `task.created.v1`                                                    | Projects automation on the created task                                                         |
+| I-18, I-19                                                                             | `program.changed.v1`, `project.time_logged.v1`                       | Pulse program and time synchronization                                                          |
+| I-30                                                                                   | `ledger_document.changed.v1`                                         | Pulse accounting synchronization                                                                |
 | I-04 through I-08, I-10, I-12, I-14 through I-16, I-20 through I-29, I-31 through I-38 | `<source>_feed.invalidated.v1`                                       | A change receipt for synchronous views and commands, or a wake-up for the scheduled pulls below |
 
 For live views, shared writes and scheduled pulls, EVT-07 still applies. A user reads the current
@@ -518,13 +518,13 @@ parks on the fifth failure and is eligible for audited operator retry. A busy or
 leaves the batch pending. Each acknowledgment must still own the lease. Source changes committed
 during a pull need a new reconciliation.
 
-| Consumer | Source and effect |
-| --- | --- |
-| Projects | I-10 WMS count and receipt recipes |
-| Ledger | I-20 Projects cadence invoice drafts for finished periods |
-| Pulse | I-12 WMS revenue and costs, I-26 Crew approved hours, I-30 Ledger bills |
-| Crew | I-05 CRM deals, I-16 warehouses, I-21 scheduled builds, I-23 job and site plan inputs |
-| CRM | I-32 Ledger past-due scan for configured automations |
+| Consumer | Source and effect                                                                     |
+| -------- | ------------------------------------------------------------------------------------- |
+| Projects | I-10 WMS count and receipt recipes                                                    |
+| Ledger   | I-20 Projects cadence invoice drafts for finished periods                             |
+| Pulse    | I-12 WMS revenue and costs, I-26 Crew approved hours, I-30 Ledger bills               |
+| Crew     | I-05 CRM deals, I-16 warehouses, I-21 scheduled builds, I-23 job and site plan inputs |
+| CRM      | I-32 Ledger past-due scan for configured automations                                  |
 
 The existing calendar scans still run without a wake-up, for example when an invoice becomes due
 overnight without any record change. The change timestamp does not certify that an invoice was

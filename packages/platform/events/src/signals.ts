@@ -77,7 +77,7 @@ export async function pendingSignalOrgs(
   return rows(
     await db.execute(sql`select distinct d.org_id from core.event_deliveries d
  join core.event_outbox e on (d.org_id,d.event_id)=(e.org_id,e.id)
- where d.consumer=${consumer} and (${route(consumer)}) and d.processed_at is null and d.parked_at is null
+ where d.consumer=${consumer} and (${route(consumer)} or (d.consumer='projects' and (e.source='wms' AND e.kind='wms_feed.invalidated.v1' AND e.body#>>'{payload,table}' IN ('receipts','purchase_order_lines','purchase_orders','count_plans','count_plan_lines')))) and d.processed_at is null and d.parked_at is null
  and d.available_at<=now() and (${after}::uuid is null or d.org_id>${after}::uuid)
  order by d.org_id limit ${limit}`),
   ).map((r) => String(r.org_id));

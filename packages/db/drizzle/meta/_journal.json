@@ -421,6 +421,13 @@
       "when": 1797465690058,
       "tag": "0057_pending_signal_orgs",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797465690059,
+      "tag": "0058_warehouse_wakeup",
+      "breakpoints": true
     }
   ]
 }
