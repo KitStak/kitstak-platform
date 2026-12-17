@@ -48,6 +48,11 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
+// The paired role checks in packages/config-matrix/scripts/ci-paired.ts also parse these defaults.
+const northwind = {
+  user: 'maya@northwind-robotics.example',
+  password: 'Northwind-Demo-2026!',
+};
 const PORTS = {
   portal: 3300,
   crm: 3100,
@@ -194,12 +199,11 @@ function parseArgs(argv) {
     const origin = new URL(options.base);
     if (options.base !== origin.origin || !['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname))
       throw new Error('--manifest expects a local app origin.');
-    options.user ??=
-      process.env.SHOT_USER ?? (warehouse ? 'admin@kitstak.io' : 'maya@northwind-robotics.example');
+    options.user ??= process.env.SHOT_USER ?? (warehouse ? 'admin@kitstak.io' : northwind.user);
     options.password ??= process.env.SHOT_PASSWORD ?? demoPassword(options.app);
   }
-  options.user ??= 'maya@northwind-robotics.example';
-  if (!options.anon && options.app !== 'web') options.password ??= demoPassword('crm');
+  options.user ??= northwind.user;
+  options.password ??= northwind.password;
   if (options.sizes.length === 0) options.sizes = [parseSize('desktop'), parseSize('phone')];
   if (options.paths.length === 0) options.paths = ['/'];
   if (options.app === 'web') options.anon = true;

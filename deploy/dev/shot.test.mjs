@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { demoPassword } from './demo-password.mjs';
 import { routes } from './shot-routes.mjs';
 
 const cli = fileURLToPath(new URL('./shot.mjs', import.meta.url));
@@ -18,6 +19,12 @@ const run = (out, ...args) =>
       env: { ...process.env, SHOT_USER: 'owner@fixture.example', SHOT_PASSWORD: 'fixture-only' },
     },
   );
+
+test('the paired HTTP harness can still read the Northwind defaults', async () => {
+  const source = await readFile(cli, 'utf8');
+  const defaults = source.match(/user: '([^']+)',\s*password: '([^']+)',/);
+  assert.ok(defaults?.[1] === 'maya@northwind-robotics.example' && defaults[2] === demoPassword('crm'));
+});
 
 test('all seven applications have authenticated landing manifests', () => {
   assert.deepEqual(Object.keys(routes).sort(), [
