@@ -18,6 +18,8 @@
  * Ledger is optional: when Ledger is not in this workspace's plan, or the ledger schema is
  * not in this database, the sync is skipped quietly and Pulse works as before.
  */
+import { runFeedPull } from '@kitstak/db/feed-pulls';
+import { orgPulseAccess } from '@/server/entitlements';
 import { providerFor } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { sql } from 'drizzle-orm';
@@ -465,6 +467,17 @@ export const ledgerSyncIfStale = scoped(async function ledgerSyncIfStale(
 ): Promise<void> {
   try {
     if (!(await ledgerReady(ctx))) return;
+    if ((await orgPulseAccess(ctx.orgId)) !== 'full') return;
+    if (
+      await runFeedPull(
+        db,
+        ctx.orgId,
+        'pulse',
+        'ledger',
+        async () => (await runLedgerSync(ctx, trigger)).status,
+      )
+    )
+      return;
     const [state] = await rows<{ stale: boolean; note: boolean }>(
       db,
       sql`SELECT (s.last_run_at IS NULL OR s.last_run_at < now() - make_interval(mins => ${STALE_MINUTES})) AS stale,
