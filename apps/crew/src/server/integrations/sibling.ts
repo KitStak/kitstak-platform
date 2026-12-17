@@ -12,6 +12,11 @@
  */
 import { providerFor } from '@kitstak/capabilities/registry';
 import 'server-only';
+import { crmReady, wmsReady } from '@kitstak/db/sibling-readiness';
+import { pmAvailability, resetAvailabilityCache as resetPm } from '@kitstak/pm-bridge';
+import { ledgerAvailability, resetLedgerAvailability } from '@kitstak/ledger-bridge';
+import { pulseAvailability, resetAvailabilityCache as resetPulse } from '@kitstak/pulse-bridge';
+
 import { sql, type SQL } from 'drizzle-orm';
 import type { SiblingUse } from '@kitstak/entitlements';
 import { findWmsTenantSchema, isWmsSchemaName } from '@kitstak/db/wms-tenants';
@@ -77,6 +82,9 @@ export async function siblingTableExists(qualified: string): Promise<boolean> {
 
 /** Test hook: forget what was cached. */
 export function resetSiblingCache(): void {
+  resetPm(siblingDb);
+  resetPulse(siblingDb);
+  resetLedgerAvailability(siblingDb);
   tableCache.clear();
   schemaCache.clear();
 }
@@ -95,7 +103,7 @@ export async function wmsTenantSchema(orgId: string): Promise<string | null> {
     const schema =
       found &&
       isWmsSchemaName(found) &&
-      (await siblingTableExists(`"${found}"."warehouses"`)) &&
+      (await wmsReady(found, siblingTableExists)) &&
       (await siblingTableExists(`"${found}"."users"`))
         ? found
         : null;
@@ -146,9 +154,13 @@ export async function siblingStates(
     const levels = await orgSiblingLevels(orgId, SIBLING_APPS, use);
     const on = (app: SiblingApp): boolean => levels[app] !== 'off';
     const [pulse, projects, crm, wmsSchema] = await Promise.all([
-      on('pulse') ? siblingTableExists('pulse.labor_classes') : Promise.resolve(false),
-      on('projects') ? siblingTableExists('pm.builds') : Promise.resolve(false),
-      on('crm') ? siblingTableExists('crm.items') : Promise.resolve(false),
+      on('pulse')
+        ? pulseAvailability(siblingDb).then((p) => p.installed && siblingTableExists('pulse.labor_classes'))
+        : Promise.resolve(false),
+      on('projects')
+        ? pmAvailability(siblingDb).then((p) => p.installed && siblingTableExists('pm.builds'))
+        : Promise.resolve(false),
+      on('crm') ? crmReady(siblingTableExists) : Promise.resolve(false),
       on('wms') ? wmsTenantSchema(orgId) : Promise.resolve(null),
     ]);
     const state = (app: SiblingApp, here: boolean, schema: string | null = null): SiblingState => ({
@@ -177,7 +189,8 @@ export async function ledgerState(orgId: string, use: SiblingUse = 'write'): Pro
   try {
     const level = (await orgSiblingLevels(orgId, [providerFor('crew.ledger.agency_check')], use)).ledger;
     if (level === 'off') return OFF;
-    const here = await siblingTableExists('ledger.bills');
+    const here =
+      (await ledgerAvailability(siblingDb)).available && (await siblingTableExists('ledger.bills'));
     return {
       state: here ? 'connected' : 'not_set_up',
       readOnly: here && level === 'read_only',

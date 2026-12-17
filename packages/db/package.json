@@ -15,6 +15,7 @@
     "./schema/core/rate-limit": "./src/schema/core/rate-limit.ts",
     "./password-change": "./src/password-change.ts",
     "./wms-tenants": "./src/wms-tenants.ts",
+    "./sibling-readiness": "./src/sibling-readiness.ts",
     "./wms-free-stock": "./src/wms-free-stock.ts",
     "./wms-bills": "./src/wms-bills.ts",
     "./wms-provision": "./src/wms-provision.ts",

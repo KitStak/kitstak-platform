@@ -12,8 +12,11 @@ const mocks = vi.hoisted(() => ({
   projects: 'full' as Access,
 }));
 
+const provider = vi.hoisted(() => ({ installed: true }));
 vi.mock('server-only', () => ({}));
-vi.mock('@/server/db', () => ({ db: { execute: async () => ({ rows: [{ exists: true }] }) } }));
+vi.mock('@/server/db', () => ({
+  db: { execute: async () => ({ rows: [{ exists: true, installed: provider.installed }] }) },
+}));
 vi.mock('@kitstak/db/wms-tenants', () => ({
   findWmsTenantSchema: async () => 'wms_11111111111141118111111111111111',
   isWmsSchemaName: (name: string) => /^wms(_[0-9a-f]{32})?$/.test(name),
@@ -34,7 +37,8 @@ vi.mock('@/server/entitlements', async () => {
   };
 });
 
-const { integrationAvailability, wmsSchemaFor } = await import('./detect');
+const { resetAvailabilityCache } = await import('@kitstak/pm-bridge');
+const { integrationAvailability, wmsSchemaFor, siblingDb } = await import('./detect');
 const ctx = { orgId: '11111111-1111-4111-8111-111111111111' } as Parameters<typeof wmsSchemaFor>[0];
 const SCHEMA = 'wms_11111111111141118111111111111111';
 
@@ -117,4 +121,16 @@ describe('wmsSchemaFor by use', () => {
     mocks.wms = 'locked';
     expect(await wmsSchemaFor(ctx, 'read')).toBeNull();
   });
+});
+
+it('does not advertise Projects just because pm.projects exists', async () => {
+  all('full');
+  provider.installed = false;
+  resetAvailabilityCache(siblingDb);
+  try {
+    expect((await integrationAvailability(ctx, 'read')).projects).toBe(false);
+  } finally {
+    provider.installed = true;
+    resetAvailabilityCache(siblingDb);
+  }
 });
