@@ -162,6 +162,14 @@ export async function identityManagedHere(db: AppDb, userId: string): Promise<bo
   return !other;
 }
 
+// A name edit must not refresh membership, credentials or sign-in status.
+export async function renameManagedIdentity(db: AppDb, userId: string, name: string): Promise<void> {
+  if (!(await identityManagedHere(db, userId))) return;
+  await identityStatement(db, async (identity) =>
+    identity.update(user).set({ name, updatedAt: new Date() }).where(eq(user.id, userId)),
+  );
+}
+
 /**
  * True when the owner of this account has proven the mailbox (`core."user".email_verified`): with
  * the emailed code in the Portal, or with the proof in an invite email. From then on the account
