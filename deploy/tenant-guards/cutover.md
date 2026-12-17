@@ -18,6 +18,22 @@ The production change requires a separate Tier 1 release under [DIRECTIVE §6.10
   `pnpm --filter @kitstak/config-matrix exec tsx scripts/service-isolation.ts`.
   This uses synthetic workspaces and rolls back. Run the full database matrix as well.
 
+## Rehearse workspace selection and invitations
+
+On a disposable local database only, after applying all guards, use the CI step
+"T-06 request isolation on recycled connections" in `.github/workflows/ci.yml`.
+It uses a local provisioning login to build fixtures and then switches to service logins.
+Run the organization tests for both Auth and Billing. Verify that the outbound sender is
+stubbed. Test with the current billing permissions as well as the legacy roles.
+
+On protected Preview, use two synthetic owners from different organizations for each service.
+Check that each membership list includes only authorized organizations. Read and select the
+owner's own workspace, then attempt to read and select the other workspace. Expect an access
+denial for both foreign requests. Inspect the session immediately after denial and confirm
+the original workspace is still active. Re-select it and check the session again. Sign out
+both owners even if a check fails. A successful sign-in alone cannot detect a missing actor
+during an organization switch.
+
 ## Provision once per target and after schema changes
 
 From repository root, with the owner connection configured through libpq's secure service mechanism,
