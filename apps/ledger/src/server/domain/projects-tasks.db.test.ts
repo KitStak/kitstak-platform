@@ -129,8 +129,20 @@ describe.skipIf(!base)('Ledger tasks in Projects', () => {
     }
   });
 
-  it('a collections follow up becomes a Projects task linked to the invoice, with no amount', async () => {
+  it('a collections follow up becomes a Projects task linked to the invoice, with no amount', async ({
+    onTestFinished,
+  }) => {
     if (!ready) return;
+    onTestFinished(async () => {
+      await org.query(
+        "delete from core.entitlements where org_id=$1 and module='projects' and source='manual'",
+        [org.orgId],
+      );
+    });
+    await org.query(
+      "insert into core.entitlements(org_id,module,status,source) values ($1,'projects','active','manual') on conflict do nothing",
+      [org.orgId],
+    );
     const made = await makeFollowUpTask(owner, invoiceId, {
       projectId,
       title: `Call Summit about ${invoiceNumber}`,
