@@ -10,7 +10,6 @@ import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import 'server-only';
 import {
   getModuleAccess,
-  hasModule,
   isDevAllowAll,
   moduleFlags,
   siblingLevel,
@@ -22,7 +21,7 @@ import {
 } from '@kitstak/entitlements';
 import { db } from '@/server/db';
 
-/** True when the gate is bypassed: only when the flag is `1` or `true`, never by default. */
+/** True when billing is bypassed: only when the flag is `1` or `true`, never by default. */
 export function entitlementsAllowAll(env: NodeJS.ProcessEnv = process.env): boolean {
   return isDevAllowAll(env);
 }
@@ -31,14 +30,12 @@ const entitlementsDb = (): EntitlementsDb => db as unknown as EntitlementsDb;
 
 /** Whether the org may use KitStak Projects. */
 export async function orgHasProjectsModule(orgId: string): Promise<boolean> {
-  if (process.env.VERCEL_ENV) return (await orgProjectsAccess(orgId)) === 'full';
-  if (entitlementsAllowAll()) return true;
-  return hasModule(entitlementsDb(), orgId, 'projects');
+  return (await orgProjectsAccess(orgId)) === 'full';
 }
 
 /**
  * The org's access level to Projects (docs/billing/SPEC.md P14): `full`, `read_only` (view only:
- * trial over, payment late, paused, plan ended) or `locked` (not in the plan). Allow-all answers
+ * trial over, payment late, paused, plan ended) or `locked` (not in the plan). Offline allow-all answers
  * `full`. A cached answer that is not `full` is read again, so a payment shows on the next request.
  */
 export async function orgProjectsAccess(orgId: string): Promise<ModuleAccess> {
@@ -66,7 +63,7 @@ export async function orgModuleFlags(orgId: string): Promise<ModuleFlags> {
 /**
  * What Projects may do with a sibling app's data (CR-4, F-127): `read` shows it at full access and
  * read only at view only; `write` (creating links, tasks or records from it, and background jobs)
- * needs full access. Allow-all answers `full`.
+ * needs full access. Offline allow-all answers `full`.
  */
 export async function orgSiblingLevel(
   orgId: string,

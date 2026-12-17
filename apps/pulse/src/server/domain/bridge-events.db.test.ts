@@ -105,6 +105,26 @@ describe.skipIf(!ready)('bridge events: lease, retry and park', () => {
     expect(row?.last_error).toMatch(/Gave up after 5 tries/);
   });
 
+  it.each(['read_only', 'locked', 'unavailable'] as const)(
+    'leaves bridge events unclaimed on %s access',
+    async (access) => {
+      const entitlements = await import('@/server/entitlements');
+      const gate = vi.spyOn(entitlements, 'orgPulseAccess');
+      if (access === 'unavailable') gate.mockRejectedValue(new Error('unavailable'));
+      else gate.mockResolvedValue(access);
+      try {
+        const id = await addEvent('wms_work_order_changed');
+        await syncIfStale({ ...owner, actorKind: 'system' }, 'page');
+        expect(await events()).toEqual([
+          { id, attempts: 0, claimed: false, processed: false, last_error: null },
+        ]);
+      } finally {
+        gate.mockRestore();
+      }
+    },
+    60_000,
+  );
+
   it('when another sync holds the app, the note is given back and taken on the next load', async () => {
     const id = await addEvent();
     await org.query(

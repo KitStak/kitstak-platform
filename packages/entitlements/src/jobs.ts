@@ -3,13 +3,13 @@
  * rule every cron, queue worker and scheduled sweep asks before it acts for an org. A job that
  * creates records, sends mail or calls outside runs only at full access. View only, locked and an
  * access read that fails all mean "not now" (fail closed), and the check never throws, so one org
- * never stops the others. `ENTITLEMENTS_DEV_ALLOW_ALL=1` answers "run" without a read, the same
- * switch `getModuleAccess` honors. Housekeeping of an app's own logs does not ask.
+ * never stops the others. Only offline fixtures may skip the access read. A hosted billing
+ * bypass still respects the organization’s app switch. Housekeeping of an app's own logs does not ask.
  *
  * The app passes its own access read (its `org<App>Access`), so its environment posture and database
  * scope stay in the app; the decision is made here, once.
  */
-import { isDevAllowAll } from './dev';
+import { offlineEntitlements } from './dev';
 import type { Module } from './modules';
 import type { ModuleAccess } from './read';
 
@@ -27,7 +27,7 @@ export async function jobAccess(
   readAccess: () => Promise<ModuleAccess>,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<JobAccess> {
-  if (isDevAllowAll(env)) return { run: true, access: 'full' };
+  if (offlineEntitlements(env)) return { run: true, access: 'full' };
   try {
     const access = await readAccess();
     if (access === 'full') return { run: true, access };

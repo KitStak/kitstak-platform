@@ -17,7 +17,7 @@ vi.mock('@kitstak/entitlements', async (original) => ({
 vi.mock('@/server/db', () => ({ db: {} }));
 vi.mock('@/server/db/scope', () => ({ asSystem: (_reason: string, run: () => unknown) => run() }));
 
-const { entitlementsAllowAll, orgPulseAccess } = await import('./entitlements');
+const { orgHasPulseModule, entitlementsAllowAll, orgPulseAccess } = await import('./entitlements');
 
 const env = (values: Record<string, string>): NodeJS.ProcessEnv => values as unknown as NodeJS.ProcessEnv;
 const ORG = '11111111-1111-4111-8111-111111111111';
@@ -45,6 +45,18 @@ describe('entitlementsAllowAll', () => {
       expect(entitlementsAllowAll(env({ NODE_ENV: 'development', ENTITLEMENTS_DEV_ALLOW_ALL: value }))).toBe(
         false,
       );
+    }
+  });
+
+  it('checks the organization switch for background work in self-hosted production', async () => {
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('VERCEL_ENV', undefined);
+    try {
+      expect(await orgHasPulseModule(ORG)).toBe(false);
+      expect(moduleAccess.calls).toEqual([`${ORG}:pulse`]);
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 

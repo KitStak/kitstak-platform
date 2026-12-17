@@ -15,7 +15,9 @@ import { restrictedWarehouse } from '../db/restricted';
 import { randomUUID } from 'node:crypto';
 import os from 'node:os';
 import { getPlatformDb, getTenantDbFor } from '@/server/api/db';
-import { entitlementsAllowAll, wmsAccessForOrg } from '@/server/auth/entitlements';
+import { offlineEntitlements } from '@kitstak/entitlements/dev';
+import { jobAccess } from '@kitstak/entitlements/jobs';
+import { wmsAccessForOrg } from '@/server/auth/entitlements';
 import { listTenantSchemas } from '@/server/tenancy/migrations';
 import { orgIdForDb } from '@/server/tenancy/registry';
 import { SCHEDULER_TASKS } from './registry';
@@ -59,15 +61,17 @@ function createRunner(): SchedulerRunner {
           db: schema === 'wms' && !restrictedWarehouse() ? platform : await getTenantDbFor(schema),
         })),
       );
-      // Scheduled tasks change warehouse data. A warehouse whose org is view only or has no WMS
-      // in its plan gets no background writes (docs/billing/SPEC.md section 9.4); its tasks run
-      // again once the plan is back to full access. Skipped while the gate is off (allow-all).
-      if (entitlementsAllowAll()) return dbs;
+      // Only local offline fixtures may run without an owning organization.
+      if (offlineEntitlements()) return dbs;
       const open: typeof dbs = [];
       for (const entry of dbs) {
-        const orgId = await orgIdForDb(entry.db);
-        // The platform schema before its org is registered: nothing to check against.
-        if (orgId === null || (await wmsAccessForOrg(entry.db, orgId)) === 'full') open.push(entry);
+        const gate = await jobAccess(async () => {
+          const orgId = await orgIdForDb(entry.db);
+          return orgId ? wmsAccessForOrg(entry.db, orgId) : 'locked';
+        });
+        if (gate.run) open.push(entry);
+        else if (gate.access === null)
+          console.error('WMS scheduler skipped a warehouse after an access read failed');
       }
       return open;
     },

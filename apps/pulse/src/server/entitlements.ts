@@ -14,7 +14,6 @@ import {
   getEntitlements,
   getEntitlementsFresh,
   getModuleAccess,
-  hasModule,
   moduleFlags,
   moduleAccess,
   siblingLevel,
@@ -38,18 +37,12 @@ const entitlementsDb = (): EntitlementsDb => db as unknown as EntitlementsDb;
 
 /** Whether the org may use KitStak Pulse. */
 export async function orgHasPulseModule(orgId: string): Promise<boolean> {
-  if (process.env.VERCEL_ENV) return (await orgPulseAccess(orgId)) === 'full';
-  if (entitlementsAllowAll()) return true;
-  return asSystem(
-    'entitlement check (core.entitlements)',
-    () => hasModule(entitlementsDb(), orgId, 'pulse'),
-    orgId,
-  );
+  return (await orgPulseAccess(orgId)) === 'full';
 }
 
 /**
  * The org's access level to Pulse (docs/billing/SPEC.md P14): `full`, `read_only` (view only:
- * trial over, payment late, paused, plan ended) or `locked` (not in the plan). Allow-all answers
+ * trial over, payment late, paused, plan ended) or `locked` (not in the plan). Offline allow-all answers
  * `full`. A cached answer that is not `full` is read again, so a payment shows on the next request.
  */
 export async function orgPulseAccess(orgId: string): Promise<ModuleAccess> {
@@ -87,7 +80,7 @@ export async function orgModuleFlags(orgId: string): Promise<ModuleFlags> {
  * What Pulse may do with a sibling app's data (CR-4, F-127): `read` shows it at full access and
  * read only at view only; `write` (links, job sources, syncs and anything that writes from it) and
  * `closes_fallback` (Crew hours closing manual punches, Ledger closing repeating costs) need full
- * access. Allow-all answers `full`. Same rule as `orgSiblingLevel` in Projects.
+ * access. Offline allow-all answers `full`. Same rule as `orgSiblingLevel` in Projects.
  */
 export async function orgSiblingLevel(
   orgId: string,

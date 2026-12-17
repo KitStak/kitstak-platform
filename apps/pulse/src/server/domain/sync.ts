@@ -1281,6 +1281,9 @@ export const syncIfStale = scoped(async function syncIfStale(
   trigger: 'page' | 'cron' = 'page',
 ): Promise<void> {
   try {
+    // A view-only page may schedule after() work. Check the receiving app
+    // before taking a lease, acknowledging notes or refreshing local records.
+    if ((await orgPulseAccess(ctx.orgId)) !== 'full') return;
     await drainSignals(ctx, trigger);
     const claimed = await claimBridgeEvents(ctx);
     const state = await rows<{ source: SiblingApp; stale: boolean }>(

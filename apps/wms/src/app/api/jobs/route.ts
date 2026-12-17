@@ -7,10 +7,10 @@ import { sweepDeadJobs } from '@/server/repositories/jobs-settle';
 
 export const GET = defineRoute({
   permission: 'fulfillment.job_management.view',
-  handler: async ({ db, auth, grid }) => {
+  handler: async ({ db, auth, hasFullPlan, grid }) => {
     const query = grid();
     // Self-heal (throttled): jobs whose last live task was cancelled elsewhere close before they are listed.
-    await sweepDeadJobs(db);
+    if (hasFullPlan) await sweepDeadJobs(db, auth.viewScope);
     const { rows, total } = await withBusyRetry(async () => await listJobs(db, auth, query));
     return listResult(rows, { total, page: query.page, pageSize: query.pageSize });
   },

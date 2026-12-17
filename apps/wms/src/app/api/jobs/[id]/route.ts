@@ -9,10 +9,10 @@ import { systemCtx } from '@/server/domain/types';
 export const GET = defineRoute({
   permission: 'fulfillment.job_management.view',
   params: idParamsSchema,
-  handler: ({ db, auth, params }) =>
+  handler: ({ db, auth, params, hasFullPlan }) =>
     withBusyRetry(async () => {
       try {
-        await settleDeadJobs(db, systemCtx('System'), [params.id]);
+        if (hasFullPlan) await settleDeadJobs(db, { ...systemCtx('System'), scope: auth.scope }, [params.id]);
       } catch {
         /* best effort; the read still answers */
       }
