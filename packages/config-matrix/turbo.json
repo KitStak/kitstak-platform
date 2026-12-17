@@ -1,0 +1,13 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/platform/capabilities/src/**",
+        "$TURBO_ROOT$/packages/entitlements/src/**",
+        "$TURBO_ROOT$/deploy/dev/shot.mjs"
+      ]
+    }
+  }
+}
