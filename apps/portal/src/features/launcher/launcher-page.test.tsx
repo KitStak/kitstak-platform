@@ -14,7 +14,7 @@ vi.mock('next/navigation', () => ({
     throw new Error(`redirect ${to}`);
   },
 }));
-vi.mock('@/server/db', () => ({ db: {} }));
+vi.mock('@/server/db', () => ({ db: { select: () => ({ from: () => ({ where: async () => [] }) }) } }));
 vi.mock('@/server/env', () => ({
   env: {
     NEXT_PUBLIC_CRM_URL: 'https://crm.test',
@@ -28,7 +28,15 @@ vi.mock('@/server/env', () => ({
 
 const ORG_ID = '00000000-0000-4000-8000-000000000001';
 const USER_ID = '00000000-0000-4000-8000-000000000002';
-const state = { orgRole: 'member', modules: [] as Module[], viewOnly: [] as Module[], devAllowAll: false };
+const state = {
+  launcher: true,
+  search: true,
+  ask: [] as Module[],
+  orgRole: 'member',
+  modules: [] as Module[],
+  viewOnly: [] as Module[],
+  devAllowAll: false,
+};
 
 vi.mock('@/server/session', () => ({
   requirePageSession: async () => ({
@@ -52,6 +60,7 @@ vi.mock('@/server/billing/context', () => ({ getBillingContext: async () => null
 vi.mock('@/server/entitlements', () => ({
   getOrgPlan: async () => ({
     devAllowAll: state.devAllowAll,
+    controls: { launcher: state.launcher, search: state.search, ask: state.ask },
     modules: state.modules.map((module) => ({
       module,
       entitled: true,
@@ -143,6 +152,9 @@ const tile = (apps: readonly LauncherApp[], module: Module) => apps.find((app) =
 
 beforeEach(() => {
   state.orgRole = 'member';
+  state.launcher = true;
+  state.search = true;
+  state.ask = [];
   state.modules = [...ALL];
   state.viewOnly = [];
   state.devAllowAll = false;
@@ -318,4 +330,17 @@ describe('the Crew tile numbers', () => {
     roles.crew = 'viewer';
     expect(tile(await tiles(), 'crew')?.tagline).toBe('12 people on site now');
   });
+});
+
+test('a disabled launcher skips tile and hint reads', async () => {
+  state.launcher = false;
+  await expect(LauncherPage()).rejects.toThrow('redirect /settings/account');
+  expect(projectsCounts).not.toHaveBeenCalled();
+});
+
+test('a disabled search hides hints and unavailable providers never advertise Ask', async () => {
+  state.search = false;
+  state.ask = ['pulse', 'ledger'];
+  const page = await LauncherPage();
+  expect(page.props).toMatchObject({ searchEnabled: false, askEnabled: false, searchHints: [] });
 });

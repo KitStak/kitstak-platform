@@ -23,6 +23,8 @@ export async function loadShell(context: ProjectsContext) {
   const entitled = plan.access !== 'locked';
   const urls = appUrls();
   const shellContext = {
+    automationsEnabled: plan.nativeFeatures?.includes('projects.automations') ?? false,
+    fieldManagementEnabled: plan.nativeFeatures?.includes('projects.custom_fields.manage') ?? false,
     user: context.user,
     org: context.org,
     orgRole: context.orgRole,

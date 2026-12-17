@@ -105,7 +105,7 @@ function HelpMenu() {
 
 /** 56px top bar (CRM/WMS anatomy): menu (mobile), logo, org switcher, search, quick add, inbox, help, apps, theme, account. */
 export function TopBar() {
-  const { appUrls, modules, notInPlan, planBadges, can } = useShell();
+  const { appUrls, modules, notInPlan, planBadges, can, automationsEnabled } = useShell();
   const router = useRouter();
   const mod = useModKey();
   const openPalette = useShellStore((state) => state.openPalette);
@@ -253,14 +253,16 @@ export function TopBar() {
                   >
                     New form
                   </DropdownMenuItem>
-                  <DropdownMenuItem
-                    icon={<Workflow aria-hidden />}
-                    description="Let routine steps run on their own"
-                    onSelect={() => router.push(`${routes.automations()}?new=1`)}
-                    data-testid="topbar-new-automation"
-                  >
-                    New automation
-                  </DropdownMenuItem>
+                  {automationsEnabled ? (
+                    <DropdownMenuItem
+                      icon={<Workflow aria-hidden />}
+                      description="Let routine steps run on their own"
+                      onSelect={() => router.push(`${routes.automations()}?new=1`)}
+                      data-testid="topbar-new-automation"
+                    >
+                      New automation
+                    </DropdownMenuItem>
+                  ) : null}
                 </>
               ) : null}
               {can('workspace:manage') ? (

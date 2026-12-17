@@ -131,6 +131,7 @@ function AppTile({ app }: { readonly app: LauncherApp }) {
 }
 
 interface NoMatchProps {
+  readonly askEnabled: boolean;
   readonly query: string;
   /** Records matched even though no app did: the list is one click away. */
   readonly recordsFound: boolean;
@@ -145,7 +146,7 @@ const LINK_BUTTON = cn(
 );
 
 /** What shows in place of the tiles when nothing typed matches an app. */
-function NoMatch({ query, recordsFound, onShowResults, onClear }: NoMatchProps) {
+function NoMatch({ query, askEnabled, recordsFound, onShowResults, onClear }: NoMatchProps) {
   return (
     <div
       role="status"
@@ -164,7 +165,9 @@ function NoMatch({ query, recordsFound, onShowResults, onClear }: NoMatchProps) 
       <p className="mt-1 text-sm text-balance text-fg-muted">
         {recordsFound
           ? 'Some of your records do. Open the list to see them.'
-          : 'Try a customer, order or project name, or ask a question like “profit last month”.'}
+          : askEnabled
+            ? 'Try an app name, or ask a question about your work.'
+            : 'Try an app or record name.'}
       </p>
       <div className="mt-4 flex gap-1">
         {recordsFound ? (
@@ -228,6 +231,8 @@ export function AppLauncher({
   greeting,
   firstName,
   searchHints,
+  searchEnabled,
+  askEnabled,
   apps,
   actions,
   shortcut,
@@ -236,6 +241,8 @@ export function AppLauncher({
   readonly greeting: string;
   readonly firstName: string | null;
   /** The rotating placeholder examples, picked on the server. */
+  readonly searchEnabled: boolean;
+  readonly askEnabled: boolean;
   readonly searchHints: readonly string[];
   readonly apps: readonly LauncherApp[];
   readonly actions: readonly LauncherAction[];
@@ -277,11 +284,12 @@ export function AppLauncher({
     const found = rankResults([...apps.map(appRow), ...search.results], cleanQuery, MAX_ROWS);
     // A question the rules know goes first, so Enter asks it. Text that only reads like a question
     // goes last: it may still be a name, and the box does not guess.
+    if (!askEnabled) return found;
     if (parseQuestion(typed, browserToday()) !== null)
       return [askRow(typed), ...found.slice(0, MAX_ROWS - 1)];
     if (looksLikeQuestion(typed)) return [...found.slice(0, MAX_ROWS - 1), askRow(typed)];
     return found;
-  }, [apps, cleanQuery, remembered, search.results, searching, typed]);
+  }, [askEnabled, apps, cleanQuery, remembered, search.results, searching, typed]);
   /** Rows that are records, pages or apps: what the search itself found. */
   const foundCount = rows.filter((row) => row.kind !== 'question').length;
   const answered = search.status === 'done' && search.answeredQuery === recordQuery(query);
@@ -440,74 +448,78 @@ export function AppLauncher({
         )}
       </p>
 
-      <form
-        role="search"
-        onSubmit={onSubmit}
-        // The box takes the cursor on load; that focus alone keeps the list closed. A click, a tap or
-        // Tab into the box opens it, and so does typing or ↓.
-        onFocus={() => {
-          if (focusOpensPanel(intent.current)) setPanelOpen(true);
-        }}
-        onBlur={onBlur}
-        className="relative z-10 mt-10 w-full max-w-[760px]"
-      >
-        <label htmlFor={searchId} className="sr-only">
-          Search apps and records
-        </label>
-        <Search
-          aria-hidden
-          className="pointer-events-none absolute top-1/2 left-5 size-5 -translate-y-1/2 text-icon"
-        />
-        <input
-          id={searchId}
-          ref={inputRef}
-          type="search"
-          value={query}
-          role="combobox"
-          aria-expanded={showPanel}
-          aria-controls={showPanel ? listId : undefined}
-          aria-autocomplete={tail !== '' ? 'both' : 'list'}
-          aria-activedescendant={showPanel && rows.length > 0 ? optionId(listId, active) : undefined}
-          data-testid="launcher-search"
-          onChange={(event) => {
-            if (event.target.value.trim() === '') logUnpicked();
-            setQuery(event.target.value);
-            setActiveHref(null);
-            setPanelOpen(true);
+      {searchEnabled ? (
+        <form
+          role="search"
+          onSubmit={onSubmit}
+          // The box takes the cursor on load; that focus alone keeps the list closed. A click, a tap or
+          // Tab into the box opens it, and so does typing or ↓.
+          onFocus={() => {
+            if (focusOpensPanel(intent.current)) setPanelOpen(true);
           }}
-          onKeyDown={onKeyDown}
-          // The box already has the cursor after load, so a click into it brings no focus event.
-          onPointerDown={() => setPanelOpen(true)}
-          // The rotating hint below stands in for a placeholder.
-          placeholder=""
-          autoComplete="off"
-          // The page is the search box: it takes the cursor as soon as it loads.
-          autoFocus
-          className={cn(
-            'h-14 w-full rounded-full border border-border-default bg-panel pr-6 pl-14 text-md text-fg shadow-xs placeholder:text-fg-muted',
-            'transition-[border-color,box-shadow] duration-[var(--duration-fast)] hover:border-border-input-hover',
-            // A quiet ring: a neutral border and a faint wash of the accent, not the full focus outline.
-            'focus-visible:border-border-input-hover focus-visible:ring-4 focus-visible:ring-focus/15 focus-visible:outline-none',
-          )}
-        />
-        {tail !== '' ? <CompletionGhost typed={query} tail={tail} /> : null}
-        <SearchHint hints={searchHints} hidden={query.length > 0} />
-        {showPanel ? (
-          <SearchResults
-            listId={listId}
-            results={rows}
-            activeIndex={searching || activeHref !== null ? active : -1}
-            {...(searching ? {} : { sections: homeSections, onClearHistory: clearHistory })}
-            note={searching ? note : null}
-            noteTone={search.status === 'error' ? 'danger' : 'muted'}
-            announce={rows.length === 0 ? '' : rows.length === 1 ? '1 result' : `${rows.length} results`}
-            onHover={setActiveIndex}
-            onPick={onPick}
+          onBlur={onBlur}
+          className="relative z-10 mt-10 w-full max-w-[760px]"
+        >
+          <label htmlFor={searchId} className="sr-only">
+            Search apps and records
+          </label>
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-5 size-5 -translate-y-1/2 text-icon"
           />
-        ) : null}
-      </form>
+          <input
+            id={searchId}
+            ref={inputRef}
+            type="search"
+            value={query}
+            role="combobox"
+            aria-expanded={showPanel}
+            aria-controls={showPanel ? listId : undefined}
+            aria-autocomplete={tail !== '' ? 'both' : 'list'}
+            aria-activedescendant={showPanel && rows.length > 0 ? optionId(listId, active) : undefined}
+            data-testid="launcher-search"
+            onChange={(event) => {
+              if (event.target.value.trim() === '') logUnpicked();
+              setQuery(event.target.value);
+              setActiveHref(null);
+              setPanelOpen(true);
+            }}
+            onKeyDown={onKeyDown}
+            // The box already has the cursor after load, so a click into it brings no focus event.
+            onPointerDown={() => setPanelOpen(true)}
+            // The rotating hint below stands in for a placeholder.
+            placeholder=""
+            autoComplete="off"
+            // The page is the search box: it takes the cursor as soon as it loads.
+            autoFocus
+            className={cn(
+              'h-14 w-full rounded-full border border-border-default bg-panel pr-6 pl-14 text-md text-fg shadow-xs placeholder:text-fg-muted',
+              'transition-[border-color,box-shadow] duration-[var(--duration-fast)] hover:border-border-input-hover',
+              // A quiet ring: a neutral border and a faint wash of the accent, not the full focus outline.
+              'focus-visible:border-border-input-hover focus-visible:ring-4 focus-visible:ring-focus/15 focus-visible:outline-none',
+            )}
+          />
+          {tail !== '' ? <CompletionGhost typed={query} tail={tail} /> : null}
+          <SearchHint hints={searchHints} hidden={query.length > 0} />
+          {showPanel ? (
+            <SearchResults
+              listId={listId}
+              results={rows}
+              activeIndex={searching || activeHref !== null ? active : -1}
+              {...(searching ? {} : { sections: homeSections, onClearHistory: clearHistory })}
+              note={searching ? note : null}
+              noteTone={search.status === 'error' ? 'danger' : 'muted'}
+              announce={rows.length === 0 ? '' : rows.length === 1 ? '1 result' : `${rows.length} results`}
+              onHover={setActiveIndex}
+              onPick={onPick}
+            />
+          ) : null}
+        </form>
+      ) : null}
 
-      <AskAnswer state={ask.state} onAsk={ask.ask} onClose={ask.clear} />
+      {searchEnabled && askEnabled ? (
+        <AskAnswer state={ask.state} onAsk={ask.ask} onClose={ask.clear} />
+      ) : null}
 
       {actions.length > 0 ? (
         <nav aria-label="Quick actions" className="mt-5 flex max-w-[760px] flex-wrap justify-center gap-2.5">
@@ -546,6 +558,7 @@ export function AppLauncher({
 
       {searching && shown.length === 0 && !showPanel && ask.state.status === 'idle' ? (
         <NoMatch
+          askEnabled={askEnabled}
           query={typed}
           recordsFound={answered && foundCount > 0}
           onShowResults={() => {

@@ -171,7 +171,7 @@ export async function getEntitlements(
 
 // Settings are read per gate, outside the billing cache. Never write an org override into that cache.
 type FeatureMap = Partial<Record<Module, string>>;
-export async function disabledFeatures(db: EntitlementsDb, orgId: string) {
+export async function disabledFeatures(db: Pick<EntitlementsDb, 'select'>, orgId: string) {
   const rows = await db
     .select({ capability: sql<string>`capability` })
     .from(sql`core.capability_settings`)

@@ -55,6 +55,7 @@ async function GETScoped(request: Request): Promise<Response> {
     if (!activeOrg || !canSearch(activeOrg.roleString)) return answer({ ok: true, results: [] }, 200);
 
     const plan = await getOrgPlan(activeOrg.id);
+    if (!plan.controls.search) return answer({ ok: true, results: [] }, 200);
     const entitled = plan.modules
       .filter((state) => state.entitled && canSearch(activeOrg.roleString, state.module))
       .map((state) => state.module);

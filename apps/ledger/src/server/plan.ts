@@ -4,6 +4,7 @@
  * one read. Every word and every link comes from `@kitstak/billing`, so Ledger says the same thing as
  * the Portal and the other apps. The plan lives in `core`, so the read runs with `asSystem`.
  */
+import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import 'server-only';
 import { billingLink } from '@kitstak/billing/links';
 import type { ProductId } from '@kitstak/billing/catalog';
@@ -58,7 +59,7 @@ export async function getPlanView(input: PlanViewInput): Promise<AppPlanView> {
       input.orgId,
     );
   } catch (error) {
-    if (allowAll) return QUIET_VIEW;
+    if (offlineEntitlements()) return QUIET_VIEW;
     throw error;
   }
 }

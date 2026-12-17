@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   userId: '',
   orgId: '',
   role: 'owner',
+  search: true,
   db: null as unknown,
 }));
 vi.mock('@/server/session', () => ({
@@ -25,7 +26,9 @@ vi.mock('@/server/orgs', () => ({
   resolveActiveOrg: async () => ({ id: state.orgId, slug: 'fixture', roleString: state.role }),
 }));
 vi.mock('@kitstak/billing/server', () => ({ enforceRateLimit: async () => true }));
-vi.mock('@/server/entitlements', () => ({ getOrgPlan: async () => ({ modules: [] }) }));
+vi.mock('@/server/entitlements', () => ({
+  getOrgPlan: async () => ({ modules: [], controls: { search: state.search } }),
+}));
 vi.mock('@/server/billing/context', () => ({ getBillingContext: async () => null }));
 vi.mock('@/server/search/app-urls', () => ({ appUrls: () => ({}) }));
 vi.mock('@/server/search/db', () => ({
@@ -83,6 +86,9 @@ it.skipIf(!connectionString)(
       };
       vi.stubEnv('KITSTAK_CORE_ROLE_APPS', '');
       await visible(true);
+      state.search = false;
+      await visible(false);
+      state.search = true;
       state.role = 'billing';
       await visible(false);
       state.role = 'owner';

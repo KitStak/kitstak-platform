@@ -6,6 +6,8 @@
  * Until the box can answer questions, no hint is a question: a sentence matches no record. The
  * question hints of the first version come back with the question phase of the search engine spec.
  */
+import type { Module } from '@kitstak/entitlements';
+import { APP_PAGES } from './search/pages';
 import { MIN_RECORD_QUERY_LENGTH } from './search/query';
 
 /** Names from the organization's own data. The list may be empty. */
@@ -63,10 +65,20 @@ function shuffled<T>(list: readonly T[], random: () => number): T[] {
 export function buildSearchHints(
   names: SearchHintNames,
   random: () => number = Math.random,
+  available?: readonly Module[],
 ): readonly string[] {
   const named = shuffled(usable(names.customers), random).slice(0, MAX_NAMED_HINTS);
   const taken = new Set(named.map((name) => name.toLowerCase()));
-  const general = shuffled(GENERAL_HINTS, random)
+  const suggestions = available
+    ? GENERAL_HINTS.filter((hint) =>
+        APP_PAGES.some(
+          (page) =>
+            (page.app === 'portal' || available.includes(page.app)) &&
+            page.title.toLowerCase().includes(hint.toLowerCase()),
+        ),
+      )
+    : GENERAL_HINTS;
+  const general = shuffled(suggestions, random)
     .filter((hint) => !taken.has(hint.toLowerCase()))
     .slice(0, HINT_COUNT - named.length);
   return shuffled([...named, ...general], random);

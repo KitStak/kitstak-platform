@@ -5,6 +5,7 @@
  * every link comes from `@kitstak/billing`, so Projects says the same thing as the Portal and the
  * other apps.
  */
+import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import 'server-only';
 import { CATALOG, formatDay, formatMoney } from '@kitstak/billing/catalog';
 import { billingLink } from '@kitstak/billing/links';
@@ -68,7 +69,7 @@ export async function getPlanView(input: PlanViewInput): Promise<AppPlanView> {
   try {
     return await getAppPlanView(db, { ...input, module: 'projects', portalUrl: appUrls().portal, allowAll });
   } catch (error) {
-    if (allowAll) return QUIET_VIEW;
+    if (offlineEntitlements()) return QUIET_VIEW;
     throw error;
   }
 }

@@ -10,6 +10,7 @@
  * So this page sends a person to the setup page only when that page WILL show something
  * (`setupHasSomethingToShow`). Every other answer is an end state that renders.
  */
+import { runAuthMember } from '@kitstak/db/request-actor';
 import 'server-only';
 import { headers } from 'next/headers';
 import type { AppPlanView } from '@kitstak/billing/server';
@@ -117,11 +118,13 @@ export async function loadLockView(): Promise<LockView> {
   // A person with another warehouse they can open, and no locked org they asked for, goes there.
   if (openableOrgs(choices).length > 0 && !preferred.includes(org.orgId)) return { kind: 'open' };
 
-  const plan = await getPlanView(platformDb, {
-    orgId: org.orgId,
-    userId: session.user.id,
-    role: org.memberRole,
-  });
+  const plan = await runAuthMember(session.user.id, org.orgId, () =>
+    getPlanView(platformDb, {
+      orgId: org.orgId,
+      userId: session.user.id,
+      role: org.memberRole,
+    }),
+  );
   if (!plan.lock) return restingView(choices);
   return { kind: 'locked', orgName: org.name, lock: plan.lock, badges: plan.badges };
 }

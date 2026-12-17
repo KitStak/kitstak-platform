@@ -8,6 +8,7 @@
  * Pulse workspace table, so these reads run with `asSystem`, like the entitlement check. Each one
  * is keyed by the org id of the signed in person's active workspace.
  */
+import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import 'server-only';
 import { CATALOG, formatDay, formatMoney } from '@kitstak/billing/catalog';
 import { billingLink } from '@kitstak/billing/links';
@@ -76,7 +77,7 @@ export async function getPlanView(input: PlanViewInput): Promise<AppPlanView> {
       input.orgId,
     );
   } catch (error) {
-    if (allowAll) return QUIET_VIEW;
+    if (offlineEntitlements()) return QUIET_VIEW;
     throw error;
   }
 }

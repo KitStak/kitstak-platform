@@ -55,6 +55,9 @@ export interface CommandPaletteProps {
   };
   /** A person who only manages billing: no app rows, no launcher and no setup guide. */
   readonly billingOnly?: boolean;
+  readonly showLauncher?: boolean;
+  readonly showSetup?: boolean;
+  readonly hiddenApps?: readonly string[];
   /**
    * A person who only works in the warehouse: no CRM row. The host leaves out the Projects, Pulse
    * and Ledger addresses too, so only the WMS and Crew rows show.
@@ -141,6 +144,9 @@ export function CommandPalette({
   ledgerUrl,
   entitled,
   billingOnly = false,
+  showLauncher = true,
+  showSetup = true,
+  hiddenApps = [],
   warehouseOnly = false,
   showTrigger = true,
 }: CommandPaletteProps) {
@@ -268,9 +274,9 @@ export function CommandPalette({
           <Command.Empty className="px-6 py-8 text-center text-sm text-fg-muted">
             No matches. Try an app, page or organization name.
           </Command.Empty>
-          {billingOnly ? null : (
+          {billingOnly || !showLauncher ? null : (
             <Command.Group heading="Apps" className={groupClass}>
-              {warehouseOnly ? null : (
+              {warehouseOnly || hiddenApps.includes('crm') ? null : (
                 <PaletteItem
                   value="open-crm"
                   keywords={['crm', 'deals', 'pipeline', 'sales']}
@@ -288,23 +294,25 @@ export function CommandPalette({
                   Open CRM
                 </PaletteItem>
               )}
-              <PaletteItem
-                value="open-wms"
-                keywords={['wms', 'warehouse', 'orders', 'inventory', 'shipping']}
-                onSelect={() => (entitled.wms ? openApp(wmsUrl) : go('/billing?module=wms'))}
-                icon={
-                  entitled.wms ? (
-                    <AppIcon app="wms" size={20} className="-m-0.5" />
-                  ) : (
-                    <Lock aria-hidden className="size-4" />
-                  )
-                }
-                meta={entitled.wms ? 'Warehouse operations' : 'Locked. View billing'}
-                external={entitled.wms}
-              >
-                Open WMS
-              </PaletteItem>
-              {projectsUrl ? (
+              {hiddenApps.includes('wms') ? null : (
+                <PaletteItem
+                  value="open-wms"
+                  keywords={['wms', 'warehouse', 'orders', 'inventory', 'shipping']}
+                  onSelect={() => (entitled.wms ? openApp(wmsUrl) : go('/billing?module=wms'))}
+                  icon={
+                    entitled.wms ? (
+                      <AppIcon app="wms" size={20} className="-m-0.5" />
+                    ) : (
+                      <Lock aria-hidden className="size-4" />
+                    )
+                  }
+                  meta={entitled.wms ? 'Warehouse operations' : 'Locked. View billing'}
+                  external={entitled.wms}
+                >
+                  Open WMS
+                </PaletteItem>
+              )}
+              {!hiddenApps.includes('projects') && projectsUrl ? (
                 <PaletteItem
                   value="open-projects"
                   keywords={['projects', 'tasks', 'timeline', 'gantt', 'board', 'my work', 'goals']}
@@ -322,7 +330,7 @@ export function CommandPalette({
                   Open Projects
                 </PaletteItem>
               ) : null}
-              {projectsUrl && entitled.projects ? (
+              {!hiddenApps.includes('projects') && projectsUrl && entitled.projects ? (
                 <PaletteItem
                   value="projects-my-work"
                   keywords={['my work', 'my tasks', 'assigned', 'todo', 'projects']}
@@ -334,7 +342,7 @@ export function CommandPalette({
                   My work
                 </PaletteItem>
               ) : null}
-              {pulseUrl ? (
+              {!hiddenApps.includes('pulse') && pulseUrl ? (
                 <PaletteItem
                   value="open-pulse"
                   keywords={['pulse', 'profit', 'margin', 'jobs', 'kitting', 'cost', 'labor']}
@@ -352,7 +360,7 @@ export function CommandPalette({
                   Open Pulse
                 </PaletteItem>
               ) : null}
-              {pulseUrl && entitled.pulse ? (
+              {!hiddenApps.includes('pulse') && pulseUrl && entitled.pulse ? (
                 <>
                   <PaletteItem
                     value="pulse-new-job"
@@ -388,7 +396,7 @@ export function CommandPalette({
                   </PaletteItem>
                 </>
               ) : null}
-              {crewUrl ? (
+              {!hiddenApps.includes('crew') && crewUrl ? (
                 <PaletteItem
                   value="open-crew"
                   keywords={[
@@ -416,7 +424,7 @@ export function CommandPalette({
                   Open Crew
                 </PaletteItem>
               ) : null}
-              {ledgerUrl ? (
+              {!hiddenApps.includes('ledger') && ledgerUrl ? (
                 <PaletteItem
                   value="open-ledger"
                   keywords={[
@@ -449,23 +457,27 @@ export function CommandPalette({
           <Command.Group heading="Portal" className={groupClass}>
             {billingOnly ? null : (
               <>
-                <PaletteItem
-                  value="apps-home"
-                  keywords={['apps', 'home', 'launcher', 'start']}
-                  onSelect={() => go('/')}
-                  icon={<LayoutGrid aria-hidden className="size-4" />}
-                >
-                  Apps
-                </PaletteItem>
-                <PaletteItem
-                  value="setup-guide"
-                  keywords={['setup', 'guide', 'get started', 'onboarding', 'checklist', 'welcome']}
-                  onSelect={() => go('/settings/organization#setup')}
-                  icon={<ListChecks aria-hidden className="size-4" />}
-                  meta="Your guided setup checklist"
-                >
-                  Setup guide
-                </PaletteItem>
+                {showLauncher ? (
+                  <PaletteItem
+                    value="apps-home"
+                    keywords={['apps', 'home', 'launcher', 'start']}
+                    onSelect={() => go('/')}
+                    icon={<LayoutGrid aria-hidden className="size-4" />}
+                  >
+                    Apps
+                  </PaletteItem>
+                ) : null}
+                {showSetup ? (
+                  <PaletteItem
+                    value="setup-guide"
+                    keywords={['setup', 'guide', 'get started', 'onboarding', 'checklist', 'welcome']}
+                    onSelect={() => go('/settings/organization#setup')}
+                    icon={<ListChecks aria-hidden className="size-4" />}
+                    meta="Your guided setup checklist"
+                  >
+                    Setup guide
+                  </PaletteItem>
+                ) : null}
               </>
             )}
             <PaletteItem

@@ -141,6 +141,24 @@ describe.skipIf(!available)('app plan view, organization hooks, intents and prof
     expect(dev.badges.crm).toBe('included');
   });
 
+  it('applies sibling switches on a warm plan without hiding an app for an integration switch', async () => {
+    const owner = org.people[0]!;
+    expect((await view(org, 'crm', owner, true)).badges.wms).toBe('included');
+    try {
+      await pool.query(
+        "insert into core.capability_settings values ($1,'wms.app',false), ($1,'crm.projects.tasks',false)",
+        [org.orgId],
+      );
+      expect((await view(org, 'crm', owner, true)).badges).toMatchObject({
+        wms: 'not_in_plan',
+        projects: 'included',
+      });
+    } finally {
+      await pool.query('delete from core.capability_settings where org_id=$1', [org.orgId]);
+    }
+    expect((await view(org, 'crm', owner, true)).badges.wms).toBe('included');
+  });
+
   it('in a trial: full access with the trial banner; other apps are locked; a new trial shows at once', async () => {
     const [owner, admin, member] = org.people;
     // The "locked" answer above is in the cache. A new trial must still show on the next request.
@@ -165,6 +183,22 @@ describe.skipIf(!available)('app plan view, organization hooks, intents and prof
       crew: 'not_in_plan',
       ledger: 'not_in_plan',
     });
+    await pool.query("insert into core.capability_settings values ($1,'crm.app',false)", [org.orgId]);
+    try {
+      for (const bypass of [true, false]) {
+        const disabled = await view(org, 'crm', owner!, bypass);
+        expect(disabled).toMatchObject({
+          access: 'locked',
+          lock: { title: 'This app is turned off', primary: null },
+          badges: { crm: 'not_in_plan', wms: 'trial' },
+        });
+      }
+    } finally {
+      await pool.query("delete from core.capability_settings where org_id=$1 and capability='crm.app'", [
+        org.orgId,
+      ]);
+    }
+    expect((await view(org, 'crm', owner!)).lock).toBeNull();
     const dayTwo = await view(org, 'crm', owner!, false, new Date(Date.now() + 25 * 60 * 60 * 1000));
     expect(dayTwo.notice).toMatchObject({
       kind: 'trial',

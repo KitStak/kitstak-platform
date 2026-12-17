@@ -11,6 +11,8 @@
 import { runRequest } from '@kitstak/db/request-pool';
 import { sql } from 'drizzle-orm';
 import { enforceRateLimit } from '@kitstak/billing/server';
+import { getOrgPlan } from '@/server/entitlements';
+import { canSearch } from '@/lib/org-permissions';
 import { parseSearchReport } from '@/lib/search/report';
 import { db } from '@/server/db';
 import { appUrls } from '@/server/search/app-urls';
@@ -67,7 +69,8 @@ async function POSTScoped(request: Request): Promise<Response> {
     if (!allowed) return answer(false, 429);
 
     const activeOrg = await resolveActiveOrg(session, await listUserOrgs(session.user.id));
-    if (!activeOrg) return answer(false, 403);
+    if (!activeOrg || !canSearch(activeOrg.roleString) || !(await getOrgPlan(activeOrg.id)).controls.search)
+      return answer(false, 403);
 
     if (report.query !== null) {
       await db.execute(sql`

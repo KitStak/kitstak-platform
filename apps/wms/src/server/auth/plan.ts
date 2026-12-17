@@ -10,6 +10,7 @@
  *
  * The plan lives in `core` tables, so every read here uses the PLATFORM handle, never a tenant one.
  */
+import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import { isSuspendedMember } from '@/server/auth/member-status';
 import { and, eq, sql } from 'drizzle-orm';
 import { member } from '@kitstak/db/schema';
@@ -118,7 +119,7 @@ export async function getPlanView(platformDb: AppDb, input: PlanViewInput): Prom
   } catch (error) {
     // A local database without the core billing tables (PGlite dev, unit tests) has no plan to
     // read. With the gate off that is fine: stay quiet. With the gate on, fail closed.
-    if (allowAll) return QUIET_VIEW;
+    if (offlineEntitlements()) return QUIET_VIEW;
     throw error;
   }
 }
