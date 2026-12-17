@@ -13,6 +13,7 @@
  * Balance column, read only (`readOnly`: no new invoice link, no new Balance column). Adding the
  * column and the past due scan, which runs automations, need full access.
  */
+import { runFeedPull } from '@kitstak/db/feed-pulls';
 import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { and, eq, isNull, sql } from 'drizzle-orm';
@@ -404,8 +405,13 @@ export async function runLedgerPastDueScanAllOrgs(
   let runs = 0;
   for (const { org_id: orgId } of orgs) {
     try {
-      const summary = await runLedgerPastDueScan({ db, orgId, userId: null, roles: ['owner'] }, today);
-      runs += summary.runs.length;
+      if ((await orgCrmAccess(orgId)) !== 'full') continue;
+      const reconcile = async () => {
+        const summary = await runLedgerPastDueScan({ db, orgId, userId: null, roles: ['owner'] }, today);
+        runs += summary.runs.length;
+        return 'ok' as const;
+      };
+      if (!(await runFeedPull(db, orgId, 'crm', 'ledger', reconcile))) await reconcile();
     } catch (error: unknown) {
       logger.error('ledger.past_due_scan_failed', {
         orgId,
