@@ -30,36 +30,101 @@ async function denied(sql: string, params: string[]) {
   await run('rollback to denied');
 }
 
-/** A future migration must classify a table before any service can use it. */
-async function unclassifiedTable(runtime: string) {
-  await run('savepoint unclassified');
-  await run('create table crm.webhooks_test_quarantine(org_id uuid not null, memo text)');
-  await run("insert into crm.webhooks_test_quarantine values ($1,'owned'),($2,'other')", ids);
-  await run('alter table crm.webhooks_test_quarantine enable row level security');
+/** Preview holds projections from #376 (48e23cb4). Recreate the final schemas only, inside a savepoint. */
+async function previewQuarantine(runtime: string) {
+  await run('savepoint preview');
+  // Rehearsal databases may have earlier grants. Begin with the staged roles as deployed.
+  await run('revoke select,insert,update,delete on all tables in schema crm from crm_app');
+  await run('revoke select,insert,update,delete on all tables in schema pm from pm_app');
+  await run(`
+    create table crm.workflow_activity (
+      org_id uuid not null references core.organization(id) on delete cascade,
+      kind text not null check (kind in ('invoice.paid.v1','shipment.confirmed.v1')),
+      entity_id text not null, customer_id uuid not null,
+      version bigint not null check (version >= 0), event_id uuid not null,
+      occurred_at timestamptz not null, primary key(org_id,kind,entity_id), unique(org_id,event_id)
+    );
+    create index workflow_activity_account on crm.workflow_activity(org_id,customer_id,kind,occurred_at desc);
+    create table pm.workflow_updates (
+      org_id uuid not null references core.organization(id) on delete cascade,
+      kind text not null check (kind in ('work_order.released.v1','inventory.received.v1','time_entry.approved.v1','invoice.paid.v1')),
+      entity_id text not null, event_id uuid not null unique, occurred_at timestamptz not null,
+      summary jsonb not null, primary key(org_id,kind,entity_id)
+    );
+    create index workflow_updates_recent on pm.workflow_updates(org_id,kind,occurred_at desc);
+    create table ledger.retired_bridge_events (
+      like ledger.bridge_events including defaults, primary key(id),
+      foreign key(org_id) references core.organization(id) on delete cascade
+    );
+    revoke all on ledger.retired_bridge_events from public, ledger_app;
+    create table ledger.workflow_reviews (
+      org_id uuid not null references core.organization(id) on delete cascade,
+      event_id uuid not null,
+      kind text not null check (kind in ('production.completed.v1','inventory.received.v1','time_entry.approved.v1','shipment.confirmed.v1')),
+      reference text not null, summary text not null, occurred_at timestamptz not null,
+      primary key(org_id,event_id)
+    );
+    create index workflow_reviews_latest on ledger.workflow_reviews(org_id,kind,occurred_at desc);
+    -- Ledger's default privileges supply UPDATE in addition to the explicit migration ACL.
+    grant select, insert, update, delete on ledger.workflow_reviews to ledger_app;
+    create policy ledger_org_isolation on ledger.workflow_reviews for all to ledger_app
+      using (org_id=nullif(current_setting('ledger.org_id',true),'')::uuid)
+      with check (org_id=nullif(current_setting('ledger.org_id',true),'')::uuid);
+    create policy ledger_workflow_purge on ledger.workflow_reviews as restrictive for delete to ledger_app
+      using (current_setting('ledger.allow_purge',true)='on');
+    create policy ledger_workflow_immutable on ledger.workflow_reviews as restrictive for update to ledger_app
+      using (false) with check (false);
+    create policy ledger_workflow_review_insert on ledger.workflow_reviews as restrictive for insert to ledger_app
+      with check (exists (select from core.event_outbox e join core.event_deliveries d
+        on (d.org_id,d.event_id)=(e.org_id,e.id) where e.org_id=workflow_reviews.org_id
+        and e.id=workflow_reviews.event_id and e.kind=workflow_reviews.kind
+        and d.consumer='ledger' and d.processed_at is null and d.parked_at is null));
+  `);
+  const inserts = {
+    'crm.workflow_activity':
+      "values ($1,'invoice.paid.v1',gen_random_uuid()::text,gen_random_uuid(),1,gen_random_uuid(),now())",
+    'pm.workflow_updates':
+      "values ($1,'invoice.paid.v1',gen_random_uuid()::text,gen_random_uuid(),now(),'{}')",
+    'ledger.workflow_reviews':
+      "values ($1,gen_random_uuid(),'inventory.received.v1','probe','summary',now())",
+    'ledger.retired_bridge_events': "(org_id,kind,target_id) values ($1,'crew_hours_approved','probe')",
+  };
+  for (const [table, values] of Object.entries(inserts)) {
+    await run(`alter table ${table} enable row level security`);
+    for (const id of ids) await run(`insert into ${table} ${values}`, [id]);
+  }
   await run('savepoint without_preview_opt_in');
   await assert.rejects(client.query(runtime), { code: /^K4\d{3}$/ });
   await run('rollback to without_preview_opt_in');
   await run("set local kitstak.preview_quarantine='crm-149'");
   await client.query(runtime);
   await client.query(runtime);
+  const escalations = await run(`select n.nspname,c.relname from pg_class c
+    join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname in ('crm','pm') and c.relkind in ('r','p')
+      and has_table_privilege((n.nspname||'_app')::name,c.oid,'SELECT,INSERT,UPDATE,DELETE')`);
+  assert.deepEqual(escalations.rows, []);
   for (const [change, code] of [
     [
-      'create table crm.zz_second_unknown(org_id uuid); alter table crm.zz_second_unknown enable row level security',
+      'create table crm.zz_unknown(org_id uuid); alter table crm.zz_unknown enable row level security',
       /^K4\d{3}$/,
     ],
     [
-      'alter table crm.webhooks_test_quarantine add foreign key (org_id) references core.organization(id)',
+      'alter table crm.workflow_activity add foreign key (customer_id) references core.organization(id) not valid',
       /^K8\d{3}$/,
     ],
+    ['alter table pm.workflow_updates drop constraint workflow_updates_org_id_fkey', /^K8\d{3}$/],
+    ['alter table ledger.workflow_reviews add column extra text', /^KA\d{3}$/],
     [
-      'create table crm.zz_inherited() inherits (crm.webhooks_test_quarantine); alter table crm.zz_inherited enable row level security',
+      'create table crm.zz_inherited() inherits (crm.workflow_activity); alter table crm.zz_inherited enable row level security',
       /^K8\d{3}$/,
     ],
-    ['grant select on crm.webhooks_test_quarantine to kitstak_portal', /^K8\d{3}$/],
-    ['grant select on crm.webhooks_test_quarantine to crm_app', /^K8\d{3}$/],
-    ['grant update(memo) on crm.webhooks_test_quarantine to kitstak_crew', /^K8\d{3}$/],
-    ['grant select(memo) on crm.webhooks_test_quarantine to kitstak_scoped', /^K8\d{3}$/],
-    ['alter table crm.webhooks_test_quarantine disable row level security', /^K7\d{3}$/],
+    ['grant select on crm.workflow_activity to kitstak_portal', /^K8\d{3}$/],
+    ['grant select on crm.workflow_activity to crm_app', /^K8\d{3}$/],
+    ['grant update(summary) on ledger.workflow_reviews to kitstak_crew', /^K8\d{3}$/],
+    ['grant select(summary) on pm.workflow_updates to kitstak_scoped', /^K8\d{3}$/],
+    ['grant select on ledger.retired_bridge_events to ledger_app', /^K8\d{3}$/],
+    ['alter table crm.workflow_activity disable row level security', /^K7\d{3}$/],
   ] as const) {
     await run('savepoint unsafe');
     await run(change);
@@ -77,31 +142,36 @@ async function unclassifiedTable(runtime: string) {
     'crm_app',
     'pm_app',
   ];
-  const leaks = await client.query(
-    `select role_name from unnest($1::text[]) as roles(role_name)
-     where has_table_privilege(role_name,'crm.webhooks_test_quarantine',
-                               'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')
-        or has_any_column_privilege(role_name,'crm.webhooks_test_quarantine','SELECT, INSERT, UPDATE, REFERENCES')`,
-    [roles],
-  );
-  assert.deepEqual(leaks.rows, []);
-
-  // A later permissive policy and CRUD grant cannot relax a restrictive quarantine.
-  await run('grant usage on schema crm to ' + roles.join(','));
-  await run('create policy permissive_probe on crm.webhooks_test_quarantine using (true) with check (true)');
-  await run('grant select,insert,update,delete on crm.webhooks_test_quarantine to public');
+  for (const table of Object.keys(inserts)) {
+    const grants = await client.query(
+      `select role_name, privilege from unnest($1::text[]) as roles(role_name)
+       cross join unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) as p(privilege)
+       where has_table_privilege(role_name,$2,privilege)
+         or case when privilege in ('SELECT','INSERT','UPDATE','REFERENCES') then has_any_column_privilege(role_name,$2,privilege) else false end
+       order by role_name, privilege`,
+      [roles, table],
+    );
+    assert.deepEqual(grants.rows, [], table);
+    await run(`create policy permissive_probe on ${table} using (true) with check (true)`);
+    await run(`grant select,insert,update,delete on ${table} to public`);
+  }
+  await run('grant usage on schema crm,pm,ledger to ' + roles.join(','));
   for (const role of roles) {
     await run('savepoint check_quarantine');
     await run(`set local role ${role}`);
     await drizzle(client).execute(tenantSettings(ids[0]!));
-    assert.equal((await run('select * from crm.webhooks_test_quarantine')).rowCount, 0, role);
-    assert.equal((await run("update crm.webhooks_test_quarantine set memo='edited'")).rowCount, 0, role);
-    assert.equal((await run('delete from crm.webhooks_test_quarantine')).rowCount, 0, role);
-    await denied('insert into crm.webhooks_test_quarantine(org_id) values ($1)', [ids[0]!]);
+    await run("set local ledger.allow_purge='on'");
+    for (const [table, values] of Object.entries(inserts)) {
+      const scope = role + ' ' + table;
+      assert.equal((await run(`select * from ${table}`)).rowCount, 0, scope);
+      assert.equal((await run(`update ${table} set org_id=org_id`)).rowCount, 0, scope);
+      assert.equal((await run(`delete from ${table}`)).rowCount, 0, scope);
+      await denied(`insert into ${table} ${values}`, [ids[0]!]);
+    }
     await run('rollback to check_quarantine');
   }
-  await run('rollback to unclassified');
-  console.log('Unclassified table quarantine, grant checks and RLS preflight passed');
+  await run('rollback to preview');
+  console.log('Preview quarantine passed for 4 tables and 14 roles, including the Ledger review grants');
 }
 
 async function portalSignup() {
@@ -174,7 +244,7 @@ async function main() {
         new URL('../../../deploy/tenant-guards/' + file + '.sql', import.meta.url),
         'utf8',
       );
-      if (file === 'runtime') await unclassifiedTable(body);
+      if (file === 'runtime') await previewQuarantine(body);
       await client.query(body);
       await client.query(body);
     }
