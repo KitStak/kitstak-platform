@@ -6,7 +6,13 @@ export const routes = {
     { path: '/:org', ready: '[data-testid="home-page"]:not(:has(.ks-skeleton, [data-testid="home-retry"]))' },
   ],
   wms: [{ path: '/dashboard', ready: '[data-testid="dashboard-cards"]' }],
-  projects: [{ path: '/', ready: '[data-testid="home"]' }],
+  projects: [
+    {
+      path: '/',
+      ready:
+        '[data-testid="home"]:not(:has([aria-busy="true"])) [data-testid="home-greeting"]:not(.opacity-0)',
+    },
+  ],
   pulse: [
     {
       path: '/',
