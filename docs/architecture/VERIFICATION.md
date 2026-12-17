@@ -8,15 +8,20 @@ CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
 December 17, 2026. T-09 under DIRECTIVE §6.6. [PR 394](https://github.com/KitStak/kitstak-platform/pull/394) at `2e1b502d` merged as `df3dadaf`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50093066372).
 
+- Two independent review agents (`review1109` and `second1109`) checked access and configuration changes.
+  See the [hosted reviews](https://github.com/KitStak/kitstak-platform/pull/394#issuecomment-7811647022).
 - CORE-08, CORE-09, DYN-02 and CAP-01 through CAP-04. Core resolves all six access layers. Registry tests
   exercise 729 entitlement vectors. Hosted configuration tests and role checks cover the application gates.
   Lint checks local bypasses. The [rollout instructions](T09_ROLLOUT.md) describe organization overrides.
 - Review exposed invalid organization time zones that could prevent Ledger setup. Tests cover the fallback,
   existing books, configured currency and thresholds. Portal tests disable and restore token management.
 - MAINT-04. The 1099-NEC threshold remains provisional pending accountant review under ADR-021.
+  DIRECTIVE §6.6 explicitly accepts that limitation for T-09. The verified requirement covers configurability.
 - Protected Preview screenshots cover owner access across seven apps, the Portal launcher and the Ledger
   report. The guest saw the access request screen instead of the report. One Crew request returned 500 when
-  Preview reached its database connection limit. A separate run returned 200. Capacity remains a limitation.
+  Preview reached its database connection limit. [Crew logs](https://vercel.com/kitstakllc/crew/7TtNThm2g7raz2JZT81zFcMtxPqk/logs)
+  for request `tw2vv-1797522812648-9b3b24989026` at 15:53:33 UTC reported reserved connection slots.
+  A separate run returned 200. This verifies access in isolation. Concurrent capacity remains unverified.
 
 ## V-022 Tenant isolation
 
