@@ -4,6 +4,55 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-028 Sibling access
+
+December 17, 2026. T-05 under DIRECTIVE §6.6.
+[PR 403](https://github.com/KitStak/kitstak-platform/pull/403) at `4255f2e1` merged as `a3c65c58`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50169561297).
+[PR 404](https://github.com/KitStak/kitstak-platform/pull/404) at `d205684c` merged as `df83e932`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50171189229).
+[PR 405](https://github.com/KitStak/kitstak-platform/pull/405) at `65d8c7f6` merged as `61cf5b57`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50170173649).
+[PR 406](https://github.com/KitStak/kitstak-platform/pull/406) at `1bd51b14` merged as `7b18c744`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50168607107).
+[PR 407](https://github.com/KitStak/kitstak-platform/pull/407) at `d55bffe9` merged as `02fd1a67`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50170874400).
+
+- MOD-03 and MOD-05. Full access permits operations within the person's permissions. View-only
+  access retains displays but prevents writes. Locked and missing providers hide live integrations.
+  Crew, Projects and Pulse check the provider's readiness before their own table requirements.
+  Portal setup respects app switches. A warehouse slug alone cannot unlock steps.
+- LIFE-03. Stored history survives removal. Program billing respects Pulse access when linking a job.
+  Ledger checks the same workspace, program and live job immediately before drafting. This
+  preflight does not lock both apps. The Ledger action now accepts valid billing periods. Pulse imports respect job source restrictions.
+- EVT-05. OR-101 applies to writes to the destination. Under T-23 a WMS status change now publishes
+  to Core. D5 holds view-only deliveries up to 30 days and skips locked recipients. Delivery requires full
+  access. The Portal sweep marks up to 500 due receipts per workspace and consumer in each pass,
+  including retries and requeued work. The 30 days start at the first hold. Parked work stays parked.
+  An unsuccessful access lookup cannot authorize a write.
+- AF-53. The standalone MCP tool checks the current plan, capability settings and warehouse registration.
+  Its isolated tests include 291 comparisons with the Core rules. Existing operators must apply the
+  [read-only role grant](../../tools/kitstak-mcp/sql/readonly-role.sql) before upgrading. No hosted grants changed.
+- Protected Preview verified licensed paths before (`bac2ad91`, the `1b43ed43` tree), on affected app branches,
+  and across all seven apps on `58f04c3a` with the six changes together. The Pulse fixtures now include
+  the warehouse table required by the provider. The 19 focused checks passed after this correction. Local synthetic workspaces exercised restricted states.
+  Independent reviews by `audit0001` and `auditent01` covered the rule, the destination checks and tenant binding.
+  The all-configuration end-to-end gate stays with T-07. Production activation remains with T-27.
+
+## V-027 Authorization
+
+December 17, 2026. T-02. [PR 402](https://github.com/KitStak/kitstak-platform/pull/402) at `db2997e2` merged as `2c32c1bc`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50169512905).
+
+- AZ-16. A WMS editor can assign only client access they hold. The original scoped editor could
+  assign an unrelated client or all clients. The same requests now return 403 without changing the
+  database. The local name-only edit returned 200. WMS and Core names agreed, and the existing
+  client, warehouse and role links were unchanged. The edit cannot change sign-in details.
+  Scope, permission delegation and separation-of-duties tests cover AF-07 and AF-26.
+- AF-24. Synthetic CRM logo and photo reads returned 200 within the organization and 404 outside it.
+  AF-27. Ledger collections verifies promise invoice IDs using a parameterized query. A local
+  browser test rejected an excessive amount without an insert and saved one promise for both selected invoices.
+- AF-25. Members can issue tokens within their own authority under the recorded owner decision.
+  A second member could not see the first member's token. A multi-role administrator revoked it.
+  Organization-wide token and sign-in auditing remains under T-12 (CORE-12).
+- The 226 focused tests passed. The independent reviewers were `audit0001` and `auditent01`. The evidence ZIP includes filtered
+  test output, local browser captures and protected Preview checks. Retain `KitStak-T02-T05-evidence.zip`
+  for 12 months under ADR-023. Production remained on hold.
+
 ## V-026 Entitlement enforcement
 
 December 17, 2026. T-01. [PR 398](https://github.com/KitStak/kitstak-platform/pull/398) at `4b65dc48` merged as `2332464e`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50122910131).

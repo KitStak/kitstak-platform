@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] T-02. Verify authorization and scoped grants. See [V-027](VERIFICATION.md#v-027-authorization).
+- [x] T-05. Verify read-only, locked and full access to related apps. See [V-028](VERIFICATION.md#v-028-sibling-access).
+
 - [x] T-00. Build and verify signed-in roles and plans in CI. See [V-025](VERIFICATION.md#v-025-verification-harness).
 - [x] T-01. Enforce plan access and scheduled work in Preview. See [V-026](VERIFICATION.md#v-026-entitlement-enforcement). Production remains on hold.
 
