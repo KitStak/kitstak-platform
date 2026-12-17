@@ -11,6 +11,9 @@ DECLARE
   policy text;
   siblings text;
   tbl record;
+  -- Only SQLSTATE survives the protected runner's log redaction.
+  role_no integer := 0;
+  table_no integer := 0;
   org constant text := 'nullif(current_setting(''core.org_id'',true),'''')::uuid';
   marker constant text := 'KitStak restricted service v1';
   auth_tables constant text[] := string_to_array(
@@ -30,6 +33,7 @@ BEGIN
     RAISE EXCEPTION 'PostgreSQL 16 or later required for authentication role separation';
   END IF;
   FOREACH app IN ARRAY ARRAY['auth','scoped'] || services LOOP
+    role_no := role_no + 1;
     service := 'kitstak_' || app;
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname=service) THEN
       EXECUTE format('CREATE ROLE %I %s INHERIT NOCREATEDB NOCREATEROLE', service,
@@ -40,7 +44,7 @@ BEGIN
         AND NOT r.rolbypassrls AND NOT r.rolreplication AND NOT r.rolcreatedb AND NOT r.rolcreaterole
         AND r.rolinherit AND r.rolcanlogin=(app=ANY(services))
         AND shobj_description(r.oid,'pg_authid')=marker) THEN
-      RAISE EXCEPTION 'Unexpected service role %', service;
+      RAISE EXCEPTION 'Unexpected service role %', service USING ERRCODE = 'K1' || lpad(role_no::text,3,'0');
     END IF;
     IF app=ANY(services) THEN
       EXECUTE format('GRANT kitstak_scoped TO %I WITH INHERIT TRUE, SET FALSE',service);
@@ -51,7 +55,7 @@ BEGIN
         IF NOT EXISTS (SELECT FROM pg_roles r WHERE rolname=guard AND NOT rolcanlogin AND NOT rolsuper
           AND NOT rolbypassrls AND NOT rolreplication AND NOT rolcreatedb AND NOT rolcreaterole
           AND NOT EXISTS (SELECT FROM pg_auth_members WHERE member=r.oid)) THEN
-          RAISE EXCEPTION 'Missing or unexpected guard %',guard;
+          RAISE EXCEPTION 'Missing or unexpected guard %',guard USING ERRCODE = 'K2' || lpad(role_no::text,3,'0');
         END IF;
         EXECUTE format('GRANT %I TO %I WITH INHERIT TRUE, SET TRUE',guard,service);
       END IF;
@@ -63,7 +67,7 @@ BEGIN
         OR r.rolname NOT IN ('kitstak_scoped','kitstak_auth',coalesce(guard,''))))
         OR EXISTS (SELECT FROM pg_class WHERE relowner=service::regrole)
         OR EXISTS (SELECT FROM pg_namespace WHERE nspowner=service::regrole) THEN
-      RAISE EXCEPTION 'Unexpected membership or ownership for %', service;
+      RAISE EXCEPTION 'Unexpected membership or ownership for %', service USING ERRCODE = 'K3' || lpad(role_no::text,3,'0');
     END IF;
   END LOOP;
   GRANT USAGE ON SCHEMA core TO kitstak_auth, kitstak_scoped;
@@ -73,10 +77,14 @@ BEGIN
         AND NOT a.attisdropped AND a.atttypid='uuid'::regtype) AS direct
     FROM pg_class c JOIN pg_namespace n ON c.relnamespace=n.oid
     WHERE c.relkind IN ('r','p') AND registry ? n.nspname
-    ORDER BY 1,2
+    ORDER BY n.nspname::text COLLATE "C",c.relname::text COLLATE "C"
   LOOP
-    IF NOT tbl.secured OR NOT tbl.t=ANY(string_to_array(registry->>tbl.ns,' ')) THEN
-      RAISE EXCEPTION 'Unclassified or unguarded table %.%',tbl.ns,tbl.t;
+    table_no := table_no + 1;
+    IF NOT tbl.secured THEN
+      RAISE EXCEPTION 'RLS disabled on %.%',tbl.ns,tbl.t USING ERRCODE = 'K7' || lpad(table_no::text,3,'0');
+    END IF;
+    IF NOT tbl.t=ANY(string_to_array(registry->>tbl.ns,' ')) THEN
+      RAISE EXCEPTION 'Unclassified table %.%',tbl.ns,tbl.t USING ERRCODE = 'K4' || lpad(table_no::text,3,'0');
     END IF;
     IF tbl.ns='core' THEN
       IF tbl.t IN ('member','organization','team','team_member','invitation','user_last_org') THEN
@@ -99,7 +107,7 @@ BEGIN
         WHEN tbl.t IN ('tax_thresholds','role_bootstrap') THEN 'true'
       END;
       IF rule IS NULL THEN
-        IF NOT tbl.t=ANY(auth_tables) THEN RAISE EXCEPTION 'Missing core policy %',tbl.t; END IF;
+        IF NOT tbl.t=ANY(auth_tables) THEN RAISE EXCEPTION 'Missing core policy %',tbl.t USING ERRCODE = 'K5' || lpad(table_no::text,3,'0'); END IF;
         CONTINUE;
       END IF;
       service := 'kitstak_scoped';
@@ -112,7 +120,7 @@ BEGIN
         EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON core.%I TO kitstak_portal',tbl.t);
       END IF;
     ELSE
-      IF NOT tbl.direct THEN RAISE EXCEPTION 'Missing UUID scope %.%',tbl.ns,tbl.t; END IF;
+      IF NOT tbl.direct THEN RAISE EXCEPTION 'Missing UUID scope %.%',tbl.ns,tbl.t USING ERRCODE = 'K6' || lpad(table_no::text,3,'0'); END IF;
       service := 'kitstak_'||CASE WHEN tbl.ns='pm' THEN 'projects' ELSE tbl.ns END;
       rule := format('org_id=nullif(current_setting(%L,true),'''')::uuid',tbl.ns||'.org_id');
       EXECUTE format('GRANT USAGE ON SCHEMA %I TO %I, kitstak_scoped',tbl.ns,tbl.ns||'_app');

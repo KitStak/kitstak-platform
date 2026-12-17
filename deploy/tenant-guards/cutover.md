@@ -76,3 +76,16 @@ Before any future production switch, rehearse on a fresh isolated restore with i
 Inventory existing policies and grants for reversal, retain a recoverable backup, rehearse the reverse
 procedure and follow the independent review, recorded evidence and approval requirements in §6.10.
 Production uses its own reviewed release and its own credentials.
+
+## Protected diagnostic codes
+
+The runner logs only the failing stage and SQLSTATE. In runtime.sql the last three digits identify
+the one-based position in the role loop (auth, scoped, portal, crm, wms, projects, pulse, crew, ledger)
+or table loop (registered schemas, ordered by schema and relation in C collation).
+
+- K1 indicates a service role mismatch, K2 a guard mismatch and K3 unexpected ownership or membership.
+- K4 indicates an unregistered table, K5 a missing Core policy, K6 missing UUID scope and K7 disabled RLS.
+
+Stop on any failure. Confirm the object against the target inventory before remediation. Keep raw
+errors, database URLs and credentials out of CI logs. A failed guard transaction leaves the separately
+committed schema migrations in place.
