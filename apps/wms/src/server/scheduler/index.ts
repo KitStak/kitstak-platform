@@ -1,3 +1,6 @@
+import { sql } from 'drizzle-orm';
+import { dbAll } from '../db/sql';
+import { restrictedWarehouse } from '../db/restricted';
 /**
  * In-process scheduler entry point (BUILD_PLAN F6), started by `src/instrumentation.ts`
  * in the Node.js runtime.
@@ -38,15 +41,22 @@ declare global {
 
 function createRunner(): SchedulerRunner {
   return createSchedulerRunner({
-    getDb: getPlatformDb,
+    getDb: restrictedWarehouse() ? () => getTenantDbFor('wms') : getPlatformDb,
     // One separate warehouse per organization: run every task in each active warehouse.
     listDbs: async () => {
       const platform = await getPlatformDb();
-      const schemas = await listTenantSchemas(platform, { activeOnly: true });
+      const schemas = restrictedWarehouse()
+        ? (
+            await dbAll<{ schema_name: string }>(
+              await getTenantDbFor('wms'),
+              sql`select schema_name from core.scheduler_warehouses()`,
+            )
+          ).map((row) => row.schema_name)
+        : await listTenantSchemas(platform, { activeOnly: true });
       const dbs = await Promise.all(
         schemas.map(async (schema) => ({
           schema,
-          db: schema === 'wms' ? platform : await getTenantDbFor(schema),
+          db: schema === 'wms' && !restrictedWarehouse() ? platform : await getTenantDbFor(schema),
         })),
       );
       // Scheduled tasks change warehouse data. A warehouse whose org is view only or has no WMS
@@ -57,7 +67,7 @@ function createRunner(): SchedulerRunner {
       for (const entry of dbs) {
         const orgId = await orgIdForDb(entry.db);
         // The platform schema before its org is registered: nothing to check against.
-        if (orgId === null || (await wmsAccessForOrg(platform, orgId)) === 'full') open.push(entry);
+        if (orgId === null || (await wmsAccessForOrg(entry.db, orgId)) === 'full') open.push(entry);
       }
       return open;
     },

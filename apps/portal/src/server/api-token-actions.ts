@@ -5,6 +5,7 @@
  * for the apps that organization has. Making one needs a sign in from the last 15 minutes, like
  * setting a password. The person and org owners and admins can revoke a token.
  */
+import { runRequest } from '@kitstak/db/request-pool';
 import { portalAllows } from '@/server/portal-permissions';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -56,6 +57,9 @@ const createSchema = z.object({
 
 /** Makes a token for the signed in person in their current organization. */
 export async function createApiTokenAction(input: unknown): Promise<ApiTokenActionResult> {
+  return runRequest(createApiTokenActionScoped)(input);
+}
+async function createApiTokenActionScoped(input: unknown): Promise<ApiTokenActionResult> {
   const session = await getSession();
   if (!session) return fail(SIGN_IN_AGAIN);
   const parsed = createSchema.safeParse(input);
@@ -109,6 +113,9 @@ const revokeSchema = z.object({ tokenId: z.string().uuid() });
 
 /** Revokes a token in the current organization: your own, or anyone's when you own or run it. */
 export async function revokeApiTokenAction(input: unknown): Promise<ApiTokenActionResult> {
+  return runRequest(revokeApiTokenActionScoped)(input);
+}
+async function revokeApiTokenActionScoped(input: unknown): Promise<ApiTokenActionResult> {
   const session = await getSession();
   if (!session) return fail(SIGN_IN_AGAIN);
   const parsed = revokeSchema.safeParse(input);

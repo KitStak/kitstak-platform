@@ -1,3 +1,4 @@
+import { requestActor } from '@kitstak/db/request-actor';
 /**
  * Tenant-scoped database handles: one separate WMS warehouse (Postgres schema) per org.
  *
@@ -111,6 +112,7 @@ function pipelinedQuery(
   query: string,
   params: unknown[] | undefined,
   options: unknown,
+  setup: string,
 ): PgJsQuery {
   let arrayMode = false;
   let running: Promise<unknown> | null = null;
@@ -130,7 +132,7 @@ function pipelinedQuery(
       try {
         // Started in order on one connection → pipelined in order, one round trip.
         const begin = conn.unsafe('BEGIN').execute();
-        const path = conn.unsafe(setPathSql(schemaName)).execute();
+        const path = conn.unsafe(setup).execute();
         const main = conn.unsafe(rewriteTenantSql(query, schemaName), params, options);
         const result = (arrayMode ? main.values() : main).execute();
         // COMMIT after a failed statement is answered with ROLLBACK (no error).
@@ -157,16 +159,32 @@ function pipelinedQuery(
 }
 
 /** A postgres-js client stand-in scoping every statement to `schemaName`. */
-export function tenantPostgresClient(base: PgJsSql, schemaName: string): PgJsLike & Pick<PgJsSql, 'begin'> {
+export function tenantPostgresClient(
+  base: PgJsSql,
+  schemaName: string,
+  mode: 'legacy' | 'warehouse' | 'identity' = 'legacy',
+): PgJsLike & Pick<PgJsSql, 'begin'> {
   assertWmsSchemaName(schemaName);
+  function authSetup() {
+    const actor = requestActor();
+    if (!actor) return 'SET LOCAL ROLE kitstak_auth';
+    if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(actor)) throw new Error('Invalid actor');
+    return `SELECT set_config('role','kitstak_auth',true),set_config('core.actor_id','${actor}',true)`;
+  }
+  const setup = () =>
+    mode === 'identity'
+      ? authSetup()
+      : mode === 'warehouse'
+        ? `SELECT core.scope_warehouse('${schemaName}'), set_config('search_path','${tenantSearchPath(schemaName)}',true)`
+        : setPathSql(schemaName);
   return {
     options: base.options,
-    unsafe: (query, params, options) => pipelinedQuery(base, schemaName, query, params, options),
+    unsafe: (query, params, options) => pipelinedQuery(base, schemaName, query, params, options, setup()),
     begin: (fn) =>
       base.begin(async (tx) => {
         // Not awaited on its own: it travels with the transaction's first statement, which
         // the connection runs after it (queries on one connection execute in the order sent).
-        const path = tx.unsafe(setPathSql(schemaName)).execute();
+        const path = tx.unsafe(setup()).execute();
         const [, result] = await Promise.allSettled([path, fn(rewritingTx(tx, schemaName))]);
         await path;
         if (result.status === 'rejected') throw result.reason;
@@ -216,7 +234,7 @@ export function tenantPgliteClient(base: PgliteLike, schemaName: string): Pglite
 // ── Drizzle handles ──────────────────────────────────────────────────────────────────
 
 export type RawClient =
-  | { readonly kind: 'postgres'; readonly client: unknown }
+  | { readonly kind: 'postgres'; readonly client: unknown; readonly restricted?: boolean }
   | { readonly kind: 'pglite'; readonly client: unknown };
 
 const TENANT_SCHEMAS = new WeakMap<object, string>();
@@ -232,11 +250,16 @@ export function tenantSchemaOf(db: AppDb): string | undefined {
 /** Builds a Drizzle handle over `raw` scoped to `schemaName` (never the platform schema). */
 export async function buildTenantDb(raw: RawClient, schemaName: string): Promise<AppDb> {
   assertWmsSchemaName(schemaName);
-  if (schemaName === WMS_PLATFORM_SCHEMA) throw new Error('The platform schema uses the base handle');
+  if (schemaName === WMS_PLATFORM_SCHEMA && !(raw.kind === 'postgres' && raw.restricted))
+    throw new Error('The platform schema uses the base handle');
   let db: AppDb;
   if (raw.kind === 'postgres') {
     const { drizzle } = await import('drizzle-orm/postgres-js');
-    const client = tenantPostgresClient(raw.client as PgJsSql, schemaName);
+    const client = tenantPostgresClient(
+      raw.client as PgJsSql,
+      schemaName,
+      raw.restricted ? 'warehouse' : 'legacy',
+    );
     db = drizzle(client as never, { schema }) as unknown as AppDb;
   } else {
     const { drizzle } = await import('drizzle-orm/pglite');

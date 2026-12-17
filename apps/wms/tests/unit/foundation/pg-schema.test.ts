@@ -32,7 +32,8 @@ import { createTestDb, type TestDb } from '../../setup/test-db';
 describe('driver selection and env', () => {
   it('pins Preview to the QA pooler and refuses connection overrides', () => {
     const read = (url: string) => databaseUrl({ VERCEL: '1', VERCEL_ENV: 'preview', DATABASE_URL: url });
-    const qa = 'postgres://postgres.umnaggtdhbchktjuqwef@aws-1-us-west-1.pooler.supabase.com:6543/postgres';
+    const qa =
+      'postgres://kitstak_wms.umnaggtdhbchktjuqwef@aws-1-us-west-1.pooler.supabase.com:6543/postgres';
     expect(read(qa)).toBe(qa);
     for (const bad of [
       '',

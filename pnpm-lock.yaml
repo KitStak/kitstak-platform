@@ -1480,6 +1480,9 @@ importers:
 
   packages/auth:
     dependencies:
+      '@kitstak/db':
+        specifier: workspace:*
+        version: link:../db
       '@kitstak/permissions':
         specifier: workspace:*
         version: link:../permissions

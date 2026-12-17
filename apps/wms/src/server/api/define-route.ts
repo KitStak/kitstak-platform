@@ -1,3 +1,4 @@
+import { restrictedWarehouse } from '../db/restricted';
 /**
  * `defineRoute()` — the one way to build an API handler (BUILD_PLAN 0.2).
  *
@@ -176,7 +177,10 @@ async function guard(
   // One separate warehouse per organization: everything below runs on the session org's
   // schema (the platform handle for the platform org and for anonymous requests).
   const tenantSchema = session.ok ? session.user.tenantSchema : null;
-  const db = tenantSchema && tenantSchema !== 'wms' ? await getTenantDbFor(tenantSchema) : platformDb;
+  const db =
+    tenantSchema && (tenantSchema !== 'wms' || restrictedWarehouse())
+      ? await getTenantDbFor(tenantSchema)
+      : platformDb;
 
   // Plan gate (docs/billing/CONTRACTS.md section 18): the request's org must have the `wms`
   // module in its plan. View only (trial over, payment late, paused, plan ended) lets reads
@@ -185,7 +189,7 @@ async function guard(
   // @/server/auth/entitlements).
   if (required && session.ok)
     await requireWmsEntitlement(
-      platformDb,
+      restrictedWarehouse() ? db : platformDb,
       session.user.orgId,
       new URL(request.url).pathname,
       request.method,

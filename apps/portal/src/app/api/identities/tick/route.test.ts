@@ -126,7 +126,7 @@ it('rejects a misdirected Preview scheduler before connecting', async () => {
     expect(await r.json()).toEqual({ ok: false, error: 'preview_target_mismatch' });
     expect(m.query).not.toHaveBeenCalled();
     m.env.DATABASE_URL =
-      'postgresql://postgres.umnaggtdhbchktjuqwef@aws-1-us-west-1.pooler.supabase.com:6543/postgres';
+      'postgresql://kitstak_portal.umnaggtdhbchktjuqwef@aws-1-us-west-1.pooler.supabase.com:6543/postgres';
     m.query.mockResolvedValueOnce({ rows: [{ ready: true }] }).mockResolvedValueOnce({ rows: [] });
     const valid = await GET(
       new Request('https://example.invalid', { headers: { authorization: 'Bearer test-only' } }),
@@ -140,7 +140,8 @@ it('rejects a misdirected Preview scheduler before connecting', async () => {
 });
 it('allows the pinned Preview pool and rejects redirected connections', async () => {
   const { isPreviewTarget } = await import('./preview-target');
-  const uri = 'postgresql://postgres.umnaggtdhbchktjuqwef@aws-1-us-west-1.pooler.supabase.com:6543/postgres';
+  const uri =
+    'postgresql://kitstak_portal.umnaggtdhbchktjuqwef@aws-1-us-west-1.pooler.supabase.com:6543/postgres';
   expect(isPreviewTarget(uri)).toBe(true);
   expect(isPreviewTarget(uri + '?sslmode=require')).toBe(true);
   for (const bad of [

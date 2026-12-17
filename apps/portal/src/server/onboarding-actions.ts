@@ -5,6 +5,7 @@
  * org id), requires an owner/admin membership, and upserts org-level rows
  * (user_id IS NULL) against the partial unique index from 0002_core_onboarding.
  */
+import { runRequest } from '@kitstak/db/request-pool';
 import { canAccess } from '@kitstak/capabilities';
 import { portalAssignments } from './portal-permissions';
 import { revalidatePath } from 'next/cache';
@@ -134,6 +135,9 @@ async function closeSignup(userId: string): Promise<void> {
  * keep working.
  */
 export async function saveSetupProfile(input: unknown): Promise<ActionResult> {
+  return runRequest(saveSetupProfileScoped)(input);
+}
+async function saveSetupProfileScoped(input: unknown): Promise<ActionResult> {
   const context = await requireManager();
   if (!context) return NOT_ALLOWED;
   const parsed = profileSchema.safeParse(input);
@@ -162,6 +166,9 @@ export async function saveSetupProfile(input: unknown): Promise<ActionResult> {
  * sent back to the wizard the next time they sign in.
  */
 export async function skipWelcome(): Promise<ActionResult> {
+  return runRequest(skipWelcomeScoped)();
+}
+async function skipWelcomeScoped(): Promise<ActionResult> {
   const session = await getSession();
   if (!session) return { ok: false, error: 'Please sign in again.' };
   await closeSignup(session.user.id);
@@ -171,6 +178,9 @@ export async function skipWelcome(): Promise<ActionResult> {
 
 /** Marks a step skipped ("I'll do this later") without pretending it happened. */
 export async function skipSetupStep(stepKey: string): Promise<ActionResult> {
+  return runRequest(skipSetupStepScoped)(stepKey);
+}
+async function skipSetupStepScoped(stepKey: string): Promise<ActionResult> {
   const context = await requireManager();
   if (!context) return NOT_ALLOWED;
   if (!isSetupStepKey(stepKey) || stepKey === 'profile') {
@@ -184,6 +194,9 @@ export async function skipSetupStep(stepKey: string): Promise<ActionResult> {
 
 /** Returns a skipped step to the plan. */
 export async function unskipSetupStep(stepKey: string): Promise<ActionResult> {
+  return runRequest(unskipSetupStepScoped)(stepKey);
+}
+async function unskipSetupStepScoped(stepKey: string): Promise<ActionResult> {
   const context = await requireManager();
   if (!context) return NOT_ALLOWED;
   if (!isSetupStepKey(stepKey) || stepKey === 'profile') {

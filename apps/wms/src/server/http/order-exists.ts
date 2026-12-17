@@ -1,3 +1,4 @@
+import { restrictedWarehouse } from '../db/restricted';
 import { eq, or, sql } from 'drizzle-orm';
 import { schema } from '@/server/db';
 import { getAppDb, getPlatformDb, getTenantDbFor, type AppDb } from '@/server/api/db';
@@ -13,7 +14,9 @@ async function warehouseDb(headers?: Headers): Promise<AppDb | null> {
   const { resolveSession } = await import('@/server/auth/session-store');
   const session = await resolveSession(platform, headers);
   if (!session.ok) return null;
-  return session.user.tenantSchema === 'wms' ? platform : await getTenantDbFor(session.user.tenantSchema);
+  return session.user.tenantSchema === 'wms' && !restrictedWarehouse()
+    ? platform
+    : await getTenantDbFor(session.user.tenantSchema);
 }
 
 /**

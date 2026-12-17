@@ -1,7 +1,7 @@
 /** `POST /api/warehouses/bulk-active { ids, active }` — Activate / Deactivate (blocked while work is open). */
 import { inArray } from 'drizzle-orm';
 import { z } from 'zod';
-import { getPlatformDb } from '@/server/api/db';
+import { getAppDb } from '@/server/api/db';
 import { defineRoute } from '@/server/api/define-route';
 import { bulkIds } from '@/lib/grid-defs/facility/common';
 import { assertWarehouseAvailable } from '@/server/auth/plan';
@@ -20,7 +20,7 @@ export const POST = defineRoute({
         .from(warehouses)
         .where(inArray(warehouses.id, [...body.ids]));
       const adding = rows.filter((row) => !row.isActive).length;
-      await assertWarehouseAvailable(await getPlatformDb(), auth.user.orgId, adding);
+      await assertWarehouseAvailable(await getAppDb(), auth.user.orgId, adding);
     }
     return await setWarehousesActive(db, auth, actor, body.ids, body.active);
   },

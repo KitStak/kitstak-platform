@@ -1,3 +1,4 @@
+import { restrictedWarehouse } from '../db/restricted';
 /**
  * Landing gate for document requests: where a signed-in person must go BEFORE any page renders.
  *
@@ -71,7 +72,13 @@ export async function landingRedirectFor(pathname: string, headers: Headers): Pr
     if (session.ok) {
       if (pathname === SETUP_PATH) return null;
       const { wmsAccessForOrg } = await import('@/server/auth/entitlements');
-      const locked = (await wmsAccessForOrg(platform, session.user.orgId)) === 'locked';
+      const locked =
+        (await wmsAccessForOrg(
+          restrictedWarehouse()
+            ? await (await import('../api/db')).getTenantDbFor(session.user.tenantSchema)
+            : platform,
+          session.user.orgId,
+        )) === 'locked';
       return landingDecision(pathname, { kind: 'open', locked });
     }
     if (session.reason === 'unauthenticated') return landingDecision(pathname, { kind: 'other' });

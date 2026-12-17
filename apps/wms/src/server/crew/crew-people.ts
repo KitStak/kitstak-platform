@@ -3,8 +3,8 @@
  * Read only and fail soft: without Crew (not in the org's plan, no `crew` schema in this
  * database, or any error) every answer is empty and the warehouse shows its own names.
  *
- * The crew tables live in the shared database beside `core`, so the reads go through the platform
- * handle, not the warehouse (tenant) handle, and every bridge query filters by the org id.
+ * The crew tables live in the shared database beside `core`, so the reads go through the tenant
+ * handle, and every bridge query filters by the org id.
  */
 import { integration, WMS_PROVIDERS } from '@kitstak/capabilities/registry';
 import {
@@ -15,12 +15,12 @@ import {
 } from '@kitstak/crew-bridge';
 import { wmsSiblingLevel } from '@/server/auth/entitlements';
 
-/** Where the bridge reads run. Tests hand a fake; the app hands the platform handle. */
+/** Where the bridge reads run. Tests hand a fake; the app hands the tenant handle. */
 export type CrewDbSource = () => Promise<BridgeExecutor>;
 
 const platformSource: CrewDbSource = async () => {
-  const { getPlatformDb } = await import('@/server/api/db');
-  return (await getPlatformDb()) as unknown as BridgeExecutor;
+  const { getAppDb } = await import('@/server/api/db');
+  return (await getAppDb()) as unknown as BridgeExecutor;
 };
 
 /**

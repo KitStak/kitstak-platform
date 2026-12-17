@@ -1,3 +1,4 @@
+import { restrictedWarehouse } from '../db/restricted';
 /**
  * Session verification + management over the shared Better Auth tables (blueprint §1.4).
  *
@@ -208,7 +209,8 @@ export async function loadWarehouseAccess(
   userId: string,
   tenantDb: (schemaName: string) => Promise<AppDb> = getTenantDbFor,
 ): Promise<WarehouseAccess> {
-  const tdb = schemaName === WMS_PLATFORM_SCHEMA ? platformDb : await tenantDb(schemaName);
+  const tdb =
+    schemaName === WMS_PLATFORM_SCHEMA && !restrictedWarehouse() ? platformDb : await tenantDb(schemaName);
   // Independent reads: side by side rather than one after the other.
   const [[profile], [legacy]] = await Promise.all([
     tdb

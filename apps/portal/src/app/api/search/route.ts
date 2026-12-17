@@ -10,6 +10,7 @@
  * token here. The KitStak apps themselves may read it (their app switcher searches from here), and
  * only they: see `@/server/search/cors`. Nothing is cached.
  */
+import { runRequest } from '@kitstak/db/request-pool';
 import { portalAllows } from '@/server/portal-permissions';
 import { canSearch, searchModules } from '@/lib/org-permissions';
 import { enforceRateLimit } from '@kitstak/billing/server';
@@ -68,6 +69,9 @@ export function OPTIONS(request: Request): Response {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  return runRequest(POSTScoped)(request);
+}
+async function POSTScoped(request: Request): Promise<Response> {
   return withSearchCors(request, await search(request));
 }
 

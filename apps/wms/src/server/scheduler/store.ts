@@ -1,3 +1,4 @@
+import { restrictedWarehouse } from '../db/restricted';
 /**
  * Scheduler persistence: the single-flight lease row and per-task run state.
  *
@@ -13,6 +14,7 @@ import { dbAll, dbGet, dbRun } from '@/server/db/sql';
 export const LEASE_NAME = 'scheduler';
 
 export async function ensureSchedulerTables(db: AppDb): Promise<void> {
+  if (restrictedWarehouse()) return; // Provisioned by deploy/tenant-guards/wms.sql.
   await dbRun(db, sql`CREATE SCHEMA IF NOT EXISTS wms`);
   await dbRun(
     db,

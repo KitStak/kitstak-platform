@@ -1,3 +1,4 @@
+import { runAsActor } from '@kitstak/db/request-actor';
 /**
  * Organization lookups for the launcher, billing and settings pages. Reads the shared
  * Better Auth tables in `core` directly through Drizzle (same posture as CRM's
@@ -5,6 +6,7 @@
  */
 import { isSuspendedMembership } from '@/lib/org-permissions';
 import 'server-only';
+import { bindPortalOrg } from './tenant';
 import { asc, eq } from 'drizzle-orm';
 import { defaultOrgIdFor } from '@kitstak/auth/sign-in-block';
 import type { RawSqlExecutor } from '@kitstak/auth/password-policy';
@@ -28,18 +30,22 @@ export interface OrgSummary {
 
 /** Every organization the user is an active member of, alphabetically. */
 export async function listUserOrgs(userId: string): Promise<OrgSummary[]> {
-  const rows = await db
-    .select({
-      id: organization.id,
-      name: organization.name,
-      slug: organization.slug,
-      logo: organization.logo,
-      role: member.role,
-    })
-    .from(member)
-    .innerJoin(organization, eq(member.organizationId, organization.id))
-    .where(eq(member.userId, userId))
-    .orderBy(asc(organization.name));
+  const rows = await runAsActor(
+    userId,
+    async () =>
+      await db
+        .select({
+          id: organization.id,
+          name: organization.name,
+          slug: organization.slug,
+          logo: organization.logo,
+          role: member.role,
+        })
+        .from(member)
+        .innerJoin(organization, eq(member.organizationId, organization.id))
+        .where(eq(member.userId, userId))
+        .orderBy(asc(organization.name)),
+  );
   return rows
     .filter((row) => !isSuspendedMembership(row.role))
     .map((row) => ({ ...row, role: row.role.split(',')[0]?.trim() || 'member', roleString: row.role }));
@@ -82,6 +88,11 @@ export async function resolveActiveOrg(
   session: Session,
   orgs?: readonly OrgSummary[],
 ): Promise<OrgSummary | null> {
+  const resolved = await pickActiveOrg(session, orgs);
+  if (resolved) bindPortalOrg(resolved.id);
+  return resolved;
+}
+async function pickActiveOrg(session: Session, orgs?: readonly OrgSummary[]): Promise<OrgSummary | null> {
   const memberships = orgs
     ? orgs.filter((org) => !isSuspendedMembership(org.roleString))
     : await listUserOrgs(session.user.id);
@@ -122,9 +133,13 @@ export async function listOrgMembers(orgId: string): Promise<OrgMemberSummary[]>
 
 /** True when the user is an active member of the org. The test gateway pages check this themselves. */
 export async function isActiveOrgMember(userId: string, orgId: string): Promise<boolean> {
-  const rows = await db
-    .select({ role: member.role, userId: member.userId })
-    .from(member)
-    .where(eq(member.organizationId, orgId));
+  const rows = await runAsActor(
+    userId,
+    async () =>
+      await db
+        .select({ role: member.role, userId: member.userId })
+        .from(member)
+        .where(eq(member.organizationId, orgId)),
+  );
   return rows.some((row) => row.userId === userId && !isSuspendedMembership(row.role));
 }

@@ -1,3 +1,4 @@
+import { restrictedWarehouse } from '../db/restricted';
 /**
  * In-progress pack state per order (the packer's scanned units, open / closed packages, captures,
  * the chosen carrier and the last rate quote), kept on the server so reopening an order after a
@@ -22,6 +23,7 @@ const ensured = new WeakSet<object>();
 /** Creates `pack_drafts` when the database does not have it yet (idempotent, cheap). */
 export async function ensurePackDraftTable(db: AppDb): Promise<void> {
   if (ensured.has(db)) return;
+  if (restrictedWarehouse()) return; // Provisioned by deploy/tenant-guards/wms.sql.
   await dbRun(db, sql`CREATE SCHEMA IF NOT EXISTS wms`);
   await dbRun(
     db,

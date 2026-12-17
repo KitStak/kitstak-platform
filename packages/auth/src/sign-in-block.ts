@@ -1,3 +1,4 @@
+import { runAsActor } from '@kitstak/db/request-actor';
 /**
  * "Switched off" as a fact the shared sign in layer reads (billing review round 4, security).
  *
@@ -166,55 +167,61 @@ export function pickDefaultOrg(
 /** The organization this person worked in last, or null. */
 export async function getLastOrgId(db: RawSqlExecutor, userId: string): Promise<string | null> {
   if (!UUID_SHAPE.test(userId)) return null;
-  const rows = await readOrEmpty<{ org_id: string }>(
-    db,
-    sql`SELECT org_id FROM core.user_last_org WHERE user_id = CAST(${userId} AS uuid) LIMIT 1`,
-  );
-  return rows[0]?.org_id ?? null;
+  return runAsActor(userId, async () => {
+    const rows = await readOrEmpty<{ org_id: string }>(
+      db,
+      sql`SELECT org_id FROM core.user_last_org WHERE user_id = CAST(${userId} AS uuid) LIMIT 1`,
+    );
+    return rows[0]?.org_id ?? null;
+  });
 }
 
 /** Remembers the organization a person just picked. Never throws: a lost note must not fail a request. */
 export async function rememberLastOrg(db: RawSqlExecutor, userId: string, orgId: string): Promise<void> {
   if (!UUID_SHAPE.test(userId) || !UUID_SHAPE.test(orgId)) return;
-  try {
-    await db.execute(sql`
+  return runAsActor(userId, async () => {
+    try {
+      await db.execute(sql`
       INSERT INTO core.user_last_org (user_id, org_id, updated_at)
       VALUES (CAST(${userId} AS uuid), CAST(${orgId} AS uuid), now())
       ON CONFLICT (user_id) DO UPDATE SET org_id = EXCLUDED.org_id, updated_at = now()
         WHERE core.user_last_org.org_id IS DISTINCT FROM EXCLUDED.org_id
     `);
-  } catch (error: unknown) {
-    if (!isMissingTable(error)) console.error('[auth] could not remember the last organization', error);
-  }
+    } catch (error: unknown) {
+      if (!isMissingTable(error)) console.error('[auth] could not remember the last organization', error);
+    }
+  });
 }
 
 /** The organization a new session of this person should start in, or null when they are in none. */
 export async function defaultOrgIdFor(db: RawSqlExecutor, userId: string): Promise<string | null> {
   if (!UUID_SHAPE.test(userId)) return null;
-  const memberships = rowsOf<{
-    org_id: string;
-    role: string;
-    name: string;
-    created_at: Date | string | null;
-  }>(
-    await db.execute(sql`
+  return runAsActor(userId, async () => {
+    const memberships = rowsOf<{
+      org_id: string;
+      role: string;
+      name: string;
+      created_at: Date | string | null;
+    }>(
+      await db.execute(sql`
       SELECT m.organization_id AS org_id, m.role AS role, o.name AS name, m.created_at AS created_at
         FROM core.member m
         JOIN core.organization o ON o.id = m.organization_id
        WHERE m.user_id = CAST(${userId} AS uuid)
     `),
-  );
-  if (memberships.length === 0) return null;
-  const lastOrgId = await getLastOrgId(db, userId);
-  return pickDefaultOrg(
-    memberships.map((row) => ({
-      orgId: row.org_id,
-      role: row.role,
-      orgName: row.name,
-      joinedAt: row.created_at,
-    })),
-    lastOrgId,
-  );
+    );
+    if (memberships.length === 0) return null;
+    const lastOrgId = await getLastOrgId(db, userId);
+    return pickDefaultOrg(
+      memberships.map((row) => ({
+        orgId: row.org_id,
+        role: row.role,
+        orgName: row.name,
+        joinedAt: row.created_at,
+      })),
+      lastOrgId,
+    );
+  });
 }
 
 /* ===== the hard stops: database hooks ===== */

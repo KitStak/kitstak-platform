@@ -28,6 +28,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@kitstak/db": "workspace:*",
     "@kitstak/permissions": "workspace:*",
     "bcryptjs": "^3.0.3",
     "better-auth": "^1.7.30"

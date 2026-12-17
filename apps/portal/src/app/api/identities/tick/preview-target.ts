@@ -7,7 +7,7 @@ export function isPreviewTarget(value: string): boolean {
       url.hostname === 'aws-1-us-west-1.pooler.supabase.com' &&
       ['5432', '6543'].includes(url.port) &&
       url.pathname === '/postgres' &&
-      decodeURIComponent(url.username) === 'postgres.umnaggtdhbchktjuqwef' &&
+      decodeURIComponent(url.username) === 'kitstak_portal.umnaggtdhbchktjuqwef' &&
       [...url.searchParams.keys()].every((key) => ['sslmode', 'pgbouncer', 'connection_limit'].includes(key))
     );
   } catch {

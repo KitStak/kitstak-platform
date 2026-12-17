@@ -7,6 +7,9 @@
  * search then costs the person one app's rows for one keystroke, never a sign in or a page load.
  */
 import 'server-only';
+import { assertPreviewPool } from '@kitstak/auth/vercel-preview';
+import { scopePool } from '@kitstak/db/request-pool';
+import { portalOrg } from '@/server/tenant';
 import type pg from 'pg';
 import { sql } from 'drizzle-orm';
 import {
@@ -36,11 +39,16 @@ interface SearchDbGlobal {
 const globalSlot = globalThis as typeof globalThis & SearchDbGlobal;
 
 export function getSearchDb(): KitstakPgDatabase {
-  globalSlot.__kitstakPortalSearchPool ??= createPgPool(env.DATABASE_URL, {
-    max: SEARCH_POOL_MAX,
-    statementTimeoutMs: SEARCH_STATEMENT_TIMEOUT_MS,
-    applicationName: 'kitstak-portal-search',
-  });
+  assertPreviewPool(process.env, env.DATABASE_URL, 'portal');
+  globalSlot.__kitstakPortalSearchPool ??= scopePool(
+    createPgPool(env.DATABASE_URL, {
+      max: SEARCH_POOL_MAX,
+      statementTimeoutMs: SEARCH_STATEMENT_TIMEOUT_MS,
+      applicationName: 'kitstak-portal-search',
+    }),
+    env.DATABASE_URL,
+    portalOrg,
+  );
   globalSlot.__kitstakPortalSearchDb ??= createPgDb(globalSlot.__kitstakPortalSearchPool);
   return globalSlot.__kitstakPortalSearchDb;
 }

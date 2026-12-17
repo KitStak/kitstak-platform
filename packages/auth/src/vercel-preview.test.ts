@@ -21,16 +21,19 @@ const crmPreview = {
 };
 
 it('accepts the normalized CRM pool fallback without permitting connection overrides', () => {
-  const pool = 'postgresql://postgres.umnaggtdhbchktjuqwef@aws-1-us-west-1.pooler.supabase.com:6543/postgres';
+  const pool =
+    'postgresql://kitstak_crm.umnaggtdhbchktjuqwef@aws-1-us-west-1.pooler.supabase.com:6543/postgres';
   const normalized = pool + '?sslmode=require&uselibpqcompat=true';
-  expect(() => assertPreviewPool(crmPreview, normalized)).not.toThrow();
+  expect(() => assertPreviewPool(crmPreview, normalized, 'crm')).not.toThrow();
   for (const invalid of [
+    pool.replace('kitstak_crm', 'postgres'),
+    pool.replace('kitstak_crm', 'kitstak_ledger'),
     pool + '?uselibpqcompat=true',
     normalized + '&host=elsewhere',
     normalized + '&uselibpqcompat=false',
     normalized + '&user=other',
   ]) {
-    expect(() => assertPreviewPool(crmPreview, invalid)).toThrow('isolated Preview');
+    expect(() => assertPreviewPool(crmPreview, invalid, 'crm')).toThrow('isolated Preview');
   }
 });
 
