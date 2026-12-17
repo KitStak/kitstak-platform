@@ -1,3 +1,6 @@
+import { runFeedPull } from '@kitstak/db/feed-pulls';
+import { db } from '@/server/db';
+import { withOrg } from '@/server/db/scope';
 /**
  * Approved Crew hours as paid hours (docs/crew/SPEC.md 8.2 flow out 1, 13 "Pulse reader"): an approved
  * week comes in, a reopened week goes out, a closed Pulse month is skipped, and running twice changes
@@ -160,8 +163,27 @@ describe.skipIf(!ready)('Crew hours in Pulse (SPEC 8.2)', () => {
         at: new Date().toISOString(),
       },
     ];
-    const result = await runCrewSync(owner, 'manual');
-    expect(result).toMatchObject({ status: 'ok', created: 3, updated: 0, removed: 0, skippedClosed: 1 });
+    await org.query(
+      `with e as (insert into core.event_outbox(id,org_id,source,kind,entity_id,body)
+select id,$1::uuid,'crew','crew_feed.invalidated.v1',$1::uuid::text,
+jsonb_build_object('eventId',id,'actorId',null,'tenantId',$1::uuid,'entityId',$1::uuid,'entityVersion',null,'type','crew_feed.invalidated.v1',
+'entityType','crew_feed','source','crew','occurredAt','2026-01-01T00:00:00Z','payload',jsonb_build_object('operation','UPDATE','table','week_approvals'))
+from (select gen_random_uuid() id) seed returning id,org_id)
+insert into core.event_deliveries(event_id,org_id,consumer) select id,org_id,'pulse' from e`,
+      [org.orgId],
+    );
+    const results: unknown[] = [];
+    const pull = () =>
+      withOrg(org.orgId, () =>
+        runFeedPull(db, org.orgId, 'pulse', 'crew', async () => {
+          const result = await runCrewSync(owner, 'cron');
+          results.push(result);
+          return result.status;
+        }),
+      );
+    expect(await pull()).toBe(true);
+    expect(await pull()).toBe(false);
+    expect(results).toMatchObject([{ status: 'ok', created: 3, updated: 0, removed: 0, skippedClosed: 1 }]);
     expect(await punches()).toEqual([
       { ref: `crew:${P1}:${thisWeek[0]}:none`, code: '1001', hours: '9.75', ot: '1.75', day: thisWeek[0] },
       { ref: `crew:${P2}:${thisWeek[0]}:none`, code: '1002', hours: '8.00', ot: '0.00', day: thisWeek[0] },

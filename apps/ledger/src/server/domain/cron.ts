@@ -19,6 +19,7 @@ import 'server-only';
 import { sql } from 'drizzle-orm';
 import { scheduledScopes } from '@kitstak/db/tenant-settings';
 import { db } from '@/server/db';
+import { runFeedPull } from '@kitstak/db/feed-pulls';
 import { asSystem } from '@/server/db/scope';
 import { orgLedgerAccess } from '@/server/entitlements';
 import { todayInZone } from '@/lib/dates';
@@ -169,9 +170,14 @@ async function tickWorkspace(scope: string | undefined): Promise<TickResult> {
           recurringBills += billRun?.made ?? 0;
           recurringBillsClosedMonth += billRun?.closedMonth ?? 0;
           failures += billRun ? billRun.failed : 1;
-          const programs = await draftDueProgramInvoices(ctx, todayInZone(org.timezone));
-          recurringDrafts += programs.made;
-          failures += programs.failed;
+          const reconcilePrograms = async () => {
+            const programs = await draftDueProgramInvoices(ctx, todayInZone(org.timezone));
+            recurringDrafts += programs.made;
+            failures += programs.failed;
+            return programs.failed ? ('failed' as const) : ('ok' as const);
+          };
+          if (!(await runFeedPull(db, org.id, 'ledger', 'projects', reconcilePrograms)))
+            await reconcilePrograms();
           const bills = await takeInWmsBills(ctx);
           wmsDrafts += bills.drafted;
           failures += bills.failed;

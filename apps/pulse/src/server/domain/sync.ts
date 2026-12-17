@@ -19,11 +19,14 @@
  * read, its sync is skipped quietly and Pulse keeps working.
  */
 import 'server-only';
+import { runUnitOfWork } from '@/server/db/unit-of-work';
+import { runFeedPull } from '@kitstak/db/feed-pulls';
+import { deliverSignal } from '@kitstak/events';
 import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { appUrls } from '@/server/env';
-import { orgModuleFlags } from '@/server/entitlements';
+import { orgPulseAccess, orgModuleFlags, orgSiblingLevels } from '@/server/entitlements';
 import { integrationAvailability, tableExists } from '@/server/integrations/detect';
 import { getAccounts, getDeals, listWonDeals } from '@/server/integrations/crm';
 import { getProjects, projectTimeByDay } from '@/server/integrations/projects';
@@ -66,7 +69,7 @@ import {
 import { loadSettings } from './settings';
 import { syncPrograms } from './sync-programs';
 import { crewSyncIfStale } from './sync-crew';
-import { ledgerSyncIfStale } from './sync-ledger';
+import { ledgerReadiness, runLedgerSync, ledgerSyncIfStale } from './sync-ledger';
 import { BILL_REVENUE_PREFIX, billRevenueRef } from './warehouse-bill';
 import { applyWmsContractPrices, pullWmsServices } from './wms-services';
 
@@ -1278,6 +1281,7 @@ export const syncIfStale = scoped(async function syncIfStale(
   trigger: 'page' | 'cron' = 'page',
 ): Promise<void> {
   try {
+    await drainSignals(ctx, trigger);
     const claimed = await claimBridgeEvents(ctx);
     const state = await rows<{ source: SiblingApp; stale: boolean }>(
       db,
@@ -1296,6 +1300,16 @@ export const syncIfStale = scoped(async function syncIfStale(
     for (const source of SOURCES) {
       if (!available[source]) continue;
       const events = claimed.bySource.get(source) ?? [];
+      if (source === 'wms' && (await orgPulseAccess(ctx.orgId)) === 'full') {
+        const pulled = await runFeedPull(
+          db,
+          ctx.orgId,
+          'pulse',
+          source,
+          async () => (await runOne(ctx, source, 'event')).status,
+        );
+        if (pulled && !events.length) continue;
+      }
       if (events.length > 0) {
         const result = await runOne(ctx, source, 'event');
         if (result.status === 'ok') await finishBridgeEvents(ctx, events, { outcome: 'done' });
@@ -1315,6 +1329,57 @@ export const syncIfStale = scoped(async function syncIfStale(
     });
   }
 });
+
+// An unavailable UI card may indicate a failed table or entitlement lookup. Only an
+// explicit opt-out permits acknowledging a refresh without running it.
+async function signalReadiness(ctx: DomainContext, source: SiblingApp): Promise<boolean | null> {
+  const levels = await orgSiblingLevels(ctx.orgId, [source], 'write', { recheck: true });
+  if (levels[source] === 'off') return false;
+  return (await integrationAvailability(ctx))[source] ? true : null;
+}
+
+// Pull current facts by external key. The body is a wake signal, never the financial source of truth.
+// A busy lease must be retried because its holder may have read before this change committed.
+async function drainSignals(ctx: DomainContext, trigger: 'page' | 'cron') {
+  for (let i = 0; i < 10; i++) {
+    const result = await deliverSignal(
+      db,
+      ctx.orgId,
+      'pulse',
+      async () => (await orgPulseAccess(ctx.orgId)) === 'full',
+      (tx, event) =>
+        runUnitOfWork(
+          tx as typeof db,
+          async () => {
+            if (event.tenantId !== ctx.orgId) throw new Error('Wrong workspace');
+            if (event.type === 'ledger_document.changed.v1') {
+              const ready = await ledgerReadiness(ctx);
+              if (ready === null) throw new Error('Ledger availability unknown');
+              if (!ready) return;
+              if ((await runLedgerSync(ctx, trigger)).status !== 'ok')
+                throw new Error('Ledger refresh incomplete');
+              return;
+            }
+            const source =
+              event.type === 'work_order.changed.v1'
+                ? 'wms'
+                : event.type === 'deal.stage_changed.v1'
+                  ? 'crm'
+                  : event.type === 'project.time_logged.v1' || event.type === 'program.changed.v1'
+                    ? 'projects'
+                    : null;
+            if (!source) throw new Error('Unexpected Pulse event');
+            const ready = await signalReadiness(ctx, source);
+            if (ready === null) throw new Error('Source availability unknown');
+            if (ready && (await runOne(ctx, source, 'event')).status !== 'ok')
+              throw new Error('Source refresh incomplete');
+          },
+          { dryRun: false, beforeCommit: async () => undefined },
+        ),
+    );
+    if (result !== 'delivered') break;
+  }
+}
 
 const EVENT_SOURCE: Readonly<Record<string, SiblingApp>> = {
   wms_work_order_changed: 'wms',

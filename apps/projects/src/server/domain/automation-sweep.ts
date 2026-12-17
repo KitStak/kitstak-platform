@@ -10,6 +10,8 @@
  * Events go through the normal executor (runAutomationsForEvents), which records each run and
  * skips repeats using the event's dedupe key.
  */
+import { runFeedPull } from '@kitstak/db/feed-pulls';
+import { runUnitOfWork } from '@/server/db/unit-of-work';
 import { undash } from '@/lib/undash';
 import 'server-only';
 import { linkPathOf } from '@/lib/link-path';
@@ -294,7 +296,17 @@ export async function sweepAutomations(
     if ((await orgProjectsAccess(ctx.orgId)) !== 'full') return 0;
     // Cross-app recipes (CRM deal won, WMS receipt discrepancy, count variance): own throttle, never throws.
     const { runRecordTriggers } = await import('@/server/integrations/record-triggers');
-    await runRecordTriggers(ctx, options);
+    const pulled = await runFeedPull(db, ctx.orgId, 'projects', 'wms', async () => {
+      await db.transaction((tx) =>
+        runUnitOfWork(
+          tx as typeof db,
+          () => runRecordTriggers(ctx, { force: true, delivery: true, wmsDelivery: true }),
+          { dryRun: false, beforeCommit: async () => undefined },
+        ),
+      );
+      return 'ok';
+    });
+    await runRecordTriggers(ctx, { ...options, crmOnly: pulled });
     const rules = await scheduledRules(ctx.orgId);
     if (rules.length === 0) return 0;
     const runCtx = sweepContext(ctx);

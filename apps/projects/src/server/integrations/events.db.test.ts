@@ -253,4 +253,61 @@ describe.skipIf(!ready)('integration events: lease, retry and one note', () => {
     expect(await state(id)).toEqual({ processed: true, leased: false, attempts: 2, error: null });
     expect(await notes()).toBe(1);
   });
+
+  it('routes a versioned signal without duplicating work in the old inbox', async () => {
+    await org.query(
+      "insert into core.entitlements(org_id,module,status,source) values ($1,'projects','active','manual') on conflict do nothing",
+      [org.orgId],
+    );
+
+    const { db } = await import('@/server/db');
+    const { emitRecordStatusChange } = await import('@kitstak/pm-bridge');
+    const result = await emitRecordStatusChange(db, {
+      orgId: org.orgId,
+      source: 'crm',
+      target: { type: 'crm_item', id: TARGET },
+      status: 'Won',
+      previousStatus: 'Proposal',
+    });
+    expect(result.queued).toBe(true);
+    expect(await org.query('select id from pm.integration_events where org_id=$1', [org.orgId])).toHaveLength(
+      0,
+    );
+    hook.impl = () => Promise.reject(new Error('Refresh failed'));
+    expect(await run()).toBe(0);
+    expect(await notes()).toBe(0);
+    const failed = await org.query(
+      "update core.event_deliveries set available_at=now() where org_id=$1 and consumer='projects' and attempts=1 and processed_at is null returning event_id",
+      [org.orgId],
+    );
+    expect(failed).toHaveLength(1);
+    hook.impl = null;
+    expect(await run()).toBe(1);
+    expect(await run()).toBe(0);
+    expect(await notes()).toBe(1);
+  }, 60000);
+
+  it('keeps a failed recipe wake pending until a successful sweep', async () => {
+    await org.query(
+      "insert into core.entitlements(org_id,module,status,source) values ($1,'projects','active','manual') on conflict do nothing",
+      [org.orgId],
+    );
+    await org.query(
+      "insert into pm.record_triggers(org_id,kind,name,config,created_by) values($1,'crm_deal_won','Test','{}',null)",
+      [org.orgId],
+    );
+    const { db } = await import('@/server/db');
+    const { queueDealWonCheck } = await import('@kitstak/pm-bridge');
+    expect(await queueDealWonCheck(db, { orgId: org.orgId, dealId: TARGET })).toBe(true);
+    expect(await run()).toBe(0);
+    expect(
+      await org.query(
+        "update core.event_deliveries set available_at=now() where org_id=$1 and consumer='projects' and processed_at is null and attempts=1 returning event_id",
+        [org.orgId],
+      ),
+    ).toHaveLength(1);
+    await org.query('update pm.record_triggers set enabled=false where org_id=$1', [org.orgId]);
+    expect(await run()).toBe(1);
+    expect(await run()).toBe(0);
+  }, 60000);
 });

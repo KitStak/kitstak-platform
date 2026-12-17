@@ -1,0 +1,50 @@
+name: Restrict Preview services
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Reviewed KitStak tenant-isolation PR head or current main SHA
+        required: true
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: preview-database
+  cancel-in-progress: false
+jobs:
+  configure:
+    if: github.ref == 'refs/heads/main' && github.repository == 'KitStak/kitstak-platform'
+    environment: preview-database
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Pin reviewed source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ inputs.revision }}
+        run: |
+          [[ "$REVISION" =~ ^[a-f0-9]{40}$ ]] || exit 1
+          if [[ "$REVISION" != "$GITHUB_SHA" ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/pulls?head=KitStak:architecture/tenant-isolation&base=main&state=open" |
+              jq -e --arg sha "$REVISION" --arg repo "$GITHUB_REPOSITORY" 'any(.[]; .head.repo.full_name==$repo and .head.sha==$sha and .draft==false)'
+          fi
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.revision }}
+          path: reviewed
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+        working-directory: reviewed
+      - name: Migrate the protected Preview database without resetting any data
+        env:
+          PREVIEW_DATABASE_URL: ${{ secrets.PREVIEW_DATABASE_URL }}
+          PREVIEW_VERCEL_TOKEN: ${{ secrets.PREVIEW_VERCEL_TOKEN }}
+        run: node deploy/restrict-preview.mjs

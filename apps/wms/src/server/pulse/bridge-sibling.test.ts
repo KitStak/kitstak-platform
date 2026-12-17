@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppDb } from '@/server/api/db';
 import type { AuthContext } from '@/server/auth/context';
 
+const hooks = vi.hoisted(() => ({ org: vi.fn(), emit: vi.fn() }));
+vi.mock('@/server/tenancy/registry', () => ({ orgIdForDb: hooks.org }));
 type Access = 'full' | 'read_only' | 'locked';
 const mocks = vi.hoisted(() => ({ access: 'full' as Access }));
 
@@ -24,7 +26,7 @@ vi.mock('@/server/auth/entitlements', async () => {
 vi.mock('@kitstak/pulse-bridge', () => ({
   pulseAvailability: async () => ({ installed: true }),
   lastDays: () => ({ from: '2026-11-11', to: '2026-12-11' }),
-  emitBridgeEvent: async () => undefined,
+  emitBridgeEvent: hooks.emit,
   pulseUrls: () => ({
     path: (p: string) => `https://pulse.test${p}`,
     log: (n: string) => `https://pulse.test/log/${n}`,
@@ -101,4 +103,21 @@ describe('Pulse in the WMS by Pulse access', () => {
     });
     expect(await getClientPulse(db, auth, ID)).toMatchObject({ available: false, reason: 'not_licensed' });
   });
+});
+
+it('skips unregistered warehouse schemas and propagates outbox failures', async () => {
+  const { notifyPulseOfWorkOrderChange } = await import('./bridge');
+  const publish = () =>
+    notifyPulseOfWorkOrderChange(db, {
+      entityType: 'work_order',
+      entityId: 'w1',
+      status: 'Open',
+      processedQty: 1,
+    });
+  hooks.org.mockResolvedValueOnce(null);
+  await publish();
+  expect(hooks.emit).not.toHaveBeenCalled();
+  hooks.org.mockResolvedValueOnce('11111111-1111-4111-8111-111111111111');
+  hooks.emit.mockRejectedValueOnce(new Error('outbox unavailable'));
+  await expect(publish()).rejects.toThrow('outbox unavailable');
 });

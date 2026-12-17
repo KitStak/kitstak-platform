@@ -1,3 +1,5 @@
+import { runFeedPull } from '@kitstak/db/feed-pulls';
+import { db } from '@/server/db';
 import { it, expect, vi } from 'vitest';
 import { createTestOrg, databaseReady } from '@/test/db';
 import { recipeActor } from './recipe-actor';
@@ -102,7 +104,22 @@ it.skipIf(!(await databaseReady(['pm.projects', 'pm.record_triggers'])))(
         [org.orgId, target.id, creator.userId],
       );
       const run = () => runRecordTriggers(caller, { triggerId: recipe!.id, force: true, manual: true });
-      expect(await run()).toBe(0);
+      await org.query(
+        `with e as (insert into core.event_outbox(id,org_id,source,kind,entity_id,body)
+select id,$1::uuid,'wms','wms_feed.invalidated.v1',$1::uuid::text,
+jsonb_build_object('eventId',id,'actorId',null,'tenantId',$1::uuid,'entityId',$1::uuid,'entityVersion',null,'type','wms_feed.invalidated.v1',
+'entityType','wms_feed','source','wms','occurredAt','2026-01-01T00:00:00Z','payload',jsonb_build_object('operation','UPDATE','table','count_plans'))
+from (select gen_random_uuid() id) seed returning id,org_id)
+insert into core.event_deliveries(event_id,org_id,consumer) select id,org_id,'projects' from e`,
+        [org.orgId],
+      );
+      const pull = () =>
+        runFeedPull(db, org.orgId, 'projects', 'wms', async () => {
+          await runRecordTriggers(caller, { force: true, delivery: true, wmsDelivery: true });
+          return 'ok';
+        });
+      expect(await pull()).toBe(true);
+      expect(await pull()).toBe(false);
       expect(candidates).toHaveBeenCalledTimes(1);
       await removeProjectMember(caller, target.id, creator.userId);
       await expect(run()).rejects.toMatchObject({ code: 'NOT_FOUND' });

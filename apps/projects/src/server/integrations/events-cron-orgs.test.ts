@@ -10,6 +10,7 @@ const FULL = 'org-z-full';
 
 const state = vi.hoisted(() => ({
   candidates: [] as string[],
+  signals: [] as string[],
   served: 0,
   access: {} as Record<string, string>,
 }));
@@ -23,6 +24,7 @@ vi.mock('@/server/db', () => {
     state.served += page.length;
     return page;
   };
+  chain.execute = async () => ({ rows: state.signals.map((org_id) => ({ org_id })) });
   return { db: chain };
 });
 vi.mock('@/server/entitlements', () => ({
@@ -44,6 +46,7 @@ describe('orgsWithPendingEvents (cron) and held orgs', () => {
     // The test config turns allow-all on for every app (F-108); the job rule honors it (F-122).
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
     state.candidates = [...HELD, FULL];
+    state.signals = [];
     state.served = 0;
     state.access = { [FULL]: 'full', 'org-h01': 'locked', 'org-h02': 'error' };
     vi.spyOn(console, 'info').mockImplementation(() => undefined);
@@ -52,6 +55,12 @@ describe('orgsWithPendingEvents (cron) and held orgs', () => {
 
   it('finds the full org behind more held orgs than the limit', async () => {
     expect(await orgsWithPendingEvents(50)).toEqual([FULL]);
+  });
+
+  it('merges signal-only orgs with legacy work once and excludes held orgs', async () => {
+    state.signals = ['org-a', 'org-b', FULL];
+    state.access['org-b'] = 'full';
+    expect(await orgsWithPendingEvents(50)).toEqual(['org-b', FULL]);
   });
 
   it('stops at the limit of orgs that may run', async () => {

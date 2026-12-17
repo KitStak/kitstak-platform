@@ -14,6 +14,7 @@ import { restrictedLogin, runForOrg, pendingWorkspaces } from '@kitstak/db/reque
  * Balance column, read only (`readOnly`: no new invoice link, no new Balance column). Adding the
  * column and the past due scan, which runs automations, need full access.
  */
+import { pendingCrmLedgerWorkspaces, runFeedPull } from '@kitstak/db/feed-pulls';
 import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { and, eq, isNull, sql } from 'drizzle-orm';
@@ -245,11 +246,13 @@ export async function addLedgerBalanceColumn(ctx: ServiceContext, itemId: string
 async function customersForItems(
   ctx: Pick<ServiceContext, 'db' | 'orgId'>,
   itemIds: readonly string[],
+  delivery = false,
 ): Promise<Map<string, string>> {
   const ids = [...new Set(itemIds.filter((id) => UUID.test(id)))];
   const out = new Map<string, string>();
   if (ids.length === 0) return out;
   const own = await customersForCrmItems(bridgeDb(ctx), ctx.orgId, { itemIds: ids });
+  if (delivery && !own.available) throw Error('Ledger customer lookup unavailable');
   if (own.available)
     for (const [itemId, customerId] of Object.entries(own.byItem)) out.set(itemId, customerId);
   const list = sql.join(
@@ -314,6 +317,7 @@ const MAX_ITEMS_PER_AUTOMATION = 500;
 const MAX_BOARD_ITEMS = 2000;
 
 export interface PastDueScanSummary {
+  readonly held?: boolean;
   readonly date: string;
   readonly automationsScanned: number;
   readonly runs: readonly RunResult[];
@@ -328,6 +332,7 @@ export interface PastDueScanSummary {
 export async function runLedgerPastDueScan(
   ctx: ServiceContext,
   today = new Date().toISOString().slice(0, 10),
+  delivery = false,
 ): Promise<PastDueScanSummary> {
   const rows = await ctx.db
     .select()
@@ -342,10 +347,12 @@ export async function runLedgerPastDueScan(
     );
   if (rows.length === 0) return { date: today, automationsScanned: 0, runs: [] };
   // Automations write to the CRM, so they run only with full CRM access, like every other scheduled job.
-  if ((await orgCrmAccess(ctx.orgId)) !== 'full') return { date: today, automationsScanned: 0, runs: [] };
+  if ((await orgCrmAccess(ctx.orgId)) !== 'full')
+    return { held: delivery || undefined, date: today, automationsScanned: 0, runs: [] };
   // A scan that runs automations from Ledger data is a background job: full Ledger access only (CR-4).
   const gate = await ledgerOpen(ctx);
-  if (!gate.open) return { date: today, automationsScanned: 0, runs: [] };
+  if (delivery && !gate.open && gate.reason !== 'locked') throw Error('Ledger unavailable');
+  if (!gate.open) return { held: delivery || undefined, date: today, automationsScanned: 0, runs: [] };
   const runs: RunResult[] = [];
   let scanned = 0;
   for (const row of rows) {
@@ -354,6 +361,7 @@ export async function runLedgerPastDueScan(
     scanned += 1;
     const { days } = automation.trigger.config;
     const late = await getPastDueCustomers(bridgeDb(ctx), ctx.orgId, { minDays: days });
+    if (delivery && !late.available) throw Error('Ledger past-due read unavailable');
     if (!late.available || late.customers.length === 0) continue;
     const daysByCustomer = new Map(
       late.customers.map((customer) => [customer.coreCustomerId, customer.daysPastDue]),
@@ -371,6 +379,7 @@ export async function runLedgerPastDueScan(
     const customerOf = await customersForItems(
       ctx,
       board.map((item) => item.id),
+      delivery,
     );
     const due = board
       .map((item) => ({ id: item.id, customer_id: customerOf.get(item.id) ?? '' }))
@@ -391,26 +400,43 @@ export async function runLedgerPastDueScan(
   return { date: today, automationsScanned: scanned, runs };
 }
 
-/** The scan for every org with a past due automation (CRM's cron). One org failing never stops the rest. */
+// Enabled rules need a daily clock tick even without new invoices. Feed-only workspaces
+// must also run so a removed or never-configured rule becomes a successful no-op.
+export async function pastDueWorkspaces(db: ServiceContext['db']) {
+  return rowsOf<{ org_id: string }>(
+    await db.execute(
+      restrictedLogin(env.DATABASE_URL)
+        ? pendingWorkspaces('past_due')
+        : sql`select a.org_id::text as org_id from ${automations} a
+           where a.enabled and a.deleted_at is null and a.trigger ->> 'type' = 'account_past_due'
+         union ${pendingCrmLedgerWorkspaces()}`,
+    ),
+  );
+}
+export async function reconcilePastDue(db: ServiceContext['db'], orgId: string, today?: string) {
+  if ((await orgCrmAccess(orgId)) !== 'full') return 0;
+  let runs = 0;
+  const reconcile = async (delivery = false) => {
+    const summary = await runLedgerPastDueScan(
+      { db, orgId, userId: null, roles: ['owner'] },
+      today,
+      delivery,
+    );
+    runs += summary.runs.length;
+    return summary.held ? ('skipped' as const) : ('ok' as const);
+  };
+  if (!(await runFeedPull(db, orgId, 'crm', 'ledger', () => reconcile(true)))) await reconcile();
+  return runs;
+}
 export async function runLedgerPastDueScanAllOrgs(
   db: ServiceContext['db'],
   today?: string,
 ): Promise<{ readonly orgs: number; readonly runs: number }> {
-  const orgs = rowsOf<{ org_id: string }>(
-    await db.execute(
-      restrictedLogin(env.DATABASE_URL)
-        ? pendingWorkspaces('past_due')
-        : sql`select distinct a.org_id::text as org_id from ${automations} a
-           where a.enabled and a.deleted_at is null and a.trigger ->> 'type' = 'account_past_due'`,
-    ),
-  );
+  const orgs = await pastDueWorkspaces(db);
   let runs = 0;
   for (const { org_id: orgId } of orgs) {
     try {
-      const summary = await runForOrg(orgId, () =>
-        runLedgerPastDueScan({ db, orgId, userId: null, roles: ['owner'] }, today),
-      );
-      runs += summary.runs.length;
+      runs += await runForOrg(orgId, () => reconcilePastDue(db, orgId, today));
     } catch (error: unknown) {
       logger.error('ledger.past_due_scan_failed', {
         orgId,

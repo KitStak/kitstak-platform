@@ -17,6 +17,7 @@ import { recipeActor } from './recipe-actor';
 import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { wmsTable } from '@kitstak/db/wms-tenants';
 import { isWonStage } from '@kitstak/programs-engine/deal';
+import { currentUnitOfWork } from '@/server/db/unit-of-work';
 import { db, getPool } from '@/server/db';
 import { projects, recordTriggerRuns, recordTriggers } from '@/server/db/schema';
 import type { DomainContext } from '@/server/domain/_shared';
@@ -717,7 +718,9 @@ async function fireDealWonProgram(
   runId: string,
 ): Promise<boolean> {
   const lockKey = `program-from-deal-recipe:${candidate.id}`;
-  const client = await lockDeal(lockKey);
+  // Within outbox delivery use the existing transaction so the lock survives until commit.
+  const client = currentUnitOfWork() ? null : await lockDeal(lockKey);
+  if (!client) await db.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey}))`);
   try {
     const already = await programFromDeal(ctx, candidate.id);
     if (already)
@@ -751,8 +754,8 @@ async function fireDealWonProgram(
       }
     }
   } finally {
-    await client.query('select pg_advisory_unlock(hashtext($1))', [lockKey]).catch(() => undefined);
-    client.release();
+    await client?.query('select pg_advisory_unlock(hashtext($1))', [lockKey]).catch(() => undefined);
+    client?.release();
   }
 }
 
@@ -866,7 +869,12 @@ async function wmsCandidates(
     : varianceCounts(schema, trigger.since, config.thresholdPercent ?? 2, trigger);
 }
 
-async function runTrigger(ctx: DomainContext, trigger: TriggerRow, actor: DomainContext): Promise<number> {
+async function runTrigger(
+  ctx: DomainContext,
+  trigger: TriggerRow,
+  actor: DomainContext,
+  delivery = false,
+): Promise<number> {
   const config = trigger.config as unknown as RecordTriggerConfig;
   // Automation attribution bypasses project membership. Recheck as the creator before reading or claiming records.
   await checkTargets({ ...actor, actorKind: 'user' }, trigger.kind, config);
@@ -904,6 +912,7 @@ async function runTrigger(ctx: DomainContext, trigger: TriggerRow, actor: Domain
           : await fireWmsTask(actor, trigger.kind, config as WmsTaskConfig, candidate, runId);
       if (created) fired += 1;
     } catch (error) {
+      if (delivery) throw error;
       const message = error instanceof Error ? error.message : 'Something went wrong';
       await finish(runId, 'failed', `Couldn’t start the work: ${message}`);
     }
@@ -913,11 +922,18 @@ async function runTrigger(ctx: DomainContext, trigger: TriggerRow, actor: Domain
 
 /**
  * Checks every enabled recipe of the org. Throttled to once every 5 minutes per org unless
- * `force`. Returns how many records started work. Never throws.
+ * `force`. The scheduled sweep tolerates errors. Outbox deliveries roll back for retry.
  */
 export async function runRecordTriggers(
   ctx: DomainContext,
-  options: { readonly force?: boolean; readonly triggerId?: string; readonly manual?: boolean } = {},
+  options: {
+    readonly force?: boolean;
+    readonly triggerId?: string;
+    readonly manual?: boolean;
+    readonly delivery?: boolean;
+    readonly wmsDelivery?: boolean;
+    readonly crmOnly?: boolean;
+  } = {},
 ): Promise<number> {
   const now = Date.now();
   if (options.manual) await requireManager(ctx);
@@ -925,7 +941,7 @@ export async function runRecordTriggers(
   lastCheck.set(ctx.orgId, now);
   if (lastCheck.size > 5000) lastCheck.clear();
   try {
-    if (!(await tableExists('pm.record_triggers'))) return 0;
+    if (!options.delivery && !(await tableExists('pm.record_triggers'))) return 0;
     const rows = await db
       .select()
       .from(recordTriggers)
@@ -936,6 +952,11 @@ export async function runRecordTriggers(
           isNull(recordTriggers.deletedAt),
           options.triggerId ? eq(recordTriggers.id, options.triggerId) : undefined,
           options.manual ? visibleRecipes(ctx) : undefined,
+          options.wmsDelivery
+            ? inArray(recordTriggers.kind, ['wms_receipt_discrepancy', 'wms_count_variance'])
+            : options.delivery || options.crmOnly
+              ? eq(recordTriggers.kind, 'crm_deal_won')
+              : undefined,
         ),
       );
     if (rows.length === 0) return 0;
@@ -945,14 +966,14 @@ export async function runRecordTriggers(
       try {
         const actor = availability[RECORD_TRIGGER_APP[row.kind]] ? await recipeActor(ctx, row) : null;
         if (!actor) {
-          if (options.manual)
+          if (options.manual || options.delivery)
             throw invalid('Check the connected apps, automation settings and recipe creator’s access.');
           console.warn('[projects] recipe held for access review', row.id);
           continue;
         }
-        fired += await runTrigger(ctx, row, actor);
+        fired += await runTrigger(ctx, row, actor, options.delivery);
       } catch (error) {
-        if (options.manual) throw error;
+        if (options.manual || options.delivery) throw error;
         console.error('[projects] recipe check failed', row.id, error);
         continue;
       }
@@ -960,7 +981,7 @@ export async function runRecordTriggers(
     }
     return fired;
   } catch (error) {
-    if (options.manual) throw error;
+    if (options.manual || options.delivery) throw error;
     console.error('[projects] recipe sweep failed', error);
     return 0;
   }

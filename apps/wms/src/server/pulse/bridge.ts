@@ -31,6 +31,7 @@ import type { SiblingUse } from '@kitstak/entitlements';
 import type { AppDb } from '@/server/api/db';
 import { notFoundError } from '@/server/api/errors';
 import type { AuthContext } from '@/server/auth/context';
+import { orgIdForDb } from '@/server/tenancy/registry';
 import { warehouseOrgId } from '@/server/auth/credentials';
 import { wmsSiblingLevel } from '@/server/auth/entitlements';
 import { assertInScope } from '@/server/auth/scope';
@@ -256,9 +257,8 @@ const INSTALL_TTL_MS = 5 * 60_000;
 
 /**
  * Change hook (called from the change log): a work order changed status or finished quantity.
- * Leaves a note in Pulse's inbox so the linked job refreshes on the next Pulse page load. Runs
- * inside the caller's transaction through a SAVEPOINT and never throws, so it cannot break a
- * WMS write. Does nothing when Pulse is not installed.
+ * Writes a signal to the shared outbox so the linked job refreshes on the next Pulse page load. Runs
+ * inside the caller's transaction through a SAVEPOINT.
  */
 export async function notifyPulseOfWorkOrderChange(
   db: AppDb,
@@ -270,26 +270,24 @@ export async function notifyPulseOfWorkOrderChange(
   },
 ): Promise<void> {
   if (change.entityType !== 'work_order' || !change.entityId) return;
-  try {
-    if (!pulseInstalled || Date.now() - pulseInstalled.at > INSTALL_TTL_MS) {
-      pulseInstalled = { value: (await pulseAvailability(bridgeDb(db))).installed, at: Date.now() };
-    }
-    if (!pulseInstalled.value) return;
-    const orgId = await ownerOrgId(db);
-    if (!orgId) return;
-    await emitBridgeEvent(
-      bridgeDb(db),
-      { orgId },
-      {
-        kind: 'wms_work_order_changed',
-        targetId: change.entityId,
-        payload: {
-          status: typeof change.status === 'string' ? change.status : null,
-          processedQty: typeof change.processedQty === 'number' ? change.processedQty : null,
-        },
-      },
-    );
-  } catch (error) {
-    console.warn('[pulse] work order event skipped', error);
+  if (!pulseInstalled || Date.now() - pulseInstalled.at > INSTALL_TTL_MS) {
+    pulseInstalled = { value: (await pulseAvailability(bridgeDb(db), true)).installed, at: Date.now() };
   }
+  if (!pulseInstalled.value) return;
+  // A change hook must never provision a platform organization. Unregistered
+  // schemas have no destination. Actual publication errors still abort the write.
+  const orgId = await orgIdForDb(db);
+  if (!orgId) return;
+  await emitBridgeEvent(
+    bridgeDb(db),
+    { orgId },
+    {
+      kind: 'wms_work_order_changed',
+      targetId: change.entityId,
+      payload: {
+        status: typeof change.status === 'string' ? change.status : null,
+        processedQty: typeof change.processedQty === 'number' ? change.processedQty : null,
+      },
+    },
+  );
 }

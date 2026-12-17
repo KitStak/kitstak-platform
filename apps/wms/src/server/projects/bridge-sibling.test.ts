@@ -8,6 +8,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppDb } from '@/server/api/db';
 import type { AuthContext } from '@/server/auth/context';
 
+const hooks = vi.hoisted(() => ({ org: vi.fn(), emit: vi.fn() }));
+vi.mock('@/server/tenancy/registry', () => ({ orgIdForDb: hooks.org }));
 type Access = 'full' | 'read_only' | 'locked';
 const mocks = vi.hoisted(() => ({ access: 'full' as Access, created: 0, removed: 0, pickers: 0 }));
 
@@ -46,7 +48,7 @@ vi.mock('@kitstak/pm-bridge', () => ({
   removeLink: async () => {
     mocks.removed += 1;
   },
-  emitRecordStatusChange: async () => undefined,
+  emitRecordStatusChange: hooks.emit,
 }));
 
 const { createRecordTask, getClientProjects, getProductPrograms, getProjectOptions, getRecordProjects } =
@@ -118,4 +120,22 @@ describe('Projects in the WMS by Projects access', () => {
     });
     expect(mocks.created).toBe(0);
   });
+});
+
+it('skips unregistered warehouse schemas and propagates outbox failures', async () => {
+  const { notifyProjectsOfStatusChange } = await import('./bridge');
+  const publish = () =>
+    notifyProjectsOfStatusChange(db, {
+      entityType: 'work_order',
+      entityId: 'w1',
+      before: 'Draft',
+      after: 'Open',
+      userId: null,
+    });
+  hooks.org.mockResolvedValueOnce(null);
+  await publish();
+  expect(hooks.emit).not.toHaveBeenCalled();
+  hooks.org.mockResolvedValueOnce('11111111-1111-4111-8111-111111111111');
+  hooks.emit.mockRejectedValueOnce(new Error('outbox unavailable'));
+  await expect(publish()).rejects.toThrow('outbox unavailable');
 });

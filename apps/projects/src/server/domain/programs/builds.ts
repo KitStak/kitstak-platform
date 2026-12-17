@@ -2,7 +2,7 @@
  * Builds (docs/programs/SPEC.md D8, A1, A2, 4.2 `builds.ts`). A build is a `pm.tasks` row with
  * `kind = 'build'` plus its 1 to 1 `pm.builds` row. Builds live in a program or in an ordinary
  * project. Every write checks permissions and locks, runs in one transaction with activity rows,
- * refreshes the ledger when money can change, and tells Pulse after commit.
+ * refreshes the ledger when money can change, and queues a Pulse refresh in the same transaction.
  */
 import 'server-only';
 import { projectFieldVisible, projectOrgRole } from '@kitstak/pm-bridge/permissions';
@@ -56,7 +56,7 @@ import {
 } from './_program';
 import { requireProgram, seesMoney } from './access';
 import { cancelOutputMonths } from './build-hooks';
-import { emitProgramChanged, emitProgramsChanged } from './events';
+import { emitProgramChanged } from './events';
 import { refreshLedgerFor } from './ledger';
 import { assertOpen, containerLocks, isLocked, type ProgramLocks } from './locks';
 import { jobPricesFor, resolvePostings } from './postings';
@@ -1202,8 +1202,8 @@ export async function updateBuild(
         after: { rows: repriced },
       });
     }
+    await emitProgramChanged(tx, ctx, container.programId);
   });
-  await emitProgramsChanged(ctx, [container.programId]);
   void build;
   return getBuild(ctx, taskId);
 }
@@ -1337,8 +1337,9 @@ export async function moveBuild(
         after,
       },
     ]);
+    await emitProgramChanged(tx, ctx, source.programId);
+    await emitProgramChanged(tx, ctx, target.programId);
   });
-  await emitProgramsChanged(ctx, [source.programId, target.programId]);
   return getBuild(ctx, taskId);
 }
 
@@ -1416,8 +1417,8 @@ export async function closeShort(
         programIds: [container.programId],
         dates: [todayInZone(container.timezone)],
       });
+    await emitProgramChanged(tx, ctx, container.programId);
   });
-  await emitProgramsChanged(ctx, [container.programId]);
   await fireBuildTriggers(
     ctx,
     container.programId,
@@ -1464,8 +1465,8 @@ export async function finishBuild(
         programIds: [container.programId],
         dates: [today, ...(first ? [first] : [])],
       });
+    await emitProgramChanged(tx, ctx, container.programId);
   });
-  await emitProgramsChanged(ctx, [container.programId]);
   await fireBuildTriggers(ctx, container.programId, before, await buildUnits([taskId]), today);
   return getBuild(ctx, taskId);
 }
@@ -1552,9 +1553,9 @@ export async function splitBuild(
         programIds: [container.programId],
         dates: [todayInZone(container.timezone)],
       });
+    await emitProgramChanged(tx, ctx, container.programId);
     return id;
   });
-  await emitProgramsChanged(ctx, [container.programId]);
   return { newBuildId };
 }
 
@@ -1589,9 +1590,9 @@ export async function splitBuilds(
         programIds: [container.programId],
         dates: [todayInZone(container.timezone), input.toDate],
       });
+    await emitProgramChanged(tx, ctx, container.programId);
     return out;
   });
-  await emitProgramsChanged(ctx, [container.programId]);
   return { newBuildIds };
 }
 
@@ -1668,9 +1669,9 @@ export async function undoSplitBuilds(
         programIds: [container.programId],
         dates: [todayInZone(container.timezone)],
       });
+    await emitProgramChanged(tx, ctx, container.programId);
     return count;
   });
-  await emitProgramsChanged(ctx, [container.programId]);
   return { reopened };
 }
 
@@ -1768,7 +1769,6 @@ async function changeBuildStatus(
 ): Promise<{ changed: number }> {
   const unique = [...new Set(ids)].slice(0, MAX_ROWS);
   if (unique.length === 0) return { changed: 0 };
-  const programs = new Set<string>();
   let changed = 0;
   // One read for the whole batch. The old path loaded each task, updated it, and recomputed the
   // ledger, so 20 cancels timed out while 5 fit.
@@ -1849,7 +1849,6 @@ async function changeBuildStatus(
           }
           await refreshLedgerFor(tx, ctx, { programIds: [container.programId], months: [...months] });
           await emitProgramChanged(tx, ctx, container.programId);
-          programs.add(container.programId);
         }
         changed += moving.length;
       } catch (error) {
@@ -1857,7 +1856,6 @@ async function changeBuildStatus(
       }
     });
   }
-  await emitProgramsChanged(ctx, programs);
   return { changed };
 }
 

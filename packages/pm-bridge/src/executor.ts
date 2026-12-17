@@ -47,10 +47,10 @@ const cache = new WeakMap<object, { readonly at: number; readonly value: BridgeA
 /**
  * Whether the Projects tables exist in this database, whether `pm.projects.kind` exists (so
  * reads can keep programs out of project lists) and whether the program tables exist (cached
- * for a minute per executor; docs/programs/SPEC.md 6.5). Never throws: any error reads as
+ * for a minute per executor; docs/programs/SPEC.md 6.5). Reads fail soft. Publishers pass strict so errors never look like
  * "not installed".
  */
-export async function pmAvailability(db: BridgeExecutor): Promise<BridgeAvailability> {
+export async function pmAvailability(db: BridgeExecutor, strict = false): Promise<BridgeAvailability> {
   const cached = cache.get(db);
   if (cached && Date.now() - cached.at < TTL_MS) return cached.value;
   let value: BridgeAvailability = NONE;
@@ -71,8 +71,9 @@ export async function pmAvailability(db: BridgeExecutor): Promise<BridgeAvailabi
       kinds: installed && row?.kinds === true,
       programs: installed && row?.kinds === true && row?.programs === true,
     };
-  } catch {
-    value = NONE;
+  } catch (error) {
+    if (strict) throw error;
+    return NONE;
   }
   cache.set(db, { at: Date.now(), value });
   return value;

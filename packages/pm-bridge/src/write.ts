@@ -2,8 +2,9 @@
  * Writes into Projects from a sibling app: create a task linked to a record, link/unlink a
  * project or task, all with the same permission rules, numbering, ordering, activity log,
  * watchers and notifications as the Projects domain layer. Automations for the new task run
- * in Projects when it drains the `task_created` event this writes (pm.integration_events).
+ * in Projects when it drains the `task_created` event this writes (core.event_outbox).
  */
+import { publishSignal } from '@kitstak/events';
 import { sql } from 'drizzle-orm';
 import { rankAfter } from '@kitstak/db/rank';
 import { BridgeError, projectViewer, projectAccess } from './access';
@@ -62,7 +63,7 @@ function assertTarget(link: BridgeLinkSnapshot): void {
 }
 
 async function requireInstalled(db: BridgeExecutor): Promise<{ events: boolean; kinds: boolean }> {
-  const availability = await pmAvailability(db);
+  const availability = await pmAvailability(db, true);
   if (!availability.installed)
     throw new BridgeError('UNAVAILABLE', 'KitStak Projects isn’t set up for this workspace yet.');
   return { events: availability.events, kinds: availability.kinds };
@@ -146,7 +147,7 @@ export async function createTaskFromExternal(
   input: CreateExternalTaskInput,
   urls: BridgeUrls,
 ): Promise<CreatedExternalTask> {
-  const { events, kinds } = await requireInstalled(db);
+  const { kinds } = await requireInstalled(db);
   assertTarget(input.link);
   if (!isUuid(input.projectId))
     throw new BridgeError('VALIDATION', 'Pick a project.', { projectId: 'Pick a project.' });
@@ -266,13 +267,22 @@ export async function createTaskFromExternal(
         );
       }
     }
-    if (events) {
-      await tx.execute(
-        sql`insert into pm.integration_events (org_id, source, kind, target_type, target_id, task_id, title, after_status, url, actor_id)
-            values (${actor.orgId}::uuid, ${input.source}, 'task_created', ${input.link.type}, ${input.link.id}, ${task.id}::uuid,
-                    ${input.link.title.slice(0, 300)}, ${input.link.status ?? null}, ${input.link.url ?? null}, ${actor.userId}::uuid)`,
-      );
-    }
+
+    await publishSignal(
+      tx,
+      actor.orgId,
+      'task.created.v1',
+      task.id,
+      {
+        source: input.source,
+        targetType: input.link.type,
+        targetId: input.link.id,
+        title: input.link.title.slice(0, 300),
+        after: input.link.status ?? null,
+        url: input.link.url ?? null,
+      },
+      actor.userId,
+    );
     return { taskId: task.id, linkId: link.id, number };
   });
 

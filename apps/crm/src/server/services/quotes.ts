@@ -83,7 +83,7 @@ export function quote(ctx: ServiceContext, dealId: string, approval?: Approval) 
       .onConflictDoNothing()
       .returning();
     if (!saved) throw unavailable();
-    if (estimateId && process.env.KITSTAK_QUOTE_OUTBOX === '1')
+    if (estimateId)
       await publishPricing(db, orgId, userId, {
         quoteId: saved.id,
         dealId,

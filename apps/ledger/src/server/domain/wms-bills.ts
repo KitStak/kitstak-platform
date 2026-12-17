@@ -1181,7 +1181,7 @@ export const takeInWmsBills = scoped(async function takeInWmsBills(ctx: DomainCo
   };
   // Transfer into the existing idempotent inbox under the delivery lock.
   // A retry never recreates a processed receipt. Invoice drafting still reads the live bill.
-  if (process.env.KITSTAK_BILL_OUTBOX === '1') {
+  {
     const level = await wmsWriteLevel(ctx);
     for (let n = 0; n < MAX_EVENTS; n++) {
       const result = await deliverBill(

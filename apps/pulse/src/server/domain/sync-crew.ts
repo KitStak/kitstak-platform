@@ -56,6 +56,8 @@
  * Crew is optional: when Crew is not in this workspace's plan, or the crew schema is not
  * in this database, the sync is skipped quietly and Pulse works as before.
  */
+import { runFeedPull } from '@kitstak/db/feed-pulls';
+import { orgPulseAccess } from '@/server/entitlements';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import type { CrewSuggestedJobHours } from '@kitstak/crew-bridge';
@@ -915,6 +917,11 @@ export const crewSyncIfStale = scoped(async function crewSyncIfStale(
 ): Promise<void> {
   try {
     if (!(await crewReady(ctx))) return;
+    if ((await orgPulseAccess(ctx.orgId)) !== 'full') return;
+    if (
+      await runFeedPull(db, ctx.orgId, 'pulse', 'crew', async () => (await runCrewSync(ctx, trigger)).status)
+    )
+      return;
     const [state] = await rows<{ stale: boolean }>(
       db,
       sql`SELECT (last_run_at IS NULL OR last_run_at < now() - make_interval(mins => ${STALE_MINUTES})) AS stale FROM pulse.sync_state WHERE org_id = ${ctx.orgId} AND source = 'crew'`,

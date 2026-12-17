@@ -24,6 +24,7 @@ import { approveRefusal, refusalWords } from '@/lib/calc/bills';
 import { isIsoDate } from '@/lib/dates';
 import { formatCents, ZERO, type Cents } from '@/lib/money';
 import { ledgerAccessFor, requireRight } from './access';
+import { notePulseLedgerChange } from './pulse-jobs';
 import { logActivity } from './activity';
 import { approverCount, billSettings, lockBill, lockBills, refreshBill, type BillHead } from './bill-core';
 import { assertMonthOpen } from './invoice-core';
@@ -195,6 +196,7 @@ export const approveInTx = scoped(async function approveInTx(
       { number: head.number, vendor: head.vendorName, by: ctx.userName },
       billUrl(head),
     );
+  await notePulseLedgerChange(tx, ctx, id);
   return { entryNumber: posted.number };
 }, 1);
 
@@ -278,6 +280,7 @@ export const voidBill = scoped(async function voidBill(
         sql`update ledger.bills set status = 'void', voided_at = now(), void_reason = ${why}, pay_on = null, version = version + 1, updated_at = now()
              where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`,
       );
+      await notePulseLedgerChange(tx, ctx, id);
     });
   } catch (error) {
     throw asDomainError(error);

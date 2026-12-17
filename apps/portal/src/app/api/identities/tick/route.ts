@@ -1,6 +1,11 @@
 import { bindOrg, runRequest } from '@kitstak/db/request-pool';
 import { isPreviewTarget } from './preview-target';
-import { expireQuotesSql, expireBillsSql, expireRecoveriesSql } from '@kitstak/db/delivery-operations';
+import {
+  consumeFeeds,
+  expireQuotesSql,
+  expireBillsSql,
+  expireRecoveriesSql,
+} from '@kitstak/db/delivery-operations';
 import { completeProgramCustomers } from '@kitstak/db/program-customers';
 import { getPool } from '@/server/db';
 import { env } from '@/server/env';
@@ -77,6 +82,7 @@ export async function GET(request: Request): Promise<Response> {
           [id],
         );
         const linked = await completeProgramCustomers(client, id);
+        await consumeFeeds(client, id);
         await client.query('update core.identity_sync_runs set succeeded_at=now() where org_id=$1', [id]);
         await client.query('commit');
         added += result.rows[0]!.n;

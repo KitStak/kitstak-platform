@@ -24,10 +24,16 @@ import {
 
 const bridge = vi.hoisted(() => ({
   installed: false,
-  emitLedgerEvent: vi.fn<(db: unknown, input: Record<string, unknown>) => Promise<boolean>>(async () => true),
+  publishBill: vi.fn<(db: unknown, input: Record<string, unknown>) => Promise<boolean>>(async () => true),
   getInvoiceForSource: vi.fn<
     (db: unknown, who: unknown, source: { type: string; id: string }) => Promise<unknown>
   >(async () => null),
+}));
+
+vi.mock('@kitstak/events', async (original) => ({
+  ...(await original<typeof import('@kitstak/events')>()),
+  publishBill: bridge.publishBill,
+  publishBillChange: vi.fn(async () => undefined),
 }));
 
 vi.mock('@/server/api/db', () => {
@@ -41,7 +47,7 @@ vi.mock('@kitstak/ledger-bridge', async (importOriginal) => {
     ...real,
     ledgerAvailability: async () =>
       bridge.installed ? { available: true } : { available: false, reason: 'not_installed' },
-    emitLedgerEvent: bridge.emitLedgerEvent,
+
     getInvoiceForSource: bridge.getInvoiceForSource,
   };
 });
@@ -104,7 +110,7 @@ describe('Send to Ledger on a WMS bill', () => {
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
     vi.stubEnv('NEXT_PUBLIC_LEDGER_URL', 'http://ledger.localhost:3700/');
     bridge.installed = false;
-    bridge.emitLedgerEvent.mockClear();
+    bridge.publishBill.mockClear();
     bridge.getInvoiceForSource.mockReset().mockResolvedValue(null);
     await openWorld();
   });
@@ -131,7 +137,7 @@ describe('Send to Ledger on a WMS bill', () => {
       sent: false,
       message: 'KitStak Ledger is not set up for this organization yet.',
     });
-    expect(bridge.emitLedgerEvent).not.toHaveBeenCalled();
+    expect(bridge.publishBill).not.toHaveBeenCalled();
   });
 
   it('refuses a bill that is not approved yet', async () => {
@@ -144,13 +150,13 @@ describe('Send to Ledger on a WMS bill', () => {
     );
     expect(sent.status).toBe(400);
     expect(JSON.stringify(sent.json)).toContain('Approve the bill first');
-    expect(bridge.emitLedgerEvent).not.toHaveBeenCalled();
+    expect(bridge.publishBill).not.toHaveBeenCalled();
   });
 
   it('refuses a bill exported to accounting: it is invoiced there, never in Ledger too (F-125)', async () => {
     bridge.installed = true;
     const bill = await makeBill(true);
-    bridge.emitLedgerEvent.mockClear();
+    bridge.publishBill.mockClear();
     await current().t.pg.query(`update billing_reports set exported_to_integration = true where id = $1`, [
       bill.id,
     ]);
@@ -163,14 +169,14 @@ describe('Send to Ledger on a WMS bill', () => {
     expect(JSON.stringify(sent.json)).toContain(
       `Bill ${bill.number} was exported to accounting, so it does not go to Ledger. A bill is invoiced in one place only.`,
     );
-    expect(bridge.emitLedgerEvent).not.toHaveBeenCalled();
+    expect(bridge.publishBill).not.toHaveBeenCalled();
   });
 
   it('sends an approved bill, then reads the invoice it is on', async () => {
     bridge.installed = true;
     const bill = await makeBill(true);
     // Approving left its own `wms_bill_changed` note (F-119); only the send is looked at here.
-    bridge.emitLedgerEvent.mockClear();
+    bridge.publishBill.mockClear();
     const cookie = await cookieFor(current().userId);
     const sent = await call(route.POST, req('POST', URL_OF(bill.id), { cookie }), { id: bill.id });
     expect(sent.status).toBe(200);
@@ -178,11 +184,9 @@ describe('Send to Ledger on a WMS bill', () => {
     expect((sent.data as { message: string }).message).toContain(
       `Bill ${bill.number} is on its way to Ledger`,
     );
-    expect(bridge.emitLedgerEvent).toHaveBeenCalledTimes(1);
-    expect(bridge.emitLedgerEvent.mock.calls[0]![1]).toMatchObject({
-      kind: 'wms_bill_sent',
-      targetId: bill.id,
-      payload: { billNumber: bill.number },
+    expect(bridge.publishBill).toHaveBeenCalledTimes(1);
+    expect(bridge.publishBill.mock.calls[0]![1]).toMatchObject({
+      payload: { billId: bill.id, billNumber: bill.number },
     });
 
     const before = await call(route.GET, req('GET', URL_OF(bill.id), { cookie }), { id: bill.id });
@@ -208,8 +212,8 @@ describe('Send to Ledger on a WMS bill', () => {
   it('lets only people who approve bills send one', async () => {
     bridge.installed = true;
     const bill = await makeBill(true);
-    bridge.emitLedgerEvent.mockClear();
+    bridge.publishBill.mockClear();
     await expectGuarded(route.POST, 'POST', URL_OF(bill.id), undefined, { id: bill.id });
-    expect(bridge.emitLedgerEvent).not.toHaveBeenCalled();
+    expect(bridge.publishBill).not.toHaveBeenCalled();
   });
 });
