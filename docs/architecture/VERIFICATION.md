@@ -4,6 +4,62 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-026 Entitlement enforcement
+
+December 17, 2026. T-01. [PR 398](https://github.com/KitStak/kitstak-platform/pull/398) at `4b65dc48` merged as `2332464e`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50122910131).
+See the [activation plan](ENTITLEMENT_ACTIVATION.md). Enforcement in production remains off.
+
+- CORE-06, DYN-01 and DYN-11. Only an explicit allow-all value bypasses billing. In a hosted
+  environment an organization can still disable an app. A failed access check denies scheduled work.
+  For AF-70 and AF-71, `write.db.test.ts` confirms that staff revocation survives gateway sync and
+  `read.test.ts` confirms view-only access for past-due subscriptions without a period end.
+- DYN-22, DYN-24 and EVT-05. CRM notification, past-due and webhook tests exercise held work.
+  Pulse skips background imports below full access. WMS skips unregistered warehouses and limits job
+  repairs to the authorized scope. A read-only callback cannot connect a store.
+- LIFE-02. The synthetic CRM owner on a local production build could read in view-only mode. Writes
+  returned 402. Locked access refused both reads and writes. Full access restored reads and request validation.
+  For AF-62 through AF-65, the Projects sweep and notification mail, Crew tick, kiosk and agency access,
+  and CRM webhook suites passed on the final revision. Shopify exchange tests used a mock.
+- AZ-04. A signed-in owner opened Portal and six licensed products in protected Preview before, during
+  and after branch-only enforcement. The branch overrides were removed. All other switch records matched
+  the starting inventory. No subscription, production switch or billing provider changed.
+- Independent review by `audit0001` and `auditent01` found two further WMS read paths. Both have
+  regression coverage. The evidence bundle includes the initial failures, fixes and before and after screens.
+- Scope under DIRECTIVE §6.6. The roadmap separates T-02 authorization and T-05 sibling behavior
+  (EVT-05) from T-01. ADR-026 reserves production activation (AZ-04, AF-01) for owner approval under T-27.
+  Both shared rows remain partial. This verification covers only the T-01 controls.
+
+## V-025 Verification harness
+
+December 17, 2026. T-00. [PR 397](https://github.com/KitStak/kitstak-platform/pull/397) at `a53c49fe` merged as `beef9852`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50123250922).
+[PR 399](https://github.com/KitStak/kitstak-platform/pull/399) at `6396cb95` merged as `e49c87d3`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50126055629). See the [evidence index](evidence/platform-core/T-00.md).
+
+- PROC-02. The baseline CLI refused Crew and Ledger. Seventeen workspace manifests omitted one or
+  more commands. A clean package run exposed a stale count of 40 capabilities after quote handoff became
+  available to 16 app sets. Independent checks now expect 41 and rerun when the registry changes.
+- ACC-02 through ACC-04. Disposable PostgreSQL fixtures were read back for all 98 named configurations and
+  six lifecycle cases. Playwright captured owner, viewer and custom reader access in integrated mode plus
+  standalone owner access for Portal, CRM, WMS, Projects, Pulse, Crew and Ledger. Portal also showed the role
+  assignments. Stored custom grants matched the expected permission sets. Crew and Ledger each had two
+  routes captured in light and dark mode on desktop and phone.
+- ACC-07. CI built all seven applications and web. Scoped lint, type checks, tests and the workspace
+  inventory passed. Shared TypeScript packages ship as source and compile in the consuming builds.
+  The seven screen artifacts include 29 authenticated captures and their manifests.
+  In PR 397 the first Projects comparison stopped during view-only testing. A retry on the same revision
+  passed all 2,184 comparisons across full, view-only and locked access.
+- [PR 401](https://github.com/KitStak/kitstak-platform/pull/401) at `655c2966` merged as `0cc34b7a` after
+  [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50137730288). A test misread compressed
+  PDF content when its last byte was a carriage return. The shared test reader now decodes page streams.
+  The Ledger invoice flow passed in both themes on desktop and phone using local synthetic data.
+  The A6 property tests keep all seeded cases with a 30-second suite allowance. An earlier Pulse
+  comparison also stopped without a result. Interrupted requests now report a limited diagnostic.
+  The original interruptions have no confirmed cause. The final Projects and Pulse comparisons passed.
+- Independent reviews by `audit0001` and `auditent01` led to safer browser errors, final route checks,
+  standalone Portal handling and custom grant verification. The CI runs linked above carry the job logs.
+  Both task evidence sets are also delivered in `KitStak-T00-T01-evidence.zip` with the handoff.
+  The owner will retain the workspace ZIP through December 17, 2027 under ADR-023. The hosted
+  captures expire on March 17, 2027.
+
 ## V-024 Cross-application workflows
 
 December 17, 2026. T-11 under DIRECTIVE §6.6. [PR 395](https://github.com/KitStak/kitstak-platform/pull/395) at `262de9cf` merged as `da77aa67`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50092725037).
