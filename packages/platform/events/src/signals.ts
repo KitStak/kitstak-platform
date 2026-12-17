@@ -23,7 +23,7 @@ export async function publishSignal(
     consumers: [consumer],
   } = contracts[kind];
   const eventId = randomUUID();
-  const body = {
+  const body = contracts[kind].schema.parse({
     type: kind,
     eventId,
     tenantId: org,
@@ -34,7 +34,7 @@ export async function publishSignal(
     source,
     occurredAt: new Date().toISOString(),
     payload,
-  };
+  });
   return db.transaction(async (tx) => {
     await tx.execute(sql`with locked as materialized (
  select pg_advisory_xact_lock(hashtextextended(${'signal:' + org + ':' + kind + ':' + entityId},0))
@@ -42,11 +42,13 @@ export async function publishSignal(
  insert into core.event_outbox(id,org_id,kind,source,entity_id,body)
  select ${eventId}::uuid,${org}::uuid,${kind},${source},${entityId},${JSON.stringify(body)}::jsonb from locked
  `);
-    await tx.execute(sql`
+    const deliveries = rows(
+      await tx.execute(sql`
  insert into core.event_deliveries(org_id,event_id,consumer)
  select ${org}::uuid,${eventId}::uuid,${consumer} where exists(select from core.entitlements
- where org_id=${org}::uuid and module=${consumer} and revoked_at is null)`);
-    return eventId;
+ where org_id=${org}::uuid and module=${consumer} and revoked_at is null) returning 1`),
+    );
+    return deliveries.length ? eventId : null;
   });
 }
 function route(consumer: Consumer) {
@@ -98,7 +100,7 @@ export async function deliverSignal(
  and not exists(select from core.event_outbox older join core.event_deliveries prev
  on (older.org_id,older.id)=(prev.org_id,prev.event_id)
  where older.org_id=e.org_id and older.kind=e.kind and older.source=e.source and older.entity_id=e.entity_id
- and prev.consumer=d.consumer and prev.processed_at is null and older.sequence_no<e.sequence_no)
+ and prev.consumer=d.consumer and prev.processed_at is null and prev.reason is distinct from 'invalid_contract' and older.sequence_no<e.sequence_no)
  order by d.available_at,e.sequence_no limit 1 for update of d skip locked`),
     );
     if (!row) return 'empty';

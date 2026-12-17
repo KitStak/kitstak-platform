@@ -497,16 +497,16 @@ Sections 2 and 3 are the historical inventory. This section supersedes their tra
 One row can participate in both a proactive delivery and a live view. A delivery to refresh a live
 view must never repeat the command responsible for the change.
 
-| Matrix rows | Outbox contract | Delivery effect |
-| --- | --- | --- |
-| I-01, I-09 | `crm_record.status_changed.v1`, `warehouse_record.status_changed.v1` | Projects linked-task automation |
-| I-02 | `deal.won_wake.v1` | Projects recipe sweep |
-| I-03, I-11 | `deal.stage_changed.v1`, `work_order.changed.v1` | Pulse CRM and WMS synchronization |
-| I-13 | `warehouse_bill.sent.v1` and the seven registered change kinds | Ledger draft and bill holds |
-| I-17 | `task.created.v1` | Projects automation on the created task |
-| I-18, I-19 | `program.changed.v1`, `project.time_logged.v1` | Pulse program and time synchronization |
-| I-30 | `ledger_document.changed.v1` | Pulse accounting synchronization |
-| I-04 through I-08, I-10, I-12, I-14 through I-16, I-20 through I-29, I-31 through I-38 | `<source>_feed.invalidated.v1` | A change receipt for each entitled destination, displayed under App deliveries |
+| Matrix rows                                                                            | Outbox contract                                                      | Delivery effect                                                                |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| I-01, I-09                                                                             | `crm_record.status_changed.v1`, `warehouse_record.status_changed.v1` | Projects linked-task automation                                                |
+| I-02                                                                                   | `deal.won_wake.v1`                                                   | Projects recipe sweep                                                          |
+| I-03, I-11                                                                             | `deal.stage_changed.v1`, `work_order.changed.v1`                     | Pulse CRM and WMS synchronization                                              |
+| I-13                                                                                   | `warehouse_bill.sent.v1` and the seven registered change kinds       | Ledger draft and bill holds                                                    |
+| I-17                                                                                   | `task.created.v1`                                                    | Projects automation on the created task                                        |
+| I-18, I-19                                                                             | `program.changed.v1`, `project.time_logged.v1`                       | Pulse program and time synchronization                                         |
+| I-30                                                                                   | `ledger_document.changed.v1`                                         | Pulse accounting synchronization                                               |
+| I-04 through I-08, I-10, I-12, I-14 through I-16, I-20 through I-29, I-31 through I-38 | `<source>_feed.invalidated.v1`                                       | A change receipt for each entitled destination, displayed under App deliveries |
 
 For live views, shared writes and scheduled pulls, EVT-07 still applies. A user reads the current
 authorized record, an immediate command runs synchronously and a pull reconciles from source data.

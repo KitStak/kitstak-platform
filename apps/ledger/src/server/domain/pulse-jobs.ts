@@ -221,10 +221,9 @@ export const pulseRepeatMonths = scoped(async function pulseRepeatMonths(
  */
 export async function notePulseLedgerChange(tx: Transaction, ctx: DomainContext, documentId: string) {
   if ((await orgSiblingLevel(ctx.orgId, ...integration('ledger.pulse.billing', 'write'))) !== 'full') return;
-  const result = await emitBridgeEvent(
+  await emitBridgeEvent(
     tx as unknown as BridgeExecutor,
     { orgId: ctx.orgId },
     { kind: 'ledger_doc_changed', targetId: documentId },
   );
-  if (!result.queued) throw new Error('Could not queue Ledger refresh');
 }

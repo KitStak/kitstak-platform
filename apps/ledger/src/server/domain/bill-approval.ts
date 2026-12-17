@@ -280,6 +280,7 @@ export const voidBill = scoped(async function voidBill(
         sql`update ledger.bills set status = 'void', voided_at = now(), void_reason = ${why}, pay_on = null, version = version + 1, updated_at = now()
              where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`,
       );
+      await notePulseLedgerChange(tx, ctx, id);
     });
   } catch (error) {
     throw asDomainError(error);

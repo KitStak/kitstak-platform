@@ -71,9 +71,14 @@ for (const kind of Object.keys(cases) as SignalKind[]) {
           expect(await deliverSignal(tx, org, consumer, yes, handle)).toBe('delivered');
           await tx.execute(sql`reset role`);
           expect(await deliverSignal(tx, org, consumer, yes, handle)).toBe('empty');
-          await publishSignal(tx, org, kind, entity, {});
+          await expect(publishSignal(tx, org, kind, entity, {})).rejects.toThrow();
+          const corrupt = await publishSignal(tx, org, kind, entity, cases[kind]);
+          await tx.execute(sql`update core.event_outbox set body='{}'::jsonb where id=${corrupt}`);
+          await publishSignal(tx, org, kind, entity, cases[kind]);
           expect(await deliverSignal(tx, org, consumer, yes, handle)).toBe('parked');
           expect(handle).toHaveBeenCalledTimes(1);
+          expect(await deliverSignal(tx, org, consumer, yes, handle)).toBe('delivered');
+          expect(handle).toHaveBeenCalledTimes(2);
           await tx.execute(sql`delete from core.organization where id=${org}`);
         });
       } finally {
