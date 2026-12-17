@@ -85,7 +85,7 @@ or table loop (registered schemas, ordered by schema and relation in C collation
 
 - K1 indicates a service role mismatch, K2 a guard mismatch and K3 unexpected ownership or membership.
 - K4 indicates an unregistered table, K5 a missing Core policy, K6 missing UUID scope and K7 disabled RLS.
-- K8 rejects a relation that cannot safely be isolated. K9001 rejects an incomplete registry.
+- K8 rejects a relation that cannot safely be isolated. KA rejects an unexpected table shape. K9001 rejects an incomplete registry.
 
 Stop on any failure. Confirm the object against the target inventory before remediation. Keep raw
 errors, database URLs and credentials out of CI logs. A failed guard transaction leaves the separately
@@ -93,12 +93,23 @@ committed schema migrations in place.
 
 ### Protected Preview exception
 
-The Preview driver may request a deny policy for the K4149 discrepancy inside its guard transaction.
-The exception covers at most one standalone CRM relation at that catalog position. The position
-does not establish the table's identity or entitle it to any grant. Every expected table must exist.
-An existing grant, missing RLS, another owner, inheritance, a foreign key or a dependent view blocks
-the transaction. All seven service logins, their app guards, the scoped role and authentication role
-remain subject to a restrictive false policy even if a permissive policy is added later.
+The protected driver sets a transaction-local flag for the original K4149 incident. The catalog
+position is diagnostic only. The historical migrations on the guarded-workflows branch at
+`48e23cb4` define four optional relations outside the current application registry.
+
+- CRM 0012 creates `crm.workflow_activity`.
+- Projects 0012 creates `pm.workflow_updates`.
+- Ledger 0026 and 0027 define `ledger.workflow_reviews` and its policies. The guard revokes
+  Ledger's existing CRUD grant on this table, including UPDATE from its default privileges.
+- Ledger 0023b creates `ledger.retired_bridge_events` only when retired events exist.
+
+For each present relation, check the qualified name, ordered column names and types, owner, RLS,
+dependencies and a single validated organization foreign key. The existing organization deletion
+cascade still applies. Do not delete data or run the historical migrations on the hosted target.
+Reject every other unregistered table, unexpected grant or missing required table. No service
+receives grants on isolated objects. The restrictive false policy covers all 14 service, guard,
+authentication and scoped roles. CRM and Projects grant ordinary application writes directly to
+their own service logins to avoid broadening older directory and personal reader access.
 
 Inspect the isolated object as the provisioning owner using the catalog query below. Review its
 migration history before classifying or removing it. Keep the deny policy until a reviewed migration

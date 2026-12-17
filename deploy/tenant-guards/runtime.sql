@@ -15,6 +15,8 @@ DECLARE
   role_no integer := 0;
   table_no integer := 0;
   isolated oid;
+  signature text;
+  observed text;
   blocked_roles oid[];
   blocked_names text;
   expected record;
@@ -88,27 +90,62 @@ BEGIN
       RAISE EXCEPTION 'RLS disabled on %.%',tbl.ns,tbl.t USING ERRCODE = 'K7' || lpad(table_no::text,3,'0');
     END IF;
     IF NOT tbl.t=ANY(string_to_array(registry->>tbl.ns,' ')) THEN
-      -- Never infer an app grant or workspace predicate from an unknown table.
-      -- One standalone RLS-enabled CRM table may be sealed off when the complete
-      -- inventory is present. Abort on privileges, related objects or further drift.
+      -- The protected Preview received these migrations before the branches diverged.
+      -- Only seal known historical relations. Never give them normal application grants.
+      signature := CASE format('%I.%I',tbl.ns,tbl.t)
+        WHEN 'crm.workflow_activity' THEN
+          'org_id:uuid kind:text entity_id:text customer_id:uuid version:int8 event_id:uuid occurred_at:timestamptz'
+        WHEN 'pm.workflow_updates' THEN
+          'org_id:uuid kind:text entity_id:text event_id:uuid occurred_at:timestamptz summary:jsonb'
+        WHEN 'ledger.workflow_reviews' THEN
+          'org_id:uuid event_id:uuid kind:text reference:text summary:text occurred_at:timestamptz'
+        WHEN 'ledger.retired_bridge_events' THEN
+          'id:uuid org_id:uuid kind:text target_id:text payload:jsonb claimed_at:timestamptz claimed_until:timestamptz attempts:int4 last_error:text parked_at:timestamptz processed_at:timestamptz created_at:timestamptz updated_at:timestamptz'
+      END;
       IF current_setting('kitstak.preview_quarantine',true) IS DISTINCT FROM 'crm-149'
-        OR isolated IS NOT NULL OR tbl.ns <> 'crm' OR table_no <> 149 THEN
+        OR signature IS NULL THEN
         RAISE EXCEPTION 'Unclassified table %.%',tbl.ns,tbl.t USING ERRCODE = 'K4' || lpad(table_no::text,3,'0');
       END IF;
       isolated := tbl.id;
       EXECUTE format('LOCK TABLE ONLY %I.%I IN ACCESS EXCLUSIVE MODE',tbl.ns,tbl.t);
+      SELECT string_agg(a.attname||':'||t.typname,' ' ORDER BY a.attnum) INTO observed
+        FROM pg_attribute a JOIN pg_type t ON t.oid=a.atttypid
+        WHERE a.attrelid=isolated AND a.attnum>0 AND NOT a.attisdropped
+          AND t.typnamespace='pg_catalog'::regnamespace;
+      IF observed IS DISTINCT FROM signature OR
+         (SELECT count(*) FROM pg_attribute WHERE attrelid=isolated AND attnum>0 AND NOT attisdropped)
+         <> cardinality(string_to_array(signature,' ')) THEN
+        RAISE EXCEPTION 'Unexpected historical shape' USING ERRCODE = 'KA' || lpad(table_no::text,3,'0');
+      END IF;
       SELECT array_agg(oid ORDER BY oid),string_agg(quote_ident(rolname),',' ORDER BY oid)
         INTO blocked_roles,blocked_names FROM pg_roles
         WHERE rolname IN ('kitstak_auth','kitstak_scoped','crew_app','ledger_app','pulse_app','crm_app','pm_app')
            OR rolname IN (SELECT 'kitstak_'||v FROM unnest(services) v);
       IF cardinality(blocked_roles) IS DISTINCT FROM 14
-        OR EXISTS (SELECT FROM pg_constraint WHERE contype='f' AND isolated IN (conrelid,confrelid))
+        OR (SELECT count(*) FROM pg_constraint WHERE contype='f' AND isolated IN (conrelid,confrelid)) <> 1
+        OR NOT EXISTS (
+          SELECT FROM pg_constraint fk
+          JOIN pg_attribute child ON child.attrelid=fk.conrelid AND child.attname='org_id'
+          JOIN pg_attribute parent ON parent.attrelid=fk.confrelid AND parent.attname='id'
+          WHERE fk.conrelid=isolated AND fk.contype='f' AND fk.confrelid='core.organization'::regclass
+            AND child.attnotnull AND fk.conkey=ARRAY[child.attnum] AND fk.confkey=ARRAY[parent.attnum]
+            AND fk.convalidated AND NOT fk.condeferrable AND fk.confdeltype='c'
+            AND fk.confupdtype='a' AND fk.confmatchtype='s')
+        OR EXISTS (SELECT FROM pg_trigger WHERE tgrelid=isolated AND NOT tgisinternal)
         OR NOT EXISTS (SELECT FROM pg_class WHERE oid=isolated AND relkind='r' AND relrowsecurity
-                     AND relowner=current_user::regrole AND relnamespace='crm'::regnamespace AND relname=tbl.t)
+                     AND relowner=current_user::regrole AND relnamespace=tbl.ns::regnamespace AND relname=tbl.t)
         OR EXISTS (SELECT FROM pg_inherits WHERE isolated IN (inhparent,inhrelid))
         OR EXISTS (SELECT FROM pg_depend WHERE refclassid='pg_class'::regclass AND refobjid=isolated
                    AND classid='pg_rewrite'::regclass)
-        OR EXISTS (SELECT FROM unnest(blocked_roles) r
+      THEN
+        RAISE EXCEPTION 'Unexpected historical dependency' USING ERRCODE = 'K8' || lpad(table_no::text,3,'0');
+      END IF;
+      -- Ledger grants CRUD on new tables by default. Remove only the known grant,
+      -- inside this transaction, leaving rows, RLS and organization cleanup intact.
+      IF tbl.ns='ledger' AND tbl.t='workflow_reviews' THEN
+        REVOKE SELECT, INSERT, UPDATE, DELETE ON ledger.workflow_reviews FROM ledger_app RESTRICT;
+      END IF;
+      IF EXISTS (SELECT FROM unnest(blocked_roles) r
                    WHERE has_table_privilege(r,isolated,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
                       OR has_any_column_privilege(r,isolated,'SELECT,INSERT,UPDATE,REFERENCES'))
         OR EXISTS (SELECT FROM pg_policy WHERE polrelid=isolated AND polname='runtime_quarantine'
@@ -162,7 +199,8 @@ BEGIN
       rule := format('org_id=nullif(current_setting(%L,true),'''')::uuid',tbl.ns||'.org_id');
       EXECUTE format('GRANT USAGE ON SCHEMA %I TO %I, kitstak_scoped',tbl.ns,tbl.ns||'_app');
       IF tbl.ns IN ('crm','pm') THEN
-        EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I.%I TO %I',tbl.ns,tbl.t,tbl.ns||'_app');
+        -- Older Preview readers inherit the guard for RLS. Keep their narrower grants.
+        EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I.%I TO %I',tbl.ns,tbl.t,service);
       END IF;
       -- A sibling login cannot inherit the home guard. It must supply the shared scope.
       EXECUTE format('DROP POLICY IF EXISTS runtime_bridge ON %I.%I',tbl.ns,tbl.t);
