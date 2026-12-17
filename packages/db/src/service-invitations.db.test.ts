@@ -225,3 +225,75 @@ it.skipIf(!url)('limits warehouse provisioning and protects shared credentials',
     ]);
   });
 });
+
+it.skipIf(!url)(
+  'revokes only the blocked identity’s tokens across workspaces without exposing tokens to WMS auth',
+  async () => {
+    await fixture(async ({ db, org, other, actor, person, denied }) => {
+      await db.query(
+        "insert into core.member(organization_id,user_id,role,created_at) values ($1,$2,'member',now())",
+        [org, person],
+      );
+      for (const [workspace, userId] of [
+        [org, actor],
+        [other, actor],
+        [org, person],
+      ]) {
+        await db.query(
+          `insert into core.api_tokens(org_id,user_id,name,token_hash,token_prefix,scopes,expires_at)
+    values($1,$2,'Disposable',md5(gen_random_uuid()::text)||md5(gen_random_uuid()::text),'test',array['crm:read'],now()+interval '1 day')`,
+          [workspace, userId],
+        );
+      }
+      await db.query('set local session authorization kitstak_wms');
+      await db.query("select set_config('core.org_id',$1,true)", [org]);
+      await db.query('set local role kitstak_auth');
+      await denied('select token_hash from core.api_tokens');
+      await denied('update core.api_tokens set revoked_at=now()');
+      const block =
+        "insert into core.sign_in_blocks(user_id,reason,blocked_by) values ($1,'deactivated',$2) on conflict(user_id) do nothing";
+      expect((await db.query(block, [actor, person])).rowCount).toBe(1);
+      expect((await db.query(block, [actor, person])).rowCount).toBe(0);
+      await db.query('delete from core.sign_in_blocks where user_id=$1', [actor]);
+      await db.query('reset role');
+      await db.query('reset session authorization');
+      expect(
+        (
+          await db.query('select org_id from core.api_tokens where user_id=$1 and revoked_at is not null', [
+            actor,
+          ])
+        ).rows
+          .map((r) => r.org_id)
+          .sort(),
+      ).toEqual([org, other].sort());
+      expect(
+        (await db.query('select id from core.api_tokens where user_id=$1 and revoked_at is null', [person]))
+          .rowCount,
+      ).toBe(1);
+    });
+  },
+);
+
+it.skipIf(!url)('invalidates the billing stamp when CRM removes a billing manager', async () => {
+  await fixture(async ({ db, org, person, denied }) => {
+    await db.query(
+      "insert into core.member(organization_id,user_id,role,created_at) values($1,$2,'member',now())",
+      [org, person],
+    );
+    await db.query('insert into core.billing_managers(org_id,user_id) values($1,$2)', [org, person]);
+    await db.query('set local session authorization kitstak_crm');
+    await db.query("select set_config('core.org_id',$1,true)", [org]);
+    const version = async () =>
+      Number(
+        (await db.query('select version from core.billing_stamps where org_id=$1', [org])).rows[0].version,
+      );
+    const before = await version();
+    expect((await db.query('delete from core.member where user_id=$1', [person])).rowCount).toBe(1);
+    expect(
+      (await db.query('select user_id from core.billing_managers where user_id=$1', [person])).rowCount,
+    ).toBe(0);
+    expect(await version()).toBe(before + 1);
+    expect((await db.query('update core.billing_stamps set version=0')).rowCount).toBe(0);
+    await denied('insert into core.billing_stamps(org_id,version,updated_at) values($1,1,now())', [org]);
+  });
+});

@@ -345,3 +345,29 @@ CREATE POLICY invite_delivery ON core.billing_emails AS RESTRICTIVE TO kitstak_c
   USING (template='invitation' AND EXISTS (SELECT FROM core.invitation i
     WHERE dedupe_key='invite:'||i.id::text AND i.organization_id=billing_emails.org_id
       AND lower(i.email)=lower(to_email)));
+
+-- CRM membership cleanup can remove a billing manager. Its nested stamp
+-- trigger must invalidate the cached plan without exposing a direct writer.
+GRANT INSERT(org_id,version,updated_at),UPDATE(version,updated_at) ON core.billing_stamps TO kitstak_crm;
+DROP POLICY IF EXISTS manager_stamp_insert ON core.billing_stamps;
+CREATE POLICY manager_stamp_insert ON core.billing_stamps AS RESTRICTIVE FOR INSERT TO kitstak_crm
+  WITH CHECK (pg_trigger_depth()>1);
+DROP POLICY IF EXISTS manager_stamp_update ON core.billing_stamps;
+CREATE POLICY manager_stamp_update ON core.billing_stamps AS RESTRICTIVE FOR UPDATE TO kitstak_crm
+  USING (pg_trigger_depth()>1);
+
+-- A global sign-in block must permanently revoke that identity's tokens in
+-- every workspace. The auth login itself cannot read or update API tokens.
+CREATE OR REPLACE FUNCTION core.api_tokens_revoke_for_block() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog SET row_security=off AS $$
+BEGIN
+  IF TG_RELID<>'core.sign_in_blocks'::regclass OR TG_OP<>'INSERT'
+     OR TG_WHEN<>'AFTER' OR TG_LEVEL<>'ROW' THEN
+    RAISE EXCEPTION 'Expected an inserted sign-in block' USING ERRCODE='42501';
+  END IF;
+  UPDATE core.api_tokens SET revoked_at=now()
+    WHERE user_id=NEW.user_id AND revoked_at IS NULL;
+  RETURN NULL;
+END
+$$;
+REVOKE ALL ON FUNCTION core.api_tokens_revoke_for_block() FROM PUBLIC;
