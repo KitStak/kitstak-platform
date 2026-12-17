@@ -51,7 +51,7 @@ dev_sql "ALTER DATABASE $PG_DATABASE RESET kitstak.dev_seeded" >/dev/null
 if [ "$MODE" = "--reseed" ] || [ "$seeded" != "2" ]; then
   step "seed crm (org northwind-robotics)"; pnpm --silent --filter kitstak-crm db:seed
   step "seed wms (org kitstak)";            pnpm --silent --filter kitstak-wms db:seed | tail -n 3
-  step "seed wms fixtures";                 pnpm --silent --filter kitstak-wms db:fixtures | head -n 1
+  step "seed wms fixtures";                 pnpm --silent --filter kitstak-wms db:fixtures | sed -n '1p'
   step "seed projects (both orgs)";         pnpm --silent --filter kitstak-projects db:seed | tail -n 2
   step "seed pulse (both orgs)";            pnpm --silent --filter kitstak-pulse db:seed | grep '^db:seed'
 else
