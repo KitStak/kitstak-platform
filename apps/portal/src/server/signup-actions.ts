@@ -1,11 +1,12 @@
 'use server';
+import { runAsActor } from '@kitstak/db/request-actor';
 /**
  * Signup writes (docs/billing/CONTRACTS.md section 16.4, SPEC section 5): the workspace step, email
  * codes, password reset and invite acceptance. Every action works on the signed in person (or, for
  * password reset, on the address typed) and never takes an organization id from the browser.
  * Errors come back as one plain sentence that names the problem and the fix.
  */
-import { runRequest } from '@kitstak/db/request-pool';
+import { bindOrg, restrictedLogin, runRequest } from '@kitstak/db/request-pool';
 import { bindPortalOrg } from './tenant';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
@@ -172,10 +173,18 @@ async function createWorkspaceActionScoped(input: unknown): Promise<SignupAction
       let created: { id: string } | null = null;
       for (const slug of [base, slugWithSuffix(base), slugWithSuffix(base)]) {
         try {
-          created = await auth.api.createOrganization({
-            body: { name: company, slug },
-            headers: requestHeaders,
-          });
+          if (restrictedLogin(env.DATABASE_URL)) {
+            created = await runAsActor(session.user.id, async () => {
+              const result = await db.execute<{ id: string }>(sql`select core.portal_first_workspace(
+                ${session.session.id}::uuid,${company},${slug}) as id`);
+              return result.rows[0] ?? null;
+            });
+          } else {
+            created = await auth.api.createOrganization({
+              body: { name: company, slug },
+              headers: requestHeaders,
+            });
+          }
           if (created) break;
         } catch (error: unknown) {
           // A taken slug is the one failure worth a second try. Anything else is tried again too,
@@ -585,10 +594,17 @@ function withoutSessionCache(source: Headers): Headers {
 async function acceptInvitation(
   view: InviteFacts,
   requestHeaders: Headers,
+  actorId: string,
 ): Promise<SignupActionResult | null> {
   const inactive = `This invite is no longer active. Ask ${view.inviterName} to send a new one.`;
   try {
-    await auth.api.acceptInvitation({ body: { invitationId: view.id }, headers: requestHeaders });
+    await runAsActor(
+      actorId,
+      runRequest(async () => {
+        bindOrg(view.orgId);
+        await auth.api.acceptInvitation({ body: { invitationId: view.id }, headers: requestHeaders });
+      }),
+    );
     return null;
   } catch (error: unknown) {
     const code = errorCode(error);
@@ -785,7 +801,7 @@ async function joinInviteActionScoped(input: unknown): Promise<SignupActionResul
   const asNewUser = new Headers(requestHeaders);
   asNewUser.set('cookie', sessionCookie);
 
-  const failure = await acceptInvitation(view, asNewUser);
+  const failure = await acceptInvitation(view, asNewUser, userId);
   if (failure) {
     // The join was refused after all. Leave nothing behind: no session, no account.
     try {
@@ -798,7 +814,9 @@ async function joinInviteActionScoped(input: unknown): Promise<SignupActionResul
   }
 
   try {
-    await auth.api.setActiveOrganization({ body: { organizationId: view.orgId }, headers: asNewUser });
+    await runAsActor(userId, async () =>
+      auth.api.setActiveOrganization({ body: { organizationId: view.orgId }, headers: asNewUser }),
+    );
   } catch (error: unknown) {
     console.error('[portal] could not make the joined organization active', errorCode(error) ?? error);
   }
@@ -1108,11 +1126,13 @@ async function acceptInviteActionScoped(input: unknown): Promise<SignupActionRes
     // Read the person fresh from the database from here on, so the new cookie says "verified".
     requestHeaders = withoutSessionCache(requestHeaders);
   }
-  const failure = await acceptInvitation(view, requestHeaders);
+  const failure = await acceptInvitation(view, requestHeaders, session.user.id);
   if (failure) return failure;
 
   try {
-    await auth.api.setActiveOrganization({ body: { organizationId: view.orgId }, headers: requestHeaders });
+    await runAsActor(session.user.id, async () =>
+      auth.api.setActiveOrganization({ body: { organizationId: view.orgId }, headers: requestHeaders }),
+    );
   } catch (error: unknown) {
     console.error('[portal] could not make the joined organization active', errorCode(error) ?? error);
   }

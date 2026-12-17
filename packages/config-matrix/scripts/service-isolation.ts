@@ -30,6 +30,38 @@ async function denied(sql: string, params: string[]) {
   await run('rollback to denied');
 }
 
+async function portalSignup() {
+  const actor = randomUUID(),
+    session = randomUUID();
+  await run('savepoint signup');
+  await run(`insert into core."user"(id,name,email,updated_at) values ($1,'signup',$2,now())`, [
+    actor,
+    actor + '@example.invalid',
+  ]);
+  await run(
+    `insert into core.session(id,user_id,expires_at,updated_at,token)
+    values ($1,$2,now()+interval '1 hour',now(),$3)`,
+    [session, actor, randomUUID()],
+  );
+  await run('set local session authorization kitstak_portal');
+  await run('set local role kitstak_auth');
+  const create = "select core.portal_first_workspace($1,'Signup probe',$2) as id";
+  await denied(create, [session, actor]);
+  await run("select set_config('core.actor_id',$1,true)", [actor]);
+  await denied(create, [randomUUID(), actor]);
+  const first = (await run(create, [session, actor])).rows[0].id;
+  assert.equal((await run(create, [session, randomUUID()])).rows[0].id, first);
+  assert.deepEqual((await run('select organization_id,role from core.member')).rows, [
+    { organization_id: first, role: 'owner' },
+  ]);
+  assert.equal(
+    (await run('select active_organization_id from core.session where id=$1', [session])).rows[0]
+      .active_organization_id,
+    first,
+  );
+  await run('rollback to signup');
+}
+
 async function main() {
   await client.connect();
   try {
@@ -71,6 +103,7 @@ async function main() {
       await client.query(body);
       await client.query(body);
     }
+    await portalSignup();
     for (const app of apps) {
       const role = 'kitstak_' + app;
       await run('savepoint service');

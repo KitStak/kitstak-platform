@@ -56,7 +56,7 @@ RETURNS TABLE(org_id uuid) LANGUAGE sql STABLE SECURITY DEFINER SET search_path=
     ORDER BY d.org_id LIMIT greatest(0,least(batch_size,500))
 $$;
 REVOKE ALL ON FUNCTION core.pending_signal_orgs(text,uuid,integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.pending_signal_orgs(text,uuid,integer) TO kitstak_auth;
+GRANT EXECUTE ON FUNCTION core.pending_signal_orgs(text,uuid,integer) TO kitstak_auth, kitstak_projects;
 GRANT EXECUTE ON FUNCTION core.audit_token(uuid,uuid,text,text,boolean,boolean,text,jsonb) TO kitstak_scoped;
 
 -- A new workspace and its first owner are inseparable. Never mutate an existing membership.
@@ -99,3 +99,37 @@ DROP POLICY IF EXISTS profile_upload ON crm.assets;
 CREATE POLICY profile_upload ON crm.assets FOR INSERT TO kitstak_auth
   WITH CHECK(session_user='kitstak_crm' AND org_id IS NULL
     AND uploaded_by=nullif(current_setting('core.actor_id',true),'')::uuid);
+
+-- Portal's first workspace. Serialize retries by account and recheck the live session.
+-- The client cannot supply an organization ID, membership role or target user.
+CREATE OR REPLACE FUNCTION core.portal_first_workspace(login_id uuid,label text,requested_slug text)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE
+  actor uuid := nullif(current_setting('core.actor_id',true),'')::uuid;
+  workspace uuid;
+BEGIN
+  IF session_user<>'kitstak_portal' OR actor IS NULL THEN
+    RAISE EXCEPTION 'Portal identity required' USING ERRCODE='42501';
+  END IF;
+  PERFORM FROM core."user" WHERE id=actor FOR UPDATE;
+  PERFORM FROM core.session s WHERE s.id=login_id AND s.user_id=actor AND s.expires_at>now()
+    AND NOT EXISTS (SELECT FROM core.sign_in_blocks b WHERE b.user_id=actor) FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Active session required' USING ERRCODE='42501';
+  END IF;
+  SELECT m.organization_id INTO workspace FROM core.member m
+    WHERE m.user_id=actor AND m.role !~* '(^|,)[[:space:]]*deactivated:'
+    ORDER BY m.created_at,m.id LIMIT 1;
+  IF workspace IS NULL THEN
+    INSERT INTO core.organization(name,slug,created_at) VALUES(label,requested_slug,now())
+      RETURNING id INTO workspace;
+    INSERT INTO core.member(organization_id,user_id,role,created_at) VALUES(workspace,actor,'owner',now());
+  END IF;
+  UPDATE core.session SET active_organization_id=workspace::text,active_team_id=NULL,updated_at=now()
+    WHERE id=login_id AND user_id=actor;
+  INSERT INTO core.user_last_org(user_id,org_id,updated_at) VALUES(actor,workspace,now())
+    ON CONFLICT(user_id) DO UPDATE SET org_id=excluded.org_id,updated_at=now();
+  RETURN workspace;
+END $$;
+REVOKE ALL ON FUNCTION core.portal_first_workspace(uuid,text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.portal_first_workspace(uuid,text,text) TO kitstak_auth;
