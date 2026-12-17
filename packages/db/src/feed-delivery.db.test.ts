@@ -1,0 +1,83 @@
+import { randomUUID } from 'node:crypto';
+import { it, expect } from 'vitest';
+import { feedSources } from '@kitstak/contracts';
+import { databaseReady, createTestOrg } from './programs/test-support';
+import { consumeFeeds, feedActivity } from './feed-delivery';
+import { pendingDeliveries } from './delivery-operations';
+const testDb = it.skipIf(!(await databaseReady(['core.event_deliveries'])));
+testDb('transactional feed rollback and a single freshness receipt on replay', async () => {
+  const a = await createTestOrg('feed');
+  try {
+    const publish = `insert into core.entitlements(id,org_id,module,status,source) values(gen_random_uuid(),$1,'pulse','active','manual')`;
+    await expect(
+      a.tx(async (client) => {
+        await client.query(publish, [a.orgId]);
+        throw Error('rollback');
+      }),
+    ).rejects.toThrow('rollback');
+    expect(await pendingDeliveries(a.db, a)).toHaveLength(0);
+    await a.query(publish, [a.orgId]);
+    expect(await pendingDeliveries(a.db, a)).toEqual([
+      { source: 'portal', consumer: 'portal', waiting: 1, delayed: 0 },
+      { source: 'portal', consumer: 'pulse', waiting: 1, delayed: 0 },
+    ]);
+    expect(await a.tx((c) => consumeFeeds(c, a.orgId))).toBe(2);
+    expect(await a.tx((c) => consumeFeeds(c, a.orgId))).toBe(0);
+    expect(await feedActivity(a.db, a)).toHaveLength(2);
+  } finally {
+    await a.destroy();
+  }
+});
+testDb(
+  'each registered table has three publisher triggers and every feed destination consumes once',
+  async () => {
+    const a = await createTestOrg('feeds');
+    try {
+      const triggers = await a.query<{ ns: string; t: string; props: string[]; n: number }>(`
+select n.nspname ns,c.relname t,string_to_array(encode(g.tgargs,'escape'),E'\\\\000') props,count(*)::integer n
+from pg_trigger g join pg_class c on c.oid=g.tgrelid join pg_namespace n on n.oid=c.relnamespace
+where g.tgfoid='core.capture_feed()'::regprocedure group by 1,2,3`);
+      const flows = new Set(['01', '02', '03', '09', '11', '13', '17', '18', '19', '30']);
+      const batch = [];
+      for (const [kind, contract] of Object.entries(feedSources)) {
+        const ns =
+          contract.source === 'projects' ? 'pm' : contract.source === 'portal' ? 'core' : contract.source;
+        for (const [table, route] of Object.entries(contract.tables)) {
+          for (const flow of route.flows) flows.add(flow);
+          expect(
+            triggers.find((r) => r.ns === ns && r.t === table),
+            ns + '.' + table,
+          ).toMatchObject({ n: 3, props: [contract.source, route.consumers.join(' '), ''] });
+          const eventId = randomUUID();
+          const body = {
+            type: kind,
+            source: contract.source,
+            eventId,
+            tenantId: a.orgId,
+            entityId: a.orgId,
+            entityVersion: null,
+            actorId: null,
+            entityType: contract.source + '_feed',
+            occurredAt: new Date().toISOString(),
+            payload: { table, operation: 'UPDATE' },
+          };
+          batch.push({ body, consumers: route.consumers });
+        }
+      }
+      expect([...flows].sort()).toEqual(Array.from({ length: 38 }, (_, i) => String(i + 1).padStart(2, '0')));
+      await a.query(
+        `with batch as (select * from jsonb_to_recordset($1::jsonb) r(body jsonb, consumers text[])),
+ins as (insert into core.event_outbox(id,org_id,entity_id,source,kind,body)
+select (body->>'eventId')::uuid,$2::uuid,$2::uuid::text,body->>'source',body->>'type',body from batch returning id)
+insert into core.event_deliveries(org_id,event_id,consumer)
+select $2::uuid,id,unnest(consumers) from ins join batch on id=(body->>'eventId')::uuid`,
+        [JSON.stringify(batch), a.orgId],
+      );
+      expect(await a.tx((c) => consumeFeeds(c, randomUUID()))).toBe(0);
+      expect(await a.tx((c) => consumeFeeds(c, a.orgId))).toBe(batch.flatMap((x) => x.consumers).length);
+      expect(await a.tx((c) => consumeFeeds(c, a.orgId))).toBe(0);
+    } finally {
+      await a.destroy();
+    }
+  },
+);

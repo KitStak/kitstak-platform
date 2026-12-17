@@ -490,3 +490,49 @@ Still unverified:
 - Whether Pulse's Projects pull covers every tracked program, so that a dropped `pm_program_changed` note (G-3) always
   heals at the next timed run.
 - Whether `production.completed.v1` needs WMS as a consumer when a build runs outside WMS.
+
+## 8. T-23 implementation supplement
+
+Sections 2 and 3 are the historical inventory. This section supersedes their transport descriptions.
+One row can participate in both a proactive delivery and a live view. A delivery to refresh a live
+view must never repeat the command responsible for the change.
+
+| Matrix rows | Outbox contract | Delivery effect |
+| --- | --- | --- |
+| I-01, I-09 | `crm_record.status_changed.v1`, `warehouse_record.status_changed.v1` | Projects linked-task automation |
+| I-02 | `deal.won_wake.v1` | Projects recipe sweep |
+| I-03, I-11 | `deal.stage_changed.v1`, `work_order.changed.v1` | Pulse CRM and WMS synchronization |
+| I-13 | `warehouse_bill.sent.v1` and the seven registered change kinds | Ledger draft and bill holds |
+| I-17 | `task.created.v1` | Projects automation on the created task |
+| I-18, I-19 | `program.changed.v1`, `project.time_logged.v1` | Pulse program and time synchronization |
+| I-30 | `ledger_document.changed.v1` | Pulse accounting synchronization |
+| I-04 through I-08, I-10, I-12, I-14 through I-16, I-20 through I-29, I-31 through I-38 | `<source>_feed.invalidated.v1` | A change receipt for each entitled destination, displayed under App deliveries |
+
+For live views, shared writes and scheduled pulls, EVT-07 still applies. A user reads the current
+authorized record, an immediate command runs synchronously and a pull reconciles from source data.
+The event reports an organization-wide source change. It contains the table and operation only.
+The Portal identity worker validates and records the receipt, independent of whether anyone opens a
+view or elects to run an optional command. The change timestamp does not certify that an invoice was
+posted, a downstream sync completed or a separate action was authorized. No asynchronous command is
+created for these rows. See `packages/contracts/src/events/feeds.v1.ts` for the per-table list of
+matrix IDs and destinations. The feed entity ID is the organization UUID.
+
+### Installation and verification
+
+1. Apply migrations in the root deployment order. Core 0056 installs statement triggers on existing
+   tables. Projects 0014, Pulse 0033, Crew 0018 and Ledger 0029 complete registration on new installs.
+   The WMS registry attaches triggers to a newly activated warehouse. Pulse 0032 and Ledger 0028
+   grant the existing local roles their restricted signal operations.
+2. Deploy consumers before publishers. Keep the previous inbox drains for in-flight rows and the
+   Pulse-internal program note. The direct sibling writers move to Core. Never replay by copying a
+   delivery back into a legacy inbox. For rollback, pause publishers, let pending work drain and
+   restore the previous code. Keep the additive schema and undelivered rows for recovery.
+3. In Portal, Organization → App deliveries, distinguish delayed work from parked failures.
+   Correct the handler, then retry the named destination. The previous parking timestamp guards
+   against stale actions. The reset and actor audit commit together. Invalid contracts require
+   investigation at the producer and cannot be replayed through this action.
+4. On a migrated, seeded disposable database, run `pnpm -F @kitstak/events test` and
+   `pnpm -F @kitstak/db exec vitest run src/feed-delivery.db.test.ts src/delivery-operations.db.test.ts`.
+   CI runs these in the events and packages jobs. The feed suite checks registration and routing
+   against PostgreSQL, exercises a transactional rollback and replays every registered source and
+   destination. These are transport checks. The optional workflows in T-11 remain separate.
