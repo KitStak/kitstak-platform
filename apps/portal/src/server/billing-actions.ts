@@ -13,6 +13,7 @@
  * No action takes a price or an amount it will charge. `expectedDueTodayCents` is only compared
  * with a fresh preview, so a stale screen can never confirm an amount the person did not see.
  */
+import { runAsActor } from '@kitstak/db/request-actor';
 import { runRequest } from '@kitstak/db/request-pool';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
@@ -549,10 +550,12 @@ async function issueBillingInvite(
 ): Promise<BillingResult<{ invitationId: string | null; delivery: InviteDelivery }>> {
   let invitationId: string | null = null;
   try {
-    const created = await auth.api.createInvitation({
-      body: { email, role: BILLING_ONLY_ROLE, organizationId: ctx.org.id },
-      headers: await headers(),
-    });
+    const created = await runAsActor(ctx.session.user.id, async () =>
+      auth.api.createInvitation({
+        body: { email, role: BILLING_ONLY_ROLE, organizationId: ctx.org.id },
+        headers: await headers(),
+      }),
+    );
     invitationId =
       typeof (created as { id?: unknown } | null)?.id === 'string' ? (created as { id: string }).id : null;
   } catch (error) {
@@ -686,10 +689,12 @@ async function cancelBillingInviteActionScoped(
     const invite = open.find((row) => row.invitationId === parsed.data.invitationId);
     if (!invite) return billingError('not_found', 'That invite is no longer open.');
     try {
-      await auth.api.cancelInvitation({
-        body: { invitationId: invite.invitationId },
-        headers: await headers(),
-      });
+      await runAsActor(ctx.session.user.id, async () =>
+        auth.api.cancelInvitation({
+          body: { invitationId: invite.invitationId },
+          headers: await headers(),
+        }),
+      );
     } catch (error) {
       console.error('[billing] cancel billing invite failed', error instanceof Error ? error.message : error);
       return billingError('gateway_error', 'We could not cancel the invite. Please try again.');

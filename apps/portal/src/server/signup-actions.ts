@@ -196,7 +196,9 @@ async function createWorkspaceActionScoped(input: unknown): Promise<SignupAction
       orgId = created.id;
       bindPortalOrg(orgId);
     } else if (session.session.activeOrganizationId !== orgId) {
-      await auth.api.setActiveOrganization({ body: { organizationId: orgId }, headers: requestHeaders });
+      await runAsActor(session.user.id, async () =>
+        auth.api.setActiveOrganization({ body: { organizationId: orgId }, headers: requestHeaders }),
+      );
     }
 
     const intent = await upsertSignupIntent(db, { userId: session.user.id, orgId, handoff, step: 'plan' });
