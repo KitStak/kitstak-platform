@@ -25,3 +25,16 @@ END;
 $$;
 REVOKE ALL ON FUNCTION core.prune_workspace_links(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.prune_workspace_links(uuid) TO kitstak_portal;
+
+-- Before workspace selection only a verified user's own onboarding state is available.
+GRANT SELECT(id,email,status) ON core.invitation TO kitstak_auth;
+DROP POLICY IF EXISTS accepted_own ON core.invitation;
+CREATE POLICY accepted_own ON core.invitation FOR SELECT TO kitstak_auth USING (
+ status='accepted' AND EXISTS (SELECT FROM core."user" u
+    WHERE u.id=nullif(current_setting('core.actor_id',true),'')::uuid
+      AND lower(u.email)=lower(invitation.email)));
+GRANT SELECT, INSERT, UPDATE ON core.signup_intents TO kitstak_auth;
+DROP POLICY IF EXISTS signup_own ON core.signup_intents;
+CREATE POLICY signup_own ON core.signup_intents TO kitstak_auth USING (
+ user_id=nullif(current_setting('core.actor_id',true),'')::uuid
+ AND (org_id IS NULL OR org_id IN (SELECT id FROM core.organization)));

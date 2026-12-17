@@ -1,3 +1,4 @@
+import { runAsActor } from '@kitstak/db/request-actor';
 /**
  * Signup intents (docs/billing/CONTRACTS.md section 11.9): the cart and answers a person brought from
  * the marketing site, and the signup step they are on. One open intent per person.
@@ -60,8 +61,10 @@ async function findOpen(db: BillingReadDb, userId: string): Promise<SignupIntent
 }
 
 export async function getOpenSignupIntent(db: BillingReadDb, userId: string): Promise<SignupIntent | null> {
-  const row = await findOpen(db, userId);
-  return row ? toIntent(row) : null;
+  return runAsActor(userId, async () => {
+    const row = await findOpen(db, userId);
+    return row ? toIntent(row) : null;
+  });
 }
 
 /**
@@ -78,65 +81,69 @@ export async function upsertSignupIntent(
     verifySkipped?: boolean;
   },
 ): Promise<SignupIntent> {
-  const merge = async (existing: SignupIntentRow): Promise<SignupIntent> => {
-    const selection = input.handoff?.selection
-      ? normalizeSelection(input.handoff.selection)
-      : cleanSelection(existing.selection);
-    const profile = {
-      ...cleanProfile(existing.profile),
-      ...(input.handoff ? cleanProfile(input.handoff.profile) : {}),
+  return runAsActor(input.userId, async () => {
+    const merge = async (existing: SignupIntentRow): Promise<SignupIntent> => {
+      const selection = input.handoff?.selection
+        ? normalizeSelection(input.handoff.selection)
+        : cleanSelection(existing.selection);
+      const profile = {
+        ...cleanProfile(existing.profile),
+        ...(input.handoff ? cleanProfile(input.handoff.profile) : {}),
+      };
+      // A plain revisit ("direct") never hides where the person first came from.
+      const source =
+        input.handoff && input.handoff.source !== 'direct' && existing.source !== 'invite'
+          ? input.handoff.source
+          : existing.source;
+      const [updated] = await db
+        .update(signupIntents)
+        .set({
+          ...(input.orgId !== undefined ? { orgId: input.orgId } : {}),
+          selection: selection as unknown as Record<string, unknown> | null,
+          profile: profile as Record<string, unknown>,
+          source,
+          ...(input.step ? { step: input.step } : {}),
+          ...(input.verifySkipped ? { verifySkippedAt: new Date() } : {}),
+          updatedAt: new Date(),
+        })
+        .where(eq(signupIntents.id, existing.id))
+        .returning();
+      return toIntent(updated ?? existing);
     };
-    // A plain revisit ("direct") never hides where the person first came from.
-    const source =
-      input.handoff && input.handoff.source !== 'direct' && existing.source !== 'invite'
-        ? input.handoff.source
-        : existing.source;
-    const [updated] = await db
-      .update(signupIntents)
-      .set({
-        ...(input.orgId !== undefined ? { orgId: input.orgId } : {}),
+
+    const existing = await findOpen(db, input.userId);
+    if (existing) return merge(existing);
+
+    const selection = input.handoff?.selection ? normalizeSelection(input.handoff.selection) : null;
+    const inserted = await db
+      .insert(signupIntents)
+      .values({
+        userId: input.userId,
+        orgId: input.orgId ?? null,
         selection: selection as unknown as Record<string, unknown> | null,
-        profile: profile as Record<string, unknown>,
-        source,
-        ...(input.step ? { step: input.step } : {}),
-        ...(input.verifySkipped ? { verifySkippedAt: new Date() } : {}),
-        updatedAt: new Date(),
+        profile: (input.handoff ? cleanProfile(input.handoff.profile) : {}) as Record<string, unknown>,
+        source: input.handoff?.source ?? 'direct',
+        step: input.step ?? 'company',
+        verifySkippedAt: input.verifySkipped ? new Date() : null,
       })
-      .where(eq(signupIntents.id, existing.id))
+      .onConflictDoNothing()
       .returning();
-    return toIntent(updated ?? existing);
-  };
+    if (inserted[0]) return toIntent(inserted[0]);
 
-  const existing = await findOpen(db, input.userId);
-  if (existing) return merge(existing);
-
-  const selection = input.handoff?.selection ? normalizeSelection(input.handoff.selection) : null;
-  const inserted = await db
-    .insert(signupIntents)
-    .values({
-      userId: input.userId,
-      orgId: input.orgId ?? null,
-      selection: selection as unknown as Record<string, unknown> | null,
-      profile: (input.handoff ? cleanProfile(input.handoff.profile) : {}) as Record<string, unknown>,
-      source: input.handoff?.source ?? 'direct',
-      step: input.step ?? 'company',
-      verifySkippedAt: input.verifySkipped ? new Date() : null,
-    })
-    .onConflictDoNothing()
-    .returning();
-  if (inserted[0]) return toIntent(inserted[0]);
-
-  // Another request made the open intent between the read and the insert. Merge into that one.
-  const raced = await findOpen(db, input.userId);
-  if (!raced) throw new Error('Could not save the signup intent.');
-  return merge(raced);
+    // Another request made the open intent between the read and the insert. Merge into that one.
+    const raced = await findOpen(db, input.userId);
+    if (!raced) throw new Error('Could not save the signup intent.');
+    return merge(raced);
+  });
 }
 
 /** Closes the person's open intent. Safe to call when there is none. */
 export async function completeSignupIntent(db: BillingDb, userId: string): Promise<void> {
-  const now = new Date();
-  await db
-    .update(signupIntents)
-    .set({ completedAt: now, step: 'done', updatedAt: now })
-    .where(and(eq(signupIntents.userId, userId), isNull(signupIntents.completedAt)));
+  return runAsActor(userId, async () => {
+    const now = new Date();
+    await db
+      .update(signupIntents)
+      .set({ completedAt: now, step: 'done', updatedAt: now })
+      .where(and(eq(signupIntents.userId, userId), isNull(signupIntents.completedAt)));
+  });
 }

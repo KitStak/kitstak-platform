@@ -12,28 +12,27 @@ import { env } from '@/server/env';
 export type Database = KitstakPgDatabase;
 
 interface DbGlobal {
-  __kitstakPortalPool?: pg.Pool;
-  __kitstakPortalDb?: Database;
+  __kitstakPortalRaw?: pg.Pool;
 }
 
+// The underlying pool survives hot reloads. Scope callbacks must belong to this bundle.
+let localDb: Database | undefined;
+let scoped: pg.Pool | undefined;
 const globalSlot = globalThis as typeof globalThis & DbGlobal;
 
 export function getPool(): pg.Pool {
   assertPreviewPool(process.env, env.DATABASE_URL, 'portal');
-  globalSlot.__kitstakPortalPool ??= scopePool(
-    createPgPool(env.DATABASE_URL, {
-      max: env.DB_POOL_MAX,
-      applicationName: 'kitstak-portal',
-    }),
-    env.DATABASE_URL,
-    portalOrg,
-  );
-  return globalSlot.__kitstakPortalPool;
+  globalSlot.__kitstakPortalRaw ??= createPgPool(env.DATABASE_URL, {
+    max: env.DB_POOL_MAX,
+    applicationName: 'kitstak-portal',
+  });
+  scoped ??= scopePool(globalSlot.__kitstakPortalRaw, env.DATABASE_URL, portalOrg);
+  return scoped;
 }
 
 export function getDb(): Database {
-  globalSlot.__kitstakPortalDb ??= createPgDb(getPool());
-  return globalSlot.__kitstakPortalDb;
+  localDb ??= createPgDb(getPool());
+  return localDb;
 }
 
 /** Lazily-initialised shared database handle. */

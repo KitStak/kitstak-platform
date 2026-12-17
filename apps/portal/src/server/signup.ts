@@ -1,3 +1,4 @@
+import { runAsActor } from '@kitstak/db/request-actor';
 /**
  * Signup reads (docs/billing/CONTRACTS.md section 16.4, SPEC section 5.6): where a person should be
  * right now, what the invite page shows, and which sign in buttons exist. Server only. The rule for
@@ -63,23 +64,25 @@ export function isPlanUntouched(state: PlanState): boolean {
  * 4: a removed member read "Name your workspace. Good to meet you, Casey."). Cached per request.
  */
 export const wasInOrganization = cache(async (userId: string, email: string): Promise<boolean> => {
-  const [joined, made] = await Promise.all([
-    db
-      .select({ id: invitation.id })
-      .from(invitation)
-      .where(
-        and(
-          eq(sql`lower(${invitation.email})`, email.trim().toLowerCase()),
-          eq(invitation.status, 'accepted'),
-        ),
-      )
-      .limit(1),
-    db
-      .select({ id: signupIntents.id })
-      .from(signupIntents)
-      .where(and(eq(signupIntents.userId, userId), isNotNull(signupIntents.orgId)))
-      .limit(1),
-  ]);
+  const [joined, made] = await runAsActor(userId, async () =>
+    Promise.all([
+      db
+        .select({ id: invitation.id })
+        .from(invitation)
+        .where(
+          and(
+            eq(sql`lower(${invitation.email})`, email.trim().toLowerCase()),
+            eq(invitation.status, 'accepted'),
+          ),
+        )
+        .limit(1),
+      db
+        .select({ id: signupIntents.id })
+        .from(signupIntents)
+        .where(and(eq(signupIntents.userId, userId), isNotNull(signupIntents.orgId)))
+        .limit(1),
+    ]),
+  );
   return joined.length > 0 || made.length > 0;
 });
 

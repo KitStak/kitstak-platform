@@ -31,26 +31,25 @@ export const SEARCH_POOL_MAX = 6;
 export const SEARCH_STATEMENT_TIMEOUT_MS = 2_000;
 
 interface SearchDbGlobal {
-  __kitstakPortalSearchPool?: pg.Pool;
-  __kitstakPortalSearchDb?: KitstakPgDatabase;
+  __kitstakPortalSearchRaw?: pg.Pool;
 }
 
 // One pool per process, kept across dev hot reloads (the pattern of src/server/db.ts).
+// The underlying pool survives hot reloads. Scope callbacks must belong to this bundle.
+let localDb: KitstakPgDatabase | undefined;
+let scoped: pg.Pool | undefined;
 const globalSlot = globalThis as typeof globalThis & SearchDbGlobal;
 
 export function getSearchDb(): KitstakPgDatabase {
   assertPreviewPool(process.env, env.DATABASE_URL, 'portal');
-  globalSlot.__kitstakPortalSearchPool ??= scopePool(
-    createPgPool(env.DATABASE_URL, {
-      max: SEARCH_POOL_MAX,
-      statementTimeoutMs: SEARCH_STATEMENT_TIMEOUT_MS,
-      applicationName: 'kitstak-portal-search',
-    }),
-    env.DATABASE_URL,
-    portalOrg,
-  );
-  globalSlot.__kitstakPortalSearchDb ??= createPgDb(globalSlot.__kitstakPortalSearchPool);
-  return globalSlot.__kitstakPortalSearchDb;
+  globalSlot.__kitstakPortalSearchRaw ??= createPgPool(env.DATABASE_URL, {
+    max: SEARCH_POOL_MAX,
+    statementTimeoutMs: SEARCH_STATEMENT_TIMEOUT_MS,
+    applicationName: 'kitstak-portal-search',
+  });
+  scoped ??= scopePool(globalSlot.__kitstakPortalSearchRaw, env.DATABASE_URL, portalOrg);
+  localDb ??= createPgDb(scoped);
+  return localDb;
 }
 
 /**
