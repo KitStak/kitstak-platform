@@ -4,8 +4,9 @@
  * lacks to its own role, copy a stronger role, lift a restriction that applies to it, or assign
  * a stronger role to anyone (itself included). A user with every permission is unaffected.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
+import { account, user } from '@kitstak/db/schema';
 import type { AuthContext } from '@/server/auth/context';
 import { AppError } from '@/server/api/errors';
 import { GRANT_LIMIT_MESSAGE } from '@/server/auth/grant-limit';
@@ -218,6 +219,97 @@ describe('F-110: the role editor only gives permissions the editor has', () => {
       /The Strong role has permissions you don't have/,
     );
   });
+
+  it('limits client grants on the editor’s own account and other users, including bulk imports', async () => {
+    const scope = { warehouseIds: [w.warehouseId], clientIds: [w.clientId] };
+    const editor = { ...supervisor, scope, viewScope: scope };
+    const actor = actorOf(supervisorId);
+    const reason = /You can only give access to clients you can access/;
+    for (const id of [supervisorId, clerkId]) {
+      const current = saveInputOf(await getUser(w.db, id));
+      await updateUser(w.db, adminAuth(w), actorOf(w.userId), id, {
+        ...current,
+        allClients: false,
+        clientIds: [w.clientId],
+      });
+      const scoped = saveInputOf(await getUser(w.db, id));
+      await expectForbidden(
+        updateUser(w.db, editor, actor, id, { ...scoped, allClients: true, clientIds: [] }),
+        reason,
+      );
+      await expectForbidden(
+        updateUser(w.db, editor, actor, id, { ...scoped, clientIds: [w.clientId, w.otherClientId] }),
+        reason,
+      );
+      expect(await getUser(w.db, id)).toMatchObject({ allClients: false, clientIds: [w.clientId] });
+    }
+    await expectForbidden(
+      importUserRow(w.db, editor, actor, {
+        email: 'new@x.io',
+        name: 'New Person',
+        roleName: 'Floor',
+        defaultWarehouseCode: 'MLT1',
+      }),
+      reason,
+    );
+    const clerk = saveInputOf(await getUser(w.db, clerkId));
+    await updateUser(w.db, editor, actor, clerkId, { ...clerk, firstName: 'Renamed' });
+    expect(await getUser(w.db, clerkId)).toMatchObject({ firstName: 'Renamed', clientIds: [w.clientId] });
+  });
+
+  it.each(['legacy', 'core'])(
+    'permits only name changes on a broader profile with %s roles',
+    async (mode) => {
+      const scope = { warehouseIds: [w.warehouseId], clientIds: [w.clientId] };
+      const editor = { ...supervisor, scope, viewScope: scope };
+      const actor = actorOf(supervisorId);
+      const initial = saveInputOf(await getUser(w.db, clerkId));
+      expect(initial.allClients).toBe(true);
+      // Retained explicit links and an unrestricted profile both occur in the wizard.
+      await updateUser(w.db, adminAuth(w), actorOf(w.userId), supervisorId, {
+        ...saveInputOf(await getUser(w.db, supervisorId)),
+        allClients: false,
+        clientIds: [w.clientId, w.otherClientId],
+      });
+      vi.stubEnv('KITSTAK_CORE_ROLE_APPS', mode === 'core' ? 'wms' : '');
+      try {
+        for (const id of [clerkId, supervisorId]) {
+          const stored = await getUser(w.db, id);
+          const current = saveInputOf(stored);
+          const credentials = () =>
+            w.db
+              .select({ id: account.id, updatedAt: account.updatedAt })
+              .from(account)
+              .where(eq(account.userId, id));
+          const original = await credentials();
+          expect(original).toHaveLength(1);
+          await updateUser(w.db, editor, actor, id, { ...current, firstName: 'Renamed' });
+          const renamed = saveInputOf(await getUser(w.db, id));
+          expect(renamed).toEqual({ ...current, firstName: 'Renamed', version: stored.version + 1 });
+          expect(await w.db.select({ name: user.name }).from(user).where(eq(user.id, id))).toEqual([
+            { name: 'Renamed ' + current.lastName },
+          ]);
+          for (const patch of [
+            { email: 'other@x.io' },
+            { roleIds: [strongRoleId] },
+            { isActive: false },
+            { password: 'Local!Fixture78', confirmPassword: 'Local!Fixture78' },
+            ...(id === clerkId ? [{ userType: 'Client' as const }] : []),
+            { allClients: false, clientIds: [w.clientId], email: 'other@x.io' },
+          ]) {
+            await expectForbidden(
+              updateUser(w.db, editor, actor, id, { ...renamed, ...patch }),
+              /client access/,
+            );
+          }
+          expect(saveInputOf(await getUser(w.db, id))).toEqual(renamed);
+          expect(await credentials()).toEqual(original);
+        }
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+  );
 
   it('(c) still lets the supervisor edit someone who already holds a stronger role', async () => {
     const id = (
