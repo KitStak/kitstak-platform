@@ -50,7 +50,8 @@ import { betterAuth, type BetterAuthOptions, type BetterAuthPlugin } from 'bette
 import { createAuthMiddleware } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { sessionCookies } from './session-cookies';
-import { organizationPlugin, sharedAuthOptions, type OrganizationPluginExtras } from './options';
+import { scopedOrganization } from './organization-scope';
+import { sharedAuthOptions, type OrganizationPluginExtras } from './options';
 import { orgDeleteGuardPlugin } from './org-delete-guard';
 import { orgMetadataGuardPlugin } from './org-metadata-guard';
 import { createPasswordCompat, isBcryptHash, type PasswordCompatOptions } from './password-compat';
@@ -219,6 +220,7 @@ export function createAuth(options: CreateAuthOptions) {
     typeof (options.db as { execute?: unknown }).execute === 'function'
       ? (options.db as unknown as RawSqlExecutor)
       : undefined;
+  const organizations = scopedOrganization(options.organization);
   return betterAuth({
     ...sharedAuthOptions,
     emailAndPassword: {
@@ -293,10 +295,11 @@ export function createAuth(options: CreateAuthOptions) {
     plugins: [
       // The shared organization plugin, with this app's invite email and hooks merged in.
       // `sharedAuthOptions.plugins` stays the plain one for the schema generator.
-      organizationPlugin(options.organization),
+      organizations.plugin,
+      organizations.guard,
       // Guards for the organization endpoints that need to know who is acting (see
       // `OrganizationPluginExtras.guardPlugins`). Mounted here so no instance can leave them out.
-      ...(options.organization?.guardPlugins ?? []),
+      ...organizations.guards,
       // Organization metadata is never written or shown through these endpoints (./org-metadata-guard.ts).
       orgMetadataGuardPlugin(),
       // F-120: no one deletes an organization through these endpoints (./org-delete-guard.ts).

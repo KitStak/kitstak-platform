@@ -1,3 +1,5 @@
+import { siblingHandoffOrigin } from '@kitstak/auth/vercel-preview';
+import { restrictedWarehouse } from '../db/restricted';
 /**
  * WMS runtime Better Auth instance (blueprint §1.4) — the shared `@kitstak/auth`
  * factory bound to the WMS database. Cookie names (`kitstak.*`), session TTLs, the
@@ -169,6 +171,12 @@ const BLOCKED_BETTER_AUTH_PATHS = new Set(['/change-password', '/update-user']);
 export const USE_ACCOUNT_ENDPOINT_MESSAGE =
   'This endpoint is disabled. Change your password at /api/account/password.';
 
+// The login policy and legacy auth audit are stored in the original warehouse.
+// Even this bootstrap path must resolve its registered warehouse on a restricted pool.
+async function authWarehouse(platform: AppDb) {
+  return restrictedWarehouse() ? getTenantDbFor(WMS_PLATFORM_SCHEMA) : platform;
+}
+
 /** Core-only users do not have a local audit_log.user_id foreign key. */
 async function auditUserId(db: AppDb, id: string): Promise<string | null> {
   const [local] = await db.select({ id: users.id }).from(users).where(eq(users.id, id)).limit(1);
@@ -180,7 +188,8 @@ async function auditUserId(db: AppDb, id: string): Promise<string | null> {
  * for one tenant never exempts another. Other apps own their login hooks. */
 async function passwordRefusal(db: AppDb, email: string) {
   if (!usesCoreRoles('wms')) {
-    const [legacy] = await db
+    const warehouse = await authWarehouse(db);
+    const [legacy] = await warehouse
       .select({ id: users.id, isActive: users.isActive })
       .from(users)
       .where(eq(users.email, email))
@@ -188,7 +197,7 @@ async function passwordRefusal(db: AppDb, email: string) {
     if (!legacy) return null;
     if (!legacy.isActive) return { id: legacy.id, reason: 'user_inactive' };
     const { passwordLoginBlockedBySso } = await import('@/server/repositories/apps-sso');
-    return (await passwordLoginBlockedBySso(db, legacy.id))
+    return (await passwordLoginBlockedBySso(warehouse, legacy.id))
       ? { id: legacy.id, reason: 'sso_required' }
       : null;
   }
@@ -203,7 +212,10 @@ async function passwordRefusal(db: AppDb, email: string) {
   let inactive = false;
   for (const org of openableOrgs(await listWmsOrgs(db, id))) {
     if (!org.schemaName) continue;
-    const tenant = org.schemaName === WMS_PLATFORM_SCHEMA ? db : await getTenantDbFor(org.schemaName);
+    const tenant =
+      org.schemaName === WMS_PLATFORM_SCHEMA && !restrictedWarehouse()
+        ? db
+        : await getTenantDbFor(org.schemaName);
     const access = await loadWarehouseAccess(db, org.schemaName, id, async () => tenant);
     if (!access.ok) {
       if (access.reason === 'user_inactive') inactive = true;
@@ -242,11 +254,12 @@ function wmsSignInGate(db: AppDb) {
       // Audit first (best effort, AWAITED), then the uniform refusal. Fire-and-forget left
       // the INSERT in flight when the 401 ended the response; on Vercel the instance is then
       // suspended mid-query and the pooled connection stays wedged (`writeAudit` never throws).
-      await writeAudit(db, {
+      const warehouse = await authWarehouse(db);
+      await writeAudit(warehouse, {
         action: 'auth.login',
         entity: 'user',
         entityId: refused.id,
-        userId: await auditUserId(db, refused.id),
+        userId: await auditUserId(warehouse, refused.id),
         outcome: 'failure',
         detail: { email, reason },
         ip: ctx.headers?.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
@@ -268,7 +281,12 @@ function wmsSignInGate(db: AppDb) {
 function billingOrganizationInput(db: AppDb): Parameters<typeof billingOrganizationOptions>[0] {
   return {
     db: db as unknown as BillingDb,
-    portalUrl: resolveAppOrigin('portal', process.env.NEXT_PUBLIC_PORTAL_URL, buildAppOriginOptions()),
+    portalUrl: siblingHandoffOrigin(
+      'wms',
+      'portal',
+      resolveAppOrigin('portal', process.env.NEXT_PUBLIC_PORTAL_URL, buildAppOriginOptions()),
+      process.env,
+    ),
     allowAll: entitlementsAllowAll,
     // Lets the invite link prove the mailbox, so an invited person is not asked for a code.
     inviteSecret: betterAuthSecret(),
@@ -305,14 +323,15 @@ function buildAuth(db: AppDb): KitstakAuth {
     // The platform handle serves the `core` tables these read.
     organization: billingOrganizationOptions(billingOrganizationInput(db)),
     passwordPolicy: {
-      loadPolicy: async () => await getPasswordPolicy(db),
+      loadPolicy: async () => await getPasswordPolicy(await authWarehouse(db)),
       onAuditEvent: async (event) => {
         // NEW-4: the subject can be a core-only identity (e.g. a CRM-provisioned user
         // with no wms.users row). audit_log.user_id FKs wms.users, so inserting that id
         // would fail and DROP the event — write userId null instead; the email stays in
         // `detail` so the row remains attributable.
-        const wmsUserId = event.userId ? await auditUserId(db, event.userId) : null;
-        await writeAudit(db, {
+        const warehouse = await authWarehouse(db);
+        const wmsUserId = event.userId ? await auditUserId(warehouse, event.userId) : null;
+        await writeAudit(warehouse, {
           action: event.action,
           entity: 'user',
           entityId: wmsUserId ?? event.email,
@@ -324,8 +343,14 @@ function buildAuth(db: AppDb): KitstakAuth {
         });
         if (event.action === 'auth.login' && event.outcome === 'success' && wmsUserId) {
           const now = new Date();
-          await db.update(userProfiles).set({ lastLoginAt: now }).where(eq(userProfiles.userId, wmsUserId));
-          await db.update(users).set({ lastLoginAt: now.toISOString() }).where(eq(users.id, wmsUserId));
+          await warehouse
+            .update(userProfiles)
+            .set({ lastLoginAt: now })
+            .where(eq(userProfiles.userId, wmsUserId));
+          await warehouse
+            .update(users)
+            .set({ lastLoginAt: now.toISOString() })
+            .where(eq(users.id, wmsUserId));
         }
       },
     },

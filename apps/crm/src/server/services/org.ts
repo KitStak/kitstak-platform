@@ -1,5 +1,7 @@
+import { runForOrg } from '@kitstak/db/request-pool';
+import { runAsActor } from '@kitstak/db/request-actor';
 /** Organization-level reads: audit log, current user profile + memberships. */
-import { and, count, desc, eq, inArray, isNull, lt, or, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, isNull, lt, or, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { auditLog, member, notifications, organization, user } from '@/server/db/schema';
 import { NotFoundError } from '@/server/http/errors';
@@ -69,37 +71,47 @@ export async function getMe(executor: Executor, userId: string): Promise<MeDto> 
     .where(eq(user.id, userId))
     .limit(1);
   if (!profile) throw new NotFoundError('User');
-  const memberships = await executor
-    .select({
-      id: organization.id,
-      name: organization.name,
-      slug: organization.slug,
-      logo: organization.logo,
-      role: member.role,
-    })
-    .from(member)
-    .innerJoin(organization, eq(organization.id, member.organizationId))
-    .where(eq(member.userId, userId))
-    .orderBy(organization.name);
+  const memberships = await runAsActor(
+    userId,
+    async () =>
+      await executor
+        .select({
+          id: organization.id,
+          name: organization.name,
+          slug: organization.slug,
+          logo: organization.logo,
+          role: member.role,
+        })
+        .from(member)
+        .innerJoin(organization, eq(organization.id, member.organizationId))
+        .where(eq(member.userId, userId))
+        .orderBy(organization.name),
+  );
   const orgIds = memberships.map((entry) => entry.id);
-  const [unread] = orgIds.length
-    ? await executor
-        .select({ total: count() })
-        .from(notifications)
-        .where(
-          and(
-            eq(notifications.userId, userId),
-            inArray(notifications.orgId, orgIds),
-            isNull(notifications.readAt),
+  let unread = 0;
+  for (const orgId of orgIds) {
+    const [row] = await runForOrg(
+      orgId,
+      async () =>
+        await executor
+          .select({ total: count() })
+          .from(notifications)
+          .where(
+            and(
+              eq(notifications.userId, userId),
+              eq(notifications.orgId, orgId),
+              isNull(notifications.readAt),
+            ),
           ),
-        )
-    : [{ total: 0 }];
+    );
+    unread += row?.total ?? 0;
+  }
   return {
     user: profile,
     organizations: memberships.flatMap((entry) => {
       const role = primaryRole(parseRoles(entry.role));
       return role ? [{ id: entry.id, name: entry.name, slug: entry.slug, logo: entry.logo, role }] : [];
     }),
-    unreadNotifications: unread?.total ?? 0,
+    unreadNotifications: unread,
   };
 }

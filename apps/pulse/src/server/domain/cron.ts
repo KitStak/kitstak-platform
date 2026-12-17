@@ -6,6 +6,7 @@
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
+import { scheduledScopes } from '@kitstak/db/tenant-settings';
 import { db } from '@/server/db';
 import { asSystem, scoped } from '@/server/db/scope';
 import { orgHasPulseModule } from '@/server/entitlements';
@@ -36,13 +37,20 @@ export const systemContext = scoped(async function systemContext(
 
 /** Orgs that use Pulse (they have a settings row), least recently ticked first. */
 export async function orgsUsingPulse(): Promise<string[]> {
-  const found = await asSystem('cron: list every workspace that uses Pulse', () =>
-    rows<{ org_id: string }>(
-      db,
-      sql`SELECT s.org_id FROM pulse.settings s ORDER BY (SELECT max(st.computed_at) FROM pulse.job_stats st WHERE st.org_id = s.org_id) NULLS FIRST`,
-    ),
-  );
-  return found.map((row) => row.org_id);
+  const load = (org: string | undefined) =>
+    asSystem(
+      'cron: list every workspace that uses Pulse',
+      () =>
+        rows<{ org_id: string }>(
+          db,
+          sql`SELECT s.org_id FROM pulse.settings s ORDER BY (SELECT max(st.computed_at) FROM pulse.job_stats st WHERE st.org_id = s.org_id) NULLS FIRST`,
+        ),
+      org,
+    );
+  const ids: string[] = [];
+  for (const org of await asSystem('cron: list scheduled workspace IDs', () => scheduledScopes(db)))
+    ids.push(...(await load(org)).map((row) => row.org_id));
+  return ids;
 }
 
 /**
@@ -117,8 +125,14 @@ export async function runTick(budgetMs = 240_000): Promise<{
 
 /** Daily retention (SPEC 5.4): old import row bodies, report builds, read notifications, sync runs, bridge events, activity past 7 years. */
 export async function runCleanup(): Promise<Record<string, number>> {
-  const count = async (query: ReturnType<typeof sql>): Promise<number> =>
-    (await asSystem('cron: daily cleanup across workspaces', () => db.execute(query))).rowCount ?? 0;
+  const scopes = await asSystem('cron: list scheduled workspace IDs', () => scheduledScopes(db));
+  const count = async (query: ReturnType<typeof sql>): Promise<number> => {
+    let total = 0;
+    for (const org of scopes)
+      total +=
+        (await asSystem('cron: daily cleanup across workspaces', () => db.execute(query), org)).rowCount ?? 0;
+    return total;
+  };
   return {
     importRows: await count(sql`UPDATE pulse.import_rows r SET raw = NULL, parsed = NULL, "before" = NULL
                                  FROM pulse.import_batches b WHERE b.id = r.batch_id AND b.undo_until < now() AND (r.raw IS NOT NULL OR r.parsed IS NOT NULL OR r."before" IS NOT NULL)`),

@@ -35,7 +35,7 @@ import { emailOTP } from 'better-auth/plugins';
 import { socialProviderConfig } from '@/features/signup/social';
 import { knownDevicePlugin, knownDeviceUserIds } from '@/server/known-device';
 import { portalUrl } from '@/server/billing/runtime';
-import { db } from '@/server/db';
+import { authMailDb, db } from '@/server/db';
 import { env, isProduction, trustedOrigins } from '@/server/env';
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -343,8 +343,9 @@ async function sendVerificationOTP(data: { email: string; otp: string; type: str
     try {
       // A code a person is waiting for goes out at once (CONTRACTS 13.2), not with the one minute
       // job. If the mail provider is down the row stays queued and the job sends it a little later.
+      const dedupeKey = `code:${template}:${crypto.randomUUID()}`;
       const sent = await sendEmailNow(
-        db,
+        authMailDb(dedupeKey),
         {
           orgId: null,
           to: data.email,
@@ -355,7 +356,7 @@ async function sendVerificationOTP(data: { email: string; otp: string; type: str
             ...(signIn ? { purpose: 'sign_in' as const } : {}),
           },
           // Every code is its own email. The key never holds the code itself.
-          dedupeKey: `code:${template}:${data.email.toLowerCase()}:${Date.now()}`,
+          dedupeKey,
         },
         {
           // The validated env, so a blank line in an env file never counts as a key.

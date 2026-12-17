@@ -194,7 +194,9 @@ export function describeParseProblems(parsed: ParsedAddresses): string | null {
  */
 export function inviteLink(origin: string, invitationId: string, portalUrl?: string | null): string {
   const portal = portalUrl?.trim().replace(/\/+$/, '') ?? '';
-  if (portal !== '') return `${portal}/invite/${encodeURIComponent(invitationId)}`;
+  // A copied Preview link stays on CRM until the server can resolve its branch's Portal.
+  if (portal !== '' && !/\.vercel\.app\/?$/i.test(origin))
+    return `${portal}/invite/${encodeURIComponent(invitationId)}`;
   return `${origin.replace(/\/$/, '')}/welcome/invite/${encodeURIComponent(invitationId)}`;
 }
 

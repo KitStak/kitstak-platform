@@ -1,3 +1,4 @@
+import { runRequest } from '@kitstak/db/request-pool';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
@@ -9,6 +10,9 @@ import { db } from '@/server/db';
 
 async function save(form: FormData) {
   'use server';
+  return runRequest(saveScoped)(form);
+}
+async function saveScoped(form: FormData) {
   const ok = await changeRole(form).catch(() => false);
   if (ok) revalidatePath(rolePath);
   redirect(rolePath + '?app=' + encodeURIComponent(String(form.get('app'))) + (ok ? '&saved=1' : '&error=1'));

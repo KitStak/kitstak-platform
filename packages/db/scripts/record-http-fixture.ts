@@ -91,6 +91,16 @@ export async function recordFixtures(
       typeof rows[0].project_key === 'string' && /^[A-Z][A-Z0-9]{1,5}$/.test(rows[0].project_key),
       'Missing project key',
     );
+    const program = await c.query(
+      `select p.key from pm.projects p
+       where p.org_id=$1 and p.key='DUDE' and p.kind='program' and p.visibility='org'
+       and p.deleted_at is null and p.archived_at is null
+       and p.owner_id is distinct from $2
+       and not exists(select from pm.project_members m where m.project_id=p.id and m.user_id=$2)`,
+      [org, guest],
+    );
+    ok(program.rowCount === 1, 'Missing Northwind production dashboard fixture');
+    ids.programKey = program.rows[0].key;
     ids.projectKey = rows[0].project_key;
     ids.taskId = rows[0].id;
   }

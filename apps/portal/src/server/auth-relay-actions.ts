@@ -21,6 +21,7 @@ import { z } from 'zod';
 import { DEFAULT_PASSWORD_POLICY, validatePassword } from '@kitstak/auth/password-policy';
 import { and, eq } from 'drizzle-orm';
 import { inviteEmailStatus } from '@kitstak/billing/server';
+import { bindOrg, runRequest } from '@kitstak/db/request-pool';
 import { account, invitation } from '@kitstak/db/schema';
 import { auth } from '@/server/auth';
 import { db } from '@/server/db';
@@ -226,6 +227,15 @@ export async function signUpAction(input: unknown): Promise<AuthRelayResult> {
   return relay('/sign-up/email', { ...rest, password });
 }
 
+// Limit follow-up queries to a verified membership or a successful invitation.
+// The HTTP handler must perform its own session and permission checks first.
+function inInviteOrg<T>(orgId: string, work: () => Promise<T>) {
+  return runRequest(() => {
+    bindOrg(orgId);
+    return work();
+  })();
+}
+
 const inviteSchema = z.object({
   email: z.string().min(1).max(320),
   // Guest and warehouse only are free: they use no seat (`CATALOG.freeRoles` in @kitstak/billing).
@@ -239,7 +249,11 @@ export async function inviteMemberAction(input: unknown): Promise<AuthRelayResul
   let delivery: 'sent' | 'queued' = 'queued';
   const result = await relay('/organization/invite-member', parsed.data, async (payload) => {
     const id = (payload as { id?: unknown } | null)?.id;
-    if (typeof id === 'string' && (await inviteEmailStatus(db, id)) === 'sent') delivery = 'sent';
+    if (
+      typeof id === 'string' &&
+      (await inInviteOrg(parsed.data.organizationId, async () => inviteEmailStatus(db, id))) === 'sent'
+    )
+      delivery = 'sent';
   });
   return result.ok ? { ...result, delivery } : result;
 }
@@ -276,30 +290,34 @@ export async function resendInvitationAction(input: unknown): Promise<AuthRelayR
     };
   // The same answer for "no such invite" and "not your organization", so ids cannot be probed.
   if (!(await isActiveOrgMember(session.user.id, organizationId))) return INVITE_GONE;
-  const [open] = await db
-    .select({
-      id: invitation.id,
-      email: invitation.email,
-      role: invitation.role,
-      teamId: invitation.teamId,
-      organizationId: invitation.organizationId,
-    })
-    .from(invitation)
-    .where(
-      and(
-        eq(invitation.id, invitationId),
-        eq(invitation.organizationId, organizationId),
-        eq(invitation.status, 'pending'),
-      ),
-    )
-    .limit(1);
+  const [open] = await inInviteOrg(organizationId, async () =>
+    db
+      .select({
+        id: invitation.id,
+        email: invitation.email,
+        role: invitation.role,
+        teamId: invitation.teamId,
+        organizationId: invitation.organizationId,
+      })
+      .from(invitation)
+      .where(
+        and(
+          eq(invitation.id, invitationId),
+          eq(invitation.organizationId, organizationId),
+          eq(invitation.status, 'pending'),
+        ),
+      )
+      .limit(1),
+  );
   if (!open) return INVITE_GONE;
   let delivery: 'sent' | 'queued' = 'queued';
   const result = await relay('/organization/invite-member', resendInviteBody(open), async (payload) => {
     const id = (payload as { id?: unknown } | null)?.id;
     const freshId = typeof id === 'string' ? id : null;
-    await retireResentInvite(db, { previousId: open.id, organizationId, freshId });
-    if (freshId && (await inviteEmailStatus(db, freshId)) === 'sent') delivery = 'sent';
+    await inInviteOrg(organizationId, async () => {
+      await retireResentInvite(db, { previousId: open.id, organizationId, freshId });
+      if (freshId && (await inviteEmailStatus(db, freshId)) === 'sent') delivery = 'sent';
+    });
   });
   return result.ok ? { ...result, delivery } : result;
 }

@@ -1,3 +1,4 @@
+import { restrictedWarehouse } from '../db/restricted';
 /**
  * The process-wide database (BUILD_PLAN F0; docs/POSTGRES_MIGRATION.md).
  *
@@ -23,7 +24,7 @@ import * as schema from './schema';
 import type { AppDb } from '../api/db';
 import { applyMigrations, MIGRATIONS_FOLDER, sanitizeDatabaseUrl } from './migrate';
 import { resilientDefaults, resilientPool, type PgSqlLike } from './resilient-pool';
-import { buildTenantDb, type RawClient } from './tenant';
+import { tenantPostgresClient, buildTenantDb, type RawClient } from './tenant';
 
 export const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.data');
 export const PGLITE_DIR = path.join(/* turbopackIgnore: true */ DATA_DIR, 'pglite');
@@ -47,7 +48,7 @@ type Env = Readonly<Record<string, string | undefined>>;
  */
 export function databaseUrl(env: Env = process.env): string | null {
   const url = env.DATABASE_URL?.trim() || env.POSTGRES_URL?.trim();
-  assertPreviewPool(env, url);
+  assertPreviewPool(env, url, 'wms');
   return url ? sanitizeDatabaseUrl(url) : null;
 }
 
@@ -132,13 +133,18 @@ export async function openPostgres(
       })
     : null;
   const client = (pool ? pool.client : makeClient()) as unknown as ReturnType<typeof makeClient>;
-  const db = drizzle(client, { schema });
+  const restricted = new URL(url).username.split('.')[0] === 'kitstak_wms';
+  // Membership resolution uses the identity role. Even the original warehouse gets a scoped handle.
+  const db = drizzle(
+    restricted ? (tenantPostgresClient(client as never, 'wms', 'identity') as never) : client,
+    { schema },
+  );
   // After drizzle(): it installs its own (transparent) date parsers on the same table.
   (client.options.parsers as Record<string, (value: string) => unknown>)['20'] = parseInt8;
   return {
     db: db as unknown as AppDb,
     kind: 'postgres',
-    raw: { kind: 'postgres', client },
+    raw: { kind: 'postgres', client, restricted },
     close: () => client.end({ timeout: 5 }),
   };
 }
@@ -294,7 +300,7 @@ async function tenantRawClient(): Promise<RawClient> {
  * core.wms_tenants (validated there and again here).
  */
 export async function getTenantDb(schemaName: string): Promise<AppDb> {
-  if (schemaName === 'wms') return await getDb();
+  if (schemaName === 'wms' && !restrictedWarehouse()) return await getDb();
   const cache = (globalThis.__kitstakTenantDbs ??= new Map());
   let pending = cache.get(schemaName);
   if (!pending) {

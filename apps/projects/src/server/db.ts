@@ -3,6 +3,9 @@
  * customers, entitlements) merged with this app's `pm` schema. Single pool per process, reused
  * across dev hot reloads via a global slot (portal/CRM pattern).
  */
+import { assertPreviewPool } from '@kitstak/auth/vercel-preview';
+import { scopePool } from '@kitstak/db/request-pool';
+import { currentOrg } from '@/server/request-org';
 import type pg from 'pg';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as coreSchema from '@kitstak/db/schema';
@@ -21,23 +24,27 @@ export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 export type Executor = Database | Transaction;
 
 interface DbGlobal {
-  __kitstakProjectsPool?: pg.Pool;
-  __kitstakProjectsDb?: Database;
+  __kitstakProjectsRawPool?: pg.Pool;
 }
 
+// Only the physical pool survives HMR. Keep React's per-render cache in its own bundle.
+let scopedPool: pg.Pool | undefined;
+let database: Database | undefined;
 const globalSlot = globalThis as typeof globalThis & DbGlobal;
 
 export function getPool(): pg.Pool {
-  globalSlot.__kitstakProjectsPool ??= createPgPool(env.DATABASE_URL, {
+  assertPreviewPool(process.env, env.DATABASE_URL, 'projects');
+  globalSlot.__kitstakProjectsRawPool ??= createPgPool(env.DATABASE_URL, {
     max: env.DB_POOL_MAX,
     applicationName: 'kitstak-projects',
   });
-  return globalSlot.__kitstakProjectsPool;
+  scopedPool ??= scopePool(globalSlot.__kitstakProjectsRawPool, env.DATABASE_URL, currentOrg);
+  return scopedPool;
 }
 
 export function getDb(): Database {
-  globalSlot.__kitstakProjectsDb ??= drizzle(getPool(), { schema });
-  return globalSlot.__kitstakProjectsDb;
+  database ??= drizzle(getPool(), { schema });
+  return database;
 }
 
 /**

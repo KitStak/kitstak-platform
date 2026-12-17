@@ -1,35 +1,18 @@
 import type { Metadata } from 'next';
+import { siblingHandoffOrigin } from '@kitstak/auth/vercel-preview';
 import { redirect } from 'next/navigation';
 import { Building2 } from 'lucide-react';
 import { sql } from 'drizzle-orm';
 import { Logo } from '@/features/shell/logo';
 import { db } from '@/server/db';
 import { asSystem } from '@/server/db/scope';
-import { appUrls } from '@/server/env';
+import { appUrls, env } from '@/server/env';
 import { getContext, getSession } from '@/server/session';
-import { JoinInvitations, type PendingInvitation } from './join-invitations';
+import { JoinInvitations } from '@kitstak/ui/join-invitations';
+import { pendingInvitations } from '@kitstak/db/pending-invitations';
+import { runAsActor } from '@kitstak/db/request-actor';
 
 export const metadata: Metadata = { title: 'Join an organization' };
-
-/** Invitations sent to this email that can still be accepted. Fails soft: no list, no card. */
-async function pendingInvitations(email: string): Promise<PendingInvitation[]> {
-  try {
-    // A person with no workspace yet: there is no org to scope to, and the tables are in core.
-    const result = await asSystem('invitations for a person with no workspace (core tables)', () =>
-      db.execute<{ id: string; org_name: string; inviter_name: string | null }>(
-        sql`SELECT i.id, o.name AS org_name, u.name AS inviter_name
-              FROM core.invitation i
-              JOIN core.organization o ON o.id = i.organization_id
-              LEFT JOIN core."user" u ON u.id = i.inviter_id
-             WHERE lower(i.email) = lower(${email}) AND i.status = 'pending' AND i.expires_at > now()
-             ORDER BY i.expires_at DESC LIMIT 5`,
-      ),
-    );
-    return result.rows.map((row) => ({ id: row.id, orgName: row.org_name, inviterName: row.inviter_name }));
-  } catch {
-    return [];
-  }
-}
 
 function Frame({ title, children }: { readonly title: string; readonly children: React.ReactNode }) {
   return (
@@ -53,30 +36,34 @@ export default async function NoWorkspacePage() {
   const session = await getSession();
   if (!session) redirect('/login');
   if (await getContext()) redirect('/');
-  const portal = appUrls().portal;
-  const invitations = await pendingInvitations(session.user.email);
+  const portal = siblingHandoffOrigin('crew', 'portal', appUrls().portal, process.env);
+  const invitations = await asSystem('pending invitations for the signed-in person', () =>
+    pendingInvitations(db, env.DATABASE_URL, session),
+  );
   if (invitations.length > 0) {
     return (
       <Frame title="You have an invitation">
         <p className="mt-2 text-base text-fg-secondary">
           Join the organization to open its KitStak apps. An admin there decides what you can see.
         </p>
-        <JoinInvitations invitations={invitations} />
+        <JoinInvitations invitations={invitations} portal={portal} />
       </Frame>
     );
   }
-  const billing = await asSystem('check billing membership for the signed-in person', async () => {
-    const result = await db.execute(
-      sql`select 1 from core.member where user_id=${session.user.id} and role='billing' limit 1`,
-    );
-    return result.rows.length > 0;
-  });
+  const billing = await runAsActor(session.user.id, () =>
+    asSystem('check billing membership for the signed-in person', async () => {
+      const result = await db.execute(
+        sql`select 1 from core.member where user_id=${session.user.id} and role='billing' limit 1`,
+      );
+      return result.rows.length > 0;
+    }),
+  );
   return (
     <Frame title={billing ? 'You have billing access only' : 'You are not in an organization yet'}>
       <p className="mt-2 text-base text-fg-secondary">
         {billing
           ? 'You can manage billing in the Portal. Ask an admin for Crew access.'
-          : 'Create one in the Portal, or ask a teammate to invite you.'}
+          : 'Open the invitation link in your email, or create an organization in the Portal.'}
       </p>
       <a
         href={portal}

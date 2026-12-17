@@ -48,22 +48,35 @@ interface EstimateLinkHit {
 
 async function findEstimateLink(token: string): Promise<EstimateLinkHit | null> {
   if (!TOKEN_RE.test(token)) return null;
-  const result = await asSystem('public estimate page lookup (token hash)', () =>
-    db.execute<{
-      org_id: string;
-      slug: string;
-      estimate_id: string;
-      link_id: string;
-      last_viewed_at: Date | null;
-    }>(
-      sql`select l.org_id, o.slug, l.estimate_id, l.id as link_id, l.last_viewed_at
+  let linkWorkspace: string | undefined;
+  if (/^postgres(?:ql)?:\/\/kitstak_/.test(process.env.DATABASE_URL ?? '')) {
+    const hit = await asSystem('Resolve restricted public link workspace', () =>
+      db.execute<{ org_id: string | null }>(
+        sql`select core.link_workspace('estimate', ${hashToken(token)}) as org_id`,
+      ),
+    );
+    if (!hit.rows[0]?.org_id) return null;
+    linkWorkspace = hit.rows[0].org_id;
+  }
+  const result = await asSystem(
+    'public estimate page lookup (token hash)',
+    () =>
+      db.execute<{
+        org_id: string;
+        slug: string;
+        estimate_id: string;
+        link_id: string;
+        last_viewed_at: Date | null;
+      }>(
+        sql`select l.org_id, o.slug, l.estimate_id, l.id as link_id, l.last_viewed_at
             from ledger.estimate_links l
             join ledger.estimates e on e.id = l.estimate_id and e.org_id = l.org_id
             join core.organization o on o.id = l.org_id
            where l.token_hash = ${hashToken(token)} and l.revoked_at is null and l.expires_at > now()
              and e.status <> 'draft' and e.deleted_at is null
            limit 1`,
-    ),
+      ),
+    linkWorkspace,
   );
   const row = result.rows[0];
   if (row && (await orgLedgerAccess({ id: row.org_id })) === 'locked') return null;

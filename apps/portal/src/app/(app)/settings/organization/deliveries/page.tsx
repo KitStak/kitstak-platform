@@ -1,3 +1,4 @@
+import { runRequest } from '@kitstak/db/request-pool';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
@@ -22,6 +23,9 @@ async function actor() {
 }
 async function retry(form: FormData) {
   'use server';
+  return runRequest(retryScoped)(form);
+}
+async function retryScoped(form: FormData) {
   const who = await actor();
   const input = z
     .object({

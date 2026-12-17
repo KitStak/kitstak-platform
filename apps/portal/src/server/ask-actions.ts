@@ -4,6 +4,7 @@
  * the people who can (the owner and the billing managers), with the price and a button to the
  * picker. At most once a day per app and person. Nothing about the plan changes here.
  */
+import { runRequest } from '@kitstak/db/request-pool';
 import { revalidatePath } from 'next/cache';
 import { CATALOG, formatMoney, isProductId, toStack } from '@kitstak/billing/catalog';
 import { sendEmailNow } from '@kitstak/billing/emails';
@@ -36,6 +37,9 @@ function mailEnv(): NodeJS.ProcessEnv {
 
 /** Emails the people who manage billing that this person would like an app added. */
 export async function askForAppAction(input: unknown): Promise<AskResult> {
+  return runRequest(askForAppActionScoped)(input);
+}
+async function askForAppActionScoped(input: unknown): Promise<AskResult> {
   const context = await getBillingContext();
   if (!context) return { ok: false, error: SIGN_IN_AGAIN };
   const product =

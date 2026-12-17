@@ -1,3 +1,4 @@
+import { restrictedLogin, runForOrg, pendingWorkspaces } from '@kitstak/db/request-pool';
 /**
  * KitStak Ledger inside the CRM (docs/ledger/SPEC.md 9.6): the item panel Money tab and header
  * line on account items, the read only Balance column on account boards, and the automation
@@ -404,7 +405,9 @@ export async function runLedgerPastDueScan(
 export async function pastDueWorkspaces(db: ServiceContext['db']) {
   return rowsOf<{ org_id: string }>(
     await db.execute(
-      sql`select a.org_id::text as org_id from ${automations} a
+      restrictedLogin(env.DATABASE_URL)
+        ? pendingWorkspaces('past_due')
+        : sql`select a.org_id::text as org_id from ${automations} a
            where a.enabled and a.deleted_at is null and a.trigger ->> 'type' = 'account_past_due'
          union ${pendingCrmLedgerWorkspaces()}`,
     ),
@@ -433,7 +436,7 @@ export async function runLedgerPastDueScanAllOrgs(
   let runs = 0;
   for (const { org_id: orgId } of orgs) {
     try {
-      runs += await reconcilePastDue(db, orgId, today);
+      runs += await runForOrg(orgId, () => reconcilePastDue(db, orgId, today));
     } catch (error: unknown) {
       logger.error('ledger.past_due_scan_failed', {
         orgId,

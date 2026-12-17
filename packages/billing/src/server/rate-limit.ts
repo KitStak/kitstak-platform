@@ -3,8 +3,15 @@
  * (the table Better Auth uses) under keys that start 'billing:'. One fixed window per key, counted in
  * a single atomic upsert so two requests at once cannot both slip through.
  */
+import { runAuthRecord } from '@kitstak/db/request-actor';
 import { sql } from 'drizzle-orm';
 import { type BillingDb, rows } from './db';
+
+// The throttle table belongs to the identity role even when an action has
+// already selected a workspace. Await Drizzle's lazy query within that scope.
+function counterQuery(db: BillingDb, statement: ReturnType<typeof sql>) {
+  return runAuthRecord(async () => await db.execute(statement));
+}
 
 /** True when the call is allowed. False when the key is over `max` inside the window. */
 export async function enforceRateLimit(
@@ -14,7 +21,9 @@ export async function enforceRateLimit(
   const key = input.key.startsWith('billing:') ? input.key : `billing:${input.key}`;
   const now = Date.now();
   const windowStart = now - Math.max(1, Math.round(input.windowSeconds)) * 1000;
-  const result = await db.execute(sql`
+  const result = await counterQuery(
+    db,
+    sql`
     INSERT INTO "core"."rate_limit" ("key", "count", "last_request")
     VALUES (${key}, 1, ${now})
     ON CONFLICT ("key") DO UPDATE SET
@@ -23,7 +32,8 @@ export async function enforceRateLimit(
       "last_request" = CASE WHEN "core"."rate_limit"."last_request" < ${windowStart}
                             THEN ${now} ELSE "core"."rate_limit"."last_request" END
     RETURNING "count"
-  `);
+  `,
+  );
   const count = Number(rows<{ count: number | string }>(result)[0]?.count ?? 1);
   return count <= input.max;
 }
@@ -57,7 +67,9 @@ export async function enforceSpacedLimit(
   for (let count = 1; count < gaps.length; count += 1) {
     gapSql = sql`CASE WHEN "core"."rate_limit"."count" >= ${count} THEN ${gapMs(count)}::bigint ELSE ${gapSql} END`;
   }
-  const result = await db.execute(sql`
+  const result = await counterQuery(
+    db,
+    sql`
     INSERT INTO "core"."rate_limit" ("key", "count", "last_request")
     VALUES (${key}, 1, ${now})
     ON CONFLICT ("key") DO UPDATE SET
@@ -67,9 +79,11 @@ export async function enforceSpacedLimit(
     WHERE "core"."rate_limit"."last_request" < ${quietBefore}
        OR "core"."rate_limit"."last_request" + (${gapSql}) <= ${now}
     RETURNING "count"
-  `);
+  `,
+  );
   if (rows<{ count: number | string }>(result).length > 0) return { allowed: true, retryAfterSeconds: 0 };
-  const held = await db.execute(
+  const held = await counterQuery(
+    db,
     sql`SELECT "count", "last_request" FROM "core"."rate_limit" WHERE "key" = ${key}`,
   );
   const row = rows<{ count: number | string; last_request: number | string }>(held)[0];

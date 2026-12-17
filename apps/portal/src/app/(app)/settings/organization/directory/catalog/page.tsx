@@ -1,3 +1,4 @@
+import { runRequest } from '@kitstak/db/request-pool';
 import { getModuleAccess } from '@kitstak/entitlements';
 import { catalogCoverage } from '@kitstak/db/native-catalog';
 import Link from 'next/link';
@@ -29,6 +30,9 @@ const fields = z.object({
 });
 async function save(form: FormData) {
   'use server';
+  return runRequest(saveScoped)(form);
+}
+async function saveScoped(form: FormData) {
   const who = await actor();
   const input = fields.safeParse(Object.fromEntries(form));
   if (!input.success || form.get('org') !== who.orgId) redirect(path + '?error=invalid');

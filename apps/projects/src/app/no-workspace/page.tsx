@@ -1,3 +1,4 @@
+import { runAsActor } from '@kitstak/db/request-actor';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { Building2 } from 'lucide-react';
@@ -33,12 +34,16 @@ async function noSeatOrg(
   userId: string,
   activeOrgId: string | null | undefined,
 ): Promise<{ readonly name: string; readonly kind: 'billing' | 'warehouse' } | null> {
-  const rows = await db
-    .select({ id: organization.id, name: organization.name, role: member.role })
-    .from(member)
-    .innerJoin(organization, eq(member.organizationId, organization.id))
-    .where(eq(member.userId, userId))
-    .orderBy(asc(organization.name));
+  const rows = await runAsActor(
+    userId,
+    async () =>
+      await db
+        .select({ id: organization.id, name: organization.name, role: member.role })
+        .from(member)
+        .innerJoin(organization, eq(member.organizationId, organization.id))
+        .where(eq(member.userId, userId))
+        .orderBy(asc(organization.name)),
+  );
   const found = rows
     .map((row) => ({
       ...row,

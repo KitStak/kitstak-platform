@@ -10,6 +10,7 @@
  * revalidates the app layout so server components refresh. Actions never throw to the client.
  * A save slower than SLOW_ACTION_MS logs its name and duration (console.info) for the Vercel logs.
  */
+import { runRequest } from '@kitstak/db/request-pool';
 import 'server-only';
 import { requirePermission, type Permission } from '@/server/request-permission';
 import { revalidatePath } from 'next/cache';
@@ -75,33 +76,35 @@ export async function runAction<S extends z.ZodType, T>(
   handler: (data: z.output<S>, ctx: DomainContext) => Promise<T>,
   options: RunActionOptions,
 ): Promise<ActionResult<T>> {
-  const started = performance.now();
-  let ok = false;
-  try {
-    const parsed = schema.safeParse(input);
-    if (!parsed.success) {
-      return {
-        ok: false,
-        error: {
-          code: 'VALIDATION',
-          message: 'Some fields need another look.',
-          fields: zodFields(parsed.error),
-        },
-      };
+  return runRequest(async (): Promise<ActionResult<T>> => {
+    const started = performance.now();
+    let ok = false;
+    try {
+      const parsed = schema.safeParse(input);
+      if (!parsed.success) {
+        return {
+          ok: false,
+          error: {
+            code: 'VALIDATION',
+            message: 'Some fields need another look.',
+            fields: zodFields(parsed.error),
+          },
+        };
+      }
+      const context = await requireActionContext();
+      await assertPlanAllows(context.org.id, { write: options.read !== true });
+      const ctx = toDomainContext(context);
+      await requirePermission(ctx, options.permission, parsed.data);
+      const data = await handler(parsed.data, ctx);
+      if (options.revalidate !== false) revalidatePath('/', 'layout');
+      ok = true;
+      return { ok: true, data };
+    } catch (error) {
+      return { ok: false, error: toActionError(error) };
+    } finally {
+      logSlowAction(options.name, started, ok);
     }
-    const context = await requireActionContext();
-    await assertPlanAllows(context.org.id, { write: options.read !== true });
-    const ctx = toDomainContext(context);
-    await requirePermission(ctx, options.permission, parsed.data);
-    const data = await handler(parsed.data, ctx);
-    if (options.revalidate !== false) revalidatePath('/', 'layout');
-    ok = true;
-    return { ok: true, data };
-  } catch (error) {
-    return { ok: false, error: toActionError(error) };
-  } finally {
-    logSlowAction(options.name, started, ok);
-  }
+  })();
 }
 
 /** Public (no sign-in) variant for intake forms. */

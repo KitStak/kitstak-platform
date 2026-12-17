@@ -8,6 +8,7 @@
  *
  * The box never waits for this and never shows its answer, so a failure is logged and nothing more.
  */
+import { runRequest } from '@kitstak/db/request-pool';
 import { sql } from 'drizzle-orm';
 import { enforceRateLimit } from '@kitstak/billing/server';
 import { parseSearchReport } from '@/lib/search/report';
@@ -48,6 +49,9 @@ async function readBody(request: Request): Promise<unknown> {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  return runRequest(POSTScoped)(request);
+}
+async function POSTScoped(request: Request): Promise<Response> {
   const session = await getSessionFromHeaders(request.headers);
   if (!session) return answer(false, 401);
 

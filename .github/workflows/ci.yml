@@ -266,6 +266,9 @@ jobs:
       - name: Database
         run: deploy/ci/db-setup.sh
 
+      - name: T-06 restricted service isolation across all seven apps
+        run: pnpm --filter @kitstak/config-matrix exec tsx scripts/service-isolation.ts
+
       - name: Configuration matrix with legacy readers
         env:
           KITSTAK_CORE_ROLE_APPS: ''
@@ -279,6 +282,16 @@ jobs:
 
       - name: Compare both reader modes for every app and plan
         run: pnpm --filter @kitstak/config-matrix exec tsx scripts/compare-readers.ts
+
+      - name: T-06 request isolation on recycled connections
+        run: |
+          psql "$DATABASE_URL" --single-transaction -v ON_ERROR_STOP=1 \
+            -f deploy/tenant-guards/stage.sql -f deploy/tenant-guards/runtime.sql \
+            -f deploy/tenant-guards/bootstrap.sql -f deploy/tenant-guards/lookups.sql \
+            -f deploy/tenant-guards/work-queues.sql -f deploy/tenant-guards/portal.sql -f deploy/tenant-guards/wms.sql
+          TENANT_TEST_DATABASE_URL="$DATABASE_URL" pnpm --filter @kitstak/db exec vitest run src/request-pool.db.test.ts src/portal-bootstrap.db.test.ts src/service-invitations.db.test.ts src/pending-invitations.db.test.ts --maxWorkers 1
+          TENANT_TEST_DATABASE_URL="$DATABASE_URL" pnpm --filter @kitstak/auth exec vitest run src/organization-scope.db.test.ts
+          TENANT_TEST_DATABASE_URL="$DATABASE_URL" pnpm --filter @kitstak/billing exec vitest run src/server/organization-scope.db.test.ts
 
       - name: Core results
         if: ${{ !cancelled() }}

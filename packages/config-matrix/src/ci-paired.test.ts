@@ -15,7 +15,7 @@ import { extraWmsReads } from '../scripts/wms-extra-reads';
 import { wmsExtraMock } from './wms-extra-mock';
 import { recordMock } from './record-mock';
 import { crmRecordReads } from '../scripts/crm-record-reads';
-import { projectsRecordReads } from '../scripts/projects-record-reads';
+import { mockProjectsRecord, projectsRecordReads } from '../scripts/projects-record-reads';
 import { crewMock } from './crew-mock';
 import { wmsMock } from './wms-mock';
 import { pulseMock } from './pulse-mock';
@@ -30,7 +30,13 @@ let dir: string;
 const uuid = (i: number) => '01234567-1234-4567-8901-' + String(i).padStart(12, '0');
 const records: Record<MatrixApp, Record<string, string>> = {
   crm: { boardId: uuid(1), itemId: uuid(20), workspaceId: uuid(21), missingRecordId: uuid(22) },
-  projects: { projectId: uuid(2), projectKey: 'WEB', taskId: uuid(23), missingRecordId: uuid(22) },
+  projects: {
+    programKey: 'DUDE',
+    projectId: uuid(2),
+    projectKey: 'WEB',
+    taskId: uuid(23),
+    missingRecordId: uuid(22),
+  },
   pulse: { jobId: uuid(3), missingJobId: uuid(10), missingRecordId: uuid(22) },
   ledger: {
     invoiceId: uuid(4),
@@ -120,6 +126,7 @@ function mockServers(
   options: {
     state?: 'V' | 'L';
     leakedData?: boolean;
+    productionFault?: 'allow' | 'malformed' | 'baseline';
     wrongUser?: boolean;
     malformed?: boolean;
     wrongProjectAccess?: boolean;
@@ -179,6 +186,21 @@ function mockServers(
     const write = app === 'crm' && pathname === '/api/v1/teams' && init.method === 'POST';
     const leak = options.leakedList === 'both' || (options.leakedList === 'candidate' && port === '3742');
     const malformed = options.malformed && port === '3742' && owner;
+    if (app === 'projects' && pathname === '/api/v1/programs/DUDE/production') {
+      if (port === '3741')
+        return new Response('Not Found', {
+          status: options.productionFault === 'baseline' ? 200 : 404,
+          headers: { 'content-type': 'text/html' },
+        });
+      if (options.productionFault === 'allow' || options.productionFault === 'malformed')
+        return Response.json({
+          data: mockProjectsRecord(
+            'projects.production',
+            'owner',
+            options.productionFault === 'allow' ? 'DUDE' : 'OTHER',
+          ),
+        });
+    }
     if (app === 'portal') {
       if (pathname === '/api/search') {
         expect(init.method).toBe('POST');
@@ -416,7 +438,7 @@ it.each([
   ['wms', 1206, 6],
   ['portal', 16, 8],
   ['crm', 593, 8],
-  ['projects', 720, 8],
+  ['projects', 728, 8],
   ['pulse', 684, 6],
   ['crew', 166, 11],
   ['ledger', 128, 8],
@@ -513,6 +535,15 @@ it.each([
         [...direct].filter((path) => !actual.has(path)),
         role,
       ).toEqual([]);
+      const production = report.results.filter(
+        (r) => r.role === role && r.route === '/api/v1/programs/:id/production',
+      );
+      expect(production).toMatchObject([
+        {
+          baseline: { status: 404, pass: true },
+          candidate: { status: role === 'guest' ? 404 : 200, pass: true },
+        },
+      ]);
       const detail = report.results.filter((r) => r.role === role && r.route === '/api/v1/projects/:id');
       expect(detail.map((r) => r.expected)).toEqual([role === 'guest' ? 404 : 200]);
       const paths = report.results
@@ -735,7 +766,9 @@ it.each(['crm', 'wms', 'projects', 'crew', 'pulse', 'ledger'] as const)(
                   ? 'ENTITLEMENT_MISSING'
                   : 'NOT_ENTITLED',
           );
-          expect(r.baseline.code).toBe(r.expectedCode);
+          if (r.route === '/api/v1/programs/:id/production')
+            expect(r.baseline).toMatchObject({ status: 404, pass: true });
+          else expect(r.baseline.code).toBe(r.expectedCode);
           expect(r.candidate.code).toBe(r.expectedCode);
         }
       });
@@ -767,4 +800,18 @@ it.each([
   const report = await run(app);
   expect(report.results.filter((r) => !r.pass).map((r) => r.id)).toEqual([id]);
   expect(JSON.stringify(report)).not.toMatch(/private|@/);
+});
+
+it.each([
+  ['allow', undefined, 1],
+  ['allow', 'L', 8],
+  ['malformed', undefined, 8],
+  ['baseline', undefined, 8],
+] as const)('fails dashboard drift %s on %s', async (productionFault, state, failed) => {
+  mockServers('projects', { productionFault, state });
+  const report = await run('projects', undefined, state);
+  expect(report.failed).toBe(failed);
+  expect(
+    report.results.filter((r) => !r.pass).every((r) => r.route === '/api/v1/programs/:id/production'),
+  ).toBe(true);
 });

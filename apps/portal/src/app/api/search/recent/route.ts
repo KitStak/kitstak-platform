@@ -7,6 +7,7 @@
  * the organization still has. A row is a link to a record the person once opened: the app checks their access again
  * when it is opened. Nothing is cached.
  */
+import { runRequest } from '@kitstak/db/request-pool';
 import { visiblePicks } from '@/server/search/remembered';
 import { canSearch } from '@/lib/org-permissions';
 import { enforceRateLimit } from '@kitstak/billing/server';
@@ -36,6 +37,9 @@ function answer(body: HomeListsResponse, status: number): Response {
 }
 
 export async function GET(request: Request): Promise<Response> {
+  return runRequest(GETScoped)(request);
+}
+async function GETScoped(request: Request): Promise<Response> {
   const session = await getSessionFromHeaders(request.headers);
   if (!session) return answer({ ok: false, results: [], error: 'Sign in to search.' }, 401);
 

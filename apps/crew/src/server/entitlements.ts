@@ -51,8 +51,10 @@ export async function orgCrewAccess(
 ): Promise<ModuleAccess> {
   if (entitlementsAllowAll(env) && !process.env.VERCEL_ENV && process.env.NODE_ENV !== 'production')
     return 'full';
-  return asSystem('entitlement check (core.entitlements)', () =>
-    getModuleAccess(entitlementsDb(), org.id, 'crew', 'crew.app'),
+  return asSystem(
+    'entitlement check (core.entitlements)',
+    () => getModuleAccess(entitlementsDb(), org.id, 'crew', 'crew.app'),
+    org.id,
   );
 }
 
@@ -79,8 +81,10 @@ const ALL_LOCKED: SiblingFlags = {
 export async function orgSiblingFlags(orgId: string): Promise<SiblingFlags> {
   if (offlineEntitlements()) return ALL_OPEN;
   try {
-    return await asSystem('entitlement check (core.entitlements)', () =>
-      moduleFlags(entitlementsDb(), orgId),
+    return await asSystem(
+      'entitlement check (core.entitlements)',
+      () => moduleFlags(entitlementsDb(), orgId),
+      orgId,
     );
   } catch {
     return ALL_LOCKED;
@@ -112,8 +116,10 @@ export async function orgSiblingLevels<M extends Module>(
   if (entitlementsAllowAll()) {
     const disabled = offlineEntitlements()
       ? new Set<string>()
-      : await asSystem('entitlement check (core.entitlements)', () =>
-          disabledFeatures(entitlementsDb(), orgId),
+      : await asSystem(
+          'entitlement check (core.entitlements)',
+          () => disabledFeatures(entitlementsDb(), orgId),
+          orgId,
         );
     for (const app of modules) {
       const feature = (features as Partial<Record<Module, string>>)[app];
@@ -121,8 +127,10 @@ export async function orgSiblingLevels<M extends Module>(
     }
     return levels;
   }
-  const snapshot = await asSystem('entitlement check (core.entitlements)', () =>
-    getEntitlements(entitlementsDb(), orgId, features),
+  const snapshot = await asSystem(
+    'entitlement check (core.entitlements)',
+    () => getEntitlements(entitlementsDb(), orgId, features),
+    orgId,
   );
   for (const app of modules) levels[app] = siblingLevel(moduleAccess(snapshot[app]), use);
   return levels;

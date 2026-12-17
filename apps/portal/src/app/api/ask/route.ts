@@ -8,6 +8,7 @@
  * body, never the address. Every question is written to `core.ask_log` with how it ended, so the
  * ones the box could not answer say what to teach it next.
  */
+import { runRequest } from '@kitstak/db/request-pool';
 import { providers, type Tenant } from '@kitstak/capabilities';
 import { sql } from 'drizzle-orm';
 import { enforceRateLimit } from '@kitstak/billing/server';
@@ -74,6 +75,9 @@ async function writeLog(line: LogLine): Promise<string | null> {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  return runRequest(POSTScoped)(request);
+}
+async function POSTScoped(request: Request): Promise<Response> {
   const session = await getSessionFromHeaders(request.headers);
   if (!session) return answer({ ok: false, error: 'Sign in to ask a question.' }, 401);
 

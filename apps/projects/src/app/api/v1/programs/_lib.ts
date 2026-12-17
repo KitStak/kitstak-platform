@@ -2,6 +2,7 @@
  * Helpers for the program routes (docs/programs/SPEC.md 4.7): query parsing and file downloads.
  * File routes use the same session and entitlement checks as `apiRoute`, then answer with the file.
  */
+import { runRequest } from '@kitstak/db/request-pool';
 import 'server-only';
 import { requirePermission, type Permission } from '@/server/request-permission';
 import { NextResponse } from 'next/server';
@@ -53,7 +54,7 @@ export function fileRoute<P>(
   }) => Promise<FileBody>,
   options: { permission: Permission },
 ) {
-  return async (request: Request, route: { params: Promise<P> }): Promise<Response> => {
+  return runRequest(async (request: Request, route: { params: Promise<P> }): Promise<Response> => {
     try {
       const context = await getApiContext(request);
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
@@ -77,5 +78,5 @@ export function fileRoute<P>(
     } catch (error) {
       return errorResponse(error);
     }
-  };
+  });
 }

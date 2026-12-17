@@ -21,6 +21,7 @@ import { asc, eq } from 'drizzle-orm';
 import { member, organization, user } from '@kitstak/db/schema';
 import { auth, type AuthSession } from '@/server/auth';
 import { db } from '@/server/db';
+import { runAsActor } from '@kitstak/db/request-pool';
 import { asSystem } from '@/server/db/scope';
 import { DomainError } from '@/server/errors';
 import { parseOrgRole, type OrgRole } from '@/lib/permissions';
@@ -43,19 +44,21 @@ export const {
   getSession: (requestHeaders) => auth.api.getSession({ headers: requestHeaders }),
   // Runs before any workspace is known: it is how the workspace is found.
   listMemberships: (userId) =>
-    asSystem('sign in: list the workspaces of a person', () =>
-      db
-        .select({
-          id: organization.id,
-          name: organization.name,
-          slug: organization.slug,
-          logo: organization.logo,
-          role: member.role,
-        })
-        .from(member)
-        .innerJoin(organization, eq(member.organizationId, organization.id))
-        .where(eq(member.userId, userId))
-        .orderBy(asc(organization.name)),
+    runAsActor(userId, async () =>
+      asSystem('sign in: list the workspaces of a person', () =>
+        db
+          .select({
+            id: organization.id,
+            name: organization.name,
+            slug: organization.slug,
+            logo: organization.logo,
+            role: member.role,
+          })
+          .from(member)
+          .innerJoin(organization, eq(member.organizationId, organization.id))
+          .where(eq(member.userId, userId))
+          .orderBy(asc(organization.name)),
+      ),
     ),
   findUser: async (userId) => {
     const [owner] = await asSystem('token sign in: the person a platform API token belongs to', () =>

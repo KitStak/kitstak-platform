@@ -1,3 +1,4 @@
+import { runRequest } from '@kitstak/db/request-pool';
 import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -48,6 +49,9 @@ const change = z.discriminatedUnion('kind', [
 
 async function save(form: FormData) {
   'use server';
+  return runRequest(saveScoped)(form);
+}
+async function saveScoped(form: FormData) {
   const who = await actor();
   const [kind, id] = String(form.get('owner')).split(':');
   const input = change.safeParse({

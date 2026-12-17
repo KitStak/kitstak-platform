@@ -10,6 +10,7 @@
  */
 import 'server-only';
 import { and, isNull } from 'drizzle-orm';
+import { scheduledScopes } from '@kitstak/db/tenant-settings';
 import { db } from '@/server/db';
 import { asSystem, withOrg } from '@/server/db/scope';
 import { sites } from '@/server/db/schema';
@@ -36,12 +37,24 @@ export interface TickResult {
 }
 
 export async function runTick(now: Date = new Date()): Promise<TickResult> {
-  const allSites = await asSystem('cron fan out: sites due for the attendance rollover', () =>
-    db
-      .select({ id: sites.id, orgId: sites.orgId, timezone: sites.timezone, last: sites.lastRolloverDate })
-      .from(sites)
-      .where(and(isNull(sites.deletedAt), isNull(sites.archivedAt))),
-  );
+  const loadSites = (org: string | undefined) =>
+    asSystem(
+      'cron fan out: sites due for the attendance rollover',
+      () =>
+        db
+          .select({
+            id: sites.id,
+            orgId: sites.orgId,
+            timezone: sites.timezone,
+            last: sites.lastRolloverDate,
+          })
+          .from(sites)
+          .where(and(isNull(sites.deletedAt), isNull(sites.archivedAt))),
+      org,
+    );
+  const allSites: Awaited<ReturnType<typeof loadSites>> = [];
+  for (const org of await asSystem('cron: list scheduled workspace IDs', () => scheduledScopes(db)))
+    allSites.push(...(await loadSites(org)));
   const fullOrgs = new Set<string>();
   let skipped = 0;
   for (const orgId of new Set(allSites.map((site) => site.orgId))) {

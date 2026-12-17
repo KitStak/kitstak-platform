@@ -7,6 +7,9 @@
  * search then costs the person one app's rows for one keystroke, never a sign in or a page load.
  */
 import 'server-only';
+import { assertPreviewPool } from '@kitstak/auth/vercel-preview';
+import { scopePool } from '@kitstak/db/request-pool';
+import { portalOrg } from '@/server/tenant';
 import type pg from 'pg';
 import { sql } from 'drizzle-orm';
 import {
@@ -28,21 +31,25 @@ export const SEARCH_POOL_MAX = 6;
 export const SEARCH_STATEMENT_TIMEOUT_MS = 2_000;
 
 interface SearchDbGlobal {
-  __kitstakPortalSearchPool?: pg.Pool;
-  __kitstakPortalSearchDb?: KitstakPgDatabase;
+  __kitstakPortalSearchRaw?: pg.Pool;
 }
 
 // One pool per process, kept across dev hot reloads (the pattern of src/server/db.ts).
+// The underlying pool survives hot reloads. Scope callbacks must belong to this bundle.
+let localDb: KitstakPgDatabase | undefined;
+let scoped: pg.Pool | undefined;
 const globalSlot = globalThis as typeof globalThis & SearchDbGlobal;
 
 export function getSearchDb(): KitstakPgDatabase {
-  globalSlot.__kitstakPortalSearchPool ??= createPgPool(env.DATABASE_URL, {
+  assertPreviewPool(process.env, env.DATABASE_URL, 'portal');
+  globalSlot.__kitstakPortalSearchRaw ??= createPgPool(env.DATABASE_URL, {
     max: SEARCH_POOL_MAX,
     statementTimeoutMs: SEARCH_STATEMENT_TIMEOUT_MS,
     applicationName: 'kitstak-portal-search',
   });
-  globalSlot.__kitstakPortalSearchDb ??= createPgDb(globalSlot.__kitstakPortalSearchPool);
-  return globalSlot.__kitstakPortalSearchDb;
+  scoped ??= scopePool(globalSlot.__kitstakPortalSearchRaw, env.DATABASE_URL, portalOrg);
+  localDb ??= createPgDb(scoped);
+  return localDb;
 }
 
 /**

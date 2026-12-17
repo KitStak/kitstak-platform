@@ -2,6 +2,7 @@
  * The Projects agent endpoint: `@kitstak/db/agent-endpoint` with this app's actions, transaction and
  * errors (docs/integration/AGENT_WRITE_API.md section 3).
  */
+import { runRequest } from '@kitstak/db/request-pool';
 import 'server-only';
 import { OPERATION_CHECKS } from './operation-checks';
 import { revalidatePath } from 'next/cache';
@@ -46,5 +47,5 @@ const endpoint = createAgentEndpoint<DomainContext>({
   afterWrite: () => revalidatePath('/', 'layout'),
 });
 
-export const runAgentAction = endpoint.run;
-export const describeAgent = endpoint.describe;
+export const runAgentAction = runRequest(endpoint.run);
+export const describeAgent = runRequest(endpoint.describe);

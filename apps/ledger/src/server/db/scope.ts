@@ -6,7 +6,7 @@
  *                         id is declared with it; the scope is that workspace for everything the
  *                         function awaits.
  *   withOrg(orgId, fn)    the same for code that has an org id and no function to wrap.
- *   asSystem(reason, fn)  THE escape hatch: runs as the table owner, across workspaces. Only for
+ *   asSystem(reason, fn)  Retains the workspace on the service login. Only for
  *                         work that is cross org by design (sign in, cron fan out, seeds, sibling
  *                         schemas, health checks). `src/server/db-guard.test.ts` lists every
  *                         allowed caller.
@@ -20,7 +20,13 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 export const DB_GUARD_ROLE = 'ledger_app';
 
 type DbScope =
-  { readonly kind: 'org'; readonly orgId: string } | { readonly kind: 'system'; readonly reason: string };
+  | { readonly kind: 'org'; readonly orgId: string }
+  | { readonly kind: 'system'; readonly reason: string; readonly orgId: string | undefined };
+
+// Keep the tenant on sibling reads without reusing a domain transaction.
+export function systemOrg(): string | undefined {
+  return scopeStore.getStore()?.orgId;
+}
 
 interface ScopeGlobal {
   __kitstakLedgerScope?: AsyncLocalStorage<DbScope>;
@@ -39,7 +45,10 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * login role.
  */
 export function dbGuardRequired(): boolean {
-  return process.env.NODE_ENV === 'production';
+  return (
+    process.env.NODE_ENV === 'production' ||
+    /^postgres(?:ql)?:\/\/kitstak_/.test(process.env.DATABASE_URL ?? '')
+  );
 }
 
 /** Always true in production; elsewhere when `LEDGER_DB_GUARD` is 1, true or on. Read on every call, so a test can flip it. */
@@ -90,19 +99,20 @@ export function withOrg<T>(orgId: string, fn: () => T): T {
   if (!UUID_RE.test(orgId)) throw new DbGuardError('The workspace id of a database scope must be a uuid.');
   const outer = scopeStore.getStore();
   const wanted = orgId.toLowerCase();
-  if (outer?.kind === 'org') {
-    if (outer.orgId === wanted) return startInScope(fn());
+  if (outer?.orgId && outer.orgId !== wanted)
     throw new DbGuardError('A call for one workspace tried to act for another workspace.');
-  }
+  if (outer?.kind === 'org') return startInScope(fn());
   return scopeStore.run({ kind: 'org', orgId: wanted }, () => startInScope(fn()));
 }
 
 /**
- * THE escape hatch: runs `fn` as the table owner, across workspaces. Give the reason in plain
+ * Service reads inherit their parent scope. Only bootstrap runs outside a workspace. Give the reason in plain
  * words. Allowed callers are listed in `src/server/db-guard.test.ts`; a new one fails that test.
  */
-export function asSystem<T>(reason: string, fn: () => T): T {
-  return scopeStore.run({ kind: 'system', reason }, () => startInScope(fn()));
+export function asSystem<T>(reason: string, fn: () => T, orgId = systemOrg()): T {
+  if (orgId !== undefined && (!UUID_RE.test(orgId) || (systemOrg() && systemOrg() !== orgId.toLowerCase())))
+    throw new DbGuardError('Invalid system workspace scope.');
+  return scopeStore.run({ kind: 'system', reason, orgId: orgId?.toLowerCase() }, () => startInScope(fn()));
 }
 
 /**
@@ -166,5 +176,5 @@ export function guardSetup(): string | null {
     throw refusal;
   }
   if (scope.kind === 'system') return null;
-  return `SET LOCAL ROLE "${DB_GUARD_ROLE}"; SELECT set_config('ledger.org_id', '${scope.orgId}', true)`;
+  return `SET LOCAL ROLE "${DB_GUARD_ROLE}"; SELECT set_config('ledger.org_id', '${scope.orgId}', true), set_config('core.org_id', '${scope.orgId}', true)`;
 }

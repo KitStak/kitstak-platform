@@ -1,3 +1,5 @@
+import { identityStatement } from './identity-store';
+import { restrictedWarehouse } from '../db/restricted';
 /**
  * Session verification + management over the shared Better Auth tables (blueprint §1.4).
  *
@@ -19,7 +21,7 @@
  * from THAT org's warehouse schema. `SessionUser` carries the org and its schema; every
  * downstream query uses that tenant's handle.
  */
-import { and, eq, gt } from 'drizzle-orm';
+import { and, eq, gt, sql } from 'drizzle-orm';
 import { session as coreSession, userProfiles } from '@kitstak/db/schema';
 import { desc } from '@/server/db/order';
 import { users } from '@/server/db/schema';
@@ -208,7 +210,8 @@ export async function loadWarehouseAccess(
   userId: string,
   tenantDb: (schemaName: string) => Promise<AppDb> = getTenantDbFor,
 ): Promise<WarehouseAccess> {
-  const tdb = schemaName === WMS_PLATFORM_SCHEMA ? platformDb : await tenantDb(schemaName);
+  const tdb =
+    schemaName === WMS_PLATFORM_SCHEMA && !restrictedWarehouse() ? platformDb : await tenantDb(schemaName);
   // Independent reads: side by side rather than one after the other.
   const [[profile], [legacy]] = await Promise.all([
     tdb
@@ -252,10 +255,9 @@ export async function accessibleWmsOrgs(platformDb: AppDb, userId: string): Prom
 
 /** Revokes (deletes) one Better Auth session row. True when a live row was removed. */
 export async function revokeSession(db: AppDb, sessionId: string): Promise<boolean> {
-  const removed = await db
-    .delete(coreSession)
-    .where(eq(coreSession.id, sessionId))
-    .returning({ id: coreSession.id });
+  const removed = await identityStatement(db, async (identity) =>
+    identity.delete(coreSession).where(eq(coreSession.id, sessionId)).returning({ id: coreSession.id }),
+  );
   return removed.length > 0;
 }
 
@@ -265,10 +267,9 @@ export async function revokeUserSessions(
   userId: string,
   options: { readonly exceptSessionId?: string } = {},
 ): Promise<number> {
-  const rows = await db
-    .select({ id: coreSession.id })
-    .from(coreSession)
-    .where(eq(coreSession.userId, userId));
+  const rows = await identityStatement(db, async (identity) =>
+    identity.select({ id: coreSession.id }).from(coreSession).where(eq(coreSession.userId, userId)),
+  );
   const ids = rows.map((r) => r.id).filter((id) => id !== options.exceptSessionId);
   let revoked = 0;
   for (const id of ids) if (await revokeSession(db, id)) revoked += 1;
@@ -303,18 +304,28 @@ export async function listActiveSessions(
   userId: string,
   now: Date = new Date(),
 ): Promise<readonly SessionSummary[]> {
-  const rows = await db
-    .select({
-      id: coreSession.id,
-      createdAt: coreSession.createdAt,
-      updatedAt: coreSession.updatedAt,
-      expiresAt: coreSession.expiresAt,
-      ip: coreSession.ipAddress,
-      userAgent: coreSession.userAgent,
-    })
-    .from(coreSession)
-    .where(and(eq(coreSession.userId, userId), gt(coreSession.expiresAt, now)))
-    .orderBy(desc(coreSession.createdAt));
+  const rows = await identityStatement(db, async (identity) =>
+    identity
+      .select({
+        id: coreSession.id,
+        createdAt: coreSession.createdAt,
+        updatedAt: coreSession.updatedAt,
+        expiresAt: coreSession.expiresAt,
+        ip: coreSession.ipAddress,
+        userAgent: coreSession.userAgent,
+      })
+      .from(coreSession)
+      .where(
+        and(
+          eq(coreSession.userId, userId),
+          gt(coreSession.expiresAt, now),
+          restrictedWarehouse()
+            ? sql`(${coreSession.activeOrganizationId} IS NULL OR ${coreSession.activeOrganizationId}=nullif(current_setting('core.org_id',true),''))`
+            : undefined,
+        ),
+      )
+      .orderBy(desc(coreSession.createdAt)),
+  );
   return rows.map((row) => ({
     id: row.id,
     createdAt: toIso(row.createdAt),

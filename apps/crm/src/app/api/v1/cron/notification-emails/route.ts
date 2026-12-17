@@ -1,3 +1,5 @@
+import { scopedMail, pendingWorkspaces } from '@kitstak/db/request-pool';
+import { db } from '@/server/db';
 import { timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { env } from '@/server/env';
@@ -24,6 +26,13 @@ export async function GET(request: Request) {
       { status: 401, headers: { 'Cache-Control': 'no-store' } },
     );
   }
-  const result = await deliverNotificationEmails();
+  const result = await scopedMail(
+    env.DATABASE_URL,
+    async () => {
+      const rows = await db.execute<{ org_id: string }>(pendingWorkspaces('mail'));
+      return rows.rows.map((row) => row.org_id);
+    },
+    deliverNotificationEmails,
+  );
   return NextResponse.json({ ok: true, data: result }, { headers: { 'Cache-Control': 'no-store' } });
 }

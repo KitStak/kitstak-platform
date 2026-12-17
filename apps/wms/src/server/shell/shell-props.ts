@@ -1,3 +1,4 @@
+import { restrictedWarehouse } from '../db/restricted';
 /**
  * Props for the authenticated AppShell, resolved from the session cookie. Shared by the
  * (app) layout (which redirects when signed out) and the root 404 (which falls back to
@@ -144,8 +145,9 @@ export async function loadShellProps(): Promise<ShellProps | null> {
   // signed-in users land on the lock screen instead of the shell. A view only org (trial over,
   // payment late, paused, plan ended) still opens the shell, with the banner on top; the API
   // refuses every change. Dev/test default to allow-all.
-  const role = await memberRole(platformDb, auth.user.orgId, auth.user.id);
-  const planView = await getPlanView(platformDb, { orgId: auth.user.orgId, userId: auth.user.id, role });
+  const planDb = restrictedWarehouse() ? db : platformDb;
+  const role = await memberRole(planDb, auth.user.orgId, auth.user.id);
+  const planView = await getPlanView(planDb, { orgId: auth.user.orgId, userId: auth.user.id, role });
   if (planView.access === 'locked') redirect('/locked');
   const orgs = (await accessibleWmsOrgs(platformDb, auth.user.id)).map((o) => ({
     id: o.orgId,
@@ -160,7 +162,7 @@ export async function loadShellProps(): Promise<ShellProps | null> {
     passwordChange: await loadPasswordChange(db, auth.user.id),
     idleMinutes: await getSessionIdleMinutes(db),
     brandCss: await loadBrandCss(db),
-    entitledApps: await loadEntitledApps(platformDb, auth.user.orgId),
+    entitledApps: await loadEntitledApps(planDb, auth.user.orgId),
     org: { id: auth.user.orgId, name: auth.user.orgName },
     orgs,
     plan: {
@@ -176,7 +178,7 @@ export async function loadShellProps(): Promise<ShellProps | null> {
         ledger: wmsPlanLink({ to: 'add', product: 'ledger' }),
       },
       warehouseLimit:
-        planView.access === 'read_only' ? null : await warehouseLimitNotice(platformDb, auth.user.orgId),
+        planView.access === 'read_only' ? null : await warehouseLimitNotice(planDb, auth.user.orgId),
       // Floor staff with the warehouse only role: the switcher offers the WMS and Crew, nothing else.
       warehouseOnly: isWarehouseOnlyRole(role),
     },

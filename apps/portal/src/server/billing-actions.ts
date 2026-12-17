@@ -13,6 +13,8 @@
  * No action takes a price or an amount it will charge. `expectedDueTodayCents` is only compared
  * with a fresh preview, so a stale screen can never confirm an amount the person did not see.
  */
+import { runAsActor } from '@kitstak/db/request-actor';
+import { runRequest } from '@kitstak/db/request-pool';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { z } from 'zod';
@@ -135,6 +137,12 @@ export async function startTrialAction(
   renderedOrgId: RenderedOrgId,
   input: { selection: PlanSelection },
 ): Promise<BillingResult<{ redirectTo: string }>> {
+  return runRequest(startTrialActionScoped)(renderedOrgId, input);
+}
+async function startTrialActionScoped(
+  renderedOrgId: RenderedOrgId,
+  input: { selection: PlanSelection },
+): Promise<BillingResult<{ redirectTo: string }>> {
   const found = await contextFor('trial', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -156,6 +164,12 @@ export async function changeTrialProductsAction(
   renderedOrgId: RenderedOrgId,
   input: { products: readonly string[] },
 ): Promise<BillingResult<PlanState>> {
+  return runRequest(changeTrialProductsActionScoped)(renderedOrgId, input);
+}
+async function changeTrialProductsActionScoped(
+  renderedOrgId: RenderedOrgId,
+  input: { products: readonly string[] },
+): Promise<BillingResult<PlanState>> {
   const found = await contextFor('trial', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -169,6 +183,12 @@ export async function changeTrialProductsAction(
 }
 
 export async function saveCartAction(
+  renderedOrgId: RenderedOrgId,
+  input: { selection: PlanSelection },
+): Promise<BillingResult<PlanSelection>> {
+  return runRequest(saveCartActionScoped)(renderedOrgId, input);
+}
+async function saveCartActionScoped(
   renderedOrgId: RenderedOrgId,
   input: { selection: PlanSelection },
 ): Promise<BillingResult<PlanSelection>> {
@@ -187,6 +207,12 @@ export async function saveCartAction(
  * that is not paid yet. A paid plan changes through preview and confirm, never through here.
  */
 export async function saveCartDraftAction(
+  renderedOrgId: RenderedOrgId,
+  input: { selection: PlanSelection },
+): Promise<BillingResult<null>> {
+  return runRequest(saveCartDraftActionScoped)(renderedOrgId, input);
+}
+async function saveCartDraftActionScoped(
   renderedOrgId: RenderedOrgId,
   input: { selection: PlanSelection },
 ): Promise<BillingResult<null>> {
@@ -212,6 +238,12 @@ export async function startCheckoutAction(
   renderedOrgId: RenderedOrgId,
   input: { selection: PlanSelection },
 ): Promise<BillingResult<{ url: string }>> {
+  return runRequest(startCheckoutActionScoped)(renderedOrgId, input);
+}
+async function startCheckoutActionScoped(
+  renderedOrgId: RenderedOrgId,
+  input: { selection: PlanSelection },
+): Promise<BillingResult<{ url: string }>> {
   const found = await contextFor('manage', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -231,6 +263,12 @@ export async function startCheckoutAction(
 }
 
 export async function previewPlanChangeAction(
+  renderedOrgId: RenderedOrgId,
+  input: { selection: PlanSelection },
+): Promise<BillingResult<ChangePreview>> {
+  return runRequest(previewPlanChangeActionScoped)(renderedOrgId, input);
+}
+async function previewPlanChangeActionScoped(
   renderedOrgId: RenderedOrgId,
   input: { selection: PlanSelection },
 ): Promise<BillingResult<ChangePreview>> {
@@ -268,6 +306,16 @@ export async function confirmPlanChangeAction(
     expectedDueTodayCents: number;
   },
 ): Promise<BillingResult<PlanState>> {
+  return runRequest(confirmPlanChangeActionScoped)(renderedOrgId, input);
+}
+async function confirmPlanChangeActionScoped(
+  renderedOrgId: RenderedOrgId,
+  input: {
+    selection: PlanSelection;
+    basis: string;
+    expectedDueTodayCents: number;
+  },
+): Promise<BillingResult<PlanState>> {
   const found = await contextFor('manage', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -294,6 +342,11 @@ export async function confirmPlanChangeAction(
 export async function openCardUpdateAction(
   renderedOrgId: RenderedOrgId,
 ): Promise<BillingResult<{ url: string }>> {
+  return runRequest(openCardUpdateActionScoped)(renderedOrgId);
+}
+async function openCardUpdateActionScoped(
+  renderedOrgId: RenderedOrgId,
+): Promise<BillingResult<{ url: string }>> {
   const found = await contextFor('manage', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -303,6 +356,9 @@ export async function openCardUpdateAction(
 }
 
 export async function retryPaymentAction(renderedOrgId: RenderedOrgId): Promise<BillingResult<PlanState>> {
+  return runRequest(retryPaymentActionScoped)(renderedOrgId);
+}
+async function retryPaymentActionScoped(renderedOrgId: RenderedOrgId): Promise<BillingResult<PlanState>> {
   const found = await contextFor('manage', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -332,6 +388,12 @@ export async function cancelPlanAction(
   renderedOrgId: RenderedOrgId,
   input: { reason: CancelReason | null; detail: string | null },
 ): Promise<BillingResult<PlanState>> {
+  return runRequest(cancelPlanActionScoped)(renderedOrgId, input);
+}
+async function cancelPlanActionScoped(
+  renderedOrgId: RenderedOrgId,
+  input: { reason: CancelReason | null; detail: string | null },
+): Promise<BillingResult<PlanState>> {
   const found = await contextFor('manage', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -348,6 +410,9 @@ export async function cancelPlanAction(
 }
 
 export async function keepPlanAction(renderedOrgId: RenderedOrgId): Promise<BillingResult<PlanState>> {
+  return runRequest(keepPlanActionScoped)(renderedOrgId);
+}
+async function keepPlanActionScoped(renderedOrgId: RenderedOrgId): Promise<BillingResult<PlanState>> {
   const found = await contextFor('manage', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -355,6 +420,12 @@ export async function keepPlanAction(renderedOrgId: RenderedOrgId): Promise<Bill
 }
 
 export async function pausePlanAction(
+  renderedOrgId: RenderedOrgId,
+  input: { months: 1 | 2 | 3; reason: CancelReason | null },
+): Promise<BillingResult<PlanState>> {
+  return runRequest(pausePlanActionScoped)(renderedOrgId, input);
+}
+async function pausePlanActionScoped(
   renderedOrgId: RenderedOrgId,
   input: { months: 1 | 2 | 3; reason: CancelReason | null },
 ): Promise<BillingResult<PlanState>> {
@@ -374,6 +445,9 @@ export async function pausePlanAction(
 }
 
 export async function undoPauseAction(renderedOrgId: RenderedOrgId): Promise<BillingResult<PlanState>> {
+  return runRequest(undoPauseActionScoped)(renderedOrgId);
+}
+async function undoPauseActionScoped(renderedOrgId: RenderedOrgId): Promise<BillingResult<PlanState>> {
   const found = await contextFor('manage', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -403,6 +477,12 @@ export async function updateBillingDetailsAction(
   renderedOrgId: RenderedOrgId,
   input: BillingProfile,
 ): Promise<BillingResult<BillingProfile>> {
+  return runRequest(updateBillingDetailsActionScoped)(renderedOrgId, input);
+}
+async function updateBillingDetailsActionScoped(
+  renderedOrgId: RenderedOrgId,
+  input: BillingProfile,
+): Promise<BillingResult<BillingProfile>> {
   const found = await contextFor('manage', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -419,6 +499,12 @@ export async function addBillingManagerAction(
   renderedOrgId: RenderedOrgId,
   input: { userId: string },
 ): Promise<BillingResult<null>> {
+  return runRequest(addBillingManagerActionScoped)(renderedOrgId, input);
+}
+async function addBillingManagerActionScoped(
+  renderedOrgId: RenderedOrgId,
+  input: { userId: string },
+): Promise<BillingResult<null>> {
   const found = await contextFor('assign', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -430,6 +516,12 @@ export async function addBillingManagerAction(
 }
 
 export async function removeBillingManagerAction(
+  renderedOrgId: RenderedOrgId,
+  input: { userId: string },
+): Promise<BillingResult<null>> {
+  return runRequest(removeBillingManagerActionScoped)(renderedOrgId, input);
+}
+async function removeBillingManagerActionScoped(
   renderedOrgId: RenderedOrgId,
   input: { userId: string },
 ): Promise<BillingResult<null>> {
@@ -458,10 +550,12 @@ async function issueBillingInvite(
 ): Promise<BillingResult<{ invitationId: string | null; delivery: InviteDelivery }>> {
   let invitationId: string | null = null;
   try {
-    const created = await auth.api.createInvitation({
-      body: { email, role: BILLING_ONLY_ROLE, organizationId: ctx.org.id },
-      headers: await headers(),
-    });
+    const created = await runAsActor(ctx.session.user.id, async () =>
+      auth.api.createInvitation({
+        body: { email, role: BILLING_ONLY_ROLE, organizationId: ctx.org.id },
+        headers: await headers(),
+      }),
+    );
     invitationId =
       typeof (created as { id?: unknown } | null)?.id === 'string' ? (created as { id: string }).id : null;
   } catch (error) {
@@ -491,6 +585,17 @@ async function issueBillingInvite(
  * do this.
  */
 export async function inviteBillingManagerAction(
+  renderedOrgId: RenderedOrgId,
+  input: { email: string },
+): Promise<
+  BillingResult<{
+    email: string;
+    /** 'sent': the invite email has left. 'queued': it waits for the one minute job. */ delivery: InviteDelivery;
+  }>
+> {
+  return runRequest(inviteBillingManagerActionScoped)(renderedOrgId, input);
+}
+async function inviteBillingManagerActionScoped(
   renderedOrgId: RenderedOrgId,
   input: { email: string },
 ): Promise<
@@ -530,6 +635,12 @@ export async function resendBillingInviteAction(
   renderedOrgId: RenderedOrgId,
   input: { invitationId: string },
 ): Promise<BillingResult<{ email: string; delivery: InviteDelivery }>> {
+  return runRequest(resendBillingInviteActionScoped)(renderedOrgId, input);
+}
+async function resendBillingInviteActionScoped(
+  renderedOrgId: RenderedOrgId,
+  input: { invitationId: string },
+): Promise<BillingResult<{ email: string; delivery: InviteDelivery }>> {
   const found = await contextFor('assign', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -562,6 +673,12 @@ export async function cancelBillingInviteAction(
   renderedOrgId: RenderedOrgId,
   input: { invitationId: string },
 ): Promise<BillingResult<null>> {
+  return runRequest(cancelBillingInviteActionScoped)(renderedOrgId, input);
+}
+async function cancelBillingInviteActionScoped(
+  renderedOrgId: RenderedOrgId,
+  input: { invitationId: string },
+): Promise<BillingResult<null>> {
   const found = await contextFor('assign', renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -572,10 +689,12 @@ export async function cancelBillingInviteAction(
     const invite = open.find((row) => row.invitationId === parsed.data.invitationId);
     if (!invite) return billingError('not_found', 'That invite is no longer open.');
     try {
-      await auth.api.cancelInvitation({
-        body: { invitationId: invite.invitationId },
-        headers: await headers(),
-      });
+      await runAsActor(ctx.session.user.id, async () =>
+        auth.api.cancelInvitation({
+          body: { invitationId: invite.invitationId },
+          headers: await headers(),
+        }),
+      );
     } catch (error) {
       console.error('[billing] cancel billing invite failed', error instanceof Error ? error.message : error);
       return billingError('gateway_error', 'We could not cancel the invite. Please try again.');
@@ -641,6 +760,19 @@ export async function testCompleteCheckoutAction(input: {
   promoCode?: string;
   approve3ds?: boolean;
 }): Promise<BillingResult<{ status: 'complete' | 'requires_action'; redirectUrl: string }>> {
+  return runRequest(testCompleteCheckoutActionScoped)(input);
+}
+async function testCompleteCheckoutActionScoped(input: {
+  sessionId: string;
+  cardNumber: string;
+  expMonth: number;
+  expYear: number;
+  cvc: string;
+  name: string;
+  postalCode: string;
+  promoCode?: string;
+  approve3ds?: boolean;
+}): Promise<BillingResult<{ status: 'complete' | 'requires_action'; redirectUrl: string }>> {
   const parsed = testCheckoutInput.safeParse(input);
   if (!parsed.success) return billingError('invalid_input', 'Check the card details and try again.');
   const rt = billingRuntime();
@@ -657,6 +789,14 @@ export async function testCompleteCheckoutAction(input: {
  * An empty code takes the promo off again. A wrong code is an answer, not a crash.
  */
 export async function testApplyPromoAction(input: { sessionId: string; promoCode: string }): Promise<
+  BillingResult<{
+    promo: { code: string; label: string; discountCents: number } | null;
+    firstChargeCents: number;
+  }>
+> {
+  return runRequest(testApplyPromoActionScoped)(input);
+}
+async function testApplyPromoActionScoped(input: { sessionId: string; promoCode: string }): Promise<
   BillingResult<{
     promo: { code: string; label: string; discountCents: number } | null;
     firstChargeCents: number;
@@ -680,6 +820,11 @@ export async function testApplyPromoAction(input: { sessionId: string; promoCode
 export async function testCancelCheckoutAction(input: {
   sessionId: string;
 }): Promise<BillingResult<{ redirectUrl: string }>> {
+  return runRequest(testCancelCheckoutActionScoped)(input);
+}
+async function testCancelCheckoutActionScoped(input: {
+  sessionId: string;
+}): Promise<BillingResult<{ redirectUrl: string }>> {
   const parsed = z.object({ sessionId }).safeParse(input);
   if (!parsed.success) return billingError('not_found');
   const rt = billingRuntime();
@@ -693,6 +838,15 @@ export async function testCancelCheckoutAction(input: {
 }
 
 export async function testCompleteCardUpdateAction(input: {
+  sessionId: string;
+  cardNumber: string;
+  expMonth: number;
+  expYear: number;
+  cvc: string;
+}): Promise<BillingResult<{ redirectUrl: string }>> {
+  return runRequest(testCompleteCardUpdateActionScoped)(input);
+}
+async function testCompleteCardUpdateActionScoped(input: {
   sessionId: string;
   cardNumber: string;
   expMonth: number;
@@ -725,6 +879,12 @@ export async function testShiftTimeAction(
   renderedOrgId: RenderedOrgId,
   input: { days: number },
 ): Promise<BillingResult<PlanState>> {
+  return runRequest(testShiftTimeActionScoped)(renderedOrgId, input);
+}
+async function testShiftTimeActionScoped(
+  renderedOrgId: RenderedOrgId,
+  input: { days: number },
+): Promise<BillingResult<PlanState>> {
   const found = await testToolContext(renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -736,6 +896,9 @@ export async function testShiftTimeAction(
 }
 
 export async function testFailNextPaymentAction(renderedOrgId: RenderedOrgId): Promise<BillingResult<null>> {
+  return runRequest(testFailNextPaymentActionScoped)(renderedOrgId);
+}
+async function testFailNextPaymentActionScoped(renderedOrgId: RenderedOrgId): Promise<BillingResult<null>> {
   const found = await testToolContext(renderedOrgId);
   if (!found.ok) return found.error;
   const { ctx } = found;
@@ -743,6 +906,11 @@ export async function testFailNextPaymentAction(renderedOrgId: RenderedOrgId): P
 }
 
 export async function testRunDueAction(
+  renderedOrgId: RenderedOrgId,
+): Promise<BillingResult<{ renewed: number; failed: number }>> {
+  return runRequest(testRunDueActionScoped)(renderedOrgId);
+}
+async function testRunDueActionScoped(
   renderedOrgId: RenderedOrgId,
 ): Promise<BillingResult<{ renewed: number; failed: number }>> {
   const found = await testToolContext(renderedOrgId);

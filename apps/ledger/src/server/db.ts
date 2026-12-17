@@ -5,7 +5,7 @@
  *
  * THE DATABASE GUARD (always on in production, `LEDGER_DB_GUARD=1` elsewhere; CONTRACTS section 12, rule 13)
  *
- * The login role owns the `ledger` tables, and an owner skips row level security. With the guard
+ * In legacy deployments the login role owns the `ledger` tables, and an owner skips row level security. With the guard
  * on, `db` never runs a statement as the owner. Every statement and every transaction opens with
  *
  *   SET LOCAL ROLE ledger_app; SELECT set_config('ledger.org_id', '<org uuid>', true)
@@ -28,12 +28,15 @@
  * It checks again every 30 seconds, so a grant made by hand takes effect without a redeploy.
  * `GET /api/health` answers 503 "degraded" while this lasts.
  *
- * TWO LOGINS (optional, CONTRACTS section 12, rule 13). With `LEDGER_OWNER_DATABASE_URL` set,
+ * A restricted service login never opens an owner pool. Its unscoped bootstrap runs as kitstak_auth.
+ * TWO LOGINS (legacy only, CONTRACTS section 12, rule 13). With `LEDGER_OWNER_DATABASE_URL` set,
  * guarded statements use `DATABASE_URL` (a login that owns nothing and may only become ledger_app)
  * and the owner work (`asSystem`, better auth, the guard off) uses the owner URL. Unset, both are
  * the same pool, as before.
  */
 import pg from 'pg';
+import { assertPreviewPool } from '@kitstak/auth/vercel-preview';
+import { restrictedLogin, scopePool } from '@kitstak/db/request-pool';
 import { sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as coreSchema from '@kitstak/db/schema';
@@ -41,6 +44,7 @@ import { createPgPool } from '@kitstak/db/client-pg';
 import * as ledgerSchema from '@/server/db/schema';
 import {
   currentDbScope,
+  systemOrg,
   DB_GUARD_ROLE,
   DbGuardError,
   dbGuardOn,
@@ -139,6 +143,8 @@ export async function checkGuardRole(pool: pg.Pool, role: string = DB_GUARD_ROLE
     );
     login = me.rows[0]?.login ?? null;
     loginCanStepOut = me.rows[0]?.step_out ?? null;
+    if (restrictedLogin(env.DATABASE_URL) && (login !== 'kitstak_ledger' || loginCanStepOut !== false))
+      return no('Expected a restricted ledger service login.');
     const found = await client.query<{ rolsuper: boolean; rolbypassrls: boolean }>(
       'select rolsuper, rolbypassrls from pg_roles where rolname = $1',
       [role],
@@ -402,6 +408,7 @@ Object.defineProperty(GuardedPool, 'name', { value: 'GuardedPool' });
 
 /** The app's pool on `DATABASE_URL`. Guarded statements always run here. */
 export function getPool(): pg.Pool {
+  assertPreviewPool(process.env, env.DATABASE_URL, 'ledger');
   globalSlot.__kitstakLedgerPool ??= createPgPool(env.DATABASE_URL, {
     max: env.DB_POOL_MAX,
     applicationName: 'kitstak-ledger',
@@ -415,6 +422,11 @@ export function getPool(): pg.Pool {
  * is set (the two login setup, CONTRACTS section 12, rule 13).
  */
 export function getOwnerPool(): pg.Pool {
+  assertPreviewPool(process.env, env.DATABASE_URL, 'ledger');
+  if (restrictedLogin(env.DATABASE_URL)) {
+    // No owner fallback. Auth uses kitstak_auth, sibling reads retain the workspace.
+    return (globalSlot.__kitstakLedgerOwnerPool ??= scopePool(getPool(), env.DATABASE_URL, systemOrg));
+  }
   const url = env.LEDGER_OWNER_DATABASE_URL;
   if (!url) return getPool();
   globalSlot.__kitstakLedgerOwnerPool ??= createPgPool(url, {

@@ -4,33 +4,21 @@
  * that talks to a gateway, so this is the only place the Stripe adapter is passed in.
  */
 import 'server-only';
-import { GATEWAY_CONTRACT_VERSION } from '@kitstak/billing/gateway';
 import { createStripeGateway } from '@kitstak/billing/gateway/stripe';
 import { createBillingRuntime, type BillingRuntime } from '@kitstak/billing/server';
 import { db } from '@/server/db';
 import { env } from '@/server/env';
 
-interface RuntimeGlobal {
-  __kitstakPortalBillingRuntime?: BillingRuntime;
-  /** The gateway contract the cached runtime was built for. */
-  __kitstakPortalBillingRuntimeVersion?: number;
-}
-
-const globalSlot = globalThis as typeof globalThis & RuntimeGlobal;
+// The scoped database proxy belongs to this bundle, including its React cache.
+let runtime: BillingRuntime | undefined;
 
 /** This app's own origin, with no trailing slash. Return URLs for the gateway are built from it. */
 export function portalUrl(): string {
   return (env.NEXT_PUBLIC_APP_URL ?? env.BETTER_AUTH_URL).replace(/\/+$/, '');
 }
 
-/** Cached per process (and across dev hot reloads), built from env and db. */
 export function billingRuntime(): BillingRuntime {
-  // A dev hot reload keeps this object. When the gateway contract moved, build it again.
-  if (globalSlot.__kitstakPortalBillingRuntimeVersion !== GATEWAY_CONTRACT_VERSION) {
-    globalSlot.__kitstakPortalBillingRuntime = undefined;
-    globalSlot.__kitstakPortalBillingRuntimeVersion = GATEWAY_CONTRACT_VERSION;
-  }
-  globalSlot.__kitstakPortalBillingRuntime ??= createBillingRuntime({
+  runtime ??= createBillingRuntime({
     db,
     // Read through the validated env, so a blank line in an env file never counts as a key.
     env: {
@@ -45,5 +33,5 @@ export function billingRuntime(): BillingRuntime {
     portalUrl: portalUrl(),
     stripe: createStripeGateway,
   });
-  return globalSlot.__kitstakPortalBillingRuntime;
+  return runtime;
 }

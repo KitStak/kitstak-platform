@@ -5,6 +5,7 @@
  * 32 bytes of randomness). The public path runs with a system service context scoped to the
  * view's own org, and only ever writes the columns listed as visible questions on the form.
  */
+import { bindOrg, runRequest, restrictedLogin } from '@kitstak/db/request-pool';
 import { randomBytes } from 'node:crypto';
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { boards, groups, views } from '@/server/db/schema';
@@ -102,6 +103,14 @@ interface ResolvedForm {
 
 async function resolveToken(executor: Executor, token: string): Promise<ResolvedForm> {
   if (!TOKEN_RE.test(token)) throw new NotFoundError('Form');
+  if (executor === defaultDb && restrictedLogin(env.DATABASE_URL)) {
+    const result = await executor.execute<{ org_id: string | null }>(
+      sql`select core.crm_form_org(${token}) as org_id`,
+    );
+    const orgId = result.rows[0]?.org_id;
+    if (!orgId) throw new NotFoundError('Form');
+    bindOrg(orgId);
+  }
   const rows = await executor
     .select({
       view: views,
@@ -161,15 +170,18 @@ export function isAutomatedSubmission(
   return looksAutomated(input, verifyRenderToken(token, input.renderToken, now));
 }
 
-export async function getPublicForm(token: string, executor: Executor = defaultDb): Promise<PublicFormDto> {
+export const getPublicForm = runRequest(async function getPublicForm(
+  token: string,
+  executor: Executor = defaultDb,
+): Promise<PublicFormDto> {
   const form = await resolveToken(executor, token);
   const ctx = systemContext(form.orgId, executor);
   const columns = toFormColumns(await loadBoardColumns(ctx, form.boardId));
   const settings = parseFormSettings(form.config.form, columns, `${form.boardName} intake`);
   return { ...toPublicForm(settings, columns, todayUtc()), renderToken: issueRenderToken(token) };
-}
+});
 
-export async function submitPublicForm(
+export const submitPublicForm = runRequest(async function submitPublicForm(
   token: string,
   input: PublicSubmission,
   executor: Executor = defaultDb,
@@ -220,4 +232,4 @@ export async function submitPublicForm(
     })
     .where(eq(views.id, form.viewId));
   return { accepted: true };
-}
+});

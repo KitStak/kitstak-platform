@@ -1,10 +1,13 @@
 'use server';
+import { runAsActor } from '@kitstak/db/request-actor';
 /**
  * Signup writes (docs/billing/CONTRACTS.md section 16.4, SPEC section 5): the workspace step, email
  * codes, password reset and invite acceptance. Every action works on the signed in person (or, for
  * password reset, on the address typed) and never takes an organization id from the browser.
  * Errors come back as one plain sentence that names the problem and the fix.
  */
+import { bindOrg, restrictedLogin, runRequest } from '@kitstak/db/request-pool';
+import { bindPortalOrg } from './tenant';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { after } from 'next/server';
@@ -139,6 +142,9 @@ const workspaceSchema = z.object({
  * already has an organization keeps it and simply moves on.
  */
 export async function createWorkspaceAction(input: unknown): Promise<SignupActionResult> {
+  return runRequest(createWorkspaceActionScoped)(input);
+}
+async function createWorkspaceActionScoped(input: unknown): Promise<SignupActionResult> {
   const session = await getSession();
   if (!session) return fail(SIGN_IN_AGAIN);
   const parsed = workspaceSchema.safeParse(input);
@@ -167,10 +173,18 @@ export async function createWorkspaceAction(input: unknown): Promise<SignupActio
       let created: { id: string } | null = null;
       for (const slug of [base, slugWithSuffix(base), slugWithSuffix(base)]) {
         try {
-          created = await auth.api.createOrganization({
-            body: { name: company, slug },
-            headers: requestHeaders,
-          });
+          if (restrictedLogin(env.DATABASE_URL)) {
+            created = await runAsActor(session.user.id, async () => {
+              const result = await db.execute<{ id: string }>(sql`select core.portal_first_workspace(
+                ${session.session.id}::uuid,${company},${slug}) as id`);
+              return result.rows[0] ?? null;
+            });
+          } else {
+            created = await auth.api.createOrganization({
+              body: { name: company, slug },
+              headers: requestHeaders,
+            });
+          }
           if (created) break;
         } catch (error: unknown) {
           // A taken slug is the one failure worth a second try. Anything else is tried again too,
@@ -180,8 +194,11 @@ export async function createWorkspaceAction(input: unknown): Promise<SignupActio
       }
       if (!created) return fail(WORKSPACE_FAILED);
       orgId = created.id;
+      bindPortalOrg(orgId);
     } else if (session.session.activeOrganizationId !== orgId) {
-      await auth.api.setActiveOrganization({ body: { organizationId: orgId }, headers: requestHeaders });
+      await runAsActor(session.user.id, async () =>
+        auth.api.setActiveOrganization({ body: { organizationId: orgId }, headers: requestHeaders }),
+      );
     }
 
     const intent = await upsertSignupIntent(db, { userId: session.user.id, orgId, handoff, step: 'plan' });
@@ -212,6 +229,9 @@ const selectionSchema = z.object({ selection: z.unknown() });
  * exactly as they left it. Only the cleaned selection is stored. No price ever comes from the browser.
  */
 export async function saveSignupSelectionAction(input: unknown): Promise<SignupActionResult> {
+  return runRequest(saveSignupSelectionActionScoped)(input);
+}
+async function saveSignupSelectionActionScoped(input: unknown): Promise<SignupActionResult> {
   const session = await getSession();
   if (!session) return fail(SIGN_IN_AGAIN);
   const parsed = selectionSchema.safeParse(input);
@@ -235,6 +255,9 @@ export async function saveSignupSelectionAction(input: unknown): Promise<SignupA
 
 /** Sends a new 6 digit code to the signed in person's address. */
 export async function resendVerificationAction(): Promise<SignupActionResult> {
+  return runRequest(resendVerificationActionScoped)();
+}
+async function resendVerificationActionScoped(): Promise<SignupActionResult> {
   const session = await getSession();
   if (!session) return fail(SIGN_IN_AGAIN);
   if (session.user.emailVerified) return { ok: true };
@@ -275,6 +298,9 @@ const codeSchema = z.object({ code: z.string().max(40) });
 
 /** Checks the 6 digit code and marks the signed in person's address as verified. */
 export async function verifyEmailAction(input: unknown): Promise<SignupActionResult> {
+  return runRequest(verifyEmailActionScoped)(input);
+}
+async function verifyEmailActionScoped(input: unknown): Promise<SignupActionResult> {
   const session = await getSession();
   if (!session) return fail(SIGN_IN_AGAIN);
   if (session.user.emailVerified) return { ok: true };
@@ -320,6 +346,9 @@ const skipSchema = z.object({ next: z.string().max(500).optional() }).optional()
  * a place to skip to, so those fall back to the launcher.
  */
 export async function skipVerifyAction(input?: unknown): Promise<SignupActionResult> {
+  return runRequest(skipVerifyActionScoped)(input);
+}
+async function skipVerifyActionScoped(input?: unknown): Promise<SignupActionResult> {
   const session = await getSession();
   if (!session) return fail(SIGN_IN_AGAIN);
   const parsed = skipSchema.safeParse(input);
@@ -344,6 +373,9 @@ const emailSchema = z.object({ email: z.string().max(320) });
  * says whether an address has an account. The code is sent after the response.
  */
 export async function requestPasswordResetAction(input: unknown): Promise<SignupActionResult> {
+  return runRequest(requestPasswordResetActionScoped)(input);
+}
+async function requestPasswordResetActionScoped(input: unknown): Promise<SignupActionResult> {
   const parsed = emailSchema.safeParse(input);
   const email = parsed.success ? parsed.data.email.trim().toLowerCase() : '';
   const issue = emailIssue(email, 'Enter a valid email.');
@@ -375,6 +407,9 @@ export async function requestPasswordResetAction(input: unknown): Promise<Signup
  * one, the answer says so with the real wait (`code: 'code_sent_recently'`): that code still works.
  */
 export async function requestSignInCodeAction(input: unknown): Promise<SignupActionResult> {
+  return runRequest(requestSignInCodeActionScoped)(input);
+}
+async function requestSignInCodeActionScoped(input: unknown): Promise<SignupActionResult> {
   const parsed = emailSchema.safeParse(input);
   const email = parsed.success ? parsed.data.email.trim().toLowerCase() : '';
   const issue = emailIssue(email, 'Enter a valid email address.');
@@ -418,6 +453,9 @@ const ACCOUNT_PATH = '/settings/account';
  * sentence and offers "Set a password". Signing in with a code keeps working either way.
  */
 export async function signInWithCodeAction(input: unknown): Promise<SignupActionResult> {
+  return runRequest(signInWithCodeActionScoped)(input);
+}
+async function signInWithCodeActionScoped(input: unknown): Promise<SignupActionResult> {
   const parsed = signInCodeSchema.safeParse(input);
   if (!parsed.success) return fail(CODE_WRONG);
   const email = parsed.data.email.trim().toLowerCase();
@@ -475,6 +513,9 @@ const resetSchema = z.object({
  * then the person is signed in with the new password so they land straight in the product.
  */
 export async function resetPasswordAction(input: unknown): Promise<SignupActionResult> {
+  return runRequest(resetPasswordActionScoped)(input);
+}
+async function resetPasswordActionScoped(input: unknown): Promise<SignupActionResult> {
   const parsed = resetSchema.safeParse(input);
   if (!parsed.success) return fail('Check what you entered and try again.');
   const email = parsed.data.email.trim().toLowerCase();
@@ -555,10 +596,17 @@ function withoutSessionCache(source: Headers): Headers {
 async function acceptInvitation(
   view: InviteFacts,
   requestHeaders: Headers,
+  actorId: string,
 ): Promise<SignupActionResult | null> {
   const inactive = `This invite is no longer active. Ask ${view.inviterName} to send a new one.`;
   try {
-    await auth.api.acceptInvitation({ body: { invitationId: view.id }, headers: requestHeaders });
+    await runAsActor(
+      actorId,
+      runRequest(async () => {
+        bindOrg(view.orgId);
+        await auth.api.acceptInvitation({ body: { invitationId: view.id }, headers: requestHeaders });
+      }),
+    );
     return null;
   } catch (error: unknown) {
     const code = errorCode(error);
@@ -614,6 +662,9 @@ function sessionCookieFrom(responseHeaders: Headers): string | null {
  * page. An owner can start that way, so the people they invite can too.
  */
 export async function joinInviteAction(input: unknown): Promise<SignupActionResult> {
+  return runRequest(joinInviteActionScoped)(input);
+}
+async function joinInviteActionScoped(input: unknown): Promise<SignupActionResult> {
   const parsed = joinSchema.safeParse(input);
   if (!parsed.success) return fail('Check what you entered and try again.');
   const view = await getInviteView(parsed.data.invitationId);
@@ -752,7 +803,7 @@ export async function joinInviteAction(input: unknown): Promise<SignupActionResu
   const asNewUser = new Headers(requestHeaders);
   asNewUser.set('cookie', sessionCookie);
 
-  const failure = await acceptInvitation(view, asNewUser);
+  const failure = await acceptInvitation(view, asNewUser, userId);
   if (failure) {
     // The join was refused after all. Leave nothing behind: no session, no account.
     try {
@@ -765,7 +816,9 @@ export async function joinInviteAction(input: unknown): Promise<SignupActionResu
   }
 
   try {
-    await auth.api.setActiveOrganization({ body: { organizationId: view.orgId }, headers: asNewUser });
+    await runAsActor(userId, async () =>
+      auth.api.setActiveOrganization({ body: { organizationId: view.orgId }, headers: asNewUser }),
+    );
   } catch (error: unknown) {
     console.error('[portal] could not make the joined organization active', errorCode(error) ?? error);
   }
@@ -812,6 +865,9 @@ const inviteCodeSchema = z.object({ invitationId: z.string().uuid() });
  * page has its own code door.
  */
 export async function requestInviteCodeAction(input: unknown): Promise<SignupActionResult> {
+  return runRequest(requestInviteCodeActionScoped)(input);
+}
+async function requestInviteCodeActionScoped(input: unknown): Promise<SignupActionResult> {
   const parsed = inviteCodeSchema.safeParse(input);
   if (!parsed.success) return fail('This invite is no longer active.');
   const view = await getInviteView(parsed.data.invitationId);
@@ -872,6 +928,9 @@ const changeEmailSchema = z.object({ email: z.string().max(320) });
  * possible once the email is verified, and held to a few tries an hour.
  */
 export async function changeUnverifiedEmailAction(input: unknown): Promise<SignupActionResult> {
+  return runRequest(changeUnverifiedEmailActionScoped)(input);
+}
+async function changeUnverifiedEmailActionScoped(input: unknown): Promise<SignupActionResult> {
   const session = await getSession();
   if (!session) return fail(SIGN_IN_AGAIN);
   const parsed = changeEmailSchema.safeParse(input);
@@ -1009,6 +1068,9 @@ export async function changeUnverifiedEmailAction(input: unknown): Promise<Signu
 
 /** Accepts an invitation for the signed in person and makes that organization the active one. */
 export async function acceptInviteAction(input: unknown): Promise<SignupActionResult> {
+  return runRequest(acceptInviteActionScoped)(input);
+}
+async function acceptInviteActionScoped(input: unknown): Promise<SignupActionResult> {
   const session = await getSession();
   if (!session) return fail(SIGN_IN_AGAIN);
   const parsed = inviteSchema.safeParse(input);
@@ -1066,11 +1128,13 @@ export async function acceptInviteAction(input: unknown): Promise<SignupActionRe
     // Read the person fresh from the database from here on, so the new cookie says "verified".
     requestHeaders = withoutSessionCache(requestHeaders);
   }
-  const failure = await acceptInvitation(view, requestHeaders);
+  const failure = await acceptInvitation(view, requestHeaders, session.user.id);
   if (failure) return failure;
 
   try {
-    await auth.api.setActiveOrganization({ body: { organizationId: view.orgId }, headers: requestHeaders });
+    await runAsActor(session.user.id, async () =>
+      auth.api.setActiveOrganization({ body: { organizationId: view.orgId }, headers: requestHeaders }),
+    );
   } catch (error: unknown) {
     console.error('[portal] could not make the joined organization active', errorCode(error) ?? error);
   }
@@ -1086,6 +1150,9 @@ export async function acceptInviteAction(input: unknown): Promise<SignupActionRe
 
 /** After sign in: the step this person should be on. Lets a half done signup pick up where it stopped. */
 export async function resumeAfterSignInAction(): Promise<SignupActionResult> {
+  return runRequest(resumeAfterSignInActionScoped)();
+}
+async function resumeAfterSignInActionScoped(): Promise<SignupActionResult> {
   const session = await getSession();
   if (!session) return { ok: true, next: '/login' };
   try {

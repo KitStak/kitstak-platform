@@ -4,6 +4,8 @@
  * the same rights and rules as sending it apply, and a new invite (a new id, so the shared sender
  * really sends it, and a fresh 7 day expiry) replaces the old one, which is canceled.
  */
+import { bindOrg, requestOrg } from '@kitstak/db/request-pool';
+import { requestActor } from '@kitstak/db/request-actor';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const ORG = '11111111-1111-4111-8111-111111111111';
@@ -46,10 +48,15 @@ vi.mock('@/server/db', () => {
   };
   return {
     db: {
-      select: () => chain(() => state.rows),
+      select: () =>
+        chain(() => {
+          expect(requestOrg()).toBe(ORG);
+          return state.rows;
+        }),
       update: () => ({
         set: (set: unknown) => ({
           where: async (where: unknown) => {
+            expect(requestOrg()).toBe(ORG);
             state.updates.push({ set, where });
           },
         }),
@@ -59,24 +66,27 @@ vi.mock('@/server/db', () => {
 });
 vi.mock('@/server/billing/runtime', () => ({ billingRuntime: () => ({ mode: 'test_gateway' }) }));
 vi.mock('@/server/billing/context', () => ({
-  getBillingContext: async () => ({
-    org: { id: ORG, name: 'Org', slug: 'org', role: 'owner' },
-    rt: { mode: 'test_gateway', db: {} },
-    session: { user: { id: 'user-1', email: 'maya@example.com', name: 'Maya Chen' } },
-    access: {
-      isOwner: true,
-      isAdmin: false,
-      isBillingManager: false,
-      canView: true,
-      canManage: true,
-      canStartTrial: true,
-      canAssignManagers: true,
-      ownerName: 'Maya Chen',
-    },
-    actor: { userId: 'user-1', label: 'Maya Chen' },
-    emailVerified: true,
-    timeZone: 'UTC',
-  }),
+  getBillingContext: async () => {
+    bindOrg(ORG);
+    return {
+      org: { id: ORG, name: 'Org', slug: 'org', role: 'owner' },
+      rt: { mode: 'test_gateway', db: {} },
+      session: { user: { id: 'user-1', email: 'maya@example.com', name: 'Maya Chen' } },
+      access: {
+        isOwner: true,
+        isAdmin: false,
+        isBillingManager: false,
+        canView: true,
+        canManage: true,
+        canStartTrial: true,
+        canAssignManagers: true,
+        ownerName: 'Maya Chen',
+      },
+      actor: { userId: 'user-1', label: 'Maya Chen' },
+      emailVerified: true,
+      timeZone: 'UTC',
+    };
+  },
 }));
 vi.mock('@kitstak/billing/server', async (original) => ({
   ...(await original<Record<string, unknown>>()),
@@ -153,6 +163,7 @@ describe('Resend in Organization settings', () => {
     expect(new URL(request.url).pathname).toBe('/api/auth/organization/invite-member');
     expect(request.headers.get('cookie')).toBe('session=abc');
     expect(await request.json()).toEqual({ email: 'pat@example.com', role: ['viewer'], organizationId: ORG });
+    expect(requestOrg()).toBeUndefined();
     expect(state.updates).toHaveLength(1);
     expect(state.updates[0]?.set).toEqual({ status: 'canceled' });
   });
@@ -200,13 +211,18 @@ describe('Resend in Organization settings', () => {
 describe('Resend on the Billing team page', () => {
   it('sends a billing invite again with no resend flag, and cancels the old one', async () => {
     state.openBillingInvites = [{ invitationId: OLD_ID, email: 'books@example.com', expiresAt: new Date() }];
-    state.createInvitation.mockResolvedValueOnce({ id: NEW_ID });
+    state.createInvitation.mockImplementationOnce(async () => {
+      expect(requestActor()).toBe('user-1');
+      return { id: NEW_ID };
+    });
     const result = await resendBillingInviteAction(ORG, { invitationId: OLD_ID });
 
     expect(result).toEqual({ ok: true, data: { email: 'books@example.com', delivery: 'sent' } });
+    expect(requestActor()).toBeUndefined();
     expect(state.createInvitation).toHaveBeenCalledTimes(1);
     const body = (state.createInvitation.mock.calls[0]?.[0] as { body: Record<string, unknown> }).body;
     expect(body).toEqual({ email: 'books@example.com', role: 'billing', organizationId: ORG });
+    expect(requestOrg()).toBeUndefined();
     expect(state.updates).toHaveLength(1);
     expect(state.audits.map((entry) => entry.summary)).toEqual([
       'Maya Chen sent the billing invite to books@example.com again.',
@@ -220,7 +236,10 @@ describe('Resend on the Billing team page', () => {
   });
 
   it('sending a billing invite to an address with one open also makes a new invite, so the email goes out', async () => {
-    state.createInvitation.mockResolvedValueOnce({ id: NEW_ID });
+    state.createInvitation.mockImplementationOnce(async () => {
+      expect(requestActor()).toBe('user-1');
+      return { id: NEW_ID };
+    });
     const result = await inviteBillingManagerAction(ORG, { email: 'books@example.com' });
     expect(result.ok).toBe(true);
     const body = (state.createInvitation.mock.calls[0]?.[0] as { body: Record<string, unknown> }).body;

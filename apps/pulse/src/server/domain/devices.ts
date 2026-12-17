@@ -285,11 +285,24 @@ const NOT_ACTIVE = 'This link is not active. Ask a manager to make a new one.';
  * Finds the live link behind a secret. Returns null for an unknown, expired or turned off link,
  * and when the org no longer has Pulse. Marks the link as seen (at most once a minute).
  */
-export function resolveDeviceLink(token: string, kind: DeviceKind): Promise<ResolvedDevice | null> {
+export async function resolveDeviceLink(token: string, kind: DeviceKind): Promise<ResolvedDevice | null> {
+  if (typeof token !== 'string' || token.length < 16 || token.length > 128) return null;
   // The secret is all a TV or a tablet has, so the link is looked up across workspaces. Everything
   // after that runs for the link's own workspace (`forDevice`).
-  return asSystem('device link lookup by its secret (no workspace is known yet)', () =>
-    findDeviceLink(token, kind),
+  let linkWorkspace: string | undefined;
+  if (/^postgres(?:ql)?:\/\/kitstak_/.test(process.env.DATABASE_URL ?? '')) {
+    const hit = await asSystem('Resolve restricted public link workspace', () =>
+      db.execute<{ org_id: string | null }>(
+        sql`select core.link_workspace('device', ${hashToken(token)}) as org_id`,
+      ),
+    );
+    if (!hit.rows[0]?.org_id) return null;
+    linkWorkspace = hit.rows[0].org_id;
+  }
+  return asSystem(
+    'device link lookup by its secret (no workspace is known yet)',
+    () => findDeviceLink(token, kind),
+    linkWorkspace,
   );
 }
 
@@ -297,7 +310,6 @@ export function resolveDeviceLink(token: string, kind: DeviceKind): Promise<Reso
 const forDevice = <T>(device: ResolvedDevice, fn: () => T): T => withOrg(device.link.orgId, fn);
 
 async function findDeviceLink(token: string, kind: DeviceKind): Promise<ResolvedDevice | null> {
-  if (typeof token !== 'string' || token.length < 16 || token.length > 128) return null;
   const [found] = await db
     .select({ link: deviceLinks, site: sites })
     .from(deviceLinks)

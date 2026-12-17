@@ -1,4 +1,7 @@
 import type { Metadata } from 'next';
+import { restrictedLogin } from '@kitstak/db/request-pool';
+import { inviteOrigin } from '@/server/auth/invite-origin';
+import { env } from '@/server/env';
 import { redirect } from 'next/navigation';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -13,21 +16,8 @@ export const metadata: Metadata = { title: 'Join your team' };
 
 const idSchema = z.uuid();
 
-/** The Portal's invite page for this invitation, or null when no Portal address is set (the CRM alone). */
-function portalInvitePage(invitationId: string): string | null {
-  const portal = process.env.NEXT_PUBLIC_PORTAL_URL?.trim().replace(/\/+$/, '') ?? '';
-  return portal === '' ? null : `${portal}/invite/${encodeURIComponent(invitationId)}`;
-}
-
-/**
- * Invite link landing (older copied links, and the CRM running alone). A signed in person whose
- * email is proven accepts here, through Better Auth's organization plugin. The org name is only
- * shown to the invited address.
- *
- * Everyone else goes to the Portal's invite page (billing review round 5): a signed out person, and
- * a person whose email nobody has verified. Joining needs a proven mailbox, the CRM has no email
- * codes, and this page used to show such a person a "Join" button that could only be refused. The
- * Portal page lets them prove the mailbox with an emailed code and join, with or without an account.
+/** A recipient does not have membership yet. Only Portal may resolve the invite across organizations.
+ * Keep the standalone acceptance page for local CRM development without Portal or restricted roles.
  */
 export default async function InviteAcceptPage({
   params,
@@ -36,12 +26,11 @@ export default async function InviteAcceptPage({
 }) {
   const { invitationId: rawId } = await params;
   const parsed = idSchema.safeParse(rawId);
-  const portalPage = parsed.success ? portalInvitePage(parsed.data) : null;
+  if (parsed.success && (process.env.NEXT_PUBLIC_PORTAL_URL?.trim() || restrictedLogin(env.DATABASE_URL))) {
+    redirect(`${inviteOrigin()}/invite/${encodeURIComponent(parsed.data)}`);
+  }
   const session = await getSession();
-  if (!session)
-    redirect(
-      portalPage ?? `/login?next=${encodeURIComponent(`/welcome/invite/${encodeURIComponent(rawId)}`)}`,
-    );
+  if (!session) redirect(`/login?next=${encodeURIComponent(`/welcome/invite/${encodeURIComponent(rawId)}`)}`);
   if (!parsed.success)
     return <InviteAccept state="invalid" invitationId={null} sessionEmail={session.user.email} />;
 
@@ -87,15 +76,6 @@ export default async function InviteAcceptPage({
   const isInvitee = Boolean(
     row && row.email.trim().toLowerCase() === session.user.email.trim().toLowerCase(),
   );
-  if (isInvitee && state === 'ready' && portalPage) {
-    // Read fresh: the shared rule that guards the join reads the database too.
-    const [me] = await db
-      .select({ emailVerified: user.emailVerified })
-      .from(user)
-      .where(eq(user.id, session.user.id))
-      .limit(1);
-    if (me?.emailVerified !== true) redirect(portalPage);
-  }
   const forInvitee = isInvitee && (state === 'ready' || state === 'expired');
   return (
     <InviteAccept

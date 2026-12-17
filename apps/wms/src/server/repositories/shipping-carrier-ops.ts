@@ -1,3 +1,4 @@
+import { restrictedWarehouse } from '../db/restricted';
 /**
  * Carrier follow-up operations for M02 (Carrier Shipment Details and End Of The Day):
  * - Refresh tracking: asks the carrier for the package status and fills Actual pickup and Delivery
@@ -398,6 +399,7 @@ export async function schedulePickup(
  * local HH:mm).
  */
 async function ensureAutoCloseTable(db: AppDb): Promise<void> {
+  if (restrictedWarehouse()) return; // Provisioned by deploy/tenant-guards/wms.sql.
   await dbRun(db, sql`CREATE SCHEMA IF NOT EXISTS wms`);
   await dbRun(
     db,

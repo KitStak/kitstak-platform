@@ -1,3 +1,5 @@
+import { bindOrg, runRequest, restrictedLogin } from '@kitstak/db/request-pool';
+import { runAsActor } from '@kitstak/db/request-actor';
 /**
  * Signup reads (docs/billing/CONTRACTS.md section 16.4, SPEC section 5.6): where a person should be
  * right now, what the invite page shows, and which sign in buttons exist. Server only. The rule for
@@ -63,23 +65,25 @@ export function isPlanUntouched(state: PlanState): boolean {
  * 4: a removed member read "Name your workspace. Good to meet you, Casey."). Cached per request.
  */
 export const wasInOrganization = cache(async (userId: string, email: string): Promise<boolean> => {
-  const [joined, made] = await Promise.all([
-    db
-      .select({ id: invitation.id })
-      .from(invitation)
-      .where(
-        and(
-          eq(sql`lower(${invitation.email})`, email.trim().toLowerCase()),
-          eq(invitation.status, 'accepted'),
-        ),
-      )
-      .limit(1),
-    db
-      .select({ id: signupIntents.id })
-      .from(signupIntents)
-      .where(and(eq(signupIntents.userId, userId), isNotNull(signupIntents.orgId)))
-      .limit(1),
-  ]);
+  const [joined, made] = await runAsActor(userId, async () =>
+    Promise.all([
+      db
+        .select({ id: invitation.id })
+        .from(invitation)
+        .where(
+          and(
+            eq(sql`lower(${invitation.email})`, email.trim().toLowerCase()),
+            eq(invitation.status, 'accepted'),
+          ),
+        )
+        .limit(1),
+      db
+        .select({ id: signupIntents.id })
+        .from(signupIntents)
+        .where(and(eq(signupIntents.userId, userId), isNotNull(signupIntents.orgId)))
+        .limit(1),
+    ]),
+  );
   return joined.length > 0 || made.length > 0;
 });
 
@@ -210,37 +214,62 @@ export async function getInviteView(
   now: Date = new Date(),
 ): Promise<InviteView | null> {
   if (!UUID_SHAPE.test(invitationId)) return null;
-  const [row] = await db
-    .select({
-      id: invitation.id,
-      email: invitation.email,
-      role: invitation.role,
-      status: invitation.status,
-      expiresAt: invitation.expiresAt,
-      orgId: organization.id,
-      orgName: organization.name,
-      inviterName: user.name,
-    })
-    .from(invitation)
-    .innerJoin(organization, eq(invitation.organizationId, organization.id))
-    .innerJoin(user, eq(invitation.inviterId, user.id))
-    .where(eq(invitation.id, invitationId));
+  const [row] = restrictedLogin(env.DATABASE_URL)
+    ? await runRequest(
+        async () =>
+          (
+            await db.execute<{
+              id: string;
+              email: string;
+              role: string | null;
+              status: string;
+              expiresAt: Date;
+              orgId: string;
+              orgName: string;
+              inviterName: string;
+            }>(sql`select * from core.portal_invite_lookup(${invitationId}::uuid)`)
+          ).rows,
+      )()
+    : await db
+        .select({
+          id: invitation.id,
+          email: invitation.email,
+          role: invitation.role,
+          status: invitation.status,
+          expiresAt: invitation.expiresAt,
+          orgId: organization.id,
+          orgName: organization.name,
+          inviterName: user.name,
+        })
+        .from(invitation)
+        .innerJoin(organization, eq(invitation.organizationId, organization.id))
+        .innerJoin(user, eq(invitation.inviterId, user.id))
+        .where(eq(invitation.id, invitationId));
   if (!row) return null;
 
   const email = row.email.trim().toLowerCase();
-  const [account] = await db.select({ id: user.id }).from(user).where(eq(user.email, email)).limit(1);
+  const [account] = await runRequest(
+    async () => await db.select({ id: user.id }).from(user).where(eq(user.email, email)).limit(1),
+  )();
   const status: InviteStatus =
-    row.status !== 'pending' ? 'used' : row.expiresAt.getTime() <= now.getTime() ? 'expired' : 'pending';
+    row.status !== 'pending'
+      ? 'used'
+      : new Date(row.expiresAt).getTime() <= now.getTime()
+        ? 'expired'
+        : 'pending';
   // The invite itself holds a seat, so it is left out of the count. This only fails when the plan
   // was made smaller after the invite went out.
   const seat =
     status === 'pending'
-      ? await checkSeatAvailable(db, {
-          orgId: row.orgId,
-          adding: 1,
-          role: row.role ?? 'member',
-          ignoreInvitationId: row.id,
-        })
+      ? await runRequest(async () => {
+          bindOrg(row.orgId);
+          return checkSeatAvailable(db, {
+            orgId: row.orgId,
+            adding: 1,
+            role: row.role ?? 'member',
+            ignoreInvitationId: row.id,
+          });
+        })()
       : { ok: true as const };
   return {
     id: row.id,
@@ -251,7 +280,7 @@ export async function getInviteView(
     roleLabel: roleLabel(row.role),
     roleKey: (row.role ?? 'member').split(',')[0]?.trim().toLowerCase() || 'member',
     inviterName: row.inviterName.trim() || 'the person who invited you',
-    expiresAt: row.expiresAt,
+    expiresAt: new Date(row.expiresAt),
     accountExists: account !== undefined,
     seatAvailable: seat.ok,
   };

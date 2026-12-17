@@ -367,6 +367,13 @@ export async function resolveApiToken(
   return token;
 }
 
+// Restricted logins must not scan the token registry before resolving a workspace.
+function restrictedService() {
+  return /^postgres(?:ql)?:\/\/kitstak_(crm|projects|crew|ledger|pulse)[.:@]/.test(
+    process.env.DATABASE_URL ?? '',
+  );
+}
+
 async function findLiveToken(
   db: Executor,
   authorization: string | null | undefined,
@@ -388,7 +395,9 @@ async function findLiveToken(
     last_used_at: unknown;
   }>(
     db,
-    sql`SELECT t.id, t.org_id, t.user_id, t.name, t.scopes, t.expires_at, t.last_used_at FROM core.api_tokens t
+    restrictedService()
+      ? sql`SELECT * FROM core.active_token(${hashApiToken(token)})`
+      : sql`SELECT t.id, t.org_id, t.user_id, t.name, t.scopes, t.expires_at, t.last_used_at FROM core.api_tokens t
         WHERE t.token_hash = ${hashApiToken(token)} AND t.revoked_at IS NULL AND t.expires_at > CAST(${now.toISOString()} AS timestamptz)
           AND EXISTS (SELECT 1 FROM core.member m WHERE m.organization_id = t.org_id AND m.user_id = t.user_id AND m.role !~* ${DEACTIVATED})
           AND NOT EXISTS (SELECT 1 FROM core.sign_in_blocks b WHERE b.user_id = t.user_id)
@@ -483,7 +492,10 @@ export async function recordApiTokenEvent(
   const errorCode = input.errorCode ? input.errorCode.slice(0, 80) : null;
   const row = await queryFirst<{ id: string }>(
     db,
-    sql`INSERT INTO core.api_token_events (token_id, org_id, app, action, dry_run, ok, error_code, target)
+    restrictedService()
+      ? sql`SELECT id FROM core.audit_token(${input.tokenId}::uuid, ${input.orgId}::uuid,
+      ${input.app}, ${input.action.slice(0, 120)}, ${input.dryRun === true}, ${input.ok}, ${errorCode}, ${target}::jsonb)`
+      : sql`INSERT INTO core.api_token_events (token_id, org_id, app, action, dry_run, ok, error_code, target)
         SELECT t.id, t.org_id, ${input.app}, ${input.action.slice(0, 120)}, ${input.dryRun === true}, ${input.ok}, ${errorCode},
                CAST(${target} AS jsonb)
         FROM core.api_tokens t WHERE t.id = CAST(${input.tokenId} AS uuid) AND t.org_id = CAST(${input.orgId} AS uuid)

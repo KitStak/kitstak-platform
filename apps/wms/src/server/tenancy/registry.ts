@@ -1,3 +1,5 @@
+import { runAsActor } from '@kitstak/db/request-actor';
+import { restrictedWarehouse } from '../db/restricted';
 /**
  * Organization ↔ WMS schema registry (core.wms_tenants) and per-user org choices.
  *
@@ -45,20 +47,24 @@ export const isSetupRole = isWmsSetupRole;
 
 /** Every org the user belongs to, with its warehouse schema and WMS entitlement. */
 export async function listWmsOrgs(platformDb: AppDb, userId: string): Promise<WmsOrgChoice[]> {
-  const rows = await platformDb
-    .select({
-      orgId: organization.id,
-      name: organization.name,
-      slug: organization.slug,
-      memberRole: member.role,
-      schemaName: wmsTenants.schemaName,
-      status: wmsTenants.status,
-    })
-    .from(member)
-    .innerJoin(organization, eq(member.organizationId, organization.id))
-    .leftJoin(wmsTenants, eq(wmsTenants.orgId, organization.id))
-    .where(eq(member.userId, userId))
-    .orderBy(asc(member.createdAt));
+  const rows = await runAsActor(
+    userId,
+    async () =>
+      await platformDb
+        .select({
+          orgId: organization.id,
+          name: organization.name,
+          slug: organization.slug,
+          memberRole: member.role,
+          schemaName: wmsTenants.schemaName,
+          status: wmsTenants.status,
+        })
+        .from(member)
+        .innerJoin(organization, eq(member.organizationId, organization.id))
+        .leftJoin(wmsTenants, eq(wmsTenants.orgId, organization.id))
+        .where(eq(member.userId, userId))
+        .orderBy(asc(member.createdAt)),
+  );
   const choices: WmsOrgChoice[] = [];
   for (const r of rows) {
     // A switched off member (CRM "Deactivate", role `deactivated:<role>`) has no seat here.
@@ -67,7 +73,11 @@ export async function listWmsOrgs(platformDb: AppDb, userId: string): Promise<Wm
     const registered =
       r.status === 'active' && r.schemaName && isWmsSchemaName(r.schemaName) ? r.schemaName : null;
     const schemaName = registered ?? (r.slug === PLATFORM_ORG_SLUG && !r.status ? WMS_PLATFORM_SCHEMA : null);
-    const access = await wmsAccessForOrg(platformDb, r.orgId);
+    const planDb =
+      schemaName && restrictedWarehouse()
+        ? await (await import('../api/db')).getTenantDbFor(schemaName)
+        : platformDb;
+    const access = await wmsAccessForOrg(planDb, r.orgId);
     choices.push({
       orgId: r.orgId,
       name: r.name,

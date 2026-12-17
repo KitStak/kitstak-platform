@@ -25,7 +25,11 @@
 const VERCEL_DEPLOYMENT_HOST = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.vercel\.app$/;
 
 /** Check the application runtime pool only. Migration connections use a different port. */
-export function assertPreviewPool(env: VercelPreviewSource, url: string | undefined): void {
+export function assertPreviewPool(
+  env: VercelPreviewSource,
+  url: string | undefined,
+  service: 'portal' | 'wms' | 'crm' | 'projects' | 'pulse' | 'crew' | 'ledger',
+): void {
   if (env.VERCEL === '1' && env.VERCEL_ENV === 'preview') {
     // Validate before opening a pool. Never include a driver URL in an error.
     const target = url && URL.canParse(url) ? new URL(url) : null;
@@ -33,7 +37,7 @@ export function assertPreviewPool(env: VercelPreviewSource, url: string | undefi
       !target ||
       !['postgres:', 'postgresql:'].includes(target.protocol) ||
       !/^aws-\d+-us-west-1\.pooler\.supabase\.com$/.test(target.hostname) ||
-      target.username !== 'postgres.umnaggtdhbchktjuqwef' ||
+      target.username !== `kitstak_${service}.umnaggtdhbchktjuqwef` ||
       target.port !== '6543' ||
       target.pathname !== '/postgres' ||
       target.hash ||
@@ -104,14 +108,15 @@ export function withVercelPreviewOrigins<T extends VercelPreviewSource>(source: 
 
 /** Cross-app links may include private record IDs. Never fall back to public hosts on Preview. */
 export function siblingHandoffOrigin(
-  hostApp: 'crm' | 'projects',
+  hostApp: 'crm' | 'projects' | 'crew' | 'ledger' | 'pulse' | 'wms',
   target: 'projects' | 'pulse' | 'wms' | 'portal' | 'crew' | 'ledger' | 'crm',
   configured: string,
   source: VercelPreviewSource,
 ) {
   if (source.VERCEL_ENV !== 'preview') return configured;
   const host = source.VERCEL_BRANCH_URL ?? '';
-  const match = /^(crm|projects)-git-([a-z0-9][a-z0-9-]*)-kitstakllc\.vercel\.app$/.exec(host);
+  const match =
+    /^(crm|projects|crew|ledger|pulse|wms)-git-([a-z0-9][a-z0-9-]*)-kitstakllc\.vercel\.app$/.exec(host);
   const label = match && match[1] === hostApp && `${target}-git-${match[2]}-kitstakllc`;
   if (!label || label.length > 63 || host.split('.')[0]?.length === 63)
     return 'https://preview-unavailable.invalid';

@@ -38,11 +38,13 @@ Only the reviewed reads in `scripts/paired.ts` run, including a fixed read-only 
 
 The role-http CI matrix runs each application in a separate job. Each job checks out the pinned T-10 source and the candidate beside each other and verifies both commit IDs. It seeds one disposable PostgreSQL database using the candidate schema and copies it twice. The baseline uses the old role readers. Only the candidate copy gets Core role assignments and cutover markers. Both applications serve real requests on loopback. CI uses Next.js development servers with plan enforcement enabled.
 
-The 10,507 paired CI cases start with 3,513 synthetic comparisons on the full C-63 plan. For each metered app, the job repeats its cases after switching that app to view-only and then locked. This adds 3,497 comparisons in each phase. The other five products stay active. Portal runs once because it uses Core. New server processes discard plan caches between phases. The runner waits for the previous sign-in window to expire without disabling rate limits.
+The 10,531 paired CI cases start with 3,521 synthetic comparisons on the full C-63 plan. For each metered app, the job repeats its cases after switching that app to view-only and then locked. This adds 3,505 comparisons in each phase. The other five products stay active. Portal runs once because it uses Core. New server processes discard plan caches between phases. The runner waits for the previous sign-in window to expire without disabling rate limits.
 
 The fixture step checks both copies and passes record IDs to the runner in private, temporary files. The runner requires matching IDs. It checks Crew supervisor site scope, a WMS viewer's linked and unlinked warehouses, CRM and Projects guest visibility, Pulse job and Ledger invoice reads, and Portal search. A separate check covers a missing warehouse profile. Pulse checks the directory for five assigned roles and one user without a Pulse role.
 
 The owner approved four restrictions in [the permission registry](../../../docs/architecture/PERMISSION_REGISTRY.md#49-access-differences-the-migration-would-cause). The CI comparison pins T08-01 through T08-03 to the original T-10 revision, fixture identities, routes and full and view-only plans. Directory requests without Pulse access and WMS picker requests without Customers View must change from 200 to 403. A supervisor's Pulse import response must change from 17 summaries to the four permitted types while both responses remain 200. The report records the decision and expected baseline status. Locked plans retain the normal checks.
+
+The pinned T-10 revision predates the production dashboard in #385. For this one new route, the baseline must return the Next.js HTML 404. The candidate must return the seeded DUDE program’s seven days of output and 14 schedule days for the owner, admin, four members and viewer. The guest must receive a JSON 404 with `NOT_FOUND`. The locked plan must return 402 with `NOT_ENTITLED` for all eight accounts. Reports mark this route with `baselineRouteAbsent`.
 
 T08-04 does not relax HTTP comparisons. The Projects database suites `automation-visibility.db.test.ts` and `workspace-visibility.db.test.ts` check record scope for runs, rules, goals and spaces. A matching HTTP status alone cannot prove scope.
 
@@ -52,7 +54,7 @@ T08-04 does not relax HTTP comparisons. The Projects database suites `automation
 | CRM         |        8 |            593 | Board visibility, board contents, favorites, audit, membership, teams and workspaces |
 | Ledger      |        8 |            128 | Invoices, expenses, customer codes, session rights and trial balances                |
 | Portal      |        8 |             16 | Search and recent results on the full plan                                           |
-| Projects    |        8 |            720 | Workspace lists, session, search and visibility of one project                       |
+| Projects    |        8 |            728 | Workspace lists, session, search, project access and program production              |
 | Pulse       |        6 |            684 | Jobs, clients, sites, labor rates, settings, people, roles and job types             |
 | WMS         |        6 |           1206 | Warehouse visibility, setup, inventory, clients, orders and shipments                |
 

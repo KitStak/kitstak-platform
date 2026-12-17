@@ -1,3 +1,4 @@
+import { runRequest } from '@kitstak/db/request-pool';
 /**
  * Forced password change (CRM side). The rule lives in @kitstak/db and the screen lives in
  * the portal, so the CRM only decides whether to send the user there.
@@ -12,7 +13,7 @@ const DEFAULT_PORTAL_URL = 'http://localhost:3300';
 
 /** True while the user still has an administrator-set password. */
 export function mustChangePassword(userId: string): Promise<boolean> {
-  return isPasswordChangeRequired(db, userId);
+  return runRequest(() => isPasswordChangeRequired(db, userId))();
 }
 
 /**
