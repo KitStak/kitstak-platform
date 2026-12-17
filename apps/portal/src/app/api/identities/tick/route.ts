@@ -1,3 +1,4 @@
+import { reconcileWorkspaceSignals } from './signal-access';
 import { bindOrg, runRequest } from '@kitstak/db/request-pool';
 import { isPreviewTarget } from './preview-target';
 import {
@@ -83,6 +84,7 @@ export async function GET(request: Request): Promise<Response> {
         );
         const linked = await completeProgramCustomers(client, id);
         await consumeFeeds(client, id);
+        await reconcileWorkspaceSignals(client, id);
         await client.query('update core.identity_sync_runs set succeeded_at=now() where org_id=$1', [id]);
         await client.query('commit');
         added += result.rows[0]!.n;
