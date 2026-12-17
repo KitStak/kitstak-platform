@@ -219,11 +219,15 @@ export const pulseRepeatMonths = scoped(async function pulseRepeatMonths(
  * Enqueue the refresh in the same transaction as the posting. A publication failure
  * must roll back the posting instead of leaving Pulse indefinitely out of date.
  */
-export async function notePulseLedgerChange(tx: Transaction, ctx: DomainContext, documentId: string) {
+export const notePulseLedgerChange = scoped(async function notePulseLedgerChange(
+  tx: Transaction,
+  ctx: DomainContext,
+  documentId: string,
+) {
   if ((await orgSiblingLevel(ctx.orgId, ...integration('ledger.pulse.billing', 'write'))) !== 'full') return;
   await emitBridgeEvent(
     tx as unknown as BridgeExecutor,
     { orgId: ctx.orgId },
     { kind: 'ledger_doc_changed', targetId: documentId },
   );
-}
+}, 1);
