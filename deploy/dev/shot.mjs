@@ -7,6 +7,7 @@
  *   node deploy/dev/shot.mjs --app crm /northwind-robotics
  *   node deploy/dev/shot.mjs --anon /signup /login
  *   node deploy/dev/shot.mjs --theme dark --size phone --full /billing
+ *   node deploy/dev/shot.mjs --app portal --manifest --standalone
  *   node deploy/dev/shot.mjs --app crew --manifest
  *   node deploy/dev/shot.mjs --app ledger --manifest --size desktop --theme light
  *   node deploy/dev/shot.mjs --app crm --manifest --org northwind-robotics
@@ -14,6 +15,7 @@
  * Options
  *   --app <name>       portal (default), crm, wms, projects, pulse, crew, ledger, web. Picks the port.
  *   --manifest         verify local seeded owner routes in shot-routes.mjs
+ *   --standalone       use standalone expectations for a preconfigured local manifest (no apps in Portal)
  *   --org <slug>       workspace for manifest sign-in (WMS and Ledger use kitstak, others northwind-robotics)
  *   --base <url>       use this origin instead of --app
  *   --user / --password  who signs in (default: seeded owner). In manifest mode,
@@ -102,6 +104,7 @@ function parseArgs(argv) {
     base: null,
     out: path.join(HERE, '.run', 'shots'),
     manifest: false,
+    standalone: false,
     org: null,
     user: null,
     password: null,
@@ -128,6 +131,9 @@ function parseArgs(argv) {
         break;
       case '--manifest':
         options.manifest = true;
+        break;
+      case '--standalone':
+        options.standalone = true;
         break;
       case '--org':
         options.org = next();
@@ -184,6 +190,7 @@ function parseArgs(argv) {
         options.paths.push(arg);
     }
   }
+  if (options.standalone && !options.manifest) throw new CaptureError('--standalone requires --manifest.');
   if (!options.base) {
     if (!PORTS[options.app])
       throw new CaptureError(`Unknown --app. Use one of: ${Object.keys(PORTS).join(', ')}.`);
@@ -200,6 +207,7 @@ function parseArgs(argv) {
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(options.org)) throw new CaptureError('Invalid organization slug.');
     options.paths = routes[options.app].map((route) => route.path.replace(':org', options.org));
     options.prefix = options.prefix ? options.prefix + '-' + options.app : options.app;
+    if (options.standalone) options.prefix += '-standalone';
     const origin = new URL(options.base);
     if (options.base !== origin.origin || !['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname))
       throw new CaptureError('--manifest expects a local app origin.');
@@ -327,11 +335,15 @@ async function main() {
             waitUntil: options.manifest ? 'domcontentloaded' : 'networkidle',
             timeout: 120_000,
           });
-          const expected = options.manifest && routes[options.app][index];
+          const expected = options.manifest ? routes[options.app][index] : null;
+          const ready =
+            options.standalone && options.app === 'portal'
+              ? '[data-testid="launcher-no-apps"]'
+              : expected?.ready;
           if (expected) {
             if (!response?.ok() || page.url() !== url)
               throw new CaptureError(`Unexpected response or redirect at ${route} (${response?.status()}).`);
-            await page.locator(expected.ready).first().waitFor({ state: 'visible' });
+            await page.locator(ready).first().waitFor({ state: 'visible' });
           }
           // Hide the Next.js dev badge so it never covers the page in a capture.
           await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
@@ -341,7 +353,7 @@ async function main() {
             await page.waitForTimeout(400);
           }
           const file = path.join(options.out, fileName(options, route, size, theme));
-          if (expected && (page.url() !== url || !(await page.locator(expected.ready).first().isVisible())))
+          if (expected && (page.url() !== url || !(await page.locator(ready).first().isVisible())))
             throw new CaptureError(`Lost authenticated content at ${route}.`);
           const image = await page.screenshot({
             fullPage: options.full,

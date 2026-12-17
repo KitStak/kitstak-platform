@@ -55,6 +55,7 @@ test('the CLI waits for each expected page and refuses to capture a redirected l
   const out = await mkdtemp(path.join(tmpdir(), 'shot-test-'));
   t.after(() => rm(out, { recursive: true, force: true }));
   let badResponse = false;
+  let standalone = false;
   const server = createServer((req, res) => {
     if (req.url === '/api/auth/sign-in/email' && req.method === 'POST') {
       res.setHeader('Set-Cookie', 'test=signed-in; Path=/; HttpOnly');
@@ -85,7 +86,7 @@ test('the CLI waits for each expected page and refuses to capture a redirected l
     }
     if (!req.headers.cookie?.includes('test=signed-in')) res.statusCode = 403;
     res.setHeader('Content-Type', 'text/html');
-    const marker = req.url === '/' ? 'home-open-today' : 'time-week-label';
+    const marker = standalone ? 'launcher-no-apps' : req.url === '/' ? 'home-open-today' : 'time-week-label';
     res.end(`<p data-testid="${marker}">Fixture</p>`);
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -100,6 +101,8 @@ test('the CLI waits for each expected page and refuses to capture a redirected l
     run(out, '--app', 'wms', '--base', base, '--org', 'northwind-robotics'),
     /Unexpected response or redirect/,
   );
+  standalone = true;
+  await run(out, '--app', 'portal', '--standalone', '--base', base);
   badResponse = true;
   await assert.rejects(run(out, '--app', 'crew', '--base', base), (err) => {
     assert.match(err.stderr, /Capture failed/);
@@ -109,5 +112,6 @@ test('the CLI waits for each expected page and refuses to capture a redirected l
   assert.deepEqual((await readdir(out)).sort(), [
     'crew-home-desktop-light.png',
     'crew-time-desktop-light.png',
+    'portal-standalone-home-desktop-light.png',
   ]);
 });
