@@ -66,6 +66,15 @@ const warehouseTables = Object.entries<{ flows: readonly string[]; consumers: re
   .filter(([, route]) => route.consumers.includes('projects') && route.flows.includes('10'))
   .map(([table]) => sql`${table}`);
 
+// Closing a Pulse period must also wait for delayed and parked program changes.
+// Return timestamps only so callers can aggregate these and older inbox rows atomically.
+export function pendingProgramSignalTimes(org: string) {
+  return sql`SELECT e.created_at FROM core.event_outbox e
+  JOIN core.event_deliveries d ON (e.org_id,e.id)=(d.org_id,d.event_id)
+  WHERE d.org_id=${org}::uuid AND e.kind='program.changed.v1' AND e.source='projects'
+  AND d.consumer='pulse' AND d.processed_at IS NULL`;
+}
+
 export async function pendingSignalOrgs(
   db: Pick<Executor, 'execute'>,
   consumer: Consumer,

@@ -21,6 +21,7 @@
  * Closed Pulse months are never written: their rows are skipped and counted.
  */
 import 'server-only';
+import { pendingProgramSignalTimes } from '@kitstak/events';
 import { sql } from 'drizzle-orm';
 import type { OutputRow } from '@kitstak/programs-engine/types';
 import { db, type Executor } from '@/server/db';
@@ -1060,10 +1061,7 @@ export const pendingProgramEvents = scoped(async function pendingProgramEvents(
     sql`SELECT count(*)::int AS pending, to_char(min(created_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS since
           FROM (
           SELECT created_at FROM pulse.bridge_events WHERE org_id = ${ctx.orgId} AND kind = 'pm_program_changed' AND processed_at IS NULL
-          UNION ALL SELECT e.created_at FROM core.event_outbox e
-          JOIN core.event_deliveries d ON (e.org_id,e.id)=(d.org_id,d.event_id)
-          WHERE d.org_id=${ctx.orgId}::uuid AND e.kind='program.changed.v1' AND e.source='projects'
-          AND d.consumer='pulse' AND d.processed_at IS NULL
+          UNION ALL ${pendingProgramSignalTimes(ctx.orgId)}
         ) pending`,
   );
   return { pending: row?.pending ?? 0, since: row?.since ?? null };

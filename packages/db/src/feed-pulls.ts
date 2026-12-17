@@ -27,6 +27,21 @@ export const pulls = Object.entries(pullFlows).flatMap(([consumer, sources]) =>
   }),
 );
 export const pullFilter = pulls.map(({ kind, consumer, tables }) => ({ kind, consumer, tables }));
+// Scheduler discovery only. Restrict this projection to IDs and derive the table
+// filter from the same contract as runFeedPull.
+export function pendingCrmLedgerWorkspaces() {
+  const route = pulls.find((r) => r.consumer === 'crm' && r.source === 'ledger');
+  if (!route) throw Error('Missing CRM Ledger route');
+  return sql`select distinct d.org_id::text as org_id from core.event_deliveries d join core.event_outbox e
+   on (d.org_id,d.event_id)=(e.org_id,e.id)
+   where d.consumer=${route.consumer} and e.source=${route.source} and e.kind=${route.kind}
+   and e.body#>>'{payload,table}' in (${sql.join(
+     route.tables.map((t) => sql`${t}`),
+     sql`,`,
+   )})
+   and d.processed_at is null and d.parked_at is null and d.available_at<=now()`;
+}
+
 // A five minute lease avoids holding a second connection during an app's idempotent
 // reconciliation. A concurrent source write cannot be acknowledged by an older scan.
 export async function runFeedPull(

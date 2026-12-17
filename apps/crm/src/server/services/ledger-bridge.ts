@@ -13,7 +13,7 @@
  * Balance column, read only (`readOnly`: no new invoice link, no new Balance column). Adding the
  * column and the past due scan, which runs automations, need full access.
  */
-import { runFeedPull } from '@kitstak/db/feed-pulls';
+import { pendingCrmLedgerWorkspaces, runFeedPull } from '@kitstak/db/feed-pulls';
 import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { and, eq, isNull, sql } from 'drizzle-orm';
@@ -406,11 +406,7 @@ export async function pastDueWorkspaces(db: ServiceContext['db']) {
     await db.execute(
       sql`select a.org_id::text as org_id from ${automations} a
            where a.enabled and a.deleted_at is null and a.trigger ->> 'type' = 'account_past_due'
-         union select d.org_id::text from core.event_deliveries d join core.event_outbox e
-           on (d.org_id,d.event_id)=(e.org_id,e.id)
-           where d.consumer='crm' and e.source='ledger' and e.kind='ledger_feed.invalidated.v1'
-           and e.body#>>'{payload,table}' in ('invoices','payments','payment_applications')
-           and d.processed_at is null and d.parked_at is null and d.available_at<=now()`,
+         union ${pendingCrmLedgerWorkspaces()}`,
     ),
   );
 }
