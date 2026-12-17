@@ -24,28 +24,27 @@ export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 export type Executor = Database | Transaction;
 
 interface DbGlobal {
-  __kitstakProjectsPool?: pg.Pool;
-  __kitstakProjectsDb?: Database;
+  __kitstakProjectsRawPool?: pg.Pool;
 }
 
+// Only the physical pool survives HMR. Keep React's per-render cache in its own bundle.
+let scopedPool: pg.Pool | undefined;
+let database: Database | undefined;
 const globalSlot = globalThis as typeof globalThis & DbGlobal;
 
 export function getPool(): pg.Pool {
   assertPreviewPool(process.env, env.DATABASE_URL, 'projects');
-  globalSlot.__kitstakProjectsPool ??= scopePool(
-    createPgPool(env.DATABASE_URL, {
-      max: env.DB_POOL_MAX,
-      applicationName: 'kitstak-projects',
-    }),
-    env.DATABASE_URL,
-    currentOrg,
-  );
-  return globalSlot.__kitstakProjectsPool;
+  globalSlot.__kitstakProjectsRawPool ??= createPgPool(env.DATABASE_URL, {
+    max: env.DB_POOL_MAX,
+    applicationName: 'kitstak-projects',
+  });
+  scopedPool ??= scopePool(globalSlot.__kitstakProjectsRawPool, env.DATABASE_URL, currentOrg);
+  return scopedPool;
 }
 
 export function getDb(): Database {
-  globalSlot.__kitstakProjectsDb ??= drizzle(getPool(), { schema });
-  return globalSlot.__kitstakProjectsDb;
+  database ??= drizzle(getPool(), { schema });
+  return database;
 }
 
 /**

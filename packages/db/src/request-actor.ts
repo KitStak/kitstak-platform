@@ -1,6 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-const actors = new AsyncLocalStorage<string>();
+// Multiple Next.js bundles share the pool. Only share the storage handle, never the request value.
+const slot = globalThis as typeof globalThis & { __kitstakActors?: AsyncLocalStorage<string> };
+const actors = (slot.__kitstakActors ??= new AsyncLocalStorage<string>());
 export function requestActor() {
   return actors.getStore();
 }

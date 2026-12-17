@@ -6,7 +6,9 @@ import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { tenantSettings } from './tenant-settings';
 
-const requests = new AsyncLocalStorage<{ orgId?: string }>();
+// Multiple Next.js bundles share the pool. Only share the storage handle, never the request value.
+const slot = globalThis as typeof globalThis & { __kitstakRequests?: AsyncLocalStorage<{ orgId?: string }> };
+const requests = (slot.__kitstakRequests ??= new AsyncLocalStorage<{ orgId?: string }>());
 
 /** Wrap the whole action or route, including membership resolution. Never use enterWith on a shared request chain. */
 export function runRequest<A extends unknown[], R>(handler: (...args: A) => R) {

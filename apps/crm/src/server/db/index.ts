@@ -17,10 +17,12 @@ export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 export type Executor = Database | Transaction;
 
 interface DbGlobal {
-  __kitstakPool?: pg.Pool;
-  __kitstakDb?: Database;
+  __kitstakCrmRawPool?: pg.Pool;
 }
 
+// Only the physical pool survives HMR. Keep React's per-render cache in its own bundle.
+let scopedPool: pg.Pool | undefined;
+let database: Database | undefined;
 const globalSlot = globalThis as typeof globalThis & DbGlobal;
 
 function createPool(): pg.Pool {
@@ -43,17 +45,18 @@ function createPool(): pg.Pool {
     // Idle client errors (e.g. server restart) must not crash the process.
     process.stderr.write(`[db] idle client error: ${error.message}\n`);
   });
-  return scopePool(pool, env.DATABASE_URL, currentOrg);
+  return pool;
 }
 
 export function getPool(): pg.Pool {
-  globalSlot.__kitstakPool ??= createPool();
-  return globalSlot.__kitstakPool;
+  globalSlot.__kitstakCrmRawPool ??= createPool();
+  scopedPool ??= scopePool(globalSlot.__kitstakCrmRawPool, env.DATABASE_URL, currentOrg);
+  return scopedPool;
 }
 
 export function getDb(): Database {
-  globalSlot.__kitstakDb ??= drizzle(getPool(), { schema, casing: 'snake_case' });
-  return globalSlot.__kitstakDb;
+  database ??= drizzle(getPool(), { schema, casing: 'snake_case' });
+  return database;
 }
 
 /** Lazily-initialised shared database handle. */
