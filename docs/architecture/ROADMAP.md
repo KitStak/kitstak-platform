@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] T-00. Build and verify signed-in roles and plans in CI. See [V-025](VERIFICATION.md#v-025-verification-harness).
+- [x] T-01. Enforce plan access and scheduled work in Preview. See [V-026](VERIFICATION.md#v-026-entitlement-enforcement). Production remains on hold.
+
 - [x] T-11. Verify all four workflows in protected Preview. See [V-024](VERIFICATION.md#v-024-cross-application-workflows).
 - [x] T-09. Verify shared access decisions, navigation and configuration. See [V-023](VERIFICATION.md#v-023-application-capabilities).
 
