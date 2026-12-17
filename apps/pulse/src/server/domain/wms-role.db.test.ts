@@ -48,6 +48,7 @@ describe.skipIf(!ready)('T-08: a warehouse row never gives a Pulse role', () => 
     viewer = await org.member('viewer', 'Warehouse Owner Viewer');
     schema = `wms_${org.orgId.replace(/-/g, '')}`;
     await org.query(`create schema "${schema}"`);
+    await org.query(`create table "${schema}".warehouses (id text primary key)`);
     await org.query(`create table "${schema}".shipment_orders (id text primary key)`);
     await org.query(
       `create table "${schema}".users (email text not null, user_type text, role text, is_api_user boolean not null default false, is_active boolean not null default true)`,

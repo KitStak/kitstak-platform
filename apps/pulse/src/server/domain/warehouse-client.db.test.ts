@@ -58,6 +58,7 @@ describe.skipIf(!ready)('a warehouse client', () => {
       [warehouseCustomer, ledgerCustomer, org.orgId],
     );
     await q(`create schema $S`);
+    await q(`create table $S.warehouses (id text primary key)`);
     await q(`create table $S.shipment_orders (id text primary key)`);
     await q(`create table $S.clients (id text primary key, name text)`);
     // Only the warehouse's own client is in its clients table; Ledger made the other customer.
