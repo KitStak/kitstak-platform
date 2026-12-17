@@ -4,6 +4,32 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-022 Tenant isolation
+
+December 17, 2026. T-06 under DIRECTIVE §6.6. [PR 388](https://github.com/KitStak/kitstak-platform/pull/388)
+at `78a71de6` merged as `bb54d4df`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50066571810) and the
+[protected Preview guard run](https://github.com/KitStak/kitstak-platform/actions/runs/50066649548) cover the [cutover procedure](../../deploy/tenant-guards/cutover.md).
+
+- CORE-05, CFG-09. Portal, CRM, Projects, Pulse, Crew, Ledger and WMS use separate restricted service
+  logins in Preview. [Run 49978822319](https://github.com/KitStak/kitstak-platform/actions/runs/49978822319)
+  retained Portal and verified both connection modes for the other six. The runtime checks reject owner logins.
+- AZ-18, DB-01. Row-level policies cover organization tables and WMS selects a tenant schema through a verified
+  warehouse mapping. Four historical Preview relations remain inaccessible. Unknown tables stop provisioning.
+- AZ-19, ACC-06. CI exercises reads, writes and reassignment under restricted logins and checks connection
+  reuse. Independent review found missing actor context during workspace selection and invitation management.
+  On Preview `c7aae358` a valid Portal switch returned 403 and cleared the session workspace. With the fix
+  each synthetic owner could list and select their own workspace. Both directions of the foreign read and
+  switch were denied across all seven Previews. Invitation delivery tests use local fixtures without sending mail.
+- At `78a71de6`, all 14 synthetic sessions retained the original workspace after denial. All 28 foreign
+  read and switch attempts returned 403. Three applications were retried after the shared sign-in rate limit.
+  The approved guard run applied all eight scripts and preserved the existing seven service logins.
+- Local PostgreSQL reproduced two cleanup failures before the final patch. Blocking sign-in now revokes
+  tokens for the blocked account only. Removing a CRM billing manager invalidates the organization's
+  billing cache. All ten service tests passed after the fix. The combined local run passed 18 database,
+  seven authentication and two billing tests plus 12 delivery and connection tests and 27 event tests.
+- Private evidence includes `T-06/restricted.txt`, `T-06/switch-before.png`, `T-06/switch.txt`,
+  `T-06/organization.png` and `T-06/checks-78a71de6.txt`. Production remains on hold under §6.10.
+
 ## V-021 Event contracts
 
 December 17, 2026. T-23 verified for EVT-01 through EVT-03 under DIRECTIVE §6.6.

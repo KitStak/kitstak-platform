@@ -8,9 +8,9 @@ exact state and the next step here before it ends, so the next session can resum
 ### December 17, 2026. Event delivery and service isolation
 
 [V-021](VERIFICATION.md#v-021-event-contracts) records T-23 closure and the limits of the Preview smoke test.
-PR 386 installed the manually approved Preview workflow. PR 388 integrates the event workers at `591bea55`.
-T-06 remains open until the protected Preview run, redeployment and seven restricted service checks succeed.
-Follow the [cutover runbook](https://github.com/KitStak/kitstak-platform/blob/591bea5512e565681f00ee3765fee1c938e1778c/deploy/tenant-guards/cutover.md) on the PR branch. Keep production on hold.
+[V-022](VERIFICATION.md#v-022-tenant-isolation) records T-06 closure after restricted login provisioning, independent review, workspace switching fixes
+and two-workspace checks across seven protected Previews. See the [cutover runbook](../../deploy/tenant-guards/cutover.md).
+Keep production on hold.
 
 ### December 16, 2026. Shared ownership and authorization
 
