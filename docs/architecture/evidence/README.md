@@ -33,4 +33,4 @@ Each file lists, for every verification scenario:
 - [F-28 Connected records](crm/F-28.md)
 - [F-29 Client handoff](cross-application/F-29.md)
 - [T-22 Package boundaries](platform-core/T-22.md)
-- [T-23 Warehouse bill delivery](cross-application/T-23.md)
+- [T-23 Event contracts](cross-application/T-23.md)
