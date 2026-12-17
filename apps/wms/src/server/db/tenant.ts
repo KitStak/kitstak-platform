@@ -1,4 +1,4 @@
-import { requestActor } from '@kitstak/db/request-actor';
+import { authMemberScope, requestActor } from '@kitstak/db/request-actor';
 /**
  * Tenant-scoped database handles: one separate WMS warehouse (Postgres schema) per org.
  *
@@ -169,6 +169,12 @@ export function tenantPostgresClient(
     const actor = requestActor();
     if (!actor) return 'SET LOCAL ROLE kitstak_auth';
     if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(actor)) throw new Error('Invalid actor');
+    const org = authMemberScope()?.orgId;
+    if (org) {
+      if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(org))
+        throw new Error('Invalid organization');
+      return `SELECT set_config('core.org_id','${org}',true),set_config('core.actor_id','${actor}',true)`;
+    }
     return `SELECT set_config('role','kitstak_auth',true),set_config('core.actor_id','${actor}',true)`;
   }
   const setup = () =>

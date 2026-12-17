@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { runAuthMember } from '@kitstak/db/request-actor';
 import { tenantPostgresClient } from '@/server/db/tenant';
 
 describe('restricted warehouse connection', () => {
@@ -62,5 +63,18 @@ describe('restricted warehouse connection', () => {
     );
     await client.unsafe('select * from core.member');
     expect(sent).toEqual(['BEGIN', 'SET LOCAL ROLE kitstak_auth', 'select * from core.member', 'COMMIT']);
+    const actor = '472ec4d9-b741-40d0-a07b-771ce48cdb59';
+    const org = '0113d22c-6544-4689-83d2-c8307a5f95d0';
+    const read = async () => await client.unsafe('select * from core.member');
+    await runAuthMember(actor, undefined, read);
+    expect(sent.at(-3)).toBe(
+      `SELECT set_config('role','kitstak_auth',true),set_config('core.actor_id','${actor}',true)`,
+    );
+    await runAuthMember(actor, org, read);
+    expect(sent.at(-3)).toBe(
+      `SELECT set_config('core.org_id','${org}',true),set_config('core.actor_id','${actor}',true)`,
+    );
+    await read();
+    expect(sent.at(-3)).toBe('SET LOCAL ROLE kitstak_auth');
   });
 });

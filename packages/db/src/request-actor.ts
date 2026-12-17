@@ -11,3 +11,17 @@ export function requestActor() {
 export function runAsActor<T>(userId: string, work: () => Promise<T>): Promise<T> {
   return actors.run(userId, work);
 }
+
+// Only Better Auth's member endpoints opt in. Selection and session writes use
+// the bootstrap role. Member administration uses the verified workspace.
+const authSlot = globalThis as typeof globalThis & {
+  __kitstakMemberScope?: AsyncLocalStorage<{ orgId?: string }>;
+};
+const members = (authSlot.__kitstakMemberScope ??= new AsyncLocalStorage<{ orgId?: string }>());
+export function authMemberScope() {
+  return members.getStore();
+}
+
+export function runAuthMember<T>(userId: string, orgId: string | undefined, work: () => Promise<T>) {
+  return runAsActor(userId, () => members.run(orgId ? { orgId } : {}, work));
+}

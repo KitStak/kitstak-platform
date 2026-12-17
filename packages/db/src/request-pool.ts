@@ -1,4 +1,4 @@
-import { requestActor } from './request-actor';
+import { authMemberScope, requestActor } from './request-actor';
 export { requestActor, runAsActor } from './request-actor';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type pg from 'pg';
@@ -63,7 +63,8 @@ export function scopePool(
   if (!restrictedLogin(url)) return pool;
 
   async function query(...args: Args) {
-    const orgId = currentOrg();
+    const member = authMemberScope();
+    const orgId = member ? member.orgId : currentOrg();
     const actor = actorId() ?? requestActor();
     const client = await pool.connect();
     let discard = true;
@@ -81,7 +82,8 @@ export function scopePool(
   }
 
   async function connect() {
-    const orgId = currentOrg();
+    const member = authMemberScope();
+    const orgId = member ? member.orgId : currentOrg();
     const actor = actorId() ?? requestActor();
     const client = await pool.connect();
     let open = false;
