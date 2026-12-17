@@ -54,6 +54,7 @@ test('manifests reject mixed manual captures and remote origins before sign-in',
 test('the CLI waits for each expected page and refuses to capture a redirected login', async (t) => {
   const out = await mkdtemp(path.join(tmpdir(), 'shot-test-'));
   t.after(() => rm(out, { recursive: true, force: true }));
+  let badResponse = false;
   const server = createServer((req, res) => {
     if (req.url === '/api/auth/sign-in/email' && req.method === 'POST') {
       res.setHeader('Set-Cookie', 'test=signed-in; Path=/; HttpOnly');
@@ -61,6 +62,10 @@ test('the CLI waits for each expected page and refuses to capture a redirected l
       return;
     }
     if (req.url === '/api/auth/organization/set-active') {
+      if (badResponse) {
+        res.end('private-fixture-value');
+        return;
+      }
       res.end(JSON.stringify({ id: 'org1', slug: 'northwind-robotics' }));
       return;
     }
@@ -95,6 +100,12 @@ test('the CLI waits for each expected page and refuses to capture a redirected l
     run(out, '--app', 'wms', '--base', base, '--org', 'northwind-robotics'),
     /Unexpected response or redirect/,
   );
+  badResponse = true;
+  await assert.rejects(run(out, '--app', 'crew', '--base', base), (err) => {
+    assert.match(err.stderr, /Capture failed/);
+    assert.doesNotMatch(err.stderr, /private-fixture-value|signed-in|fixture-only/);
+    return true;
+  });
   assert.deepEqual((await readdir(out)).sort(), [
     'crew-home-desktop-light.png',
     'crew-time-desktop-light.png',

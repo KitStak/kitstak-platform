@@ -69,6 +69,9 @@ const SIZES = {
   phone: { width: 390, height: 844, mobile: true },
 };
 
+// Playwright errors can contain headers, cookies and response bodies.
+class CaptureError extends Error {}
+
 function loadPlaywright() {
   for (const name of [
     'playwright',
@@ -82,13 +85,13 @@ function loadPlaywright() {
       // try the next place
     }
   }
-  throw new Error('Playwright was not found. It is preinstalled globally in the dev container.');
+  throw new CaptureError('Playwright was not found. It is preinstalled globally in the dev container.');
 }
 
 function parseSize(value) {
   if (SIZES[value]) return { name: value, ...SIZES[value] };
   const match = /^(\d+)x(\d+)$/.exec(value);
-  if (!match) throw new Error(`Unknown --size "${value}". Use desktop, phone, tablet or WIDTHxHEIGHT.`);
+  if (!match) throw new CaptureError('Unknown --size. Use desktop, phone, tablet or WIDTHxHEIGHT.');
   const width = Number(match[1]);
   return { name: value, width, height: Number(match[2]), mobile: width < 700 };
 }
@@ -116,7 +119,7 @@ function parseArgs(argv) {
     const arg = argv[i];
     const next = () => {
       i += 1;
-      if (argv[i] === undefined) throw new Error(`${arg} needs a value.`);
+      if (argv[i] === undefined) throw new CaptureError(`${arg} needs a value.`);
       return argv[i];
     };
     switch (arg) {
@@ -177,28 +180,29 @@ function parseArgs(argv) {
         process.exit(0);
         break;
       default:
-        if (arg.startsWith('--')) throw new Error(`Unknown option ${arg}. Try --help.`);
+        if (arg.startsWith('--')) throw new CaptureError('Unknown option. Try --help.');
         options.paths.push(arg);
     }
   }
   if (!options.base) {
     if (!PORTS[options.app])
-      throw new Error(`Unknown --app "${options.app}". Use one of: ${Object.keys(PORTS).join(', ')}.`);
+      throw new CaptureError(`Unknown --app. Use one of: ${Object.keys(PORTS).join(', ')}.`);
     options.base = `http://localhost:${PORTS[options.app]}`;
   }
   options.base = options.base.replace(/\/+$/, '');
   if (options.manifest) {
     const warehouse = options.app === 'ledger' || options.app === 'wms';
     options.org ??= warehouse ? 'kitstak' : 'northwind-robotics';
-    if (!Object.hasOwn(routes, options.app)) throw new Error('No authenticated route manifest for this app.');
+    if (!Object.hasOwn(routes, options.app))
+      throw new CaptureError('No authenticated route manifest for this app.');
     if (options.paths.length || options.anon || options.click)
-      throw new Error('--manifest requires sign-in and cannot be combined with paths or --click.');
-    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(options.org)) throw new Error('Invalid organization slug.');
+      throw new CaptureError('--manifest requires sign-in and cannot be combined with paths or --click.');
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(options.org)) throw new CaptureError('Invalid organization slug.');
     options.paths = routes[options.app].map((route) => route.path.replace(':org', options.org));
     options.prefix = options.prefix ? options.prefix + '-' + options.app : options.app;
     const origin = new URL(options.base);
     if (options.base !== origin.origin || !['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname))
-      throw new Error('--manifest expects a local app origin.');
+      throw new CaptureError('--manifest expects a local app origin.');
     options.user ??= process.env.SHOT_USER ?? (warehouse ? 'admin@kitstak.io' : northwind.user);
     options.password ??= process.env.SHOT_PASSWORD ?? demoPassword(options.app);
   }
@@ -254,7 +258,7 @@ async function signIn(context, options) {
       response.status() === 429
         ? ' Too many sign in tries. Wait a minute or run deploy/dev/rate-limit-reset.sh.'
         : '';
-    throw new Error(`Sign in failed (${response.status()}).${hint}`);
+    throw new CaptureError(`Sign in failed (${response.status()}).${hint}`);
   }
   if (options.manifest) {
     const active = await context.request.post(options.base + '/api/auth/organization/set-active', {
@@ -262,7 +266,7 @@ async function signIn(context, options) {
       maxRedirects: 0,
       headers: { origin: options.base },
     });
-    if (!active.ok()) throw new Error('Could not select the screenshot workspace.');
+    if (!active.ok()) throw new CaptureError('Could not select the screenshot workspace.');
     const org = await active.json();
     const session = await context.request.get(options.base + '/api/auth/get-session', { maxRedirects: 0 });
     const auth = session.ok() ? await session.json() : null;
@@ -272,7 +276,7 @@ async function signIn(context, options) {
       auth?.user?.email !== options.user ||
       auth?.session?.activeOrganizationId !== org.id
     )
-      throw new Error('Unexpected screenshot user or workspace.');
+      throw new CaptureError('Unexpected screenshot user or workspace.');
     options.session = await context.cookies();
     return;
   }
@@ -326,7 +330,7 @@ async function main() {
           const expected = options.manifest && routes[options.app][index];
           if (expected) {
             if (!response?.ok() || page.url() !== url)
-              throw new Error(`Unexpected response or redirect at ${route} (${response?.status()}).`);
+              throw new CaptureError(`Unexpected response or redirect at ${route} (${response?.status()}).`);
             await page.locator(expected.ready).first().waitFor({ state: 'visible' });
           }
           // Hide the Next.js dev badge so it never covers the page in a capture.
@@ -338,14 +342,16 @@ async function main() {
           }
           const file = path.join(options.out, fileName(options, route, size, theme));
           if (expected && (page.url() !== url || !(await page.locator(expected.ready).first().isVisible())))
-            throw new Error(`Lost authenticated content at ${route}.`);
-          await page.screenshot({
-            path: file,
+            throw new CaptureError(`Lost authenticated content at ${route}.`);
+          const image = await page.screenshot({
             fullPage: options.full,
             mask: expected
               ? [page.locator('input[type="password"], input[type="email"]'), page.getByText(/\S+@\S+\.\S+/)]
               : [],
           });
+          if (expected && page.url() !== url)
+            throw new CaptureError('Page changed while taking the screenshot.');
+          fs.writeFileSync(file, image);
           const status = response?.status() ?? 0;
           if (status >= 500 || status === 0) failed = true;
           const landed = new URL(page.url()).pathname;
@@ -366,6 +372,10 @@ async function main() {
 }
 
 main().catch((error) => {
-  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+  const reason =
+    error instanceof CaptureError
+      ? error.message
+      : 'Capture failed. Check the local app, credentials and browser installation.';
+  process.stderr.write(reason + '\n');
   process.exit(1);
 });
