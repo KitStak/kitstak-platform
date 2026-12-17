@@ -10,6 +10,9 @@
  */
 import { providerFor } from '@kitstak/capabilities/registry';
 import 'server-only';
+import { crmReady, wmsReady } from '@kitstak/db/sibling-readiness';
+import { pmAvailability } from '@kitstak/pm-bridge';
+
 import { sql } from 'drizzle-orm';
 import { findWmsTenantSchema, isWmsSchemaName } from '@kitstak/db/wms-tenants';
 import { db, type Database } from '@/server/db';
@@ -81,7 +84,7 @@ export const wmsTenantSchemaFor = scoped(async function wmsTenantSchemaFor(
       () => findWmsTenantSchema(db, orgId),
     );
     // Only a usable warehouse counts: provisioned and migrated far enough to hold orders.
-    const schema = found && (await wmsTableExists(found, 'shipment_orders')) ? found : null;
+    const schema = found && (await wmsReady(found, tableExists)) ? found : null;
     if (schemaCache.size > 5000) schemaCache.clear();
     schemaCache.set(orgId, { schema, at: Date.now() });
     return schema;
@@ -145,9 +148,11 @@ export const integrationAvailability = scoped(async function integrationAvailabi
     const wmsLevel = levels.wms;
     const projectsLevel = levels.projects;
     const [crmTables, wmsSchema, projectsTables] = await Promise.all([
-      crmLevel !== 'off' ? tableExists('crm.items') : Promise.resolve(false),
+      crmLevel !== 'off' ? crmReady(tableExists) : Promise.resolve(false),
       wmsLevel !== 'off' ? wmsTenantSchemaFor(ctx.orgId) : Promise.resolve(null),
-      projectsLevel !== 'off' ? tableExists('pm.projects') : Promise.resolve(false),
+      projectsLevel !== 'off'
+        ? pmAvailability(siblingDb).then((p) => p.installed && tableExists('pm.projects'))
+        : Promise.resolve(false),
     ]);
     const crm = crmTables;
     const wms = wmsSchema !== null;

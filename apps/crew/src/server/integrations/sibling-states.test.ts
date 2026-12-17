@@ -9,9 +9,10 @@ import type { ModuleAccess } from '@kitstak/entitlements';
 
 const mocks = vi.hoisted(() => ({ access: 'full' as ModuleAccess }));
 
+const provider = vi.hoisted(() => ({ installed: true }));
 vi.mock('server-only', () => ({}));
 vi.mock('@/server/db', () => ({
-  db: { execute: async () => ({ rows: [{ exists: true }] }) },
+  db: { execute: async () => ({ rows: [{ exists: true, installed: provider.installed }] }) },
 }));
 vi.mock('@/server/db/scope', () => ({ asSystem: (_why: string, fn: () => unknown) => fn() }));
 vi.mock('@kitstak/db/wms-tenants', () => ({
@@ -71,4 +72,18 @@ describe('ledgerState', () => {
     mocks.access = 'locked';
     expect(await ledgerState(ORG, 'read')).toMatchObject({ state: 'not_on_plan', readOnly: false });
   });
+});
+
+it('does not advertise isolated feature tables when the providers are missing', async () => {
+  mocks.access = 'full';
+  provider.installed = false;
+  try {
+    const states = await siblingStates(ORG, 'read');
+    expect(states.projects.state).toBe('not_set_up');
+    expect(states.pulse.state).toBe('not_set_up');
+    expect((await ledgerState(ORG)).state).toBe('not_set_up');
+  } finally {
+    provider.installed = true;
+    resetSiblingCache();
+  }
 });
