@@ -1,3 +1,4 @@
+import { pulls, runFeedPull } from './feed-pulls';
 import { randomUUID } from 'node:crypto';
 import { it, expect } from 'vitest';
 import { feedSources } from '@kitstak/contracts';
@@ -74,7 +75,29 @@ select $2::uuid,id,unnest(consumers) from ins join batch on id=(body->>'eventId'
         [JSON.stringify(batch), a.orgId],
       );
       expect(await a.tx((c) => consumeFeeds(c, randomUUID()))).toBe(0);
-      expect(await a.tx((c) => consumeFeeds(c, a.orgId))).toBe(batch.flatMap((x) => x.consumers).length);
+      const count = batch.flatMap((x) => x.consumers).length;
+      const scheduled = pulls.flatMap((r) => r.tables).length;
+      expect(await a.tx((c) => consumeFeeds(c, a.orgId))).toBe(count - scheduled);
+      for (const { source, consumer } of pulls) {
+        const dst = consumer as Parameters<typeof runFeedPull>[2];
+        const pull = (handler: () => Promise<'ok' | 'failed'>) =>
+          runFeedPull(a.db, a.orgId, dst, source, handler);
+        let effects = 0;
+        expect(await pull(async () => 'failed')).toBe(true);
+        expect(await pull(async () => 'ok')).toBe(false);
+        await a.query(
+          "update core.event_deliveries set available_at=now() where org_id=$1 and reason='handler_failed'",
+          [a.orgId],
+        );
+        const reconcile = async () => {
+          effects++;
+          return 'ok' as const;
+        };
+        expect(await pull(reconcile)).toBe(true);
+        expect(await pull(reconcile)).toBe(false);
+        expect(effects).toBe(1);
+      }
+      expect(await pendingDeliveries(a.db, a)).toEqual([]);
       expect(await a.tx((c) => consumeFeeds(c, a.orgId))).toBe(0);
     } finally {
       await a.destroy();

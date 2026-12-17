@@ -506,13 +506,28 @@ view must never repeat the command responsible for the change.
 | I-17                                                                                   | `task.created.v1`                                                    | Projects automation on the created task                                        |
 | I-18, I-19                                                                             | `program.changed.v1`, `project.time_logged.v1`                       | Pulse program and time synchronization                                         |
 | I-30                                                                                   | `ledger_document.changed.v1`                                         | Pulse accounting synchronization                                               |
-| I-04 through I-08, I-10, I-12, I-14 through I-16, I-20 through I-29, I-31 through I-38 | `<source>_feed.invalidated.v1`                                       | A change receipt for each entitled destination, displayed under App deliveries |
+| I-04 through I-08, I-10, I-12, I-14 through I-16, I-20 through I-29, I-31 through I-38 | `<source>_feed.invalidated.v1`                                       | A change receipt for synchronous views and commands, or a wake-up for the scheduled pulls below |
 
 For live views, shared writes and scheduled pulls, EVT-07 still applies. A user reads the current
 authorized record, an immediate command runs synchronously and a pull reconciles from source data.
 The event reports an organization-wide source change. It contains the table and operation only.
-The Portal identity worker validates and records the receipt, independent of whether anyone opens a
-view or elects to run an optional command. The change timestamp does not certify that an invoice was
+For synchronous views and commands the Portal identity worker validates and records the receipt.
+For scheduled pulls it leaves that destination pending. The consumer leases up to 500 coalesced
+changes for five minutes and executes its existing idempotent reconciliation. Failure backs off,
+parks on the fifth failure and is eligible for audited operator retry. A busy or skipped worker
+leaves the batch pending. Each acknowledgment must still own the lease. Source changes committed
+during a pull need a new reconciliation.
+
+| Consumer | Source and effect |
+| --- | --- |
+| Projects | I-10 WMS count and receipt recipes |
+| Ledger | I-20 Projects cadence invoice drafts for finished periods |
+| Pulse | I-12 WMS revenue and costs, I-26 Crew approved hours, I-30 Ledger bills |
+| Crew | I-05 CRM deals, I-16 warehouses, I-21 scheduled builds, I-23 job and site plan inputs |
+| CRM | I-32 Ledger past-due scan for configured automations |
+
+The existing calendar scans still run without a wake-up, for example when an invoice becomes due
+overnight without any record change. The change timestamp does not certify that an invoice was
 posted, a downstream sync completed or a separate action was authorized. No asynchronous command is
 created for these rows. See `packages/contracts/src/events/feeds.v1.ts` for the per-table list of
 matrix IDs and destinations. The feed entity ID is the organization UUID.
@@ -522,7 +537,8 @@ matrix IDs and destinations. The feed entity ID is the organization UUID.
 1. Apply migrations in the root deployment order. Core 0056 installs statement triggers on existing
    tables. Projects 0014, Pulse 0033, Crew 0018 and Ledger 0029 complete registration on new installs.
    The WMS registry attaches triggers to a newly activated warehouse. Pulse 0032 and Ledger 0028
-   grant the existing local roles their restricted signal operations.
+   grant the existing local roles their restricted signal operations. Projects 0015 and Ledger
+   0030 register posted output and bills. Crew 0019, Pulse 0034 and Ledger 0030 scope feed workers.
 2. Deploy consumers before publishers. Keep the previous inbox drains for in-flight rows and the
    Pulse-internal program note. The direct sibling writers move to Core. Never replay by copying a
    delivery back into a legacy inbox. For rollback, pause publishers, let pending work drain and

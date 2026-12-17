@@ -1,3 +1,6 @@
+import { runFeedPull } from '@kitstak/db/feed-pulls';
+import { db } from '@/server/db';
+import { withOrg } from '@/server/db/scope';
 /**
  * Program cadence invoicing (docs/ledger/SPEC.md 9.5) on the real database: one draft per program
  * period with a line per variant and a line per fee, read from pm.build_output and pm.program_ledger
@@ -262,8 +265,23 @@ describe.skipIf(!base)('Program cadence invoices', () => {
     await org.query(`update ledger.program_billing set last_period_start = null where org_id = $1`, [
       org.orgId,
     ]);
-    const run = await draftDueProgramInvoices(owner, '2026-10-03');
-    expect(run).toEqual({ made: 1, failed: 0 });
+    await org.query(
+      "insert into core.entitlements(org_id,module,status,source) values($1,'ledger','active','manual') on conflict do nothing",
+      [org.orgId],
+    );
+    await org.query('update pm.build_output set qty=qty where org_id=$1', [org.orgId]);
+    let made = 0;
+    const pull = () =>
+      withOrg(org.orgId, () =>
+        runFeedPull(db, org.orgId, 'ledger', 'projects', async () => {
+          const result = await draftDueProgramInvoices(owner, '2026-10-03');
+          made += result.made;
+          return result.failed ? 'failed' : 'ok';
+        }),
+      );
+    expect(await pull()).toBe(true);
+    expect(await pull()).toBe(false);
+    expect(made).toBe(1);
     const rerun = await draftDueProgramInvoices(owner, '2026-10-04');
     expect(rerun).toEqual({ made: 0, failed: 0 });
     const [{ n }] = (await org.query<{ n: number }>(
