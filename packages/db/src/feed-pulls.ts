@@ -15,7 +15,7 @@ export const pulls = Object.entries(pullFlows).flatMap(([consumer, sources]) =>
   Object.entries(sources).map(([source, flows]) => {
     const kind = `${source}_feed.invalidated.v1`;
     const contract = feedSources[kind as keyof typeof feedSources];
-    const tables = Object.entries(contract.tables)
+    const tables = Object.entries<{ consumers: readonly string[]; flows: readonly string[] }>(contract.tables)
       .filter(
         ([, route]) =>
           route.consumers.some((c) => c === consumer) &&
