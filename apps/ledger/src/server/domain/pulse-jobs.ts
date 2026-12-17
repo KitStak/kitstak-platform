@@ -15,6 +15,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { db, type Transaction } from '@/server/db';
 import { asSystem, scoped } from '@/server/db/scope';
 import {
+  canTagProgramJob,
   emitBridgeEvent,
   getCloseReadiness,
   getEarnedBilled,
@@ -76,11 +77,11 @@ export const requireProgramJob = scoped(async function requireProgramJob(
     throw invalid(
       'This program bills to a Pulse job. Full access to KitStak Pulse is needed to draft this invoice.',
     );
-  const job = await pulseRead<{ id: string }>(
-    sql`select id from pulse.jobs where org_id = ${ctx.orgId}::uuid and id = ${jobId}::uuid
-          and deleted_at is null and archived_at is null`,
+  const available = await asSystem(
+    'sibling read: verify the program invoice job belongs to this workspace',
+    () => canTagProgramJob(db as unknown as BridgeExecutor, ctx.orgId, jobId),
   );
-  if (!job.rows.length) throw invalid('This Pulse job is unavailable. Check the program link in Projects.');
+  if (!available) throw invalid('This Pulse job is unavailable. Check the program link in Projects.');
 });
 
 /** Open and planned jobs of this workspace, newest number first. Empty when there is no Pulse. */

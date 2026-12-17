@@ -60,6 +60,7 @@ export {
 } from './crew';
 export { pulseUrls, type PulseUrls, type NewJobFromDeal } from './urls';
 export {
+  canTagProgramJob,
   getReadyToBill,
   getEarnedBilled,
   getCloseReadiness,
