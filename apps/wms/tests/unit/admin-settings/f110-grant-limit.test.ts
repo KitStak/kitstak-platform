@@ -219,6 +219,43 @@ describe('F-110: the role editor only gives permissions the editor has', () => {
     );
   });
 
+  it('limits client grants on the editor’s own account and other users, including bulk imports', async () => {
+    const scope = { warehouseIds: [w.warehouseId], clientIds: [w.clientId] };
+    const editor = { ...supervisor, scope, viewScope: scope };
+    const actor = actorOf(supervisorId);
+    const reason = /You can only give access to clients you can access/;
+    for (const id of [supervisorId, clerkId]) {
+      const current = saveInputOf(await getUser(w.db, id));
+      await updateUser(w.db, adminAuth(w), actorOf(w.userId), id, {
+        ...current,
+        allClients: false,
+        clientIds: [w.clientId],
+      });
+      const scoped = saveInputOf(await getUser(w.db, id));
+      await expectForbidden(
+        updateUser(w.db, editor, actor, id, { ...scoped, allClients: true, clientIds: [] }),
+        reason,
+      );
+      await expectForbidden(
+        updateUser(w.db, editor, actor, id, { ...scoped, clientIds: [w.clientId, w.otherClientId] }),
+        reason,
+      );
+      expect(await getUser(w.db, id)).toMatchObject({ allClients: false, clientIds: [w.clientId] });
+    }
+    await expectForbidden(
+      importUserRow(w.db, editor, actor, {
+        email: 'new@x.io',
+        name: 'New Person',
+        roleName: 'Floor',
+        defaultWarehouseCode: 'MLT1',
+      }),
+      reason,
+    );
+    const clerk = saveInputOf(await getUser(w.db, clerkId));
+    await updateUser(w.db, editor, actor, clerkId, { ...clerk, firstName: 'Renamed' });
+    expect(await getUser(w.db, clerkId)).toMatchObject({ firstName: 'Renamed', clientIds: [w.clientId] });
+  });
+
   it('(c) still lets the supervisor edit someone who already holds a stronger role', async () => {
     const id = (
       await importUserRow(w.db, adminAuth(w), actorOf(w.userId), {

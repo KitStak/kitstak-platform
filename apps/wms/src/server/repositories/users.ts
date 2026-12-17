@@ -375,8 +375,21 @@ async function resolveWarehouses(
   return rows;
 }
 
-async function resolveClients(db: AppDb, ids: readonly string[]): Promise<{ id: string; code: string }[]> {
-  const unique = [...new Set(ids)];
+/** Like warehouses, a client grant must fit the editor's own scope, including bulk imports. */
+async function resolveClients(
+  db: AppDb,
+  auth: AuthContext,
+  input: Pick<UserSave, 'allClients' | 'clientIds'>,
+): Promise<void> {
+  const held = auth.scope.clientIds;
+  if (held !== 'all') {
+    const allowed = new Set(held);
+    if (input.allClients || input.clientIds.some((id) => !allowed.has(id))) {
+      throw new AppError('FORBIDDEN', 'You can only give access to clients you can access.');
+    }
+  }
+  if (input.allClients) return;
+  const unique = [...new Set(input.clientIds)];
   const rows = unique.length
     ? await db
         .select({ id: s.clients.id, code: s.clients.code })
@@ -385,7 +398,6 @@ async function resolveClients(db: AppDb, ids: readonly string[]): Promise<{ id: 
     : [];
   if (rows.length !== unique.length)
     throw fieldError('clientIds', 'One of the selected clients no longer exists');
-  return rows;
 }
 
 /** True when another user (not `exceptId`) already signs in with `email` (case-insensitive). */
@@ -506,7 +518,7 @@ export async function createUser(
   await assertPasswordPolicy(tx, input.password, input.email);
   const roles = await resolveRoles(tx, input.roleIds);
   await resolveWarehouses(tx, auth, input.warehouseIds);
-  if (!input.allClients) await resolveClients(tx, input.clientIds);
+  await resolveClients(tx, auth, input);
   await assertCanAssignRoles(tx, auth, roles);
   await assertKeepsRestrictions(
     tx,
@@ -673,7 +685,7 @@ export async function updateUser(
     await assertCoreEmailFree(tx, input.email, id);
   const roles = await resolveRoles(tx, input.roleIds);
   await resolveWarehouses(tx, auth, input.warehouseIds);
-  if (!input.allClients) await resolveClients(tx, input.clientIds);
+  await resolveClients(tx, auth, input);
   if (usesCoreRoles('wms')) {
     // Profile edits remain available. Role links and data scope have one writer after cutover.
     const current = await getUser(tx, id);
