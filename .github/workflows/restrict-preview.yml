@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       revision:
-        description: Reviewed KitStak tenant-isolation PR head or current main SHA
+        description: Reviewed KitStak tenant-isolation or flow11 PR head or current main SHA
         required: true
 permissions:
   contents: read
@@ -28,8 +28,14 @@ jobs:
         run: |
           [[ "$REVISION" =~ ^[a-f0-9]{40}$ ]] || exit 1
           if [[ "$REVISION" != "$GITHUB_SHA" ]]; then
-            gh api "repos/$GITHUB_REPOSITORY/pulls?head=KitStak:architecture/tenant-isolation&base=main&state=open" |
-              jq -e --arg sha "$REVISION" --arg repo "$GITHUB_REPOSITORY" 'any(.[]; .head.repo.full_name==$repo and .head.sha==$sha and .draft==false)'
+            for branch in architecture/tenant-isolation architecture/flow11; do
+              if gh api "repos/$GITHUB_REPOSITORY/pulls?head=KitStak:$branch&base=main&state=open" |
+                jq -e --arg sha "$REVISION" --arg repo "$GITHUB_REPOSITORY" --arg branch "$branch" \
+                  'any(.[]; .head.repo.full_name==$repo and .head.ref==$branch and .head.sha==$sha and .draft==false)'; then
+                exit 0
+              fi
+            done
+            exit 1
           fi
       - uses: actions/checkout@v7
         with:
