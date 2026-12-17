@@ -30,6 +30,7 @@ describe.skipIf(!ready)('parts used, dated the day the warehouse used them', () 
     owner = await org.member('owner', 'Usage Owner');
     schema = `wms_${org.orgId.replace(/-/g, '')}`;
     await org.query(`create schema "${schema}"`);
+    await org.query(`create table "${schema}".warehouses (id text primary key)`);
     await org.query(`create table "${schema}".shipment_orders (id text primary key)`);
     await org.query(
       `create table "${schema}".products (id text primary key, sku text, name text, purchase_price double precision)`,
