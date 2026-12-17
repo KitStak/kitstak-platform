@@ -22,6 +22,7 @@
     "@kitstak/crew-bridge": "workspace:*",
     "@kitstak/db": "workspace:*",
     "@kitstak/entitlements": "workspace:*",
+    "@kitstak/events": "workspace:*",
     "@kitstak/ledger-bridge": "workspace:*",
     "@kitstak/log": "workspace:*",
     "@kitstak/permissions": "workspace:*",

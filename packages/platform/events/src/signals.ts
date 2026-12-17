@@ -60,6 +60,40 @@ function route(consumer: Consumer) {
   );
 }
 
+// D5. For a held delivery available_at records when the hold began.
+// A delayed retry or an ordinary backlog is never expired by age alone.
+const expiredHold = sql`(d.reason is not distinct from 'access_held' and d.available_at<=now()-interval '30 days')`;
+
+/** Run from the all-workspace scheduler even if the consumer's jobs cannot run.
+ * Apply the same transitions to due retries without changing their attempt count
+ * or recovery history. Parked or scheduled work remains under the recovery policy. */
+export async function reconcileSignalAccess(
+  db: Pick<Executor, 'execute'>,
+  org: string,
+  consumer: Consumer,
+  access: 'locked' | 'read_only' | 'full',
+) {
+  if (!['locked', 'read_only', 'full'].includes(access)) throw Error('Unknown signal access');
+  const locked = access === 'locked';
+  const holding = access === 'read_only';
+  await db.execute(sql`with candidates as (
+    select d.event_id, ${expiredHold} as expired
+    from core.event_deliveries d join core.event_outbox e on (d.org_id,d.event_id)=(e.org_id,e.id)
+    where d.org_id=${org}::uuid and d.consumer=${consumer} and (${route(consumer)})
+    and d.processed_at is null and d.parked_at is null and d.available_at<=now()
+    and (d.reason is null or d.reason in ('access_held', 'handler_failed'))
+    and (${locked} or ${expiredHold}
+      or (${holding} and d.reason is distinct from 'access_held')
+      or (${access === 'full'} and d.reason='access_held'))
+    order by e.sequence_no limit 500 for update of d skip locked
+  ) update core.event_deliveries d set
+    reason=case when ${locked} then 'access_locked' when c.expired then 'hold_expired'
+      when ${holding} then 'access_held' when d.attempts>0 then 'handler_failed' end,
+    available_at=case when ${holding} and not c.expired then now() else d.available_at end,
+    processed_at=case when ${locked} or c.expired then now() end
+    from candidates c where d.org_id=${org}::uuid and d.consumer=${consumer} and d.event_id=c.event_id`);
+}
+
 const warehouseTables = Object.entries<{ flows: readonly string[]; consumers: readonly string[] }>(
   feedSources['wms_feed.invalidated.v1'].tables,
 )
@@ -112,6 +146,7 @@ export async function deliverSignal(
  from core.event_deliveries d join core.event_outbox e on (d.org_id,d.event_id)=(e.org_id,e.id)
  where d.org_id=${org}::uuid and d.consumer=${consumer} and (${route(consumer)})
  and d.processed_at is null and d.parked_at is null and d.available_at<=now()
+ and not ${expiredHold}
  and not exists(select from core.event_outbox older join core.event_deliveries prev
  on (older.org_id,older.id)=(prev.org_id,prev.event_id)
  where older.org_id=e.org_id and older.kind=e.kind and older.source=e.source and older.entity_id=e.entity_id
@@ -139,7 +174,7 @@ export async function deliverSignal(
     if (consumer === 'pulse') {
       const next = rows(
         await tx.execute(sql`
-        select e.id,e.body,d.available_at<=now() and d.parked_at is null as ready
+        select e.id,e.body,d.available_at<=now() and d.parked_at is null and not ${expiredHold} as ready
           from core.event_outbox e join core.event_deliveries d on (e.org_id,e.id)=(d.org_id,d.event_id)
           where d.org_id=${org}::uuid and d.consumer=${consumer} and e.source=${contract.source}
           and e.kind=${parsed.data.type} and e.entity_id=${parsed.data.entityId} and d.processed_at is null
@@ -189,7 +224,7 @@ export async function importProgramSignals(
      select e.id,e.entity_id,e.body,d.parked_at is null and d.available_at<=now() as ready
      from core.event_deliveries d join core.event_outbox e on (d.org_id,d.event_id)=(e.org_id,e.id)
      where d.org_id=${org}::uuid and d.consumer='pulse' and e.kind='program.changed.v1'
-       and e.source='projects' and d.processed_at is null order by e.sequence_no for update of d`),
+       and e.source='projects' and d.processed_at is null and not ${expiredHold} order by e.sequence_no for update of d`),
     );
     const ids = pending.map((row) => {
       const event = contracts['program.changed.v1'].schema.parse(row.body);
