@@ -132,6 +132,24 @@ it.skipIf(!url).each(['build', 'deal'] as const)(
         fulfillOrder(tx, { orgId, userId }, source, ticket!.id, customerId, create);
       expect(await scoped('wms', consume, randomUUID())).toBeNull();
       expect(create).not.toHaveBeenCalled();
+      if (source === 'deal') {
+        // Check both issuance and redemption after a board is removed or repurposed.
+        for (const kind of ['deals', 'accounts']) {
+          for (const column of ['deleted_at', 'archived_at']) {
+            await a.query(`update crm.boards set ${column}=now() where org_id=$1 and kind=$2`, [orgId, kind]);
+            expect(await scoped('wms', consume)).toBeNull();
+            expect(await issue()).toBeNull();
+            await a.query(`update crm.boards set ${column}=null where org_id=$1 and kind=$2`, [orgId, kind]);
+          }
+          await a.query("update crm.boards set kind='contacts' where org_id=$1 and kind=$2", [orgId, kind]);
+          expect(await scoped('wms', consume)).toBeNull();
+          await a.query("update crm.boards set kind=$2 where org_id=$1 and kind='contacts'", [orgId, kind]);
+        }
+        await expect(
+          scoped('wms', (tx) => queryRows(tx, sql`update crm.boards set id=id`)),
+        ).rejects.toMatchObject({ cause: { code: '42501' } });
+        expect(create).not.toHaveBeenCalled();
+      }
       const record = await scoped('wms', consume);
       expect(record?.id).toBeTruthy();
       expect(await scoped('wms', consume)).toBeNull();

@@ -415,3 +415,7 @@ GRANT UPDATE(id) ON pm.program_variants TO kitstak_wms;
 DROP POLICY IF EXISTS handoff_lock ON pm.program_variants;
 CREATE POLICY handoff_lock ON pm.program_variants AS RESTRICTIVE FOR UPDATE TO kitstak_wms
   USING (true) WITH CHECK (false);
+GRANT UPDATE(id) ON crm.boards TO kitstak_projects,kitstak_wms;
+DROP POLICY IF EXISTS handoff_lock ON crm.boards;
+CREATE POLICY handoff_lock ON crm.boards AS RESTRICTIVE FOR UPDATE TO kitstak_projects,kitstak_wms
+  USING (true) WITH CHECK (false);

@@ -22,14 +22,26 @@ async function sourceVersion(
   const { orgId, userId, sourceId, customerId } = r;
   const active = await queryFirst<{ version: number }>(
     tx,
-    sql`select c.version from core.customers c join core.member m on m.organization_id=c.org_id where c.org_id=${orgId} and c.id=${customerId} and c.deleted_at is null and c.status='Active' and m.user_id=${userId} and m.role !~ '(^|,)\\s*deactivated:' for share of c,m`,
+    sql`select c.version from core.customers c join core.member m on m.organization_id=c.org_id where c.org_id=${orgId} and c.id=${customerId} and c.deleted_at is null and c.status='Active' and m.user_id=${userId} and m.role !~* '(^|,)[[:space:]]*deactivated:' for share of c,m`,
   );
   if (!active) return null;
   if (r.source === 'deal') {
     const locked = await queryFirst<{ revision: string }>(
       tx,
-      sql`select encode(sha256(convert_to(jsonb_build_array(${active.version}::bigint,d.board_id,extract(epoch from d.updated_at),d.values,a.id,extract(epoch from a.updated_at))::text,'UTF8')),'hex') revision from ${crmRead.items(orgId)} d join ${crmRead.items(orgId)} a on a.org_id=d.org_id and a.id::text=${singleAccountId(sql`d.values`)} join ${crmRead.customer_links(orgId)} l on l.org_id=a.org_id and l.item_id=a.id and l.board_id=a.board_id
- where d.org_id=${orgId} and d.id=${sourceId} and d.archived_at is null and d.deleted_at is null and a.archived_at is null and a.deleted_at is null and l.core_customer_id=${customerId} for share of d,a,l`,
+      sql`select encode(sha256(convert_to(jsonb_build_array(
+        ${active.version}::bigint,d.board_id,extract(epoch from d.updated_at),d.values,a.id,a.board_id,
+        extract(epoch from a.updated_at))::text,'UTF8')),'hex') revision
+      from ${crmRead.items(orgId)} d
+      join ${crmRead.boards(orgId)} b on b.org_id=d.org_id and b.id=d.board_id and b.kind='deals'
+      join ${crmRead.items(orgId)} a on a.org_id=d.org_id and a.id::text=${singleAccountId(sql`d.values`)}
+      join ${crmRead.boards(orgId)} ab on ab.org_id=d.org_id and ab.id=a.board_id and ab.kind='accounts'
+      join ${crmRead.customer_links(orgId)} l on l.org_id=a.org_id and l.item_id=a.id and l.board_id=a.board_id
+      where d.org_id=${orgId} and d.id=${sourceId} and l.core_customer_id=${customerId}
+        and d.parent_item_id is null and d.archived_at is null and d.deleted_at is null
+        and a.parent_item_id is null and a.archived_at is null and a.deleted_at is null
+        and b.archived_at is null and b.deleted_at is null
+        and ab.archived_at is null and ab.deleted_at is null
+      for share of d,a,l,b,ab`,
     );
     if (!locked) return null;
     const facts = await dealFacts(tx, orgId, sourceId);
