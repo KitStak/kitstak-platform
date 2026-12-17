@@ -10,6 +10,7 @@
  * when the network is back. A retry never makes a second punch. A reload with no network still
  * opens (the service worker in /kiosk/sw.js keeps the page).
  */
+import { Select } from '../../components/ui/select';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -1065,24 +1066,25 @@ export function KioskApp({ token, deviceKey }: { readonly token: string; readonl
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex min-w-0 flex-1 items-center gap-3 text-xl text-fg">
               {t.job}
-              <select
-                className="min-h-14 min-w-0 flex-1 rounded-xl border border-border-input bg-panel px-3"
-                value={jobChoice ?? (jobChoice === undefined && allowed.includes('switch') ? 'current' : '')}
+              <Select
+                aria-label={t.job}
+                size="lg"
+                className="min-h-14 min-w-0 flex-1 rounded-xl text-xl"
+                value={
+                  jobChoice ?? (jobChoice === undefined && allowed.includes('switch') ? 'current' : 'none')
+                }
                 disabled={busy}
-                onChange={(event) => {
+                onValueChange={(value) => {
                   touch();
-                  setJobChoice(event.target.value === 'current' ? undefined : event.target.value || null);
+                  setJobChoice(value === 'current' ? undefined : value === 'none' ? null : value);
                 }}
+                options={[
+                  ...(allowed.includes('switch') ? [{ value: 'current', label: t.keepJob }] : []),
+                  { value: 'none', label: t.noJob },
+                  ...kstate.jobs.map((job) => ({ value: job.id, label: job.name })),
+                ]}
                 data-testid="kiosk-job"
-              >
-                {allowed.includes('switch') ? <option value="current">{t.keepJob}</option> : null}
-                <option value="">{t.noJob}</option>
-                {kstate.jobs.map((job) => (
-                  <option key={job.id} value={job.id}>
-                    {job.name}
-                  </option>
-                ))}
-              </select>
+              />
             </label>
             {allowed.includes('switch') ? (
               <button
