@@ -9,7 +9,7 @@
  * only or locked workspace, or one whose access cannot be read, is skipped and logged.
  */
 import 'server-only';
-import { and, isNull } from 'drizzle-orm';
+import { and, isNull, sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { asSystem, withOrg } from '@/server/db/scope';
 import { sites } from '@/server/db/schema';
@@ -36,12 +36,23 @@ export interface TickResult {
 }
 
 export async function runTick(now: Date = new Date()): Promise<TickResult> {
-  const allSites = await asSystem('cron fan out: sites due for the attendance rollover', () =>
-    db
-      .select({ id: sites.id, orgId: sites.orgId, timezone: sites.timezone, last: sites.lastRolloverDate })
-      .from(sites)
-      .where(and(isNull(sites.deletedAt), isNull(sites.archivedAt))),
-  );
+  const loadSites = (org: string | undefined) =>
+    asSystem(
+      'cron fan out: sites due for the attendance rollover',
+      () =>
+        db
+          .select({
+            id: sites.id,
+            orgId: sites.orgId,
+            timezone: sites.timezone,
+            last: sites.lastRolloverDate,
+          })
+          .from(sites)
+          .where(and(isNull(sites.deletedAt), isNull(sites.archivedAt))),
+      org,
+    );
+  const allSites: Awaited<ReturnType<typeof loadSites>> = [];
+  for (const org of await scheduledScopes()) allSites.push(...(await loadSites(org)));
   const fullOrgs = new Set<string>();
   let skipped = 0;
   for (const orgId of new Set(allSites.map((site) => site.orgId))) {
@@ -117,4 +128,14 @@ export async function runTick(now: Date = new Date()): Promise<TickResult> {
     synced,
     skipped,
   };
+}
+
+// A restricted service obtains only IDs before entering each workspace.
+// The legacy owner path remains a single pass until the separate cutover.
+async function scheduledScopes(): Promise<(string | undefined)[]> {
+  if (!/^postgres(?:ql)?:\/\/kitstak_/.test(process.env.DATABASE_URL ?? '')) return [undefined];
+  const result = await asSystem('cron: list scheduled workspace IDs', () =>
+    db.execute<{ org_id: string }>(sql`select org_id from core.scheduled_workspaces()`),
+  );
+  return result.rows.map((row) => row.org_id);
 }

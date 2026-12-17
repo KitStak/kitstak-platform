@@ -70,8 +70,10 @@ const QUIET_VIEW: AppPlanView = {
 export async function getPlanView(input: PlanViewInput): Promise<AppPlanView> {
   const allowAll = entitlementsAllowAll();
   try {
-    return await asSystem('plan state lives in core billing tables, read for the active workspace', () =>
-      getAppPlanView(db, { ...input, module: 'pulse', portalUrl: appUrls().portal, allowAll }),
+    return await asSystem(
+      'plan state lives in core billing tables, read for the active workspace',
+      () => getAppPlanView(db, { ...input, module: 'pulse', portalUrl: appUrls().portal, allowAll }),
+      input.orgId,
     );
   } catch (error) {
     if (allowAll) return QUIET_VIEW;
@@ -94,16 +96,22 @@ export async function getPlanSummary(input: PlanViewInput): Promise<PlanSummaryV
   // The same day as the banner and the Portal: the person's own zone, not UTC (F-46).
   const timeZone =
     input.timeZone ??
-    (await asSystem('time zones live on the core user row, read for the signed in person', () =>
-      userTimeZone(db, input.userId),
+    (await asSystem(
+      'time zones live on the core user row, read for the signed in person',
+      () => userTimeZone(db, input.userId),
+      input.orgId,
     ));
   const [view, state, access] = await Promise.all([
     getPlanView(input),
-    asSystem('plan state lives in core billing tables, read for the active workspace', () =>
-      getPlanState({ db, mode: billingMode(), now: () => now }, input.orgId),
+    asSystem(
+      'plan state lives in core billing tables, read for the active workspace',
+      () => getPlanState({ db, mode: billingMode(), now: () => now }, input.orgId),
+      input.orgId,
     ),
-    asSystem('billing roles live in core, read for the active workspace', () =>
-      getBillingAccess(db, { orgId: input.orgId, userId: input.userId, role: input.role }),
+    asSystem(
+      'billing roles live in core, read for the active workspace',
+      () => getBillingAccess(db, { orgId: input.orgId, userId: input.userId, role: input.role }),
+      input.orgId,
     ),
   ]);
   return planSummaryFor({

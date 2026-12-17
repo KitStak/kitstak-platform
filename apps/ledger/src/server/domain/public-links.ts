@@ -62,22 +62,35 @@ export interface PublicLinkHit {
 /** The invoice behind a live, unexpired link, or null. Never throws on a bad token. */
 export async function findPublicInvoice(token: string): Promise<PublicLinkHit | null> {
   if (!TOKEN_RE.test(token)) return null;
-  const result = await asSystem('public invoice page lookup (token hash)', () =>
-    db.execute<{
-      org_id: string;
-      slug: string;
-      invoice_id: string;
-      link_id: string;
-      last_viewed_at: Date | null;
-    }>(
-      sql`select l.org_id, o.slug, l.invoice_id, l.id as link_id, l.last_viewed_at
+  let linkWorkspace: string | undefined;
+  if (/^postgres(?:ql)?:\/\/kitstak_/.test(process.env.DATABASE_URL ?? '')) {
+    const hit = await asSystem('Resolve restricted public link workspace', () =>
+      db.execute<{ org_id: string | null }>(
+        sql`select core.link_workspace('invoice', ${hashToken(token)}) as org_id`,
+      ),
+    );
+    if (!hit.rows[0]?.org_id) return null;
+    linkWorkspace = hit.rows[0].org_id;
+  }
+  const result = await asSystem(
+    'public invoice page lookup (token hash)',
+    () =>
+      db.execute<{
+        org_id: string;
+        slug: string;
+        invoice_id: string;
+        link_id: string;
+        last_viewed_at: Date | null;
+      }>(
+        sql`select l.org_id, o.slug, l.invoice_id, l.id as link_id, l.last_viewed_at
             from ledger.public_links l
             join ledger.invoices i on i.id = l.invoice_id and i.org_id = l.org_id
             join core.organization o on o.id = l.org_id
            where l.token_hash = ${hashToken(token)} and l.revoked_at is null and l.expires_at > now()
              and i.status <> 'draft' and i.deleted_at is null
            limit 1`,
-    ),
+      ),
+    linkWorkspace,
   );
   const row = result.rows[0];
   // A workspace without Ledger in its plan has no Ledger (3.1): its links stop, and work again when

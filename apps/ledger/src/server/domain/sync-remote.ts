@@ -126,15 +126,29 @@ export async function recordWebhook(body: unknown): Promise<number> {
   const entities = parseWebhook(body);
   if (entities.length === 0) return 0;
   return asSystem('QuickBooks webhook: find the workspaces connected to the company it names', async () => {
+    const targets: (string | undefined)[] = /^postgres(?:ql)?:\/\/kitstak_/.test(
+      process.env.DATABASE_URL ?? '',
+    )
+      ? (await db.execute<{ org_id: string }>(sql`select org_id from core.scheduled_workspaces()`)).rows.map(
+          (row) => row.org_id,
+        )
+      : [undefined];
     let saved = 0;
-    for (const entity of entities) {
-      const result = await db.execute(
-        sql`insert into ledger.sync_remote_events (org_id, provider, remote_type, remote_id, operation, changed_at)
+    for (const org of targets) {
+      for (const entity of entities) {
+        const result = await asSystem(
+          'Match connected QuickBooks realm in workspace',
+          () =>
+            db.execute(
+              sql`insert into ledger.sync_remote_events (org_id, provider, remote_type, remote_id, operation, changed_at)
             select c.org_id, c.provider, ${entity.name}, ${entity.id}, ${entity.operation}, ${entity.lastUpdated}::timestamptz
               from ledger.sync_connections c where c.provider = ${PROVIDER} and c.realm_id = ${entity.realmId} and c.status <> 'disconnected'
             on conflict do nothing`,
-      );
-      saved += result.rowCount ?? 0;
+            ),
+          org,
+        );
+        saved += result.rowCount ?? 0;
+      }
     }
     return saved;
   });

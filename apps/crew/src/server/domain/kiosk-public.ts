@@ -86,33 +86,46 @@ export interface DeviceLookup {
 /** The device of a token, or null when the link is unknown, revoked or its workspace lacks Crew. */
 export async function lookupDevice(token: string): Promise<DeviceLookup | null> {
   if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) return null;
-  const [row] = await asSystem('kiosk: find the workspace of a device token', () =>
-    db
-      .select({
-        device: kioskDevices,
-        orgSlug: organization.slug,
-        siteName: sites.name,
-        timezone: sites.timezone,
-      })
-      .from(kioskDevices)
-      .innerJoin(organization, eq(organization.id, kioskDevices.orgId))
-      .innerJoin(
-        sites,
-        and(
-          eq(sites.orgId, kioskDevices.orgId),
-          eq(sites.id, kioskDevices.siteId),
-          isNull(sites.deletedAt),
-          isNull(sites.archivedAt),
-        ),
-      )
-      .where(
-        and(
-          eq(kioskDevices.tokenHash, sha256(token)),
-          isNull(kioskDevices.revokedAt),
-          isNull(kioskDevices.deletedAt),
-        ),
-      )
-      .limit(1),
+  let linkWorkspace: string | undefined;
+  if (/^postgres(?:ql)?:\/\/kitstak_/.test(process.env.DATABASE_URL ?? '')) {
+    const hit = await asSystem('Resolve restricted public link workspace', () =>
+      db.execute<{ org_id: string | null }>(
+        sql`select core.link_workspace('kiosk', ${sha256(token)}) as org_id`,
+      ),
+    );
+    if (!hit.rows[0]?.org_id) return null;
+    linkWorkspace = hit.rows[0].org_id;
+  }
+  const [row] = await asSystem(
+    'kiosk: find the workspace of a device token',
+    () =>
+      db
+        .select({
+          device: kioskDevices,
+          orgSlug: organization.slug,
+          siteName: sites.name,
+          timezone: sites.timezone,
+        })
+        .from(kioskDevices)
+        .innerJoin(organization, eq(organization.id, kioskDevices.orgId))
+        .innerJoin(
+          sites,
+          and(
+            eq(sites.orgId, kioskDevices.orgId),
+            eq(sites.id, kioskDevices.siteId),
+            isNull(sites.deletedAt),
+            isNull(sites.archivedAt),
+          ),
+        )
+        .where(
+          and(
+            eq(kioskDevices.tokenHash, sha256(token)),
+            isNull(kioskDevices.revokedAt),
+            isNull(kioskDevices.deletedAt),
+          ),
+        )
+        .limit(1),
+    linkWorkspace,
   );
   if (!row) return null;
   // A device works only while Crew is at full access (LC-7). Locked answers "not active"; view

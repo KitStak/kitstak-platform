@@ -36,13 +36,19 @@ export const systemContext = scoped(async function systemContext(
 
 /** Orgs that use Pulse (they have a settings row), least recently ticked first. */
 export async function orgsUsingPulse(): Promise<string[]> {
-  const found = await asSystem('cron: list every workspace that uses Pulse', () =>
-    rows<{ org_id: string }>(
-      db,
-      sql`SELECT s.org_id FROM pulse.settings s ORDER BY (SELECT max(st.computed_at) FROM pulse.job_stats st WHERE st.org_id = s.org_id) NULLS FIRST`,
-    ),
-  );
-  return found.map((row) => row.org_id);
+  const load = (org: string | undefined) =>
+    asSystem(
+      'cron: list every workspace that uses Pulse',
+      () =>
+        rows<{ org_id: string }>(
+          db,
+          sql`SELECT s.org_id FROM pulse.settings s ORDER BY (SELECT max(st.computed_at) FROM pulse.job_stats st WHERE st.org_id = s.org_id) NULLS FIRST`,
+        ),
+      org,
+    );
+  const ids: string[] = [];
+  for (const org of await scheduledScopes()) ids.push(...(await load(org)).map((row) => row.org_id));
+  return ids;
 }
 
 /**
@@ -117,8 +123,14 @@ export async function runTick(budgetMs = 240_000): Promise<{
 
 /** Daily retention (SPEC 5.4): old import row bodies, report builds, read notifications, sync runs, bridge events, activity past 7 years. */
 export async function runCleanup(): Promise<Record<string, number>> {
-  const count = async (query: ReturnType<typeof sql>): Promise<number> =>
-    (await asSystem('cron: daily cleanup across workspaces', () => db.execute(query))).rowCount ?? 0;
+  const scopes = await scheduledScopes();
+  const count = async (query: ReturnType<typeof sql>): Promise<number> => {
+    let total = 0;
+    for (const org of scopes)
+      total +=
+        (await asSystem('cron: daily cleanup across workspaces', () => db.execute(query), org)).rowCount ?? 0;
+    return total;
+  };
   return {
     importRows: await count(sql`UPDATE pulse.import_rows r SET raw = NULL, parsed = NULL, "before" = NULL
                                  FROM pulse.import_batches b WHERE b.id = r.batch_id AND b.undo_until < now() AND (r.raw IS NOT NULL OR r.parsed IS NOT NULL OR r."before" IS NOT NULL)`),
@@ -134,4 +146,14 @@ export async function runCleanup(): Promise<Record<string, number>> {
       sql`DELETE FROM pulse.activity WHERE created_at < date_trunc('month', now() - interval '7 years')`,
     ),
   };
+}
+
+// A restricted service obtains only IDs before entering each workspace.
+// The legacy owner path remains a single pass until the separate cutover.
+async function scheduledScopes(): Promise<(string | undefined)[]> {
+  if (!/^postgres(?:ql)?:\/\/kitstak_/.test(process.env.DATABASE_URL ?? '')) return [undefined];
+  const result = await asSystem('cron: list scheduled workspace IDs', () =>
+    db.execute<{ org_id: string }>(sql`select org_id from core.scheduled_workspaces()`),
+  );
+  return result.rows.map((row) => row.org_id);
 }

@@ -56,8 +56,10 @@ const QUIET_VIEW: AppPlanView = {
 export async function getPlanView(input: PlanViewInput): Promise<AppPlanView> {
   const allowAll = entitlementsAllowAll();
   try {
-    return await asSystem('plan state lives in core billing tables, read for the active workspace', () =>
-      getAppPlanView(db, { ...input, module: 'crew', portalUrl: appUrls().portal, allowAll }),
+    return await asSystem(
+      'plan state lives in core billing tables, read for the active workspace',
+      () => getAppPlanView(db, { ...input, module: 'crew', portalUrl: appUrls().portal, allowAll }),
+      input.orgId,
     );
   } catch (error) {
     if (allowAll) return QUIET_VIEW;
@@ -83,6 +85,7 @@ export async function assertPeopleAvailable(orgId: string, adding: number): Prom
   const check = await asSystem(
     'people limit: the plan lives in core billing tables, read for this workspace',
     () => checkPeopleAvailable(db as unknown as BillingReadDb, { orgId, adding }),
+    orgId,
   );
   if (!check.ok) throw new DomainError('plan.people_limit', check.message);
 }

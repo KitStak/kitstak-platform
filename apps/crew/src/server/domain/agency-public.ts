@@ -60,37 +60,48 @@ const notActive = (): DomainError => new DomainError('NOT_FOUND', LINK_NOT_ACTIV
 async function findLink(token: string): Promise<FoundLink | null> {
   if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) return null;
   const hash = sha256(token);
-  const [row] = await asSystem('agency link: find the workspace of a token', () =>
-    db
-      .select({
-        id: agencyLinks.id,
-        orgId: agencyLinks.orgId,
-        orgSlug: organization.slug,
-        siteName: sites.name,
-        agencyName: vendors.name,
-        maxPeople: agencyLinks.maxPeople,
-        agencyLinksOn: settings.agencyLinks,
-      })
-      .from(agencyLinks)
-      .innerJoin(organization, eq(organization.id, agencyLinks.orgId))
-      .innerJoin(
-        sites,
-        and(eq(sites.orgId, agencyLinks.orgId), eq(sites.id, agencyLinks.siteId), isNull(sites.deletedAt)),
-      )
-      .innerJoin(
-        vendors,
-        and(eq(vendors.id, agencyLinks.vendorId), isNull(vendors.archivedAt), isNull(vendors.deletedAt)),
-      )
-      .leftJoin(settings, eq(settings.orgId, agencyLinks.orgId))
-      .where(
-        and(
-          eq(agencyLinks.tokenHash, hash),
-          isNull(agencyLinks.revokedAt),
-          isNull(agencyLinks.deletedAt),
-          gt(agencyLinks.expiresAt, sql`now()`),
-        ),
-      )
-      .limit(1),
+  let linkWorkspace: string | undefined;
+  if (/^postgres(?:ql)?:\/\/kitstak_/.test(process.env.DATABASE_URL ?? '')) {
+    const hit = await asSystem('Resolve restricted public link workspace', () =>
+      db.execute<{ org_id: string | null }>(sql`select core.link_workspace('agency', ${hash}) as org_id`),
+    );
+    if (!hit.rows[0]?.org_id) return null;
+    linkWorkspace = hit.rows[0].org_id;
+  }
+  const [row] = await asSystem(
+    'agency link: find the workspace of a token',
+    () =>
+      db
+        .select({
+          id: agencyLinks.id,
+          orgId: agencyLinks.orgId,
+          orgSlug: organization.slug,
+          siteName: sites.name,
+          agencyName: vendors.name,
+          maxPeople: agencyLinks.maxPeople,
+          agencyLinksOn: settings.agencyLinks,
+        })
+        .from(agencyLinks)
+        .innerJoin(organization, eq(organization.id, agencyLinks.orgId))
+        .innerJoin(
+          sites,
+          and(eq(sites.orgId, agencyLinks.orgId), eq(sites.id, agencyLinks.siteId), isNull(sites.deletedAt)),
+        )
+        .innerJoin(
+          vendors,
+          and(eq(vendors.id, agencyLinks.vendorId), isNull(vendors.archivedAt), isNull(vendors.deletedAt)),
+        )
+        .leftJoin(settings, eq(settings.orgId, agencyLinks.orgId))
+        .where(
+          and(
+            eq(agencyLinks.tokenHash, hash),
+            isNull(agencyLinks.revokedAt),
+            isNull(agencyLinks.deletedAt),
+            gt(agencyLinks.expiresAt, sql`now()`),
+          ),
+        )
+        .limit(1),
+    linkWorkspace,
   );
   if (!row || row.agencyLinksOn === false) return null;
   // An agency link takes people only while Crew is at full access (LC-7). Locked answers "not

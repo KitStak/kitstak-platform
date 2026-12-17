@@ -56,6 +56,8 @@ const DATA_LAYER = ALL.filter((file) => {
  */
 const NO_CONTEXT_ALLOWED: Readonly<Record<string, string>> = {
   'server/domain/_shared.ts:inTx': 'the transaction helper itself: it runs under the scope of its caller',
+  'server/domain/devices.ts:resolveDeviceLink':
+    'asSystem resolves a device hash before the workspace is known',
   'server/domain/cron.ts:orgsUsingPulse': 'cron fan out: lists every workspace, asSystem',
   'server/domain/cron.ts:runCleanup': 'daily cleanup across workspaces, asSystem',
   'server/integrations/detect.ts:tableExists': 'asks the catalog whether a sibling table exists, siblingDb',

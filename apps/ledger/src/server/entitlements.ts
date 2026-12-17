@@ -48,8 +48,10 @@ export async function orgLedgerAccess(
     return 'full';
   if (!org.id) return 'locked';
   const orgId = org.id;
-  return asSystem('entitlement check (core.entitlements)', () =>
-    getModuleAccess(entitlementsDb(), orgId, 'ledger', 'ledger.app'),
+  return asSystem(
+    'entitlement check (core.entitlements)',
+    () => getModuleAccess(entitlementsDb(), orgId, 'ledger', 'ledger.app'),
+    orgId,
   );
 }
 
@@ -69,8 +71,10 @@ const ALL_LOCKED: ModuleFlags = {
 export async function orgModuleFlags(orgId: string): Promise<ModuleFlags> {
   if (offlineEntitlements()) return ALL_OPEN;
   try {
-    return await asSystem('entitlement check (core.entitlements)', () =>
-      moduleFlags(entitlementsDb(), orgId),
+    return await asSystem(
+      'entitlement check (core.entitlements)',
+      () => moduleFlags(entitlementsDb(), orgId),
+      orgId,
     );
   } catch (error) {
     console.error('[ledger] module flags read failed', error instanceof Error ? error.message : error);
@@ -112,8 +116,10 @@ export async function orgSiblingLevelOrThrow(
 ): Promise<SiblingLevel> {
   if (offlineEntitlements()) return 'full';
   // getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
-  const access = await asSystem('entitlement check (core.entitlements)', () =>
-    getModuleAccess(entitlementsDb(), orgId, module, capability),
+  const access = await asSystem(
+    'entitlement check (core.entitlements)',
+    () => getModuleAccess(entitlementsDb(), orgId, module, capability),
+    orgId,
   );
   return siblingLevel(access, use);
 }

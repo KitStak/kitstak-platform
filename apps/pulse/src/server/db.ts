@@ -5,7 +5,7 @@
  *
  * THE DATABASE GUARD (required in production, CONTRACTS section 12, rule 13)
  *
- * The login role owns the `pulse` tables, and an owner skips row level security. In production,
+ * In legacy deployments the login role owns the `pulse` tables, and an owner skips row level security. In production,
  * every workspace statement and transaction opens with
  *
  *   SET LOCAL ROLE pulse_app; SELECT set_config('pulse.org_id', '<org uuid>', true)
@@ -21,18 +21,22 @@
  * Production refuses workspace work if the role check fails or cannot finish. Only development
  * and tests can fall back to the owner on a definite failure. Health reports 503 when degraded.
  *
- * TWO LOGINS (optional, CONTRACTS section 12, rule 13). With `PULSE_OWNER_DATABASE_URL` set,
+ * A restricted service login never opens an owner pool. Its unscoped bootstrap runs as kitstak_auth.
+ * TWO LOGINS (legacy only, CONTRACTS section 12, rule 13). With `PULSE_OWNER_DATABASE_URL` set,
  * guarded statements use `DATABASE_URL` (a login that owns nothing and may only become pulse_app)
  * and the owner work (`asSystem`, better auth, the guard off) uses the owner URL. Unset, both are
  * the same pool, as before.
  */
 import pg from 'pg';
+import { assertPreviewPool } from '@kitstak/auth/vercel-preview';
+import { restrictedLogin, scopePool } from '@kitstak/db/request-pool';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as coreSchema from '@kitstak/db/schema';
 import { createPgPool } from '@kitstak/db/client-pg';
 import * as pulseSchema from '@/server/db/schema';
 import {
   currentDbScope,
+  systemOrg,
   DB_GUARD_ROLE,
   DbGuardError,
   dbGuardOn,
@@ -130,6 +134,8 @@ export async function checkGuardRole(pool: pg.Pool, role: string = DB_GUARD_ROLE
     );
     login = me.rows[0]?.login ?? null;
     loginCanStepOut = me.rows[0]?.step_out ?? null;
+    if (restrictedLogin(env.DATABASE_URL) && (login !== 'kitstak_pulse' || loginCanStepOut !== false))
+      return no('Expected a restricted pulse service login.');
     const found = await client.query<{ rolsuper: boolean; rolbypassrls: boolean }>(
       'select rolsuper, rolbypassrls from pg_roles where rolname = $1',
       [role],
@@ -382,6 +388,7 @@ Object.defineProperty(GuardedPool, 'name', { value: 'GuardedPool' });
 
 /** The app's pool on `DATABASE_URL`. Guarded statements always run here. */
 export function getPool(): pg.Pool {
+  assertPreviewPool(process.env, env.DATABASE_URL, 'pulse');
   globalSlot.__kitstakPulsePool ??= createPgPool(env.DATABASE_URL, {
     max: env.DB_POOL_MAX,
     applicationName: 'kitstak-pulse',
@@ -395,6 +402,11 @@ export function getPool(): pg.Pool {
  * is set (the two login setup, CONTRACTS section 12, rule 13).
  */
 export function getOwnerPool(): pg.Pool {
+  assertPreviewPool(process.env, env.DATABASE_URL, 'pulse');
+  if (restrictedLogin(env.DATABASE_URL)) {
+    // No owner fallback. Auth uses kitstak_auth, sibling reads retain the workspace.
+    return (globalSlot.__kitstakPulseOwnerPool ??= scopePool(getPool(), env.DATABASE_URL, systemOrg));
+  }
   const url = env.PULSE_OWNER_DATABASE_URL;
   if (!url) return getPool();
   globalSlot.__kitstakPulseOwnerPool ??= createPgPool(url, {

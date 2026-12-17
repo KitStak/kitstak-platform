@@ -52,8 +52,10 @@ const QUIET_VIEW: AppPlanView = {
 export async function getPlanView(input: PlanViewInput): Promise<AppPlanView> {
   const allowAll = entitlementsAllowAll();
   try {
-    return await asSystem('plan state lives in core billing tables, read for the active workspace', () =>
-      getAppPlanView(db, { ...input, module: 'ledger', portalUrl: appUrls().portal, allowAll }),
+    return await asSystem(
+      'plan state lives in core billing tables, read for the active workspace',
+      () => getAppPlanView(db, { ...input, module: 'ledger', portalUrl: appUrls().portal, allowAll }),
+      input.orgId,
     );
   } catch (error) {
     if (allowAll) return QUIET_VIEW;
