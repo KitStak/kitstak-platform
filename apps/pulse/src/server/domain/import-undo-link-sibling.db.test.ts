@@ -360,5 +360,30 @@ describe.skipIf(!ready)(
       expect(order.status).toBe('undone');
       expect(await links(orderJob.id)).toEqual(['wms_work_order WO-OLD']);
     });
+
+    it('does not let an imported work order replace a program as the source of units', async () => {
+      await setLevel('wms', 'full');
+      await org.query(
+        `insert into pulse.job_links(org_id,job_id,target_type,target_id) values($1,$2,'pm_program',gen_random_uuid()::text)`,
+        [org.orgId, dealJob.id],
+      );
+      const before = await links(dealJob.id);
+      await expect(save(dealJob.number, { wms_work_order: 'WO-BLOCK' })).rejects.toThrow(
+        /cannot also take units/,
+      );
+      expect(await links(dealJob.id)).toEqual(before);
+    });
+
+    it('lets a job file reuse an order held by a deleted job', async () => {
+      await setLevel('wms', 'full');
+      await org.query('update pulse.jobs set deleted_at=now() where org_id=$1 and id=$2', [
+        org.orgId,
+        pricedJob.id,
+      ]);
+      const batch = await save(orderJob.number, { wms_work_order: 'WO-KEEP' });
+      expect(await batchStatus(batch)).toBe('committed');
+      expect(await links(orderJob.id)).toEqual(['wms_work_order WO-KEEP']);
+      expect(await links(pricedJob.id)).toEqual(['crm_deal DEAL-KEEP']);
+    });
   },
 );

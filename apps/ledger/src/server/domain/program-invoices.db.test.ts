@@ -9,6 +9,8 @@ import { withOrg } from '@/server/db/scope';
  * waits for the program month to be closed. The scheduled step drafts each finished period once.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { draftFromProgramAction } from '@/server/actions/integrations';
+import type { LedgerContext } from '@/server/session';
 import { dbGuardStatus } from '@/server/db/system';
 import { ensureLedgerSetup } from '@/server/domain/setup';
 import { createCustomer } from '@/server/domain/customers';
@@ -26,6 +28,13 @@ import { isDomainError } from '@/server/errors';
 import type { DomainContext } from './_shared';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 
+// Keep the real action, input validation, plan and permissions. Only the request session is synthetic.
+let actor: LedgerContext | null = null;
+vi.mock('@/server/session', async (original) => ({
+  ...(await original<typeof import('@/server/session')>()),
+  requireActionContext: async () => actor,
+}));
+
 const base = (await databaseReady()) && (await dbGuardStatus()).ready;
 const MONTH = '2026-09';
 
@@ -38,6 +47,7 @@ describe('period helpers', () => {
     });
     expect(periodRange('2026-09-07')).toMatchObject({ from: '2026-09-07', to: '2026-09-13' });
     expect(periodRange('nope')).toBeNull();
+    expect(periodRange('2027-02-30')).toBeNull();
     // 2026-09-10 is a Thursday; weeks starting Monday hold it from 2026-09-07.
     expect(periodHolding('2026-09-10', 'weekly', 1)).toBe('2026-09-07');
     expect(periodHolding('2026-09-10', 'monthly', 1)).toBe('2026-09');
@@ -375,5 +385,63 @@ describe.skipIf(!base)('Program cadence invoices', () => {
       vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
       vi.stubEnv('NODE_ENV', 'test');
     }
+  });
+
+  it('requires full Pulse access to draft program lines tagged to a job, including scheduled drafts', async () => {
+    if (!ready) return;
+    await output(programId, variants.red!, '2027-01-01', '1', '2.5', 250);
+    await saveProgramBilling(owner, programId, { cadence: 'monthly', weekday: 1, customerId, active: true });
+    const [link] = await org.query<{ to_uuid: string }>(
+      `insert into core.record_links (org_id, from_type, from_id, to_type, to_id, relation)
+       values ($1, 'pm_program', $2, 'pulse_job', gen_random_uuid()::text, 'bills_to') returning to_uuid`,
+      [org.orgId, programId],
+    );
+    await org.query(
+      `insert into core.entitlements (org_id, module, status, source, current_period_end)
+       values ($1, 'ledger', 'active', 'manual', null), ($1, 'projects', 'active', 'manual', null),
+              ($1, 'pulse', 'trialing', 'trial', now() - interval '2 days') on conflict do nothing`,
+      [org.orgId],
+    );
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+    expect((await previewProgramPeriod(owner, programId, '2027-01')).totalCents).toBe('250');
+    const draft = () => draftFromProgram(owner, programId, '2027-01');
+    actor = {
+      session: null,
+      user: { id: owner.userId, name: owner.userName, email: 'owner@ledger-test.example', image: null },
+      org: {
+        id: org.orgId,
+        name: 'Test',
+        slug: org.slug,
+        logo: null,
+        role: owner.orgRole,
+        roleString: owner.orgRole,
+      },
+      orgRole: owner.orgRole,
+      orgs: [],
+    };
+    for (const period of ['2027-01', '2027-01-01']) {
+      expect(await draftFromProgramAction({ programId, period })).toMatchObject({
+        ok: false,
+        error: { message: expect.stringContaining('Pulse') },
+      });
+    }
+    expect(await draftFromProgramAction({ programId, period: 'dddd-dd' })).toMatchObject({
+      ok: false,
+      error: { fields: { period: 'Pick a period.' } },
+    });
+    expect(await draftDueProgramInvoices(owner, '2027-02-02')).toEqual({ made: 0, failed: 1 });
+    await org.query("delete from core.entitlements where org_id=$1 and module='pulse'", [org.orgId]);
+    await expect(draft()).rejects.toThrow(/Pulse/);
+    await org.query(
+      "insert into core.entitlements(org_id,module,status,source) values($1,'pulse','active','manual')",
+      [org.orgId],
+    );
+    const id = await draft();
+    expect(
+      await org.query('select pulse_job_id from ledger.invoice_lines where org_id=$1 and invoice_id=$2', [
+        org.orgId,
+        id,
+      ]),
+    ).toEqual([{ pulse_job_id: link!.to_uuid }]);
   });
 });
