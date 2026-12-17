@@ -4,6 +4,30 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-021 Event contracts
+
+December 17, 2026. T-23 verified for EVT-01 through EVT-03 under DIRECTIVE §6.6.
+[PR 387](https://github.com/KitStak/kitstak-platform/pull/387) at `a7c1f90d` merged as `cf68199e`.
+[CI](https://github.com/KitStak/kitstak-platform/actions/runs/49946334238) passed the application, contracts,
+events, database, configuration and role tests. The [flow inventory](INTEGRATION_MATRIX.md#8-t-23-implementation-supplement)
+maps versioned signals and source-change receipts to their consumers. A synchronous request retains its own
+authorization and response. The receipt records a change and never repeats the command.
+
+- EVT-01. The registry and feed tests check source registration, routing and versioned payloads.
+- EVT-02. The database tests cover rollback, including a bill change visible inside its transaction and absent after rollback.
+- EVT-03. Replay covers registered destinations, deduplication, leases, delayed retries and parked work.
+  Local Chromium verified a parked delivery after five failures, one operator retry, one actor audit and zero remaining attempts on the reset counter.
+- Independent review found gaps in worker discovery, acknowledgment and bill assertions. The fixes include
+  checking the pending export payload, source and bill ID. All 16 affected WMS fixture tests passed.
+  The integrated local run at `591bea55` passed 12 database and 27 event tests and seven bidirectional isolation checks.
+- Protected Preview at `5e2187e9` verified sign-in, authenticated access and sign-out for seven applications.
+  Portal rendered App deliveries. Only four WMS test files changed afterward. WMS passed the same smoke check
+  at `a7c1f90d`. Persistence and recovery evidence comes from disposable PostgreSQL and CI.
+  The private evidence bundle includes `T-23/preview.png`, `T-23/recovery-before.png`, `T-23/recovery-after.png`,
+  `T-23/checks-a7c1f90d.txt` and `verification.txt`.
+- Keep legacy drains for existing rows and the Pulse internal program note. Deployment, migration of hosted
+  databases and production activation are separate. EVT-04 and EVT-05 retain their own task assignments.
+
 ## V-018 Integrated Preview
 
 December 16, 2026. Protected Preview of main `76860b38`. The daily run used ten synthetic identities across Portal,

@@ -11,7 +11,7 @@ COMPLETE only through the completion gate, with its evidence listed in [`VERIFIC
 Owner decisions of 2026-12-11 (ADR-019 to ADR-024) add notes to LIFE-05, MAINT-04, ACC-02 and ACC-08 and change no status: a decision is not an implementation.
 The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 in `TARGET.md` and add notes to DOM-01 to DOM-05, ME-02, ME-05, MOD-01 and AZ-04; no status changes for the same reason.
 
-**Totals for December 16, 2026** · 182 rows · IMPLEMENTED 19 · PARTIALLY IMPLEMENTED 71 · INCONSISTENT 13 · MISSING 13 · NOT REVIEWED 13 · ARCHITECTURALLY INCOMPATIBLE 0 · BLOCKED 0 · VERIFIED COMPLETE 53. At the first baseline (97 rows, before the brief): IMPLEMENTED 10 · PARTIALLY IMPLEMENTED 57 · INCONSISTENT 14 · MISSING 9 · NOT REVIEWED 7.
+**Totals for December 17, 2026** · 182 rows · IMPLEMENTED 19 · PARTIALLY IMPLEMENTED 68 · INCONSISTENT 13 · MISSING 13 · NOT REVIEWED 13 · ARCHITECTURALLY INCOMPATIBLE 0 · BLOCKED 0 · VERIFIED COMPLETE 56. At the first baseline (97 rows, before the brief): IMPLEMENTED 10 · PARTIALLY IMPLEMENTED 57 · INCONSISTENT 14 · MISSING 9 · NOT REVIEWED 7.
 
 ## MOD
 
@@ -199,9 +199,9 @@ Event-driven integration.
 
 | Id     | Status                | Evidence and note                                                                                                                             | Findings                          | Tasks      |
 | ------ | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ---------- |
-| EVT-01 | PARTIALLY IMPLEMENTED | Bill send and seven lifecycle contracts in #338 and #351. Other families remain separate.                                                     |                                   | T-17, T-23 |
-| EVT-02 | PARTIALLY IMPLEMENTED | V-008 proves two WMS renumber events processed in Ledger. Activation remains environment specific.                                            | AF-54                             | T-23       |
-| EVT-03 | PARTIALLY IMPLEMENTED | Unique `source_ref` indexes in Pulse and Ledger                                                                                               | AF-05, AF-55                      | T-04, T-23 |
+| EVT-01 | VERIFIED COMPLETE     | [V-021](VERIFICATION.md#v-021-event-contracts) Versioned registry, typed signals and feed receipts for all matrix flows.                      |                                   | T-17, T-23 |
+| EVT-02 | VERIFIED COMPLETE     | [V-021](VERIFICATION.md#v-021-event-contracts) Source changes and their outbox entries commit or roll back together.                          | AF-54                             | T-23       |
+| EVT-03 | VERIFIED COMPLETE     | [V-021](VERIFICATION.md#v-021-event-contracts) Replay, scoped leases and consumer deduplication across contract families.                     | AF-05, AF-55                      | T-04, T-23 |
 | EVT-04 | PARTIALLY IMPLEMENTED | Portal recovery records the actor and prevents completed replay (#351). V-012 removes the unaudited retry helper. Other inboxes still differ. | AF-05, AF-55, AF-56, AF-58, AF-59 | T-04       |
 | EVT-05 | PARTIALLY IMPLEMENTED | Bridges check the sibling module; CRM cron and Projects drain checks passed in V-013. Other consumers open.                                   | AF-23, AF-57, AF-60               | T-01, T-05 |
 | EVT-06 | PARTIALLY IMPLEMENTED | Quote approval delivered (V-009). Six more contracts tested in V-012. Runtime routes pending.                                                 | AF-22, AF-46                      | T-17       |
