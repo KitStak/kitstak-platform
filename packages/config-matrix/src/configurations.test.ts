@@ -22,7 +22,7 @@ import {
  * cross-app capabilities whose apps are all in the set. Kept here so the capability list and the
  * design cannot drift apart silently.
  */
-const CAPS_ON = [
+const BASELINE_CAPS_ON = [
   0, 0, 0, 4, 0, 4, 4, 12, 0, 2, 2, 8, 3, 9, 9, 19, 0, 1, 2, 7, 2, 7, 8, 17, 2, 5, 6, 13, 7, 14, 15, 26, 0, 3,
   3, 10, 2, 9, 9, 20, 4, 9, 9, 18, 9, 18, 18, 31, 2, 6, 7, 15, 6, 14, 15, 27, 8, 14, 15, 25, 15, 25, 26, 40,
 ];
@@ -47,15 +47,22 @@ describe('the 64 app sets', () => {
     expect(bySize).toEqual([1, 6, 15, 20, 15, 6, 1]);
   });
 
-  it('switch on the capabilities the design counts in section 2.6', () => {
+  it('match the section 2.6 baseline plus T-11 quote eligibility for CRM with Projects', () => {
     const counted = APP_SETS.map(
       (set) =>
         CROSS_APP_CAPABILITIES.filter((cap) =>
           [cap.host, ...cap.providers].every((module) => set.states[module] === 'F'),
         ).length,
     );
-    expect(counted).toEqual(CAPS_ON);
-    expect(CROSS_APP_CAPABILITIES).toHaveLength(40);
+    // Count app eligibility only. Enabling the workflow still requires the owner's opt-in.
+    expect(CROSS_APP_CAPABILITIES.find((entry) => entry.id === 'crm.quotes.projects')).toMatchObject({
+      host: 'crm',
+      providers: ['projects'],
+      mode: 'write',
+    });
+    const expected = BASELINE_CAPS_ON.map((n, mask) => n + Number((mask & 5) === 5)); // CRM 1 + Projects 4
+    expect(counted).toEqual(expected);
+    expect(CROSS_APP_CAPABILITIES).toHaveLength(41);
   });
 });
 
