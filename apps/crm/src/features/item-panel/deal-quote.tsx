@@ -4,7 +4,8 @@ import { apiRequest } from '@/lib/api';
 import { useOrgId } from '@/lib/hooks/org-context';
 
 type Quote = { title: string; currency: string; totalCents: string } & (
-  { customerId: string; ledger: boolean } | { id: string; approvedAt: string; priced: boolean }
+  | { customerId: string; ledger: boolean }
+  | { id: string; approvedAt: string; priced: boolean; projectUrl: string | null }
 );
 export function DealQuote({ itemId }: { itemId: string }) {
   const orgId = useOrgId();
@@ -47,11 +48,19 @@ export function DealQuote({ itemId }: { itemId: string }) {
           {'id' in quote ? (
             <>
               <span>Approved{quote.priced ? ' with Ledger estimate' : ''}</span>
+              {quote.projectUrl && (
+                <a className="underline" href={quote.projectUrl}>
+                  Start project
+                </a>
+              )}
               <a
                 className="underline"
                 download={`quote-${quote.id}.json`}
                 href={
-                  'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(quote, null, 2))
+                  'data:application/json;charset=utf-8,' +
+                  encodeURIComponent(
+                    JSON.stringify(quote, (key, value) => (key === 'projectUrl' ? undefined : value), 2),
+                  )
                 }
               >
                 Export quote

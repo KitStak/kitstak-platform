@@ -103,3 +103,41 @@ export async function deliverWorkflow<K extends Kind>(
     return 'delivered';
   });
 }
+
+/** An authorized person accepts a won-deal handoff. The synchronous consumer is
+ * the versioned WMS request, never a shipment. Record only the destination that
+ * accepted it and use the request ID for retry identity. Caller owns the transaction. */
+export async function acceptWonDeal<T extends { id: string; issued: boolean }>(
+  tx: Pick<Executor, 'execute'>,
+  who: { orgId: string; userId: string },
+  input: { dealId: string; boardId: string; customerId: string },
+  issue: (payload: typeof input) => Promise<T | null | undefined>,
+) {
+  const contract = contracts['deal.won.v1'];
+  const request = await issue(input);
+  if (!request?.issued) return request;
+  const event = contract.schema.parse({
+    type: 'deal.won.v1',
+    source: contract.source,
+    eventId: request.id,
+    entityId: input.dealId,
+    actorId: who.userId,
+    tenantId: who.orgId,
+    entityType: 'deal',
+    entityVersion: null,
+    occurredAt: new Date().toISOString(),
+    payload: input,
+  });
+  const consumer: Consumer<'deal.won.v1'> = 'wms';
+  const result = rows(
+    await tx.execute(sql`with saved as (
+    insert into core.event_outbox(id,org_id,kind,source,entity_id,body)
+    values (${event.eventId},${event.tenantId},${event.type},${event.source},${event.entityId},${JSON.stringify(event)}::jsonb)
+    returning id,org_id)
+    insert into core.event_deliveries(org_id,event_id,consumer,processed_at)
+    select org_id,id,${consumer},now() from saved returning event_id`),
+  );
+  if (result.length !== 1 || result[0]?.event_id !== event.eventId)
+    throw Error('Missing shipment request receipt');
+  return request;
+}

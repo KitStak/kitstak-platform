@@ -197,6 +197,11 @@ export default async function OrganizationSettingsPage() {
             <Link className="text-sm underline" href="/settings/organization/directory">
               Shared directory
             </Link>
+            {membershipRoles(activeOrg.roleString).includes('owner') && (
+              <Link className="text-sm underline" href="/settings/organization/sales">
+                Sales workflows
+              </Link>
+            )}
             <Link className="text-sm underline" href="/settings/organization/deliveries">
               App deliveries
             </Link>

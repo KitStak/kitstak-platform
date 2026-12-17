@@ -172,6 +172,7 @@ export const CAPABILITIES = {
     fallback: 'Not shown',
   },
   'crm.wms.order_request': {
+    optIn: true,
     permission: 'wms.shipment_orders.create',
     requires: ['crm', 'wms'],
     description: 'Request a shipment order from a won deal',
@@ -184,6 +185,15 @@ export const CAPABILITIES = {
     description: 'Link an account to a customer, with a WMS orders and stock peek',
     mode: 'read',
     fallback: 'Identity only card',
+  },
+  'crm.quotes.projects': {
+    permission: 'projects.projects.create',
+    requires: ['crm', 'projects'],
+    description: 'Create a project from an approved CRM quote',
+    mode: 'write',
+    writes: 'projects',
+    optIn: true,
+    fallback: 'Export the approved quote from CRM',
   },
   'crm.quotes.priced': {
     permission: 'ledger.invoices.write',
@@ -473,6 +483,7 @@ export const MANIFESTS = {
       'crm.wms.activity',
       'crm.wms.client_link',
       'crm.wms.order_request',
+      'crm.quotes.projects',
       'crm.quotes.priced',
     ],
     enhancesWith: [
@@ -484,6 +495,7 @@ export const MANIFESTS = {
       'crm.wms.activity',
       'crm.wms.client_link',
       'crm.wms.order_request',
+      'crm.quotes.projects',
       'crm.quotes.priced',
     ],
     owns: 'CRM accounts, opportunities (deals), CRM project boards, interactions; contacts until Core contacts exist; target: quotes (RC-06)',
