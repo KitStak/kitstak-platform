@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { apps, targets, serviceUrl } from './restrict-preview.mjs';
+import { apps, targets, serviceUrl, bootstrap } from './restrict-preview.mjs';
 import { PREVIEW_REF, PRODUCTION_REF } from './preview-db.mjs';
 const owner =
   'postgres://postgres.' + PREVIEW_REF + ':demo@aws-1-us-west-1.pooler.supabase.com:5432/postgres';
@@ -39,4 +39,46 @@ test('never patch a mixed, branch-specific, custom or readable destination', () 
   ])
     assert.throws(() => targets({ ...project, env: [{ ...entry, ...override }] }, 'crm'));
   assert.throws(() => targets(project, 'wms'));
+});
+
+test('checkpoint follows pool verification and every Preview change', async () => {
+  const env = ['DIRECT_URL', 'DATABASE_URL'].map((key) => ({
+    id: key,
+    key,
+    type: 'sensitive',
+    target: ['preview'],
+  }));
+  const project = { name: 'ledger', rootDirectory: 'apps/ledger', ssoProtection: {}, env };
+  const item = {
+    app: 'ledger',
+    password: 'a'.repeat(72),
+    entries: targets(project, 'ledger'),
+    url: 'test',
+    projectId: 'fixture',
+  };
+  for (const fail of ['ready', 'login', 'DATABASE_URL', 'ok']) {
+    const calls = [];
+    const db = {
+      async query(sql) {
+        if (sql.startsWith('select')) return { rowCount: 1, rows: [{ ready: fail === 'ready' }] };
+        calls.push(sql.includes('password') ? 'password' : 'checkpoint');
+      },
+    };
+    const api = async (_, body) => {
+      if (!body) return project;
+      assert.deepEqual(body.target, ['preview']);
+      const key = new URL(body.value).port === '5432' ? 'DIRECT_URL' : 'DATABASE_URL';
+      calls.push(key);
+      if (fail === key) throw Error('patch');
+    };
+    const verify = async () => {
+      calls.push('login');
+      if (fail === 'login') throw Error('login');
+    };
+    const run = bootstrap({ db, api, verify, owner }, item);
+    if (fail === 'login' || fail === 'DATABASE_URL') await assert.rejects(run);
+    else await run;
+    const expected = ['password', 'login', 'DIRECT_URL', 'DATABASE_URL', 'checkpoint'];
+    assert.deepEqual(calls, expected.slice(0, { ready: 0, login: 2, DATABASE_URL: 4, ok: 5 }[fail]));
+  }
 });
