@@ -1,3 +1,5 @@
+import { identityStatement } from './identity-store';
+import { dbGet } from '@/server/db/sql';
 import { restrictedWarehouse } from '@/server/db/restricted';
 /**
  * Core identity + credential helpers (blueprint §1.4). Credentials no longer live in
@@ -140,6 +142,15 @@ async function findOrCreatePlatformOrg(db: AppDb, now: Date): Promise<string> {
  * warehouse admin must never be able to take over or lock out a member of another org.
  */
 export async function identityManagedHere(db: AppDb, userId: string): Promise<boolean> {
+  if (restrictedWarehouse()) {
+    // The warehouse login cannot inspect other tenants' memberships. A
+    // missing answer must never give this warehouse control of a password.
+    const row = await dbGet<{ shared: boolean }>(
+      db,
+      sql`SELECT core.wms_identity_shared(${userId}::uuid) AS shared`,
+    );
+    return row?.shared === false;
+  }
   const orgId = await warehouseOrgId(db);
   const other = (
     await db
@@ -159,7 +170,9 @@ export async function identityManagedHere(db: AppDb, userId: string): Promise<bo
  */
 export async function mailboxProven(db: AppDb, userId: string): Promise<boolean> {
   const row = (
-    await db.select({ emailVerified: user.emailVerified }).from(user).where(eq(user.id, userId)).limit(1)
+    await identityStatement(db, async (identity) =>
+      identity.select({ emailVerified: user.emailVerified }).from(user).where(eq(user.id, userId)).limit(1),
+    )
   )[0];
   return row?.emailVerified === true;
 }
@@ -188,9 +201,9 @@ export async function assertIdentityManagedHere(db: AppDb, userId: string, actio
 
 /** The core user id registered under an email, or null. */
 export async function findCoreUserIdByEmail(db: AppDb, email: string): Promise<string | null> {
-  const row = (
-    await db.select({ id: user.id }).from(user).where(eq(user.email, email.trim().toLowerCase())).limit(1)
-  )[0];
+  const [row] = await identityStatement(db, async (identity) =>
+    identity.select({ id: user.id }).from(user).where(eq(user.email, email.trim().toLowerCase())).limit(1),
+  );
   return row?.id ?? null;
 }
 
@@ -287,57 +300,60 @@ export async function upsertCoreIdentity(db: AppDb, input: CoreIdentityInput): P
   // admin must never be able to delete someone's account by typing their email). Reseeding
   // (`replaceEmailClash`) removes a previous seed's leftover — sessions/accounts/members/
   // profile cascade — and only when that identity belongs to no other organization.
-  const emailClash = (await db.select({ id: user.id }).from(user).where(eq(user.email, email)).limit(1))[0];
-  if (emailClash && emailClash.id !== input.userId) {
-    if (!input.replaceEmailClash || !(await identityManagedHere(db, emailClash.id))) {
+  const emailClash = await findCoreUserIdByEmail(db, email);
+  if (emailClash && emailClash !== input.userId) {
+    if (!input.replaceEmailClash || !(await identityManagedHere(db, emailClash))) {
       throw new AppError('VALIDATION', 'This email already belongs to another KitStak account', {
         fieldErrors: { email: ['This email already belongs to another KitStak account'] },
       });
     }
-    await db.delete(user).where(eq(user.id, emailClash.id));
+    await identityStatement(db, async (identity) => identity.delete(user).where(eq(user.id, emailClash)));
   }
 
   const shared = !(await identityManagedHere(db, input.userId));
-  await db
-    .insert(user)
-    .values({
-      id: input.userId,
-      name: input.name,
-      email,
-      // Born unverified (billing review round 5). Nobody has shown they own this mailbox yet: the
-      // warehouse admin typed the address. `email_verified` is the proof every invite door trusts.
-      emailVerified: input.seedVerified === true,
-      createdAt,
-      updatedAt: createdAt,
-    })
-    .onConflictDoUpdate({
-      target: user.id,
-      // A shared identity's name/email are its owner's to change (no-op update).
-      set: shared
-        ? { updatedAt: new Date() }
-        : {
-            name: input.name,
-            email,
-            // A new address is a new mailbox nobody has proven. The flag never moves with it.
-            emailVerified: sql`CASE WHEN lower(${user.email}) = ${email} THEN ${user.emailVerified} ELSE false END`,
-            updatedAt: new Date(),
-          },
-    });
-
+  await identityStatement(db, async (identity) => {
+    await identity
+      .insert(user)
+      .values({
+        id: input.userId,
+        name: input.name,
+        email,
+        // Born unverified (billing review round 5). Nobody has shown they own this mailbox yet: the
+        // warehouse admin typed the address. `email_verified` is the proof every invite door trusts.
+        emailVerified: input.seedVerified === true,
+        createdAt,
+        updatedAt: createdAt,
+      })
+      .onConflictDoUpdate({
+        target: user.id,
+        // A shared identity's name/email are its owner's to change (no-op update).
+        set: shared
+          ? { updatedAt: new Date() }
+          : {
+              name: input.name,
+              email,
+              // A new address is a new mailbox nobody has proven. The flag never moves with it.
+              emailVerified: sql`CASE WHEN lower(${user.email}) = ${email} THEN ${user.emailVerified} ELSE false END`,
+              updatedAt: new Date(),
+            },
+      });
+  });
   // A password someone else types is only for an account whose mailbox nobody has proven yet. Once
   // the owner proved it (the emailed code), the password is theirs alone (review round 5).
   if (hash !== null && !shared && (input.seedVerified === true || !(await mailboxProven(db, input.userId)))) {
-    await db
-      .delete(account)
-      .where(and(eq(account.userId, input.userId), eq(account.providerId, CREDENTIAL_PROVIDER)));
-    await db.insert(account).values({
-      id: randomUUID(),
-      accountId: input.userId,
-      providerId: CREDENTIAL_PROVIDER,
-      userId: input.userId,
-      password: hash,
-      createdAt,
-      updatedAt: createdAt,
+    await identityStatement(db, async (identity) => {
+      await identity
+        .delete(account)
+        .where(and(eq(account.userId, input.userId), eq(account.providerId, CREDENTIAL_PROVIDER)));
+      await identity.insert(account).values({
+        id: randomUUID(),
+        accountId: input.userId,
+        providerId: CREDENTIAL_PROVIDER,
+        userId: input.userId,
+        password: hash,
+        createdAt,
+        updatedAt: createdAt,
+      });
     });
   }
 
@@ -413,7 +429,9 @@ export async function syncCoreUser(
     set.emailVerified = sql`CASE WHEN lower(${user.email}) = ${email} THEN ${user.emailVerified} ELSE false END`;
   }
   if (fields.name !== undefined) set.name = fields.name;
-  await db.update(user).set(set).where(eq(user.id, userId));
+  await identityStatement(db, async (identity) => {
+    await identity.update(user).set(set).where(eq(user.id, userId));
+  });
 }
 
 /** Verifies a password against the core credential account (bcrypt-compat aware). */
@@ -423,11 +441,13 @@ export async function verifyCredentialPassword(
   password: string,
 ): Promise<boolean> {
   const row = (
-    await db
-      .select({ password: account.password })
-      .from(account)
-      .where(and(eq(account.userId, userId), eq(account.providerId, CREDENTIAL_PROVIDER)))
-      .limit(1)
+    await identityStatement(db, async (identity) =>
+      identity
+        .select({ password: account.password })
+        .from(account)
+        .where(and(eq(account.userId, userId), eq(account.providerId, CREDENTIAL_PROVIDER)))
+        .limit(1),
+    )
   )[0];
   if (!row?.password) return false;
   if (isBcryptHash(row.password)) {
@@ -453,26 +473,31 @@ export async function setCredentialPassword(
   now: Date = new Date(),
 ): Promise<void> {
   const hash = await hashPassword(password);
-  const existing = (
-    await db
-      .select({ id: account.id })
-      .from(account)
-      .where(and(eq(account.userId, userId), eq(account.providerId, CREDENTIAL_PROVIDER)))
-      .limit(1)
-  )[0];
-  if (existing) {
-    await db.update(account).set({ password: hash, updatedAt: now }).where(eq(account.id, existing.id));
-  } else {
-    await db.insert(account).values({
-      id: randomUUID(),
-      accountId: userId,
-      providerId: CREDENTIAL_PROVIDER,
-      userId,
-      password: hash,
-      createdAt: now,
-      updatedAt: now,
-    });
-  }
+  await identityStatement(db, async (identity) => {
+    const existing = (
+      await identity
+        .select({ id: account.id })
+        .from(account)
+        .where(and(eq(account.userId, userId), eq(account.providerId, CREDENTIAL_PROVIDER)))
+        .limit(1)
+    )[0];
+    if (existing) {
+      await identity
+        .update(account)
+        .set({ password: hash, updatedAt: now })
+        .where(eq(account.id, existing.id));
+    } else {
+      await identity.insert(account).values({
+        id: randomUUID(),
+        accountId: userId,
+        providerId: CREDENTIAL_PROVIDER,
+        userId,
+        password: hash,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+  });
   const changedAt = options.passwordChangedAt === undefined ? now : options.passwordChangedAt;
   await db.update(userProfiles).set({ passwordChangedAt: changedAt }).where(eq(userProfiles.userId, userId));
   const legacy = (
@@ -489,10 +514,12 @@ export async function setCredentialPassword(
  * (`resetUserPassword` → `setCredentialPassword`) issues the new credential.
  */
 export async function deleteCredentialAccount(db: AppDb, userId: string): Promise<boolean> {
-  const removed = await db
-    .delete(account)
-    .where(and(eq(account.userId, userId), eq(account.providerId, CREDENTIAL_PROVIDER)))
-    .returning({ id: account.id });
+  const removed = await identityStatement(db, async (identity) =>
+    identity
+      .delete(account)
+      .where(and(eq(account.userId, userId), eq(account.providerId, CREDENTIAL_PROVIDER)))
+      .returning({ id: account.id }),
+  );
   return removed.length > 0;
 }
 
@@ -505,7 +532,9 @@ export async function deleteCredentialAccount(db: AppDb, userId: string): Promis
  */
 export async function switchOffSignIn(db: AppDb, userId: string, blockedBy?: string | null): Promise<void> {
   await deleteCredentialAccount(db, userId);
-  await blockSignIn(db as unknown as RawSqlExecutor, { userId, blockedBy: blockedBy ?? null });
+  await identityStatement(db, async (identity) =>
+    blockSignIn(identity as unknown as RawSqlExecutor, { userId, blockedBy: blockedBy ?? null }),
+  );
 }
 
 /**
@@ -513,10 +542,14 @@ export async function switchOffSignIn(db: AppDb, userId: string, blockedBy?: str
  * the person uses "Forgot password" in the Portal.
  */
 export async function switchOnSignIn(db: AppDb, userId: string): Promise<void> {
-  await unblockSignIn(db as unknown as RawSqlExecutor, userId);
+  await identityStatement(db, async (identity) =>
+    unblockSignIn(identity as unknown as RawSqlExecutor, userId),
+  );
 }
 
 /** Clears the password-policy plugin's lockout row for an email. */
 export async function clearLockoutState(db: AppDb, email: string): Promise<void> {
-  await db.delete(passwordPolicyState).where(eq(passwordPolicyState.email, email.trim().toLowerCase()));
+  await identityStatement(db, async (identity) =>
+    identity.delete(passwordPolicyState).where(eq(passwordPolicyState.email, email.trim().toLowerCase())),
+  );
 }

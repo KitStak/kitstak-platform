@@ -1,3 +1,4 @@
+import { siblingHandoffOrigin } from '@kitstak/auth/vercel-preview';
 import { restrictedWarehouse } from '../db/restricted';
 /**
  * WMS runtime Better Auth instance (blueprint §1.4) — the shared `@kitstak/auth`
@@ -280,7 +281,12 @@ function wmsSignInGate(db: AppDb) {
 function billingOrganizationInput(db: AppDb): Parameters<typeof billingOrganizationOptions>[0] {
   return {
     db: db as unknown as BillingDb,
-    portalUrl: resolveAppOrigin('portal', process.env.NEXT_PUBLIC_PORTAL_URL, buildAppOriginOptions()),
+    portalUrl: siblingHandoffOrigin(
+      'wms',
+      'portal',
+      resolveAppOrigin('portal', process.env.NEXT_PUBLIC_PORTAL_URL, buildAppOriginOptions()),
+      process.env,
+    ),
     allowAll: entitlementsAllowAll,
     // Lets the invite link prove the mailbox, so an invited person is not asked for a code.
     inviteSecret: betterAuthSecret(),
