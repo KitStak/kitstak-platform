@@ -85,7 +85,25 @@ or table loop (registered schemas, ordered by schema and relation in C collation
 
 - K1 indicates a service role mismatch, K2 a guard mismatch and K3 unexpected ownership or membership.
 - K4 indicates an unregistered table, K5 a missing Core policy, K6 missing UUID scope and K7 disabled RLS.
+- K8 rejects a relation that cannot safely be isolated. K9001 rejects an incomplete registry.
 
 Stop on any failure. Confirm the object against the target inventory before remediation. Keep raw
 errors, database URLs and credentials out of CI logs. A failed guard transaction leaves the separately
 committed schema migrations in place.
+
+### Protected Preview exception
+
+The Preview driver may request a deny policy for the K4149 discrepancy inside its guard transaction.
+The exception covers at most one standalone CRM relation at that catalog position. The position
+does not establish the table's identity or entitle it to any grant. Every expected table must exist.
+An existing grant, missing RLS, another owner, inheritance, a foreign key or a dependent view blocks
+the transaction. All seven service logins, their app guards, the scoped role and authentication role
+remain subject to a restrictive false policy even if a permissive policy is added later.
+
+Inspect the isolated object as the provisioning owner using the catalog query below. Review its
+migration history before classifying or removing it. Keep the deny policy until a reviewed migration
+replaces it. Production provisioning must use the strict default and resolve all drift before cutover.
+
+```sql
+SELECT polrelid::regclass FROM pg_policy WHERE polname = 'runtime_quarantine';
+```

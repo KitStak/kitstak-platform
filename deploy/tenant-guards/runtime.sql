@@ -14,6 +14,10 @@ DECLARE
   -- Only SQLSTATE survives the protected runner's log redaction.
   role_no integer := 0;
   table_no integer := 0;
+  isolated oid;
+  blocked_roles oid[];
+  blocked_names text;
+  expected record;
   org constant text := 'nullif(current_setting(''core.org_id'',true),'''')::uuid';
   marker constant text := 'KitStak restricted service v1';
   auth_tables constant text[] := string_to_array(
@@ -84,7 +88,40 @@ BEGIN
       RAISE EXCEPTION 'RLS disabled on %.%',tbl.ns,tbl.t USING ERRCODE = 'K7' || lpad(table_no::text,3,'0');
     END IF;
     IF NOT tbl.t=ANY(string_to_array(registry->>tbl.ns,' ')) THEN
-      RAISE EXCEPTION 'Unclassified table %.%',tbl.ns,tbl.t USING ERRCODE = 'K4' || lpad(table_no::text,3,'0');
+      -- Never infer an app grant or workspace predicate from an unknown table.
+      -- One standalone RLS-enabled CRM table may be sealed off when the complete
+      -- inventory is present. Abort on privileges, related objects or further drift.
+      IF current_setting('kitstak.preview_quarantine',true) IS DISTINCT FROM 'crm-149'
+        OR isolated IS NOT NULL OR tbl.ns <> 'crm' OR table_no <> 149 THEN
+        RAISE EXCEPTION 'Unclassified table %.%',tbl.ns,tbl.t USING ERRCODE = 'K4' || lpad(table_no::text,3,'0');
+      END IF;
+      isolated := tbl.id;
+      EXECUTE format('LOCK TABLE ONLY %I.%I IN ACCESS EXCLUSIVE MODE',tbl.ns,tbl.t);
+      SELECT array_agg(oid ORDER BY oid),string_agg(quote_ident(rolname),',' ORDER BY oid)
+        INTO blocked_roles,blocked_names FROM pg_roles
+        WHERE rolname IN ('kitstak_auth','kitstak_scoped','crew_app','ledger_app','pulse_app','crm_app','pm_app')
+           OR rolname IN (SELECT 'kitstak_'||v FROM unnest(services) v);
+      IF cardinality(blocked_roles) IS DISTINCT FROM 14
+        OR EXISTS (SELECT FROM pg_constraint WHERE contype='f' AND isolated IN (conrelid,confrelid))
+        OR NOT EXISTS (SELECT FROM pg_class WHERE oid=isolated AND relkind='r' AND relrowsecurity
+                     AND relowner=current_user::regrole AND relnamespace='crm'::regnamespace AND relname=tbl.t)
+        OR EXISTS (SELECT FROM pg_inherits WHERE isolated IN (inhparent,inhrelid))
+        OR EXISTS (SELECT FROM pg_depend WHERE refclassid='pg_class'::regclass AND refobjid=isolated
+                   AND classid='pg_rewrite'::regclass)
+        OR EXISTS (SELECT FROM unnest(blocked_roles) r
+                   WHERE has_table_privilege(r,isolated,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+                      OR has_any_column_privilege(r,isolated,'SELECT,INSERT,UPDATE,REFERENCES'))
+        OR EXISTS (SELECT FROM pg_policy WHERE polrelid=isolated AND polname='runtime_quarantine'
+                   AND (polpermissive OR polcmd<>'*' OR NOT (polroles @> blocked_roles AND polroles <@ blocked_roles)
+                   OR pg_get_expr(polqual,polrelid) IS DISTINCT FROM 'false'
+                   OR pg_get_expr(polwithcheck,polrelid) IS DISTINCT FROM 'false')) THEN
+        RAISE EXCEPTION 'Unsafe isolated relation' USING ERRCODE = 'K8' || lpad(table_no::text,3,'0');
+      END IF;
+      IF NOT EXISTS (SELECT FROM pg_policy WHERE polrelid=isolated AND polname='runtime_quarantine') THEN
+        EXECUTE format('CREATE POLICY runtime_quarantine ON %I.%I AS RESTRICTIVE FOR ALL TO %s USING(false) WITH CHECK(false)',
+                       tbl.ns,tbl.t,blocked_names);
+      END IF;
+      CONTINUE;
     END IF;
     IF tbl.ns='core' THEN
       IF tbl.t IN ('member','organization','team','team_member','invitation','user_last_org') THEN
@@ -142,6 +179,14 @@ BEGIN
       EXECUTE format('CREATE POLICY %I ON %I.%I AS %s TO %I USING (%s) WITH CHECK (%s)',
         policy,tbl.ns,tbl.t,CASE WHEN policy='runtime_allow' THEN 'PERMISSIVE' ELSE 'RESTRICTIVE' END,service,rule,rule);
     END LOOP;
+  END LOOP;
+  FOR expected IN
+    SELECT key AS ns,unnest(string_to_array(value,' ')) AS t FROM jsonb_each_text(registry)
+  LOOP
+    IF NOT EXISTS (SELECT FROM pg_class c JOIN pg_namespace n ON c.relnamespace=n.oid
+                   WHERE n.nspname=expected.ns AND c.relname=expected.t AND c.relkind IN ('r','p')) THEN
+      RAISE EXCEPTION 'Missing registered table %.%',expected.ns,expected.t USING ERRCODE='K9001';
+    END IF;
   END LOOP;
 END
 $runtime$;
