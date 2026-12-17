@@ -18,6 +18,7 @@ import {
 import { createContract, createFee } from '@/server/repositories/billing';
 import type { BridgeExecutor } from '@kitstak/ledger-bridge';
 import { createWorld, type World } from '../foundation/domain/fixtures';
+import { setupEventOutbox, dropEventOutbox } from './event-outbox';
 
 const seen = vi.hoisted(() => ({ locked: [] as boolean[] }));
 
@@ -50,6 +51,7 @@ describe('Export to accounting locks the bill before it asks Ledger (F-125)', ()
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
     seen.locked = [];
     w = await createWorld();
+    await setupEventOutbox(w.t.pg);
     const scope = { warehouseIds: [w.warehouseId], clientIds: 'all' as const };
     auth = {
       scope,
@@ -62,6 +64,7 @@ describe('Export to accounting locks the bill before it asks Ledger (F-125)', ()
   });
   afterEach(async () => {
     vi.unstubAllEnvs();
+    await dropEventOutbox(w.t.pg);
     await w.close();
   });
 
