@@ -4,7 +4,7 @@
  * lacks to its own role, copy a stronger role, lift a restriction that applies to it, or assign
  * a stronger role to anyone (itself included). A user with every permission is unaffected.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
 import type { AuthContext } from '@/server/auth/context';
 import { AppError } from '@/server/api/errors';
@@ -254,6 +254,25 @@ describe('F-110: the role editor only gives permissions the editor has', () => {
     const clerk = saveInputOf(await getUser(w.db, clerkId));
     await updateUser(w.db, editor, actor, clerkId, { ...clerk, firstName: 'Renamed' });
     expect(await getUser(w.db, clerkId)).toMatchObject({ firstName: 'Renamed', clientIds: [w.clientId] });
+  });
+
+  it('guards an existing broader profile even when Core owns the role links', async () => {
+    const current = saveInputOf(await getUser(w.db, clerkId));
+    expect(current.allClients).toBe(true);
+    const scope = { warehouseIds: [w.warehouseId], clientIds: [w.clientId] };
+    const editor = { ...supervisor, scope, viewScope: scope };
+    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'wms');
+    try {
+      for (const patch of [{ firstName: 'Renamed' }, { email: 'other@x.io' }]) {
+        await expectForbidden(
+          updateUser(w.db, editor, actorOf(supervisorId), clerkId, { ...current, ...patch }),
+          /You can only give access to clients you can access/,
+        );
+      }
+      expect(saveInputOf(await getUser(w.db, clerkId))).toEqual(current);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('(c) still lets the supervisor edit someone who already holds a stronger role', async () => {

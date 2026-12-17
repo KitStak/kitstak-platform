@@ -685,9 +685,11 @@ export async function updateUser(
     await assertCoreEmailFree(tx, input.email, id);
   const roles = await resolveRoles(tx, input.roleIds);
   await resolveWarehouses(tx, auth, input.warehouseIds);
+  // Profile edits can change sign-in details. Require scope over the submitted clients
+  // even when Core owns the role links and this request leaves them unchanged.
   await resolveClients(tx, auth, input);
   if (usesCoreRoles('wms')) {
-    // Profile edits remain available. Role links and data scope have one writer after cutover.
+    // Role links and data scope have one writer after cutover.
     const current = await getUser(tx, id);
     const same = (a: readonly string[], b: readonly string[]) => {
       const ids = new Set(a);
