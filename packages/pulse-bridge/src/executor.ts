@@ -52,9 +52,9 @@ const cache = new WeakMap<object, { readonly at: number; readonly value: PulseAv
 
 /**
  * Whether the Pulse tables exist in this database (cached for a minute per executor).
- * Never throws: any error reads as "not installed".
+ * Reads fail soft. Publishers pass strict so errors never look like "not installed".
  */
-export async function pulseAvailability(db: BridgeExecutor): Promise<PulseAvailability> {
+export async function pulseAvailability(db: BridgeExecutor, strict = false): Promise<PulseAvailability> {
   const cached = cache.get(db);
   if (cached && Date.now() - cached.at < TTL_MS) return cached.value;
   let value: PulseAvailability = { installed: false, events: false };
@@ -66,8 +66,9 @@ export async function pulseAvailability(db: BridgeExecutor): Promise<PulseAvaila
                  to_regclass('pulse.bridge_events') is not null as events`,
     );
     value = { installed: row?.installed === true, events: row?.events === true };
-  } catch {
-    value = { installed: false, events: false };
+  } catch (error) {
+    if (strict) throw error;
+    return { installed: false, events: false };
   }
   cache.set(db, { at: Date.now(), value });
   return value;

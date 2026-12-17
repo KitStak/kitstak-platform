@@ -4,7 +4,6 @@
  * void, schedule, vendor credits, payments and the pay run, plus the approval settings. The domain
  * checks the Ledger right of each. Amounts arrive as typed text ("1,234.50") and are parsed here.
  */
-import { after } from 'next/server';
 import { z } from 'zod';
 import {
   createBill,
@@ -38,7 +37,6 @@ import {
 } from '@/server/domain/bill-settings';
 import { searchPoLines, type PoLineOption } from '@/server/domain/wms-purchase-orders';
 import { parseMoney, type Cents } from '@/lib/money';
-import { notePulseLedgerChange } from '@/server/domain/pulse-jobs';
 import { runAction, type ActionResult } from './_action';
 
 const iso = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a date.');
@@ -180,7 +178,6 @@ export async function approveBillAction(input: {
     input,
     async (data, ctx) => {
       const done = await approveBill(ctx, data.id);
-      after(() => notePulseLedgerChange(ctx, data.id));
       return done;
     },
     { permission: 'bill:approve' },

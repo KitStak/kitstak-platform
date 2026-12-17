@@ -1,4 +1,4 @@
-import { pendingLedger } from './delivery-operations';
+import { pendingDeliveries } from './delivery-operations';
 import { randomUUID } from 'node:crypto';
 import { it, expect } from 'vitest';
 import { databaseReady, createTestOrg } from './programs/test-support';
@@ -80,12 +80,12 @@ case when entity_id in ('parked','bad') then now() end,case when entity_id='park
         "update core.event_deliveries d set available_at=now()+interval '1 hour' from core.event_outbox e where e.id=d.event_id and e.org_id=$1 and e.entity_id='q-open'",
         [a.orgId],
       );
-      expect(await pendingLedger(a.db, a)).toEqual([
-        { source: 'crm', waiting: 0, delayed: 1 },
-        { source: 'wms', waiting: 2, delayed: 0 },
+      expect(await pendingDeliveries(a.db, a)).toEqual([
+        { consumer: 'ledger', source: 'crm', waiting: 0, delayed: 1 },
+        { consumer: 'ledger', source: 'wms', waiting: 2, delayed: 0 },
       ]);
-      expect(await pendingLedger(b.db, b)).toEqual([]);
-      await expect(pendingLedger(a.db, { ...a, userId: b.userId })).rejects.toThrow('denied');
+      expect(await pendingDeliveries(b.db, b)).toEqual([]);
+      await expect(pendingDeliveries(a.db, { ...a, userId: b.userId })).rejects.toThrow('denied');
       await a.query(expireQuotesSql, [b.orgId]);
       expect(
         await a.query("select id from core.event_outbox where org_id=$1 and source='crm'", [a.orgId]),

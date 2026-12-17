@@ -39,6 +39,7 @@ import { sql } from 'drizzle-orm';
 import type { AppDb } from '@/server/api/db';
 import { AppError, notFoundError } from '@/server/api/errors';
 import type { AuthContext } from '@/server/auth/context';
+import { orgIdForDb } from '@/server/tenancy/registry';
 import { warehouseOrgId } from '@/server/auth/credentials';
 import { wmsSiblingLevel } from '@/server/auth/entitlements';
 import { assertInScope } from '@/server/auth/scope';
@@ -360,8 +361,7 @@ let pmInstalled: { readonly value: boolean; readonly at: number } | null = null;
 /**
  * Automation hook (called from the change log): a shipment order / work order / receipt /
  * count changed status. Refreshes the cached status on Projects links and queues an event
- * ("When the linked order ships…"). Runs inside the caller's transaction via a SAVEPOINT and
- * never throws, so it can't break a WMS write.
+ * ("When the linked order ships…"). Runs inside the caller's transaction via a savepoint.
  */
 export async function notifyProjectsOfStatusChange(
   db: AppDb,
@@ -375,24 +375,22 @@ export async function notifyProjectsOfStatusChange(
 ): Promise<void> {
   const type = ENTITY_TARGETS[change.entityType];
   if (!type || typeof change.after !== 'string' || change.after === change.before) return;
-  try {
-    if (!pmInstalled || Date.now() - pmInstalled.at > ORG_TTL_MS) {
-      pmInstalled = { value: (await pmAvailability(bridgeDb(db))).installed, at: Date.now() };
-    }
-    if (!pmInstalled.value) return;
-    const orgId = await platformOrgId(db);
-    if (!orgId) return;
-    await emitRecordStatusChange(bridgeDb(db), {
-      orgId,
-      source: 'wms',
-      target: { type, id: change.entityId },
-      status: change.after,
-      previousStatus: typeof change.before === 'string' ? change.before : undefined,
-      actorId: change.userId,
-    });
-  } catch (error) {
-    console.warn('[projects] status event skipped', error);
+  if (!pmInstalled || Date.now() - pmInstalled.at > ORG_TTL_MS) {
+    pmInstalled = { value: (await pmAvailability(bridgeDb(db), true)).installed, at: Date.now() };
   }
+  if (!pmInstalled.value) return;
+  // A change hook must never provision a platform organization. Unregistered
+  // schemas have no destination. Actual publication errors still abort the write.
+  const orgId = await orgIdForDb(db);
+  if (!orgId) return;
+  await emitRecordStatusChange(bridgeDb(db), {
+    orgId,
+    source: 'wms',
+    target: { type, id: change.entityId },
+    status: change.after,
+    previousStatus: typeof change.before === 'string' ? change.before : undefined,
+    actorId: change.userId,
+  });
 }
 
 /** Public origin of this WMS (deep links stored on Projects links). */

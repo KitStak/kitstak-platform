@@ -82,10 +82,12 @@ describe('the bill Ledger line and Send to Ledger by Ledger access', () => {
       readOnly: false,
       invoice: { number: 'INV-1042', status: 'sent' },
     });
-    expect(await sendBillToLedger(db, auth, BILL)).toMatchObject({ sent: true });
-    expect(mocks.sent).toEqual([
-      expect.objectContaining({ orgId: ORG, kind: 'wms_bill_sent', targetId: BILL }),
-    ]);
+    const execute = vi.fn().mockResolvedValue({ rows: [] });
+    expect(await sendBillToLedger({ ...db, execute } as unknown as AppDb, auth, BILL)).toMatchObject({
+      sent: true,
+    });
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(mocks.sent).toEqual([]);
   });
 
   it('keeps a view only Ledger out of the outbox', async () => {

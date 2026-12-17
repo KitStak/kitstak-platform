@@ -279,10 +279,13 @@ describe.skipIf(!seed)('pulse-bridge (database)', () => {
     ).toEqual({ available: false, reason: 'no_access' });
   });
 
-  it('a burst of events for one record collapses into one waiting row', async () => {
+  it('a burst preserves both transitions in publication order', async () => {
     await drizzle(pool)
       .transaction(async (tx) => {
         const executor = tx as unknown as BridgeExecutor;
+        await tx.execute(
+          sql`insert into core.entitlements(org_id,module,status,source) values(${seed!.orgId}::uuid,'pulse','active','manual') on conflict do nothing`,
+        );
         const target = 'bridge-test-record';
         expect(
           await emitBridgeEvent(
@@ -300,11 +303,10 @@ describe.skipIf(!seed)('pulse-bridge (database)', () => {
         ).toEqual({ queued: true });
         const waiting = rowsOf<{ payload: { status: string } }>(
           await tx.execute(
-            sql`select payload from pulse.bridge_events where org_id = ${seed!.orgId}::uuid and target_id = ${target}`,
+            sql`select body->'payload'->'data' payload from core.event_outbox where org_id = ${seed!.orgId}::uuid and entity_id = ${target} order by sequence_no`,
           ),
         );
-        expect(waiting).toHaveLength(1);
-        expect(waiting[0]!.payload.status).toBe('Completed');
+        expect(waiting.map((row) => row.payload.status)).toEqual(['Open', 'Completed']);
         expect(
           await emitBridgeEvent(
             executor,

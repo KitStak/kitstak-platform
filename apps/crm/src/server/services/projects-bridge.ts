@@ -356,56 +356,47 @@ export async function unlinkItemWork(ctx: ServiceContext, itemId: string, linkId
  * Automation hook: a status-type stage/status/health column changed on an item. Refreshes the
  * cached stage on every Projects link to it and queues an event for Projects automations. A deal
  * stage change also wakes the org's "Deal won" recipes in Projects (F-44).
- * Runs inside the CRM write's transaction (the bridge uses a SAVEPOINT) and never throws.
+ * Runs inside the CRM write's transaction (the bridge uses a SAVEPOINT) so an outbox failure rolls back the change.
  */
 export async function notifyProjectsOfStageChange(
   ctx: ServiceContext,
   change: { readonly itemId: string; readonly columnKey: string; readonly columnType: string },
 ): Promise<void> {
   if (change.columnType !== 'status' || !(STAGE_KEYS as readonly string[]).includes(change.columnKey)) return;
-  try {
-    // Refreshing link caches and queueing automations writes into Projects: full access only (CR-4).
-    if ((await orgSiblingLevel(ctx.orgId, ...integration('crm.projects.deal_won', 'write'))) !== 'full')
-      return;
-    const db = bridgeDb(ctx);
-    if (!(await pmAvailability(db)).installed) return;
-    const rows = rowsOf<{ name: string; board_id: string; kind: string; slug: string }>(
-      await ctx.db.execute(sql`
+  // Refreshing link caches and queueing automations writes into Projects: full access only (CR-4).
+  if ((await orgSiblingLevel(ctx.orgId, ...integration('crm.projects.deal_won', 'write'))) !== 'full') return;
+  const db = bridgeDb(ctx);
+  if (!(await pmAvailability(db, true)).installed) return;
+  const rows = rowsOf<{ name: string; board_id: string; kind: string; slug: string }>(
+    await ctx.db.execute(sql`
         select i.name, i.board_id, b.kind, o.slug from crm.items i
           join crm.boards b on b.id = i.board_id join core.organization o on o.id = i.org_id
          where i.id = ${change.itemId} and i.org_id = ${ctx.orgId}`),
-    );
-    const item = rows[0];
-    if (!item) return;
-    const status = await itemStatus(ctx, change.itemId);
-    const url = `${crmBase()}/${item.slug}/boards/${item.board_id}?item=${change.itemId}`;
-    for (const type of ['crm_item', 'crm_account'] as const) {
-      await emitRecordStatusChange(db, {
-        orgId: ctx.orgId,
-        source: 'crm',
-        target: { type, id: change.itemId },
-        title: item.name,
-        status: status.label,
-        url,
-        actorId: ctx.userId,
-      });
-    }
-    // A deal that moves stage may now be won: wake the org's "Deal won" recipes in Projects.
-    if (item.kind === 'deals' && change.columnKey === 'stage') {
-      const queued = await queueDealWonCheck(db, {
-        orgId: ctx.orgId,
-        dealId: change.itemId,
-        title: item.name,
-        actorId: ctx.userId,
-      });
-      if (queued) wakeProjects(ctx.orgId);
-    }
-  } catch (error) {
-    logger.warn('projects.stage_event_failed', {
+  );
+  const item = rows[0];
+  if (!item) return;
+  const status = await itemStatus(ctx, change.itemId);
+  const url = `${crmBase()}/${item.slug}/boards/${item.board_id}?item=${change.itemId}`;
+  for (const type of ['crm_item', 'crm_account'] as const) {
+    await emitRecordStatusChange(db, {
       orgId: ctx.orgId,
-      itemId: change.itemId,
-      error: error instanceof Error ? error.message : String(error),
+      source: 'crm',
+      target: { type, id: change.itemId },
+      title: item.name,
+      status: status.label,
+      url,
+      actorId: ctx.userId,
     });
+  }
+  // A deal that moves stage may now be won: wake the org's "Deal won" recipes in Projects.
+  if (item.kind === 'deals' && change.columnKey === 'stage') {
+    const queued = await queueDealWonCheck(db, {
+      orgId: ctx.orgId,
+      dealId: change.itemId,
+      title: item.name,
+      actorId: ctx.userId,
+    });
+    if (queued) wakeProjects(ctx.orgId);
   }
 }
 

@@ -94,6 +94,12 @@ jobs:
         if: ${{ matrix.db }}
         run: deploy/ci/db-setup.sh
 
+      - name: Replay event contracts and scheduled feed destinations
+        if: matrix.name == 'events'
+        env:
+          REQUIRE_DB: '1'
+        run: pnpm --filter @kitstak/db exec vitest run src/feed-delivery.db.test.ts src/delivery-operations.db.test.ts
+
       # The writer check reads every app, including changes outside the Core package cache key.
       - name: Check canonical writers against the entity registry
         if: matrix.name == 'packages'

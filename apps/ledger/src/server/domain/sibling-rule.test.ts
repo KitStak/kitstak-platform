@@ -54,7 +54,7 @@ vi.mock('@kitstak/db/wms-tenants', () => ({
   wmsTable: () => sql`wms_test.t`,
 }));
 vi.mock('@kitstak/pulse-bridge', () => {
-  mocks.emit = vi.fn(async () => undefined);
+  mocks.emit = vi.fn(async () => ({ queued: true }));
   return {
     emitBridgeEvent: mocks.emit,
     getCloseReadiness: async () => ({
@@ -96,6 +96,7 @@ const crm = await import('./crm-accounts');
 const { siblingFacts } = await import('./close-checks');
 const { connectedApps } = await import('./connected-apps');
 
+const tx = { execute: mocks.execute } as unknown as import('@/server/db').Transaction;
 const ctx = {
   orgId: '11111111-1111-4111-8111-111111111111',
   userId: '22222222-2222-4222-8222-222222222222',
@@ -127,7 +128,7 @@ describe('Pulse', () => {
     );
     expect(await pulse.pulseReadyToBill(ctx, null)).toBeNull();
     expect(await pulse.pulseMonthState(ctx, '2026-11')).toBeNull();
-    await pulse.notePulseLedgerChange(ctx, 'doc-1');
+    await pulse.notePulseLedgerChange(tx, ctx, 'doc-1');
     expect(mocks.emit).not.toHaveBeenCalled();
     const facts = await siblingFacts(ctx, '2026-11', 'http://pulse.test');
     expect(facts).toMatchObject({ pulse: null, pulseViewOnly: true });
@@ -151,8 +152,11 @@ describe('Pulse', () => {
     expect(await pulse.pulseReadyToBill(ctx, null)).toEqual([{ jobId: 'j1' }]);
     expect(await pulse.pulseMonthState(ctx, '2026-11')).toMatchObject({ closed: false });
     expect((await pulse.pulseRepeatMonths(ctx, '2026-10', '2026-12'))?.size).toBe(1);
-    await pulse.notePulseLedgerChange(ctx, 'doc-1');
+    await pulse.notePulseLedgerChange(tx, ctx, 'doc-1');
     expect(mocks.emit).toHaveBeenCalledTimes(1);
+    expect(mocks.emit.mock.calls[0]?.[0]).toBe(tx);
+    mocks.emit.mockRejectedValueOnce(Error('publication failed'));
+    await expect(pulse.notePulseLedgerChange(tx, ctx, 'doc-2')).rejects.toThrow('publication failed');
     expect(await siblingFacts(ctx, '2026-11', 'http://pulse.test')).toMatchObject({ pulseViewOnly: false });
   });
 });

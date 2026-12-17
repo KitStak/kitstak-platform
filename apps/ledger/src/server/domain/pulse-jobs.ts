@@ -12,7 +12,7 @@
 import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
-import { db } from '@/server/db';
+import { db, type Transaction } from '@/server/db';
 import { asSystem, scoped } from '@/server/db/scope';
 import {
   emitBridgeEvent,
@@ -216,25 +216,18 @@ export const pulseRepeatMonths = scoped(async function pulseRepeatMonths(
 });
 
 /**
- * Tells Pulse a sent document changed (sent, edited, voided, a bill approved), so Pulse refreshes
- * its Ledger rows on its next request instead of waiting for its timer. Never throws.
+ * Enqueue the refresh in the same transaction as the posting. A publication failure
+ * must roll back the posting instead of leaving Pulse indefinitely out of date.
  */
 export const notePulseLedgerChange = scoped(async function notePulseLedgerChange(
+  tx: Transaction,
   ctx: DomainContext,
   documentId: string,
-): Promise<void> {
-  try {
-    if (!(await pulseJobsAvailable(ctx))) return;
-    await asSystem(
-      'sibling write: a change note in this workspace own Pulse queue (the Pulse schema has no Ledger policy)',
-      () =>
-        emitBridgeEvent(
-          db as unknown as BridgeExecutor,
-          { orgId: ctx.orgId },
-          { kind: 'ledger_doc_changed', targetId: documentId },
-        ),
-    );
-  } catch (error) {
-    softFail('change note', error);
-  }
-});
+) {
+  if ((await orgSiblingLevel(ctx.orgId, ...integration('ledger.pulse.billing', 'write'))) !== 'full') return;
+  await emitBridgeEvent(
+    tx as unknown as BridgeExecutor,
+    { orgId: ctx.orgId },
+    { kind: 'ledger_doc_changed', targetId: documentId },
+  );
+}, 1);

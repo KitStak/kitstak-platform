@@ -18,6 +18,7 @@ import { scoped } from '@/server/db/scope';
 import { conflict, invalid } from '@/server/errors';
 import { formatCents, ZERO, type Cents } from '@/lib/money';
 import { requireRight } from './access';
+import { notePulseLedgerChange } from './pulse-jobs';
 import { logActivity } from './activity';
 import { creditNoteIssued, invoiceSent, type EntryDraft } from './posting-rules';
 import { asDomainError, postEntry, reverseEntry } from './posting';
@@ -171,6 +172,7 @@ export const sendInTx = scoped(async function sendInTx(
   const posted = await post(tx, ctx, { ...head, number }, activityId);
   const token = await issuePublicLink(tx, ctx, id);
   const emailId = options.email ? await queueInvoiceEmail(tx, ctx, id, sendNo, options.words ?? null) : null;
+  await notePulseLedgerChange(tx, ctx, id);
   return { id, number, entryNumber: posted.number, emailId, token };
 }, 1);
 
@@ -299,6 +301,7 @@ export const editSentInvoice = scoped(async function editSentInvoice(
         { ...head, customerId: doc.customerId, issueDate: doc.issueDate, totalCents: doc.totalCents },
         activityId,
       );
+      await notePulseLedgerChange(tx, ctx, id);
       if (!options.resend) return { emailId: null, token: null };
       const customer = await customerFacts(tx, ctx, doc.customerId);
       if (customer.billingEmails.length === 0)
@@ -352,6 +355,7 @@ export const voidInvoice = scoped(async function voidInvoice(
         before: { status: head.status },
         after: { status: 'void', reason: why },
       });
+      await notePulseLedgerChange(tx, ctx, id);
       if (head.lastEntryId) {
         const reversed = await reverseEntry(tx, ctx, head.lastEntryId, {
           activityId,

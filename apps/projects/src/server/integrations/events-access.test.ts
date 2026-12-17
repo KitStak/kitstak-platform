@@ -7,10 +7,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Access = 'full' | 'read_only' | 'locked' | 'error';
 
-const state = vi.hoisted(() => ({ access: 'full' as Access, looked: 0, claims: 0 }));
+const state = vi.hoisted(() => ({ access: 'full' as Access, looked: 0, claims: 0, signals: 0 }));
 
 vi.mock('@/server/db', () => ({
   db: {
+    transaction: async (work: (tx: { execute: () => Promise<{ rows: never[] }> }) => Promise<unknown>) =>
+      work({
+        execute: async () => {
+          state.signals += 1;
+          return { rows: [] };
+        },
+      }),
     execute: async () => {
       state.claims += 1;
       return { rows: [] };
@@ -51,12 +58,14 @@ describe('integration event drain and the access level (LC-2)', () => {
     state.access = 'full';
     state.looked = 0;
     state.claims = 0;
+    state.signals = 0;
     vi.spyOn(console, 'info').mockImplementation(() => undefined);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
   it('claims events at full access', async () => {
     await drainIntegrationEvents(ctx('org-full'), { force: true });
+    expect(state.signals).toBe(1);
     expect(state.looked).toBe(1);
     expect(state.claims).toBeGreaterThan(0);
   });
@@ -64,6 +73,7 @@ describe('integration event drain and the access level (LC-2)', () => {
   it.each(['read_only', 'locked', 'error'] as const)('claims nothing when Projects is %s', async (access) => {
     state.access = access;
     expect(await drainIntegrationEvents(ctx(`org-${access}`), { force: true })).toBe(0);
+    expect(state.signals).toBe(0);
     expect(state.looked).toBe(0);
     expect(state.claims).toBe(0);
   });

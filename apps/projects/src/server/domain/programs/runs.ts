@@ -28,7 +28,7 @@ import {
   splitBuildIn,
   type BuildContainer,
 } from './builds';
-import { emitProgramsChanged } from './events';
+import { emitProgramChanged } from './events';
 import { refreshLedgerFor } from './ledger';
 import { assertOpen, programLocks } from './locks';
 
@@ -211,9 +211,9 @@ export async function moveRun(
       before: { runId },
       after: { toDate: input.toDate, builds: ids.length },
     });
+    await emitProgramChanged(tx, ctx, container.programId);
     return ids.length;
   });
-  await emitProgramsChanged(ctx, [container.programId]);
   return { changed };
 }
 
@@ -309,9 +309,9 @@ export async function closeRun(
       projectId: container.project.id,
       after: { runId, changed },
     });
+    await emitProgramChanged(tx, ctx, container.programId);
     return { changed, createdIds };
   });
-  await emitProgramsChanged(ctx, [container.programId]);
   return result;
 }
 

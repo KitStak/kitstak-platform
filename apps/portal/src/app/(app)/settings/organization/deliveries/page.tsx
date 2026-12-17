@@ -2,7 +2,12 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
-import { pendingLedger, failedDeliveries, recoverDelivery } from '@kitstak/db/delivery-operations';
+import {
+  feedActivity,
+  pendingDeliveries,
+  failedDeliveries,
+  recoverDelivery,
+} from '@kitstak/db/delivery-operations';
 import { db } from '@/server/db';
 import { portalAllows } from '@/server/portal-permissions';
 import { listUserOrgs, resolveActiveOrg } from '@/server/orgs';
@@ -40,7 +45,8 @@ export default async function Deliveries({
 }) {
   const who = await actor(),
     params = await searchParams;
-  const pending = await pendingLedger(db, who).catch(() => null);
+  const feeds = await feedActivity(db, who).catch(() => null);
+  const pending = await pendingDeliveries(db, who).catch(() => null);
   const failed = await failedDeliveries(db, who).catch(() => null);
   return (
     <main className="mx-auto max-w-3xl space-y-5 p-6">
@@ -53,20 +59,33 @@ export default async function Deliveries({
         approval, open the linked estimate in Ledger and select Record CRM approval.
       </p>
       <section className="rounded-lg border p-4 space-y-2">
-        <h2 className="font-semibold">Waiting for Ledger</h2>
+        <h2 className="font-semibold">Pending deliveries</h2>
         {!pending ? (
           <p role="alert">Queue counts are unavailable.</p>
         ) : pending.length === 0 ? (
           <p>No pending deliveries.</p>
         ) : (
           pending.map((row) => (
-            <p key={row.source}>
-              {row.source === 'crm' ? 'CRM quotes' : 'WMS bills'} · {row.waiting} waiting · {row.delayed}{' '}
-              scheduled for later
+            <p key={row.source + ':' + row.consumer}>
+              {row.source} → {row.consumer} · {row.waiting} waiting · {row.delayed} scheduled for later
             </p>
           ))
         )}
       </section>
+      {feeds && feeds.length > 0 && (
+        <section className="rounded-lg border p-4 space-y-2">
+          <h2 className="font-semibold">Latest source changes</h2>
+          <p>
+            Recorded changes to shared data, in UTC. These times show when the source changed. Downstream
+            syncs may run later.
+          </p>
+          {feeds.map((row) => (
+            <p key={row.source + ':' + row.consumer}>
+              {row.source} → {row.consumer} · {row.updated}
+            </p>
+          ))}
+        </section>
+      )}
       <h2 className="font-semibold">Parked deliveries</h2>
       {params.queued && <p role="status">Delivery queued for retry.</p>}
       {params.error && <p role="alert">Could not retry. Refresh and check the current status.</p>}

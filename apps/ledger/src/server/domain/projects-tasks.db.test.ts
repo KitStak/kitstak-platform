@@ -129,8 +129,20 @@ describe.skipIf(!base)('Ledger tasks in Projects', () => {
     }
   });
 
-  it('a collections follow up becomes a Projects task linked to the invoice, with no amount', async () => {
+  it('a collections follow up becomes a Projects task linked to the invoice, with no amount', async ({
+    onTestFinished,
+  }) => {
     if (!ready) return;
+    onTestFinished(async () => {
+      await org.query(
+        "delete from core.entitlements where org_id=$1 and module='projects' and source='manual'",
+        [org.orgId],
+      );
+    });
+    await org.query(
+      "insert into core.entitlements(org_id,module,status,source) values ($1,'projects','active','manual') on conflict do nothing",
+      [org.orgId],
+    );
     const made = await makeFollowUpTask(owner, invoiceId, {
       projectId,
       title: `Call Summit about ${invoiceNumber}`,
@@ -167,7 +179,7 @@ describe.skipIf(!base)('Ledger tasks in Projects', () => {
     for (const text of [task!.title, task!.description, link!.cached_title])
       expect(text).not.toMatch(/\$|1,?234/);
     const [event] = await org.query<{ source: string; target_type: string }>(
-      `select source, target_type from pm.integration_events where org_id = $1`,
+      `select body->'payload'->>'source' as source, body->'payload'->>'targetType' as target_type from core.event_outbox where org_id = $1 and kind='task.created.v1'`,
       [org.orgId],
     );
     expect(event).toEqual({ source: 'ledger', target_type: 'ledger_invoice' });

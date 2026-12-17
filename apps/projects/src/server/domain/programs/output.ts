@@ -24,7 +24,7 @@ import { getPeople } from '../people';
 import { applyTaskUpdate, projectStatuses } from '../tasks';
 import { calendarFor, centsOut, lockSettings, pgError, todayInZone } from './_program';
 import { closeShortIn, insertBuild, requireContainer, splitBuildIn, type BuildContainer } from './builds';
-import { emitProgramsChanged } from './events';
+import { emitProgramChanged } from './events';
 import { refreshLedgerFor } from './ledger';
 import { assertOpen, containerLocks, lockMessage, lockReason, type ProgramLocks } from './locks';
 import { resolvePostings } from './postings';
@@ -379,8 +379,11 @@ export async function logOutput(
   ];
   const { buildUnits, fireBuildTriggers } = await import('./sweep');
   const before = await buildUnits(touched);
-  const outcome = await db.transaction((tx) => logOutputIn(tx, ctx, container, input, today));
-  await emitProgramsChanged(ctx, [container.programId]);
+  const outcome = await db.transaction(async (tx) => {
+    const logged = await logOutputIn(tx, ctx, container, input, today);
+    await emitProgramChanged(tx, ctx, container.programId);
+    return logged;
+  });
   await fireBuildTriggers(
     ctx,
     container.programId,
@@ -856,8 +859,8 @@ export async function undoLogOutput(
       if (container.programId)
         await refreshLedgerFor(tx, ctx, { programIds: [container.programId], dates: [undo.date, today] });
     }
+    await emitProgramChanged(tx, ctx, container.programId);
   });
-  await emitProgramsChanged(ctx, [container.programId]);
   return outputSheet(db, ctx, container, undo.date, null);
 }
 
@@ -917,8 +920,8 @@ export async function deleteOutput(
         programIds: [container.programId],
         dates: [row.work_date, todayInZone(container.timezone)],
       });
+    await emitProgramChanged(tx, ctx, container.programId);
   });
-  await emitProgramsChanged(ctx, [container.programId]);
 }
 
 /**

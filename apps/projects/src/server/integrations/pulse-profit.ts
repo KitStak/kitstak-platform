@@ -112,15 +112,10 @@ export async function pulseProfit(
 
 /**
  * Tells Pulse that time was logged on a project, so a job that counts this project's time as
- * labor hours refreshes on its next page load. Fire and forget: never throws, and does nothing
- * when Pulse is not installed. Safe inside a caller's transaction (it uses a savepoint).
+ * labor hours refreshes on its next page load. Writes the signal in the caller's transaction.
  */
 export async function notifyPulseOfTime(executor: Executor, orgId: string, projectId: string): Promise<void> {
-  try {
-    await emitBridgeEvent(bridgeDb(executor), { orgId }, { kind: 'pm_time_logged', targetId: projectId });
-  } catch {
-    // Pulse is away: nothing to tell.
-  }
+  await emitBridgeEvent(bridgeDb(executor), { orgId }, { kind: 'pm_time_logged', targetId: projectId });
 }
 
 /**

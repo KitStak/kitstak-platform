@@ -25,6 +25,7 @@ import {
 } from '@/server/repositories/billing-reports';
 import { createContract, createFee } from '@/server/repositories/billing';
 import { createWorld, type World } from '../foundation/domain/fixtures';
+import { setupEventOutbox, dropEventOutbox } from './event-outbox';
 
 const NOW = new Date('2026-11-06T12:00:00.000Z');
 
@@ -83,15 +84,19 @@ describe('Export to accounting skips a bill Ledger holds (F-125)', () => {
   const exportedNotes = async (billId: string) =>
     (
       await w.t.pg.query<{ n: number }>(
-        `select count(*)::int as n from ledger.bridge_events, jsonb_array_elements(payload -> 'changes') c
-          where target_id = $1 and c ->> 'change' = 'exported'`,
-        [billId],
+        `select count(*)::int as n from core.event_outbox e
+           join core.event_deliveries d on (d.org_id,d.event_id)=(e.org_id,e.id)
+          where e.entity_id = $1 and e.org_id = $2 and d.consumer = 'ledger' and e.kind = 'warehouse_bill.exported.v1'
+            and e.source = 'wms' and d.processed_at is null and d.parked_at is null
+            and e.body#>>'{payload,change}' = 'exported' and e.body#>>'{payload,billId}' = $1`,
+        [billId, orgId],
       )
     ).rows[0]!.n;
 
   beforeEach(async () => {
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
     w = await createWorld();
+    await setupEventOutbox(w.t.pg);
     await w.t.pg.exec(`
       drop schema if exists ledger cascade;
       create schema ledger;
@@ -138,6 +143,7 @@ describe('Export to accounting skips a bill Ledger holds (F-125)', () => {
     vi.unstubAllEnvs();
     // The pooled test database is reused by other files: leave no Ledger tables behind.
     await w.t.pg.exec('drop schema if exists ledger cascade; drop schema if exists ledger_away cascade');
+    await dropEventOutbox(w.t.pg);
     await w.close();
   });
 

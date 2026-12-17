@@ -17,6 +17,7 @@
  *  - CRM: won deals starting in the next 120 days become new work coming (`plan_signals`). The people
  *    per day a supervisor typed are kept.
  */
+import { runFeedPull } from '@kitstak/db/feed-pulls';
 import 'server-only';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { jobMayRun } from '@kitstak/entitlements';
@@ -687,7 +688,18 @@ export const syncIfStale = scoped(async function syncIfStale(
       ).map((row) => row.source),
     );
     for (const app of SIBLING_APPS) {
-      if (states[app].state !== 'connected' || fresh.has(app)) continue;
+      if (states[app].state !== 'connected') continue;
+      if (
+        await runFeedPull(
+          db,
+          ctx.orgId,
+          'crew',
+          app,
+          async () => (await runAppSync(ctx, app, trigger)).status,
+        )
+      )
+        continue;
+      if (fresh.has(app)) continue;
       await runAppSync(ctx, app, trigger);
     }
   } catch (error) {

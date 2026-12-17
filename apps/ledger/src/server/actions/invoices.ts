@@ -24,7 +24,6 @@ import {
   type RecurringRunResult,
 } from '@/server/domain/recurring';
 import { postManualEntry, reverseManualEntry } from '@/server/domain/journal';
-import { notePulseLedgerChange } from '@/server/domain/pulse-jobs';
 import type { DomainContext } from '@/server/domain/_shared';
 import { parseMoney } from '@/lib/money';
 import {
@@ -90,7 +89,6 @@ export async function editSentInvoiceAction(
       const { id, version, resend, ...rest } = data;
       const done = await editSentInvoice(ctx, id, rest, version, { resend });
       deliverLater(ctx, done.emailId, done.token);
-      after(() => notePulseLedgerChange(ctx, id));
       return { emailed: done.emailId !== null };
     },
     { permission: 'invoice:write' },
@@ -118,7 +116,6 @@ export async function sendInvoiceAction(
     async (data, ctx) => {
       const sent = await sendInvoice(ctx, data.id, { email: data.email, version: data.version ?? null });
       deliverLater(ctx, sent.emailId, sent.token);
-      after(() => notePulseLedgerChange(ctx, data.id));
       return {
         number: sent.number,
         emailed: sent.emailId !== null,
@@ -156,7 +153,6 @@ export async function voidInvoiceAction(input: { id: string; reason: string }): 
     input,
     async (data, ctx) => {
       await voidInvoice(ctx, data.id, data.reason);
-      after(() => notePulseLedgerChange(ctx, data.id));
     },
     { permission: 'invoice:write' },
   );
