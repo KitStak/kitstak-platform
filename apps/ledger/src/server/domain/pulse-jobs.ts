@@ -15,6 +15,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { db, type Transaction } from '@/server/db';
 import { asSystem, scoped } from '@/server/db/scope';
 import {
+  canTagProgramJob,
   emitBridgeEvent,
   getCloseReadiness,
   getEarnedBilled,
@@ -24,6 +25,7 @@ import {
   type PulseEarnedBilledRow,
   type PulseReadyToBillRow,
 } from '@kitstak/pulse-bridge';
+import { invalid } from '@/server/errors';
 import { orgSiblingLevel } from '@/server/entitlements';
 import type { SiblingUse } from '@kitstak/entitlements';
 import { isUuid, type DomainContext } from './_shared';
@@ -64,6 +66,23 @@ export const pulseJobsAvailable = scoped(async function pulseJobsAvailable(
     softFail('available', error);
     return false;
   }
+});
+
+/** A program link can outlive a job. Never tag a new invoice with a stale or foreign target. */
+export const requireProgramJob = scoped(async function requireProgramJob(
+  ctx: DomainContext,
+  programId: string,
+  jobId: string,
+): Promise<void> {
+  if (!(await pulseJobsAvailable(ctx, 'write')))
+    throw invalid(
+      'This program bills to a Pulse job. Full access to KitStak Pulse is needed to draft this invoice.',
+    );
+  const available = await asSystem(
+    'sibling read: verify the program invoice job belongs to this workspace',
+    () => canTagProgramJob(db as unknown as BridgeExecutor, ctx.orgId, programId, jobId),
+  );
+  if (!available) throw invalid('This Pulse job is unavailable. Check the program link in Projects.');
 });
 
 /** Open and planned jobs of this workspace, newest number first. Empty when there is no Pulse. */

@@ -106,7 +106,7 @@ import { logActivity } from './activity';
 import { insertClient, insertItem, insertJobType } from './catalog';
 import { sharedCustomerCodes, type SharedCodeHolder } from '@/server/integrations/customers';
 import { countStreamRows, loadStreamRows, type StreamRow } from './exports';
-import { insertJob, linkWriteRefusal, requireLinkWrite, type JobInput } from './jobs';
+import { insertJob, insertLinks, linkWriteRefusal, requireLinkWrite, type JobInput } from './jobs';
 import { recomputeJobs } from './job-stats';
 import { insertLaborClass } from './labor';
 import { getPeople } from './people';
@@ -861,16 +861,12 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
         ['crm_deal_id', 'crm_deal', rec.crmDealId],
         ['project_key', 'pm_project', rec.projectKey],
       ];
-      const replaced = links.filter(([column, , value]) => has(column) && typeof value === 'string');
-      // A new link is a write into the sibling app (CR-4, F-127), the same as on a new job: every
-      // app is checked before any old link is removed, so a refusal keeps the link the job has.
-      // `has` holds only the columns that differ from the job (a blank cell reads as no value),
-      // so a file that sends back the link the job already has writes and checks nothing here.
-      await requireLinkWrite(
-        env.ctx,
-        replaced.map(([, targetType]) => targetType),
+      const replaced = links.filter(
+        ([column, , value]) => has(column) && typeof value === 'string' && value.trim(),
       );
-      for (const [, targetType, value] of replaced) {
+      // Replace only changed columns. The same insert as the link dialog checks every sibling,
+      // blocks double feeding and releases deleted jobs' orders. A refusal rolls back the deletions.
+      for (const [, targetType] of replaced) {
         await tx
           .delete(jobLinks)
           .where(
@@ -880,15 +876,16 @@ const HANDLERS: Readonly<Record<StreamId, Handler>> = {
               eq(jobLinks.targetType, targetType),
             ),
           );
-        await tx.insert(jobLinks).values({
-          orgId: env.ctx.orgId,
-          jobId: existing.id,
+      }
+      await insertLinks(
+        tx,
+        env.ctx,
+        existing.id,
+        replaced.map(([, targetType, value]) => ({
           targetType,
           targetId: String(value),
-          cachedAt: new Date(),
-          createdBy: env.ctx.userId,
-        });
-      }
+        })),
+      );
     },
   },
   job_plans: {
