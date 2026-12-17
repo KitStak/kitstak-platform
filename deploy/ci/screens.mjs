@@ -107,6 +107,12 @@ async function scenario(browser, plan, data, role) {
       verify(response?.status() === 200 && new URL(page.url()).origin === origin);
       phase = name + ' expected content';
       await page.locator(ready).first().waitFor({ state: 'visible' });
+      if (app === 'portal' && plan === 'integrated' && path === '/') {
+        // The menu must reflect the actual grant, even when a custom role
+        // belongs to a member who would otherwise have broader access.
+        verify(await page.getByTestId('tile-crm').isVisible());
+        verify((await page.getByTestId('action-invite').isVisible()) === (role === 'owner'));
+      }
       if (name.endsWith('-permissions')) {
         await page.getByText('Create a custom role', { exact: true }).click();
         await page.locator('input[name=permission]').first().waitFor({ state: 'visible' });
@@ -118,7 +124,10 @@ async function scenario(browser, plan, data, role) {
         fullPage: name.endsWith('-permissions'),
         mask: [page.locator('input[type=password],input[type=email]'), page.getByText(/\S+@\S+\.\S+/)],
       });
-      verify(!failed && new URL(page.url()).origin === origin);
+      const final = new URL(page.url());
+      const expected = new URL(path, origin);
+      verify(!failed && final.origin === origin && final.pathname === expected.pathname);
+      if (expected.search) verify(final.search === expected.search);
       results.push({ plan, role, path, screenshot: name + '.png', status: response.status() });
       console.log('Verified', name);
     };
