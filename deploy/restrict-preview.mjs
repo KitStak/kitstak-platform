@@ -83,6 +83,57 @@ export function migrationEnv(owner) {
     CI: 'true',
   };
 }
+// Keep this exception transaction-local and exclusive to the verified Preview pool.
+export async function beginPreviewGuards(db, owner) {
+  if (!checkPreviewDatabaseUrl(owner).ok) throw Error('Unexpected guard target');
+  await db.query('begin');
+  await db.query("set local lock_timeout='5s'");
+  await db.query("set local kitstak.preview_quarantine='crm-149'");
+}
+
+export async function applyPreviewGuards(db, owner, scripts) {
+  const registry = scripts.find(({ name }) => name === 'runtime')?.sql.split('$tables$');
+  if (registry?.length !== 3) throw Error('Missing table registry');
+  const tables = JSON.parse(registry[1]).crm.split(' ');
+  if (!tables.includes('workspaces')) throw Error('Missing CRM registry');
+  await beginPreviewGuards(db, owner);
+  try {
+    for (const { name, sql } of scripts) {
+      console.log('Applying Preview guard', name);
+      await db.query(sql);
+    }
+    const { rows } = await db.query(
+      `select c.relrowsecurity and exists (
+        select from pg_policy p where p.polrelid=c.oid and p.polname='runtime_quarantine'
+        and not p.polpermissive and p.polcmd='*'
+        and pg_get_expr(p.polqual,p.polrelid)='false'
+        and pg_get_expr(p.polwithcheck,p.polrelid)='false'
+        and (select count(*) from pg_roles r where r.rolname=any($2::text[]) and r.oid=any(p.polroles))=14
+      ) as sealed from pg_class c where c.relnamespace='crm'::regnamespace
+        and c.relkind in ('r','p') and not c.relname::text=any($1::text[])`,
+      [
+        tables,
+        [
+          ...apps.map((a) => 'kitstak_' + a),
+          'kitstak_auth',
+          'kitstak_scoped',
+          'pm_app',
+          'crm_app',
+          'ledger_app',
+          'pulse_app',
+          'crew_app',
+        ],
+      ],
+    );
+    if (rows.length > 1 || rows.some((row) => row.sealed !== true)) throw Error('Unexpected CRM quarantine');
+    console.log('Denied CRM relations', rows.length);
+    await db.query('commit');
+  } catch (error) {
+    await db.query('rollback');
+    throw error;
+  }
+}
+
 async function run() {
   const { PREVIEW_DATABASE_URL: owner, PREVIEW_VERCEL_TOKEN: token } = process.env;
   if (!token || !checkPreviewDatabaseUrl(owner).ok || process.env.GITHUB_REF !== 'refs/heads/main')
@@ -138,13 +189,7 @@ async function run() {
         stdio: 'ignore',
       });
     }
-    await db.query('begin');
-    await db.query("set local lock_timeout='5s'");
-    for (const { name, sql } of scripts) {
-      console.log('Applying Preview guard', name);
-      await db.query(sql);
-    }
-    await db.query('commit');
+    await applyPreviewGuards(db, owner, scripts);
     const verify = async (url, role) => {
       const service = new Client({ connectionString: url, connectionTimeoutMillis: 20000 });
       try {
