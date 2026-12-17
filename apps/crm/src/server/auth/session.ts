@@ -1,3 +1,4 @@
+import { runAsActor } from '@kitstak/db/request-actor';
 /**
  * Session & membership helpers for Server Components, Route Handlers and Server Actions.
  *
@@ -7,6 +8,7 @@
  * - `requireOrgMember()`   → resolves the organization by id or slug and the caller's
  *                            membership, or throws NotFound (no existence leak) / Forbidden
  */
+import { selectOrg } from '@/server/request-org';
 import 'server-only';
 import {
   usesCoreRoles,
@@ -94,25 +96,30 @@ export async function findOrgMembership(
   const byId = isUuid(key);
   if (!byId && !SLUG_RE.test(key)) return null;
 
-  const rows = await db
-    .select({
-      orgId: organization.id,
-      orgName: organization.name,
-      orgSlug: organization.slug,
-      orgLogo: organization.logo,
-      memberId: member.id,
-      role: member.role,
-    })
-    .from(member)
-    .innerJoin(organization, eq(member.organizationId, organization.id))
-    .where(and(eq(member.userId, userId), byId ? eq(organization.id, key) : eq(organization.slug, key)))
-    .limit(1);
+  const rows = await runAsActor(
+    userId,
+    async () =>
+      await db
+        .select({
+          orgId: organization.id,
+          orgName: organization.name,
+          orgSlug: organization.slug,
+          orgLogo: organization.logo,
+          memberId: member.id,
+          role: member.role,
+        })
+        .from(member)
+        .innerJoin(organization, eq(member.organizationId, organization.id))
+        .where(and(eq(member.userId, userId), byId ? eq(organization.id, key) : eq(organization.slug, key)))
+        .limit(1),
+  );
 
   const row = rows[0];
   if (!row) return null;
   let roles = parseRoles(row.role);
   let role = primaryRole(roles);
   if (!role) return null; // unknown role string: fail closed
+  selectOrg(row.orgId);
   let assignments: RoleAssignment[] | undefined;
   if (usesCoreRoles('crm') || usesCoreRoles('core')) {
     const legacy = roles.flatMap((r) => roleTemplates(r).map((t) => assignmentOf(t)));
@@ -159,12 +166,16 @@ async function findOrgWithRole(
   const key = orgIdOrSlug.trim();
   const byId = isUuid(key);
   if (!byId && !SLUG_RE.test(key)) return null;
-  const rows = await db
-    .select({ id: organization.id, name: organization.name, slug: organization.slug, role: member.role })
-    .from(member)
-    .innerJoin(organization, eq(member.organizationId, organization.id))
-    .where(and(eq(member.userId, userId), byId ? eq(organization.id, key) : eq(organization.slug, key)))
-    .limit(1);
+  const rows = await runAsActor(
+    userId,
+    async () =>
+      await db
+        .select({ id: organization.id, name: organization.name, slug: organization.slug, role: member.role })
+        .from(member)
+        .innerJoin(organization, eq(member.organizationId, organization.id))
+        .where(and(eq(member.userId, userId), byId ? eq(organization.id, key) : eq(organization.slug, key)))
+        .limit(1),
+  );
   return rows[0] ?? null;
 }
 

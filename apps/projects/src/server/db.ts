@@ -3,6 +3,9 @@
  * customers, entitlements) merged with this app's `pm` schema. Single pool per process, reused
  * across dev hot reloads via a global slot (portal/CRM pattern).
  */
+import { assertPreviewPool } from '@kitstak/auth/vercel-preview';
+import { scopePool } from '@kitstak/db/request-pool';
+import { currentOrg } from '@/server/request-org';
 import type pg from 'pg';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as coreSchema from '@kitstak/db/schema';
@@ -28,10 +31,15 @@ interface DbGlobal {
 const globalSlot = globalThis as typeof globalThis & DbGlobal;
 
 export function getPool(): pg.Pool {
-  globalSlot.__kitstakProjectsPool ??= createPgPool(env.DATABASE_URL, {
-    max: env.DB_POOL_MAX,
-    applicationName: 'kitstak-projects',
-  });
+  assertPreviewPool(process.env, env.DATABASE_URL, 'projects');
+  globalSlot.__kitstakProjectsPool ??= scopePool(
+    createPgPool(env.DATABASE_URL, {
+      max: env.DB_POOL_MAX,
+      applicationName: 'kitstak-projects',
+    }),
+    env.DATABASE_URL,
+    currentOrg,
+  );
   return globalSlot.__kitstakProjectsPool;
 }
 

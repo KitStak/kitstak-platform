@@ -1,3 +1,4 @@
+import { bindOrg } from '@kitstak/db/request-pool';
 import { withApi } from '@/server/api';
 import { recordAudit } from '@/server/audit';
 import { completeOnboarding, onboardingSchema } from '@/server/services/onboarding';
@@ -8,6 +9,7 @@ export const POST = withApi(
   { permission: 'session', org: 'none', rateLimit: 'heavy', body: onboardingSchema },
   async (ctx) => {
     const result = await completeOnboarding(ctx.user.id, ctx.body, ctx.db);
+    bindOrg(result.organization.id);
     await recordAudit({
       orgId: result.organization.id,
       actorId: ctx.user.id,

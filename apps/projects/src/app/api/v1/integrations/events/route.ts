@@ -1,3 +1,4 @@
+import { restrictedLogin, runForOrg, scopedMail, pendingWorkspaces } from '@kitstak/db/request-pool';
 import { timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { sql } from 'drizzle-orm';
@@ -60,6 +61,11 @@ async function orgsWithPrograms(): Promise<string[]> {
   }
 }
 
+async function due(job: 'mail' | 'events' | 'rules' | 'programs') {
+  const result = await db.execute<{ org_id: string }>(pendingWorkspaces(job));
+  return result.rows.map((row) => row.org_id);
+}
+
 export async function GET(request: Request) {
   if (!authorized(request)) {
     return NextResponse.json(
@@ -67,12 +73,14 @@ export async function GET(request: Request) {
       { status: 401 },
     );
   }
-  const [eventOrgs, ruleOrgs, recipeOrgs, programOrgs] = await Promise.all([
-    orgsWithPendingEvents(),
-    orgsWithScheduledAutomations(),
-    orgsWithRecordTriggers(),
-    orgsWithPrograms(),
-  ]);
+  const [eventOrgs, ruleOrgs, recipeOrgs, programOrgs] = restrictedLogin(env.DATABASE_URL)
+    ? await Promise.all([due('events'), due('rules'), [], due('programs')] as const)
+    : await Promise.all([
+        orgsWithPendingEvents(),
+        orgsWithScheduledAutomations(),
+        orgsWithRecordTriggers(),
+        orgsWithPrograms(),
+      ]);
   const pending = new Set(eventOrgs);
   const programSet = new Set(programOrgs);
   const orgIds = [...new Set([...eventOrgs, ...ruleOrgs, ...recipeOrgs, ...programOrgs])];
@@ -81,12 +89,14 @@ export async function GET(request: Request) {
   let programsSkipped = 0;
   for (const orgId of orgIds) {
     try {
-      const ctx = await orgContext(orgId);
-      if (!ctx) continue;
-      if (pending.has(orgId)) handled += await drainIntegrationEvents(ctx, { force: true });
-      checked += await sweepAutomations(ctx, { force: true });
-      // Programs (docs/programs/SPEC.md 4.9): schedules, due charges and reminders, with nobody signed in.
-      if (programSet.has(orgId) && (await runProgramSweep(ctx)).skipped) programsSkipped += 1;
+      await runForOrg(orgId, async () => {
+        const ctx = await orgContext(orgId);
+        if (!ctx) return;
+        if (pending.has(orgId)) handled += await drainIntegrationEvents(ctx, { force: true });
+        checked += await sweepAutomations(ctx, { force: true });
+        // Programs (docs/programs/SPEC.md 4.9): schedules, due charges and reminders, with nobody signed in.
+        if (programSet.has(orgId) && (await runProgramSweep(ctx)).skipped) programsSkipped += 1;
+      });
     } catch (error) {
       console.warn('[projects] scheduler run failed for an org', {
         orgId,
@@ -95,10 +105,12 @@ export async function GET(request: Request) {
     }
   }
   // Last, so the reminders made above go out on this run. A mail failure never fails the heartbeat.
-  const emails = await deliverNotificationEmails().catch((error: unknown) => {
-    console.warn('[projects] notification emails failed', error instanceof Error ? error.message : error);
-    return null;
-  });
+  const emails = await scopedMail(env.DATABASE_URL, () => due('mail'), deliverNotificationEmails).catch(
+    (error: unknown) => {
+      console.warn('[projects] notification emails failed', error instanceof Error ? error.message : error);
+      return null;
+    },
+  );
   return NextResponse.json(
     { data: { orgs: orgIds.length, handled, checked, programsSkipped, emails } },
     { headers: { 'Cache-Control': 'no-store' } },
@@ -121,8 +133,11 @@ export async function POST(request: Request) {
       { status: 401 },
     );
   }
-  const ctx = await orgContext(orgId);
-  if (!ctx) return NextResponse.json({ data: { handled: 0 } }, { headers: { 'Cache-Control': 'no-store' } });
-  const handled = await drainIntegrationEvents(ctx, { force: true });
-  return NextResponse.json({ data: { handled } }, { headers: { 'Cache-Control': 'no-store' } });
+  return runForOrg(orgId, async () => {
+    const ctx = await orgContext(orgId);
+    if (!ctx)
+      return NextResponse.json({ data: { handled: 0 } }, { headers: { 'Cache-Control': 'no-store' } });
+    const handled = await drainIntegrationEvents(ctx, { force: true });
+    return NextResponse.json({ data: { handled } }, { headers: { 'Cache-Control': 'no-store' } });
+  });
 }

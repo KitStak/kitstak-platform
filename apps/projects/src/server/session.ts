@@ -1,3 +1,4 @@
+import { runAsActor } from '@kitstak/db/request-actor';
 /**
  * Request context for pages, server actions and route handlers: the signed-in user, their
  * active organization and their org role. The rules are shared by every app
@@ -10,6 +11,7 @@
  *  - `getApiContext(request)`   same as getContext but from explicit headers (route handlers)
  *  - `tokenContext(user, org)`  the owner of a platform API token, in the token's own org only
  */
+import { selectOrg } from '@/server/request-org';
 import 'server-only';
 import { projectOrgRole } from '@kitstak/pm-bridge/permissions';
 import {
@@ -44,18 +46,22 @@ export type ProjectsContext = RequestContext<OrgRole, Session> & {
 const context = createRequestContext<OrgRole, Session>({
   getSession: (requestHeaders) => auth.api.getSession({ headers: requestHeaders }),
   listMemberships: (userId) =>
-    db
-      .select({
-        id: organization.id,
-        name: organization.name,
-        slug: organization.slug,
-        logo: organization.logo,
-        role: member.role,
-      })
-      .from(member)
-      .innerJoin(organization, eq(member.organizationId, organization.id))
-      .where(eq(member.userId, userId))
-      .orderBy(asc(organization.name)),
+    runAsActor(
+      userId,
+      async () =>
+        await db
+          .select({
+            id: organization.id,
+            name: organization.name,
+            slug: organization.slug,
+            logo: organization.logo,
+            role: member.role,
+          })
+          .from(member)
+          .innerJoin(organization, eq(member.organizationId, organization.id))
+          .where(eq(member.userId, userId))
+          .orderBy(asc(organization.name)),
+    ),
   findUser: async (userId) => {
     const [owner] = await db
       .select({ id: user.id, name: user.name, email: user.email, image: user.image })
@@ -72,6 +78,7 @@ const context = createRequestContext<OrgRole, Session>({
 export const { getSessionFromHeaders, getSession, listUserOrgs } = context;
 
 async function withRoles(ctx: ProjectsContext): Promise<ProjectsContext | null> {
+  selectOrg(ctx.org.id);
   const { assignments: coreAssignments } = await coreAccess(db, ctx.org.id, ctx.user.id, [ctx.orgRole]);
   ctx = { ...ctx, coreAssignments };
   if (!usesCoreRoles('projects')) return ctx;

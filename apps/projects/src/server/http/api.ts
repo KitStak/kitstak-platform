@@ -8,6 +8,7 @@
  * (the active org of the session). Optional `cors: true` lets the trusted sibling origins
  * (Portal/CRM/WMS) call with credentials; every other origin gets no CORS headers.
  */
+import { runRequest } from '@kitstak/db/request-pool';
 import 'server-only';
 import { requirePermission, type Permission } from '@/server/request-permission';
 import { apiErrorBody } from '@kitstak/auth/domain-errors';
@@ -67,7 +68,7 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
   handler: (args: ApiArgs<P>) => Promise<T>,
   options: ApiOptions,
 ) {
-  return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
+  return runRequest(async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
     const cors = corsHeaders(request, Boolean(options.cors));
     try {
       assertSafeOrigin(request);
@@ -92,7 +93,7 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
     } catch (error) {
       return errorResponse(error, cors);
     }
-  };
+  });
 }
 
 /** Preflight handler for CORS-enabled routes. */

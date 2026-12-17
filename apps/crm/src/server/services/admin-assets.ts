@@ -1,3 +1,5 @@
+import { restrictedLogin, runAsActor } from '@kitstak/db/request-pool';
+import { env } from '@/server/env';
 /**
  * Small image assets (profile photos, organization logos). Stored in the object store under
  * `assets/<uuid>.<ext>`; the id is server-generated, so user input never reaches storage.
@@ -65,12 +67,22 @@ export async function saveImageAsset(
   if (!ext) throw new BadRequestError('Upload a PNG, JPG, GIF or WebP image');
   const id = `${randomUUID()}.${ext}`;
   await objectStore().put(`assets/${id}`, bytes, TYPES[ext].mime);
-  await executor.insert(assets).values({ id, orgId: owner.orgId, uploadedBy: owner.userId });
+  await runAsActor(owner.userId, async () => {
+    await executor.insert(assets).values({ id, orgId: owner.orgId, uploadedBy: owner.userId });
+  });
   return { url: `/api/v1/assets/${id}`, mime: TYPES[ext].mime, size: bytes.byteLength };
 }
 
 /** Whether `viewerId` may see asset `id` (rules at the top of this file). */
 export async function canViewAsset(executor: Executor, id: string, viewerId: string): Promise<boolean> {
+  if (restrictedLogin(env.DATABASE_URL)) {
+    return runAsActor(viewerId, async () => {
+      const visible = await executor.execute<{ allowed: boolean }>(
+        sql`select core.crm_asset_visible(${id},${viewerId}::uuid) as allowed`,
+      );
+      return visible.rows[0]?.allowed === true;
+    });
+  }
   const result = await executor.execute(sql`
     select 1
       from crm.assets a

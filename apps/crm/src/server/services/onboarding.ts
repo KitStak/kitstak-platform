@@ -2,7 +2,10 @@
  * Onboarding: create an organization (caller becomes owner), a default "Sales CRM"
  * workspace built from the CRM templates (connected boards), and a sales dashboard.
  */
-import { and, desc, eq } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import { restrictedLogin, runAsActor, runForOrg } from '@kitstak/db/request-pool';
+import { env } from '@/server/env';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { customAlphabet } from 'nanoid';
 import { db as defaultDb, type Executor } from '@/server/db';
@@ -65,6 +68,14 @@ export function slugify(name: string): string {
 async function uniqueSlug(executor: Executor, base: string, explicit: boolean): Promise<string> {
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const candidate = attempt === 0 ? base : `${base}-${slugSuffix()}`;
+    if (restrictedLogin(env.DATABASE_URL)) {
+      const result = await executor.execute<{ taken: boolean }>(
+        sql`select core.crm_slug_taken(${candidate}) as taken`,
+      );
+      if (!result.rows[0]?.taken) return candidate;
+      if (explicit) throw new ConflictError('This URL is already taken');
+      continue;
+    }
     const [taken] = await executor
       .select({ id: organization.id })
       .from(organization)
@@ -180,53 +191,62 @@ export async function completeOnboarding(
   input: OnboardingInput,
   executor: Executor = defaultDb,
 ): Promise<OnboardingResultDto> {
-  return executor.transaction(async (tx) => {
-    const slug = await uniqueSlug(
-      tx,
-      input.slug ?? slugify(input.organizationName),
-      input.slug !== undefined,
-    );
-    const [org] = await tx
-      .insert(organization)
-      .values({
-        name: input.organizationName,
-        slug,
-        createdAt: new Date(),
-        metadata: JSON.stringify({
+  const workspaceId = randomUUID();
+  return runAsActor(userId, () =>
+    runForOrg(workspaceId, () =>
+      executor.transaction(async (tx) => {
+        const slug = await uniqueSlug(
+          tx,
+          input.slug ?? slugify(input.organizationName),
+          input.slug !== undefined,
+        );
+        const metadata = JSON.stringify({
           teamSize: input.teamSize ?? null,
           useCase: input.useCase ?? null,
           role: input.role ?? null,
           manages: input.manages ?? null,
-        }),
-      })
-      .returning();
-    if (!org) throw new Error('Organization insert returned no row');
-    const [existing] = await tx
-      .select({ id: member.id })
-      .from(member)
-      .where(and(eq(member.organizationId, org.id), eq(member.userId, userId)))
-      .limit(1);
-    if (!existing)
-      await tx
-        .insert(member)
-        .values({ organizationId: org.id, userId, role: 'owner', createdAt: new Date() });
-    const ctx: ServiceContext = { db: tx, orgId: org.id, userId, roles: ['owner'] };
-    const provisioned = await provisionCrmWorkspace(ctx, {
-      workspaceName: input.workspaceName,
-      templateIds: input.templateIds,
-      withSampleData: input.withSampleData,
-    });
-    const [workspace] = await tx
-      .select()
-      .from(workspaces)
-      .where(eq(workspaces.id, provisioned.workspaceId))
-      .limit(1);
-    if (!workspace) throw new Error('Workspace missing after provisioning');
-    const boardDtos: BoardSummaryDto[] = provisioned.boards.map((entry) => toBoardSummaryDto(entry.board));
-    return {
-      organization: { id: org.id, name: org.name, slug: org.slug },
-      workspace: toWorkspaceDto(workspace),
-      boards: boardDtos,
-    };
-  });
+        });
+        if (restrictedLogin(env.DATABASE_URL)) {
+          await tx.execute(
+            sql`select core.crm_register_org(${workspaceId}::uuid,${userId}::uuid,${input.organizationName},${slug},${metadata})`,
+          );
+        } else {
+          await tx
+            .insert(organization)
+            .values({ id: workspaceId, name: input.organizationName, slug, createdAt: new Date(), metadata });
+          const [existing] = await tx
+            .select({ id: member.id })
+            .from(member)
+            .where(and(eq(member.organizationId, workspaceId), eq(member.userId, userId)))
+            .limit(1);
+          if (!existing)
+            await tx
+              .insert(member)
+              .values({ organizationId: workspaceId, userId, role: 'owner', createdAt: new Date() });
+        }
+        const [org] = await tx.select().from(organization).where(eq(organization.id, workspaceId)).limit(1);
+        if (!org) throw new Error('Organization insert returned no row');
+        const ctx: ServiceContext = { db: tx, orgId: org.id, userId, roles: ['owner'] };
+        const provisioned = await provisionCrmWorkspace(ctx, {
+          workspaceName: input.workspaceName,
+          templateIds: input.templateIds,
+          withSampleData: input.withSampleData,
+        });
+        const [workspace] = await tx
+          .select()
+          .from(workspaces)
+          .where(eq(workspaces.id, provisioned.workspaceId))
+          .limit(1);
+        if (!workspace) throw new Error('Workspace missing after provisioning');
+        const boardDtos: BoardSummaryDto[] = provisioned.boards.map((entry) =>
+          toBoardSummaryDto(entry.board),
+        );
+        return {
+          organization: { id: org.id, name: org.name, slug: org.slug },
+          workspace: toWorkspaceDto(workspace),
+          boards: boardDtos,
+        };
+      }),
+    ),
+  );
 }

@@ -2,6 +2,8 @@
  * Database client (Drizzle over node-postgres). Single pool per process; reused across
  * Next.js dev hot reloads via a global slot.
  */
+import { scopePool } from '@kitstak/db/request-pool';
+import { currentOrg } from '@/server/request-org';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { assertPreviewPool } from '@kitstak/auth/vercel-preview';
@@ -22,7 +24,7 @@ interface DbGlobal {
 const globalSlot = globalThis as typeof globalThis & DbGlobal;
 
 function createPool(): pg.Pool {
-  assertPreviewPool(process.env, env.DATABASE_URL);
+  assertPreviewPool(process.env, env.DATABASE_URL, 'crm');
   const pool = new pg.Pool({
     connectionString: env.DATABASE_URL,
     max: env.DB_POOL_MAX,
@@ -41,7 +43,7 @@ function createPool(): pg.Pool {
     // Idle client errors (e.g. server restart) must not crash the process.
     process.stderr.write(`[db] idle client error: ${error.message}\n`);
   });
-  return pool;
+  return scopePool(pool, env.DATABASE_URL, currentOrg);
 }
 
 export function getPool(): pg.Pool {

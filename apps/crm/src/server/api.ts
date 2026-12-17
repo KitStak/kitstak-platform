@@ -19,6 +19,7 @@
  * Org scoping: the org is taken from route param `orgId`/`orgSlug` if present, else from the
  * `x-org-id` header. It is required whenever `permission` is set or `org: 'required'`.
  */
+import { runRequest } from '@kitstak/db/request-pool';
 import 'server-only';
 import { NextResponse } from 'next/server';
 import type { z } from 'zod';
@@ -209,7 +210,7 @@ export function withApi<const O extends ApiOptions, T>(
     throw new Error('withApi: platformToken needs a permission and a signed in caller');
   }
 
-  return async (request, routeContext) => {
+  return runRequest(async (request, routeContext) => {
     const requestId = request.headers.get(REQUEST_ID_HEADER)?.slice(0, 64) || crypto.randomUUID();
     const ip = clientIp(request.headers);
     const method = request.method.toUpperCase();
@@ -494,5 +495,5 @@ export function withApi<const O extends ApiOptions, T>(
       }
       return errorResponse(error, requestId, rateHeaders);
     }
-  };
+  });
 }

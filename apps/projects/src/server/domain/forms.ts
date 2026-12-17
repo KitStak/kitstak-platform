@@ -4,6 +4,8 @@
  * fields (`mapTo`); unmapped answers are written into the description as a Q&A list.
  */
 import 'server-only';
+import { bindOrg, runRequest, restrictedLogin } from '@kitstak/db/request-pool';
+import { env } from '@/server/env';
 import { randomBytes } from 'node:crypto';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { organization } from '@kitstak/db/schema';
@@ -232,6 +234,14 @@ export async function listFormSubmissions(ctx: DomainContext, formId: string, li
 // --- Public ---------------------------------------------------------------------------------
 
 async function loadPublic(token: string) {
+  if (restrictedLogin(env.DATABASE_URL)) {
+    const result = await db.execute<{ org_id: string | null }>(
+      sql`select core.pm_form_org(${token}) as org_id`,
+    );
+    const orgId = result.rows[0]?.org_id;
+    if (!orgId) return null;
+    bindOrg(orgId);
+  }
   const [row] = await db
     .select({
       form: forms,
@@ -248,7 +258,7 @@ async function loadPublic(token: string) {
 }
 
 /** What /forms/<token> renders. `viewerOrgIds` lets members open non-public forms. */
-export async function getPublicForm(
+export const getPublicForm = runRequest(async function getPublicForm(
   token: string,
   viewerOrgIds: readonly string[] = [],
 ): Promise<PublicFormDTO | null> {
@@ -266,7 +276,7 @@ export async function getPublicForm(
     orgName: row.orgName,
     projectName: row.projectName,
   };
-}
+});
 
 export interface SubmitFormInput {
   readonly token: string;
@@ -308,7 +318,9 @@ function escapeHtml(value: string): string {
 }
 
 /** Validates answers, creates the task and records the submission. Returns the plain confirmation. */
-export async function submitForm(input: SubmitFormInput): Promise<{ confirmation: string }> {
+export const submitForm = runRequest(async function submitForm(
+  input: SubmitFormInput,
+): Promise<{ confirmation: string }> {
   const row = await loadPublic(input.token);
   if (!row || !row.form.enabled || row.project.archivedAt) throw notFound('This form');
   const { form, project } = row;
@@ -594,4 +606,4 @@ export async function submitForm(input: SubmitFormInput): Promise<{ confirmation
     console.info(`[forms] automations skipped: Projects is ${access} for this org`, { orgId: form.orgId });
   }
   return { confirmation: form.settings.confirmationMessage ?? 'Thanks! Your request was sent to the team.' };
-}
+});

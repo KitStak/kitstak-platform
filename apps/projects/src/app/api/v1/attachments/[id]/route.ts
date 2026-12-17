@@ -2,6 +2,7 @@
  * Attachment download/preview. Access is checked on every read. Images/PDF/text render inline;
  * everything else downloads. Responses are private and never cached by shared caches.
  */
+import { runRequest } from '@kitstak/db/request-pool';
 import { NextResponse } from 'next/server';
 import { readAttachment, toDomainContext } from '@/server/domain';
 import { errorResponse } from '@/server/http/api';
@@ -10,7 +11,7 @@ import { getApiContext } from '@/server/session';
 
 const INLINE = /^(image\/(png|jpe?g|gif|webp|avif)|application\/pdf|text\/plain|video\/(mp4|webm)|audio\/)/i;
 
-export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+export const GET = runRequest(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
   try {
     const context = await getApiContext(request);
     if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to open this file.');
@@ -34,4 +35,4 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   } catch (error) {
     return errorResponse(error);
   }
-}
+});
