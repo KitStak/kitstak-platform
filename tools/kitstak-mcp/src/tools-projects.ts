@@ -5,7 +5,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { MAX_LIMIT } from './config.js';
-import { readShared, type Org, type Sql, type Tx } from './db.js';
+import { readApp, type Org, type Sql, type Tx } from './db.js';
 import { dateArg, fail, json, like, limitArg, plainText, READ_ONLY } from './util.js';
 
 export interface ProjectsContext {
@@ -54,8 +54,10 @@ export function registerProjectsTools(server: McpServer, ctx: ProjectsContext): 
     },
     async (a) =>
       json(
-        await readShared(
+        await readApp(
           ctx.sql,
+          ctx.org.id,
+          'projects',
           (tx) => tx`
             SELECT p.key, p.name, p.kind, p.status, p.health, p.health_note, ${userName(tx, ctx, 'p.owner_id')} AS owner,
               p.start_date::text, p.due_date::text,
@@ -102,8 +104,10 @@ export function registerProjectsTools(server: McpServer, ctx: ProjectsContext): 
         return fail('Cannot filter by assignee: this database role cannot read user names.');
       }
       return json(
-        await readShared(
+        await readApp(
           ctx.sql,
+          ctx.org.id,
+          'projects',
           (tx) => tx`
             SELECT p.key || '-' || t.number AS task, t.kind, t.title, p.name AS project, s.name AS status,
               s.category, t.priority, ${userName(tx, ctx, 't.assignee_id')} AS assignee,
@@ -143,7 +147,7 @@ export function registerProjectsTools(server: McpServer, ctx: ProjectsContext): 
     },
     async ({ task }) => {
       const [, key, num] = TASK_KEY_RE.exec(task)!;
-      const result = await readShared(ctx.sql, async (tx) => {
+      const result = await readApp(ctx.sql, ctx.org.id, 'projects', async (tx) => {
         const [row] = await tx<{ id: string; description: string | null }[]>`
           SELECT t.id::text, p.key || '-' || t.number AS task, t.kind, t.title, p.name AS project, p.kind AS project_kind,
             s.name AS status,

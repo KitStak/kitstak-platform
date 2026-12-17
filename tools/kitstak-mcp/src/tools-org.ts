@@ -1,6 +1,6 @@
 /** Organization-level tools (portal/core): who this server reads, modules, team members. */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { readShared, type Org, type Sql, type Tenant } from './db.js';
+import { readableApps, readShared, type Org, type Sql, type Tenant } from './db.js';
 import { json, READ_ONLY } from './util.js';
 
 /** The core.entitlements columns the role is granted and org_overview reads (no Stripe ids). */
@@ -33,15 +33,22 @@ export function registerOrgTools(server: McpServer, ctx: OrgContext): void {
       inputSchema: {},
       annotations: READ_ONLY,
     },
-    async () =>
-      json({
+    async () => {
+      const readable = await readShared(ctx.sql, (tx) => readableApps(tx, ctx.org.id, ctx.tenant?.schema));
+      return json({
         organization: ctx.org.name,
         slug: ctx.org.slug,
-        apps: ctx.modules,
-        wms_clients: ctx.tenant ? (ctx.tenant.clientIds === 'all' ? 'all' : ctx.tenant.clientCodes) : null,
+        apps: ctx.modules.filter((app) => readable.has(app)),
+        wms_clients:
+          ctx.tenant && readable.has('wms')
+            ? ctx.tenant.clientIds === 'all'
+              ? 'all'
+              : ctx.tenant.clientCodes
+            : null,
         private_boards_and_projects: ctx.includePrivate ? 'included' : 'hidden',
         access: 'read only',
-      }),
+      });
+    },
   );
 
   if (!ctx.canReadUsers && !ctx.canReadEntitlements) return;

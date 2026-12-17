@@ -6,7 +6,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { MAX_LIMIT } from './config.js';
-import { readShared, type Org, type Sql, type Tx } from './db.js';
+import { readApp, type Org, type Sql, type Tx } from './db.js';
 import { fail, json, like, limitArg, READ_ONLY } from './util.js';
 
 export interface CrmContext {
@@ -185,8 +185,10 @@ export function registerCrmTools(server: McpServer, ctx: CrmContext): void {
     },
     async ({ kind, query }) =>
       json(
-        await readShared(
+        await readApp(
           ctx.sql,
+          ctx.org.id,
+          'crm',
           (tx) => tx`
             SELECT b.id::text AS board_id, b.name, b.kind::text, w.name AS workspace, b.item_terminology,
               (SELECT count(*) FROM crm.items i WHERE i.board_id = b.id AND i.deleted_at IS NULL
@@ -218,7 +220,7 @@ export function registerCrmTools(server: McpServer, ctx: CrmContext): void {
       annotations: READ_ONLY,
     },
     async (a) => {
-      const result = await readShared(ctx.sql, async (tx) => {
+      const result = await readApp(ctx.sql, ctx.org.id, 'crm', async (tx) => {
         const rows = await tx<
           {
             id: string;
@@ -281,7 +283,7 @@ export function registerCrmTools(server: McpServer, ctx: CrmContext): void {
       annotations: READ_ONLY,
     },
     async ({ item_id }) => {
-      const result = await readShared(ctx.sql, async (tx) => {
+      const result = await readApp(ctx.sql, ctx.org.id, 'crm', async (tx) => {
         const [item] = await tx<
           {
             id: string;

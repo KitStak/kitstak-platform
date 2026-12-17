@@ -82,6 +82,7 @@ INSERT INTO core.member (organization_id, user_id, role, created_at) VALUES
   ((SELECT id FROM core.organization WHERE slug = 'kitstak'), 'aaaaaaaa-0000-4000-8000-000000000009', 'owner', now());
 INSERT INTO core.entitlements (org_id, module, status, source) VALUES
   ('11111111-2222-4333-8444-555555555555', 'wms', 'active', 'manual'),
+  ('11111111-2222-4333-8444-555555555555', 'projects', 'active', 'manual'),
   ('11111111-2222-4333-8444-555555555555', 'crm', 'active', 'manual');
 
 -- ── CRM (shared schema; ACME rows plus hidden ones) ───────────────────────────────────
