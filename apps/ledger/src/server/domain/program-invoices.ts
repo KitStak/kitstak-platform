@@ -27,18 +27,18 @@ import { db } from '@/server/db';
 import { asSystem, scoped } from '@/server/db/scope';
 import { invalid, notFound } from '@/server/errors';
 import { orgSiblingLevel } from '@/server/entitlements';
-import { addDays, addMonthsClamped, daysInMonth, formatIsoDate, weekdayOf } from '@/lib/dates';
+import { addDays, addMonthsClamped, daysInMonth, formatIsoDate, isIsoDate, weekdayOf } from '@/lib/dates';
 import { formatCents, mulQuantityPrice, pow10, toScaled } from '@/lib/money';
 import { requireRight } from './access';
 import { logActivity } from './activity';
 import { insertDraft, prepareDocument, type InvoiceLineInput } from './invoice-core';
 import { orgToday } from './invoices';
+import { requireProgramJob } from './pulse-jobs';
 import { asDomainError } from './posting';
 import { isUuid, type DomainContext } from './_shared';
 
 const bridgeDb = (): BridgeExecutor => db as unknown as BridgeExecutor;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const QTY_SCALE = 3;
 
 export type Cadence = 'weekly' | 'monthly';
@@ -87,7 +87,7 @@ export function periodRange(period: string): PeriodRange | null {
     });
     return { period, from, to, label };
   }
-  if (DAY.test(period) && !Number.isNaN(Date.parse(`${period}T00:00:00Z`))) {
+  if (isIsoDate(period)) {
     const to = addDays(period, 6);
     return { period, from: period, to, label: `Week of ${formatIsoDate(period)}` };
   }
@@ -495,6 +495,8 @@ async function draftPeriod(ctx: DomainContext, programId: string, period: string
   }
   const today = await orgToday(ctx);
   const serviceDate = found.range.to > today ? today : found.range.to;
+  // Check both the link and its job just before drafting. The Ledger transaction cannot read Pulse.
+  if (found.program.billsToJobId) await requireProgramJob(ctx, found.program.id, found.program.billsToJobId);
   try {
     return await db.transaction(async (tx) => {
       const fallback = await tx.execute<{ id: string }>(

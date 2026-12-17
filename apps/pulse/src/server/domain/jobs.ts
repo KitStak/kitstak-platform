@@ -881,7 +881,7 @@ export const requireLinkWrite = scoped(async function requireLinkWrite(
   if (refusal) throw invalid(refusal);
 });
 
-async function insertLinks(
+export const insertLinks = scoped(async function insertLinks(
   tx: Executor,
   ctx: DomainContext,
   jobId: string,
@@ -945,7 +945,7 @@ async function insertLinks(
         after: { targetType: row.targetType, targetId: row.targetId, importsTime: row.importsTime },
       });
   }
-}
+}, 1);
 
 /** Said when a job is set to earn from the warehouse bill but its client is not a warehouse client. */
 export const WMS_BILL_NEEDS_WAREHOUSE_CLIENT =

@@ -57,10 +57,18 @@ const cap = (
   probe: CapabilityProbeShape,
   actual: (org: MatrixOrg) => Promise<string>,
 ): MatrixCheck => ({
-  surface: `cap:${id}`,
+  surface: probe.use === 'write' ? `cap:${id}#write` : `cap:${id}`,
   expected: (s) => expectedCapability(id, s, probe),
   actual,
 });
+
+const both = (
+  id: string,
+  check: (context: DomainContext, use: 'read' | 'write') => Promise<unknown>,
+): MatrixCheck[] => [
+  cap(id, READ, async (org) => on(await check(ctx(org), 'read'))),
+  cap(id, WRITE, async (org) => on(await check(ctx(org), 'write'))),
+];
 
 const checks: MatrixCheck[] = [
   {
@@ -102,19 +110,20 @@ const checks: MatrixCheck[] = [
       return switcherList(apps, 'ledger');
     },
   },
-  // Each reader takes the probe's use since F-127 (#273); write is their default.
-  cap('ledger.crm.accounts', WRITE, async (org) => on(await crmIsReady(ctx(org), 'write'))),
-  cap('ledger.wms.bills', WRITE, async (org) => on(await wmsBillSchema(ctx(org), 'write'))),
-  cap('ledger.wms.purchase_orders', READ, async (org) => on(await wmsPurchaseSchema(ctx(org), 'read'))),
-  cap('ledger.pulse.billing', WRITE, async (org) => on(await pulseJobsAvailable(ctx(org), 'write'))),
+  // Display reads stay visible in view-only mode. Pickers and posting require full access.
+  ...both('ledger.crm.accounts', crmIsReady),
+  ...both('ledger.wms.bills', wmsBillSchema),
+  ...both('ledger.wms.purchase_orders', wmsPurchaseSchema),
+  ...both('ledger.pulse.billing', pulseJobsAvailable),
   cap('ledger.pulse.repeating_costs', READ, async (org) =>
     on((await pulseRepeatMonths(ctx(org), '2026-11', '2026-11')) !== null),
   ),
   cap('ledger.pulse.close', WRITE, async (org) => on(await pulseMonthState(ctx(org), '2026-11'))),
-  cap('ledger.projects.tasks', WRITE, async (org) => on(await projectsAvailable(ctx(org), 'write'))),
+  ...both('ledger.projects.tasks', projectsAvailable),
   cap('ledger.projects.programs', WRITE, async (org) => on((await programsToBill(ctx(org))).available)),
-  cap('ledger.crew.agency_hours', READ, async (org) =>
-    on((await crewAvailability(ctx(org), 'read')).available),
+  ...both(
+    'ledger.crew.agency_hours',
+    async (context, use) => (await crewAvailability(context, use)).available,
   ),
 ];
 

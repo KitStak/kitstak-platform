@@ -6,7 +6,7 @@
  */
 import { z } from 'zod';
 import { draftFromPulse } from '@/server/domain/pulse-invoices';
-import { draftFromProgram, saveProgramBilling } from '@/server/domain/program-invoices';
+import { draftFromProgram, periodRange, saveProgramBilling } from '@/server/domain/program-invoices';
 import { makeCloseTaskInProjects, makeFollowUpTask, type MadeTask } from '@/server/domain/projects-tasks';
 import { draftWmsBillNow, markWmsChangeHandled } from '@/server/domain/wms-bills';
 import { invalid } from '@/server/errors';
@@ -50,7 +50,7 @@ export async function draftFromPulseAction(input: {
   );
 }
 
-const PERIOD = z.string().regex(/^d{4}-d{2}(-d{2})?$/, 'Pick a period.');
+const PERIOD = z.string().refine((period) => periodRange(period) !== null, 'Pick a period.');
 
 export async function draftFromProgramAction(input: {
   programId: string;
