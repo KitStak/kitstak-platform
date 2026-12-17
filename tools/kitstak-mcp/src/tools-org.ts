@@ -34,7 +34,7 @@ export function registerOrgTools(server: McpServer, ctx: OrgContext): void {
       annotations: READ_ONLY,
     },
     async () => {
-      const readable = await readShared(ctx.sql, (tx) => readableApps(tx, ctx.org.id));
+      const readable = await readShared(ctx.sql, (tx) => readableApps(tx, ctx.org.id, ctx.tenant?.schema));
       return json({
         organization: ctx.org.name,
         slug: ctx.org.slug,

@@ -310,6 +310,26 @@ describe('kitstak-mcp', { skip: !roleUrl && 'KITSTAK_MCP_TEST_DATABASE_URL not s
   );
 
   it(
+    'stops serving the warehouse if its registration is no longer active',
+    { skip: !adminUrl && 'KITSTAK_MCP_TEST_ADMIN_URL not set' },
+    async () => {
+      const admin = postgres(adminUrl!, { onnotice: () => {} });
+      const org = '11111111-2222-4333-8444-555555555555';
+      try {
+        await admin`UPDATE core.wms_tenants SET status = 'provisioning' WHERE org_id = ${org}`;
+        assert.equal((await call(client, 'wms_list_customers')).isError, true);
+        const who = await call(client, 'whoami');
+        assert.deepEqual(who.data.apps, ['crm', 'projects']);
+        assert.equal(who.data.wms_clients, null);
+      } finally {
+        await admin`UPDATE core.wms_tenants SET status = 'active' WHERE org_id = ${org}`;
+        await admin.end();
+      }
+      assert.equal((await call(client, 'wms_list_customers')).isError, false);
+    },
+  );
+
+  it(
     'offers only the apps the role was granted',
     { skip: !adminUrl && 'KITSTAK_MCP_TEST_ADMIN_URL not set' },
     async () => {

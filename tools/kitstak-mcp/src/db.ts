@@ -216,13 +216,23 @@ export async function assertReadOnlyRole(
 // view-only, never from locked. A canceled manual grant is a revocation.
 // Use this transaction's snapshot and do not cache. Missing grants or settings
 // tables must fail closed, even if this role can still read the application tables.
-export async function readableApps(tx: Tx, orgId: string): Promise<Set<string>> {
+export async function readableApps(tx: Tx, orgId: string, warehouse?: string): Promise<Set<string>> {
+  // A long-lived connection may have resolved this schema before the warehouse
+  // was deactivated or moved. Never use that binding after it changes.
+  const binding =
+    warehouse === undefined
+      ? tx``
+      : tx`AND (e.module <> 'wms' OR EXISTS (
+      SELECT 1 FROM core.wms_tenants t
+      WHERE t.org_id = e.org_id AND t.status = 'active' AND t.schema_name = ${warehouse}
+    ))`;
   const rows = await tx<{ module: string }[]>`
     SELECT e.module FROM core.entitlements e
     WHERE e.org_id = ${orgId}::uuid
       -- RLS could hide disabled switches and make NOT EXISTS below incorrectly pass.
       AND NOT pg_catalog.row_security_active('core.capability_settings'::regclass)
       AND e.module IN ('wms', 'crm', 'projects')
+      ${binding}
       AND (e.status IN ('active', 'trialing', 'past_due')
         OR (e.status = 'canceled' AND e.source IN ('stripe', 'trial')))
       AND NOT EXISTS (
@@ -230,10 +240,6 @@ export async function readableApps(tx: Tx, orgId: string): Promise<Set<string>> 
         WHERE s.org_id = e.org_id AND s.capability = e.module || '.app' AND NOT s.enabled
       )`;
   return new Set(rows.map((row) => row.module));
-}
-
-async function requireRead(tx: Tx, orgId: string, app: 'crm' | 'projects' | 'wms') {
-  if (!(await readableApps(tx, orgId)).has(app)) throw new Error('App unavailable for this organization.');
 }
 
 /** A shared-schema query must check the current entitlement before reading app data. */
@@ -244,7 +250,7 @@ export async function readApp<T>(
   fn: (tx: Tx) => Promise<T>,
 ): Promise<T> {
   return readShared(sql, async (tx) => {
-    await requireRead(tx, orgId, app);
+    if (!(await readableApps(tx, orgId)).has(app)) throw new Error('App unavailable for this organization.');
     return fn(tx);
   });
 }
@@ -272,7 +278,9 @@ export async function readTenant<T>(
     // Inlined, not bound: SET does not take parameters. Safe: validated by SCHEMA_NAME_RE.
     await tx.unsafe(`SET LOCAL search_path TO ${tenant.schema}, public`);
     await tx.unsafe(`SET LOCAL statement_timeout = ${STATEMENT_TIMEOUT_MS}`);
-    await requireRead(tx, tenant.orgId, 'wms');
+    if (!(await readableApps(tx, tenant.orgId, tenant.schema)).has('wms')) {
+      throw new Error('Warehouse unavailable for this organization.');
+    }
     return await fn(tx, tx(tenant.schema));
   });
   return result as T;
