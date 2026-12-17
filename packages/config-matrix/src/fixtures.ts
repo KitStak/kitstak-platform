@@ -303,7 +303,7 @@ export async function applyStates(
   clearEntitlementsCache();
 }
 
-async function writeState(
+export async function writeState(
   db: EntitlementsDb,
   orgId: string,
   module: Module,

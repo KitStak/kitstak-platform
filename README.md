@@ -346,8 +346,17 @@ pnpm dev                                   # every app at once
 Most app READMEs list their demo logins and the scripts only that app has.
 
 > [!NOTE]
-> On Windows with `core.autocrlf=true`, migration files check out with CRLF line endings. If a
-> migrate step reports a "hash mismatch" against a database migrated elsewhere, that is the cause.
+> Fresh checkouts use LF for text files. Older Windows checkouts may have CRLF migration files.
+> If a migration hash differs, compare it with a fresh checkout of the same revision before proceeding.
+> Keep applied migrations and their recorded hashes intact.
+
+### Verify a demo workspace
+
+Use the [plan and role fixtures](packages/config-matrix/scripts/dev-plan.md) on a disposable seed to
+exercise a standalone or integrated app. For local screenshots, start the app and run
+`node deploy/dev/shot.mjs --app crew --manifest` with the seeded owner. Replace `crew` with the
+[app whose routes you want to verify](deploy/dev/shot-routes.mjs). The checks require an authenticated
+page in the expected organization. Keep screenshots and browser sessions out of Git.
 
 ### Everyday commands
 
