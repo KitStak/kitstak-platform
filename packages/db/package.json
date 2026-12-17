@@ -49,6 +49,7 @@
     "./client-postgres-js": "./src/client-postgres-js.ts"
   },
   "scripts": {
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:migrate": "tsx scripts/db-migrate.ts",

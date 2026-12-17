@@ -1,0 +1,1 @@
+{ "extends": "@kitstak/config/tsconfig/base.json", "include": ["src", "*.ts", "*.mts"] }

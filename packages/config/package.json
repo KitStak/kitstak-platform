@@ -4,7 +4,9 @@
   "private": true,
   "description": "Shared tooling configuration for KitStak apps and packages (tsconfig, vitest).",
   "scripts": {
-    "lint": "node boundaries.mjs"
+    "typecheck": "tsc --noEmit",
+    "test": "node --test workspaces.test.mjs",
+    "lint": "node boundaries.mjs && eslint ."
   },
   "exports": {
     "./tsconfig/base.json": "./tsconfig/base.json",
