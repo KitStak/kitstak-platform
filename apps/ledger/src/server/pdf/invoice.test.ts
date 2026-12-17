@@ -1,5 +1,5 @@
 /** The invoice PDF and email text (docs/ledger/SPEC.md 4.5.8, 4.5.5): what a customer reads. */
-import { inflateSync } from 'node:zlib';
+import { drawn } from '@/test/pdf';
 import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import type { InvoiceDocument } from '@/server/domain/invoice-document';
@@ -10,23 +10,6 @@ import {
 } from '@/server/mail/invoice-email';
 import { allowRequest } from '@/server/http/rate-limit';
 import { pdfText, renderInvoicePdf } from './invoice';
-
-/** The words drawn on the pages: every `<hex> Tj` of every content stream. */
-function drawn(bytes: Uint8Array): string {
-  const raw = Buffer.from(bytes).toString('latin1');
-  let out = '';
-  for (const match of raw.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)) {
-    let content: string;
-    try {
-      content = inflateSync(Buffer.from(match[1]!, 'latin1')).toString('latin1');
-    } catch {
-      content = match[1]!;
-    }
-    for (const word of content.matchAll(/<([0-9A-Fa-f]+)> Tj/g))
-      out += `${Buffer.from(word[1]!, 'hex').toString('latin1')}\n`;
-  }
-  return out;
-}
 
 const line = (
   description: string,
@@ -115,8 +98,17 @@ const doc = (patch: Partial<InvoiceDocument> = {}): InvoiceDocument => ({
 });
 
 describe('invoice PDF', () => {
+  it('preserves a final carriage return byte in a compressed page stream', async () => {
+    const pdf = await PDFDocument.create();
+    // These coordinates make the compressed stream's checksum end in 0x0d before the LF separator.
+    pdf.addPage().drawText('Customer', { x: 50, y: 65 });
+    const bytes = Buffer.from(await pdf.save());
+    expect(bytes[bytes.indexOf('\nendstream') - 1]).toBe(0x0d);
+    expect(await drawn(bytes)).toContain('Customer');
+  });
+
   it('prints INV-1042 so it adds up on paper, and nothing internal', async () => {
-    const text = drawn(await renderInvoicePdf(doc()));
+    const text = await drawn(await renderInvoicePdf(doc()));
     for (const words of [
       'INV-1042',
       'Harbor Roast Collective',
@@ -144,7 +136,7 @@ describe('invoice PDF', () => {
   });
 
   it('prints the discount under the subtotal, before tax', async () => {
-    const text = drawn(
+    const text = await drawn(
       await renderInvoicePdf(
         doc({
           subtotalCents: '1437930',
@@ -170,7 +162,7 @@ describe('invoice PDF', () => {
   });
 
   it('stamps a void one, hides the foot line when it is off, and prints quantity only when it multiplies to the amount', async () => {
-    const text = drawn(
+    const text = await drawn(
       await renderInvoicePdf(
         doc({
           status: 'void',
@@ -233,7 +225,7 @@ describe('public rate limit', () => {
 describe('a line in dispute (4.6.4)', () => {
   it('is marked "In dispute" on the PDF', async () => {
     const lines = doc().lines.map((row, index) => (index === 2 ? { ...row, inDispute: true } : row));
-    expect(drawn(await renderInvoicePdf(doc({ lines })))).toContain('In dispute');
-    expect(drawn(await renderInvoicePdf(doc()))).not.toContain('In dispute');
+    expect(await drawn(await renderInvoicePdf(doc({ lines })))).toContain('In dispute');
+    expect(await drawn(await renderInvoicePdf(doc()))).not.toContain('In dispute');
   });
 });
