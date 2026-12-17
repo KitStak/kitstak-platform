@@ -67,7 +67,7 @@ export async function orderFacts(tx: Tx, order: OrderRow, lines?: readonly Order
     orderTag: tagNames,
     orderQuantity: units,
     lineCount: active.length,
-    orderPrice: order.salesPrice,
+    orderPrice: order.salesPriceCents == null ? order.salesPrice : order.salesPriceCents / 100,
     carrierRate: order.rate,
     isBackOrder: order.isBackOrder,
     isGift: order.isGift,

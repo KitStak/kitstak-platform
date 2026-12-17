@@ -228,6 +228,7 @@ async function applyExtras(
   extras: Partial<OrderExtras>,
   log: boolean,
 ): Promise<void> {
+  if (order.salesPriceCents != null) orders.checkShipmentAmounts(extras);
   const keys = Object.keys(extras);
   if (keys.length === 0) return;
   if (
@@ -400,7 +401,7 @@ export async function changeLine(
     id: l.id,
     productId: l.productId,
     quantity: l.quantity,
-    unitPrice: l.unitPrice,
+    unitPrice: l.unitPriceCents == null ? l.unitPrice : l.unitPriceCents / 100,
     packType: l.packType,
     lotNumber: l.lotNumber,
     expiryDate: l.expiryDate,

@@ -79,11 +79,38 @@ function lineValues(
   };
 }
 
+// Within this range a dollar can travel through the existing float8 API without
+// losing a cent. The tenant triggers enforce the same rule for non-domain writes.
+function cents(dollars: number): number {
+  const amount = Math.round(dollars * 100);
+  if (Math.abs(dollars) >= 2 ** 45 || amount / 100 !== dollars)
+    throw new DomainError('VALIDATION', 'Use whole cents within the supported shipment range.');
+  return amount;
+}
+
+export function checkShipmentAmounts(header: {
+  totalShippingCost?: number;
+  shippingPaid?: number;
+  discount?: number;
+  taxAmount?: number;
+  returnShippingCost?: number | null;
+}) {
+  for (const value of [
+    header.totalShippingCost,
+    header.shippingPaid,
+    header.discount,
+    header.taxAmount,
+    header.returnShippingCost,
+  ])
+    if (value != null) cents(value);
+}
+
 function totals(
   lines: readonly OrderLineInput[],
   products: ReadonlyMap<string, ProductRow>,
-  kitOz: ReadonlyMap<string, number> = new Map(),
-): { totalQuantity: number; totalWeightOz: number; salesPrice: number } {
+  kitOz: ReadonlyMap<string, number>,
+  useCents: boolean,
+): { totalQuantity: number; totalWeightOz: number; salesPrice: number; salesPriceCents?: number } {
   let totalQuantity = 0;
   let totalWeightOz = 0;
   let salesPrice = 0;
@@ -92,12 +119,15 @@ function totals(
     totalQuantity += l.quantity;
     // A kit without its own weight weighs what its components weigh (F-52).
     totalWeightOz += effectiveWeightOz(p, kitOz) * l.quantity;
-    salesPrice += (l.unitPrice ?? p?.price ?? 0) * l.quantity;
+    const price = l.unitPrice ?? p?.price ?? 0;
+    salesPrice += (useCents ? cents(price) : price) * l.quantity;
   }
   return {
     totalQuantity,
     totalWeightOz: Math.round(totalWeightOz * 100) / 100,
-    salesPrice: Math.round(salesPrice * 100) / 100,
+    ...(useCents
+      ? { salesPriceCents: cents(salesPrice / 100), salesPrice: salesPrice / 100 }
+      : { salesPrice: Math.round(salesPrice * 100) / 100 }),
   };
 }
 
@@ -155,6 +185,7 @@ export async function peekFreeOrderCode(tx: Tx): Promise<string> {
 }
 
 export interface CreateOrderOptions {
+  readonly dealHandoff?: boolean;
   readonly trigger?: 'Shipment Order Created' | 'Shipment Order Imported';
 }
 
@@ -165,6 +196,7 @@ export async function createOrder(
   opts: CreateOrderOptions = {},
 ): Promise<OrderRow> {
   const input = createOrderSchema.parse(raw);
+  if (opts.dealHandoff) checkShipmentAmounts(input);
   checkScope(ctx, input, 'Warehouse');
   const wh = (
     await tx.select().from(schema.warehouses).where(eq(schema.warehouses.id, input.warehouseId)).limit(1)
@@ -199,7 +231,7 @@ export async function createOrder(
         status: 'Open',
         orderDate: orderDate ?? new Date().toISOString(),
         customFields: customFields ?? {},
-        ...totals(lines, products, await kitComponentWeights(tx, products.values())),
+        ...totals(lines, products, await kitComponentWeights(tx, products.values()), !!opts.dealHandoff),
         shipAddress: check?.normalized.line1 ?? input.shipAddress,
         shipAddress2: check ? null : (input.shipAddress2 ?? null),
         shipState: check?.normalized.state ?? input.shipState,
@@ -270,6 +302,12 @@ async function replaceLines(
   }
   const existing = current.filter((l) => !l.kitParentLineId);
   const products = await loadProducts(tx, order.clientId, [...lines, ...existing]);
+  const result = totals(
+    lines,
+    products,
+    await kitComponentWeights(tx, products.values()),
+    order.salesPriceCents != null,
+  );
   const keep = new Set(lines.flatMap((l) => (l.id ? [l.id] : [])));
   const byId = new Map(existing.map((l) => [l.id, l]));
   const sku = (productId: string) => products.get(productId)?.sku ?? productId;
@@ -310,7 +348,7 @@ async function replaceLines(
       await log(row, 0, line.quantity);
     }
   }
-  return totals(lines, products, await kitComponentWeights(tx, products.values()));
+  return result;
 }
 
 export async function updateOrder(tx: Tx, ctx: DomainCtx, raw: UpdateOrderInput): Promise<OrderRow> {
@@ -318,6 +356,7 @@ export async function updateOrder(tx: Tx, ctx: DomainCtx, raw: UpdateOrderInput)
   const order = await loadOrderRow(tx, ctx, input.id);
   if (order.version !== input.version)
     throw new DomainError('CONFLICT', 'This order changed since you opened it. Reload and try again.');
+  if (order.salesPriceCents != null) checkShipmentAmounts(input.patch);
   const patch = Object.fromEntries(Object.entries(input.patch).filter(([, v]) => v !== undefined));
   if (
     TERMINAL.includes(order.status) &&

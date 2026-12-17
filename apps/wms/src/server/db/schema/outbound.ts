@@ -1,5 +1,5 @@
 /** Outbound: shipment orders, order lines, line shortages. */
-import { index, integer, doublePrecision, text, uniqueIndex } from 'drizzle-orm/pg-core';
+import { bigint, index, integer, doublePrecision, text, uniqueIndex } from 'drizzle-orm/pg-core';
 import { wmsSchema } from './_schema';
 import type { AddressValue } from '../../../lib/domain-types';
 import {
@@ -50,6 +50,7 @@ export const shipmentOrders = wmsSchema.table(
     totalQuantity: integer('total_quantity').notNull(),
     totalWeightOz: doublePrecision('total_weight_oz').notNull(),
     salesPrice: doublePrecision('sales_price').notNull(),
+    salesPriceCents: bigint('sales_price_cents', { mode: 'number' }),
     jobId: text('job_id'),
     orderDate: text('order_date').notNull(),
     expectedShipDate: text('expected_ship_date'),
@@ -91,16 +92,22 @@ export const shipmentOrders = wmsSchema.table(
     packingInstructions: text('packing_instructions'),
     shipmentPackageId: text('shipment_package_id'),
     totalShippingCost: doublePrecision('total_shipping_cost').notNull().default(0),
+    totalShippingCostCents: bigint('total_shipping_cost_cents', { mode: 'number' }),
     rate: doublePrecision('rate').notNull().default(0),
+    rateCents: bigint('rate_cents', { mode: 'number' }),
     discount: doublePrecision('discount').notNull().default(0),
+    discountCents: bigint('discount_cents', { mode: 'number' }),
     /** What the customer paid for shipping on the store order (F-50); not the carrier cost. */
     shippingPaid: doublePrecision('shipping_paid').notNull().default(0),
+    shippingPaidCents: bigint('shipping_paid_cents', { mode: 'number' }),
     /** Tax the customer paid on the store order (F-50). */
     taxAmount: doublePrecision('tax_amount').notNull().default(0),
+    taxAmountCents: bigint('tax_amount_cents', { mode: 'number' }),
     reasonForExport: text('reason_for_export', { enum: EXPORT_REASONS }),
     returnAddressId: text('return_address_id'),
     returnCarrierServiceId: text('return_carrier_service_id'),
     returnShippingCost: doublePrecision('return_shipping_cost'),
+    returnShippingCostCents: bigint('return_shipping_cost_cents', { mode: 'number' }),
     returnTrackingNumbers: json<string[]>('return_tracking_numbers'),
     trackingNumbers: json<string[]>('tracking_numbers'),
     extraNote1: text('extra_note1'),
@@ -164,6 +171,7 @@ export const orderLines = wmsSchema.table(
     pickedQuantity: integer('picked_quantity').notNull().default(0),
     packedQuantity: integer('packed_quantity').notNull().default(0),
     unitPrice: doublePrecision('unit_price').notNull(),
+    unitPriceCents: bigint('unit_price_cents', { mode: 'number' }),
     packType: text('pack_type').notNull().default('Each'),
     uomRatio: integer('uom_ratio').notNull().default(1),
     allocatedQuantity: integer('allocated_quantity').notNull().default(0),

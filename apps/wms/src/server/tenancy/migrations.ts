@@ -19,6 +19,7 @@
  *
  * Relative imports only (run from the tsx migration script).
  */
+import { ORDER_CENTS } from './order-cents';
 import { sql } from 'drizzle-orm';
 import { assertWmsSchemaName, WMS_PLATFORM_SCHEMA } from '@kitstak/db/wms-tenants';
 import type { AppDb } from '../api/db';
@@ -260,6 +261,7 @@ ALTER TABLE __TENANT__.shipments ADD COLUMN IF NOT EXISTS shipment_mail_note tex
     name: '0024_export_policy',
     sql: 'ALTER TABLE __TENANT__.background_tasks ADD COLUMN IF NOT EXISTS export_policy text',
   },
+  { name: '0025_deal_order_cents', sql: ORDER_CENTS },
 ];
 
 const BREAKPOINT = '--> statement-breakpoint';

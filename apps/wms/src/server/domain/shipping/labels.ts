@@ -265,7 +265,17 @@ async function callCarrier(db: AppDb, ctx: DomainCtx, call: LabelCall, opts?: Sh
   };
   const startedAt = Date.now();
   try {
-    const result = await adapter.createLabel(request);
+    const label = await adapter.createLabel(request);
+    // The carrier has already issued the label. Normalize its computed total
+    // at the same cent boundary as applyMarkup / totalPriceOf, so a sum like
+    // 0.10 + 0.20 cannot roll back the local shipment after purchase.
+    const result =
+      call.order.salesPriceCents == null
+        ? label
+        : {
+            ...label,
+            totalAmount: Math.round(label.totalAmount * 100) / 100,
+          };
     return { connection, service, result, startedAt, request };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Label generation failed';
