@@ -931,6 +931,8 @@ export async function runRecordTriggers(
     readonly triggerId?: string;
     readonly manual?: boolean;
     readonly delivery?: boolean;
+    readonly wmsDelivery?: boolean;
+    readonly crmOnly?: boolean;
   } = {},
 ): Promise<number> {
   const now = Date.now();
@@ -950,7 +952,11 @@ export async function runRecordTriggers(
           isNull(recordTriggers.deletedAt),
           options.triggerId ? eq(recordTriggers.id, options.triggerId) : undefined,
           options.manual ? visibleRecipes(ctx) : undefined,
-          options.delivery ? eq(recordTriggers.kind, 'crm_deal_won') : undefined,
+          options.wmsDelivery
+            ? inArray(recordTriggers.kind, ['wms_receipt_discrepancy', 'wms_count_variance'])
+            : options.delivery || options.crmOnly
+              ? eq(recordTriggers.kind, 'crm_deal_won')
+              : undefined,
         ),
       );
     if (rows.length === 0) return 0;
