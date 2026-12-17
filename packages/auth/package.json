@@ -24,6 +24,7 @@
     "./vercel-preview": "./src/vercel-preview.ts"
   },
   "scripts": {
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

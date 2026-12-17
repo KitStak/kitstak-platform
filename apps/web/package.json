@@ -7,6 +7,7 @@
     "node": ">=22.12.0"
   },
   "scripts": {
+    "lint": "eslint .",
     "dev": "next dev -p 3600",
     "sync:projects": "tsx --tsconfig scripts/tsconfig.sync.json scripts/sync-projects.ts",
     "prebuild": "pnpm run sync:projects",
