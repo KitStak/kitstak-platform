@@ -18,6 +18,7 @@ export function targets(project, app) {
     throw Error('Wrong project');
   const entries = project.env.filter((e) => keys.includes(e.key) && e.target?.includes('preview'));
   if (
+    new Set(entries.map((e) => e.key)).size !== entries.length ||
     !entries.some((e) => e.key === 'DATABASE_URL') ||
     entries.some(
       (e) =>
@@ -25,11 +26,14 @@ export function targets(project, app) {
         e.type !== 'sensitive' ||
         e.gitBranch ||
         e.customEnvironmentIds?.length ||
+        !Number.isSafeInteger(e.updatedAt) ||
         !e.id,
     )
   )
     throw Error('Unexpected Preview targets');
-  return entries.map(({ id, key }) => ({ id, key }));
+  return entries
+    .map(({ id, key, updatedAt, comment }) => ({ id, key, updatedAt, comment: comment ?? '' }))
+    .sort((a, b) => keys.indexOf(b.key) - keys.indexOf(a.key));
 }
 export function serviceUrl(owner, app, key, password) {
   if (!checkPreviewDatabaseUrl(owner).ok || !apps.includes(app) || !keys.includes(key))
@@ -41,35 +45,81 @@ export function serviceUrl(owner, app, key, password) {
   url.port = key === 'DATABASE_URL' ? '6543' : '5432';
   return url.href;
 }
-// Commit a new login before publishing its URLs. Each successful PATCH then
-// points at a valid login even if a later request fails. Only fully validated
-// services receive the checkpoint. No active service is rotated on rerun.
+// A generation is public metadata, independent of the password. Vercel saves
+// the marker with the sensitive URL. Publish the runtime URL last.
+const marker = /(?:^|\n)KitStak Preview v1 ([a-z]+) ([a-f0-9]{32})$/;
+function provisioned(app, projectId, entries) {
+  const primary = entries.at(-1);
+  if (primary?.key !== 'DATABASE_URL') throw Error('Missing runtime URL');
+  // Protected run 49968903016 published and verified this single Portal
+  // entry before Postgres rejected ALTER ROLE SET. Never rotate it on retry.
+  if (app === 'portal') {
+    if (
+      projectId !== 'prj_KggeRswyUVKK5XwzkJgZRuz6KoiM' ||
+      entries.length !== 1 ||
+      primary.id !== 'Np1aYPO8VuDo0CVB' ||
+      primary.updatedAt !== 1797479416035
+    )
+      throw Error('Portal checkpoint changed');
+    return true;
+  }
+  const match = primary.comment.match(marker);
+  if (match) {
+    if (match[1] !== app || !entries.every((e) => e.comment.split('\n').at(-1) === match[0].trim()))
+      throw Error('Inconsistent Preview checkpoints');
+    return true;
+  }
+  if (entries.some((e) => e.comment.includes('KitStak Preview v1')))
+    throw Error('Partial Preview checkpoint');
+  return false;
+}
 export async function bootstrap({ db, api, verify, owner }, { app, url, password, entries, projectId }) {
   if (!apps.includes(app) || !/^[a-f0-9]{72}$/.test(password)) throw Error('Unexpected service');
   const role = 'kitstak_' + app;
-
   const result = await db.query(
     "select coalesce('kitstak.preview_provisioned=v1'=any(rolconfig),false) as ready from pg_roles where rolname=$1 and rolcanlogin and not (rolsuper or rolbypassrls or rolcreatedb or rolcreaterole or rolreplication) and shobj_description(oid,'pg_authid')='KitStak restricted service v1'",
     [role],
   );
   if (result.rowCount !== 1) throw Error('Unexpected service login');
-  if (!result.rows[0].ready) {
-    console.log('Bootstrapping Preview only', app);
-    await db.query('alter role ' + role + " password '" + password + "'");
-    await verify(url, role);
-    for (const { id, key } of entries) {
-      const fresh = targets(await api('v9/projects/' + projectId), app);
-      if (!fresh.some((e) => e.id === id && e.key === key)) throw Error('Preview settings changed');
-      await api('v9/projects/' + encodeURIComponent(projectId) + '/env/' + encodeURIComponent(id), {
-        value: serviceUrl(owner, app, key, password),
-        target: ['preview'],
-        type: 'sensitive',
-      });
-    }
-    await db.query('alter role ' + role + " set kitstak.preview_provisioned='v1'");
-  } else {
+  const path = 'v9/projects/' + encodeURIComponent(projectId);
+  const read = async () => {
+    const project = await api(path);
+    if (project.id !== projectId) throw Error('Unexpected Preview project');
+    return targets(project, app);
+  };
+  const fresh = async () => {
+    if (JSON.stringify(await read()) !== JSON.stringify(entries)) throw Error('Preview settings changed');
+  };
+  await fresh();
+  if (provisioned(app, projectId, entries)) {
     console.log('Preserved existing Preview login', app);
+    return;
   }
+  if (result.rows[0].ready) throw Error('Legacy checkpoint requires review');
+  // A partial generation requires operator reconciliation. Do not rotate an
+  // already published credential or silently adopt a changed project.
+  const tag = 'KitStak Preview v1 ' + app + ' ' + randomBytes(16).toString('hex');
+  console.log('Bootstrapping Preview only', app);
+  await db.query('alter role ' + role + " password '" + password + "'");
+  await verify(url, role);
+  for (const entry of entries) {
+    const { id, key } = entry;
+    const value = serviceUrl(owner, app, key, password);
+    if (key !== 'DATABASE_URL') await verify(value, role);
+    await fresh();
+    const comment = [entry.comment, tag].filter(Boolean).join('\n');
+    await api(path + '/env/' + encodeURIComponent(id), {
+      value,
+      target: ['preview'],
+      type: 'sensitive',
+      comment,
+    });
+    const updated = (await read()).find((e) => e.id === id && e.key === key);
+    if (updated?.comment !== comment) throw Error('Missing Preview checkpoint');
+    Object.assign(entry, updated);
+  }
+  await fresh();
+  if (!provisioned(app, projectId, entries)) throw Error('Incomplete Preview checkpoint');
 }
 export function migrationEnv(owner) {
   return {
