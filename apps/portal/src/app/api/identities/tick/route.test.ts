@@ -1,12 +1,14 @@
 import { it, expect, vi } from 'vitest';
 const m = vi.hoisted(() => ({
   query: vi.fn(),
+  reconcile: vi.fn(),
   connect: vi.fn(),
   env: {
     CRON_SECRET: '',
     DATABASE_URL: 'postgresql://postgres.other@aws-1-us-west-1.pooler.supabase.com:6543/postgres',
   },
 }));
+vi.mock('./signal-access', () => ({ reconcileWorkspaceSignals: m.reconcile }));
 vi.mock('@/server/env', () => ({ env: m.env }));
 vi.mock('@/server/db', () => ({ getPool: () => m }));
 import { GET } from './route';
@@ -58,6 +60,7 @@ it('discards disconnected clients and processes the next organization', async ()
   expect(ok.query).toHaveBeenCalledWith('select core.complete_extension_links($1::uuid)', ['b']);
   expect(ok.query).toHaveBeenCalledWith('select core.prune_dead_links($1::uuid) removed', ['b']);
   expect(ok.release).toHaveBeenCalledWith(false);
+  expect(m.reconcile).toHaveBeenCalledWith(ok, 'b');
 });
 
 it('rolls back both steps when a verified extension cannot be saved', async () => {
@@ -190,4 +193,19 @@ it('reports only committed cleanup counts across tenants', async () => {
   } finally {
     vi.unstubAllEnvs();
   }
+});
+
+it('rolls back the workspace if the delivery access lookup fails', async () => {
+  m.env.CRON_SECRET = 'test-only';
+  const client = { query: vi.fn().mockResolvedValue({ rows: [{ n: 1, removed: 0 }] }), release: vi.fn() };
+  m.query.mockResolvedValueOnce({ rows: [{ ready: true }] }).mockResolvedValueOnce({ rows: [{ id: 'c' }] });
+  m.connect.mockResolvedValueOnce(client);
+  m.reconcile.mockRejectedValueOnce(Error('unavailable'));
+  const result = await GET(
+    new Request('https://example.invalid', { headers: { authorization: 'Bearer test-only' } }),
+  );
+  expect(result.status).toBe(500);
+  expect(m.reconcile).toHaveBeenCalledWith(client, 'c');
+  expect(client.query).toHaveBeenCalledWith('rollback');
+  expect(client.query).not.toHaveBeenCalledWith('commit');
 });
