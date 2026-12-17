@@ -13,9 +13,13 @@ const surfacesByApp: Record<MatrixApp, readonly string[]> = {
     'api.write',
     'switcher',
     'cap:crew.sites.from_wms',
+    'cap:crew.sites.from_wms#write',
     'cap:crew.jobs.from_pulse',
+    'cap:crew.jobs.from_pulse#write',
     'cap:crew.builds.from_projects',
+    'cap:crew.builds.from_projects#write',
     'cap:crew.crm.won_deals',
+    'cap:crew.crm.won_deals#write',
     'cap:crew.ledger.agency_check',
   ],
   crm: [

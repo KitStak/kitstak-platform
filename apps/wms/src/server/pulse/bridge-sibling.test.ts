@@ -114,6 +114,7 @@ it('skips unregistered warehouse schemas and propagates outbox failures', async 
       status: 'Open',
       processedQty: 1,
     });
+  mocks.access = 'full';
   hooks.org.mockResolvedValueOnce(null);
   await publish();
   expect(hooks.emit).not.toHaveBeenCalled();
@@ -121,3 +122,22 @@ it('skips unregistered warehouse schemas and propagates outbox failures', async 
   hooks.emit.mockRejectedValueOnce(new Error('outbox unavailable'));
   await expect(publish()).rejects.toThrow('outbox unavailable');
 });
+
+it.each(['locked', 'read_only'] as const)(
+  'checks %s access before queueing a status change in Core',
+  async (level) => {
+    const { notifyPulseOfWorkOrderChange } = await import('./bridge');
+    const publish = () =>
+      notifyPulseOfWorkOrderChange(db, {
+        entityType: 'work_order',
+        entityId: 'w1',
+        status: 'Open',
+        processedQty: 1,
+      });
+    mocks.access = level;
+    hooks.emit.mockClear();
+    hooks.org.mockResolvedValueOnce('11111111-1111-4111-8111-111111111111');
+    await publish();
+    expect(hooks.emit).toHaveBeenCalledTimes(level === 'read_only' ? 1 : 0);
+  },
+);

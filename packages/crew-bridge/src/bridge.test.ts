@@ -342,13 +342,23 @@ describe('getSetupSignals (SPEC 9)', () => {
       [/from pulse\.time_punches/, () => [{ ok: true }]],
       [/select exists/, () => [{ ok: true }]],
     ]);
-    expect(await getSetupSignals(db, { orgId: ORG })).toEqual({
+    expect(await getSetupSignals(db, { orgId: ORG, pulseDb: db })).toEqual({
       crew_people: true,
       crew_schedule: true,
       crew_kiosk: true,
       crew_approve: false,
       crew_connect: true,
     });
+  });
+
+  it('never checks Pulse tables without an authorized Pulse handle', async () => {
+    const log: string[] = [];
+    const db = fakeDb(
+      [...present(['crew.people', 'pulse.time_punches']), [/select exists/, () => [{ ok: true }]]],
+      log,
+    );
+    expect((await getSetupSignals(db, { orgId: ORG }))?.crew_connect).toBeNull();
+    expect(log.some((text) => /pulse/.test(text))).toBe(false);
   });
 
   it('reads the Pulse step through pulseDb when one is given, never through the caller handle', async () => {
