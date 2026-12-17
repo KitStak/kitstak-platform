@@ -17,6 +17,7 @@ import {
   assertIdentityManagedHere,
   clearLockoutState,
   mailboxProven,
+  renameManagedIdentity,
   PASSWORD_IS_THEIRS_MESSAGE,
   switchOffSignIn,
   switchOnSignIn,
@@ -375,18 +376,21 @@ async function resolveWarehouses(
   return rows;
 }
 
-/** Like warehouses, a client grant must fit the editor's own scope, including bulk imports. */
-async function resolveClients(
-  db: AppDb,
-  auth: AuthContext,
-  input: Pick<UserSave, 'allClients' | 'clientIds'>,
-): Promise<void> {
+type ClientGrant = Pick<UserDetail, 'allClients' | 'clientIds'>;
+
+function coversClients(auth: AuthContext, grant: ClientGrant): boolean {
   const held = auth.scope.clientIds;
-  if (held !== 'all') {
-    const allowed = new Set(held);
-    if (input.allClients || input.clientIds.some((id) => !allowed.has(id))) {
-      throw new AppError('FORBIDDEN', 'You can only give access to clients you can access.');
-    }
+  if (held === 'all') return true;
+  if (grant.allClients) return false;
+  const allowed = new Set(held);
+  return grant.clientIds.every((id) => allowed.has(id));
+}
+
+/** A new grant must fit the editor's own scope, including bulk imports. */
+async function resolveClients(db: AppDb, auth: AuthContext, input: ClientGrant): Promise<void> {
+  if (!coversClients(auth, input)) {
+    const message = 'You can only give access to clients you can access.';
+    throw new AppError('FORBIDDEN', message, { fieldErrors: { clientIds: [message] } });
   }
   if (input.allClients) return;
   const unique = [...new Set(input.clientIds)];
@@ -685,28 +689,59 @@ export async function updateUser(
     await assertCoreEmailFree(tx, input.email, id);
   const roles = await resolveRoles(tx, input.roleIds);
   await resolveWarehouses(tx, auth, input.warehouseIds);
-  // Profile edits can change sign-in details. Require scope over the submitted clients
-  // even when Core owns the role links and this request leaves them unchanged.
-  await resolveClients(tx, auth, input);
-  if (usesCoreRoles('wms')) {
-    // Role links and data scope have one writer after cutover.
-    const current = await getUser(tx, id);
-    const same = (a: readonly string[], b: readonly string[]) => {
-      const ids = new Set(a);
-      return ids.size === new Set(b).size && b.every((id) => ids.has(id));
-    };
+  const current = await getUser(tx, id);
+  assertVersion(current.version, before.version);
+  const same = (a: readonly string[], b: readonly string[]) => {
+    const ids = new Set(a);
+    return ids.size === new Set(b).size && b.every((value) => ids.has(value));
+  };
+  const sameLinks =
+    same(current.roleIds, input.roleIds) &&
+    same(current.warehouseIds, input.warehouseIds) &&
+    current.allClients === input.allClients &&
+    (input.allClients || same(current.clientIds, input.clientIds));
+
+  // The wizard and imports resubmit existing links on a name edit. A narrower
+  // editor may retain them but cannot change the identity or rewrite access.
+  if (!coversClients(auth, current)) {
     if (
-      !same(current.roleIds, input.roleIds) ||
-      !same(current.warehouseIds, input.warehouseIds) ||
-      before.allClients !== input.allClients ||
-      (!input.allClients && !same(current.clientIds, input.clientIds))
+      !sameLinks ||
+      input.email.toLowerCase() !== before.email.toLowerCase() ||
+      input.password ||
+      input.isActive !== before.isActive ||
+      input.userType !== before.userType
     ) {
-      throw new AppError('INVALID_STATE', 'Warehouse roles and scopes are managed in Core.');
+      const message = 'Only the name can be edited when this user has broader client access.';
+      throw new AppError('FORBIDDEN', message, { fieldErrors: { clientIds: [message] } });
     }
+    const name = displayName(input.firstName, input.lastName);
+    const names = { name, firstName: input.firstName.trim(), lastName: input.lastName.trim() };
+    const [updated] = await tx
+      .update(u)
+      .set({
+        ...names,
+        updatedBy: actor.userId,
+        updatedAt: new Date().toISOString(),
+        version: sql`${u.version} + 1`,
+      })
+      .where(and(eq(u.id, id), eq(u.version, before.version)))
+      .returning({ version: u.version });
+    if (!updated)
+      throw new AppError('CONFLICT', 'This user changed since you opened it. Reload and try again.');
+    await renameManagedIdentity(tx, id, name);
+    await logUpdate(
+      tx,
+      domainCtxOf(actor, auth),
+      { entityType: USER_ENTITY, entityId: id, entityCode: before.email },
+      { name: before.name, firstName: before.firstName, lastName: before.lastName },
+      names,
+    );
+    return { id, version: updated.version, sessionsRevoked: false };
   }
-  const currentRoleIds = (
-    await tx.select({ id: s.userRoles.roleId }).from(s.userRoles).where(eq(s.userRoles.userId, id))
-  ).map((x) => x.id);
+  await resolveClients(tx, auth, input);
+  if (usesCoreRoles('wms') && !sameLinks)
+    throw new AppError('INVALID_STATE', 'Warehouse roles and scopes are managed in Core.');
+  const currentRoleIds = current.roleIds;
   await assertCanAssignRoles(tx, auth, roles, currentRoleIds);
   await assertKeepsRestrictions(
     tx,
