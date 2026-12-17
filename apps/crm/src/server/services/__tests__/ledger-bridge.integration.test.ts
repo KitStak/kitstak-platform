@@ -51,8 +51,14 @@ describe.skipIf(!available)('KitStak Ledger in the CRM (integration)', async () 
   const { createItem, setCellValue } = await import('../items');
   const { createAutomation } = await import('../automations');
   const { listBoardItems } = await import('../item-reads');
-  const { addLedgerBalanceColumn, getItemLedger, ledgerBalanceValues, runLedgerPastDueScan } =
-    await import('../ledger-bridge');
+  const {
+    addLedgerBalanceColumn,
+    getItemLedger,
+    ledgerBalanceValues,
+    runLedgerPastDueScan,
+    pastDueWorkspaces,
+    reconcilePastDue,
+  } = await import('../ledger-bridge');
   type Ctx = Awaited<ReturnType<typeof ctxFor>>;
   type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -92,10 +98,17 @@ describe.skipIf(!available)('KitStak Ledger in the CRM (integration)', async () 
   });
 
   /** Runs `fn` with each person's context bound to one transaction, then rolls it all back. */
-  async function inLedgerWorld<T>(fn: (as: (key: string) => Ctx, tx: Tx) => Promise<T>): Promise<T> {
+  async function inLedgerWorld<T>(
+    fn: (as: (key: string) => Ctx, tx: Tx) => Promise<T>,
+    feed = false,
+  ): Promise<T> {
     let result: T | undefined;
     await db
       .transaction(async (tx) => {
+        if (feed)
+          await tx.execute(
+            sql`insert into core.entitlements(org_id,module,status,source) values(${org.orgId},'crm','active','manual') on conflict do nothing`,
+          );
         const customer = await tx.execute<{ id: string }>(
           sql`insert into core.customers (org_id, code, name) values (${org.orgId}, 'APEX', 'Apex Threads') returning id::text as id`,
         );
@@ -130,6 +143,20 @@ describe.skipIf(!available)('KitStak Ledger in the CRM (integration)', async () 
       });
     return result as T;
   }
+
+  it('discovers and acknowledges pending Ledger feeds when no rule is configured', async () => {
+    await inLedgerWorld(async (as) => {
+      const ctx = as('owner');
+      const pending = async () => (await pastDueWorkspaces(ctx.db)).some((r) => r.org_id === org.orgId);
+      expect(await pending()).toBe(true);
+      expect(await reconcilePastDue(ctx.db, org.orgId, today)).toBe(0);
+      expect(await pending()).toBe(false);
+      const result = await ctx.db.execute(
+        sql`select d.processed_at is not null as done from core.event_deliveries d join core.event_outbox e on (e.org_id,e.id)=(d.org_id,d.event_id) where d.consumer='crm' and d.org_id=${org.orgId} and e.kind='ledger_feed.invalidated.v1'`,
+      );
+      expect((result as { rows: unknown[] }).rows).toEqual([{ done: true }]);
+    }, true);
+  });
 
   it('shows balance, past due, the oldest late invoice and the header line to the owner', async () => {
     const dto = await inLedgerWorld((as) => getItemLedger(as('owner'), accountId));
@@ -243,6 +270,32 @@ describe.skipIf(!available)('KitStak Ledger in the CRM (integration)', async () 
       const again = await runLedgerPastDueScan(system, today);
       expect(again.runs).toHaveLength(0);
     });
+  });
+
+  it('retries an unavailable Ledger read without dropping the delivery', async () => {
+    const bridge = await import('@kitstak/ledger-bridge');
+    const read = vi
+      .spyOn(bridge, 'getPastDueCustomers')
+      .mockResolvedValueOnce({ available: false, reason: 'error' });
+    try {
+      await inLedgerWorld(async (as, tx) => {
+        const ctx = as('owner');
+        expect(await reconcilePastDue(ctx.db, org.orgId, today)).toBe(0);
+        const result = await tx.execute(
+          sql`select d.attempts,d.reason,d.processed_at from core.event_deliveries d join core.event_outbox e on (e.org_id,e.id)=(d.org_id,d.event_id) where d.consumer='crm' and d.org_id=${org.orgId} and e.kind='ledger_feed.invalidated.v1'`,
+        );
+        expect((result as { rows: unknown[] }).rows).toEqual([
+          { attempts: 1, reason: 'handler_failed', processed_at: null },
+        ]);
+        await tx.execute(
+          sql`update core.event_deliveries set available_at=now() where org_id=${org.orgId} and reason='handler_failed'`,
+        );
+        expect(await reconcilePastDue(ctx.db, org.orgId, today)).toBe(1);
+        expect(await reconcilePastDue(ctx.db, org.orgId, today)).toBe(0);
+      }, true);
+    } finally {
+      read.mockRestore();
+    }
   });
 
   it('runs no past due automation while the CRM is view only, though Ledger is open', async () => {
