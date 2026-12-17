@@ -5,6 +5,7 @@
  * NOTHING). Called by the shell before any page reads Ledger data.
  */
 import 'server-only';
+import { invalid } from '@/server/errors';
 import { env } from '@/server/env';
 import { isTimeZone } from '@/lib/time-zone';
 import { eq, sql } from 'drizzle-orm';
@@ -28,14 +29,17 @@ export const writeDefaults = scoped(async function writeDefaults(
     select d.timezone, d.currency from core.organization_defaults d
     where d.org_id=${orgId}::uuid`)
   ).rows[0];
-  const selectedZone = timezone ?? defaults?.timezone ?? env.LEDGER_DEFAULT_TIMEZONE;
-  if (!isTimeZone(selectedZone)) throw new Error('Invalid Ledger setup time zone');
+  if (timezone !== undefined && !isTimeZone(timezone))
+    throw invalid('Pick a time zone from the list.', { timezone: 'Pick a time zone.' });
+  const selectedZone =
+    timezone ?? (defaults && isTimeZone(defaults.timezone) ? defaults.timezone : env.LEDGER_DEFAULT_TIMEZONE);
   const made = await tx
     .insert(settings)
     .values({
       orgId,
       timezone: selectedZone,
-      currency: defaults?.currency ?? env.LEDGER_DEFAULT_CURRENCY,
+      currency:
+        defaults && /^[A-Z]{3}$/.test(defaults.currency) ? defaults.currency : env.LEDGER_DEFAULT_CURRENCY,
     })
     .onConflictDoNothing()
     .returning({ orgId: settings.orgId });

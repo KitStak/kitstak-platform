@@ -5,10 +5,31 @@ import { describe, expect, it } from 'vitest';
 import { dbGuardStatus } from '@/server/db/system';
 import { createTestOrg, databaseReady } from '@/test/db';
 import { vendor1099, vendor1099Csv } from './report-reads';
-import { ensureLedgerSetup } from './setup';
+import { env } from '@/server/env';
+import { ensureLedgerSetup, writeDefaults } from './setup';
 
 const ready = (await databaseReady()) && (await dbGuardStatus()).ready;
 describe.runIf(ready)('Vendor reporting policy', () => {
+  it('rejects an invalid selection but isolates a malformed stored zone from the currency', async () => {
+    const org = await createTestOrg('fallback-zone');
+    try {
+      await org.query(
+        "insert into core.organization_defaults(org_id,timezone,currency) values ($1,'Invalid/Zone','CAD')",
+        [org.orgId],
+      );
+      await expect(
+        withOrg(org.orgId, async () =>
+          db.transaction(async (tx) => writeDefaults(tx, org.orgId, 'Invalid/Selection')),
+        ),
+      ).rejects.toThrow(/Pick a time zone/);
+      expect(await ensureLedgerSetup(org.orgId)).toMatchObject({
+        timezone: env.LEDGER_DEFAULT_TIMEZONE,
+        currency: 'CAD',
+      });
+    } finally {
+      await org.destroy();
+    }
+  });
   it('preserves configured non-USD books and refuses a US-only report', async () => {
     const org = await createTestOrg('threshold-cad');
     try {

@@ -27,7 +27,7 @@ A row in `core.capability_settings` with the organization ID, the exact capabili
 Ledger reads `core.organization_defaults` only during initial setup. Provide an IANA time zone and three-letter currency. An explicit setup time zone wins. If the organization has no defaults, Ledger reads
 `LEDGER_DEFAULT_TIMEZONE` and `LEDGER_DEFAULT_CURRENCY` from the server environment.
 Unset values retain the existing America/Chicago and USD defaults. Check these values before
-opening new books. Invalid configured time zones stop setup. Existing books retain their saved
+opening new books. Invalid explicit choices are rejected. A malformed stored zone falls back to the server default without discarding a valid currency. Existing books retain their saved
 settings. Bank imports, invoice preparation and WMS bill imports require a saved currency.
 A US federal 1099-NEC report requires USD books and a threshold row for the selected year.
 
