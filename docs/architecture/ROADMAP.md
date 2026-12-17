@@ -1,5 +1,8 @@
 # Roadmap
 
+- [ ] T-11. Verify all four workflows in protected Preview.
+- [x] T-09. Verify shared access decisions, navigation and configuration. See [V-023](VERIFICATION.md#v-023-application-capabilities).
+
 - [x] T-06. Verify seven restricted service logins and tenant isolation in protected Preview. See [V-022](VERIFICATION.md#v-022-tenant-isolation).
 - [x] T-23. Verify transactional delivery and recovery. See [V-021](VERIFICATION.md#v-021-event-contracts).
 
@@ -120,8 +123,7 @@ These change contracts many apps share. Each starts from its Phase A deliverable
 
 ## Next
 
-Continue browser coverage and capability consumer review under T-09. Monitor the identity job
-and the existing Pulse job to WMS work order link. T-11 covers opt-in work order creation.
+Finish T-11 protected Preview checks. Monitor the identity job and the Pulse job to WMS work order link.
 Keep production on hold.
 
 ## Prior plan and owner decisions

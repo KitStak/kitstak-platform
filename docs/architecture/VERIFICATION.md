@@ -4,6 +4,20 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-023 Application capabilities
+
+December 17, 2026. T-09 under DIRECTIVE §6.6. [PR 394](https://github.com/KitStak/kitstak-platform/pull/394) at `2e1b502d` merged as `df3dadaf`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50093066372).
+
+- CORE-08, CORE-09, DYN-02 and CAP-01 through CAP-04. Core resolves all six access layers. Registry tests
+  exercise 729 entitlement vectors. Hosted configuration tests and role checks cover the application gates.
+  Lint checks local bypasses. The [rollout instructions](T09_ROLLOUT.md) describe organization overrides.
+- Review exposed invalid organization time zones that could prevent Ledger setup. Tests cover the fallback,
+  existing books, configured currency and thresholds. Portal tests disable and restore token management.
+- MAINT-04. The 1099-NEC threshold remains provisional pending accountant review under ADR-021.
+- Protected Preview screenshots cover owner access across seven apps, the Portal launcher and the Ledger
+  report. The guest saw the access request screen instead of the report. One Crew request returned 500 when
+  Preview reached its database connection limit. A separate run returned 200. Capacity remains a limitation.
+
 ## V-022 Tenant isolation
 
 December 17, 2026. T-06 under DIRECTIVE §6.6. [PR 388](https://github.com/KitStak/kitstak-platform/pull/388)

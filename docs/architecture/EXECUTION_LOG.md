@@ -5,11 +5,15 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
-### December 17, 2026. Event delivery and service isolation
+### December 17, 2026. Delivery, isolation, workflows and access
 
 [V-021](VERIFICATION.md#v-021-event-contracts) records T-23 closure and the limits of the Preview smoke test.
 [V-022](VERIFICATION.md#v-022-tenant-isolation) records T-06 closure after restricted login provisioning, independent review, workspace switching fixes
 and two-workspace checks across seven protected Previews. See the [cutover runbook](../../deploy/tenant-guards/cutover.md).
+[V-023](VERIFICATION.md#v-023-application-capabilities) records T-09 and the ADR-021 limitation. PR 395 remains open at `262de9cf`.
+T-11 verified the shared customer, Crew reapproval, Pulse replay and settings restoration. After
+[Preview approval](https://github.com/KitStak/kitstak-platform/actions/runs/50093963838), verify new quote conversion,
+shipment and build requests, their replays and restoration of sales settings before merging.
 Keep production on hold.
 
 ### December 16, 2026. Shared ownership and authorization
