@@ -14,6 +14,9 @@ const LOOKUPS =
 
 /** Reviewed as display only (the PR for the Crew slice of F-127). */
 const DISPLAY_ONLY = [
+  // Integration visibility and the Connect checklist signal.
+  'app/api/v1/me/route.ts',
+  'server/integrations/setup.ts',
   // The loaded rate shown beside the plan, never saved.
   'server/domain/plan-core.ts',
   // The plan page, the schedule's plan gaps, Home's plan days and plan against actual (not the snapshot).

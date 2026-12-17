@@ -16,14 +16,14 @@ async function exists(db: BridgeExecutor, statement: SQL): Promise<boolean> {
 /**
  * `pulseDb` reads the Pulse step (`pulse.time_punches`) when the caller's own handle cannot: Crew runs
  * its reads as a plain role with no grant on the `pulse` schema, so it passes its sibling (owner) handle.
- * Defaults to `db`.
+ * Pass this handle only after checking Pulse read access. Without it, leave Connect out entirely.
  */
 export async function getSetupSignals(
   db: BridgeExecutor,
   input: { readonly orgId: string; readonly pulseDb?: BridgeExecutor },
 ): Promise<CrewSetupSignals | null> {
   const { orgId } = input;
-  const pulseDb = input.pulseDb ?? db;
+  const pulseDb = input.pulseDb;
   if (!isUuid(orgId)) return null;
   try {
     if (!(await crewAvailability(db)).installed) return null;
@@ -32,7 +32,7 @@ export async function getSetupSignals(
       tableExists(db, 'crew.kiosk_devices'),
       tableExists(db, 'crew.punches'),
       tableExists(db, 'crew.week_approvals'),
-      tableExists(pulseDb, 'pulse.time_punches'),
+      pulseDb ? tableExists(pulseDb, 'pulse.time_punches') : false,
     ]);
     const people = await exists(
       db,
@@ -61,12 +61,13 @@ export async function getSetupSignals(
           sql`select 1 from crew.week_approvals where org_id = ${orgId} and status = 'approved'`,
         )
       : false;
-    const connect = hasPulse
-      ? await exists(
-          pulseDb,
-          sql`select 1 from pulse.time_punches where org_id = ${orgId} and source = 'crew' and deleted_at is null`,
-        )
-      : null;
+    const connect =
+      pulseDb && hasPulse
+        ? await exists(
+            pulseDb,
+            sql`select 1 from pulse.time_punches where org_id = ${orgId} and source = 'crew' and deleted_at is null`,
+          )
+        : null;
     return {
       crew_people: people,
       crew_schedule: schedule,

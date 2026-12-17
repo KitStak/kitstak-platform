@@ -59,6 +59,20 @@ for (const kind of Object.keys(cases) as SignalKind[]) {
             await tx.execute(sql`select set_config('ledger.org_id',${org},true)`);
             await tx.execute(sql`set local role ledger_app`);
           }
+          if (kind === 'warehouse_record.status_changed.v1' || kind === 'work_order.changed.v1') {
+            // D5 and OR-101. A WMS status note waits in Core during view-only access.
+            await tx.execute(
+              sql`update core.entitlements set status='past_due',current_period_end=null where org_id=${org}`,
+            );
+            const held = await publishSignal(tx, org, kind, entity, cases[kind]);
+            expect(held).not.toBeNull();
+            const deliver = vi.fn(async () => {});
+            expect(await deliverSignal(tx, org, consumer, async () => false, deliver)).toBe('held');
+            expect(deliver).not.toHaveBeenCalled();
+            await tx.execute(sql`update core.entitlements set status='active' where org_id=${org}`);
+            expect(await deliverSignal(tx, org, consumer, yes, deliver)).toBe('delivered');
+            expect(deliver).toHaveBeenCalledOnce();
+          }
           const id = await publishSignal(tx, org, kind, entity, cases[kind]);
           await tx.execute(sql`reset role`);
           expect(await pendingSignalOrgs(tx, consumer, null, 10000)).toContain(org);

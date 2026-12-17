@@ -38,6 +38,8 @@ vi.mock('@/server/entitlements', async (importOriginal) => {
   };
 });
 
+const { withOrg } = await import('@/server/db/scope');
+const { crewSetupSignals } = await import('./setup');
 const { readConnectedApps, linkSite } = await import('./connected-apps');
 const { resetSiblingCache, siblingStates, siblingTableExists } = await import('./sibling');
 const { syncNow } = await import('./sync');
@@ -88,6 +90,7 @@ describe.skipIf(!pulseHere)('Crew with Pulse at full, view only and locked', () 
 
   it('full: Pulse is connected and the sync links the site', async () => {
     mocks.pulse.set(org.orgId, 'full');
+    expect((await withOrg(org.orgId, () => crewSetupSignals(org.orgId)))?.crew_connect).toBe(false);
     const [run] = await syncNow(owner, 'pulse');
     expect(run).toMatchObject({ app: 'pulse', status: 'ok' });
     const page = await readConnectedApps(owner);
@@ -99,6 +102,7 @@ describe.skipIf(!pulseHere)('Crew with Pulse at full, view only and locked', () 
 
   it('view only: shows Pulse and the site link read only, and changes nothing through it', async () => {
     mocks.pulse.set(org.orgId, 'read_only');
+    expect((await withOrg(org.orgId, () => crewSetupSignals(org.orgId)))?.crew_connect).toBe(false);
     expect((await siblingStates(org.orgId)).pulse.state).toBe('not_on_plan');
     expect((await siblingStates(org.orgId, 'read')).pulse).toMatchObject({
       state: 'connected',
@@ -144,6 +148,10 @@ describe.skipIf(!pulseHere)('Crew with Pulse at full, view only and locked', () 
       [org.orgId, crewSite],
     );
     expect(cleared?.pulse_site_id).toBeNull();
+    // Resubmitting a stale form after a clear is a new link, also in view-only mode.
+    await expect(
+      linkSite(owner, { siteId: crewSite, pulseSiteId: mainSite, wmsWarehouseId: null }),
+    ).rejects.toThrow('view only');
 
     // "Use my last 90 days" fills a Crew setting from Pulse, so it stays at full access.
     expect((await readPlanPage(owner)).pulseConnected).toBe(false);
@@ -152,6 +160,7 @@ describe.skipIf(!pulseHere)('Crew with Pulse at full, view only and locked', () 
 
   it('locked: Pulse is not on the plan and nothing of it shows', async () => {
     mocks.pulse.set(org.orgId, 'locked');
+    expect((await withOrg(org.orgId, () => crewSetupSignals(org.orgId)))?.crew_connect).toBe(null);
     expect((await siblingStates(org.orgId, 'read')).pulse).toMatchObject({
       state: 'not_on_plan',
       readOnly: false,

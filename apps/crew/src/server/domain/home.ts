@@ -7,8 +7,7 @@
  */
 import 'server-only';
 import { and, eq, gte, inArray, lt } from 'drizzle-orm';
-import { getSetupSignals, type BridgeExecutor } from '@kitstak/crew-bridge';
-import { siblingDb } from '@/server/integrations/sibling';
+import { crewSetupSignals } from '@/server/integrations/setup';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { publishedAssignments, publishedShifts, sites, timeDays } from '@/server/db/schema';
@@ -69,9 +68,7 @@ export const readHome = scoped(async function readHome(ctx: DomainContext): Prom
   const [boards, needsFix, signals, weeksToApprove, timeOffWaiting] = await Promise.all([
     readTodayBoard(ctx),
     readNeedsFix(ctx, { limit: 6 }),
-    getSetupSignals(db, { orgId: ctx.orgId, pulseDb: siblingDb as unknown as BridgeExecutor }).catch(
-      () => null,
-    ),
+    crewSetupSignals(ctx.orgId).catch(() => null),
     readWeeksToApprove(ctx),
     countTimeOffWaiting(ctx),
   ]);

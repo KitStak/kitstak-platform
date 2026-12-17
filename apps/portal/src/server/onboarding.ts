@@ -11,6 +11,7 @@ import 'server-only';
 import { and, eq, gt, isNull, sql, type SQL } from 'drizzle-orm';
 import { invitation, member, onboardingProgress } from '@kitstak/db/schema';
 import { findWmsTenantSchema, wmsTable } from '@kitstak/db/wms-tenants';
+import { getSetupSignals as getCrewSetupSignals } from '@kitstak/crew-bridge';
 import { getSetupSignals as getPulseSetupSignals, type BridgeExecutor } from '@kitstak/pulse-bridge';
 import { visibleProjects } from '@kitstak/pm-bridge';
 import type { OrgRole as ProjectsOrgRole } from '@kitstak/pm-bridge/permissions';
@@ -76,8 +77,7 @@ async function teamSignals(orgId: string): Promise<{ memberCount: number; pendin
  * steps of the apps in it (and of any app KitStak granted by hand), so the guide is tied to what
  * they picked. A team with neither falls back to the dev switch, as before.
  *
- * WMS is one install per organization: its steps show only for the platform org or for a team with
- * a REAL WMS row. The dev switch alone never brings WMS steps into another team's guide.
+ * WMS requires a real selection. Only the platform demo without a plan can use the dev fallback.
  */
 export function chosenProducts(
   state: PlanState | null,
@@ -88,7 +88,7 @@ export function chosenProducts(
   return SETUP_PRODUCTS.filter((product) => {
     const plan = state?.modules[product];
     const real = plan !== undefined && (plan.inPlan || plan.source === 'manual');
-    if (product === 'wms') return orgSlug === env.WMS_PLATFORM_ORG_SLUG || real;
+    if (product === 'wms') return real || (!touched && devAllowAll && orgSlug === env.WMS_PLATFORM_ORG_SLUG);
     return touched ? real : real || devAllowAll;
   });
 }
@@ -166,36 +166,41 @@ async function getSetupSignals(
       readable('projects') ? projectsSignals(orgId) : null,
       // to_regclass guarded inside the bridge: null when Pulse is not installed here.
       readable('pulse') ? getPulseSetupSignals(db as unknown as BridgeExecutor, orgId) : null,
-      readable('crew') ? crewSignals(orgId) : null,
+      readable('crew')
+        ? getCrewSetupSignals(db, {
+            orgId,
+            pulseDb: readable('pulse') && !disabled.has('crew.jobs.from_pulse') ? db : undefined,
+          })
+        : null,
       readable('ledger') ? ledgerSignals(orgId) : null,
     ]);
 
   const signals: SetupSignals = {
     memberCount: team.memberCount,
     pendingInvites: team.pendingInvites,
-    crmEntitled: has('crm'),
-    wmsEntitled: has('wms'),
+    crmEntitled: readable('crm'),
+    wmsEntitled: readable('wms'),
     crmBoards,
     crmDeals,
     wmsWarehouses: readable('wms') ? wmsWarehouses : null,
     wmsProducts: readable('wms') ? wmsProducts : null,
     wmsOrders: readable('wms') ? wmsOrders : null,
-    projectsEntitled: has('projects'),
+    projectsEntitled: readable('projects'),
     pmProjects: pm?.projects ?? null,
     pmAssignedTasks: pm?.assigned ?? null,
     pmLinks: pm?.links ?? null,
-    pulseEntitled: has('pulse'),
+    pulseEntitled: readable('pulse'),
     pulseLaborRates: pulse?.laborRates ?? null,
     pulseJobs: pulse?.jobs ?? null,
     pulseEntries: pulse?.entries ?? null,
     pulseLinks: pulse?.links ?? null,
-    crewEntitled: has('crew'),
-    crewPeople: crew?.people ?? null,
-    crewSchedule: crew?.schedule ?? null,
-    crewKiosk: crew?.kiosk ?? null,
-    crewApprove: crew?.approve ?? null,
-    crewConnect: crew?.connect ?? null,
-    ledgerEntitled: has('ledger'),
+    crewEntitled: readable('crew'),
+    crewPeople: crew?.crew_people ?? null,
+    crewSchedule: crew?.crew_schedule ?? null,
+    crewKiosk: crew?.crew_kiosk ?? null,
+    crewApprove: crew?.crew_approve ?? null,
+    crewConnect: crew?.crew_connect ?? null,
+    ledgerEntitled: readable('ledger'),
     ledgerCustomer: ledger?.customer ?? null,
     ledgerFirstInvoice: ledger?.invoice ?? null,
     ledgerFirstBill: ledger?.bill ?? null,
@@ -220,60 +225,6 @@ async function tablesThatExist(names: readonly string[]): Promise<ReadonlySet<st
 async function anyRow(statement: ReturnType<typeof sql>): Promise<boolean> {
   const result = await db.execute<{ ok: boolean }>(sql`select exists (${statement}) as ok`);
   return result.rows[0]?.ok === true;
-}
-
-/**
- * KitStak Crew signals (docs/crew/SPEC.md section 9), the same reads as `getSetupSignals` in
- * `@kitstak/crew-bridge`. Guarded by to_regclass: null quietly when Crew is not installed here,
- * and a table a later Crew phase adds reads as "not done" until it exists.
- */
-async function crewSignals(orgId: string): Promise<{
-  people: boolean;
-  schedule: boolean;
-  kiosk: boolean;
-  approve: boolean;
-  connect: boolean | null;
-} | null> {
-  try {
-    const present = await tablesThatExist([
-      'crew.people',
-      'crew.schedule_weeks',
-      'crew.kiosk_devices',
-      'crew.punches',
-      'crew.week_approvals',
-      'pulse.time_punches',
-    ]);
-    if (!present.has('crew.people')) return null;
-    const people = await anyRow(
-      sql`select 1 from crew.people where org_id = ${orgId} and deleted_at is null and is_sample = false`,
-    );
-    const schedule = present.has('crew.schedule_weeks')
-      ? await anyRow(
-          sql`select 1 from crew.schedule_weeks where org_id = ${orgId} and status = 'published' and is_sample = false`,
-        )
-      : false;
-    const kiosk =
-      (present.has('crew.kiosk_devices') &&
-        (await anyRow(
-          sql`select 1 from crew.kiosk_devices where org_id = ${orgId} and deleted_at is null and revoked_at is null`,
-        ))) ||
-      (present.has('crew.punches') &&
-        (await anyRow(
-          sql`select 1 from crew.punches where org_id = ${orgId} and source = 'phone' and superseded_at is null`,
-        )));
-    const approve = present.has('crew.week_approvals')
-      ? await anyRow(sql`select 1 from crew.week_approvals where org_id = ${orgId} and status = 'approved'`)
-      : false;
-    const connect = present.has('pulse.time_punches')
-      ? await anyRow(
-          sql`select 1 from pulse.time_punches where org_id = ${orgId} and source = 'crew' and deleted_at is null`,
-        )
-      : null;
-    return { people, schedule, kiosk, approve, connect };
-  } catch (error: unknown) {
-    console.error('[portal] setup signal query failed (crew)', error);
-    return null;
-  }
 }
 
 /**
