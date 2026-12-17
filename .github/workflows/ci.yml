@@ -283,7 +283,7 @@ jobs:
             -f deploy/tenant-guards/stage.sql -f deploy/tenant-guards/runtime.sql \
             -f deploy/tenant-guards/bootstrap.sql -f deploy/tenant-guards/lookups.sql \
             -f deploy/tenant-guards/work-queues.sql -f deploy/tenant-guards/portal.sql -f deploy/tenant-guards/wms.sql
-          TENANT_TEST_DATABASE_URL="$DATABASE_URL" pnpm --filter @kitstak/db exec vitest run src/request-pool.db.test.ts
+          TENANT_TEST_DATABASE_URL="$DATABASE_URL" pnpm --filter @kitstak/db exec vitest run src/request-pool.db.test.ts src/portal-bootstrap.db.test.ts
 
       - name: Core results
         if: ${{ !cancelled() }}

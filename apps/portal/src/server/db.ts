@@ -43,3 +43,12 @@ export const db: Database = new Proxy({} as Database, {
     return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(instance) : value;
   },
 });
+
+/** Delivery claims and status writes must share a key even across transaction-pool leases.
+ * The key is random and contains neither the address nor the code. */
+export function authMailDb(key: string): Database {
+  getPool();
+  return createPgDb(
+    scopePool(globalSlot.__kitstakPortalRaw!, env.DATABASE_URL, () => undefined, undefined, key),
+  );
+}

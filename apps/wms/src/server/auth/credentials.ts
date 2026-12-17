@@ -1,3 +1,4 @@
+import { restrictedWarehouse } from '@/server/db/restricted';
 /**
  * Core identity + credential helpers (blueprint §1.4). Credentials no longer live in
  * `wms.users.password_hash`: the shared Better Auth tables are the source of truth —
@@ -92,7 +93,7 @@ export async function ensurePlatformOrg(db: AppDb, now: Date = new Date()): Prom
  */
 export async function warehouseOrgId(db: AppDb, now: Date = new Date()): Promise<string> {
   const schemaName = await currentWmsSchema(db);
-  if (schemaName === WMS_PLATFORM_SCHEMA) return await ensurePlatformOrg(db, now);
+  if (schemaName === WMS_PLATFORM_SCHEMA && !restrictedWarehouse()) return await ensurePlatformOrg(db, now);
   const orgId = await orgIdForDb(db);
   if (!orgId) throw new Error(`Warehouse schema ${schemaName} is not registered to an organization`);
   return orgId;

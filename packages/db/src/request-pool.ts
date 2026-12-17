@@ -28,7 +28,13 @@ export function bindOrg(orgId: string) {
   scope.orgId = orgId;
 }
 
-async function initialize(client: pg.PoolClient, orgId: string | undefined, actor: string | undefined) {
+async function initialize(
+  client: pg.PoolClient,
+  orgId: string | undefined,
+  actor: string | undefined,
+  authMailKey?: string,
+) {
+  if (authMailKey) await client.query("select set_config('core.auth_mail_key',$1,true)", [authMailKey]);
   if (actor) await client.query("select set_config('core.actor_id',$1,true)", [actor]);
   if (orgId === undefined) await client.query('SET LOCAL ROLE kitstak_auth');
   else await drizzle(client).execute(tenantSettings(orgId));
@@ -52,6 +58,7 @@ export function scopePool(
   url: string,
   currentOrg: () => string | undefined,
   actorId: () => string | undefined = requestActor,
+  authMailKey?: string,
 ): pg.Pool {
   if (!restrictedLogin(url)) return pool;
 
@@ -62,7 +69,7 @@ export function scopePool(
     let discard = true;
     try {
       await client.query('BEGIN');
-      await initialize(client, orgId, actor);
+      await initialize(client, orgId, actor, authMailKey);
       const result = await client.query(...args);
       await client.query('COMMIT');
       discard = false;
@@ -85,7 +92,7 @@ export function scopePool(
         try {
           const result = await client.query(...args);
           open = true;
-          await initialize(client, orgId, actor);
+          await initialize(client, orgId, actor, authMailKey);
           return result;
         } catch (error) {
           await client.query('ROLLBACK').catch(() => undefined);
