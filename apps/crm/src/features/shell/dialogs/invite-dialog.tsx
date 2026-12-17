@@ -13,7 +13,7 @@ import {
   Select,
   toast,
 } from '@/components/ui';
-import { organization } from '@/lib/auth-client';
+import { apiRequest } from '@/lib/api';
 import { useOrg } from '../org-context';
 import { SeatLimitLink } from '../seat-limit-link';
 
@@ -108,8 +108,8 @@ export function InviteDialog({ open, onOpenChange }: InviteDialogProps) {
     setError(null);
     const results = await Promise.allSettled(
       unique.map(async (email) => {
-        const result = await organization.inviteMember({ email, role, organizationId: org.id });
-        if (result.error) throw new Error(result.error.message ?? `Couldn't invite ${email}`);
+        // Same audited, organization-scoped invitation service as the admin screen.
+        await apiRequest('/invitations', { method: 'POST', orgId: org.id, body: { email, role } });
         return email;
       }),
     );

@@ -160,6 +160,9 @@ describe('invites', () => {
 
   it('builds links and expiry labels', () => {
     expect(inviteLink('http://localhost:3100/', 'abc')).toBe('http://localhost:3100/welcome/invite/abc');
+    expect(inviteLink('https://crm-preview.vercel.app', 'abc', 'https://portal.example')).toBe(
+      'https://crm-preview.vercel.app/welcome/invite/abc',
+    );
     // With a Portal address the link is the Portal's invite page: the one place a person joins.
     expect(inviteLink('http://localhost:3100/', 'abc', 'http://localhost:3300/')).toBe(
       'http://localhost:3300/invite/abc',

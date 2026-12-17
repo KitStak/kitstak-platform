@@ -1,3 +1,4 @@
+import { inviteOrigin } from '@/server/auth/invite-origin';
 /**
  * Organization members, invitations and teams. Operates on the Better Auth tables so that
  * Better Auth's own invitation acceptance flow (`/api/auth/organization/accept-invitation`)
@@ -270,7 +271,7 @@ function sharedInviteDoor(ctx: ServiceContext): InviteDoor {
   const env = process.env;
   return inviteDoor({
     db: ctx.db as unknown as BillingDb,
-    portalUrl: (env.NEXT_PUBLIC_PORTAL_URL?.trim() || 'http://localhost:3300').replace(/\/+$/, ''),
+    portalUrl: inviteOrigin(env),
     allowAll: () => false,
     // The same secret the Portal checks the link's proof with.
     ...(env.BETTER_AUTH_SECRET ? { inviteSecret: env.BETTER_AUTH_SECRET } : {}),
