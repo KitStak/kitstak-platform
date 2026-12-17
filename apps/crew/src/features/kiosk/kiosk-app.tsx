@@ -63,6 +63,7 @@ interface Pending {
   readonly kind: PunchKind;
   readonly breakKind: BreakKind | null;
   readonly areaId: string | null;
+  readonly pulseJobId?: string | null;
 }
 
 interface Done {
@@ -241,6 +242,7 @@ export function KioskApp({ token, deviceKey }: { readonly token: string; readonl
   const [typing, setTyping] = useState(false);
   const [pin, setPin] = useState('');
   const [current, setCurrent] = useState<Current | null>(null);
+  const [jobChoice, setJobChoice] = useState<string | null>();
   const [areaChoice, setAreaChoice] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -274,6 +276,7 @@ export function KioskApp({ token, deviceKey }: { readonly token: string; readonl
     setCurrent(null);
     setPending(null);
     setAreaChoice(null);
+    setJobChoice(undefined);
     setMessage(null);
     setDone(null);
     setLang(kstate?.device.defaultLanguage ?? 'en');
@@ -321,6 +324,7 @@ export function KioskApp({ token, deviceKey }: { readonly token: string; readonl
             kind: item.kind,
             breakKind: item.breakKind,
             areaId: item.areaId,
+            pulseJobId: item.pulseJobId,
             deviceTime: item.deviceTime,
             queued: {
               personId: item.personId,
@@ -438,6 +442,7 @@ export function KioskApp({ token, deviceKey }: { readonly token: string; readonl
       setCurrent({ person, ...extra });
       setLang(person.language);
       setAreaChoice(extra.defaultAreaId);
+      setJobChoice(undefined);
       setMessage(null);
       setScreen('person');
       touch();
@@ -598,6 +603,7 @@ export function KioskApp({ token, deviceKey }: { readonly token: string; readonl
         kind: punch.kind as QueuedPunch['kind'],
         breakKind: punch.breakKind,
         areaId: punch.areaId,
+        pulseJobId: punch.pulseJobId,
         deviceTime,
         via: who.via,
         pinCipher,
@@ -645,6 +651,7 @@ export function KioskApp({ token, deviceKey }: { readonly token: string; readonl
           kind: next.kind,
           breakKind: next.breakKind,
           areaId: next.areaId,
+          pulseJobId: next.pulseJobId,
           deviceTime,
           personToken: current.personToken,
         });
@@ -1013,7 +1020,8 @@ export function KioskApp({ token, deviceKey }: { readonly token: string; readonl
               )}
               onClick={() => {
                 setAreaChoice(area.id);
-                if (forKind === 'switch') void punch({ kind: 'switch', breakKind: null, areaId: area.id });
+                if (forKind === 'switch')
+                  void punch({ kind: 'switch', breakKind: null, areaId: area.id, pulseJobId: jobChoice });
                 else setScreen('person');
               }}
               data-testid={`kiosk-area-${area.id}`}
@@ -1053,6 +1061,49 @@ export function KioskApp({ token, deviceKey }: { readonly token: string; readonl
         {current.offline ? <p className="mt-2 text-lg text-warning-text">{t.savedOnTablet}</p> : null}
       </div>
       <div className="grid gap-4">
+        {kstate.jobs?.length && (allowed.includes('in') || allowed.includes('switch')) ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex min-w-0 flex-1 items-center gap-3 text-xl text-fg">
+              {t.job}
+              <select
+                className="min-h-14 min-w-0 flex-1 rounded-xl border border-border-input bg-panel px-3"
+                value={jobChoice ?? (jobChoice === undefined && allowed.includes('switch') ? 'current' : '')}
+                disabled={busy}
+                onChange={(event) => {
+                  touch();
+                  setJobChoice(event.target.value === 'current' ? undefined : event.target.value || null);
+                }}
+                data-testid="kiosk-job"
+              >
+                {allowed.includes('switch') ? <option value="current">{t.keepJob}</option> : null}
+                <option value="">{t.noJob}</option>
+                {kstate.jobs.map((job) => (
+                  <option key={job.id} value={job.id}>
+                    {job.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {allowed.includes('switch') ? (
+              <button
+                type="button"
+                className={quiet}
+                disabled={busy || jobChoice === undefined}
+                data-testid="kiosk-switch-job"
+                onClick={() =>
+                  void punch({
+                    kind: 'switch',
+                    breakKind: null,
+                    areaId: person.areaId,
+                    pulseJobId: jobChoice,
+                  })
+                }
+              >
+                {t.switchJob}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
         {allowed.includes('in') ? (
           <>
             <div className="flex items-center justify-between gap-4 rounded-2xl border border-border-subtle bg-panel px-5 py-4">
@@ -1078,7 +1129,9 @@ export function KioskApp({ token, deviceKey }: { readonly token: string; readonl
               type="button"
               className={cn(primary, 'min-h-24 text-4xl')}
               disabled={busy}
-              onClick={() => void punch({ kind: 'in', breakKind: null, areaId: areaChoice })}
+              onClick={() =>
+                void punch({ kind: 'in', breakKind: null, areaId: areaChoice, pulseJobId: jobChoice })
+              }
               data-testid="kiosk-clock-in"
             >
               <LogIn aria-hidden className="size-9" />

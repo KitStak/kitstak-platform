@@ -43,6 +43,8 @@ export interface PunchInput {
   readonly at: Date;
   readonly areaId?: string | null;
   readonly pulseJobId?: string | null;
+  /** Server-resolved floor jobs at this kiosk's linked site, never from the tablet. */
+  readonly activeJobs?: readonly string[];
   readonly source: PunchSource;
   readonly deviceId?: string | null;
   readonly clientRef?: string | null;
@@ -260,6 +262,13 @@ export async function recordPunch(tx: Executor, orgId: string, input: PunchInput
     return { status: 'refused', reason: 'week_locked', clock: before };
   }
 
+  // A switch of area alone keeps the active job. Explicit null leaves the job.
+  let pulseJobId = input.pulseJobId ?? null;
+  if (input.kind === 'switch' && input.pulseJobId === undefined && input.source === 'kiosk') {
+    const previous = [...run].reverse().find((row) => row.kind === 'in' || row.kind === 'switch');
+    if (previous?.siteId === input.siteId) pulseJobId = previous.pulseJobId;
+  }
+  if (input.source === 'kiosk' && pulseJobId && !input.activeJobs?.includes(pulseJobId)) pulseJobId = null;
   let areaId = input.areaId ?? null;
   if (!areaId && input.kind === 'switch') areaId = before.areaId;
   if (areaId) {
@@ -282,7 +291,7 @@ export async function recordPunch(tx: Executor, orgId: string, input: PunchInput
       workDate,
       weekStart,
       areaId: input.kind === 'in' || input.kind === 'switch' ? areaId : null,
-      pulseJobId: input.kind === 'in' || input.kind === 'switch' ? (input.pulseJobId ?? null) : null,
+      pulseJobId: input.kind === 'in' || input.kind === 'switch' ? pulseJobId : null,
       source: input.source,
       deviceId: input.deviceId ?? null,
       clientRef: input.clientRef ?? null,

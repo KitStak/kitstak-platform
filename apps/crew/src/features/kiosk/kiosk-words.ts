@@ -25,6 +25,10 @@ export interface Words {
   readonly startMeal: string;
   readonly startRest: string;
   readonly endBreak: string;
+  readonly job: string;
+  readonly keepJob: string;
+  readonly noJob: string;
+  readonly switchJob: string;
   readonly switchArea: string;
   readonly pickArea: string;
   readonly areaFromShift: string;
@@ -102,6 +106,10 @@ const EN: Words = {
   startMeal: 'Start meal break',
   startRest: 'Start rest break',
   endBreak: 'End break',
+  job: 'Job',
+  keepJob: 'Keep current job',
+  noJob: 'Not on a job',
+  switchJob: 'Switch job',
   switchArea: 'Switch area',
   pickArea: 'Where are you working?',
   areaFromShift: 'From your shift today',
@@ -181,6 +189,10 @@ const ES: Words = {
   startMeal: 'Empezar comida',
   startRest: 'Empezar descanso',
   endBreak: 'Terminar descanso',
+  job: 'Trabajo',
+  keepJob: 'Mantener el trabajo actual',
+  noJob: 'Sin trabajo asignado',
+  switchJob: 'Cambiar de trabajo',
   switchArea: 'Cambiar de área',
   pickArea: '¿Dónde va a trabajar?',
   areaFromShift: 'De su turno de hoy',

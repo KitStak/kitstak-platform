@@ -6,8 +6,9 @@
  * phone clock fence in flag and block, the today board against the punches, and no pay or private
  * field on the kiosk. Runs with the database guard on (the plain role crew_app). Skipped with no database.
  */
-import { constants, createPublicKey, publicEncrypt } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { randomUUID, constants, createPublicKey, publicEncrypt } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import * as readers from '@/server/integrations/readers';
 import { db } from '@/server/db';
 import { withOrg } from '@/server/db/scope';
 import { dbGuardStatus } from '@/server/db/system';
@@ -297,6 +298,44 @@ describe.skipIf(!ready)('Crew Phase 3: kiosk and clock', { timeout: 60_000 }, ()
         ok: false,
         reason: 'not_found',
       });
+    });
+
+    it('keeps clock time while limiting queued job choices to this site and workspace', async () => {
+      const linkedSite = randomUUID();
+      const job = randomUUID();
+      await org.query('update crew.sites set pulse_site_id=$1 where id=$2', [linkedSite, site]);
+      const jobs = vi
+        .spyOn(readers, 'readFloorJobs')
+        .mockResolvedValue([{ id: job, number: 'J-01', name: 'Assembly' }]);
+      try {
+        const personId = crew[6]!;
+        for (const [time, kind, pulseJobId] of [
+          ['07:00', 'in', job],
+          ['07:30', 'switch', undefined],
+          ['08:00', 'switch', randomUUID()],
+          ['08:30', 'switch', job],
+          ['09:00', 'switch', null],
+          ['09:30', 'out', null],
+        ] as const) {
+          const result = await kioskPunch(token, {
+            clientRef: 'job-tap-' + time,
+            kind,
+            pulseJobId,
+            deviceTime: at(addDays(lastWeek, -2), time).toISOString(),
+            queued: { personId, via: 'number', pinCipher: seal('2468'), keyVersion: 1 },
+          });
+          expect(result.status).toBe('saved');
+        }
+        expect(jobs).toHaveBeenCalledWith(org.orgId, linkedSite);
+        const punches = await org.query(
+          "select pulse_job_id from crew.punches where person_id=$1 and client_ref like 'job-tap-%' order by punched_at",
+          [personId],
+        );
+        expect(punches.map((row) => row.pulse_job_id)).toEqual([job, job, null, job, null, null]);
+      } finally {
+        jobs.mockRestore();
+        await org.query('update crew.sites set pulse_site_id=null where id=$1', [site]);
+      }
     });
 
     it('an online punch uses the person token from identify; a forged token is refused', async () => {
