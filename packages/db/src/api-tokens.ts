@@ -490,7 +490,7 @@ export async function recordApiTokenEvent(
   const targetText = JSON.stringify(input.target ?? {});
   const target = targetText.length > API_TOKEN_EVENT_TARGET_MAX ? '{"truncated":true}' : targetText;
   const errorCode = input.errorCode ? input.errorCode.slice(0, 80) : null;
-  // A null ID is a refusal coalesced by the database. Invalid owners still return no row.
+  // A null ID is a refusal or dry run coalesced by the database. Invalid owners still return no row.
   const row = await queryFirst<{ id: string | null }>(
     db,
     restrictedService()
@@ -505,7 +505,7 @@ export async function recordApiTokenEvent(
                CAST(${target} AS jsonb)
         FROM owned t RETURNING id
       )
-      SELECT l.id FROM owned LEFT JOIN logged l ON true WHERE NOT ${input.ok} OR l.id IS NOT NULL`,
+      SELECT l.id FROM owned LEFT JOIN logged l ON true WHERE NOT ${input.ok} OR ${input.dryRun === true} OR l.id IS NOT NULL`,
   );
   if (!row) throw new ApiTokenError('NOT_FOUND', 'That token is not in this organization.');
 }

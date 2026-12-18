@@ -81,14 +81,21 @@ CREATE TRIGGER audit_token_outcome AFTER INSERT ON core.api_token_events
 -- Refusals are best effort. Keep the first six per token per rolling minute
 -- in each of two buckets so invalid input cannot crowd out permission denials.
 -- Serialize all services on the same token. The next query obtains a fresh
--- READ COMMITTED snapshot after waiting. Accepted writes never take this path.
-CREATE FUNCTION core.bound_token_refusals() RETURNS trigger
+-- READ COMMITTED snapshot after waiting. Committed writes never take this path.
+CREATE FUNCTION core.bound_token_attempts() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 BEGIN
   PERFORM FROM core.api_tokens t WHERE t.id=NEW.token_id AND t.org_id=NEW.org_id FOR NO KEY UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Invalid token organization' USING ERRCODE='23514'; END IF;
   NEW.at := clock_timestamp();
-  IF EXISTS (
+  IF NEW.ok THEN
+    -- Successful dry runs have their own budget: a full action catalog can
+    -- be rehearsed, but a loop on one action cannot consume that allowance.
+    IF (SELECT count(*) >= 60 OR count(*) FILTER (WHERE e.app=NEW.app AND e.action=NEW.action) >= 12
+        FROM core.api_token_events e
+        WHERE e.token_id=NEW.token_id AND e.org_id=NEW.org_id AND e.ok AND e.dry_run
+          AND e.at>NEW.at-interval '1 minute') THEN RETURN NULL; END IF;
+  ELSIF EXISTS (
     SELECT FROM core.api_token_events e
     WHERE e.token_id=NEW.token_id AND e.org_id=NEW.org_id AND NOT e.ok
       AND e.at>NEW.at-interval '1 minute'
@@ -99,7 +106,7 @@ BEGIN
   RETURN NEW;
 END $$;
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION core.bound_token_refusals() FROM PUBLIC;
+REVOKE ALL ON FUNCTION core.bound_token_attempts() FROM PUBLIC;
 --> statement-breakpoint
-CREATE TRIGGER bound_token_refusals BEFORE INSERT ON core.api_token_events
-  FOR EACH ROW WHEN (NOT NEW.ok) EXECUTE FUNCTION core.bound_token_refusals();
+CREATE TRIGGER bound_token_attempts BEFORE INSERT ON core.api_token_events
+  FOR EACH ROW WHEN (NOT NEW.ok OR NEW.dry_run) EXECUTE FUNCTION core.bound_token_attempts();

@@ -232,7 +232,7 @@ it.skipIf(!url)('authenticates a native CRM token only through its workspace and
 });
 
 it.skipIf(!url || url !== process.env.DATABASE_URL)(
-  'distinguishes bounded token refusals from invalid service or organization',
+  'distinguishes bounded refusals and dry runs from invalid service or organization',
   async () => {
     const { createTestOrg } = await import('./programs/test-support');
     const { createApiToken } = await import('./api-tokens');
@@ -256,6 +256,15 @@ it.skipIf(!url || url !== process.env.DATABASE_URL)(
         ).rows;
       for (let i = 0; i < 6; i++) expect(await log()).toEqual([{ id: expect.any(String) }]);
       expect(await log()).toEqual([{ id: null }]);
+      const accepted = async (dry: boolean) =>
+        (
+          await db.execute(
+            sql`select id from core.audit_token(${record.id},${org.orgId},'crm','update',${dry},true,null,'{}')`,
+          )
+        ).rows;
+      for (let i = 0; i < 12; i++) expect(await accepted(true)).toEqual([{ id: expect.any(String) }]);
+      expect(await accepted(true)).toEqual([{ id: null }]);
+      expect(await accepted(false)).toEqual([{ id: expect.any(String) }]);
       expect(await log('projects')).toEqual([]);
       expect(await log('crm', crypto.randomUUID())).toEqual([]);
     } finally {

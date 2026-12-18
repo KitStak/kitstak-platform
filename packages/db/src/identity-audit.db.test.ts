@@ -149,6 +149,42 @@ describe.skipIf(!ready)('Core identity audit', () => {
     expect((await events(record.id)).filter((r) => r.action === 'api_token.failed')).toHaveLength(7);
   });
 
+  it('bounds successful dry runs by token and action without suppressing writes or denials', async () => {
+    const { record } = await createApiToken(org.db, {
+      orgId: org.orgId,
+      userId: org.userId,
+      name: 'Dry runs',
+      scopes: ['crm:write'],
+      days: 7,
+    });
+    const input = {
+      tokenId: record.id,
+      orgId: org.orgId,
+      app: 'crm',
+      action: 'update',
+      dryRun: true,
+      ok: true,
+    } as const;
+    await Promise.all(Array.from({ length: 24 }, () => recordApiTokenEvent(org.db, input)));
+    const dryRuns = async () =>
+      org.query('SELECT id FROM core.api_token_events WHERE token_id=$1 AND dry_run AND ok', [record.id]);
+    expect(await dryRuns()).toHaveLength(12);
+    await Promise.all(
+      Array.from({ length: 60 }, (_, i) => recordApiTokenEvent(org.db, { ...input, action: 'other' + i })),
+    );
+    expect(await dryRuns()).toHaveLength(60);
+    await recordApiTokenEvent(org.db, { ...input, ok: false, errorCode: 'FORBIDDEN' });
+    await recordApiTokenEvent(org.db, { ...input, dryRun: false });
+    const audit = await events(record.id);
+    expect(audit.filter((r) => r.action === 'api_token.denied')).toHaveLength(1);
+    expect(audit.filter((r) => r.action === 'api_token.used')).toHaveLength(61);
+    await org.query("UPDATE core.api_token_events SET at=now()-interval '2 minutes' WHERE token_id=$1", [
+      record.id,
+    ]);
+    await recordApiTokenEvent(org.db, input);
+    expect(await dryRuns()).toHaveLength(61);
+  });
+
   it('preserves a system revocation when membership is removed', async () => {
     const user = await org.addUser('member');
     const made = await createApiToken(org.db, {
