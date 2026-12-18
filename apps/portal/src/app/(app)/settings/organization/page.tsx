@@ -1,3 +1,4 @@
+import { auditPath, canReadAudit } from '@/server/audit-history';
 import { usesCoreRoles } from '@kitstak/db/member-roles';
 import { portalAllows } from '@/server/portal-permissions';
 import Link from 'next/link';
@@ -200,6 +201,11 @@ export default async function OrganizationSettingsPage() {
             {membershipRoles(activeOrg.roleString).includes('owner') && (
               <Link className="text-sm underline" href="/settings/organization/sales">
                 Sales workflows
+              </Link>
+            )}
+            {(await canReadAudit(activeOrg, session.user.id)) && (
+              <Link className="text-sm underline" href={auditPath} prefetch={false}>
+                Audit history
               </Link>
             )}
             <Link className="text-sm underline" href="/settings/organization/deliveries">
