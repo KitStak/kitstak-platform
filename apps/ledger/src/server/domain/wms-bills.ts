@@ -688,6 +688,19 @@ export const applyWmsBill = scoped(async function applyWmsBill(
   change: 'sent' | 'changed',
   note: WmsChangeNote = NO_NOTE,
 ): Promise<DraftResult> {
+  return applyBillWithReceipt(ctx, billId, change, note);
+});
+
+class BillClaimLost extends Error {}
+
+/** A claimed bill's invoice, activity and exact inbox receipt must commit together. */
+async function applyBillWithReceipt(
+  ctx: DomainContext,
+  billId: string,
+  change: 'sent' | 'changed',
+  note: WmsChangeNote,
+  claim?: SQL,
+): Promise<DraftResult> {
   // An agent write is one transaction of the plain role, which cannot read WMS. Agents never draft
   // from WMS; were one to, it must not commit a draft outside its write.
   if (currentUnitOfWork()) throw new Error('A WMS bill is not drafted inside an agent write.');
@@ -700,13 +713,25 @@ export const applyWmsBill = scoped(async function applyWmsBill(
           kind: 'deferred',
           reason: 'KitStak WMS is not open to Ledger right now. Ledger takes this bill in once it is.',
         } as const;
-      if (state.kind === 'no_wms' || (state.kind === 'missing' && change === 'sent'))
-        return { kind: 'skipped', reason: 'That warehouse bill is not in this workspace.' } as const;
       await narrowToWorkspace(hold, ctx.orgId);
-      return withOrg(ctx.orgId, () => writeFromBill(hold, ctx, billId, change, note, state));
+      return withOrg(ctx.orgId, async () => {
+        const result: DraftResult =
+          state.kind === 'no_wms' || (state.kind === 'missing' && change === 'sent')
+            ? { kind: 'skipped', reason: 'That warehouse bill is not in this workspace.' }
+            : await writeFromBill(hold, ctx, billId, change, note, state);
+        if (claim) {
+          const done = await hold.execute(
+            sql`update ledger.bridge_events set claimed_until = null, last_error = null,
+                     processed_at = clock_timestamp(), updated_at = clock_timestamp()
+                 where ${claim} returning id`,
+          );
+          if (done.rows.length !== 1) throw new BillClaimLost();
+        }
+        return result;
+      });
     }),
   );
-});
+}
 
 /** The write half of `applyWmsBill`, on the transaction that holds the bill row (narrowed to the workspace). */
 async function writeFromBill(
@@ -1243,11 +1268,12 @@ export const takeInWmsBills = scoped(async function takeInWmsBills(ctx: DomainCo
       and processed_at is null and parked_at is null
       and claimed_at = ${event.lease}::timestamptz and claimed_until > clock_timestamp()`;
     try {
-      const result = await applyWmsBill(
+      const result = await applyBillWithReceipt(
         ctx,
         event.target_id,
         event.kind === 'wms_bill_changed' ? 'changed' : 'sent',
         changeNoteOf(event.payload),
+        sql`${ownsClaim} and attempts = ${event.attempts}`,
       );
       count(result);
       if (result.kind === 'deferred') {
@@ -1256,15 +1282,17 @@ export const takeInWmsBills = scoped(async function takeInWmsBills(ctx: DomainCo
                      attempts = case when attempts = ${event.attempts} then greatest(attempts - 1, 0) else attempts end
                where ${ownsClaim}`,
         );
+      }
+    } catch (error) {
+      if (error instanceof BillClaimLost) {
+        // WMS can replace a note under our lease by resetting its attempts. Drop
+        // only that lease after rollback. A successor owns its own timestamp.
+        await db.execute(
+          sql`update ledger.bridge_events set claimed_until = null, updated_at = now()
+               where ${ownsClaim} and attempts = 0`,
+        );
         continue;
       }
-      // If WMS coalesced another change, release our claim but leave the new work pending.
-      await db.execute(
-        sql`update ledger.bridge_events set claimed_until = null, last_error = null, updated_at = now(),
-                   processed_at = case when attempts = ${event.attempts} then now() end
-             where ${ownsClaim}`,
-      );
-    } catch (error) {
       tally.failed += 1;
       const message = error instanceof Error ? error.message.slice(0, 500) : 'Unknown error';
       await db.execute(
