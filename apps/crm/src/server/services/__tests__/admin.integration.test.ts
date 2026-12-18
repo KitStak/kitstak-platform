@@ -339,7 +339,7 @@ describe.skipIf(!available)('admin services (integration)', async () => {
       .from(schema.auditLog)
       .where(eq(schema.auditLog.targetId, created.id));
     const uses = logged.filter((row) => row.action === 'api_token.authenticated');
-    expect(uses).toHaveLength(3);
+    expect(uses).toHaveLength(1);
     for (const row of uses) {
       expect(row).toMatchObject({
         actorId: rep.userId,

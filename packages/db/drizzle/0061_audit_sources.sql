@@ -28,6 +28,11 @@ BEGIN
    ELSIF OLD.revoked_at IS NULL AND NEW.revoked_at IS NOT NULL THEN
      actor:=coalesce(nullif(current_setting('kitstak.crm_revoker',true),''),current_setting('core.actor_id',true));
      entry:='api_token.revoked';
+   ELSIF NEW.revoked_at IS NULL AND NEW.last_used_at IS DISTINCT FROM OLD.last_used_at THEN
+     -- The guarded timestamp update coalesces concurrent requests. The log trigger projects once.
+     INSERT INTO crm.audit_log(org_id,actor_id,action,target_type,target_id)
+       VALUES(workspace,NEW.user_id,'api_token.authenticated','api_token',NEW.id::text);
+     RETURN NULL;
    ELSE RETURN NULL; END IF;
  ELSIF TG_TABLE_SCHEMA='crm' AND TG_TABLE_NAME='audit_log' THEN
    workspace:=NEW.org_id; origin:='crm'; actor:=NEW.actor_id::text;
@@ -97,7 +102,7 @@ BEGIN
    IF relation IS NOT NULL AND NOT EXISTS(SELECT FROM pg_trigger WHERE tgrelid=relation
      AND tgname='core_audit_source' AND tgfoid='core.capture_audit_source()'::regprocedure) THEN
      EXECUTE format('CREATE TRIGGER core_audit_source AFTER INSERT%s ON %I.%I FOR EACH ROW EXECUTE FUNCTION core.capture_audit_source()',
-       CASE WHEN target.tbl='api_tokens' THEN ' OR UPDATE OF revoked_at' ELSE '' END,target.ns,target.tbl);
+       CASE WHEN target.tbl='api_tokens' THEN ' OR UPDATE OF revoked_at,last_used_at' ELSE '' END,target.ns,target.tbl);
    END IF;
  END LOOP;
 END $$;

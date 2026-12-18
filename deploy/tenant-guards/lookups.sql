@@ -28,16 +28,12 @@ CREATE OR REPLACE FUNCTION core.active_token(digest text)
 RETURNS TABLE(id uuid,org_id uuid,user_id uuid,name text,scopes text[],expires_at timestamptz,last_used_at timestamptz)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 BEGIN
-  RETURN QUERY WITH live AS (SELECT t.id,t.org_id,t.user_id,t.name,t.scopes,t.expires_at,now() AS last_used_at
+  RETURN QUERY SELECT t.id,t.org_id,t.user_id,t.name,t.scopes,t.expires_at,now()
     FROM core.api_tokens t
     WHERE t.token_hash=digest AND t.revoked_at IS NULL AND t.expires_at>now()
       AND EXISTS(SELECT FROM core.member m WHERE m.organization_id=t.org_id AND m.user_id=t.user_id
         AND m.role !~* '(^|,)[[:space:]]*deactivated:')
-      AND NOT EXISTS(SELECT FROM core.sign_in_blocks b WHERE b.user_id=t.user_id)
-  ), logged AS (
-    INSERT INTO core.audit_events(org_id,actor_id,source,action,entity_type,entity_id)
-      SELECT l.org_id,l.user_id,'core','api_token.authenticated','api_token',l.id FROM live l
-  ) SELECT * FROM live;
+      AND NOT EXISTS(SELECT FROM core.sign_in_blocks b WHERE b.user_id=t.user_id);
   IF FOUND THEN
     UPDATE core.api_tokens t SET last_used_at=now()
       WHERE t.token_hash=digest AND (t.last_used_at IS NULL OR t.last_used_at<now()-interval '1 minute');

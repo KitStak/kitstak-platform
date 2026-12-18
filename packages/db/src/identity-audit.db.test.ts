@@ -61,7 +61,7 @@ describe.skipIf(!ready)('Core identity audit', () => {
     ]);
   });
 
-  it('captures each authenticated call, write outcome and actual revoker with no token metadata', async () => {
+  it('coalesces authentication and records each write outcome and actual revoker with no token metadata', async () => {
     const user = await org.addUser('member');
     const made = await createApiToken(org.db, {
       orgId: org.orgId,
@@ -72,6 +72,11 @@ describe.skipIf(!ready)('Core identity audit', () => {
     });
     const tokenId = made.record.id;
     for (let i = 0; i < 2; i++) await resolveApiToken(org.db, `Bearer ${made.token}`);
+    expect((await events(tokenId)).map((e) => e.action)).toEqual([
+      'api_token.created',
+      'api_token.authenticated',
+    ]);
+    await resolveApiToken(org.db, `Bearer ${made.token}`, { now: new Date(Date.now() + 61_000) });
     for (const errorCode of [null, 'FORBIDDEN', 'INVALID']) {
       await recordApiTokenEvent(org.db, {
         tokenId,

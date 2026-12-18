@@ -12,7 +12,7 @@ import { env } from '@/server/env';
 import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Session } from '@/server/auth/session';
 import { db } from '@/server/db';
-import { apiTokens, auditLog, user } from '@/server/db/schema';
+import { apiTokens, user } from '@/server/db/schema';
 import { UnauthenticatedError } from '@/server/http/errors';
 import { logger } from '@/server/logger';
 import { hashToken } from './admin-security';
@@ -110,16 +110,7 @@ async function authenticateInWorkspace(headers: Headers, digest: string): Promis
     .limit(1);
   if (!row) throw new UnauthenticatedError('Invalid, revoked or expired API token');
 
-  // The bearer authenticated even when a later role or scope check denies access.
-  // Record every use independently of the throttled last-used timestamp.
-  await db.insert(auditLog).values({
-    orgId: row.token.orgId,
-    actorId: row.owner.id,
-    action: 'api_token.authenticated',
-    targetType: 'api_token',
-    targetId: row.token.id,
-  });
-
+  // Core records authentication in the winning last-used update, once per token per minute.
   if (shouldTouchLastUsed(row.token.lastUsedAt, now.getTime())) {
     const cutoff = new Date(now.getTime() - TOKEN_LAST_USED_THROTTLE_MS);
     // AWAITED (best effort): the fire-and-forget UPDATE could still be in flight when the

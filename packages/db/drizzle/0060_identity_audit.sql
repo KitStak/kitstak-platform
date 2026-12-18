@@ -39,6 +39,12 @@ REVOKE ALL ON FUNCTION core.audit_sign_in_failure(uuid) FROM PUBLIC;
 CREATE FUNCTION core.audit_token_lifecycle() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 BEGIN
+  -- Both login pools already update last_used_at atomically at most once per minute.
+  IF TG_OP='UPDATE' AND NEW.revoked_at IS NULL AND NEW.last_used_at IS DISTINCT FROM OLD.last_used_at THEN
+    INSERT INTO core.audit_events(org_id,actor_id,source,action,entity_type,entity_id)
+      VALUES(NEW.org_id,NEW.user_id,'core','api_token.authenticated','api_token',NEW.id);
+    RETURN NULL;
+  END IF;
   IF TG_OP='UPDATE' AND (OLD.revoked_at IS NOT NULL OR NEW.revoked_at IS NULL)
     THEN RETURN NULL; END IF;
   INSERT INTO core.audit_events(org_id,actor_id,source,action,entity_type,entity_id)
@@ -50,7 +56,7 @@ END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION core.audit_token_lifecycle() FROM PUBLIC;
 --> statement-breakpoint
-CREATE TRIGGER audit_token_lifecycle AFTER INSERT OR UPDATE OF revoked_at ON core.api_tokens
+CREATE TRIGGER audit_token_lifecycle AFTER INSERT OR UPDATE OF revoked_at,last_used_at ON core.api_tokens
   FOR EACH ROW EXECUTE FUNCTION core.audit_token_lifecycle();
 --> statement-breakpoint
 CREATE FUNCTION core.audit_token_outcome() RETURNS trigger

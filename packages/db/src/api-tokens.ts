@@ -397,16 +397,11 @@ async function findLiveToken(
     db,
     restrictedService()
       ? sql`SELECT * FROM core.active_token(${hashApiToken(token)})`
-      : sql`WITH live AS (
-        SELECT t.id, t.org_id, t.user_id, t.name, t.scopes, t.expires_at, t.last_used_at FROM core.api_tokens t
+      : sql`SELECT t.id, t.org_id, t.user_id, t.name, t.scopes, t.expires_at, t.last_used_at FROM core.api_tokens t
         WHERE t.token_hash = ${hashApiToken(token)} AND t.revoked_at IS NULL AND t.expires_at > CAST(${now.toISOString()} AS timestamptz)
           AND EXISTS (SELECT 1 FROM core.member m WHERE m.organization_id = t.org_id AND m.user_id = t.user_id AND m.role !~* ${DEACTIVATED})
           AND NOT EXISTS (SELECT 1 FROM core.sign_in_blocks b WHERE b.user_id = t.user_id)
-        LIMIT 1
-      ), logged AS (
-        INSERT INTO core.audit_events(org_id,actor_id,source,action,entity_type,entity_id)
-          SELECT org_id,user_id,'core','api_token.authenticated','api_token',id FROM live
-      ) SELECT * FROM live`,
+        LIMIT 1`,
   );
   if (!row)
     throw new ApiTokenError('UNAUTHENTICATED', 'This API token is not valid, was revoked or has expired.');

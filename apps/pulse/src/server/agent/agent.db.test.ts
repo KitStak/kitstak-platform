@@ -376,7 +376,11 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
       ]),
     );
     // Ids only: no names, notes, wages or amounts.
-    const text = JSON.stringify(logged.map((event) => event.target));
+    // Only complete UUIDs may contain the wage or cost digits by coincidence.
+    const text = JSON.stringify(logged.map((event) => event.target)).replace(
+      /"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"/gi,
+      '"uuid"',
+    );
     for (const word of ['Acme', 'Winter', 'WG-1', 'Monday', '1900', '5000', 'From the import', 'BETA'])
       expect(text).not.toContain(word);
     expect(
