@@ -45,57 +45,67 @@ function fixture(plan) {
   return { ...data, password: demoPassword(app) };
 }
 
-// The shared auth service permits ten email sign-ins in a minute. Its
-// counter persists across server restarts. Give the window time to expire.
-let signIns = 0;
-async function login(page, data, role) {
-  if (signIns && signIns % 9 === 0) await sleep(65_000);
-  signIns++;
+async function login(page, data, role, previousOrg) {
   // Real Chromium requests honor the Secure cookies used by production builds on loopback.
   verify(
     (await page.goto(origin + '/api/auth/get-session'))?.status() === 200 &&
       new URL(page.url()).origin === origin,
   );
-  verify(
-    await page.evaluate(
-      async ({ email, password, slug }) => {
-        const post = (path, body) =>
-          fetch('/api/auth/' + path, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-            redirect: 'error',
-          });
-        if (!(await post('sign-in/email', { email, password })).ok) return false;
-        const active = await post('organization/set-active', { organizationSlug: slug });
-        if (!active.ok) return false;
-        const org = await active.json();
-        const auth = await (await fetch('/api/auth/get-session', { cache: 'no-store' })).json();
+  const orgId = await page.evaluate(
+    async ({ email, password, slug, previousOrg }) => {
+      if (previousOrg) {
+        const current = await (await fetch('/api/auth/get-session', { cache: 'no-store' })).json();
         return (
-          org.id &&
-          org.slug === slug &&
-          auth.user?.email === email &&
-          auth.session?.activeOrganizationId === org.id
+          current.user?.email === email &&
+          current.session?.activeOrganizationId === previousOrg &&
+          previousOrg
         );
-      },
-      { email: data[role], password: data.password, slug: data.slug },
-    ),
+      }
+      const post = (path, body) =>
+        fetch('/api/auth/' + path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          redirect: 'error',
+        });
+      if (!(await post('sign-in/email', { email, password })).ok) return false;
+      const active = await post('organization/set-active', { organizationSlug: slug });
+      if (!active.ok) return false;
+      const org = await active.json();
+      const auth = await (await fetch('/api/auth/get-session', { cache: 'no-store' })).json();
+      return (
+        org.id &&
+        org.slug === slug &&
+        auth.user?.email === email &&
+        auth.session?.activeOrganizationId === org.id &&
+        org.id
+      );
+    },
+    { email: data[role], password: previousOrg ? undefined : data.password, slug: data.slug, previousOrg },
   );
+  verify(typeof orgId === 'string' && orgId.length > 0);
+  return orgId;
 }
 
-async function scenario(browser, plan, data, role) {
+// Separate Chromium profiles model three people returning to the same workspace
+// after each plan change. Sessions live only in memory and never enter artifacts.
+async function profile(browser, role) {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 960 },
     serviceWorkers: 'block',
     reducedMotion: 'reduce',
   });
+  await context.route('**/*', (route) => {
+    if (new URL(route.request().url()).origin !== origin) return route.abort();
+    return route.continue();
+  });
+  context.setDefaultTimeout(60_000);
+  return { context, role };
+}
+async function scenario(person, plan, data) {
+  const { context, role } = person;
+  const page = await context.newPage();
   try {
-    await context.route('**/*', (route) => {
-      if (new URL(route.request().url()).origin !== origin) return route.abort();
-      return route.continue();
-    });
-    context.setDefaultTimeout(60_000);
-    const page = await context.newPage();
     let failed = false;
     page.on('pageerror', () => {
       failed = true;
@@ -108,22 +118,23 @@ async function scenario(browser, plan, data, role) {
     const locked = data.states[app] === 'A' || data.states[app] === 'L';
     const label = [app, plan, role].join('-');
     phase = label + ' login';
-    await login(page, data, role);
+    person.orgId = await login(page, data, role, person.orgId);
     const capture = async (path, ready, name) => {
       phase = name + ' navigation';
       const response = await page.goto(origin + path, { waitUntil: 'domcontentloaded' });
       verify(response?.status() === 200 && new URL(page.url()).origin === origin);
       phase = name + ' expected content';
       await page.locator(ready).first().waitFor({ state: 'visible' });
-      if (name === label && role === 'owner') {
+      if (name === label) {
         phase = label + ' route, plan and navigation';
-        await checkMatrix(page, app, data.states, routes[app][0].ready);
+        await checkMatrix(page, app, data.states, routes[app][0].ready, role);
       }
-      if (app === 'portal' && plan === 'C-63' && path === '/') {
+      if (app === 'portal' && path === '/') {
         // The menu must reflect the actual grant, even when a custom role
         // belongs to a member who would otherwise have broader access.
-        verify(await page.getByTestId('tile-crm').isVisible());
-        verify((await page.getByTestId('action-invite').isVisible()) === (role === 'owner'));
+        verify(
+          (await page.getByTestId('action-invite').isVisible()) === (role === 'owner' && plan !== 'C-00'),
+        );
       }
       if (name.endsWith('-permissions')) {
         await page.getByText('Create a custom role', { exact: true }).click();
@@ -158,9 +169,16 @@ async function scenario(browser, plan, data, role) {
       console.log('Verified', name);
     };
     const { path, ready } = routes[app][0];
+    const noTile = app === 'portal' && role !== 'owner' && !['F', 'V'].includes(data.states.crm);
     await capture(
       path.replace(':org', data.slug),
-      locked ? '[data-testid="plan-lock"]' : plan === 'C-00' ? '[data-testid="launcher-no-apps"]' : ready,
+      locked
+        ? '[data-testid="plan-lock"]'
+        : plan === 'C-00'
+          ? '[data-testid="launcher-no-apps"]'
+          : noTile
+            ? '[data-testid="launcher-no-access"]'
+            : ready,
       label,
     );
     if (role === 'owner' && !locked && plan !== 'C-00') {
@@ -174,7 +192,7 @@ async function scenario(browser, plan, data, role) {
       results.at(-1).navigation = label + '-navigation.png';
     }
     if (role === 'owner' && data.states[app] === 'F') {
-      await checkFlows({ page, app, configuration: plan, capture, slug: data.slug, origin });
+      await checkFlows({ page, app, configuration: plan, capture, slug: data.slug, origin, expect });
     }
     if (app === 'portal' && role === 'owner' && plan === 'C-63') {
       await capture(
@@ -185,11 +203,11 @@ async function scenario(browser, plan, data, role) {
     }
     verify(!failed);
   } finally {
-    await context.close();
+    await page.close();
   }
 }
 
-async function checkPlan(browser, plan) {
+async function checkPlan(people, plan) {
   const data = fixture(plan);
   // Start a fresh process for each plan so no cached entitlement survives the switch.
   phase = 'starting server for ' + plan;
@@ -210,11 +228,7 @@ async function checkPlan(browser, plan) {
       verify(attempt < 120 && server.exitCode === null);
       await sleep(500);
     }
-    for (const role of plan === 'C-63' || plan === 'standalone-view'
-      ? ['owner', 'viewer', 'custom']
-      : ['owner']) {
-      await scenario(browser, plan, data, role);
-    }
+    for (const person of people) await scenario(person, plan, data);
   } finally {
     server.kill();
     const timer = setTimeout(() => server.kill('SIGKILL'), 5000);
@@ -239,7 +253,8 @@ async function main() {
   phase = 'launching Chromium';
   const browser = await chromium.launch({ executablePath: env.CHROMIUM_EXECUTABLE_PATH });
   try {
-    for (const plan of browserPlans(app)) await checkPlan(browser, plan);
+    const people = await Promise.all(['owner', 'viewer', 'custom'].map((role) => profile(browser, role)));
+    for (const plan of browserPlans(app)) await checkPlan(people, plan);
     writeFileSync(
       out + '/results.json',
       JSON.stringify({ app, revision: env.GITHUB_SHA, results }, null, 2) + '\n',

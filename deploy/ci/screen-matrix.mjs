@@ -67,16 +67,18 @@ async function readOnlyWrite(page, app) {
   assert.deepEqual(result, [402, app === 'wms' ? 'PLAN_READ_ONLY' : 'plan.read_only']);
 }
 
-export async function checkMatrix(page, app, states, ready) {
+export async function checkMatrix(page, app, states, ready, role = 'owner') {
   const entries = Object.entries(states);
   assert.equal(entries.length, 6);
   if (app === 'portal') {
     for (const [product, state] of entries) {
       const tile = page.getByTestId('tile-' + product);
-      assert.equal(await tile.isVisible(), state === 'F' || state === 'V', product);
+      // Only the CI owner receives every app grant. The other two have CRM.
+      const linked = role === 'owner' || product === 'crm';
+      assert.equal(await tile.isVisible(), linked && (state === 'F' || state === 'V'), product);
       const badge = page.getByTestId('tile-plan-' + product);
-      assert.equal(await badge.isVisible(), state === 'V');
-      if (state === 'V') assert.match(await badge.innerText(), /View only/i);
+      assert.equal(await badge.isVisible(), linked && state === 'V');
+      if (linked && state === 'V') assert.match(await badge.innerText(), /View only/i);
     }
     return;
   }
@@ -86,7 +88,16 @@ export async function checkMatrix(page, app, states, ready) {
     assert.equal(await page.locator(ready).count(), 0);
     return;
   }
-  if (states[app] === 'V') await readOnlyWrite(page, app);
+  if (role === 'owner' && states[app] === 'V') await readOnlyWrite(page, app);
+}
+
+// The launcher can show local app matches before the record search
+// completes. A missing source or a result from a disabled app must fail.
+export function checkSearch(body, allowed) {
+  assert.equal(body.ok, true);
+  assert.deepEqual(body.failed ?? [], []);
+  assert.ok(Array.isArray(body.results));
+  for (const row of body.results) assert.ok(row.app === 'portal' || allowed.includes(row.app));
 }
 
 // The shell can be visible before hydration. Wait for the interactive menu
@@ -98,13 +109,20 @@ export async function checkNavigation(page, app, states, expect) {
   if (app === 'portal') {
     const input = page.getByTestId('launcher-search');
     const results = page.locator('[data-testid="search-result"][data-kind="app"]');
-    await expect(async () => {
-      if (!(await results.first().isVisible())) {
-        await input.fill('');
-        await input.fill('KitStak');
-      }
-      await expect(results.first()).toBeVisible({ timeout: 3000 });
-    }).toPass({ timeout: 30_000 });
+    const [response] = await Promise.all([
+      page.waitForResponse(
+        (r) => new URL(r.url()).pathname === '/api/search' && r.request().method() === 'POST',
+      ),
+      expect(async () => {
+        if (!(await results.first().isVisible())) {
+          await input.fill('');
+          await input.fill('KitStak');
+        }
+        await expect(results.first()).toBeVisible({ timeout: 3000 });
+      }).toPass({ timeout: 30_000 }),
+    ]);
+    assert.equal(response.status(), 200);
+    checkSearch(await response.json(), allowed);
     assert.deepEqual(await results.evaluateAll((els) => els.map((el) => el.dataset.app).sort()), allowed);
     return;
   }
