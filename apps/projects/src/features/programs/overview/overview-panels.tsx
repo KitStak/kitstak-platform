@@ -460,16 +460,22 @@ function minutesAgo(iso: string | null | undefined): string | null {
 }
 
 export function PulsePanel({ parity }: { readonly parity: PulseParityDTO }) {
-  const { key, program, capabilities, moneyHidden } = useCurrentProgram();
+  const { key, program, capabilities, moneyHidden: projectsHidden } = useCurrentProgram();
   const queryClient = useQueryClient();
   const pulse = useProgramPulse(key);
   const hydrated = useHydrated();
   const [linking, setLinking] = useState(false);
-  const job = pulse.data?.job ?? null;
+  // Summary and detail refresh independently. Either denial must override cached amounts.
+  if (pulse.data?.available === false) return null;
+  if (!parity.job && (pulse.data?.readOnly || pulse.data?.moneyHidden)) return null;
+  const job = pulse.data?.job?.id === parity.job?.id ? pulse.data?.job : null;
+  const moneyHidden =
+    projectsHidden || parity.moneyHidden || pulse.data?.moneyHidden || pulse.isError || (pulse.data && !job);
   // This month's revenue is what Pulse stamped for the program (it matches Projects to the cent).
   // Cost, profit and margin are the job's own totals to date, read from the same Pulse numbers the
   // job page shows, so the two apps never show two different margins for one job.
-  const revenue = pulse.data?.stamped?.totalCents ? BigInt(pulse.data.stamped.totalCents) : null;
+  const revenue =
+    !moneyHidden && pulse.data?.stamped?.totalCents ? BigInt(pulse.data.stamped.totalCents) : null;
   const totals = pulse.data?.jobTotals ?? null;
   if (!parity.job && parity.state === 'no_job') {
     return (

@@ -549,6 +549,8 @@ export interface TodayDTO {
 }
 
 export interface PulseParityDTO {
+  /** The job is readable but its financial figures are not, even from cached detail. */
+  readonly moneyHidden?: boolean;
   readonly available: boolean;
   readonly job: {
     readonly id: string;

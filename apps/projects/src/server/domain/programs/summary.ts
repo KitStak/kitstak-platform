@@ -134,9 +134,8 @@ async function pulseParity(
       pendingSince: null,
       lastSyncAt: null,
     };
-  // A parity verdict (and especially the difference) is itself a financial figure.
-  // Do not compare the bridge's redacted zeros against real Projects revenue.
-  if (result.moneyHidden || (!result.job && result.readOnly)) return null;
+  // The empty panel invites a write. View only access still shows an existing job (CR-4).
+  if (!result.job && (result.moneyHidden || result.readOnly)) return null;
   if (!result.job)
     return {
       available: true,
@@ -149,11 +148,30 @@ async function pulseParity(
       pendingSince: result.pendingSince,
       lastSyncAt: result.lastSyncAt,
     };
-  const hidden = !access.caps.seesMoney || result.moneyHidden;
+  const job = {
+    id: result.job.id,
+    number: result.job.number,
+    name: result.job.name,
+    url: `${appUrls().pulse}${result.job.path}`,
+  };
+  // SPEC 6.5 keeps job identity visible. Comparing redacted zeros would reveal a false gap.
+  if (result.moneyHidden || !access.caps.seesMoney)
+    return {
+      available: true,
+      moneyHidden: true,
+      job,
+      projectsCents: null,
+      pulseCents: null,
+      deltaCents: null,
+      state: 'hidden',
+      text: '',
+      pendingSince: null,
+      lastSyncAt: null,
+    };
   const read = await readProgramMonth(db as never, ctx.orgId, access.program.id, month);
   const projects =
     read.output
-      .filter((row) => row.posting === 'program_job' && row.pulseJobId === result.job!.id)
+      .filter((row) => row.posting === 'program_job' && row.pulseJobId === job.id)
       .reduce((sum, row) => sum + BigInt(row.revenueCents), ZERO) +
     read.ledger.reduce((sum, row) => sum + row.cents, ZERO);
   const pulse = BigInt(result.stamped.totalCents);
@@ -169,15 +187,10 @@ async function pulseParity(
         : `Pulse is ${formatCents(absDelta)} off`;
   return {
     available: true,
-    job: {
-      id: result.job.id,
-      number: result.job.number,
-      name: result.job.name,
-      url: `${appUrls().pulse}${result.job.path}`,
-    },
-    projectsCents: centsOut(projects, hidden),
-    pulseCents: centsOut(pulse, hidden),
-    deltaCents: centsOut(deltaCents, hidden),
+    job,
+    projectsCents: projects.toString(),
+    pulseCents: pulse.toString(),
+    deltaCents: deltaCents.toString(),
     state,
     text,
     pendingSince: result.pendingSince,

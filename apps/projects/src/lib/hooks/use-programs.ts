@@ -125,6 +125,7 @@ export interface OtherPricesDTO {
 }
 
 export interface ProgramPulseDTO {
+  readonly readOnly?: boolean;
   readonly available: boolean;
   readonly reason?: string;
   readonly moneyHidden?: boolean;
