@@ -184,6 +184,28 @@ describe('Better Auth sign-in (WMS instance)', () => {
     expect(status).toBeLessThan(500);
   });
 
+  it('never sends unknown or multi-organization login attempts to the platform warehouse', async () => {
+    current = await seededDb();
+    const { member, organization } = await import('@kitstak/db/schema');
+    const [other] = await current.db
+      .insert(organization)
+      .values({ name: 'Second', slug: 'second', createdAt: new Date() })
+      .returning();
+    await current.db
+      .insert(member)
+      .values({
+        organizationId: other!.id,
+        userId: current.ids.operator,
+        role: 'member',
+        createdAt: new Date(),
+      });
+    expect(await signInStatus('unknown@example.test', 'Bad!password91')).toBe(401);
+    expect(await signInStatus('op@kitstak.io', 'Bad!password91')).toBe(401);
+    expect(await signInStatus('op@kitstak.io', TEST_PASSWORD)).toBe(200);
+    const audits = await current.db.select().from(auditLog);
+    expect(audits.filter((row) => row.action === 'auth.login')).toHaveLength(0);
+  });
+
   it('locks after repeated failures, answers the GENERIC error while locked (M5), audits reasons', async () => {
     current = await seededDb();
     for (let i = 0; i < 5; i += 1) {

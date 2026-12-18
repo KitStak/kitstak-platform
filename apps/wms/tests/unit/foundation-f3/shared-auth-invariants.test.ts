@@ -9,9 +9,7 @@
  *  - M3 residual: `/change-password` (served on CRM) verifies the CURRENT password, so
  *    repeated wrong guesses there increment the SAME per-email lockout state as sign-in
  *    failures, and a locked account's change-password answers the generic message.
- *  - NEW-4: the WMS audit sink keeps events for core-only subjects (no wms.users row)
- *    by writing `user_id = NULL` with the email in `detail`, instead of dropping the
- *    row on the FK failure.
+ *  - Unbound sessions cannot leak into the platform warehouse audit log.
  */
 import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -223,15 +221,9 @@ describe('shared-factory auth invariants', () => {
     // belongs to no org with a warehouse, so the refusal reads `no_warehouse` (one separate
     // warehouse per organization); a member WITHOUT a profile reads `no_profile`.
     const cookie = await signInCookie(current.db, email);
-    // NEW-4: that sign-in went through the WMS instance, whose audit sink previously
-    // dropped the event on the wms.users FK — the row must exist with user_id NULL and
-    // the email preserved in detail.
     const audits = await current.db.select().from(auditLog);
-    const crmOnlyLogin = audits.find(
-      (row) => row.action === 'auth.login' && row.outcome === 'success' && row.detail?.includes(email),
-    );
-    expect(crmOnlyLogin).toBeTruthy();
-    expect(crmOnlyLogin?.userId).toBeNull();
+    expect(audits.filter((row) => row.action === 'auth.login')).toHaveLength(0);
+    expect(JSON.stringify(audits)).not.toContain(email);
     expect(await resolveSession(current.db, new Headers({ cookie }))).toEqual({
       ok: false,
       reason: 'no_warehouse',

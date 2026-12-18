@@ -60,6 +60,7 @@ import { getPlatformDb, getTenantDbFor, type AppDb } from '@/server/api/db';
 import { entitlementsAllowAll } from '@/server/auth/entitlements';
 import { users } from '@/server/db/schema';
 import { log } from '@/server/log';
+import { auditSignInFailure } from '@kitstak/auth/password-policy';
 import { writeAudit } from './audit';
 import { getPasswordPolicy } from './password-policy';
 import { buildAppOriginOptions, resolveAppOrigin } from '@kitstak/ui/app-urls';
@@ -183,6 +184,34 @@ async function auditUserId(db: AppDb, id: string): Promise<string | null> {
   return local?.id ?? null;
 }
 
+/** The legacy audit sink is the platform warehouse only. Before the session
+ * is available, do not guess which organization a multi-org user meant. */
+async function auditPlatformLogin(
+  db: AppDb,
+  event: {
+    action: 'auth.login' | 'auth.password.rejected';
+    userId: string | null;
+    outcome: 'success' | 'failure';
+    reason?: string;
+  },
+) {
+  if (!event.userId) return;
+  const { listWmsOrgs } = await import('@/server/tenancy/registry');
+  const choices = await listWmsOrgs(db, event.userId);
+  if (choices.length !== 1 || choices[0]?.schemaName !== WMS_PLATFORM_SCHEMA) return;
+  const warehouse = await authWarehouse(db);
+  const localId = await auditUserId(warehouse, event.userId);
+  await writeAudit(warehouse, {
+    action: event.action,
+    entity: 'user',
+    entityId: event.userId,
+    userId: event.outcome === 'success' ? localId : null,
+    outcome: event.outcome,
+    detail: event.reason ? { reason: event.reason } : {},
+  });
+  return { warehouse, localId };
+}
+
 /** A WMS password session can switch organizations. Evaluate the shared identity
  * by ID against each openable warehouse before issuing it. An admin exception
  * for one tenant never exempts another. Other apps own their login hooks. */
@@ -251,20 +280,17 @@ function wmsSignInGate(db: AppDb) {
     const refused = await passwordRefusal(db, email);
     if (!refused) return;
     const genericRejection = async (reason: string): Promise<APIError> => {
-      // Audit first (best effort, AWAITED), then the uniform refusal. Fire-and-forget left
-      // the INSERT in flight when the 401 ended the response; on Vercel the instance is then
-      // suspended mid-query and the pooled connection stays wedged (`writeAudit` never throws).
-      const warehouse = await authWarehouse(db);
-      await writeAudit(warehouse, {
-        action: 'auth.login',
-        entity: 'user',
-        entityId: refused.id,
-        userId: await auditUserId(warehouse, refused.id),
-        outcome: 'failure',
-        detail: { email, reason },
-        ip: ctx.headers?.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
-        userAgent: ctx.headers?.get('user-agent') ?? null,
-      });
+      await auditSignInFailure(db, refused.id);
+      try {
+        await auditPlatformLogin(db, {
+          action: 'auth.login',
+          outcome: 'failure',
+          userId: refused.id,
+          reason,
+        });
+      } catch {
+        // A missing audit store cannot change the uniform refusal.
+      }
       return new APIError('UNAUTHORIZED', {
         message: 'Invalid email or password',
         code: 'INVALID_EMAIL_OR_PASSWORD',
@@ -325,23 +351,9 @@ function buildAuth(db: AppDb): KitstakAuth {
     passwordPolicy: {
       loadPolicy: async () => await getPasswordPolicy(await authWarehouse(db)),
       onAuditEvent: async (event) => {
-        // NEW-4: the subject can be a core-only identity (e.g. a CRM-provisioned user
-        // with no wms.users row). audit_log.user_id FKs wms.users, so inserting that id
-        // would fail and DROP the event — write userId null instead; the email stays in
-        // `detail` so the row remains attributable.
-        const warehouse = await authWarehouse(db);
-        const wmsUserId = event.userId ? await auditUserId(warehouse, event.userId) : null;
-        await writeAudit(warehouse, {
-          action: event.action,
-          entity: 'user',
-          entityId: wmsUserId ?? event.email,
-          userId: wmsUserId,
-          outcome: event.outcome,
-          detail: { email: event.email, ...(event.reason ? { reason: event.reason } : {}) },
-          ip: event.ip,
-          userAgent: event.userAgent,
-        });
-        if (event.action === 'auth.login' && event.outcome === 'success' && wmsUserId) {
+        const platform = await auditPlatformLogin(db, event);
+        if (event.action === 'auth.login' && event.outcome === 'success' && platform?.localId) {
+          const { warehouse, localId: wmsUserId } = platform;
           const now = new Date();
           await warehouse
             .update(userProfiles)
