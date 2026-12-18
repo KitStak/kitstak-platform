@@ -61,6 +61,7 @@ import { entitlementsAllowAll } from '@/server/auth/entitlements';
 import { users } from '@/server/db/schema';
 import { log } from '@/server/log';
 import { writeAudit } from './audit';
+import type { PasswordPolicyAuditEvent } from '@kitstak/auth/password-policy';
 import { getPasswordPolicy } from './password-policy';
 import { buildAppOriginOptions, resolveAppOrigin } from '@kitstak/ui/app-urls';
 
@@ -185,15 +186,7 @@ async function auditUserId(db: AppDb, id: string): Promise<string | null> {
 
 /** The legacy audit sink is the platform warehouse only. Before the session
  * is available, do not guess which organization a multi-org user meant. */
-async function auditPlatformLogin(
-  db: AppDb,
-  event: {
-    action: 'auth.login' | 'auth.password.rejected';
-    userId: string | null;
-    outcome: 'success' | 'failure';
-    reason?: string;
-  },
-) {
+async function auditPlatformLogin(db: AppDb, event: PasswordPolicyAuditEvent) {
   if (!event.userId) return;
   const { listWmsOrgs } = await import('@/server/tenancy/registry');
   const choices = await listWmsOrgs(db, event.userId);
@@ -204,9 +197,13 @@ async function auditPlatformLogin(
     action: event.action,
     entity: 'user',
     entityId: event.userId,
-    userId: event.outcome === 'success' ? localId : null,
+    // Legacy reports group by the local subject (even for failures). Never put
+    // a Core-only UUID in this foreign key, or a submitted address in entityId.
+    userId: localId,
     outcome: event.outcome,
-    detail: event.reason ? { reason: event.reason } : {},
+    detail: { email: event.email, ...(event.reason ? { reason: event.reason } : {}) },
+    ip: event.ip,
+    userAgent: event.userAgent,
   });
   return { warehouse, localId };
 }
@@ -284,6 +281,9 @@ function wmsSignInGate(db: AppDb) {
           action: 'auth.login',
           outcome: 'failure',
           userId: refused.id,
+          email,
+          ip: ctx.headers?.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
+          userAgent: ctx.headers?.get('user-agent') ?? null,
           reason,
         });
       } catch {
@@ -349,6 +349,7 @@ function buildAuth(db: AppDb): KitstakAuth {
     passwordPolicy: {
       loadPolicy: async () => await getPasswordPolicy(await authWarehouse(db)),
       onAuditEvent: async (event) => {
+        // The shared plugin awaits this hook inside its best-effort audit boundary.
         const platform = await auditPlatformLogin(db, event);
         if (event.action === 'auth.login' && event.outcome === 'success' && platform?.localId) {
           const { warehouse, localId: wmsUserId } = platform;

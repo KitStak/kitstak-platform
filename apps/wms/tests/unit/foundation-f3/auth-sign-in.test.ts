@@ -11,7 +11,7 @@ import type { AppDb } from '@/server/api/db';
 import { resolveAppAssignments } from '@kitstak/db/member-roles';
 import { TEMPLATES } from '@kitstak/permissions/apps/wms';
 import { apps, users, auditLog } from '@/server/db/schema';
-import { account, passwordPolicyState } from '@kitstak/db/schema';
+import { account, passwordPolicyState, userProfiles } from '@kitstak/db/schema';
 import { seededDb, TEST_PASSWORD, type SeededDb } from './fixtures';
 
 vi.mock('@kitstak/db/member-roles', async (original) => ({
@@ -35,6 +35,7 @@ function headersFor(extra: Record<string, string> = {}): Headers {
   return new Headers({
     origin: 'http://localhost:3000',
     host: 'localhost:3000',
+    'user-agent': 'WMS audit test',
     'x-forwarded-for': `10.77.${Math.floor(ipCounter / 250)}.${(ipCounter % 250) + 1}`,
     ...extra,
   });
@@ -135,7 +136,8 @@ describe('Better Auth sign-in (WMS instance)', () => {
         .from(auditLog)
         .where(and(eq(auditLog.entityId, profileId), eq(auditLog.outcome, 'failure')));
       expect(refusal?.userId).toBeNull();
-      expect(refusal?.detail).toContain('sso_required');
+      expect(refusal).toMatchObject({ ip: expect.stringMatching(/^10\.77\./), userAgent: 'WMS audit test' });
+      expect(JSON.parse(refusal!.detail!)).toEqual({ email, reason: 'sso_required' });
       vi.mocked(resolveAppAssignments).mockResolvedValueOnce([
         { ...admin, scopes: { warehouse: 'all', client: 'all' } },
       ]);
@@ -191,19 +193,17 @@ describe('Better Auth sign-in (WMS instance)', () => {
       .insert(organization)
       .values({ name: 'Second', slug: 'second', createdAt: new Date() })
       .returning();
-    await current.db
-      .insert(member)
-      .values({
-        organizationId: other!.id,
-        userId: current.ids.operator,
-        role: 'member',
-        createdAt: new Date(),
-      });
+    await current.db.insert(member).values({
+      organizationId: other!.id,
+      userId: current.ids.operator,
+      role: 'member',
+      createdAt: new Date(),
+    });
     expect(await signInStatus('unknown@example.test', 'Bad!password91')).toBe(401);
     expect(await signInStatus('op@kitstak.io', 'Bad!password91')).toBe(401);
     expect(await signInStatus('op@kitstak.io', TEST_PASSWORD)).toBe(200);
     const audits = await current.db.select().from(auditLog);
-    expect(audits.filter((row) => row.action === 'auth.login')).toHaveLength(0);
+    expect(audits).toHaveLength(0);
   });
 
   it('locks after repeated failures, answers the GENERIC error while locked (M5), audits reasons', async () => {
@@ -233,10 +233,52 @@ describe('Better Auth sign-in (WMS instance)', () => {
     expect(await signInStatus('op@kitstak.io', TEST_PASSWORD)).toBe(200);
     const [state] = await current.db.select().from(passwordPolicyState);
     expect(state?.failedLoginCount ?? 0).toBe(0);
-    const success = (await current.db.select().from(auditLog)).find(
-      (row) => row.action === 'auth.login' && row.outcome === 'success',
+    const audits = await current.db.select().from(auditLog);
+    expect(audits).toHaveLength(2);
+    const login = {
+      action: 'auth.login',
+      entityId: current.ids.operator,
+      userId: current.ids.operator,
+      ip: expect.stringMatching(/^10\.77\./),
+      userAgent: 'WMS audit test',
+    };
+    expect(audits).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          ...login,
+          outcome: 'failure',
+          detail: JSON.stringify({ email: 'op@kitstak.io', reason: 'invalid_credentials' }),
+        }),
+        expect.objectContaining({
+          ...login,
+          outcome: 'success',
+          detail: JSON.stringify({ email: 'op@kitstak.io' }),
+        }),
+      ]),
     );
-    expect(success?.userId).toBe(current.ids.operator);
+    const [profile] = await current.db
+      .select()
+      .from(userProfiles)
+      .where(eq(userProfiles.userId, current.ids.operator));
+    const [local] = await current.db.select().from(users).where(eq(users.id, current.ids.operator));
+    expect(profile?.lastLoginAt).toBeInstanceOf(Date);
+    expect(local?.lastLoginAt).toBe(profile?.lastLoginAt?.toISOString());
+  });
+
+  it('keeps login responses intact when the audit membership lookup fails', async () => {
+    current = await seededDb();
+    const registry = await import('@/server/tenancy/registry');
+    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', '');
+    const lookup = vi.spyOn(registry, 'listWmsOrgs').mockRejectedValue(new Error('audit lookup unavailable'));
+    try {
+      expect(await signInStatus('op@kitstak.io', 'Bad!password91')).toBe(401);
+      expect(await signInStatus('op@kitstak.io', TEST_PASSWORD)).toBe(200);
+      expect(lookup).toHaveBeenCalledTimes(2);
+      expect(await current.db.select().from(auditLog)).toHaveLength(0);
+    } finally {
+      lookup.mockRestore();
+      vi.unstubAllEnvs();
+    }
   });
 
   it("Better Auth's own /change-password and /update-user are blocked on WMS (M3)", async () => {

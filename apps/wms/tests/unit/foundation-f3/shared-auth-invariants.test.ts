@@ -222,7 +222,7 @@ describe('shared-factory auth invariants', () => {
     // warehouse per organization); a member WITHOUT a profile reads `no_profile`.
     const cookie = await signInCookie(current.db, email);
     const audits = await current.db.select().from(auditLog);
-    expect(audits.filter((row) => row.action === 'auth.login')).toHaveLength(0);
+    expect(audits).toHaveLength(0);
     expect(JSON.stringify(audits)).not.toContain(email);
     expect(await resolveSession(current.db, new Headers({ cookie }))).toEqual({
       ok: false,

@@ -432,11 +432,18 @@ export function passwordPolicyPlugin(options: PasswordPolicyPluginOptions = {}) 
             const state = await findState(adapter, email);
             const lockedTime = toTime(state?.lockedUntil);
             if (lockedTime !== null && lockedTime > now().getTime()) {
+              // Failure to resolve an audit subject must not change the generic rejection.
+              const lockedUser = await adapter
+                .findOne<{ id: string }>({
+                  model: 'user',
+                  where: [{ field: 'email', value: email }],
+                })
+                .catch(() => null);
               await emitAudit({
                 action: ctx.path === '/change-password' ? 'auth.password.rejected' : 'auth.login',
                 outcome: 'failure',
                 email,
-                userId: null,
+                userId: lockedUser?.id ?? null,
                 reason: 'locked',
                 ...requestMeta(ctx.headers),
               });
