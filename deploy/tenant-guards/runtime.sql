@@ -77,6 +77,49 @@ BEGIN
     END IF;
   END LOOP;
   GRANT USAGE ON SCHEMA core TO kitstak_auth, kitstak_scoped;
+  -- Core 0063 removes the implicit function grant. The seven service logins
+  -- inherit this group only for scoped work, including WMS and billing.
+  IF EXISTS (
+    SELECT FROM pg_auth_members m JOIN pg_roles r ON r.oid=m.member
+    WHERE m.roleid='kitstak_scoped'::regrole
+      AND NOT (m.admin_option AND NOT m.inherit_option AND NOT m.set_option
+               AND m.grantor=10 AND m.member=current_user::regrole)
+      AND (r.rolname NOT IN (SELECT 'kitstak_'||s FROM unnest(services) s)
+           OR m.admin_option OR m.set_option OR NOT m.inherit_option)
+  ) OR EXISTS (
+    SELECT FROM pg_auth_members m JOIN pg_roles r ON r.oid=m.roleid
+    WHERE r.rolname IN (SELECT 'kitstak_'||s FROM unnest(services) s)
+      AND NOT (m.admin_option AND NOT m.inherit_option AND NOT m.set_option
+               AND m.grantor=10 AND m.member=current_user::regrole)
+  ) OR has_function_privilege('public','core.role_enabled(uuid,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'Unexpected service membership or missing Core 0063';
+  END IF;
+  DECLARE
+    fn constant oid:='core.role_enabled(uuid,text)'::regprocedure;
+    owner_id constant oid:=(SELECT proowner FROM pg_proc WHERE oid=fn);
+    expected oid[]:=ARRAY[owner_id,'crew_app'::regrole::oid,'ledger_app'::regrole::oid,
+                          'pulse_app'::regrole::oid,'kitstak_scoped'::regrole::oid];
+    stamp text;
+  BEGIN
+    SELECT encode(sha256(convert_to(replace(prosrc,chr(13),''),'UTF8')),'hex') INTO stamp
+      FROM pg_proc WHERE oid=fn AND prosecdef AND proconfig=ARRAY['search_path=pg_catalog']
+        AND provolatile='s' AND prorettype='boolean'::regtype AND NOT proisstrict AND NOT proleakproof
+        AND prolang=(SELECT oid FROM pg_language WHERE lanname='sql');
+    IF stamp IS DISTINCT FROM '15b91c372be33c48c9c1c6f6e219a96113a030d0c1c2b3f0bfd87ef5d11a3eb9' THEN
+      RAISE EXCEPTION 'Unexpected Core 0063 implementation';
+    END IF;
+    IF obj_description(fn,'pg_proc') IS DISTINCT FROM 'KitStak 0063 '||stamp THEN
+      RAISE EXCEPTION 'Missing Core 0063 implementation stamp';
+    END IF;
+    GRANT EXECUTE ON FUNCTION core.role_enabled(uuid,text) TO kitstak_scoped;
+    IF EXISTS (SELECT FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+               WHERE p.oid=fn AND (a.grantee<>ALL(expected) OR a.is_grantable OR a.grantor<>owner_id))
+       OR EXISTS (SELECT FROM unnest(expected) e WHERE NOT EXISTS (
+            SELECT FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+             WHERE p.oid=fn AND a.grantee=e AND a.privilege_type='EXECUTE')) THEN
+      RAISE EXCEPTION 'Unexpected direct function ACL';
+    END IF;
+  END;
   FOR tbl IN
     SELECT n.nspname AS ns,c.relname AS t,c.oid AS id,c.relrowsecurity AS secured,
       EXISTS (SELECT FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attname='org_id'
