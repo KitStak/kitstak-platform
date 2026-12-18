@@ -6,7 +6,7 @@
  * from deal" lands here ready to go:
  *   /projects/new?template=builtin:client-onboarding&crmItem=<id>&customer=<id>&name=…&space=<id>
  */
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import {
@@ -413,7 +413,12 @@ export function NewProjectWizard({ prefill }: { readonly prefill: NewProjectPref
   const [members, setMembers] = useState<MemberChoice[]>([]);
   const [crmKind, setCrmKind] = useState<'crm_item' | 'crm_account'>('crm_item');
   // undefined = not touched yet, so the prefilled record (from CRM's deep link) is used.
-  const [crmChoice, setCrmRecord] = useState<ResolvedTargetDTO | null | undefined>(undefined);
+  const [crmChoice, setChoice] = useState<ResolvedTargetDTO | null | undefined>(undefined);
+  const selection = useRef(0);
+  const setCrmRecord = (record: ResolvedTargetDTO | null) => {
+    selection.current++;
+    setChoice(record);
+  };
   const [customerChoice, setCustomer] = useState<ResolvedTargetDTO | null | undefined>(undefined);
   const [creating, setCreating] = useState(false);
 
@@ -516,14 +521,16 @@ export function NewProjectWizard({ prefill }: { readonly prefill: NewProjectPref
 
   // F-29: a picked CRM deal or account fills in the name (when untyped) and its linked client (when none is picked).
   const prefillFromCrm = async (itemId: string) => {
+    const request = selection.current;
     const result = await crmRecordPrefillAction({ itemId });
+    if (request !== selection.current) return;
     if (!result.ok || !result.data || !crmStillAvailable()) {
-      setCrmRecord((current) => (current?.id === itemId ? null : current));
+      setCrmRecord(null);
       return;
     }
-    const patch = crmPrefillPatch({ nameInput, customer }, result.data);
-    if (patch.name) setName(patch.name);
-    if (patch.customer) setCustomer(patch.customer);
+    const patch = crmPrefillPatch({ nameInput: null, customer: null }, result.data);
+    setName((current) => current ?? patch.name ?? null);
+    if (!prefill.customerId) setCustomer((current) => (current === undefined ? patch.customer : current));
   };
 
   const goTo = (next: number) => {
