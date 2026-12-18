@@ -8,6 +8,7 @@
  *   undo    rows the file added are taken off; rows it changed go back, unless one was changed by hand since.
  */
 import 'server-only';
+import { planSources } from './plan-sources';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Executor, Transaction } from '@/server/db';
 import { importRows, planInputs, sites } from '@/server/db/schema';
@@ -52,7 +53,13 @@ export async function planPlanInputs(
   const existing = await executor
     .select()
     .from(planInputs)
-    .where(and(eq(planInputs.orgId, ctx.orgId), isNull(planInputs.deletedAt)));
+    .where(
+      and(
+        eq(planInputs.orgId, ctx.orgId),
+        isNull(planInputs.deletedAt),
+        (await planSources(ctx.orgId)).inputs,
+      ),
+    );
   const byId = new Map(existing.map((row) => [row.id, row]));
   const byKey = new Map(existing.map((row) => [`${row.siteId}|${row.workDate}|${lc(row.label)}`, row]));
   const seen = new Set<string>();
@@ -215,7 +222,13 @@ export async function undoPlanInputs(
       ? await tx
           .select()
           .from(planInputs)
-          .where(and(eq(planInputs.orgId, ctx.orgId), inArray(planInputs.id, ids)))
+          .where(
+            and(
+              eq(planInputs.orgId, ctx.orgId),
+              inArray(planInputs.id, ids),
+              (await planSources(ctx.orgId)).inputs,
+            ),
+          )
           .for('update')
       : [];
   const byId = new Map(current.map((row) => [row.id, row]));

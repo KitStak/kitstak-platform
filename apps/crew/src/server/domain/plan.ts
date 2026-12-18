@@ -6,6 +6,7 @@
  * only with `pay:manage`. "Fill the gap" writes the schedule, so it needs `schedule:draft`.
  */
 import 'server-only';
+import { planSources } from './plan-sources';
 import { and, asc, desc, eq, gte, isNull, lte, sql } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -101,6 +102,7 @@ export interface SignalDto {
   readonly siteName: string | null;
   readonly note: string | null;
   readonly fromCrm: boolean;
+  readonly readOnly: boolean;
   readonly version: number;
 }
 
@@ -200,6 +202,7 @@ export const readPlanPage = scoped(async function readPlanPage(
         )
         .orderBy(asc(laborClasses.name))
     : [];
+  const sources = await planSources(ctx.orgId, 'read');
   const signalRows = await db
     .select({ signal: planSignals, siteName: sites.name })
     .from(planSignals)
@@ -207,6 +210,7 @@ export const readPlanPage = scoped(async function readPlanPage(
     .where(
       and(
         eq(planSignals.orgId, ctx.orgId),
+        sources.signals,
         isNull(planSignals.deletedAt),
         gte(planSignals.startDate, addDays(today, -30)),
         lte(planSignals.startDate, addDays(today, SIGNAL_DAYS_AHEAD)),
@@ -224,6 +228,7 @@ export const readPlanPage = scoped(async function readPlanPage(
       siteName,
       note: signal.note,
       fromCrm: signal.crmDealItemId !== null,
+      readOnly: sources.crmReadOnly && (signal.source === 'crm' || signal.crmDealItemId !== null),
       version: signal.version,
     }));
   const paceRows = await loadPaces(db, ctx.orgId);
@@ -565,7 +570,12 @@ export const savePlanInput = scoped(async function savePlanInput(
         .select()
         .from(planInputs)
         .where(
-          and(eq(planInputs.orgId, ctx.orgId), eq(planInputs.id, input.id), isNull(planInputs.deletedAt)),
+          and(
+            eq(planInputs.orgId, ctx.orgId),
+            eq(planInputs.id, input.id),
+            isNull(planInputs.deletedAt),
+            (await planSources(ctx.orgId)).inputs,
+          ),
         )
         .for('update');
       if (!current) throw notFound('That plan row');
@@ -660,7 +670,14 @@ export const removePlanInput = scoped(async function removePlanInput(
     const [current] = await tx
       .select()
       .from(planInputs)
-      .where(and(eq(planInputs.orgId, ctx.orgId), eq(planInputs.id, inputId), isNull(planInputs.deletedAt)))
+      .where(
+        and(
+          eq(planInputs.orgId, ctx.orgId),
+          eq(planInputs.id, inputId),
+          isNull(planInputs.deletedAt),
+          (await planSources(ctx.orgId)).inputs,
+        ),
+      )
       .for('update');
     if (!current) throw notFound('That plan row');
     requireSiteScope(access, current.siteId);
@@ -1055,7 +1072,12 @@ export const saveSignal = scoped(async function saveSignal(
         .select()
         .from(planSignals)
         .where(
-          and(eq(planSignals.orgId, ctx.orgId), eq(planSignals.id, input.id), isNull(planSignals.deletedAt)),
+          and(
+            eq(planSignals.orgId, ctx.orgId),
+            eq(planSignals.id, input.id),
+            isNull(planSignals.deletedAt),
+            (await planSources(ctx.orgId)).signals,
+          ),
         )
         .for('update');
       if (!current) throw notFound('That new work');
@@ -1122,7 +1144,12 @@ export const removeSignal = scoped(async function removeSignal(
       .select()
       .from(planSignals)
       .where(
-        and(eq(planSignals.orgId, ctx.orgId), eq(planSignals.id, signalId), isNull(planSignals.deletedAt)),
+        and(
+          eq(planSignals.orgId, ctx.orgId),
+          eq(planSignals.id, signalId),
+          isNull(planSignals.deletedAt),
+          (await planSources(ctx.orgId)).signals,
+        ),
       )
       .for('update');
     if (!current) throw notFound('That new work');
@@ -1235,6 +1262,7 @@ export const exportPlanInputsCsv = scoped(async function exportPlanInputsCsv(
     .where(
       and(
         eq(planInputs.orgId, ctx.orgId),
+        (await planSources(ctx.orgId, 'read')).inputs,
         isNull(planInputs.deletedAt),
         filters.siteId && isUuid(filters.siteId) ? eq(planInputs.siteId, filters.siteId) : undefined,
         from ? gte(planInputs.workDate, from) : undefined,
