@@ -503,11 +503,14 @@ export async function revokeApiToken(ctx: ServiceContext, tokenId: string): Prom
   if (row.userId !== ctx.userId && !isOrgAdmin(ctx)) throw new NotFoundError('Token');
   const [updated] = row.revokedAt
     ? [row]
-    : await ctx.db
-        .update(apiTokens)
-        .set({ revokedAt: new Date() })
-        .where(eq(apiTokens.id, tokenId))
-        .returning();
+    : await ctx.db.transaction(async (tx) => {
+        await tx.execute(sql`select set_config('kitstak.crm_revoker',${ctx.userId},true)`);
+        return tx
+          .update(apiTokens)
+          .set({ revokedAt: new Date() })
+          .where(and(eq(apiTokens.id, tokenId), eq(apiTokens.orgId, ctx.orgId)))
+          .returning();
+      });
   if (!updated) throw new NotFoundError('Token');
   const [owner] = await ctx.db
     .select({ name: user.name })

@@ -12,7 +12,8 @@ if (url && !['localhost', '127.0.0.1'].includes(new URL(url).hostname))
 const origin = 'http://localhost:3300';
 const secret = 'local-organization-test-only-' + randomUUID();
 
-it.skipIf(!url).each(['portal', 'crm', 'projects', 'crew', 'ledger', 'pulse', 'wms'])(
+const apps = ['portal', 'crm', 'projects', 'crew', 'ledger', 'pulse', 'wms'];
+it.skipIf(!url).each(apps)(
   '%s scopes workspace discovery and switching to the signed session, including direct calls',
   async (app) => {
     const setup = createPgPool(url!);
@@ -60,6 +61,38 @@ it.skipIf(!url).each(['portal', 'crm', 'projects', 'crew', 'ledger', 'pulse', 'w
       await pool.query('SET SESSION AUTHORIZATION kitstak_' + app);
       const db = createPgDb(scopePool(pool, 'postgres://kitstak_' + app + '@localhost/test', requestOrg));
       const auth = createAuth({ db, schema, secret, baseURL: origin, trustedOrigins: [origin] });
+      // Exercise the actual email endpoint under the app's restricted login.
+      const password = randomUUID() + '!Te5t';
+      const hash = await (await auth.$context).password.hash(password);
+      await setup.query(
+        `insert into core.account(id,account_id,provider_id,user_id,password,created_at,updated_at)
+         values (gen_random_uuid(),$1::text,'credential',$1::uuid,$2,now(),now())`,
+        [other, hash],
+      );
+      const signIn = async (attempt: string) =>
+        auth.handler(
+          new Request(origin + '/api/auth/sign-in/email', {
+            method: 'POST',
+            headers: {
+              origin,
+              'content-type': 'application/json',
+              'x-forwarded-for': `192.0.2.${1 + apps.indexOf(app)}`,
+            },
+            body: JSON.stringify({ email: other + '@example.test', password: attempt }),
+          }),
+        );
+      expect((await signIn(randomUUID())).status).toBe(401);
+      expect((await signIn(password)).status).toBe(200);
+      const logins = await setup.query(
+        `SELECT action, actor_id FROM core.audit_events WHERE entity_type='user' AND entity_id=$1 AND org_id=$2
+         ORDER BY occurred_at`,
+        [other, foreign],
+      );
+      expect(logins.rows).toEqual([
+        { action: 'auth.sign_in', actor_id: other },
+        { action: 'auth.sign_in_failed', actor_id: null },
+        { action: 'auth.sign_in', actor_id: other },
+      ]);
       const get = (path: string, h = headers) =>
         auth.handler(new Request(origin + '/api/auth/organization/' + path, { headers: h }));
       const organizations = async (h: Headers) => {
@@ -118,6 +151,19 @@ it.skipIf(!url).each(['portal', 'crm', 'projects', 'crew', 'ledger', 'pulse', 'w
       );
       expect((await switchTo(b)).status).toBe(403);
       expect(await organizations(headers)).toEqual([a]);
+      const events = await setup.query(
+        `SELECT action,org_id FROM core.audit_events
+         WHERE source='core' AND entity_type='user' AND actor_id=$1 AND entity_id=$1
+         ORDER BY occurred_at`,
+        [owner],
+      );
+      const switched = (org_id: string) => ({ action: 'auth.organization_switched', org_id });
+      expect(events.rows).toEqual([
+        { action: 'auth.sign_in', org_id: a },
+        switched(b),
+        ...(app === 'portal' ? [switched(a), switched(b)] : []),
+        switched(a),
+      ]);
       await setup.query('delete from core.session where user_id=$1', [owner]);
       expect((await get('list')).status).toBe(401);
       expect(requestActor()).toBeUndefined();

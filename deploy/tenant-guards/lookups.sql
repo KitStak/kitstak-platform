@@ -13,17 +13,31 @@ $$;
 REVOKE ALL ON FUNCTION core.crm_form_org(text), core.pm_form_org(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.crm_form_org(text), core.pm_form_org(text) TO kitstak_auth;
 
+-- Resolve a native CRM token to the workspace needed to re-read it under RLS.
+CREATE OR REPLACE FUNCTION core.crm_token_org(digest text) RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+  SELECT t.org_id FROM crm.api_tokens t
+    WHERE session_user='kitstak_crm' AND t.token_hash=digest AND t.revoked_at IS NULL
+      AND (t.expires_at IS NULL OR t.expires_at>now())
+$$;
+REVOKE ALL ON FUNCTION core.crm_token_org(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.crm_token_org(text) TO kitstak_auth;
+
 -- Authenticate an exact digest before an organization is known. No table grant to the auth role.
 CREATE OR REPLACE FUNCTION core.active_token(digest text)
 RETURNS TABLE(id uuid,org_id uuid,user_id uuid,name text,scopes text[],expires_at timestamptz,last_used_at timestamptz)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 BEGIN
-  RETURN QUERY SELECT t.id,t.org_id,t.user_id,t.name,t.scopes,t.expires_at,now()
+  RETURN QUERY WITH live AS (SELECT t.id,t.org_id,t.user_id,t.name,t.scopes,t.expires_at,now() AS last_used_at
     FROM core.api_tokens t
     WHERE t.token_hash=digest AND t.revoked_at IS NULL AND t.expires_at>now()
       AND EXISTS(SELECT FROM core.member m WHERE m.organization_id=t.org_id AND m.user_id=t.user_id
         AND m.role !~* '(^|,)[[:space:]]*deactivated:')
-      AND NOT EXISTS(SELECT FROM core.sign_in_blocks b WHERE b.user_id=t.user_id);
+      AND NOT EXISTS(SELECT FROM core.sign_in_blocks b WHERE b.user_id=t.user_id)
+  ), logged AS (
+    INSERT INTO core.audit_events(org_id,actor_id,source,action,entity_type,entity_id)
+      SELECT l.org_id,l.user_id,'core','api_token.authenticated','api_token',l.id FROM live l
+  ) SELECT * FROM live;
   IF FOUND THEN
     UPDATE core.api_tokens t SET last_used_at=now()
       WHERE t.token_hash=digest AND (t.last_used_at IS NULL OR t.last_used_at<now()-interval '1 minute');

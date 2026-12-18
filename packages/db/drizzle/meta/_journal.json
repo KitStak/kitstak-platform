@@ -435,6 +435,20 @@
       "when": 1797465690060,
       "tag": "0059_core_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1797465690061,
+      "tag": "0060_identity_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1797465690062,
+      "tag": "0061_audit_sources",
+      "breakpoints": true
     }
   ]
 }

@@ -7,10 +7,12 @@
  * owner's role and the token's scopes. `last_used_at` is written at most once a minute.
  */
 import 'server-only';
-import { and, eq, gt, isNull, lt, or } from 'drizzle-orm';
+import { restrictedLogin, runForOrg } from '@kitstak/db/request-pool';
+import { env } from '@/server/env';
+import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Session } from '@/server/auth/session';
 import { db } from '@/server/db';
-import { apiTokens, user } from '@/server/db/schema';
+import { apiTokens, auditLog, user } from '@/server/db/schema';
 import { UnauthenticatedError } from '@/server/http/errors';
 import { logger } from '@/server/logger';
 import { hashToken } from './admin-security';
@@ -78,6 +80,21 @@ export async function authenticateApiToken(headers: Headers): Promise<TokenPrinc
   if (!hasBearerHeader(headers)) return null;
   const raw = parseBearerToken(headers.get('authorization'));
   if (!raw) throw new UnauthenticatedError('Invalid API token');
+  const digest = hashToken(raw);
+  if (restrictedLogin(env.DATABASE_URL)) {
+    // No browser session or workspace yet. Discover only the matching workspace,
+    // then re-check the token and record the audit under its normal row policy.
+    const result = await db.execute<{ org_id: string | null }>(
+      sql`SELECT core.crm_token_org(${digest}) AS org_id`,
+    );
+    const orgId = result.rows[0]?.org_id;
+    if (!orgId) throw new UnauthenticatedError('Invalid, revoked or expired API token');
+    return runForOrg(orgId, () => authenticateInWorkspace(headers, digest));
+  }
+  return authenticateInWorkspace(headers, digest);
+}
+
+async function authenticateInWorkspace(headers: Headers, digest: string): Promise<TokenPrincipal> {
   const now = new Date();
   const [row] = await db
     .select({ token: apiTokens, owner: user })
@@ -85,13 +102,23 @@ export async function authenticateApiToken(headers: Headers): Promise<TokenPrinc
     .innerJoin(user, eq(user.id, apiTokens.userId))
     .where(
       and(
-        eq(apiTokens.tokenHash, hashToken(raw)),
+        eq(apiTokens.tokenHash, digest),
         isNull(apiTokens.revokedAt),
         or(isNull(apiTokens.expiresAt), gt(apiTokens.expiresAt, now)),
       ),
     )
     .limit(1);
   if (!row) throw new UnauthenticatedError('Invalid, revoked or expired API token');
+
+  // The bearer authenticated even when a later role or scope check denies access.
+  // Record every use independently of the throttled last-used timestamp.
+  await db.insert(auditLog).values({
+    orgId: row.token.orgId,
+    actorId: row.owner.id,
+    action: 'api_token.authenticated',
+    targetType: 'api_token',
+    targetId: row.token.id,
+  });
 
   if (shouldTouchLastUsed(row.token.lastUsedAt, now.getTime())) {
     const cutoff = new Date(now.getTime() - TOKEN_LAST_USED_THROTTLE_MS);
