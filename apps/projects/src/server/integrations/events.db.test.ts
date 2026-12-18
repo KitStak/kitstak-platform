@@ -191,6 +191,64 @@ describe.skipIf(!ready)('integration events: lease, retry and one note', () => {
     expect(await notes()).toBe(1);
   });
 
+  it('a late success rolls back its work while the successor still holds the lease', async () => {
+    const id = await addEvent();
+    const started = deferred();
+    const finish = deferred();
+    const successor = deferred();
+    const resume = deferred();
+    const { db } = await import('@/server/db');
+    const { sql } = await import('drizzle-orm');
+    hook.impl = async () => {
+      if (hook.calls === 1) {
+        started.resolve();
+        await finish.promise;
+        await db.execute(sql`update pm.tasks set title='Stale worker' where org_id=${org.orgId}`);
+      } else {
+        successor.resolve();
+        await resume.promise;
+      }
+    };
+    const late = run();
+    await started.promise;
+    await expire(id);
+    const current = run();
+    await successor.promise;
+    finish.resolve();
+    try {
+      expect(await late).toBe(0);
+      expect(await state(id)).toMatchObject({ processed: false, leased: true, attempts: 2 });
+      expect(await notes()).toBe(0);
+      expect(await org.query('select title from pm.tasks where org_id=$1', [org.orgId])).toEqual([
+        { title: 'Kick off Acme' },
+      ]);
+    } finally {
+      resume.resolve();
+      await current;
+    }
+    expect(await current).toBe(1);
+    expect(await notes()).toBe(1);
+  });
+
+  it('rolls back domain writes if the handler fails, then retries once', async () => {
+    const id = await addEvent();
+    const { db } = await import('@/server/db');
+    const { sql } = await import('drizzle-orm');
+    hook.impl = async () => {
+      await db.execute(sql`update pm.tasks set title='Partial write' where org_id=${org.orgId}`);
+      throw new Error('Handler failed');
+    };
+    expect(await run()).toBe(0);
+    expect(await org.query('select title from pm.tasks where org_id=$1', [org.orgId])).toEqual([
+      { title: 'Kick off Acme' },
+    ]);
+    expect(await notes()).toBe(0);
+    hook.impl = null;
+    await expire(id);
+    expect(await run()).toBe(1);
+    expect(await notes()).toBe(1);
+  });
+
   it('an event that used its five tries is left with its error and not taken again', async () => {
     const id = await addEvent();
     hook.impl = () => Promise.reject(new Error('Still broken'));

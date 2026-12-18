@@ -24,8 +24,7 @@
  *
  * Retries are safe: link automations and created task automations skip a rule that already ran
  * for the same dedupe key, the deal won recipes claim each won deal once, and the inbox notes for
- * an event are written in the same transaction that marks it processed (only while it is still
- * unprocessed), so they go out once even when two drains handled the same event.
+ * an event and handler writes commit with the receipt only while this drain holds the lease.
  *
  * Every drain, from the cron, a CRM wake or a page load, runs only while Projects is at full access
  * for the org (LC-2); below full nothing is claimed, so the events stay pending and run once access
@@ -127,32 +126,45 @@ async function claim(orgId: string): Promise<Claim | null> {
   return { events, lease };
 }
 
+class LeaseLost extends Error {}
+
 /**
- * Marks events handled and writes their inbox notes in the same transaction. An event another
- * drain already finished (after this drain's lease ran out) is left alone, and so are its notes:
- * they went out with the other drain. True when this call marked them.
+ * Run the legacy handler in the same unit of work as its notes and receipt. A drain can lose
+ * ownership while it runs. Roll back all writes in that case, including recipe claims.
+ * Use wall time here because now() stays fixed at the start of a PostgreSQL transaction.
  */
 async function complete(
   ctx: DomainContext,
   ids: readonly string[],
-  notes: readonly NotifyInput[] = [],
+  lease: string,
+  handle: () => Promise<NotifyInput[] | void>,
 ): Promise<boolean> {
-  return db.transaction(async (tx) => {
-    const done = await tx
-      .update(integrationEvents)
-      .set({ processedAt: sql`now()`, claimedUntil: null, error: null })
-      .where(
-        and(
-          eq(integrationEvents.orgId, ctx.orgId),
-          inArray(integrationEvents.id, [...ids]),
-          isNull(integrationEvents.processedAt),
-        ),
-      )
-      .returning({ id: integrationEvents.id });
-    if (done.length === 0) return false;
-    for (const note of notes) await notify(tx, ctx, note);
+  try {
+    await runUnitOfWork(db, handle, {
+      dryRun: false,
+      beforeCommit: async (tx, notes) => {
+        for (const note of notes ?? []) await notify(tx, ctx, note);
+        const done = await tx
+          .update(integrationEvents)
+          .set({ processedAt: sql`clock_timestamp()`, claimedUntil: null, error: null })
+          .where(
+            and(
+              eq(integrationEvents.orgId, ctx.orgId),
+              inArray(integrationEvents.id, [...ids]),
+              isNull(integrationEvents.processedAt),
+              sql`${integrationEvents.claimedUntil} = ${lease}::timestamptz`,
+              sql`${integrationEvents.claimedUntil} > clock_timestamp()`,
+            ),
+          )
+          .returning({ id: integrationEvents.id });
+        if (done.length !== ids.length) throw new LeaseLost();
+      },
+    });
     return true;
-  });
+  } catch (error) {
+    if (error instanceof LeaseLost) return false;
+    throw error;
+  }
 }
 
 /**
@@ -361,10 +373,11 @@ export async function drainIntegrationEvents(
       for (const event of batch) {
         if (isDealWonWake(event)) continue;
         try {
-          let notes: NotifyInput[] = [];
-          if (event.kind === 'record_status_changed') notes = await statusChange(runCtx, event);
-          else if (event.kind === 'task_created') await createdTask(runCtx, event);
-          if (await complete(runCtx, [event.id], notes)) handled += 1;
+          const done = await complete(runCtx, [event.id], lease, async () => {
+            if (event.kind === 'record_status_changed') return statusChange(runCtx, event);
+            if (event.kind === 'task_created') await createdTask(runCtx, event);
+          });
+          if (done) handled += 1;
         } catch (error) {
           console.error('[integrations] event failed', { orgId: ctx.orgId, eventId: event.id, error });
           failed = true;
@@ -375,8 +388,7 @@ export async function drainIntegrationEvents(
       const wakes = batch.filter(isDealWonWake).map((event) => event.id);
       if (wakes.length) {
         try {
-          await dealWonRecipes(runCtx);
-          if (await complete(runCtx, wakes)) handled += wakes.length;
+          if (await complete(runCtx, wakes, lease, () => dealWonRecipes(runCtx))) handled += wakes.length;
         } catch (error) {
           console.error('[integrations] deal won wake failed', { orgId: ctx.orgId, error });
           failed = true;
