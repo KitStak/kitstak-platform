@@ -47,20 +47,15 @@ function fixture(plan) {
 
 async function login(page, data, role, previousOrg) {
   // Real Chromium requests honor the Secure cookies used by production builds on loopback.
-  verify(
-    (await page.goto(origin + '/api/auth/get-session'))?.status() === 200 &&
-      new URL(page.url()).origin === origin,
-  );
+  const response = await page.goto(origin + '/api/auth/get-session');
+  verify(response?.status() === 200 && new URL(page.url()).origin === origin);
+  if (previousOrg) {
+    const current = await response.json();
+    verify(current.user?.email === data[role] && current.session?.activeOrganizationId === previousOrg);
+    return previousOrg;
+  }
   const orgId = await page.evaluate(
-    async ({ email, password, slug, previousOrg }) => {
-      if (previousOrg) {
-        const current = await (await fetch('/api/auth/get-session', { cache: 'no-store' })).json();
-        return (
-          current.user?.email === email &&
-          current.session?.activeOrganizationId === previousOrg &&
-          previousOrg
-        );
-      }
+    async ({ email, password, slug }) => {
       const post = (path, body) =>
         fetch('/api/auth/' + path, {
           method: 'POST',
@@ -81,7 +76,7 @@ async function login(page, data, role, previousOrg) {
         org.id
       );
     },
-    { email: data[role], password: previousOrg ? undefined : data.password, slug: data.slug, previousOrg },
+    { email: data[role], password: data.password, slug: data.slug },
   );
   verify(typeof orgId === 'string' && orgId.length > 0);
   return orgId;
@@ -254,7 +249,15 @@ async function main() {
   const browser = await chromium.launch({ executablePath: env.CHROMIUM_EXECUTABLE_PATH });
   try {
     const people = await Promise.all(['owner', 'viewer', 'custom'].map((role) => profile(browser, role)));
-    for (const plan of browserPlans(app)) await checkPlan(people, plan);
+    // The DB-backed IP limit of 120 session checks resets after a minute
+    // of inactivity, including across server restarts. Pause with all pages
+    // and servers closed, leaving room for each app's own session requests.
+    let completed = 0;
+    for (const plan of browserPlans(app)) {
+      if (completed && completed % 8 === 0) await sleep(61_000);
+      await checkPlan(people, plan);
+      completed++;
+    }
     writeFileSync(
       out + '/results.json',
       JSON.stringify({ app, revision: env.GITHUB_SHA, results }, null, 2) + '\n',
