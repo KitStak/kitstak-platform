@@ -26,6 +26,7 @@ import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { sql } from 'drizzle-orm';
 import { isSuspendedMembership } from '@kitstak/permissions/effective';
 import {
+  auditSignInFailure,
   INVALID_CREDENTIALS_CODE,
   INVALID_CREDENTIALS_MESSAGE,
   type RawSqlExecutor,
@@ -85,17 +86,21 @@ export async function isSignInBlockedForEmail(
   db: RawSqlExecutor,
   email: string | null | undefined,
 ): Promise<boolean> {
+  return (await blockedSubject(db, email)) !== null;
+}
+
+async function blockedSubject(db: RawSqlExecutor, email: string | null | undefined): Promise<string | null> {
   const address = typeof email === 'string' ? email.trim().toLowerCase() : '';
-  if (address === '') return false;
-  const rows = await readOrEmpty<{ blocked: number }>(
+  if (address === '') return null;
+  const rows = await readOrEmpty<{ user_id: string }>(
     db,
-    sql`SELECT 1 AS blocked
+    sql`SELECT b.user_id
           FROM core.sign_in_blocks b
           JOIN core."user" u ON u.id = b.user_id
          WHERE lower(u.email) = ${address}
          LIMIT 1`,
   );
-  return rows.length > 0;
+  return rows[0]?.user_id ?? null;
 }
 
 /**
@@ -322,7 +327,10 @@ export function signInBlockPlugin(db: RawSqlExecutor): BetterAuthPlugin {
           handler: createAuthMiddleware(async (ctx) => {
             const email = emailOf(ctx.body);
             if (!email) return;
-            if (!(await isSignInBlockedForEmail(db, email))) return;
+            const subject = await blockedSubject(db, email);
+            if (!subject) return;
+            if (ctx.path === PASSWORD_SIGN_IN_PATH || ctx.path === '/sign-in/email-otp')
+              await auditSignInFailure(db, subject);
             const path = ctx.path;
             if (path === PASSWORD_SIGN_IN_PATH) {
               // Costs what a real password check costs, then the one generic answer.

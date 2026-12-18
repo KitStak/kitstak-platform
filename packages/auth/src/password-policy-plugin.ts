@@ -179,6 +179,18 @@ export interface RawSqlExecutor {
   execute(query: ReturnType<typeof sql>): Promise<unknown>;
 }
 
+/** Failures have no authenticated actor. The database resolves the sole active
+ * organization, if one exists, without exposing membership to the caller. */
+export async function auditSignInFailure(db: RawSqlExecutor | undefined, userId: string | null) {
+  // Unknown subjects use the same round trip. NULL matches no membership and writes no event.
+  if (!db) return;
+  try {
+    await db.execute(sql`SELECT core.audit_sign_in_failure(${userId}::uuid)`);
+  } catch {
+    // Keep a neutral answer even when audit storage is unavailable.
+  }
+}
+
 export interface PasswordPolicyPluginOptions {
   /** Injected policy source (WMS: company settings loader). Omitted → defaults. */
   readonly loadPolicy?: PasswordPolicyLoader;
@@ -386,6 +398,9 @@ export function passwordPolicyPlugin(options: PasswordPolicyPluginOptions = {}) 
   const now = options.now ?? (() => new Date());
 
   const emitAudit = async (event: PasswordPolicyAuditEvent): Promise<void> => {
+    if (event.action === 'auth.login' && event.outcome === 'failure') {
+      await auditSignInFailure(options.rawDb, event.userId);
+    }
     if (!options.onAuditEvent) return;
     try {
       await options.onAuditEvent(event);

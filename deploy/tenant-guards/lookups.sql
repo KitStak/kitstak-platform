@@ -13,6 +13,16 @@ $$;
 REVOKE ALL ON FUNCTION core.crm_form_org(text), core.pm_form_org(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.crm_form_org(text), core.pm_form_org(text) TO kitstak_auth;
 
+-- Resolve a native CRM token to the workspace needed to re-read it under RLS.
+CREATE OR REPLACE FUNCTION core.crm_token_org(digest text) RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+  SELECT t.org_id FROM crm.api_tokens t
+    WHERE session_user='kitstak_crm' AND t.token_hash=digest AND t.revoked_at IS NULL
+      AND (t.expires_at IS NULL OR t.expires_at>now())
+$$;
+REVOKE ALL ON FUNCTION core.crm_token_org(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.crm_token_org(text) TO kitstak_auth;
+
 -- Authenticate an exact digest before an organization is known. No table grant to the auth role.
 CREATE OR REPLACE FUNCTION core.active_token(digest text)
 RETURNS TABLE(id uuid,org_id uuid,user_id uuid,name text,scopes text[],expires_at timestamptz,last_used_at timestamptz)
@@ -33,10 +43,17 @@ END $$;
 CREATE OR REPLACE FUNCTION core.audit_token(token uuid,workspace uuid,product text,operation text,
   dry boolean,success boolean,reason text,detail jsonb) RETURNS TABLE(id uuid)
 LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$
-  INSERT INTO core.api_token_events AS a(token_id,org_id,app,action,dry_run,ok,error_code,target)
-    SELECT t.id,t.org_id,product,operation,dry,success,reason,detail FROM core.api_tokens t
+  -- An owned refusal or dry run can be suppressed by the shared budget. Return a
+  -- null ID in that case, but no row at all for an invalid caller.
+  WITH owned AS (
+    SELECT t.id,t.org_id FROM core.api_tokens t
     WHERE t.id=token AND t.org_id=workspace AND session_user='kitstak_'||product
-    RETURNING a.id
+  ), logged AS (
+    INSERT INTO core.api_token_events AS a(token_id,org_id,app,action,dry_run,ok,error_code,target)
+      SELECT t.id,t.org_id,product,operation,dry,success,reason,detail FROM owned t
+      RETURNING a.id
+  )
+  SELECT l.id FROM owned LEFT JOIN logged l ON true WHERE NOT success OR dry OR l.id IS NOT NULL
 $$;
 REVOKE ALL ON FUNCTION core.active_token(text),core.audit_token(uuid,uuid,text,text,boolean,boolean,text,jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.active_token(text),core.audit_token(uuid,uuid,text,text,boolean,boolean,text,jsonb)

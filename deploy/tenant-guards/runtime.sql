@@ -428,3 +428,4 @@ GRANT UPDATE(id) ON crm.boards TO kitstak_projects,kitstak_wms;
 DROP POLICY IF EXISTS handoff_lock ON crm.boards;
 CREATE POLICY handoff_lock ON crm.boards AS RESTRICTIVE FOR UPDATE TO kitstak_projects,kitstak_wms
   USING (true) WITH CHECK (false);
+GRANT EXECUTE ON FUNCTION core.audit_sign_in_failure(uuid) TO kitstak_auth;

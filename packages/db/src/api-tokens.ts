@@ -490,16 +490,22 @@ export async function recordApiTokenEvent(
   const targetText = JSON.stringify(input.target ?? {});
   const target = targetText.length > API_TOKEN_EVENT_TARGET_MAX ? '{"truncated":true}' : targetText;
   const errorCode = input.errorCode ? input.errorCode.slice(0, 80) : null;
-  const row = await queryFirst<{ id: string }>(
+  // A null ID is a refusal or dry run coalesced by the database. Invalid owners still return no row.
+  const row = await queryFirst<{ id: string | null }>(
     db,
     restrictedService()
       ? sql`SELECT id FROM core.audit_token(${input.tokenId}::uuid, ${input.orgId}::uuid,
       ${input.app}, ${input.action.slice(0, 120)}, ${input.dryRun === true}, ${input.ok}, ${errorCode}, ${target}::jsonb)`
-      : sql`INSERT INTO core.api_token_events (token_id, org_id, app, action, dry_run, ok, error_code, target)
+      : sql`WITH owned AS (
+        SELECT t.id, t.org_id FROM core.api_tokens t
+        WHERE t.id = CAST(${input.tokenId} AS uuid) AND t.org_id = CAST(${input.orgId} AS uuid)
+      ), logged AS (
+        INSERT INTO core.api_token_events (token_id, org_id, app, action, dry_run, ok, error_code, target)
         SELECT t.id, t.org_id, ${input.app}, ${input.action.slice(0, 120)}, ${input.dryRun === true}, ${input.ok}, ${errorCode},
                CAST(${target} AS jsonb)
-        FROM core.api_tokens t WHERE t.id = CAST(${input.tokenId} AS uuid) AND t.org_id = CAST(${input.orgId} AS uuid)
-        RETURNING id`,
+        FROM owned t RETURNING id
+      )
+      SELECT l.id FROM owned LEFT JOIN logged l ON true WHERE NOT ${input.ok} OR ${input.dryRun === true} OR l.id IS NOT NULL`,
   );
   if (!row) throw new ApiTokenError('NOT_FOUND', 'That token is not in this organization.');
 }

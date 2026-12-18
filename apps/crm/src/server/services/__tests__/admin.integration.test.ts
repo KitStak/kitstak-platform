@@ -334,6 +334,21 @@ describe.skipIf(!available)('admin services (integration)', async () => {
     expect((await call(listBoardsRoute, 'ks_live_notarealtokennotarealtoken')).status).toBe(401);
     await security.revokeApiToken(rep, created.id);
     expect((await call(listBoardsRoute, created.token)).status).toBe(401);
+    const logged = await rep.db
+      .select()
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.targetId, created.id));
+    const uses = logged.filter((row) => row.action === 'api_token.authenticated');
+    expect(uses).toHaveLength(1);
+    for (const row of uses) {
+      expect(row).toMatchObject({
+        actorId: rep.userId,
+        orgId: rep.orgId,
+        targetType: 'api_token',
+        metadata: {},
+      });
+    }
+    expect(JSON.stringify(uses)).not.toContain(created.token);
   });
 
   it('resolves audit target names and marks deleted targets', async () => {

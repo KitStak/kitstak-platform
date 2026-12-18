@@ -168,3 +168,108 @@ it('keeps one request scope per scheduler job and restores the caller', async ()
   });
   expect(requestOrg()).toBeUndefined();
 });
+
+it.skipIf(!url)('authenticates a native CRM token only through its workspace and CRM service', async () => {
+  const setup = new pg.Client({ connectionString: url });
+  await setup.connect();
+  const org = crypto.randomUUID(),
+    user = crypto.randomUUID(),
+    digest = crypto.randomUUID();
+  try {
+    await setup.query(
+      "insert into core.organization(id,name,slug,created_at) values ($1,'CRM test',$2,now())",
+      [org, org],
+    );
+    await setup.query('insert into core."user"(id,name,email,email_verified) values ($1,$2,$3,true)', [
+      user,
+      'Member',
+      user + '@example.test',
+    ]);
+    await setup.query(
+      "insert into core.member(organization_id,user_id,role,created_at) values ($1,$2,'owner',now())",
+      [org, user],
+    );
+    await setup.query(
+      "insert into crm.api_tokens(org_id,user_id,name,token_hash,token_prefix) values ($1,$2,'Test',$3,'test')",
+      [org, user, digest],
+    );
+    for (const app of ['projects', 'crm']) {
+      const pool = new pg.Pool({ connectionString: url, max: 1 });
+      try {
+        await pool.query('SET SESSION AUTHORIZATION kitstak_' + app);
+        const db = drizzle(scopePool(pool, 'postgres://kitstak_' + app + '@localhost/test', requestOrg));
+        const lookup = async (value: string) =>
+          (await db.execute(sql`select core.crm_token_org(${value}) as org`)).rows[0]?.org;
+        expect(await lookup('')).toBeNull();
+        if (app !== 'crm') {
+          expect(await lookup(digest)).toBeNull();
+          continue;
+        }
+        expect(await lookup(digest)).toBe(org);
+        await runForOrg(org, async () => {
+          expect(
+            (
+              await db.execute(
+                sql`select t.org_id from crm.api_tokens t join core."user" u on u.id=t.user_id where t.token_hash=${digest}`,
+              )
+            ).rows,
+          ).toEqual([{ org_id: org }]);
+          await db.execute(
+            sql`insert into crm.audit_log(org_id,actor_id,action) values (${org},${user},'api_token.authenticated')`,
+          );
+        });
+        await setup.query('update crm.api_tokens set revoked_at=now() where token_hash=$1', [digest]);
+        expect(await lookup(digest)).toBeNull();
+      } finally {
+        await pool.end();
+      }
+    }
+  } finally {
+    await setup.query('delete from core.organization where id=$1', [org]);
+    await setup.query('delete from core."user" where id=$1', [user]);
+    await setup.end();
+  }
+});
+
+it.skipIf(!url || url !== process.env.DATABASE_URL)(
+  'distinguishes bounded refusals and dry runs from invalid service or organization',
+  async () => {
+    const { createTestOrg } = await import('./programs/test-support');
+    const { createApiToken } = await import('./api-tokens');
+    const org = await createTestOrg('refusal-limit');
+    const pool = new pg.Pool({ connectionString: url, max: 1 });
+    try {
+      const { record } = await createApiToken(org.db, {
+        orgId: org.orgId,
+        userId: org.userId,
+        name: 'Refusals',
+        scopes: ['crm:write'],
+        days: 7,
+      });
+      await pool.query('SET SESSION AUTHORIZATION kitstak_crm');
+      const db = drizzle(scopePool(pool, 'postgres://kitstak_crm@localhost/test', requestOrg));
+      const log = async (app = 'crm', workspace = org.orgId) =>
+        (
+          await db.execute(
+            sql`select id from core.audit_token(${record.id},${workspace},${app},'unknown',false,false,'FORBIDDEN','{}')`,
+          )
+        ).rows;
+      for (let i = 0; i < 6; i++) expect(await log()).toEqual([{ id: expect.any(String) }]);
+      expect(await log()).toEqual([{ id: null }]);
+      const accepted = async (dry: boolean) =>
+        (
+          await db.execute(
+            sql`select id from core.audit_token(${record.id},${org.orgId},'crm','update',${dry},true,null,'{}')`,
+          )
+        ).rows;
+      for (let i = 0; i < 12; i++) expect(await accepted(true)).toEqual([{ id: expect.any(String) }]);
+      expect(await accepted(true)).toEqual([{ id: null }]);
+      expect(await accepted(false)).toEqual([{ id: expect.any(String) }]);
+      expect(await log('projects')).toEqual([]);
+      expect(await log('crm', crypto.randomUUID())).toEqual([]);
+    } finally {
+      await pool.end();
+      await org.destroy();
+    }
+  },
+);
