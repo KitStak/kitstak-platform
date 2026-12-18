@@ -24,6 +24,7 @@ import {
   type Project,
 } from '@/server/db/schema';
 import { conflict, invalid, notFound } from '@/server/errors';
+import { assertCrmReference } from '@/server/integrations/crm';
 import { sanitizeRichText } from '@/server/sanitize';
 import {
   DEFAULT_PROGRAM_STATUSES,
@@ -475,6 +476,7 @@ export async function insertProject(
     throw conflict(`The key ${key} is already used by another project. Pick a different one.`);
   if (input.spaceId) await requireVisibleSpace(ctx, input.spaceId, tx);
   if (input.crmCustomerId) await assertCustomerInWorkspace(tx, ctx, input.crmCustomerId);
+  if (input.crmItemId != null) await assertCrmReference(tx, ctx, input.crmItemId);
   const kind: ProjectKind = input.kind ?? 'project';
   const ownerId = input.ownerId ?? ctx.userId;
   if (ownerId !== ctx.userId && !(await isOrgMember(ctx, ownerId, tx)))
@@ -705,6 +707,8 @@ export async function updateProject(
   }
   await db.transaction(async (tx) => {
     if (set.spaceId) await requireVisibleSpace(ctx, set.spaceId, tx);
+    // Only changed fields are in set. Retain or clear historical links without requiring CRM.
+    if (set.crmItemId != null) await assertCrmReference(tx, ctx, set.crmItemId);
     await tx
       .update(projects)
       .set(set)

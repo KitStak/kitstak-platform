@@ -71,6 +71,7 @@ describe.skipIf(!ready)('an approved commercial quote is converted only by its a
       )
         throw Error('Disposable local database required');
       const { db } = await import('@/server/db');
+      const { assertCrmReference } = await import('@/server/integrations/crm');
       const { approvedProjectSource, setSalesWorkflow } = await import('@kitstak/db/sales-workflows');
       await db.transaction(async (tx) => {
         await tx.execute(sql`set local session authorization kitstak_portal`);
@@ -81,6 +82,7 @@ describe.skipIf(!ready)('an approved commercial quote is converted only by its a
       await db.transaction(async (tx) => {
         await tx.execute(sql`set local session authorization kitstak_projects`);
         await tx.execute(tenantSettings(org.orgId));
+        await assertCrmReference(tx, owner, deal, 'crm_item');
         expect(await approvedProjectSource(tx, org.orgId, owner.userId, quote)).toMatchObject({
           title: 'Approved',
         });

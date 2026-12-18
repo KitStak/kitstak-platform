@@ -12,6 +12,7 @@ import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { integrationLinks, projects, tasks } from '@/server/db/schema';
 import { invalid, notFound } from '@/server/errors';
+import { assertCrmReference } from '@/server/integrations/crm';
 import { resolveTarget, resolveTargets } from '@/server/integrations';
 import type { IntegrationTargetType } from '@/lib/constants';
 import { INTEGRATION_TARGET_LABELS } from '@/lib/constants';
@@ -81,11 +82,14 @@ export async function addLink(ctx: DomainContext, input: AddLinkInput): Promise<
   // needs a live customer of this workspace, the same as the project's own customer field (AF-33).
   if (input.targetType === 'core_customer') await assertCustomerInWorkspace(db, ctx, input.targetId);
   const target = await resolveTarget(ctx, input.targetType, input.targetId);
-  if (!target)
-    throw invalid(
-      `That ${INTEGRATION_TARGET_LABELS[input.targetType].toLowerCase()} can't be found or isn't available to this workspace.`,
-    );
   const row = await db.transaction(async (tx) => {
+    if (input.targetType === 'crm_item' || input.targetType === 'crm_account')
+      await assertCrmReference(tx, ctx, input.targetId, input.targetType);
+    // A disabled provider and a missing target both resolve to null. Report the plan refusal first.
+    if (!target)
+      throw invalid(
+        `That ${INTEGRATION_TARGET_LABELS[input.targetType].toLowerCase()} can't be found or isn't available to this workspace.`,
+      );
     const [inserted] = await tx
       .insert(integrationLinks)
       .values({
