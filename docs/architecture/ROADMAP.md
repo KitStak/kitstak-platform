@@ -1,5 +1,9 @@
 # Roadmap
 
+- [x] T-12. Verify Core audit events and organization history. See [V-031](VERIFICATION.md#v-031-organization-audit-history).
+
+- [x] T-07. Verify subscription configurations in CI. See [V-030](VERIFICATION.md#v-030-subscription-configurations).
+
 - [x] T-22. Enforce package boundaries in CI. See [V-029](VERIFICATION.md#v-029-package-boundaries).
 
 - [x] T-02. Verify authorization and scoped grants. See [V-027](VERIFICATION.md#v-027-authorization).

@@ -234,7 +234,7 @@ Format: id, date, status (proposed, decided, replaced by ADR-n), context, decisi
 
 ## ADR-017: Refusal status codes across apps
 
-- **Date:** 2026-12-11 · **Status:** proposed, pending owner review (OR-51)
+- **Date:** 2026-12-11 · **Status:** decided December 18, 2026 under DIRECTIVE §6.7 (OR-51)
 - **Context:** T-19 ([`CONFIGURATION_MATRIX.md`](CONFIGURATION_MATRIX.md) section 6.1) found plan refusals answer 402
   in most places but 403 in three (CRM and Projects public forms below full, CRM seat limit), and no single answer for
   a bridge read whose provider app is off. CFG-02, CFG-03 and AZ-20 need one expected code per cause that leaks
@@ -244,7 +244,11 @@ Format: id, date, status (proposed, decided, replaced by ADR-n), context, decisi
   for a record outside the user's org or scope and for a page of a capability that is off. Checks run in T-20's order
   ([`PERMISSION_REGISTRY.md`](PERMISSION_REGISTRY.md) section 5.1).
 - **Consequences:** CRM public form submit, Projects public form answer and the CRM seat limit move from 403 to 402,
-  each pinned by an API test (CM-3, X-1 to X-3).
+  with regression coverage for CM-3 and X-1 to X-3. Projects uses a server action that carries `NOT_ENTITLED`.
+  The domain error and HTTP serializer carry 402. The action transport itself has no 402 guarantee.
+  Full and view-only public submissions remain available under LC-7. CRM suppresses trapped submissions
+  without saving them. Explicit provider requests use 402 when the plan blocks access. Optional integrations
+  can remain unavailable while the app continues operating. See [V-030](VERIFICATION.md#v-030-subscription-configurations).
 
 ## ADR-018: Scopes and sensitive permissions
 
@@ -455,3 +459,23 @@ December 14, 2026. Accepted by the owner. This records policy. Implementation an
   authorize deleting source documents, financial records or business history.
 - Production rollout requires verified backups, rollback procedures and successful Preview tests.
   No live financial transactions during verification.
+
+---
+
+## ADR-029 Bounded audit records for repeated attempts
+
+**Status** Decided December 18, 2026 under DIRECTIVE §6.7. T-12, PR-8.
+
+**Context** An authenticated client can repeat a refusal without changing any business data. One durable
+row per refusal in each stream would permit unbounded growth. Waiting on the same denial lock can also
+exhaust a service connection pool. Unverified organization hints cannot establish membership.
+
+**Decision** Keep grants and committed writes transactional. Attempt to record each organization permission
+refusal after checking identity and membership. Skip repeat denials under contention or above six events per
+actor, organization and source per rolling minute. Token writes use a single outcome path with separate
+budgets for refusals and dry runs. See [V-031](VERIFICATION.md#v-031-organization-audit-history) for limits.
+
+**Consequences** History identifies affected actors and workspaces but cannot give exact request counts.
+Do not infer an absence of attempts from gaps. Pre-authentication and unverified targets remain unattributed.
+An unavailable audit service must preserve the original refusal. Process-local limits alone would reset on
+restart and vary across replicas, so PostgreSQL coordinates the budgets across services.

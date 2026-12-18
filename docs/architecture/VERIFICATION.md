@@ -4,6 +4,68 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-031 Organization audit history
+
+December 18, 2026. T-12 covers CORE-12, DB-06 and DYN-28. Independent closure review by `closure12`.
+
+- [PR 418](https://github.com/KitStak/kitstak-platform/pull/418) at `a7a4146d` merged as `1005f974`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50207345894).
+- [PR 419](https://github.com/KitStak/kitstak-platform/pull/419) at `71bae040` merged as `68499dec`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50215090705).
+- [PR 422](https://github.com/KitStak/kitstak-platform/pull/422) at `e9984d40` merged as `146b374a`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50219757352).
+- [PR 423](https://github.com/KitStak/kitstak-platform/pull/423) at `698bf2ac` merged as `46e5f750`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50213748538).
+- [PR 424](https://github.com/KitStak/kitstak-platform/pull/424) at `937e0a32` merged as `4c2fd9dc`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50232202868).
+
+The seven protected Preview apps passed sign-in and page checks on `937e0a32`, identical to `4c2fd9dc`.
+The earlier Portal Preview showed empty history to an owner and admin and hid it from a viewer.
+[Preview migrations 0060 through 0062](https://github.com/KitStak/kitstak-platform/actions/runs/50238817230) awaited GitHub approval at 06:53 UTC.
+Hosted event writer verification was still pending at that check. Production stays on hold.
+
+Under DIRECTIVE §5.1, Chromium ran the merged application against an isolated PostgreSQL database with
+all four migrations. The owner saw two real sign-ins and a viewer denial in the Portal timeline.
+The refused update returned 403 and left the organization unchanged. The viewer saw a streamed missing-page
+screen with HTTP 200 and no history. See `T-12/local-final`. ADR-029 records the accepted PR-8 limitation
+under §6.6 and §6.7. Repeated refusals are sampled and unverified targets remain unattributed.
+Portal restricts history by organization, role, scope, source plan and grants. Local restricted service tests exercised
+all seven organization boundaries, rollback, tenant separation, redaction, unknown actors and immutable records.
+See the private evidence archive under `T-12`, including the Portal role captures and token budget tests.
+
+Core keeps new events from existing activity, security and billing streams alongside membership, access and token
+events. Entries identify source, time, organization, known actor, operation, subject and available field names.
+No historical backfill or request bodies. An unknown actor stays empty. Unverified workspaces receive no event.
+Successful token authentication summaries are best effort, at most once per minute per token. Successful writes
+keep transactional records. The database admits six permission refusals and six other failed outcomes per token
+per rolling minute across services under the default read committed isolation. Successful dry runs have a separate
+limit of 60 per token and 12 per app and action within that total per rolling minute. Repeated permission denials are
+limited to six per verified actor, workspace and source per rolling minute. Concurrent attempts can be skipped
+when another denial holds the same lock. Logging failures preserve the refusal. Apply migrations through 0062 and refresh
+service grants before any future rollout. Production remains on hold.
+
+## V-030 Subscription configurations
+
+December 18, 2026. T-07. [CI on `4c2fd9dc`](https://github.com/KitStak/kitstak-platform/actions/runs/50238751981). See the [evidence index](evidence/subscription-configurations/T-07.md).
+[PR 410](https://github.com/KitStak/kitstak-platform/pull/410) at `f18c909c` merged as `0cbae451`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50200749507).
+[PR 411](https://github.com/KitStak/kitstak-platform/pull/411) at `c9c8b381` merged as `b57f18d2`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50211448897).
+[PR 412](https://github.com/KitStak/kitstak-platform/pull/412) at `a3943678` merged as `8db9fc2e`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50201687176).
+[PR 413](https://github.com/KitStak/kitstak-platform/pull/413) at `732426d4` merged as `f579f9ed`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50204128096).
+[PR 414](https://github.com/KitStak/kitstak-platform/pull/414) at `ccfb69a1` merged as `9626cd2d`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50203997114).
+[PR 415](https://github.com/KitStak/kitstak-platform/pull/415) at `4592233b` merged as `0fb3eddc`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50204833957).
+[PR 416](https://github.com/KitStak/kitstak-platform/pull/416) at `890ba7f1` merged as `7e8d954d`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50212833661).
+[PR 417](https://github.com/KitStak/kitstak-platform/pull/417) at `f83c4d7e` merged as `2b801c57`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50206980012).
+[PR 420](https://github.com/KitStak/kitstak-platform/pull/420) at `92693a63` merged as `ebd2c12f`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50210247961).
+[PR 421](https://github.com/KitStak/kitstak-platform/pull/421) at `6fabec95` merged as `29e402a1`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50216831318).
+
+- Both permission readers agreed across seven apps and 98 configurations. Each covers the 64 app sets,
+  22 mixed plans, six view-only and six locked overlays. No mismatches or expected failures remained.
+- Portal tests exercised 729 plan vectors. Real searches tested inclusion, scoped exclusions and hints.
+  The browser suite verified 19 app sets for owners, viewers and custom roles. Its 560 screenshots
+  include additional plan states, navigation and five paired workflows. These checks sample routes.
+- Review found stale linked records and financial figures. Projects now checks CRM references in the write
+  transaction and matches Pulse access and month before displaying a comparison. Follow-up checks covered
+  denied reads, hidden money and cached selections. ADR-017 records the refusal rules.
+- Protected Preview used synthetic accounts across seven apps before (`2b0c5606`) and after
+  (`96135919`, same tree as `4c2fd9dc`). CI and isolated databases exercised plan changes.
+  Independent review included `reviewc` on the browser evidence and `closure07` on closure.
+  Production enforcement stays with T-27.
+
 ## V-029 Package boundaries
 
 December 18, 2026. T-22, MAINT-09. [PR 409](https://github.com/KitStak/kitstak-platform/pull/409) at `34a1d0af` merged as `c92994bf`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50200610524).
