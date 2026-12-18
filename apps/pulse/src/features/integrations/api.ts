@@ -48,7 +48,7 @@ export function currentRecord(
 }
 
 export function useRecordSearch(type: LinkableType, q: string, enabled: boolean) {
-  return useQuery({
+  const result = useQuery({
     queryKey: integrationKeys.search(type, q),
     queryFn: async () => {
       try {
@@ -61,9 +61,19 @@ export function useRecordSearch(type: LinkableType, q: string, enabled: boolean)
       }
     },
     enabled,
-    staleTime: 15_000,
-    placeholderData: keepPreviousData,
+    staleTime: 0,
+    retry: false,
   });
+  // Recheck access when returning to an earlier search. Its cached rows predate the latest denial.
+  return {
+    isPending: result.isPending || result.isFetching,
+    isError: result.isError,
+    refetch: result.refetch,
+    data:
+      !enabled || result.isError || result.isFetching || result.isPaused || result.isPlaceholderData
+        ? undefined
+        : result.data,
+  };
 }
 
 export function useConnectedApps(initialData?: ConnectedAppsDTO) {

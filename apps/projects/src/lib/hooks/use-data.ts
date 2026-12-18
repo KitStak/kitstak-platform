@@ -354,8 +354,8 @@ export const useIntegrationSearch = (
   type: IntegrationTargetType,
   q: string,
   opts?: Opts<ResolvedTargetDTO[]>,
-) =>
-  useQuery({
+) => {
+  const result = useQuery({
     queryKey: qk.integrationSearch(type, q),
     queryFn: async () => {
       try {
@@ -367,9 +367,24 @@ export const useIntegrationSearch = (
         throw error;
       }
     },
-    placeholderData: (previous) => previous,
     ...opts,
+    staleTime: 0,
+    retry: false,
   });
+  // Recheck access when returning to an earlier search. Its cached rows predate the latest denial.
+  return {
+    isPending: result.isPending,
+    isFetching: result.isFetching,
+    data:
+      opts?.enabled === false ||
+      result.isError ||
+      result.isFetching ||
+      result.isPaused ||
+      result.isPlaceholderData
+        ? undefined
+        : result.data,
+  };
+};
 
 export const useLinkedWork = (type: IntegrationTargetType, id: string, opts?: Opts<LinkedWorkDTO>) =>
   useQuery({

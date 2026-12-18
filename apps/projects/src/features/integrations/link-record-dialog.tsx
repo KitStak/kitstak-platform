@@ -102,7 +102,7 @@ function LinkRecordBody({
   const linked = (record: ResolvedTargetDTO) =>
     existing.some((link) => link.targetType === record.type && link.targetId === record.id);
 
-  const records = results.isError || results.isPlaceholderData ? [] : (results.data ?? []);
+  const records = query !== debounced ? [] : (results.data ?? []);
   const picked = active && currentPick(selection, records, linked);
   const submit = async () => {
     if (!picked) return;
@@ -178,7 +178,10 @@ function LinkRecordBody({
                   <Command.Input
                     autoFocus
                     value={query}
-                    onValueChange={setQuery}
+                    onValueChange={(value) => {
+                      setQuery(value);
+                      setPicked(null);
+                    }}
                     placeholder={HINT[active]}
                     aria-label={HINT[active]}
                     className="h-10 min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-placeholder"

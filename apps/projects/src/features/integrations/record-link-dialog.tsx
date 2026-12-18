@@ -158,17 +158,15 @@ function useCandidates(
     return {
       fetching: integration.isFetching,
       unavailable: false,
-      list: (integration.isError || integration.isPlaceholderData ? [] : (integration.data ?? [])).map(
-        (record) => ({
-          type: kind as LinkedRecordType,
-          id: record.id,
-          title: record.title,
-          meta: null,
-          status: record.status,
-          url: record.url,
-          icon: <SiblingAppMark app={kind === 'wms_shipment_order' ? 'wms' : 'crm'} size={14} />,
-        }),
-      ),
+      list: (integration.data ?? []).map((record) => ({
+        type: kind as LinkedRecordType,
+        id: record.id,
+        title: record.title,
+        meta: null,
+        status: record.status,
+        url: record.url,
+        icon: <SiblingAppMark app={kind === 'wms_shipment_order' ? 'wms' : 'crm'} size={14} />,
+      })),
     };
   }
   if (kind === 'pm_project') {
@@ -230,7 +228,7 @@ function useCandidates(
         })),
     };
   }
-  const data = jobs.isError ? undefined : jobs.data;
+  const data = jobs.data;
   return {
     fetching: jobs.isFetching,
     unavailable: jobs.isError || (data !== undefined && !data.available),
@@ -276,7 +274,12 @@ function RecordLinkBody({
   const [query, setQuery] = useState('');
   const [selection, setPicked] = useState<Candidate | null>(null);
   const debounced = useDebouncedValue(query, 200);
-  const candidates = useCandidates(active ?? 'pm_project', debounced, from, open && active !== null);
+  const candidates = useCandidates(
+    active ?? 'pm_project',
+    debounced,
+    from,
+    open && active !== null && query === debounced,
+  );
   const link = useServerAction(linkRecordAction, {
     successMessage: (dto) => `Linked ${dto.title}`,
     errorTitle: "Couldn't link that record",
@@ -355,7 +358,10 @@ function RecordLinkBody({
                   <Command.Input
                     autoFocus
                     value={query}
-                    onValueChange={setQuery}
+                    onValueChange={(value) => {
+                      setQuery(value);
+                      setPicked(null);
+                    }}
                     placeholder={HINT[active]}
                     aria-label={HINT[active]}
                     className="h-10 min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-placeholder"

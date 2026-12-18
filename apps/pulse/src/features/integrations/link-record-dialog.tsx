@@ -104,8 +104,7 @@ function LinkRecordForm({
   const query = useDebouncedValue(text.trim(), 200);
   const search = useRecordSearch(type, query, open && types.length > 0);
   const jobs = useJobs({ tab: 'all', limit: 200 }, { enabled: open && !job });
-  const options =
-    search.isError || search.isPlaceholderData || !types.includes(type) ? [] : (search.data ?? []);
+  const options = query !== text.trim() || !types.includes(type) ? [] : (search.data ?? []);
 
   const chosenJob = job ?? jobs.data?.find((item) => item.id === jobId) ?? null;
   const isLinkedHere = (option: RecordOptionDTO): boolean =>

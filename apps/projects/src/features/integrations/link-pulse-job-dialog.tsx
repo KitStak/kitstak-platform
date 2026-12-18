@@ -83,13 +83,21 @@ export function usePulseJobSearch(
   enabled: boolean,
 ) {
   const params = pulseJobSearchParams(q, purpose, target);
-  return useQuery({
+  const result = useQuery({
     queryKey: ['pulse-jobs', params],
     queryFn: () => apiGet<PulseJobSearchDTO>(apiPath('programs/pulse-jobs', params)),
     enabled,
     retry: false,
-    staleTime: 30_000,
+    staleTime: 0,
   });
+  return {
+    isError: result.isError,
+    isFetching: result.isFetching,
+    data:
+      !enabled || result.isError || result.isFetching || result.isPaused || result.isPlaceholderData
+        ? undefined
+        : result.data,
+  };
 }
 
 const MODEL_TEXT: Readonly<Record<PulseJobPick['pricingModel'], string>> = {
@@ -120,7 +128,7 @@ export function LinkPulseJobDialog({
   const [selection, setPicked] = useState<PulseJobPick | null>(null);
   const debounced = useDebouncedValue(query, 200);
   const jobs = usePulseJobSearch(debounced, purpose, target, open);
-  const data = jobs.isError ? undefined : jobs.data;
+  const data = query === debounced ? jobs.data : undefined;
   const unavailable = jobs.isError || (data && !data.available);
   const list = data && data.available ? data.jobs : [];
 
@@ -205,7 +213,10 @@ export function LinkPulseJobDialog({
                 <Command.Input
                   autoFocus
                   value={query}
-                  onValueChange={setQuery}
+                  onValueChange={(value) => {
+                    setQuery(value);
+                    setPicked(null);
+                  }}
                   placeholder="Search jobs by number, name or client"
                   aria-label="Search Pulse jobs"
                   className="h-10 min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-placeholder"
