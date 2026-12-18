@@ -69,7 +69,7 @@ export async function writeResults(
     results,
   };
   await writeFile(path.join(dir, `${app}.json`), `${JSON.stringify(body, null, 2)}\n`, 'utf8');
-  const reader = body.coreReaders.length ? 'core' : 'legacy';
+  const reader = usesCoreRoles(app === 'portal' ? 'core' : app) ? 'core' : 'legacy';
   await writeFile(path.join(dir, app + '.xml'), junit(app, reader, results), 'utf8');
 }
 
