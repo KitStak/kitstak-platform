@@ -1,0 +1,88 @@
+{
+  "packages/billing/src/server/usage.ts": {
+    "crew.people": 1
+  },
+  "packages/crew-bridge/src/signals.ts": {
+    "pulse.time_punches": 1
+  },
+  "packages/db/src/crm-customer-links.ts": {
+    "crm.boards": 1,
+    "crm.customer_links": 4,
+    "crm.items": 2
+  },
+  "packages/db/src/crm-read.ts": {
+    "crm.board_members": 1,
+    "crm.boards": 2,
+    "crm.columns": 1,
+    "crm.customer_links": 1,
+    "crm.groups": 1,
+    "crm.items": 2,
+    "crm.updates": 1,
+    "crm.workspace_members": 1,
+    "crm.workspaces": 1
+  },
+  "packages/db/src/master-data.ts": {
+    "crew.agency_links": 1,
+    "crew.people": 1,
+    "ledger.activity": 2,
+    "ledger.bills": 2,
+    "ledger.invoices": 1,
+    "ledger.payments": 1
+  },
+  "packages/db/src/order-requests.ts": {
+    "pm.builds": 1,
+    "pm.program_variants": 1,
+    "pm.projects": 1,
+    "pm.statuses": 1,
+    "pm.tasks": 1
+  },
+  "packages/db/src/program-customers.ts": {
+    "crm.boards": 1,
+    "crm.customer_links": 1,
+    "crm.items": 1,
+    "pm.projects": 2
+  },
+  "packages/db/src/programs/loader.ts": {
+    "pm.build_output": 3,
+    "pm.builds": 3,
+    "pm.org_calendar": 1,
+    "pm.price_card_lines": 1,
+    "pm.price_card_rules": 1,
+    "pm.price_card_versions": 1,
+    "pm.program_ledger": 2,
+    "pm.program_one_time_charges": 1,
+    "pm.program_settings": 2,
+    "pm.projects": 6,
+    "pm.statuses": 5,
+    "pm.tasks": 8,
+    "pm.time_entries": 3
+  },
+  "packages/db/src/programs/test-support.ts": {
+    "pm.build_output": 1,
+    "pm.builds": 1,
+    "pm.org_calendar": 1,
+    "pm.price_card_lines": 1,
+    "pm.price_card_rules": 1,
+    "pm.price_card_versions": 1,
+    "pm.program_attributes": 2,
+    "pm.program_one_time_charges": 1,
+    "pm.program_settings": 1,
+    "pm.program_variants": 2,
+    "pm.projects": 3,
+    "pm.statuses": 1,
+    "pm.tasks": 1
+  },
+  "packages/db/src/sales-workflows.ts": {
+    "crm.boards": 2,
+    "crm.commercial_quotes": 1,
+    "crm.customer_links": 1,
+    "crm.items": 3
+  },
+  "packages/platform/capabilities/src/registry.ts": {
+    "pm.integration_events": 2,
+    "pulse.bridge_events": 1
+  },
+  "packages/pulse-bridge/src/ledger.ts": {
+    "pm.projects": 1
+  }
+}
