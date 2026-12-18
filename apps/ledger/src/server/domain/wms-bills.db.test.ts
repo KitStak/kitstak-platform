@@ -19,7 +19,7 @@ import { draftWmsBillNow, takeInWmsBills } from './wms-bills';
 import type { DomainContext } from './_shared';
 import { databaseReady, TEST_DATABASE_URL } from '@/test/db';
 
-/** The seeded October bill of Harbor Roast Collective: four lines, $904.98. */
+/** The seeded October bill of Harbor Roast Collective: four lines. The total varies with the seeded activity. */
 const BILL = crypto.randomUUID();
 const number = 'QA' + BILL.slice(0, 12);
 
@@ -43,7 +43,7 @@ async function findSeed(): Promise<Seed | null> {
     if (!ok.rows[0]?.ok) return null;
     const template = (
       await client.query<{ id: string; client_id: string }>(`select id,client_id from wms.billing_reports
-    where bill_number='2611010000000005' and bill_status='Approved' and total_price=904.98 and period_end::text like '2026-10-31%'`)
+    where bill_number='2611010000000005' and bill_status='Approved' and period_end::text like '2026-10-31%'`)
     ).rows[0];
     if (!template) return null;
     const rows = await client.query<{ org_id: string; admin_id: string; cents: string; lines: number }>(
@@ -215,17 +215,24 @@ describe.skipIf(!seed)('warehouse bills become invoice drafts on the kitstak see
       issue_date: '2027-01-31',
     });
     expect(invoice!.customer_id).toBe(invoice!.client_id);
-    expect(seed!.billCents).toBe('90498');
+    expect(seed!.lineCount).toBe(4);
+    expect(BigInt(seed!.billCents)).toBeGreaterThan(BigInt(0));
+    const [source] = await q<{ cents: string }>(
+      `select sum(round(adjusted_price::numeric * 100))::text as cents
+         from wms.billing_report_lines where report_id=$1 and not is_detail`,
+      [seed!.template],
+    );
+    expect(source!.cents).toBe(seed!.billCents);
 
     const lines = await q<{
       amount_cents: string;
       source_ref: string;
       amount_from_source: boolean;
       quantity: string;
-      price: string;
+      price_cents: string;
       operation: string | null;
     }>(
-      `select l.amount_cents::text, l.source_ref, l.amount_from_source, l.quantity::text, r.adjusted_price::numeric::text as price,
+      `select l.amount_cents::text, l.source_ref, l.amount_from_source, l.quantity::text, round(r.adjusted_price::numeric * 100)::text as price_cents,
               (select s.meta ->> 'operationType' from ledger.invoice_sources s where s.org_id = l.org_id and s.active and s.meta ->> 'lineRef' = l.source_ref) as operation
          from ledger.invoice_lines l join wms.billing_report_lines r on 'wms:line:' || r.id::text = l.source_ref
         where l.org_id = $1 and l.invoice_id = $2 order by l.position`,
@@ -235,7 +242,7 @@ describe.skipIf(!seed)('warehouse bills become invoice drafts on the kitstak see
     for (const line of lines) {
       expect(line.amount_from_source).toBe(true);
       expect(Number(line.quantity)).toBe(1);
-      expect(BigInt(line.amount_cents)).toBe(BigInt(Math.round(Number(line.price) * 100)));
+      expect(line.amount_cents).toBe(line.price_cents);
       expect(line.operation).toMatch(/\S/);
     }
     expect(lines.reduce((sum, line) => sum + BigInt(line.amount_cents), BigInt(0)).toString()).toBe(
