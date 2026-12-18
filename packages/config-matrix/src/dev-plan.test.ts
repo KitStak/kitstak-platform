@@ -52,3 +52,11 @@ it('decodes mixed lifecycle states in the registry order', () => {
     ledger: 'C',
   });
 });
+
+it('tests each paid product alone in view-only mode', () => {
+  for (const app of MODULES) {
+    const { states } = scenario([app, 'standalone-view']);
+    for (const product of MODULES) expect(states[product]).toBe(app === product ? 'V' : 'A');
+  }
+  expect(() => scenario(['portal', 'standalone-view'])).toThrow();
+});

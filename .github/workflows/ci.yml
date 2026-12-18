@@ -199,8 +199,8 @@ jobs:
         run: pnpm --filter kitstak-portal exec playwright install --only-shell chromium
       - name: Screenshot CLI regression tests
         if: matrix.app == 'portal'
-        run: node --test deploy/dev/shot.test.mjs
-      - name: Verify integrated roles and standalone mode
+        run: node --test deploy/dev/shot.test.mjs deploy/ci/screen-matrix.test.mjs
+      - name: Verify roles, all 19 browser configurations and view-only and locked plans
         if: matrix.app != 'web'
         env:
           KITSTAK_CORE_ROLE_APPS: core,crm,wms,projects,pulse,crew,ledger
