@@ -8,7 +8,10 @@ vi.mock('@tanstack/react-query', async (original) => ({
   useQuery: vi.fn(),
 }));
 
-it('requests and caches Pulse reports by the same month as the program summary', async () => {
+it.each([
+  ['2026-12', '2027-01'],
+  ['2027-01', '2026-12'],
+])('requests and caches the Pulse report for %s independently of %s', async (month, otherMonth) => {
   const client = new QueryClient();
   const fetch = vi.fn(async (path: string) =>
     Response.json({ data: { month: new URL(path, 'https://projects.example').searchParams.get('month') } }),
@@ -16,13 +19,13 @@ it('requests and caches Pulse reports by the same month as the program summary',
   vi.stubGlobal('fetch', fetch);
   const query = vi.mocked(useQuery);
   try {
-    for (const month of ['2026-12', '2027-01', '2026-12']) {
-      useProgramPulse('MINT', month);
-      const options = query.mock.lastCall![0];
-      expect(options.queryKey).toEqual(['program', 'MINT', 'pulse', month]);
-      expect(await client.fetchQuery(options)).toEqual({ month });
-    }
-    expect(fetch).toHaveBeenCalledTimes(2);
+    client.setQueryData(['program', 'MINT', 'pulse', otherMonth], { month: otherMonth });
+    useProgramPulse('MINT', month);
+    const options = query.mock.lastCall![0];
+    expect(options.queryKey).toEqual(['program', 'MINT', 'pulse', month]);
+    expect(await client.fetchQuery(options)).toEqual({ month });
+    expect(await client.fetchQuery(options)).toEqual({ month });
+    expect(fetch).toHaveBeenCalledTimes(1);
   } finally {
     client.clear();
     vi.unstubAllGlobals();
