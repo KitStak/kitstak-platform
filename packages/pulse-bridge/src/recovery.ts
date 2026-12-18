@@ -1,5 +1,8 @@
 import { sql } from 'drizzle-orm';
 import { inboxRecovery } from '@kitstak/db/delivery-operations';
+// Pulse claims read only the source kind and lease metadata. Each note wakes a fresh
+// source pull, never a replay of its payload. A finished sibling is therefore safe.
+// A pending sibling already owns the unique sync slot and must remain untouched.
 export const pulseRecovery = inboxRecovery(
   'pulse',
   sql`pulse.bridge_events`,

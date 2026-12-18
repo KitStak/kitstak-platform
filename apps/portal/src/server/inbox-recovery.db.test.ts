@@ -1,3 +1,4 @@
+import { retryDelivery } from './delivery-retry';
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { projectsRecovery } from '@kitstak/pm-bridge/recovery';
@@ -103,6 +104,46 @@ it.skipIf(!ready)(
         ]),
       ).toEqual([{ attempts: 1 }, { attempts: 5 }]);
       expect(await a.query('select id from core.event_recoveries where org_id=$1', [a.orgId])).toEqual([]);
+    } finally {
+      await a.destroy();
+    }
+  },
+);
+
+it.skipIf(!ready)(
+  'routes valid Portal retries after a newer Pulse refresh without changing its receipt',
+  async () => {
+    const a = await createTestOrg('refresh');
+    try {
+      await a.query(
+        "insert into pulse.bridge_events(org_id,kind,target_id,attempts,last_error,created_at,processed_at) values($1,'pm_program_changed','x',5,'private',now()-interval '1 day',now()-interval '1 day'),($1,'pm_program_changed','x',1,null,now(),now())",
+        [a.orgId],
+      );
+      const [row] = await pulseRecovery.list(a.db, a);
+      expect(row!.blocked).toBe(false);
+      const form = new FormData();
+      form.set('org', a.orgId);
+      form.set('id', row!.id);
+      form.set('parked', row!.generation);
+      form.set('inbox', 'legacy');
+      form.set('consumer', 'other');
+      const submit = () => retryDelivery(a.db, a, form);
+      expect(await submit()).toBeNull();
+      form.set('consumer', 'pulse');
+      form.set('org', randomUUID());
+      expect(await submit()).toBeNull();
+      form.set('org', a.orgId);
+      expect(await submit()).toBe(true);
+      expect(await submit()).toBe(false);
+      expect(
+        await a.query(
+          'select attempts,processed_at is null pending from pulse.bridge_events where org_id=$1 order by attempts',
+          [a.orgId],
+        ),
+      ).toEqual([
+        { attempts: 0, pending: true },
+        { attempts: 1, pending: false },
+      ]);
     } finally {
       await a.destroy();
     }

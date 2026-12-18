@@ -1,23 +1,14 @@
-import { projectsRecovery } from '@kitstak/pm-bridge/recovery';
-import { ledgerRecovery } from '@kitstak/ledger-bridge/recovery';
-import { pulseRecovery } from '@kitstak/pulse-bridge/recovery';
 import { runRequest } from '@kitstak/db/request-pool';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { z } from 'zod';
-import {
-  feedActivity,
-  pendingDeliveries,
-  failedDeliveries,
-  recoverDelivery,
-} from '@kitstak/db/delivery-operations';
+import { feedActivity, pendingDeliveries, failedDeliveries } from '@kitstak/db/delivery-operations';
 import { db } from '@/server/db';
 import { portalAllows } from '@/server/portal-permissions';
 import { listUserOrgs, resolveActiveOrg } from '@/server/orgs';
 import { requirePageSession } from '@/server/session';
 
-const inboxes = [projectsRecovery, ledgerRecovery, pulseRecovery];
+import { inboxes, retryDelivery } from '@/server/delivery-retry';
 const path = '/settings/organization/deliveries';
 async function actor() {
   const session = await requirePageSession(path);
@@ -31,21 +22,8 @@ async function retry(form: FormData) {
 }
 async function retryScoped(form: FormData) {
   const who = await actor();
-  const input = z
-    .object({
-      inbox: z.literal('legacy').optional(),
-      org: z.uuid(),
-      id: z.uuid(),
-      parked: z.string().min(1).max(64),
-      consumer: z.string().min(1).max(32),
-    })
-    .safeParse(Object.fromEntries(form));
-  if (!input.success || input.data.org !== who.orgId) notFound();
-  const { inbox, consumer, id, parked } = input.data;
-  const provider = inboxes.find((p) => p.consumer === consumer);
-  const ok = inbox
-    ? await provider?.retry(db, who, id, parked).catch(() => false)
-    : await recoverDelivery(db, who, id, parked, consumer).catch(() => false);
+  const ok = await retryDelivery(db, who, form);
+  if (ok === null) notFound();
   revalidatePath(path);
   redirect(path + (ok ? '?queued=1' : '?error=1'));
 }
