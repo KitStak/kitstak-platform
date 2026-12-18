@@ -128,6 +128,13 @@ async function claim(orgId: string): Promise<Claim | null> {
 
 class LeaseLost extends Error {}
 
+function holdsLease(lease: string) {
+  return and(
+    sql`${integrationEvents.claimedUntil} = ${lease}::timestamptz`,
+    sql`${integrationEvents.claimedUntil} > clock_timestamp()`,
+  );
+}
+
 /**
  * Run the legacy handler in the same unit of work as its notes and receipt. A drain can lose
  * ownership while it runs. Roll back all writes in that case, including recipe claims.
@@ -152,8 +159,7 @@ async function complete(
               eq(integrationEvents.orgId, ctx.orgId),
               inArray(integrationEvents.id, [...ids]),
               isNull(integrationEvents.processedAt),
-              sql`${integrationEvents.claimedUntil} = ${lease}::timestamptz`,
-              sql`${integrationEvents.claimedUntil} > clock_timestamp()`,
+              holdsLease(lease),
             ),
           )
           .returning({ id: integrationEvents.id });
@@ -190,7 +196,7 @@ async function fail(
         eq(integrationEvents.orgId, ctx.orgId),
         inArray(integrationEvents.id, [...ids]),
         isNull(integrationEvents.processedAt),
-        sql`${integrationEvents.claimedUntil} = ${lease}::timestamptz`,
+        holdsLease(lease),
       ),
     )
     .catch((settleError: unknown) => console.error('[integrations] event not released', settleError));

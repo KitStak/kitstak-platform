@@ -305,6 +305,39 @@ describe.skipIf(!ready)('integration events: lease, retry and one note', () => {
     expect(await waitSeconds(id)).toBeLessThanOrEqual(60);
   });
 
+  it('an expired worker cannot extend its retry wait even before another drain takes over', async () => {
+    const id = await addEvent();
+    const { getDb } = await import('@/server/db');
+    // Move the timestamp on both sides of the claim together. Merely expiring the stored
+    // timestamp would change the lease identity and only exercise the takeover check.
+    type Result = { rows: { id?: string; lease?: string }[] };
+    const executor: { execute: (query: import('drizzle-orm').SQL) => PromiseLike<Result> } = getDb();
+    const execute = executor.execute.bind(executor);
+    const spy = vi.spyOn(executor, 'execute').mockImplementation(async (query) => {
+      const result = await execute(query);
+      const claim = result.rows.find((row) => row.id === id && row.lease);
+      if (claim) {
+        const [expired] = await org.query<{ lease: string }>(
+          `update pm.integration_events set claimed_until=now()-interval '1 second'
+           where id=$1 returning claimed_until::text as lease`,
+          [id],
+        );
+        claim.lease = expired!.lease;
+      }
+      return result;
+    });
+    try {
+      hook.impl = () => Promise.reject(new Error('Late failure'));
+      expect(await run()).toBe(0);
+      expect(await state(id)).toEqual({ processed: false, leased: false, attempts: 1, error: null });
+    } finally {
+      spy.mockRestore();
+    }
+    hook.impl = null;
+    expect(await run()).toBe(1);
+    expect(await notes()).toBe(1);
+  });
+
   it('a drain whose lease was taken over cannot release the new holder when it fails', async () => {
     const id = await addEvent();
     const firstStarted = deferred();
