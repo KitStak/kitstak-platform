@@ -1,3 +1,4 @@
+export { inboxRecovery } from './inbox-recovery';
 import { feedRoute } from './feed-delivery';
 export { feedActivity, consumeFeeds } from './feed-delivery';
 import { sql } from 'drizzle-orm';
