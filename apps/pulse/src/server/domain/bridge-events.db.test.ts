@@ -76,19 +76,20 @@ describe.skipIf(!ready)('bridge events: lease, retry and park', () => {
 
   it('advances the acquired deadline and both renewals inside a single transaction', async () => {
     const programs = await import('./sync-programs');
-    const observations: { advanced: boolean; transaction: string }[] = [];
+    type Deadline = { deadline: string; advanced: boolean; transaction: string };
+    const observations: Deadline[] = [];
     const pull = vi.spyOn(programs, 'syncPrograms').mockImplementationOnce(async (_ctx, _tally, options) => {
       let prior: string | null = null;
       for (let i = 0; i < 3; i++) {
         if (i > 0) await options!.renewLease!();
-        const [row] = (
-          await db.execute<{ deadline: string; advanced: boolean; transaction: string }>(
+        const [row]: Deadline[] = (
+          await db.execute<Deadline>(
             sql`SELECT locked_until::text AS deadline, txid_current()::text AS transaction,
                      locked_until > COALESCE(${prior}::timestamptz, now() + interval '5 minutes') AS advanced
               FROM pulse.sync_state WHERE org_id = ${org.orgId} AND source = 'projects'`,
           )
         ).rows;
-        observations.push({ advanced: row!.advanced, transaction: row!.transaction });
+        observations.push(row!);
         prior = row!.deadline;
       }
     });
