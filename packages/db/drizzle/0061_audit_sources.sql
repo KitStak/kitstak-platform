@@ -17,6 +17,10 @@ BEGIN
    workspace:=NEW.org_id;
    origin:=CASE WHEN TG_TABLE_SCHEMA='pm' THEN 'projects' ELSE TG_TABLE_SCHEMA END;
    actor:=NEW.actor_id::text; operation:=NEW.verb; kind:=NEW.entity_type; subject:=NEW.entity_id::text;
+ ELSIF TG_TABLE_SCHEMA='crm' AND TG_TABLE_NAME='activity_log' THEN
+   workspace:=NEW.org_id; origin:='crm'; actor:=NEW.actor_id::text; operation:=NEW.action;
+   kind:=CASE WHEN NEW.item_id IS NOT NULL THEN 'item' ELSE 'activity' END;
+   subject:=coalesce(NEW.item_id,NEW.board_id,NEW.id)::text;
  ELSIF TG_TABLE_SCHEMA='crm' AND TG_TABLE_NAME='api_tokens' THEN
    workspace:=NEW.org_id; origin:='crm'; kind:='api_token'; subject:=NEW.id::text;
    IF TG_OP='INSERT' THEN
@@ -56,6 +60,7 @@ BEGIN
    entry:=CASE regexp_replace(lower(operation),'^.*\.','')
      WHEN 'created' THEN 'activity.created' WHEN 'create' THEN 'activity.created'
      WHEN 'added' THEN 'activity.created' WHEN 'updated' THEN 'activity.updated'
+     WHEN 'renamed' THEN 'activity.updated' WHEN 'value_changed' THEN 'activity.updated'
      WHEN 'update' THEN 'activity.updated' WHEN 'changed' THEN 'activity.updated'
      WHEN 'saved' THEN 'activity.updated' WHEN 'delete' THEN 'activity.deleted'
      WHEN 'deleted' THEN 'activity.deleted' WHEN 'removed' THEN 'activity.deleted'
@@ -81,7 +86,7 @@ LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 DECLARE target record; relation regclass;
 BEGIN
  FOR target IN
-   SELECT * FROM (VALUES ('core','billing_audit_log'),('crm','audit_log'),('crm','api_tokens'),('pm','activity'),
+   SELECT * FROM (VALUES ('core','billing_audit_log'),('crm','audit_log'),('crm','activity_log'),('crm','api_tokens'),('pm','activity'),
      ('crew','activity'),('ledger','activity'),('pulse','activity')) app(ns,tbl) WHERE warehouse IS NULL
    UNION ALL
    SELECT schema_name,tbl FROM core.wms_tenants CROSS JOIN (VALUES ('audit_log'),('change_log')) w(tbl)

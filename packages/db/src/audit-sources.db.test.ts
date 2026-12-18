@@ -28,6 +28,10 @@ describe.skipIf(!ready)('tenant audit projections', () => {
         );
       }
       await client.query(
+        "insert into crm.activity_log(org_id,action,after) values ($1,'item.value_changed',jsonb_build_object('private','sensitive'))",
+        [org],
+      );
+      await client.query(
         "insert into crm.audit_log(org_id,action,target_type,target_id) values ($1,'sensitive text','private',$2),($1,'auth.forbidden','api',$2),($1,'api_token.authenticated','api_token',$2)",
         [org, subject],
       );
@@ -44,6 +48,7 @@ describe.skipIf(!ready)('tenant audit projections', () => {
         'crew',
         'crm',
         'crm',
+        'crm',
         'ledger',
         'projects',
         'pulse',
@@ -55,6 +60,9 @@ describe.skipIf(!ready)('tenant audit projections', () => {
       ).toHaveLength(4);
       expect(result.rows.some((r) => r.action === 'api_token.authenticated' && r.entity_id === subject)).toBe(
         true,
+      );
+      expect(result.rows).toContainEqual(
+        expect.objectContaining({ source: 'crm', action: 'activity.updated' }),
       );
       expect(JSON.stringify(result.rows)).not.toMatch(/sensitive|private/);
       await client.query('rollback to changes');
