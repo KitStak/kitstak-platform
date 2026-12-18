@@ -484,6 +484,7 @@ export function detailToClientForm(d: ClientDetail): F {
 
 function Body({
   initial,
+  detached,
   detail,
   onDone,
   onCancel,
@@ -491,6 +492,7 @@ function Body({
   startStep,
 }: {
   readonly initial: F;
+  readonly detached: boolean;
   readonly detail: ClientDetail | null;
   readonly onDone: (id: string) => void;
   readonly onCancel: () => void;
@@ -498,6 +500,14 @@ function Body({
   readonly startStep?: string;
 }) {
   const formRef = React.useRef<UseFormReturn<F> | null>(null);
+  // A lost CRM lookup must not remount the wizard and discard unrelated edits.
+  React.useLayoutEffect(() => {
+    const form = formRef.current;
+    if (!detached || !form) return;
+    for (const field of ['name', 'officialName'] as const) {
+      if (!form.getFieldState(field).isDirty) form.resetField(field, { defaultValue: '' });
+    }
+  }, [detached]);
   const [conflict, setConflict] = React.useState(false);
   const editId = detail?.id ?? null;
   // Version of the record the form was opened on (optimistic concurrency), fixed for this mount.
@@ -725,18 +735,45 @@ export function ClientWizardDrawer({
     dirty,
   );
   // F-29: a new client can start from a CRM account (its name filled in, linked on save).
-  const [fromAccount, setFromAccount] = React.useState<CrmAccountRef | null>(null);
+  const [selection, setSelection] = React.useState<{ key: string; account: CrmAccountRef | null } | null>(
+    null,
+  );
+  const setFromAccount = React.useCallback(
+    (account: CrmAccountRef | null) => {
+      setSelection(account ? { key: account.id, account } : null);
+    },
+    [setSelection],
+  );
+  const selectedAccount = selection?.account;
   const crmSearch = useCrmAccountSearch('', open && !editId);
-  const crmAvailable = !editId && crmSearch.data?.data.available === true;
+  const crmAvailable = open && !editId && crmSearch.isSuccess && crmSearch.data.data.available;
   const startAccount = useCrmAccountById(startAccountId, open && !editId);
+  // React Query retains old data on a refused refetch. Never prefill or link from it.
+  const initialAccount =
+    crmAvailable && startAccount.isSuccess && startAccount.data.data.available
+      ? startAccount.data.data.accounts[0]
+      : undefined;
+  const fromAccount =
+    crmAvailable &&
+    (selectedAccount?.id !== startAccountId ||
+      (initialAccount?.id === startAccountId && !initialAccount?.linkedClientId))
+      ? (selectedAccount ?? null)
+      : null;
+  // Detach permanently on denial. Restored access must not silently relink a draft.
+  if (selectedAccount && !fromAccount) setSelection({ key: selectedAccount.id, account: null });
+  const latestAccount = React.useRef<CrmAccountRef | null>(null);
+  React.useLayoutEffect(() => {
+    latestAccount.current = fromAccount;
+  }, [fromAccount]);
   const startedFrom = React.useRef<string | null>(null);
   React.useEffect(() => {
-    const account = startAccount.data?.data.accounts[0];
+    if (!startAccountId || dirty || startAccount.isFetching || crmSearch.isFetching) return;
+    const account = initialAccount;
     // Once per account; an account already linked to a client is not moved to a new one.
     if (!account || account.linkedClientId || startedFrom.current === account.id) return;
     startedFrom.current = account.id;
     setFromAccount(account);
-  }, [startAccount.data]);
+  }, [initialAccount, startAccountId, dirty, startAccount.isFetching, crmSearch.isFetching, setFromAccount]);
   const initial = editId
     ? snap.data
       ? detailToClientForm(snap.data)
@@ -767,17 +804,21 @@ export function ClientWizardDrawer({
         </div>
       ) : (
         <div className="flex flex-col gap-3">
+          {selection && !fromAccount ? (
+            <p role="alert">CRM is unavailable. This client will be saved without a CRM link.</p>
+          ) : null}
           {crmAvailable ? (
             <StartFromCrm account={fromAccount} onPick={setFromAccount} disabled={dirty && !fromAccount} />
           ) : null}
           <Body
-            key={`${snap.key}-${fromAccount?.id ?? 'blank'}`}
+            key={`${snap.key}-${selection?.key ?? 'blank'}`}
+            detached={!!selection && !fromAccount}
             initial={initial}
             detail={editId ? (snap.data ?? null) : null}
             onDirtyChange={setDirty}
             onCancel={close}
             onDone={(id) => {
-              const account = fromAccount;
+              const account = latestAccount.current?.id === fromAccount?.id ? fromAccount : null;
               setDirty(false);
               setFromAccount(null);
               if (account && id) void linkNewClientToCrm(id, account);

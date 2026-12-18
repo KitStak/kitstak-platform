@@ -61,8 +61,12 @@ describe('ADR-017 explicit bridge reads', () => {
     expect(await res.json()).toMatchObject({ success: true, data: { available: false } });
   });
 
-  it('does not turn a missing WMS permission into a plan refusal', async () => {
+  it('checks provider access before permission except for unfiltered discovery', async () => {
     gate.allowed.mockReturnValue(false);
+    expect((await read('crm/accounts?q=Acme')).status).toBe(402);
+    expect((await read('project-tasks/options')).status).toBe(402);
+    expect((await read('crm/accounts')).status).toBe(403);
+    gate.access.mockResolvedValue('full');
     expect((await read('crm/accounts?q=Acme')).status).toBe(403);
     expect(gate.accounts).not.toHaveBeenCalled();
   });

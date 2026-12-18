@@ -270,6 +270,14 @@ describe('ADR-017 forced Projects picker reads', () => {
     expect(picker.access).toHaveBeenCalledWith(expect.anything(), ORG_ID, 'projects', 'projects.app');
     expect(picker.options).not.toHaveBeenCalled();
   });
+  it('checks provider access before permission and still refuses an ungranted reader', async () => {
+    sessionMock.findOrgMembership.mockResolvedValue({ ...membership('viewer'), assignments: [] });
+    picker.access.mockImplementation(async (_db, _org, module) => (module === 'crm' ? 'full' : 'locked'));
+    expect((await options()).status).toBe(402);
+    picker.access.mockResolvedValue('full');
+    expect((await options()).status).toBe(403);
+    expect(picker.options).not.toHaveBeenCalled();
+  });
   it.each(['read_only', 'full'])('preserves service checks at %s', async (access) => {
     picker.access.mockResolvedValue(access);
     expect((await options()).status).toBe(200);
