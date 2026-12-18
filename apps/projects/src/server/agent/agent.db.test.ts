@@ -522,6 +522,38 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
     ]);
   });
 
+  it('T-07 rechecks the plan for reads and writes with the same token', async () => {
+    const previous = process.env.ENTITLEMENTS_DEV_ALLOW_ALL;
+    const read = async () => (await call('write', 'projects.list')).status;
+    const write = async () =>
+      (await call('write', 'spaces.create', { name: 'Plan check' }, { dry: true })).status;
+    const check = async (readStatus: number, writeStatus: number) => {
+      expect(await read()).toBe(readStatus);
+      expect(await write()).toBe(writeStatus);
+    };
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+    try {
+      await check(402, 402);
+      await org.query(
+        `insert into core.entitlements (org_id,module,status,source) values ($1,'projects','active','manual')`,
+        [org.orgId],
+      );
+      await check(200, 200);
+      // A subscription ending keeps reads. Do not reset the cache or reissue the token.
+      await org.query(
+        `update core.entitlements set status='canceled',source='stripe',current_period_end=now()-interval '1 minute'
+           where org_id=$1 and module='projects'`,
+        [org.orgId],
+      );
+      await check(200, 402);
+      await org.query(`delete from core.entitlements where org_id=$1 and module='projects'`, [org.orgId]);
+      await check(402, 402);
+    } finally {
+      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', previous);
+      await org.query(`delete from core.entitlements where org_id=$1 and module='projects'`, [org.orgId]);
+    }
+  });
+
   it('never reaches another organization, not even by id', async () => {
     expect(
       (await call('write', 'projects.update', { projectId: ids.theirs, patch: { name: 'Mine now' } })).status,
