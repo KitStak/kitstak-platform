@@ -257,6 +257,18 @@ describe('client core sync with customers other apps made (AF-02, AF-03)', () =>
         .returning()
     )[0];
 
+  it('leaves the shared customer untouched when WMS products block deletion', async () => {
+    await syncClientToCore(w.db, w.clientId);
+    const before = await coreCustomer(w.clientId);
+    expect(before.deletedAt).toBeNull();
+    const result = await deleteClients(w.db, auth, actor(), [w.clientId]);
+    expect(result.succeeded).toEqual([]);
+    expect(result.failed).toMatchObject([
+      { id: w.clientId, code: 'INVALID_STATE', message: expect.stringContaining('products') },
+    ]);
+    expect(await coreCustomer(w.clientId)).toEqual(before);
+  });
+
   it('deletes only clients with matching live Core identities in a mixed batch', async () => {
     const create = async (code: string) =>
       (await createClient(w.db, auth, actor(), clientInput({ code, name: code }))).id;
