@@ -15,6 +15,7 @@ import 'server-only';
 import {
   crewAvailability as bridgeCrewAvailability,
   getAgencyHours,
+  lastAgencyApprovalDay,
   type BridgeExecutor,
 } from '@kitstak/crew-bridge';
 import { db } from '@/server/db';
@@ -67,6 +68,16 @@ export const crewAvailability = scoped(async function crewAvailability(
     softFail('availability', error);
     return OFF;
   }
+});
+
+export const readLastAgencyApprovalDay = scoped(async function readLastAgencyApprovalDay(
+  ctx: DomainContext,
+  timezone: string,
+): Promise<string | null> {
+  if (!(await crewAvailability(ctx, 'read')).available) return null;
+  return asSystem('sibling read: latest Crew agency approval date in this workspace', () =>
+    lastAgencyApprovalDay(bridgeDb(), { orgId: ctx.orgId, timezone }),
+  );
 });
 
 /**

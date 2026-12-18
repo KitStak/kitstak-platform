@@ -16,6 +16,7 @@ type Access = 'full' | 'read_only' | 'locked';
 type App = 'crm' | 'wms' | 'projects' | 'pulse' | 'crew' | 'ledger';
 
 const mocks = vi.hoisted(() => ({
+  approval: vi.fn<(...args: unknown[]) => Promise<string | null>>().mockResolvedValue('2026-12-17'),
   access: {} as Record<string, 'full' | 'read_only' | 'locked'>,
   execute: null as unknown as ReturnType<typeof vi.fn>,
   emit: null as unknown as ReturnType<typeof vi.fn>,
@@ -84,6 +85,7 @@ vi.mock('@kitstak/pm-bridge', () => ({
 }));
 vi.mock('@kitstak/crew-bridge', () => ({
   crewAvailability: async () => ({ installed: true }),
+  lastAgencyApprovalDay: mocks.approval,
   getAgencyHours: async () => ({ available: true, rows: [] }),
 }));
 
@@ -112,6 +114,7 @@ function all(access: Access): void {
 beforeEach(() => {
   mocks.access = { ledger: 'full' } as Record<App, Access>;
   mocks.execute.mockClear();
+  mocks.approval.mockClear();
   mocks.emit.mockClear();
 });
 
@@ -233,6 +236,20 @@ describe('Crew and CRM', () => {
 describe('Connected apps', () => {
   const statuses = async () =>
     Object.fromEntries((await connectedApps(ctx)).map((app) => [app.key, app.status]));
+
+  it('shows the latest approved agency hours only for readable Crew workspaces', async () => {
+    const card = async () => (await connectedApps(ctx)).find((app) => app.key === 'crew');
+    all('locked');
+    expect(await card()).toMatchObject({ lastOn: null, lastWhat: null });
+    expect(mocks.approval).not.toHaveBeenCalled();
+    all('read_only');
+    expect(await card()).toMatchObject({
+      status: 'view_only',
+      lastOn: '2026-12-17',
+      lastWhat: 'Last hours approved in Crew',
+    });
+    expect(mocks.approval).toHaveBeenCalledWith(expect.anything(), { orgId: ctx.orgId, timezone: 'UTC' });
+  });
 
   it('shows a view only app as View only, not as missing from the plan', async () => {
     all('read_only');

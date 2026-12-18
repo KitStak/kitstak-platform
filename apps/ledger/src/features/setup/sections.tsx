@@ -464,10 +464,10 @@ function AppCard({ app, children }: { readonly app: ConnectedApp; readonly child
         ))}
       </ul>
       <p className="text-xs text-fg-muted" data-testid={`connected-app-${app.key}-last`}>
-        {app.live
-          ? app.live
-          : app.lastOn
-            ? `${app.lastWhat}: ${formatIsoDate(app.lastOn)}.`
+        {app.lastOn
+          ? `${app.lastWhat}: ${formatIsoDate(app.lastOn)}.`
+          : app.live
+            ? app.live
             : app.status === 'on'
               ? (app.idle ?? 'Ready.')
               : app.status === 'view_only'

@@ -4,7 +4,7 @@
  *   tick    (every 5 minutes) people who left an org lose their Ledger role row.
  *   cleanup (daily)           import raw rows after the 7 day undo window, read notifications
  *                             after 90 days, sync runs after 30 days, processed bridge events
- *                             after 7 days (failed after 30).
+ *                             after 90 days (unfinished events are retained).
  *           Recurring invoice drafts due today in each org's time zone (4.5.9), recurring bill
  *           drafts due today (4.7.4: drafts only, never approved, posted or emailed), program invoices
  *           for each program's last finished period (9.5, counted with the recurring drafts), and invoice
@@ -232,6 +232,9 @@ async function tickWorkspace(scope: string | undefined): Promise<TickResult> {
   );
 }
 
+/** ADR-028: retain every unfinished or parked event until it is resolved. */
+export const expiredBridgeEvent = sql`parked_at is null and processed_at < now() - interval '90 days'`;
+
 export async function runCleanup(): Promise<Record<string, number>> {
   const totals: Record<string, number> = {};
   for (const org of await asSystem('cron: identify scheduled Ledger workspaces', () => scheduledScopes(db))) {
@@ -256,9 +259,7 @@ async function cleanupWorkspace(scope: string | undefined) {
       await db.execute(
         sql`delete from ledger.sync_remote_events where (processed_at is not null and processed_at < now() - interval '7 days') or received_at < now() - interval '30 days'`,
       );
-      const events = await db.execute(
-        sql`delete from ledger.bridge_events where (processed_at is not null and processed_at < now() - interval '7 days') or (parked_at is not null and parked_at < now() - interval '30 days')`,
-      );
+      const events = await db.execute(sql`delete from ledger.bridge_events where ${expiredBridgeEvent}`);
       return {
         importRowsCleared: count(rows),
         notificationsRemoved: count(notes),

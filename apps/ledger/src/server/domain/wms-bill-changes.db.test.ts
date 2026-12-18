@@ -49,6 +49,7 @@ import {
   wmsBillSchema,
   wmsChangesAfterSending,
 } from './wms-bills';
+import { expiredBridgeEvent } from './cron';
 import { wmsBillsNotInvoiced } from './wms-purchase-orders';
 import type { DomainContext } from './_shared';
 import { createTestOrg, databaseReady, TEST_DATABASE_URL, type TestOrg } from '@/test/db';
@@ -421,6 +422,109 @@ describe.skipIf(!ready)('WMS bill changes after Ledger drafted or sent the invoi
     expect(await wmsChangesAfterSending(shop.owner)).toHaveLength(0);
     expect((await needsYou(shop.owner)).wmsChangedAfterSending).toBe(0);
     expect(await invoiceFor(shop, bill.id)).toMatchObject({ status: 'sent', total_cents: '30000' });
+  });
+
+  it('expires only completed receipts older than 90 days, never parked or unfinished notes', async () => {
+    const rows = await drizzle(wmsPool!).execute(sql`
+      select label from (values
+        ('expired', now()-interval '91 days', null),
+        ('retained', now()-interval '89 days', null),
+        ('parked', null, now()-interval '100 days'),
+        ('pending', null, null)
+      ) as notes(label, processed_at, parked_at) where ${expiredBridgeEvent}
+    `);
+    expect(rows.rows).toEqual([{ label: 'expired' }]);
+  });
+
+  it.each([
+    { attempts: 0, sent: false },
+    { attempts: 1, sent: false },
+    { attempts: 2, sent: false },
+    { attempts: 1, sent: true },
+  ])(
+    'a stale drain cannot change an invoice or settle a replacement (attempt $attempts, sent $sent)',
+    async ({ attempts, sent }) => {
+      const bill = await drafted(['50.00']);
+      const draft = (await invoiceFor(shop, bill.id))!;
+      if (sent) await sendInvoice(shop.owner, draft.id, { email: false });
+      const flags = () =>
+        shop.org.query(
+          "select id from ledger.activity where org_id=$1 and entity_id=$2 and verb='invoice.source_flagged'",
+          [shop.org.orgId, draft.id],
+        );
+      await writeBill(shop, bill, 'Approved', ['60.00']);
+      await note(shop.org.orgId, bill, 'recalculated');
+      const holder = await wmsPool!.connect();
+      let run: Promise<unknown> | undefined;
+      try {
+        await holder.query('begin');
+        await holder.query('select id from ledger.invoices where id=$1 for update', [draft.id]);
+        run = takeInWmsBills(shop.automation);
+        const deadline = Date.now() + 15_000;
+        while (!(await noteFor(shop, bill.id))?.claimed) {
+          if (Date.now() > deadline) throw new Error('Ledger never claimed the note');
+          await new Promise((resolve) => setTimeout(resolve, 30));
+        }
+        // A superseding note resets attempts under the same lease. Another worker
+        // can also replace the lease and get the original attempt number.
+        if (attempts === 0) await note(shop.org.orgId, bill, 'recalculated');
+        else
+          await shop.org.query(
+            `update ledger.bridge_events set claimed_at=claimed_at + interval '1 microsecond',
+            claimed_until=now()+interval '2 minutes', attempts=$3
+          where org_id=$1 and target_id=$2 and processed_at is null`,
+            [shop.org.orgId, bill.id, attempts],
+          );
+      } finally {
+        await holder.query('commit').catch(() => null);
+        holder.release();
+        await run;
+      }
+      expect(await noteFor(shop, bill.id)).toMatchObject({
+        processed: false,
+        claimed: attempts > 0,
+        attempts,
+      });
+      expect(await invoiceFor(shop, bill.id)).toMatchObject({ total_cents: '5000', flag: null });
+      expect(await flags()).toHaveLength(0);
+      if (attempts > 0)
+        await shop.org.query(
+          `update ledger.bridge_events set claimed_until=now()-interval '1 second'
+        where org_id=$1 and target_id=$2 and processed_at is null`,
+          [shop.org.orgId, bill.id],
+        );
+      await takeInWmsBills(shop.automation);
+      expect(await noteFor(shop, bill.id)).toMatchObject({ processed: true, attempts: attempts + 1 });
+      if (sent) {
+        expect(await invoiceFor(shop, bill.id)).toMatchObject({
+          total_cents: '5000',
+          flag: expect.any(String),
+        });
+        expect(await flags()).toHaveLength(1);
+        await markWmsChangeHandled(shop.owner, draft.id);
+      } else {
+        expect(await invoiceFor(shop, bill.id)).toMatchObject({ total_cents: '6000' });
+      }
+    },
+  );
+
+  it('parks a crashed fifth attempt without consuming a sixth', async () => {
+    const bill = newBill();
+    await note(shop.org.orgId, bill, 'sent');
+    await shop.org.query(
+      `update ledger.bridge_events set attempts=5, claimed_until=now()-interval '1 second'
+        where org_id=$1 and target_id=$2`,
+      [shop.org.orgId, bill.id],
+    );
+    expect(await takeInWmsBills(shop.automation)).toMatchObject({ failed: 1 });
+    expect(await noteFor(shop, bill.id)).toMatchObject({
+      attempts: 5,
+      processed: false,
+      parked: true,
+      claimed: false,
+      error: expect.any(String),
+    });
+    expect(await takeInWmsBills(shop.automation)).toMatchObject({ failed: 0 });
   });
 
   it('a change WMS notes while Ledger works on the bill is not dropped: the latest state wins', async () => {
