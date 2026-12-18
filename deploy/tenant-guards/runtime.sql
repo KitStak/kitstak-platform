@@ -97,6 +97,7 @@ BEGIN
   DECLARE
     fn constant oid:='core.role_enabled(uuid,text)'::regprocedure;
     owner_id constant oid:=(SELECT proowner FROM pg_proc WHERE oid=fn);
+    -- Runtime runs after all app migrations. The service loop above requires all three guards.
     expected oid[]:=ARRAY[owner_id,'crew_app'::regrole::oid,'ledger_app'::regrole::oid,
                           'pulse_app'::regrole::oid,'kitstak_scoped'::regrole::oid];
     stamp text;

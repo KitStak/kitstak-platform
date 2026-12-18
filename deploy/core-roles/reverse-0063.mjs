@@ -11,9 +11,6 @@ const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 // Current release only. Do not forward the environment, URL or SQL through argv.
 export function settings(env, read = readFileSync) {
   if (env.KITSTAK_PUBLIC_ROLLBACK !== 'approved' || !env.PGSSLROOTCERT) throw Error('Approval or CA absent');
-  const ca = resolve(env.PGSSLROOTCERT);
-  const cert = read(ca);
-  if (digest(cert) !== caHash || !new X509Certificate(cert).ca) throw Error('Unexpected CA');
   const db = new URL(env.DATABASE_URL);
   if (
     db.protocol !== 'postgres:' ||
@@ -27,6 +24,10 @@ export function settings(env, read = readFileSync) {
     env.DIRECT_URL !== env.DATABASE_URL
   )
     throw Error('Wrong target');
+  const ca = resolve(env.PGSSLROOTCERT);
+  const cert = read(ca);
+  if (digest(cert) !== caHash || !new X509Certificate(cert).ca) throw Error('Unexpected CA');
+
   return {
     PATH: env.PATH,
     ...(env.SystemRoot ? { SystemRoot: env.SystemRoot } : {}),
@@ -42,13 +43,17 @@ export function settings(env, read = readFileSync) {
     PGAPPNAME: 'kitstak-0063-inverse',
   };
 }
-export function inverse() {
-  const sql = readFileSync(
+export function inverse(read = readFileSync) {
+  const sql = read(
     new URL('../data-fixes/2026-12-18-role-enabled-reverse.sql', import.meta.url),
     'utf8',
   ).replaceAll('\r\n', '\n');
   if (digest(sql) !== sqlHash) throw Error('Inverse changed');
-  return "SET kitstak.allow_public_role_enabled_rollback = 'approved';\n" + sql;
+  if (!/^BEGIN;$/m.test(sql)) throw Error('Expected rollback transaction');
+  return sql.replace(
+    /^BEGIN;$/m,
+    "BEGIN;\nSET LOCAL kitstak.allow_public_role_enabled_rollback = 'approved';",
+  );
 }
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   try {

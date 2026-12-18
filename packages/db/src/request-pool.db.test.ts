@@ -273,3 +273,59 @@ it.skipIf(!url || url !== process.env.DATABASE_URL)(
     }
   },
 );
+
+it.skipIf(!url).each(['portal', 'crm', 'projects', 'crew', 'pulse', 'ledger', 'wms'])(
+  'checks active tenant markers on the recycled %s service connection',
+  async (app) => {
+    const role = 'kitstak_' + app;
+    const pool = new pg.Pool({ connectionString: url, max: 1 });
+    const setup = new pg.Client({ connectionString: url });
+    const orgs = [crypto.randomUUID(), crypto.randomUUID()];
+    await setup.connect();
+    try {
+      for (const id of orgs) {
+        await setup.query(
+          "insert into core.organization(id,name,slug,created_at) values ($1,'Scoped markers',$2,now())",
+          [id, 'scope-' + id],
+        );
+        await setup.query(
+          "insert into core.role_cutover(org_id,app) values ($1,'core'),($1,'wms') on conflict do nothing",
+          [id],
+        );
+      }
+      const client = await pool.connect();
+      try {
+        await client.query('SET SESSION AUTHORIZATION ' + role);
+      } finally {
+        client.release();
+      }
+      const db = drizzle(scopePool(pool, 'postgres://' + role + '@localhost/test', requestOrg));
+      for (const id of orgs) {
+        const other = orgs.find((x) => x !== id)!;
+        await runForOrg(id, async () => {
+          const query = sql`select current_user as actor, current_setting('core.org_id') as scope,
+            core.role_enabled(${id}::uuid,'core') as own,
+            core.role_enabled(${id}::uuid,'wms') as warehouse,
+            core.role_enabled(${other}::uuid,'core') as foreign_marker`;
+          const expected = { actor: role, scope: id, own: true, warehouse: true, foreign_marker: false };
+          expect((await db.execute(query)).rows).toEqual([expected]);
+          await db.transaction(async (tx) => {
+            expect((await tx.execute(query)).rows).toEqual([expected]);
+          });
+        });
+        const after =
+          await db.execute(sql`select current_user as actor, nullif(current_setting('core.org_id',true),'') as scope,
+          has_function_privilege(current_user,'core.role_enabled(uuid,text)','execute') as allowed`);
+        expect(after.rows).toEqual([{ actor: 'kitstak_auth', scope: null, allowed: false }]);
+      }
+    } finally {
+      await pool.end();
+      try {
+        await setup.query('delete from core.organization where id=any($1::uuid[])', [orgs]);
+      } finally {
+        await setup.end();
+      }
+    }
+  },
+  30000,
+);
