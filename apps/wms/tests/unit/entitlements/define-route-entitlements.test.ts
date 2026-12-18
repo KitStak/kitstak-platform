@@ -94,6 +94,36 @@ describe('defineRoute entitlement gate', () => {
     expect((await ping()).status).toBe(200);
   });
 
+  it('ADR-017 refuses locked providers but keeps unfiltered wizard discovery and standalone fallbacks', async () => {
+    const orgId = await ensurePlatformOrg(current.db);
+    await grantModule(entitlementsDb(), orgId, 'wms');
+    const cookie = await signInCookieForUser(current.db, current.ids.admin);
+    const accounts = await import('@/app/api/crm/accounts/route');
+    const projects = await import('@/app/api/project-tasks/options/route');
+    const options = () => projects.GET(request('/api/project-tasks/options', cookie));
+    const search = (query: string) => accounts.GET(request('/api/crm/accounts' + query, cookie));
+    for (const response of [
+      await options(),
+      await search('?q=Acme'),
+      await search('?id=11111111-1111-4111-8111-111111111111'),
+    ]) {
+      expect(response.status).toBe(402);
+      expect(await response.json()).toMatchObject({ success: false, code: 'ENTITLEMENT_MISSING' });
+    }
+    const discovery = await search('');
+    expect(discovery.status).toBe(200);
+    expect(await discovery.json()).toMatchObject({ success: true, data: { available: false, accounts: [] } });
+    // These local schemas are absent even when licensed. Missing tables are not plan refusals.
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
+    expect((await options()).status).toBe(200);
+    expect((await search('?q=Acme')).status).toBe(200);
+    await current.pg.query("INSERT INTO core.capability_settings VALUES ($1, 'projects.app', false)", [
+      orgId,
+    ]);
+    expect((await options()).status).toBe(402);
+  }, 60_000);
+
   it('402s authed routes when the wms entitlement is revoked; a grant restores access', async () => {
     const orgId = await ensurePlatformOrg(current.db);
     await revokeModule(entitlementsDb(), orgId, 'wms');

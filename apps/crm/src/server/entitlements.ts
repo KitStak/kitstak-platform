@@ -44,8 +44,13 @@ export async function orgHasCrmModule(orgId: string): Promise<boolean> {
  * `full`. A cached answer that is not `full` is read again, so a payment shows on the next request.
  */
 export async function orgCrmAccess(orgId: string): Promise<ModuleAccess> {
+  return orgAppAccess(orgId, 'crm');
+}
+
+/** Explicit API requests must distinguish a locked app from a failed billing read. */
+export async function orgAppAccess(orgId: string, module: Module): Promise<ModuleAccess> {
   if (offlineEntitlements()) return 'full';
-  return getModuleAccess(db as unknown as EntitlementsDb, orgId, 'crm', 'crm.app');
+  return getModuleAccess(db as unknown as EntitlementsDb, orgId, module, module + '.app');
 }
 
 export interface OrgModuleFlags {
@@ -67,9 +72,7 @@ export async function orgModuleAccess(orgId: string): Promise<OrgModuleAccess> {
   if (offlineEntitlements())
     return { crm: 'full', wms: 'full', projects: 'full', pulse: 'full', crew: 'full', ledger: 'full' };
   const read = (module: Module): Promise<ModuleAccess> =>
-    getModuleAccess(db as unknown as EntitlementsDb, orgId, module, module + '.app').catch(
-      () => 'locked' as const,
-    );
+    orgAppAccess(orgId, module).catch(() => 'locked' as const);
   const [crm, wms, projects, pulse, crew, ledger] = await Promise.all([
     read('crm'),
     read('wms'),
