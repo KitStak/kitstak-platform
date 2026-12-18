@@ -15,14 +15,14 @@ The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 i
 
 ## MOD
 
-| Id     | Status                | Evidence and note                                                                                                                                            | Findings                   | Tasks |
-| ------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------- | ----- |
-| MOD-01 | VERIFIED COMPLETE | [V-030](VERIFICATION.md#v-030-subscription-configurations) Both readers agree on 64 app sets and 34 overlays. | AF-01                      | T-07  |
-| MOD-02 | VERIFIED COMPLETE | [V-030](VERIFICATION.md#v-030-subscription-configurations) Each licensed app opens its own records in isolation. | AF-28                      | T-07  |
-| MOD-03 | VERIFIED COMPLETE     | [V-028](VERIFICATION.md#v-028-sibling-access) Integrations use provider readiness and access.                                                                | AF-18, AF-48               | T-05  |
-| MOD-04 | VERIFIED COMPLETE | [V-030](VERIFICATION.md#v-030-subscription-configurations) Absent providers leave standalone work available. | AF-17, AF-51               | T-07  |
-| MOD-05 | VERIFIED COMPLETE     | [V-028](VERIFICATION.md#v-028-sibling-access) View-only displays and standalone fallbacks.                                                                   | AF-18, AF-47, AF-52, AF-53 | T-05  |
-| MOD-06 | PARTIALLY IMPLEMENTED | Entitlement rows never deleted; but WMS client delete cascades through core                                                                                  | AF-03, AF-62, AF-63, AF-69 | T-03  |
+| Id     | Status                | Evidence and note                                                                                                | Findings                   | Tasks |
+| ------ | --------------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------- | ----- |
+| MOD-01 | VERIFIED COMPLETE     | [V-030](VERIFICATION.md#v-030-subscription-configurations) Both readers agree on 64 app sets and 34 overlays.    | AF-01                      | T-07  |
+| MOD-02 | VERIFIED COMPLETE     | [V-030](VERIFICATION.md#v-030-subscription-configurations) Each licensed app opens its own records in isolation. | AF-28                      | T-07  |
+| MOD-03 | VERIFIED COMPLETE     | [V-028](VERIFICATION.md#v-028-sibling-access) Integrations use provider readiness and access.                    | AF-18, AF-48               | T-05  |
+| MOD-04 | VERIFIED COMPLETE     | [V-030](VERIFICATION.md#v-030-subscription-configurations) Absent providers leave standalone work available.     | AF-17, AF-51               | T-07  |
+| MOD-05 | VERIFIED COMPLETE     | [V-028](VERIFICATION.md#v-028-sibling-access) View-only displays and standalone fallbacks.                       | AF-18, AF-47, AF-52, AF-53 | T-05  |
+| MOD-06 | PARTIALLY IMPLEMENTED | Entitlement rows never deleted; but WMS client delete cascades through core                                      | AF-03, AF-62, AF-63, AF-69 | T-03  |
 
 ## DATA
 
@@ -52,7 +52,7 @@ The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 i
 | CORE-09 | VERIFIED COMPLETE     | [V-023](VERIFICATION.md#v-023-application-capabilities) Organization capability overrides.                                                                                                                                                                                                |                            | T-09       |
 | CORE-10 | VERIFIED COMPLETE     | [V-018](VERIFICATION.md#v-018-integrated-preview) Portal editor checks cover custom role creation, assignment and removal. Database tests cover grant boundaries, last-owner protection and revocation. Preview role changes in Pulse and WMS were restored.                              | AF-07                      | T-08       |
 | CORE-11 | VERIFIED COMPLETE     | [V-018](VERIFICATION.md#v-018-integrated-preview) Core owns customers, products, vendors, contacts, people, facilities and addresses. CI compares writers to the registry. Tenant tests cover all seven adapters and replay.                                                              | AF-02                      | T-03, T-10 |
-| CORE-12 | VERIFIED COMPLETE | [V-031](VERIFICATION.md#v-031-organization-audit-history) Core records new organization events from all seven apps. | AF-09, AF-25               | T-12       |
+| CORE-12 | VERIFIED COMPLETE     | [V-031](VERIFICATION.md#v-031-organization-audit-history) Core records new organization events from all seven apps.                                                                                                                                                                       | AF-09, AF-25               | T-12       |
 | CORE-13 | VERIFIED COMPLETE     | [V-018](VERIFICATION.md#v-018-integrated-preview) The Core graph exposes cross-app relationships in both directions. Database tests cover idempotent updates and cardinality. Pulse and WMS preserve one job execution edge across quantity changes. Event delivery belongs to T-23.      | AF-04, AF-13               | T-04, T-10 |
 | CORE-14 | PARTIALLY IMPLEMENTED | Shared mail, db, ui, billing; about 20 server modules copied                                                                                                                                                                                                                              | AF-19                      | T-13       |
 | CORE-15 | MISSING               | No shared workflow engine; automation lives in each app (for example WMS `automation.ts`)                                                                                                                                                                                                 |                            | T-16       |
@@ -88,7 +88,7 @@ The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 i
 | DYN-25 | PARTIALLY IMPLEMENTED | WMS RF screens and kiosks; no handheld picking found                                                                                                                                                                                                                                                                   |          |       |
 | DYN-26 | VERIFIED COMPLETE     | [V-018](VERIFICATION.md#v-018-integrated-preview) T-08 binds token actions to current grants and membership. Five application endpoint suites repeat reads and writes after role or membership changes. Scoped issuance succeeded for active members and refused suspended members. T-12 owns the wider audit rollout. | AF-25    | T-08  |
 | DYN-27 | NOT REVIEWED          | View-only allows exports; field hiding in exports not audited                                                                                                                                                                                                                                                          |          |       |
-| DYN-28 | VERIFIED COMPLETE | [V-031](VERIFICATION.md#v-031-organization-audit-history) Portal history checks the workspace, unscoped role and source access. |          | T-12  |
+| DYN-28 | VERIFIED COMPLETE     | [V-031](VERIFICATION.md#v-031-organization-audit-history) Portal history checks the workspace, unscoped role and source access.                                                                                                                                                                                        |          | T-12  |
 
 ## AZ
 
@@ -140,10 +140,10 @@ The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 i
 | MAINT-02 | IMPLEMENTED           | No package cycles                                                                                                                                                                                                                                                       |                            |       |
 | MAINT-03 | INCONSISTENT          | About 20 server modules copied with drift                                                                                                                                                                                                                               | AF-19                      | T-13  |
 | MAINT-04 | VERIFIED COMPLETE     | [V-023](VERIFICATION.md#v-023-application-capabilities) Configured thresholds and defaults. ADR-021 accountant review outstanding.                                                                                                                                      | AF-31                      | T-09  |
-| MAINT-05 | VERIFIED COMPLETE | [V-030](VERIFICATION.md#v-030-subscription-configurations) Core owns the module constraint. See also V-029 for imports. | AF-14, AF-82, AF-83        | T-07  |
+| MAINT-05 | VERIFIED COMPLETE     | [V-030](VERIFICATION.md#v-030-subscription-configurations) Core owns the module constraint. See also V-029 for imports.                                                                                                                                                 | AF-14, AF-82, AF-83        | T-07  |
 | MAINT-06 | INCONSISTENT          | Six apps share public error fields. Wire formats differ (V-015).                                                                                                                                                                                                        | AF-19                      | T-13  |
 | MAINT-07 | PARTIALLY IMPLEMENTED | Consistent within each app family                                                                                                                                                                                                                                       | AF-19, AF-80, AF-81, AF-89 | T-13  |
-| MAINT-08 | VERIFIED COMPLETE | [V-030](VERIFICATION.md#v-030-subscription-configurations) One registry and one Core constraint replace per-app edits to the module list. | AF-14                      | T-07  |
+| MAINT-08 | VERIFIED COMPLETE     | [V-030](VERIFICATION.md#v-030-subscription-configurations) One registry and one Core constraint replace per-app edits to the module list.                                                                                                                               | AF-14                      | T-07  |
 | MAINT-09 | VERIFIED COMPLETE     | [V-029](VERIFICATION.md#v-029-package-boundaries) Uncached lint checks runtime imports, bridge dependencies, tooling exceptions and literal SQL budgets.                                                                                                                | AF-49                      | T-22  |
 | MAINT-10 | PARTIALLY IMPLEMENTED | Packages per concern and per bridge; domain logic stays in apps                                                                                                                                                                                                         |                            | T-15  |
 
@@ -218,7 +218,7 @@ Database rules.
 | DB-03 | VERIFIED COMPLETE     | [V-018](VERIFICATION.md#v-018-integrated-preview) Local database tests enforce tenant membership, valid endpoints, execution direction, shared projection ownership and consistent-snapshot deletion. The Portal schedule is present on 371e22d0.  | AF-13, AF-15 | T-10  |
 | DB-04 | VERIFIED COMPLETE     | [V-018](VERIFICATION.md#v-018-integrated-preview) Unique source and owner constraints prevent duplicate mappings. Replay preserved existing identities. Conflicting customer codes and ambiguous vendor matches do not overwrite another identity. | AF-12        | T-10  |
 | DB-05 | NOT REVIEWED          | Sampled writes use transactions; not audited as a whole                                                                                                                                                                                            |              | T-21  |
-| DB-06 | VERIFIED COMPLETE | [V-031](VERIFICATION.md#v-031-organization-audit-history) Append-only event history records time, source, subject and known actor. See retention and attribution limits. | AF-09        | T-12  |
+| DB-06 | VERIFIED COMPLETE     | [V-031](VERIFICATION.md#v-031-organization-audit-history) Append-only event history records time, source, subject and known actor. See retention and attribution limits.                                                                           | AF-09        | T-12  |
 | DB-07 | PARTIALLY IMPLEMENTED | Archive and soft-delete columns in about 45 schema files; WMS hard-deletes core customers                                                                                                                                                          | AF-02        | T-03  |
 | DB-08 | PARTIALLY IMPLEMENTED | Version columns in WMS, Pulse, Crew, Ledger and Projects programs; CRM not checked                                                                                                                                                                 |              | T-21  |
 | DB-09 | PARTIALLY IMPLEMENTED | Ledger journal and Crew punches immutable; invoice lines copy description and price; invoices keep no address or name snapshot                                                                                                                     | AF-32        | T-24  |
@@ -234,9 +234,9 @@ Standalone fallbacks. Each row is checked in T-18.
 | FB-01 | PARTIALLY IMPLEMENTED | Without WMS, manual material needs exist only as program variant costs; no inventory reservations (`SUBSCRIPTION_LIFECYCLE.md` 4.2)                                                                         |          |       |
 | FB-02 | PARTIALLY IMPLEMENTED | Projects logs time by hand; Crew-approved hours go to Pulse, not Projects (`SUBSCRIPTION_LIFECYCLE.md` 4.2)                                                                                                 |          |       |
 | FB-03 | PARTIALLY IMPLEMENTED | Core customer creation happens through WMS or Ledger, not as a Core screen                                                                                                                                  | AF-02    | T-18  |
-| FB-04 | IMPLEMENTED | WMS exports charges without Ledger. See V-030. | AF-16    | T-18  |
+| FB-04 | IMPLEMENTED           | WMS exports charges without Ledger. See V-030.                                                                                                                                                              | AF-16    | T-18  |
 | FB-05 | IMPLEMENTED           | Without Crew, WMS shows its own user list as the directory; with Crew it shows Crew names (`SUBSCRIPTION_LIFECYCLE.md` 4.2)                                                                                 |          |       |
-| FB-06 | IMPLEMENTED | Native reports remain available without Pulse. See V-030. |          | T-18  |
+| FB-06 | IMPLEMENTED           | Native reports remain available without Pulse. See V-030.                                                                                                                                                   |          | T-18  |
 | FB-07 | VERIFIED COMPLETE     | [V-024](VERIFICATION.md#v-024-cross-application-workflows) Opt-in controls and independent operation.                                                                                                       | AF-22    | T-11  |
 | FB-08 | IMPLEMENTED           | WMS takes orders by hand or by API and links CRM and Projects records when present (`SUBSCRIPTION_LIFECYCLE.md` 4.2)                                                                                        |          |       |
 | FB-09 | PARTIALLY IMPLEMENTED | Checked for one fallback only: WMS lists its users, not Crew schedules (`SUBSCRIPTION_LIFECYCLE.md` 4.2). Not judged for the others; Pulse keeps its own punches and kiosk beside Crew (RC-02, provisional) |          | T-18  |
@@ -250,7 +250,7 @@ Subscription lifecycle.
 | LIFE-01 | PARTIALLY IMPLEMENTED | Entitlement rows and billing-stamp cache invalidation; no per-app default configuration or onboarding step on activation reviewed                                                             |                                   | T-18  |
 | LIFE-02 | VERIFIED COMPLETE     | [V-026](VERIFICATION.md#v-026-entitlement-enforcement) View-only and locked operation checks on test data.                                                                                    | AF-01, AF-62, AF-63, AF-64, AF-65 | T-01  |
 | LIFE-03 | VERIFIED COMPLETE     | [V-028](VERIFICATION.md#v-028-sibling-access) Removal preserves history while blocking new operations.                                                                                        | AF-18, AF-62, AF-63, AF-65        | T-05  |
-| LIFE-04 | MISSING | Removal lacks an export step. Ledger has a separate full export. See V-030. | AF-68                             | T-26  |
+| LIFE-04 | MISSING               | Removal lacks an export step. Ledger has a separate full export. See V-030.                                                                                                                   | AF-68                             | T-26  |
 | LIFE-05 | MISSING               | No retention policy found in code or `docs/billing`; policy decided 2026-12-11 (ADR-022: configurable, 90 day recovery, no automatic deletion without an approved policy), not built          | AF-68                             | T-26  |
 | LIFE-06 | PARTIALLY IMPLEMENTED | Locking never deletes entitlement rows or app data; but CRM trash purges items in view only (AF-66), and an owner can hard-delete an org without a live subscription (AF-67, F-120 in review) | AF-66, AF-67                      |       |
 
@@ -258,18 +258,18 @@ Subscription lifecycle.
 
 Configuration tests (a permanent CI gate).
 
-| Id     | Status                | Evidence and note                                                                                         | Findings            | Tasks |
-| ------ | --------------------- | --------------------------------------------------------------------------------------------------------- | ------------------- | ----- |
-| CFG-01 | VERIFIED COMPLETE | [V-030](VERIFICATION.md#v-030-subscription-configurations) Portal launcher, setup, switcher and badges respect access. | AF-01, AF-72        | T-07  |
-| CFG-02 | VERIFIED COMPLETE | [V-030](VERIFICATION.md#v-030-subscription-configurations) Direct page probes cover each app in 19 sets and plan overlays. | AF-01               | T-07  |
-| CFG-03 | VERIFIED COMPLETE | [V-030](VERIFICATION.md#v-030-subscription-configurations) Plan gates, read-only writes and explicit provider refusals tested. | AF-01               | T-07  |
-| CFG-04 | VERIFIED COMPLETE | [V-030](VERIFICATION.md#v-030-subscription-configurations) Scoped master links and six apps’ shared readers tested. | AF-01               | T-07  |
-| CFG-05 | VERIFIED COMPLETE | [V-030](VERIFICATION.md#v-030-subscription-configurations) Standalone flows covered all six licensed apps. | AF-28               | T-07  |
-| CFG-06 | VERIFIED COMPLETE | [V-030](VERIFICATION.md#v-030-subscription-configurations) Eligibility by configuration and five paired workflows checked. | AF-01, AF-47, AF-52 | T-07  |
-| CFG-07 | VERIFIED COMPLETE | [V-030](VERIFICATION.md#v-030-subscription-configurations) Portal search tested allowed and excluded records under both readers. | AF-10, AF-73        | T-07  |
-| CFG-08 | VERIFIED COMPLETE | [V-030](VERIFICATION.md#v-030-subscription-configurations) Business history survived 50 transitions. Three quantity limits checked. | AF-65               | T-07  |
-| CFG-09 | VERIFIED COMPLETE     | [V-022](VERIFICATION.md#v-022-tenant-isolation) Verified service connections on seven protected Previews. | AF-08               | T-06  |
-| CFG-10 | PARTIALLY IMPLEMENTED | WMS per-role e2e logins; no permission contract tests                                                     |                     | T-19  |
+| Id     | Status                | Evidence and note                                                                                                                   | Findings            | Tasks |
+| ------ | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ----- |
+| CFG-01 | VERIFIED COMPLETE     | [V-030](VERIFICATION.md#v-030-subscription-configurations) Portal launcher, setup, switcher and badges respect access.              | AF-01, AF-72        | T-07  |
+| CFG-02 | VERIFIED COMPLETE     | [V-030](VERIFICATION.md#v-030-subscription-configurations) Direct page probes cover each app in 19 sets and plan overlays.          | AF-01               | T-07  |
+| CFG-03 | VERIFIED COMPLETE     | [V-030](VERIFICATION.md#v-030-subscription-configurations) Plan gates, read-only writes and explicit provider refusals tested.      | AF-01               | T-07  |
+| CFG-04 | VERIFIED COMPLETE     | [V-030](VERIFICATION.md#v-030-subscription-configurations) Scoped master links and six apps’ shared readers tested.                 | AF-01               | T-07  |
+| CFG-05 | VERIFIED COMPLETE     | [V-030](VERIFICATION.md#v-030-subscription-configurations) Standalone flows covered all six licensed apps.                          | AF-28               | T-07  |
+| CFG-06 | VERIFIED COMPLETE     | [V-030](VERIFICATION.md#v-030-subscription-configurations) Eligibility by configuration and five paired workflows checked.          | AF-01, AF-47, AF-52 | T-07  |
+| CFG-07 | VERIFIED COMPLETE     | [V-030](VERIFICATION.md#v-030-subscription-configurations) Portal search tested allowed and excluded records under both readers.    | AF-10, AF-73        | T-07  |
+| CFG-08 | VERIFIED COMPLETE     | [V-030](VERIFICATION.md#v-030-subscription-configurations) Business history survived 50 transitions. Three quantity limits checked. | AF-65               | T-07  |
+| CFG-09 | VERIFIED COMPLETE     | [V-022](VERIFICATION.md#v-022-tenant-isolation) Verified service connections on seven protected Previews.                           | AF-08               | T-06  |
+| CFG-10 | PARTIALLY IMPLEMENTED | WMS per-role e2e logins; no permission contract tests                                                                               |                     | T-19  |
 
 ## PROC
 
@@ -288,7 +288,7 @@ How the work is done.
 
 | Id     | Status                | Note                                                                                                                 | Tasks |
 | ------ | --------------------- | -------------------------------------------------------------------------------------------------------------------- | ----- |
-| ACC-01 | VERIFIED COMPLETE | [V-030](VERIFICATION.md#v-030-subscription-configurations) CI runs the 64 app sets on every matrix run. | T-07  |
+| ACC-01 | VERIFIED COMPLETE     | [V-030](VERIFICATION.md#v-030-subscription-configurations) CI runs the 64 app sets on every matrix run.              | T-07  |
 | ACC-02 | VERIFIED COMPLETE     | [V-025](VERIFICATION.md#v-025-verification-harness) Authenticated screens for seven apps.                            | T-00  |
 | ACC-03 | VERIFIED COMPLETE     | [V-025](VERIFICATION.md#v-025-verification-harness) Integrated roles and standalone owner.                           | T-00  |
 | ACC-04 | VERIFIED COMPLETE     | [V-025](VERIFICATION.md#v-025-verification-harness) Custom readers and stored grant checks.                          | T-00  |
