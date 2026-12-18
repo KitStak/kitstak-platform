@@ -191,14 +191,13 @@ export async function prepare(args: string[]) {
         viewer: member(accounts.viewer, 'viewer'),
         custom: member(accounts.custom, accounts === warehouse ? 'viewer' : 'member'),
       };
-      // Portal needs a linked app role. Production Next builds also check the cutover marker.
-      // Mark only these readers in the disposable screenshot database, never in a dev workspace.
-      // The CI owner must have a real assignment for every launcher tile. Keep
-      // custom/viewer checks on the original linked product and dev roles unchanged.
-      const allTiles = app === 'portal' && database === 'kitstak_screens';
-      const readers: RoleApp[] = allTiles ? ['core', ...MODULES] : ['core', app === 'portal' ? 'crm' : app];
+      // The owner needs real Core assignments on both sides of each bridge.
+      // Restrict the extra grants and cutover markers to the disposable CI
+      // database. Viewer and custom roles keep just the app under test.
+      const primary = app === 'portal' ? 'crm' : app;
+      const readers: RoleApp[] = database === 'kitstak_screens' ? ['core', ...MODULES] : ['core', primary];
       for (const reader of readers) {
-        await seedRoles(tx, orgId, actors, reader, allTiles && reader !== 'core' && reader !== 'crm');
+        await seedRoles(tx, orgId, actors, reader, reader !== 'core' && reader !== primary);
         if (database === 'kitstak_screens') {
           await tx.execute(
             sql`insert into core.role_cutover(org_id,app) values(${orgId},${reader}) on conflict do nothing`,

@@ -42,7 +42,7 @@ const writes = {
   projects: '/api/v1/tasks',
   pulse: '/api/v1/programs/track',
   crew: '/api/v1/skills/cards',
-  ledger: '/api/v1/attachments',
+  ledger: '/api/v1/import',
 };
 
 // Empty payloads cannot create records. The plan must stop the request
@@ -62,7 +62,7 @@ async function readOnlyWrite(page, app) {
       const body = await answer.json();
       return [answer.status, body.error?.code ?? body.code];
     },
-    { route: writes[app], upload: app === 'crew' || app === 'ledger' },
+    { route: writes[app], upload: app === 'crew' },
   );
   assert.deepEqual(result, [402, app === 'wms' ? 'PLAN_READ_ONLY' : 'plan.read_only']);
 }
