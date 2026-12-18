@@ -2,14 +2,14 @@
 // exactly the release pair enabled. No hard-coded row UUIDs survive a reseed.
 import { ok } from 'node:assert/strict';
 
-export async function checkFlows({ page, app, configuration, capture, slug, origin }) {
+export async function checkFlows({ page, app, configuration, capture, slug, origin, expect }) {
   const show = (path, ready, name) => capture(path, ready, [app, configuration, name].join('-'));
-  const absent = async (selector) => ok((await page.locator(selector).count()) === 0);
-  const readWithScreen = async (apiPath, path, ready, name) => {
-    const [response] = await Promise.all([
-      page.waitForResponse((r) => new URL(r.url()).pathname === apiPath),
-      show(path, ready, name),
-    ]);
+  const absent = (selector) => expect(page.locator(selector)).toHaveCount(0);
+  // Arm all observers before opening the record. The cards hydrate independently.
+  const read = async (apiPath) => {
+    const response = await page.waitForResponse(
+      (r) => r.request().method() === 'GET' && r.url() === origin + apiPath,
+    );
     ok(response.ok());
     return (await response.json()).data;
   };
@@ -78,7 +78,15 @@ export async function checkFlows({ page, app, configuration, capture, slug, orig
     };
     if (configuration === 'C-03') {
       const path = await record('/clients', 'tr[data-row-id] a[href^="/clients/"]', 'clients');
-      await show(path, '[data-testid="client-app-prompt-crm"], [data-testid="client-app-link-crm"]', 'crm');
+      const [crm, projects, pulse] = await Promise.all([
+        read('/api' + path + '/crm'),
+        read('/api' + path + '/projects'),
+        read('/api' + path + '/pulse'),
+        show(path, '[data-testid="client-app-prompt-crm"], [data-testid="client-app-link-crm"]', 'crm'),
+      ]);
+      ok(crm.available === true);
+      ok(projects.available === false && projects.projects.length === 0);
+      ok(pulse.available === false && pulse.client === null && pulse.jobs.length === 0);
       await absent(
         '[data-testid^="client-app-prompt-projects"], [data-testid^="client-app-link-projects"], [data-testid^="client-app-prompt-pulse"], [data-testid^="client-app-link-pulse"]',
       );
@@ -91,12 +99,10 @@ export async function checkFlows({ page, app, configuration, capture, slug, orig
         'a[href^="/billing/reports/"]:has-text("' + bill + '")',
         'bills',
       );
-      const body = await readWithScreen(
-        '/api/billing-reports/' + path.split('/').pop() + '/ledger',
-        path,
-        ledger ? 'p:has-text("On invoice") a' : 'text=' + bill,
-        'bill',
-      );
+      const [body] = await Promise.all([
+        read('/api/billing-reports/' + path.split('/').pop() + '/ledger'),
+        show(path, ledger ? 'p:has-text("On invoice") a' : 'text=' + bill, 'bill'),
+      ]);
       ok(body.available === ledger && Boolean(body.invoice) === ledger);
       if (!ledger) await absent('p:has-text("On invoice") a,button:has-text("Send to Ledger")');
     }
