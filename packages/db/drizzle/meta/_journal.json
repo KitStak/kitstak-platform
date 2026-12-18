@@ -428,6 +428,13 @@
       "when": 1797465690059,
       "tag": "0058_warehouse_wakeup",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1797465690060,
+      "tag": "0059_core_audit",
+      "breakpoints": true
     }
   ]
 }

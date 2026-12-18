@@ -5,6 +5,7 @@
   "description": "Shared KitStak core database layer: Drizzle schema for the core/crm/wms pgSchemas, driver factories, and core migrations (TypeScript source-shipped — consumers transpile via Next transpilePackages).",
   "exports": {
     ".": "./src/index.ts",
+    "./audit": "./src/audit.ts",
     "./pending-invitations": "./src/pending-invitations.ts",
     "./tenant-settings": "./src/tenant-settings.ts",
     "./request-actor": "./src/request-actor.ts",
