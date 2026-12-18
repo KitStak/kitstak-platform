@@ -522,9 +522,9 @@ export function NewProjectWizard({ prefill }: { readonly prefill: NewProjectPref
   // F-29: a picked CRM deal or account fills in the name (when untyped) and its linked client (when none is picked).
   const prefillFromCrm = async (itemId: string) => {
     const request = selection.current;
-    const result = await crmRecordPrefillAction({ itemId });
+    const result = await crmRecordPrefillAction({ itemId }).catch(() => null);
     if (request !== selection.current) return;
-    if (!result.ok || !result.data || !crmStillAvailable()) {
+    if (!result?.ok || !result.data || !crmStillAvailable()) {
       setCrmRecord(null);
       return;
     }
