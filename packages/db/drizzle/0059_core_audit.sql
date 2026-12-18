@@ -26,7 +26,7 @@ CREATE TABLE core.audit_events (
   entity_id uuid NOT NULL,
   changes text[] NOT NULL DEFAULT '{}' CHECK (
     cardinality(changes)<=16 AND changes <@ ARRAY[
-      'name','slug','logo','metadata','role','user_id','app','label','based_on',
+      'name','slug','logo','metadata','role','user_id','organization_id','app','label','based_on',
       'template','role_id','scopes','permission','effect','granted_by','created_by'
     ]::text[]
   )
@@ -69,7 +69,7 @@ BEGIN
     fields:=ARRAY['name','slug','logo','metadata'];
   ELSIF TG_TABLE_NAME='member' THEN
     tenant:=rec.organization_id; subject:=rec.id;
-    fields:=ARRAY['role','user_id'];
+    fields:=ARRAY['role','user_id','organization_id'];
   ELSE
     actor:=coalesce(nullif(current_setting('kitstak.role_actor',true),'')::uuid,actor);
     IF TG_TABLE_NAME='role_permissions' THEN
@@ -99,7 +99,7 @@ REVOKE ALL ON FUNCTION core.audit_membership() FROM PUBLIC;
 CREATE TRIGGER audit_membership AFTER INSERT OR UPDATE OR DELETE ON core.organization
   FOR EACH ROW EXECUTE FUNCTION core.audit_membership();
 --> statement-breakpoint
-CREATE TRIGGER audit_membership AFTER INSERT OR UPDATE OR DELETE ON core.member
+CREATE TRIGGER audit_membership AFTER INSERT OR UPDATE OF role,user_id,organization_id OR DELETE ON core.member
   FOR EACH ROW EXECUTE FUNCTION core.audit_membership();
 --> statement-breakpoint
 CREATE TRIGGER audit_membership AFTER INSERT OR UPDATE OR DELETE ON core.roles

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
+import { listAudit, writeAudit } from '@kitstak/db/audit';
 import { tenantSettings } from '@kitstak/db/tenant-settings';
 
 const url = new URL(process.env.DATABASE_URL ?? '');
@@ -28,6 +29,36 @@ async function denied(sql: string, params: string[]) {
   await run('savepoint denied');
   await assert.rejects(run(sql, params), { code: '42501' });
   await run('rollback to denied');
+}
+
+async function auditIsolation(app: (typeof apps)[number], own: string, other: string) {
+  const db = drizzle(client);
+  const actor = actors.get(own)!;
+  await run("select set_config('core.actor_id',$1,true)", [actor]);
+  await writeAudit(db, {
+    orgId: own,
+    actorId: actor,
+    source: app,
+    action: 'auth.forbidden',
+    entityType: 'organization',
+    entityId: own,
+  });
+  const record = `insert into core.audit_events(org_id,actor_id,source,action,entity_type,entity_id)
+    values($1,$2,$3,$4,'organization',$1)`;
+  await denied(record, [other, actor, app, 'auth.forbidden']);
+  await denied(record, [own, actors.get(other)!, app, 'auth.forbidden']);
+  await denied(record, [own, actor, 'core', 'auth.forbidden']);
+  await denied(record, [own, actor, app, 'organization.update']);
+  await denied('update core.audit_events set actor_id=null where org_id=$1', [own]);
+  await denied('delete from core.audit_events where org_id=$1', [own]);
+  if (app === 'portal') {
+    const mine = await listAudit(db, { orgId: own, source: app, action: 'auth.forbidden' });
+    assert.equal(mine.events.length, 1);
+    assert.equal(mine.events[0]?.actorId, actor);
+    assert.equal((await listAudit(db, { orgId: other })).events.length, 0);
+  } else {
+    await denied('select id from core.audit_events where org_id=$1', [own]);
+  }
 }
 
 /** Preview holds projections from #376 (48e23cb4). Recreate the final schemas only, inside a savepoint. */
@@ -322,10 +353,11 @@ async function main() {
           if (readable)
             assert.equal((await run(`select org_id from ${sibling} where org_id=$1`, [other])).rowCount, 0);
         }
+        await auditIsolation(app, own, other);
         await run('rollback to workspace');
       }
       await run('rollback to service');
-      console.log(role, 'passed bidirectional isolation checks');
+      console.log(role, 'passed bidirectional isolation and audit checks');
     }
   } finally {
     await client.query('rollback').finally(() => client.end());
