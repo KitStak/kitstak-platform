@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import { withApi } from '@/server/api';
 import { publicSubmissionSchema } from '@/server/services/board-views-form-model';
-import { getPublicForm, isAutomatedSubmission, submitPublicForm } from '@/server/services/board-views-forms';
+import {
+  assertPublishedForm,
+  getPublicForm,
+  isAutomatedSubmission,
+  submitPublicForm,
+} from '@/server/services/board-views-forms';
 
 // Loose shape here so a malformed token is a 404 (resolveToken), not a 422 that leaks the format.
 const params = z.object({ token: z.string().max(200) });
@@ -30,7 +35,7 @@ export const POST = withApi(
   async (ctx) => {
     if (isAutomatedSubmission(ctx.params.token, ctx.body)) {
       // Still 404 for unknown tokens so the fake success can't be used to probe tokens.
-      await getPublicForm(ctx.params.token);
+      await assertPublishedForm(ctx.params.token);
       return { accepted: true as const };
     }
     return submitPublicForm(ctx.params.token, ctx.body);

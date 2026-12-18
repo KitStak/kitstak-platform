@@ -102,6 +102,7 @@ describe.skipIf(!ready)('public form answers by access level', () => {
 
   it('while view only stores the answer and its task, tells the team, and assigns or runs nothing', async () => {
     access.orgProjectsAccess.mockResolvedValue('read_only');
+    expect(await forms.getPublicForm(token)).not.toBeNull();
     const result = await forms.submitForm({
       token,
       answers: { what: 'View only request' },
@@ -124,10 +125,21 @@ describe.skipIf(!ready)('public form answers by access level', () => {
       .submitForm({ token, answers: { what: 'Locked request' } })
       .catch((error: unknown) => error);
     expect(refusal).toMatchObject({
-      code: 'FORBIDDEN',
+      code: 'NOT_ENTITLED',
+      status: 402,
       message: 'This form is not taking answers right now. Please try again later.',
     });
     expect((refusal as Error).message).not.toMatch(/[\u2013\u2014]|--/);
+    const { errorResponse } = await import('@/server/http/api');
+    const response = errorResponse(refusal);
+    expect(response.status).toBe(402);
+    expect(await response.json()).toMatchObject({ error: { code: 'NOT_ENTITLED' } });
+    const { toActionError } = await import('@/server/actions/_action');
+    expect(toActionError(refusal)).toMatchObject({
+      code: 'NOT_ENTITLED',
+      message: 'This form is not taking answers right now. Please try again later.',
+    });
+    expect(await forms.getPublicForm(token)).toBeNull();
     expect(await taskTitled('Locked request')).toHaveLength(0);
     expect(await submissionCount(formId)).toBe(before);
     expect(automations.runAutomationsForEvents).not.toHaveBeenCalled();

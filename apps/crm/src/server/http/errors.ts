@@ -12,6 +12,8 @@ export const ERROR_CODES = {
   VALIDATION_FAILED: 422,
   UNAUTHENTICATED: BASE_ERROR_STATUS.UNAUTHENTICATED,
   FORBIDDEN: BASE_ERROR_STATUS.FORBIDDEN,
+  'entitlement.missing': BASE_ERROR_STATUS.NOT_ENTITLED,
+  SEAT_LIMIT_REACHED: BASE_ERROR_STATUS.NOT_ENTITLED,
   NOT_FOUND: 404,
   METHOD_NOT_ALLOWED: 405,
   CONFLICT: 409,
@@ -27,6 +29,7 @@ export type ErrorCode = keyof typeof ERROR_CODES;
 export interface ErrorBody {
   readonly code: ErrorCode;
   readonly message: string;
+  readonly module?: 'crm';
   readonly details?: unknown;
 }
 
@@ -51,7 +54,11 @@ export class AppError extends Error {
   }
 
   toBody(): ErrorBody {
-    return { ...publicError(this), ...(this.details === undefined ? {} : { details: this.details }) };
+    return {
+      ...publicError(this),
+      ...(this.code === 'entitlement.missing' ? { module: 'crm' as const } : {}),
+      ...(this.details === undefined ? {} : { details: this.details }),
+    };
   }
 }
 

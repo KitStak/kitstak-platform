@@ -265,6 +265,7 @@ export const getPublicForm = runRequest(async function getPublicForm(
   const row = await loadPublic(token);
   if (!row || !row.form.enabled || row.project.archivedAt) return null;
   if (!row.form.isPublic && !viewerOrgIds.includes(row.form.orgId)) return null;
+  if ((await orgProjectsAccess(row.form.orgId)) === 'locked') return null;
   return {
     token,
     name: row.form.name,
@@ -334,7 +335,10 @@ export const submitForm = runRequest(async function submitForm(
   // internal form is a member's own write, so in view only it is refused like any other write.
   const access = await orgProjectsAccess(form.orgId);
   if (access === 'locked') {
-    throw new DomainError('FORBIDDEN', 'This form is not taking answers right now. Please try again later.');
+    throw new DomainError(
+      'NOT_ENTITLED',
+      'This form is not taking answers right now. Please try again later.',
+    );
   }
   if (access === 'read_only' && !form.isPublic) {
     throw new DomainError('plan.read_only', PLAN_READ_ONLY_MESSAGE);

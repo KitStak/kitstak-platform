@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { NotFoundError } from '@/server/http/errors';
+import { AppError, NotFoundError } from '@/server/http/errors';
 import { getPublicForm } from '@/server/services/board-views-forms';
 import type { PublicFormDto } from '@/server/services/board-views-form-model';
 import { PublicFormPage } from './public-form-page';
@@ -15,7 +15,8 @@ async function load(token: string): Promise<PublicFormDto | null> {
   try {
     return await getPublicForm(token);
   } catch (error) {
-    if (error instanceof NotFoundError) return null;
+    if (error instanceof NotFoundError || (error instanceof AppError && error.code === 'entitlement.missing'))
+      return null;
     throw error;
   }
 }
