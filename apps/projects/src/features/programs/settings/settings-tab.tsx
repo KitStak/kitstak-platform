@@ -29,7 +29,6 @@ import {
   Input,
   IsoDatePicker,
   Select,
-  Skeleton,
   Switch,
   Textarea,
   ToggleGroup,
@@ -61,6 +60,7 @@ import { useCurrentProject } from '@/features/projects/project-context';
 import { AppearancePicker } from '@/features/projects/appearance-picker';
 import { timeZoneOptions } from '@/features/programs/wizard/step-basics';
 import { WEEK_ORDER, WEEKDAY_SHORT } from '../editors';
+import { pulseVisibility } from '../pulse-visibility';
 import { useCurrentProgram } from '../program-context';
 import { ArchiveProgramDialog, DeleteProgramDialog, EndProgramDialog } from '../frame/program-dialogs';
 import { healthBasisText } from '../kit/format';
@@ -1083,13 +1083,15 @@ function PeopleSection() {
 /* Pulse check                                                                                    */
 /* ---------------------------------------------------------------------------------------------- */
 
-function PulseCheckSection() {
-  const { key, today, variantById } = useCurrentProgram();
-  const month = monthOf(today);
-  const summary = useProgramSummary(key, month);
-  const pulse = useProgramPulse(key);
+function PulseCheckSection({
+  summary,
+  pulse,
+}: {
+  summary: ReturnType<typeof useProgramSummary>;
+  pulse: ReturnType<typeof useProgramPulse>;
+}) {
+  const { variantById } = useCurrentProgram();
   const parity = summary.data?.pulse;
-  if (summary.isLoading) return <Skeleton height={120} rounded="lg" />;
   if (!parity || !parity.job) return null;
   const pulseRows = new Map(
     (pulse.data?.stamped?.byVariant ?? []).map((row) => [row.variantId ?? 'none', row]),
@@ -1259,13 +1261,21 @@ function DangerSection() {
 /* ---------------------------------------------------------------------------------------------- */
 
 export function SettingsTab() {
-  const { capabilities, program, moneyHidden } = useCurrentProgram();
+  const { capabilities, program, moneyHidden, key, today } = useCurrentProgram();
+  const enabled = Boolean(program.pulseJob && capabilities.seesSync && !moneyHidden);
+  const summary = useProgramSummary(key, monthOf(today), { enabled });
+  const pulse = useProgramPulse(key, { enabled });
+  const { check } = pulseVisibility(
+    summary.data?.pulse,
+    pulse,
+    summary.isError || Boolean(summary.data?.moneyHidden),
+  );
   const pathname = usePathname();
   const sections = settingsSectionsFor({
     canManage: capabilities.canManage,
     seesSync: capabilities.seesSync,
     moneyHidden,
-    hasPulseJob: Boolean(program.pulseJob),
+    hasPulseJob: enabled && check,
   });
   return (
     <div
@@ -1292,7 +1302,9 @@ export function SettingsTab() {
         {moneyHidden ? null : <MoneySection />}
         {moneyHidden ? null : <MonthCloseSection />}
         <PeopleSection />
-        {sections.some((section) => section.id === 'pulse') ? <PulseCheckSection /> : null}
+        {sections.some((section) => section.id === 'pulse') ? (
+          <PulseCheckSection summary={summary} pulse={pulse} />
+        ) : null}
         {capabilities.canManage ? <DangerSection /> : null}
       </div>
     </div>

@@ -42,7 +42,7 @@ import {
   useProgramActivity,
   useProgramBuilds,
   useProgramLinks,
-  useProgramPulse,
+  type useProgramPulse,
 } from '@/lib/hooks/use-programs';
 import { useTaskDrawer } from '@/lib/hooks/use-task-drawer';
 import { qk } from '@/lib/query-keys';
@@ -459,18 +459,24 @@ function minutesAgo(iso: string | null | undefined): string | null {
   return `${Math.floor(hours / 24)} days ago`;
 }
 
-export function PulsePanel({ parity }: { readonly parity: PulseParityDTO }) {
+export function PulsePanel({
+  parity,
+  pulse,
+  showMoney,
+}: {
+  readonly parity: PulseParityDTO;
+  readonly pulse: Pick<ReturnType<typeof useProgramPulse>, 'data' | 'isError' | 'isLoading'>;
+  readonly showMoney: boolean;
+}) {
   const { key, program, capabilities, moneyHidden: projectsHidden } = useCurrentProgram();
   const queryClient = useQueryClient();
-  const pulse = useProgramPulse(key);
   const hydrated = useHydrated();
   const [linking, setLinking] = useState(false);
   // Summary and detail refresh independently. Either denial must override cached amounts.
   if (pulse.data?.available === false) return null;
   if (!parity.job && (pulse.data?.readOnly || pulse.data?.moneyHidden)) return null;
   const job = pulse.data?.job?.id === parity.job?.id ? pulse.data?.job : null;
-  const moneyHidden =
-    projectsHidden || parity.moneyHidden || pulse.data?.moneyHidden || pulse.isError || (pulse.data && !job);
+  const moneyHidden = projectsHidden || !showMoney;
   // This month's revenue is what Pulse stamped for the program (it matches Projects to the cent).
   // Cost, profit and margin are the job's own totals to date, read from the same Pulse numbers the
   // job page shows, so the two apps never show two different margins for one job.
@@ -616,7 +622,13 @@ export function PulsePanel({ parity }: { readonly parity: PulseParityDTO }) {
 /* All linked work                                                                                */
 /* ---------------------------------------------------------------------------------------------- */
 
-export function LinkedWorkPanel({ linkedWork }: { readonly linkedWork: LinkedWorkDTO }) {
+export function LinkedWorkPanel({
+  linkedWork,
+  hideRevenue,
+}: {
+  readonly linkedWork: LinkedWorkDTO;
+  readonly hideRevenue: boolean;
+}) {
   const { key } = useCurrentProgram();
   return (
     <Panel title="All linked work" bodyClassName="p-0">
@@ -631,7 +643,7 @@ export function LinkedWorkPanel({ linkedWork }: { readonly linkedWork: LinkedWor
           <div className="flex items-center justify-between gap-3">
             <dt className="font-medium text-fg">Other linked jobs</dt>
             <dd className="font-medium text-fg tabular-nums">
-              {formatCents(linkedWork.relatedCents, { cents: true })}
+              {formatCents(hideRevenue ? null : linkedWork.relatedCents, { cents: true })}
             </dd>
           </div>
           <ul className="flex flex-col gap-1">
@@ -646,7 +658,7 @@ export function LinkedWorkPanel({ linkedWork }: { readonly linkedWork: LinkedWor
                   {job.number} {job.name} · related
                 </a>
                 <span className="text-fg-secondary tabular-nums">
-                  {formatCents(job.revenueCents, { cents: true })}
+                  {formatCents(hideRevenue ? null : job.revenueCents, { cents: true })}
                 </span>
               </li>
             ))}
@@ -655,7 +667,7 @@ export function LinkedWorkPanel({ linkedWork }: { readonly linkedWork: LinkedWor
         <div className="flex items-center justify-between gap-3 border-t border-border-default bg-sunken/60 px-4 py-2.5">
           <dt className="font-semibold text-fg">Total</dt>
           <dd className="font-semibold text-fg tabular-nums">
-            {formatCents(linkedWork.totalCents, { cents: true })}
+            {formatCents(hideRevenue ? linkedWork.programCents : linkedWork.totalCents, { cents: true })}
           </dd>
         </div>
       </dl>

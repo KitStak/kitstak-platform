@@ -1,9 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
-import { PulsePanel } from './overview-panels';
+import { pulseVisibility } from '../pulse-visibility';
+import { LinkedWorkPanel, PulsePanel } from './overview-panels';
 
-const detail = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/hooks/use-programs', () => ({ useProgramPulse: detail }));
 vi.mock('../program-context', () => ({
   useCurrentProgram: () => ({
     key: 'MINT',
@@ -18,35 +17,39 @@ vi.mock('@tanstack/react-query', async (original) => ({
 }));
 vi.mock('@/server/actions/programs', () => ({}));
 const job = { id: 'job', number: 'J-1', name: 'Packing', url: 'https://pulse.example/jobs/J-1' };
+
+const parity = {
+  available: true,
+  job,
+  moneyHidden: false,
+  state: 'matches' as const,
+  text: 'Matches Pulse to the cent',
+  projectsCents: '12345',
+  pulseCents: '12345',
+  deltaCents: '0',
+  pendingSince: null,
+  lastSyncAt: null,
+};
+const data = {
+  available: true,
+  moneyHidden: false,
+  job: { ...job, status: 'active', unitLabel: 'Kit', path: '/jobs/J-1' },
+  stamped: { totalCents: '12345', perUnitCents: '12345', feesCents: '0', byVariant: [] },
+  jobTotals: { revenueCents: '12345', costCents: '200', profitCents: '12145', marginBp: 9800 },
+};
+const detail = { data, isError: false, isLoading: false };
+
 it.each([
   [true, false],
   [false, true],
   [false, false],
 ])('checks both summary (%s) and detail (%s) before showing cached money', (summaryHidden, detailHidden) => {
-  detail.mockReturnValue({
-    data: {
-      available: true,
-      moneyHidden: detailHidden,
-      job: { ...job, status: 'active' },
-      stamped: { totalCents: '12345' },
-      jobTotals: { revenueCents: '12345', costCents: '200', profitCents: '12145', marginBp: 9800 },
-    },
-  });
+  const summary = { ...parity, moneyHidden: summaryHidden };
+  const pulse = { ...detail, data: { ...data, moneyHidden: detailHidden } };
+  const visibility = pulseVisibility(summary, pulse, false);
+  expect(visibility.check).toBe(!summaryHidden && !detailHidden);
   const html = renderToStaticMarkup(
-    <PulsePanel
-      parity={{
-        available: true,
-        job,
-        moneyHidden: summaryHidden,
-        state: 'matches',
-        text: 'Matches Pulse to the cent',
-        projectsCents: null,
-        pulseCents: null,
-        deltaCents: null,
-        pendingSince: null,
-        lastSyncAt: null,
-      }}
-    />,
+    <PulsePanel parity={summary} pulse={pulse} showMoney={visibility.money} />,
   );
   expect(html).toContain('J-1');
   expect(html).toContain('Packing');
@@ -58,21 +61,49 @@ it.each([
 });
 
 it('drops the stale link prompt after a view only response', () => {
-  detail.mockReturnValue({ data: { available: true, job: null, readOnly: true } });
   const html = renderToStaticMarkup(
     <PulsePanel
-      parity={{
-        available: true,
-        job: null,
-        state: 'no_job',
-        text: 'No job',
-        projectsCents: null,
-        pulseCents: null,
-        deltaCents: null,
-        pendingSince: null,
-        lastSyncAt: null,
-      }}
+      parity={{ ...parity, job: null, state: 'no_job' }}
+      pulse={{ ...detail, data: { available: true, job: null, readOnly: true } }}
+      showMoney={false}
     />,
   );
   expect(html).toBe('');
+});
+
+it('suppresses the settings check and overview gap on mismatched, missing or failed responses', () => {
+  expect(pulseVisibility(parity, detail, true).check).toBe(false);
+  expect(pulseVisibility({ ...parity, available: false }, detail, false).check).toBe(false);
+  expect(pulseVisibility({ ...parity, state: 'hidden' }, detail, false).check).toBe(false);
+  expect(pulseVisibility({ ...parity, projectsCents: null }, detail, false).check).toBe(false);
+  expect(pulseVisibility({ ...parity, job: null }, detail, false).check).toBe(false);
+  for (const pulse of [
+    { ...detail, isError: true },
+    { ...detail, data: undefined },
+    { ...detail, data: { ...data, available: false } },
+    { ...detail, data: { ...data, job: null } },
+    { ...detail, data: { ...data, job: { ...data.job, id: 'previous' } } },
+  ])
+    expect(pulseVisibility(parity, pulse, false)).toEqual({
+      money: false,
+      check: false,
+      relatedMoney: false,
+    });
+  expect(pulseVisibility(parity, { ...detail, data: { ...data, readOnly: true } }, false).check).toBe(true);
+});
+
+it('keeps Projects money separate from stale related totals', () => {
+  const work = {
+    month: '2026-11',
+    programCents: '12345',
+    relatedJobs: [{ ...job, revenueCents: '600' }],
+    relatedCents: '600',
+    totalCents: '12945',
+    pulseAvailable: true,
+  };
+  const html = renderToStaticMarkup(<LinkedWorkPanel linkedWork={work} hideRevenue />);
+  expect(html).toContain('Packing');
+  expect(html).toContain('123.45');
+  expect(html).not.toContain('129.45');
+  expect(html).not.toContain('6.00');
 });
