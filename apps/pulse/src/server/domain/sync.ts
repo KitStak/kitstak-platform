@@ -1217,9 +1217,9 @@ async function runOne(
       };
     const [lease] = await rows<{ lease_until: string }>(
       db,
-      sql`INSERT INTO pulse.sync_state (org_id, source, locked_until) VALUES (${ctx.orgId}, ${source}, now() + make_interval(mins => ${LEASE_MINUTES}))
-          ON CONFLICT (org_id, source) DO UPDATE SET locked_until = EXCLUDED.locked_until, updated_at = now()
-            WHERE pulse.sync_state.locked_until IS NULL OR pulse.sync_state.locked_until < now()
+      sql`INSERT INTO pulse.sync_state (org_id, source, locked_until) VALUES (${ctx.orgId}, ${source}, clock_timestamp() + make_interval(mins => ${LEASE_MINUTES}))
+          ON CONFLICT (org_id, source) DO UPDATE SET locked_until = clock_timestamp() + make_interval(mins => ${LEASE_MINUTES}), updated_at = clock_timestamp()
+            WHERE pulse.sync_state.locked_until IS NULL OR pulse.sync_state.locked_until <= clock_timestamp()
           RETURNING locked_until::text AS lease_until`,
     );
     if (!lease)
@@ -1454,14 +1454,14 @@ export const claimBridgeEvents = scoped(async function claimBridgeEvents(
     await db.execute(
       sql`UPDATE pulse.bridge_events SET processed_at = now(), last_error = COALESCE(last_error, ${`Gave up after ${BRIDGE_EVENT_MAX_ATTEMPTS} tries.`}), updated_at = now()
            WHERE org_id = ${ctx.orgId} AND processed_at IS NULL AND attempts >= ${BRIDGE_EVENT_MAX_ATTEMPTS}
-             AND (claimed_at IS NULL OR claimed_at < now() - make_interval(mins => ${BRIDGE_CLAIM_MINUTES}))`,
+             AND (claimed_at IS NULL OR claimed_at <= clock_timestamp() - make_interval(mins => ${BRIDGE_CLAIM_MINUTES}))`,
     );
     const claimed = await rows<NoteClaim & { kind: string }>(
       db,
       sql`UPDATE pulse.bridge_events SET claimed_at = clock_timestamp(), attempts = attempts + 1, updated_at = now()
            WHERE id IN (SELECT id FROM pulse.bridge_events
                          WHERE org_id = ${ctx.orgId} AND processed_at IS NULL AND attempts < ${BRIDGE_EVENT_MAX_ATTEMPTS}
-                           AND (claimed_at IS NULL OR claimed_at < now() - make_interval(mins => ${BRIDGE_CLAIM_MINUTES}))
+                           AND (claimed_at IS NULL OR claimed_at <= clock_timestamp() - make_interval(mins => ${BRIDGE_CLAIM_MINUTES}))
                          ORDER BY created_at LIMIT 200 FOR UPDATE SKIP LOCKED)
        RETURNING id::text AS id, kind, claimed_at::text AS lease`,
     );
@@ -1583,7 +1583,7 @@ export const getConnectedApps = scoped(async function getConnectedApps(
     }>(
       db,
       sql`SELECT source, to_char(last_ok_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_ok_at, to_char(last_run_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_run_at,
-                 last_status, last_error, counts, (locked_until IS NOT NULL AND locked_until > now()) AS running
+                 last_status, last_error, counts, (locked_until IS NOT NULL AND locked_until > clock_timestamp()) AS running
             FROM pulse.sync_state WHERE org_id = ${ctx.orgId}`,
     ),
     rows<Record<string, unknown>>(

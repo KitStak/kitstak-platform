@@ -389,9 +389,9 @@ export const runLedgerSync = scoped(async function runLedgerSync(
   try {
     const [lease] = await rows<{ lease_until: string }>(
       db,
-      sql`INSERT INTO pulse.sync_state (org_id, source, locked_until) VALUES (${ctx.orgId}, 'ledger', now() + make_interval(mins => ${LEASE_MINUTES}))
-          ON CONFLICT (org_id, source) DO UPDATE SET locked_until = EXCLUDED.locked_until, updated_at = now()
-            WHERE pulse.sync_state.locked_until IS NULL OR pulse.sync_state.locked_until < now()
+      sql`INSERT INTO pulse.sync_state (org_id, source, locked_until) VALUES (${ctx.orgId}, 'ledger', clock_timestamp() + make_interval(mins => ${LEASE_MINUTES}))
+          ON CONFLICT (org_id, source) DO UPDATE SET locked_until = clock_timestamp() + make_interval(mins => ${LEASE_MINUTES}), updated_at = clock_timestamp()
+            WHERE pulse.sync_state.locked_until IS NULL OR pulse.sync_state.locked_until <= clock_timestamp()
           RETURNING locked_until::text AS lease_until`,
     );
     if (!lease)

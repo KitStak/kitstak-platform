@@ -14,10 +14,11 @@ export const withSyncHeartbeat = scoped(async function withSyncHeartbeat(
   work: (renew: () => Promise<void>) => Promise<void>,
   renewNotes?: () => Promise<void>,
 ): Promise<void> {
+  // A delivery may run several batches in one transaction. now() is frozen at its start.
   const refresh = async () => {
     const [renewed] = await rows<{ lease_until: string }>(
       db,
-      sql`UPDATE pulse.sync_state SET locked_until = now() + make_interval(mins => ${LEASE_MINUTES}), updated_at = now()
+      sql`UPDATE pulse.sync_state SET locked_until = clock_timestamp() + make_interval(mins => ${LEASE_MINUTES}), updated_at = clock_timestamp()
            WHERE org_id = ${ctx.orgId} AND source = ${source} AND locked_until = ${lease.until}::timestamptz
              AND locked_until > clock_timestamp() RETURNING locked_until::text AS lease_until`,
     );

@@ -3,6 +3,11 @@
  * is done only once it was handled, a failure is tried again later, and five failed tries park it.
  * Skipped when no database answers.
  */
+import { sql } from 'drizzle-orm';
+import { db, getDb } from '@/server/db';
+import { withOrg } from '@/server/db/scope';
+import { runUnitOfWork } from '@/server/db/unit-of-work';
+import { runSync } from './sync';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
@@ -68,6 +73,42 @@ describe.skipIf(!ready)('bridge events: lease, retry and park', () => {
     await finishBridgeEvents(owner, claimed.bySource.get('crm')!, { outcome: 'done' });
     expect((await events())[0]).toMatchObject({ processed: true, last_error: null });
   });
+
+  it('advances the acquired deadline and both renewals inside a single transaction', async () => {
+    const programs = await import('./sync-programs');
+    const observations: { advanced: boolean; transaction: string }[] = [];
+    const pull = vi.spyOn(programs, 'syncPrograms').mockImplementationOnce(async (_ctx, _tally, options) => {
+      let prior: string | null = null;
+      for (let i = 0; i < 3; i++) {
+        if (i > 0) await options!.renewLease!();
+        const [row] = (
+          await db.execute<{ deadline: string; advanced: boolean; transaction: string }>(
+            sql`SELECT locked_until::text AS deadline, txid_current()::text AS transaction,
+                     locked_until > COALESCE(${prior}::timestamptz, now() + interval '5 minutes') AS advanced
+              FROM pulse.sync_state WHERE org_id = ${org.orgId} AND source = 'projects'`,
+          )
+        ).rows;
+        observations.push({ advanced: row!.advanced, transaction: row!.transaction });
+        prior = row!.deadline;
+      }
+    });
+    try {
+      await withOrg(org.orgId, () =>
+        runUnitOfWork(
+          getDb(),
+          async () => {
+            const [result] = await runSync(owner, 'projects');
+            expect(result?.status).toBe('ok');
+          },
+          { dryRun: true, beforeCommit: async () => undefined },
+        ),
+      );
+      expect(observations.map((row) => row.advanced)).toEqual([true, true, true]);
+      expect(new Set(observations.map((row) => row.transaction)).size).toBe(1);
+    } finally {
+      pull.mockRestore();
+    }
+  }, 60000);
 
   it('renews the final Projects attempt across batches without renewing a superseding note', async () => {
     const id = await addEvent('pm_program_changed');
