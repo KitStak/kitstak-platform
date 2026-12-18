@@ -1,7 +1,5 @@
-import { getProgramPulse } from '@kitstak/pulse-bridge/programs';
-import type { BridgeExecutor } from '@kitstak/pulse-bridge';
 import { apiRoute } from '@/server/http/api';
-import { db } from '@/server/db';
+import { programPulseReport } from '@/server/domain/programs/pulse-report';
 import { requireProgram } from '@/server/domain/programs';
 import { monthParam } from '../../_lib';
 
@@ -10,11 +8,7 @@ export const GET = apiRoute<{ key: string }>(
   async ({ ctx, params, searchParams }) => {
     const access = await requireProgram(ctx, decodeURIComponent(params.key));
     const month = monthParam(searchParams.get('month')) ?? new Date().toISOString().slice(0, 7);
-    const result = await getProgramPulse(
-      db as unknown as BridgeExecutor,
-      { orgId: ctx.orgId, userId: ctx.userId },
-      { programId: access.program.id, month },
-    );
+    const result = await programPulseReport(ctx, access.program.id, month);
     if (!result.available) return result;
     const hidden = !access.caps.seesMoney || result.moneyHidden;
     return {
@@ -29,6 +23,7 @@ export const GET = apiRoute<{ key: string }>(
             byVariant: result.stamped.byVariant.map((v) => ({ variantId: v.variantId, units: v.units })),
           }
         : result.stamped,
+      pendingSync: access.caps.seesSync ? result.pendingSync : undefined,
       pendingSince: access.caps.seesSync ? result.pendingSince : null,
       lastSyncAt: access.caps.seesSync ? result.lastSyncAt : null,
     };

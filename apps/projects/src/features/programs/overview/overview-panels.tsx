@@ -571,7 +571,7 @@ export function PulsePanel({ parity }: { readonly parity: PulseParityDTO }) {
           )}
         </div>
       ) : null}
-      {moneyHidden ? null : (
+      {moneyHidden || parity.state === 'hidden' ? null : (
         <div className="flex flex-col gap-1 border-t border-border-subtle px-4 py-2.5">
           {parity.state === 'matches' ? (
             <p

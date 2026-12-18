@@ -6,6 +6,7 @@
  * output, refreshes the ledger and tells Pulse.
  */
 import 'server-only';
+import { pulseReportLevel } from './pulse-report';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import { COUNTED_OUTPUT } from '@kitstak/db/programs';
 import {
@@ -608,6 +609,16 @@ export async function allLinkedWork(
   const programCents = BigInt(
     String((totals as unknown as { rows: { cents: string }[] }).rows[0]?.cents ?? '0'),
   );
+  if ((await pulseReportLevel(ctx.orgId)) === 'off') {
+    return {
+      month,
+      programCents: centsOut(programCents, hidden),
+      relatedJobs: [],
+      relatedCents: null,
+      totalCents: centsOut(programCents, hidden),
+      pulseAvailable: false,
+    };
+  }
   const related = (
     await listRecordLinks(
       shared(db),

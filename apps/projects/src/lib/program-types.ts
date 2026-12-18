@@ -559,7 +559,7 @@ export interface PulseParityDTO {
   readonly projectsCents: CentsString | null;
   readonly pulseCents: CentsString | null;
   readonly deltaCents: CentsString | null;
-  readonly state: 'matches' | 'catching_up' | 'off' | 'no_job' | 'unavailable';
+  readonly state: 'matches' | 'catching_up' | 'off' | 'no_job' | 'unavailable' | 'hidden';
   readonly text: string;
   readonly pendingSince: string | null;
   readonly lastSyncAt: string | null;

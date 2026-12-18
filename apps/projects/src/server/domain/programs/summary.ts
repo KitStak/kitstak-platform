@@ -24,7 +24,7 @@ import { formatCents, formatQty, formatUnitPrice } from '@kitstak/programs-engin
 import { fixedLineForMonth, minimumStatusLabel } from '@kitstak/programs-engine/month';
 import { avgUnitPrice, rollupByDay, rollupByVariant } from '@kitstak/programs-engine/rollup';
 import { fromScaled, quantityToScaled, ZERO } from '@kitstak/programs-engine/money';
-import { getProgramPulse } from '@kitstak/pulse-bridge/programs';
+import { programPulseReport, visibleParity } from './pulse-report';
 import { db } from '@/server/db';
 import { programCloses, programVariants } from '@/server/db/schema';
 import { appUrls } from '@/server/env';
@@ -44,7 +44,7 @@ import type {
   VariantRollupDTO,
 } from '@/lib/program-types';
 import type { DomainContext } from '../_shared';
-import { bridge, calendarFor, centsOut, monthName } from './_program';
+import { calendarFor, centsOut, monthName } from './_program';
 import { versionsFor } from './pricing';
 import { assertMoney, requireProgram, type ProgramAccess } from './access';
 import { listRuns } from './runs';
@@ -121,11 +121,7 @@ async function pulseParity(
   access: ProgramAccess,
   month: IsoMonth,
 ): Promise<PulseParityDTO | null> {
-  const result = await getProgramPulse(
-    bridge(db),
-    { orgId: ctx.orgId, userId: ctx.userId },
-    { programId: access.program.id, month },
-  );
+  const result = await programPulseReport(ctx, access.program.id, month);
   if (!result.available)
     return {
       available: false,
@@ -138,6 +134,9 @@ async function pulseParity(
       pendingSince: null,
       lastSyncAt: null,
     };
+  // A parity verdict (and especially the difference) is itself a financial figure.
+  // Do not compare the bridge's redacted zeros against real Projects revenue.
+  if (result.moneyHidden || (!result.job && result.readOnly)) return null;
   if (!result.job)
     return {
       available: true,
@@ -159,7 +158,6 @@ async function pulseParity(
     read.ledger.reduce((sum, row) => sum + row.cents, ZERO);
   const pulse = BigInt(result.stamped.totalCents);
   const deltaCents = pulse - projects;
-  const pendingMinutes = result.pendingSince ? (Date.now() - Date.parse(result.pendingSince)) / 60000 : 0;
   const state: PulseParityDTO['state'] =
     deltaCents === ZERO ? 'matches' : result.pendingSync ? 'catching_up' : 'off';
   const absDelta = deltaCents < ZERO ? -deltaCents : deltaCents;
@@ -180,7 +178,7 @@ async function pulseParity(
     projectsCents: centsOut(projects, hidden),
     pulseCents: centsOut(pulse, hidden),
     deltaCents: centsOut(deltaCents, hidden),
-    state: state === 'catching_up' && pendingMinutes < 10 && !access.caps.seesSync ? 'matches' : state,
+    state,
     text,
     pendingSince: result.pendingSince,
     lastSyncAt: result.lastSyncAt,
@@ -301,7 +299,9 @@ export async function getProgramSummary(
       versionNumber: Number(next.number),
       effectiveFrom: next.date,
     });
-  const pulse = caps.seesMoney ? await pulseParity(ctx, access, stats.month) : null;
+  const pulse = caps.seesMoney
+    ? visibleParity(await pulseParity(ctx, access, stats.month), caps.seesSync)
+    : null;
   if (pulse && caps.seesSync && pulse.state === 'off')
     alerts.push({ kind: 'pulse_out_of_sync', deltaCents: pulse.deltaCents, reason: 'gap' });
   const { allLinkedWork } = await import('./links');
