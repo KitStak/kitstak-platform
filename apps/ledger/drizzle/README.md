@@ -2,7 +2,10 @@
 
 Hand written SQL with `--> statement-breakpoint`, applied by `pnpm -F kitstak-ledger db:migrate` (`scripts/db-migrate.ts`) in journal order under advisory
 lock `7_202_611_507`, bookkept in `drizzle.__kitstak_ledger_migrations`. Applied files are immutable (hash checked): add a new file. Never `drizzle-kit push`.
-Ledger migrates last: `@kitstak/db`, CRM, WMS, Projects, Pulse, then Ledger. Mirrored for types in `src/server/db/schema/*.ts`.
+The type definitions in `src/server/db/schema/*.ts` mirror the migrations.
+
+On a fresh database, follow the [first deployment order](../../../docs/DEPLOYMENT.md#database-schema-first-deploy).
+Ledger migrates last, after Crew.
 
 | File | What |
 |-|-|

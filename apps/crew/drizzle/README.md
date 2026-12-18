@@ -5,7 +5,8 @@ Hand written SQL with `--> statement-breakpoint` lines, applied in journal order
 recorded in `drizzle.__kitstak_crew_migrations`. Never `drizzle-kit push`. Applied files are
 immutable: the runner refuses a changed hash, so add a new file instead.
 
-Fresh database order: `@kitstak/db` (including `0012_core_vendors`), CRM, WMS, Projects, Pulse, then Crew last.
+On a fresh database, follow the [first deployment order](../../../docs/DEPLOYMENT.md#database-schema-first-deploy).
+Crew runs after Pulse and before Ledger.
 
 Every new table needs, in the same migration: `UNIQUE (org_id, id)`, composite FKs to crew parents,
 RLS on with the `crew_org_isolation` policy, and nothing else (crew_app gets its grants through the
