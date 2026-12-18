@@ -180,7 +180,8 @@ export interface RawSqlExecutor {
 /** Failures have no authenticated actor. The database resolves the sole active
  * organization, if one exists, without exposing membership to the caller. */
 export async function auditSignInFailure(db: RawSqlExecutor | undefined, userId: string | null) {
-  if (!db || !userId) return;
+  // Unknown subjects use the same round trip. NULL matches no membership and writes no event.
+  if (!db) return;
   try {
     await db.execute(sql`SELECT core.audit_sign_in_failure(${userId}::uuid)`);
   } catch {

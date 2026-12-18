@@ -44,7 +44,7 @@ BEGIN
    origin:='wms'; actor:=NEW.user_id;
    IF TG_TABLE_NAME='audit_log' THEN
      -- Session auditing already has the verified Core actor and active workspace.
-     IF NEW.action IN ('auth.login','auth.password.rejected','security.permission_denied','security.csrf_rejected') THEN RETURN NULL; END IF;
+     IF NEW.action IN ('auth.login','security.permission_denied','security.csrf_rejected') THEN RETURN NULL; END IF;
      entry:='security.recorded'; kind:='security';
    ELSE
      operation:=NEW.type; kind:=NEW.entity_type; subject:=NEW.entity_id;

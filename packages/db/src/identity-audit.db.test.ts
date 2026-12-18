@@ -30,6 +30,7 @@ describe.skipIf(!ready)('Core identity audit', () => {
   it('binds sign-in and switching to active membership without duplicating refreshes or exposing credentials', async () => {
     const user = await org.addUser('member');
     const session = randomUUID();
+    await org.query('SELECT core.audit_sign_in_failure(NULL::uuid)');
     await org.query('SELECT core.audit_sign_in_failure($1)', [user]);
     await org.query(
       `INSERT INTO core.session(id,user_id,token,created_at,updated_at,expires_at,active_organization_id)
