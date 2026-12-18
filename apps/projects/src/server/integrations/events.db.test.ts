@@ -156,13 +156,13 @@ describe.skipIf(!ready)('integration events: lease, retry and one note', () => {
 
   it('a handler that throws leaves the event waiting with its error, and the next drain handles it once', async () => {
     const id = await addEvent();
-    hook.impl = () => Promise.reject(new Error('CRM did not answer'));
+    hook.impl = () => Promise.reject(new Error('CRM did not answer', { cause: { code: 'ETIMEDOUT' } }));
     expect(await run()).toBe(0);
     expect(await state(id)).toEqual({
       processed: false,
       leased: true,
       attempts: 1,
-      error: 'CRM did not answer',
+      error: 'timeout',
     });
     expect(await notes()).toBe(0);
     hook.impl = null;
@@ -280,7 +280,7 @@ describe.skipIf(!ready)('integration events: lease, retry and one note', () => {
     for (let attempt = 1; attempt <= TRIES; attempt += 1) {
       await expire(id);
       expect(await run()).toBe(0);
-      expect(await state(id)).toMatchObject({ processed: false, attempts: attempt, error: 'Still broken' });
+      expect(await state(id)).toMatchObject({ processed: false, attempts: attempt, error: 'unexpected' });
     }
     await expire(id);
     expect(await run()).toBe(0);
@@ -290,7 +290,7 @@ describe.skipIf(!ready)('integration events: lease, retry and one note', () => {
 
   it('a failed event waits longer after each try, so a short outage cannot use up its tries', async () => {
     const id = await addEvent();
-    hook.impl = () => Promise.reject(new Error('CRM did not answer'));
+    hook.impl = () => Promise.reject(new Error('CRM did not answer', { cause: { code: 'ETIMEDOUT' } }));
     expect(await run()).toBe(0);
     expect(await waitSeconds(id)).toBeGreaterThan(25);
     expect(await waitSeconds(id)).toBeLessThanOrEqual(30);
@@ -402,6 +402,26 @@ describe.skipIf(!ready)('integration events: lease, retry and one note', () => {
     expect(await run()).toBe(0);
     expect(await notes()).toBe(1);
   }, 60000);
+
+  it('keeps private exception details out of legacy recipe diagnostics', async () => {
+    const recipes = await import('./record-triggers');
+    const error = new Error('Private query details', { cause: { code: '23505', detail: 'Private row' } });
+    const handler = vi.spyOn(recipes, 'runRecordTriggers').mockRejectedValueOnce(error);
+    const diagnostics = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const id = await addEvent();
+      await org.query(`update pm.integration_events set payload='{"wake":"crm_deal_won"}' where id=$1`, [id]);
+      expect(await run()).toBe(0);
+      expect(handler).toHaveBeenCalledOnce();
+      expect(await state(id)).toMatchObject({ processed: false, leased: true, error: 'conflict' });
+      expect(diagnostics.mock.calls).toEqual([
+        ['[integrations] deal won wake failed', { reason: 'conflict' }],
+      ]);
+    } finally {
+      diagnostics.mockRestore();
+      handler.mockRestore();
+    }
+  });
 
   it('keeps a failed recipe wake pending until a successful sweep', async () => {
     await org.query(

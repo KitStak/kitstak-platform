@@ -44,10 +44,13 @@ it.skipIf(!(await databaseReady(['crm.items', 'pm.record_trigger_runs']))).each(
     const { drainIntegrationEvents } = await import('./events');
     const templates = await import('@/server/domain/templates');
     const org = await createTestOrg('recipe-retry');
+    const diagnostics = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const instantiate = templates.instantiateTemplate;
     const fail = vi.spyOn(templates, 'instantiateTemplate').mockImplementationOnce(async (...args) => {
       await instantiate(...args);
-      throw new Error('Interrupted after creation');
+      throw new Error('Private query or customer details', {
+        cause: { code: '40P01', detail: 'Confidential row data' },
+      });
     });
     try {
       const caller = await org.member('owner');
@@ -70,21 +73,32 @@ it.skipIf(!(await databaseReady(['crm.items', 'pm.record_trigger_runs']))).each(
         org.orgId,
         dealId,
       ]);
+      const [next] = await org.query<{ id: string }>(
+        `insert into crm.items(org_id,board_id,group_id,name,position,values,updated_at)
+         select org_id,board_id,group_id,'Second deal','a1',values,updated_at+interval '1 second'
+         from crm.items where org_id=$1 and id=$2 returning id`,
+        [org.orgId, dealId],
+      );
       const claims = () =>
         org.query('select status from pm.record_trigger_runs where org_id=$1', [org.orgId]);
       const projects = () => org.query('select crm_item_id from pm.projects where org_id=$1', [org.orgId]);
       const attempt = runRecordTriggers(caller, { force: true, manual: mode === 'manual' });
-      if (mode === 'manual') await expect(attempt).rejects.toThrow('Interrupted after creation');
-      else expect(await attempt).toBe(0);
-      expect(fail).toHaveBeenCalledOnce();
-      expect(await claims()).toEqual([]);
-      expect(await projects()).toEqual([]);
+      if (mode === 'manual')
+        await expect(attempt).rejects.toThrow('Some records could not be processed. Try checking again.');
+      else expect(await attempt).toBe(1);
+      expect(fail).toHaveBeenCalledTimes(2);
+      expect(diagnostics.mock.calls).toEqual([
+        ['[projects] recipe record pending retry', { kind: 'crm_deal_won', reason: 'deadlock' }],
+      ]);
+      expect(await claims()).toEqual([{ status: 'created' }]);
+      expect(await projects()).toEqual([{ crm_item_id: next!.id }]);
       expect(await queueDealWonCheck(db, { orgId: org.orgId, dealId })).toBe(true);
       expect(await drainIntegrationEvents(caller, { force: true })).toBe(1);
       expect(await runRecordTriggers(caller, { force: true, manual: true })).toBe(0);
-      expect(await claims()).toEqual([{ status: 'created' }]);
-      expect(await projects()).toEqual([{ crm_item_id: dealId }]);
+      expect(await claims()).toEqual([{ status: 'created' }, { status: 'created' }]);
+      expect((await projects()).map((row) => row.crm_item_id).sort()).toEqual([dealId, next!.id].sort());
     } finally {
+      diagnostics.mockRestore();
       fail.mockRestore();
       await org.destroy();
     }

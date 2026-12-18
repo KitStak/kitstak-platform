@@ -53,6 +53,7 @@ import { DEAL_WON_WAKE } from '@kitstak/pm-bridge/types';
 import { jobMayRun } from '@kitstak/entitlements';
 import { orgProjectsAccess } from '@/server/entitlements';
 import { tableExists } from './detect';
+import { failureReason } from './failure-reason';
 
 const THROTTLE_MS = 15_000;
 
@@ -174,7 +175,7 @@ async function complete(
 }
 
 /**
- * Keeps the error and holds the events back for a growing wait (RETRY_BASE_SECONDS, doubling per
+ * Keeps the failure category and holds the events back for a growing wait (RETRY_BASE_SECONDS, doubling per
  * try), after which any drain tries them again. Only while this drain still holds the lease: a
  * drain whose lease ran out and was taken over must not release its successor's claim.
  */
@@ -182,14 +183,13 @@ async function fail(
   ctx: DomainContext,
   ids: readonly string[],
   lease: string,
-  error: unknown,
+  reason: string,
 ): Promise<void> {
-  const message = error instanceof Error ? error.message : String(error);
   await db
     .update(integrationEvents)
     .set({
       claimedUntil: sql`now() + make_interval(secs => ${RETRY_BASE_SECONDS} * power(2, greatest(${integrationEvents.attempts} - 1, 0)))`,
-      error: message.slice(0, 1000),
+      error: reason,
     })
     .where(
       and(
@@ -199,7 +199,9 @@ async function fail(
         holdsLease(lease),
       ),
     )
-    .catch((settleError: unknown) => console.error('[integrations] event not released', settleError));
+    .catch((settleError: unknown) =>
+      console.error('[integrations] event not released', { reason: failureReason(settleError) }),
+    );
 }
 
 /** A wake event from the CRM (queueDealWonCheck): run the deal won recipes, not link automations. */
@@ -385,9 +387,10 @@ export async function drainIntegrationEvents(
           });
           if (done) handled += 1;
         } catch (error) {
-          console.error('[integrations] event failed', { orgId: ctx.orgId, eventId: event.id, error });
+          const reason = failureReason(error);
+          console.error('[integrations] event failed', { kind: event.kind, reason });
           failed = true;
-          await fail(runCtx, [event.id], lease, error);
+          await fail(runCtx, [event.id], lease, reason);
         }
       }
       // Wake events only say "run the deal won recipes now": one run answers all of them.
@@ -396,9 +399,10 @@ export async function drainIntegrationEvents(
         try {
           if (await complete(runCtx, wakes, lease, () => dealWonRecipes(runCtx))) handled += wakes.length;
         } catch (error) {
-          console.error('[integrations] deal won wake failed', { orgId: ctx.orgId, error });
+          const reason = failureReason(error);
+          console.error('[integrations] deal won wake failed', { reason });
           failed = true;
-          await fail(runCtx, wakes, lease, error);
+          await fail(runCtx, wakes, lease, reason);
         }
       }
       // Something failed: stop here and let the wait pass before anything is tried again.
@@ -410,7 +414,7 @@ export async function drainIntegrationEvents(
       );
     }
   } catch (error) {
-    console.error('[integrations] event drain failed', error);
+    console.error('[integrations] event drain failed', { reason: failureReason(error) });
   }
   return handled;
 }
@@ -431,7 +435,7 @@ export function scheduleIntegrationEvents(ctx: DomainContext): void {
     try {
       await drainIntegrationEvents(ctx);
     } catch (error) {
-      console.error('[integrations] event check failed', error);
+      console.error('[integrations] event check failed', { reason: failureReason(error) });
     }
   };
   try {

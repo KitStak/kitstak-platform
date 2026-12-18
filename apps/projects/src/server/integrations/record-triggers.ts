@@ -22,7 +22,8 @@ import { db, getPool } from '@/server/db';
 import { projects, recordTriggerRuns, recordTriggers } from '@/server/db/schema';
 import type { DomainContext } from '@/server/domain/_shared';
 import { readsWorkspaceRows, visibleProjectsWhere } from '@/server/domain/access';
-import { forbidden, invalid, notFound } from '@/server/errors';
+import { forbidden, invalid, isDomainError, notFound, type DomainError } from '@/server/errors';
+import { failureReason } from './failure-reason';
 import { PRIORITIES, type Priority } from '@/lib/constants';
 import { addDaysIso, todayIso } from '@/lib/dates';
 import type { ProgramWizardPayload } from '@/lib/program-types';
@@ -838,7 +839,7 @@ async function fireWmsTask(
   try {
     await addLink(ctx, { taskId: task.id, targetType: candidate.type, targetId: candidate.id });
   } catch (error) {
-    console.warn('[projects] recipe could not link the WMS record', error);
+    console.warn('[projects] recipe could not link the WMS record', { reason: failureReason(error) });
   }
   return finish(
     runId,
@@ -873,8 +874,8 @@ async function runTrigger(
   ctx: DomainContext,
   trigger: TriggerRow,
   actor: DomainContext,
-  propagateErrors = false,
-): Promise<number> {
+  delivery = false,
+): Promise<{ fired: number; failed: boolean }> {
   const config = trigger.config as unknown as RecordTriggerConfig;
   // Automation attribution bypasses project membership. Recheck as the creator before reading or claiming records.
   await checkTargets({ ...actor, actorKind: 'user' }, trigger.kind, config);
@@ -882,7 +883,7 @@ async function runTrigger(
     trigger.kind === 'crm_deal_won'
       ? await wonDeals(ctx, trigger.since, trigger.id)
       : await wmsCandidates(ctx, trigger.kind, config as WmsTaskConfig, trigger);
-  if (candidates.length === 0) return 0;
+  if (candidates.length === 0) return { fired: 0, failed: false };
   const done = new Set(
     (
       await db
@@ -900,6 +901,7 @@ async function runTrigger(
     ).map((row) => row.recordId),
   );
   let fired = 0;
+  let failed = false;
   for (const candidate of candidates) {
     if (fired >= MAX_PER_CHECK) break;
     if (done.has(candidate.id)) continue;
@@ -919,12 +921,16 @@ async function runTrigger(
         : await runUnitOfWork(db, fire, { dryRun: false, beforeCommit: async () => undefined });
       if (created) fired += 1;
     } catch (error) {
-      // Delivery owns the transaction and the retry. A manual check must report failure.
-      if (unit || propagateErrors) throw error;
-      console.error('[projects] recipe record pending retry', trigger.id, candidate.id);
+      // Delivery must roll back the entire transaction. Other checks can finish independent records.
+      if (unit || delivery) throw error;
+      failed = true;
+      console.error('[projects] recipe record pending retry', {
+        kind: trigger.kind,
+        reason: failureReason(error),
+      });
     }
   }
-  return fired;
+  return { fired, failed };
 }
 
 /**
@@ -969,27 +975,34 @@ export async function runRecordTriggers(
     if (rows.length === 0) return 0;
     const availability = await integrationAvailability(ctx);
     let fired = 0;
+    let manualFailure: DomainError | undefined;
+    const retryMessage = 'Some records could not be processed. Try checking again.';
     for (const row of rows) {
       try {
         const actor = availability[RECORD_TRIGGER_APP[row.kind]] ? await recipeActor(ctx, row) : null;
         if (!actor) {
           if (options.manual || options.delivery)
             throw invalid('Check the connected apps, automation settings and recipe creator’s access.');
-          console.warn('[projects] recipe held for access review', row.id);
+          console.warn('[projects] recipe held for access review', { kind: row.kind });
           continue;
         }
-        fired += await runTrigger(ctx, row, actor, options.delivery || options.manual);
+        const result = await runTrigger(ctx, row, actor, options.delivery);
+        fired += result.fired;
+        if (options.manual && result.failed) manualFailure ??= invalid(retryMessage);
       } catch (error) {
-        if (options.manual || options.delivery) throw error;
-        console.error('[projects] recipe check failed', row.id, error);
+        if (options.delivery) throw error;
+        if (options.manual) manualFailure ??= isDomainError(error) ? error : invalid(retryMessage);
+        console.error('[projects] recipe check failed', { kind: row.kind, reason: failureReason(error) });
         continue;
       }
       await db.update(recordTriggers).set({ lastCheckedAt: new Date() }).where(eq(recordTriggers.id, row.id));
     }
+    if (manualFailure) throw manualFailure;
     return fired;
   } catch (error) {
-    if (options.manual || options.delivery) throw error;
-    console.error('[projects] recipe sweep failed', error);
+    if (options.delivery || (options.manual && isDomainError(error))) throw error;
+    console.error('[projects] recipe sweep failed', { reason: failureReason(error) });
+    if (options.manual) throw invalid('Could not check the recipes. Try again.');
     return 0;
   }
 }
