@@ -30,7 +30,7 @@ vi.mock('@/server/db', () => ({
       }
       if (/from pm\.projects/.test(sql)) return { rows: ORGS.map((org_id) => ({ org_id })) };
       const orgId = params[0] as string;
-      if (orgId === 'org-a') throw new Error('connection reset');
+      if (orgId === 'org-a') throw new Error('Private details', { cause: { code: 'ECONNRESET' } });
       return { rows: [{ slug: orgId, user_id: `owner-${orgId}` }] };
     },
   },
@@ -83,6 +83,10 @@ describe('GET /api/v1/integrations/events (scheduler)', () => {
       expect(body.data).toMatchObject({ orgs: 4, programsSkipped: 1 });
       expect(state.swept).toEqual(['org-b', 'org-c', 'org-d']);
       expect(deliverNotificationEmails).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(console.warn).mock.calls).toEqual([
+        ['[projects] scheduler run failed for an org', { reason: 'connection_failed' }],
+        ['[projects] scheduler run failed for an org', { reason: 'unexpected' }],
+      ]);
     },
   );
 });
