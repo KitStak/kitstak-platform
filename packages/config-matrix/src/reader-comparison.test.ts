@@ -6,7 +6,17 @@ import { countResults, type MatrixResult } from './results';
 
 function report(core = false) {
   const results: MatrixResult[] = RELEASE_SET.flatMap(({ id, kind, states }) =>
-    ['launcher', 'search', 'search.disable-and-restore', 'search.billing-only'].map((surface) => ({
+    [
+      'launcher',
+      'search',
+      'search.disable-and-restore',
+      'search.billing-only',
+      'search.records',
+      'search.warehouse-without-profile',
+      'launcher.warehouse-without-profile',
+      'search.suspended',
+      'masters.linked',
+    ].map((surface) => ({
       app: 'portal' as const,
       configuration: id,
       kind,

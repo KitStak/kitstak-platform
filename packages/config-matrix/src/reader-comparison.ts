@@ -53,7 +53,17 @@ const surfacesByApp: Record<MatrixApp, readonly string[]> = {
     'cap:ledger.crew.agency_hours',
     'cap:ledger.crew.agency_hours#write',
   ],
-  portal: ['launcher', 'search', 'search.disable-and-restore', 'search.billing-only'],
+  portal: [
+    'launcher',
+    'search',
+    'search.disable-and-restore',
+    'search.billing-only',
+    'search.records',
+    'search.warehouse-without-profile',
+    'launcher.warehouse-without-profile',
+    'search.suspended',
+    'masters.linked',
+  ],
   projects: [
     'gate',
     'page',
