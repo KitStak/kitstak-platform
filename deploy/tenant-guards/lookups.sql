@@ -43,10 +43,17 @@ END $$;
 CREATE OR REPLACE FUNCTION core.audit_token(token uuid,workspace uuid,product text,operation text,
   dry boolean,success boolean,reason text,detail jsonb) RETURNS TABLE(id uuid)
 LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$
-  INSERT INTO core.api_token_events AS a(token_id,org_id,app,action,dry_run,ok,error_code,target)
-    SELECT t.id,t.org_id,product,operation,dry,success,reason,detail FROM core.api_tokens t
+  -- An owned refusal can be suppressed by the shared budget. Return a
+  -- null ID in that case, but no row at all for an invalid caller.
+  WITH owned AS (
+    SELECT t.id,t.org_id FROM core.api_tokens t
     WHERE t.id=token AND t.org_id=workspace AND session_user='kitstak_'||product
-    RETURNING a.id
+  ), logged AS (
+    INSERT INTO core.api_token_events AS a(token_id,org_id,app,action,dry_run,ok,error_code,target)
+      SELECT t.id,t.org_id,product,operation,dry,success,reason,detail FROM owned t
+      RETURNING a.id
+  )
+  SELECT l.id FROM owned LEFT JOIN logged l ON true WHERE NOT success OR l.id IS NOT NULL
 $$;
 REVOKE ALL ON FUNCTION core.active_token(text),core.audit_token(uuid,uuid,text,text,boolean,boolean,text,jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.active_token(text),core.audit_token(uuid,uuid,text,text,boolean,boolean,text,jsonb)

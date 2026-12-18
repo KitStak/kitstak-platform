@@ -230,3 +230,37 @@ it.skipIf(!url)('authenticates a native CRM token only through its workspace and
     await setup.end();
   }
 });
+
+it.skipIf(!url || url !== process.env.DATABASE_URL)(
+  'distinguishes bounded token refusals from invalid service or organization',
+  async () => {
+    const { createTestOrg } = await import('./programs/test-support');
+    const { createApiToken } = await import('./api-tokens');
+    const org = await createTestOrg('refusal-limit');
+    const pool = new pg.Pool({ connectionString: url, max: 1 });
+    try {
+      const { record } = await createApiToken(org.db, {
+        orgId: org.orgId,
+        userId: org.userId,
+        name: 'Refusals',
+        scopes: ['crm:write'],
+        days: 7,
+      });
+      await pool.query('SET SESSION AUTHORIZATION kitstak_crm');
+      const db = drizzle(scopePool(pool, 'postgres://kitstak_crm@localhost/test', requestOrg));
+      const log = async (app = 'crm', workspace = org.orgId) =>
+        (
+          await db.execute(
+            sql`select id from core.audit_token(${record.id},${workspace},${app},'unknown',false,false,'FORBIDDEN','{}')`,
+          )
+        ).rows;
+      for (let i = 0; i < 6; i++) expect(await log()).toEqual([{ id: expect.any(String) }]);
+      expect(await log()).toEqual([{ id: null }]);
+      expect(await log('projects')).toEqual([]);
+      expect(await log('crm', crypto.randomUUID())).toEqual([]);
+    } finally {
+      await pool.end();
+      await org.destroy();
+    }
+  },
+);

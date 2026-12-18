@@ -106,6 +106,49 @@ describe.skipIf(!ready)('Core identity audit', () => {
     ]);
   });
 
+  it('bounds concurrent refusals before both logs without dropping denials or accepted writes', async () => {
+    const { record } = await createApiToken(org.db, {
+      orgId: org.orgId,
+      userId: org.userId,
+      name: 'Refusals',
+      scopes: ['crm:write'],
+      days: 7,
+    });
+    const input = { orgId: org.orgId, tokenId: record.id, app: 'crm', action: 'unknown', ok: false } as const;
+    await Promise.all(
+      Array.from({ length: 24 }, (_, i) =>
+        recordApiTokenEvent(org.db, {
+          ...input,
+          errorCode: i % 2 ? 'INVALID' : 'NOT_FOUND',
+          dryRun: i % 3 === 0,
+        }),
+      ),
+    );
+    await expect(recordApiTokenEvent(org.db, { ...input, orgId: other.orgId })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    await expect(
+      org.query(
+        "INSERT INTO core.api_token_events(token_id,org_id,app,action,ok) VALUES ($1,$2,'crm','unknown',false)",
+        [record.id, other.orgId],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+    await recordApiTokenEvent(org.db, { ...input, errorCode: 'FORBIDDEN' });
+    for (let i = 0; i < 8; i++) await recordApiTokenEvent(org.db, { ...input, action: 'update', ok: true });
+    const rows = await org.query('SELECT ok FROM core.api_token_events WHERE token_id=$1', [record.id]);
+    expect(rows.filter((r) => !r.ok)).toHaveLength(7);
+    expect(rows.filter((r) => r.ok)).toHaveLength(8);
+    const audit = await events(record.id);
+    expect(audit.filter((r) => r.action === 'api_token.failed')).toHaveLength(6);
+    expect(audit.filter((r) => r.action === 'api_token.denied')).toHaveLength(1);
+    expect(audit.filter((r) => r.action === 'api_token.used')).toHaveLength(8);
+    await org.query("UPDATE core.api_token_events SET at=now()-interval '2 minutes' WHERE token_id=$1", [
+      record.id,
+    ]);
+    await recordApiTokenEvent(org.db, input);
+    expect((await events(record.id)).filter((r) => r.action === 'api_token.failed')).toHaveLength(7);
+  });
+
   it('preserves a system revocation when membership is removed', async () => {
     const user = await org.addUser('member');
     const made = await createApiToken(org.db, {
