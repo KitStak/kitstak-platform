@@ -6,10 +6,20 @@
 import { crmRead } from '@kitstak/db/crm-read';
 import 'server-only';
 import { sql } from 'drizzle-orm';
-import { db } from '@/server/db';
+import { db, type Executor } from '@/server/db';
+import { integration } from '@kitstak/capabilities/registry';
+import { DomainError, invalid } from '@/server/errors';
 import { env } from '@/server/env';
 import type { DomainContext } from '@/server/domain/_shared';
-import type { SiblingUse } from '@kitstak/entitlements';
+import {
+  getEntitlementsFresh,
+  getModuleAccess,
+  isDevAllowAll,
+  moduleAccess,
+  siblingLevel,
+  type EntitlementsDb,
+  type SiblingUse,
+} from '@kitstak/entitlements';
 import { integrationAvailability } from './detect';
 
 export type CrmItemKind = 'deals' | 'accounts';
@@ -80,6 +90,29 @@ export async function searchCrmItems(
     console.error('[projects] CRM search failed', error);
     return [];
   }
+}
+
+/**
+ * A new reference needs a live deal or account and full CRM access at write time.
+ * Read through the transaction, bypassing any positive plan cached by a picker.
+ */
+export async function assertCrmReference(
+  tx: Executor,
+  ctx: DomainContext,
+  itemId: string,
+  type?: 'crm_item' | 'crm_account',
+): Promise<void> {
+  const reader = tx as unknown as EntitlementsDb;
+  const [provider, use, capability] = integration('projects.crm.deals', 'write');
+  const access = isDevAllowAll()
+    ? await getModuleAccess(reader, ctx.orgId, provider, capability)
+    : moduleAccess((await getEntitlementsFresh(reader, ctx.orgId, { [provider]: capability }))[provider]);
+  if (siblingLevel(access, use) !== 'full')
+    throw new DomainError('NOT_ENTITLED', 'Full CRM access is needed to link a CRM record.');
+  const { dealFacts } = await import('@kitstak/db/crm-deal-facts');
+  const facts = await dealFacts(tx, ctx.orgId, itemId);
+  if (!facts || (type && facts.boardKind !== (type === 'crm_item' ? 'deal' : 'account')))
+    throw invalid('That CRM record is not available in this workspace.');
 }
 
 /** Resolve CRM items by id (chips, link refresh). Missing/foreign ids are omitted. */

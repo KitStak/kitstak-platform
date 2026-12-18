@@ -6,6 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { crmRecord } from '@/test/crm-record';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from '@/server/domain/_shared';
 
@@ -49,7 +50,7 @@ describe.skipIf(!ready)('record triggers: start a program from a won deal', () =
   });
 
   it('makes one program for two events at once, then skips a retry', async () => {
-    const deal = { id: randomUUID(), title: 'Gripwell Safety Supply · Glove kitting program' };
+    const deal = { id: await crmRecord(org), title: 'Gripwell Safety Supply · Glove kitting program' };
     const config = { action: 'create_program' as const, ownerId: owner.userId };
     const results = await Promise.all([
       triggers.fireDealWonForTest(actor(), config, deal, randomUUID()),

@@ -3,6 +3,7 @@
  * Runs in a throwaway org on the program clock fixed at 2026-11-25 (America/Chicago).
  */
 import { vi, afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { crmRecord } from '@/test/crm-record';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from '../_shared';
 
@@ -62,7 +63,7 @@ describe.skipIf(!ready)('programs: create, isolation and guards', () => {
       const crm = await import('@/server/integrations/crm');
       const id = crypto.randomUUID(),
         account = crypto.randomUUID(),
-        deal = crypto.randomUUID();
+        deal = await crmRecord(org);
       await org.query(
         "insert into core.customers(org_id,id,code,name,contact_email) values($1,$2,'CY14','Cypress','qa@example.test')",
         [owner.orgId, id],
