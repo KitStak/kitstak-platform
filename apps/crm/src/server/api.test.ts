@@ -78,6 +78,45 @@ describe('withApi', () => {
     expect(await json(response)).toEqual({ ok: true, data: { orgId: ORG_ID } });
   });
 
+  it('returns a 402 for a full seat allocation while keeping billing permissions at 403', async () => {
+    const billing = await import('@kitstak/billing/server');
+    const seats = vi.spyOn(billing, 'checkSeatAvailable').mockResolvedValue({
+      ok: false,
+      code: 'seat_limit',
+      limit: 4,
+      used: 4,
+      pulseOnly: false,
+      message: 'All 4 seats are in use. Add a seat in Billing, then invite again.',
+    });
+    const { assertSeatAvailable, assertMayChangeBillingManager } = await import('./services/seat-limit');
+    const ctx: import('./services/context').ServiceContext = {
+      db: { execute: async () => [{ ok: true }] } as unknown as import('./db').Executor,
+      roles: ['admin'],
+      userId: null,
+      orgId: ORG_ID,
+    };
+    try {
+      const invite = withApi({ permission: 'session', rateLimit: false }, async () =>
+        assertSeatAvailable(ctx, { role: 'member' }),
+      );
+      const denied = await invite(request('POST', {}), noParams);
+      expect(denied.status).toBe(402);
+      expect(await json(denied)).toMatchObject({
+        ok: false,
+        error: {
+          code: 'SEAT_LIMIT_REACHED',
+          details: { reason: 'seat_limit', code: 'SEAT_LIMIT_REACHED', limit: 4, used: 4, canManage: false },
+        },
+      });
+      const change = withApi({ permission: 'session', rateLimit: false }, async () =>
+        assertMayChangeBillingManager(ctx, { userId: USER.id, role: billing.BILLING_ONLY_ROLE }),
+      );
+      expect((await change(request('POST', {}), noParams)).status).toBe(403);
+    } finally {
+      seats.mockRestore();
+    }
+  });
+
   it('supports meta and custom status via apiResult', async () => {
     const handler = withApi(
       { permission: 'session', rateLimit: false, query: z.object({ limit: z.coerce.number() }) },

@@ -13,7 +13,7 @@ import {
   hasBillingRole,
   rows,
 } from '@kitstak/billing/server';
-import { ForbiddenError } from '@/server/http/errors';
+import { AppError, ForbiddenError } from '@/server/http/errors';
 import type { ServiceContext } from './context';
 
 /** Error detail the client reads to show the "Add a seat" link. */
@@ -37,7 +37,7 @@ export async function hasBillingTables(ctx: ServiceContext): Promise<boolean> {
 }
 
 /**
- * Throws a 403 with the plain seat sentence when adding one more person with `role` would pass the
+ * Throws a 402 with the plain seat sentence when adding one more person with `role` would pass the
  * plan's seat limit. People who cannot manage billing are told who to ask instead.
  */
 export async function assertSeatAvailable(
@@ -66,13 +66,15 @@ export async function assertSeatAvailable(
       message = `All ${check.limit} ${seats} in use. Ask ${access.ownerName ?? 'your organization owner'} to add one.`;
     }
   }
-  throw new ForbiddenError(message, {
-    reason: SEAT_LIMIT_REASON,
-    code: 'SEAT_LIMIT_REACHED',
-    limit: check.limit,
-    used: check.used,
-    pulseOnly: check.pulseOnly,
-    canManage,
+  throw new AppError('SEAT_LIMIT_REACHED', message, {
+    details: {
+      reason: SEAT_LIMIT_REASON,
+      code: 'SEAT_LIMIT_REACHED',
+      limit: check.limit,
+      used: check.used,
+      pulseOnly: check.pulseOnly,
+      canManage,
+    },
   });
 }
 

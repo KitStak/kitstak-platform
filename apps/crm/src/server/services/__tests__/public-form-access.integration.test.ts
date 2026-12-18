@@ -37,7 +37,25 @@ describe.skipIf(!available)('public board form answers by access level (integrat
   const { createWorkspace } = await import('../workspaces');
   const { createBoard } = await import('../boards');
   const { createView } = await import('../views');
-  const { setFormPublished, submitPublicForm } = await import('../board-views-forms');
+  const { setFormPublished, submitPublicForm, issueRenderToken } = await import('../board-views-forms');
+
+  const { GET, POST } = await import('@/app/api/v1/public-forms/[token]/route');
+
+  function requestForm(method: 'GET' | 'POST', link = token) {
+    const origin = 'http://localhost:3100';
+    const request = new Request(origin + '/api/v1/public-forms/' + link, {
+      method,
+      headers: { origin, 'content-type': 'application/json' },
+      body:
+        method === 'GET'
+          ? undefined
+          : JSON.stringify({
+              answers: { name: 'Locked lead' },
+              renderToken: issueRenderToken(link, Date.now() - 5_000),
+            }),
+    });
+    return (method === 'GET' ? GET : POST)(request, { params: Promise.resolve({ token: link }) });
+  }
 
   let fixture: Awaited<ReturnType<typeof createTestOrgs>>;
   let org: TestOrg;
@@ -128,7 +146,8 @@ describe.skipIf(!available)('public board form answers by access level (integrat
       (error: unknown) => error,
     );
     expect(refusal).toMatchObject({
-      status: 403,
+      status: 402,
+      code: 'entitlement.missing',
       message: 'This form is not accepting responses right now',
     });
     expect((refusal as Error).message).not.toMatch(/[\u2013\u2014]|--/);
@@ -136,6 +155,28 @@ describe.skipIf(!available)('public board form answers by access level (integrat
     expect(await responseCount()).toBe(before);
     expect(engine.handleItemEvents).not.toHaveBeenCalled();
     expect(outbox.enqueueWebhookEvents).not.toHaveBeenCalled();
+  });
+
+  it('refuses locked public API reads and answers without returning form details', async () => {
+    access.orgCrmAccess.mockResolvedValue('locked');
+    const before = await responseCount();
+    for (const method of ['GET', 'POST'] as const) {
+      const response = await requestForm(method);
+      expect(response.status).toBe(402);
+      expect(await response.json()).toEqual({
+        ok: false,
+        error: {
+          code: 'entitlement.missing',
+          message: 'This form is not accepting responses right now',
+          details: { reason: 'plan' },
+        },
+      });
+    }
+    expect(await responseCount()).toBe(before);
+    expect(await itemsNamed('Locked lead')).toHaveLength(0);
+    expect((await requestForm('GET', 'unknown')).status).toBe(404);
+    access.orgCrmAccess.mockResolvedValue('read_only');
+    expect((await requestForm('GET')).status).toBe(200);
   });
 
   it('refuses the answer and stores nothing when the access read fails', async () => {

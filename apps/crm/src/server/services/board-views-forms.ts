@@ -9,7 +9,13 @@ import { bindOrg, runRequest, restrictedLogin } from '@kitstak/db/request-pool';
 import { randomBytes } from 'node:crypto';
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { boards, groups, views } from '@/server/db/schema';
-import { BadRequestError, ForbiddenError, NotFoundError, ValidationError } from '@/server/http/errors';
+import {
+  AppError,
+  BadRequestError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from '@/server/http/errors';
 import { requireBoard } from './access';
 import { inTransaction, type ServiceContext } from './context';
 import type { ViewDto } from './contracts/dto';
@@ -170,11 +176,23 @@ export function isAutomatedSubmission(
   return looksAutomated(input, verifyRenderToken(token, input.renderToken, now));
 }
 
+// Resolve the link first so missing or unpublished forms still return 404.
+async function publicFormAccess(orgId: string) {
+  const access = await orgCrmAccess(orgId);
+  if (access === 'locked') {
+    throw new AppError('entitlement.missing', 'This form is not accepting responses right now', {
+      details: { reason: 'plan' },
+    });
+  }
+  return access;
+}
+
 export const getPublicForm = runRequest(async function getPublicForm(
   token: string,
   executor: Executor = defaultDb,
 ): Promise<PublicFormDto> {
   const form = await resolveToken(executor, token);
+  await publicFormAccess(form.orgId);
   const ctx = systemContext(form.orgId, executor);
   const columns = toFormColumns(await loadBoardColumns(ctx, form.boardId));
   const settings = parseFormSettings(form.config.form, columns, `${form.boardName} intake`);
@@ -187,6 +205,7 @@ export const submitPublicForm = runRequest(async function submitPublicForm(
   executor: Executor = defaultDb,
 ): Promise<{ readonly accepted: true }> {
   const form = await resolveToken(executor, token);
+  const access = await publicFormAccess(form.orgId);
   const ctx = systemContext(form.orgId, executor);
   const columns = toFormColumns(await loadBoardColumns(ctx, form.boardId));
   const settings = parseFormSettings(form.config.form, columns, `${form.boardName} intake`);
@@ -196,10 +215,6 @@ export const submitPublicForm = runRequest(async function submitPublicForm(
   // OR-73, docs/architecture/SUBSCRIPTION_LIFECYCLE.md section 5.1): it is recorded while the CRM
   // is view only and refused only when the CRM is not in the plan. Only published public forms
   // reach this path; members write through the plan gated API.
-  const access = await orgCrmAccess(form.orgId);
-  if (access === 'locked') {
-    throw new ForbiddenError('This form is not accepting responses right now', { reason: 'plan' });
-  }
   const result = answersToValues(settings.questions, columns, input.answers);
   if (!result.ok) {
     throw new ValidationError(Object.entries(result.errors).map(([path, message]) => ({ path, message })));
