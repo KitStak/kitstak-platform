@@ -4,7 +4,7 @@ import { canAccess } from '@kitstak/capabilities';
 import { isAuditCursor, listAudit, type AuditSource } from '@kitstak/db/audit';
 import { member, user } from '@kitstak/db/schema';
 import type { Module } from '@kitstak/entitlements';
-import { unscopedAssignments } from '@kitstak/permissions';
+import { holds, unscopedAssignments } from '@kitstak/permissions';
 import { launcherTiles } from '@/lib/launcher-access';
 import { membershipRoles } from '@/lib/org-permissions';
 import { launcherGrants, readLauncherAppRoles } from './app-access';
@@ -28,15 +28,15 @@ export async function canReadAudit(org: OrgSummary, userId: string) {
   );
 }
 
-// Only CRM has a dedicated audit reader. Other products require a grant
-// for organization-wide administration, with no site or record restrictions.
-const permission: Record<Module, string> = {
-  crm: 'crm.audit.read',
-  wms: 'wms.roles.change_log',
-  projects: 'projects.workspace.manage',
-  crew: 'crew.roles.manage',
-  pulse: 'pulse.roles.manage',
-  ledger: 'ledger.roles.manage',
+// Check the plan against a read. Where there is no audit permission, also
+// require the administrative grant without asking the plan to allow a write.
+const permission: Record<Module, { read: string; admin?: string }> = {
+  crm: { read: 'crm.audit.read' },
+  wms: { read: 'wms.roles.change_log' },
+  projects: { read: 'projects.members.read', admin: 'projects.workspace.manage' },
+  crew: { read: 'crew.workspace.read', admin: 'crew.roles.manage' },
+  pulse: { read: 'pulse.workspace.read', admin: 'pulse.roles.manage' },
+  ledger: { read: 'ledger.money.read', admin: 'ledger.roles.manage' },
 };
 
 async function visibleSources(org: OrgSummary, userId: string) {
@@ -53,6 +53,8 @@ async function visibleSources(org: OrgSummary, userId: string) {
   for (const { module: app, plan } of modules) {
     if (!tile(app).opens) continue;
     const assignments = unscopedAssignments(grants.get(app) ?? []);
+    const { read, admin } = permission[app];
+    if (admin && !holds({ assignments }, admin)) continue;
     const decision = canAccess(
       {
         orgId,
@@ -60,7 +62,7 @@ async function visibleSources(org: OrgSummary, userId: string) {
         settings: Object.fromEntries([...disabled].map((id) => [id, false])),
       },
       { apps: [app], principal: { kind: 'session', userId, orgId, assignments } },
-      { permission: permission[app] },
+      { permission: read },
       { orgId },
     );
     if (decision.allow) sources.push(app);

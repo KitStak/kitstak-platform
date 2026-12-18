@@ -115,3 +115,38 @@ it('describes identity, token and activity events without interpolating unknown 
   expect(eventLabel('activity.updated', 'private type')).toBe('Record updated');
   expect(eventLabel('raw token', 'private type')).toBe('Activity recorded');
 });
+
+it('keeps only Core and Portal when no products are entitled', async () => {
+  mocks.plan.mockResolvedValue({ modules: [], disabled: new Set() });
+  expect((await readHistory({}))?.sources).toEqual(['core', 'portal']);
+  expect(await readHistory({ source: 'crm' })).toBeNull();
+  expect(mocks.list).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ['projects', 'projects.members.read', 'projects.workspace.manage'],
+  ['crew', 'crew.workspace.read', 'crew.roles.manage'],
+  ['pulse', 'pulse.workspace.read', 'pulse.roles.manage'],
+  ['ledger', 'ledger.money.read', 'ledger.roles.manage'],
+])('requires both read access and an unscoped admin grant on read-only %s', async (app, read, admin) => {
+  const plan = { module: app, entitled: true, plan: { access: 'read_only' } };
+  mocks.plan.mockResolvedValue({ modules: [plan], disabled: new Set() });
+  const owner = assignTemplate(app + '.owner');
+  mocks.grants.mockResolvedValue(new Map([[app, [owner]]]));
+  expect((await readHistory({ source: app }))?.sources).toContain(app);
+  mocks.plan.mockResolvedValue({ modules: [plan], disabled: new Set([app + '.app']) });
+  expect(await readHistory({ source: app })).toBeNull();
+  mocks.plan.mockResolvedValue({ modules: [plan], disabled: new Set() });
+  for (const grants of [
+    [{ ...owner, permissions: [read] }],
+    [{ ...owner, permissions: [admin] }],
+    [
+      { ...owner, permissions: [read] },
+      { ...owner, scopes: { project: ['one'] } },
+    ],
+  ]) {
+    mocks.grants.mockResolvedValue(new Map([[app, grants]]));
+    expect(await readHistory({ source: app })).toBeNull();
+  }
+  expect(mocks.list).toHaveBeenCalledTimes(1);
+});
