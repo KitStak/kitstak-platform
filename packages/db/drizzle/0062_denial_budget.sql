@@ -1,5 +1,5 @@
 -- Application roles may append denials but must never read the audit trail.
--- Serialize identical actor/workspace/source buckets across app instances.
+-- Drop competing attempts for the same actor/workspace/source across app instances.
 -- Real writes and all other audit actions remain unaffected.
 CREATE FUNCTION core.bound_audit_denials() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
@@ -13,8 +13,9 @@ BEGIN
       OR NEW.org_id IS DISTINCT FROM nullif(current_setting('core.org_id',true),'')::uuid
       OR NEW.actor_id IS DISTINCT FROM nullif(current_setting('core.actor_id',true),'')::uuid
     )) THEN RETURN NEW; END IF;
-  PERFORM pg_advisory_xact_lock(hashtextextended(
-    'core.audit.denial:'||NEW.org_id::text||':'||NEW.actor_id::text||':'||NEW.source,0));
+  -- A 403 must not queue behind another request holding this bucket.
+  IF NOT pg_try_advisory_xact_lock(hashtextextended(
+    'core.audit.denial:'||NEW.org_id::text||':'||NEW.actor_id::text||':'||NEW.source,0)) THEN RETURN NULL; END IF;
   -- At the services' READ COMMITTED isolation this query sees the previous
   -- holder's commit. The audit_source_time index confines it to one minute.
   IF EXISTS (

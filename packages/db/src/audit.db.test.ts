@@ -13,6 +13,25 @@ describe.skipIf(!ready)('T-12 immutable audit history', () => {
     await org?.destroy();
   });
 
+  it('drops a competing denial without waiting for the first transaction to finish', async () => {
+    const actor = await org.addUser('member');
+    const denial = {
+      text: `INSERT INTO core.audit_events(org_id,actor_id,source,action,entity_type,entity_id)
+        VALUES ($1,$2,'wms','auth.forbidden','organization',$1) RETURNING id`,
+      values: [org.orgId, actor],
+    };
+    await org.tx(async (first) => {
+      expect((await first.query(denial)).rows).toHaveLength(1);
+      // Keep the first insert uncommitted. A blocking lock will time out
+      // instead of completing this second insert with no rows.
+      await org.tx(async (second) => {
+        await second.query("SET LOCAL lock_timeout='500ms'");
+        expect((await second.query(denial)).rows).toHaveLength(0);
+      });
+    });
+    expect((await org.pool.query(denial)).rows).toHaveLength(1);
+  });
+
   it('bounds concurrent denials independently per actor, workspace and source', async () => {
     const actorId = await org.addUser('member');
     const { db, orgId } = org;
@@ -25,6 +44,11 @@ describe.skipIf(!ready)('T-12 immutable audit history', () => {
       action: 'auth.forbidden',
     } as const;
     await Promise.all(Array.from({ length: 24 }, () => writeAudit(db, input)));
+    const burst = await listAudit(db, { orgId, actorId, source: 'ledger', action: input.action });
+    expect(burst.events.length).toBeGreaterThan(0);
+    expect(burst.events.length).toBeLessThanOrEqual(6);
+    // Contention can reduce the sample. Sequential retries may fill it but cannot exceed it.
+    for (let i = 0; i < 7; i++) await writeAudit(db, input);
     await writeAudit(db, { ...input, source: 'crew' });
     await writeAudit(db, { ...input, actorId: org.userId });
     const other = await createTestOrg('other-denials');
