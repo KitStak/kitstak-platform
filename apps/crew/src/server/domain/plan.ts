@@ -6,7 +6,7 @@
  * only with `pay:manage`. "Fill the gap" writes the schedule, so it needs `schedule:draft`.
  */
 import 'server-only';
-import { planSources } from './plan-sources';
+import { planSources, planWrites, type PlanWrites } from './plan-sources';
 import { and, asc, desc, eq, gte, isNull, lte, sql } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -557,15 +557,17 @@ export const savePlanInput = scoped(async function savePlanInput(
     readonly importBatchId?: string | null;
     readonly isSample?: boolean;
   } = {},
-  existing?: Executor,
+  existing?: { tx: Executor; access: CrewAccess; sources: PlanWrites },
 ): Promise<{ readonly id: string; readonly version: number }> {
-  await manageSite(ctx, input.siteId);
+  const access = existing?.access ?? (await requireCrew(ctx, 'plan:manage'));
+  requireSiteScope(access, input.siteId);
+  const sources = existing?.sources ?? (input.id ? await planWrites(ctx.orgId) : null);
   if (!isRealDate(input.workDate)) throw invalid('Pick a day.', { workDate: 'Use a date like 2026-12-08.' });
   const clean = cleanPlanInput(input);
   return inTx(async (tx) => {
     const site = await loadSite(tx, ctx.orgId, input.siteId);
     if (input.id) {
-      if (!isUuid(input.id)) throw notFound('That plan row');
+      if (!isUuid(input.id) || sources?.orgId !== ctx.orgId) throw notFound('That plan row');
       const [current] = await tx
         .select()
         .from(planInputs)
@@ -574,12 +576,12 @@ export const savePlanInput = scoped(async function savePlanInput(
             eq(planInputs.orgId, ctx.orgId),
             eq(planInputs.id, input.id),
             isNull(planInputs.deletedAt),
-            (await planSources(ctx.orgId)).inputs,
+            sources.inputs,
           ),
         )
         .for('update');
       if (!current) throw notFound('That plan row');
-      requireSiteScope(await requireCrew(ctx, 'plan:manage'), current.siteId);
+      requireSiteScope(access, current.siteId);
       assertVersion(current.version, input.version);
       const locked = new Set(current.lockedFields ?? []);
       const keep = <T>(field: string, next: T, prev: T): T => (locked.has(field) ? prev : next);
@@ -657,7 +659,7 @@ export const savePlanInput = scoped(async function savePlanInput(
       },
     });
     return { id: made!.id, version: made!.version };
-  }, existing);
+  }, existing?.tx);
 });
 
 export const removePlanInput = scoped(async function removePlanInput(
@@ -666,6 +668,7 @@ export const removePlanInput = scoped(async function removePlanInput(
 ): Promise<void> {
   const access = await requireCrew(ctx, 'plan:manage');
   if (!isUuid(inputId)) throw notFound('That plan row');
+  const sources = await planWrites(ctx.orgId);
   await inTx(async (tx) => {
     const [current] = await tx
       .select()
@@ -675,7 +678,7 @@ export const removePlanInput = scoped(async function removePlanInput(
           eq(planInputs.orgId, ctx.orgId),
           eq(planInputs.id, inputId),
           isNull(planInputs.deletedAt),
-          (await planSources(ctx.orgId)).inputs,
+          sources.inputs,
         ),
       )
       .for('update');
@@ -1064,10 +1067,11 @@ export const saveSignal = scoped(async function saveSignal(
   if (note && note.length > 500) fields.note = 'Keep the note under 500 letters.';
   if (Object.keys(fields).length > 0) throw invalid('Some fields need another look.', fields);
   const perDay = people ? (people as { value: string }).value : null;
+  const sources = input.id ? await planWrites(ctx.orgId) : null;
   return inTx(async (tx) => {
     if (siteId) await loadSite(tx, ctx.orgId, siteId);
     if (input.id) {
-      if (!isUuid(input.id)) throw notFound('That new work');
+      if (!isUuid(input.id) || !sources) throw notFound('That new work');
       const [current] = await tx
         .select()
         .from(planSignals)
@@ -1076,7 +1080,7 @@ export const saveSignal = scoped(async function saveSignal(
             eq(planSignals.orgId, ctx.orgId),
             eq(planSignals.id, input.id),
             isNull(planSignals.deletedAt),
-            (await planSources(ctx.orgId)).signals,
+            sources.signals,
           ),
         )
         .for('update');
@@ -1139,6 +1143,7 @@ export const removeSignal = scoped(async function removeSignal(
 ): Promise<void> {
   const access = await requireCrew(ctx, 'plan:manage');
   if (!isUuid(signalId)) throw notFound('That new work');
+  const sources = await planWrites(ctx.orgId);
   await inTx(async (tx) => {
     const [current] = await tx
       .select()
@@ -1148,7 +1153,7 @@ export const removeSignal = scoped(async function removeSignal(
           eq(planSignals.orgId, ctx.orgId),
           eq(planSignals.id, signalId),
           isNull(planSignals.deletedAt),
-          (await planSources(ctx.orgId)).signals,
+          sources.signals,
         ),
       )
       .for('update');

@@ -13,7 +13,7 @@
  * Only schema imports and pure modules, so the attendance rollover can take snapshots without a cycle.
  */
 import 'server-only';
-import { planSources } from './plan-sources';
+import { planSources, type PlanWrites } from './plan-sources';
 import { and, asc, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
 import type { Executor } from '@/server/db';
 import {
@@ -374,6 +374,7 @@ export interface PlanRunOptions {
    * only Pulse still gives the paces of the jobs rows are linked to.
    */
   readonly pulseUse?: SiblingUse;
+  readonly writes?: PlanWrites;
 }
 
 export interface PlanRun {
@@ -404,7 +405,8 @@ export async function planDays(
       : null;
   const bp = await indirectBpOf(executor, orgId);
   const paces = await loadPaces(executor, orgId);
-  const sources = await planSources(orgId, options.pulseUse);
+  const sources =
+    options.writes?.orgId === orgId ? options.writes : await planSources(orgId, options.pulseUse);
   const inputRows = await executor
     .select()
     .from(planInputs)
@@ -538,8 +540,9 @@ export async function takePlanSnapshot(
   orgId: string,
   site: PlanSite,
   workDate: string,
+  writes?: PlanWrites,
 ): Promise<boolean> {
-  const [day] = (await planDays(tx, orgId, site, [workDate], { canSeePay: false })).days;
+  const [day] = (await planDays(tx, orgId, site, [workDate], { canSeePay: false, writes })).days;
   if (!day || !day.hasWork) return false;
   const inputs: SnapshotInput[] = day.inputs.map((input) => ({
     label: input.label,

@@ -8,7 +8,7 @@
  *   undo    rows the file added are taken off; rows it changed go back, unless one was changed by hand since.
  */
 import 'server-only';
-import { planSources } from './plan-sources';
+import type { PlanWrites } from './plan-sources';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Executor, Transaction } from '@/server/db';
 import { importRows, planInputs, sites } from '@/server/db/schema';
@@ -41,6 +41,7 @@ export interface PlanInputPlan {
 export async function planPlanInputs(
   executor: Executor,
   ctx: DomainContext,
+  sources: PlanWrites,
   access: CrewAccess,
   raws: readonly Record<string, string>[],
 ): Promise<StreamPlan[]> {
@@ -53,13 +54,7 @@ export async function planPlanInputs(
   const existing = await executor
     .select()
     .from(planInputs)
-    .where(
-      and(
-        eq(planInputs.orgId, ctx.orgId),
-        isNull(planInputs.deletedAt),
-        (await planSources(ctx.orgId)).inputs,
-      ),
-    );
+    .where(and(eq(planInputs.orgId, ctx.orgId), isNull(planInputs.deletedAt), sources.inputs));
   const byId = new Map(existing.map((row) => [row.id, row]));
   const byKey = new Map(existing.map((row) => [`${row.siteId}|${row.workDate}|${lc(row.label)}`, row]));
   const seen = new Set<string>();
@@ -149,6 +144,8 @@ interface PlanInputBefore {
 export async function commitPlanInputs(
   tx: Transaction,
   ctx: DomainContext,
+  sources: PlanWrites,
+  access: CrewAccess,
   batchId: string,
   rows: readonly { readonly id: string }[],
   plans: readonly StreamPlan[],
@@ -192,7 +189,7 @@ export async function commitPlanInputs(
         version: plan.matchId ? before.version : null,
       },
       { source: 'csv', importBatchId: batchId },
-      tx,
+      { tx, access, sources },
     );
     written += 1;
     await tx
@@ -213,6 +210,7 @@ type ImportRowRecord = typeof importRows.$inferSelect;
 export async function undoPlanInputs(
   tx: Transaction,
   ctx: DomainContext,
+  sources: PlanWrites,
   access: CrewAccess,
   rows: readonly ImportRowRecord[],
 ): Promise<{ readonly removed: number; readonly restored: number }> {
@@ -222,13 +220,7 @@ export async function undoPlanInputs(
       ? await tx
           .select()
           .from(planInputs)
-          .where(
-            and(
-              eq(planInputs.orgId, ctx.orgId),
-              inArray(planInputs.id, ids),
-              (await planSources(ctx.orgId)).inputs,
-            ),
-          )
+          .where(and(eq(planInputs.orgId, ctx.orgId), inArray(planInputs.id, ids), sources.inputs))
           .for('update')
       : [];
   const byId = new Map(current.map((row) => [row.id, row]));

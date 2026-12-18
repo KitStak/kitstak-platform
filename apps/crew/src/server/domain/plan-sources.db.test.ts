@@ -17,6 +17,11 @@ import { takePlanSnapshot } from './plan-core';
 import { addImportRows, checkImport, createImportBatch } from './imports';
 import { ensureSetup } from './settings';
 
+// Resolve sibling access before a transaction occupies the only connection.
+vi.hoisted(() => {
+  vi.stubEnv('DB_POOL_MAX', '1');
+});
+
 const ready = (await databaseReady()) && (await dbGuardStatus()).ready;
 
 describe.skipIf(!ready)('AF-69: Crew plan after removing a sibling', () => {
@@ -132,5 +137,30 @@ describe.skipIf(!ready)('AF-69: Crew plan after removing a sibling', () => {
       create: 1,
       update: 0,
     });
+  });
+
+  it('matches an active sibling on import and permits a direct edit and removal', async () => {
+    await setStatus('active');
+    const headers = ['entry_id', 'work_date', 'label', 'units'];
+    const batch = await createImportBatch(owner, {
+      stream: 'plan_inputs',
+      fileName: 'plan.csv',
+      fileSize: 200,
+      headers,
+      columns: headers,
+    });
+    await addImportRows(owner, batch.id, [{ rowNumber: 2, cells: ['', workDate, 'Shipment', '12'] }]);
+    expect(await checkImport(owner, batch.id, { mode: 'skip' })).toMatchObject({
+      error: 0,
+      create: 0,
+      update: 1,
+    });
+    const extra = await savePlanInput(
+      owner,
+      { siteId, ...input, label: 'New build' },
+      { source: 'projects' },
+    );
+    await savePlanInput(owner, { siteId, ...input, ...extra, label: 'Changed build' });
+    await removePlanInput(owner, extra.id);
   });
 });

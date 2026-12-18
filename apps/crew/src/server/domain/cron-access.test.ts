@@ -27,6 +27,7 @@ vi.mock('@/server/db/scope', () => ({
   withOrg: (_orgId: string, run: () => unknown) => run(),
 }));
 vi.mock('@/server/entitlements', () => ({
+  orgSiblingLevels: async () => ({ projects: 'full', wms: 'full', crm: 'full' }),
   orgCrewAccess: vi.fn(async (org: { id: string }) => {
     const access = state.access[org.id] ?? 'full';
     if (access === 'error') throw new Error('entitlements down');

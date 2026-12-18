@@ -21,3 +21,9 @@ export async function planSources(orgId: string, use: SiblingUse = 'write') {
     crmReadOnly: levels?.crm === 'read_only',
   };
 }
+
+/** crew_app cannot read billing. Resolve asSystem before opening a transaction, even on a one-slot pool. */
+export async function planWrites(orgId: string) {
+  return { orgId, ...(await planSources(orgId, 'write')) };
+}
+export type PlanWrites = Awaited<ReturnType<typeof planWrites>>;

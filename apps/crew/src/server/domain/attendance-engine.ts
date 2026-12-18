@@ -34,6 +34,7 @@ import { addDays } from '@/lib/dates';
 import { detectAttendance, type AutoAttendanceKind } from '@/lib/time/attendance';
 import { todayInZone } from './_shared';
 import { rulesInForce } from './time-cards';
+import type { PlanWrites } from './plan-sources';
 import { fillPlanActuals, takePlanSnapshot } from './plan-core';
 
 /** How far back the first rollover of a site reaches. */
@@ -220,7 +221,7 @@ export async function rolloverSite(
   tx: Executor,
   orgId: string,
   siteId: string,
-  options: { readonly now?: Date; readonly from?: string } = {},
+  options: { readonly now?: Date; readonly from?: string; readonly writes?: PlanWrites } = {},
 ): Promise<{ readonly days: number; readonly through: string | null } & DayResult> {
   const now = options.now ?? new Date();
   const [site] = await tx
@@ -245,7 +246,7 @@ export async function rolloverSite(
       .update(sites)
       .set({ lastRolloverDate: yesterday })
       .where(and(eq(sites.orgId, orgId), eq(sites.id, siteId)));
-  await planAtDayStart(tx, orgId, siteId, from, yesterday);
+  await planAtDayStart(tx, orgId, siteId, from, yesterday, options.writes);
   return { ...total, through: yesterday };
 }
 
@@ -259,6 +260,7 @@ async function planAtDayStart(
   siteId: string,
   from: string,
   through: string,
+  writes?: PlanWrites,
 ): Promise<void> {
   const [site] = await tx
     .select()
@@ -277,6 +279,7 @@ async function planAtDayStart(
       defaultTemplateId: site.defaultTemplateId,
     },
     addDays(through, 1),
+    writes,
   );
   if (from > through) return;
   const worked = await tx

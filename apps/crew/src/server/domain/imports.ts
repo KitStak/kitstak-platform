@@ -49,7 +49,7 @@ import {
   type PeopleRowValues,
   type PersonKind,
 } from '@/lib/csv/people';
-import { accessDenied, crewAccessFor, type CrewAccess } from './access';
+import { accessDenied, crewAccessFor, requireCrew, type CrewAccess } from './access';
 import { inTx, isUuid, todayInZone, type DomainContext } from './_shared';
 import { logActivity } from './activity';
 import { hashBadge } from './pins';
@@ -60,6 +60,7 @@ import { upsertVendorKind } from './vendors';
 import { commitSkillStream, planSkillStream, undoSkillStream, type StreamPlan } from './skill-imports';
 import { STREAM_COLUMNS, type SkillStream } from '@/lib/csv/skill-files';
 import { PLAN_INPUT_COLUMNS } from '@/lib/csv/plan-inputs';
+import { planWrites, type PlanWrites } from './plan-sources';
 import { commitPlanInputs, planPlanInputs, undoPlanInputs } from './plan-imports';
 
 export const IMPORT_STREAMS = [
@@ -201,6 +202,17 @@ async function loadBatch(executor: Executor, ctx: DomainContext, access: CrewAcc
     );
   if (!batch) throw notFound('That import');
   return batch;
+}
+
+// Check the stream before borrowing the transaction connection for the full batch.
+// The transaction still reloads the batch under the usual scope and lock.
+async function importSources(ctx: DomainContext, access: CrewAccess, batchId: string) {
+  const batch = await loadBatch(db, ctx, access, batchId);
+  return batch.stream === 'plan_inputs' ? planWrites(ctx.orgId) : null;
+}
+function checkedSources(ctx: DomainContext, sources: PlanWrites | null) {
+  if (sources?.orgId !== ctx.orgId) throw notFound('That import');
+  return sources;
 }
 
 export interface RawRowInput {
@@ -657,22 +669,25 @@ async function planStreamBatch(
   batchId: string,
   stream: RowStream,
   options: ImportOptions,
+  sources: PlanWrites | null,
 ) {
   const rows = await executor
     .select()
     .from(importRows)
     .where(and(eq(importRows.orgId, ctx.orgId), eq(importRows.batchId, batchId)))
     .orderBy(asc(importRows.rowNumber));
-  if (stream === 'plan_inputs')
+  if (stream === 'plan_inputs') {
     return {
       rows,
       plans: await planPlanInputs(
         executor,
         ctx,
+        checkedSources(ctx, sources),
         access,
         rows.map((row) => (row.raw ?? {}) as Record<string, string>),
       ),
     };
+  }
   const plans = await planSkillStream(
     executor,
     ctx,
@@ -714,6 +729,7 @@ export const checkImport = scoped(async function checkImport(
   options?: Partial<ImportOptions>,
 ): Promise<CheckSummary> {
   const access = await requireImport(ctx);
+  const sources = await importSources(ctx, access, batchId);
   return inTx(async (tx) => {
     const batch = await loadBatch(tx, ctx, access, batchId);
     if (batch.status !== 'uploading' && batch.status !== 'checked')
@@ -721,7 +737,7 @@ export const checkImport = scoped(async function checkImport(
     if (batch.totalRows === 0) throw invalid('The file has no rows to bring in.');
     const merged = readOptions({ ...(batch.options as object), ...options });
     const { rows, plans } = isRowStream(batch.stream)
-      ? await planStreamBatch(tx, ctx, access, batchId, batch.stream, merged)
+      ? await planStreamBatch(tx, ctx, access, batchId, batch.stream, merged, sources)
       : await planBatch(tx, ctx, access, batchId, merged);
     await storePlans(tx, ctx, rows, plans);
     const summary = summarize(plans);
@@ -826,6 +842,8 @@ export const commitImport = scoped(async function commitImport(
   batchId: string,
 ): Promise<CommitResult> {
   const access = await requireImport(ctx);
+  const sources = await importSources(ctx, access, batchId);
+  const manager = sources ? await requireCrew(ctx, 'plan:manage') : null;
   return inTx(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`crew-import:${batchId}`}))`);
     const batch = await loadBatch(tx, ctx, access, batchId);
@@ -836,7 +854,8 @@ export const commitImport = scoped(async function commitImport(
           : 'Check the file before you bring it in.',
       );
     const options = readOptions(batch.options);
-    if (isRowStream(batch.stream)) return commitStreamBatch(tx, ctx, access, batch, options);
+    if (isRowStream(batch.stream))
+      return commitStreamBatch(tx, ctx, access, batch, options, sources, manager);
     const { rows, plans, lookups } = await planBatch(tx, ctx, access, batchId, options);
     await storePlans(tx, ctx, rows, plans);
     const summary = summarize(plans);
@@ -1007,19 +1026,22 @@ async function commitStreamBatch(
   access: CrewAccess,
   batch: typeof importBatches.$inferSelect,
   options: ImportOptions,
+  sources: PlanWrites | null,
+  manager: CrewAccess | null,
 ): Promise<CommitResult> {
   const stream = batch.stream as RowStream;
-  const { rows, plans } = await planStreamBatch(tx, ctx, access, batch.id, stream, options);
+  const { rows, plans } = await planStreamBatch(tx, ctx, access, batch.id, stream, options, sources);
   await storePlans(tx, ctx, rows, plans);
   const summary = summarize(plans);
   if (summary.error > 0 && options.mode === 'all')
     throw invalid(
       `${summary.error} ${summary.error === 1 ? 'row has' : 'rows have'} an error. Fix the file, or choose to skip bad rows.`,
     );
-  const written =
-    stream === 'plan_inputs'
-      ? await commitPlanInputs(tx, ctx, batch.id, rows, plans)
-      : await commitSkillStream(tx, ctx, access, stream, batch.id, rows, plans);
+  let written: number;
+  if (stream === 'plan_inputs') {
+    if (!manager) throw notFound('That import');
+    written = await commitPlanInputs(tx, ctx, checkedSources(ctx, sources), manager, batch.id, rows, plans);
+  } else written = await commitSkillStream(tx, ctx, access, stream, batch.id, rows, plans);
   const undoUntil = new Date(Date.now() + UNDO_DAYS * 86_400_000);
   await tx
     .update(importBatches)
@@ -1218,6 +1240,7 @@ export const undoImport = scoped(async function undoImport(
   batchId: string,
 ): Promise<{ readonly removed: number; readonly restored: number }> {
   const access = await requireImport(ctx);
+  const sources = await importSources(ctx, access, batchId);
   return inTx(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`crew-import:${batchId}`}))`);
     const batch = await loadBatch(tx, ctx, access, batchId);
@@ -1242,6 +1265,7 @@ export const undoImport = scoped(async function undoImport(
           ? await undoPlanInputs(
               tx,
               ctx,
+              checkedSources(ctx, sources),
               access,
               rows.filter((row) => row.entityId),
             )
