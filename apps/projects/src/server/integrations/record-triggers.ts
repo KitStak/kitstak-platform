@@ -8,7 +8,7 @@
  *
  * There is no job runner, so checks run lazily (throttled per org) from the automations sweep and
  * on demand ("Check now"). Each record fires a trigger at most once: pm.record_trigger_runs has a
- * unique (trigger, record) row that is claimed before any work is done. Only records changed after
+ * unique (trigger, record) row committed with its work and result. Only records changed after
  * the trigger's `since` moment are considered. Never throws from the sweep.
  */
 import { crmRead } from '@kitstak/db/crm-read';
@@ -17,7 +17,7 @@ import { recipeActor } from './recipe-actor';
 import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { wmsTable } from '@kitstak/db/wms-tenants';
 import { isWonStage } from '@kitstak/programs-engine/deal';
-import { currentUnitOfWork } from '@/server/db/unit-of-work';
+import { currentUnitOfWork, runUnitOfWork } from '@/server/db/unit-of-work';
 import { db, getPool } from '@/server/db';
 import { projects, recordTriggerRuns, recordTriggers } from '@/server/db/schema';
 import type { DomainContext } from '@/server/domain/_shared';
@@ -570,7 +570,7 @@ async function claim(ctx: DomainContext, trigger: TriggerRow, candidate: Candida
 /** Records the outcome; resolves true when new work was created. */
 async function finish(
   runId: string,
-  status: 'created' | 'skipped' | 'failed',
+  status: 'created' | 'skipped',
   message: string,
   resultUrl: string | null = null,
 ): Promise<boolean> {
@@ -873,7 +873,7 @@ async function runTrigger(
   ctx: DomainContext,
   trigger: TriggerRow,
   actor: DomainContext,
-  delivery = false,
+  propagateErrors = false,
 ): Promise<number> {
   const config = trigger.config as unknown as RecordTriggerConfig;
   // Automation attribution bypasses project membership. Recheck as the creator before reading or claiming records.
@@ -903,18 +903,25 @@ async function runTrigger(
   for (const candidate of candidates) {
     if (fired >= MAX_PER_CHECK) break;
     if (done.has(candidate.id)) continue;
-    const runId = await claim(ctx, trigger, candidate);
-    if (!runId) continue;
+    // A committed historical claim may already have created work, even if its final
+    // status was never saved. Leave it alone. New claims must commit with the result.
+    const fire = async () => {
+      const runId = await claim(ctx, trigger, candidate);
+      if (!runId) return false;
+      return trigger.kind === 'crm_deal_won'
+        ? fireDealWon(actor, config as CrmDealWonConfig, candidate, runId)
+        : fireWmsTask(actor, trigger.kind, config as WmsTaskConfig, candidate, runId);
+    };
+    const unit = currentUnitOfWork();
     try {
-      const created =
-        trigger.kind === 'crm_deal_won'
-          ? await fireDealWon(actor, config as CrmDealWonConfig, candidate, runId)
-          : await fireWmsTask(actor, trigger.kind, config as WmsTaskConfig, candidate, runId);
+      const created = unit
+        ? await fire()
+        : await runUnitOfWork(db, fire, { dryRun: false, beforeCommit: async () => undefined });
       if (created) fired += 1;
     } catch (error) {
-      if (delivery) throw error;
-      const message = error instanceof Error ? error.message : 'Something went wrong';
-      await finish(runId, 'failed', `Couldn’t start the work: ${message}`);
+      // Delivery owns the transaction and the retry. A manual check must report failure.
+      if (unit || propagateErrors) throw error;
+      console.error('[projects] recipe record pending retry', trigger.id, candidate.id);
     }
   }
   return fired;
@@ -971,7 +978,7 @@ export async function runRecordTriggers(
           console.warn('[projects] recipe held for access review', row.id);
           continue;
         }
-        fired += await runTrigger(ctx, row, actor, options.delivery);
+        fired += await runTrigger(ctx, row, actor, options.delivery || options.manual);
       } catch (error) {
         if (options.manual || options.delivery) throw error;
         console.error('[projects] recipe check failed', row.id, error);
