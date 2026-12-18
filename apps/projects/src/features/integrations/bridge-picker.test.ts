@@ -117,15 +117,16 @@ it.each([
   }
 });
 
-it('only keeps a previously resolved display title during a background refresh', () => {
-  const query = vi.mocked(useQuery);
-  const data = [{ id: 'deal', type: 'crm_item', title: 'Spring' }];
-  try {
-    for (const [verified, error, expected] of [
-      [false, false, undefined],
-      [true, false, 'Spring'],
-      [true, true, undefined],
-    ] as const) {
+it.each([
+  [false, false, undefined],
+  [true, false, 'Spring'],
+  [true, true, undefined],
+] as const)(
+  'only keeps a verified title during refresh (verified %s, error %s)',
+  (verified, error, expected) => {
+    const query = vi.mocked(useQuery);
+    const data = [{ id: 'deal', type: 'crm_item', title: 'Spring' }];
+    try {
       query.mockReturnValueOnce({
         data,
         isFetching: true,
@@ -136,8 +137,8 @@ it('only keeps a previously resolved display title during a background refresh',
       expect(result.data).toBeUndefined();
       expect(result.prefillTitle('deal')).toBe(expected);
       expect(result.prefillTitle('other')).toBeUndefined();
+    } finally {
+      query.mockReset();
     }
-  } finally {
-    query.mockReset();
-  }
-});
+  },
+);
