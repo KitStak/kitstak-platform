@@ -176,6 +176,11 @@ export function isAutomatedSubmission(
   return looksAutomated(input, verifyRenderToken(token, input.renderToken, now));
 }
 
+// A trapped submission checks that the link exists without disclosing any plan state or form fields.
+export const assertPublishedForm = runRequest(async function assertPublishedForm(token: string) {
+  await resolveToken(defaultDb, token);
+});
+
 // Resolve the link first so missing or unpublished forms still return 404.
 async function publicFormAccess(orgId: string) {
   const access = await orgCrmAccess(orgId);

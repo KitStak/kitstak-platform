@@ -29,6 +29,7 @@ export type ErrorCode = keyof typeof ERROR_CODES;
 export interface ErrorBody {
   readonly code: ErrorCode;
   readonly message: string;
+  readonly module?: 'crm';
   readonly details?: unknown;
 }
 
@@ -53,7 +54,11 @@ export class AppError extends Error {
   }
 
   toBody(): ErrorBody {
-    return { ...publicError(this), ...(this.details === undefined ? {} : { details: this.details }) };
+    return {
+      ...publicError(this),
+      ...(this.code === 'entitlement.missing' ? { module: 'crm' as const } : {}),
+      ...(this.details === undefined ? {} : { details: this.details }),
+    };
   }
 }
 

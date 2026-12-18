@@ -41,7 +41,7 @@ describe.skipIf(!available)('public board form answers by access level (integrat
 
   const { GET, POST } = await import('@/app/api/v1/public-forms/[token]/route');
 
-  function requestForm(method: 'GET' | 'POST', link = token) {
+  function requestForm(method: 'GET' | 'POST', link = token, website?: string) {
     const origin = 'http://localhost:3100';
     const request = new Request(origin + '/api/v1/public-forms/' + link, {
       method,
@@ -51,6 +51,7 @@ describe.skipIf(!available)('public board form answers by access level (integrat
           ? undefined
           : JSON.stringify({
               answers: { name: 'Locked lead' },
+              website,
               renderToken: issueRenderToken(link, Date.now() - 5_000),
             }),
     });
@@ -167,6 +168,7 @@ describe.skipIf(!available)('public board form answers by access level (integrat
         ok: false,
         error: {
           code: 'entitlement.missing',
+          module: 'crm',
           message: 'This form is not accepting responses right now',
           details: { reason: 'plan' },
         },
@@ -177,6 +179,19 @@ describe.skipIf(!available)('public board form answers by access level (integrat
     expect((await requestForm('GET', 'unknown')).status).toBe(404);
     access.orgCrmAccess.mockResolvedValue('read_only');
     expect((await requestForm('GET')).status).toBe(200);
+  });
+
+  it('keeps the honeypot response independent of the plan and still rejects unknown links', async () => {
+    access.orgCrmAccess.mockResolvedValue('locked');
+    const before = await responseCount();
+    const response = await requestForm('POST', token, 'ignored');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, data: { accepted: true } });
+    expect((await requestForm('POST', 'unknown', 'ignored')).status).toBe(404);
+    expect(await responseCount()).toBe(before);
+    expect(await itemsNamed('Locked lead')).toHaveLength(0);
+    expect(engine.handleItemEvents).not.toHaveBeenCalled();
+    expect(outbox.enqueueWebhookEvents).not.toHaveBeenCalled();
   });
 
   it('refuses the answer and stores nothing when the access read fails', async () => {
