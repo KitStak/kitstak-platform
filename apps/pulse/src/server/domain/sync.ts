@@ -18,6 +18,7 @@
  * Nothing here needs a sibling app. When an app is not on the plan, not installed, or cannot be
  * read, its sync is skipped quietly and Pulse keeps working.
  */
+import { LEASE_MINUTES, withSyncHeartbeat } from './sync-heartbeat';
 import 'server-only';
 import { runUnitOfWork } from '@/server/db/unit-of-work';
 import { runFeedPull } from '@kitstak/db/feed-pulls';
@@ -78,7 +79,6 @@ type Trigger = 'manual' | 'page' | 'event' | 'cron';
 
 /** A sync older than this is refreshed in the background on a page load. */
 export const SYNC_STALE_MINUTES = 10;
-const LEASE_MINUTES = 5;
 
 interface Tally {
   created: number;
@@ -1203,10 +1203,10 @@ async function runOne(
   ctx: DomainContext,
   source: SiblingApp,
   trigger: Trigger,
-  notes: NoteClaim[] = [],
+  renewNotes?: () => Promise<void>,
 ): Promise<SyncResultDTO & { busy?: true }> {
   const none = { source, created: 0, updated: 0, skipped: 0, skippedClosed: 0 };
-  let leaseUntil: string;
+  const active = { until: '' };
   try {
     const available = await integrationAvailability(ctx);
     if (!available[source])
@@ -1229,7 +1229,7 @@ async function runOne(
         busy: true,
         message: 'A sync is already running. Try again in a minute.',
       };
-    leaseUntil = lease.lease_until;
+    active.until = lease.lease_until;
   } catch {
     return { ...none, status: 'skipped', message: 'Sync could not start. Try again in a minute.' };
   }
@@ -1240,17 +1240,13 @@ async function runOne(
   const tally = newTally();
   let failure: string | null = null;
   try {
-    await WORK[source](asIntegration(ctx), tally, async () => {
-      const [renewed] = await rows<{ lease_until: string }>(
-        db,
-        sql`UPDATE pulse.sync_state SET locked_until = now() + make_interval(mins => ${LEASE_MINUTES}), updated_at = now()
-           WHERE org_id = ${ctx.orgId} AND source = ${source} AND locked_until = ${leaseUntil}::timestamptz
-             AND locked_until > clock_timestamp() RETURNING locked_until::text AS lease_until`,
-      );
-      if (!renewed) throw new Error('Sync lease expired.');
-      leaseUntil = renewed.lease_until;
-      await renewBridgeEvents(ctx, notes);
-    });
+    await withSyncHeartbeat(
+      ctx,
+      source,
+      active,
+      (renew) => WORK[source](asIntegration(ctx), tally, renew),
+      renewNotes,
+    );
   } catch (error) {
     failure = isDomainError(error)
       ? error.message
@@ -1270,7 +1266,7 @@ async function runOne(
              SET locked_until = NULL, last_run_at = now(), last_status = ${status}, last_error = ${failure},
                  last_ok_at = CASE WHEN ${status} = 'ok' THEN now() ELSE last_ok_at END,
                  counts = CASE WHEN ${status} = 'ok' THEN ${JSON.stringify(tally.counts)}::jsonb ELSE counts END, updated_at = now()
-           WHERE org_id = ${ctx.orgId} AND source = ${source} AND locked_until = ${leaseUntil}::timestamptz`,
+           WHERE org_id = ${ctx.orgId} AND source = ${source} AND locked_until = ${active.until}::timestamptz`,
     );
   } catch (error) {
     console.error('[pulse] sync state not saved', { orgId: ctx.orgId, source, error });
@@ -1311,16 +1307,19 @@ export const syncIfStale = scoped(async function syncIfStale(
     // before taking a lease, acknowledging notes or refreshing local records.
     if ((await orgPulseAccess(ctx.orgId)) !== 'full') return;
     await drainSignals(ctx, trigger);
-    const claimed = await claimBridgeEvents(ctx);
     const state = await rows<{ source: SiblingApp; stale: boolean }>(
       db,
       sql`SELECT source, (last_run_at IS NULL OR last_run_at < now() - make_interval(mins => ${SYNC_STALE_MINUTES})) AS stale FROM pulse.sync_state WHERE org_id = ${ctx.orgId}`,
     );
     const fresh = new Set(state.filter((row) => !row.stale).map((row) => row.source));
     const available = await integrationAvailability(ctx);
+    const claimed = await claimBridgeEvents(ctx);
     await finishBridgeEvents(ctx, claimed.unknown, { outcome: 'failed', error: 'Unknown change note.' });
     const groups = [...claimed.bySource];
     for (const [index, [source, events]] of groups.entries()) {
+      const pending = groups.slice(index).flatMap(([, notes]) => notes);
+      const renewNotes = () => renewBridgeEvents(ctx, pending);
+      if (index > 0) await renewNotes();
       const ready = source === 'ledger' ? await ledgerReadiness(ctx) : await signalReadiness(ctx, source);
       if (ready === null) {
         await finishBridgeEvents(ctx, events, { outcome: 'failed', error: 'Source availability unknown.' });
@@ -1332,14 +1331,8 @@ export const syncIfStale = scoped(async function syncIfStale(
       }
       const result =
         source === 'ledger'
-          ? await runLedgerSync(ctx, trigger)
-          : // A large Projects pull may renew several times. Keep later groups alive while they wait.
-            await runOne(
-              ctx,
-              source,
-              'event',
-              groups.slice(index).flatMap(([, notes]) => notes),
-            );
+          ? await runLedgerSync(ctx, trigger, renewNotes)
+          : await runOne(ctx, source, 'event', renewNotes);
       if (result.status === 'ok') await finishBridgeEvents(ctx, events, { outcome: 'done' });
       else if (result.busy) await finishBridgeEvents(ctx, events, { outcome: 'busy' });
       else await finishBridgeEvents(ctx, events, { outcome: 'failed', error: result.message });

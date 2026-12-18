@@ -108,6 +108,58 @@ describe.skipIf(!ready)('bridge events: lease, retry and park', () => {
     }
   }, 60000);
 
+  it('keeps CRM, WMS and Ledger claims alive while each source and its successors wait', async () => {
+    const detect = await import('@/server/integrations/detect');
+    const heartbeat = await import('./sync-heartbeat');
+    const actual = heartbeat.withSyncHeartbeat;
+    const current = await detect.integrationAvailability(owner);
+    const availability = vi
+      .spyOn(detect, 'integrationAvailability')
+      .mockResolvedValue({ ...current, crm: true, wms: true });
+    const renewed: string[] = [];
+    const pending = () =>
+      org.query<{ id: string; lease: string }>(
+        'select id, claimed_at::text as lease from pulse.bridge_events where org_id=$1 and processed_at is null',
+        [org.orgId],
+      );
+    const run = vi
+      .spyOn(heartbeat, 'withSyncHeartbeat')
+      .mockImplementation(async (ctx, source, lease, work, renewNotes) => {
+        if (!renewNotes) return actual(ctx, source, lease, work);
+        const before = await pending();
+        await actual(
+          ctx,
+          source,
+          lease,
+          async () => {
+            // Finish while a heartbeat is underway. Settlement must wait for the rotated timestamps.
+            vi.advanceTimersByTime(60_000);
+          },
+          renewNotes,
+        );
+        const after = await pending();
+        if (
+          before.length &&
+          before.every((row) => after.some((next) => next.id === row.id && next.lease !== row.lease))
+        )
+          renewed.push(source);
+      });
+    try {
+      await addEvent('ledger_doc_changed');
+      await addEvent('wms_work_order_changed');
+      await addEvent();
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      await syncIfStale({ ...owner, actorKind: 'system' });
+      expect(renewed.sort()).toEqual(['crm', 'ledger', 'wms']);
+      expect(await pending()).toEqual([]);
+      expect((await events()).every((row) => row.attempts === 1 && row.last_error === null)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+      run.mockRestore();
+      availability.mockRestore();
+    }
+  }, 60000);
+
   it('rejects an expired lease even before another worker reclaims it', async () => {
     const id = await addEvent();
     await claimBridgeEvents(owner);

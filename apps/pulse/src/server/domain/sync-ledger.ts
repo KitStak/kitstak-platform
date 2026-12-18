@@ -18,6 +18,7 @@
  * Ledger is optional: when Ledger is not in this workspace's plan, or the ledger schema is
  * not in this database, the sync is skipped quietly and Pulse works as before.
  */
+import { LEASE_MINUTES, withSyncHeartbeat } from './sync-heartbeat';
 import { runFeedPull } from '@kitstak/db/feed-pulls';
 import { orgPulseAccess } from '@/server/entitlements';
 import { providerFor } from '@kitstak/capabilities/registry';
@@ -46,7 +47,6 @@ import { closedMonths } from './recalc';
 
 /** How far back the feed is kept in step. */
 export const LEDGER_SYNC_DAYS = 400;
-const LEASE_MINUTES = 5;
 const STALE_MINUTES = 10;
 
 const ledgerDb = (): BridgeExecutor => siblingDb as unknown as BridgeExecutor;
@@ -380,11 +380,12 @@ function resultMessage(tally: LedgerSyncTally): string {
 export const runLedgerSync = scoped(async function runLedgerSync(
   ctx: DomainContext,
   trigger: 'manual' | 'page' | 'cron',
+  renewNotes?: () => Promise<void>,
 ): Promise<LedgerSyncResultDTO> {
   const none = { created: 0, updated: 0, removed: 0, skippedClosed: 0 };
   if (!(await ledgerReady(ctx)))
     return { ...none, status: 'skipped', message: 'KitStak Ledger is not connected for this workspace.' };
-  let leaseUntil: string;
+  const active = { until: '' };
   try {
     const [lease] = await rows<{ lease_until: string }>(
       db,
@@ -400,7 +401,7 @@ export const runLedgerSync = scoped(async function runLedgerSync(
         busy: true,
         message: 'A sync is already running. Try again in a minute.',
       };
-    leaseUntil = lease.lease_until;
+    active.until = lease.lease_until;
   } catch {
     return { ...none, status: 'skipped', message: 'Sync could not start. Try again in a minute.' };
   }
@@ -419,7 +420,7 @@ export const runLedgerSync = scoped(async function runLedgerSync(
   };
   let failure: string | null = null;
   try {
-    await syncLedgerFeed(ctx, tally);
+    await withSyncHeartbeat(ctx, 'ledger', active, () => syncLedgerFeed(ctx, tally), renewNotes);
     if (tally.refused.length > 0)
       console.warn('[pulse] ledger rows refused', { orgId: ctx.orgId, refused: tally.refused.slice(0, 20) });
   } catch (error) {
@@ -442,7 +443,7 @@ export const runLedgerSync = scoped(async function runLedgerSync(
              SET locked_until = NULL, last_run_at = now(), last_status = ${status}, last_error = ${failure},
                  last_ok_at = CASE WHEN ${status} = 'ok' THEN now() ELSE last_ok_at END,
                  counts = CASE WHEN ${status} = 'ok' THEN ${JSON.stringify(counts)}::jsonb ELSE counts END, updated_at = now()
-           WHERE org_id = ${ctx.orgId} AND source = 'ledger' AND locked_until = ${leaseUntil}::timestamptz`,
+           WHERE org_id = ${ctx.orgId} AND source = 'ledger' AND locked_until = ${active.until}::timestamptz`,
     );
   } catch (error) {
     console.error('[pulse] ledger sync state not saved', { orgId: ctx.orgId, error });
