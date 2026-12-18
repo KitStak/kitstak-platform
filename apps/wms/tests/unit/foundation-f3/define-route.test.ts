@@ -198,6 +198,45 @@ describe('defineRoute', () => {
     expect(res.headers.get('x-request-id')).toBeTruthy();
   });
 
+  it('attributes missing profile and warehouse refusals only to the verified active membership', async () => {
+    const { member, organization, session, userProfiles } = await import('@kitstak/db/schema');
+    const userId = current.ids.viewer;
+    const cookie = await cookieFor(userId);
+    const [platform] = await current.db.select().from(member).where(eq(member.userId, userId));
+    const [empty] = await current.db
+      .insert(organization)
+      .values({ name: 'Second', slug: 'second', createdAt: new Date() })
+      .returning();
+    await current.db
+      .insert(member)
+      .values({ userId, organizationId: empty!.id, role: 'member', createdAt: new Date() });
+    await current.db.delete(userProfiles).where(eq(userProfiles.userId, userId));
+    const refused = async (activeOrganizationId: string | null) => {
+      await current.db.update(session).set({ activeOrganizationId }).where(eq(session.userId, userId));
+      auditForbidden.mockClear();
+      const res = await listRoute(request('GET', '/api/wh', { cookie }));
+      expect(res.status).toBe(403);
+      return json(res);
+    };
+    for (const orgId of [platform!.organizationId, empty!.id]) {
+      const response = await refused(orgId);
+      expect(response).toMatchObject({ code: 'FORBIDDEN' });
+      expect(response.error).toContain(orgId === empty!.id ? 'does not have' : 'add your WMS profile');
+      expect(auditForbidden).toHaveBeenCalledTimes(1);
+      expect(auditForbidden).toHaveBeenCalledWith('wms', userId, orgId, expect.any(Function));
+    }
+    for (const id of [null, crypto.randomUUID()]) {
+      await refused(id);
+      expect(auditForbidden).not.toHaveBeenCalled();
+    }
+    await current.db
+      .update(member)
+      .set({ role: 'deactivated:member' })
+      .where(eq(member.organizationId, empty!.id));
+    await refused(empty!.id);
+    expect(auditForbidden).not.toHaveBeenCalled();
+  });
+
   it('403 + audit row when the permission is missing', async () => {
     auditForbidden.mockClear();
     const res = await listRoute(request('GET', '/api/wh', { cookie: await cookieFor(current.ids.viewer) }));

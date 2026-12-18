@@ -34,8 +34,9 @@ export type SessionRole = SessionUser['role'];
 export async function getRequestSession(
   db: AppDb,
   request: NextRequest | Request,
+  onDeniedMembership?: (actorId: string, orgId: string) => void,
 ): Promise<SessionResolution> {
-  return await resolveSession(db, request.headers);
+  return await resolveSession(db, request.headers, onDeniedMembership);
 }
 
 /** Reads a cookie from a `NextRequest` or a plain `Request`. */

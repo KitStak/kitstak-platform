@@ -178,9 +178,9 @@ async function guard(
   },
 ): Promise<Guarded> {
   const mutation = !isSafeMethod(request.method);
-  const session = await getRequestSession(platformDb, request);
-  if (session.ok) meta.verified(session.user.id, session.user.orgId);
   const required = (config.auth ?? 'required') === 'required';
+  const session = await getRequestSession(platformDb, request, required ? meta.verified : undefined);
+  if (session.ok) meta.verified(session.user.id, session.user.orgId);
   if (required && !session.ok) {
     // Signed in, but no org of theirs has a warehouse: not a sign-in problem.
     if (session.reason === 'no_profile')
