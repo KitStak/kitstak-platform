@@ -61,7 +61,7 @@ import { entitlementsAllowAll } from '@/server/auth/entitlements';
 import { users } from '@/server/db/schema';
 import { log } from '@/server/log';
 import { writeAudit } from './audit';
-import type { PasswordPolicyAuditEvent } from '@kitstak/auth/password-policy';
+import { auditSignInFailure, type PasswordPolicyAuditEvent } from '@kitstak/auth/password-policy';
 import { getPasswordPolicy } from './password-policy';
 import { buildAppOriginOptions, resolveAppOrigin } from '@kitstak/ui/app-urls';
 
@@ -287,6 +287,7 @@ function wmsSignInGate(db: AppDb) {
     const refused = await passwordRefusal(db, email);
     if (!refused) return;
     const genericRejection = async (reason: string): Promise<APIError> => {
+      await auditSignInFailure(db, refused.id);
       try {
         await recordPlatformLogin(db, {
           action: 'auth.login',
