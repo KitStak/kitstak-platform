@@ -743,6 +743,7 @@ export async function deleteClients(
     const row = await loadClient(inner, auth, id);
     const reason = await clientDeleteBlocker(inner, id);
     if (reason) throw new AppError('INVALID_STATE', `${row.name} ${reason}`);
+    await removeClientFromCore(inner, row);
     for (const table of [
       'customers',
       'vendors',
@@ -759,7 +760,6 @@ export async function deleteClients(
       .delete(s.addresses)
       .where(and(eq(s.addresses.ownerType, 'client'), eq(s.addresses.ownerId, id)));
     await inner.delete(c).where(eq(c.id, id));
-    await removeClientFromCore(inner, id);
     await logDelete(inner, ctx, CLIENT_ENTITY, id, row.code);
   });
 }

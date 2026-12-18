@@ -257,6 +257,37 @@ describe('client core sync with customers other apps made (AF-02, AF-03)', () =>
         .returning()
     )[0];
 
+  it('deletes only clients with matching live Core identities in a mixed batch', async () => {
+    const create = async (code: string) =>
+      (await createClient(w.db, auth, actor(), clientInput({ code, name: code }))).id;
+    const stale = await create('STALE');
+    const missing = await create('MISSING');
+    const archived = await create('ARCH');
+    const valid = await create('VALID');
+    await w.db.update(coreCustomers).set({ code: 'OTHER' }).where(eq(coreCustomers.id, stale));
+    await w.db.delete(coreCustomers).where(eq(coreCustomers.id, missing));
+    await w.db.update(coreCustomers).set({ deletedAt: new Date() }).where(eq(coreCustomers.id, archived));
+    const blocked = [stale, missing, archived];
+    const before = await Promise.all(blocked.map(coreCustomer));
+
+    const result = await deleteClients(w.db, auth, actor(), [...blocked, valid]);
+    expect(result.succeeded).toEqual([valid]);
+    expect(result.failed).toMatchObject(blocked.map((id) => ({ id, code: 'INVALID_STATE' })));
+    expect(await Promise.all(blocked.map(coreCustomer))).toEqual(before);
+    for (const id of blocked) expect(await clientVersion(id)).toBe(1);
+    expect((await coreCustomer(valid)).deletedAt).toBeInstanceOf(Date);
+    expect(await w.db.select().from(schema.clients).where(eq(schema.clients.id, valid))).toEqual([]);
+  });
+
+  it('reserves padded Core codes in both the wizard and the create command', async () => {
+    const other = await otherAppCustomer(' pad1 ', 'Padded code');
+    expect(await clientCodeCheck(w.db, 'PAD1')).toMatchObject({ available: false, suggestion: 'PAD12' });
+    await expect(createClient(w.db, auth, actor(), clientInput({ code: 'PAD1' }))).rejects.toMatchObject({
+      code: 'DUPLICATE',
+    });
+    expect(await coreCustomer(other.id)).toEqual(other);
+  });
+
   it('keeps mixed-case warehouse UUIDs in scope while reading the canonical customer label', async () => {
     const orgId = await warehouseOrgId(w.db);
     const id = 'ABCD1234-5678-4DEF-8123-112233445566';

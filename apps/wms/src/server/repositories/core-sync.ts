@@ -51,7 +51,7 @@ export async function coreCodeHolder(
       .where(
         and(
           eq(coreCustomers.orgId, orgId),
-          sql`upper(${coreCustomers.code}) = upper(${code})`,
+          sql`lower(btrim(${coreCustomers.code})) = lower(btrim(${code}))`,
           // core ids are uuids: an id that is not one matches no row, and Postgres would reject it.
           exceptId && UUID_PATTERN.test(exceptId) ? ne(coreCustomers.id, exceptId) : undefined,
         ),
@@ -123,9 +123,17 @@ export async function syncClientToCore(
  * CRM links and items in other apps keep pointing at a real customer. Its code stays taken
  * (coreCodeHolder).
  */
-export async function removeClientFromCore(tx: AppDb, clientId: string): Promise<void> {
+export async function removeClientFromCore(
+  tx: AppDb,
+  client: Pick<typeof s.clients.$inferSelect, 'id' | 'code'>,
+): Promise<void> {
   const orgId = await warehouseOrgId(tx);
-  await archiveCustomer(tx, orgId, clientId);
+  if (!UUID_PATTERN.test(client.id) || !(await archiveCustomer(tx, orgId, client))) {
+    throw new AppError(
+      'INVALID_STATE',
+      'This client has no matching live customer. Check the customer before deleting the client.',
+    );
+  }
 }
 
 /**
