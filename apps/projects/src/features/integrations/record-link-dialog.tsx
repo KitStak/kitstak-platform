@@ -23,6 +23,7 @@ import {
 } from '@/components/ui';
 import { EntityIcon, StatusIcon } from '@/components/pm';
 import type { IntegrationTargetType } from '@/lib/constants';
+import { currentPick } from './current-pick';
 import { useDebouncedValue } from '@/lib/hooks/use-debounced-value';
 import { useServerAction } from '@/lib/hooks/use-action';
 import { useIntegrationSearch, useIntegrationStatus, useProjects, useSearch } from '@/lib/hooks/use-data';
@@ -271,9 +272,14 @@ function RecordLinkBody({
   const [kind, setKind] = useState<RecordLinkKind | null>(initialKind ?? null);
   const active = kind && offered.includes(kind) ? kind : (offered[0] ?? null);
   const [query, setQuery] = useState('');
-  const [picked, setPicked] = useState<Candidate | null>(null);
+  const [selection, setPicked] = useState<Candidate | null>(null);
   const debounced = useDebouncedValue(query, 200);
-  const candidates = useCandidates(active ?? 'pm_project', debounced, from, open && active !== null);
+  const candidates = useCandidates(
+    active ?? 'pm_project',
+    debounced,
+    from,
+    open && active !== null && query === debounced,
+  );
   const link = useServerAction(linkRecordAction, {
     successMessage: (dto) => `Linked ${dto.title}`,
     errorTitle: "Couldn't link that record",
@@ -284,6 +290,7 @@ function RecordLinkBody({
   });
   const already = (candidate: Candidate) =>
     existing.some((entry) => entry.type === candidate.type && entry.id === candidate.id);
+  const picked = active && currentPick(selection, candidates.list, already);
   const submit = () => {
     if (!picked) return;
     void link.run({
@@ -351,7 +358,10 @@ function RecordLinkBody({
                   <Command.Input
                     autoFocus
                     value={query}
-                    onValueChange={setQuery}
+                    onValueChange={(value) => {
+                      setQuery(value);
+                      setPicked(null);
+                    }}
                     placeholder={HINT[active]}
                     aria-label={HINT[active]}
                     className="h-10 min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-placeholder"

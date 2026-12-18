@@ -10,5 +10,5 @@ export const GET = apiRoute(
     if (!ref) throw invalid('Pick a job.');
     return previewWmsUsage(ctx, ref);
   },
-  { permission: 'pulse:read' },
+  { permission: 'pulse:read', provider: () => 'wms' },
 );

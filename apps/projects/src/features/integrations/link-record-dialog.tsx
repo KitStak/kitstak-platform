@@ -20,6 +20,7 @@ import {
   cn,
 } from '@/components/ui';
 import type { IntegrationTargetType } from '@/lib/constants';
+import { currentPick } from './current-pick';
 import { useDebouncedValue } from '@/lib/hooks/use-debounced-value';
 import { useServerAction } from '@/lib/hooks/use-action';
 import { useIntegrationSearch, useIntegrationStatus, type ResolvedTargetDTO } from '@/lib/hooks/use-data';
@@ -86,7 +87,7 @@ function LinkRecordBody({
   const types = useMemo(() => status.data?.targetTypes ?? [], [status.data]);
   const [type, setType] = useState<IntegrationTargetType | null>(initialType ?? null);
   const [query, setQuery] = useState('');
-  const [picked, setPicked] = useState<ResolvedTargetDTO | null>(null);
+  const [selection, setPicked] = useState<ResolvedTargetDTO | null>(null);
   const debounced = useDebouncedValue(query, 200);
   const active =
     type && types.includes(type) ? type : (types.find((t) => t !== 'core_customer') ?? types[0] ?? null);
@@ -101,6 +102,8 @@ function LinkRecordBody({
   const linked = (record: ResolvedTargetDTO) =>
     existing.some((link) => link.targetType === record.type && link.targetId === record.id);
 
+  const records = query !== debounced ? [] : (results.data ?? []);
+  const picked = active && currentPick(selection, records, linked);
   const submit = async () => {
     if (!picked) return;
     const link = await add.run({
@@ -175,7 +178,10 @@ function LinkRecordBody({
                   <Command.Input
                     autoFocus
                     value={query}
-                    onValueChange={setQuery}
+                    onValueChange={(value) => {
+                      setQuery(value);
+                      setPicked(null);
+                    }}
                     placeholder={HINT[active]}
                     aria-label={HINT[active]}
                     className="h-10 min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-placeholder"
@@ -183,14 +189,14 @@ function LinkRecordBody({
                   {results.isFetching ? <Spinner size="sm" label={null} /> : null}
                 </div>
                 <Command.List className="max-h-72 overflow-y-auto p-1">
-                  {!results.isFetching && (results.data ?? []).length === 0 ? (
+                  {!results.isFetching && records.length === 0 ? (
                     <p className="px-3 py-8 text-center text-sm text-fg-muted">
                       {debounced
                         ? `Nothing matches “${debounced}”.`
                         : `No ${SHORT[active].toLowerCase()} yet.`}
                     </p>
                   ) : null}
-                  {(results.data ?? []).map((record) => {
+                  {records.map((record) => {
                     const already = linked(record);
                     const selected = picked?.id === record.id && picked.type === record.type;
                     return (

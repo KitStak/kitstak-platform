@@ -31,7 +31,7 @@ import { useDebouncedValue } from '@/lib/hooks/use-debounced-value';
 import { useJobs } from '@/lib/hooks/use-data';
 import { qk } from '@/lib/query-keys';
 import { addJobLinkAction, removeJobLinkAction } from '@/server/actions/jobs';
-import { integrationKeys, useRecordSearch } from './api';
+import { currentRecord, integrationKeys, useRecordSearch } from './api';
 import { RecordStatus } from './record-chip';
 import {
   LINKABLE_TYPES,
@@ -95,7 +95,7 @@ function LinkRecordForm({
     initialType && types.includes(initialType) ? initialType : (types[0] ?? 'crm_deal'),
   );
   const [text, setText] = useState('');
-  const [picked, setPicked] = useState<RecordOptionDTO | null>(null);
+  const [selection, setPicked] = useState<RecordOptionDTO | null>(null);
   const [jobId, setJobId] = useState<string | null>(job?.id ?? null);
   const [importsTime, setImportsTime] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -104,13 +104,14 @@ function LinkRecordForm({
   const query = useDebouncedValue(text.trim(), 200);
   const search = useRecordSearch(type, query, open && types.length > 0);
   const jobs = useJobs({ tab: 'all', limit: 200 }, { enabled: open && !job });
-  const options = search.data ?? [];
+  const options = query !== text.trim() || !types.includes(type) ? [] : (search.data ?? []);
 
   const chosenJob = job ?? jobs.data?.find((item) => item.id === jobId) ?? null;
   const isLinkedHere = (option: RecordOptionDTO): boolean =>
     linkedKeys.includes(`${option.type}:${option.id}`) ||
     (chosenJob !== null && option.linkedJobNumber === chosenJob.number);
 
+  const picked = currentRecord(selection, options, isLinkedHere);
   const submit = async () => {
     if (!picked || !chosenJob) return;
     setSaving(true);

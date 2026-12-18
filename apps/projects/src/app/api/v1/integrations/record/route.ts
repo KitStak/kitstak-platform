@@ -1,3 +1,4 @@
+import { recordProvider } from '@/server/http/record-provider';
 import { apiRoute } from '@/server/http/api';
 import { getRecordDetail } from '@/server/integrations/record-detail';
 import { INTEGRATION_TARGET_TYPES, type IntegrationTargetType } from '@/lib/constants';
@@ -13,5 +14,5 @@ export const GET = apiRoute(
     if (!detail) throw notFound('This record');
     return detail;
   },
-  { permission: 'core.org.read' },
+  { permission: 'core.org.read', provider: recordProvider },
 );

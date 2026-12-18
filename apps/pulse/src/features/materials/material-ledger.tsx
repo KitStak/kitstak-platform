@@ -408,7 +408,7 @@ export function MaterialLedger({
 
   const total = sumBy(rows, (row) => row.costCents);
   const scrap = sumBy(rows, (row) => row.scrapCents);
-  const preview = wms.data;
+  const preview = wms.isError ? undefined : wms.data;
   const canPull = canEdit && Boolean(preview?.available);
 
   const doPull = async (): Promise<string | null> => {

@@ -4,7 +4,7 @@
  * the Connected apps status and the list of links. All same origin (`/api/v1/integrations/*`).
  */
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { apiGet, apiPath } from '@/lib/api-client';
+import { ApiClientError, apiGet, apiPath } from '@/lib/api-client';
 import type { LinkTargetType } from '@/lib/constants';
 import type { ConnectedAppsDTO, LinkableType, LinkedJobDTO, LiveRecordDTO, RecordOptionDTO } from './types';
 
@@ -38,14 +38,42 @@ export function useLiveRecords(refs: readonly RecordRef[], enabled = true) {
   });
 }
 
+/** Resolve the selection against the latest results before enabling or submitting a link. */
+export function currentRecord(
+  selection: RecordOptionDTO | null,
+  options: readonly RecordOptionDTO[],
+  isLinkedHere: (option: RecordOptionDTO) => boolean,
+) {
+  return options.find((row) => row.id === selection?.id && row.type === selection.type && !isLinkedHere(row));
+}
+
 export function useRecordSearch(type: LinkableType, q: string, enabled: boolean) {
-  return useQuery({
+  const result = useQuery({
     queryKey: integrationKeys.search(type, q),
-    queryFn: () => apiGet<RecordOptionDTO[]>(apiPath('integrations/search', { type, q })),
+    queryFn: async () => {
+      try {
+        return await apiGet<RecordOptionDTO[]>(apiPath('integrations/search', { type, q }));
+      } catch (error) {
+        // The provider can be removed while the picker is open. Discard stale choices.
+        if (error instanceof ApiClientError && error.status === 402 && error.code === 'NOT_ENTITLED')
+          return [];
+        throw error;
+      }
+    },
     enabled,
-    staleTime: 15_000,
-    placeholderData: keepPreviousData,
+    staleTime: 0,
+    retry: false,
   });
+  // Recheck access when returning to an earlier search. Its cached rows predate the latest denial.
+  return {
+    isPending: result.isPending || result.isFetching,
+    isError: result.isError,
+    refetch: result.refetch,
+    data:
+      !enabled || result.isError || result.isFetching || result.isPaused || result.isPlaceholderData
+        ? undefined
+        : result.data,
+  };
 }
 
 export function useConnectedApps(initialData?: ConnectedAppsDTO) {

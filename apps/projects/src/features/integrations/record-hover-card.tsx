@@ -69,7 +69,7 @@ export function RecordDetailCard({
     );
   }
   const detail = query.data;
-  if (!detail) {
+  if (query.isError || !detail) {
     return (
       <div className="flex w-[280px] items-center gap-2 p-3 text-sm text-fg-secondary">
         <SiblingAppMark app={app} size={14} />

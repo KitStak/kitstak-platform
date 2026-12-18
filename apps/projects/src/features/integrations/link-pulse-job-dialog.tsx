@@ -22,6 +22,7 @@ import {
   cn,
 } from '@/components/ui';
 import { apiGet, apiPath } from '@/lib/api-client';
+import { currentPick } from './current-pick';
 import { useDebouncedValue } from '@/lib/hooks/use-debounced-value';
 import { useServerAction } from '@/lib/hooks/use-action';
 import { linkPulseJobAction, linkRecordAction } from '@/server/actions/program-links';
@@ -82,13 +83,21 @@ export function usePulseJobSearch(
   enabled: boolean,
 ) {
   const params = pulseJobSearchParams(q, purpose, target);
-  return useQuery({
+  const result = useQuery({
     queryKey: ['pulse-jobs', params],
     queryFn: () => apiGet<PulseJobSearchDTO>(apiPath('programs/pulse-jobs', params)),
     enabled,
     retry: false,
-    staleTime: 30_000,
+    staleTime: 0,
   });
+  return {
+    isError: result.isError,
+    isFetching: result.isFetching,
+    data:
+      !enabled || result.isError || result.isFetching || result.isPaused || result.isPlaceholderData
+        ? undefined
+        : result.data,
+  };
 }
 
 const MODEL_TEXT: Readonly<Record<PulseJobPick['pricingModel'], string>> = {
@@ -116,9 +125,15 @@ export function LinkPulseJobDialog({
   // A project never bills: its link is always `related`, and its profit strip reads the job.
   const purpose = target.kind === 'project' ? 'related' : asked;
   const [query, setQuery] = useState('');
-  const [picked, setPicked] = useState<PulseJobPick | null>(null);
+  const [selection, setPicked] = useState<PulseJobPick | null>(null);
   const debounced = useDebouncedValue(query, 200);
   const jobs = usePulseJobSearch(debounced, purpose, target, open);
+  const data = query === debounced ? jobs.data : undefined;
+  const unavailable = jobs.isError || (data && !data.available);
+  const list = data && data.available ? data.jobs : [];
+
+  const refusedJob = (job: PulseJobPick) => purpose === 'bills_to' && job.refusal !== null;
+  const picked = currentPick(selection, list, refusedJob);
   const done = () => {
     onLinked?.();
     onOpenChange(false);
@@ -154,10 +169,6 @@ export function LinkPulseJobDialog({
     if (target.kind === 'program') void billTo.run({ programKey: target.programKey, jobId: picked.id });
     else if (target.kind === 'build') void billTo.run({ buildId: target.buildId, jobId: picked.id });
   };
-
-  const data = jobs.data;
-  const unavailable = jobs.isError || (data && !data.available);
-  const list = data && data.available ? data.jobs : [];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -202,7 +213,10 @@ export function LinkPulseJobDialog({
                 <Command.Input
                   autoFocus
                   value={query}
-                  onValueChange={setQuery}
+                  onValueChange={(value) => {
+                    setQuery(value);
+                    setPicked(null);
+                  }}
                   placeholder="Search jobs by number, name or client"
                   aria-label="Search Pulse jobs"
                   className="h-10 min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-placeholder"
@@ -216,7 +230,7 @@ export function LinkPulseJobDialog({
                   </p>
                 ) : null}
                 {list.map((job) => {
-                  const refused = purpose === 'bills_to' && job.refusal !== null;
+                  const refused = refusedJob(job);
                   const selected = picked?.id === job.id;
                   return (
                     <Command.Item
