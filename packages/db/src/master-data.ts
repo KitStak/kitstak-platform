@@ -125,11 +125,20 @@ export async function saveWarehouseCustomer(
   return !!saved;
 }
 
-export async function archiveCustomer(tx: Writer, orgId: string, id: string) {
-  await tx
+export async function archiveCustomer(tx: Writer, orgId: string, customer: Pick<Customer, 'id' | 'code'>) {
+  const [row] = await tx
     .update(customers)
     .set({ deletedAt: new Date(), version: sql`${customers.version}+1` })
-    .where(and(eq(customers.orgId, orgId), eq(customers.id, id), isNull(customers.deletedAt)));
+    .where(
+      and(
+        eq(customers.orgId, orgId),
+        eq(customers.id, customer.id),
+        eq(customers.code, customer.code),
+        isNull(customers.deletedAt),
+      ),
+    )
+    .returning({ id: customers.id });
+  return !!row;
 }
 
 export async function restoreCustomer(

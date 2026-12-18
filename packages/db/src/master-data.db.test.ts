@@ -75,7 +75,11 @@ describe.skipIf(!ready)('Core master write adapters', () => {
         currency: 'CAD',
         deleted_at: null,
       });
-      await archiveCustomer(tx, orgId, id);
+      const identity = { id, code: extension.code };
+      expect(await archiveCustomer(tx, foreign.orgId, identity)).toBe(false);
+      expect(await archiveCustomer(tx, orgId, { id, code: 'OTHER' })).toBe(false);
+      expect(await archiveCustomer(tx, orgId, identity)).toBe(true);
+      expect(await archiveCustomer(tx, orgId, identity)).toBe(false);
       const archived = await read();
       expect(archived.deleted_at).toBeTruthy();
       expect(await saveWarehouseCustomer(tx, orgId, id, extension)).toBe(false);
@@ -92,7 +96,7 @@ describe.skipIf(!ready)('Core master write adapters', () => {
       });
     });
   });
-  it('cannot rebind a product to another customer or org', async () => {
+  it('retains the product link on customer archive and forbids rebinding to another customer or org', async () => {
     const { orgId } = org;
     await org.tx(async (client) => {
       const tx = drizzle(client);
@@ -113,6 +117,12 @@ describe.skipIf(!ready)('Core master write adapters', () => {
       expect(await archiveWarehouseItem(tx, foreign.orgId, first, id!)).toBe(false);
       expect(await archiveWarehouseItem(tx, orgId, first, id!)).toBe(true);
       expect(await saveWarehouseItem(tx, orgId, first, null, item)).toBe(id);
+      expect(await archiveCustomer(tx, orgId, { id: first, code: 'FIRST' })).toBe(true);
+      const linked = await client.query(
+        'select customer_id, deleted_at from core.items where org_id=$1 and id=$2',
+        [orgId, id],
+      );
+      expect(linked.rows).toEqual([{ customer_id: first, deleted_at: null }]);
     });
   });
   it('preserves Crew vendor kinds and rejects cross-org or unrelated sample changes', async () => {
