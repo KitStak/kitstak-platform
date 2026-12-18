@@ -85,6 +85,7 @@ import {
 import { isUuid, type DomainContext } from './_shared';
 
 const MAX_EVENTS = 50;
+const MAX_ATTEMPTS = 5;
 const MAX_AUTO = 50;
 
 export interface WmsBillLine {
@@ -1163,7 +1164,7 @@ const NOTHING_TAKEN_IN: WmsEventRun = {
  * changes nothing and the notes wait. One bad bill never stops the others: its note keeps the error
  * and is parked after five tries.
  *
- * A note is marked processed only when its `attempts` is still the value this claim set. WMS noting
+ * Only the live holder can settle a note, and only at its original attempt number. WMS noting
  * another change to the same bill while Ledger worked on it resets `attempts` to 0, so that note
  * stays pending (claim released) and the next run reads the bill again: a later change is never
  * dropped, and the latest state wins. A note whose warehouse is not open to Ledger now is released
@@ -1212,21 +1213,33 @@ export const takeInWmsBills = scoped(async function takeInWmsBills(ctx: DomainCo
       if (result === 'retry' || result === 'parked') tally.failed++;
     }
   }
+  const waiting = sql`org_id = ${ctx.orgId}::uuid and kind in ('wms_bill_sent', 'wms_bill_changed')
+    and processed_at is null and parked_at is null and (claimed_until is null or claimed_until < now())`;
+  // A worker that crashed on its last try could not park the note itself.
+  await db.execute(
+    sql`update ledger.bridge_events set parked_at = now(), claimed_until = null, updated_at = now(),
+          last_error = coalesce(last_error, 'The final delivery attempt expired.')
+        where id in (select id from ledger.bridge_events where ${waiting} and attempts >= ${MAX_ATTEMPTS}
+                     order by created_at limit ${MAX_EVENTS} for update skip locked)`,
+  );
   const events = await db.execute<{
     id: string;
     kind: string;
     target_id: string;
     payload: unknown;
     attempts: number;
+    lease: string;
   }>(
     sql`update ledger.bridge_events set claimed_at = now(), claimed_until = now() + interval '2 minutes', attempts = attempts + 1, updated_at = now()
-         where id in (select id from ledger.bridge_events
-                       where org_id = ${ctx.orgId}::uuid and kind in ('wms_bill_sent', 'wms_bill_changed') and processed_at is null and parked_at is null
-                         and (claimed_until is null or claimed_until < now())
+         where id in (select id from ledger.bridge_events where ${waiting} and attempts < ${MAX_ATTEMPTS}
                        order by created_at limit ${MAX_EVENTS} for update skip locked)
-       returning id, kind, target_id, payload, attempts`,
+       returning id, kind, target_id, payload, attempts, claimed_at::text as lease`,
   );
   for (const event of events.rows) {
+    // A replacement can have the same attempt number. Keep all PostgreSQL timestamp digits.
+    const ownsClaim = sql`org_id = ${ctx.orgId}::uuid and id = ${event.id}::uuid
+      and processed_at is null and parked_at is null
+      and claimed_at = ${event.lease}::timestamptz and claimed_until > clock_timestamp()`;
     try {
       const result = await applyWmsBill(
         ctx,
@@ -1239,25 +1252,24 @@ export const takeInWmsBills = scoped(async function takeInWmsBills(ctx: DomainCo
         await db.execute(
           sql`update ledger.bridge_events set claimed_until = null, updated_at = now(),
                      attempts = case when attempts = ${event.attempts} then greatest(attempts - 1, 0) else attempts end
-               where org_id = ${ctx.orgId}::uuid and id = ${event.id}::uuid and processed_at is null`,
+               where ${ownsClaim}`,
         );
         continue;
       }
-      const done = await db.execute(
-        sql`update ledger.bridge_events set processed_at = now(), last_error = null, updated_at = now()
-             where org_id = ${ctx.orgId}::uuid and id = ${event.id}::uuid and attempts = ${event.attempts}`,
+      // If WMS coalesced another change, release our claim but leave the new work pending.
+      await db.execute(
+        sql`update ledger.bridge_events set claimed_until = null, last_error = null, updated_at = now(),
+                   processed_at = case when attempts = ${event.attempts} then now() end
+             where ${ownsClaim}`,
       );
-      if ((done.rowCount ?? 0) === 0)
-        await db.execute(
-          sql`update ledger.bridge_events set claimed_until = null, updated_at = now()
-               where org_id = ${ctx.orgId}::uuid and id = ${event.id}::uuid and processed_at is null`,
-        );
     } catch (error) {
       tally.failed += 1;
       const message = error instanceof Error ? error.message.slice(0, 500) : 'Unknown error';
       await db.execute(
-        sql`update ledger.bridge_events set last_error = ${message}, claimed_until = null, parked_at = case when attempts >= 5 then now() else null end, updated_at = now()
-             where org_id = ${ctx.orgId}::uuid and id = ${event.id}::uuid`,
+        sql`update ledger.bridge_events set claimed_until = null, updated_at = now(),
+                   last_error = case when attempts = ${event.attempts} then ${message} else last_error end,
+                   parked_at = case when attempts = ${event.attempts} and attempts >= ${MAX_ATTEMPTS} then now() end
+             where ${ownsClaim}`,
       );
     }
   }
