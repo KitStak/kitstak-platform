@@ -1,4 +1,4 @@
-// T-00. One disposable CI service and one built app. Run from the repository root.
+// T-00 and T-07. One disposable CI service and one built app. Run from the repository root.
 // Keep session data, fixture output, Playwright exceptions and Next logs out of artifacts.
 import { spawn, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
@@ -7,8 +7,10 @@ import { createRequire } from 'node:module';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { demoPassword } from '../dev/demo-password.mjs';
 import { routes } from '../dev/shot-routes.mjs';
+import { checkFlows } from './screen-flows.mjs';
+import { browserPlans, checkMatrix, checkNavigation, lockedPath } from './screen-matrix.mjs';
 
-const { chromium } = createRequire(new URL('../../apps/portal/package.json', import.meta.url))(
+const { chromium, expect } = createRequire(new URL('../../apps/portal/package.json', import.meta.url))(
   '@playwright/test',
 );
 const app = process.argv[2];
@@ -43,7 +45,12 @@ function fixture(plan) {
   return { ...data, password: demoPassword(app) };
 }
 
+// The shared auth service permits ten email sign-ins in a minute. Its
+// counter persists across server restarts. Give the window time to expire.
+let signIns = 0;
 async function login(page, data, role) {
+  if (signIns && signIns % 9 === 0) await sleep(65_000);
+  signIns++;
   // Real Chromium requests honor the Secure cookies used by production builds on loopback.
   verify(
     (await page.goto(origin + '/api/auth/get-session'))?.status() === 200 &&
@@ -98,6 +105,7 @@ async function scenario(browser, plan, data, role) {
       if (r.status() >= 400 && r.url().startsWith(origin + '/api/auth/'))
         console.error('Auth HTTP', r.status());
     });
+    const locked = data.states[app] === 'A' || data.states[app] === 'L';
     const label = [app, plan, role].join('-');
     phase = label + ' login';
     await login(page, data, role);
@@ -107,7 +115,11 @@ async function scenario(browser, plan, data, role) {
       verify(response?.status() === 200 && new URL(page.url()).origin === origin);
       phase = name + ' expected content';
       await page.locator(ready).first().waitFor({ state: 'visible' });
-      if (app === 'portal' && plan === 'integrated' && path === '/') {
+      if (name === label && role === 'owner') {
+        phase = label + ' route, plan and navigation';
+        await checkMatrix(page, app, data.states, routes[app][0].ready);
+      }
+      if (app === 'portal' && plan === 'C-63' && path === '/') {
         // The menu must reflect the actual grant, even when a custom role
         // belongs to a member who would otherwise have broader access.
         verify(await page.getByTestId('tile-crm').isVisible());
@@ -126,24 +138,52 @@ async function scenario(browser, plan, data, role) {
       });
       const final = new URL(page.url());
       const expected = new URL(path, origin);
-      verify(!failed && final.origin === origin && final.pathname === expected.pathname);
+      verify(
+        !failed &&
+          final.origin === origin &&
+          final.pathname === (locked ? lockedPath(app, data.slug, expected.pathname) : expected.pathname),
+      );
       if (expected.search) verify(final.search === expected.search);
-      results.push({ plan, role, path, screenshot: name + '.png', status: response.status() });
+      results.push({
+        plan,
+        role,
+        path,
+        finalPath: final.pathname,
+        screenshot: name + '.png',
+        status: response.status(),
+        access: data.states[app] ?? 'core',
+        ...(name === label && role === 'owner' && data.states[app] === 'V' ? { writeStatus: 402 } : {}),
+        verified: true,
+      });
       console.log('Verified', name);
     };
     const { path, ready } = routes[app][0];
     await capture(
       path.replace(':org', data.slug),
-      app === 'portal' && plan === 'standalone' ? '[data-testid="launcher-no-apps"]' : ready,
+      locked ? '[data-testid="plan-lock"]' : plan === 'C-00' ? '[data-testid="launcher-no-apps"]' : ready,
       label,
     );
-    if (app === 'portal' && role === 'owner' && plan === 'integrated') {
+    if (role === 'owner' && !locked && plan !== 'C-00') {
+      phase = label + ' navigation choices';
+      await checkNavigation(page, app, data.states, expect);
+      await page.screenshot({
+        path: out + '/' + label + '-navigation.png',
+        animations: 'disabled',
+        mask: [page.locator('input[type=password],input[type=email]'), page.getByText(/\S+@\S+\.\S+/)],
+      });
+      results.at(-1).navigation = label + '-navigation.png';
+    }
+    if (role === 'owner' && data.states[app] === 'F') {
+      await checkFlows({ page, app, configuration: plan, capture, slug: data.slug, origin });
+    }
+    if (app === 'portal' && role === 'owner' && plan === 'C-63') {
       await capture(
         '/settings/organization/roles?app=core',
         'p:text-is("Screenshot reader")',
         label + '-permissions',
       );
     }
+    verify(!failed);
   } finally {
     await context.close();
   }
@@ -170,7 +210,9 @@ async function checkPlan(browser, plan) {
       verify(attempt < 120 && server.exitCode === null);
       await sleep(500);
     }
-    for (const role of plan === 'integrated' ? ['owner', 'viewer', 'custom'] : ['owner']) {
+    for (const role of plan === 'C-63' || plan === 'standalone-view'
+      ? ['owner', 'viewer', 'custom']
+      : ['owner']) {
       await scenario(browser, plan, data, role);
     }
   } finally {
@@ -197,8 +239,7 @@ async function main() {
   phase = 'launching Chromium';
   const browser = await chromium.launch({ executablePath: env.CHROMIUM_EXECUTABLE_PATH });
   try {
-    await checkPlan(browser, 'integrated');
-    await checkPlan(browser, 'standalone');
+    for (const plan of browserPlans(app)) await checkPlan(browser, plan);
     writeFileSync(
       out + '/results.json',
       JSON.stringify({ app, revision: env.GITHUB_SHA, results }, null, 2) + '\n',

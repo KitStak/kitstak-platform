@@ -43,13 +43,18 @@ export function scenario(args: string[]) {
   ok(args.length === 2 && (app === 'portal' || MODULES.includes(app)) && plan, 'Expected an app and a plan');
   const accounts = app === 'wms' || app === 'ledger' ? warehouse : northwind;
   const states: Record<Module, PlanState> =
-    plan === 'standalone'
-      ? appSetVector(app === 'portal' ? 0 : moduleBit(app))
-      : plan === 'integrated'
-        ? uniformVector('F')
-        : /^[FVLATEDPUC]{6}$/.test(plan)
-          ? (Object.fromEntries(MODULES.map((product, i) => [product, plan[i]])) as Record<Module, PlanState>)
-          : configurationById(plan).states;
+    plan === 'standalone-view' && app !== 'portal'
+      ? { ...uniformVector('A'), [app]: 'V' }
+      : plan === 'standalone'
+        ? appSetVector(app === 'portal' ? 0 : moduleBit(app))
+        : plan === 'integrated'
+          ? uniformVector('F')
+          : /^[FVLATEDPUC]{6}$/.test(plan)
+            ? (Object.fromEntries(MODULES.map((product, i) => [product, plan[i]])) as Record<
+                Module,
+                PlanState
+              >)
+            : configurationById(plan).states;
   return { app, accounts, states };
 }
 
@@ -106,7 +111,7 @@ export async function writePlan(db: EntitlementsDb, orgId: string, states: Recor
 }
 
 type Members = Record<'owner' | 'viewer' | 'custom', string>;
-async function seedRoles(tx: Executor, orgId: string, members: Members, app: RoleApp) {
+async function seedRoles(tx: Executor, orgId: string, members: Members, app: RoleApp, ownerOnly = false) {
   const owner = app === 'wms' ? 'wms.admin' : app + '.owner';
   const scopes: StoredScopes =
     app === 'wms'
@@ -126,6 +131,7 @@ async function seedRoles(tx: Executor, orgId: string, members: Members, app: Rol
     freshSession: true,
   };
   for (const key of ['owner', 'viewer', 'custom'] as const) {
+    if (ownerOnly && key !== 'owner') continue;
     const userId = members[key];
     const existing = (await listMemberRoles(tx, orgId, userId)).filter((row) => row.app === app);
     ok(existing.length <= 1);
@@ -187,9 +193,12 @@ export async function prepare(args: string[]) {
       };
       // Portal needs a linked app role. Production Next builds also check the cutover marker.
       // Mark only these readers in the disposable screenshot database, never in a dev workspace.
-      const readers: RoleApp[] = ['core', app === 'portal' ? 'crm' : app];
+      // The CI owner must have a real assignment for every launcher tile. Keep
+      // custom/viewer checks on the original linked product and dev roles unchanged.
+      const allTiles = app === 'portal' && database === 'kitstak_screens';
+      const readers: RoleApp[] = allTiles ? ['core', ...MODULES] : ['core', app === 'portal' ? 'crm' : app];
       for (const reader of readers) {
-        await seedRoles(tx, orgId, actors, reader);
+        await seedRoles(tx, orgId, actors, reader, allTiles && reader !== 'core' && reader !== 'crm');
         if (database === 'kitstak_screens') {
           await tx.execute(
             sql`insert into core.role_cutover(org_id,app) values(${orgId},${reader}) on conflict do nothing`,
@@ -199,7 +208,7 @@ export async function prepare(args: string[]) {
       await tx.execute(sql`delete from core.entitlements where org_id=${orgId}`);
       await writePlan(tx as unknown as EntitlementsDb, orgId, states);
     });
-    return accounts;
+    return { ...accounts, states };
   } finally {
     await pool.end();
   }
