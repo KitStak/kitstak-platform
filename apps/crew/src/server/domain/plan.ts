@@ -6,6 +6,7 @@
  * only with `pay:manage`. "Fill the gap" writes the schedule, so it needs `schedule:draft`.
  */
 import 'server-only';
+import { planSources, planWrites, type PlanWrites } from './plan-sources';
 import { and, asc, desc, eq, gte, isNull, lte, sql } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -101,6 +102,7 @@ export interface SignalDto {
   readonly siteName: string | null;
   readonly note: string | null;
   readonly fromCrm: boolean;
+  readonly readOnly: boolean;
   readonly version: number;
 }
 
@@ -200,6 +202,7 @@ export const readPlanPage = scoped(async function readPlanPage(
         )
         .orderBy(asc(laborClasses.name))
     : [];
+  const sources = await planSources(ctx.orgId, 'read');
   const signalRows = await db
     .select({ signal: planSignals, siteName: sites.name })
     .from(planSignals)
@@ -207,6 +210,7 @@ export const readPlanPage = scoped(async function readPlanPage(
     .where(
       and(
         eq(planSignals.orgId, ctx.orgId),
+        sources.signals,
         isNull(planSignals.deletedAt),
         gte(planSignals.startDate, addDays(today, -30)),
         lte(planSignals.startDate, addDays(today, SIGNAL_DAYS_AHEAD)),
@@ -224,6 +228,7 @@ export const readPlanPage = scoped(async function readPlanPage(
       siteName,
       note: signal.note,
       fromCrm: signal.crmDealItemId !== null,
+      readOnly: sources.crmReadOnly && (signal.source === 'crm' || signal.crmDealItemId !== null),
       version: signal.version,
     }));
   const paceRows = await loadPaces(db, ctx.orgId);
@@ -552,24 +557,31 @@ export const savePlanInput = scoped(async function savePlanInput(
     readonly importBatchId?: string | null;
     readonly isSample?: boolean;
   } = {},
-  existing?: Executor,
+  existing?: { tx: Executor; access: CrewAccess; sources: PlanWrites },
 ): Promise<{ readonly id: string; readonly version: number }> {
-  await manageSite(ctx, input.siteId);
+  const access = existing?.access ?? (await requireCrew(ctx, 'plan:manage'));
+  requireSiteScope(access, input.siteId);
+  const sources = existing?.sources ?? (input.id ? await planWrites(ctx.orgId) : null);
   if (!isRealDate(input.workDate)) throw invalid('Pick a day.', { workDate: 'Use a date like 2026-12-08.' });
   const clean = cleanPlanInput(input);
   return inTx(async (tx) => {
     const site = await loadSite(tx, ctx.orgId, input.siteId);
     if (input.id) {
-      if (!isUuid(input.id)) throw notFound('That plan row');
+      if (!isUuid(input.id) || sources?.orgId !== ctx.orgId) throw notFound('That plan row');
       const [current] = await tx
         .select()
         .from(planInputs)
         .where(
-          and(eq(planInputs.orgId, ctx.orgId), eq(planInputs.id, input.id), isNull(planInputs.deletedAt)),
+          and(
+            eq(planInputs.orgId, ctx.orgId),
+            eq(planInputs.id, input.id),
+            isNull(planInputs.deletedAt),
+            sources.inputs,
+          ),
         )
         .for('update');
       if (!current) throw notFound('That plan row');
-      requireSiteScope(await requireCrew(ctx, 'plan:manage'), current.siteId);
+      requireSiteScope(access, current.siteId);
       assertVersion(current.version, input.version);
       const locked = new Set(current.lockedFields ?? []);
       const keep = <T>(field: string, next: T, prev: T): T => (locked.has(field) ? prev : next);
@@ -647,7 +659,7 @@ export const savePlanInput = scoped(async function savePlanInput(
       },
     });
     return { id: made!.id, version: made!.version };
-  }, existing);
+  }, existing?.tx);
 });
 
 export const removePlanInput = scoped(async function removePlanInput(
@@ -656,11 +668,19 @@ export const removePlanInput = scoped(async function removePlanInput(
 ): Promise<void> {
   const access = await requireCrew(ctx, 'plan:manage');
   if (!isUuid(inputId)) throw notFound('That plan row');
+  const sources = await planWrites(ctx.orgId);
   await inTx(async (tx) => {
     const [current] = await tx
       .select()
       .from(planInputs)
-      .where(and(eq(planInputs.orgId, ctx.orgId), eq(planInputs.id, inputId), isNull(planInputs.deletedAt)))
+      .where(
+        and(
+          eq(planInputs.orgId, ctx.orgId),
+          eq(planInputs.id, inputId),
+          isNull(planInputs.deletedAt),
+          sources.inputs,
+        ),
+      )
       .for('update');
     if (!current) throw notFound('That plan row');
     requireSiteScope(access, current.siteId);
@@ -1047,15 +1067,21 @@ export const saveSignal = scoped(async function saveSignal(
   if (note && note.length > 500) fields.note = 'Keep the note under 500 letters.';
   if (Object.keys(fields).length > 0) throw invalid('Some fields need another look.', fields);
   const perDay = people ? (people as { value: string }).value : null;
+  const sources = input.id ? await planWrites(ctx.orgId) : null;
   return inTx(async (tx) => {
     if (siteId) await loadSite(tx, ctx.orgId, siteId);
     if (input.id) {
-      if (!isUuid(input.id)) throw notFound('That new work');
+      if (!isUuid(input.id) || !sources) throw notFound('That new work');
       const [current] = await tx
         .select()
         .from(planSignals)
         .where(
-          and(eq(planSignals.orgId, ctx.orgId), eq(planSignals.id, input.id), isNull(planSignals.deletedAt)),
+          and(
+            eq(planSignals.orgId, ctx.orgId),
+            eq(planSignals.id, input.id),
+            isNull(planSignals.deletedAt),
+            sources.signals,
+          ),
         )
         .for('update');
       if (!current) throw notFound('That new work');
@@ -1117,12 +1143,18 @@ export const removeSignal = scoped(async function removeSignal(
 ): Promise<void> {
   const access = await requireCrew(ctx, 'plan:manage');
   if (!isUuid(signalId)) throw notFound('That new work');
+  const sources = await planWrites(ctx.orgId);
   await inTx(async (tx) => {
     const [current] = await tx
       .select()
       .from(planSignals)
       .where(
-        and(eq(planSignals.orgId, ctx.orgId), eq(planSignals.id, signalId), isNull(planSignals.deletedAt)),
+        and(
+          eq(planSignals.orgId, ctx.orgId),
+          eq(planSignals.id, signalId),
+          isNull(planSignals.deletedAt),
+          sources.signals,
+        ),
       )
       .for('update');
     if (!current) throw notFound('That new work');
@@ -1235,6 +1267,7 @@ export const exportPlanInputsCsv = scoped(async function exportPlanInputsCsv(
     .where(
       and(
         eq(planInputs.orgId, ctx.orgId),
+        (await planSources(ctx.orgId, 'read')).inputs,
         isNull(planInputs.deletedAt),
         filters.siteId && isUuid(filters.siteId) ? eq(planInputs.siteId, filters.siteId) : undefined,
         from ? gte(planInputs.workDate, from) : undefined,

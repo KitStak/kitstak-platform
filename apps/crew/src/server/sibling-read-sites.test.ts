@@ -55,7 +55,7 @@ describe('sibling read sites', () => {
   it('keeps the saved plan snapshot and the kiosk job list on the write use', () => {
     const core = readFileSync(join(SRC, 'server/domain/plan-core.ts'), 'utf8');
     const snapshot = core.slice(core.indexOf('export async function takePlanSnapshot'));
-    expect(snapshot).toContain('planDays(tx, orgId, site, [workDate], { canSeePay: false })');
+    expect(snapshot).toContain('planDays(tx, orgId, site, [workDate], { canSeePay: false, writes })');
     expect(snapshot).not.toMatch(/pulseUse/);
     const kiosk = readFileSync(join(SRC, 'server/domain/kiosk-public.ts'), 'utf8');
     expect(kiosk).toContain('readFloorJobs(device.orgId, link[0]?.pulseSiteId ?? null)');

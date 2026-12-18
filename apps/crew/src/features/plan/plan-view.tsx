@@ -248,20 +248,22 @@ function InputRows({
                 </TableCell>
                 {canManage ? (
                   <TableCell>
-                    <span className="flex justify-end gap-1">
-                      <IconButton
-                        label={`Change ${input.label}`}
-                        icon={<Pencil aria-hidden />}
-                        size="xs"
-                        onClick={() => onEdit(input)}
-                      />
-                      <IconButton
-                        label={`Remove ${input.label}`}
-                        icon={<Trash2 aria-hidden />}
-                        size="xs"
-                        onClick={() => setRemoving(input)}
-                      />
-                    </span>
+                    {!input.readOnly ? (
+                      <span className="flex justify-end gap-1">
+                        <IconButton
+                          label={`Change ${input.label}`}
+                          icon={<Pencil aria-hidden />}
+                          size="xs"
+                          onClick={() => onEdit(input)}
+                        />
+                        <IconButton
+                          label={`Remove ${input.label}`}
+                          icon={<Trash2 aria-hidden />}
+                          size="xs"
+                          onClick={() => setRemoving(input)}
+                        />
+                      </span>
+                    ) : null}
                   </TableCell>
                 ) : null}
               </TableRow>
@@ -283,7 +285,7 @@ function InputRows({
                   {input.unitsText} {input.unitLabel} · {input.activityLabel}
                 </span>
               </span>
-              {canManage ? (
+              {canManage && !input.readOnly ? (
                 <span className="flex shrink-0 gap-1">
                   <IconButton
                     label={`Change ${input.label}`}
@@ -650,7 +652,7 @@ function SignalsPanel({ data }: { readonly data: PlanPageDto }) {
                     <span className="text-warning-text">People per day not typed</span>
                   )}
                 </span>
-                {data.can.manage ? (
+                {data.can.manage && !signal.readOnly ? (
                   <span className="flex gap-1">
                     <IconButton
                       label={`Change ${signal.title}`}

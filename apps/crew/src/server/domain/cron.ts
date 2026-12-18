@@ -14,6 +14,7 @@ import { scheduledScopes } from '@kitstak/db/tenant-settings';
 import { db } from '@/server/db';
 import { asSystem, withOrg } from '@/server/db/scope';
 import { sites } from '@/server/db/schema';
+import { planWrites } from './plan-sources';
 import { rolloverDue, rolloverSite } from './attendance-engine';
 import { sendCertNotices } from './cert-notices';
 import { syncIfStale } from '@/server/integrations/sync';
@@ -75,9 +76,10 @@ export async function runTick(now: Date = new Date()): Promise<TickResult> {
   for (const site of siteRows) {
     if (!rolloverDue(site.timezone, site.last, now)) continue;
     try {
-      const result = await withOrg(site.orgId, () =>
-        db.transaction((tx) => rolloverSite(tx, site.orgId, site.id, { now })),
-      );
+      const result = await withOrg(site.orgId, async () => {
+        const writes = await planWrites(site.orgId);
+        return db.transaction((tx) => rolloverSite(tx, site.orgId, site.id, { now, writes }));
+      });
       rolled += 1;
       added += result.added;
       removed += result.removed;

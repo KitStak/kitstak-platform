@@ -13,6 +13,7 @@
  * Only schema imports and pure modules, so the attendance rollover can take snapshots without a cycle.
  */
 import 'server-only';
+import { planSources, type PlanWrites } from './plan-sources';
 import { and, asc, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
 import type { Executor } from '@/server/db';
 import {
@@ -81,6 +82,7 @@ export interface PlanInputDto {
   /** Direct hours of this row in hundredths, or null without a pace. */
   readonly directHours100: number | null;
   readonly source: string;
+  readonly readOnly: boolean;
   readonly sourceRef: string | null;
   readonly note: string | null;
   readonly lockedFields: readonly string[];
@@ -367,11 +369,12 @@ export interface PlanRunOptions {
   /** The reader, so the temp cost can use the Pulse real cost of an hour when they may see it there. */
   readonly userId?: string | null;
   /**
-   * How the run uses Pulse job paces (CR-4). `write`, the default, is full access only, for a run
+   * How the run uses sibling plan inputs and Pulse job paces (CR-4). `write`, the default, is full access only, for a run
    * that is saved (the morning snapshot). A page that only shows the plan passes `read`, so a view
    * only Pulse still gives the paces of the jobs rows are linked to.
    */
   readonly pulseUse?: SiblingUse;
+  readonly writes?: PlanWrites;
 }
 
 export interface PlanRun {
@@ -402,6 +405,8 @@ export async function planDays(
       : null;
   const bp = await indirectBpOf(executor, orgId);
   const paces = await loadPaces(executor, orgId);
+  const sources =
+    options.writes?.orgId === orgId ? options.writes : await planSources(orgId, options.pulseUse);
   const inputRows = await executor
     .select()
     .from(planInputs)
@@ -409,6 +414,7 @@ export async function planDays(
       and(
         eq(planInputs.orgId, orgId),
         eq(planInputs.siteId, site.id),
+        sources.inputs,
         isNull(planInputs.deletedAt),
         gte(planInputs.workDate, from),
         lte(planInputs.workDate, to),
@@ -500,6 +506,7 @@ export async function planDays(
           setupHours: row.setupHours,
           directHours100: calc.directByKey[row.id] ?? null,
           source: row.source,
+          readOnly: sources.readOnly(row.source),
           sourceRef: row.sourceRef,
           note: row.note,
           lockedFields: row.lockedFields ?? [],
@@ -533,8 +540,9 @@ export async function takePlanSnapshot(
   orgId: string,
   site: PlanSite,
   workDate: string,
+  writes?: PlanWrites,
 ): Promise<boolean> {
-  const [day] = (await planDays(tx, orgId, site, [workDate], { canSeePay: false })).days;
+  const [day] = (await planDays(tx, orgId, site, [workDate], { canSeePay: false, writes })).days;
   if (!day || !day.hasWork) return false;
   const inputs: SnapshotInput[] = day.inputs.map((input) => ({
     label: input.label,
