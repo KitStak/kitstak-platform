@@ -12,6 +12,7 @@
  */
 import { runFeedPull } from '@kitstak/db/feed-pulls';
 import { runUnitOfWork } from '@/server/db/unit-of-work';
+import { failureReason } from '@/server/integrations/failure-reason';
 import { undash } from '@/lib/undash';
 import 'server-only';
 import { linkPathOf } from '@/lib/link-path';
@@ -316,7 +317,7 @@ export async function sweepAutomations(
     await runLinkStatusAutomations(runCtx, changes);
     return events.length + changes.length;
   } catch (error) {
-    console.error('[automations] scheduled sweep failed', error);
+    console.error('[automations] scheduled sweep failed', { reason: failureReason(error) });
     return 0;
   }
 }

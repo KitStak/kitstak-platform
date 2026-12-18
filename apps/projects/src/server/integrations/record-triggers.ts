@@ -8,7 +8,7 @@
  *
  * There is no job runner, so checks run lazily (throttled per org) from the automations sweep and
  * on demand ("Check now"). Each record fires a trigger at most once: pm.record_trigger_runs has a
- * unique (trigger, record) row that is claimed before any work is done. Only records changed after
+ * unique (trigger, record) row committed with its work and result. Only records changed after
  * the trigger's `since` moment are considered. Never throws from the sweep.
  */
 import { crmRead } from '@kitstak/db/crm-read';
@@ -17,12 +17,13 @@ import { recipeActor } from './recipe-actor';
 import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { wmsTable } from '@kitstak/db/wms-tenants';
 import { isWonStage } from '@kitstak/programs-engine/deal';
-import { currentUnitOfWork } from '@/server/db/unit-of-work';
+import { currentUnitOfWork, runUnitOfWork } from '@/server/db/unit-of-work';
 import { db, getPool } from '@/server/db';
 import { projects, recordTriggerRuns, recordTriggers } from '@/server/db/schema';
 import type { DomainContext } from '@/server/domain/_shared';
 import { readsWorkspaceRows, visibleProjectsWhere } from '@/server/domain/access';
-import { forbidden, invalid, notFound } from '@/server/errors';
+import { forbidden, invalid, isDomainError, notFound, type DomainError } from '@/server/errors';
+import { failureReason } from './failure-reason';
 import { PRIORITIES, type Priority } from '@/lib/constants';
 import { addDaysIso, todayIso } from '@/lib/dates';
 import type { ProgramWizardPayload } from '@/lib/program-types';
@@ -136,7 +137,11 @@ function runDTO(row: typeof recordTriggerRuns.$inferSelect): RecordTriggerRunDTO
     recordId: row.recordId,
     recordTitle: row.recordTitle,
     status: row.status,
-    message: row.message,
+    // Older failures stored exception text. Preserve the original claim without exposing it.
+    message:
+      row.status === 'failed'
+        ? 'This earlier check failed. Review the work before starting it manually.'
+        : row.message,
     resultUrl: row.resultUrl,
     createdAt: row.createdAt.toISOString(),
   };
@@ -570,7 +575,7 @@ async function claim(ctx: DomainContext, trigger: TriggerRow, candidate: Candida
 /** Records the outcome; resolves true when new work was created. */
 async function finish(
   runId: string,
-  status: 'created' | 'skipped' | 'failed',
+  status: 'created' | 'skipped',
   message: string,
   resultUrl: string | null = null,
 ): Promise<boolean> {
@@ -838,7 +843,7 @@ async function fireWmsTask(
   try {
     await addLink(ctx, { taskId: task.id, targetType: candidate.type, targetId: candidate.id });
   } catch (error) {
-    console.warn('[projects] recipe could not link the WMS record', error);
+    console.warn('[projects] recipe could not link the WMS record', { reason: failureReason(error) });
   }
   return finish(
     runId,
@@ -874,7 +879,7 @@ async function runTrigger(
   trigger: TriggerRow,
   actor: DomainContext,
   delivery = false,
-): Promise<number> {
+): Promise<{ fired: number; failed: boolean }> {
   const config = trigger.config as unknown as RecordTriggerConfig;
   // Automation attribution bypasses project membership. Recheck as the creator before reading or claiming records.
   await checkTargets({ ...actor, actorKind: 'user' }, trigger.kind, config);
@@ -882,7 +887,7 @@ async function runTrigger(
     trigger.kind === 'crm_deal_won'
       ? await wonDeals(ctx, trigger.since, trigger.id)
       : await wmsCandidates(ctx, trigger.kind, config as WmsTaskConfig, trigger);
-  if (candidates.length === 0) return 0;
+  if (candidates.length === 0) return { fired: 0, failed: false };
   const done = new Set(
     (
       await db
@@ -900,24 +905,36 @@ async function runTrigger(
     ).map((row) => row.recordId),
   );
   let fired = 0;
+  let failed = false;
   for (const candidate of candidates) {
     if (fired >= MAX_PER_CHECK) break;
     if (done.has(candidate.id)) continue;
-    const runId = await claim(ctx, trigger, candidate);
-    if (!runId) continue;
+    // A committed historical claim may already have created work, even if its final
+    // status was never saved. Leave it alone. New claims must commit with the result.
+    const fire = async () => {
+      const runId = await claim(ctx, trigger, candidate);
+      if (!runId) return false;
+      return trigger.kind === 'crm_deal_won'
+        ? fireDealWon(actor, config as CrmDealWonConfig, candidate, runId)
+        : fireWmsTask(actor, trigger.kind, config as WmsTaskConfig, candidate, runId);
+    };
+    const unit = currentUnitOfWork();
     try {
-      const created =
-        trigger.kind === 'crm_deal_won'
-          ? await fireDealWon(actor, config as CrmDealWonConfig, candidate, runId)
-          : await fireWmsTask(actor, trigger.kind, config as WmsTaskConfig, candidate, runId);
+      const created = unit
+        ? await fire()
+        : await runUnitOfWork(db, fire, { dryRun: false, beforeCommit: async () => undefined });
       if (created) fired += 1;
     } catch (error) {
-      if (delivery) throw error;
-      const message = error instanceof Error ? error.message : 'Something went wrong';
-      await finish(runId, 'failed', `Couldn’t start the work: ${message}`);
+      // Delivery must roll back the entire transaction. Other checks can finish independent records.
+      if (unit || delivery) throw error;
+      failed = true;
+      console.error('[projects] recipe record pending retry', {
+        kind: trigger.kind,
+        reason: failureReason(error),
+      });
     }
   }
-  return fired;
+  return { fired, failed };
 }
 
 /**
@@ -962,27 +979,34 @@ export async function runRecordTriggers(
     if (rows.length === 0) return 0;
     const availability = await integrationAvailability(ctx);
     let fired = 0;
+    let manualFailure: DomainError | undefined;
+    const retryMessage = 'Some records could not be processed. Try checking again.';
     for (const row of rows) {
       try {
         const actor = availability[RECORD_TRIGGER_APP[row.kind]] ? await recipeActor(ctx, row) : null;
         if (!actor) {
           if (options.manual || options.delivery)
             throw invalid('Check the connected apps, automation settings and recipe creator’s access.');
-          console.warn('[projects] recipe held for access review', row.id);
+          console.warn('[projects] recipe held for access review', { kind: row.kind });
           continue;
         }
-        fired += await runTrigger(ctx, row, actor, options.delivery);
+        const result = await runTrigger(ctx, row, actor, options.delivery);
+        fired += result.fired;
+        if (options.manual && result.failed) manualFailure ??= invalid(retryMessage);
       } catch (error) {
-        if (options.manual || options.delivery) throw error;
-        console.error('[projects] recipe check failed', row.id, error);
+        if (options.delivery) throw error;
+        if (options.manual) manualFailure ??= isDomainError(error) ? error : invalid(retryMessage);
+        console.error('[projects] recipe check failed', { kind: row.kind, reason: failureReason(error) });
         continue;
       }
       await db.update(recordTriggers).set({ lastCheckedAt: new Date() }).where(eq(recordTriggers.id, row.id));
     }
+    if (manualFailure) throw manualFailure;
     return fired;
   } catch (error) {
-    if (options.manual || options.delivery) throw error;
-    console.error('[projects] recipe sweep failed', error);
+    if (options.delivery || (options.manual && isDomainError(error))) throw error;
+    console.error('[projects] recipe sweep failed', { reason: failureReason(error) });
+    if (options.manual) throw invalid('Could not check the recipes. Try again.');
     return 0;
   }
 }

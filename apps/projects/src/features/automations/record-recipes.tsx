@@ -325,7 +325,12 @@ function RecipeDialog({ draft, onClose }: { readonly draft: Draft | null; readon
     const run = await runRecordTriggersAction({ triggerId: result.data.id });
     setSaving(false);
     await queryClient.invalidateQueries({ queryKey: RECIPES_KEY });
-    const started = run.ok ? run.data.started : 0;
+    if (!run.ok) {
+      toast.warning('Recipe created, but the first check was incomplete', run.error.message);
+      onClose();
+      return;
+    }
+    const started = run.data.started;
     toast.success(
       `“${result.data.name}” is on`,
       started

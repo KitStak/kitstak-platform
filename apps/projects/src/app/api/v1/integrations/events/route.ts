@@ -6,6 +6,7 @@ import { db } from '@/server/db';
 import type { DomainContext } from '@/server/domain/_shared';
 import { orgsWithScheduledAutomations, sweepAutomations } from '@/server/domain/automation-sweep';
 import { env } from '@/server/env';
+import { failureReason } from '@/server/integrations/failure-reason';
 import { drainIntegrationEvents, orgsWithPendingEvents } from '@/server/integrations/events';
 import { orgsWithRecordTriggers } from '@/server/integrations/record-triggers';
 import { runProgramSweep } from '@/server/domain/programs';
@@ -98,16 +99,13 @@ export async function GET(request: Request) {
         if (programSet.has(orgId) && (await runProgramSweep(ctx)).skipped) programsSkipped += 1;
       });
     } catch (error) {
-      console.warn('[projects] scheduler run failed for an org', {
-        orgId,
-        error: error instanceof Error ? error.message : String(error),
-      });
+      console.warn('[projects] scheduler run failed for an org', { reason: failureReason(error) });
     }
   }
   // Last, so the reminders made above go out on this run. A mail failure never fails the heartbeat.
   const emails = await scopedMail(env.DATABASE_URL, () => due('mail'), deliverNotificationEmails).catch(
     (error: unknown) => {
-      console.warn('[projects] notification emails failed', error instanceof Error ? error.message : error);
+      console.warn('[projects] notification emails failed', { reason: failureReason(error) });
       return null;
     },
   );

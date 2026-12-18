@@ -24,8 +24,7 @@
  *
  * Retries are safe: link automations and created task automations skip a rule that already ran
  * for the same dedupe key, the deal won recipes claim each won deal once, and the inbox notes for
- * an event are written in the same transaction that marks it processed (only while it is still
- * unprocessed), so they go out once even when two drains handled the same event.
+ * an event and handler writes commit with the receipt only while this drain holds the lease.
  *
  * Every drain, from the cron, a CRM wake or a page load, runs only while Projects is at full access
  * for the org (LC-2); below full nothing is claimed, so the events stay pending and run once access
@@ -54,6 +53,7 @@ import { DEAL_WON_WAKE } from '@kitstak/pm-bridge/types';
 import { jobMayRun } from '@kitstak/entitlements';
 import { orgProjectsAccess } from '@/server/entitlements';
 import { tableExists } from './detect';
+import { failureReason } from './failure-reason';
 
 const THROTTLE_MS = 15_000;
 
@@ -75,7 +75,7 @@ const LEASE_MINUTES = 5;
  * its five tries span a few minutes of outage instead of a few drains.
  */
 const RETRY_BASE_SECONDS = 30;
-const RETENTION_DAYS = 30;
+const RETENTION_DAYS = 90;
 const lastDrain = new Map<string, number>();
 
 type StatusChange = Pick<
@@ -127,36 +127,55 @@ async function claim(orgId: string): Promise<Claim | null> {
   return { events, lease };
 }
 
+class LeaseLost extends Error {}
+
+function holdsLease(lease: string) {
+  return and(
+    sql`${integrationEvents.claimedUntil} = ${lease}::timestamptz`,
+    sql`${integrationEvents.claimedUntil} > clock_timestamp()`,
+  );
+}
+
 /**
- * Marks events handled and writes their inbox notes in the same transaction. An event another
- * drain already finished (after this drain's lease ran out) is left alone, and so are its notes:
- * they went out with the other drain. True when this call marked them.
+ * Run the legacy handler in the same unit of work as its notes and receipt. A drain can lose
+ * ownership while it runs. Roll back all writes in that case, including recipe claims.
+ * Use wall time here because now() stays fixed at the start of a PostgreSQL transaction.
  */
 async function complete(
   ctx: DomainContext,
   ids: readonly string[],
-  notes: readonly NotifyInput[] = [],
+  lease: string,
+  handle: () => Promise<NotifyInput[] | void>,
 ): Promise<boolean> {
-  return db.transaction(async (tx) => {
-    const done = await tx
-      .update(integrationEvents)
-      .set({ processedAt: sql`now()`, claimedUntil: null, error: null })
-      .where(
-        and(
-          eq(integrationEvents.orgId, ctx.orgId),
-          inArray(integrationEvents.id, [...ids]),
-          isNull(integrationEvents.processedAt),
-        ),
-      )
-      .returning({ id: integrationEvents.id });
-    if (done.length === 0) return false;
-    for (const note of notes) await notify(tx, ctx, note);
+  try {
+    await runUnitOfWork(db, handle, {
+      dryRun: false,
+      beforeCommit: async (tx, notes) => {
+        for (const note of notes ?? []) await notify(tx, ctx, note);
+        const done = await tx
+          .update(integrationEvents)
+          .set({ processedAt: sql`clock_timestamp()`, claimedUntil: null, error: null })
+          .where(
+            and(
+              eq(integrationEvents.orgId, ctx.orgId),
+              inArray(integrationEvents.id, [...ids]),
+              isNull(integrationEvents.processedAt),
+              holdsLease(lease),
+            ),
+          )
+          .returning({ id: integrationEvents.id });
+        if (done.length !== ids.length) throw new LeaseLost();
+      },
+    });
     return true;
-  });
+  } catch (error) {
+    if (error instanceof LeaseLost) return false;
+    throw error;
+  }
 }
 
 /**
- * Keeps the error and holds the events back for a growing wait (RETRY_BASE_SECONDS, doubling per
+ * Keeps the failure category and holds the events back for a growing wait (RETRY_BASE_SECONDS, doubling per
  * try), after which any drain tries them again. Only while this drain still holds the lease: a
  * drain whose lease ran out and was taken over must not release its successor's claim.
  */
@@ -164,24 +183,25 @@ async function fail(
   ctx: DomainContext,
   ids: readonly string[],
   lease: string,
-  error: unknown,
+  reason: string,
 ): Promise<void> {
-  const message = error instanceof Error ? error.message : String(error);
   await db
     .update(integrationEvents)
     .set({
       claimedUntil: sql`now() + make_interval(secs => ${RETRY_BASE_SECONDS} * power(2, greatest(${integrationEvents.attempts} - 1, 0)))`,
-      error: message.slice(0, 1000),
+      error: reason,
     })
     .where(
       and(
         eq(integrationEvents.orgId, ctx.orgId),
         inArray(integrationEvents.id, [...ids]),
         isNull(integrationEvents.processedAt),
-        sql`${integrationEvents.claimedUntil} = ${lease}::timestamptz`,
+        holdsLease(lease),
       ),
     )
-    .catch((settleError: unknown) => console.error('[integrations] event not released', settleError));
+    .catch((settleError: unknown) =>
+      console.error('[integrations] event not released', { reason: failureReason(settleError) }),
+    );
 }
 
 /** A wake event from the CRM (queueDealWonCheck): run the deal won recipes, not link automations. */
@@ -361,26 +381,28 @@ export async function drainIntegrationEvents(
       for (const event of batch) {
         if (isDealWonWake(event)) continue;
         try {
-          let notes: NotifyInput[] = [];
-          if (event.kind === 'record_status_changed') notes = await statusChange(runCtx, event);
-          else if (event.kind === 'task_created') await createdTask(runCtx, event);
-          if (await complete(runCtx, [event.id], notes)) handled += 1;
+          const done = await complete(runCtx, [event.id], lease, async () => {
+            if (event.kind === 'record_status_changed') return statusChange(runCtx, event);
+            if (event.kind === 'task_created') await createdTask(runCtx, event);
+          });
+          if (done) handled += 1;
         } catch (error) {
-          console.error('[integrations] event failed', { orgId: ctx.orgId, eventId: event.id, error });
+          const reason = failureReason(error);
+          console.error('[integrations] event failed', { kind: event.kind, reason });
           failed = true;
-          await fail(runCtx, [event.id], lease, error);
+          await fail(runCtx, [event.id], lease, reason);
         }
       }
       // Wake events only say "run the deal won recipes now": one run answers all of them.
       const wakes = batch.filter(isDealWonWake).map((event) => event.id);
       if (wakes.length) {
         try {
-          await dealWonRecipes(runCtx);
-          if (await complete(runCtx, wakes)) handled += wakes.length;
+          if (await complete(runCtx, wakes, lease, () => dealWonRecipes(runCtx))) handled += wakes.length;
         } catch (error) {
-          console.error('[integrations] deal won wake failed', { orgId: ctx.orgId, error });
+          const reason = failureReason(error);
+          console.error('[integrations] deal won wake failed', { reason });
           failed = true;
-          await fail(runCtx, wakes, lease, error);
+          await fail(runCtx, wakes, lease, reason);
         }
       }
       // Something failed: stop here and let the wait pass before anything is tried again.
@@ -392,7 +414,7 @@ export async function drainIntegrationEvents(
       );
     }
   } catch (error) {
-    console.error('[integrations] event drain failed', error);
+    console.error('[integrations] event drain failed', { reason: failureReason(error) });
   }
   return handled;
 }
@@ -413,7 +435,7 @@ export function scheduleIntegrationEvents(ctx: DomainContext): void {
     try {
       await drainIntegrationEvents(ctx);
     } catch (error) {
-      console.error('[integrations] event check failed', error);
+      console.error('[integrations] event check failed', { reason: failureReason(error) });
     }
   };
   try {
