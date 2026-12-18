@@ -308,6 +308,40 @@ it.each(['local', 'worker'])(
         );
         await pg.exec(readFileSync('scripts/warehouse-suspend.sql', 'utf8'));
         await expect(send()).rejects.toThrow();
+        const resume = readFileSync('scripts/warehouse-resume.sql', 'utf8');
+        const suspended = async () => {
+          const { rows } = await pg.query(`SELECT
+              has_schema_privilege('kitstak_auth','wms_setup','USAGE') OR
+              has_schema_privilege('warehouse_provisioner','wms_setup','USAGE') OR
+              has_function_privilege('warehouse_provisioner','wms_setup.provision(uuid,integer,text)','EXECUTE')
+              AS reopened`);
+          expect(rows).toEqual([{ reopened: false }]);
+        };
+        await suspended();
+        for (const [change, restore] of [
+          [
+            'GRANT UPDATE(actor) ON wms_setup.jobs TO warehouse_provisioner',
+            'REVOKE UPDATE(actor) ON wms_setup.jobs FROM warehouse_provisioner',
+          ],
+          [
+            'GRANT UPDATE(state) ON wms_setup.jobs TO warehouse_provisioner WITH GRANT OPTION',
+            'REVOKE GRANT OPTION FOR UPDATE(state) ON wms_setup.jobs FROM warehouse_provisioner',
+          ],
+          [
+            'REVOKE INSERT(event) ON wms_setup.events FROM warehouse_provisioner',
+            'GRANT INSERT(event) ON wms_setup.events TO warehouse_provisioner',
+          ],
+          [
+            'GRANT SELECT(actor) ON wms_setup.jobs TO kitstak_auth',
+            'REVOKE SELECT(actor) ON wms_setup.jobs FROM kitstak_auth',
+          ],
+        ] as const) {
+          await pg.exec(change);
+          await expect(pg.exec(resume)).rejects.toThrow('Expected original suspended and drained queue');
+          await pg.exec('ROLLBACK');
+          await suspended();
+          await pg.exec(restore);
+        }
         await pg.exec(readFileSync('scripts/warehouse-resume.sql', 'utf8'));
         expect(await viaAuth((handle) => setupStatus(handle, userId, orgId, job))).toEqual({
           state: 'done',

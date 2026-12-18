@@ -209,26 +209,42 @@ DECLARE stamp text;
 BEGIN
  SELECT encode(sha256(convert_to(string_agg(item,E'\n' ORDER BY item COLLATE "C"),'UTF8')),'hex') INTO stamp
  FROM (
-  SELECT concat_ws('|','policy',polrelid::regclass,polname,polcmd,polpermissive,polroles,
+  SELECT concat_ws('|','policy',polrelid::regclass,polname,polcmd,polpermissive,
+       ARRAY(SELECT CASE WHEN r=0 THEN 'PUBLIC' ELSE pg_get_userbyid(r)::text END AS role_name
+             FROM unnest(polroles) r ORDER BY 1),
        pg_get_expr(polqual,polrelid),pg_get_expr(polwithcheck,polrelid)) item
     FROM pg_policy WHERE polrelid IN (SELECT oid FROM pg_class WHERE relnamespace='wms_setup'::regnamespace)
   UNION ALL
-  SELECT concat_ws('|','procedure',pg_get_functiondef(oid),proowner)
+  SELECT concat_ws('|','procedure',pg_get_functiondef(oid),pg_get_userbyid(proowner))
     FROM pg_proc WHERE pronamespace='wms_setup'::regnamespace OR oid='core.role_enabled(uuid,text)'::regprocedure
   UNION ALL
-  SELECT concat_ws('|','table',oid::regclass,relowner,relrowsecurity,relforcerowsecurity,relacl)
+  SELECT concat_ws('|','table',oid::regclass,pg_get_userbyid(relowner),relrowsecurity,relforcerowsecurity)
     FROM pg_class WHERE relnamespace='wms_setup'::regnamespace AND relkind='r'
+  UNION ALL
+  SELECT concat_ws('|','table_acl',c.oid::regclass,pg_get_userbyid(x.grantor),
+       CASE WHEN x.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(x.grantee)::text END,
+       x.privilege_type,x.is_grantable)
+    FROM pg_class c CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) x
+    WHERE c.relnamespace='wms_setup'::regnamespace AND c.relkind='r'
+  UNION ALL
+  -- Suspension removes all web grants. Resume separately requires the exact worker column set.
+  SELECT concat_ws('|','column_acl',a.attrelid::regclass,a.attname,pg_get_userbyid(x.grantor),
+       CASE WHEN x.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(x.grantee)::text END,
+       x.privilege_type,x.is_grantable)
+    FROM pg_attribute a CROSS JOIN LATERAL aclexplode(a.attacl) x
+    WHERE a.attrelid IN (SELECT oid FROM pg_class WHERE relnamespace='wms_setup'::regnamespace)
+      AND x.grantee<>'kitstak_auth'::regrole
   UNION ALL
   SELECT concat_ws('|','trigger',pg_get_triggerdef(oid),tgenabled)
     FROM pg_trigger WHERE tgrelid IN (SELECT oid FROM pg_class WHERE relnamespace='wms_setup'::regnamespace)
     AND NOT tgisinternal
   UNION ALL
-  SELECT concat_ws('|','column',attrelid::regclass,attname,atttypid,attnotnull,pg_get_expr(adbin,adrelid))
+  SELECT concat_ws('|','column',attrelid::regclass,attname,format_type(atttypid,atttypmod),attnotnull,pg_get_expr(adbin,adrelid))
     FROM pg_attribute LEFT JOIN pg_attrdef ON attrelid=adrelid AND attnum=adnum
     WHERE attrelid IN (SELECT oid FROM pg_class WHERE relnamespace='wms_setup'::regnamespace AND relkind='r')
      AND attnum>0 AND NOT attisdropped
  ) definitions;
- EXECUTE format('COMMENT ON SCHEMA wms_setup IS %L','warehouse queue v1 '||stamp);
+ EXECUTE format('COMMENT ON SCHEMA wms_setup IS %L','warehouse queue v2 '||stamp);
 END
 $install$;
 COMMIT;

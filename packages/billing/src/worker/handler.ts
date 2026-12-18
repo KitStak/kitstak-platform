@@ -4,6 +4,7 @@ import type { GatewayEvent } from '../gateway/types';
 import type { BillingRuntime } from '../server/db';
 import { applyVerifiedEvent } from '../server/webhook';
 import { runScopedTick, type Dispatch } from './dispatch';
+import { withProviderDeadline } from './session';
 
 export const maxBody = 1024 * 1024;
 type Reply = { status: number; result: string };
@@ -63,9 +64,11 @@ async function routeEvent(db: Dispatch, rt: BillingRuntime, event: GatewayEvent)
     (result !== 'recover' && result !== 'bound:' + id)
   )
     return unavailable;
+  db.signal?.throwIfAborted();
   const outcome = await runForOrg(id, () =>
     applyVerifiedEvent(rt, event, {
       boundOrgId: id,
+      ...(db.signal ? { signal: db.signal } : {}),
       ...(result === 'recover' ? { recoveredCustomerId: customerId } : {}),
     }),
   );
@@ -98,26 +101,29 @@ export function createWorker(deps: Dependencies) {
         const token = /^Bearer\s+([^\s]+)$/i.exec(request.headers.get('authorization') ?? '')?.[1] ?? '';
         if (!timingSafeEqual(digest(token), digest(secret))) return reply(401, { ok: false });
         return await useSession(true, async (db) => {
-          const report = await runScopedTick(rt, env, db);
+          const report = await withProviderDeadline(db, 45_000, (turn) => runScopedTick(rt, env, turn));
           const start = Date.now();
           let deferred = 0;
-          if (rt.gateway?.retrieveEvent) {
-            // The provider lookup authenticates the event. The database compares
-            // it with the fingerprint saved from the verified delivery.
-            for (let i = 0; i < 4 && Date.now() - start < 10_000; i++) {
-              const id = await eventWork(db, 'next');
-              if (typeof id !== 'string') break;
-              try {
-                const event = await rt.gateway.retrieveEvent(id);
-                if (event.id !== id || event.platformMode !== rt.mode)
-                  throw new Error('Event identity changed');
-                if ((await handleEvent(db, deps, event)).status !== 200) deferred++;
-              } catch {
-                deferred++;
-                alert('billing.event.retry_failed');
+          await withProviderDeadline(db, 10_000, async (turn) => {
+            if (rt.gateway?.retrieveEvent) {
+              // The provider lookup authenticates the event. The database compares
+              // it with the fingerprint saved from the verified delivery.
+              for (let i = 0; i < 4 && Date.now() - start < 10_000; i++) {
+                turn.signal?.throwIfAborted();
+                const id = await eventWork(turn, 'next');
+                if (typeof id !== 'string') break;
+                try {
+                  const event = await rt.gateway.retrieveEvent(id);
+                  if (event.id !== id || event.platformMode !== rt.mode)
+                    throw new Error('Event identity changed');
+                  if ((await handleEvent(turn, deps, event)).status !== 200) deferred++;
+                } catch {
+                  deferred++;
+                  alert('billing.event.retry_failed');
+                }
               }
             }
-          }
+          });
           const outstanding = Number(await eventWork(db, 'alerts'));
           const ok = !deferred && !report.errors.length && outstanding === 0;
           if (!ok) alert('billing.tick.action_required');
@@ -137,7 +143,9 @@ export function createWorker(deps: Dependencies) {
           return reply(400, { ok: false, result: 'bad_signature' });
         }
         if (event.platformMode !== rt.mode) return reply(503, { ok: false, result: 'unresolved' });
-        const outcome = await useSession(false, (db) => handleEvent(db, deps, event));
+        const outcome = await useSession(false, (db) =>
+          withProviderDeadline(db, 45_000, (turn) => handleEvent(turn, deps, event)),
+        );
         return reply(outcome.status, { ok: outcome.status === 200, result: outcome.result });
       }
       return reply(404, { ok: false });

@@ -476,7 +476,7 @@ export async function processWebhook(
 export async function applyVerifiedEvent(
   rt: BillingRuntime,
   event: GatewayEvent,
-  input: { boundOrgId?: string; recoveredCustomerId?: string },
+  input: { boundOrgId?: string; recoveredCustomerId?: string; signal?: AbortSignal },
 ): Promise<WebhookOutcome> {
   const gateway = rt.gateway;
   if (!gateway) return { status: 400, result: 'bad_signature' };
@@ -530,6 +530,7 @@ export async function applyVerifiedEvent(
   try {
     const outcome = await rt.db.transaction(async (tx): Promise<Handled | 'duplicate' | 'unbound'> => {
       if (bound && !(await lockBinding(tx, bound, customerId))) return 'unbound';
+      input.signal?.throwIfAborted();
       const claimed = await tx
         .insert(billingEvents)
         .values({ ...base, orgId, status: 'processed' })
@@ -551,6 +552,7 @@ export async function applyVerifiedEvent(
       if (handled === 'ignored') {
         await tx.update(billingEvents).set({ status: 'ignored' }).where(eq(billingEvents.id, event.id));
       }
+      input.signal?.throwIfAborted();
       return handled;
     });
     if (outcome === 'unbound') return { status: 500, result: 'failed', eventId: event.id };
@@ -558,6 +560,8 @@ export async function applyVerifiedEvent(
     clearBillingCaches(orgId);
     return { status: 200, result: outcome, eventId: event.id };
   } catch (error) {
+    // A disconnected worker must yield to authenticated redelivery and the durable event ledger.
+    input.signal?.throwIfAborted();
     // 5. Rolled back. Record the failure so the retry is counted, and ask the gateway to try again.
     const text = errorText(error);
     logBilling('error', 'webhook handler failed', {

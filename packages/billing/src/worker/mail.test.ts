@@ -4,6 +4,7 @@ import { it, expect, vi } from 'vitest';
 import { deliverQueuedEmails } from '../emails/deliver';
 import { SAMPLE_EMAIL_PAYLOADS } from '../emails/samples';
 import type { BillingDb } from '../server/db';
+import type { FetchLike } from '../emails/provider';
 
 const env: NodeJS.ProcessEnv = {
   NODE_ENV: 'production',
@@ -78,4 +79,23 @@ it('preserves customer audience restrictions even when provider settings are com
     { sent: 0, failed: 1, skipped: 0 },
   );
   expect(fetch).not.toHaveBeenCalled();
+});
+
+it('reuses the exact provider idempotency key and message after an ambiguous delivery', async () => {
+  const { db, claims, set } = fixture(1);
+  const attempts: Array<{ key: string | undefined; body: string }> = [];
+  const fetch: FetchLike = async (_url, init) => {
+    attempts.push({ key: init.headers['Idempotency-Key'], body: init.body });
+    if (attempts.length === 1) throw Error('response lost');
+    return { status: 200, text: async () => '{"id":"same-message"}' };
+  };
+  claims[0]!.attempts = 1;
+  await deliverQueuedEmails(db, { now, env, fetch });
+  expect(set).toHaveBeenCalledWith(expect.objectContaining({ status: 'queued' }));
+  claims[0]!.attempts = 2;
+  await deliverQueuedEmails(db, { now: new Date(now.getTime() + 300000), env, fetch });
+  expect(attempts).toHaveLength(2);
+  expect(attempts[0]!.key).toBeTruthy();
+  expect(attempts[0]).toEqual(attempts[1]);
+  expect(set).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'sent' }));
 });

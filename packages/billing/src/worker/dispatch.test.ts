@@ -1,12 +1,13 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { requestOrg } from '@kitstak/db/request-pool';
 import type { BillingRuntime } from '../server/db';
+import type { DeliverOptions } from '../emails/deliver';
 import { runScopedTick } from './dispatch';
 import { createWorker } from './handler';
 
 const actions = vi.hoisted(() => ({
   run: vi.fn(async () => ({ reminders: 0, reconciled: 0, testRenewals: 0, errors: [] as string[] })),
-  deliver: vi.fn(async () => ({ sent: 1, failed: 0, skipped: 0 })),
+  deliver: vi.fn(async (_db?: unknown, _options?: DeliverOptions) => ({ sent: 1, failed: 0, skipped: 0 })),
   apply: vi.fn(async () => ({ status: 200, result: 'processed' })),
 }));
 vi.mock('../jobs/index', () => ({ runBillingTick: actions.run }));
@@ -40,6 +41,8 @@ function fixture() {
     pending: null as string | null,
     held: 0,
     alerts: 0,
+    failReceipt: false,
+    saturated: false,
   };
   let current: string | null = null;
   const query = vi.fn(
@@ -53,7 +56,11 @@ function fixture() {
       if (sql.includes('.ignore_unbound')) return { rows: [{ result: state.inspect }] };
       if (sql.includes('.customer_workspace')) return { rows: [{ id: state.mapping }] };
       if (sql.includes('.event_work')) {
-        if (params?.[0] === 'hold') state.held++;
+        if (params?.[0] === 'done' && state.failReceipt) throw Error('acknowledgment lost');
+        if (params?.[0] === 'hold') {
+          state.held++;
+          if (state.saturated) return { rows: [{ result: 'quarantine' }] };
+        }
         if (params?.[0] === 'next') {
           const id = state.pending;
           state.pending = null;
@@ -156,9 +163,34 @@ describe('isolated worker', () => {
       now = 46000;
       return { sent: 1, failed: 0, skipped: 0 };
     });
-    const report = await runScopedTick(x.rt, env, x, () => now);
+    const report = await runScopedTick(x.rt, env, { query: x.query }, () => now);
     expect(report.errors.length).toBeGreaterThan(0);
     expect(actions.run).not.toHaveBeenCalled();
+  });
+  it('cancels a mail call on dispatcher loss and does not start another effect', async () => {
+    const x = fixture();
+    const session = new AbortController();
+    const transport = vi.fn(
+      (_url: unknown, init: RequestInit) =>
+        new Promise<Response>((_, reject) => {
+          init.signal!.addEventListener('abort', () => reject(Error('aborted')), { once: true });
+          session.abort();
+        }),
+    );
+    vi.stubGlobal('fetch', transport);
+    try {
+      actions.deliver.mockImplementationOnce(async (_db, options) => {
+        await options!.beforeSend!();
+        await options!.fetch!('https://example.invalid', { method: 'POST', headers: {}, body: '{}' });
+        return { sent: 1, failed: 0, skipped: 0 };
+      });
+      const report = await runScopedTick(x.rt, env, { query: x.query, signal: session.signal });
+      expect(transport).toHaveBeenCalledOnce();
+      expect(report.errors.length).toBeGreaterThan(0);
+      expect(actions.run).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
   it('a stale lease cannot start another step', async () => {
     const x = fixture();
@@ -196,6 +228,16 @@ describe('isolated worker', () => {
     }
     expect(actions.apply).not.toHaveBeenCalled();
   });
+  it('accepts authenticated redelivery after losing a committed receipt without repeating the effect', async () => {
+    const x = fixture();
+    x.state.failReceipt = true;
+    expect((await x.event()).status).toBe(503);
+    x.state.failReceipt = false;
+    x.state.inspect = 'duplicate';
+    expect(await (await x.event()).json()).toEqual({ ok: true, result: 'duplicate' });
+    expect(x.verify).toHaveBeenCalledTimes(2);
+    expect(actions.apply).toHaveBeenCalledOnce();
+  });
   it('recovers an expired checkout via provider lookup and stored binding', async () => {
     const x = fixture();
     x.state.inspect = 'recover';
@@ -209,6 +251,7 @@ describe('isolated worker', () => {
     expect(x.checkout).toHaveBeenCalledWith('cs_A');
     expect(actions.apply).toHaveBeenCalledWith(x.rt, x.state.event, {
       boundOrgId: ids[0],
+      signal: expect.any(AbortSignal),
       recoveredCustomerId: 'cus_A',
     });
   });
@@ -220,6 +263,18 @@ describe('isolated worker', () => {
     x.state.inspect = 'bound:' + ids[0];
     await x.tick();
     expect(x.retrieve).toHaveBeenCalledWith('evt_A');
+    expect(actions.apply).toHaveBeenCalledOnce();
+  });
+  it('alerts and requires authenticated redelivery when the deferred queue is full', async () => {
+    const x = fixture();
+    x.state.saturated = true;
+    x.state.inspect = 'retry';
+    expect((await x.event()).status).toBe(503);
+    expect(x.alert).toHaveBeenCalledWith('billing.event.quarantined');
+    expect(actions.apply).not.toHaveBeenCalled();
+    x.state.inspect = 'bound:' + ids[0];
+    expect((await x.event('wrong')).status).toBe(400);
+    expect((await x.event()).status).toBe(200);
     expect(actions.apply).toHaveBeenCalledOnce();
   });
   it('alerts on irreconcilable event identity and exhausted retries', async () => {

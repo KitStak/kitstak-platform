@@ -5,6 +5,8 @@ import { runBillingTick, type TickReport } from '../jobs/index';
 import type { BillingRuntime } from '../server/db';
 import { runForOrg } from '@kitstak/db/request-pool';
 export type Dispatch = {
+  signal?: AbortSignal;
+  verify?: () => Promise<void>;
   query: (sql: string, params?: string[]) => Promise<{ rows: Record<string, unknown>[] }>;
 };
 
@@ -43,6 +45,7 @@ export async function runScopedTick(
   const paced = resolveEmailProvider(env) === 'resend';
   let activeId: string | null = null;
   const fence = async () => {
+    session.signal?.throwIfAborted();
     if (
       now() - started >= 45_000 ||
       !activeId ||
@@ -50,6 +53,7 @@ export async function runScopedTick(
       now() - started >= 45_000
     )
       throw new Error('Expired billing turn');
+    session.signal?.throwIfAborted();
   };
   const guarded = {
     ...rt,
@@ -86,10 +90,13 @@ export async function runScopedTick(
         beforeSend: fence,
         fetch: async (url, init) => {
           const timeout = AbortSignal.timeout(Math.max(1, Math.min(8000, 45000 - (now() - started))));
+          const signals = [timeout];
+          if (session.signal) signals.push(session.signal);
+          if (init.signal) signals.push(init.signal);
           return fetch(url, {
             ...init,
             redirect: 'error',
-            signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
+            signal: AbortSignal.any(signals),
           });
         },
       });
