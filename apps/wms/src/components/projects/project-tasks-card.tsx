@@ -235,14 +235,15 @@ function CreateTaskForm({
     ['project-tasks', 'options'],
     open ? '/api/project-tasks/options' : null,
     {
-      staleTime: 60_000,
+      staleTime: 0,
+      retry: false,
+      refetchOnWindowFocus: true,
     },
   );
-  const projects: readonly WritableProject[] = React.useMemo(
-    () => options.data?.data.projects ?? [],
-    [options.data],
-  );
-  const people = options.data?.data.people ?? [];
+  // React Query keeps cached data on failed refetch, including a provider denial.
+  const current = options.isSuccess && !options.isFetching ? options.data.data : undefined;
+  const projects: readonly WritableProject[] = current?.projects ?? [];
+  const people = current?.people ?? [];
   const [title, setTitle] = React.useState('');
   const [chosenProjectId, setProjectId] = React.useState<string | null>(null);
   const [statusId, setStatusId] = React.useState<string | null>(null);
@@ -256,10 +257,11 @@ function CreateTaskForm({
   const projectFieldId = React.useId();
 
   // Until the user picks, default to the most recently used project.
-  const projectId = chosenProjectId ?? projects[0]?.id ?? null;
+  const candidate = chosenProjectId ?? projects[0]?.id ?? null;
 
-  const project = projects.find((p) => p.id === projectId);
-  const noProjects = options.isSuccess && projects.length === 0;
+  const project = projects.find((p) => p.id === candidate);
+  const projectId = project?.id ?? null;
+  const noProjects = current && projects.length === 0;
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -315,6 +317,9 @@ function CreateTaskForm({
         description={`Linked to ${NOUN[kind]} ${recordLabel}. Your team sees it in KitStak Projects.`}
       />
       <DialogBody className="flex flex-col gap-4">
+        {options.isError ? (
+          <p role="alert">Projects is unavailable. Reopen this dialog to try again.</p>
+        ) : null}
         {noProjects ? (
           <p className="rounded-md border border-dashed border-border bg-surface-sunken px-3 py-3 text-center text-sm text-secondary">
             You don’t have a project you can add tasks to yet. Create one in KitStak Projects first.
@@ -357,7 +362,7 @@ function CreateTaskForm({
             invalid={Boolean(errors.projectId)}
             placeholder="Pick a project"
             emptyText="No projects match"
-            disabled={noProjects}
+            disabled={!projects.length}
           />
           <FieldError id={`${projectFieldId}-error`} message={errors.projectId} />
         </div>
@@ -366,7 +371,7 @@ function CreateTaskForm({
             <FieldLabel>Status</FieldLabel>
             <Select
               aria-label="Status"
-              value={statusId}
+              value={project ? statusId : null}
               onChange={setStatusId}
               options={(project?.statuses ?? [])
                 .filter((s) => s.category !== 'cancelled')
@@ -388,7 +393,8 @@ function CreateTaskForm({
             <FieldLabel>Assignee</FieldLabel>
             <Combobox
               aria-label="Assignee"
-              value={assigneeId}
+              value={project ? assigneeId : null}
+              disabled={!project}
               onChange={(value) => setAssigneeId(value)}
               options={people.map((p) => ({ value: p.id, label: p.name, description: p.email }))}
               loading={options.isPending}
@@ -423,7 +429,7 @@ function CreateTaskForm({
         <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
           Cancel
         </Button>
-        <Button type="submit" variant="primary" disabled={saving || noProjects} data-testid="wms-task-submit">
+        <Button type="submit" variant="primary" disabled={saving || !projectId} data-testid="wms-task-submit">
           {saving ? 'Creating…' : 'Create task'}
         </Button>
       </DialogFooter>

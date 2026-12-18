@@ -16,7 +16,7 @@ export function useCrmAccountSearch(query: string, enabled = true) {
   return useApiQuery<CrmAccountSearchDto>(
     ['crm-accounts', q],
     enabled ? `/api/crm/accounts${q ? `?q=${encodeURIComponent(q)}` : ''}` : null,
-    { staleTime: 15_000, retry: false },
+    { staleTime: 0, retry: false, refetchOnWindowFocus: true },
   );
 }
 
@@ -25,7 +25,7 @@ export function useCrmAccountById(itemId: string | null, enabled = true) {
   return useApiQuery<CrmAccountSearchDto>(
     ['crm-account', itemId ?? ''],
     enabled && itemId ? `/api/crm/accounts?id=${encodeURIComponent(itemId)}` : null,
-    { staleTime: 15_000, retry: false },
+    { staleTime: 0, retry: false, refetchOnWindowFocus: true },
   );
 }
 
@@ -43,7 +43,8 @@ export function CrmAccountPicker({
 }) {
   const [query, setQuery] = React.useState('');
   const search = useCrmAccountSearch(query);
-  const accounts = search.data?.data.accounts ?? [];
+  const accounts =
+    search.isSuccess && !search.isFetching && search.data.data.available ? search.data.data.accounts : [];
   return (
     <div className="flex flex-col gap-2" data-testid="crm-account-picker">
       <Input
@@ -54,7 +55,9 @@ export function CrmAccountPicker({
         aria-label="Search CRM accounts"
         autoFocus={autoFocus}
       />
-      {search.isPending ? (
+      {search.isError ? (
+        <p role="alert">CRM accounts are unavailable.</p>
+      ) : search.isPending || search.isFetching ? (
         <p className="text-sm text-secondary">Loading accounts…</p>
       ) : accounts.length === 0 ? (
         <p className="text-sm text-secondary">

@@ -348,8 +348,9 @@ function LinkProjectDialog({
 }) {
   const options = useProjectOptions(open);
   const link = useLinkItemProject(itemId);
-  const [projectId, setProjectId] = useState<string | null>(null);
+  const [chosenProjectId, setProjectId] = useState<string | null>(null);
   const projects = (options.data?.projects ?? []).filter((project) => !excludeIds.includes(project.id));
+  const projectId = projects.find((entry) => entry.id === chosenProjectId)?.id ?? null;
   const submit = async () => {
     if (!projectId) return;
     try {
@@ -367,6 +368,9 @@ function LinkProjectDialog({
       <DialogContent size="sm">
         <DialogHeader title="Link a project" description="Its progress shows up here." />
         <DialogBody className="pb-5">
+          {options.isError ? (
+            <p role="alert">Projects is unavailable. Reopen this dialog to try again.</p>
+          ) : null}
           <Combobox
             aria-label="Project"
             value={projectId}
@@ -380,7 +384,7 @@ function LinkProjectDialog({
             placeholder={options.isPending ? 'Loading projects…' : 'Pick a project'}
             searchPlaceholder="Search projects…"
             emptyMessage={options.isPending ? 'Loading projects…' : 'No other projects you can edit'}
-            disabled={options.isPending}
+            disabled={!projects.length}
           />
         </DialogBody>
         <DialogFooter>

@@ -18,7 +18,7 @@
  * never a wall: pages open and read, exports work, and every change is refused here.
  */
 import { offlineEntitlements } from '@kitstak/entitlements/dev';
-import { WMS_APP } from '@kitstak/capabilities/registry';
+import { providerFor, WMS_APP, WMS_PROVIDERS } from '@kitstak/capabilities/registry';
 import {
   getModuleAccess,
   isDevAllowAll,
@@ -94,6 +94,24 @@ export async function wmsSiblingLevel(
   onFailure: 'lock' | 'throw' = 'lock',
 ): Promise<SiblingLevel> {
   return siblingLevel(await siblingAccessForOrg(db, orgId, module, capability, onFailure), use);
+}
+
+/**
+ * ADR-017: direct lookups refuse a locked provider. The service still owns feature,
+ * membership and schema readiness checks and only offers writable options at full access.
+ */
+export async function requirePickerProvider(
+  db: AppDb,
+  orgId: string,
+  picker: 'accounts' | 'tasks',
+): Promise<void> {
+  const provider = providerFor(WMS_PROVIDERS[picker]);
+  if ((await siblingAccessForOrg(db, orgId, provider, provider + '.app', 'throw')) === 'locked') {
+    const name = provider === 'crm' ? 'CRM' : 'Projects';
+    throw new AppError('ENTITLEMENT_MISSING', name + ' is not in your plan.', {
+      details: { module: provider },
+    });
+  }
 }
 
 /** The one sentence every refused write shows in view only (SPEC 9.4). */

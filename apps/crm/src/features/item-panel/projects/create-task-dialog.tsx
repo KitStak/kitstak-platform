@@ -103,9 +103,10 @@ function CreateTaskForm({
   // otherwise the most recently used project.
   const linkedDefault =
     (linkedProjectIds ?? []).find((id) => projects.some((entry) => entry.id === id)) ?? null;
-  const projectId = chosenProjectId ?? linkedDefault ?? projects[0]?.id ?? null;
+  const candidate = chosenProjectId ?? linkedDefault ?? projects[0]?.id ?? null;
 
-  const project: WritableProject | undefined = projects.find((entry) => entry.id === projectId);
+  const project: WritableProject | undefined = projects.find((entry) => entry.id === candidate);
+  const projectId = project?.id ?? null;
   const statusOptions = useMemo(
     () =>
       (project?.statuses ?? [])
@@ -159,7 +160,7 @@ function CreateTaskForm({
     }
   };
 
-  const noProjects = options.isSuccess && projects.length === 0;
+  const noProjects = options.data && projects.length === 0;
 
   return (
     <form onSubmit={submit} className="flex min-h-0 flex-col" noValidate>
@@ -177,6 +178,9 @@ function CreateTaskForm({
         }
       />
       <DialogBody className="flex flex-col gap-4 pb-5">
+        {options.isError ? (
+          <p role="alert">Projects is unavailable. Reopen this dialog to try again.</p>
+        ) : null}
         {noProjects ? (
           <div className="rounded-lg border border-dashed border-border-default bg-sunken px-4 py-5 text-center text-sm text-fg-secondary">
             You don’t have a project you can add tasks to yet. Create a project first, then come back here.
@@ -218,7 +222,7 @@ function CreateTaskForm({
               placeholder={options.isPending ? 'Loading projects…' : 'Pick a project'}
               searchPlaceholder="Search projects…"
               emptyMessage={options.isPending ? 'Loading projects…' : 'No projects match'}
-              disabled={options.isPending || noProjects}
+              disabled={!projects.length}
             />
           )}
         </Field>
@@ -228,7 +232,7 @@ function CreateTaskForm({
               <Select
                 id={inputId}
                 aria-label="Status"
-                value={statusId ?? statusOptions[0]?.value}
+                value={project ? (statusId ?? statusOptions[0]?.value) : undefined}
                 onValueChange={setStatusId}
                 options={statusOptions}
                 placeholder="First column"
@@ -253,7 +257,8 @@ function CreateTaskForm({
                 id={inputId}
                 aria-label="Assignee"
                 invalid={invalid}
-                value={assigneeId}
+                value={project ? assigneeId : null}
+                disabled={!project}
                 onValueChange={(value) => setAssigneeId(value ?? UNASSIGNED)}
                 options={people}
                 searchPlaceholder="Search people…"
@@ -308,7 +313,7 @@ function CreateTaskForm({
           <Button
             type="submit"
             loading={create.isPending}
-            disabled={noProjects}
+            disabled={!projectId}
             data-testid="crm-task-submit"
           >
             Create task

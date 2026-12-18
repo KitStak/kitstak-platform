@@ -25,7 +25,7 @@ import { buildAuthContext, type AuthContext } from '@/server/auth/context';
 import { isSafeMethod, verifyOrigin } from '@/server/auth/origin';
 import { allows } from '@/server/auth/permissions';
 import { auditIp, clientIp, hitRateLimit, RATE_LIMITS, type RateLimitPolicy } from '@/server/auth/rate-limit';
-import { requireWmsEntitlement } from '@/server/auth/entitlements';
+import { requirePickerProvider, requireWmsEntitlement } from '@/server/auth/entitlements';
 import { CONTEXT_CLIENT_COOKIE, CONTEXT_WAREHOUSE_COOKIE } from '@/server/auth/scope';
 import { getRequestSession, readCookie } from '@/server/auth/session';
 import { log } from '@/server/log';
@@ -74,12 +74,16 @@ export interface RouteCtx<Q, B, P, A extends AuthMode> {
   audit(entry: Omit<AuditEntry, 'userId' | 'ip' | 'userAgent'>): Promise<void>;
 }
 
+type PickerProvider = (query: Readonly<Record<string, string>>) => 'tasks' | 'accounts' | null;
+
 export interface RouteConfig<QS extends Schema, BS extends Schema, PS extends Schema, A extends AuthMode, R> {
   /** Label for logs; defaults to the request path. */
   readonly name?: string;
   readonly auth?: A;
   /** Required permission (any-of when an array). */
   readonly permission: string | readonly string[];
+  /** ADR-017 explicit sibling reads check provider access before resource permissions. */
+  readonly pickerProvider?: PickerProvider;
   readonly query?: QS;
   readonly body?: BS;
   readonly params?: PS;
@@ -160,6 +164,7 @@ async function guard(
   config: {
     auth?: AuthMode;
     permission: string | readonly string[];
+    pickerProvider?: PickerProvider;
     csrf?: boolean;
     rateLimit?: RateLimitPolicy | false;
   },
@@ -199,6 +204,12 @@ async function guard(
       new URL(request.url).pathname,
       request.method,
     )) === 'full';
+
+  if (required && session.ok && config.pickerProvider) {
+    // Match the handler's last-value query parsing, including repeated parameters.
+    const picker = config.pickerProvider(Object.fromEntries(new URL(request.url).searchParams));
+    if (picker) await requirePickerProvider(db, session.user.orgId, picker);
+  }
 
   const auth = session.ok
     ? await buildAuthContext(db, session.user, {

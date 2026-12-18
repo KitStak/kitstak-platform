@@ -277,3 +277,49 @@ describe('withApi', () => {
     expect(response.headers.get('x-request-id')).toBeTruthy();
   });
 });
+
+const picker = vi.hoisted(() => ({
+  access: vi.fn(),
+  options: vi.fn(async () => ({ projects: [], people: [] })),
+}));
+vi.mock('@kitstak/entitlements', async (original) => ({
+  ...(await original<typeof import('@kitstak/entitlements')>()),
+  getModuleAccess: picker.access,
+}));
+vi.mock('@/server/services/projects-bridge', () => ({ getProjectOptions: picker.options }));
+
+describe('ADR-017 forced Projects picker reads', () => {
+  const path = 'http://localhost:3100/api/v1/crm/projects/options';
+  async function options() {
+    const { GET } = await import('@/app/api/v1/crm/projects/options/route');
+    return GET(new Request(path, { headers: { 'x-org-id': ORG_ID } }), noParams);
+  }
+  beforeEach(() => {
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+    picker.options.mockClear();
+  });
+  it('names Projects in the 402 when it is locked or absent', async () => {
+    picker.access.mockImplementation(async (_db, _org, module) => (module === 'crm' ? 'full' : 'locked'));
+    const res = await options();
+    expect(res.status).toBe(402);
+    expect(await json(res)).toMatchObject({
+      ok: false,
+      error: { code: 'entitlement.missing', module: 'projects' },
+    });
+    expect(picker.access).toHaveBeenCalledWith(expect.anything(), ORG_ID, 'projects', 'projects.app');
+    expect(picker.options).not.toHaveBeenCalled();
+  });
+  it('checks provider access before permission and still refuses an ungranted reader', async () => {
+    sessionMock.findOrgMembership.mockResolvedValue({ ...membership('viewer'), assignments: [] });
+    picker.access.mockImplementation(async (_db, _org, module) => (module === 'crm' ? 'full' : 'locked'));
+    expect((await options()).status).toBe(402);
+    picker.access.mockResolvedValue('full');
+    expect((await options()).status).toBe(403);
+    expect(picker.options).not.toHaveBeenCalled();
+  });
+  it.each(['read_only', 'full'])('preserves service checks at %s', async (access) => {
+    picker.access.mockResolvedValue(access);
+    expect((await options()).status).toBe(200);
+    expect(picker.options).toHaveBeenCalledOnce();
+  });
+});

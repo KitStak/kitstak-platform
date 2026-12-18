@@ -32,7 +32,7 @@ import {
 } from '@/server/auth/session';
 import { mustChangePassword } from '@/server/auth/password-change';
 import { db, type Database } from '@/server/db';
-import { orgCrmAccess } from '@/server/entitlements';
+import { orgAppAccess, orgCrmAccess } from '@/server/entitlements';
 import { isPlanSafeMethod, PLAN_LOCKED_MESSAGE, PLAN_READ_ONLY_MESSAGE } from '@/server/plan-gate';
 import { trustedOrigins } from '@/server/env';
 import { ORG_HEADER, REQUEST_ID_HEADER, type ApiMeta } from '@/server/http/envelope';
@@ -92,6 +92,8 @@ export interface ApiOptions {
    * section 9.4). Every other POST, PATCH, PUT and DELETE is refused in view only.
    */
   readonly planRead?: boolean;
+  /** ADR-017 explicit sibling reads check provider access before resource permissions. */
+  readonly pickerProvider?: 'projects';
   /**
    * Accept platform API tokens (`ks_pat_`) here. Off by default: a route without it refuses them.
    * Needs `permission`. Never set it on a delete (docs/integration/AGENT_WRITE_API.md W7).
@@ -317,6 +319,20 @@ export function withApi<const O extends ApiOptions, T>(
           await logRefusal(platformWrite, 'plan.read_only');
           return NextResponse.json(
             { ok: false, error: { code: 'plan.read_only', module: 'crm', message: PLAN_READ_ONLY_MESSAGE } },
+            { status: 402, headers: { ...BASE_HEADERS, [REQUEST_ID_HEADER]: requestId } },
+          );
+        }
+        const provider = options.pickerProvider;
+        if (provider && (await orgAppAccess(membership.organization.id, provider)) === 'locked') {
+          return NextResponse.json(
+            {
+              ok: false,
+              error: {
+                code: 'entitlement.missing',
+                module: provider,
+                message: 'Projects is unavailable for this organization.',
+              },
+            },
             { status: 402, headers: { ...BASE_HEADERS, [REQUEST_ID_HEADER]: requestId } },
           );
         }

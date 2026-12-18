@@ -6,5 +6,7 @@ import { searchCrmAccounts } from '@/server/crm/accounts';
 export const GET = defineRoute({
   permission: 'settings.clients.view',
   query: z.object({ q: z.string().trim().max(100).optional(), id: z.uuid().optional() }),
+  // Unfiltered requests discover and hide the CRM step in the standalone client wizard.
+  pickerProvider: ({ id, q }) => (id || q?.trim() ? 'accounts' : null),
   handler: async ({ db, auth, query }) => await searchCrmAccounts(db, auth, query.q ?? '', query.id),
 });

@@ -56,12 +56,20 @@ export function usePrefetchItemProjects(itemId: string | null) {
 /** Projects the user can add tasks to (with their statuses) + the people they can assign. */
 export function useProjectOptions(enabled: boolean) {
   const orgId = useOrgId();
-  return useQuery({
+  const result = useQuery({
     queryKey: projectsKeys.options(orgId),
     queryFn: ({ signal }) => apiRequest<ProjectOptionsDto>('/crm/projects/options', { orgId, signal }),
     enabled,
-    staleTime: 60_000,
+    staleTime: 0,
+    retry: false,
+    refetchOnWindowFocus: true,
   });
+  // A denied refetch retains the previous response in React Query. Do not offer it again.
+  return {
+    data: enabled && result.isSuccess && !result.isFetching ? result.data : undefined,
+    isPending: result.isPending || result.isFetching,
+    isError: result.isError,
+  };
 }
 
 export function useCreateItemTask(itemId: string) {
