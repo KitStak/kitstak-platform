@@ -308,6 +308,36 @@ export async function getSuggestedJobHours(
 }
 
 /**
+ * Latest approval visible to the agency bill comparison. Keep the same eligibility
+ * rules as getAgencyHours, returning only a day in the caller's workspace timezone.
+ */
+export async function lastAgencyApprovalDay(
+  db: BridgeExecutor,
+  input: { readonly orgId: string; readonly timezone: string },
+): Promise<string | null> {
+  if (!isUuid(input.orgId)) return null;
+  try {
+    if (!(await clockReady(db, 'crew.time_days', 'crew.week_approvals'))) return null;
+    const [row] = await query<{ day: string | null }>(
+      db,
+      sql`select (max(a.approved_at) at time zone ${input.timezone})::date::text as day
+            from crew.week_approvals a
+           where a.org_id = ${input.orgId} and a.status = 'approved'
+             and exists (
+               select 1 from crew.time_days d
+               join crew.people p on p.org_id = d.org_id and p.id = d.person_id
+               join core.vendors v on v.org_id = p.org_id and v.id = p.agency_vendor_id
+               where d.org_id = a.org_id and d.site_id = a.site_id and d.week_start = a.week_start
+                 and p.is_sample = false and d.worked_minutes > 0
+             )`,
+    );
+    return row?.day ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Approved hours per agency for the site weeks that start on `weekStart` (SPEC 8.6), per person.
  * Ledger compares them with the agency's bill ("Agency billed 412 hours. Crew recorded 396.").
  * Weeks not approved yet are counted in `weeksWaiting`, never in the hours.

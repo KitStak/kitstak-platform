@@ -5,7 +5,8 @@
  * read shows as not connected, and Ledger keeps working on its own.
  *
  * "Last" comes from Ledger's own rows (invoice sources, bridge events, bills matched to a purchase
- * order, Pulse accruals, Projects tasks, customers added from CRM), so it needs no sibling read.
+ * order, Pulse accruals, Projects tasks, customers added from CRM). Crew supplies the most recent
+ * approval date for temp agency hours that Ledger can currently read.
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
@@ -14,7 +15,7 @@ import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { orgModuleFlags } from '@/server/entitlements';
 import type { DomainContext } from './_shared';
-import { crewAvailability } from './crew-hours';
+import { crewAvailability, readLastAgencyApprovalDay } from './crew-hours';
 import { crmIsReady } from './crm-accounts';
 import { projectsAvailable } from './projects-tasks';
 import { pulseJobsAvailable } from './pulse-jobs';
@@ -126,7 +127,7 @@ async function safely<T>(where: string, read: () => Promise<T>, fallback: T): Pr
   }
 }
 
-/** The last day each app sent something across, from Ledger's own rows. */
+/** Ledger receipts and the latest live agency approval, in the ledger timezone. */
 async function lastDays(
   ctx: DomainContext,
 ): Promise<Readonly<Record<Exclude<ConnectedAppKey, 'portal'>, string | null>>> {
@@ -136,7 +137,7 @@ async function lastDays(
     pulse: string | null;
     projects: string | null;
     crm: string | null;
-    crew: string | null;
+    timezone: string;
   }>(
     sql`with tz as (select coalesce((select timezone from ledger.settings where org_id = ${org}), 'UTC') as zone)
         select
@@ -147,16 +148,14 @@ async function lastDays(
            ) at time zone (select zone from tz))::date::text) as wms,
           (select (greatest(
              (select max(created_at) from ledger.invoice_sources where org_id = ${org} and source_type like 'pulse%'),
-             (select max(processed_at) from ledger.bridge_events where org_id = ${org} and kind = 'pulse_month_changed'),
              (select max(created_at) from ledger.accruals where org_id = ${org} and source = 'pulse')
            ) at time zone (select zone from tz))::date::text) as pulse,
           (select (greatest(
              (select max(created_at) from ledger.invoice_sources where org_id = ${org} and source_type like 'program%'),
-             (select max(processed_at) from ledger.bridge_events where org_id = ${org} and kind = 'pm_program_changed'),
              (select max(created_at) from ledger.activity where org_id = ${org} and verb in ('collections.task_made', 'close.task_in_projects'))
            ) at time zone (select zone from tz))::date::text) as projects,
           (select (max(created_at) at time zone (select zone from tz))::date::text from ledger.customer_profiles where org_id = ${org} and crm_account_item_id is not null) as crm,
-          (select (max(processed_at) at time zone (select zone from tz))::date::text from ledger.bridge_events where org_id = ${org} and kind = 'crew_hours_approved') as crew`,
+          (select zone from tz) as timezone`,
   );
   const row = result.rows[0];
   return {
@@ -164,7 +163,11 @@ async function lastDays(
     pulse: row?.pulse ?? null,
     projects: row?.projects ?? null,
     crm: row?.crm ?? null,
-    crew: row?.crew ?? null,
+    crew: await safely(
+      'crew approval day',
+      () => readLastAgencyApprovalDay(ctx, row?.timezone ?? 'UTC'),
+      null,
+    ),
   };
 }
 
