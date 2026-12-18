@@ -15,13 +15,8 @@ export function pulseVisibility(
   const check =
     money && parity?.state !== 'hidden' && parity?.projectsCents != null && parity.pulseCents != null;
   // Related jobs can exist without a primary job. Their own report still redacts each amount.
-  const relatedMoney = parity?.job
-    ? money
-    : !summaryFailed &&
-      !parity?.moneyHidden &&
-      parity?.available !== false &&
-      !detail.isError &&
-      !pulse?.moneyHidden &&
-      pulse?.available !== false;
-  return { money, check, relatedMoney };
+  const relatedJobs =
+    !summaryFailed && !detail.isError && parity?.available !== false && pulse?.available !== false;
+  const relatedMoney = parity?.job ? money : relatedJobs && !parity?.moneyHidden && !pulse?.moneyHidden;
+  return { money, check, relatedJobs, relatedMoney };
 }

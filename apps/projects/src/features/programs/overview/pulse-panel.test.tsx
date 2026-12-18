@@ -84,7 +84,7 @@ it('suppresses the settings check and overview gap on mismatched, missing or fai
     { ...detail, data: { ...data, job: null } },
     { ...detail, data: { ...data, job: { ...data.job, id: 'previous' } } },
   ])
-    expect(pulseVisibility(parity, pulse, false)).toEqual({
+    expect(pulseVisibility(parity, pulse, false)).toMatchObject({
       money: false,
       check: false,
       relatedMoney: false,
@@ -106,4 +106,24 @@ it('keeps Projects money separate from stale related totals', () => {
   expect(html).toContain('123.45');
   expect(html).not.toContain('129.45');
   expect(html).not.toContain('6.00');
+});
+
+it('hides cached job identities and links when a new response denies Pulse', () => {
+  for (const pulse of [
+    { ...detail, data: { available: false } },
+    { ...detail, isError: true },
+  ]) {
+    expect(pulseVisibility(parity, pulse, false).relatedJobs).toBe(false);
+    expect(renderToStaticMarkup(<PulsePanel parity={parity} pulse={pulse} showMoney={false} />)).toBe('');
+  }
+  expect(
+    pulseVisibility(parity, { ...detail, data: { ...data, moneyHidden: true } }, false).relatedJobs,
+  ).toBe(true);
+});
+
+it('drops the previous job when detail confirms the link changed or was removed', () => {
+  for (const next of [null, { ...data.job, id: 'replacement' }]) {
+    const pulse = { ...detail, data: { ...data, job: next } };
+    expect(renderToStaticMarkup(<PulsePanel parity={parity} pulse={pulse} showMoney={false} />)).toBe('');
+  }
 });

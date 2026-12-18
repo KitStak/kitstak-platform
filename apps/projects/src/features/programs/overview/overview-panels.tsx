@@ -473,9 +473,10 @@ export function PulsePanel({
   const hydrated = useHydrated();
   const [linking, setLinking] = useState(false);
   // Summary and detail refresh independently. Either denial must override cached amounts.
-  if (pulse.data?.available === false) return null;
+  if (pulse.isError || pulse.data?.available === false) return null;
+  if (pulse.data && pulse.data.job?.id !== parity.job?.id) return null;
   if (!parity.job && (pulse.data?.readOnly || pulse.data?.moneyHidden)) return null;
-  const job = pulse.data?.job?.id === parity.job?.id ? pulse.data?.job : null;
+  const job = pulse.data?.job;
   const moneyHidden = projectsHidden || !showMoney;
   // This month's revenue is what Pulse stamped for the program (it matches Projects to the cent).
   // Cost, profit and margin are the job's own totals to date, read from the same Pulse numbers the

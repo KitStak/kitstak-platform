@@ -1263,8 +1263,9 @@ function DangerSection() {
 export function SettingsTab() {
   const { capabilities, program, moneyHidden, key, today } = useCurrentProgram();
   const enabled = Boolean(program.pulseJob && capabilities.seesSync && !moneyHidden);
-  const summary = useProgramSummary(key, monthOf(today), { enabled });
-  const pulse = useProgramPulse(key, { enabled });
+  const month = monthOf(today);
+  const summary = useProgramSummary(key, month, { enabled });
+  const pulse = useProgramPulse(key, month, { enabled });
   const { check } = pulseVisibility(
     summary.data?.pulse,
     pulse,

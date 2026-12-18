@@ -692,7 +692,7 @@ export function OverviewTab({ initialSummary, updateDraft, loadedAt }: OverviewT
     initialDataUpdatedAt: loadedAt,
   });
   const summary = summaryQuery.data ?? initialSummary;
-  const pulse = useProgramPulse(key, { enabled: Boolean(summary.pulse?.available) });
+  const pulse = useProgramPulse(key, summary.month, { enabled: Boolean(summary.pulse?.available) });
   const summaryFailed = summaryQuery.isError || moneyHidden || summary.moneyHidden;
   const visibility = pulseVisibility(summary.pulse, pulse, summaryFailed);
   const chartQuery = useProgramSummary(key, month, { enabled: month !== thisMonth });
@@ -747,7 +747,8 @@ export function OverviewTab({ initialSummary, updateDraft, loadedAt }: OverviewT
     }
   };
   const showLinkedWork =
-    !summaryFailed && Boolean(summary.linkedWork && summary.linkedWork.relatedJobs.length > 0);
+    visibility.relatedJobs &&
+    Boolean(summary.linkedWork?.pulseAvailable && summary.linkedWork.relatedJobs.length > 0);
   return (
     <div
       className="mx-auto grid w-full max-w-[1240px] gap-4 px-4 py-4 sm:px-6 sm:py-5 lg:grid-cols-[1.65fr_1fr]"
