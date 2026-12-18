@@ -2,8 +2,13 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { DomainError, forbidden } from '@/server/errors';
 import { apiFileRoute } from './api';
 
-const mocks = vi.hoisted(() => ({ context: vi.fn(), plan: vi.fn(), permission: vi.fn() }));
-vi.mock('@/server/session', () => ({ getApiContext: mocks.context }));
+const mocks = vi.hoisted(() => ({
+  context: vi.fn(),
+  auditDenied: vi.fn(),
+  plan: vi.fn(),
+  permission: vi.fn(),
+}));
+vi.mock('@/server/session', () => ({ getApiContext: mocks.context, auditDenied: mocks.auditDenied }));
 vi.mock('@/server/plan-gate', () => ({ assertPlanAllows: mocks.plan }));
 vi.mock('@/server/request-permission', () => ({ requirePermission: mocks.permission }));
 vi.mock('@/server/db/scope', () => ({ withOrg: (_org: string, run: () => unknown) => run() }));
@@ -28,6 +33,7 @@ it('conceals inaccessible card copies before loading a file', async () => {
   const response = await get();
   expect(response.status).toBe(404);
   expect(await response.json()).toMatchObject({ error: { code: 'NOT_FOUND' } });
+  expect(mocks.auditDenied).not.toHaveBeenCalled();
   expect(handler).not.toHaveBeenCalled();
 });
 it('keeps session and plan failures separate from file access', async () => {
@@ -37,7 +43,19 @@ it('keeps session and plan failures separate from file access', async () => {
   mocks.plan.mockRejectedValueOnce(new DomainError('NOT_ENTITLED', 'Locked'));
   expect((await get()).status).toBe(402);
   expect(mocks.permission).not.toHaveBeenCalled();
+  expect(mocks.auditDenied).not.toHaveBeenCalled();
   expect(handler).not.toHaveBeenCalled();
+});
+it('audits an explicit file handler refusal for the verified reader once', async () => {
+  handler.mockRejectedValueOnce(forbidden());
+  expect((await get()).status).toBe(403);
+  expect(mocks.auditDenied).toHaveBeenCalledTimes(1);
+  expect(mocks.auditDenied).toHaveBeenCalledWith(
+    expect.objectContaining({
+      org: expect.objectContaining({ id: 'org' }),
+      user: expect.objectContaining({ id: 'reader' }),
+    }),
+  );
 });
 it('runs the file handler only after the permission check', async () => {
   const response = await get();

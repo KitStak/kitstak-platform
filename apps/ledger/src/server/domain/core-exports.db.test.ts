@@ -6,8 +6,8 @@ import { withOrg } from '@/server/db/scope';
 import { ensureLedgerSetup } from './setup';
 import { exportBookFile, exportEverything } from './doc-exports';
 import { ledgerAccessFor } from './access';
-const { getApiContext } = vi.hoisted(() => ({ getApiContext: vi.fn() }));
-vi.mock('@/server/session', () => ({ getApiContext }));
+const { getApiContext, auditDenied } = vi.hoisted(() => ({ getApiContext: vi.fn(), auditDenied: vi.fn() }));
+vi.mock('@/server/session', () => ({ getApiContext, auditDenied }));
 vi.mock('@/server/plan-gate', () => ({
   assertPlanAllows: async () => undefined,
   isPlanSafeMethod: (method: string) => method === 'GET',
@@ -97,6 +97,9 @@ it.skipIf(!ready)(
       expect((await exportEverything(owner)).files).not.toContain('invoices.csv');
       await org.query("delete from core.member_roles where org_id=$1 and app='ledger'", [org.orgId]);
       expect((await request()).status).toBe(403);
+      expect(auditDenied).toHaveBeenCalledTimes(5);
+      for (const [context] of auditDenied.mock.calls)
+        expect(context).toMatchObject({ user: { id: owner.userId }, org: { id: org.orgId } });
       await expect(exportEverything(owner)).rejects.toMatchObject({ code: 'FORBIDDEN' });
     } finally {
       vi.unstubAllEnvs();

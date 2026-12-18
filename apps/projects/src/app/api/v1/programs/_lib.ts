@@ -10,7 +10,7 @@ import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { orgHasProjectsModule } from '@/server/entitlements';
 import { DomainError } from '@/server/errors';
 import { errorResponse } from '@/server/http/api';
-import { getApiContext } from '@/server/session';
+import { auditDenied, getApiContext } from '@/server/session';
 
 export const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 export const ISO_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -55,8 +55,10 @@ export function fileRoute<P>(
   options: { permission: Permission },
 ) {
   return runRequest(async (request: Request, route: { params: Promise<P> }): Promise<Response> => {
+    let verified: Parameters<typeof auditDenied>[0] | null = null;
     try {
       const context = await getApiContext(request);
+      verified = context;
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
       if (!(await orgHasProjectsModule(context.org.id)))
         throw new DomainError('NOT_ENTITLED', 'KitStak Projects is not turned on for this organization.');
@@ -76,7 +78,9 @@ export function fileRoute<P>(
         },
       });
     } catch (error) {
-      return errorResponse(error);
+      const response = errorResponse(error);
+      if (verified && response.status === 403) await auditDenied(verified);
+      return response;
     }
   });
 }

@@ -7,8 +7,8 @@ import { crmRecord } from '@/test/crm-record';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from '../_shared';
 
-const { getApiContext } = vi.hoisted(() => ({ getApiContext: vi.fn() }));
-vi.mock('@/server/session', () => ({ getApiContext }));
+const { getApiContext, auditDenied } = vi.hoisted(() => ({ getApiContext: vi.fn(), auditDenied: vi.fn() }));
+vi.mock('@/server/session', () => ({ getApiContext, auditDenied }));
 vi.mock('@/server/entitlements', async (original) => ({
   ...(await original<typeof import('@/server/entitlements')>()),
   orgHasProjectsModule: async () => true,
@@ -233,6 +233,9 @@ describe.skipIf(!ready)('programs: create, isolation and guards', () => {
       expect(blocked.status).toBe(403);
       expect(blocked.headers.get('content-disposition')).toBeNull();
     }
+    expect(auditDenied).toHaveBeenCalledTimes(3);
+    for (const [context] of auditDenied.mock.calls)
+      expect(context).toMatchObject({ user: { id: owner.userId }, org: { id: owner.orgId } });
     const detail = await programs.getProgramDetail(actor, 'GLOVE');
     expect(detail.moneyHidden).toBe(true);
     expect(detail.month.revenueCents).toBeNull();
