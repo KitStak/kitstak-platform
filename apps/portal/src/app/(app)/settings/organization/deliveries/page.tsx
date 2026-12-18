@@ -1,3 +1,6 @@
+import { projectsRecovery } from '@kitstak/pm-bridge/recovery';
+import { ledgerRecovery } from '@kitstak/ledger-bridge/recovery';
+import { pulseRecovery } from '@kitstak/pulse-bridge/recovery';
 import { runRequest } from '@kitstak/db/request-pool';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -14,6 +17,7 @@ import { portalAllows } from '@/server/portal-permissions';
 import { listUserOrgs, resolveActiveOrg } from '@/server/orgs';
 import { requirePageSession } from '@/server/session';
 
+const inboxes = [projectsRecovery, ledgerRecovery, pulseRecovery];
 const path = '/settings/organization/deliveries';
 async function actor() {
   const session = await requirePageSession(path);
@@ -29,6 +33,7 @@ async function retryScoped(form: FormData) {
   const who = await actor();
   const input = z
     .object({
+      inbox: z.literal('legacy').optional(),
       org: z.uuid(),
       id: z.uuid(),
       parked: z.string().min(1).max(64),
@@ -36,9 +41,11 @@ async function retryScoped(form: FormData) {
     })
     .safeParse(Object.fromEntries(form));
   if (!input.success || input.data.org !== who.orgId) notFound();
-  const ok = await recoverDelivery(db, who, input.data.id, input.data.parked, input.data.consumer).catch(
-    () => false,
-  );
+  const { inbox, consumer, id, parked } = input.data;
+  const provider = inboxes.find((p) => p.consumer === consumer);
+  const ok = inbox
+    ? await provider?.retry(db, who, id, parked).catch(() => false)
+    : await recoverDelivery(db, who, id, parked, consumer).catch(() => false);
   revalidatePath(path);
   redirect(path + (ok ? '?queued=1' : '?error=1'));
 }
@@ -51,6 +58,12 @@ export default async function Deliveries({
     params = await searchParams;
   const feeds = await feedActivity(db, who).catch(() => null);
   const pending = await pendingDeliveries(db, who).catch(() => null);
+  const legacy = await Promise.all(
+    inboxes.map(async (provider) => ({
+      consumer: provider.consumer,
+      rows: await provider.list(db, who).catch(() => null),
+    })),
+  );
   const failed = await failedDeliveries(db, who).catch(() => null);
   return (
     <main className="mx-auto max-w-3xl space-y-5 p-6">
@@ -95,7 +108,7 @@ export default async function Deliveries({
       {params.error && <p role="alert">Could not retry. Refresh and check the current status.</p>}
       {!failed ? (
         <p role="alert">Could not load deliveries.</p>
-      ) : failed.length === 0 ? (
+      ) : failed.length === 0 && legacy.every(({ rows }) => rows?.length === 0) ? (
         <p>No parked deliveries.</p>
       ) : (
         failed.map((row) => (
@@ -122,6 +135,39 @@ export default async function Deliveries({
             )}
           </article>
         ))
+      )}
+      {legacy.map(({ consumer, rows }) =>
+        !rows ? (
+          <p key={consumer} role="alert">
+            Could not load the {consumer} inbox.
+          </p>
+        ) : (
+          rows.map((row) => (
+            <article key={consumer + row.id} className="rounded-lg border p-4 space-y-2">
+              <h2 className="font-semibold break-words">
+                {row.kind} · {consumer} inbox
+              </h2>
+              <p className="break-all">{row.id}</p>
+              <p>
+                Created {row.created} · Attempts {row.attempts}
+              </p>
+              {row.blocked ? (
+                <p>A newer delivery is pending for this record. Refresh after it finishes.</p>
+              ) : (
+                <form action={retry}>
+                  <input type="hidden" name="inbox" value="legacy" />
+                  <input type="hidden" name="org" value={who.orgId} />
+                  <input type="hidden" name="id" value={row.id} />
+                  <input type="hidden" name="consumer" value={consumer} />
+                  <input type="hidden" name="parked" value={row.generation} />
+                  <button className="rounded-lg border px-3 py-2" type="submit">
+                    Retry delivery to {consumer}
+                  </button>
+                </form>
+              )}
+            </article>
+          ))
+        ),
       )}
     </main>
   );
