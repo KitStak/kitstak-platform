@@ -302,8 +302,13 @@ string `true`.
 ## Database schema (first deploy)
 
 Run all seven migration streams in the same order as [CI](../deploy/ci/db-setup.sh).
-Each runner tracks its own progress. Supply the direct database connection through
-`DATABASE_URL` and `DIRECT_URL` in the migration environment.
+Each runner tracks its own progress. In the migration environment, set `DATABASE_URL`,
+`DIRECT_URL` and `DATABASE_URL_UNPOOLED` to the direct connection for the same database.
+Check any local environment files and integration settings before starting.
+
+- CRM prefers `DATABASE_URL_UNPOOLED`, then `POSTGRES_URL_NON_POOLING`, then its runtime connection.
+- WMS checks `DIRECT_URL`, `POSTGRES_URL_NON_POOLING`, `DATABASE_URL` and `POSTGRES_URL` in that order.
+- Core, Projects, Pulse, Crew and Ledger prefer an explicit argument, then `DIRECT_URL`, then `DATABASE_URL`.
 
 ```bash
 pnpm --filter kitstak-crm db:migrate
