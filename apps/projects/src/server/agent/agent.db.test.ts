@@ -522,6 +522,42 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
     ]);
   });
 
+  it('T-07 rechecks the plan for reads and writes with the same token', async () => {
+    const previous = process.env.ENTITLEMENTS_DEV_ALLOW_ALL;
+    const unavailable = { status: 402, error: { code: 'NOT_ENTITLED' } };
+    const readOnly = { status: 402, error: { code: 'plan.read_only' } };
+    const readable = { status: 200 };
+    const dryRun = { status: 200, meta: { dryRun: true } };
+    type Expected = Pick<Reply, 'status' | 'meta'> & { error?: { code: string } };
+    const check = async (read: Expected, write: Expected) => {
+      expect(await call('write', 'projects.list')).toMatchObject(read);
+      expect(await call('write', 'spaces.create', { name: 'Plan check' }, { dry: true })).toMatchObject(
+        write,
+      );
+    };
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+    try {
+      await check(unavailable, unavailable);
+      await org.query(
+        `insert into core.entitlements (org_id,module,status,source) values ($1,'projects','active','manual')`,
+        [org.orgId],
+      );
+      await check(readable, dryRun);
+      // A subscription ending keeps reads. Do not reset the cache or reissue the token.
+      await org.query(
+        `update core.entitlements set status='canceled',source='stripe',current_period_end=now()-interval '1 minute'
+           where org_id=$1 and module='projects'`,
+        [org.orgId],
+      );
+      await check(readable, readOnly);
+      await org.query(`delete from core.entitlements where org_id=$1 and module='projects'`, [org.orgId]);
+      await check(unavailable, unavailable);
+    } finally {
+      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', previous);
+      await org.query(`delete from core.entitlements where org_id=$1 and module='projects'`, [org.orgId]);
+    }
+  });
+
   it('never reaches another organization, not even by id', async () => {
     expect(
       (await call('write', 'projects.update', { projectId: ids.theirs, patch: { name: 'Mine now' } })).status,
