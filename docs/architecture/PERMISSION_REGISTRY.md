@@ -1020,7 +1020,9 @@ Core migration `packages/db/drizzle/0022_core_roles.sql` adds the rows PR-2 asks
   The route checks entitlements, each source resolves existing assignments and calls `authorize()`, and SQL limits
   record visibility. See section 6 for regression coverage and section 7.2 for the separate role storage rollout.
 - **T-09:** `canAccess` calls `authorize()` for layer 4 and 5 and fills `permission` on each capability from section 3.9.
-- **T-12:** audit every grant of an H permission (PR-8) and every 403.
+- **T-12:** record permission grants including H permissions (PR-8) and attempt to record each verified
+  organization permission refusal. See [V-031](VERIFICATION.md#v-031-organization-audit-history) and ADR-029 for
+  attribution, concurrency and storage limits. The history cannot count every HTTP 403.
 - **T-19 and T-07:** add the negative cases of test 5 to each configuration.
 - **T-06:** the org row policies of section 5.6, and the table list test 11 reads.
 - **T-15:** `core.facilities` with the facility id on WMS warehouses, Crew sites and Pulse sites (RC-03 step 4), before

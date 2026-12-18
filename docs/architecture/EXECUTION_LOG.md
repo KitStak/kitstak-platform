@@ -5,6 +5,13 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
+### December 18, 2026. Package boundaries, subscription configurations and organization audit
+
+[V-029](VERIFICATION.md#v-029-package-boundaries) records T-22 package enforcement and its limits.
+[V-030](VERIFICATION.md#v-030-subscription-configurations) records T-07 browser, plan, data and transition checks.
+[V-031](VERIFICATION.md#v-031-organization-audit-history) records T-12 application verification. Preview activation awaited approval at 06:53 UTC.
+Production stays on hold.
+
 ### December 17, 2026. Delivery, isolation, workflows and access
 
 [V-021](VERIFICATION.md#v-021-event-contracts) records T-23 closure and the limits of the Preview smoke test.
