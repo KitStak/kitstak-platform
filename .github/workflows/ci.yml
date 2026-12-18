@@ -340,6 +340,12 @@ jobs:
       - name: Database
         run: deploy/ci/db-setup.sh
 
+      - name: T-07 check history through subscription changes
+        run: |
+          pnpm --silent --filter kitstak-crew db:seed --org=all >/dev/null 2>&1
+          pnpm --silent --filter kitstak-ledger db:seed >/dev/null 2>&1
+          pnpm --filter @kitstak/config-matrix exec tsx scripts/history.ts
+
       - name: T-06 restricted service isolation across all seven apps
         run: pnpm --filter @kitstak/config-matrix exec tsx scripts/service-isolation.ts
 

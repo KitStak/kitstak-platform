@@ -1,5 +1,5 @@
 /**
- * The matrix's evidence (CONFIGURATION_MATRIX.md section 5.4): one JSON file per app with every
+ * The matrix's evidence (CONFIGURATION_MATRIX.md section 5.4): JSON and JUnit files per app with every
  * read (configuration x surface x expected x actual), written when `CONFIG_MATRIX_RESULTS_DIR` is
  * set. CI uploads the folder as an artifact; nothing is committed (ADR-002, CM-10).
  */
@@ -69,4 +69,54 @@ export async function writeResults(
     results,
   };
   await writeFile(path.join(dir, `${app}.json`), `${JSON.stringify(body, null, 2)}\n`, 'utf8');
+  const reader = usesCoreRoles(app === 'portal' ? 'core' : app) ? 'core' : 'legacy';
+  await writeFile(path.join(dir, app + '.xml'), junit(app, reader, results), 'utf8');
+}
+
+// JSON holds the observed values. JUnit only needs stable scenario identifiers and outcomes.
+function xml(text: string): string {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
+function junit(app: MatrixApp, reader: string, results: readonly MatrixResult[]): string {
+  const counts = countResults(results);
+  const suite = app + '.' + reader;
+  const cases = results.map((row) => {
+    const outcome =
+      row.status === 'pass'
+        ? ''
+        : row.status === 'fail'
+          ? '<failure message="See matrix JSON"/>'
+          : '<skipped message="' + xml(row.knownFailure ?? row.status) + '"/>';
+    return (
+      '<testcase classname="' +
+      suite +
+      '.' +
+      xml(row.configuration) +
+      '" name="' +
+      xml(row.surface) +
+      '">' +
+      outcome +
+      '</testcase>'
+    );
+  });
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<testsuite name="' +
+      suite +
+      '" tests="' +
+      counts.reads +
+      '" failures="' +
+      counts.fail +
+      '" skipped="' +
+      (counts.notApplicable + counts.knownFailure) +
+      '">',
+    ...cases,
+    '</testsuite>',
+    '',
+  ].join('\n');
 }
