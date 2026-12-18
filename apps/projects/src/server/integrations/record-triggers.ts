@@ -137,7 +137,11 @@ function runDTO(row: typeof recordTriggerRuns.$inferSelect): RecordTriggerRunDTO
     recordId: row.recordId,
     recordTitle: row.recordTitle,
     status: row.status,
-    message: row.message,
+    // Older failures stored exception text. Preserve the original claim without exposing it.
+    message:
+      row.status === 'failed'
+        ? 'This earlier check failed. Review the work before starting it manually.'
+        : row.message,
     resultUrl: row.resultUrl,
     createdAt: row.createdAt.toISOString(),
   };

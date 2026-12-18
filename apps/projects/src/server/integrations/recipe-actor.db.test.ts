@@ -36,6 +36,41 @@ it.skipIf(!(await databaseReady(['core.member', 'pm.record_triggers'])))(
   },
 );
 
+it.skipIf(!(await databaseReady(['pm.record_trigger_runs'])))(
+  'keeps historical failures visible without returning their stored exception details',
+  async () => {
+    const { listRecordTriggers } = await import('./record-triggers');
+    const org = await createTestOrg('recipe-history');
+    try {
+      const caller = await org.member('owner');
+      await org.query(
+        `with recipe as (
+          insert into pm.record_triggers(org_id,kind,name,config,created_by)
+          values($1,'crm_deal_won','Test','{"templateId":"builtin:sales-handoff"}',$2) returning id
+        ) insert into pm.record_trigger_runs(org_id,trigger_id,record_type,record_id,status,message)
+          select $1,id,'crm_item',gen_random_uuid()::text,'failed','Private exception details' from recipe`,
+        [org.orgId, caller.userId],
+      );
+      const history = await listRecordTriggers(caller);
+      expect(history).toMatchObject([
+        {
+          runCount: 0,
+          recentRuns: [
+            {
+              status: 'failed',
+              message: 'This earlier check failed. Review the work before starting it manually.',
+            },
+          ],
+        },
+      ]);
+      expect(JSON.stringify(history)).not.toContain('Private exception details');
+    } finally {
+      await org.destroy();
+    }
+  },
+  60_000,
+);
+
 it.skipIf(!(await databaseReady(['crm.items', 'pm.record_trigger_runs']))).each(['manual', 'scheduled'])(
   '%s recipe failure after project creation rolls back the claim and lets the outbox retry exactly once',
   async (mode) => {
