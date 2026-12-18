@@ -184,28 +184,43 @@ async function auditUserId(db: AppDb, id: string): Promise<string | null> {
   return local?.id ?? null;
 }
 
-/** The legacy audit sink is the platform warehouse only. Before the session
- * is available, do not guess which organization a multi-org user meant. */
-async function auditPlatformLogin(db: AppDb, event: PasswordPolicyAuditEvent) {
+/** Keep the legacy audit single-organization only. A verified session selection
+ * can also update a multi-organization member's platform profile. */
+async function recordPlatformLogin(db: AppDb, event: PasswordPolicyAuditEvent) {
   if (!event.userId) return;
-  const { listWmsOrgs } = await import('@/server/tenancy/registry');
+  const { listWmsOrgs, openableOrgs } = await import('@/server/tenancy/registry');
   const choices = await listWmsOrgs(db, event.userId);
-  if (choices.length !== 1 || choices[0]?.schemaName !== WMS_PLATFORM_SCHEMA) return;
+  const platform = choices.find((choice) => choice.schemaName === WMS_PLATFORM_SCHEMA);
+  if (!platform) return;
+  const selected = event.activeOrganizationId;
+  if (selected != null && selected !== platform.orgId) return;
+  const auditEligible = choices.length === 1;
+  const profileEligible =
+    event.action === 'auth.login' &&
+    event.outcome === 'success' &&
+    platform.entitled &&
+    (selected === platform.orgId || openableOrgs(choices).length === 1);
+  if (!auditEligible && !profileEligible) return;
   const warehouse = await authWarehouse(db);
   const localId = await auditUserId(warehouse, event.userId);
-  await writeAudit(warehouse, {
-    action: event.action,
-    entity: 'user',
-    entityId: event.userId,
-    // Legacy reports group by the local subject (even for failures). Never put
-    // a Core-only UUID in this foreign key, or a submitted address in entityId.
-    userId: localId,
-    outcome: event.outcome,
-    detail: { email: event.email, ...(event.reason ? { reason: event.reason } : {}) },
-    ip: event.ip,
-    userAgent: event.userAgent,
-  });
-  return { warehouse, localId };
+  if (auditEligible)
+    await writeAudit(warehouse, {
+      action: event.action,
+      entity: 'user',
+      entityId: event.userId,
+      // Legacy reports group by the local subject (even for failures). Never put
+      // a Core-only UUID in this foreign key, or a submitted address in entityId.
+      userId: localId,
+      outcome: event.outcome,
+      detail: { email: event.email, ...(event.reason ? { reason: event.reason } : {}) },
+      ip: event.ip,
+      userAgent: event.userAgent,
+    });
+  if (profileEligible && localId) {
+    const now = new Date();
+    await warehouse.update(userProfiles).set({ lastLoginAt: now }).where(eq(userProfiles.userId, localId));
+    await warehouse.update(users).set({ lastLoginAt: now.toISOString() }).where(eq(users.id, localId));
+  }
 }
 
 /** A WMS password session can switch organizations. Evaluate the shared identity
@@ -277,7 +292,7 @@ function wmsSignInGate(db: AppDb) {
     if (!refused) return;
     const genericRejection = async (reason: string): Promise<APIError> => {
       try {
-        await auditPlatformLogin(db, {
+        await recordPlatformLogin(db, {
           action: 'auth.login',
           outcome: 'failure',
           userId: refused.id,
@@ -348,22 +363,8 @@ function buildAuth(db: AppDb): KitstakAuth {
     organization: billingOrganizationOptions(billingOrganizationInput(db)),
     passwordPolicy: {
       loadPolicy: async () => await getPasswordPolicy(await authWarehouse(db)),
-      onAuditEvent: async (event) => {
-        // The shared plugin awaits this hook inside its best-effort audit boundary.
-        const platform = await auditPlatformLogin(db, event);
-        if (event.action === 'auth.login' && event.outcome === 'success' && platform?.localId) {
-          const { warehouse, localId: wmsUserId } = platform;
-          const now = new Date();
-          await warehouse
-            .update(userProfiles)
-            .set({ lastLoginAt: now })
-            .where(eq(userProfiles.userId, wmsUserId));
-          await warehouse
-            .update(users)
-            .set({ lastLoginAt: now.toISOString() })
-            .where(eq(users.id, wmsUserId));
-        }
-      },
+      // The shared plugin awaits this hook inside its best-effort audit boundary.
+      onAuditEvent: (event) => recordPlatformLogin(db, event),
     },
   });
 }

@@ -157,6 +157,8 @@ export function lockoutUntil(
 export interface PasswordPolicyAuditEvent {
   readonly action: 'auth.login' | 'auth.password.rejected';
   readonly outcome: 'success' | 'failure';
+  /** Routing hint from the newly issued session only. Never taken from the request. */
+  readonly activeOrganizationId?: string | null;
   readonly email: string;
   readonly userId: string | null;
   readonly reason?: string;
@@ -588,7 +590,18 @@ export function passwordPolicyPlugin(options: PasswordPolicyPluginOptions = {}) 
               returned && typeof returned === 'object' && 'user' in returned
                 ? ((returned as { user?: { id?: string } }).user?.id ?? null)
                 : null;
-            await emitAudit({ action: 'auth.login', outcome: 'success', email, userId, ...meta });
+            const issued = ctx.context.newSession?.session;
+            if (!issued || issued.userId !== userId) return;
+            const active = issued.activeOrganizationId;
+            if (active != null && typeof active !== 'string') return;
+            await emitAudit({
+              action: 'auth.login',
+              outcome: 'success',
+              email,
+              userId,
+              activeOrganizationId: active ?? null,
+              ...meta,
+            });
           }),
         },
       ],

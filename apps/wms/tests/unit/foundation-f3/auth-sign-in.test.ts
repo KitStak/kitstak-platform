@@ -11,7 +11,7 @@ import type { AppDb } from '@/server/api/db';
 import { resolveAppAssignments } from '@kitstak/db/member-roles';
 import { TEMPLATES } from '@kitstak/permissions/apps/wms';
 import { apps, users, auditLog } from '@/server/db/schema';
-import { account, passwordPolicyState, userProfiles } from '@kitstak/db/schema';
+import { account, passwordPolicyState, userProfiles, session } from '@kitstak/db/schema';
 import { seededDb, TEST_PASSWORD, type SeededDb } from './fixtures';
 
 vi.mock('@kitstak/db/member-roles', async (original) => ({
@@ -86,6 +86,15 @@ async function credentialHash(db: AppDb, userId: string): Promise<string | null>
     .where(and(eq(account.userId, userId), eq(account.providerId, 'credential')))
     .limit(1);
   return row?.password ?? null;
+}
+
+async function operatorLoginTimes() {
+  const [profile] = await current.db
+    .select()
+    .from(userProfiles)
+    .where(eq(userProfiles.userId, current.ids.operator));
+  const [local] = await current.db.select().from(users).where(eq(users.id, current.ids.operator));
+  return { profile: profile!.lastLoginAt, local: local!.lastLoginAt };
 }
 
 describe('Better Auth sign-in (WMS instance)', () => {
@@ -186,25 +195,45 @@ describe('Better Auth sign-in (WMS instance)', () => {
     expect(status).toBeLessThan(500);
   });
 
-  it('never sends unknown or multi-organization login attempts to the platform warehouse', async () => {
-    current = await seededDb();
-    const { member, organization } = await import('@kitstak/db/schema');
-    const [other] = await current.db
-      .insert(organization)
-      .values({ name: 'Second', slug: 'second', createdAt: new Date() })
-      .returning();
-    await current.db.insert(member).values({
-      organizationId: other!.id,
-      userId: current.ids.operator,
-      role: 'member',
-      createdAt: new Date(),
-    });
-    expect(await signInStatus('unknown@example.test', 'Bad!password91')).toBe(401);
-    expect(await signInStatus('op@kitstak.io', 'Bad!password91')).toBe(401);
-    expect(await signInStatus('op@kitstak.io', TEST_PASSWORD)).toBe(200);
-    const audits = await current.db.select().from(auditLog);
-    expect(audits).toHaveLength(0);
-  });
+  it.each(['platform', 'other'])(
+    'isolates multi-org audit and profile timestamps with %s selected',
+    async (selected) => {
+      current = await seededDb();
+      const { member, organization } = await import('@kitstak/db/schema');
+      const [platform] = await current.db
+        .select()
+        .from(member)
+        .where(eq(member.userId, current.ids.operator));
+      const original = await operatorLoginTimes();
+      const [other] = await current.db
+        .insert(organization)
+        .values({ name: 'Second', slug: 'second', createdAt: new Date() })
+        .returning();
+      await current.db.insert(member).values({
+        organizationId: other!.id,
+        userId: current.ids.operator,
+        // The default selector prefers an owned organization, then the oldest membership.
+        role: selected === 'other' ? 'owner' : 'member',
+        createdAt: new Date(),
+      });
+      expect(await signInStatus('unknown@example.test', 'Bad!password91')).toBe(401);
+      expect(await signInStatus('op@kitstak.io', 'Bad!password91')).toBe(401);
+      expect(await signInStatus('op@kitstak.io', TEST_PASSWORD)).toBe(200);
+      const [issued] = await current.db
+        .select()
+        .from(session)
+        .where(eq(session.userId, current.ids.operator));
+      expect(issued?.activeOrganizationId).toBe(selected === 'other' ? other!.id : platform!.organizationId);
+      const after = await operatorLoginTimes();
+      if (selected === 'platform') {
+        expect(after.profile).toBeInstanceOf(Date);
+        expect(after.profile).not.toEqual(original.profile);
+        expect(after.local).toBe(after.profile!.toISOString());
+      } else expect(after).toEqual(original);
+      const audits = await current.db.select().from(auditLog);
+      expect(audits).toHaveLength(0);
+    },
+  );
 
   it('locks after repeated failures, answers the GENERIC error while locked (M5), audits reasons', async () => {
     current = await seededDb();
@@ -267,6 +296,7 @@ describe('Better Auth sign-in (WMS instance)', () => {
 
   it('keeps login responses intact when the audit membership lookup fails', async () => {
     current = await seededDb();
+    const original = await operatorLoginTimes();
     const registry = await import('@/server/tenancy/registry');
     vi.stubEnv('KITSTAK_CORE_ROLE_APPS', '');
     const lookup = vi.spyOn(registry, 'listWmsOrgs').mockRejectedValue(new Error('audit lookup unavailable'));
@@ -274,6 +304,7 @@ describe('Better Auth sign-in (WMS instance)', () => {
       expect(await signInStatus('op@kitstak.io', 'Bad!password91')).toBe(401);
       expect(await signInStatus('op@kitstak.io', TEST_PASSWORD)).toBe(200);
       expect(lookup).toHaveBeenCalledTimes(2);
+      expect(await operatorLoginTimes()).toEqual(original);
       expect(await current.db.select().from(auditLog)).toHaveLength(0);
     } finally {
       lookup.mockRestore();
