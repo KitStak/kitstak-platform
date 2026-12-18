@@ -483,7 +483,7 @@ describe.skipIf(!ready)('WMS bill changes after Ledger drafted or sent the invoi
         where org_id=$1 and target_id=$2`,
       [shop.org.orgId, bill.id],
     );
-    await takeInWmsBills(shop.automation);
+    expect(await takeInWmsBills(shop.automation)).toMatchObject({ failed: 1 });
     expect(await noteFor(shop, bill.id)).toMatchObject({
       attempts: 5,
       processed: false,
@@ -491,6 +491,7 @@ describe.skipIf(!ready)('WMS bill changes after Ledger drafted or sent the invoi
       claimed: false,
       error: expect.any(String),
     });
+    expect(await takeInWmsBills(shop.automation)).toMatchObject({ failed: 0 });
   });
 
   it('a change WMS notes while Ledger works on the bill is not dropped: the latest state wins', async () => {

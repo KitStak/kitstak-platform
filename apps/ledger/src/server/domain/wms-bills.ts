@@ -1216,12 +1216,14 @@ export const takeInWmsBills = scoped(async function takeInWmsBills(ctx: DomainCo
   const waiting = sql`org_id = ${ctx.orgId}::uuid and kind in ('wms_bill_sent', 'wms_bill_changed')
     and processed_at is null and parked_at is null and (claimed_until is null or claimed_until < now())`;
   // A worker that crashed on its last try could not park the note itself.
-  await db.execute(
+  const parked = await db.execute<{ id: string }>(
     sql`update ledger.bridge_events set parked_at = now(), claimed_until = null, updated_at = now(),
           last_error = coalesce(last_error, 'The final delivery attempt expired.')
         where id in (select id from ledger.bridge_events where ${waiting} and attempts >= ${MAX_ATTEMPTS}
-                     order by created_at limit ${MAX_EVENTS} for update skip locked)`,
+                     order by created_at limit ${MAX_EVENTS} for update skip locked)
+        returning id`,
   );
+  tally.failed += parked.rows.length;
   const events = await db.execute<{
     id: string;
     kind: string;
