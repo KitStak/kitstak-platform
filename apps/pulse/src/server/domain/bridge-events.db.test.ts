@@ -69,6 +69,45 @@ describe.skipIf(!ready)('bridge events: lease, retry and park', () => {
     expect((await events())[0]).toMatchObject({ processed: true, last_error: null });
   });
 
+  it('renews the final Projects attempt across batches without renewing a superseding note', async () => {
+    const id = await addEvent('pm_program_changed');
+    const other = await addEvent('pm_time_logged');
+    await org.query('update pulse.bridge_events set attempts=$2 where org_id=$1', [
+      org.orgId,
+      BRIDGE_EVENT_MAX_ATTEMPTS - 1,
+    ]);
+    const timestamps: string[] = [];
+    const record = async () => {
+      const [row] = await org.query<{ lease: string }>(
+        'select claimed_at::text as lease from pulse.bridge_events where org_id=$1 and id=$2',
+        [org.orgId, id],
+      );
+      timestamps.push(row!.lease);
+    };
+    const programs = await import('./sync-programs');
+    const pull = vi.spyOn(programs, 'syncPrograms').mockImplementationOnce(async (_ctx, _tally, options) => {
+      await record();
+      await org.query(
+        'update pulse.bridge_events set claimed_at=null, attempts=0 where org_id=$1 and id=$2',
+        [org.orgId, other],
+      );
+      await options!.renewLease!();
+      await record();
+      await options!.renewLease!();
+      await record();
+    });
+    try {
+      await syncIfStale({ ...owner, actorKind: 'system' });
+      expect(new Set(timestamps).size).toBe(3);
+      expect(await events()).toMatchObject([
+        { id, processed: true, attempts: BRIDGE_EVENT_MAX_ATTEMPTS, last_error: null },
+        { id: other, processed: false, attempts: 0, claimed: false },
+      ]);
+    } finally {
+      pull.mockRestore();
+    }
+  }, 60000);
+
   it('rejects an expired lease even before another worker reclaims it', async () => {
     const id = await addEvent();
     await claimBridgeEvents(owner);

@@ -1203,6 +1203,7 @@ async function runOne(
   ctx: DomainContext,
   source: SiblingApp,
   trigger: Trigger,
+  notes: NoteClaim[] = [],
 ): Promise<SyncResultDTO & { busy?: true }> {
   const none = { source, created: 0, updated: 0, skipped: 0, skippedClosed: 0 };
   let leaseUntil: string;
@@ -1248,6 +1249,7 @@ async function runOne(
       );
       if (!renewed) throw new Error('Sync lease expired.');
       leaseUntil = renewed.lease_until;
+      await renewBridgeEvents(ctx, notes);
     });
   } catch (error) {
     failure = isDomainError(error)
@@ -1317,7 +1319,8 @@ export const syncIfStale = scoped(async function syncIfStale(
     const fresh = new Set(state.filter((row) => !row.stale).map((row) => row.source));
     const available = await integrationAvailability(ctx);
     await finishBridgeEvents(ctx, claimed.unknown, { outcome: 'failed', error: 'Unknown change note.' });
-    for (const [source, events] of claimed.bySource) {
+    const groups = [...claimed.bySource];
+    for (const [index, [source, events]] of groups.entries()) {
       const ready = source === 'ledger' ? await ledgerReadiness(ctx) : await signalReadiness(ctx, source);
       if (ready === null) {
         await finishBridgeEvents(ctx, events, { outcome: 'failed', error: 'Source availability unknown.' });
@@ -1328,7 +1331,15 @@ export const syncIfStale = scoped(async function syncIfStale(
         continue;
       }
       const result =
-        source === 'ledger' ? await runLedgerSync(ctx, trigger) : await runOne(ctx, source, 'event');
+        source === 'ledger'
+          ? await runLedgerSync(ctx, trigger)
+          : // A large Projects pull may renew several times. Keep later groups alive while they wait.
+            await runOne(
+              ctx,
+              source,
+              'event',
+              groups.slice(index).flatMap(([, notes]) => notes),
+            );
       if (result.status === 'ok') await finishBridgeEvents(ctx, events, { outcome: 'done' });
       else if (result.busy) await finishBridgeEvents(ctx, events, { outcome: 'busy' });
       else await finishBridgeEvents(ctx, events, { outcome: 'failed', error: result.message });
@@ -1427,7 +1438,7 @@ const BRIDGE_CLAIM_MINUTES = 5;
 // Keep PostgreSQL microseconds. JS Date truncation could let an old worker settle a fresh lease.
 interface NoteClaim {
   readonly id: string;
-  readonly lease: string;
+  lease: string;
 }
 
 interface ClaimedEvents {
@@ -1475,6 +1486,32 @@ export const claimBridgeEvents = scoped(async function claimBridgeEvents(
   return out;
 });
 
+function heldNotes(ctx: DomainContext, claims: readonly NoteClaim[]) {
+  return sql`org_id = ${ctx.orgId} AND processed_at IS NULL
+      AND claimed_at > clock_timestamp() - make_interval(mins => ${BRIDGE_CLAIM_MINUTES})
+      AND (id, claimed_at) IN (VALUES ${sql.join(
+        claims.map(({ id, lease }) => sql`(${id}::uuid,${lease}::timestamptz)`),
+        sql`, `,
+      )})`;
+}
+
+// Rotate only live leases. A superseding change or another worker's claim cannot be renewed.
+// The groups retain the same objects, so settlement uses the exact new PostgreSQL timestamps.
+async function renewBridgeEvents(ctx: DomainContext, notes: NoteClaim[]) {
+  if (notes.length === 0) return;
+  const renewed = await rows<NoteClaim>(
+    db,
+    sql`UPDATE pulse.bridge_events SET claimed_at = clock_timestamp(), updated_at = now()
+      WHERE ${heldNotes(ctx, notes)}
+      RETURNING id::text AS id, claimed_at::text AS lease`,
+  );
+  const leases = new Map(renewed.map(({ id, lease }) => [id, lease]));
+  for (const note of notes) {
+    const lease = leases.get(note.id);
+    if (lease) note.lease = lease;
+  }
+}
+
 /**
  * Settles claimed notes. `done`: handled, `processed_at` set. `failed`: keeps the lease so the
  * next try waits five minutes, stores the error, and parks the note on its last try. `busy`:
@@ -1487,12 +1524,7 @@ export const finishBridgeEvents = scoped(async function finishBridgeEvents(
   result: { outcome: 'done' | 'busy' } | { outcome: 'failed'; error: string },
 ): Promise<void> {
   if (claims.length === 0) return;
-  const held = sql`org_id = ${ctx.orgId} AND processed_at IS NULL
-      AND claimed_at > clock_timestamp() - make_interval(mins => ${BRIDGE_CLAIM_MINUTES})
-      AND (id, claimed_at) IN (VALUES ${sql.join(
-        claims.map(({ id, lease }) => sql`(${id}::uuid,${lease}::timestamptz)`),
-        sql`, `,
-      )})`;
+  const held = heldNotes(ctx, claims);
   try {
     if (result.outcome === 'done') {
       await db.execute(
