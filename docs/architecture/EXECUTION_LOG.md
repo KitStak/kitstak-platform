@@ -13,7 +13,7 @@ and two-workspace checks across seven protected Previews. See the [cutover runbo
 [V-023](VERIFICATION.md#v-023-application-capabilities) records T-09 and the ADR-021 limitation.
 [V-024](VERIFICATION.md#v-024-cross-application-workflows) records the T-11 shared customer, opt-in workflows, duplicate prevention and settings restoration.
 [V-025](VERIFICATION.md#v-025-verification-harness) records T-00 builds and role screenshots. [V-026](VERIFICATION.md#v-026-entitlement-enforcement) records T-01 entitlement checks and Preview restoration.
-Keep production on hold.
+[V-027](VERIFICATION.md#v-027-authorization) records T-02 grant boundaries. [V-028](VERIFICATION.md#v-028-sibling-access) records T-05 sibling access. Keep production on hold.
 
 ### December 16, 2026. Shared ownership and authorization
 
