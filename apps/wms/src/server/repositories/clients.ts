@@ -565,6 +565,12 @@ export async function createClient(
   return row;
 }
 
+async function lockClient(tx: AppDb, auth: AuthContext, id: string) {
+  const [row] = await tx.select().from(c).where(eq(c.id, id)).for('update');
+  if (!row || !hasClient(auth.scope, row.id)) throw notFoundError('Client');
+  return row;
+}
+
 export async function updateClient(
   tx: AppDb,
   auth: AuthContext,
@@ -574,8 +580,7 @@ export async function updateClient(
 ): Promise<{ id: string; code: string; name: string; version: number }> {
   // Lock in WMS → Core order, like settings/status writes. A full edit compares
   // against the shared identity the editor saw, not a stale extension copy.
-  const [local] = await tx.select().from(c).where(eq(c.id, id)).for('update');
-  if (!local || !hasClient(auth.scope, local.id)) throw notFoundError('Client');
+  const local = await lockClient(tx, auth, id);
   assertVersion(local.version, input.version);
   const orgId = await warehouseOrgId(tx);
   const [shared] = await tx
@@ -740,7 +745,7 @@ export async function deleteClients(
 ): Promise<BulkResult> {
   const ctx = domainCtxOf(actor, auth);
   return await runBulk(tx, ids, async (inner, id) => {
-    const row = await loadClient(inner, auth, id);
+    const row = await lockClient(inner, auth, id);
     const reason = await clientDeleteBlocker(inner, id);
     if (reason) throw new AppError('INVALID_STATE', `${row.name} ${reason}`);
     await removeClientFromCore(inner, row);
