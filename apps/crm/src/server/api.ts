@@ -502,7 +502,7 @@ export function withApi<const O extends ApiOptions, T>(
       return await respond(isApiResult(output) ? output : apiResult(output as unknown));
     } catch (thrown) {
       const error = toAppError(thrown);
-      if (error.status === 403 && actorId && auditOrgId) {
+      if (!platformWrite && error.status === 403 && actorId && auditOrgId) {
         await auditForbidden('crm', actorId, auditOrgId, (work) => work(db));
       }
       if (error.code !== 'RATE_LIMITED') await logRefusal(platformWrite, error.code);

@@ -200,6 +200,8 @@ it.skipIf(!url).each(apps)(
         auth.api.updateOrganization({ headers, body: { organizationId: a, data: { name: 'Refused' } } }),
       ).rejects.toMatchObject({ status: 'FORBIDDEN' });
       expect(await refusals()).toEqual(Array(3).fill({ org_id: a, source: app }));
+      for (let i = 0; i < 4; i++) expect((await update({ name: 'Refused' })).status).toBe(403);
+      expect(await refusals()).toEqual(Array(6).fill({ org_id: a, source: app }));
       await setup.query('delete from core.session where user_id=$1', [owner]);
       expect((await get('list')).status).toBe(401);
       expect(requestActor()).toBeUndefined();

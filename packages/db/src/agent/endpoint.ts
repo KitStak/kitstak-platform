@@ -5,8 +5,8 @@
  * (`AgentApp`); the order of the checks and the log are the same everywhere.
  *
  * Order: IP limit → token → per token limit → scope → owner's state → membership → plan → action →
- * input → what a token may not do → run. From the moment the token is known, every write outcome is
- * one `core.api_token_events` row; a real write and its row are one transaction.
+ * input → what a token may not do → run. A real write commits together with its token log.
+ * Repeated refusals share a database budget across instances.
  */
 import { auditForbidden } from '../forbidden';
 import {
@@ -392,7 +392,8 @@ export function createAgentEndpoint<Ctx>(app: AgentApp<Ctx>): AgentEndpoint {
     } catch (error: unknown) {
       const described = describeError(error);
       if (log && !(error instanceof RateLimited)) await logOutcome(log, { errorCode: described.code });
-      if (verified && described.status === 403) {
+      // Write refusals already reach Core through the bounded token log.
+      if (!log && verified && described.status === 403) {
         await auditForbidden(app.app, verified.userId, verified.orgId, app.withCore);
       }
       return failure(error, described);

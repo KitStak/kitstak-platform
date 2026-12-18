@@ -13,6 +13,38 @@ describe.skipIf(!ready)('T-12 immutable audit history', () => {
     await org?.destroy();
   });
 
+  it('bounds concurrent denials independently per actor, workspace and source', async () => {
+    const actorId = await org.addUser('member');
+    const { db, orgId } = org;
+    const input = {
+      orgId,
+      entityId: orgId,
+      entityType: 'organization',
+      actorId,
+      source: 'ledger',
+      action: 'auth.forbidden',
+    } as const;
+    await Promise.all(Array.from({ length: 24 }, () => writeAudit(db, input)));
+    await writeAudit(db, { ...input, source: 'crew' });
+    await writeAudit(db, { ...input, actorId: org.userId });
+    const other = await createTestOrg('other-denials');
+    try {
+      await org.query(
+        "INSERT INTO core.member(user_id,organization_id,role,created_at) VALUES ($1,$2,'member',now())",
+        [actorId, other.orgId],
+      );
+      await writeAudit(db, { ...input, orgId: other.orgId, entityId: other.orgId });
+      const log = async (workspace: string, actor: string, source: 'ledger' | 'crew') =>
+        (await listAudit(db, { orgId: workspace, actorId: actor, source, action: input.action })).events;
+      expect(await log(orgId, actorId, 'ledger')).toHaveLength(6);
+      expect(await log(orgId, actorId, 'crew')).toHaveLength(1);
+      expect(await log(orgId, org.userId, 'ledger')).toHaveLength(1);
+      expect(await log(other.orgId, actorId, 'ledger')).toHaveLength(1);
+    } finally {
+      await other.destroy();
+    }
+  });
+
   it('attributes organization and membership changes, excludes values and rolls back with the write', async () => {
     const { orgId, userId, db } = org;
     const member = await org.addUser('member');

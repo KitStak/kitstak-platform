@@ -449,6 +449,13 @@
       "when": 1797465690062,
       "tag": "0061_audit_sources",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1797465690063,
+      "tag": "0062_denial_budget",
+      "breakpoints": true
     }
   ]
 }

@@ -510,6 +510,12 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
   });
 
   it('needs the scope and the role, and logs the refusals', async () => {
+    const denied = () =>
+      org.query(
+        "SELECT id FROM core.audit_events WHERE org_id=$1 AND source='projects' AND action='auth.forbidden'",
+        [org.orgId],
+      );
+    const before = (await denied()).length;
     const input = { name: 'Nope' };
     expect((await call('read', 'projects.create', input)).error?.message).toBe(
       'This token cannot change Projects data.',
@@ -517,6 +523,13 @@ describe.skipIf(!ready)('agent endpoint (database)', () => {
     expect((await call('crm', 'projects.create', input)).status).toBe(403);
     expect((await call('crm', 'projects.list')).status).toBe(403);
     expect((await call('viewer', 'projects.create', input)).status).toBe(403);
+    // Only the refused read adds an app denial. Writes are in the token history.
+    expect(await denied()).toHaveLength(before + 1);
+    expect(
+      await org.query("SELECT id FROM core.audit_events WHERE entity_id=$1 AND action='api_token.denied'", [
+        tokens.viewer!.id,
+      ]),
+    ).toHaveLength(1);
     expect(await events('viewer')).toMatchObject([
       { action: 'projects.create', ok: false, error_code: 'FORBIDDEN', dry_run: false },
     ]);
