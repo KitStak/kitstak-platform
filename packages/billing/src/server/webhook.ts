@@ -436,9 +436,22 @@ async function handleEvent(
   }
 }
 
+// Only restricted Portal deliveries require this exact binding. Serialize with
+// the same organization lock as handleEvent before taking the customer row lock.
+async function lockBinding(db: BillingDb, orgId: string, customerId: string | null) {
+  if (!customerId) return false;
+  await lockOrgBilling(db, orgId);
+  const [binding] = await db
+    .select({ orgId: stripeCustomers.orgId })
+    .from(stripeCustomers)
+    .where(and(eq(stripeCustomers.orgId, orgId), eq(stripeCustomers.stripeCustomerId, customerId)))
+    .for('share');
+  return binding?.orgId === orgId;
+}
+
 export async function processWebhook(
   rt: BillingRuntime,
-  input: { rawBody: string; signature: string | null },
+  input: { rawBody: string; signature: string | null; boundOrgId?: string; recoveredCustomerId?: string },
 ): Promise<WebhookOutcome> {
   const gateway = rt.gateway;
   if (!gateway) return { status: 400, result: 'bad_signature' };
@@ -454,6 +467,34 @@ export async function processWebhook(
     return { status: 400, result: 'bad_signature' };
   }
 
+  return applyVerifiedEvent(rt, event, input);
+}
+
+// Internal worker entry point. Never exported from the billing package surface.
+// Caller verifies the original signature or retrieves the event by a persisted
+// ID via the authenticated provider API and compares its stored fingerprint.
+export async function applyVerifiedEvent(
+  rt: BillingRuntime,
+  event: GatewayEvent,
+  input: { boundOrgId?: string; recoveredCustomerId?: string },
+): Promise<WebhookOutcome> {
+  const gateway = rt.gateway;
+  if (!gateway) return { status: 400, result: 'bad_signature' };
+  const bound = input.boundOrgId;
+  const customerId =
+    event.customerId ??
+    (bound &&
+    event.type === 'checkout.session.expired' &&
+    event.checkoutSessionId &&
+    event.orgId?.toLowerCase() === bound
+      ? (input.recoveredCustomerId ?? null)
+      : null);
+  if (
+    bound !== undefined &&
+    (!isUuid(bound) || !customerId || (event.orgId !== null && event.orgId.toLowerCase() !== bound))
+  ) {
+    return { status: 500, result: 'failed', eventId: event.id };
+  }
   // 2. Idempotency.
   const [seen] = await rt.db
     .select({ status: billingEvents.status })
@@ -472,7 +513,7 @@ export async function processWebhook(
   };
 
   // 3. The org.
-  const orgId = await findOrg(rt, event);
+  const orgId = bound ?? (await findOrg(rt, event));
   if (!orgId) {
     await rt.db
       .insert(billingEvents)
@@ -487,7 +528,8 @@ export async function processWebhook(
 
   // 4. The ledger row and the state change commit together.
   try {
-    const outcome = await rt.db.transaction(async (tx): Promise<Handled | 'duplicate'> => {
+    const outcome = await rt.db.transaction(async (tx): Promise<Handled | 'duplicate' | 'unbound'> => {
+      if (bound && !(await lockBinding(tx, bound, customerId))) return 'unbound';
       const claimed = await tx
         .insert(billingEvents)
         .values({ ...base, orgId, status: 'processed' })
@@ -511,6 +553,7 @@ export async function processWebhook(
       }
       return handled;
     });
+    if (outcome === 'unbound') return { status: 500, result: 'failed', eventId: event.id };
     // 6. After commit.
     clearBillingCaches(orgId);
     return { status: 200, result: outcome, eventId: event.id };
@@ -524,14 +567,22 @@ export async function processWebhook(
       error: text,
     });
     try {
-      await rt.db
-        .insert(billingEvents)
-        .values({ ...base, orgId, status: 'failed', error: text })
-        .onConflictDoUpdate({
-          target: billingEvents.id,
-          set: { status: 'failed', error: text, attempts: sql`${billingEvents.attempts} + 1` },
-          setWhere: eq(billingEvents.status, 'failed'),
+      const recordFailed = (db: BillingDb) =>
+        db
+          .insert(billingEvents)
+          .values({ ...base, orgId, status: 'failed', error: text })
+          .onConflictDoUpdate({
+            target: billingEvents.id,
+            set: { status: 'failed', error: text, attempts: sql`${billingEvents.attempts} + 1` },
+            setWhere: eq(billingEvents.status, 'failed'),
+          });
+      if (bound) {
+        await rt.db.transaction(async (tx) => {
+          if (await lockBinding(tx, bound, customerId)) await recordFailed(tx);
         });
+      } else {
+        await recordFailed(rt.db);
+      }
     } catch (ledgerError) {
       logBilling('error', 'could not record the failed event', {
         eventId: event.id,

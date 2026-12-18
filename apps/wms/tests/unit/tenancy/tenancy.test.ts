@@ -220,6 +220,32 @@ describe('writer gate (one queue per warehouse)', () => {
 });
 
 describe('provisioning an org warehouse', () => {
+  it('leaves a replacement attempt intact even when schema and timestamp match', async () => {
+    await ensurePlatformOrg(platform);
+    const orgId = await addOrg('replacement');
+    const userId = await addUser('replacement@example.invalid', [[orgId, 'owner']]);
+    await expect(
+      provisionWarehouse(
+        platform,
+        {
+          tenantDb: async (name) => {
+            await t.pg.query('UPDATE core.wms_tenants SET created_at=created_at WHERE org_id=$1', [orgId]);
+            return tenantDb(name);
+          },
+        },
+        { orgId, userId, warehouse: WAREHOUSE },
+      ),
+    ).rejects.toMatchObject({ code: 'BUSY' });
+    expect(
+      (
+        await t.pg.query(
+          'SELECT status FROM core.wms_tenants JOIN pg_namespace ON nspname=schema_name WHERE org_id=$1',
+          [orgId],
+        )
+      ).rows,
+    ).toEqual([{ status: 'provisioning' }]);
+  });
+
   async function provisionAcme() {
     await ensurePlatformOrg(platform);
     const orgId = await addOrg('acme');

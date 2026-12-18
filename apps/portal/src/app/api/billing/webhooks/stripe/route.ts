@@ -3,7 +3,9 @@
  * signature on the raw body is the only thing that is trusted. The body is never logged.
  */
 import { processWebhook } from '@kitstak/billing/server';
+import { restrictedLogin } from '@kitstak/db/request-pool';
 import { billingRuntime } from '@/server/billing/runtime';
+import { env } from '@/server/env';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -11,6 +13,11 @@ export const dynamic = 'force-dynamic';
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 
 export async function POST(request: Request): Promise<Response> {
+  if (restrictedLogin(env.DATABASE_URL))
+    return Response.json(
+      { ok: false, result: 'dedicated_worker_required' },
+      { status: 503, headers: NO_STORE },
+    );
   const rt = billingRuntime();
   if (rt.mode !== 'live' && rt.mode !== 'stripe_test') {
     return Response.json(
@@ -20,7 +27,8 @@ export async function POST(request: Request): Promise<Response> {
   }
   // The signature covers the exact bytes Stripe sent, so read the raw text and never re-serialize.
   const rawBody = await request.text();
-  const outcome = await processWebhook(rt, { rawBody, signature: request.headers.get('stripe-signature') });
+  const signature = request.headers.get('stripe-signature');
+  const outcome = await processWebhook(rt, { rawBody, signature });
   return Response.json(
     { ok: outcome.status === 200, result: outcome.result },
     { status: outcome.status, headers: NO_STORE },

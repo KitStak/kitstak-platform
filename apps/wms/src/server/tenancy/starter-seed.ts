@@ -1,5 +1,11 @@
 import { provisionFirstWarehouseAdmin } from '@kitstak/db/wms-provision';
-import { usesCoreRoles } from '@kitstak/db/member-roles';
+import { WMS_ADMIN_TEMPLATE } from '@kitstak/db/wms-access';
+import { templateAssignment, usesCoreRoles } from '@kitstak/db/member-roles';
+import { userProfiles } from '@kitstak/db/schema';
+import { sql } from 'drizzle-orm';
+import { dbGet } from '@/server/db/sql';
+import { sessionForGrant, warehouseGrant } from '@/server/auth/permissions';
+import type { SessionUser } from '@/server/auth/session';
 /**
  * Starter data for a brand-new organization's warehouse: everything the WMS needs to work,
  * none of the demo dataset. Runs on the NEW tenant's handle, inside one transaction.
@@ -175,6 +181,7 @@ export async function seedStarterWarehouse(
     readonly orgName: string;
     readonly schemaName: string;
     readonly admin: StarterAdmin;
+    readonly queueJob?: { id: string; generation: number };
     readonly warehouse: FirstWarehouseInput;
   },
 ): Promise<{ warehouseId: string; warehouseCode: string }> {
@@ -232,24 +239,36 @@ export async function seedStarterWarehouse(
     allClients: true,
     passwordChangedAt: now,
   });
-  await upsertCoreIdentity(tx, {
-    userId: input.admin.userId,
-    email: input.admin.email,
-    name: input.admin.name,
-    legacyRole: 'admin',
-    userType: 'Operation',
-    isApiUser: false,
-    allClients: true,
-    passwordChangedAt: new Date(now),
-  });
+  // A queued actor already has a verified Core identity. Only write the new tenant profile.
+  if (input.queueJob) {
+    if (!usesCoreRoles('wms') || !usesCoreRoles('core')) throw Error('Core roles required');
+    await tx.insert(userProfiles).values({
+      userId: input.admin.userId,
+      legacyRole: 'admin',
+      userType: 'Operation',
+      isApiUser: false,
+      allClients: true,
+      passwordChangedAt: new Date(now),
+    });
+  } else
+    await upsertCoreIdentity(tx, {
+      userId: input.admin.userId,
+      email: input.admin.email,
+      name: input.admin.name,
+      legacyRole: 'admin',
+      userType: 'Operation',
+      isApiUser: false,
+      allClients: true,
+      passwordChangedAt: new Date(now),
+    });
   await tx.insert(schema.userRoles).values({ userId: input.admin.userId, roleId: adminRoleId });
 
-  if (usesCoreRoles('wms')) {
+  if (!input.queueJob && usesCoreRoles('wms')) {
     await provisionFirstWarehouseAdmin(tx, { orgId: input.orgId, userId: input.admin.userId });
   }
 
   // The org's first warehouse, through the same path the Warehouses screen uses.
-  const auth = await buildAuthContext(tx, {
+  const session: SessionUser = {
     id: input.admin.userId,
     email: input.admin.email,
     name: input.admin.name,
@@ -264,7 +283,10 @@ export async function seedStarterWarehouse(
     orgName: input.orgName,
     orgSlug: '',
     tenantSchema: input.schemaName,
-  });
+  };
+  const auth = input.queueJob
+    ? await firstAdminContext(tx, input.queueJob, session)
+    : await buildAuthContext(tx, session);
   const save = firstWarehouseSaveSchema.parse({
     ...WAREHOUSE_DEFAULTS,
     ...first,
@@ -281,4 +303,25 @@ export async function seedStarterWarehouse(
   await seedWarehouseLookups(tx, created.id);
   await tx.insert(schema.userWarehouses).values({ userId: input.admin.userId, warehouseId: created.id });
   return { warehouseId: created.id, warehouseCode: created.code };
+}
+
+async function firstAdminContext(tx: AppDb, job: { id: string; generation: number }, user: SessionUser) {
+  const row = await dbGet<{ org: string; person: string; assignment: string }>(
+    tx,
+    sql`SELECT org,person,assignment FROM wms_setup.provision(${job.id}::uuid,${job.generation}::int,'register')`,
+  );
+  if (row?.org !== user.orgId || row?.person !== user.id || row.assignment !== WMS_ADMIN_TEMPLATE)
+    throw Error('No matching warehouse administrator');
+  const assignment = templateAssignment('wms', row.assignment, { warehouse: 'all', client: 'all' });
+  if (!assignment) throw Error('Invalid warehouse administrator');
+  const scope = { warehouseIds: [], clientIds: 'all' as const };
+  const grant = warehouseGrant(scope, [assignment]);
+  if (!grant.roleKeys.includes('admin')) throw Error('Warehouse administrator required');
+  return {
+    ...grant,
+    user: sessionForGrant(user, grant),
+    scope,
+    viewScope: scope,
+    context: { warehouseId: null, clientId: null },
+  };
 }

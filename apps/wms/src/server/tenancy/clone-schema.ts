@@ -215,7 +215,8 @@ async function cloneRowSecurity(db: AppDb, target: string): Promise<number> {
   }>(
     db,
     sql`SELECT tablename AS tbl, policyname AS name, permissive, cmd, roles, qual, with_check AS "check"
-        FROM pg_policies WHERE schemaname = ${SOURCE}`,
+        FROM pg_policies WHERE schemaname = ${SOURCE}
+          AND NOT (tablename=${TENANT_MIGRATIONS_TABLE} AND policyname='worker_ledger')`,
   );
   for (const p of policies) {
     const roles = (Array.isArray(p.roles) ? p.roles : String(p.roles).replace(/[{}]/g, '').split(','))
@@ -239,13 +240,17 @@ async function cloneRowSecurity(db: AppDb, target: string): Promise<number> {
  * Creates schema `target` as an empty structural copy of `wms`. Must run inside a
  * transaction on the PLATFORM (base) handle; throws if the schema already exists.
  */
-export async function cloneWmsSchema(db: AppDb, target: string): Promise<CloneReport> {
+export async function cloneWmsSchema(
+  db: AppDb,
+  target: string,
+  readOnlyTemplate = false,
+): Promise<CloneReport> {
   assertWmsSchemaName(target);
   if (target === SOURCE) throw new Error('Cannot clone the platform schema onto itself');
   // Fully qualified catalog output for every definition printed below (transaction-local).
   await dbRun(db, sql`SELECT set_config('search_path', 'pg_catalog', true)`);
   // The source ledger exists after `db:migrate`; make sure (test databases migrate directly).
-  await ensureTenantLedger(db, SOURCE);
+  if (!readOnlyTemplate) await ensureTenantLedger(db, SOURCE);
   await exec(db, `CREATE SCHEMA ${ident(target)}`);
   const tables = await cloneTables(db, target);
   await cloneIndexes(db, target);

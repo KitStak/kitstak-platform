@@ -11,6 +11,7 @@
  * holds counts only, never an address or an amount.
  */
 import { runBillingTick } from '@kitstak/billing/jobs';
+import { restrictedLogin } from '@kitstak/db/request-pool';
 import { billingRuntime } from '@/server/billing/runtime';
 import { env } from '@/server/env';
 import { mailEnv } from '../mail-env';
@@ -33,13 +34,18 @@ async function tick(request: Request): Promise<Response> {
     return Response.json({ ok: false, message: auth.message }, { status: auth.status, headers: NO_STORE });
   }
 
+  if (restrictedLogin(env.DATABASE_URL))
+    return Response.json(
+      { ok: false, message: 'Use the dedicated billing scheduler.' },
+      { status: 503, headers: NO_STORE },
+    );
   try {
     const report = await runBillingTick(billingRuntime(), { env: mailEnv() });
     // 200 even when a step failed: the report says which one, and the next tick tries again. A 500
     // here would only make the scheduler retry at once and run the healthy steps twice.
     return Response.json({ ok: report.errors.length === 0, ...report }, { status: 200, headers: NO_STORE });
-  } catch (error) {
-    console.error('[portal] billing tick failed', error);
+  } catch {
+    console.error('[portal] billing tick failed');
     return Response.json(
       { ok: false, message: 'The billing job failed. See the server log.' },
       { status: 500, headers: NO_STORE },

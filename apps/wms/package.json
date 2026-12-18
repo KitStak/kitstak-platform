@@ -10,6 +10,8 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:warehouse-operator": "vitest run tests/unit/tenancy/guarded-setup.test.ts --maxWorkers 1",
+    "warehouse:worker": "tsx scripts/run-warehouse-worker.ts",
     "test:matrix": "vitest run --config vitest.matrix.config.ts",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
