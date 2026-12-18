@@ -14,7 +14,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { createAuth } from '@kitstak/auth';
+import { createAuth, type PasswordPolicyAuditEvent } from '@kitstak/auth';
 import { account, passwordPolicyState, user } from '@kitstak/db/schema';
 import type { AppDb } from '@/server/api/db';
 import { auditLog } from '@/server/db/schema';
@@ -34,11 +34,12 @@ const { signInCookie, forgetSignInCookies } = await import('../../setup/auth-ses
 
 /**
  * A Better Auth instance configured the way CRM configures it: shared factory, same
- * database/tables, but NO WMS extras (no sign-in gate, no policy loader, no audit sink).
+ * database/tables, but no WMS extras. Tests can observe shared policy audit events.
  */
-function crmLikeAuth(db: AppDb) {
+function crmLikeAuth(db: AppDb, onAuditEvent?: (event: PasswordPolicyAuditEvent) => void) {
   return createAuth({
     db,
+    ...(onAuditEvent ? { passwordPolicy: { onAuditEvent } } : {}),
     schema: wmsAuthSchema,
     secret: 'crm-test-secret-crm-test-secret-crm-test-secret',
     baseURL: 'http://localhost:3100',
@@ -102,12 +103,13 @@ async function crmChangePassword(
   auth: ReturnType<typeof crmLikeAuth>,
   cookie: string,
   currentPassword: string,
+  newPassword = 'Brand!new2026pass',
 ): Promise<Outcome> {
   const headers = crmHeaders();
   headers.set('cookie', cookie);
   try {
     const response = await auth.api.changePassword({
-      body: { currentPassword, newPassword: 'Brand!new2026pass', revokeOtherSessions: false },
+      body: { currentPassword, newPassword, revokeOtherSessions: false },
       headers,
       asResponse: true,
     });
@@ -161,6 +163,37 @@ describe('shared-factory auth invariants', () => {
     // Same password still works post-rehash, on the WMS instance too.
     expect((await crmSignIn(crmAuth, 'op@kitstak.io', TEST_PASSWORD)).status).toBe(200);
     await expect(signInCookie(current.db, 'op@kitstak.io')).resolves.toBeTruthy();
+  });
+
+  it('attributes weak and oversized password rejections to the signed-in subject without password values', async () => {
+    current = await seededDb();
+    const events: PasswordPolicyAuditEvent[] = [];
+    const auth = crmLikeAuth(current.db, (event) => {
+      if (event.action === 'auth.password.rejected') events.push(event);
+    });
+    const email = 'op@kitstak.io';
+    const signIn = await auth.api.signInEmail({
+      body: { email, password: TEST_PASSWORD },
+      headers: crmHeaders(),
+      asResponse: true,
+    });
+    expect(signIn.status).toBe(200);
+    const cookie = sessionCookieFrom(signIn);
+    const attempts = ['xY!7', 'aB4!'.repeat(19)];
+    for (const attempt of attempts) {
+      expect((await crmChangePassword(auth, cookie, TEST_PASSWORD, attempt)).status).toBe(400);
+    }
+    const expected = {
+      email,
+      userId: current.ids.operator,
+      action: 'auth.password.rejected',
+      outcome: 'failure',
+    };
+    expect(events).toMatchObject([
+      { ...expected, reason: expect.stringContaining('at least') },
+      { ...expected, reason: expect.stringContaining('72 bytes') },
+    ]);
+    for (const value of [TEST_PASSWORD, ...attempts]) expect(JSON.stringify(events)).not.toContain(value);
   });
 
   it('M3 residual: wrong current-password guesses on /change-password lock the account (CRM-configured instance)', async () => {
