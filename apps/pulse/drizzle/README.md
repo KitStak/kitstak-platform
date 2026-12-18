@@ -17,9 +17,9 @@ Hand-written SQL, applied by `pnpm --filter kitstak-pulse db:migrate` (`scripts/
 - **Never run `drizzle-kit push`.** The Drizzle schema in `src/server/db/schema/` mirrors these files
   for typed queries only.
 - Requires the shared platform tables first (`core.organization`, `core."user"`, `core.customers`,
-  `core.entitlements`). On a fresh database the order is `@kitstak/db`, CRM, WMS, Projects, then Pulse
-  **last**: `apps/projects/drizzle/0000_pm_init.sql` narrows the entitlement module CHECK to three
-  values, and `0000_pulse_init.sql` widens it back to `('crm', 'wms', 'projects', 'pulse')`.
+  `core.entitlements`).
+  On a fresh database, follow the [first deployment order](../../../docs/DEPLOYMENT.md#database-schema-first-deploy).
+  Pulse runs after Projects and before Crew and Ledger. Core owns the module check.
 
 | File | Contents |
 | --- | --- |

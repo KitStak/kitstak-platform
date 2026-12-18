@@ -301,28 +301,33 @@ string `true`.
 
 ## Database schema (first deploy)
 
-Migrations must run once against the cloud DB, **in this order** (each app's
-runner tracks its own table, so they compose):
+Run all seven migration streams in the same order as [CI](../deploy/ci/db-setup.sh).
+Each runner tracks its own progress. In the migration environment, set `DATABASE_URL`,
+`DIRECT_URL` and `DATABASE_URL_UNPOOLED` to the direct connection for the same database.
+Check any local environment files and integration settings before starting.
+
+- CRM prefers `DATABASE_URL_UNPOOLED`, then `POSTGRES_URL_NON_POOLING`, then its runtime connection.
+- WMS checks `DIRECT_URL`, `POSTGRES_URL_NON_POOLING`, `DATABASE_URL` and `POSTGRES_URL` in that order.
+- Core, Projects, Pulse, Crew and Ledger prefer an explicit argument, then `DIRECT_URL`, then `DATABASE_URL`.
 
 ```bash
-DATABASE_URL=<direct> pnpm --filter kitstak-crm db:migrate
+pnpm --filter kitstak-crm db:migrate
+pnpm --filter kitstak-wms db:migrate
+pnpm --filter @kitstak/db db:migrate
+pnpm --filter kitstak-projects db:migrate
+pnpm --filter kitstak-pulse db:migrate
+pnpm --filter kitstak-crew db:migrate
+pnpm --filter kitstak-ledger db:migrate
 ```
 
-```bash
-DATABASE_URL=<direct> DIRECT_URL=<direct> pnpm --filter kitstak-wms db:migrate
-```
+Core migration `0021` owns the allowed modules in `core.entitlements`. On a fresh database,
+older app migrations recreate a second constraint. Crew `0013` and Ledger `0019` remove
+that legacy constraint. Finish all seven streams before loading entitlement data.
+Add new modules through a new Core migration and update the Core schema and registry.
 
-```bash
-DATABASE_URL=<direct> pnpm --filter @kitstak/db db:migrate     # core (adds the `projects` module)
-DATABASE_URL=<direct> pnpm --filter kitstak-projects db:migrate  # pm schema
-DATABASE_URL=<direct> DIRECT_URL=<direct> pnpm --filter kitstak-pulse db:migrate  # pulse schema, always last
-```
-
-Pulse migrates last: `@kitstak/db` migration `0006_core_pulse_module` must already have widened the
-`core.entitlements` module check to include `pulse`, and Pulse's own first migration reads `core.*`.
-
-(CRM's and WMS's `vercel-build.sh` also run their migrations on every production deploy;
-for WMS that includes each new `TENANT_MIGRATIONS` entry on every warehouse schema. Seeding is optional — `db:seed` in each app for demo data.)
+CRM and WMS run their own migrations during a production build. WMS also applies each
+new `TENANT_MIGRATIONS` entry to every warehouse schema. Run the shared Core migrations
+and the other app migrations separately before deploying code that needs them.
 
 ## Core 0020 before the F-124 deploy (staff revokes)
 
@@ -370,7 +375,7 @@ DATABASE_URL=<direct> pnpm --filter @kitstak/db db:migrate                      
 DATABASE_URL=<direct> pnpm --filter kitstak-projects db:migrate                     # 2. pm programs (0006)
 # 3. deploy CRM (it reads pm.projects.kind through pm-bridge, so 0006 goes first)
 DATABASE_URL=<direct> DIRECT_URL=<direct> pnpm --filter kitstak-wms db:migrate      # 4. WMS (no new tables, deploy after CRM)
-DATABASE_URL=<direct> DIRECT_URL=<direct> pnpm --filter kitstak-pulse db:migrate    # 5. pulse program builds (0015), always last
+DATABASE_URL=<direct> DIRECT_URL=<direct> pnpm --filter kitstak-pulse db:migrate    # 5. pulse program builds (0015)
 ```
 
 Projects 0006 moves ahead of the CRM deploy because pm-bridge reads `pm.projects.kind`. Every cross
@@ -455,10 +460,8 @@ project for you, and `deploy/push-env.mjs` only pushes variables to a project th
    files outside the Root Directory" on (the app imports `packages/*`), Node 22.x.
 2. **Domain.** Add `pulse.kitstak.app`. Until it exists the app runs on its `*.vercel.app`
    origin, but the shared sign-in only carries across apps on `*.kitstak.app`.
-3. **Migrate, in order** (see "Database schema" above): `@kitstak/db` first, then
-   `pnpm --filter kitstak-pulse db:migrate` with the direct URL. Check afterwards that the
-   database role the apps use owns the `pulse` tables: row level security is on for every
-   table with no policies, so only the owner role reads them (the same setup as `pm`).
+3. **Migrate** using the [first deployment order](#database-schema-first-deploy).
+   Pulse runs after Projects and before Crew and Ledger.
 4. **Secrets.** Add `URL_PULSE=https://pulse.kitstak.app` and `PROJECT_PULSE=pulse` to
    `deploy/secrets.env`, set `CRON_SECRET` if it is not there yet, run
    `node deploy/push-env.mjs`, then redeploy all five product projects so each one picks up
@@ -489,7 +492,7 @@ plan's sentence); Ledger is a flat price with 5 included seats, and a sixth pers
 Run each from the repo root of the checkout that holds `deploy/secrets.env`. Keep `KITSTAK_PREVIEW_ORGS` in
 `deploy/secrets.env` until step 2 is done: the grant script reads it. Nothing reads it after that.
 
-1. **Migrate**, core first, then Crew, then Ledger (Ledger migrates last, it re asserts the module CHECK):
+1. **Migrate** the existing installation in the following order.
    ```bash
    node deploy/with-prod-db.mjs pnpm --filter @kitstak/db db:migrate       # 0015_core_crew_ledger_modules
    node deploy/with-prod-db.mjs pnpm --filter kitstak-crew db:migrate      # 0004_crew_launch
@@ -530,7 +533,7 @@ Run each from the repo root of the checkout that holds `deploy/secrets.env`. Kee
 
 ### Standing notes
 
-- **Migrations are run by hand**, after `@kitstak/db` (which the CRM production deploy applies on its own) and before
+- **Run Core migrations separately**, then migrate Crew and Ledger before
   any deploy that needs them: `node deploy/with-prod-db.mjs pnpm --filter kitstak-crew db:migrate`, then `kitstak-ledger`.
 - **Guard:** production always runs workspace statements as `crew_app` or `ledger_app`.
 - **Domains:** DNS for `kitstak.app` is at GoDaddy: each app needs a CNAME with the value the project's Domains tab shows.
