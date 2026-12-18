@@ -24,7 +24,7 @@ import { formatCents, formatQty, formatUnitPrice } from '@kitstak/programs-engin
 import { fixedLineForMonth, minimumStatusLabel } from '@kitstak/programs-engine/month';
 import { avgUnitPrice, rollupByDay, rollupByVariant } from '@kitstak/programs-engine/rollup';
 import { fromScaled, quantityToScaled, ZERO } from '@kitstak/programs-engine/money';
-import { getProgramPulse } from '@kitstak/pulse-bridge/programs';
+import { programPulseReport, visibleParity } from './pulse-report';
 import { db } from '@/server/db';
 import { programCloses, programVariants } from '@/server/db/schema';
 import { appUrls } from '@/server/env';
@@ -44,7 +44,7 @@ import type {
   VariantRollupDTO,
 } from '@/lib/program-types';
 import type { DomainContext } from '../_shared';
-import { bridge, calendarFor, centsOut, monthName } from './_program';
+import { calendarFor, centsOut, monthName } from './_program';
 import { versionsFor } from './pricing';
 import { assertMoney, requireProgram, type ProgramAccess } from './access';
 import { listRuns } from './runs';
@@ -121,11 +121,7 @@ async function pulseParity(
   access: ProgramAccess,
   month: IsoMonth,
 ): Promise<PulseParityDTO | null> {
-  const result = await getProgramPulse(
-    bridge(db),
-    { orgId: ctx.orgId, userId: ctx.userId },
-    { programId: access.program.id, month },
-  );
+  const result = await programPulseReport(ctx, access.program.id, month);
   if (!result.available)
     return {
       available: false,
@@ -138,6 +134,8 @@ async function pulseParity(
       pendingSince: null,
       lastSyncAt: null,
     };
+  // The empty panel invites a write. View only access still shows an existing job (CR-4).
+  if (!result.job && (result.moneyHidden || result.readOnly)) return null;
   if (!result.job)
     return {
       available: true,
@@ -150,16 +148,34 @@ async function pulseParity(
       pendingSince: result.pendingSince,
       lastSyncAt: result.lastSyncAt,
     };
-  const hidden = !access.caps.seesMoney || result.moneyHidden;
+  const job = {
+    id: result.job.id,
+    number: result.job.number,
+    name: result.job.name,
+    url: `${appUrls().pulse}${result.job.path}`,
+  };
+  // SPEC 6.5 keeps job identity visible. Comparing redacted zeros would reveal a false gap.
+  if (result.moneyHidden || !access.caps.seesMoney)
+    return {
+      available: true,
+      moneyHidden: true,
+      job,
+      projectsCents: null,
+      pulseCents: null,
+      deltaCents: null,
+      state: 'hidden',
+      text: '',
+      pendingSince: null,
+      lastSyncAt: null,
+    };
   const read = await readProgramMonth(db as never, ctx.orgId, access.program.id, month);
   const projects =
     read.output
-      .filter((row) => row.posting === 'program_job' && row.pulseJobId === result.job!.id)
+      .filter((row) => row.posting === 'program_job' && row.pulseJobId === job.id)
       .reduce((sum, row) => sum + BigInt(row.revenueCents), ZERO) +
     read.ledger.reduce((sum, row) => sum + row.cents, ZERO);
   const pulse = BigInt(result.stamped.totalCents);
   const deltaCents = pulse - projects;
-  const pendingMinutes = result.pendingSince ? (Date.now() - Date.parse(result.pendingSince)) / 60000 : 0;
   const state: PulseParityDTO['state'] =
     deltaCents === ZERO ? 'matches' : result.pendingSync ? 'catching_up' : 'off';
   const absDelta = deltaCents < ZERO ? -deltaCents : deltaCents;
@@ -171,16 +187,11 @@ async function pulseParity(
         : `Pulse is ${formatCents(absDelta)} off`;
   return {
     available: true,
-    job: {
-      id: result.job.id,
-      number: result.job.number,
-      name: result.job.name,
-      url: `${appUrls().pulse}${result.job.path}`,
-    },
-    projectsCents: centsOut(projects, hidden),
-    pulseCents: centsOut(pulse, hidden),
-    deltaCents: centsOut(deltaCents, hidden),
-    state: state === 'catching_up' && pendingMinutes < 10 && !access.caps.seesSync ? 'matches' : state,
+    job,
+    projectsCents: projects.toString(),
+    pulseCents: pulse.toString(),
+    deltaCents: deltaCents.toString(),
+    state,
     text,
     pendingSince: result.pendingSince,
     lastSyncAt: result.lastSyncAt,
@@ -301,7 +312,9 @@ export async function getProgramSummary(
       versionNumber: Number(next.number),
       effectiveFrom: next.date,
     });
-  const pulse = caps.seesMoney ? await pulseParity(ctx, access, stats.month) : null;
+  const pulse = caps.seesMoney
+    ? visibleParity(await pulseParity(ctx, access, stats.month), caps.seesSync)
+    : null;
   if (pulse && caps.seesSync && pulse.state === 'off')
     alerts.push({ kind: 'pulse_out_of_sync', deltaCents: pulse.deltaCents, reason: 'gap' });
   const { allLinkedWork } = await import('./links');

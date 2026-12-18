@@ -9,7 +9,10 @@ import type { DomainContext } from '../_shared';
 
 const { getApiContext } = vi.hoisted(() => ({ getApiContext: vi.fn() }));
 vi.mock('@/server/session', () => ({ getApiContext }));
-vi.mock('@/server/entitlements', () => ({ orgHasProjectsModule: async () => true }));
+vi.mock('@/server/entitlements', async (original) => ({
+  ...(await original<typeof import('@/server/entitlements')>()),
+  orgHasProjectsModule: async () => true,
+}));
 vi.mock('@/server/plan-gate', () => ({
   assertPlanAllows: async () => undefined,
   isPlanSafeMethod: (method: string) => method === 'GET',

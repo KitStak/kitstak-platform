@@ -41,7 +41,8 @@ import {
   cn,
 } from '@/components/ui';
 import { Panel } from '@/components/layout/page';
-import { useProgramSummary } from '@/lib/hooks/use-programs';
+import { pulseVisibility } from '../pulse-visibility';
+import { useProgramPulse, useProgramSummary } from '@/lib/hooks/use-programs';
 import { routes } from '@/lib/routes';
 import type { IsoMonth, ProgramSummaryDTO } from '@/lib/program-types';
 import { LineChart, type LineSeries } from '@/features/dashboards/charts';
@@ -691,6 +692,9 @@ export function OverviewTab({ initialSummary, updateDraft, loadedAt }: OverviewT
     initialDataUpdatedAt: loadedAt,
   });
   const summary = summaryQuery.data ?? initialSummary;
+  const pulse = useProgramPulse(key, summary.month, { enabled: Boolean(summary.pulse?.available) });
+  const summaryFailed = summaryQuery.isError || moneyHidden || summary.moneyHidden;
+  const visibility = pulseVisibility(summary.pulse, pulse, summaryFailed);
   const chartQuery = useProgramSummary(key, month, { enabled: month !== thisMonth });
   const chartSummary = month === thisMonth ? summary : chartQuery.data;
   const lastMonthStart = shiftMonth(thisMonth, -1);
@@ -700,18 +704,21 @@ export function OverviewTab({ initialSummary, updateDraft, loadedAt }: OverviewT
   });
   const alerts = useMemo(
     () =>
-      alertViews(summary.alerts, {
-        unit,
-        programKey: key,
-        today,
-        seesSync: capabilities.seesSync,
-        variantName: (id) => variantById.get(id)?.name ?? null,
-        pulseJobNumber: summary.pulse?.job?.number ?? null,
-        gapMinutes: summary.pulse?.pendingSince
-          ? Math.floor((loadedAt - Date.parse(summary.pulse.pendingSince)) / 60_000)
-          : null,
-      }),
-    [summary, unit, key, today, capabilities.seesSync, variantById, loadedAt],
+      alertViews(
+        summary.alerts.filter((alert) => alert.kind !== 'pulse_out_of_sync' || visibility.check),
+        {
+          unit,
+          programKey: key,
+          today,
+          seesSync: capabilities.seesSync,
+          variantName: (id) => variantById.get(id)?.name ?? null,
+          pulseJobNumber: summary.pulse?.job?.number ?? null,
+          gapMinutes: summary.pulse?.pendingSince
+            ? Math.floor((loadedAt - Date.parse(summary.pulse.pendingSince)) / 60_000)
+            : null,
+        },
+      ),
+    [summary, unit, key, today, capabilities.seesSync, variantById, loadedAt, visibility.check],
   );
   const statementMonth = params?.get('statement');
   const closeMonth = params?.get('close');
@@ -740,7 +747,8 @@ export function OverviewTab({ initialSummary, updateDraft, loadedAt }: OverviewT
     }
   };
   const showLinkedWork =
-    !moneyHidden && Boolean(summary.linkedWork && summary.linkedWork.relatedJobs.length > 0);
+    visibility.relatedJobs &&
+    Boolean(summary.linkedWork?.pulseAvailable && summary.linkedWork.relatedJobs.length > 0);
   return (
     <div
       className="mx-auto grid w-full max-w-[1240px] gap-4 px-4 py-4 sm:px-6 sm:py-5 lg:grid-cols-[1.65fr_1fr]"
@@ -768,15 +776,20 @@ export function OverviewTab({ initialSummary, updateDraft, loadedAt }: OverviewT
           loading={month !== thisMonth && chartQuery.isLoading}
         />
         <ByVariantPanel summary={summary} />
-        {showLinkedWork && summary.linkedWork ? <LinkedWorkPanel linkedWork={summary.linkedWork} /> : null}
+        {showLinkedWork && summary.linkedWork ? (
+          <LinkedWorkPanel linkedWork={summary.linkedWork} hideRevenue={!visibility.relatedMoney} />
+        ) : null}
         <UpdatesPanel draft={updateDraft} />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
         <TodayRunPanel today={summary.today} />
         <PriceCardPanel />
         {moneyHidden ? null : <StatementPanel summary={summary} />}
-        {summary.pulse && summary.pulse.state !== 'unavailable' && summary.pulse.available ? (
-          <PulsePanel parity={summary.pulse} />
+        {!summaryQuery.isError &&
+        summary.pulse &&
+        summary.pulse.state !== 'unavailable' &&
+        summary.pulse.available ? (
+          <PulsePanel parity={summary.pulse} pulse={pulse} showMoney={visibility.money} />
         ) : null}
         <DetailsTabsPanel />
       </div>

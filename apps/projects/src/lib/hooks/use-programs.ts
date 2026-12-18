@@ -125,6 +125,7 @@ export interface OtherPricesDTO {
 }
 
 export interface ProgramPulseDTO {
+  readonly readOnly?: boolean;
   readonly available: boolean;
   readonly reason?: string;
   readonly moneyHidden?: boolean;
@@ -421,10 +422,10 @@ export const useVariantKit = (key: string, variantId: string, opts?: Opts<KitCap
     ...opts,
   });
 
-export const useProgramPulse = (key: string, opts?: Opts<ProgramPulseDTO>) =>
+export const useProgramPulse = (key: string, month: IsoMonth, opts?: Opts<ProgramPulseDTO>) =>
   useQuery({
-    queryKey: qk.programPulse(key),
-    queryFn: () => apiGet<ProgramPulseDTO>(apiPath(p(key, '/pulse'))),
+    queryKey: qk.programPulse(key, month),
+    queryFn: () => apiGet<ProgramPulseDTO>(apiPath(p(key, '/pulse'), { month })),
     retry: false,
     staleTime: 30_000,
     refetchInterval: 120_000,

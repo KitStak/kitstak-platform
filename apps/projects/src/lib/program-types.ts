@@ -549,6 +549,8 @@ export interface TodayDTO {
 }
 
 export interface PulseParityDTO {
+  /** The job is readable but its financial figures are not, even from cached detail. */
+  readonly moneyHidden?: boolean;
   readonly available: boolean;
   readonly job: {
     readonly id: string;
@@ -559,7 +561,7 @@ export interface PulseParityDTO {
   readonly projectsCents: CentsString | null;
   readonly pulseCents: CentsString | null;
   readonly deltaCents: CentsString | null;
-  readonly state: 'matches' | 'catching_up' | 'off' | 'no_job' | 'unavailable';
+  readonly state: 'matches' | 'catching_up' | 'off' | 'no_job' | 'unavailable' | 'hidden';
   readonly text: string;
   readonly pendingSince: string | null;
   readonly lastSyncAt: string | null;
