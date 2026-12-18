@@ -1,3 +1,4 @@
+import { auditForbidden } from '@kitstak/db/forbidden';
 import { restrictedWarehouse } from '../db/restricted';
 /**
  * `defineRoute()` — the one way to build an API handler (BUILD_PLAN 0.2).
@@ -168,11 +169,18 @@ async function guard(
     csrf?: boolean;
     rateLimit?: RateLimitPolicy | false;
   },
-  meta: { ip: string; rateIp: string; userAgent: string | null; route: string },
+  meta: {
+    verified: (actorId: string, orgId: string) => void;
+    ip: string;
+    rateIp: string;
+    userAgent: string | null;
+    route: string;
+  },
 ): Promise<Guarded> {
   const mutation = !isSafeMethod(request.method);
-  const session = await getRequestSession(platformDb, request);
   const required = (config.auth ?? 'required') === 'required';
+  const session = await getRequestSession(platformDb, request, required ? meta.verified : undefined);
+  if (session.ok) meta.verified(session.user.id, session.user.orgId);
   if (required && !session.ok) {
     // Signed in, but no org of theirs has a warehouse: not a sign-in problem.
     if (session.reason === 'no_profile')
@@ -281,11 +289,15 @@ export function defineRoute<
     const userAgent = request.headers.get('user-agent');
     let userId: string | null = null;
     let status = 500;
+    let denied: (() => Promise<void>) | undefined;
     let errorForLog: unknown;
 
     try {
       const platformDb = await getPlatformDb();
       const { auth, db, tenantSchema, hasFullPlan } = await guard(platformDb, request, config, {
+        verified(actorId, orgId) {
+          denied = () => auditForbidden('wms', actorId, orgId, (work) => work(platformDb));
+        },
         ip,
         rateIp,
         userAgent,
@@ -360,6 +372,7 @@ export function defineRoute<
       errorForLog = appError.code === 'INTERNAL' ? error : undefined;
       return jsonError(appError, requestId);
     } finally {
+      if (status === 403) await denied?.();
       const fields = { route, method: request.method, userId, ms: Date.now() - started, status, requestId };
       if (errorForLog !== undefined) log.error('request failed', { ...fields, err: errorForLog });
       else if (status >= 500) log.error('request', fields);

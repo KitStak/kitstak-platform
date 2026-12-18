@@ -24,7 +24,7 @@ import {
 } from '@kitstak/auth/request-guards';
 import { DomainError, forbidden, isDomainError } from '@/server/errors';
 import { assertPlanAllows, isPlanSafeMethod } from '@/server/plan-gate';
-import { getApiContext, type ProjectsContext } from '@/server/session';
+import { auditDenied, getApiContext, type ProjectsContext } from '@/server/session';
 
 export interface ApiArgs<P> {
   readonly ctx: DomainContext;
@@ -73,9 +73,11 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
 ) {
   return runRequest(async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
     const cors = corsHeaders(request, Boolean(options.cors));
+    let verified: Parameters<typeof auditDenied>[0] | null = null;
     try {
       assertSafeOrigin(request);
       const context = await getApiContext(request, forbidden);
+      verified = context;
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
       // Plan gate: not in the plan refuses everything; view only lets reads through and refuses
       // every other method, unless the route is marked as a read (`planRead`).
@@ -102,7 +104,9 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
       });
       return NextResponse.json({ data: data ?? null }, { headers: cors });
     } catch (error) {
-      return errorResponse(error, cors);
+      const response = errorResponse(error, cors);
+      if (verified && response.status === 403) await auditDenied(verified);
+      return response;
     }
   });
 }

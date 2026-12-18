@@ -7,13 +7,15 @@ import { NextResponse } from 'next/server';
 import { readAttachment, toDomainContext } from '@/server/domain';
 import { errorResponse } from '@/server/http/api';
 import { DomainError } from '@/server/errors';
-import { getApiContext } from '@/server/session';
+import { auditDenied, getApiContext } from '@/server/session';
 
 const INLINE = /^(image\/(png|jpe?g|gif|webp|avif)|application\/pdf|text\/plain|video\/(mp4|webm)|audio\/)/i;
 
 export const GET = runRequest(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
+  let verified: Parameters<typeof auditDenied>[0] | null = null;
   try {
     const context = await getApiContext(request);
+    verified = context;
     if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to open this file.');
     const { id } = await params;
     const file = await readAttachment(toDomainContext(context), id);
@@ -33,6 +35,8 @@ export const GET = runRequest(async (request: Request, { params }: { params: Pro
       },
     });
   } catch (error) {
-    return errorResponse(error);
+    const response = errorResponse(error);
+    if (verified && response.status === 403) await auditDenied(verified);
+    return response;
   }
 });

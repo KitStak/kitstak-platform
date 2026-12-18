@@ -18,6 +18,7 @@ import { appUrls, env, isProduction, trustedOrigins } from '@/server/env';
 function buildAuth(): KitstakAuth {
   const ipAddress = ipAddressFromTrustProxy(env.TRUST_PROXY);
   return createAuth({
+    auditSource: 'ledger',
     // Better auth keeps its own tables in core and runs before a workspace is known.
     db: systemDb,
     schema,

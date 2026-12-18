@@ -19,7 +19,7 @@ import { assertPlanAllows, isPlanSafeMethod } from '@/server/plan-gate';
 import { trustedOrigins } from '@/server/env';
 import { jsonReader, CROSS_SITE_WRITE_MESSAGE, isAllowedWriteOrigin } from '@kitstak/auth/request-guards';
 import { DomainError, forbidden, isDomainError, notFound } from '@/server/errors';
-import { getApiContext, type CrewContext } from '@/server/session';
+import { auditDenied, getApiContext, type CrewContext } from '@/server/session';
 
 export interface ApiArgs<P> {
   readonly ctx: DomainContext;
@@ -61,10 +61,12 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
 ) {
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
     const requestId = request.headers.get('x-vercel-id') ?? crypto.randomUUID();
+    let verified: Parameters<typeof auditDenied>[0] | null = null;
     try {
       assertSafeOrigin(request);
       assertJsonBody(request);
       const context = await getApiContext(request, forbidden);
+      verified = context;
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
       await assertPlanAllows(context.org, { write: !isPlanSafeMethod(request.method) });
       const params = route?.params ? await route.params : ({} as P);
@@ -77,7 +79,9 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
       );
       return NextResponse.json({ data: data ?? null });
     } catch (error) {
-      return errorResponse(error, requestId);
+      const response = errorResponse(error, requestId);
+      if (verified && response.status === 403) await auditDenied(verified);
+      return response;
     }
   };
 }
@@ -92,8 +96,10 @@ export function csvRoute<P = Record<string, never>>(
 ) {
   return async (request: Request, route: RouteContext<P>): Promise<Response> => {
     const requestId = request.headers.get('x-vercel-id') ?? crypto.randomUUID();
+    let verified: Parameters<typeof auditDenied>[0] | null = null;
     try {
       const context = await getApiContext(request, forbidden);
+      verified = context;
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
       await assertPlanAllows(context.org, { write: false });
       const params = route?.params ? await route.params : ({} as P);
@@ -114,7 +120,9 @@ export function csvRoute<P = Record<string, never>>(
         },
       });
     } catch (error) {
-      return errorResponse(error, requestId);
+      const response = errorResponse(error, requestId);
+      if (verified && response.status === 403) await auditDenied(verified);
+      return response;
     }
   };
 }
@@ -138,9 +146,11 @@ export function apiUploadRoute<P = Record<string, never>, T = unknown>(
 ) {
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
     const requestId = request.headers.get('x-vercel-id') ?? crypto.randomUUID();
+    let verified: Parameters<typeof auditDenied>[0] | null = null;
     try {
       assertSafeUpload(request);
       const context = await getApiContext(request, forbidden);
+      verified = context;
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
       await assertPlanAllows(context.org, { write: true });
       const params = route?.params ? await route.params : ({} as P);
@@ -158,7 +168,9 @@ export function apiUploadRoute<P = Record<string, never>, T = unknown>(
       );
       return NextResponse.json({ data: data ?? null });
     } catch (error) {
-      return errorResponse(error, requestId);
+      const response = errorResponse(error, requestId);
+      if (verified && response.status === 403) await auditDenied(verified);
+      return response;
     }
   };
 }
@@ -178,8 +190,10 @@ export function apiFileRoute<P = Record<string, never>>(
 ) {
   return async (request: Request, route: RouteContext<P>): Promise<Response> => {
     const requestId = request.headers.get('x-vercel-id') ?? crypto.randomUUID();
+    let verified: Parameters<typeof auditDenied>[0] | null = null;
     try {
       const context = await getApiContext(request, forbidden);
+      verified = context;
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
       await assertPlanAllows(context.org, { write: false });
       const params = route?.params ? await route.params : ({} as P);
@@ -207,7 +221,9 @@ export function apiFileRoute<P = Record<string, never>>(
         },
       });
     } catch (error) {
-      return errorResponse(error, requestId);
+      const response = errorResponse(error, requestId);
+      if (verified && response.status === 403) await auditDenied(verified);
+      return response;
     }
   };
 }

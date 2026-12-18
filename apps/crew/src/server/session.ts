@@ -10,6 +10,7 @@
  *  - `getApiContext(request)`   same as getContext but from explicit headers (route handlers)
  *  - `tokenContext(user, org)`  the owner of a platform API token, in the token's own org only
  */
+import { auditForbidden } from '@kitstak/db/forbidden';
 import 'server-only';
 import {
   createRequestContext,
@@ -41,6 +42,7 @@ export const {
   requirePageContext,
   requireActionContext,
 } = createRequestContext<OrgRole, Session>({
+  auditDenied,
   getSession: (requestHeaders) => auth.api.getSession({ headers: requestHeaders }),
   // Runs before any workspace is known: it is how the workspace is found.
   listMemberships: (userId) =>
@@ -74,3 +76,9 @@ export const {
   sessionEnded: () =>
     new DomainError('UNAUTHENTICATED', 'Your session ended. Sign in again to keep working.'),
 });
+
+export function auditDenied(ctx: { user: { id: string }; org: { id: string } }) {
+  return auditForbidden('crew', ctx.user.id, ctx.org.id, (work) =>
+    asSystem('audit: record a verified permission refusal', () => work(db)),
+  );
+}

@@ -12,7 +12,7 @@ if (url && !['localhost', '127.0.0.1'].includes(new URL(url).hostname))
 const origin = 'http://localhost:3300';
 const secret = 'local-organization-test-only-' + randomUUID();
 
-const apps = ['portal', 'crm', 'projects', 'crew', 'ledger', 'pulse', 'wms'];
+const apps = ['portal', 'crm', 'projects', 'crew', 'ledger', 'pulse', 'wms'] as const;
 it.skipIf(!url).each(apps)(
   '%s scopes workspace discovery and switching to the signed session, including direct calls',
   async (app) => {
@@ -60,7 +60,14 @@ it.skipIf(!url).each(apps)(
       );
       await pool.query('SET SESSION AUTHORIZATION kitstak_' + app);
       const db = createPgDb(scopePool(pool, 'postgres://kitstak_' + app + '@localhost/test', requestOrg));
-      const auth = createAuth({ db, schema, secret, baseURL: origin, trustedOrigins: [origin] });
+      const auth = createAuth({
+        auditSource: app,
+        db,
+        schema,
+        secret,
+        baseURL: origin,
+        trustedOrigins: [origin],
+      });
       // Exercise the actual email endpoint under the app's restricted login.
       const password = randomUUID() + '!Te5t';
       const hash = await (await auth.$context).password.hash(password);
@@ -164,6 +171,37 @@ it.skipIf(!url).each(apps)(
         ...(app === 'portal' ? [switched(a), switched(b)] : []),
         switched(a),
       ]);
+      // Only refusals for a verified workspace count. Foreign and suspended
+      // targets above must never receive audit entries from the caller.
+      const refusals = async () =>
+        (
+          await setup.query(
+            "select org_id, source from core.audit_events where actor_id=$1 and action='auth.forbidden'",
+            [owner],
+          )
+        ).rows;
+      expect(await refusals()).toEqual([]);
+      await setup.query("update core.member set role='viewer' where user_id=$1 and organization_id=$2", [
+        owner,
+        a,
+      ]);
+      const update = (data: object) =>
+        auth.handler(
+          new Request(origin + '/api/auth/organization/update', {
+            headers,
+            method: 'POST',
+            body: JSON.stringify({ organizationId: a, data }),
+          }),
+        );
+      expect((await update({ name: 'Refused' })).status).toBe(403);
+      expect(await refusals()).toEqual([{ org_id: a, source: app }]);
+      expect((await update({ metadata: {} })).status).toBe(403);
+      await expect(
+        auth.api.updateOrganization({ headers, body: { organizationId: a, data: { name: 'Refused' } } }),
+      ).rejects.toMatchObject({ status: 'FORBIDDEN' });
+      expect(await refusals()).toEqual(Array(3).fill({ org_id: a, source: app }));
+      for (let i = 0; i < 4; i++) expect((await update({ name: 'Refused' })).status).toBe(403);
+      expect(await refusals()).toEqual(Array(6).fill({ org_id: a, source: app }));
       await setup.query('delete from core.session where user_id=$1', [owner]);
       expect((await get('list')).status).toBe(401);
       expect(requestActor()).toBeUndefined();

@@ -122,7 +122,11 @@ function isSessionRejection(error: unknown): boolean {
  * identity columns from it. `db` is the PLATFORM handle. Never throws for bad/missing cookies;
  * throws `SessionUnavailableError` (or the database error) when the lookup itself fails.
  */
-export async function resolveSession(db: AppDb, headers: Headers): Promise<SessionResolution> {
+export async function resolveSession(
+  db: AppDb,
+  headers: Headers,
+  onDeniedMembership?: (actorId: string, orgId: string) => void,
+): Promise<SessionResolution> {
   const auth = await getWmsAuth();
   let resolved: Awaited<ReturnType<typeof auth.api.getSession>>;
   try {
@@ -152,7 +156,14 @@ export async function resolveSession(db: AppDb, headers: Headers): Promise<Sessi
   const offers = setupCandidates(choices).map((c) => ({ orgId: c.orgId, orgName: c.name }));
   // Setup offers ride along only when there are some (callers compare results exactly).
   const setup = offers.length > 0 ? { setup: offers } : {};
-  if (ranked.length === 0) return { ok: false, reason: 'no_warehouse', ...setup };
+  const deny = (reason: 'no_warehouse' | 'no_profile'): SessionResolution => {
+    // The fallback list can include several memberships after a stale selection.
+    // Only attribute the refusal to an explicit, still-active session membership.
+    if (activeOrgId && choices.some((choice) => choice.orgId === activeOrgId))
+      onDeniedMembership?.(resolved.user.id, activeOrgId);
+    return { ok: false, reason, ...setup };
+  };
+  if (ranked.length === 0) return deny('no_warehouse');
 
   // Membership alone is not access: walk the ranked warehouses until one holds an active
   // profile for this user (a stale switcher cookie must never lock them out of the others).
@@ -185,7 +196,7 @@ export async function resolveSession(db: AppDb, headers: Headers): Promise<Sessi
     };
   }
   if (firstFailure === 'user_inactive') return { ok: false, reason: 'user_inactive' };
-  return { ok: false, reason: 'no_profile', ...setup };
+  return deny('no_profile');
 }
 
 type WarehouseAccess =

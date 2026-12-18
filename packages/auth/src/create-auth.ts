@@ -46,6 +46,8 @@
  * Invariant: `nextCookies()` must stay the LAST plugin so Set-Cookie works from
  * Server Actions (CRM invariant, preserved here).
  */
+import type { AuditSource } from '@kitstak/db/audit';
+import { auditForbidden } from '@kitstak/db/forbidden';
 import { betterAuth, type BetterAuthOptions, type BetterAuthPlugin } from 'better-auth';
 import { createAuthMiddleware } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
@@ -105,6 +107,8 @@ export function ipAddressFromTrustProxy(trustProxy: string | undefined): AuthIpA
 
 export interface CreateAuthOptions {
   readonly protectSessionReads?: boolean;
+  /** The application serving Better Auth, fixed by its server rather than a request header. */
+  readonly auditSource?: Exclude<AuditSource, 'core'>;
   /** The app's Drizzle database instance (pg or postgres-js driver). */
   readonly db: DrizzleDb;
   /** Drizzle schema objects containing the Better Auth tables (incl. `rateLimit`). */
@@ -220,7 +224,17 @@ export function createAuth(options: CreateAuthOptions) {
     typeof (options.db as { execute?: unknown }).execute === 'function'
       ? (options.db as unknown as RawSqlExecutor)
       : undefined;
-  const organizations = scopedOrganization(options.organization);
+  const { auditSource } = options;
+  const organizations = scopedOrganization(
+    {
+      ...options.organization,
+      // Wrap metadata refusals on organization updates in the same verified membership scope.
+      guardPlugins: [...(options.organization?.guardPlugins ?? []), orgMetadataGuardPlugin()],
+    },
+    rawDb && auditSource
+      ? (actorId, orgId) => auditForbidden(auditSource, actorId, orgId, (work) => work(rawDb))
+      : undefined,
+  );
   return betterAuth({
     ...sharedAuthOptions,
     emailAndPassword: {
@@ -300,8 +314,6 @@ export function createAuth(options: CreateAuthOptions) {
       // Guards for the organization endpoints that need to know who is acting (see
       // `OrganizationPluginExtras.guardPlugins`). Mounted here so no instance can leave them out.
       ...organizations.guards,
-      // Organization metadata is never written or shown through these endpoints (./org-metadata-guard.ts).
-      orgMetadataGuardPlugin(),
       // F-120: no one deletes an organization through these endpoints (./org-delete-guard.ts).
       orgDeleteGuardPlugin(),
       // A switched off address gets its neutral answer here, before the password policy plugin

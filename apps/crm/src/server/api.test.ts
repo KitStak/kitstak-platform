@@ -5,13 +5,19 @@ const sessionMock = vi.hoisted(() => ({
   getSessionFromHeaders: vi.fn(),
   findOrgMembership: vi.fn(),
 }));
+const platformToken = vi.hoisted(() => vi.fn());
+vi.mock('@/server/services/platform-token', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/server/services/platform-token')>()),
+  authenticatePlatformToken: platformToken,
+}));
 const auditMock = vi.hoisted(() => ({ recordAudit: vi.fn().mockResolvedValue(undefined) }));
 const passwordChangeMock = vi.hoisted(() => ({ mustChangePassword: vi.fn().mockResolvedValue(false) }));
 
 vi.mock('@/server/auth/session', () => sessionMock);
 vi.mock('@/server/audit', () => auditMock);
 vi.mock('@/server/auth/password-change', () => passwordChangeMock);
-vi.mock('@/server/db', () => ({ db: {} }));
+const execute = vi.hoisted(() => vi.fn().mockResolvedValue([]));
+vi.mock('@/server/db', () => ({ db: { execute } }));
 vi.mock('@/server/env', () => ({ trustedOrigins: () => ['http://localhost:3100'] }));
 // The org IP allow-list stage reads org metadata through the real `db`; stub it as "disabled".
 vi.mock('@/server/services/admin-org', () => ({
@@ -59,6 +65,7 @@ beforeEach(() => {
   sessionMock.getSessionFromHeaders.mockResolvedValue({ user: USER, session: { id: 's1' } });
   sessionMock.findOrgMembership.mockResolvedValue(membership('owner'));
   auditMock.recordAudit.mockClear();
+  execute.mockClear();
   passwordChangeMock.mustChangePassword.mockResolvedValue(false);
 });
 
@@ -188,6 +195,19 @@ describe('withApi', () => {
     );
     expect(response.status).toBe(403);
     expect(auditMock.recordAudit).toHaveBeenCalledWith(expect.objectContaining({ action: 'auth.forbidden' }));
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  it('records a resolved token scope refusal before membership lookup', async () => {
+    platformToken.mockResolvedValueOnce({ orgId: ORG_ID, session: { user: USER }, scopes: [] });
+    sessionMock.findOrgMembership.mockClear();
+    const response = await withApi(
+      { permission: 'board:read', platformToken: { level: 'read' }, rateLimit: false },
+      async () => 'x',
+    )(request('GET', undefined, { authorization: 'Bearer ks_pat_fixture' }), noParams);
+    expect(response.status).toBe(403);
+    expect(sessionMock.findOrgMembership).not.toHaveBeenCalled();
+    expect(execute).toHaveBeenCalledTimes(1);
   });
 
   it('blocks cross-origin mutations', async () => {
@@ -196,6 +216,7 @@ describe('withApi', () => {
       noParams,
     );
     expect(response.status).toBe(403);
+    expect(execute).not.toHaveBeenCalled();
   });
 
   it('validates params and body with Zod (422 with issues)', async () => {

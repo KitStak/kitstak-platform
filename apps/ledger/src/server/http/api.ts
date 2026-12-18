@@ -33,7 +33,7 @@ import {
 import type { LedgerAccess } from '@kitstak/ledger-bridge/types';
 import type { LedgerRight } from '@/lib/permissions';
 import { DomainError, forbidden, isDomainError } from '@/server/errors';
-import { getApiContext, type LedgerContext } from '@/server/session';
+import { auditDenied, getApiContext, type LedgerContext } from '@/server/session';
 
 export interface ApiArgs<P> {
   readonly ctx: DomainContext;
@@ -105,9 +105,11 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
 ) {
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
     const cors = corsHeaders(request, Boolean(options.cors));
+    let verified: Parameters<typeof auditDenied>[0] | null = null;
     try {
       assertSafeOrigin(request);
       const context = await getApiContext(request, forbidden);
+      verified = context;
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
       // Plan gate (SPEC 3.1): not in the plan answers 402 NOT_ENTITLED, view only refuses writes.
       await assertPlanAllows(context.org, { write: !isPlanSafeMethod(request.method) });
@@ -122,7 +124,9 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
       const body = isWithMeta(data) ? { data: data.data ?? null, meta: data[META] } : { data: data ?? null };
       return NextResponse.json(body, { headers: cors });
     } catch (error) {
-      return errorResponse(error, cors);
+      const response = errorResponse(error, cors);
+      if (verified && response.status === 403) await auditDenied(verified);
+      return response;
     }
   };
 }
@@ -136,8 +140,10 @@ export function apiCsvRoute<P = Record<string, never>>(
   options: ApiOptions,
 ) {
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
+    let verified: Parameters<typeof auditDenied>[0] | null = null;
     try {
       const context = await getApiContext(request, forbidden);
+      verified = context;
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
       await assertPlanAllows(context.org, { write: false });
       const params = route?.params ? await route.params : ({} as P);
@@ -149,7 +155,9 @@ export function apiCsvRoute<P = Record<string, never>>(
       });
       return csvResponse(file.fileName, file.csv);
     } catch (error) {
-      return errorResponse(error);
+      const response = errorResponse(error);
+      if (verified && response.status === 403) await auditDenied(verified);
+      return response;
     }
   };
 }
@@ -216,8 +224,10 @@ export function apiFileRoute<P = Record<string, never>>(
   options: ApiOptions,
 ) {
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
+    let verified: Parameters<typeof auditDenied>[0] | null = null;
     try {
       const context = await getApiContext(request, forbidden);
+      verified = context;
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
       await assertPlanAllows(context.org, { write: false });
       const params = route?.params ? await route.params : ({} as P);
@@ -229,7 +239,9 @@ export function apiFileRoute<P = Record<string, never>>(
       });
       return fileResponse(file);
     } catch (error) {
-      return errorResponse(error);
+      const response = errorResponse(error);
+      if (verified && response.status === 403) await auditDenied(verified);
+      return response;
     }
   };
 }
@@ -252,9 +264,11 @@ export function apiUploadRoute<P = Record<string, never>, T = unknown>(
   options: ApiOptions,
 ) {
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
+    let verified: Parameters<typeof auditDenied>[0] | null = null;
     try {
       assertSafeUpload(request);
       const context = await getApiContext(request, forbidden);
+      verified = context;
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
       await assertPlanAllows(context.org, { write: true });
       const params = route?.params ? await route.params : ({} as P);
@@ -272,7 +286,9 @@ export function apiUploadRoute<P = Record<string, never>, T = unknown>(
       });
       return NextResponse.json({ data: data ?? null });
     } catch (error) {
-      return errorResponse(error);
+      const response = errorResponse(error);
+      if (verified && response.status === 403) await auditDenied(verified);
+      return response;
     }
   };
 }

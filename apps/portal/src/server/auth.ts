@@ -413,6 +413,7 @@ function buildAuth(): KitstakAuth {
   // Google and Microsoft sign in exist only for the providers whose id and secret are both set.
   const socialProviders = socialProviderConfig(env);
   return createAuth({
+    auditSource: 'portal',
     db,
     schema,
     secret: env.BETTER_AUTH_SECRET,

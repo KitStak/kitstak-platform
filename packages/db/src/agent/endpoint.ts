@@ -5,9 +5,10 @@
  * (`AgentApp`); the order of the checks and the log are the same everywhere.
  *
  * Order: IP limit → token → per token limit → scope → owner's state → membership → plan → action →
- * input → what a token may not do → run. From the moment the token is known, every write outcome is
- * one `core.api_token_events` row; a real write and its row are one transaction.
+ * input → what a token may not do → run. A real write commits together with its token log.
+ * Database budgets for refusals and dry runs span all instances.
  */
+import { auditForbidden } from '../forbidden';
 import {
   isPlatformBearer,
   recordTokenWrite,
@@ -348,8 +349,10 @@ export function createAgentEndpoint<Ctx>(app: AgentApp<Ctx>): AgentEndpoint {
 
   async function run(request: Request, name: string): Promise<Response> {
     let log: WriteLog | null = null;
+    let verified: ResolvedApiToken | null = null;
     try {
       const token = await authenticate(request);
+      verified = token;
       const found = findAgentAction(app.actions, name);
       const action = found && matchesActionPolicy(app.app, name, found.level, app.checks) ? found : null;
       const level = action?.level ?? 'write';
@@ -389,13 +392,19 @@ export function createAgentEndpoint<Ctx>(app: AgentApp<Ctx>): AgentEndpoint {
     } catch (error: unknown) {
       const described = describeError(error);
       if (log && !(error instanceof RateLimited)) await logOutcome(log, { errorCode: described.code });
+      // Write refusals already reach Core through the bounded token log.
+      if (!log && verified && described.status === 403) {
+        await auditForbidden(app.app, verified.userId, verified.orgId, app.withCore);
+      }
       return failure(error, described);
     }
   }
 
   async function describe(request: Request): Promise<Response> {
+    let verified: ResolvedApiToken | null = null;
     try {
       const token = await authenticate(request);
+      verified = token;
       take('read', token.tokenId);
       const { org, user, role } = await authorize(token, 'read');
       const canWrite = scopeAllows(token.scopes, app.app, 'write');
@@ -420,7 +429,11 @@ export function createAgentEndpoint<Ctx>(app: AgentApp<Ctx>): AgentEndpoint {
         { headers: NO_STORE },
       );
     } catch (error: unknown) {
-      return failure(error, describeError(error));
+      const described = describeError(error);
+      if (verified && described.status === 403) {
+        await auditForbidden(app.app, verified.userId, verified.orgId, app.withCore);
+      }
+      return failure(error, described);
     }
   }
 

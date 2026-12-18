@@ -12,15 +12,18 @@ import { assertPlanAllows } from '@/server/plan-gate';
 import { DomainError } from '@/server/errors';
 import { errorResponse, type ApiArgs } from '@/server/http/api';
 import { PRINT_PAGE_CONTENT_SECURITY_POLICY } from '@/server/http/csp';
-import { getApiContext } from '@/server/session';
+import { auditDenied, getApiContext } from '@/server/session';
 
 export function fileRoute<P = Record<string, never>>(
   handler: (args: ApiArgs<P>) => Promise<unknown>,
   options: { permission: Permission },
 ) {
   return async (request: Request, route: { params: Promise<P> }): Promise<Response> => {
+    let verified: Parameters<typeof auditDenied>[0] | null = null;
+    let response: Response;
     try {
       const context = await getApiContext(request);
+      verified = context;
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
       // Downloads and print pages are reads: they keep working while the plan is view only.
       await assertPlanAllows(context.org.id, { write: false });
@@ -31,11 +34,15 @@ export function fileRoute<P = Record<string, never>>(
       // A deleted job or client named in the address is not there for most readers (domain/deleted.ts).
       await assertAddressRefsReadable(ctx, searchParams);
       const result = await handler({ ctx, context, request, params, searchParams });
-      if (result instanceof Response) return result;
-      return NextResponse.json({ data: result ?? null }, { headers: { 'Cache-Control': 'no-store' } });
+      response =
+        result instanceof Response
+          ? result
+          : NextResponse.json({ data: result ?? null }, { headers: { 'Cache-Control': 'no-store' } });
     } catch (error) {
-      return errorResponse(error);
+      response = errorResponse(error);
     }
+    if (verified && response.status === 403) await auditDenied(verified);
+    return response;
   };
 }
 
