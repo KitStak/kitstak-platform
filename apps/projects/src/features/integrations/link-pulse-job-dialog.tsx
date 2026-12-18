@@ -22,6 +22,7 @@ import {
   cn,
 } from '@/components/ui';
 import { apiGet, apiPath } from '@/lib/api-client';
+import { currentPick } from './current-pick';
 import { useDebouncedValue } from '@/lib/hooks/use-debounced-value';
 import { useServerAction } from '@/lib/hooks/use-action';
 import { linkPulseJobAction, linkRecordAction } from '@/server/actions/program-links';
@@ -116,9 +117,15 @@ export function LinkPulseJobDialog({
   // A project never bills: its link is always `related`, and its profit strip reads the job.
   const purpose = target.kind === 'project' ? 'related' : asked;
   const [query, setQuery] = useState('');
-  const [picked, setPicked] = useState<PulseJobPick | null>(null);
+  const [selection, setPicked] = useState<PulseJobPick | null>(null);
   const debounced = useDebouncedValue(query, 200);
   const jobs = usePulseJobSearch(debounced, purpose, target, open);
+  const data = jobs.isError ? undefined : jobs.data;
+  const unavailable = jobs.isError || (data && !data.available);
+  const list = data && data.available ? data.jobs : [];
+
+  const refusedJob = (job: PulseJobPick) => purpose === 'bills_to' && job.refusal !== null;
+  const picked = currentPick(selection, list, refusedJob);
   const done = () => {
     onLinked?.();
     onOpenChange(false);
@@ -154,10 +161,6 @@ export function LinkPulseJobDialog({
     if (target.kind === 'program') void billTo.run({ programKey: target.programKey, jobId: picked.id });
     else if (target.kind === 'build') void billTo.run({ buildId: target.buildId, jobId: picked.id });
   };
-
-  const data = jobs.isError ? undefined : jobs.data;
-  const unavailable = jobs.isError || (data && !data.available);
-  const list = data && data.available ? data.jobs : [];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -216,7 +219,7 @@ export function LinkPulseJobDialog({
                   </p>
                 ) : null}
                 {list.map((job) => {
-                  const refused = purpose === 'bills_to' && job.refusal !== null;
+                  const refused = refusedJob(job);
                   const selected = picked?.id === job.id;
                   return (
                     <Command.Item

@@ -23,6 +23,7 @@ import {
 } from '@/components/ui';
 import { EntityIcon, StatusIcon } from '@/components/pm';
 import type { IntegrationTargetType } from '@/lib/constants';
+import { currentPick } from './current-pick';
 import { useDebouncedValue } from '@/lib/hooks/use-debounced-value';
 import { useServerAction } from '@/lib/hooks/use-action';
 import { useIntegrationSearch, useIntegrationStatus, useProjects, useSearch } from '@/lib/hooks/use-data';
@@ -157,15 +158,17 @@ function useCandidates(
     return {
       fetching: integration.isFetching,
       unavailable: false,
-      list: (integration.data ?? []).map((record) => ({
-        type: kind as LinkedRecordType,
-        id: record.id,
-        title: record.title,
-        meta: null,
-        status: record.status,
-        url: record.url,
-        icon: <SiblingAppMark app={kind === 'wms_shipment_order' ? 'wms' : 'crm'} size={14} />,
-      })),
+      list: (integration.isError || integration.isPlaceholderData ? [] : (integration.data ?? [])).map(
+        (record) => ({
+          type: kind as LinkedRecordType,
+          id: record.id,
+          title: record.title,
+          meta: null,
+          status: record.status,
+          url: record.url,
+          icon: <SiblingAppMark app={kind === 'wms_shipment_order' ? 'wms' : 'crm'} size={14} />,
+        }),
+      ),
     };
   }
   if (kind === 'pm_project') {
@@ -271,7 +274,7 @@ function RecordLinkBody({
   const [kind, setKind] = useState<RecordLinkKind | null>(initialKind ?? null);
   const active = kind && offered.includes(kind) ? kind : (offered[0] ?? null);
   const [query, setQuery] = useState('');
-  const [picked, setPicked] = useState<Candidate | null>(null);
+  const [selection, setPicked] = useState<Candidate | null>(null);
   const debounced = useDebouncedValue(query, 200);
   const candidates = useCandidates(active ?? 'pm_project', debounced, from, open && active !== null);
   const link = useServerAction(linkRecordAction, {
@@ -284,6 +287,7 @@ function RecordLinkBody({
   });
   const already = (candidate: Candidate) =>
     existing.some((entry) => entry.type === candidate.type && entry.id === candidate.id);
+  const picked = active && currentPick(selection, candidates.list, already);
   const submit = () => {
     if (!picked) return;
     void link.run({

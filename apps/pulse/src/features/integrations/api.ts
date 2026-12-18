@@ -38,6 +38,15 @@ export function useLiveRecords(refs: readonly RecordRef[], enabled = true) {
   });
 }
 
+/** Resolve the selection against the latest results before enabling or submitting a link. */
+export function currentRecord(
+  selection: RecordOptionDTO | null,
+  options: readonly RecordOptionDTO[],
+  isLinkedHere: (option: RecordOptionDTO) => boolean,
+) {
+  return options.find((row) => row.id === selection?.id && row.type === selection.type && !isLinkedHere(row));
+}
+
 export function useRecordSearch(type: LinkableType, q: string, enabled: boolean) {
   return useQuery({
     queryKey: integrationKeys.search(type, q),
