@@ -4,7 +4,7 @@
  * the Connected apps status and the list of links. All same origin (`/api/v1/integrations/*`).
  */
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { apiGet, apiPath } from '@/lib/api-client';
+import { ApiClientError, apiGet, apiPath } from '@/lib/api-client';
 import type { LinkTargetType } from '@/lib/constants';
 import type { ConnectedAppsDTO, LinkableType, LinkedJobDTO, LiveRecordDTO, RecordOptionDTO } from './types';
 
@@ -41,7 +41,16 @@ export function useLiveRecords(refs: readonly RecordRef[], enabled = true) {
 export function useRecordSearch(type: LinkableType, q: string, enabled: boolean) {
   return useQuery({
     queryKey: integrationKeys.search(type, q),
-    queryFn: () => apiGet<RecordOptionDTO[]>(apiPath('integrations/search', { type, q })),
+    queryFn: async () => {
+      try {
+        return await apiGet<RecordOptionDTO[]>(apiPath('integrations/search', { type, q }));
+      } catch (error) {
+        // The provider can be removed while the picker is open. Discard stale choices.
+        if (error instanceof ApiClientError && error.status === 402 && error.code === 'NOT_ENTITLED')
+          return [];
+        throw error;
+      }
+    },
     enabled,
     staleTime: 15_000,
     placeholderData: keepPreviousData,

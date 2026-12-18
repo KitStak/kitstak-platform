@@ -13,6 +13,7 @@
  * CSV downloads use `csvResponse` (the JSON envelope does not apply to files).
  */
 import 'server-only';
+import { orgModuleAccess } from '@/server/entitlements';
 import { requirePermission, type Permission } from '@/server/request-permission';
 import { apiErrorBody } from '@kitstak/auth/domain-errors';
 import { NextResponse } from 'next/server';
@@ -39,6 +40,8 @@ export interface ApiArgs<P> {
 }
 
 export interface ApiOptions {
+  /** X-4. Only for explicitly requested sibling data, never ambient app summaries. */
+  readonly provider?: (query: URLSearchParams) => 'crm' | 'wms' | 'projects' | undefined;
   readonly permission: Permission;
   /** Allow credentialed calls from trusted sibling origins (Portal, CRM, WMS, Projects). */
   readonly cors?: boolean;
@@ -102,6 +105,10 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
       const params = route?.params ? await route.params : ({} as P);
       const ctx = toDomainContext(context);
       const searchParams = new URL(request.url).searchParams;
+      const provider = options.provider?.(searchParams);
+      if (provider && (await orgModuleAccess(context.org.id, provider, provider + '.app')) === 'locked') {
+        throw new DomainError('NOT_ENTITLED', 'That app is unavailable for this workspace.');
+      }
       // The whole handler runs for one workspace: the database guard ties every statement to it.
       const data = await withOrg(context.org.id, async () => {
         await requirePermission(ctx, options.permission);

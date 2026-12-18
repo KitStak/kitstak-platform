@@ -4,7 +4,7 @@
  * components can render instantly and the client keeps it fresh (refetch on focus).
  */
 import { useQuery, type UseQueryOptions } from '@tanstack/react-query';
-import { apiGet, apiPath } from '@/lib/api-client';
+import { ApiClientError, apiGet, apiPath } from '@/lib/api-client';
 import { qk } from '@/lib/query-keys';
 import type { IntegrationTargetType } from '@/lib/constants';
 import type {
@@ -357,7 +357,16 @@ export const useIntegrationSearch = (
 ) =>
   useQuery({
     queryKey: qk.integrationSearch(type, q),
-    queryFn: () => apiGet<ResolvedTargetDTO[]>(apiPath('integrations/search', { type, q })),
+    queryFn: async () => {
+      try {
+        return await apiGet<ResolvedTargetDTO[]>(apiPath('integrations/search', { type, q }));
+      } catch (error) {
+        // The provider can be removed while the picker is open. Discard stale choices.
+        if (error instanceof ApiClientError && error.status === 402 && error.code === 'NOT_ENTITLED')
+          return [];
+        throw error;
+      }
+    },
     placeholderData: (previous) => previous,
     ...opts,
   });

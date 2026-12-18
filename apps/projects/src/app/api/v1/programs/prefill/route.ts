@@ -10,5 +10,10 @@ export const GET = apiRoute(
       copyKey: searchParams.get('copy') ?? undefined,
       customerId: searchParams.get('customer') ?? undefined,
     }),
-  { permission: 'core.org.read' },
+  {
+    permission: 'core.org.read',
+    // Copies and templates take precedence over a CRM deal in wizardPrefill.
+    provider: (query) =>
+      query.get('crmItem') && !query.get('copy') && !query.get('template') ? 'crm' : undefined,
+  },
 );

@@ -27,5 +27,5 @@ export const GET = apiRoute(
       target,
     });
   },
-  { permission: 'core.org.read' },
+  { permission: 'core.org.read', provider: () => 'pulse' },
 );

@@ -10,6 +10,7 @@
  */
 import { runRequest } from '@kitstak/db/request-pool';
 import 'server-only';
+import { orgSiblingLevel } from '@/server/entitlements';
 import { requirePermission, type Permission } from '@/server/request-permission';
 import { apiErrorBody } from '@kitstak/auth/domain-errors';
 import { NextResponse } from 'next/server';
@@ -34,6 +35,8 @@ export interface ApiArgs<P> {
 }
 
 export interface ApiOptions {
+  /** X-4. Only for explicitly requested sibling data, never ambient app summaries. */
+  readonly provider?: (query: URLSearchParams) => 'crm' | 'wms' | 'pulse' | undefined;
   readonly permission: Permission;
   /** Allow credentialed calls from trusted sibling origins (Portal/CRM/WMS). */
   readonly cors?: boolean;
@@ -81,13 +84,21 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
       });
       const params = route?.params ? await route.params : ({} as P);
       const ctx = toDomainContext(context);
+      const searchParams = new URL(request.url).searchParams;
+      const provider = options.provider?.(searchParams);
+      if (
+        provider &&
+        (await orgSiblingLevel(context.org.id, provider, 'read', provider + '.app')) === 'off'
+      ) {
+        throw new DomainError('NOT_ENTITLED', 'That app is unavailable for this workspace.');
+      }
       await requirePermission(ctx, options.permission, params);
       const data = await handler({
         ctx,
         context,
         request,
         params,
-        searchParams: new URL(request.url).searchParams,
+        searchParams,
       });
       return NextResponse.json({ data: data ?? null }, { headers: cors });
     } catch (error) {

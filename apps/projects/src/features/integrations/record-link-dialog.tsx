@@ -227,7 +227,7 @@ function useCandidates(
         })),
     };
   }
-  const data = jobs.data;
+  const data = jobs.isError ? undefined : jobs.data;
   return {
     fetching: jobs.isFetching,
     unavailable: jobs.isError || (data !== undefined && !data.available),

@@ -155,7 +155,7 @@ export function LinkPulseJobDialog({
     else if (target.kind === 'build') void billTo.run({ buildId: target.buildId, jobId: picked.id });
   };
 
-  const data = jobs.data;
+  const data = jobs.isError ? undefined : jobs.data;
   const unavailable = jobs.isError || (data && !data.available);
   const list = data && data.available ? data.jobs : [];
 
