@@ -157,6 +157,8 @@ export function lockoutUntil(
 export interface PasswordPolicyAuditEvent {
   readonly action: 'auth.login' | 'auth.password.rejected';
   readonly outcome: 'success' | 'failure';
+  /** Routing hint from the newly issued session only. Never taken from the request. */
+  readonly activeOrganizationId?: string | null;
   readonly email: string;
   readonly userId: string | null;
   readonly reason?: string;
@@ -432,18 +434,27 @@ export function passwordPolicyPlugin(options: PasswordPolicyPluginOptions = {}) 
             const state = await findState(adapter, email);
             const lockedTime = toTime(state?.lockedUntil);
             if (lockedTime !== null && lockedTime > now().getTime()) {
+              // Run the timing burn concurrently with the best-effort lookup.
+              // A lookup failure must never change the generic rejection.
+              const [lockedUser] = await Promise.all([
+                ctx.path === '/change-password'
+                  ? ctx.context.session?.user
+                  : adapter
+                      .findOne<{ id: string }>({
+                        model: 'user',
+                        where: [{ field: 'email', value: email }],
+                      })
+                      .catch(() => null),
+                burnDummyPasswordVerify(submittedPassword(ctx)),
+              ]);
               await emitAudit({
                 action: ctx.path === '/change-password' ? 'auth.password.rejected' : 'auth.login',
                 outcome: 'failure',
                 email,
-                userId: null,
+                userId: lockedUser?.id ?? null,
                 reason: 'locked',
                 ...requestMeta(ctx.headers),
               });
-              // NEW-5: this gate rejects before any KDF runs, so a fast answer would be a
-              // timing oracle distinguishing "locked" from "wrong password" (which costs a
-              // full scrypt verify). Burn one dummy verification before throwing.
-              await burnDummyPasswordVerify(submittedPassword(ctx));
               // M5: externally indistinguishable from a wrong password — the lock is
               // enforced silently and only the audit row above carries the reason.
               // On /change-password the "wrong password" answer is Better Auth's 400
@@ -480,10 +491,13 @@ export function passwordPolicyPlugin(options: PasswordPolicyPluginOptions = {}) 
                 code: PASSWORD_UNCHANGED_CODE,
               });
             }
-            const sessionUser = ctx.context.session?.user as { email?: string; name?: string } | undefined;
+            // The lockout gate resolves the signed-in session before this hook.
+            // Never attribute a reset or sign-up to an incidental browser session.
+            const changing = ctx.path === '/change-password';
+            const sessionUser = changing ? ctx.context.session?.user : undefined;
             const context: PasswordContext = {
-              email: normalizeEmail(body.email) ?? sessionUser?.email,
-              name: typeof body.name === 'string' ? body.name : sessionUser?.name,
+              email: changing ? sessionUser?.email : (normalizeEmail(body.email) ?? undefined),
+              name: changing ? sessionUser?.name : typeof body.name === 'string' ? body.name : undefined,
             };
             const policy = await resolvePolicy(options.loadPolicy);
             const issues = validatePassword(password, policy, context);
@@ -492,7 +506,7 @@ export function passwordPolicyPlugin(options: PasswordPolicyPluginOptions = {}) 
               action: 'auth.password.rejected',
               outcome: 'failure',
               email: context.email ?? '',
-              userId: null,
+              userId: sessionUser?.id ?? null,
               reason: issues.join(' '),
               ...requestMeta(ctx.headers),
             });
@@ -576,7 +590,20 @@ export function passwordPolicyPlugin(options: PasswordPolicyPluginOptions = {}) 
               returned && typeof returned === 'object' && 'user' in returned
                 ? ((returned as { user?: { id?: string } }).user?.id ?? null)
                 : null;
-            await emitAudit({ action: 'auth.login', outcome: 'success', email, userId, ...meta });
+            const issued = ctx.context.newSession?.session;
+            // A successful response may have no newly issued session. Preserve
+            // the verified subject without borrowing a workspace from a cookie.
+            if (issued && issued.userId !== userId) return;
+            const active = issued?.activeOrganizationId;
+            if (active != null && typeof active !== 'string') return;
+            await emitAudit({
+              action: 'auth.login',
+              outcome: 'success',
+              email,
+              userId,
+              activeOrganizationId: active ?? null,
+              ...meta,
+            });
           }),
         },
       ],
