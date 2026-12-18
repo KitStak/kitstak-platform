@@ -2,6 +2,7 @@ import { usePulseJobSearch } from './link-pulse-job-dialog';
 import { QueryClient, QueryObserver, useQuery } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
 import { currentPick as resolvePick } from './current-pick';
+import { qk } from '@/lib/query-keys';
 import { useIntegrationSearch } from '@/lib/hooks/use-data';
 
 vi.mock('@/server/actions/program-links', () => ({}));
@@ -9,7 +10,9 @@ vi.mock('@/server/actions/program-links', () => ({}));
 // Capture the hook's actual query function without mounting a browser or calling a provider.
 vi.mock('@tanstack/react-query', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-query')>()),
-  useQuery: vi.fn(({ queryFn }: { queryFn: () => Promise<unknown> }) => ({ data: queryFn() })),
+  useQuery: vi.fn(({ queryFn }: { queryFn: (ctx: { client: QueryClient }) => Promise<unknown> }) => ({
+    data: queryFn({ client: new QueryClient() }),
+  })),
 }));
 
 afterEach(() => {
@@ -67,6 +70,12 @@ it.each([
 ] as const)('%s: A, then a denied B, then A never restores cached choices', async (kind, search) => {
   const data = kind === 'Pulse jobs' ? { available: true, jobs: [{ id: '1', number: 'J1' }] } : [selection];
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000 } } });
+  const status = {
+    crm: true,
+    wms: true,
+    targetTypes: ['crm_item', 'crm_account', 'core_customer', 'wms_order'],
+  };
+  client.setQueryData(qk.integrationStatus(), status);
   const fetch = vi
     .fn(async () =>
       Response.json({ error: { code: 'NOT_ENTITLED', message: 'Unavailable' } }, { status: 402 }),
@@ -89,6 +98,11 @@ it.each([
     const whileSearchingB = search('B');
     await vi.waitFor(() => expect(client.isFetching()).toBe(0));
     expect(search('B') ?? []).toEqual([]);
+    expect(client.getQueryData(qk.integrationStatus())).toEqual(
+      kind === 'CRM records'
+        ? { ...status, crm: false, targetTypes: ['core_customer', 'wms_order'] }
+        : status,
+    );
     // The original query is still cached. No row may be used before revalidation.
     expect(search('A')).toBeUndefined();
     expect(fetch).toHaveBeenCalledTimes(3);
@@ -99,6 +113,31 @@ it.each([
   } finally {
     observer?.destroy();
     client.clear();
+    query.mockReset();
+  }
+});
+
+it('only keeps a previously resolved display title during a background refresh', () => {
+  const query = vi.mocked(useQuery);
+  const data = [{ id: 'deal', type: 'crm_item', title: 'Spring' }];
+  try {
+    for (const [verified, error, expected] of [
+      [false, false, undefined],
+      [true, false, 'Spring'],
+      [true, true, undefined],
+    ] as const) {
+      query.mockReturnValueOnce({
+        data,
+        isFetching: true,
+        isError: error,
+        isFetchedAfterMount: verified,
+      } as ReturnType<typeof useQuery>);
+      const result = useIntegrationSearch('crm_item', '');
+      expect(result.data).toBeUndefined();
+      expect(result.prefillTitle('deal')).toBe(expected);
+      expect(result.prefillTitle('other')).toBeUndefined();
+    }
+  } finally {
     query.mockReset();
   }
 });

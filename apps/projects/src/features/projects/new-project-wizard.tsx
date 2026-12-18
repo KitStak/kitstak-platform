@@ -7,6 +7,7 @@
  *   /projects/new?template=builtin:client-onboarding&crmItem=<id>&customer=<id>&name=…&space=<id>
  */
 import { useMemo, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
@@ -66,7 +67,7 @@ import { createProjectAction } from '@/server/actions/projects';
 import { useShell } from '@/features/shell/shell-context';
 import { AppearancePicker } from './appearance-picker';
 import { RecordPicker } from './record-picker';
-import { crmPrefillPatch } from './crm-prefill';
+import { crmPrefillPatch, wizardCrmRecord, verifyCrmChoice } from './crm-prefill';
 
 export interface NewProjectPrefill {
   readonly templateId?: string;
@@ -389,6 +390,8 @@ export function NewProjectWizard({ prefill }: { readonly prefill: NewProjectPref
   const people = usePeople();
   const projects = useProjects();
   const integrations = useIntegrationStatus();
+  const client = useQueryClient();
+  const crmStillAvailable = () => client.getQueryData<{ crm: boolean }>(qk.integrationStatus())?.crm === true;
   const [step, setStep] = useState(prefill.templateId ? 1 : 0);
   const [templateId, setTemplateId] = useState<string | null>(prefill.templateId ?? null);
   const [category, setCategory] = useState('All');
@@ -414,35 +417,35 @@ export function NewProjectWizard({ prefill }: { readonly prefill: NewProjectPref
   const [customerChoice, setCustomer] = useState<ResolvedTargetDTO | null | undefined>(undefined);
   const [creating, setCreating] = useState(false);
 
-  // Resolve prefilled ids (from CRM's "Create project from deal") into display records.
-  const prefillCustomer = useIntegrationSearch('core_customer', '', { enabled: Boolean(prefill.customerId) });
+  const crmAvailable = integrations.data?.crm === true && !integrations.isError;
+  // A blank search is limited to the first 20 records. Its title is a convenience,
+  // never proof that an id is available for linking.
+  const prefillCustomer = useIntegrationSearch('core_customer', '', {
+    enabled: customerChoice === undefined && Boolean(prefill.customerId),
+  });
   const prefillDeal = useIntegrationSearch('crm_item', '', {
-    enabled: Boolean(prefill.crmItemId) && integrations.data?.crm === true,
+    enabled: crmChoice === undefined && Boolean(prefill.crmItemId) && crmAvailable,
   });
   const customer: ResolvedTargetDTO | null =
     customerChoice !== undefined
       ? customerChoice
       : prefill.customerId
-        ? (prefillCustomer.data?.find((record) => record.id === prefill.customerId) ?? {
+        ? {
             type: 'core_customer',
             id: prefill.customerId,
-            title: prefillCustomer.isPending ? 'Loading client…' : 'Client from CRM',
+            title:
+              prefillCustomer.prefillTitle(prefill.customerId) ??
+              (prefillCustomer.isPending ? 'Loading client…' : 'Client from CRM'),
             status: null,
             url: null,
-          })
+          }
         : null;
-  const crmRecord: ResolvedTargetDTO | null =
-    crmChoice !== undefined
-      ? crmChoice
-      : prefill.crmItemId
-        ? (prefillDeal.data?.find((record) => record.id === prefill.crmItemId) ?? {
-            type: 'crm_item',
-            id: prefill.crmItemId,
-            title: 'Deal from CRM',
-            status: null,
-            url: null,
-          })
-        : null;
+  const crmRecord = wizardCrmRecord(
+    crmAvailable,
+    crmChoice,
+    prefill.crmItemId,
+    prefill.crmItemId ? prefillDeal.prefillTitle(prefill.crmItemId) : undefined,
+  );
 
   const create = useServerAction(createProjectAction, {
     silentError: true,
@@ -508,14 +511,16 @@ export function NewProjectWizard({ prefill }: { readonly prefill: NewProjectPref
   const nameError = create.fieldErrors.name;
   const detailsValid = name.trim().length > 0 && key.length > 0 && !keyError && !dateError;
   const asksForCustomer = Boolean(template?.payload.asksForCustomer);
-  const crmAvailable = integrations.data?.crm === true;
   const memberIds = members.map((m) => m.userId);
   const peopleById = useMemo(() => new Map((people.data ?? []).map((p) => [p.id, p])), [people.data]);
 
   // F-29: a picked CRM deal or account fills in the name (when untyped) and its linked client (when none is picked).
   const prefillFromCrm = async (itemId: string) => {
     const result = await crmRecordPrefillAction({ itemId });
-    if (!result.ok) return;
+    if (!result.ok || !result.data || !crmStillAvailable()) {
+      setCrmRecord((current) => (current?.id === itemId ? null : current));
+      return;
+    }
     const patch = crmPrefillPatch({ nameInput, customer }, result.data);
     if (patch.name) setName(patch.name);
     if (patch.customer) setCustomer(patch.customer);
@@ -533,6 +538,15 @@ export function NewProjectWizard({ prefill }: { readonly prefill: NewProjectPref
       return;
     }
     setCreating(true);
+    if (crmRecord && (!(await verifyCrmChoice(crmRecord, crmRecordPrefillAction)) || !crmStillAvailable())) {
+      setCreating(false);
+      setCrmRecord(null);
+      toast.warning(
+        "Couldn't confirm the CRM record",
+        'Pick the record again or create the project without it.',
+      );
+      return;
+    }
     const project = await create.run({
       name: name.trim(),
       key,
@@ -993,7 +1007,7 @@ export function NewProjectWizard({ prefill }: { readonly prefill: NewProjectPref
                       value={crmKind}
                       onValueChange={(kind) => {
                         setCrmKind(kind);
-                        if (crmRecord && crmRecord.type !== kind) setCrmRecord(null);
+                        if (crmKind !== kind) setCrmRecord(null);
                       }}
                       options={[
                         { value: 'crm_item', label: 'Deal' },
@@ -1037,15 +1051,6 @@ export function NewProjectWizard({ prefill }: { readonly prefill: NewProjectPref
                       </>
                     )}
                   />
-                </div>
-              ) : crmRecord ? (
-                <div className="flex flex-col gap-1.5">
-                  <span className="flex h-6 items-center text-xs font-medium text-fg-secondary">
-                    CRM record
-                  </span>
-                  <p className="flex h-10 items-center gap-2 rounded-md border border-border-subtle bg-sunken px-3 text-sm text-fg">
-                    {crmRecord.title}
-                  </p>
                 </div>
               ) : null}
             </div>
@@ -1111,7 +1116,13 @@ export function NewProjectWizard({ prefill }: { readonly prefill: NewProjectPref
             >
               Back
             </Button>
-            <Button size="lg" loading={creating} onClick={() => void submit()} data-testid="create-project">
+            <Button
+              size="lg"
+              loading={creating}
+              disabled={Boolean(prefill.crmItemId && crmChoice === undefined && integrations.isPending)}
+              onClick={() => void submit()}
+              data-testid="create-project"
+            >
               {template ? `Create from “${template.name}”` : 'Create project'}
             </Button>
           </div>

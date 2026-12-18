@@ -36,3 +36,29 @@ export function crmPrefillPatch(
       : {}),
   };
 }
+
+/** A manual choice (including explicit removal) takes precedence over a CRM deep link. */
+export function wizardCrmRecord(
+  available: boolean,
+  choice: ResolvedTargetDTO | null | undefined,
+  id?: string,
+  title?: string,
+): ResolvedTargetDTO | null {
+  if (!available) return null;
+  if (choice !== undefined) return choice;
+  return id ? { type: 'crm_item', id, title: title ?? 'Deal from CRM', status: null, url: null } : null;
+}
+
+/** Recheck the exact id with the existing org and link access scoped prefill reader. */
+export async function verifyCrmChoice(
+  record: ResolvedTargetDTO | null,
+  lookup: (input: { itemId: string }) => Promise<{ ok: true; data: CrmPrefillData | null } | { ok: false }>,
+) {
+  if (!record) return true;
+  try {
+    const result = await lookup({ itemId: record.id });
+    return result.ok && result.data !== null;
+  } catch {
+    return false;
+  }
+}

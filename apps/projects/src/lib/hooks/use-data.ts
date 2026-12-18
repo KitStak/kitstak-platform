@@ -337,15 +337,11 @@ export const useRunningTimer = (opts?: Opts<TimeEntryDTO | null>) =>
     ...opts,
   });
 
-export const useIntegrationStatus = (
-  opts?: Opts<{ crm: boolean; wms: boolean; targetTypes: IntegrationTargetType[] }>,
-) =>
+type IntegrationStatus = { crm: boolean; wms: boolean; targetTypes: IntegrationTargetType[] };
+export const useIntegrationStatus = (opts?: Opts<IntegrationStatus>) =>
   useQuery({
     queryKey: qk.integrationStatus(),
-    queryFn: () =>
-      apiGet<{ crm: boolean; wms: boolean; targetTypes: IntegrationTargetType[] }>(
-        apiPath('integrations/status'),
-      ),
+    queryFn: () => apiGet<IntegrationStatus>(apiPath('integrations/status')),
     staleTime: 5 * 60_000,
     ...opts,
   });
@@ -357,13 +353,32 @@ export const useIntegrationSearch = (
 ) => {
   const result = useQuery({
     queryKey: qk.integrationSearch(type, q),
-    queryFn: async () => {
+    queryFn: async ({ client }) => {
       try {
         return await apiGet<ResolvedTargetDTO[]>(apiPath('integrations/search', { type, q }));
       } catch (error) {
         // The provider can be removed while the picker is open. Discard stale choices.
-        if (error instanceof ApiClientError && error.status === 402 && error.code === 'NOT_ENTITLED')
+        if (error instanceof ApiClientError && error.status === 402 && error.code === 'NOT_ENTITLED') {
+          // A different query or tab may still have a selected CRM record. Retire the old
+          // capability immediately and let the next status lookup recheck the provider.
+          if (type === 'crm_item' || type === 'crm_account') {
+            const queryKey = qk.integrationStatus();
+            void client.cancelQueries({ queryKey });
+            client.setQueryData<IntegrationStatus>(
+              queryKey,
+              (status) =>
+                status && {
+                  ...status,
+                  crm: false,
+                  targetTypes: status.targetTypes.filter(
+                    (target) => target !== 'crm_item' && target !== 'crm_account',
+                  ),
+                },
+            );
+            void client.invalidateQueries({ queryKey, refetchType: 'none' });
+          }
           return [];
+        }
         throw error;
       }
     },
@@ -375,6 +390,16 @@ export const useIntegrationSearch = (
   return {
     isPending: result.isPending,
     isFetching: result.isFetching,
+    // Only a display label already resolved on this mount may survive a background refresh.
+    // Never expose a selectable row through this path.
+    prefillTitle: (id: string) =>
+      !q &&
+      result.isFetchedAfterMount &&
+      !result.isPlaceholderData &&
+      !result.isError &&
+      opts?.enabled !== false
+        ? result.data?.find((row) => row.id === id && row.type === type)?.title
+        : undefined,
     data:
       opts?.enabled === false ||
       result.isError ||
