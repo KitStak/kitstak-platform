@@ -142,7 +142,7 @@ export async function runCleanup(): Promise<Record<string, number>> {
     ),
     syncRuns: await count(sql`DELETE FROM pulse.sync_runs WHERE started_at < now() - interval '30 days'`),
     bridgeEvents: await count(
-      sql`DELETE FROM pulse.bridge_events WHERE (processed_at IS NOT NULL AND processed_at < now() - interval '7 days') OR (processed_at IS NULL AND attempts >= 5 AND created_at < now() - interval '30 days')`,
+      sql`DELETE FROM pulse.bridge_events WHERE last_error IS NULL AND processed_at < now() - interval '90 days'`,
     ),
     activity: await count(
       sql`DELETE FROM pulse.activity WHERE created_at < date_trunc('month', now() - interval '7 years')`,

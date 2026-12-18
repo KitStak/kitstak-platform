@@ -61,20 +61,98 @@ describe.skipIf(!ready)('bridge events: lease, retry and park', () => {
   it('a claim is a lease, not done: processed_at waits for the note to be handled', async () => {
     const id = await addEvent();
     const claimed = await claimBridgeEvents(owner);
-    expect(claimed.bySource.get('crm')).toEqual([id]);
+    expect(claimed.bySource.get('crm')?.map((note) => note.id)).toEqual([id]);
     expect(await events()).toEqual([{ id, attempts: 1, claimed: true, processed: false, last_error: null }]);
     // Another request does not take a note someone holds.
     expect((await claimBridgeEvents(owner)).bySource.size).toBe(0);
-    await finishBridgeEvents(owner, [id], { outcome: 'done' });
+    await finishBridgeEvents(owner, claimed.bySource.get('crm')!, { outcome: 'done' });
     expect((await events())[0]).toMatchObject({ processed: true, last_error: null });
   });
+
+  it('rejects an expired lease even before another worker reclaims it', async () => {
+    const id = await addEvent();
+    await claimBridgeEvents(owner);
+    const expired = await org.query<{ id: string; lease: string }>(
+      "update pulse.bridge_events set claimed_at=now()-interval '6 minutes' where org_id=$1 and id=$2 returning id, claimed_at::text as lease",
+      [org.orgId, id],
+    );
+    expect(expired).toHaveLength(1);
+    await finishBridgeEvents(owner, expired, { outcome: 'done' });
+    expect((await events())[0]).toMatchObject({ processed: false, attempts: 1 });
+  });
+
+  it('rejects late success, failure and busy responses after another worker reclaimed the lease', async () => {
+    const id = await addEvent();
+    const old = (await claimBridgeEvents(owner)).bySource.get('crm')!;
+    await ageClaims();
+    const fresh = (await claimBridgeEvents(owner)).bySource.get('crm')!;
+    await finishBridgeEvents(owner, old, { outcome: 'busy' });
+    await finishBridgeEvents(owner, old, { outcome: 'failed', error: 'Stale response' });
+    await finishBridgeEvents(owner, old, { outcome: 'done' });
+    expect(await events()).toEqual([{ id, attempts: 2, claimed: true, processed: false, last_error: null }]);
+    await finishBridgeEvents(owner, fresh, { outcome: 'done' });
+    expect((await events())[0]).toMatchObject({ processed: true });
+  });
+
+  it('keeps notes retriable when Ledger and CRM readiness is uncertain', async () => {
+    const detect = await import('@/server/integrations/detect');
+    const ledger = await import('./sync-ledger');
+    const current = await detect.integrationAvailability(owner);
+    const availability = vi
+      .spyOn(detect, 'integrationAvailability')
+      .mockResolvedValue({ ...current, crm: false });
+    const readiness = vi.spyOn(ledger, 'ledgerReadiness').mockResolvedValue(null);
+    try {
+      await addEvent('ledger_doc_changed');
+      await addEvent();
+      await syncIfStale({ ...owner, actorKind: 'system' });
+      expect(await events()).toHaveLength(2);
+      for (const event of await events())
+        expect(event).toMatchObject({
+          processed: false,
+          claimed: true,
+          attempts: 1,
+          last_error: 'Source availability unknown.',
+        });
+    } finally {
+      availability.mockRestore();
+      readiness.mockRestore();
+    }
+  }, 60000);
+
+  it('acknowledges only the Ledger notes claimed before the pull began', async () => {
+    const first = await addEvent('ledger_doc_changed');
+    const ledger = await import('./sync-ledger');
+    const readiness = vi.spyOn(ledger, 'ledgerReadiness').mockResolvedValue(true);
+    const run = vi.spyOn(ledger, 'runLedgerSync').mockImplementationOnce(async () => {
+      await org.query(
+        "insert into pulse.bridge_events(org_id,kind,target_id) values ($1,'ledger_doc_changed','late')",
+        [org.orgId],
+      );
+      return { status: 'ok', created: 0, updated: 0, removed: 0, skippedClosed: 0, message: 'OK' };
+    });
+    try {
+      await syncIfStale({ ...owner, actorKind: 'system' });
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(await events()).toMatchObject([
+        { id: first, processed: true, attempts: 1 },
+        { processed: false, claimed: false, attempts: 0 },
+      ]);
+    } finally {
+      readiness.mockRestore();
+      run.mockRestore();
+    }
+  }, 60000);
 
   it('a failed note is tried again after the lease runs out, and parks after five tries', async () => {
     const id = await addEvent();
     for (let attempt = 1; attempt <= BRIDGE_EVENT_MAX_ATTEMPTS; attempt += 1) {
       const claimed = await claimBridgeEvents(owner);
-      expect(claimed.bySource.get('crm')).toEqual([id]);
-      await finishBridgeEvents(owner, [id], { outcome: 'failed', error: `CRM did not answer (${attempt})` });
+      expect(claimed.bySource.get('crm')?.map((note) => note.id)).toEqual([id]);
+      await finishBridgeEvents(owner, claimed.bySource.get('crm')!, {
+        outcome: 'failed',
+        error: `CRM did not answer (${attempt})`,
+      });
       const [row] = await events();
       expect(row).toMatchObject({
         attempts: attempt,
@@ -139,10 +217,20 @@ describe.skipIf(!ready)('bridge events: lease, retry and park', () => {
     expect((await events())[0]).toMatchObject({ attempts: 1, processed: true, last_error: null });
   }, 60_000);
 
-  it('a note for an app this workspace does not have is done, not left waiting', async () => {
-    await addEvent('wms_work_order_changed');
-    await syncIfStale({ ...owner, actorKind: 'system' });
-    expect((await events())[0]).toMatchObject({ processed: true });
+  it('settles a note when the workspace has explicitly turned off the source', async () => {
+    const entitlements = await import('@/server/entitlements');
+    const original = entitlements.orgSiblingLevels;
+    const gate = vi.spyOn(entitlements, 'orgSiblingLevels').mockImplementation(async (...args) => ({
+      ...(await original(...args)),
+      wms: 'off' as const,
+    }));
+    try {
+      await addEvent('wms_work_order_changed');
+      await syncIfStale({ ...owner, actorKind: 'system' });
+      expect((await events())[0]).toMatchObject({ processed: true, last_error: null });
+    } finally {
+      gate.mockRestore();
+    }
   }, 60_000);
 
   it('does not queue for a workspace without Pulse', async () => {

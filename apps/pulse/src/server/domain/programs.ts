@@ -1412,7 +1412,8 @@ async function queueProgramSync(
 ): Promise<void> {
   await tx.execute(
     sql`INSERT INTO pulse.bridge_events (org_id, kind, target_id, payload) VALUES (${ctx.orgId}, 'pm_program_changed', ${programId}, ${JSON.stringify({ via })}::jsonb)
-        ON CONFLICT (org_id, kind, target_id) WHERE processed_at IS NULL DO NOTHING`,
+        ON CONFLICT (org_id, kind, target_id) WHERE processed_at IS NULL DO UPDATE
+        SET payload = EXCLUDED.payload, claimed_at = NULL, attempts = 0, last_error = NULL, updated_at = clock_timestamp()`,
   );
 }
 

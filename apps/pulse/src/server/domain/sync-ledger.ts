@@ -67,6 +67,7 @@ export interface LedgerSyncTally {
 
 export interface LedgerSyncResultDTO {
   readonly status: 'ok' | 'failed' | 'skipped';
+  readonly busy?: true;
   readonly created: number;
   readonly updated: number;
   readonly removed: number;
@@ -383,16 +384,23 @@ export const runLedgerSync = scoped(async function runLedgerSync(
   const none = { created: 0, updated: 0, removed: 0, skippedClosed: 0 };
   if (!(await ledgerReady(ctx)))
     return { ...none, status: 'skipped', message: 'KitStak Ledger is not connected for this workspace.' };
+  let leaseUntil: string;
   try {
-    const [lease] = await rows<{ org_id: string }>(
+    const [lease] = await rows<{ lease_until: string }>(
       db,
       sql`INSERT INTO pulse.sync_state (org_id, source, locked_until) VALUES (${ctx.orgId}, 'ledger', now() + make_interval(mins => ${LEASE_MINUTES}))
           ON CONFLICT (org_id, source) DO UPDATE SET locked_until = EXCLUDED.locked_until, updated_at = now()
             WHERE pulse.sync_state.locked_until IS NULL OR pulse.sync_state.locked_until < now()
-          RETURNING org_id`,
+          RETURNING locked_until::text AS lease_until`,
     );
     if (!lease)
-      return { ...none, status: 'skipped', message: 'A sync is already running. Try again in a minute.' };
+      return {
+        ...none,
+        status: 'skipped',
+        busy: true,
+        message: 'A sync is already running. Try again in a minute.',
+      };
+    leaseUntil = lease.lease_until;
   } catch {
     return { ...none, status: 'skipped', message: 'Sync could not start. Try again in a minute.' };
   }
@@ -434,7 +442,7 @@ export const runLedgerSync = scoped(async function runLedgerSync(
              SET locked_until = NULL, last_run_at = now(), last_status = ${status}, last_error = ${failure},
                  last_ok_at = CASE WHEN ${status} = 'ok' THEN now() ELSE last_ok_at END,
                  counts = CASE WHEN ${status} = 'ok' THEN ${JSON.stringify(counts)}::jsonb ELSE counts END, updated_at = now()
-           WHERE org_id = ${ctx.orgId} AND source = 'ledger'`,
+           WHERE org_id = ${ctx.orgId} AND source = 'ledger' AND locked_until = ${leaseUntil}::timestamptz`,
     );
   } catch (error) {
     console.error('[pulse] ledger sync state not saved', { orgId: ctx.orgId, error });
@@ -459,11 +467,12 @@ export const syncLedgerNow = scoped(async function syncLedgerNow(
 
 /**
  * Background refresh from a page load or the cron tick: runs when the last run is older than ten
- * minutes, or at once when Ledger left a `ledger_doc_changed` note. Never throws.
+ * minutes. The shared claim loop in syncIfStale handles ledger_doc_changed notes.
  */
 export const ledgerSyncIfStale = scoped(async function ledgerSyncIfStale(
   ctx: DomainContext,
   trigger: 'page' | 'cron' = 'page',
+  handledNotes = false,
 ): Promise<void> {
   try {
     if (!(await ledgerReady(ctx))) return;
@@ -478,19 +487,13 @@ export const ledgerSyncIfStale = scoped(async function ledgerSyncIfStale(
       )
     )
       return;
-    const [state] = await rows<{ stale: boolean; note: boolean }>(
+    if (handledNotes) return;
+    const [state] = await rows<{ stale: boolean }>(
       db,
-      sql`SELECT (s.last_run_at IS NULL OR s.last_run_at < now() - make_interval(mins => ${STALE_MINUTES})) AS stale,
-                 EXISTS (SELECT 1 FROM pulse.bridge_events e WHERE e.org_id = ${ctx.orgId} AND e.kind = 'ledger_doc_changed' AND e.processed_at IS NULL) AS note
-            FROM (SELECT 1) one LEFT JOIN pulse.sync_state s ON s.org_id = ${ctx.orgId} AND s.source = 'ledger'`,
+      sql`SELECT (last_run_at IS NULL OR last_run_at < now() - make_interval(mins => ${STALE_MINUTES})) AS stale
+            FROM pulse.sync_state WHERE org_id = ${ctx.orgId} AND source = 'ledger'`,
     );
-    if (state && !state.stale && !state.note) return;
-    const result = await runLedgerSync(ctx, trigger);
-    if (result.status === 'ok') {
-      await db.execute(
-        sql`UPDATE pulse.bridge_events SET processed_at = now(), updated_at = now() WHERE org_id = ${ctx.orgId} AND kind = 'ledger_doc_changed' AND processed_at IS NULL`,
-      );
-    }
+    if (!state || state.stale) await runLedgerSync(ctx, trigger);
   } catch (error) {
     logSoftFail(ctx.orgId, 'ledger.syncIfStale', error);
   }
