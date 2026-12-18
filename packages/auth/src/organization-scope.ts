@@ -42,9 +42,12 @@ function denied(): never {
 /** Both HTTP and auth.api dispatch through the same Better Auth hooks and endpoints.
  * The auth context is per dispatch. Scope only the endpoint and its billing guards,
  * never the whole request, the cookie check, rate limiter or another plugin. */
-export function scopedOrganization(extras?: OrganizationPluginExtras) {
+export function scopedOrganization(
+  extras?: OrganizationPluginExtras,
+  auditDenied?: (userId: string, orgId: string) => Promise<void>,
+) {
   const plugin = organizationPlugin(extras);
-  const verified = new WeakMap<object, { userId: string; orgId?: string }>();
+  const verified = new WeakMap<object, { userId: string; orgId?: string; switchTarget?: string }>();
   const guard = {
     id: 'kitstak-organization-scope',
     hooks: {
@@ -96,7 +99,10 @@ export function scopedOrganization(extras?: OrganizationPluginExtras) {
               if (!member || isSuspendedMembership(member.role)) denied();
               return org.id;
             });
-            verified.set(ctx.context, path === '/organization/set-active' ? { userId } : { userId, orgId });
+            verified.set(
+              ctx.context,
+              path === '/organization/set-active' ? { userId, switchTarget: orgId } : { userId, orgId },
+            );
           }),
         },
       ],
@@ -134,7 +140,18 @@ export function scopedOrganization(extras?: OrganizationPluginExtras) {
         if (!memberPaths.has(ctx.path)) return Reflect.apply(target, receiver, args);
         const scope = verified.get(ctx.context);
         if (!scope) denied();
-        return runAuthMember(scope.userId, scope.orgId, async () => Reflect.apply(target, receiver, args));
+        return runAuthMember(scope.userId, scope.orgId, async () => {
+          try {
+            return await Reflect.apply(target, receiver, args);
+          } catch (error) {
+            // Scope only exists after checking membership. A workspace switch uses
+            // the bootstrap role for the session mutation, not for writing its audit.
+            const orgId = scope.orgId ?? scope.switchTarget;
+            if (orgId && error instanceof APIError && error.statusCode === 403)
+              await auditDenied?.(scope.userId, orgId);
+            throw error;
+          }
+        });
       },
     });
   }

@@ -21,6 +21,7 @@ function buildAuth(): KitstakAuth {
   // trusted proxies or the shared core.rate_limit bucket 429s everyone.
   const ipAddress = ipAddressFromTrustProxy(env.TRUST_PROXY);
   return createAuth({
+    auditSource: 'crm',
     db,
     schema,
     secret: env.BETTER_AUTH_SECRET,
