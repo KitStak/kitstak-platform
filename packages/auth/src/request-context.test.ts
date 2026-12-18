@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   createRequestContext,
   activeOrgs,
@@ -46,13 +46,15 @@ describe('request context rules', () => {
 it('distinguishes absent sessions from denied app access without changing nullable callers', async () => {
   const request = new Request('https://example.test/api');
   const denied = () => new Error('forbidden');
-  const context = (role: string | null) =>
+  const auditDenied = vi.fn();
+  const context = (role: string | null, activeOrganizationId = 'a') =>
     createRequestContext({
+      auditDenied,
       getSession: async () =>
         role
           ? {
               user: { id: 'qa', name: 'QA', email: 'qa@example.test' },
-              session: { activeOrganizationId: 'a' },
+              session: { activeOrganizationId },
             }
           : null,
       listMemberships: async () => [row('a', role ?? '')],
@@ -61,9 +63,13 @@ it('distinguishes absent sessions from denied app access without changing nullab
       sessionEnded: () => new Error('expired'),
     });
   expect(await context(null).getApiContext(request, denied)).toBeNull();
+  await expect(context('billing', 'stale').getApiContext(request, denied)).rejects.toThrow('forbidden');
+  expect(auditDenied).not.toHaveBeenCalled();
   for (const role of ['billing', 'warehouse', 'deactivated:owner']) {
     expect(await context(role).getApiContext(request)).toBeNull();
     await expect(context(role).getApiContext(request, denied)).rejects.toThrow('forbidden');
   }
   expect((await context('owner').getApiContext(request, denied))?.org.id).toBe('a');
+  expect(auditDenied).toHaveBeenCalledTimes(3);
+  expect(auditDenied).toHaveBeenCalledWith({ user: { id: 'qa' }, org: { id: 'a' } });
 });

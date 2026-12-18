@@ -6,7 +6,7 @@ import { DomainError } from '@/server/errors';
 import { errorResponse, readJson } from '@/server/http/api';
 import { trustedOrigins } from '@/server/env';
 import { CROSS_SITE_WRITE_MESSAGE, isAllowedOrigin } from '@kitstak/auth/request-guards';
-import { getApiContext } from '@/server/session';
+import { auditDenied, getApiContext } from '@/server/session';
 
 /**
  * Saves a whole day of work on one job (the Work log form), all or nothing:
@@ -18,12 +18,14 @@ import { getApiContext } from '@/server/session';
  * `error.reason` ("day_exists" or "stale"), `error.workDate` and `error.fresh`: the day as it is now.
  */
 export async function PUT(request: Request): Promise<NextResponse> {
+  let verified: Parameters<typeof auditDenied>[0] | null = null;
   try {
     if (!isAllowedOrigin(request, trustedOrigins))
       throw new DomainError('FORBIDDEN', CROSS_SITE_WRITE_MESSAGE);
     if (!(request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json'))
       throw new DomainError('VALIDATION', 'Send the day as JSON.');
     const context = await getApiContext(request);
+    verified = context;
     if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
     // Saving a day or a row is a write: refused while the plan is view only or Pulse is not in it.
     await assertPlanAllows(context.org.id, { write: true });
@@ -55,6 +57,8 @@ export async function PUT(request: Request): Promise<NextResponse> {
       throw error;
     }
   } catch (error) {
-    return errorResponse(error);
+    const response = errorResponse(error);
+    if (verified && response.status === 403) await auditDenied(verified);
+    return response;
   }
 }

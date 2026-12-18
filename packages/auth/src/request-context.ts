@@ -78,6 +78,8 @@ export interface RequestContextOptions<Role extends string, Session extends Requ
   readonly parseOrgRole: (raw: string) => Role | null;
   /** The error a server action throws when there is no context. */
   readonly sessionEnded: () => Error;
+  /** Only an API refusal with a matching, verified membership can be attributed. */
+  readonly auditDenied?: (ctx: { user: { id: string }; org: { id: string } }) => Promise<void>;
 }
 
 export interface RequestContextApi<Role extends string, Session extends RequestSession> {
@@ -133,10 +135,18 @@ export function createRequestContext<Role extends string, Session extends Reques
   const listUserOrgs = async (userId: string) =>
     activeOrgs(await options.listMemberships(userId), options.parseOrgRole);
 
-  async function buildContext(session: Session | null): Promise<Context | null> {
+  async function buildContext(session: Session | null, denied?: () => Error): Promise<Context | null> {
     if (!session) return null;
-    const orgs = await listUserOrgs(session.user.id);
+    const memberships = await options.listMemberships(session.user.id);
+    const orgs = activeOrgs(memberships, options.parseOrgRole);
     const org = pickActiveOrg(orgs, session.session.activeOrganizationId);
+    if (!org && denied) {
+      // The person may have a seat in another application only. Never guess the workspace.
+      const membership = memberships.find((row) => row.id === session.session.activeOrganizationId);
+      if (membership)
+        await options.auditDenied?.({ user: { id: session.user.id }, org: { id: membership.id } });
+      throw denied();
+    }
     if (!org) return null;
     return {
       session,
@@ -164,10 +174,7 @@ export function createRequestContext<Role extends string, Session extends Reques
   async function getApiContext(request: Request, denied?: () => Error): Promise<Context | null> {
     const session = await getSessionFromHeaders(request.headers);
     if (!session) return null;
-    const context = await buildContext(session);
-    // A valid session can lack a seat in this particular application.
-    if (!context && denied) throw denied();
-    return context;
+    return buildContext(session, denied);
   }
 
   async function requirePageContext(returnTo?: string): Promise<Context> {

@@ -19,6 +19,7 @@
  * Org scoping: the org is taken from route param `orgId`/`orgSlug` if present, else from the
  * `x-org-id` header. It is required whenever `permission` is set or `org: 'required'`.
  */
+import { auditForbidden } from '@kitstak/db/forbidden';
 import { runRequest } from '@kitstak/db/request-pool';
 import 'server-only';
 import { NextResponse } from 'next/server';
@@ -252,13 +253,16 @@ export function withApi<const O extends ApiOptions, T>(
         : authMode === 'none'
           ? null
           : await authenticateApiToken(request.headers);
+      if (tokenAuth) {
+        actorId = tokenAuth.session.user.id;
+        auditOrgId = tokenAuth.orgId;
+      }
       if (tokenAuth && platformRoute) {
         if (platformRoute.level === 'write') {
           // Every request counts, refused ones too, so a refused flood is not a flood of log rows.
           rateHeaders = chargePlatformWrite(tokenAuth);
           platformWrite = tokenAuth;
         }
-        actorId = tokenAuth.session.user.id;
         await assertPlatformScope(tokenAuth, platformRoute.level);
       }
       const session =
@@ -498,6 +502,9 @@ export function withApi<const O extends ApiOptions, T>(
       return await respond(isApiResult(output) ? output : apiResult(output as unknown));
     } catch (thrown) {
       const error = toAppError(thrown);
+      if (error.status === 403 && actorId && auditOrgId) {
+        await auditForbidden('crm', actorId, auditOrgId, (work) => work(db));
+      }
       if (error.code !== 'RATE_LIMITED') await logRefusal(platformWrite, error.code);
       if (error.status >= 500) {
         logger.error('api.unhandled_error', {

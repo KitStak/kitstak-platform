@@ -1,3 +1,4 @@
+import { auditForbidden } from '@kitstak/db/forbidden';
 import { runAsActor } from '@kitstak/db/request-actor';
 /**
  * Request context for pages, server actions and route handlers: the signed-in user, their
@@ -44,6 +45,7 @@ export type ProjectsContext = RequestContext<OrgRole, Session> & {
 };
 
 const context = createRequestContext<OrgRole, Session>({
+  auditDenied,
   getSession: (requestHeaders) => auth.api.getSession({ headers: requestHeaders }),
   listMemberships: (userId) =>
     runAsActor(
@@ -100,7 +102,10 @@ export const tokenContext = async (...args: Parameters<typeof context.tokenConte
 export const getContext = async () => optional(await context.getContext());
 async function requireRoles(ctx: ProjectsContext) {
   const reader = await withRoles(ctx);
-  if (!reader) throw forbidden();
+  if (!reader) {
+    await auditDenied(ctx);
+    throw forbidden();
+  }
   return reader;
 }
 export const getApiContext = async (...args: Parameters<typeof context.getApiContext>) => {
@@ -110,3 +115,7 @@ export const getApiContext = async (...args: Parameters<typeof context.getApiCon
 export const requirePageContext = async (...args: Parameters<typeof context.requirePageContext>) =>
   (await withRoles(await context.requirePageContext(...args))) ?? redirect('/no-workspace');
 export const requireActionContext = async () => requireRoles(await context.requireActionContext());
+
+export function auditDenied(ctx: { user: { id: string }; org: { id: string } }) {
+  return auditForbidden('projects', ctx.user.id, ctx.org.id, (work) => work(db));
+}

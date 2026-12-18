@@ -8,6 +8,7 @@
  * body, never the address. Every question is written to `core.ask_log` with how it ended, so the
  * ones the box could not answer say what to teach it next.
  */
+import { auditForbidden } from '@kitstak/db/forbidden';
 import { runRequest } from '@kitstak/db/request-pool';
 import { sql } from 'drizzle-orm';
 import { enforceRateLimit } from '@kitstak/billing/server';
@@ -98,15 +99,19 @@ async function POSTScoped(request: Request): Promise<Response> {
     if (
       !activeOrg ||
       (!canSearch(activeOrg.roleString, 'pulse') && !canSearch(activeOrg.roleString, 'ledger'))
-    )
+    ) {
+      if (activeOrg) await auditForbidden('portal', session.user.id, activeOrg.id, (work) => work(db));
       return answer({ ok: false, error: 'There is no organization to ask about.' }, 403);
+    }
     log = { orgId: activeOrg.id, userId: session.user.id, question: asked.question };
 
     const plan = await getOrgPlan(activeOrg.id);
     // Each bridge still checks the reader's permissions before returning figures.
     const sources = plan.controls.ask;
-    if (!sources.length)
+    if (!sources.length) {
+      if (activeOrg) await auditForbidden('portal', session.user.id, activeOrg.id, (work) => work(db));
       return answer({ ok: false, error: 'Questions are unavailable for this organization.' }, 403);
+    }
     const hasPulse = canSearch(activeOrg.roleString, 'pulse') && sources.includes('pulse');
     const hasLedger = canSearch(activeOrg.roleString, 'ledger') && sources.includes('ledger');
     const { outcome, intent } = await limitedRead(getSearchDb(), (tx) =>

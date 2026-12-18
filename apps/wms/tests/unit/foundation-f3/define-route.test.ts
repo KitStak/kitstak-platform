@@ -7,6 +7,8 @@ import { auditLog, users, warehouses } from '@/server/db/schema';
 import type { AppDb } from '@/server/api/db';
 import { assignRole, seededDb, type SeededDb } from './fixtures';
 
+const auditForbidden = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+vi.mock('@kitstak/db/forbidden', () => ({ auditForbidden }));
 let current: SeededDb;
 vi.mock('@/server/api/db', () => {
   const get = async (): Promise<AppDb> => current.db;
@@ -197,9 +199,17 @@ describe('defineRoute', () => {
   });
 
   it('403 + audit row when the permission is missing', async () => {
+    auditForbidden.mockClear();
     const res = await listRoute(request('GET', '/api/wh', { cookie: await cookieFor(current.ids.viewer) }));
     expect(res.status).toBe(403);
     expect(await json(res)).toMatchObject({ success: false, code: 'FORBIDDEN' });
+    expect(auditForbidden).toHaveBeenCalledTimes(1);
+    expect(auditForbidden).toHaveBeenCalledWith(
+      'wms',
+      current.ids.viewer,
+      expect.any(String),
+      expect.any(Function),
+    );
     expect(
       (await current.db.select().from(auditLog)).some((a) => a.action === 'security.permission_denied'),
     ).toBe(true);

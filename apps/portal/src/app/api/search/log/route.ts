@@ -8,6 +8,7 @@
  *
  * The box never waits for this and never shows its answer, so a failure is logged and nothing more.
  */
+import { auditForbidden } from '@kitstak/db/forbidden';
 import { runRequest } from '@kitstak/db/request-pool';
 import { sql } from 'drizzle-orm';
 import { enforceRateLimit } from '@kitstak/billing/server';
@@ -69,8 +70,10 @@ async function POSTScoped(request: Request): Promise<Response> {
     if (!allowed) return answer(false, 429);
 
     const activeOrg = await resolveActiveOrg(session, await listUserOrgs(session.user.id));
-    if (!activeOrg || !canSearch(activeOrg.roleString) || !(await getOrgPlan(activeOrg.id)).controls.search)
+    if (!activeOrg || !canSearch(activeOrg.roleString) || !(await getOrgPlan(activeOrg.id)).controls.search) {
+      if (activeOrg) await auditForbidden('portal', session.user.id, activeOrg.id, (work) => work(db));
       return answer(false, 403);
+    }
 
     if (report.query !== null) {
       await db.execute(sql`

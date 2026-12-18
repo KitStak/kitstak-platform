@@ -20,7 +20,7 @@ import { kickSync } from '@/server/domain/sync-worker';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { isDomainError, type ErrorCode } from '@/server/errors';
 import { assertPlanAllows } from '@/server/plan-gate';
-import { requireActionContext } from '@/server/session';
+import { auditDenied, requireActionContext } from '@/server/session';
 
 export interface ActionError {
   readonly code: ErrorCode;
@@ -66,6 +66,7 @@ export async function runAction<S extends z.ZodType, T>(
   handler: (data: z.output<S>, ctx: DomainContext) => Promise<T>,
   options: RunActionOptions,
 ): Promise<ActionResult<T>> {
+  let verified: Parameters<typeof auditDenied>[0] | null = null;
   try {
     const parsed = schema.safeParse(input);
     if (!parsed.success) {
@@ -79,6 +80,7 @@ export async function runAction<S extends z.ZodType, T>(
       };
     }
     const context = await requireActionContext();
+    verified = context;
     await assertPlanAllows(context.org, { write: options.read !== true });
     const ctx = toDomainContext(context);
     const data = await withOrg(context.org.id, async () => {
@@ -90,6 +92,8 @@ export async function runAction<S extends z.ZodType, T>(
     if (options.read !== true) after(() => withOrg(context.org.id, () => kickSync(ctx)));
     return { ok: true, data };
   } catch (error) {
-    return { ok: false, error: toActionError(error) };
+    const denial = toActionError(error);
+    if (verified && denial.code === 'FORBIDDEN') await auditDenied(verified);
+    return { ok: false, error: denial };
   }
 }
