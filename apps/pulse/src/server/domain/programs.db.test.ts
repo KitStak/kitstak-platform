@@ -184,7 +184,14 @@ describe.skipIf(!ready)('the program tracker reads a program the way Projects do
     await expect(domain.trackProgram(viewer, glove.programId, { clientId: client.id })).rejects.toThrow(
       /role cannot do this/,
     );
+    await q("insert into pulse.bridge_events(org_id,kind,target_id) values ($1,'pm_program_changed',$2)", [
+      org.orgId,
+      glove.programId,
+    ]);
+    const prior = (await domain.claimBridgeEvents(owner)).bySource.get('projects')!;
+    expect(prior).toHaveLength(1);
     const tracked = await domain.trackProgram(owner, glove.programId, { clientId: client.id });
+    await domain.finishBridgeEvents(owner, prior, { outcome: 'done' });
     expect(tracked).toMatchObject({ key: 'GLOVE', changed: true, path: '/programs/GLOVE' });
     job = { id: tracked.jobId, number: tracked.jobNumber };
     const [row] = await q<{

@@ -3,6 +3,11 @@
  * is done only once it was handled, a failure is tried again later, and five failed tries park it.
  * Skipped when no database answers.
  */
+import { sql } from 'drizzle-orm';
+import { db, getDb } from '@/server/db';
+import { withOrg } from '@/server/db/scope';
+import { runUnitOfWork } from '@/server/db/unit-of-work';
+import { runSync } from './sync';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
@@ -61,20 +66,226 @@ describe.skipIf(!ready)('bridge events: lease, retry and park', () => {
   it('a claim is a lease, not done: processed_at waits for the note to be handled', async () => {
     const id = await addEvent();
     const claimed = await claimBridgeEvents(owner);
-    expect(claimed.bySource.get('crm')).toEqual([id]);
+    expect(claimed.bySource.get('crm')?.map((note) => note.id)).toEqual([id]);
     expect(await events()).toEqual([{ id, attempts: 1, claimed: true, processed: false, last_error: null }]);
     // Another request does not take a note someone holds.
     expect((await claimBridgeEvents(owner)).bySource.size).toBe(0);
-    await finishBridgeEvents(owner, [id], { outcome: 'done' });
+    await finishBridgeEvents(owner, claimed.bySource.get('crm')!, { outcome: 'done' });
     expect((await events())[0]).toMatchObject({ processed: true, last_error: null });
   });
+
+  it('advances the acquired deadline and both renewals inside a single transaction', async () => {
+    const programs = await import('./sync-programs');
+    type Deadline = { deadline: string; advanced: boolean; transaction: string };
+    const observations: Deadline[] = [];
+    const pull = vi.spyOn(programs, 'syncPrograms').mockImplementationOnce(async (_ctx, _tally, options) => {
+      let prior: string | null = null;
+      for (let i = 0; i < 3; i++) {
+        if (i > 0) await options!.renewLease!();
+        const [row]: Deadline[] = (
+          await db.execute<Deadline>(
+            sql`SELECT locked_until::text AS deadline, txid_current()::text AS transaction,
+                     locked_until > COALESCE(${prior}::timestamptz, now() + interval '5 minutes') AS advanced
+              FROM pulse.sync_state WHERE org_id = ${org.orgId} AND source = 'projects'`,
+          )
+        ).rows;
+        observations.push(row!);
+        prior = row!.deadline;
+      }
+    });
+    try {
+      await withOrg(org.orgId, () =>
+        runUnitOfWork(
+          getDb(),
+          async () => {
+            const [result] = await runSync(owner, 'projects');
+            expect(result?.status).toBe('ok');
+          },
+          { dryRun: true, beforeCommit: async () => undefined },
+        ),
+      );
+      expect(observations.map((row) => row.advanced)).toEqual([true, true, true]);
+      expect(new Set(observations.map((row) => row.transaction)).size).toBe(1);
+    } finally {
+      pull.mockRestore();
+    }
+  }, 60000);
+
+  it('renews the final Projects attempt across batches without renewing a superseding note', async () => {
+    const id = await addEvent('pm_program_changed');
+    const other = await addEvent('pm_time_logged');
+    await org.query('update pulse.bridge_events set attempts=$2 where org_id=$1', [
+      org.orgId,
+      BRIDGE_EVENT_MAX_ATTEMPTS - 1,
+    ]);
+    const timestamps: string[] = [];
+    const record = async () => {
+      const [row] = await org.query<{ lease: string }>(
+        'select claimed_at::text as lease from pulse.bridge_events where org_id=$1 and id=$2',
+        [org.orgId, id],
+      );
+      timestamps.push(row!.lease);
+    };
+    const programs = await import('./sync-programs');
+    const pull = vi.spyOn(programs, 'syncPrograms').mockImplementationOnce(async (_ctx, _tally, options) => {
+      await record();
+      await org.query(
+        'update pulse.bridge_events set claimed_at=null, attempts=0 where org_id=$1 and id=$2',
+        [org.orgId, other],
+      );
+      await options!.renewLease!();
+      await record();
+      await options!.renewLease!();
+      await record();
+    });
+    try {
+      await syncIfStale({ ...owner, actorKind: 'system' });
+      expect(new Set(timestamps).size).toBe(3);
+      expect(await events()).toMatchObject([
+        { id, processed: true, attempts: BRIDGE_EVENT_MAX_ATTEMPTS, last_error: null },
+        { id: other, processed: false, attempts: 0, claimed: false },
+      ]);
+    } finally {
+      pull.mockRestore();
+    }
+  }, 60000);
+
+  it('keeps CRM, WMS and Ledger claims alive while each source and its successors wait', async () => {
+    const detect = await import('@/server/integrations/detect');
+    const heartbeat = await import('./sync-heartbeat');
+    const actual = heartbeat.withSyncHeartbeat;
+    const current = await detect.integrationAvailability(owner);
+    const availability = vi
+      .spyOn(detect, 'integrationAvailability')
+      .mockResolvedValue({ ...current, crm: true, wms: true });
+    const renewed: string[] = [];
+    const pending = () =>
+      org.query<{ id: string; lease: string }>(
+        'select id, claimed_at::text as lease from pulse.bridge_events where org_id=$1 and processed_at is null',
+        [org.orgId],
+      );
+    const run = vi
+      .spyOn(heartbeat, 'withSyncHeartbeat')
+      .mockImplementation(async (ctx, source, lease, work, renewNotes) => {
+        if (!renewNotes) return actual(ctx, source, lease, work);
+        const before = await pending();
+        await actual(
+          ctx,
+          source,
+          lease,
+          async () => {
+            // Finish while a heartbeat is underway. Settlement must wait for the rotated timestamps.
+            vi.advanceTimersByTime(60_000);
+          },
+          renewNotes,
+        );
+        const after = await pending();
+        if (
+          before.length &&
+          before.every((row) => after.some((next) => next.id === row.id && next.lease !== row.lease))
+        )
+          renewed.push(source);
+      });
+    try {
+      await addEvent('ledger_doc_changed');
+      await addEvent('wms_work_order_changed');
+      await addEvent();
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      await syncIfStale({ ...owner, actorKind: 'system' });
+      expect(renewed.sort()).toEqual(['crm', 'ledger', 'wms']);
+      expect(await pending()).toEqual([]);
+      expect((await events()).every((row) => row.attempts === 1 && row.last_error === null)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+      run.mockRestore();
+      availability.mockRestore();
+    }
+  }, 60000);
+
+  it('rejects an expired lease even before another worker reclaims it', async () => {
+    const id = await addEvent();
+    await claimBridgeEvents(owner);
+    const expired = await org.query<{ id: string; lease: string }>(
+      "update pulse.bridge_events set claimed_at=now()-interval '6 minutes' where org_id=$1 and id=$2 returning id, claimed_at::text as lease",
+      [org.orgId, id],
+    );
+    expect(expired).toHaveLength(1);
+    await finishBridgeEvents(owner, expired, { outcome: 'done' });
+    expect((await events())[0]).toMatchObject({ processed: false, attempts: 1 });
+  });
+
+  it('rejects late success, failure and busy responses after another worker reclaimed the lease', async () => {
+    const id = await addEvent();
+    const old = (await claimBridgeEvents(owner)).bySource.get('crm')!;
+    await ageClaims();
+    const fresh = (await claimBridgeEvents(owner)).bySource.get('crm')!;
+    await finishBridgeEvents(owner, old, { outcome: 'busy' });
+    await finishBridgeEvents(owner, old, { outcome: 'failed', error: 'Stale response' });
+    await finishBridgeEvents(owner, old, { outcome: 'done' });
+    expect(await events()).toEqual([{ id, attempts: 2, claimed: true, processed: false, last_error: null }]);
+    await finishBridgeEvents(owner, fresh, { outcome: 'done' });
+    expect((await events())[0]).toMatchObject({ processed: true });
+  });
+
+  it('keeps notes retriable when Ledger and CRM readiness is uncertain', async () => {
+    const detect = await import('@/server/integrations/detect');
+    const ledger = await import('./sync-ledger');
+    const current = await detect.integrationAvailability(owner);
+    const availability = vi
+      .spyOn(detect, 'integrationAvailability')
+      .mockResolvedValue({ ...current, crm: false });
+    const readiness = vi.spyOn(ledger, 'ledgerReadiness').mockResolvedValue(null);
+    try {
+      await addEvent('ledger_doc_changed');
+      await addEvent();
+      await syncIfStale({ ...owner, actorKind: 'system' });
+      expect(await events()).toHaveLength(2);
+      for (const event of await events())
+        expect(event).toMatchObject({
+          processed: false,
+          claimed: true,
+          attempts: 1,
+          last_error: 'Source availability unknown.',
+        });
+    } finally {
+      availability.mockRestore();
+      readiness.mockRestore();
+    }
+  }, 60000);
+
+  it('acknowledges only the Ledger notes claimed before the pull began', async () => {
+    const first = await addEvent('ledger_doc_changed');
+    const ledger = await import('./sync-ledger');
+    const readiness = vi.spyOn(ledger, 'ledgerReadiness').mockResolvedValue(true);
+    const run = vi.spyOn(ledger, 'runLedgerSync').mockImplementationOnce(async () => {
+      await org.query(
+        "insert into pulse.bridge_events(org_id,kind,target_id) values ($1,'ledger_doc_changed','late')",
+        [org.orgId],
+      );
+      return { status: 'ok', created: 0, updated: 0, removed: 0, skippedClosed: 0, message: 'OK' };
+    });
+    try {
+      await syncIfStale({ ...owner, actorKind: 'system' });
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(await events()).toMatchObject([
+        { id: first, processed: true, attempts: 1 },
+        { processed: false, claimed: false, attempts: 0 },
+      ]);
+    } finally {
+      readiness.mockRestore();
+      run.mockRestore();
+    }
+  }, 60000);
 
   it('a failed note is tried again after the lease runs out, and parks after five tries', async () => {
     const id = await addEvent();
     for (let attempt = 1; attempt <= BRIDGE_EVENT_MAX_ATTEMPTS; attempt += 1) {
       const claimed = await claimBridgeEvents(owner);
-      expect(claimed.bySource.get('crm')).toEqual([id]);
-      await finishBridgeEvents(owner, [id], { outcome: 'failed', error: `CRM did not answer (${attempt})` });
+      expect(claimed.bySource.get('crm')?.map((note) => note.id)).toEqual([id]);
+      await finishBridgeEvents(owner, claimed.bySource.get('crm')!, {
+        outcome: 'failed',
+        error: `CRM did not answer (${attempt})`,
+      });
       const [row] = await events();
       expect(row).toMatchObject({
         attempts: attempt,
@@ -139,10 +350,20 @@ describe.skipIf(!ready)('bridge events: lease, retry and park', () => {
     expect((await events())[0]).toMatchObject({ attempts: 1, processed: true, last_error: null });
   }, 60_000);
 
-  it('a note for an app this workspace does not have is done, not left waiting', async () => {
-    await addEvent('wms_work_order_changed');
-    await syncIfStale({ ...owner, actorKind: 'system' });
-    expect((await events())[0]).toMatchObject({ processed: true });
+  it('settles a note when the workspace has explicitly turned off the source', async () => {
+    const entitlements = await import('@/server/entitlements');
+    const original = entitlements.orgSiblingLevels;
+    const gate = vi.spyOn(entitlements, 'orgSiblingLevels').mockImplementation(async (...args) => ({
+      ...(await original(...args)),
+      wms: 'off' as const,
+    }));
+    try {
+      await addEvent('wms_work_order_changed');
+      await syncIfStale({ ...owner, actorKind: 'system' });
+      expect((await events())[0]).toMatchObject({ processed: true, last_error: null });
+    } finally {
+      gate.mockRestore();
+    }
   }, 60_000);
 
   it('does not queue for a workspace without Pulse', async () => {

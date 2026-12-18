@@ -164,18 +164,20 @@ describe.skipIf(!ready)('sibling sync with nothing to read', () => {
     await expect(runSync(viewer, 'crm')).rejects.toThrow();
   });
 
-  it('answers the change notes sibling apps leave, once', async () => {
+  it('refreshes CRM once and retains the WMS note while its warehouse is unavailable', async () => {
     await org.query(
       "insert into pulse.bridge_events (org_id, kind, target_id, payload) values ($1, 'crm_deal_stage_changed', $2, '{}'::jsonb), ($1, 'wms_work_order_changed', 'wo-1', '{}'::jsonb)",
       [org.orgId, NOBODY],
     );
     await syncIfStale({ ...owner, actorKind: 'system' });
-    const events = await org.query<{ processed: boolean; attempts: number }>(
-      'select processed_at is not null as processed, attempts from pulse.bridge_events where org_id = $1',
+    const events = await org.query<{ kind: string; processed: boolean; attempts: number }>(
+      'select kind, processed_at is not null as processed, attempts from pulse.bridge_events where org_id = $1 order by kind',
       [org.orgId],
     );
-    expect(events).toHaveLength(2);
-    expect(events.every((event) => event.processed && event.attempts === 1)).toBe(true);
+    expect(events).toEqual([
+      { kind: 'crm_deal_stage_changed', processed: true, attempts: 1 },
+      { kind: 'wms_work_order_changed', processed: false, attempts: 1 },
+    ]);
     const eventRuns = await org.query<{ source: string }>(
       "select source from pulse.sync_runs where org_id = $1 and trigger = 'event'",
       [org.orgId],

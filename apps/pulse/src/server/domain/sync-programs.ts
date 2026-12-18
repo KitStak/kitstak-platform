@@ -77,7 +77,6 @@ export interface SyncProgramsOptions {
 }
 
 export const EDGE_READ_FAILED = 'Program links could not be read. Nothing was removed.';
-const LEASE_MINUTES = 5;
 
 interface JobRow {
   id: string;
@@ -584,13 +583,8 @@ export const syncPrograms = scoped(async function syncPrograms(
     tally.counts.programJobs = 0;
     return;
   }
-  const renew =
-    options.renewLease ??
-    (async () => {
-      await db.execute(
-        sql`UPDATE pulse.sync_state SET locked_until = now() + make_interval(mins => ${LEASE_MINUTES}), updated_at = now() WHERE org_id = ${ctx.orgId} AND source = 'projects' AND locked_until IS NOT NULL`,
-      );
-    });
+  // Only the worker that obtained a lease can extend it. Standalone seed runs hold none.
+  const renew = options.renewLease ?? (() => Promise.resolve());
 
   // Strict reads: a failure throws, so nothing is removed on a read that went wrong.
   const edges = await (options.readEdges ?? programEdges)(ctx);

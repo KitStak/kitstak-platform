@@ -18,6 +18,7 @@
  * Nothing here needs a sibling app. When an app is not on the plan, not installed, or cannot be
  * read, its sync is skipped quietly and Pulse keeps working.
  */
+import { LEASE_MINUTES, withSyncHeartbeat } from './sync-heartbeat';
 import 'server-only';
 import { runUnitOfWork } from '@/server/db/unit-of-work';
 import { runFeedPull } from '@kitstak/db/feed-pulls';
@@ -78,7 +79,6 @@ type Trigger = 'manual' | 'page' | 'event' | 'cron';
 
 /** A sync older than this is refreshed in the background on a page load. */
 export const SYNC_STALE_MINUTES = 10;
-const LEASE_MINUTES = 5;
 
 interface Tally {
   created: number;
@@ -1016,9 +1016,13 @@ const PROJECT_STATUS: Readonly<Record<string, string>> = {
 };
 
 /** The Projects run: linked projects (copies and logged time), then programs (docs/programs/SPEC.md 6.1). */
-async function syncProjects(ctx: DomainContext, tally: Tally): Promise<void> {
+async function syncProjects(
+  ctx: DomainContext,
+  tally: Tally,
+  renewLease: () => Promise<void>,
+): Promise<void> {
   await syncProjectLinks(ctx, tally);
-  await syncPrograms(ctx, tally);
+  await syncPrograms(ctx, tally, { renewLease });
 }
 
 async function syncProjectLinks(ctx: DomainContext, tally: Tally): Promise<void> {
@@ -1166,7 +1170,9 @@ async function removeGoneProjectTime(
 
 /* ------------------------------------------------------------ run and state */
 
-const WORK: Readonly<Record<SiblingApp, (ctx: DomainContext, tally: Tally) => Promise<void>>> = {
+const WORK: Readonly<
+  Record<SiblingApp, (ctx: DomainContext, tally: Tally, renewLease: () => Promise<void>) => Promise<void>>
+> = {
   crm: syncCrm,
   wms: syncWms,
   projects: syncProjects,
@@ -1193,9 +1199,14 @@ function resultMessage(source: SiblingApp, tally: Tally): string {
  * One sync of one app. Takes the lease, records the run and never throws: a failure is stored
  * on the run and on `sync_state`, and comes back as `status: 'failed'` with a plain sentence.
  */
-async function runOne(ctx: DomainContext, source: SiblingApp, trigger: Trigger): Promise<SyncResultDTO> {
+async function runOne(
+  ctx: DomainContext,
+  source: SiblingApp,
+  trigger: Trigger,
+  renewNotes?: () => Promise<void>,
+): Promise<SyncResultDTO & { busy?: true }> {
   const none = { source, created: 0, updated: 0, skipped: 0, skippedClosed: 0 };
-  let leased = false;
+  const active = { until: '' };
   try {
     const available = await integrationAvailability(ctx);
     if (!available[source])
@@ -1204,16 +1215,21 @@ async function runOne(ctx: DomainContext, source: SiblingApp, trigger: Trigger):
         status: 'skipped',
         message: `${APP_WORDS[source][0]?.toUpperCase()}${APP_WORDS[source].slice(1)} is not connected for this workspace.`,
       };
-    const [lease] = await rows<{ org_id: string }>(
+    const [lease] = await rows<{ lease_until: string }>(
       db,
-      sql`INSERT INTO pulse.sync_state (org_id, source, locked_until) VALUES (${ctx.orgId}, ${source}, now() + make_interval(mins => ${LEASE_MINUTES}))
-          ON CONFLICT (org_id, source) DO UPDATE SET locked_until = EXCLUDED.locked_until, updated_at = now()
-            WHERE pulse.sync_state.locked_until IS NULL OR pulse.sync_state.locked_until < now()
-          RETURNING org_id`,
+      sql`INSERT INTO pulse.sync_state (org_id, source, locked_until) VALUES (${ctx.orgId}, ${source}, clock_timestamp() + make_interval(mins => ${LEASE_MINUTES}))
+          ON CONFLICT (org_id, source) DO UPDATE SET locked_until = clock_timestamp() + make_interval(mins => ${LEASE_MINUTES}), updated_at = clock_timestamp()
+            WHERE pulse.sync_state.locked_until IS NULL OR pulse.sync_state.locked_until <= clock_timestamp()
+          RETURNING locked_until::text AS lease_until`,
     );
     if (!lease)
-      return { ...none, status: 'skipped', message: 'A sync is already running. Try again in a minute.' };
-    leased = true;
+      return {
+        ...none,
+        status: 'skipped',
+        busy: true,
+        message: 'A sync is already running. Try again in a minute.',
+      };
+    active.until = lease.lease_until;
   } catch {
     return { ...none, status: 'skipped', message: 'Sync could not start. Try again in a minute.' };
   }
@@ -1224,7 +1240,13 @@ async function runOne(ctx: DomainContext, source: SiblingApp, trigger: Trigger):
   const tally = newTally();
   let failure: string | null = null;
   try {
-    await WORK[source](asIntegration(ctx), tally);
+    await withSyncHeartbeat(
+      ctx,
+      source,
+      active,
+      (renew) => WORK[source](asIntegration(ctx), tally, renew),
+      renewNotes,
+    );
   } catch (error) {
     failure = isDomainError(error)
       ? error.message
@@ -1244,10 +1266,10 @@ async function runOne(ctx: DomainContext, source: SiblingApp, trigger: Trigger):
              SET locked_until = NULL, last_run_at = now(), last_status = ${status}, last_error = ${failure},
                  last_ok_at = CASE WHEN ${status} = 'ok' THEN now() ELSE last_ok_at END,
                  counts = CASE WHEN ${status} = 'ok' THEN ${JSON.stringify(tally.counts)}::jsonb ELSE counts END, updated_at = now()
-           WHERE org_id = ${ctx.orgId} AND source = ${source}`,
+           WHERE org_id = ${ctx.orgId} AND source = ${source} AND locked_until = ${active.until}::timestamptz`,
     );
   } catch (error) {
-    if (leased) console.error('[pulse] sync state not saved', { orgId: ctx.orgId, source, error });
+    console.error('[pulse] sync state not saved', { orgId: ctx.orgId, source, error });
   }
   return {
     source,
@@ -1285,24 +1307,38 @@ export const syncIfStale = scoped(async function syncIfStale(
     // before taking a lease, acknowledging notes or refreshing local records.
     if ((await orgPulseAccess(ctx.orgId)) !== 'full') return;
     await drainSignals(ctx, trigger);
-    const claimed = await claimBridgeEvents(ctx);
     const state = await rows<{ source: SiblingApp; stale: boolean }>(
       db,
       sql`SELECT source, (last_run_at IS NULL OR last_run_at < now() - make_interval(mins => ${SYNC_STALE_MINUTES})) AS stale FROM pulse.sync_state WHERE org_id = ${ctx.orgId}`,
     );
     const fresh = new Set(state.filter((row) => !row.stale).map((row) => row.source));
     const available = await integrationAvailability(ctx);
-    // A note nobody can act on (an app that is not connected, a kind Pulse does not know) is done.
-    const nothingToDo = [
-      ...claimed.unknown,
-      ...SOURCES.filter((source) => !available[source]).flatMap(
-        (source) => claimed.bySource.get(source) ?? [],
-      ),
-    ];
-    await finishBridgeEvents(ctx, nothingToDo, { outcome: 'done' });
+    const claimed = await claimBridgeEvents(ctx);
+    await finishBridgeEvents(ctx, claimed.unknown, { outcome: 'failed', error: 'Unknown change note.' });
+    const groups = [...claimed.bySource];
+    for (const [index, [source, events]] of groups.entries()) {
+      const pending = groups.slice(index).flatMap(([, notes]) => notes);
+      const renewNotes = () => renewBridgeEvents(ctx, pending);
+      if (index > 0) await renewNotes();
+      const ready = source === 'ledger' ? await ledgerReadiness(ctx) : await signalReadiness(ctx, source);
+      if (ready === null) {
+        await finishBridgeEvents(ctx, events, { outcome: 'failed', error: 'Source availability unknown.' });
+        continue;
+      }
+      if (!ready) {
+        await finishBridgeEvents(ctx, events, { outcome: 'done' });
+        continue;
+      }
+      const result =
+        source === 'ledger'
+          ? await runLedgerSync(ctx, trigger, renewNotes)
+          : await runOne(ctx, source, 'event', renewNotes);
+      if (result.status === 'ok') await finishBridgeEvents(ctx, events, { outcome: 'done' });
+      else if (result.busy) await finishBridgeEvents(ctx, events, { outcome: 'busy' });
+      else await finishBridgeEvents(ctx, events, { outcome: 'failed', error: result.message });
+    }
     for (const source of SOURCES) {
       if (!available[source]) continue;
-      const events = claimed.bySource.get(source) ?? [];
       if (source === 'wms' && (await orgPulseAccess(ctx.orgId)) === 'full') {
         const pulled = await runFeedPull(
           db,
@@ -1311,20 +1347,14 @@ export const syncIfStale = scoped(async function syncIfStale(
           source,
           async () => (await runOne(ctx, source, 'event')).status,
         );
-        if (pulled && !events.length) continue;
+        if (pulled) continue;
       }
-      if (events.length > 0) {
-        const result = await runOne(ctx, source, 'event');
-        if (result.status === 'ok') await finishBridgeEvents(ctx, events, { outcome: 'done' });
-        else if (result.status === 'failed')
-          await finishBridgeEvents(ctx, events, { outcome: 'failed', error: result.message });
-        else await finishBridgeEvents(ctx, events, { outcome: 'busy' });
-      } else if (!fresh.has(source)) await runOne(ctx, source, trigger);
+      if (!claimed.bySource.has(source) && !fresh.has(source)) await runOne(ctx, source, trigger);
     }
     // Approved Crew hours (docs/crew/SPEC.md 8.2): its own lease and its own ten minutes.
     await crewSyncIfStale(ctx, trigger);
-    // KitStak Ledger invoices, bills and expenses (docs/ledger/SPEC.md 9.4): its own lease, its own notes.
-    await ledgerSyncIfStale(ctx, trigger);
+    // KitStak Ledger invoices, bills and expenses (docs/ledger/SPEC.md 9.4): its own lease and periodic pull.
+    await ledgerSyncIfStale(ctx, trigger, claimed.bySource.has('ledger'));
   } catch (error) {
     console.error('[pulse] background sync skipped', {
       orgId: ctx.orgId,
@@ -1384,7 +1414,9 @@ async function drainSignals(ctx: DomainContext, trigger: 'page' | 'cron') {
   }
 }
 
-const EVENT_SOURCE: Readonly<Record<string, SiblingApp>> = {
+type NoteSource = SiblingApp | 'ledger';
+const EVENT_SOURCE: Readonly<Record<string, NoteSource>> = {
+  ledger_doc_changed: 'ledger',
   wms_work_order_changed: 'wms',
   crm_deal_stage_changed: 'crm',
   pm_time_logged: 'projects',
@@ -1396,9 +1428,15 @@ export const BRIDGE_EVENT_MAX_ATTEMPTS = 5;
 /** A claim older than this is treated as dropped (the request died) and can be taken again. */
 const BRIDGE_CLAIM_MINUTES = 5;
 
+// Keep PostgreSQL microseconds. JS Date truncation could let an old worker settle a fresh lease.
+interface NoteClaim {
+  readonly id: string;
+  lease: string;
+}
+
 interface ClaimedEvents {
-  readonly bySource: Map<SiblingApp, string[]>;
-  readonly unknown: string[];
+  readonly bySource: Map<NoteSource, NoteClaim[]>;
+  readonly unknown: NoteClaim[];
 }
 
 /**
@@ -1416,21 +1454,21 @@ export const claimBridgeEvents = scoped(async function claimBridgeEvents(
     await db.execute(
       sql`UPDATE pulse.bridge_events SET processed_at = now(), last_error = COALESCE(last_error, ${`Gave up after ${BRIDGE_EVENT_MAX_ATTEMPTS} tries.`}), updated_at = now()
            WHERE org_id = ${ctx.orgId} AND processed_at IS NULL AND attempts >= ${BRIDGE_EVENT_MAX_ATTEMPTS}
-             AND (claimed_at IS NULL OR claimed_at < now() - make_interval(mins => ${BRIDGE_CLAIM_MINUTES}))`,
+             AND (claimed_at IS NULL OR claimed_at <= clock_timestamp() - make_interval(mins => ${BRIDGE_CLAIM_MINUTES}))`,
     );
-    const claimed = await rows<{ id: string; kind: string }>(
+    const claimed = await rows<NoteClaim & { kind: string }>(
       db,
-      sql`UPDATE pulse.bridge_events SET claimed_at = now(), attempts = attempts + 1, updated_at = now()
+      sql`UPDATE pulse.bridge_events SET claimed_at = clock_timestamp(), attempts = attempts + 1, updated_at = now()
            WHERE id IN (SELECT id FROM pulse.bridge_events
-                         WHERE org_id = ${ctx.orgId} AND processed_at IS NULL AND attempts < ${BRIDGE_EVENT_MAX_ATTEMPTS} AND kind <> 'ledger_doc_changed'
-                           AND (claimed_at IS NULL OR claimed_at < now() - make_interval(mins => ${BRIDGE_CLAIM_MINUTES}))
+                         WHERE org_id = ${ctx.orgId} AND processed_at IS NULL AND attempts < ${BRIDGE_EVENT_MAX_ATTEMPTS}
+                           AND (claimed_at IS NULL OR claimed_at <= clock_timestamp() - make_interval(mins => ${BRIDGE_CLAIM_MINUTES}))
                          ORDER BY created_at LIMIT 200 FOR UPDATE SKIP LOCKED)
-       RETURNING id::text AS id, kind`,
+       RETURNING id::text AS id, kind, claimed_at::text AS lease`,
     );
     for (const event of claimed) {
-      const source = EVENT_SOURCE[event.kind];
-      if (source) out.bySource.set(source, [...(out.bySource.get(source) ?? []), event.id]);
-      else out.unknown.push(event.id);
+      const source = Object.hasOwn(EVENT_SOURCE, event.kind) ? EVENT_SOURCE[event.kind] : undefined;
+      if (source) out.bySource.set(source, [...(out.bySource.get(source) ?? []), event]);
+      else out.unknown.push(event);
     }
   } catch (error) {
     console.error('[pulse] change notes not claimed', {
@@ -1441,6 +1479,32 @@ export const claimBridgeEvents = scoped(async function claimBridgeEvents(
   return out;
 });
 
+function heldNotes(ctx: DomainContext, claims: readonly NoteClaim[]) {
+  return sql`org_id = ${ctx.orgId} AND processed_at IS NULL
+      AND claimed_at > clock_timestamp() - make_interval(mins => ${BRIDGE_CLAIM_MINUTES})
+      AND (id, claimed_at) IN (VALUES ${sql.join(
+        claims.map(({ id, lease }) => sql`(${id}::uuid,${lease}::timestamptz)`),
+        sql`, `,
+      )})`;
+}
+
+// Rotate only live leases. A superseding change or another worker's claim cannot be renewed.
+// The groups retain the same objects, so settlement uses the exact new PostgreSQL timestamps.
+async function renewBridgeEvents(ctx: DomainContext, notes: NoteClaim[]) {
+  if (notes.length === 0) return;
+  const renewed = await rows<NoteClaim>(
+    db,
+    sql`UPDATE pulse.bridge_events SET claimed_at = clock_timestamp(), updated_at = now()
+      WHERE ${heldNotes(ctx, notes)}
+      RETURNING id::text AS id, claimed_at::text AS lease`,
+  );
+  const leases = new Map(renewed.map(({ id, lease }) => [id, lease]));
+  for (const note of notes) {
+    const lease = leases.get(note.id);
+    if (lease) note.lease = lease;
+  }
+}
+
 /**
  * Settles claimed notes. `done`: handled, `processed_at` set. `failed`: keeps the lease so the
  * next try waits five minutes, stores the error, and parks the note on its last try. `busy`:
@@ -1449,28 +1513,25 @@ export const claimBridgeEvents = scoped(async function claimBridgeEvents(
  */
 export const finishBridgeEvents = scoped(async function finishBridgeEvents(
   ctx: DomainContext,
-  ids: readonly string[],
+  claims: readonly NoteClaim[],
   result: { outcome: 'done' | 'busy' } | { outcome: 'failed'; error: string },
 ): Promise<void> {
-  if (ids.length === 0) return;
-  const list = sql`ARRAY[${sql.join(
-    ids.map((id) => sql`${id}`),
-    sql`, `,
-  )}]::uuid[]`;
+  if (claims.length === 0) return;
+  const held = heldNotes(ctx, claims);
   try {
     if (result.outcome === 'done') {
       await db.execute(
-        sql`UPDATE pulse.bridge_events SET processed_at = now(), last_error = NULL, updated_at = now() WHERE org_id = ${ctx.orgId} AND id = ANY(${list}) AND processed_at IS NULL`,
+        sql`UPDATE pulse.bridge_events SET processed_at = now(), last_error = NULL, updated_at = now() WHERE ${held}`,
       );
     } else if (result.outcome === 'busy') {
       await db.execute(
-        sql`UPDATE pulse.bridge_events SET claimed_at = NULL, attempts = GREATEST(attempts - 1, 0), updated_at = now() WHERE org_id = ${ctx.orgId} AND id = ANY(${list}) AND processed_at IS NULL`,
+        sql`UPDATE pulse.bridge_events SET claimed_at = NULL, attempts = GREATEST(attempts - 1, 0), updated_at = now() WHERE ${held}`,
       );
     } else if (result.outcome === 'failed') {
       await db.execute(
         sql`UPDATE pulse.bridge_events SET last_error = ${result.error.slice(0, 500)},
                    processed_at = CASE WHEN attempts >= ${BRIDGE_EVENT_MAX_ATTEMPTS} THEN now() ELSE NULL END, updated_at = now()
-             WHERE org_id = ${ctx.orgId} AND id = ANY(${list}) AND processed_at IS NULL`,
+             WHERE ${held}`,
       );
     }
   } catch (error) {
@@ -1522,7 +1583,7 @@ export const getConnectedApps = scoped(async function getConnectedApps(
     }>(
       db,
       sql`SELECT source, to_char(last_ok_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_ok_at, to_char(last_run_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_run_at,
-                 last_status, last_error, counts, (locked_until IS NOT NULL AND locked_until > now()) AS running
+                 last_status, last_error, counts, (locked_until IS NOT NULL AND locked_until > clock_timestamp()) AS running
             FROM pulse.sync_state WHERE org_id = ${ctx.orgId}`,
     ),
     rows<Record<string, unknown>>(

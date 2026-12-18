@@ -850,19 +850,21 @@ export const runCrewSync = scoped(async function runCrewSync(
   const none = { created: 0, updated: 0, removed: 0, skipped: 0, skippedClosed: 0, jobLines: null };
   if (!(await crewReady(ctx)))
     return { ...none, status: 'skipped', message: 'KitStak Crew is not connected for this workspace.' };
+  let leaseUntil: string;
   try {
     // Manual and queued runs must both stop when the destination is no longer writable.
     if ((await orgPulseAccess(ctx.orgId)) !== 'full')
       return { ...none, status: 'skipped', message: 'KitStak Pulse needs full access to sync hours.' };
-    const [lease] = await rows<{ org_id: string }>(
+    const [lease] = await rows<{ lease_until: string }>(
       db,
-      sql`INSERT INTO pulse.sync_state (org_id, source, locked_until) VALUES (${ctx.orgId}, 'crew', now() + make_interval(mins => ${LEASE_MINUTES}))
-          ON CONFLICT (org_id, source) DO UPDATE SET locked_until = EXCLUDED.locked_until, updated_at = now()
-            WHERE pulse.sync_state.locked_until IS NULL OR pulse.sync_state.locked_until < now()
-          RETURNING org_id`,
+      sql`INSERT INTO pulse.sync_state (org_id, source, locked_until) VALUES (${ctx.orgId}, 'crew', clock_timestamp() + make_interval(mins => ${LEASE_MINUTES}))
+          ON CONFLICT (org_id, source) DO UPDATE SET locked_until = clock_timestamp() + make_interval(mins => ${LEASE_MINUTES}), updated_at = clock_timestamp()
+            WHERE pulse.sync_state.locked_until IS NULL OR pulse.sync_state.locked_until <= clock_timestamp()
+          RETURNING locked_until::text AS lease_until`,
     );
     if (!lease)
       return { ...none, status: 'skipped', message: 'A sync is already running. Try again in a minute.' };
+    leaseUntil = lease.lease_until;
   } catch {
     return { ...none, status: 'skipped', message: 'Sync could not start. Try again in a minute.' };
   }
@@ -900,7 +902,7 @@ export const runCrewSync = scoped(async function runCrewSync(
              SET locked_until = NULL, last_run_at = now(), last_status = ${status}, last_error = ${failure},
                  last_ok_at = CASE WHEN ${status} = 'ok' THEN now() ELSE last_ok_at END,
                  counts = CASE WHEN ${status} = 'ok' THEN ${JSON.stringify(tally.counts)}::jsonb ELSE counts END, updated_at = now()
-           WHERE org_id = ${ctx.orgId} AND source = 'crew'`,
+           WHERE org_id = ${ctx.orgId} AND source = 'crew' AND locked_until = ${leaseUntil}::timestamptz`,
     );
   } catch (error) {
     console.error('[pulse] crew sync state not saved', { orgId: ctx.orgId, error });
@@ -960,7 +962,7 @@ export const getCrewConnection = scoped(async function getCrewConnection(
     running: boolean;
   }>(
     db,
-    sql`SELECT to_char(last_ok_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_ok_at, last_status, last_error, counts, (locked_until IS NOT NULL AND locked_until > now()) AS running
+    sql`SELECT to_char(last_ok_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_ok_at, last_status, last_error, counts, (locked_until IS NOT NULL AND locked_until > clock_timestamp()) AS running
           FROM pulse.sync_state WHERE org_id = ${ctx.orgId} AND source = 'crew'`,
   );
   const [live] = await rows<{ n: number; lines: number }>(
