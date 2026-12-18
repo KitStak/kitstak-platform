@@ -32,13 +32,9 @@ export async function checkFlows({ page, app, configuration, capture, slug, orig
     const crm = configuration === 'C-05';
     // Projects can prime its React Query cache during server rendering.
     // Check the API explicitly even when the browser needs no follow-up read.
-    await show(
-      '/p/ORN',
-      crm
-        ? '[data-testid="c360-deal-name"]'
-        : '[data-testid="project-overview"]:not(:has([aria-label="Loading client"]))',
-      'overview',
-    );
+    const overview =
+      '[data-testid="project-overview"]:not(:has([aria-label="Loading client"],[aria-label="Loading profit from KitStak Pulse"]))';
+    await show('/p/ORN', crm ? overview + ' [data-testid="c360-deal-name"]' : overview, 'overview');
     const body = await page.evaluate(async () => {
       const session = await (await fetch('/api/auth/get-session')).json();
       const response = await fetch('/api/v1/projects/ORN/customer-360', {
@@ -48,9 +44,21 @@ export async function checkFlows({ page, app, configuration, capture, slug, orig
       });
       if (!response.ok) throw new Error('Project customer lookup failed');
       const { data } = await response.json();
-      return { available: data.available, crm: Boolean(data.crm) };
+      return { available: data.available, crm: Boolean(data.crm), notes: data.risks.length };
     });
     ok(body.available.crm === crm && body.crm === crm);
+    if (body.notes) {
+      // Streaming may seed CRM before the header hydrates. The health
+      // popover must still become interactive and show the loaded notes.
+      await page
+        .locator('button[data-testid="health-chip"],button[data-testid="health-mismatch"]')
+        .first()
+        .click();
+      await expect(page.getByTestId('health-customer-notes').locator('li')).toHaveCount(
+        Math.min(4, body.notes),
+      );
+      await page.keyboard.press('Escape');
+    }
     if (!crm) await absent('[data-testid="customer-360"]');
   }
   if (app === 'ledger' && ['C-32', 'C-40'].includes(configuration)) {

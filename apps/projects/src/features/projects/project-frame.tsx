@@ -39,6 +39,7 @@ import { qk } from '@/lib/query-keys';
 import type { ViewType } from '@/lib/constants';
 import { routes } from '@/lib/routes';
 import { starProjectAction } from '@/server/actions/projects';
+import { useHydrated } from '@/features/task/local-time';
 import { ProjectHealthBadge } from './health';
 import { useCustomer360 } from '@/features/integrations/customer-360-strip';
 import { headerShowsMembers } from './frame-chrome';
@@ -306,6 +307,9 @@ export function ProjectFrame({ children }: { readonly children: React.ReactNode 
   const triage = useTriage(project.key, 'open', { staleTime: 30_000, enabled: !taskPage });
   const triageCount = triage.data?.counts.pending ?? 0;
   // Live CRM and warehouse risks: listed as customer notes in the health chip popover, never a health change.
+  // The streamed overview can seed this shared query before the header
+  // hydrates. Keep the server's health pill until React can attach its note.
+  const hydrated = useHydrated();
   const customer = useCustomer360(project.key, { enabled: !taskPage });
 
   const toggleStar = async () => {
@@ -353,7 +357,7 @@ export function ProjectFrame({ children }: { readonly children: React.ReactNode 
               <ProjectHealthBadge
                 project={project}
                 canEdit={capabilities['project:update']}
-                risks={customer.data?.risks ?? []}
+                risks={hydrated ? customer.data?.risks : undefined}
               />
             </div>
             <p className="truncate text-xs text-fg-muted max-sm:hidden">
