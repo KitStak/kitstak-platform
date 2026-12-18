@@ -4,6 +4,14 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-029 Package boundaries
+
+December 18, 2026. T-22, MAINT-09. [PR 409](https://github.com/KitStak/kitstak-platform/pull/409) at `34a1d0af` merged as `c92994bf`. [CI](https://github.com/KitStak/kitstak-platform/actions/runs/50200610524).
+See the [boundary checks](evidence/platform-core/T-22.md). The uncached package lint job enforces the rules.
+Thirteen before and after cases cover denied dependencies, valid imports, per-table limits and stale entries.
+The scan covered 8,037 files. Review by `review22` caught an unchecked import from Core into a bridge.
+The corrected check rejects that edge. The tool cannot resolve computed SQL or arbitrary runtime aliases.
+
 ## V-028 Sibling access
 
 December 17, 2026. T-05 under DIRECTIVE §6.6.

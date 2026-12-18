@@ -5,6 +5,11 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
+### December 18, 2026. Package boundaries and configuration checks
+
+[V-029](VERIFICATION.md#v-029-package-boundaries) records T-22 package enforcement and its limits.
+Production stays on hold.
+
 ### December 17, 2026. Delivery, isolation, workflows and access
 
 [V-021](VERIFICATION.md#v-021-event-contracts) records T-23 closure and the limits of the Preview smoke test.

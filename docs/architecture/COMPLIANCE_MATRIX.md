@@ -11,7 +11,7 @@ COMPLETE only through the completion gate, with its evidence listed in [`VERIFIC
 Owner decisions of 2026-12-11 (ADR-019 to ADR-024) add notes to LIFE-05, MAINT-04, ACC-02 and ACC-08 and change no status: a decision is not an implementation.
 The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 in `TARGET.md` and add notes to DOM-01 to DOM-05, ME-02, ME-05, MOD-01 and AZ-04; no status changes for the same reason.
 
-**Totals for December 17, 2026** · 182 rows · IMPLEMENTED 18 · PARTIALLY IMPLEMENTED 47 · INCONSISTENT 6 · MISSING 9 · NOT REVIEWED 11 · ARCHITECTURALLY INCOMPATIBLE 0 · BLOCKED 0 · VERIFIED COMPLETE 91. At the first baseline (97 rows, before the brief): IMPLEMENTED 10 · PARTIALLY IMPLEMENTED 57 · INCONSISTENT 14 · MISSING 9 · NOT REVIEWED 7.
+**Totals for December 18, 2026** · 182 rows · IMPLEMENTED 17 · PARTIALLY IMPLEMENTED 47 · INCONSISTENT 6 · MISSING 9 · NOT REVIEWED 11 · ARCHITECTURALLY INCOMPATIBLE 0 · BLOCKED 0 · VERIFIED COMPLETE 92. At the first baseline (97 rows, before the brief): IMPLEMENTED 10 · PARTIALLY IMPLEMENTED 57 · INCONSISTENT 14 · MISSING 9 · NOT REVIEWED 7.
 
 ## MOD
 
@@ -144,7 +144,7 @@ The owner's B-07 and B-02 decisions (ADR-025, ADR-026) reword DOM-01 to DOM-06 i
 | MAINT-06 | INCONSISTENT          | Six apps share public error fields. Wire formats differ (V-015).                                                                                                                                                                                                        | AF-19                      | T-13  |
 | MAINT-07 | PARTIALLY IMPLEMENTED | Consistent within each app family                                                                                                                                                                                                                                       | AF-19, AF-80, AF-81, AF-89 | T-13  |
 | MAINT-08 | PARTIALLY IMPLEMENTED | Adding Crew and Ledger needed edits in five migration runners                                                                                                                                                                                                           | AF-14                      | T-07  |
-| MAINT-09 | IMPLEMENTED           | Uncached package lint guards runtime imports and domain SQL counts. Tool exceptions in PACKAGE_BOUNDARIES.md.                                                                                                                                                           | AF-49                      | T-22  |
+| MAINT-09 | VERIFIED COMPLETE     | [V-029](VERIFICATION.md#v-029-package-boundaries) Uncached lint checks runtime imports, bridge dependencies, tooling exceptions and literal SQL budgets.                                                                                                                | AF-49                      | T-22  |
 | MAINT-10 | PARTIALLY IMPLEMENTED | Packages per concern and per bridge; domain logic stays in apps                                                                                                                                                                                                         |                            | T-15  |
 
 ## ME
