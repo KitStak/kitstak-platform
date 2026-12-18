@@ -316,3 +316,14 @@ describe('describePlanChange: people', () => {
     );
   });
 });
+
+// T-07 TC-7. Hold the other two quantities at usage while lowering one.
+it.each(['seats', 'warehouses', 'people'] as const)('all apps keep the %s usage floor', (quantity) => {
+  const today = state({ seatsUsed: 9, pendingInvites: 1, warehousesUsed: 3, peopleUsed: 30 });
+  const floor = { seats: 10, warehouses: 3, people: 30 };
+  const choose = (delta: number) =>
+    normalizeSelection({ products: [...PRODUCT_IDS], ...floor, [quantity]: floor[quantity] + delta });
+  expect(belowUsageMessage(choose(1), today)).toBeNull();
+  expect(belowUsageMessage(choose(-1), today)).not.toBeNull();
+  expect(belowUsageMessage(choose(0), today)).toBeNull();
+});
