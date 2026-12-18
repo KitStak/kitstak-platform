@@ -129,6 +129,31 @@ describe.skipIf(!ready)('integration events: lease, retry and one note', () => {
     expect(await notes()).toBe(1);
   });
 
+  it('retains completed events for 90 days and never purges exhausted or pending work', async () => {
+    const expired = await addEvent();
+    const retained = await addEvent();
+    const exhausted = await addEvent();
+    const pending = await addEvent();
+    await org.query(
+      `update pm.integration_events set processed_at = now() - case when id=$1 then interval '91 days' else interval '89 days' end
+        where id in ($1, $2)`,
+      [expired, retained],
+    );
+    await org.query(
+      `update pm.integration_events set created_at = now() - interval '100 days',
+        attempts=case when id=$1 then 5 else 1 end, claimed_until=now()+interval '1 minute'
+        where id in ($1, $2)`,
+      [exhausted, pending],
+    );
+    await expire(exhausted);
+    await addEvent();
+    expect(await run()).toBe(1);
+    expect(await state(expired)).toBeUndefined();
+    expect(await state(retained)).toMatchObject({ processed: true });
+    expect(await state(exhausted)).toMatchObject({ processed: false, attempts: 5 });
+    expect(await state(pending)).toMatchObject({ processed: false, leased: true });
+  });
+
   it('a handler that throws leaves the event waiting with its error, and the next drain handles it once', async () => {
     const id = await addEvent();
     hook.impl = () => Promise.reject(new Error('CRM did not answer'));

@@ -74,7 +74,7 @@ const LEASE_MINUTES = 5;
  * its five tries span a few minutes of outage instead of a few drains.
  */
 const RETRY_BASE_SECONDS = 30;
-const RETENTION_DAYS = 30;
+const RETENTION_DAYS = 90;
 const lastDrain = new Map<string, number>();
 
 type StatusChange = Pick<
