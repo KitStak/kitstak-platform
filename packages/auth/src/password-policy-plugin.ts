@@ -591,8 +591,10 @@ export function passwordPolicyPlugin(options: PasswordPolicyPluginOptions = {}) 
                 ? ((returned as { user?: { id?: string } }).user?.id ?? null)
                 : null;
             const issued = ctx.context.newSession?.session;
-            if (!issued || issued.userId !== userId) return;
-            const active = issued.activeOrganizationId;
+            // A successful response may have no newly issued session. Preserve
+            // the verified subject without borrowing a workspace from a cookie.
+            if (issued && issued.userId !== userId) return;
+            const active = issued?.activeOrganizationId;
             if (active != null && typeof active !== 'string') return;
             await emitAudit({
               action: 'auth.login',

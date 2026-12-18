@@ -184,39 +184,35 @@ async function auditUserId(db: AppDb, id: string): Promise<string | null> {
   return local?.id ?? null;
 }
 
-/** Keep the legacy audit single-organization only. A verified session selection
- * can also update a multi-organization member's platform profile. */
+/** An explicit session selection wins. Without one, only a single openable
+ * warehouse can receive the event. Empty memberships do not affect attribution. */
 async function recordPlatformLogin(db: AppDb, event: PasswordPolicyAuditEvent) {
   if (!event.userId) return;
   const { listWmsOrgs, openableOrgs } = await import('@/server/tenancy/registry');
-  const choices = await listWmsOrgs(db, event.userId);
-  const platform = choices.find((choice) => choice.schemaName === WMS_PLATFORM_SCHEMA);
-  if (!platform) return;
+  const warehouses = openableOrgs(await listWmsOrgs(db, event.userId));
   const selected = event.activeOrganizationId;
-  if (selected != null && selected !== platform.orgId) return;
-  const auditEligible = choices.length === 1;
-  const profileEligible =
-    event.action === 'auth.login' &&
-    event.outcome === 'success' &&
-    platform.entitled &&
-    (selected === platform.orgId || openableOrgs(choices).length === 1);
-  if (!auditEligible && !profileEligible) return;
+  const target =
+    selected != null
+      ? warehouses.find((choice) => choice.orgId === selected)
+      : warehouses.length === 1
+        ? warehouses[0]
+        : undefined;
+  if (target?.schemaName !== WMS_PLATFORM_SCHEMA) return;
   const warehouse = await authWarehouse(db);
   const localId = await auditUserId(warehouse, event.userId);
-  if (auditEligible)
-    await writeAudit(warehouse, {
-      action: event.action,
-      entity: 'user',
-      entityId: event.userId,
-      // Legacy reports group by the local subject (even for failures). Never put
-      // a Core-only UUID in this foreign key, or a submitted address in entityId.
-      userId: localId,
-      outcome: event.outcome,
-      detail: { email: event.email, ...(event.reason ? { reason: event.reason } : {}) },
-      ip: event.ip,
-      userAgent: event.userAgent,
-    });
-  if (profileEligible && localId) {
+  await writeAudit(warehouse, {
+    action: event.action,
+    entity: 'user',
+    entityId: event.userId,
+    // Legacy reports group by the local subject (even for failures). Never put
+    // a Core-only UUID in this foreign key, or a submitted address in entityId.
+    userId: localId,
+    outcome: event.outcome,
+    detail: { email: event.email, ...(event.reason ? { reason: event.reason } : {}) },
+    ip: event.ip,
+    userAgent: event.userAgent,
+  });
+  if (event.action === 'auth.login' && event.outcome === 'success' && localId) {
     const now = new Date();
     await warehouse.update(userProfiles).set({ lastLoginAt: now }).where(eq(userProfiles.userId, localId));
     await warehouse.update(users).set({ lastLoginAt: now.toISOString() }).where(eq(users.id, localId));
