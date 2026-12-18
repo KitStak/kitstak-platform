@@ -6,7 +6,7 @@
  *
  * Order: IP limit → token → per token limit → scope → owner's state → membership → plan → action →
  * input → what a token may not do → run. A real write commits together with its token log.
- * Repeated refusals share a database budget across instances.
+ * Database budgets for refusals and dry runs span all instances.
  */
 import { auditForbidden } from '../forbidden';
 import {

@@ -85,7 +85,7 @@ export interface TokenWriteEvent {
 }
 
 /**
- * The database bounds repeated refusals per token. Each accepted bulk write gets one
+ * The database bounds refusals and dry runs per token. Each committed bulk write gets one
  * line per `EVENT_IDS` ids. For a real write, call it with the write's own transaction, so neither
  * exists without the other.
  */

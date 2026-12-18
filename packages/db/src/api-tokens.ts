@@ -468,7 +468,7 @@ async function touchLastUsed(db: Executor, tokenId: string, lastUsedAt: unknown,
 }
 
 /**
- * Log an accepted write or a budgeted refusal. The token must be in `orgId`.
+ * Log a committed write or a budgeted refusal or dry run. The token must be in `orgId`.
  * `target` is for record ids and counts only, never request bodies or secrets; a target larger than
  * `API_TOKEN_EVENT_TARGET_MAX` is stored as `{ "truncated": true }`.
  */
