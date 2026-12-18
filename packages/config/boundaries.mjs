@@ -14,11 +14,23 @@ const apps = new Map(
     return existsSync(path) ? [[JSON.parse(readFileSync(path, 'utf8')).name, app]] : [];
   }),
 );
+// Exact offline role snapshots, role backfill, Crew E2E helpers and marketing catalog edges.
+// No runtime package or application may reuse these exceptions.
+const tooling = JSON.parse(readFileSync(resolve(root, 'packages/config/tool-imports.json'), 'utf8'));
 function violations(file, source, legacy = {}) {
   const debt = { ...legacy };
+  const unused = new Set(tooling[file]);
   const owner = file.split('/')[0] === 'apps' ? file.split('/')[1] : null;
   const tests = /\.(?:test|spec)\.[cm]?[jt]sx?$|\/(?:test|tests|__tests__)\//.test(file);
   const errors = [];
+  const provider = /^packages\/([^/]+)-bridge\//.exec(file)?.[1];
+  const packageSource = !owner && file.includes('/src/');
+  const domain =
+    owner &&
+    (file.includes('/src/server/domain/') ||
+      file.startsWith('apps/crm/src/server/services/') ||
+      file.startsWith('apps/wms/src/server/repositories/'));
+  const ownedSchema = owner === 'projects' ? 'pm' : (owner ?? provider);
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false);
   const gate = !tests && (owner || /^packages\/[^/]+-bridge\/src\//.test(file));
   function walk(node) {
@@ -41,31 +53,39 @@ function violations(file, source, legacy = {}) {
     if (ref && ts.isStringLiteralLike(ref)) {
       const id = ref.text;
       const path =
-        id.startsWith('.') || id.startsWith('/') ? relative(root, resolve(root, dirname(file), id)) : id;
+        owner && id.startsWith('@/')
+          ? relative(root, resolve(root, 'apps', owner, 'src', id.slice(2)))
+          : id.startsWith('.') || id.startsWith('/')
+            ? relative(root, resolve(root, dirname(file), id))
+            : id;
       const app = apps.get(id.split('/')[0]) ?? /^apps\/([^/]+)/.exec(path)?.[1];
-      // Non-runtime fixtures shared before this rule and the marketing catalog generator.
-      const tool =
-        (file === 'apps/web/scripts/sync-projects.ts' && app === 'projects') ||
-        (['apps/crew/e2e/global-setup.ts', 'apps/crew/e2e/support/test.ts'].includes(file) &&
-          /^apps\/ledger\/e2e\/support\/(?:content-key|e2e-db)$/.test(path));
+      const importedProvider = /^(?:@kitstak|packages)\/([^/]+)-bridge(?:\/|$)/.exec(path)?.[1];
+      const tool = tooling[file]?.includes(path);
+      if (tool) unused.delete(path);
+      if (!owner && importedProvider && provider !== importedProvider && !tool)
+        errors.push('Only apps can compose bridges: ' + id);
       if (app && owner !== app && !tool) errors.push('Use a shared package instead of ' + id);
       if (owner && !tests && /^(?:packages\/|@kitstak\/[^/]+\/src(?:\/|$))/.test(path))
         errors.push('Use the public package export for ' + id);
     }
     if (
-      owner &&
+      (domain || packageSource) &&
       !tests &&
-      (file.includes('/src/server/domain/') ||
-        file.startsWith('apps/crm/src/server/services/') ||
-        file.startsWith('apps/wms/src/server/repositories/')) &&
       (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node))
     ) {
-      for (const [, schema, table] of node.text
+      for (const [match, schema, table] of node.text
         .toLowerCase()
         .matchAll(
-          /(?:\b(?:from|join|update|into|using)\s+|,\s*)"?(core|crm|pulse|crew|ledger|pm|wms)"?\."?([a-z_0-9]+)/g,
+          /(?:\b(?:from|join|update|into|using)\s+|,\s*)(?:only\s+)?"?(core|crm|pulse|crew|ledger|pm|wms)"?\s*\.\s*"?([a-z_0-9]+)/g,
         )) {
-        if (schema === (owner === 'projects' ? 'pm' : owner)) continue;
+        // Avoid mistaking sentence breaks ("from Pulse. Edit ...") for SQL.
+        if (
+          /\.\s/.test(match) &&
+          !/\b(?:select|update|delete|merge|insert|join|only)\b/i.test(node.text) &&
+          !node.text.trimStart().toLowerCase().startsWith(match)
+        )
+          continue;
+        if (schema === ownedSchema || (packageSource && schema === 'core')) continue;
         const key = schema + '.' + table;
         if (debt[key] > 0) debt[key]--;
         else errors.push('Use a shared adapter for ' + key);
@@ -74,6 +94,7 @@ function violations(file, source, legacy = {}) {
     ts.forEachChild(node, walk);
   }
   walk(ast);
+  for (const path of unused) errors.push('Remove obsolete tool import for ' + path);
   for (const [key, n] of Object.entries(debt))
     if (n > 0) errors.push('Reduce the domain SQL inventory for ' + key + ' by ' + n);
   return errors;
@@ -115,19 +136,45 @@ assert.deepEqual(violations(domain, fixture, { 'core.customers': 1 }), []);
 assert.equal(violations(domain, fixture, { 'core.customers': 2 }).length, 1);
 assert.equal(violations(domain, fixture + ';' + fixture, { 'core.customers': 1 }).length, 1);
 assert.equal(violations(domain, 'sql`delete from pulse.jobs using core.customers c`').length, 1);
+// R-5: a new import cannot couple a package to an app or to a different provider.
+const bridge = 'packages/crew-bridge/src/a.ts';
+assert.equal(violations(bridge, "export * from '@kitstak/ledger-bridge/types'").length, 1);
+assert.equal(violations(bridge, "require('../../pulse-bridge/src/a')").length, 1);
+assert.deepEqual(violations(bridge, "import './local'; import '@kitstak/db'"), []);
+assert.equal(violations(probe, "import '@/../../wms/src/a'").length, 1);
+assert.equal(violations(probe, "import foo = require('kitstak-pulse')").length, 1);
+assert.equal(violations('packages/foo/lib/a.ts', "import('kitstak-wms')").length, 1);
+assert.equal(violations(domain, 'sql`select id from ONLY "crm" . "items"`').length, 1);
+assert.equal(violations(domain, 'sql`select id from "crm" . "items"`').length, 1);
+assert.deepEqual(violations(bridge, 'sql`select id from crew.entries join core.member`'), []);
+assert.equal(violations(bridge, 'sql`select id from ledger.bills`').length, 1);
+assert.equal(violations('packages/db/src/new.ts', 'sql`select id from crm.items`').length, 1);
+assert.equal(violations('packages/db/src/new.ts', "import '@kitstak/crew-bridge'").length, 1);
+assert.ok(
+  violations('packages/permissions/scripts/effective.ts', "import '../../../apps/crew/src/private'").includes(
+    'Use a shared package instead of ../../../apps/crew/src/private',
+  ),
+);
+assert.deepEqual(violations('apps/crew/e2e/support/test.ts', ''), [
+  'Remove obsolete tool import for apps/ledger/e2e/support/e2e-db',
+]);
+assert.deepEqual(violations(domain, "return 'From a job that came from Crew. Every class has a wage.'"), []);
+assert.equal(violations('packages/db/index.ts', "export * from '@kitstak/ledger-bridge/types'").length, 1);
 const files = execFileSync('git', ['ls-files', '-z', 'apps', 'packages'], {
   cwd: root,
   encoding: 'utf8',
   maxBuffer: 16000000,
 })
   .split('\0')
-  .filter(
-    (f) =>
-      /\.[cm]?[jt]sx?$/.test(f) &&
-      (!f.startsWith('packages/') || f.includes('/src/')) &&
-      existsSync(resolve(root, f)),
-  );
-const baseline = JSON.parse(readFileSync(resolve(root, 'packages/config/domain-sql.json'), 'utf8'));
+  .filter((f) => /\.[cm]?[jt]sx?$/.test(f) && existsSync(resolve(root, f)));
+// Keep existing provider reads bounded until they can move into their own bridges.
+// The package inventory includes literal references in registry descriptions and DB fixtures.
+const baseline = {
+  ...JSON.parse(readFileSync(resolve(root, 'packages/config/domain-sql.json'), 'utf8')),
+  ...JSON.parse(readFileSync(resolve(root, 'packages/config/package-sql.json'), 'utf8')),
+};
+for (const file of Object.keys(tooling))
+  assert.ok(files.includes(file), 'Remove obsolete tool imports for ' + file);
 for (const file of Object.keys(baseline))
   assert.ok(files.includes(file), 'Remove obsolete SQL inventory for ' + file);
 for (const file of files) {

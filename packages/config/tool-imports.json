@@ -1,0 +1,73 @@
+{
+  "apps/crew/e2e/global-setup.ts": ["apps/ledger/e2e/support/content-key", "apps/ledger/e2e/support/e2e-db"],
+  "apps/crew/e2e/support/test.ts": ["apps/ledger/e2e/support/e2e-db"],
+  "apps/web/scripts/sync-projects.ts": [
+    "apps/projects/src/features/automations/catalog",
+    "apps/projects/src/lib/constants",
+    "apps/projects/src/lib/record-trigger-types",
+    "apps/projects/src/lib/template-math",
+    "apps/projects/src/server/domain/templates-builtin"
+  ],
+  "packages/db/scripts/role-backfill.ts": [
+    "packages/crew-bridge/src/access",
+    "packages/ledger-bridge/src/access",
+    "packages/ledger-bridge/src/types",
+    "packages/pm-bridge/src/permissions",
+    "packages/pulse-bridge/src/access",
+    "packages/pulse-bridge/src/permissions"
+  ],
+  "packages/permissions/scripts/effective.ts": [
+    "apps/crew/src/lib/permissions",
+    "apps/crm/src/server/rbac/permissions",
+    "apps/portal/src/features/api-tokens/token-model",
+    "apps/projects/src/lib/permissions",
+    "apps/pulse/src/lib/permissions",
+    "packages/crew-bridge/src/access",
+    "packages/ledger-bridge/src/access",
+    "packages/ledger-bridge/src/rights",
+    "packages/ledger-bridge/src/types",
+    "packages/pulse-bridge/src/access"
+  ],
+  "packages/permissions/scripts/today-templates.ts": [
+    "apps/crew/src/lib/permissions",
+    "apps/crm/src/server/rbac/permissions",
+    "apps/portal/src/features/api-tokens/token-model",
+    "apps/projects/src/lib/permissions",
+    "apps/pulse/src/lib/permissions",
+    "packages/ledger-bridge/src/rights",
+    "packages/ledger-bridge/src/types"
+  ],
+  "packages/permissions/test/adoption.test.ts": [
+    "apps/crm/src/server/rbac/permissions",
+    "apps/ledger/src/lib/permissions",
+    "apps/portal/src/lib/org-permissions",
+    "apps/projects/src/lib/permissions",
+    "apps/pulse/src/lib/permissions",
+    "apps/wms/src/server/auth/member-status",
+    "packages/crew-bridge/src/access",
+    "packages/ledger-bridge/src/access",
+    "packages/pm-bridge/src/permissions",
+    "packages/pulse-bridge/src/access"
+  ],
+  "packages/permissions/test/registry.test.ts": [
+    "apps/crew/src/lib/permissions",
+    "apps/crm/src/server/rbac/permissions",
+    "apps/pulse/src/lib/permissions",
+    "packages/ledger-bridge/src/types"
+  ],
+  "packages/permissions/test/role-inputs.ts": [
+    "apps/crm/src/server/rbac/permissions",
+    "apps/ledger/src/lib/permissions",
+    "apps/portal/src/features/api-tokens/token-model",
+    "apps/portal/src/lib/org-permissions",
+    "apps/projects/src/lib/permissions",
+    "apps/pulse/src/lib/permissions",
+    "packages/crew-bridge/src/access",
+    "packages/crew-bridge/src/types",
+    "packages/ledger-bridge/src/access",
+    "packages/ledger-bridge/src/types",
+    "packages/pm-bridge/src/permissions",
+    "packages/pulse-bridge/src/access",
+    "packages/pulse-bridge/src/types"
+  ]
+}
