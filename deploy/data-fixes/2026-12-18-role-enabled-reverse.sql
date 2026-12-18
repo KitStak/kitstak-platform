@@ -1,6 +1,11 @@
 -- 2026-12-18. Reviewed executor only, via deploy/with-prod-db.mjs.
--- Reopening PUBLIC execution requires an explicit rollback decision. In the
--- executor session set kitstak.allow_public_role_enabled_rollback = 'approved'.
+-- Prefer application fallback with 0063 retained. This inverse reopens PUBLIC
+-- access to the prior unscoped implementation. Stop traffic first. Require
+-- separate approval of this consequence and all DIRECTIVE 6.10 checks.
+-- Only the independent executor may supply KITSTAK_PUBLIC_ROLLBACK=approved
+-- and PGSSLROOTCERT pointing to the approved CA. The helper pins the target,
+-- sets the approval in the same psql session and stops on the first error.
+-- Run: node deploy/with-prod-db.mjs node deploy/core-roles/reverse-0063.mjs
 BEGIN;
 SET LOCAL lock_timeout='3s';
 SET LOCAL statement_timeout='15s';
@@ -103,7 +108,11 @@ $fn$;
     $definition$;
     COMMENT ON FUNCTION core.role_enabled(uuid,text) IS NULL;
     GRANT EXECUTE ON FUNCTION core.role_enabled(uuid,text) TO PUBLIC;
-    DELETE FROM drizzle.__kitstak_db_migrations WHERE tag=migration;
+    DELETE FROM drizzle.__kitstak_db_migrations WHERE tag=migration
+      AND hash='250bfcbea51af18f7764eb2a0012565aa163435c7e785d825b1dc1ada79dfeb3';
+    IF NOT FOUND OR EXISTS (SELECT FROM drizzle.__kitstak_db_migrations WHERE tag=migration) THEN
+      RAISE EXCEPTION '0063 journal reversal mismatch';
+    END IF;
     RAISE NOTICE 'Restored original 0050 definition and PUBLIC grant';
   END IF;
   expected:=array_append(expected,0::oid);
@@ -114,7 +123,11 @@ $fn$;
            WHERE p.oid=fn AND a.grantee=e AND a.privilege_type='EXECUTE')) THEN
     RAISE EXCEPTION 'Unexpected direct function ACL';
   END IF;
-  IF NOT EXISTS (SELECT FROM pg_proc WHERE oid=fn AND encode(sha256(convert_to(replace(prosrc,chr(13),''),'UTF8')),'hex')='3c96ade20cf561d9799f8cd92529152e15ba8e2be417cf56615ad00ff19e305a') THEN
+  IF NOT EXISTS (SELECT FROM pg_proc WHERE oid=fn
+      AND prosecdef AND proconfig=ARRAY['search_path=pg_catalog']
+      AND provolatile='s' AND prorettype='boolean'::regtype AND NOT proisstrict AND NOT proleakproof
+      AND prolang=(SELECT oid FROM pg_language WHERE lanname='sql')
+      AND obj_description(fn,'pg_proc') IS NULL AND encode(sha256(convert_to(replace(prosrc,chr(13),''),'UTF8')),'hex')='3c96ade20cf561d9799f8cd92529152e15ba8e2be417cf56615ad00ff19e305a') THEN
     RAISE EXCEPTION 'Unexpected restored implementation';
   END IF;
 END
