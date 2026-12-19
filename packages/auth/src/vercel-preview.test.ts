@@ -20,6 +20,26 @@ const crmPreview = {
   DATABASE_URL: 'postgres://x:y@host:5432/db',
 };
 
+it('keeps the release branch isolated for every service', () => {
+  const release = { ...crmPreview, VERCEL_GIT_COMMIT_REF: 'codex/isolated-release-workers' };
+  for (const app of ['crm', 'portal', 'wms', 'projects', 'pulse', 'crew', 'ledger'] as const) {
+    const uri = `postgresql://kitstak_${app}.dhwlwxnqvqxmeaggjogy@aws-0-us-west-1.pooler.supabase.com:6543/postgres?sslmode=verify-full`;
+    expect(() => assertPreviewPool(release, uri, app)).not.toThrow();
+    expect(() => assertPreviewPool(release, uri + '&uselibpqcompat=true', app)).not.toThrow();
+    expect(() => assertPreviewPool(crmPreview, uri, app)).toThrow('isolated Preview');
+    for (const bad of [
+      uri.replace('dhwlwxnqvqxmeaggjogy', 'umnaggtdhbchktjuqwef'),
+      uri.replace('dhwlwxnqvqxmeaggjogy', 'uvrcwgyzbtcujcbdwjom'),
+      uri.replace('aws-0', 'aws-1'),
+      uri.replace('6543', '5432'),
+      uri.replace('verify-full', 'disable'),
+      uri.replace('kitstak_', 'other_'),
+      uri + '&host=other',
+    ])
+      expect(() => assertPreviewPool(release, bad, app)).toThrow('isolated Preview');
+  }
+});
+
 it('accepts the normalized CRM pool fallback without permitting connection overrides', () => {
   const pool =
     'postgresql://kitstak_crm.umnaggtdhbchktjuqwef@aws-1-us-west-1.pooler.supabase.com:6543/postgres';

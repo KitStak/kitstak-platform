@@ -3,7 +3,7 @@
  * `processWebhook` as the Stripe route, with the test gateway's signature. It answers 404 unless the
  * server is in test gateway mode, which can never be the case in production.
  */
-import { legacyConsumer } from '../../consumer';
+import { legacyAllowed, legacyConsumer } from '../../consumer';
 import { processWebhook } from '@kitstak/billing/server';
 import { billingRuntime } from '@/server/billing/runtime';
 
@@ -13,23 +13,27 @@ export const dynamic = 'force-dynamic';
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 
 export async function POST(request: Request): Promise<Response> {
-  return legacyConsumer(
-    () => consume(request),
-    () => Response.json({ ok: false, message: 'Not found.' }, { status: 404, headers: NO_STORE }),
-  );
-}
-async function consume(request: Request) {
+  const denied = () =>
+    Response.json({ ok: false, message: 'Not found.' }, { status: 404, headers: NO_STORE });
+  if (!legacyAllowed()) return denied();
   const rt = billingRuntime();
   if (rt.mode !== 'test_gateway') {
     return Response.json({ ok: false, message: 'Not found.' }, { status: 404, headers: NO_STORE });
   }
   const rawBody = await request.text();
-  const outcome = await processWebhook(rt, {
-    rawBody,
-    signature: request.headers.get('kitstak-test-signature'),
-  });
-  return Response.json(
-    { ok: outcome.status === 200, result: outcome.result },
-    { status: outcome.status, headers: NO_STORE },
-  );
+  const signature = request.headers.get('kitstak-test-signature');
+  // Authenticate before reserving the drain lock. The processor re-verifies the same bytes.
+  try {
+    if (!rt.gateway) return denied();
+    rt.gateway.verifyWebhook(rawBody, signature);
+  } catch {
+    return Response.json({ ok: false, result: 'bad_signature' }, { status: 400, headers: NO_STORE });
+  }
+  return legacyConsumer(async () => {
+    const outcome = await processWebhook(rt, { rawBody, signature });
+    return Response.json(
+      { ok: outcome.status === 200, result: outcome.result },
+      { status: outcome.status, headers: NO_STORE },
+    );
+  }, denied);
 }

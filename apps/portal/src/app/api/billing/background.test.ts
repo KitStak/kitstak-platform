@@ -11,20 +11,30 @@ const mocks = vi.hoisted(() => ({
   env: { NODE_ENV: 'production', CRON_SECRET: 'fixture-only', DATABASE_URL: '' },
   tick: vi.fn(async () => ({ errors: [] })),
   process: vi.fn(async () => ({ status: 200, result: 'duplicate' })),
-  rt: vi.fn(() => ({ mode: 'stripe_test' })),
+  verify: vi.fn(),
+  rt: vi.fn(() => ({ mode: 'stripe_test', gateway: { verifyWebhook: mocks.verify } })),
 }));
 vi.mock('@/server/db', () => ({
-  getPool: () => ({
-    connect: async () => {
-      mocks.connected();
-      return {
-        query: async (sql: string) => ({
-          rows: [{ ok: !sql.includes('progress') || mocks.marker === 'legacy' }],
-        }),
-        release: vi.fn(),
-      };
-    },
-  }),
+  getPool: () => {
+    throw Error('application pool unavailable');
+  },
+}));
+vi.mock('@kitstak/db/client-pg', () => ({
+  createPgPool: (url: string, options: { max: number }) => {
+    expect(options.max).toBe(1);
+    expect(url).toBe(mocks.env.DATABASE_URL);
+    return {
+      connect: async () => {
+        mocks.connected();
+        return {
+          query: async (sql: string) => ({
+            rows: [{ ok: !sql.includes('progress') || mocks.marker === 'legacy' }],
+          }),
+          release: vi.fn(),
+        };
+      },
+    };
+  },
 }));
 afterEach(() => vi.unstubAllEnvs());
 it('requires a consumer attestation only at production build and redacts malformed URLs', () => {
@@ -92,4 +102,15 @@ it('leaves legacy installations on their existing signed processor', async () =>
   expect((await GET(job())).status).toBe(200);
   expect((await webhook(event())).status).toBe(200);
   expect(mocks.process).toHaveBeenCalledWith(expect.anything(), { rawBody: raw, signature: 'signed' });
+});
+
+it('refuses bad Stripe signatures before acquiring any database connection', async () => {
+  mocks.env.DATABASE_URL = 'postgres://legacy@example.invalid/postgres';
+  mocks.verify.mockImplementationOnce(() => {
+    throw Error('invalid');
+  });
+  expect((await webhook(event())).status).toBe(400);
+  expect(mocks.verify).toHaveBeenCalledWith(raw, 'signed');
+  expect(mocks.connected).not.toHaveBeenCalled();
+  expect(mocks.process).not.toHaveBeenCalled();
 });

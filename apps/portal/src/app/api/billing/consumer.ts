@@ -1,15 +1,27 @@
+import { createPgPool } from '@kitstak/db/client-pg';
+import { assertPreviewPool } from '@kitstak/auth/vercel-preview';
 import { restrictedLogin } from '@kitstak/db/request-pool';
 import { env } from '@/server/env';
 
-/** Only existing legacy installations may consume locally. Never acquire a second identity. */
+// Dedicated lock capacity, same legacy identity. The callback must retain the entire application pool.
+let locks: ReturnType<typeof createPgPool> | undefined;
+
+export function legacyAllowed() {
+  return (
+    !restrictedLogin(env.DATABASE_URL) &&
+    (process.env.BILLING_CONSUMER === 'legacy' ||
+      (!process.env.BILLING_CONSUMER && env.NODE_ENV !== 'production'))
+  );
+}
+
 export async function legacyConsumer(run: () => Promise<Response>, denied: () => Response) {
-  if (restrictedLogin(env.DATABASE_URL)) return denied();
-  const consumer = process.env.BILLING_CONSUMER;
-  if (!consumer && env.NODE_ENV !== 'production') return run();
-  if (consumer !== 'legacy') return denied();
-  const { getPool } = await import('@/server/db');
-  const client = await getPool().connect();
+  if (!legacyAllowed()) return denied();
+  if (!process.env.BILLING_CONSUMER) return run();
+  let client: import('pg').PoolClient | undefined;
   try {
+    assertPreviewPool(process.env, env.DATABASE_URL, 'portal');
+    locks ??= createPgPool(env.DATABASE_URL, { max: 1, applicationName: 'kitstak-portal-billing-drain' });
+    client = await locks.connect();
     await client.query('BEGIN READ ONLY');
     const lock = await client.query(
       "SELECT pg_try_advisory_xact_lock_shared(hashtextextended('kitstak-billing-drain',0)) AS ok",
@@ -23,7 +35,7 @@ export async function legacyConsumer(run: () => Promise<Response>, denied: () =>
   } catch {
     return denied();
   } finally {
-    await client.query('ROLLBACK').catch(() => undefined);
-    client.release(true);
+    await client?.query('ROLLBACK').catch(() => undefined);
+    client?.release(true);
   }
 }
