@@ -11,15 +11,17 @@ interface Job {
   id: string;
   generation: number;
 }
-type Event = 'claimed' | 'reclaimed' | 'exhausted' | 'cancelled' | 'failed' | 'done';
 type Work = (owner: AppDb, tenant: (name: string) => Promise<AppDb>) => Promise<'done' | 'superseded'>;
 export type Atomic = (work: Work) => ReturnType<Work>;
 
-async function audit(db: AppDb, job: Job, event: Event) {
-  await dbRun(
-    db,
-    sql`INSERT INTO wms_setup.events(job,generation,event) VALUES (${job.id}::uuid,${job.generation},${event})`,
-  );
+/** Only reviewed SQLSTATEs can trigger another attempt. Never print SQL or contact details. */
+export function retryState(error: unknown): string | null {
+  for (let depth = 0; depth < 4 && error && typeof error === 'object'; depth++) {
+    const { code, cause } = error as { code?: unknown; cause?: unknown };
+    if (typeof code === 'string' && ['40001', '40P01', '55P03', '08006', '08003'].includes(code)) return code;
+    error = cause;
+  }
+  return null;
 }
 
 export async function claim(db: AppDb) {
@@ -36,7 +38,7 @@ export async function claim(db: AppDb) {
         tx,
         sql`UPDATE wms_setup.jobs SET state='failed',warehouse=NULL,touched_at=clock_timestamp() WHERE id=${row.id}::uuid`,
       );
-      await audit(tx, row, 'exhausted');
+
       return 'exhausted' as const;
     }
     const next = { id: row.id, generation: row.generation + 1 };
@@ -44,7 +46,7 @@ export async function claim(db: AppDb) {
       tx,
       sql`UPDATE wms_setup.jobs SET state='running',generation=${next.generation},touched_at=clock_timestamp() WHERE id=${row.id}::uuid`,
     );
-    await audit(tx, next, row.generation ? 'reclaimed' : 'claimed');
+
     return next;
   });
 }
@@ -62,7 +64,7 @@ export async function cancel(db: AppDb, id: string) {
       tx,
       sql`UPDATE wms_setup.jobs SET state='cancelled',warehouse=NULL,touched_at=clock_timestamp() WHERE id=${id}::uuid`,
     );
-    await audit(tx, job, 'cancelled');
+
     return true;
   });
 }
@@ -123,20 +125,23 @@ export async function executeClaim(db: AppDb, atomic: Atomic, job: Job) {
  WHERE id=${job.id}::uuid AND generation=${job.generation} AND state='running' RETURNING id`,
       );
       if (!receipt) throw new Error('Lost warehouse attempt');
-      await audit(owner, job, 'done');
+
       return 'done';
     });
-  } catch {
+  } catch (error) {
+    const code = retryState(error);
+    const retry = code !== null && job.generation < 3;
+    console.warn('warehouse-worker', code ?? 'SETUP_REFUSED', retry ? 'retry' : 'terminal');
     // A lost commit acknowledgement cannot overwrite a committed success or a newer claim.
     return db.transaction(async (tx) => {
       const failed = await dbGet(
         tx,
-        sql`UPDATE wms_setup.jobs SET state='failed',warehouse=NULL,touched_at=clock_timestamp()
+        sql`UPDATE wms_setup.jobs SET state=${retry ? 'queued' : 'failed'},warehouse=CASE WHEN ${retry}::boolean THEN warehouse END,touched_at=clock_timestamp()
  WHERE id=${job.id}::uuid AND generation=${job.generation} AND state='running' RETURNING id`,
       );
       if (!failed) return 'superseded' as const;
-      await audit(tx, job, 'failed');
-      return 'failed' as const;
+
+      return retry ? ('retry' as const) : ('failed' as const);
     });
   }
 }

@@ -1,14 +1,50 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { POST as webhook } from './webhooks/stripe/route';
 import { POST as testWebhook } from './webhooks/test/route';
 import { GET, POST } from './jobs/tick/route';
+import configuration from '../../../../next.config';
+import { PHASE_PRODUCTION_BUILD, PHASE_PRODUCTION_SERVER } from 'next/constants';
 
 const mocks = vi.hoisted(() => ({
+  connected: vi.fn(),
+  marker: 'legacy',
   env: { NODE_ENV: 'production', CRON_SECRET: 'fixture-only', DATABASE_URL: '' },
   tick: vi.fn(async () => ({ errors: [] })),
   process: vi.fn(async () => ({ status: 200, result: 'duplicate' })),
   rt: vi.fn(() => ({ mode: 'stripe_test' })),
 }));
+vi.mock('@/server/db', () => ({
+  getPool: () => ({
+    connect: async () => {
+      mocks.connected();
+      return {
+        query: async (sql: string) => ({
+          rows: [{ ok: !sql.includes('progress') || mocks.marker === 'legacy' }],
+        }),
+        release: vi.fn(),
+      };
+    },
+  }),
+}));
+afterEach(() => vi.unstubAllEnvs());
+it('requires a consumer attestation only at production build and redacts malformed URLs', () => {
+  vi.stubEnv('VERCEL_ENV', 'production');
+  vi.stubEnv('BILLING_CONSUMER', 'worker');
+  vi.stubEnv('BILLING_CUTOVER_VERIFIED', '');
+  const build = () => configuration(PHASE_PRODUCTION_BUILD);
+  for (const value of ['', 'synthetic-invalid-target', 'postgres://%xx@example.invalid/postgres']) {
+    vi.stubEnv('DATABASE_URL', value);
+    expect(build).toThrow(/^Billing cutover requires a valid database target$/);
+    expect(() => configuration(PHASE_PRODUCTION_SERVER)).not.toThrow();
+  }
+  vi.stubEnv('DATABASE_URL', 'postgres://kitstak_portal.fixture@example.invalid/postgres');
+  expect(build).toThrow('cutover must be verified');
+  vi.stubEnv('BILLING_CUTOVER_VERIFIED', 'legacy:' + 'a'.repeat(40));
+  expect(build).toThrow('cutover must be verified');
+  vi.stubEnv('BILLING_CUTOVER_VERIFIED', 'worker:' + 'a'.repeat(40));
+  vi.stubEnv('VERCEL_GIT_COMMIT_SHA', 'b'.repeat(40));
+  expect(build).not.toThrow();
+});
 vi.mock('@/server/env', () => ({ env: mocks.env }));
 vi.mock('@/server/billing/runtime', () => ({ billingRuntime: mocks.rt }));
 vi.mock('@kitstak/billing/jobs', () => ({ runBillingTick: mocks.tick }));
@@ -24,6 +60,8 @@ const event = () =>
   });
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv('BILLING_CONSUMER', 'legacy');
+  mocks.marker = 'legacy';
   mocks.env.DATABASE_URL = 'postgres://kitstak_portal.fixture@example.invalid/postgres';
 });
 it('never starts restricted billing jobs or consumes webhooks inside Portal', async () => {
@@ -35,6 +73,19 @@ it('never starts restricted billing jobs or consumes webhooks inside Portal', as
   expect(mocks.rt).not.toHaveBeenCalled();
   expect(mocks.tick).not.toHaveBeenCalled();
   expect(mocks.process).not.toHaveBeenCalled();
+  expect(mocks.connected).not.toHaveBeenCalled();
+});
+it('requires an explicit matching database marker and never falls back to legacy', async () => {
+  mocks.env.DATABASE_URL = 'postgres://legacy@example.invalid/postgres';
+  for (const selected of ['', 'worker', 'legacy']) {
+    vi.stubEnv('BILLING_CONSUMER', selected);
+    mocks.marker = 'worker';
+    expect((await GET(job())).status).toBe(503);
+    expect((await webhook(event())).status).toBe(503);
+  }
+  expect(mocks.connected).toHaveBeenCalledTimes(2);
+  expect(mocks.process).not.toHaveBeenCalled();
+  expect(mocks.tick).not.toHaveBeenCalled();
 });
 it('leaves legacy installations on their existing signed processor', async () => {
   mocks.env.DATABASE_URL = 'postgres://legacy@example.invalid/postgres';

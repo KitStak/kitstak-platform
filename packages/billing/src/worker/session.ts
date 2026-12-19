@@ -28,6 +28,7 @@ export const stripeWorkerFetch: typeof fetch = async (url, init) => {
 };
 
 export function workerConfig(env: NodeJS.ProcessEnv) {
+  if (env.BILLING_CONSUMER !== 'worker') throw Error('Worker cutover required');
   const provider = env.EMAIL_PROVIDER?.trim().toLowerCase();
   if (env.NODE_ENV !== 'production' || (provider && provider !== 'resend') || !resendReady(env))
     throw Error('Billing worker requires production Resend settings');
@@ -117,6 +118,7 @@ export function workerSessions(pool: pg.Pool, stopping?: AbortSignal): UseSessio
         signal.throwIfAborted();
       };
       await verify();
+      await client.query("select kitstak_billing_worker.event_work('ready','null')");
       const result = await run({
         signal,
         verify,

@@ -13,7 +13,8 @@ const identity = read('scripts/run-warehouse-worker.ts')
   .split('`')[0]
   .replace(/\$\{process.env.WMS_WORKER_OWNER[^}]*\}/, "'warehouse_provisioner'")
   .replace(/\$\{process.env.WMS_WORKER_DATABASE[^}]*\}/, "'postgres'");
-const suspend = read('scripts/warehouse-suspend.sql');
+const stop = read('scripts/warehouse-stop-intake.sql');
+const suspend = stop + '\n' + read('scripts/warehouse-suspend.sql');
 const resume = read('scripts/warehouse-resume.sql');
 const deny = `
 DO $$ BEGIN
@@ -28,7 +29,7 @@ if (!resumeBody) throw Error('Cannot locate reviewed resume guard');
 const drift = [
   'GRANT UPDATE(actor) ON wms_setup.jobs TO warehouse_provisioner',
   'GRANT UPDATE(state) ON wms_setup.jobs TO warehouse_provisioner WITH GRANT OPTION',
-  'REVOKE INSERT(event) ON wms_setup.events FROM warehouse_provisioner',
+  'REVOKE UPDATE(warehouse) ON wms_setup.jobs FROM warehouse_provisioner',
   'GRANT SELECT(actor) ON wms_setup.jobs TO kitstak_auth',
   'GRANT INSERT ON wms_setup.events TO warehouse_provisioner',
   'ALTER TABLE wms_setup.jobs DISABLE ROW LEVEL SECURITY',
@@ -54,18 +55,31 @@ ROLLBACK;
   )
   .join('\n');
 const sql = `
+CREATE ROLE core_installer LOGIN;
+GRANT CREATE ON DATABASE postgres TO core_installer;
+SET SESSION AUTHORIZATION core_installer;
 CREATE SCHEMA core;
 CREATE SCHEMA wms;
 CREATE TABLE core.role_cutover(org_id uuid,app text);
 ${guard}
 ${migration}
+RESET SESSION AUTHORIZATION;
 CREATE ROLE kitstak_wms LOGIN;
 CREATE ROLE kitstak_auth NOLOGIN;
 CREATE ROLE warehouse_provisioner LOGIN;
-GRANT USAGE ON SCHEMA core TO warehouse_provisioner,kitstak_auth;
-GRANT USAGE ON SCHEMA wms TO warehouse_provisioner;
+CREATE ROLE warehouse_custodian NOLOGIN;
+GRANT warehouse_provisioner TO core_installer WITH INHERIT TRUE, SET FALSE;
+GRANT warehouse_custodian TO core_installer WITH INHERIT TRUE, SET TRUE;
+GRANT CREATE ON DATABASE postgres TO warehouse_custodian;
 GRANT CREATE ON DATABASE postgres TO warehouse_provisioner;
 GRANT kitstak_auth TO kitstak_wms WITH INHERIT FALSE, SET TRUE;
+SET SESSION AUTHORIZATION core_installer;
+CREATE TABLE wms.__tenant_migrations(name text);
+ALTER TABLE wms.__tenant_migrations ENABLE ROW LEVEL SECURITY;
+CREATE POLICY worker_ledger ON wms.__tenant_migrations FOR SELECT TO warehouse_provisioner USING (true);
+GRANT SELECT ON wms.__tenant_migrations TO warehouse_provisioner;
+GRANT USAGE ON SCHEMA core TO warehouse_provisioner,kitstak_auth;
+GRANT USAGE ON SCHEMA wms TO warehouse_provisioner;
 CREATE TABLE core.member(organization_id uuid,user_id uuid,role text);
 GRANT SELECT ON core.member TO kitstak_auth;
 CREATE TABLE core."user"(id uuid,name text,email text);
@@ -81,6 +95,7 @@ INSERT INTO core.member SELECT o.id,u.id,'owner' FROM core.organization o,core."
 INSERT INTO core.member_roles SELECT organization_id,user_id,'core','core.owner','{}',NULL,NULL FROM core.member;
 INSERT INTO core.role_cutover SELECT organization_id,app FROM core.member, unnest(ARRAY['core','wms']) app;
 INSERT INTO core.entitlements SELECT organization_id,'wms','active',NULL FROM core.member;
+SET SESSION AUTHORIZATION core_installer;
 ${queue}
 SELECT organization_id AS org,user_id AS actor,'wms_'||replace(organization_id::text,'-','') AS ns FROM core.member \\gset
 SET SESSION AUTHORIZATION kitstak_wms;
@@ -89,21 +104,51 @@ SET LOCAL ROLE kitstak_auth;
 SELECT set_config('core.actor_id',:'actor',true) AS ignored \\gset
 INSERT INTO wms_setup.jobs(org_id,warehouse) VALUES(:'org','{}') RETURNING id AS job \\gset
 COMMIT;
-RESET SESSION AUTHORIZATION;
+SET SESSION AUTHORIZATION core_installer;
+${stop}
+DO $$ BEGIN
+ IF has_schema_privilege('kitstak_auth','wms_setup','USAGE') OR has_any_column_privilege('kitstak_auth','wms_setup.jobs','INSERT')
+ OR NOT EXISTS(SELECT FROM wms_setup.jobs WHERE state='queued') THEN RAISE EXCEPTION 'intake still enabled'; END IF;
+END $$;
+BEGIN;
+CREATE POLICY fixture_leak ON wms.__tenant_migrations FOR SELECT TO PUBLIC USING(true);
+SET LOCAL SESSION AUTHORIZATION warehouse_provisioner;
+DO $$ BEGIN IF (SELECT ok FROM (${identity}) checked) THEN RAISE EXCEPTION 'unsafe template accepted'; END IF; END $$;
+ROLLBACK;
 SET SESSION AUTHORIZATION warehouse_provisioner;
 DO $$ BEGIN IF NOT (SELECT ok FROM (${identity}) checked) THEN RAISE EXCEPTION 'worker readiness failed'; END IF; END $$;
 UPDATE wms_setup.jobs SET state='running',generation=1 WHERE id=:'job';
 BEGIN;
 SELECT org AS result FROM wms_setup.provision(:'job',1,'check') \\gset
 CREATE SCHEMA :"ns";
-CREATE TABLE :"ns".warehouses(id int);
+CREATE TABLE :"ns".warehouses(id serial);
+CREATE VIEW :"ns".report AS SELECT id FROM :"ns".warehouses;
+CREATE FUNCTION :"ns".demo() RETURNS int LANGUAGE sql AS 'SELECT 1';
 ALTER TABLE :"ns".warehouses ENABLE ROW LEVEL SECURITY;
 SELECT org AS result FROM wms_setup.provision(:'job',1,'register') \\gset
 SELECT org AS result FROM wms_setup.provision(:'job',1,'activate') \\gset
 UPDATE wms_setup.jobs SET state='done',warehouse_code='QA',warehouse=NULL WHERE id=:'job' RETURNING id AS receipt \\gset
-INSERT INTO wms_setup.events(job,generation,event) VALUES(:'job',1,'done');
+DO $$ BEGIN
+ IF has_any_column_privilege(current_user,'wms_setup.events','INSERT') THEN RAISE EXCEPTION 'untrusted event writes'; END IF;
+END $$;
 COMMIT;
-RESET SESSION AUTHORIZATION;
+DO $$ DECLARE target text; BEGIN
+ SELECT nspname INTO STRICT target FROM pg_namespace WHERE nspname ~ '^wms_[0-9a-f]{32}$';
+ IF has_schema_privilege(current_user,target,'USAGE,CREATE') OR pg_has_role(current_user,'warehouse_custodian','SET')
+ THEN RAISE EXCEPTION 'worker still has access'; END IF;
+ BEGIN
+   EXECUTE format('SELECT * FROM %I.warehouses',target);
+   RAISE EXCEPTION 'worker retained read access';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN
+   EXECUTE format('DROP SCHEMA %I CASCADE',target);
+   RAISE EXCEPTION 'worker retained ownership';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SET SESSION AUTHORIZATION core_installer;
+SET ROLE warehouse_custodian;
+ALTER TABLE :"ns".warehouses ADD COLUMN migration_probe integer;
+RESET ROLE;
 DO $$ BEGIN
  IF NOT EXISTS(SELECT FROM core.wms_tenants WHERE status='active') OR EXISTS(SELECT FROM wms_setup.inflight)
  OR has_function_privilege('kitstak_auth','wms_setup.provision(uuid,integer,text)','EXECUTE')
@@ -145,7 +190,7 @@ const args = [
   '/var/lib/postgresql/data:rw,noexec,nosuid,nodev,size=512m,mode=0700,uid=999,gid=999',
   '--entrypoint',
   'sh',
-  'sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49',
+  'postgres@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49',
   '-ec',
   `initdb -D "$PGDATA" -E UTF8 --locale=C --auth-host=reject --auth-local=trust >/dev/null
 pg_ctl -D "$PGDATA" -o "-c listen_addresses='' -c unix_socket_directories=/tmp" -l /tmp/fixture.log -w start

@@ -175,12 +175,18 @@ it.each(['local', 'worker'])(
       } else {
         await pg.exec(`
           CREATE ROLE warehouse_provisioner LOGIN;
+          CREATE ROLE warehouse_custodian NOLOGIN;
+          GRANT warehouse_custodian TO postgres WITH INHERIT TRUE, SET TRUE;
+          GRANT warehouse_provisioner TO postgres WITH INHERIT TRUE, SET FALSE;
           GRANT USAGE ON SCHEMA wms,core TO warehouse_provisioner;
-          DO $$ BEGIN EXECUTE format('GRANT CREATE ON DATABASE %I TO warehouse_provisioner',current_database()); END $$;
+          DO $$ BEGIN EXECUTE format('GRANT CREATE ON DATABASE %I TO warehouse_provisioner,warehouse_custodian',current_database()); END $$;
           CREATE TABLE IF NOT EXISTS wms.__tenant_migrations(name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());
           ALTER TABLE wms.__tenant_migrations ENABLE ROW LEVEL SECURITY;
           CREATE POLICY worker_ledger ON wms.__tenant_migrations FOR SELECT TO warehouse_provisioner USING(true);
-          GRANT SELECT ON ALL TABLES IN SCHEMA wms TO warehouse_provisioner;
+          DO $$ DECLARE t record; BEGIN
+            FOR t IN SELECT oid::regclass AS relation FROM pg_class WHERE relnamespace='wms'::regnamespace AND relkind IN ('r','p') LOOP
+              EXECUTE format('GRANT SELECT ON %s TO warehouse_provisioner',t.relation);
+            END LOOP; END $$;
           GRANT REFERENCES ON core."user",core.organization TO warehouse_provisioner;
         `);
         await pg.exec(readFileSync('scripts/warehouse-queue.sql', 'utf8'));
@@ -222,6 +228,20 @@ it.each(['local', 'worker'])(
         const cancelled = await send();
         await expect(send()).rejects.toMatchObject({ code: 'BUSY' });
         expect(await cancel(db, cancelled)).toBe(true);
+        const transient = await send();
+        const retry: Atomic = async () => {
+          throw new Error('serialization failure', { cause: { code: '40001' } });
+        };
+        expect(await runOne(db, retry)).toBe('retry');
+        expect(await runOne(db, retry)).toBe('retry');
+        expect(await runOne(db, retry)).toBe('failed');
+        expect(
+          (
+            await pg.query<{ event: string }>('SELECT event FROM wms_setup.events WHERE job=$1 ORDER BY at', [
+              transient,
+            ])
+          ).rows.map((r) => r.event),
+        ).toEqual(['claimed', 'retry', 'reclaimed', 'retry', 'reclaimed', 'exhausted']);
         const exhausted = await send();
         for (let generation = 1; generation <= 3; generation++) {
           expect(await claim(db)).toEqual({ id: exhausted, generation });
@@ -306,8 +326,21 @@ it.each(['local', 'worker'])(
         expect((await pg.query('SELECT FROM wms_setup.jobs WHERE warehouse IS NOT NULL')).rows).toHaveLength(
           0,
         );
+        await pg.exec(readFileSync('scripts/warehouse-stop-intake.sql', 'utf8'));
         await pg.exec(readFileSync('scripts/warehouse-suspend.sql', 'utf8'));
         await expect(send()).rejects.toThrow();
+        expect(
+          (
+            await pg.query(
+              `SELECT nspowner='warehouse_custodian'::regrole
+          AND NOT has_schema_privilege('warehouse_provisioner',oid,'USAGE,CREATE')
+          AND NOT has_any_column_privilege('warehouse_provisioner','"${schema}".warehouses','SELECT,INSERT,UPDATE')
+          AND NOT has_any_column_privilege('warehouse_provisioner','wms_setup.events','INSERT')
+          AS protected FROM pg_namespace WHERE nspname=$1`,
+              [schema],
+            )
+          ).rows,
+        ).toEqual([{ protected: true }]);
         const resume = readFileSync('scripts/warehouse-resume.sql', 'utf8');
         const suspended = async () => {
           const { rows } = await pg.query(`SELECT
@@ -328,8 +361,8 @@ it.each(['local', 'worker'])(
             'REVOKE GRANT OPTION FOR UPDATE(state) ON wms_setup.jobs FROM warehouse_provisioner',
           ],
           [
-            'REVOKE INSERT(event) ON wms_setup.events FROM warehouse_provisioner',
-            'GRANT INSERT(event) ON wms_setup.events TO warehouse_provisioner',
+            'REVOKE UPDATE(warehouse) ON wms_setup.jobs FROM warehouse_provisioner',
+            'GRANT UPDATE(warehouse) ON wms_setup.jobs TO warehouse_provisioner',
           ],
           [
             'GRANT SELECT(actor) ON wms_setup.jobs TO kitstak_auth',
@@ -347,6 +380,7 @@ it.each(['local', 'worker'])(
           state: 'done',
           warehouse_code: 'QA1',
         });
+        await pg.exec(readFileSync('scripts/warehouse-stop-intake.sql', 'utf8'));
         await pg.exec(readFileSync('scripts/warehouse-suspend.sql', 'utf8'));
         await pg.exec('ALTER TABLE wms_setup.jobs DISABLE ROW LEVEL SECURITY');
         await expect(pg.exec(readFileSync('scripts/warehouse-resume.sql', 'utf8'))).rejects.toThrow();

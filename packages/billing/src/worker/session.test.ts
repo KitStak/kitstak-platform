@@ -5,6 +5,7 @@ import { stripeWorkerFetch, withProviderDeadline, workerConfig, workerSessions }
 
 const target = '@fixture.invalid:5432/postgres';
 const env = {
+  BILLING_CONSUMER: 'worker',
   NODE_ENV: 'production',
   RESEND_API_KEY: 'synthetic-only',
   EMAIL_FROM: 'fixture@example.invalid',
@@ -26,6 +27,7 @@ it('rejects missing delivery configuration and non-production outboxes', () => {
 });
 it('requires dedicated authority and matching session targets', () => {
   expect(workerConfig(env).portalUrl).toBe('https://portal.invalid');
+  expect(() => workerConfig({ ...env, BILLING_CONSUMER: 'legacy' })).toThrow('cutover');
   for (const change of [
     { BILLING_DISPATCH_DATABASE_URL: undefined, DATABASE_URL: env.BILLING_SCOPED_DATABASE_URL },
     { BILLING_DISPATCH_DATABASE_URL: env.BILLING_SCOPED_DATABASE_URL },

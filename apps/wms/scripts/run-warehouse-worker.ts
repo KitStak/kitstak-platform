@@ -55,7 +55,29 @@ async function main() {
  AND current_database()=${process.env.WMS_WORKER_DATABASE ?? ''} AND current_user !~ '^kitstak_'
  AND current_user='warehouse_provisioner'
  AND NOT (SELECT rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole OR rolreplication FROM pg_roles WHERE rolname=current_user)
- AND NOT EXISTS(SELECT FROM pg_auth_members WHERE member=current_user::regrole OR roleid=current_user::regrole AND (set_option OR inherit_option))
+ AND NOT (NOT EXISTS(SELECT FROM pg_roles WHERE rolname='warehouse_custodian'
+      AND NOT (rolcanlogin OR rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication))
+   OR NOT has_database_privilege('warehouse_custodian',current_database(),'CREATE')
+   OR NOT pg_has_role((SELECT proowner FROM pg_proc WHERE oid='core.role_enabled(uuid,text)'::regprocedure),'warehouse_provisioner','USAGE')
+   OR NOT pg_has_role((SELECT proowner FROM pg_proc WHERE oid='core.role_enabled(uuid,text)'::regprocedure),'warehouse_custodian','SET')
+   OR NOT pg_has_role((SELECT proowner FROM pg_proc WHERE oid='core.role_enabled(uuid,text)'::regprocedure),'warehouse_custodian','USAGE')
+   OR EXISTS(SELECT FROM pg_auth_members WHERE member IN ('warehouse_provisioner'::regrole,'warehouse_custodian'::regrole)
+      OR roleid IN ('warehouse_provisioner'::regrole,'warehouse_custodian'::regrole)
+         AND member<>(SELECT proowner FROM pg_proc WHERE oid='core.role_enabled(uuid,text)'::regprocedure))
+   OR has_schema_privilege('warehouse_provisioner','wms','CREATE')
+   OR NOT EXISTS(SELECT FROM pg_policy WHERE polrelid='wms.__tenant_migrations'::regclass
+      AND polname='worker_ledger' AND polpermissive AND polcmd='r'
+      AND polroles=ARRAY['warehouse_provisioner'::regrole::oid] AND pg_get_expr(polqual,polrelid)='true')
+   OR EXISTS(SELECT FROM pg_class t WHERE t.relnamespace='wms'::regnamespace AND t.relkind IN ('r','p')
+     AND (NOT t.relrowsecurity OR t.relowner='warehouse_provisioner'::regrole
+      OR NOT has_table_privilege('warehouse_provisioner',t.oid,'SELECT')
+      OR has_any_column_privilege('warehouse_provisioner',t.oid,'INSERT,UPDATE')
+      OR has_table_privilege('warehouse_provisioner',t.oid,'DELETE,TRUNCATE,TRIGGER')
+      OR EXISTS(SELECT FROM pg_policy p WHERE p.polrelid=t.oid
+         AND p.polroles && ARRAY[0::oid,'warehouse_provisioner'::regrole::oid]
+         AND NOT (p.polname='worker_ledger' AND p.polrelid='wms.__tenant_migrations'::regclass))))
+   OR EXISTS(SELECT FROM pg_class t WHERE t.relnamespace='wms'::regnamespace AND t.relkind IN ('v','m','f')
+     AND has_any_column_privilege('warehouse_provisioner',t.oid,'SELECT')))
  AND has_database_privilege(current_database(),'CREATE')
  AND has_schema_privilege('wms','USAGE')
  AND NOT has_schema_privilege('core','CREATE')

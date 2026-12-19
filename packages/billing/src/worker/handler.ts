@@ -127,6 +127,7 @@ export function createWorker(deps: Dependencies) {
           const outstanding = Number(await eventWork(db, 'alerts'));
           const ok = !deferred && !report.errors.length && outstanding === 0;
           if (!ok) alert('billing.tick.action_required');
+          else await db.query("select kitstak_billing_worker.event_work('verified','null')");
           return reply(200, { ok, ...report, deferred, outstanding });
         });
       }

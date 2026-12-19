@@ -16,8 +16,29 @@ BEGIN
         OR has_table_privilege('warehouse_provisioner',c.oid,'DELETE,TRUNCATE,TRIGGER')))
    OR NOT EXISTS(SELECT FROM pg_roles WHERE rolname='warehouse_provisioner' AND rolcanlogin
       AND NOT (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication))
-   OR EXISTS(SELECT FROM pg_auth_members WHERE member='warehouse_provisioner'::regrole
-      OR roleid='warehouse_provisioner'::regrole AND (inherit_option OR set_option))
+   OR NOT EXISTS(SELECT FROM pg_roles WHERE rolname='warehouse_custodian'
+      AND NOT (rolcanlogin OR rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication))
+   OR NOT has_database_privilege('warehouse_custodian',current_database(),'CREATE')
+   OR NOT pg_has_role((SELECT proowner FROM pg_proc WHERE oid='core.role_enabled(uuid,text)'::regprocedure),'warehouse_provisioner','USAGE')
+   OR NOT pg_has_role((SELECT proowner FROM pg_proc WHERE oid='core.role_enabled(uuid,text)'::regprocedure),'warehouse_custodian','SET')
+   OR NOT pg_has_role((SELECT proowner FROM pg_proc WHERE oid='core.role_enabled(uuid,text)'::regprocedure),'warehouse_custodian','USAGE')
+   OR EXISTS(SELECT FROM pg_auth_members WHERE member IN ('warehouse_provisioner'::regrole,'warehouse_custodian'::regrole)
+      OR roleid IN ('warehouse_provisioner'::regrole,'warehouse_custodian'::regrole)
+         AND member<>(SELECT proowner FROM pg_proc WHERE oid='core.role_enabled(uuid,text)'::regprocedure))
+   OR has_schema_privilege('warehouse_provisioner','wms','CREATE')
+   OR NOT EXISTS(SELECT FROM pg_policy WHERE polrelid='wms.__tenant_migrations'::regclass
+      AND polname='worker_ledger' AND polpermissive AND polcmd='r'
+      AND polroles=ARRAY['warehouse_provisioner'::regrole::oid] AND pg_get_expr(polqual,polrelid)='true')
+   OR EXISTS(SELECT FROM pg_class t WHERE t.relnamespace='wms'::regnamespace AND t.relkind IN ('r','p')
+     AND (NOT t.relrowsecurity OR t.relowner='warehouse_provisioner'::regrole
+      OR NOT has_table_privilege('warehouse_provisioner',t.oid,'SELECT')
+      OR has_any_column_privilege('warehouse_provisioner',t.oid,'INSERT,UPDATE')
+      OR has_table_privilege('warehouse_provisioner',t.oid,'DELETE,TRUNCATE,TRIGGER')
+      OR EXISTS(SELECT FROM pg_policy p WHERE p.polrelid=t.oid
+         AND p.polroles && ARRAY[0::oid,'warehouse_provisioner'::regrole::oid]
+         AND NOT (p.polname='worker_ledger' AND p.polrelid='wms.__tenant_migrations'::regclass))))
+   OR EXISTS(SELECT FROM pg_class t WHERE t.relnamespace='wms'::regnamespace AND t.relkind IN ('v','m','f')
+     AND has_any_column_privilege('warehouse_provisioner',t.oid,'SELECT'))
    OR has_database_privilege('kitstak_wms',current_database(),'CREATE')
    OR has_database_privilege('kitstak_auth',current_database(),'CREATE')
    THEN RAISE EXCEPTION 'Unexpected warehouse role configuration'; END IF;
@@ -44,7 +65,7 @@ CREATE INDEX ready ON wms_setup.jobs(created_at) WHERE state IN ('queued','runni
 CREATE TABLE wms_setup.events (
  job uuid NOT NULL REFERENCES wms_setup.jobs,
  generation integer NOT NULL,
- event text NOT NULL CHECK (event IN ('claimed','reclaimed','done','failed','cancelled','exhausted')),
+ event text NOT NULL CHECK (event IN ('claimed','reclaimed','done','failed','cancelled','exhausted','retry')),
  at timestamptz NOT NULL DEFAULT clock_timestamp(),
  operator_name name NOT NULL DEFAULT session_user,
  PRIMARY KEY(job,generation,event)
@@ -73,13 +94,10 @@ GRANT INSERT(org_id,warehouse), SELECT(id,org_id,state,warehouse_code) ON wms_se
 -- The worker cannot submit, change the actor or organization, or reopen terminal jobs.
 GRANT USAGE ON SCHEMA wms_setup TO warehouse_provisioner;
 GRANT SELECT,UPDATE(state,touched_at,generation,warehouse,warehouse_code) ON wms_setup.jobs TO warehouse_provisioner;
-GRANT INSERT(job,generation,event) ON wms_setup.events TO warehouse_provisioner;
 CREATE POLICY operator_read ON wms_setup.jobs FOR SELECT TO warehouse_provisioner
  USING (session_user='warehouse_provisioner' AND state IN ('queued','running'));
 CREATE POLICY operator_update ON wms_setup.jobs FOR UPDATE TO warehouse_provisioner
  USING (session_user='warehouse_provisioner' AND state IN ('queued','running'))
- WITH CHECK (session_user='warehouse_provisioner' AND state<>'queued');
-CREATE POLICY operator_event ON wms_setup.events FOR INSERT TO warehouse_provisioner
  WITH CHECK (session_user='warehouse_provisioner');
 -- Terminal receipts must be visible for UPDATE ... RETURNING. They contain no payload.
 CREATE POLICY operator_receipt ON wms_setup.jobs FOR SELECT TO warehouse_provisioner
@@ -93,6 +111,9 @@ DECLARE
  j wms_setup.jobs%ROWTYPE;
  target text;
  owner_id oid;
+ ns oid;
+ obj record;
+ custodian constant oid:='warehouse_custodian'::regrole;
 BEGIN
  IF session_user<>'warehouse_provisioner' OR phase IS NULL OR phase NOT IN ('check','register','activate')
  THEN RAISE EXCEPTION 'Invalid provisioning request'; END IF;
@@ -150,6 +171,41 @@ BEGIN
  WHERE r.org_id=j.org_id AND r.user_id=j.actor AND r.app='wms' AND r.template='wms.admin'
    AND r.role_id IS NULL AND r.granted_by=j.actor AND r.scopes='{"warehouse":"all","client":"all"}'::jsonb FOR SHARE;
  IF phase='activate' THEN
+   -- Only a schema born in this transaction can be handed off. Never execute tenant code.
+   ns:=to_regnamespace(target);
+   IF NOT EXISTS (SELECT FROM wms_setup.inflight i WHERE i.job=j.id AND i.generation=j.generation)
+      OR EXISTS(SELECT FROM pg_class c WHERE c.relnamespace=ns AND
+        (c.relowner<>session_user::regrole OR c.relkind NOT IN ('r','p','S','i','I','v')
+         OR c.relkind IN ('r','p') AND NOT c.relrowsecurity))
+      OR EXISTS(SELECT FROM pg_proc p WHERE p.pronamespace=ns AND
+         (p.proowner<>session_user::regrole OR p.prosecdef OR p.prokind<>'f'))
+   THEN RAISE EXCEPTION 'Unexpected warehouse objects'; END IF;
+   EXECUTE format('ALTER SCHEMA %I OWNER TO warehouse_custodian',target);
+   FOR obj IN SELECT relname,relkind FROM pg_class WHERE relnamespace=ns AND relkind IN ('r','p','v')
+   LOOP
+     EXECUTE format('ALTER %s %I.%I OWNER TO warehouse_custodian',
+       CASE WHEN obj.relkind='v' THEN 'VIEW' ELSE 'TABLE' END,target,obj.relname);
+   END LOOP;
+   FOR obj IN SELECT relname FROM pg_class WHERE relnamespace=ns AND relkind='S'
+     AND relowner<>custodian
+   LOOP
+     EXECUTE format('ALTER SEQUENCE %I.%I OWNER TO warehouse_custodian',target,obj.relname);
+   END LOOP;
+   FOR obj IN SELECT oid::regprocedure AS signature FROM pg_proc WHERE pronamespace=ns
+   LOOP
+     EXECUTE format('ALTER FUNCTION %s OWNER TO warehouse_custodian',obj.signature);
+   END LOOP;
+   EXECUTE format('REVOKE ALL ON ALL FUNCTIONS IN SCHEMA %I FROM PUBLIC',target);
+   IF (SELECT nspowner FROM pg_namespace WHERE oid=ns)<>custodian
+     OR has_schema_privilege(session_user,ns,'CREATE,USAGE')
+     OR EXISTS(SELECT FROM pg_class c WHERE c.relnamespace=ns AND
+       (c.relowner<>custodian OR CASE WHEN c.relkind='S' THEN has_sequence_privilege(session_user,c.oid,'SELECT,USAGE,UPDATE')
+         WHEN c.relkind IN ('r','p','v') THEN has_any_column_privilege(session_user,c.oid,'SELECT,UPDATE,INSERT,REFERENCES')
+           OR has_table_privilege(session_user,c.oid,'DELETE,TRUNCATE,TRIGGER') ELSE false END))
+     OR EXISTS(SELECT FROM pg_proc p WHERE p.pronamespace=ns AND
+       (p.proowner<>custodian OR has_function_privilege(session_user,p.oid,'EXECUTE')))
+     OR EXISTS(SELECT FROM pg_type WHERE typnamespace=ns AND typowner<>custodian)
+   THEN RAISE EXCEPTION 'Warehouse custody transfer incomplete'; END IF;
    UPDATE core.wms_tenants t SET status='active',provisioned_by=j.actor,provisioned_at=clock_timestamp()
     WHERE t.org_id=j.org_id AND t.schema_name=target AND t.status='provisioning'
       AND EXISTS(SELECT FROM wms_setup.inflight i WHERE i.job=j.id AND i.generation=j.generation);
@@ -163,17 +219,24 @@ GRANT EXECUTE ON FUNCTION wms_setup.provision(uuid,integer,text) TO warehouse_pr
 -- Registration cannot commit without activation and a matching receipt.
 CREATE FUNCTION wms_setup.guard_transition() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
  SET search_path=pg_catalog AS $transition$
+DECLARE outcome text;
 BEGIN
- IF session_user='warehouse_provisioner' THEN
-   IF NEW.state='running' THEN
-     IF NEW.warehouse IS DISTINCT FROM OLD.warehouse OR NEW.generation<>OLD.generation+1
-       OR (OLD.state='running' AND OLD.touched_at>=clock_timestamp()-interval '5 minutes')
-     THEN RAISE EXCEPTION 'Invalid claim'; END IF;
-   ELSIF NEW.generation<>OLD.generation OR (NEW.state='done' AND NOT EXISTS(
-     SELECT FROM wms_setup.inflight WHERE job=OLD.id AND generation=OLD.generation))
+ IF NEW.state='running' AND NEW.generation=OLD.generation+1 AND OLD.state IN ('queued','running')
+    AND NEW.warehouse IS NOT DISTINCT FROM OLD.warehouse AND
+      (OLD.state='queued' OR OLD.touched_at<clock_timestamp()-interval '5 minutes') THEN
+   outcome:=CASE WHEN OLD.generation=0 THEN 'claimed' ELSE 'reclaimed' END;
+ ELSIF NEW.state='queued' AND OLD.state='running' AND NEW.generation=OLD.generation AND OLD.generation<3
+    AND NEW.warehouse IS NOT DISTINCT FROM OLD.warehouse THEN
+   outcome:='retry';
+ ELSIF NEW.state IN ('failed','cancelled','done') AND NEW.generation=OLD.generation AND OLD.state IN ('queued','running') THEN
+   IF NEW.state='done' AND NOT EXISTS(SELECT FROM wms_setup.inflight WHERE job=OLD.id AND generation=OLD.generation)
    THEN RAISE EXCEPTION 'Invalid completion'; END IF;
-   NEW.touched_at:=clock_timestamp();
- END IF;
+   outcome:=CASE WHEN NEW.state='failed' AND NEW.generation=3 THEN 'exhausted' ELSE NEW.state END;
+ ELSIF session_user=current_user AND (to_jsonb(NEW)-'touched_at')=(to_jsonb(OLD)-'touched_at') THEN
+   RETURN NEW;
+ ELSE RAISE EXCEPTION 'Invalid job transition'; END IF;
+ NEW.touched_at:=clock_timestamp();
+ INSERT INTO wms_setup.events(job,generation,event) VALUES(NEW.id,NEW.generation,outcome);
  RETURN NEW;
 END
 $transition$;
@@ -244,7 +307,7 @@ BEGIN
     WHERE attrelid IN (SELECT oid FROM pg_class WHERE relnamespace='wms_setup'::regnamespace AND relkind='r')
      AND attnum>0 AND NOT attisdropped
  ) definitions;
- EXECUTE format('COMMENT ON SCHEMA wms_setup IS %L','warehouse queue v2 '||stamp);
+ EXECUTE format('COMMENT ON SCHEMA wms_setup IS %L','warehouse queue v3 '||stamp);
 END
 $install$;
 COMMIT;

@@ -3,9 +3,8 @@
  * signature on the raw body is the only thing that is trusted. The body is never logged.
  */
 import { processWebhook } from '@kitstak/billing/server';
-import { restrictedLogin } from '@kitstak/db/request-pool';
+import { legacyConsumer } from '../../consumer';
 import { billingRuntime } from '@/server/billing/runtime';
-import { env } from '@/server/env';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,11 +12,13 @@ export const dynamic = 'force-dynamic';
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 
 export async function POST(request: Request): Promise<Response> {
-  if (restrictedLogin(env.DATABASE_URL))
-    return Response.json(
-      { ok: false, result: 'dedicated_worker_required' },
-      { status: 503, headers: NO_STORE },
-    );
+  return legacyConsumer(
+    () => consume(request),
+    () =>
+      Response.json({ ok: false, result: 'dedicated_worker_required' }, { status: 503, headers: NO_STORE }),
+  );
+}
+async function consume(request: Request) {
   const rt = billingRuntime();
   if (rt.mode !== 'live' && rt.mode !== 'stripe_test') {
     return Response.json(

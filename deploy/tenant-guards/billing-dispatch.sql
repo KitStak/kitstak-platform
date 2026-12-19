@@ -16,6 +16,8 @@ IF prior='absent' THEN
 CREATE SCHEMA kitstak_billing_worker;
 REVOKE ALL ON SCHEMA kitstak_billing_worker FROM PUBLIC;
 CREATE TABLE kitstak_billing_worker.progress (
+  consumer text NOT NULL DEFAULT 'paused' CHECK(consumer IN ('paused','legacy','worker')),
+  verified_at timestamptz,
   singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
   last_id uuid,
   cycle_end uuid,
@@ -40,6 +42,16 @@ CREATE TABLE kitstak_billing_worker.deferred (
 REVOKE ALL ON kitstak_billing_worker.deferred FROM PUBLIC,kitstak_billing_dispatch,kitstak_auth,kitstak_portal;
 ALTER TABLE kitstak_billing_worker.deferred ENABLE ROW LEVEL SECURITY;
 CREATE INDEX deferred_due ON kitstak_billing_worker.deferred(due,id) WHERE attempts<8;
+CREATE TABLE kitstak_billing_worker.quarantine (
+  id text PRIMARY KEY, fingerprint bytea NOT NULL, received timestamptz NOT NULL,
+  attempts integer NOT NULL, reason text NOT NULL CHECK(reason IN ('expired','exhausted')),
+  moved_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  acknowledged_at timestamptz, acknowledged_by name, ticket text,
+  CHECK ((acknowledged_at IS NULL AND acknowledged_by IS NULL AND ticket IS NULL) OR
+         (acknowledged_at IS NOT NULL AND acknowledged_by IS NOT NULL AND ticket IS NOT NULL))
+);
+ALTER TABLE kitstak_billing_worker.quarantine ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON kitstak_billing_worker.quarantine FROM PUBLIC,kitstak_auth,kitstak_portal,kitstak_billing_dispatch;
 ELSE
   IF current_setting('kitstak.billing_dispatch_resume',true) IS DISTINCT FROM 'approved' THEN
     RAISE EXCEPTION 'Reconcile the suspended cursor before resuming';
@@ -61,6 +73,7 @@ BEGIN
     RAISE EXCEPTION 'Billing dispatcher unavailable' USING ERRCODE='42501';
   END IF;
   SELECT * INTO STRICT state FROM kitstak_billing_worker.progress WHERE singleton FOR UPDATE;
+  IF state.consumer<>'worker' THEN RAISE EXCEPTION 'Billing worker inactive'; END IF;
   stamp := clock_timestamp();
   IF operation='start' THEN
     IF stamp < state.resume_at OR (state.holder IS NOT NULL AND stamp < state.lease_until)
@@ -126,6 +139,7 @@ CREATE FUNCTION kitstak_billing_worker.customer_workspace(customer text)
 RETURNS uuid LANGUAGE sql STABLE STRICT SECURITY DEFINER SET search_path = pg_catalog
 SET row_security = off AS $$
   SELECT c.org_id FROM core.stripe_customers c
+  JOIN kitstak_billing_worker.progress p ON p.consumer='worker'
   WHERE session_user='kitstak_billing_dispatch' AND current_setting('role')='none'
     AND customer ~ '^cus_[a-zA-Z0-9]{1,128}$' AND c.stripe_customer_id=customer
 $$;
@@ -140,9 +154,27 @@ DECLARE
 BEGIN
  IF session_user<>'kitstak_billing_dispatch' OR current_setting('role')<>'none'
  THEN RAISE EXCEPTION 'Invalid worker identity' USING ERRCODE='42501'; END IF;
+ IF NOT EXISTS(SELECT FROM kitstak_billing_worker.progress WHERE consumer='worker')
+ THEN RAISE EXCEPTION 'Billing worker inactive'; END IF;
+ IF operation='verified' THEN
+   UPDATE kitstak_billing_worker.progress SET verified_at=clock_timestamp() WHERE singleton;
+   RETURN 'verified';
+ END IF;
+ IF operation='ready' THEN
+   RETURN (SELECT CASE WHEN verified_at>clock_timestamp()-interval '2 minutes' THEN 'ready' ELSE 'stale' END
+           FROM kitstak_billing_worker.progress WHERE singleton);
+ END IF;
+ IF operation IN ('alerts','next','hold') THEN
+   PERFORM pg_advisory_xact_lock(hashtextextended('billing-event-capacity',0));
+   WITH retired AS (
+     DELETE FROM kitstak_billing_worker.deferred WHERE attempts>=8 OR received<clock_timestamp()-interval '24 hours'
+     RETURNING id,fingerprint,received,attempts
+   )
+   INSERT INTO kitstak_billing_worker.quarantine(id,fingerprint,received,attempts,reason)
+     SELECT id,fingerprint,received,attempts,CASE WHEN attempts>=8 THEN 'exhausted' ELSE 'expired' END FROM retired;
+ END IF;
  IF operation='alerts' THEN
-   RETURN (SELECT count(*)::text FROM kitstak_billing_worker.deferred
-     WHERE attempts>=8 OR received<clock_timestamp()-interval '24 hours');
+   RETURN (SELECT count(*)::text FROM kitstak_billing_worker.quarantine WHERE acknowledged_at IS NULL);
  END IF;
  IF operation='next' THEN
    UPDATE kitstak_billing_worker.deferred SET attempts=attempts+1,
@@ -161,7 +193,8 @@ BEGIN
    RETURN 'done';
  END IF;
  IF operation IS DISTINCT FROM 'hold' THEN RAISE EXCEPTION 'Invalid worker operation'; END IF;
- PERFORM pg_advisory_xact_lock(hashtextextended('billing-event-capacity',0));
+ IF EXISTS(SELECT FROM kitstak_billing_worker.quarantine WHERE id=eid) THEN RETURN 'quarantine'; END IF;
+ IF EXISTS(SELECT FROM kitstak_billing_worker.deferred WHERE id=eid AND fingerprint=stamp) THEN RETURN 'held'; END IF;
  IF (SELECT count(*) FROM kitstak_billing_worker.deferred)>=1000 THEN RETURN 'quarantine'; END IF;
  INSERT INTO kitstak_billing_worker.deferred(id,fingerprint) VALUES(eid,stamp) ON CONFLICT(id) DO NOTHING;
  IF EXISTS(SELECT FROM kitstak_billing_worker.deferred WHERE id=eid AND
@@ -197,6 +230,11 @@ BEGIN
     OR obj->>'object' IS NULL OR pg_column_size(envelope)>1048576
   THEN RETURN 'retry'; END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('billing-event:'||eid,0));
+  IF NOT EXISTS(SELECT FROM kitstak_billing_worker.progress WHERE consumer='worker')
+    THEN RAISE EXCEPTION 'Billing worker inactive'; END IF;
+  IF EXISTS(SELECT FROM kitstak_billing_worker.quarantine q WHERE q.id=eid
+    AND q.fingerprint<>sha256(convert_to((envelope-'pending_webhooks')::text,'UTF8')))
+    THEN RETURN 'retry'; END IF;
   IF EXISTS(SELECT FROM kitstak_billing_worker.deferred d WHERE d.id=eid
     AND d.fingerprint<>sha256(convert_to((envelope-'pending_webhooks')::text,'UTF8')))
     THEN RETURN 'retry'; END IF;

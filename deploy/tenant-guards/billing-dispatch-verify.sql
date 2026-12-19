@@ -32,7 +32,7 @@ BEGIN
     OR EXISTS(SELECT FROM pg_policy WHERE polrelid IN (SELECT oid FROM pg_class WHERE relnamespace=ns))
     OR EXISTS(SELECT FROM pg_inherits i JOIN pg_class c ON c.oid IN (i.inhparent,i.inhrelid) WHERE c.relnamespace=ns)
   THEN RAISE EXCEPTION 'Unexpected billing ownership or table'; END IF;
-  LOCK TABLE kitstak_billing_worker.progress,kitstak_billing_worker.deferred IN ACCESS EXCLUSIVE MODE;
+  LOCK TABLE kitstak_billing_worker.progress,kitstak_billing_worker.deferred,kitstak_billing_worker.quarantine IN ACCESS EXCLUSIVE MODE;
   -- Include effective direct ACLs, full function definitions, table layout, defaults,
   -- indexes, constraints and owner identities. The cursor contents are mutable.
   SELECT encode(sha256(convert_to(replace(jsonb_build_array(
@@ -45,7 +45,7 @@ BEGIN
     (SELECT jsonb_agg(jsonb_build_array(a.attname,a.atttypid::regtype::text,a.attnotnull,
         a.attacl::text,pg_get_expr(d.adbin,d.adrelid)) ORDER BY a.attrelid::regclass::text,a.attnum)
       FROM pg_attribute a LEFT JOIN pg_attrdef d ON a.attrelid=d.adrelid AND a.attnum=d.adnum
-      WHERE a.attrelid IN ('kitstak_billing_worker.progress'::regclass,'kitstak_billing_worker.deferred'::regclass) AND a.attnum>0),
+      WHERE a.attrelid IN ('kitstak_billing_worker.progress'::regclass,'kitstak_billing_worker.deferred'::regclass,'kitstak_billing_worker.quarantine'::regclass) AND a.attnum>0),
     (SELECT jsonb_agg(pg_get_constraintdef(oid) ORDER BY conname) FROM pg_constraint WHERE connamespace=ns),
     (SELECT jsonb_agg(indexdef ORDER BY indexname) FROM pg_indexes WHERE schemaname='kitstak_billing_worker')
   )::text,chr(13),''),'UTF8')),'hex') INTO signature;
@@ -53,8 +53,8 @@ BEGIN
     OR NOT EXISTS(SELECT FROM kitstak_billing_worker.progress WHERE singleton)
   THEN RAISE EXCEPTION 'Missing billing cursor'; END IF;
   SELECT count(*) INTO total FROM pg_proc WHERE pronamespace=ns;
-  IF total=4 AND signature='5d92aa4b9bd83220d61626917a83c64ab61e255f72008684dbd2bdcfc6f1d834' THEN RETURN 'active'; END IF;
-  IF total=0 AND signature='36115e443a084b12ff9e0db3d48e2727c5de4e9f3ea060a8db44343d48b1f4e0' THEN RETURN 'suspended'; END IF;
+  IF total=4 AND signature='3da8d90678b4a509187ac67658c7094e6732199f96c6f9d0858e7d402c698ccc' THEN RETURN 'active'; END IF;
+  IF total=0 AND signature='53ed149bdf15c216cdf83e1311f92adb2dfc8931f9019060dd849bbbeb386115' THEN RETURN 'suspended'; END IF;
   RAISE EXCEPTION 'Billing definition or grant drift';
 END;
 $verify$;

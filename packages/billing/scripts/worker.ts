@@ -11,6 +11,8 @@ import { stripeWorkerFetch, workerConfig, workerSessions } from '../src/worker/s
 
 const alert = (code: string) => console.error(JSON.stringify({ code }));
 async function main() {
+  const verifyOnly = process.argv[2] === '--verify-cutover';
+  if (process.argv.length !== (verifyOnly ? 3 : 2)) throw Error('Unknown worker command');
   // The standalone process must use the same production policy for Stripe and mail.
   const env: NodeJS.ProcessEnv = { ...process.env, NODE_ENV: 'production' };
   const config = workerConfig(env);
@@ -50,6 +52,18 @@ async function main() {
     await workerSessions(dispatch)(false, (db) =>
       db.query("select kitstak_billing_worker.event_work('alerts','null')"),
     );
+    if (verifyOnly) {
+      const check = await workerSessions(dispatch)(false, (db) =>
+        db.query(
+          "select kitstak_billing_worker.event_work('ready','null') as state,kitstak_billing_worker.event_work('alerts','null') as alerts",
+        ),
+      );
+      if (check.rows[0]?.state !== 'ready' || check.rows[0]?.alerts !== '0')
+        throw Error('Healthy tick required');
+      await close();
+      console.log('Worker consumer confirmed with a recent successful tick and no quarantine alerts.');
+      return;
+    }
     let activeRequests = 0;
     let idle: (() => void) | undefined;
     const server = createServer(

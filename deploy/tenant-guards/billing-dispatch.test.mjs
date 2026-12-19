@@ -7,7 +7,18 @@ const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8');
 const script = (file) =>
   read(file).replace('\\ir billing-dispatch-verify.sql', () => read('./billing-dispatch-verify.sql'));
 const install = script('./billing-dispatch.sql');
+// A new handled family must be reviewed before unbound events can be ignored.
+const handled = Array.from(
+  read('../../packages/billing/src/server/webhook.ts').matchAll(/case ['"]([^'"]+)['"]:/g),
+  (m) => m[1],
+);
+assert.ok(handled.length >= 10);
+for (const kind of handled) assert.match(kind, /^(invoice|customer|checkout|payment_method)\./);
 const remove = script('./billing-dispatch-reverse.sql');
+const control = script('./billing-dispatch-control.sql');
+const choose = (name) =>
+  "SET kitstak.billing_consumer='" + name + "';\n" + control + '\nRESET kitstak.billing_consumer;\n';
+const activate = choose('worker');
 // Actual migration statements for the customer binding and the event journal.
 const migration = (name) => read('../../packages/db/drizzle/' + name + '.sql');
 const init = migration('0000_core_init');
@@ -210,11 +221,35 @@ BEGIN
 END $$;
 ROLLBACK;
 `;
-const initial = fixture + reverse + install + reverse + reverse + install + install + drift + test + sweep;
+const initial =
+  fixture +
+  reverse +
+  install +
+  reverse +
+  reverse +
+  install +
+  install +
+  drift +
+  choose('legacy') +
+  `
+SET SESSION AUTHORIZATION kitstak_billing_dispatch;
+DO $$ BEGIN
+ BEGIN
+  PERFORM kitstak_billing_worker.event_work('alerts','null');
+  RAISE EXCEPTION 'Concurrent consumers';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'Billing worker inactive' THEN RAISE; END IF; END;
+END $$;
+RESET SESSION AUTHORIZATION;
+` +
+  choose('paused') +
+  activate +
+  test +
+  sweep;
 const finish =
   "SET kitstak.billing_fixture='synthetic';\n" +
   "SET kitstak.billing_dispatch_resume='approved';\n" +
   install +
+  activate +
   page(2, 1) +
   `
   UPDATE kitstak_billing_worker.progress SET resume_at='-infinity';
@@ -303,6 +338,8 @@ DO $$ BEGIN
  THEN RAISE EXCEPTION 'Retry consumed twice'; END IF;
 END $$;
 ${check(pending.replace('cus_Pending', 'cus_Other'), 'retry')}
+${check(pending.replace('"created":1', '"created":1,"api_version":"different"'), 'retry')}
+${check(pending.replace('"created":1', '"created":1,"pending_webhooks":4'), 'bound:00000000-0000-0000-0000-000000000200')}
 ${check(pending, 'bound:00000000-0000-0000-0000-000000000200')}
 SELECT kitstak_billing_worker.event_work('done','${pending}');
 BEGIN;
@@ -319,19 +356,47 @@ REPLAY
 wait "$pid"
 db postgres <<'ENDPOINT'
 BEGIN;
+INSERT INTO kitstak_billing_worker.deferred(id,fingerprint)
+ SELECT 'evt_Batch'||i,sha256(convert_to(i::text,'UTF8')) FROM generate_series(1,1000)i;
+SET SESSION AUTHORIZATION kitstak_billing_dispatch;
+DO $$ BEGIN
+ IF kitstak_billing_worker.event_work('hold','${pending}')<>'quarantine'
+ THEN RAISE EXCEPTION 'Active capacity exceeded'; END IF;
+END $$;
+RESET SESSION AUTHORIZATION;
+ROLLBACK;
+BEGIN;
 INSERT INTO kitstak_billing_worker.deferred(id,fingerprint,attempts)
  SELECT 'evt_Batch'||i,sha256(convert_to(i::text,'UTF8')),8 FROM generate_series(1,1000)i;
 SET LOCAL ROLE kitstak_billing_dispatch;
 RESET ROLE;
 SET SESSION AUTHORIZATION kitstak_billing_dispatch;
 DO $$ BEGIN
- IF kitstak_billing_worker.event_work('hold','${pending}') IS DISTINCT FROM 'quarantine'
+ IF kitstak_billing_worker.event_work('hold','${pending}') IS DISTINCT FROM 'held'
  OR kitstak_billing_worker.event_work('alerts','null') IS DISTINCT FROM '1000'
  OR kitstak_billing_worker.event_work('next','null') IS NOT NULL
  THEN RAISE EXCEPTION 'Queue saturation or attempt budget'; END IF;
 END $$;
 RESET SESSION AUTHORIZATION;
+DO $$ BEGIN
+ IF (SELECT count(*) FROM kitstak_billing_worker.deferred)<>1
+ OR (SELECT count(*) FROM kitstak_billing_worker.quarantine)<>1000
+ THEN RAISE EXCEPTION 'Retired events occupied active slots'; END IF;
+END $$;
 ROLLBACK;
+SET kitstak.billing_fixture='synthetic';
+INSERT INTO kitstak_billing_worker.deferred(id,fingerprint,received)
+ VALUES('evt_Old',sha256('old'::bytea),clock_timestamp()-interval '25 hours');
+SET SESSION AUTHORIZATION kitstak_billing_dispatch;
+DO $$ BEGIN IF kitstak_billing_worker.event_work('alerts','null')<>'1' THEN RAISE EXCEPTION 'Missing alert'; END IF; END $$;
+RESET SESSION AUTHORIZATION;
+SET kitstak.billing_event_id='evt_Old';
+SET kitstak.billing_ticket='QA-123';
+${control}
+DO $$ BEGIN IF NOT EXISTS (SELECT FROM kitstak_billing_worker.quarantine WHERE id='evt_Old' AND ticket='QA-123' AND acknowledged_by='postgres' AND reason='expired') THEN RAISE EXCEPTION 'Missing acknowledgement'; END IF; END $$;
+SET SESSION AUTHORIZATION kitstak_billing_dispatch;
+DO $$ BEGIN IF kitstak_billing_worker.event_work('alerts','null')<>'0' THEN RAISE EXCEPTION 'Stale alert'; END IF; END $$;
+RESET SESSION AUTHORIZATION;
 INSERT INTO core.billing_events(id,type,payload,org_id,gateway,status) VALUES
  ('evt_Pending','invoice.paid','${pending}',lpad('200',32,'0')::uuid,'stripe','processed'),
  ('evt_Failed','invoice.paid','${pending.replace('evt_Pending', 'evt_Failed')}',lpad('200',32,'0')::uuid,'stripe','failed');
@@ -383,6 +448,10 @@ then exit 13; fi
 db postgres <<'SUSPEND'
 SET kitstak.billing_fixture='synthetic';
 UPDATE kitstak_billing_worker.progress SET holder=NULL,lease_until='-infinity';
+${choose('paused')}
+${choose('legacy')}
+DO $$ BEGIN IF NOT EXISTS(SELECT FROM kitstak_billing_worker.progress WHERE consumer='legacy') THEN RAISE EXCEPTION 'Fallback failed'; END IF; END $$;
+${choose('paused')}
 ${reverse}
 ${reverse}
 DO $$ BEGIN
@@ -400,12 +469,15 @@ db postgres <<'FINISH'
 ${finish}
 FINISH
 `;
-const image = 'sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49';
+const image = 'postgres@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49';
+assert.ok(['linux', 'win32'].includes(process.platform));
 const result = spawnSync(
   'docker',
   [
     '--host',
-    'npipe:////./pipe/dockerDesktopLinuxEngine',
+    process.platform === 'win32'
+      ? 'npipe:////./pipe/dockerDesktopLinuxEngine'
+      : 'unix:///var/run/docker.sock',
     'run',
     '--pull=never',
     '--rm',
