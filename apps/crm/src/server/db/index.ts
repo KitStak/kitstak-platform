@@ -3,6 +3,7 @@
  * Next.js dev hot reloads via a global slot.
  */
 import { scopePool } from '@kitstak/db/request-pool';
+import { previewConnection } from '@kitstak/db/preview-tls';
 import { currentOrg } from '@/server/request-org';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
@@ -28,7 +29,7 @@ const globalSlot = globalThis as typeof globalThis & DbGlobal;
 function createPool(): pg.Pool {
   assertPreviewPool(process.env, env.DATABASE_URL, 'crm');
   const pool = new pg.Pool({
-    connectionString: env.DATABASE_URL,
+    ...previewConnection(process.env, env.DATABASE_URL, 'crm'),
     max: env.DB_POOL_MAX,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 5_000,

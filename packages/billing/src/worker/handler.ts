@@ -18,7 +18,11 @@ type Dependencies = {
   alert: (message: string) => void;
 };
 
-async function eventWork(db: Dispatch, action: 'next' | 'hold' | 'done' | 'alerts', event?: GatewayEvent) {
+async function eventWork(
+  db: Dispatch,
+  action: 'next' | 'hold' | 'done' | 'alerts' | 'attempt' | 'verified',
+  event?: GatewayEvent,
+) {
   const { rows } = await db.query('select kitstak_billing_worker.event_work($1,$2::jsonb) as result', [
     action,
     JSON.stringify(event?.payload ?? null),
@@ -101,6 +105,8 @@ export function createWorker(deps: Dependencies) {
         const token = /^Bearer\s+([^\s]+)$/i.exec(request.headers.get('authorization') ?? '')?.[1] ?? '';
         if (!timingSafeEqual(digest(token), digest(secret))) return reply(401, { ok: false });
         return await useSession(true, async (db) => {
+          // Commit invalidation separately so a later failure cannot restore the last success.
+          if ((await eventWork(db, 'attempt')) !== 'attempt') throw Error('Tick invalidation failed');
           const report = await withProviderDeadline(db, 45_000, (turn) => runScopedTick(rt, env, turn));
           const start = Date.now();
           let deferred = 0;
@@ -127,7 +133,7 @@ export function createWorker(deps: Dependencies) {
           const outstanding = Number(await eventWork(db, 'alerts'));
           const ok = !deferred && !report.errors.length && outstanding === 0;
           if (!ok) alert('billing.tick.action_required');
-          else await db.query("select kitstak_billing_worker.event_work('verified','null')");
+          else if ((await eventWork(db, 'verified')) !== 'verified') throw Error('Tick verification failed');
           return reply(200, { ok, ...report, deferred, outstanding });
         });
       }

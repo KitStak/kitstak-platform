@@ -53,7 +53,7 @@ async function main() {
       db.query("select kitstak_billing_worker.event_work('alerts','null')"),
     );
     if (verifyOnly) {
-      const check = await workerSessions(dispatch)(false, (db) =>
+      const check = await workerSessions(dispatch)(true, (db) =>
         db.query(
           "select kitstak_billing_worker.event_work('ready','null') as state,kitstak_billing_worker.event_work('alerts','null') as alerts",
         ),

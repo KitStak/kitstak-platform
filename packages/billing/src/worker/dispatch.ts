@@ -111,12 +111,14 @@ export async function runScopedTick(
     }
   };
   let active = false;
+  let claimed = false;
   try {
     for (let i = 0; i < 20 && remaining > 0 && now() - started < 40_000; i++) {
       const id = await claim(session, token, i === 0 ? 'start' : 'next');
       activeId = id;
       active = !!id;
       if (!id) break;
+      claimed = true;
       const failures = totals.errors.length;
       try {
         await runForOrg(id, async () => {
@@ -141,5 +143,6 @@ export async function runScopedTick(
   } finally {
     if (active) await claim(session, token, 'finish');
   }
+  if (!claimed) totals.errors.push('No billing workspace claimed.');
   return { ...totals, tookMs: now() - started };
 }

@@ -3,6 +3,7 @@
  * process, reused across Next.js dev hot reloads via a global slot (CRM pattern).
  */
 import { assertPreviewPool } from '@kitstak/auth/vercel-preview';
+import { previewConnection } from '@kitstak/db/preview-tls';
 import { scopePool } from '@kitstak/db/request-pool';
 import { portalOrg } from '@/server/tenant';
 import type pg from 'pg';
@@ -22,7 +23,9 @@ const globalSlot = globalThis as typeof globalThis & DbGlobal;
 
 export function getPool(): pg.Pool {
   assertPreviewPool(process.env, env.DATABASE_URL, 'portal');
-  globalSlot.__kitstakPortalRaw ??= createPgPool(env.DATABASE_URL, {
+  const transport = previewConnection(process.env, env.DATABASE_URL, 'portal');
+  globalSlot.__kitstakPortalRaw ??= createPgPool(transport.connectionString, {
+    ...(transport.ssl ? { trustedCa: transport.ssl.ca } : {}),
     max: env.DB_POOL_MAX,
     applicationName: 'kitstak-portal',
   });

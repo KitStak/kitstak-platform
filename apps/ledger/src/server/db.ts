@@ -36,6 +36,7 @@
  */
 import pg from 'pg';
 import { assertPreviewPool } from '@kitstak/auth/vercel-preview';
+import { previewConnection } from '@kitstak/db/preview-tls';
 import { restrictedLogin, scopePool } from '@kitstak/db/request-pool';
 import { sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -409,7 +410,9 @@ Object.defineProperty(GuardedPool, 'name', { value: 'GuardedPool' });
 /** The app's pool on `DATABASE_URL`. Guarded statements always run here. */
 export function getPool(): pg.Pool {
   assertPreviewPool(process.env, env.DATABASE_URL, 'ledger');
-  globalSlot.__kitstakLedgerPool ??= createPgPool(env.DATABASE_URL, {
+  const transport = previewConnection(process.env, env.DATABASE_URL, 'ledger');
+  globalSlot.__kitstakLedgerPool ??= createPgPool(transport.connectionString, {
+    ...(transport.ssl ? { trustedCa: transport.ssl.ca } : {}),
     max: env.DB_POOL_MAX,
     applicationName: 'kitstak-ledger',
   });

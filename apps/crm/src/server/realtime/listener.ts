@@ -6,6 +6,7 @@
 import pg from 'pg';
 import { env } from '@/server/env';
 import { logger } from '@/server/logger';
+import { previewConnection } from '@kitstak/db/preview-tls';
 import { REALTIME_CHANNEL, realtimeEventSchema, type RealtimeEvent } from './events';
 
 export type Subscriber = {
@@ -59,7 +60,7 @@ class RealtimeListener {
 
   private async connect(): Promise<void> {
     const client = new pg.Client({
-      connectionString: env.DATABASE_URL_UNPOOLED ?? env.DATABASE_URL,
+      ...previewConnection(process.env, env.DATABASE_URL_UNPOOLED ?? env.DATABASE_URL, 'crm', 'listener'),
       application_name: 'kitstak-realtime',
       keepAlive: true,
     });

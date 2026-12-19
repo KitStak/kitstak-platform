@@ -257,6 +257,12 @@ const finish =
   DO $$
   DECLARE token uuid:=gen_random_uuid();
   BEGIN
+    PERFORM kitstak_billing_worker.event_work('verified','null');
+    IF kitstak_billing_worker.event_work('ready','null') IS DISTINCT FROM 'ready'
+      THEN RAISE EXCEPTION 'Successful tick was not recorded'; END IF;
+    PERFORM kitstak_billing_worker.event_work('attempt','null');
+    IF kitstak_billing_worker.event_work('ready','null') IS DISTINCT FROM 'stale'
+      THEN RAISE EXCEPTION 'Unfinished tick reused previous success'; END IF;
     IF kitstak_billing_worker.claim(token,'start') IS DISTINCT FROM lpad('3',32,'0')::uuid
       THEN RAISE EXCEPTION 'Unexpected retry start'; END IF;
     PERFORM kitstak_billing_worker.claim(token,'defer');

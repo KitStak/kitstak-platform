@@ -53,7 +53,7 @@ BEGIN
     OR NOT EXISTS(SELECT FROM kitstak_billing_worker.progress WHERE singleton)
   THEN RAISE EXCEPTION 'Missing billing cursor'; END IF;
   SELECT count(*) INTO total FROM pg_proc WHERE pronamespace=ns;
-  IF total=4 AND signature='3da8d90678b4a509187ac67658c7094e6732199f96c6f9d0858e7d402c698ccc' THEN RETURN 'active'; END IF;
+  IF total=4 AND signature='28191f4c8342355a09907cdeabc63e55eb406cfa856f6977a20818305f6a8769' THEN RETURN 'active'; END IF;
   IF total=0 AND signature='53ed149bdf15c216cdf83e1311f92adb2dfc8931f9019060dd849bbbeb386115' THEN RETURN 'suspended'; END IF;
   RAISE EXCEPTION 'Billing definition or grant drift';
 END;

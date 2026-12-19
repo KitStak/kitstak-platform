@@ -41,6 +41,8 @@ function fixture() {
     pending: null as string | null,
     held: 0,
     alerts: 0,
+    ready: false,
+    failClaim: false,
     failReceipt: false,
     saturated: false,
   };
@@ -49,6 +51,7 @@ function fixture() {
     async (sql: string, params?: string[]): Promise<{ rows: Record<string, unknown>[] }> => {
       const arg = params?.[1];
       if (sql.includes('.claim')) {
+        if (state.failClaim) throw Error('lost');
         if (arg === 'start' || arg === 'next') current = state.ids.shift() ?? null;
         if (arg === 'finish') current = null;
         return { rows: [{ id: state.valid ? current : null }] };
@@ -56,6 +59,10 @@ function fixture() {
       if (sql.includes('.ignore_unbound')) return { rows: [{ result: state.inspect }] };
       if (sql.includes('.customer_workspace')) return { rows: [{ id: state.mapping }] };
       if (sql.includes('.event_work')) {
+        if (params?.[0] === 'attempt' || params?.[0] === 'verified') {
+          state.ready = params[0] === 'verified';
+          return { rows: [{ result: params[0] }] };
+        }
         if (params?.[0] === 'done' && state.failReceipt) throw Error('acknowledgment lost');
         if (params?.[0] === 'hold') {
           state.held++;
@@ -126,6 +133,30 @@ describe('isolated worker', () => {
     expect(seen).toEqual(ids.flatMap((id) => [id, id]));
     expect(requestOrg()).toBeUndefined();
     actions.run.mockReset();
+  });
+  it('rejects an empty or cooldown tick and requires a fresh successful claim', async () => {
+    const x = fixture();
+    expect(await (await x.tick()).json()).toMatchObject({ ok: true });
+    expect(x.state.ready).toBe(true);
+    expect(await (await x.tick()).json()).toMatchObject({
+      ok: false,
+      errors: ['No billing workspace claimed.'],
+    });
+    expect(x.state.ready).toBe(false);
+    x.state.ids = [...ids];
+    expect(await (await x.tick()).json()).toMatchObject({ ok: true });
+    expect(x.state.ready).toBe(true);
+  });
+  it('clears the previous success before a failed workspace or interrupted attempt', async () => {
+    const x = fixture();
+    x.state.ready = true;
+    actions.run.mockRejectedValueOnce(Error('unavailable'));
+    expect(await (await x.tick()).json()).toMatchObject({ ok: false });
+    expect(x.state.ready).toBe(false);
+    x.state.ready = true;
+    x.state.failClaim = true;
+    expect((await x.tick()).status).toBe(503);
+    expect(x.state.ready).toBe(false);
   });
   it('bounds a page and releases its lease', async () => {
     const x = fixture();

@@ -156,6 +156,10 @@ BEGIN
  THEN RAISE EXCEPTION 'Invalid worker identity' USING ERRCODE='42501'; END IF;
  IF NOT EXISTS(SELECT FROM kitstak_billing_worker.progress WHERE consumer='worker')
  THEN RAISE EXCEPTION 'Billing worker inactive'; END IF;
+ IF operation='attempt' THEN
+   UPDATE kitstak_billing_worker.progress SET verified_at=NULL WHERE singleton;
+   RETURN 'attempt';
+ END IF;
  IF operation='verified' THEN
    UPDATE kitstak_billing_worker.progress SET verified_at=clock_timestamp() WHERE singleton;
    RETURN 'verified';
