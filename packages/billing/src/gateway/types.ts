@@ -123,6 +123,8 @@ export interface GatewayCheckoutSession {
 }
 
 export interface GatewayEvent {
+  /** Only signed platform events have a routable mode. */
+  readonly platformMode?: 'live' | 'stripe_test' | null;
   readonly id: string;
   readonly type: string;
   readonly createdAt: Date;
@@ -234,6 +236,8 @@ export interface BillingGateway {
   listInvoices(customerId: string, limit: number): Promise<readonly GatewayInvoice[]>;
   getInvoicePdf(id: string): Promise<GatewayInvoicePdf>;
   /** Throws WebhookSignatureError on a bad or missing signature. Never returns an unverified event. */
+  /** Authenticated provider lookup, only for previously verified deliveries. */
+  retrieveEvent?(id: string): Promise<GatewayEvent>;
   verifyWebhook(rawBody: string, signatureHeader: string | null): GatewayEvent;
 }
 

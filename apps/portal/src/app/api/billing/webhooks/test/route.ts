@@ -3,6 +3,7 @@
  * `processWebhook` as the Stripe route, with the test gateway's signature. It answers 404 unless the
  * server is in test gateway mode, which can never be the case in production.
  */
+import { legacyConsumer } from '../../consumer';
 import { processWebhook } from '@kitstak/billing/server';
 import { billingRuntime } from '@/server/billing/runtime';
 
@@ -12,6 +13,12 @@ export const dynamic = 'force-dynamic';
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 
 export async function POST(request: Request): Promise<Response> {
+  return legacyConsumer(
+    () => consume(request),
+    () => Response.json({ ok: false, message: 'Not found.' }, { status: 404, headers: NO_STORE }),
+  );
+}
+async function consume(request: Request) {
   const rt = billingRuntime();
   if (rt.mode !== 'test_gateway') {
     return Response.json({ ok: false, message: 'Not found.' }, { status: 404, headers: NO_STORE });

@@ -100,25 +100,7 @@ export async function loadPermissions(
       warehouse = [requested.warehouseId];
     }
     const rows = await resolveAppAssignments(db, { orgId: user.orgId, userId: user.id, app: 'wms' }, []);
-    // Each permission must cover every place the warehouse query can return.
-    const permissionScope = intersectScope({ warehouseIds: warehouse, clientIds: scope.clientIds }, rows);
-    const assignments = coveringAssignments(rows, {
-      warehouse: permissionScope.warehouseIds,
-      client: permissionScope.clientIds,
-    });
-    const held = effectivePermissions({ assignments }, 'wms');
-    const denies = fieldDenies({ assignments }, 'wms');
-    return {
-      assignments,
-      permissionScope,
-      permissions: new Set(PERMISSION_KEYS.filter((key) => held.has(WMS_NAMES[key] ?? ''))),
-      restrictions: ROLE_RESTRICTIONS.filter((key) => denies.includes('wms.' + key)),
-      roleKeys: assignments
-        // Only an explicitly unbounded template carries the global admin label.
-        // Scoped admins retain all actions covered by the selected range.
-        .filter((a) => a.permissions.length && (a.role !== WMS_ADMIN_TEMPLATE || isGlobalWmsAdmin(a)))
-        .map((a) => a.role.replace(/^wms\./, '')),
-    };
+    return warehouseGrant({ warehouseIds: warehouse, clientIds: scope.clientIds }, rows);
   }
   const assigned = await db
     .select({ id: roles.id, key: roles.key, restrictions: roles.restrictions })
@@ -304,4 +286,27 @@ export function redactFor<T extends Record<string, unknown>>(
   const hidden = new Set(subject.restrictions.flatMap((r) => fields[r] ?? []));
   const entries = Object.entries(row).map(([k, v]) => [k, hidden.has(k) ? null : v] as const);
   return Object.fromEntries(entries) as T;
+}
+
+/** Resolve previously verified assignments for the current warehouse scope. */
+export function warehouseGrant(scope: Scope, rows: readonly RoleAssignment[]): PermissionGrant {
+  // Each permission must cover every place the warehouse query can return.
+  const permissionScope = intersectScope(scope, rows);
+  const assignments = coveringAssignments(rows, {
+    warehouse: permissionScope.warehouseIds,
+    client: permissionScope.clientIds,
+  });
+  const held = effectivePermissions({ assignments }, 'wms');
+  const denies = fieldDenies({ assignments }, 'wms');
+  return {
+    assignments,
+    permissionScope,
+    permissions: new Set(PERMISSION_KEYS.filter((key) => held.has(WMS_NAMES[key] ?? ''))),
+    restrictions: ROLE_RESTRICTIONS.filter((key) => denies.includes('wms.' + key)),
+    roleKeys: assignments
+      // Only an explicitly unbounded template carries the global admin label.
+      // Scoped admins retain all actions covered by the selected range.
+      .filter((a) => a.permissions.length && (a.role !== WMS_ADMIN_TEMPLATE || isGlobalWmsAdmin(a)))
+      .map((a) => a.role.replace(/^wms\./, '')),
+  };
 }

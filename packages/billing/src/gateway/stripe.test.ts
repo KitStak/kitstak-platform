@@ -1312,6 +1312,24 @@ describe('Stripe adapter: webhooks', () => {
     expect(calls.constructEvent).not.toHaveBeenCalled();
   });
 
+  it('identifies only signed platform events with an explicit mode', () => {
+    const { gateway, calls } = fakeStripe();
+    const mode = (fields: Record<string, unknown>) => {
+      calls.constructEvent.mockReturnValueOnce({
+        id: 'evt_1',
+        type: 'customer.updated',
+        data: { object: {} },
+        ...fields,
+      });
+      return gateway.verifyWebhook('raw', 'sig').platformMode;
+    };
+    expect(mode({ livemode: true })).toBe('live');
+    expect(mode({ livemode: false })).toBe('stripe_test');
+    expect(mode({})).toBeNull();
+    expect(mode({ livemode: false, account: 'other' })).toBeNull();
+    expect(mode({ livemode: true, context: 'other' })).toBeNull();
+  });
+
   it('reads the ids an event is about, whatever the object', () => {
     const { gateway, calls } = fakeStripe();
     const event = (type: string, object: Record<string, unknown>) => {
