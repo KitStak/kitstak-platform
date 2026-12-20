@@ -123,8 +123,8 @@ compliance matrix keeps DB-02 INCONSISTENT. The target is the core id per master
 - **Id and cross-app key:** uuid (`customers.ts:12`). A WMS client's text id is the same value as its core id (`core-sync.ts:15-17`). The code is also used as a key: "other apps key on it" (`customers.ts:263-264`). Ledger tables reference it with no delete action, so a referenced row cannot be deleted (`apps/ledger/drizzle/0000_ledger_init.sql:159`, `:216`)
 - **Validation:** Core: code and name required, unique `(org_id, code)` and case sensitive (`customers.ts:15-16`, `:38`). Ledger: code and name required (`customers.ts:161-162`), code or name may not match a live core row in any case (`customers.ts:187-206`), code never changes (`customers.ts:283-288`). WMS: code unique in any case but checked against `wms.clients` only (`clients.ts:364-375`), code never changes (`clients.ts:463-466`), contact name, email and phone required in WMS (`org.ts:57-59`) but saved as empty text when absent (`clients.ts:406-408`) and sent to core as null (`core-sync.ts:30-34`). Three writers, three rule sets
 - **Lifecycle:** Create: WMS, Ledger, Ledger from CRM, Ledger from QuickBooks. Status Active or Inactive (`customers.ts:26`; WMS `setClientStatus`, `clients.ts:522-554`). Delete: WMS hard-deletes the core row (`core-sync.ts:79-80`), which cascades to `core.items` and `crm.customer_links` (`packages/db/drizzle/0000_core_init.sql:60-61`, `:107-108`) and nulls Projects and Pulse pointers; it fails with a raw FK error when Ledger has a profile for the customer, because `clientDeleteBlocker` does not check Ledger (`clients.ts:577-602`; `apps/ledger/drizzle/0000_ledger_init.sql:159`; P-9). F-106 changes this to an archive in core. Ledger has no archive or delete (`customers.ts:124-336`, P-6). Restore: none (ADR-009 moves it to T-10)
-- **History and audit:** Core row: `created_by`, `updated_by`, `version`, `deleted_at` (`packages/db/src/schema/_shared.ts:48-55`), no change history. WMS writes its change log on create, update and delete (`clients.ts:442`, `:477`, `:632`); Ledger writes activity with before and after (`customers.ts:252-258`, `:297-316`). Issued invoices keep no name or address snapshot (AF-32; T-24 in review)
-- **Gaps:** Two writers, last writer wins (AF-02); hard delete cascade (AF-03); CRM link without a unique index (AF-12); text link ids (AF-13); invoice snapshot (AF-32); Projects link without org check (AF-33); a customer made outside WMS never appears in WMS, and typing it again fails (P-1); WMS delete fails on Ledger customers (P-9); no Ledger archive (P-6); WMS-only fields `billing_plan` and `settings` sit on the master row (`customers.ts:23-30`)
+- **History and audit:** Core row: `created_by`, `updated_by`, `version`, `deleted_at` (`packages/db/src/schema/_shared.ts:48-55`), no change history. WMS writes its change log on create, update and delete (`clients.ts:442`, `:477`, `:632`); Ledger writes activity with before and after (`customers.ts:252-258`, `:297-316`). Ledger copies the name and available billing details at issue (V-032).
+- **Gaps:** Two writers, last writer wins (AF-02); hard delete cascade (AF-03); CRM link without a unique index (AF-12); text link ids (AF-13); historical invoice address reconstruction (V-032); Projects link without org check (AF-33); a customer made outside WMS never appears in WMS, and typing it again fails (P-1); WMS delete fails on Ledger customers (P-9); no Ledger archive (P-6); WMS-only fields `billing_plan` and `settings` sit on the master row (`customers.ts:23-30`)
 
 #### Companies and accounts (CRM)
 
@@ -208,7 +208,7 @@ compliance matrix keeps DB-02 INCONSISTENT. The target is the core id per master
 - **Validation:** WMS requires line 1, city, postal code, country (`org.ts:83-88`); Ledger trims parts (`customers.ts:177-185`); none shared
 - **Lifecycle:** Per owner row
 - **History and audit:** Per app
-- **Gaps:** No core address; invoices keep no address snapshot (AF-32, T-24 in review)
+- **Gaps:** No core address; missing historical addresses cannot be reconstructed (V-032)
 
 #### Units of measure (ME-09)
 
@@ -340,7 +340,7 @@ compliance matrix keeps DB-02 INCONSISTENT. The target is the core id per master
 - **Validation:** Ledger domain; closed-month locks and posting (`receivables.ts:39`)
 - **Lifecycle:** Draft, sent, void (`receivables.ts:10`, `:32-34`), soft delete (`:40`)
 - **History and audit:** `ledger.activity`; immutable journal (`books.ts:18-34`)
-- **Gaps:** Float money from WMS (AF-16); no name or address snapshot (AF-32, T-24 in review)
+- **Gaps:** Float money from WMS (AF-16); historical backfill uses current customer details (V-032)
 
 #### Time punches and hours
 

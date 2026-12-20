@@ -4,6 +4,20 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-032 Delivery and invoice evidence
+
+December 20, 2026. [CI run 50671882410](https://github.com/KitStak/kitstak-platform/actions/runs/50671882410) used the same source tree as c331dc309. The results below apply to the tested scenarios. No whole matrix requirement changes status.
+
+| Task | Evidence | What the tests establish |
+| --- | --- | --- |
+| T-04 | [Projects](https://github.com/KitStak/kitstak-platform/actions/runs/50671882410/job/156357568508) · 14 integration tests | Expired claims can be recovered. Late owners cannot acknowledge a successor’s work or extend a retry. |
+| T-04 | [Pulse](https://github.com/KitStak/kitstak-platform/actions/runs/50671882410/job/156357568539) · 34 Crew sync tests, eight Crew/WMS tests and 18 bridge-event tests | Job labor allocation is optional. Paid hours survive reconciliation. The bridge rejects stale leases. |
+| T-04 | [Portal](https://github.com/KitStak/kitstak-platform/actions/runs/50671882410/job/156357568559) · six recovery tests | Projects, Ledger and Pulse can retry a specific parked generation once and record the operator. Stale forms cannot requeue a newer generation. |
+| T-24 | [Ledger](https://github.com/KitStak/kitstak-platform/actions/runs/50671882410/job/156357568324) · six invoice header tests | Existing issued copies survive customer edits. A reissue can capture new details. Drafts still read current data. Imports and repeat backfills are covered. |
+| T-17 | [Workflow tests](../../packages/platform/events/test/workflows.test.ts) · 14 tests | The contract tests check scope, fan-out and retry isolation. The [registry](../../packages/contracts/src/events/registry.ts) distinguishes proposed routes from active dispatch. |
+
+The remaining six event types cover work order release, production completion, inventory receipt, shipment confirmation, time approval and invoice payment. No application call to the generic workflow publisher was present in this revision. Existing bridges may already deliver related effects. Test each route alongside its current bridge before enabling it.
+
 ## V-031 Organization audit history
 
 December 18, 2026. T-12 covers CORE-12, DB-06 and DYN-28. Independent closure review by `closure12`.
