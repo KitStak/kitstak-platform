@@ -19,7 +19,13 @@ import type { AuthContext } from '@/server/auth/context';
 import * as s from '@/server/db/schema';
 import { decryptCredentials, encryptCredentials } from '@/server/integrations/crypto';
 import { log } from '@/server/log';
-import { customerEmailAllowed, resendReady, sendWithResend, type MailAudience } from '@kitstak/mail';
+import {
+  customerEmailAllowed,
+  mailHeld,
+  resendReady,
+  sendWithResend,
+  type MailAudience,
+} from '@kitstak/mail';
 import { renderContent, type EmailContent } from '@kitstak/mail/layout';
 import type {
   MailDelivery,
@@ -474,6 +480,7 @@ async function platformSend(
  * EMAIL_FROM, else the server log (development).
  */
 export async function sendCompanyMail(db: AppDb, input: OutboundMail): Promise<MailResult> {
+  if (mailHeld()) return { transport: 'log', delivered: false, held: true };
   if (!customerEmailAllowed(input.to, input.audience)) {
     log.info('mail held: customer email is turned off', {
       component: 'mail',

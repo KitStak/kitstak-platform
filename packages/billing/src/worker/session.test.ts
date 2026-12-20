@@ -14,6 +14,11 @@ const env = {
   BILLING_DATABASE_CA_FILE: 'fixture-only',
   BILLING_PORTAL_ORIGIN: 'https://portal.invalid',
 } as NodeJS.ProcessEnv;
+it('allows a held worker without a mail credential while retaining its other requirements', () => {
+  const held = { ...env, KITSTAK_MAIL_HOLD: '1', RESEND_API_KEY: undefined };
+  expect(workerConfig(held).portalUrl).toBe('https://portal.invalid');
+  expect(() => workerConfig({ ...held, BILLING_DATABASE_CA_FILE: undefined })).toThrow('Incomplete');
+});
 it('rejects missing delivery configuration and non-production outboxes', () => {
   for (const change of [
     { NODE_ENV: undefined },

@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Dispatch } from './dispatch';
-import { resendReady } from '@kitstak/mail';
+import { mailHeld, resendReady } from '@kitstak/mail';
 import type { UseSession } from './handler';
 
 const providerTurn = new AsyncLocalStorage<Dispatch>();
@@ -30,7 +30,11 @@ export const stripeWorkerFetch: typeof fetch = async (url, init) => {
 export function workerConfig(env: NodeJS.ProcessEnv) {
   if (env.BILLING_CONSUMER !== 'worker') throw Error('Worker cutover required');
   const provider = env.EMAIL_PROVIDER?.trim().toLowerCase();
-  if (env.NODE_ENV !== 'production' || (provider && provider !== 'resend') || !resendReady(env))
+  if (
+    env.NODE_ENV !== 'production' ||
+    (provider && provider !== 'resend') ||
+    (!mailHeld(env) && !resendReady(env))
+  )
     throw Error('Billing worker requires production Resend settings');
   const dispatch = env.BILLING_DISPATCH_DATABASE_URL;
   const scoped = env.BILLING_SCOPED_DATABASE_URL;

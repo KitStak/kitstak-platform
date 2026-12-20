@@ -5,6 +5,7 @@
  * Resend), optional EMAIL_REPLY_TO and EMAIL_PROVIDER. See `resolveEmailProvider` for the table.
  */
 export {
+  mailHeld,
   resolveEmailProvider,
   resendReady,
   sendWithResend,

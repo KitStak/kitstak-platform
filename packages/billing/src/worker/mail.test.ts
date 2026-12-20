@@ -1,7 +1,7 @@
 import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { it, expect, vi } from 'vitest';
-import { deliverQueuedEmails } from '../emails/deliver';
+import { deliverQueuedEmails, sendEmailNow } from '../emails/deliver';
 import { SAMPLE_EMAIL_PAYLOADS } from '../emails/samples';
 import type { BillingDb } from '../server/db';
 import type { FetchLike } from '../emails/provider';
@@ -13,6 +13,36 @@ const env: NodeJS.ProcessEnv = {
   EMAIL_CUSTOMER_SENDS: 'on',
 };
 const now = new Date('2026-12-18T12:00:00Z');
+it('queues immediate mail without claiming or recording a successful delivery while held', async () => {
+  const fetch = vi.fn<FetchLike>();
+  const returning = vi.fn(async () => [{ id: 'held' }]);
+  const db = {
+    insert: () => ({ values: () => ({ onConflictDoNothing: () => ({ returning }) }) }),
+  } as unknown as BillingDb;
+  const result = await sendEmailNow(
+    db,
+    {
+      orgId: null,
+      to: 'fixture@example.invalid',
+      template: 'plan_ended',
+      payload: SAMPLE_EMAIL_PAYLOADS.plan_ended,
+      dedupeKey: 'hold',
+    },
+    { env: { ...env, KITSTAK_MAIL_HOLD: '1' }, now, fetch },
+  );
+  expect(returning).toHaveBeenCalledOnce();
+  expect(result).toMatchObject({ ok: false, provider: 'none' });
+  expect(fetch).not.toHaveBeenCalled();
+});
+it('counts held mail without claiming rows, spending attempts or invoking a provider', async () => {
+  const fetch = vi.fn<FetchLike>();
+  const db = {
+    select: () => ({ from: () => ({ where: async () => [{ count: 3 }] }) }),
+  } as unknown as BillingDb;
+  const report = await deliverQueuedEmails(db, { env: { ...env, KITSTAK_MAIL_HOLD: '1' }, now, fetch });
+  expect(report).toEqual({ sent: 0, failed: 0, skipped: 3 });
+  expect(fetch).not.toHaveBeenCalled();
+});
 function fixture(count: number) {
   const claims = Array.from({ length: count }, (_, i) => ({
     id: '00000000-0000-4000-8000-00000000000' + i,

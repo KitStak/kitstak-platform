@@ -14,6 +14,7 @@
  */
 import { and, desc, eq, lte, sql } from 'drizzle-orm';
 import { billingEmails } from '@kitstak/db/schema';
+import { mailHeld } from '@kitstak/mail';
 import type { EmailTemplateId } from '../email-types';
 import { recordAudit } from '../server/audit';
 import { SYSTEM_ACTOR, errorText, logBilling, rows, type BillingDb, type BillingReadDb } from '../server/db';
@@ -293,7 +294,7 @@ export async function deliverQueuedEmails(
 
   if (provider === 'none') {
     const waiting = await countDue(db, now, options?.keyPrefix);
-    if (waiting > 0) {
+    if (waiting > 0 && !mailHeld(env)) {
       logBilling(
         'error',
         'emails are waiting but no mail provider is set. Set RESEND_API_KEY and EMAIL_FROM.',
@@ -412,6 +413,8 @@ export async function sendEmailNow<T extends EmailTemplateId>(
   }
 
   if (provider === 'none') {
+    if (mailHeld(env))
+      return { ok: false, provider, error: 'Outbound mail is paused. The email stays queued.' };
     logBilling(
       'error',
       'an email is waiting but no mail provider is set. Set RESEND_API_KEY and EMAIL_FROM.',

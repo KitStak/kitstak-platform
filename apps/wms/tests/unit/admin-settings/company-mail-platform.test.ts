@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppDb } from '@/server/api/db';
 
 const mail = vi.hoisted(() => ({
+  mailHeld: () => false,
   resendReady: vi.fn<() => boolean>(),
   sendWithResend: vi.fn(),
   customerEmailAllowed: vi.fn<(to: string, audience?: string) => boolean>(),

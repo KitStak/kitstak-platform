@@ -16,7 +16,7 @@ export {
 } from '@kitstak/mail';
 
 /**
- * Sign-in, reset, invite and welcome mail is the person's own account mail and always goes. The
+ * Sign-in, reset, invite and welcome mail is account mail, subject to the global hold. The
  * rest (trial, plan and payment mail) is customer mail, held until EMAIL_CUSTOMER_SENDS is on.
  */
 const ACCOUNT_TEMPLATES: ReadonlySet<EmailTemplateId> = new Set([
