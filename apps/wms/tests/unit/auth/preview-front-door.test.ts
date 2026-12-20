@@ -8,7 +8,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/server/api/db', () => ({ getPlatformDb: async () => ({}) }));
-vi.mock('@/server/repositories/apps-sso', () => ({ ssoPublicStatus: async () => ({ enabled: false }) }));
+const { ssoPublicStatus } = vi.hoisted(() => ({
+  ssoPublicStatus: vi.fn(async () => ({ enabled: false })),
+}));
+vi.mock('@/server/repositories/apps-sso', () => ({ ssoPublicStatus }));
 
 const { frontDoorRedirectFor } = await import('@/server/http/front-door');
 
@@ -32,7 +35,31 @@ async function door(path: string): Promise<string | null> {
 }
 
 describe('WMS front door', () => {
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    ssoPublicStatus.mockReset();
+  });
+
+  it.each(['kitstak_wms', 'kitstak_wms.preview'])(
+    'skips warehouse settings before a verified workspace for %s',
+    async (login) => {
+      stub({ ...pushed, VERCEL_ENV: 'production', DATABASE_URL: `postgres://${login}@db.invalid/wms` });
+      expect(await door('/login?next=/orders')).toBe(
+        'https://kitstak.app/login?next=https%3A%2F%2Fwms.kitstak.app%2Forders',
+      );
+      expect(await door('/login?local=1')).toBeNull();
+      expect(await door('/login?from=portal')).toBeNull();
+      expect(await door('/login?sso_error=failed')).toBeNull();
+      expect(ssoPublicStatus).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps the local sign-in page for an SSO-enabled single warehouse', async () => {
+    stub({ ...pushed, VERCEL_ENV: 'production', DATABASE_URL: 'postgres://legacy@db.invalid/wms' });
+    ssoPublicStatus.mockResolvedValueOnce({ enabled: true });
+    expect(await door('/login')).toBeNull();
+    expect(ssoPublicStatus).toHaveBeenCalledOnce();
+  });
 
   it('on a Vercel preview: shows the WMS sign in page, never the production Portal', async () => {
     stub({ ...pushed, VERCEL_ENV: 'preview' });
