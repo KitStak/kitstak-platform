@@ -189,6 +189,7 @@ it.each(['local', 'worker'])(
             END LOOP; END $$;
           GRANT REFERENCES ON core."user",core.organization TO warehouse_provisioner;
         `);
+        await pg.exec(migration('0061_audit_sources'));
         await pg.exec(readFileSync('scripts/warehouse-queue.sql', 'utf8'));
         expect(
           (
@@ -303,6 +304,11 @@ it.each(['local', 'worker'])(
           (await pg.query("SELECT FROM core.member_roles WHERE org_id=$1 AND app='wms'", [orgId])).rows,
         ).toHaveLength(0);
         await pg.exec('DROP TRIGGER reject_done ON wms_setup.events; DROP FUNCTION wms_setup.reject_done();');
+        await pg.exec('ALTER TABLE core.wms_tenants DISABLE TRIGGER warehouse_audit');
+        await send();
+        expect(await runOne(db, atomic)).toBe('failed');
+        expect((await pg.query('SELECT FROM pg_namespace WHERE nspname=$1', [schema])).rows).toHaveLength(0);
+        await pg.exec('ALTER TABLE core.wms_tenants ENABLE TRIGGER warehouse_audit');
         const job = await send();
         const first = await claim(db);
         if (typeof first === 'string') throw Error('Expected claim');

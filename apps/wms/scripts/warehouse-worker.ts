@@ -119,6 +119,19 @@ export async function executeClaim(db: AppDb, atomic: Atomic, job: Job) {
       );
       if (active?.org !== row.org_id || active.person !== row.actor)
         throw Error('Missing warehouse activation');
+      // Refuse the receipt and roll back provisioning if the Core activation hook did not run.
+      const audit = await dbGet<{ ready: boolean }>(
+        owner,
+        sql`SELECT count(DISTINCT c.relname)=2 AS ready
+            FROM pg_catalog.pg_trigger t
+            JOIN pg_catalog.pg_class c ON c.oid=t.tgrelid
+            JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+            WHERE n.nspname=${schemaName} AND c.relname IN ('audit_log','change_log')
+              AND t.tgname='core_audit_source' AND NOT t.tgisinternal
+              AND t.tgfoid='core.capture_audit_source()'::regprocedure
+              AND t.tgenabled='O' AND t.tgtype=5 AND t.tgqual IS NULL AND t.tgnargs=0`,
+      );
+      if (!audit?.ready) throw Error('Missing warehouse audit triggers');
       const receipt = await dbGet(
         owner,
         sql`UPDATE wms_setup.jobs SET state='done',warehouse=NULL,warehouse_code=${result.warehouseCode},touched_at=clock_timestamp()
