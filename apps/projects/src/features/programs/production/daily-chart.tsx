@@ -27,6 +27,8 @@ const dayLabel = (day: string, long = false) =>
     day: 'numeric',
     timeZone: 'UTC',
   });
+/** The axis shows the day of the month only, so labels fit narrow bars. The full date is in each bar's label. */
+const axisLabel = (day: string) => String(Number(day.slice(8)));
 
 export function DailyChart({
   label,
@@ -146,7 +148,7 @@ export function DailyChart({
               point.day === today && 'font-semibold text-fg',
             )}
           >
-            {index % step === 0 || point.day === today ? dayLabel(point.day) : ''}
+            {index % step === 0 || point.day === today ? axisLabel(point.day) : ''}
           </span>
         ))}
       </div>

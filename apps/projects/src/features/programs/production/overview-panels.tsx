@@ -140,7 +140,7 @@ function Progress({ data: d, actions }: { data: Dashboard; actions: ReactNode })
           </p>
         </div>
         <ProgressBar className="[&>div]:h-3" value={percent ?? 0} label="Cumulative production progress" />
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-t border-border-subtle pt-3 sm:grid-cols-3 lg:grid-cols-6">
+        <dl className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-x-6 gap-y-3 border-t border-border-subtle pt-3">
           <Stat label="Ordered" value={number(d.planned)} />
           <Stat label="Completed" value={number(d.fulfilled)} />
           <Stat label="Remaining" value={number(d.remaining)} />

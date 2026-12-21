@@ -97,6 +97,8 @@ describe.skipIf(!ready)('programs: production lines and plan', () => {
         date: start,
         entries: [{ buildId: build!.id, mode: 'add', qty: '300' }],
       });
+      // Today's output counts against today's planned units, so planning again changes nothing.
+      expect(await plan.autoPlan(owner, 'LINE', [build!.id])).toMatchObject({ revision: null, unplaced: 0 });
       const later = '2026-11-25';
       programs.setProgramClock(() => new Date(later + 'T15:00:00Z'));
       await expect(
