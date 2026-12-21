@@ -314,7 +314,11 @@ export async function getWorkOrder(ctx: DomainContext, key: string, id: string):
     mixedLines: openLineIds.size > 1,
     lines: lineRows
       .filter((l) => l.status === 'active')
-      .map((l) => ({ id: l.id, name: l.name, canBuild: list.every((b) => canBuild(l, b.variantId)) })),
+      .map((l) => ({
+        id: l.id,
+        name: l.name,
+        canBuild: list.filter(isOpenBuild).every((b) => canBuild(l, b.variantId)),
+      })),
     activity,
   };
 }

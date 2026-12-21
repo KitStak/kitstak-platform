@@ -44,6 +44,8 @@ export interface PlanRow {
   readonly qty: number;
   readonly source: PlanSource;
   readonly revision: number;
+  /** The build's variant, read with the current plan. */
+  readonly variantId?: string | null;
 }
 
 export interface BuildPlanChange {
@@ -87,8 +89,10 @@ export async function loadCurrentPlan(
       qty: sql<number>`${planDays.qty}::float8`,
       source: planDays.source,
       revision: planDays.revision,
+      variantId: builds.variantId,
     })
     .from(planDays)
+    .leftJoin(builds, and(eq(builds.taskId, planDays.buildId), eq(builds.orgId, planDays.orgId)))
     .where(and(...where))
     .orderBy(planDays.day);
   return rows;
@@ -310,15 +314,31 @@ export async function savePlan(
   return { revision };
 }
 
-/** Units each line already has planned per day, leaving out some builds. */
-function lineLoad(rows: readonly PlanRow[], skip: ReadonlySet<string>) {
+/**
+ * What each line already has planned per day, and which variants, leaving out some builds. A day's
+ * capacity loses one changeover for each variant after the first, as the capacity warnings count it.
+ */
+function lineTracker(rows: readonly PlanRow[], skip: ReadonlySet<string>) {
   const load = new Map<string, number>();
-  for (const r of rows) {
-    if (!r.lineId || skip.has(r.buildId)) continue;
-    const k = `${r.lineId}|${r.day}`;
-    load.set(k, (load.get(k) ?? 0) + units(r.qty));
-  }
-  return (lineId: string, day: IsoDate) => (load.get(`${lineId}|${day}`) ?? 0) / SCALE;
+  const kinds = new Map<string, Set<string>>();
+  const add = (lineId: string, day: IsoDate, qtyUnits: number, variantId: string | null | undefined) => {
+    const k = `${lineId}|${day}`;
+    load.set(k, (load.get(k) ?? 0) + qtyUnits);
+    if (!variantId) return;
+    const set = kinds.get(k) ?? new Set<string>();
+    set.add(variantId);
+    kinds.set(k, set);
+  };
+  for (const r of rows) if (r.lineId && !skip.has(r.buildId)) add(r.lineId, r.day, units(r.qty), r.variantId);
+  return {
+    add,
+    load: (lineId: string, day: IsoDate) => (load.get(`${lineId}|${day}`) ?? 0) / SCALE,
+    capacity: (line: LineConfig, day: IsoDate, variantId: string | null) => {
+      const set = kinds.get(`${line.id}|${day}`);
+      const count = (set?.size ?? 0) + (variantId && !set?.has(variantId) ? 1 : 0);
+      return lineDayCapacity(line, Math.max(0, count - 1));
+    },
+  };
 }
 
 /**
@@ -352,9 +372,7 @@ export async function autoPlan(
       list.map((b) => b.id),
     );
     const past = await loadCurrentPlan(tx, ctx, access.program.id, { buildIds: list.map((b) => b.id) });
-    const skip = new Set(list.map((b) => b.id));
-    const loadOf = lineLoad(all, skip);
-    const added = new Map<string, number>();
+    const tracker = lineTracker(all, new Set(list.map((b) => b.id)));
     const changes: BuildPlanChange[] = [];
     let unplaced = 0;
     let skipped = 0;
@@ -373,13 +391,10 @@ export async function autoPlan(
         qty: left / SCALE,
         days,
         mode: options.mode ?? 'fill',
-        capacity: () => lineDayCapacity(line),
-        load: (day) => loadOf(line.id, day) + (added.get(`${line.id}|${day}`) ?? 0) / SCALE,
+        capacity: (day) => tracker.capacity(line, day, build.variantId),
+        load: (day) => tracker.load(line.id, day),
       });
-      for (const d of spread.days) {
-        const k = `${line.id}|${d.day}`;
-        added.set(k, (added.get(k) ?? 0) + units(d.qty));
-      }
+      for (const d of spread.days) tracker.add(line.id, d.day, units(d.qty), build.variantId);
       unplaced += spread.unplaced;
       changes.push({ buildId: build.id, days: [...keepPast, ...spread.days] });
     }
@@ -418,8 +433,10 @@ export async function carryForwardPlan(
     );
     // Every build's plan from today on counts toward a line's load, these builds included.
     const future = await loadCurrentPlan(tx, ctx, access.program.id, { from: today });
-    const loadOf = lineLoad(future, new Set());
-    const added = new Map<string, number>();
+    const tracker = lineTracker(future, new Set());
+    const firstFuture = new Map<string, number>();
+    for (const r of await loadOriginalPlan(tx, ctx, access.program.id, { from: today }))
+      firstFuture.set(r.buildId, (firstFuture.get(r.buildId) ?? 0) + units(r.qty));
     const programLine: LineConfig = {
       id: 'program',
       name: 'Program',
@@ -447,24 +464,18 @@ export async function carryForwardPlan(
         actual: done,
         today,
         futureDays: nextLineDays(line, calendar, today, 60),
-        capacity: line === programLine ? () => null : () => lineDayCapacity(line),
+        capacity: (day) => (line === programLine ? null : tracker.capacity(line, day, build.variantId)),
         // carryForward adds this build's own future days itself, so they come out of the line load here.
-        load: (day) =>
-          line === programLine
-            ? 0
-            : loadOf(line.id, day) -
-              (own.get(day) ?? 0) / SCALE +
-              (added.get(`${line.id}|${day}`) ?? 0) / SCALE,
+        load: (day) => (line === programLine ? 0 : tracker.load(line.id, day) - (own.get(day) ?? 0) / SCALE),
         open: Math.max(0, units(build.plannedQty) - units(build.priorQty) - doneBefore) / SCALE,
+        baseline: (firstFuture.get(build.id) ?? 0) / SCALE,
       });
       if (result.carried === 0) continue;
       if (line !== programLine)
         for (const d of result.plan)
           if (d.day >= today) {
             const extra = units(d.qty) - (own.get(d.day) ?? 0);
-            if (extra <= 0) continue;
-            const k = `${line.id}|${d.day}`;
-            added.set(k, (added.get(k) ?? 0) + extra);
+            if (extra > 0) tracker.add(line.id, d.day, extra, build.variantId);
           }
       carried += result.carried;
       unplaced += result.unplaced;

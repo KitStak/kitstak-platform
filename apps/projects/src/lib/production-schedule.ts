@@ -195,6 +195,11 @@ export interface CarryInput {
    * miss forward finds the future full and carries nothing again.
    */
   readonly open?: number;
+  /**
+   * What the plan held from today on before anything was carried (the first plan's future days).
+   * With it, quantity carried by an earlier run is not carried again, even on a partly planned build.
+   */
+  readonly baseline?: number;
 }
 
 export interface CarryResult {
@@ -220,8 +225,13 @@ export function carryForward(input: CarryInput): CarryResult {
     0,
   );
   const futureSum = future.reduce((sum, d) => sum + toUnits(d.qty), 0);
-  const room = input.open === undefined ? Infinity : Math.max(0, toUnits(input.open) - futureSum);
-  const short = Math.min(Math.max(0, planned - built), room);
+  const missed = Math.max(0, planned - built);
+  // The future should hold its first plan plus the miss, never more than is left to build.
+  const target = Math.min(
+    input.open === undefined ? Infinity : toUnits(input.open),
+    missed + (input.baseline === undefined ? futureSum : toUnits(input.baseline)),
+  );
+  const short = Math.min(missed, Math.max(0, target - futureSum));
   if (short === 0) return { plan: mergePlanDays(input.plan), carried: 0, unplaced: 0 };
   const futureLoad = new Map(future.map((d) => [d.day, toUnits(d.qty)]));
   const spread = spreadQuantity({

@@ -190,6 +190,21 @@ describe('carry forward', () => {
     expect(second.plan).toEqual(first.plan);
   });
 
+  it('does not carry the same miss twice on a partly planned build', () => {
+    const input = {
+      plan: [{ day: '2026-12-07', qty: 100 }],
+      actual: new Map<string, number>(),
+      today: '2026-12-08',
+      futureDays: ['2026-12-08', '2026-12-09'],
+      capacity: () => 500,
+      open: 1000,
+      baseline: 0,
+    } as const;
+    const first = carryForward(input);
+    expect(first.carried).toBe(100);
+    expect(carryForward({ ...input, plan: first.plan }).carried).toBe(0);
+  });
+
   it('spills to later days when today is full and reports what is left', () => {
     const result = carryForward({
       plan: [{ day: '2026-12-07', qty: 500 }],
