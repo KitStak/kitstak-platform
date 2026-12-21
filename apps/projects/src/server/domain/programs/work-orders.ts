@@ -28,7 +28,7 @@ import { listTaskActivity, logActivity } from '../activity';
 import { calendarFor, lockSettings, todayInZone, versionConflict } from './_program';
 import { requireProgram, type ProgramAccess } from './access';
 import { cleanWorkOrderRef } from './builds';
-import { lineForBuilds, loadLines } from './lines';
+import { lineForBuilds, loadLines, moveFuturePlan } from './lines';
 import { canBuild } from '@/lib/production-schedule';
 import { emitProgramChanged } from './events';
 import { listRecordLinksFor } from './links';
@@ -400,6 +400,7 @@ export async function updateWorkOrder(
         .update(builds)
         .set({ ...set, version: sql`${builds.version} + 1`, updatedAt: new Date() })
         .where(and(eq(builds.taskId, build.id), eq(builds.orgId, ctx.orgId)));
+      if (set.lineId !== undefined) await moveFuturePlan(tx, ctx, [build.id], set.lineId, today);
       for (const entry of entries)
         await logActivity(tx, ctx, {
           verb: 'build.updated',

@@ -133,16 +133,24 @@ describe.skipIf(!ready)('programs: production lines and plan', () => {
         ),
       ).rejects.toThrow('would no longer build');
 
-      const retired = await lines.retireLine(
-        owner,
-        'LINE',
-        lineA.id,
-        (await lines.listLines(owner, 'LINE')).find((l) => l.id === lineA.id)!.version,
-      );
+      const lineC = await lines.saveLine(owner, 'LINE', { ...base, name: 'Line C', variantIds: [] });
+      await workOrders.updateWorkOrder(owner, 'LINE', order.id, { lineId: lineC.id });
+      const lineOf = async () =>
+        org.query<{ day: string; lineId: string | null }>(
+          `select day::text as day, line_id::text as "lineId" from pm.plan_days
+            where build_id=$1 and superseded_in is null order by day`,
+          [build!.id],
+        );
+      const moved = await lineOf();
+      expect(moved.filter((r) => r.day < later).every((r) => r.lineId === lineA.id)).toBe(true);
+      expect(moved.filter((r) => r.day >= later).every((r) => r.lineId === lineC.id)).toBe(true);
+
+      const retired = await lines.retireLine(owner, 'LINE', lineC.id, lineC.version);
       expect(retired.unassigned).toBeGreaterThanOrEqual(1);
       expect(
         await org.query('select line_id as "lineId" from pm.builds where task_id=$1', [build!.id]),
       ).toEqual([{ lineId: null }]);
+      expect((await lineOf()).filter((r) => r.day >= later).every((r) => r.lineId === null)).toBe(true);
     } finally {
       programs.resetProgramClock();
       await org.destroy();

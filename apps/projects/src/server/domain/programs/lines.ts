@@ -6,14 +6,14 @@
 import 'server-only';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
-import { builds, productionLines, programVariants, tasks } from '@/server/db/schema';
+import { builds, planDays, productionLines, programVariants, tasks } from '@/server/db/schema';
 import { conflict, invalid, notFound } from '@/server/errors';
 import { isIsoDate } from '@/lib/dates';
 import type { IsoDate } from '@/lib/program-types';
 import { canBuild, lineDayCapacity, type LineConfig } from '@/lib/production-schedule';
 import type { DomainContext } from '../_shared';
 import { logActivity } from '../activity';
-import { lockSettings, pgError, versionConflict } from './_program';
+import { calendarFor, lockSettings, pgError, todayInZone, versionConflict } from './_program';
 import { requireProgram } from './access';
 import { emitProgramChanged } from './events';
 
@@ -311,6 +311,31 @@ export async function saveLine(
  * Retires a line. Open builds on it lose the line, so they show up as not assigned; finished
  * builds keep it, so past output still reads by line.
  */
+/**
+ * Points the current plan of the given builds, from today on, at their new line, so line load reads
+ * right at once. Quantities and revisions stay, so past plans and history are untouched.
+ */
+export async function moveFuturePlan(
+  executor: Executor,
+  ctx: DomainContext,
+  buildIds: readonly string[],
+  lineId: string | null,
+  today: IsoDate,
+): Promise<void> {
+  if (buildIds.length === 0) return;
+  await executor
+    .update(planDays)
+    .set({ lineId })
+    .where(
+      and(
+        eq(planDays.orgId, ctx.orgId),
+        inArray(planDays.buildId, [...buildIds]),
+        sql`${planDays.supersededIn} IS NULL`,
+        sql`${planDays.day} >= ${today}::date`,
+      ),
+    );
+}
+
 export async function retireLine(
   ctx: DomainContext,
   key: string,
@@ -318,6 +343,8 @@ export async function retireLine(
   version: number,
 ): Promise<{ unassigned: number }> {
   const access = await requireProgram(ctx, key, 'project:update');
+  const calendar = await calendarFor(db, ctx, access.program, access.settings);
+  const today = todayInZone(calendar.timezone);
   return db.transaction(async (tx) => {
     await lockSettings(tx, [access.program.id], 'update');
     const [line] = await tx
@@ -343,6 +370,13 @@ export async function retireLine(
       .set({ lineId: null, version: sql`${builds.version} + 1`, updatedAt: new Date() })
       .where(and(eq(builds.orgId, ctx.orgId), eq(builds.lineId, line.id), sql`${builds.finishedOn} IS NULL`))
       .returning({ id: builds.taskId });
+    await moveFuturePlan(
+      tx,
+      ctx,
+      cleared.map((b) => b.id),
+      null,
+      today,
+    );
     await logActivity(tx, ctx, {
       verb: 'program.line_retired',
       entityType: 'project',
