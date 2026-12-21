@@ -49,6 +49,7 @@
     "./programs": "./src/programs/index.ts",
     "./rank": "./src/rank.ts",
     "./client-pg": "./src/client-pg.ts",
+    "./preview-tls": "./src/preview-tls.ts",
     "./client-postgres-js": "./src/client-postgres-js.ts"
   },
   "scripts": {

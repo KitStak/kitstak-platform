@@ -159,13 +159,17 @@ async function cloneForeignKeys(db: AppDb, target: string): Promise<number> {
   return fks.length;
 }
 
-async function cloneTriggers(db: AppDb, target: string): Promise<number> {
+async function cloneTriggers(db: AppDb, target: string, deferAudit: boolean): Promise<number> {
+  // Core 0061 installs these two triggers as the owner when the registry becomes active.
+  // The standalone provisioner has no EXECUTE on Core's audit function.
   const triggers = await dbAll<{ def: string }>(
     db,
     sql`SELECT pg_get_triggerdef(t.oid) AS def FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
         JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE n.nspname = ${SOURCE} AND NOT t.tgisinternal
-          AND t.tgname NOT IN ('kitstak_feed_insert','kitstak_feed_update','kitstak_feed_delete')`,
+          AND t.tgname NOT IN ('kitstak_feed_insert','kitstak_feed_update','kitstak_feed_delete')
+          AND NOT (${deferAudit} AND c.relname IN ('audit_log','change_log')
+            AND t.tgname='core_audit_source' AND t.tgfoid=to_regprocedure('core.capture_audit_source()'))`,
   );
   await execAll(
     db,
@@ -215,7 +219,8 @@ async function cloneRowSecurity(db: AppDb, target: string): Promise<number> {
   }>(
     db,
     sql`SELECT tablename AS tbl, policyname AS name, permissive, cmd, roles, qual, with_check AS "check"
-        FROM pg_policies WHERE schemaname = ${SOURCE}`,
+        FROM pg_policies WHERE schemaname = ${SOURCE}
+          AND NOT (tablename=${TENANT_MIGRATIONS_TABLE} AND policyname='worker_ledger')`,
   );
   for (const p of policies) {
     const roles = (Array.isArray(p.roles) ? p.roles : String(p.roles).replace(/[{}]/g, '').split(','))
@@ -239,19 +244,23 @@ async function cloneRowSecurity(db: AppDb, target: string): Promise<number> {
  * Creates schema `target` as an empty structural copy of `wms`. Must run inside a
  * transaction on the PLATFORM (base) handle; throws if the schema already exists.
  */
-export async function cloneWmsSchema(db: AppDb, target: string): Promise<CloneReport> {
+export async function cloneWmsSchema(
+  db: AppDb,
+  target: string,
+  readOnlyTemplate = false,
+): Promise<CloneReport> {
   assertWmsSchemaName(target);
   if (target === SOURCE) throw new Error('Cannot clone the platform schema onto itself');
   // Fully qualified catalog output for every definition printed below (transaction-local).
   await dbRun(db, sql`SELECT set_config('search_path', 'pg_catalog', true)`);
   // The source ledger exists after `db:migrate`; make sure (test databases migrate directly).
-  await ensureTenantLedger(db, SOURCE);
+  if (!readOnlyTemplate) await ensureTenantLedger(db, SOURCE);
   await exec(db, `CREATE SCHEMA ${ident(target)}`);
   const tables = await cloneTables(db, target);
   await cloneIndexes(db, target);
   const functions = await cloneFunctions(db, target);
   const foreignKeys = await cloneForeignKeys(db, target);
-  const triggers = await cloneTriggers(db, target);
+  const triggers = await cloneTriggers(db, target, readOnlyTemplate);
   const views = await cloneViews(db, target);
   const policies = await cloneRowSecurity(db, target);
   // Same head as the platform schema: carry the tenant-migration ledger across.

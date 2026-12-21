@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   CUSTOMER_EMAIL_HELD,
   customerEmailAllowed,
@@ -19,6 +19,36 @@ const MESSAGE = {
   text: 'Open this link.',
   audience: 'account' as const,
 };
+
+it('holds every audience even when a caller passes its own settings and a working provider', async () => {
+  const fetch = vi.fn<FetchLike>();
+  const settings = { ...READY, KITSTAK_MAIL_HOLD: '0', EMAIL_CUSTOMER_SENDS: 'on' };
+  try {
+    vi.stubEnv('KITSTAK_MAIL_HOLD', '1');
+    expect(resolveEmailProvider(settings)).toBe('none');
+    expect(resendReady(settings)).toBe(false);
+    for (const audience of ['customer', 'team', 'account'] as const) {
+      expect(customerEmailAllowed(MESSAGE.to, audience, settings)).toBe(false);
+      expect(await sendWithResend({ ...MESSAGE, audience }, { env: settings, fetch })).toMatchObject({
+        ok: false,
+        kind: 'config',
+      });
+    }
+    expect(fetch).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+it('fails closed on production when a hold setting goes missing', () => {
+  try {
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('KITSTAK_MAIL_HOLD', undefined);
+    expect(resolveEmailProvider(READY)).toBe('none');
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
 
 interface Call {
   readonly url: string;

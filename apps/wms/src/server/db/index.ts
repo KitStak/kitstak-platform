@@ -19,6 +19,7 @@ import { restrictedWarehouse } from '../db/restricted';
  */
 import fs from 'node:fs';
 import { assertPreviewPool } from '@kitstak/auth/vercel-preview';
+import { previewConnection } from '@kitstak/db/preview-tls';
 import path from 'node:path';
 import * as schema from './schema';
 import type { AppDb } from '../api/db';
@@ -95,8 +96,10 @@ export async function openPostgres(
 ): Promise<OpenDatabase> {
   const { default: postgres } = await import('postgres');
   const { drizzle } = await import('drizzle-orm/postgres-js');
+  const transport = previewConnection(process.env, url, 'wms');
   const makeClient = () =>
-    postgres(url, {
+    postgres(transport.connectionString, {
+      ...(transport.ssl ? { ssl: transport.ssl } : {}),
       // Supabase transaction-mode pooler: no server-side prepared statements. Stock postgres-js
       // then spends TWO network round trips on every parameterised query (describe, then
       // bind); patches/postgres@3.4.9.patch (repo root) removes the first one. Keep the patch

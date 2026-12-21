@@ -1,6 +1,27 @@
 import type { NextConfig } from 'next';
+import { PHASE_PRODUCTION_BUILD } from 'next/constants';
 
 const isProd = process.env.NODE_ENV === 'production';
+
+// The attested revision belongs to the verified consumer, not subsequent Portal changes.
+function verifyConsumer() {
+  let login: string;
+  try {
+    const target = new URL(process.env.DATABASE_URL ?? '');
+    if (!['postgresql:', 'postgres:'].includes(target.protocol) || !target.hostname) throw Error();
+    login = decodeURIComponent(target.username).split('.')[0] ?? '';
+  } catch {
+    throw Error('Billing cutover requires a valid database target');
+  }
+  const expected = login === 'kitstak_portal' ? 'worker' : 'legacy';
+  if (
+    !login ||
+    (expected === 'legacy' && login.startsWith('kitstak_')) ||
+    process.env.BILLING_CONSUMER !== expected ||
+    !new RegExp('^' + expected + ':[a-f0-9]{40}$').test(process.env.BILLING_CUTOVER_VERIFIED ?? '')
+  )
+    throw Error('Billing consumer cutover must be verified for this release');
+}
 
 /** Static security headers for every response (same set as apps/crm, minus its per-request CSP). */
 const securityHeaders = [
@@ -67,4 +88,7 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default function configuration(phase: string): NextConfig {
+  if (phase === PHASE_PRODUCTION_BUILD && process.env.VERCEL_ENV === 'production') verifyConsumer();
+  return nextConfig;
+}

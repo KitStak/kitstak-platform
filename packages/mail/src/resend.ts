@@ -1,6 +1,8 @@
 /**
  * Which mail provider is in use, and one send through Resend (docs/billing/CONTRACTS.md section 13.2).
  *
+ * KITSTAK_MAIL_HOLD=1 overrides all rows below. Vercel production defaults to held.
+ *
  *   RESEND_API_KEY   EMAIL_PROVIDER      NODE_ENV          provider
  *   set              resend or unset     any               resend
  *   set              outbox              not production    outbox  (a local choice to keep mail local)
@@ -23,7 +25,17 @@ function clean(value: string | undefined): string | null {
   return trimmed === '' ? null : trimmed;
 }
 
+// Portal passes a filtered copy of its settings. A caller cannot override a runtime hold.
+export function mailHeld(env: NodeJS.ProcessEnv = process.env): boolean {
+  // Production deployments must explicitly opt out of the hold, even on configuration drift.
+  if (process.env.VERCEL_ENV === 'production' && process.env.KITSTAK_MAIL_HOLD !== '0') return true;
+  return [process.env.KITSTAK_MAIL_HOLD, env.KITSTAK_MAIL_HOLD].some(
+    (value) => value !== undefined && value !== '0',
+  );
+}
+
 export function resolveEmailProvider(env: NodeJS.ProcessEnv = process.env): EmailProvider {
+  if (mailHeld(env)) return 'none';
   const production = env.NODE_ENV === 'production';
   const key = clean(env.RESEND_API_KEY);
   const wanted = clean(env.EMAIL_PROVIDER)?.toLowerCase() ?? null;
@@ -49,13 +61,14 @@ const ON_VALUES = new Set(['1', 'true', 'on', 'yes']);
 /**
  * Customer mail is held until EMAIL_CUSTOMER_SENDS is on. EMAIL_CUSTOMER_ALLOWLIST (comma separated
  * addresses or domains, for example `me@example.com,@example.com`) lets test sends through while
- * it is off. Account and team mail always goes.
+ * it is off. The global hold takes precedence over all audience exceptions.
  */
 export function customerEmailAllowed(
   to: string,
   audience: MailAudience | undefined,
   env: NodeJS.ProcessEnv = process.env,
 ): boolean {
+  if (mailHeld(env)) return false;
   if (audience === 'account' || audience === 'team') return true;
   if (ON_VALUES.has(clean(env.EMAIL_CUSTOMER_SENDS)?.toLowerCase() ?? '')) return true;
   const address = to.trim().toLowerCase();
@@ -199,6 +212,7 @@ function messageIdOf(body: string): string | null {
 /** Sends one email through Resend. Never throws: every outcome is in the result. */
 export async function sendWithResend(message: MailMessage, options?: SendOptions): Promise<SendResult> {
   const env = options?.env ?? process.env;
+  if (mailHeld(env)) return { ok: false, kind: 'config', error: 'Outbound mail is paused.' };
   const key = clean(env.RESEND_API_KEY);
   const from = clean(env.EMAIL_FROM);
   const replyTo = clean(message.replyTo) ?? clean(env.EMAIL_REPLY_TO);

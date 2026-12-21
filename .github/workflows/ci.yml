@@ -340,6 +340,13 @@ jobs:
       - name: Database
         run: deploy/ci/db-setup.sh
 
+      - name: Rehearse billing and warehouse workers in isolated PostgreSQL
+        timeout-minutes: 6
+        run: |
+          docker pull postgres@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
+          node deploy/tenant-guards/billing-dispatch.test.mjs
+          (cd apps/wms && node scripts/warehouse-queue-proof.cjs)
+
       - name: T-07 check history through subscription changes
         run: |
           pnpm --silent --filter kitstak-crew db:seed --org=all >/dev/null 2>&1

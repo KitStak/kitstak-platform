@@ -145,8 +145,16 @@ it('allows the pinned Preview pool and rejects redirected connections', async ()
   const { isPreviewTarget } = await import('./preview-target');
   const uri =
     'postgresql://kitstak_portal.umnaggtdhbchktjuqwef@aws-1-us-west-1.pooler.supabase.com:6543/postgres';
-  expect(isPreviewTarget(uri)).toBe(true);
-  expect(isPreviewTarget(uri + '?sslmode=require')).toBe(true);
+  expect(isPreviewTarget(uri, 'shared')).toBe(true);
+  expect(isPreviewTarget(uri + '?sslmode=require', 'shared')).toBe(true);
+  const branch = 'codex/isolated-release-workers';
+  const dedicated =
+    uri.replace('umnaggtdhbchktjuqwef', 'dhwlwxnqvqxmeaggjogy').replace('aws-1', 'aws-0') +
+    '?sslmode=verify-full';
+  expect(isPreviewTarget(uri, branch)).toBe(false);
+  expect(isPreviewTarget(dedicated, branch)).toBe(true);
+  expect(isPreviewTarget(dedicated, 'shared')).toBe(false);
+  expect(isPreviewTarget(dedicated + '&host=other', branch)).toBe(false);
   for (const bad of [
     uri.replace('umnaggtdhbchktjuqwef', 'other'),
     uri.replace('.com:', '.com.invalid:'),

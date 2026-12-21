@@ -4,6 +4,14 @@ import { createPgPool } from './client-pg';
 import { previewRoot } from './preview-root';
 import { X509Certificate } from 'node:crypto';
 
+it('refuses inherited shared reader URLs on the isolated release branch', () => {
+  const env = { VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'codex/isolated-release-workers' };
+  expect(readerUrl('crm', env)).toBeNull();
+  expect(() => readerUrl('pm', { ...env, WORKSPACE_READER_URL: 'unexpected' })).toThrow(
+    'Shared reader disabled',
+  );
+});
+
 const { query, release, connect } = vi.hoisted(() => ({
   query: vi.fn(),
   release: vi.fn(),

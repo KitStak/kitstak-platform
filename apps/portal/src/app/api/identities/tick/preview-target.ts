@@ -1,6 +1,15 @@
-// Pinned to the same Preview project as deploy/preview-db.mjs. Runtime uses port 6543.
-export function isPreviewTarget(value: string): boolean {
+import { assertPreviewPool } from '@kitstak/auth/vercel-preview';
+
+export function isPreviewTarget(value: string, branch = process.env.VERCEL_GIT_COMMIT_REF): boolean {
   try {
+    if (branch === 'codex/isolated-release-workers') {
+      assertPreviewPool(
+        { VERCEL: '1', VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: branch },
+        value,
+        'portal',
+      );
+      return true;
+    }
     const url = new URL(value);
     return (
       ['postgres:', 'postgresql:'].includes(url.protocol) &&

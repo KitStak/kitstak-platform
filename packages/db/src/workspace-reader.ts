@@ -13,6 +13,10 @@ const tables = {
 export function readerUrl(app: App, env: Record<string, string | undefined>) {
   if (env.VERCEL_ENV !== 'preview') return null;
   const value = env.WORKSPACE_READER_URL;
+  if (env.VERCEL_GIT_COMMIT_REF === 'codex/isolated-release-workers') {
+    if (value !== undefined) throw new Error('Shared reader disabled for isolated Preview');
+    return null;
+  }
   if (value === undefined && env.VERCEL_GIT_COMMIT_REF !== 'preview/closure-dec14') return null;
   const url = value && URL.canParse(value) ? new URL(value) : null;
   if (

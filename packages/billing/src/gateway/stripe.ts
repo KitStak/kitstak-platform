@@ -859,6 +859,36 @@ export function createStripeGateway(
     }
   }
 
+  function eventFromProvider(event: Stripe.Event): GatewayEvent {
+    const object = loose(loose(loose(event).data).object);
+    const kind = str(object.object);
+    const subscriptionDetails = loose(loose(object.parent).subscription_details);
+    const reference = str(object.client_reference_id);
+    const orgId =
+      orgIdFrom(object.metadata) ??
+      orgIdFrom(subscriptionDetails.metadata) ??
+      (kind === 'checkout.session' && reference && UUID_RE.test(reference) ? reference : null);
+    return {
+      id: event.id,
+      type: event.type,
+      platformMode:
+        loose(event).account != null || loose(event).context != null || typeof event.livemode !== 'boolean'
+          ? null
+          : event.livemode
+            ? 'live'
+            : 'stripe_test',
+      createdAt: fromUnix(loose(event).created) ?? now(),
+      orgId,
+      customerId: kind === 'customer' ? str(object.id) : idOf(object.customer),
+      subscriptionId:
+        kind === 'subscription'
+          ? str(object.id)
+          : (idOf(subscriptionDetails.subscription) ?? idOf(object.subscription)),
+      invoiceId: kind === 'invoice' ? str(object.id) : null,
+      checkoutSessionId: kind === 'checkout.session' ? str(object.id) : null,
+      payload: event as unknown as Record<string, unknown>,
+    };
+  }
   const gateway: BillingGateway = {
     kind: 'stripe',
 
@@ -1274,28 +1304,11 @@ export function createStripeGateway(
       } catch {
         throw new WebhookSignatureError('Signature does not match');
       }
-      const object = loose(loose(loose(event).data).object);
-      const kind = str(object.object);
-      const subscriptionDetails = loose(loose(object.parent).subscription_details);
-      const reference = str(object.client_reference_id);
-      const orgId =
-        orgIdFrom(object.metadata) ??
-        orgIdFrom(subscriptionDetails.metadata) ??
-        (kind === 'checkout.session' && reference && UUID_RE.test(reference) ? reference : null);
-      return {
-        id: event.id,
-        type: event.type,
-        createdAt: fromUnix(loose(event).created) ?? now(),
-        orgId,
-        customerId: kind === 'customer' ? str(object.id) : idOf(object.customer),
-        subscriptionId:
-          kind === 'subscription'
-            ? str(object.id)
-            : (idOf(subscriptionDetails.subscription) ?? idOf(object.subscription)),
-        invoiceId: kind === 'invoice' ? str(object.id) : null,
-        checkoutSessionId: kind === 'checkout.session' ? str(object.id) : null,
-        payload: event as unknown as Record<string, unknown>,
-      };
+      return eventFromProvider(event);
+    },
+    async retrieveEvent(id: string) {
+      if (!/^evt_[a-zA-Z0-9]{1,128}$/.test(id)) throw Error('Invalid event ID');
+      return eventFromProvider(await stripe().events.retrieve(id));
     },
   };
 

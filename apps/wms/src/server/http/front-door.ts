@@ -24,6 +24,7 @@ import {
   safeAppPath,
 } from '@kitstak/auth/front-door';
 import { withVercelPreviewOrigins } from '@kitstak/auth/vercel-preview';
+import { restrictedWarehouse } from '@/server/db/restricted';
 
 export const LOGIN_PATH = '/login';
 export const FORGOT_PASSWORD_PATH = '/forgot-password';
@@ -99,12 +100,16 @@ export async function frontDoorRedirectFor(
     }
   }
   if (pathname === LOGIN_PATH) {
-    try {
-      const { getPlatformDb } = await import('@/server/api/db');
-      const { ssoPublicStatus } = await import('@/server/repositories/apps-sso');
-      ssoEnabled = (await ssoPublicStatus(await getPlatformDb())).enabled;
-    } catch {
-      ssoEnabled = false;
+    // The restricted platform handle has no warehouse settings before workspace selection.
+    // This controls routing only. Sign-in still enforces warehouse SSO policies.
+    if (!restrictedWarehouse()) {
+      try {
+        const { getPlatformDb } = await import('@/server/api/db');
+        const { ssoPublicStatus } = await import('@/server/repositories/apps-sso');
+        ssoEnabled = (await ssoPublicStatus(await getPlatformDb())).enabled;
+      } catch {
+        ssoEnabled = false;
+      }
     }
     if (hasSessionCookie) {
       try {

@@ -1,5 +1,16 @@
 # Roadmap
 
+## December 20 implementation checkpoint
+
+- [x] T-24. Verify invoice header snapshots on issue, reissue and import. Historical backfills can only use details still available.
+- [x] T-04. Verify Projects lease ownership and Crew job attribution with the optional setting enabled.
+- [ ] T-04. Confirm recovery after worker loss on hosted connections before closing DATA-07 and EVT-04.
+- [ ] T-17. Connect the six proposed event types to their authorized source transactions and consumers. Preserve existing pull and manual paths. Reconcile duplicate effects before activation.
+
+See [V-032](VERIFICATION.md#v-032-delivery-and-invoice-evidence) for the evidence and its limits. Independent technical reviews remain follow-ups.
+
+## Earlier checkpoints
+
 - [x] T-12. Verify Core audit events and organization history. See [V-031](VERIFICATION.md#v-031-organization-audit-history).
 
 - [x] T-07. Verify subscription configurations in CI. See [V-030](VERIFICATION.md#v-030-subscription-configurations).

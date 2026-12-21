@@ -14,6 +14,7 @@
  */
 import { and, desc, eq, lte, sql } from 'drizzle-orm';
 import { billingEmails } from '@kitstak/db/schema';
+import { mailHeld } from '@kitstak/mail';
 import type { EmailTemplateId } from '../email-types';
 import { recordAudit } from '../server/audit';
 import { SYSTEM_ACTOR, errorText, logBilling, rows, type BillingDb, type BillingReadDb } from '../server/db';
@@ -35,6 +36,8 @@ const RETRY_AFTER_MINUTES = 5;
 const RESEND_GAP_MS = 550;
 
 export interface DeliverOptions {
+  /** Worker lease/deadline check before each provider call. Refusal returns unstarted claims. */
+  readonly beforeSend?: () => Promise<void>;
   readonly limit?: number;
   readonly now?: Date;
   /** For tests. Default: process.env. */
@@ -55,7 +58,7 @@ interface ClaimedRow {
   readonly attempts: number;
 }
 
-type Outcome = 'sent' | 'failed' | 'retry' | 'skipped' | 'stop';
+type Outcome = 'sent' | 'failed' | 'retry' | 'skipped' | 'stop' | 'unstarted';
 
 function payloadObject(value: unknown): Record<string, unknown> {
   if (typeof value === 'string') {
@@ -193,7 +196,7 @@ async function deliverClaimed(
   db: BillingDb,
   row: ClaimedRow,
   provider: Exclude<EmailProvider, 'none'>,
-  options: { now: Date; env?: NodeJS.ProcessEnv; fetch?: FetchLike },
+  options: { now: Date; env?: NodeJS.ProcessEnv; fetch?: FetchLike; beforeSend?: () => Promise<void> },
 ): Promise<{ outcome: Outcome; error?: string }> {
   if (!isEmailTemplateId(row.template)) {
     const error = `Unknown email template "${row.template}".`;
@@ -218,6 +221,14 @@ async function deliverClaimed(
     return { outcome: 'sent' };
   }
 
+  if (options.beforeSend) {
+    // A refusal occurs before any request. Keep transport errors on the ordinary retry path.
+    try {
+      await options.beforeSend();
+    } catch {
+      return { outcome: 'unstarted' };
+    }
+  }
   const result = await sendWithResend(
     { to: row.to_email, email, dedupeKey: row.dedupe_key, audience: audienceForTemplate(template) },
     { ...(options.env ? { env: options.env } : {}), ...(options.fetch ? { fetch: options.fetch } : {}) },
@@ -283,7 +294,7 @@ export async function deliverQueuedEmails(
 
   if (provider === 'none') {
     const waiting = await countDue(db, now, options?.keyPrefix);
-    if (waiting > 0) {
+    if (waiting > 0 && !mailHeld(env)) {
       logBilling(
         'error',
         'emails are waiting but no mail provider is set. Set RESEND_API_KEY and EMAIL_FROM.',
@@ -304,6 +315,7 @@ export async function deliverQueuedEmails(
     try {
       ({ outcome, error } = await deliverClaimed(db, row, provider, {
         now,
+        ...(options?.beforeSend ? { beforeSend: options.beforeSend } : {}),
         env,
         ...(options?.fetch ? { fetch: options.fetch } : {}),
       }));
@@ -312,6 +324,20 @@ export async function deliverQueuedEmails(
       outcome = 'retry';
       error = errorText(thrown);
       logBilling('error', 'email delivery hit an error', { emailId: row.id, error });
+    }
+    if (outcome === 'unstarted') {
+      // Return this row and the untouched tail together. Never refund a different claim.
+      const pending = claimed.slice(index);
+      const keys = pending.map((r) => sql`(${r.id}::uuid,${r.attempts}::int)`);
+      await db.execute(sql`
+        UPDATE core.billing_emails AS e
+           SET attempts=e.attempts-1, send_after=${now.toISOString()}::timestamptz
+          FROM (VALUES ${sql.join(keys, sql`,`)}) AS pending(id,attempts)
+         WHERE e.id=pending.id AND e.status='queued' AND e.attempts=pending.attempts
+           AND e.send_after=${retryAt(now).toISOString()}::timestamptz
+      `);
+      report.skipped += pending.length;
+      break;
     }
     if (outcome === 'sent') report.sent += 1;
     else if (outcome === 'failed' || outcome === 'retry') report.failed += 1;
@@ -387,6 +413,8 @@ export async function sendEmailNow<T extends EmailTemplateId>(
   }
 
   if (provider === 'none') {
+    if (mailHeld(env))
+      return { ok: false, provider, error: 'Outbound mail is paused. The email stays queued.' };
     logBilling(
       'error',
       'an email is waiting but no mail provider is set. Set RESEND_API_KEY and EMAIL_FROM.',

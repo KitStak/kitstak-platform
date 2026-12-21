@@ -8,6 +8,7 @@
  */
 import 'server-only';
 import { assertPreviewPool } from '@kitstak/auth/vercel-preview';
+import { previewConnection } from '@kitstak/db/preview-tls';
 import { scopePool } from '@kitstak/db/request-pool';
 import { portalOrg } from '@/server/tenant';
 import type pg from 'pg';
@@ -42,7 +43,9 @@ const globalSlot = globalThis as typeof globalThis & SearchDbGlobal;
 
 export function getSearchDb(): KitstakPgDatabase {
   assertPreviewPool(process.env, env.DATABASE_URL, 'portal');
-  globalSlot.__kitstakPortalSearchRaw ??= createPgPool(env.DATABASE_URL, {
+  const transport = previewConnection(process.env, env.DATABASE_URL, 'portal');
+  globalSlot.__kitstakPortalSearchRaw ??= createPgPool(transport.connectionString, {
+    ...(transport.ssl ? { trustedCa: transport.ssl.ca } : {}),
     max: SEARCH_POOL_MAX,
     statementTimeoutMs: SEARCH_STATEMENT_TIMEOUT_MS,
     applicationName: 'kitstak-portal-search',

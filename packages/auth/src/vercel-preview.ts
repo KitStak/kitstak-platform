@@ -33,11 +33,17 @@ export function assertPreviewPool(
   if (env.VERCEL === '1' && env.VERCEL_ENV === 'preview') {
     // Validate before opening a pool. Never include a driver URL in an error.
     const target = url && URL.canParse(url) ? new URL(url) : null;
+    // This branch must never fall back to the shared Preview pool.
+    const isolated = env.VERCEL_GIT_COMMIT_REF === 'codex/isolated-release-workers';
+    const project = isolated ? 'dhwlwxnqvqxmeaggjogy' : 'umnaggtdhbchktjuqwef';
     if (
       !target ||
       !['postgres:', 'postgresql:'].includes(target.protocol) ||
       !/^aws-\d+-us-west-1\.pooler\.supabase\.com$/.test(target.hostname) ||
-      target.username !== `kitstak_${service}.umnaggtdhbchktjuqwef` ||
+      target.username !== `kitstak_${service}.${project}` ||
+      (isolated &&
+        (target.hostname !== 'aws-0-us-west-1.pooler.supabase.com' ||
+          !['?sslmode=verify-full', '?sslmode=verify-full&uselibpqcompat=true'].includes(target.search))) ||
       target.port !== '6543' ||
       target.pathname !== '/postgres' ||
       target.hash ||
