@@ -383,7 +383,12 @@ export async function autoPlan(
         skipped += 1;
         continue;
       }
-      const built = Array.from(actual.get(build.id)?.values() ?? []).reduce((s, q) => s + units(q), 0);
+      // Output before the first day planned. Output on that day counts against its planned units,
+      // as savePlan counts it, so today's units are not taken off twice.
+      const built = Array.from(actual.get(build.id) ?? []).reduce(
+        (s, [day, q]) => (day < from ? s + units(q) : s),
+        0,
+      );
       const keepPast = past.filter((r) => r.buildId === build.id && r.day < today);
       const left = Math.max(0, units(build.plannedQty) - units(build.priorQty) - built);
       const days = nextLineDays(line, calendar, from, options.days ?? MAX_PLAN_DAYS);
