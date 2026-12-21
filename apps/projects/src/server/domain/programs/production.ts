@@ -177,7 +177,8 @@ export async function getProduction(ctx: DomainContext, key: string, input: Prod
     ).values(),
   );
   const goods = variants.length ? await finishedGoods(ctx, variants).catch(() => null) : null;
-  const todayPlanned = plannedBy.get(today)?.units ?? metrics.schedule[0]?.remaining ?? 0;
+  // Today's target comes from the plan, not the chosen range, so changing the range never changes it.
+  const todayPlanned = rows.reduce((sum, row) => sum + Number(row.scheduled ?? 0), 0);
   const todayActual = metrics.days.at(-1)?.units ?? 0;
   const alerts = productionAlerts({
     held,

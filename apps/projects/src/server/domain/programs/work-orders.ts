@@ -180,6 +180,25 @@ function projectFinish(
   return null;
 }
 
+/** The variants on a work order, each with its kit link and what is left to build of it. */
+function orderVariants(list: readonly ProductionBuild[]) {
+  const byVariant = new Map<
+    string,
+    { link: { coreItemId: string | null; wmsProductId: string | null }; remaining: number }
+  >();
+  for (const b of list) {
+    if (!b.variantId) continue;
+    const open = b.category === 'todo' || b.category === 'in_progress';
+    const left = open ? Math.max(b.plannedQty - b.priorQty - b.builtQty, 0) : 0;
+    const current = byVariant.get(b.variantId);
+    byVariant.set(b.variantId, {
+      link: current?.link ?? { coreItemId: b.coreItemId, wmsProductId: b.wmsProductId },
+      remaining: (current?.remaining ?? 0) + left,
+    });
+  }
+  return [...byVariant.values()];
+}
+
 export async function getWorkOrder(ctx: DomainContext, key: string, id: string): Promise<WorkOrderDetailDTO> {
   const access = await requireProgram(ctx, key);
   const calendar = await calendarFor(db, ctx, access.program, access.settings);
@@ -196,13 +215,13 @@ export async function getWorkOrder(ctx: DomainContext, key: string, id: string):
     where o.org_id = ${ctx.orgId}::uuid and o.build_id in (${ids}) and o.deleted_at is null and ${COUNTED_OUTPUT}
     group by o.work_date order by o.work_date desc`);
   const history = output.rows as unknown as { day: IsoDate; qty: number; scrap: number }[];
-  const first = list[0]!;
-  const variant = first.variantId ? { coreItemId: first.coreItemId, wmsProductId: first.wmsProductId } : null;
-  const [materials, lots, links, activityPages] = await Promise.all([
-    variant && row.remaining > 0
-      ? variantKitShortages(ctx, variant, row.remaining.toFixed(3)).catch(() => null)
-      : Promise.resolve(null),
-    variant ? kitLots(ctx, variant).catch(() => null) : Promise.resolve(null),
+  const variants = orderVariants(list);
+  const pending = variants.filter((v) => v.remaining > 0);
+  const [materialParts, lotParts, links, activityPages] = await Promise.all([
+    Promise.all(
+      pending.map((v) => variantKitShortages(ctx, v.link, v.remaining.toFixed(3)).catch(() => null)),
+    ),
+    Promise.all(variants.map((v) => kitLots(ctx, v.link).catch(() => null))),
     Promise.all(list.map((b) => listRecordLinksFor(ctx, { type: 'pm_build', id: b.id }).catch(() => []))),
     Promise.all(list.map((b) => listTaskActivity(ctx, b.id, { limit: MAX_ACTIVITY }).catch(() => null))),
   ]);
@@ -211,10 +230,26 @@ export async function getWorkOrder(ctx: DomainContext, key: string, id: string):
     .filter((link) => link.type === 'wms_work_order' && !link.dangling)
     .filter((link, index, all) => all.findIndex((other) => other.id === link.id) === index)
     .map((link) => ({ id: link.id, title: link.title, status: link.status, url: link.url }));
-  const transfers = await kitTransfers(ctx, {
-    variant,
-    wmsWorkOrderIds: linkedOrders.map((o) => o.id),
-  }).catch(() => null);
+  const wmsWorkOrderIds = linkedOrders.map((o) => o.id);
+  const transferParts = await Promise.all(
+    (variants.length ? variants.map((v) => v.link) : [null]).map((variant) =>
+      kitTransfers(ctx, { variant, wmsWorkOrderIds }).catch(() => null),
+    ),
+  );
+  // Every variant on the order counts: its own kit, its own share of what is left, its own lots.
+  const materials =
+    pending.length > 0 && materialParts.every((part) => part?.available)
+      ? {
+          available: true as const,
+          components: materialParts.flatMap((part) => (part?.available ? part.components : [])),
+        }
+      : null;
+  const lots = lotParts.every((part) => part === null) ? null : lotParts.flatMap((part) => part ?? []);
+  const transfers = transferParts.every((part) => part === null)
+    ? null
+    : Array.from(new Map(transferParts.flatMap((part) => part ?? []).map((t) => [t.id, t])).values()).sort(
+        (a, b) => b.at.localeCompare(a.at),
+      );
   const shortages =
     materials && materials.available ? materials.components.filter((c) => Number(c.short) > 0) : [];
   const exceptions: string[] = [];
