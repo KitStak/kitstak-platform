@@ -393,17 +393,24 @@ export async function autoPlan(
       );
       const keepPast = past.filter((r) => r.buildId === build.id && r.day < today);
       const left = Math.max(0, units(build.plannedQty) - units(build.priorQty) - built);
+      // Output already logged on the first day is planned there in full, even past the line's limit,
+      // so that day never plans less than was built. Only the rest is spread.
+      const builtFirst = Math.min(left, units(actual.get(build.id)?.get(from) ?? 0));
       const days = nextLineDays(line, calendar, from, options.days ?? MAX_PLAN_DAYS);
       const spread = spreadQuantity({
-        qty: left / SCALE,
+        qty: (left - builtFirst) / SCALE,
         days,
         mode: options.mode ?? 'fill',
         capacity: (day) => tracker.capacity(line, day, build.variantId),
-        load: (day) => tracker.load(line.id, day),
+        load: (day) => tracker.load(line.id, day) + (day === from ? builtFirst / SCALE : 0),
       });
-      for (const d of spread.days) tracker.add(line.id, d.day, units(d.qty), build.variantId);
+      const planned = mergePlanDays(
+        spread.days,
+        builtFirst > 0 ? [{ day: from, qty: builtFirst / SCALE }] : [],
+      );
+      for (const d of planned) tracker.add(line.id, d.day, units(d.qty), build.variantId);
       unplaced += spread.unplaced;
-      changes.push({ buildId: build.id, days: [...keepPast, ...spread.days] });
+      changes.push({ buildId: build.id, days: [...keepPast, ...planned] });
     }
     const rev = changes.length
       ? await writeRevision(tx, ctx, access.program.id, today, changes, 'auto', 'Spread across open days')
