@@ -4,6 +4,41 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-034 Production reconciliation and worker tests
+
+December 21, 2026 UTC. This supersedes V-033's initial inventory. An external
+rollout changed all seven CLI deployments and the database during monitoring.
+[Main CI for #433](https://github.com/KitStak/kitstak-platform/actions/runs/50700759416)
+and [main CI for #436](https://github.com/KitStak/kitstak-platform/actions/runs/50704832435)
+both finished 29/29 after retries. All 191 platform journal entries matched #433
+by hash and five warehouse journals matched 17 names each. Do not replay the
+earlier 70 pending steps.
+
+At 03:06 UTC all seven health checks returned 200 with status ok. The alias IDs
+matched the 02:15 snapshot. No deployment SHA or exact build receipt was available.
+The [read-only inventory](../../deploy/tenant-guards/release-preflight.sql) at
+03:07 UTC showed seven restricted logins with the scoped grant, zero of seven
+expected auth switches, zero of five guard grants and no warehouse queue table.
+The consumer was legacy with no verified timestamp and zero deferred or
+unacknowledged quarantine entries. No role, queue, consumer, mail or entitlement
+change was made here. No current recovery point or authenticated Storage restore
+has been verified here.
+
+Local verification covered seven warehouse tests, including a completed job,
+failure, cancellation, disappearance and the 120 second timeout. The route declares
+300 seconds. Its hosted limit is unconfirmed. All 36 billing worker tests passed
+with synthetic providers. One counted failure leaves a budget of 49. An exception
+with unknown delivery stops further sends. A separate isolated SQL test deferred
+a failing workspace, retried it and reached the second workspace on the next tick.
+Billing and warehouse recovery fixtures passed on disposable PostgreSQL 17 Alpine
+with the image and container user adapted locally. The CI fixture still pins its
+original image. No live provider or application traffic was switched.
+
+Reconcile the CLI receipts and current recovery evidence before activating roles.
+Require guard and auth checks, operational warehouse intake, verified exclusive
+billing dispatch and role-specific application tests. See [recovery](RECOVERY_GATE.md)
+and [the worker procedure](../../packages/billing/WORKER.md).
+
 ## V-033 Production preflight and shared adapters
 
 December 20, 2026 Central time. [#433](https://github.com/KitStak/kitstak-platform/pull/433)

@@ -5,6 +5,12 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
+### December 21, 2026 UTC. Production reconciliation
+
+[V-034](VERIFICATION.md#v-034-production-reconciliation-and-worker-tests) supersedes the initial
+migration inventory. The 70 steps now match. Runtime grants, warehouse intake, worker handoff,
+release provenance and authenticated recovery evidence remain open.
+
 ### December 20, 2026. Production preflight
 
 [#433](https://github.com/KitStak/kitstak-platform/pull/433) merged with deployment skipped.

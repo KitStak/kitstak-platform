@@ -11,7 +11,7 @@ import { provisionAsOwner, reviewedWarehouseBlock } from '../../../scripts/provi
 import { createTestDb } from '../../setup/test-db';
 import { drizzle } from 'drizzle-orm/pglite';
 import type { AppDb } from '@/server/api/db';
-import { submitSetup, setupStatus } from '@/server/tenancy/warehouse-queue';
+import { dispatchSetup, submitSetup, setupStatus } from '@/server/tenancy/warehouse-queue';
 import { assertWarehouseAvailable } from '@/server/auth/plan';
 import { cancel, claim, executeClaim, runOne, type Atomic } from '../../../scripts/warehouse-worker';
 
@@ -49,22 +49,7 @@ it.each(['local', 'worker'])(
       await db
         .insert(member)
         .values({ id: randomUUID(), organizationId: orgId, userId, role: 'owner', createdAt: new Date() });
-      const input = {
-        orgId,
-        userId,
-        warehouse: {
-          name: 'QA Main',
-          code: 'QA1',
-          addressLine: '100 Dock St',
-          city: 'Dallas',
-          state: 'TX',
-          postalCode: '75201',
-          country: 'United States',
-          contactName: 'Owner',
-          contactPhone: '214-555-0100',
-          timezone: 'America/Chicago',
-        },
-      };
+      const input = warehouseInput(orgId, userId);
       await pg.exec(`
       CREATE ROLE kitstak_auth NOLOGIN;
       CREATE ROLE kitstak_scoped NOLOGIN;
@@ -426,3 +411,82 @@ it.each(['local', 'worker'])(
   },
   240_000,
 );
+
+function warehouseInput(orgId: string, userId: string) {
+  return {
+    orgId,
+    userId,
+    warehouse: {
+      name: 'QA Main',
+      code: 'QA1',
+      addressLine: '100 Dock St',
+      city: 'Dallas',
+      state: 'TX',
+      postalCode: '75201',
+      country: 'United States',
+      contactName: 'Owner',
+      contactPhone: '214-555-0100',
+      timezone: 'America/Chicago',
+    },
+  };
+}
+
+function setupQueue(...states: Array<string | null>) {
+  const execute = vi.fn().mockResolvedValueOnce([{ id: randomUUID() }]);
+  for (const state of states) {
+    execute.mockResolvedValueOnce(
+      state === null ? [] : [{ state, warehouse_code: state === 'done' ? 'QA1' : null }],
+    );
+  }
+  execute.mockResolvedValue([{ state: 'running', warehouse_code: null }]);
+  const db = { execute } as unknown as AppDb;
+  return { execute, start: () => dispatchSetup(db, warehouseInput(randomUUID(), randomUUID())) };
+}
+
+it('returns a warehouse only after the worker confirms completion', async () => {
+  vi.useFakeTimers();
+  try {
+    const queue = setupQueue('queued', 'running', 'done');
+    const result = queue.start();
+    await vi.advanceTimersByTimeAsync(4500);
+    await expect(result).resolves.toEqual({ warehouseCode: 'QA1' });
+    expect(queue.execute).toHaveBeenCalledTimes(4);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it.each(['failed', 'cancelled', null])(
+  'rejects a terminal or missing setup job (%s) without a second submission',
+  async (state) => {
+    vi.useFakeTimers();
+    try {
+      const queue = setupQueue(state);
+      const rejected = expect(queue.start()).rejects.toMatchObject({ code: 'INVALID_STATE' });
+      await vi.advanceTimersByTimeAsync(1500);
+      await rejected;
+      expect(queue.execute).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
+
+it('stops polling a pending warehouse after 120 seconds and leaves it with the worker', async () => {
+  vi.useFakeTimers();
+  try {
+    const queue = setupQueue();
+    const rejected = expect(queue.start()).rejects.toMatchObject({
+      code: 'BUSY',
+      message: expect.stringContaining('still pending'),
+    });
+    await vi.advanceTimersByTimeAsync(119999);
+    expect(queue.execute).toHaveBeenCalledTimes(80);
+    await vi.advanceTimersByTimeAsync(1);
+    await rejected;
+    expect(queue.execute).toHaveBeenCalledTimes(81);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});

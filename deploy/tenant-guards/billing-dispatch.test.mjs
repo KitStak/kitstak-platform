@@ -245,6 +245,33 @@ RESET SESSION AUTHORIZATION;
   activate +
   test +
   sweep;
+// Model a delivery exception that consumes the rest of a tick. The first
+// workspace fails again on retry. The next fresh claim must reach workspace two.
+const repeatedFailure =
+  `
+BEGIN;
+UPDATE kitstak_billing_worker.progress SET last_id=NULL, cycle_end=NULL, pending=NULL,
+  retried=NULL,retry_ids='{}',holder=NULL,lease_until='-infinity',resume_at='-infinity';
+` +
+  [1, 1, 2]
+    .map(
+      (expected) => `
+  UPDATE kitstak_billing_worker.progress SET resume_at='-infinity';
+  SET SESSION AUTHORIZATION kitstak_billing_dispatch;
+  DO $$
+  DECLARE token uuid:=gen_random_uuid();
+  BEGIN
+    IF kitstak_billing_worker.claim(token,'start') IS DISTINCT FROM lpad('${expected}',32,'0')::uuid
+      THEN RAISE EXCEPTION 'Repeated failure interrupted the billing cursor'; END IF;
+    ${expected === 1 ? "PERFORM kitstak_billing_worker.claim(token,'defer');" : ''}
+    PERFORM kitstak_billing_worker.claim(token,'finish');
+  END $$;
+  RESET SESSION AUTHORIZATION;
+  `,
+    )
+    .join('') +
+  'ROLLBACK;\n';
+
 const finish =
   "SET kitstak.billing_fixture='synthetic';\n" +
   "SET kitstak.billing_dispatch_resume='approved';\n" +
@@ -272,6 +299,7 @@ const finish =
   RESET SESSION AUTHORIZATION;
   ` +
   page(3, 2) +
+  repeatedFailure +
   reverse;
 // Independent sessions on the disposable Unix socket. The writer holds both
 // transactions open until the checks observe the corresponding advisory locks.
