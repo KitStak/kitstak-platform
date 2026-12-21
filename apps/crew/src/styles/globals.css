@@ -3,6 +3,7 @@
 /* The shared logo component uses Tailwind utilities; include its source in the scan. */
 @source '../../../../packages/ui/src/logo';
 @source '../../../../packages/ui/src/spinner.tsx';
+@source '../../../../packages/ui/src/primitives';
 @source '../../../../packages/ui/src/join-invitations.tsx';
 
 /*
