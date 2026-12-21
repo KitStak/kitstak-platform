@@ -146,7 +146,11 @@ shape as production.
 database" workflow (`.github/workflows/preview-db.yml`; Actions, Preview database, Run workflow) wipes it and loads
 one branch's migrations and demo data with that branch's `deploy/ci/db-setup.sh`. Run it before walking a pull
 request on its preview: put the branch in "ref" and type `wipe` in "confirm". A load takes 1.5 to 3.5 hours, almost all of it the WMS, Projects and Pulse seeds sending one statement at a time over the network (the WMS seed alone took 2 hours 42 minutes on 2026-12-11; the job stops at 6 hours, the most a hosted runner allows); previews are unusable until it finishes. Supabase's own schemas (auth, storage
-and the rest) are left alone. The workflow reads one secret, `PREVIEW_DATABASE_URL` in the `preview-database`
+and the rest) are left alone, and so are the database roles. Once "Restrict Preview services"
+(`.github/workflows/restrict-preview.yml`) has given each preview its own service login, the wipe drops those logins'
+grants with the schemas, so the load gives their `kitstak_scoped` group back its use of schema `core` before the
+migrations run (Core 0063 stops without it, F-131). After the load, run "Restrict Preview services" on `main` to
+put back the rest of the grants; until then the previews can't read the new data. The workflow reads one secret, `PREVIEW_DATABASE_URL` in the `preview-database`
 environment (Settings, Environments): the session pooler address above, port 5432. `deploy/preview-db.mjs` stops the
 run before anything is dropped unless the address signs in to the preview project on a Supabase pooler host, port
 5432, database `postgres`, with no query parameters (libpq lets `?user=` or `?host=` override the rest), so a wrong
