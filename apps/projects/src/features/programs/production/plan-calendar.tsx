@@ -140,8 +140,8 @@ function CalendarChip({
     <>
       <span className="block truncate font-medium text-fg">{build.key}</span>
       <span className={cn('block tabular-nums', isShort ? 'text-warning-text' : 'text-fg-secondary')}>
-        {qtyText(qty)}
-        {built !== null && ` · ${qtyText(built)} built`}
+        {qty === 0 && built !== null ? `${qtyText(built)} built` : qtyText(qty)}
+        {qty !== 0 && built !== null && ` · ${qtyText(built)} built`}
         {original !== qty && ` · was ${qtyText(original)}`}
       </span>
       {isShort && <span className="block text-warning-text">Short of parts</span>}
