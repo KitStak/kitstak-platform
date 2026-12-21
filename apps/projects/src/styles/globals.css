@@ -2,6 +2,7 @@
 @import '@kitstak/ui/styles/tokens.css';
 /* The shared logo component uses Tailwind utilities; include its source in the scan. */
 @source '../../../../packages/ui/src/logo';
+@source '../../../../packages/ui/src/spinner.tsx';
 
 /* Dark variant follows the resolved theme attribute (set before paint by the theme script). */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));

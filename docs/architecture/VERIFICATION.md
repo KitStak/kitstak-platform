@@ -4,6 +4,38 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-033 Production preflight and shared adapters
+
+December 20, 2026 Central time. [#433](https://github.com/KitStak/kitstak-platform/pull/433)
+merged as `d3cf3e644431e56cb57d23bd0679557d7b1d683e`. The merge and source
+candidate `63dd298df` share tree `5fef237481f55de6cca2cecd2629a594c41dd53a`.
+[Candidate CI](https://github.com/KitStak/kitstak-platform/actions/runs/50697242636)
+passed all 29 jobs, including the isolated worker rehearsal. The automated Claude
+check skipped. Independent production approvals remain outstanding.
+
+Production checks ran read only on December 21 at 00:26–00:30 UTC.
+All seven app aliases retained their deployment IDs. The production database has
+none of the seven expected service logins, no scoped group and no billing dispatch
+role or worker schema. Drizzle journals matched the applied migration files after
+normalizing text encoding and line endings. Pending entries by journal were Core 27,
+Crew 7, Ledger 11, Projects 5, Pulse 10, CRM 0 and WMS platform 0. Five WMS schema
+journals each matched 15 of 17 expected names. This totals 70 pending steps.
+Treat these as point-in-time counts and recheck before applying any migration.
+
+No traffic moved. Require [recovery evidence](RECOVERY_GATE.md), independent
+reviews, verified migrations and an exclusive worker handoff before promotion.
+The Storage inventory alone does not establish authenticated recovery. Keep mail
+paused and live charging separate. See [main CI](https://github.com/KitStak/kitstak-platform/actions/runs/50700759416)
+for the independent post-merge run.
+
+The T-03 WMS customer synchronization suite passed 21 local tests. T-17 contract
+coverage is separate from application adoption. Six proposed routes still need
+producer and consumer verification. The T-13 and T-14 follow-up shares Ledger and
+Pulse query readers and six apps' spinner rendering. The app wrappers retain their
+own validation errors and CSS class merging. Local package tests passed 77 in auth
+and 157 in UI with seven auth database cases skipped. No hosted UI verification
+or task closure is claimed.
+
 ## V-032 Delivery and invoice evidence
 
 December 20, 2026. [CI run 50671882410](https://github.com/KitStak/kitstak-platform/actions/runs/50671882410) used the same source tree as c331dc309. The results below apply to the tested scenarios. No whole matrix requirement changes status.

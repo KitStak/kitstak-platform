@@ -5,6 +5,13 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
+### December 20, 2026. Production preflight
+
+[#433](https://github.com/KitStak/kitstak-platform/pull/433) merged with deployment skipped.
+[V-033](VERIFICATION.md#v-033-production-preflight-and-shared-adapters) records the production gap
+and the separate T-13 and T-14 adapter work. Resume with current recovery evidence, independent
+approvals and the restricted runtime migration rehearsal before production traffic changes.
+
 ### December 18, 2026. Package boundaries, subscription configurations and organization audit
 
 [V-029](VERIFICATION.md#v-029-package-boundaries) records T-22 package enforcement and its limits.

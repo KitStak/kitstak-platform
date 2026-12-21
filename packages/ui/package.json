@@ -7,6 +7,7 @@
     "**/*.css"
   ],
   "exports": {
+    "./spinner": "./src/spinner.tsx",
     ".": "./src/index.ts",
     "./join-invitations": "./src/join-invitations.tsx",
     "./app-icon": "./src/app-icon/index.ts",
