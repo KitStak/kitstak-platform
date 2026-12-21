@@ -41,7 +41,7 @@ export function PlanCalendar(props: PlanEditProps) {
   const { dto, days, builds, plans, editable, warnings, onMove } = props;
   const [over, setOver] = useState<IsoDate | null>(null);
   const month = (days[Math.floor(days.length / 2)] ?? dto.from).slice(0, 7);
-  const lineName = new Map(dto.lines.map((l) => [l.id, l.name]));
+  const lineName = new Map([...dto.lines, ...dto.retiredLines].map((l) => [l.id, l.name]));
   return (
     <div className="overflow-x-auto" data-testid="plan-calendar">
       <div className="grid min-w-[760px] grid-cols-7 overflow-hidden rounded-lg border border-border-subtle">

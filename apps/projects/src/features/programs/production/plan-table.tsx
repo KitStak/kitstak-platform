@@ -30,7 +30,7 @@ export interface PlanViewProps {
 }
 
 const lineName = (dto: ProductionPlanDTO, id: string | null) =>
-  (id && dto.lines.find((l) => l.id === id)?.name) || 'No line';
+  (id && [...dto.lines, ...dto.retiredLines].find((l) => l.id === id)?.name) || 'No line';
 
 export function PlanTable({
   dto,
