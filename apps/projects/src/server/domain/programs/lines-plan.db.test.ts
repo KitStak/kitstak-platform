@@ -173,4 +173,50 @@ describe.skipIf(!ready)('programs: production lines and plan', () => {
       await org.destroy();
     }
   }, 90000);
+
+  it('plans the first day at least as high as what was built on it', async () => {
+    const programs = await import('./index');
+    const { createFixtureProgram } = await import('./fixture');
+    const lines = await import('./lines');
+    const plan = await import('./plan');
+    const org = await createTestOrg('programs-plan-built-today');
+    const start = '2026-11-23'; // a Monday
+    programs.setProgramClock(() => new Date(start + 'T15:00:00Z'));
+    try {
+      const owner = await org.member('owner', 'Planner');
+      await createFixtureProgram(owner, { key: 'OVER', startDate: start });
+      const [build] = await org.query<{ id: string; programId: string }>(
+        `select task_id as id, program_id as "programId" from pm.builds
+         where org_id=$1 and build_date=$2 and variant_id is not null order by task_id limit 1`,
+        [org.orgId, start],
+      );
+      await programs.updateBuild(owner, build!.id, { plannedQty: '1000', priorQty: '0' });
+      const line = await lines.saveLine(owner, 'OVER', {
+        workingDays: null,
+        daysOff: [],
+        downRanges: [],
+        ratePerHour: 50,
+        hoursPerDay: 8,
+        downtimeMinutes: 30,
+        changeoverMinutes: 20,
+        name: 'Line A',
+        variantIds: [],
+      });
+      await org.query('update pm.builds set line_id=$1 where task_id=$2', [line.id, build!.id]);
+      // More than the line's daily limit of 375 was built today.
+      await programs.logOutput(owner, 'OVER', {
+        date: start,
+        entries: [{ buildId: build!.id, mode: 'add', qty: '500' }],
+      });
+      expect(await plan.autoPlan(owner, 'OVER', [build!.id])).toMatchObject({ unplaced: 0, skipped: 0 });
+      const { db } = await import('@/server/db');
+      const rows = await plan.loadCurrentPlan(db, owner, build!.programId, { buildIds: [build!.id] });
+      expect(rows[0]).toMatchObject({ day: start, qty: 500 });
+      expect(sum(rows)).toBe(1000);
+      expect(rows.slice(1).every((row) => row.qty <= 375)).toBe(true);
+    } finally {
+      programs.resetProgramClock();
+      await org.destroy();
+    }
+  }, 60000);
 });
