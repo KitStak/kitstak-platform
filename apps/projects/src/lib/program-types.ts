@@ -36,15 +36,7 @@ export type Health = 'on_track' | 'at_risk' | 'off_track';
 export type HealthBasis = 'money_target' | 'unit_target' | 'plan';
 export type RunState = 'planned' | 'in_progress' | 'done' | 'short' | 'cancelled';
 export type ProgramTab =
-  | 'overview'
-  | 'production'
-  | 'builds'
-  | 'variants'
-  | 'price-card'
-  | 'schedule'
-  | 'linked'
-  | 'activity'
-  | 'settings';
+  'overview' | 'production' | 'builds' | 'variants' | 'price-card' | 'linked' | 'activity' | 'settings';
 export type BuildView = 'runs' | 'board' | 'list' | 'table' | 'calendar' | 'timeline';
 export type MinimumStatus = 'none' | 'met' | 'short' | 'pending';
 

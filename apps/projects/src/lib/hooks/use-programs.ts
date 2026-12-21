@@ -231,6 +231,7 @@ type ProductionDTO = Awaited<ReturnType<typeof import('@/server/domain/programs/
 type WorkOrdersDTO = import('@/server/domain/programs/work-orders').WorkOrdersDTO;
 type WorkOrderDetailDTO = import('@/server/domain/programs/work-orders').WorkOrderDetailDTO;
 type LineDTO = import('@/server/domain/programs/lines').LineDTO;
+type ProductionPlanDTO = import('@/lib/production-plan').ProductionPlanDTO;
 
 /** The Production overview for a date range. The server render is the first range's data. */
 export function useProduction(
@@ -260,6 +261,19 @@ export const useWorkOrders = (key: string, opts?: Opts<WorkOrdersDTO>) =>
   useQuery({
     queryKey: [...qk.program(key), 'work-orders'],
     queryFn: () => apiGet<WorkOrdersDTO>(apiPath(p(key, '/work-orders'))),
+    staleTime: 0,
+    ...opts,
+  });
+
+export const useProductionPlan = (
+  key: string,
+  range: { readonly from: IsoDate; readonly to: IsoDate },
+  opts?: Opts<ProductionPlanDTO>,
+) =>
+  useQuery({
+    queryKey: [...qk.program(key), 'plan', range.from, range.to],
+    queryFn: () => apiGet<ProductionPlanDTO>(apiPath(p(key, '/plan'), { from: range.from, to: range.to })),
+    placeholderData: (previous) => previous,
     staleTime: 0,
     ...opts,
   });

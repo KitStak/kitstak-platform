@@ -148,6 +148,20 @@ describe.skipIf(!ready)('programs: production lines and plan', () => {
       const secondPlan = await plan.loadCurrentPlan(db, owner, programId, { buildIds: [second!.id] });
       expect(sum(secondPlan.filter((r) => r.day >= later))).toBe(100);
 
+      // The Schedule read: open work left from today, the current and first plans, and output.
+      const view = await import('./plan-view');
+      const read = await view.getProductionPlan(owner, 'LINE', { from: start, to: '2026-12-06' });
+      expect(read.today).toBe(later);
+      expect(read.lines.map((l) => l.name)).toContain('Line A');
+      expect(read.builds.find((b) => b.id === build!.id)).toMatchObject({ lineId: lineA.id, open: 700 });
+      expect(sum(read.plan.filter((r) => r.buildId === build!.id && r.day >= later))).toBe(700);
+      expect(sum(read.original.filter((r) => r.buildId === build!.id))).toBe(1000);
+      expect(read.actual).toContainEqual({ buildId: build!.id, day: start, qty: 300 });
+      expect(read.revision?.number).toBeGreaterThanOrEqual(3);
+      await expect(view.getProductionPlan(owner, 'LINE', { from: start, to: '2027-03-01' })).rejects.toThrow(
+        'days or fewer',
+      );
+
       const lineC = await lines.saveLine(owner, 'LINE', { ...base, name: 'Line C', variantIds: [] });
       await workOrders.updateWorkOrder(owner, 'LINE', order.id, { lineId: lineC.id });
       const lineOf = async () =>

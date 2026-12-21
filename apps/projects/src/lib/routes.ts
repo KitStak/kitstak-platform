@@ -13,7 +13,6 @@ export const PROGRAM_TABS: readonly ProgramTab[] = [
   'builds',
   'variants',
   'price-card',
-  'schedule',
   'linked',
   'activity',
   'settings',

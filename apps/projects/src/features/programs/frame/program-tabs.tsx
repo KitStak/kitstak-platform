@@ -10,7 +10,6 @@ import { useRouter } from 'next/navigation';
 import {
   Activity,
   Boxes,
-  CalendarClock,
   ChevronDown,
   LayoutDashboard,
   Factory,
@@ -43,7 +42,6 @@ export const PROGRAM_TAB_META: Readonly<
   builds: { label: 'Builds', icon: Boxes },
   variants: { label: 'Variants', icon: Shapes },
   'price-card': { label: 'Price Card', icon: Receipt },
-  schedule: { label: 'Schedule', icon: CalendarClock },
   linked: { label: 'Linked', icon: Link2 },
   activity: { label: 'Activity', icon: Activity },
   settings: { label: 'Settings', icon: Settings2 },

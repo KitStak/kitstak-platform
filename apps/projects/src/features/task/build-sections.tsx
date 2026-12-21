@@ -66,6 +66,7 @@ import {
 } from '@/components/ui';
 import { apiGet, apiPath } from '@/lib/api-client';
 import { qk } from '@/lib/query-keys';
+import { routes } from '@/lib/routes';
 import {
   programInvalidations,
   useBuildLinks,
@@ -522,7 +523,7 @@ export function BuildProperties() {
       {b.scheduleId && inProgram ? (
         <PropertyRow icon={<Repeat2 aria-hidden />} label="Schedule">
           <Link
-            href={`/programs/${encodeURIComponent(task.projectKey)}/schedule`}
+            href={routes.production(task.projectKey, 'schedule')}
             className="rounded-sm px-2 py-1 text-sm text-fg-link underline decoration-border-strong underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-focus"
             data-testid="build-schedule-link"
           >
