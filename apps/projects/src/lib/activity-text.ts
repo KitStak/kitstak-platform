@@ -306,6 +306,16 @@ export function describeProgramActivity(event: ActivityDTO, lookups: ActivityLoo
       return `made this program as a copy of ${str(after.from) ?? 'another program'}`;
     case 'program.settings_changed':
       return 'changed the program settings';
+    case 'program.line_added':
+      return str(after.line) ? `added the production line ${str(after.line)}` : 'added a production line';
+    case 'program.line_updated':
+      return str(after.line) ? `changed the production line ${str(after.line)}` : 'changed a production line';
+    case 'program.line_retired':
+      return str(after.line) ? `retired the production line ${str(after.line)}` : 'retired a production line';
+    case 'program.plan_revised':
+      return typeof after.revision === 'number'
+        ? `saved plan revision ${after.revision}`
+        : 'changed the production plan';
     case 'program.month_closed':
       return centsWords(money.totalCents)
         ? `closed ${monthWord(after.month) ?? 'the month'} at ${centsWords(money.totalCents)}`

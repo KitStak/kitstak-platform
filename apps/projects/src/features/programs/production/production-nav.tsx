@@ -9,6 +9,7 @@ export const PRODUCTION_SECTIONS = [
   { id: 'overview', label: 'Overview' },
   { id: 'work-orders', label: 'Work orders' },
   { id: 'schedule', label: 'Schedule' },
+  { id: 'lines', label: 'Lines' },
 ] as const;
 export type ProductionSection = (typeof PRODUCTION_SECTIONS)[number]['id'];
 

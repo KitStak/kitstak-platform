@@ -99,7 +99,7 @@ export const routes = {
       ? `/programs/${encodeURIComponent(key)}`
       : `/programs/${encodeURIComponent(key)}/${tab}`,
   /** A Production section: the overview, the work orders or the schedule. */
-  production: (key: string, section: 'overview' | 'work-orders' | 'schedule' = 'overview') =>
+  production: (key: string, section: 'overview' | 'work-orders' | 'schedule' | 'lines' = 'overview') =>
     section === 'overview'
       ? `/programs/${encodeURIComponent(key)}/production`
       : `/programs/${encodeURIComponent(key)}/production/${section}`,

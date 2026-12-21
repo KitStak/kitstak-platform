@@ -428,6 +428,55 @@ export const buildScheduleLines = pmSchema.table(
   ],
 );
 
+/** A stretch of days a production line is down ("Press rebuild"). */
+export interface LineDownRange {
+  readonly from: string;
+  readonly to: string;
+  readonly reason: string | null;
+}
+
+/** A production line of a program (0018): its own calendar, rate, downtime, changeover and variants. */
+export const productionLines = pmSchema.table(
+  'production_lines',
+  {
+    id: id(),
+    orgId: orgId(),
+    programId: uuid('program_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    /** Null uses the program work days. */
+    workingDays: smallint('working_days').array(),
+    daysOff: day('days_off')
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    downRanges: jsonb('down_ranges')
+      .$type<LineDownRange[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    /** Standard units per hour. Null means not set. */
+    ratePerHour: qty('rate_per_hour'),
+    hoursPerDay: numeric('hours_per_day', { precision: 5, scale: 2 }).notNull().default('8'),
+    /** Planned downtime every work day, in minutes. */
+    downtimeMinutes: integer('downtime_minutes').notNull().default(0),
+    /** Minutes lost when the line switches to another variant. */
+    changeoverMinutes: integer('changeover_minutes').notNull().default(0),
+    /** The variants the line can build. Empty means every variant. */
+    variantIds: uuid('variant_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    position: integer('position').notNull().default(0),
+    status: text('status', { enum: ['active', 'retired'] })
+      .notNull()
+      .default('active'),
+    version: version(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('production_lines_program_idx').on(t.orgId, t.programId, t.position)],
+);
 /** 2.2.10 Build facts (1 to 1 with a kind 'build' task; kept consistent by `builds_match_task`). */
 export const builds = pmSchema.table(
   'builds',
@@ -471,6 +520,8 @@ export const builds = pmSchema.table(
     holdReason: text('hold_reason'),
     /** The customer's target date (0017), apart from the build date. */
     customerDueOn: day('customer_due_on'),
+    /** The production line the build runs on (0018). */
+    lineId: uuid('line_id').references(() => productionLines.id, { onDelete: 'set null' }),
     version: version(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -648,3 +699,54 @@ export type BuildOutputRow = typeof buildOutput.$inferSelect;
 export type ProgramLedgerEntry = typeof programLedger.$inferSelect;
 export type ProgramClose = typeof programCloses.$inferSelect;
 export type WizardDraft = typeof wizardDrafts.$inferSelect;
+
+/** A save of the day by day plan (0018). Number 1 is the original plan. */
+export const planRevisions = pmSchema.table(
+  'plan_revisions',
+  {
+    id: id(),
+    orgId: orgId(),
+    programId: uuid('program_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    number: integer('number').notNull(),
+    note: text('note'),
+    createdBy: uuid('created_by'),
+    createdAt: createdAt(),
+  },
+  (t) => [unique('plan_revisions_program_number_key').on(t.programId, t.number)],
+);
+
+/**
+ * The quantity planned for one build on one day, in one revision (0018). The current plan is the
+ * rows with no superseded_in. Past days are never rewritten, so planned against actual keeps both
+ * the original and the latest plan.
+ */
+export const planDays = pmSchema.table(
+  'plan_days',
+  {
+    id: id(),
+    orgId: orgId(),
+    programId: uuid('program_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    buildId: uuid('build_id')
+      .notNull()
+      .references(() => builds.taskId, { onDelete: 'cascade' }),
+    lineId: uuid('line_id').references(() => productionLines.id, { onDelete: 'set null' }),
+    day: day('day').notNull(),
+    qty: qty('qty').notNull(),
+    source: text('source', { enum: ['auto', 'manual', 'carry', 'split', 'move'] })
+      .notNull()
+      .default('manual'),
+    revision: integer('revision').notNull(),
+    supersededIn: integer('superseded_in'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('plan_days_current_key')
+      .on(t.buildId, t.day)
+      .where(sql`${t.supersededIn} IS NULL`),
+    index('plan_days_program_revision_idx').on(t.orgId, t.programId, t.revision),
+  ],
+);

@@ -21,6 +21,7 @@ const updateSchema = z.object({
       held: z.boolean().optional(),
       holdReason: z.string().max(500, 'Use 500 characters or fewer.').nullable().optional(),
       customerDueOn: isoDate.nullable().optional(),
+      lineId: uuid.nullable().optional(),
     })
     .strict(),
 });

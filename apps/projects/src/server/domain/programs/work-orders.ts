@@ -28,6 +28,8 @@ import { listTaskActivity, logActivity } from '../activity';
 import { calendarFor, lockSettings, todayInZone, versionConflict } from './_program';
 import { requireProgram, type ProgramAccess } from './access';
 import { cleanWorkOrderRef } from './builds';
+import { lineForBuilds, loadLines } from './lines';
+import { canBuild } from '@/lib/production-schedule';
 import { emitProgramChanged } from './events';
 import { listRecordLinksFor } from './links';
 
@@ -56,7 +58,7 @@ export async function loadProductionBuilds(
       b.planned_qty::float8 as "plannedQty", b.prior_qty::float8 as "priorQty", b.built_qty::float8 as "builtQty",
       s.category, s.name as "statusName", b.held, b.hold_reason as "holdReason", b.closed_short as "closedShort",
       b.close_reason as "closeReason", b.build_date::text as "buildDate", b.customer_due_on::text as "customerDueOn",
-      v.core_item_id::text as "coreItemId", v.wms_product_id as "wmsProductId", b.version
+      v.core_item_id::text as "coreItemId", v.wms_product_id as "wmsProductId", b.line_id::text as "lineId", b.version
     from pm.builds b
     join pm.tasks t on t.id = b.task_id and t.org_id = b.org_id and t.deleted_at is null
     join pm.statuses s on s.id = t.status_id
@@ -135,6 +137,12 @@ export interface WorkOrderDetailDTO {
   readonly heldFlag: boolean;
   /** An open build is held by its status name, which only a status change releases. */
   readonly statusHold: boolean;
+  /** The line the open builds run on, when they share one. */
+  readonly line: { readonly id: string; readonly name: string } | null;
+  /** Open builds run on more than one line. */
+  readonly mixedLines: boolean;
+  /** The program's active lines, and whether each can build this work order's variants. */
+  readonly lines: readonly { readonly id: string; readonly name: string; readonly canBuild: boolean }[];
   readonly activity: readonly ActivityDTO[];
 }
 
@@ -198,14 +206,18 @@ export async function getWorkOrder(ctx: DomainContext, key: string, id: string):
   const history = output.rows as unknown as { day: IsoDate; qty: number; scrap: number }[];
   const first = list[0]!;
   const variant = first.variantId ? { coreItemId: first.coreItemId, wmsProductId: first.wmsProductId } : null;
-  const [materials, lots, links, activityPages] = await Promise.all([
+  const [materials, lots, links, activityPages, lineRows] = await Promise.all([
     variant && row.remaining > 0
       ? variantKitShortages(ctx, variant, row.remaining.toFixed(3)).catch(() => null)
       : Promise.resolve(null),
     variant ? kitLots(ctx, variant).catch(() => null) : Promise.resolve(null),
     Promise.all(list.map((b) => listRecordLinksFor(ctx, { type: 'pm_build', id: b.id }).catch(() => []))),
     Promise.all(list.map((b) => listTaskActivity(ctx, b.id, { limit: MAX_ACTIVITY }).catch(() => null))),
+    loadLines(db, ctx, access.program.id),
   ]);
+  const openLineIds = new Set(list.filter(isOpenBuild).map((b) => b.lineId ?? null));
+  const currentLineId = openLineIds.size === 1 ? [...openLineIds][0]! : null;
+  const currentLine = lineRows.find((l) => l.id === currentLineId) ?? null;
   const linkedOrders = links
     .flat()
     .filter((link) => link.type === 'wms_work_order' && !link.dangling)
@@ -263,6 +275,11 @@ export async function getWorkOrder(ctx: DomainContext, key: string, id: string):
     exceptions,
     heldFlag: list.some((b) => isOpenBuild(b) && b.held),
     statusHold: list.some((b) => isOpenBuild(b) && !b.held && isHeldBuild(b)),
+    line: currentLine ? { id: currentLine.id, name: currentLine.name } : null,
+    mixedLines: openLineIds.size > 1,
+    lines: lineRows
+      .filter((l) => l.status === 'active')
+      .map((l) => ({ id: l.id, name: l.name, canBuild: list.every((b) => canBuild(l, b.variantId)) })),
     activity,
   };
 }
@@ -272,6 +289,8 @@ export interface WorkOrderPatch {
   readonly held?: boolean;
   readonly holdReason?: string | null;
   readonly customerDueOn?: IsoDate | null;
+  /** The production line for the open builds. Null clears it. */
+  readonly lineId?: string | null;
 }
 
 /**
@@ -303,6 +322,11 @@ export async function updateWorkOrder(
       .from(builds)
       .where(and(eq(builds.orgId, ctx.orgId), inArray(builds.taskId, [...row.buildIds])))
       .for('update');
+    const openList = list.filter(isOpenBuild);
+    const line =
+      patch.lineId === undefined
+        ? undefined
+        : await lineForBuilds(tx, ctx, access.program.id, patch.lineId, openList);
     for (const build of list) {
       const set: Partial<typeof builds.$inferInsert> = {};
       const entries: { field: string; before: unknown; after: unknown }[] = [];
@@ -322,6 +346,14 @@ export async function updateWorkOrder(
           field: 'held',
           before: { held: build.held, reason: build.holdReason },
           after: { held: patch.held, reason: patch.held ? reason : null },
+        });
+      }
+      if (line !== undefined && open && (line?.id ?? null) !== (build.lineId ?? null)) {
+        set.lineId = line?.id ?? null;
+        entries.push({
+          field: 'line',
+          before: { id: build.lineId ?? null },
+          after: { id: line?.id ?? null, name: line?.name ?? null },
         });
       }
       if (patch.customerDueOn !== undefined && patch.customerDueOn !== build.customerDueOn) {
