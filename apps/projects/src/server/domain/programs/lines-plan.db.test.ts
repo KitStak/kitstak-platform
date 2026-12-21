@@ -133,6 +133,21 @@ describe.skipIf(!ready)('programs: production lines and plan', () => {
         ),
       ).rejects.toThrow('would no longer build');
 
+      // A partly planned build: 100 of 1,000 planned on a past day, nothing built. Carry moves it once.
+      const [second] = await org.query<{ id: string }>(
+        `select task_id as id from pm.builds where org_id=$1 and task_id<>$2 and build_date>=$3
+          order by build_date, task_id limit 1`,
+        [org.orgId, build!.id, later],
+      );
+      programs.setProgramClock(() => new Date(start + 'T15:00:00Z'));
+      await programs.updateBuild(owner, second!.id, { plannedQty: '1000', priorQty: '0' });
+      await plan.savePlan(owner, 'LINE', [{ buildId: second!.id, days: [{ day: start, qty: 100 }] }]);
+      programs.setProgramClock(() => new Date(later + 'T15:00:00Z'));
+      expect((await plan.carryForwardPlan(owner, 'LINE', [second!.id])).carried).toBe(100);
+      expect((await plan.carryForwardPlan(owner, 'LINE', [second!.id])).carried).toBe(0);
+      const secondPlan = await plan.loadCurrentPlan(db, owner, programId, { buildIds: [second!.id] });
+      expect(sum(secondPlan.filter((r) => r.day >= later))).toBe(100);
+
       const lineC = await lines.saveLine(owner, 'LINE', { ...base, name: 'Line C', variantIds: [] });
       await workOrders.updateWorkOrder(owner, 'LINE', order.id, { lineId: lineC.id });
       const lineOf = async () =>
