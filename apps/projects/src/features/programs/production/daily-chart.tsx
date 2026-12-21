@@ -116,7 +116,7 @@ export function DailyChart({
             onFocus={() => setHover(index)}
             onBlur={() => setHover(null)}
             className={cn(
-              'flex h-full min-w-0 flex-1 items-end justify-center gap-[2px] rounded-t-sm px-[10%] outline-none focus-visible:outline-2 focus-visible:outline-focus',
+              'flex h-full min-w-0 flex-1 items-end justify-center gap-[2px] rounded-t-sm px-0.5 outline-none focus-visible:outline-2 focus-visible:outline-focus',
               hover === index && 'bg-hover',
             )}
           >

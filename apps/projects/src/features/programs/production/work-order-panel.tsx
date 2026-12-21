@@ -220,7 +220,7 @@ function Detail({
           </ul>
         )}
       </Section>
-      <Section title="Transfers">
+      <Section title="Recent moves of this kit">
         <Transfers data={data} />
       </Section>
       <Section title="Builds">

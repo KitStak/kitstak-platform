@@ -88,13 +88,16 @@ export function workOrderId(ref: string | null, rootBuildId: string): string {
   return ref ? `ref:${ref.trim().toLowerCase()}` : `build:${rootBuildId}`;
 }
 
+const refKey = (ref: string | null) => ref?.trim().toLowerCase() || null;
+const sameRef = (a: string | null, b: string | null) => refKey(a) === refKey(b);
+
 function rootOf(build: WorkOrderBuild, byId: ReadonlyMap<string, WorkOrderBuild>): string {
   let current = build;
   const seen = new Set<string>([current.id]);
   while (current.splitFromId) {
     const parent = byId.get(current.splitFromId);
     // A parent with a work order number of its own belongs to that work order, not this one.
-    if (!parent || seen.has(parent.id) || parent.workOrderRef !== build.workOrderRef) break;
+    if (!parent || seen.has(parent.id) || sameRef(parent.workOrderRef, build.workOrderRef) === false) break;
     seen.add(parent.id);
     current = parent;
   }
