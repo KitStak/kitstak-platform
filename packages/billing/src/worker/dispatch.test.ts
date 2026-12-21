@@ -174,6 +174,26 @@ describe('isolated worker', () => {
     expect(x.alert).toHaveBeenCalled();
     expect(x.query.mock.calls.some(([, p]) => p?.[1] === 'defer')).toBe(true);
   });
+  it('charges a counted failure once and lets the next workspace use the remaining budget', async () => {
+    const x = fixture();
+    const seen: Array<[string | undefined, number | undefined]> = [];
+    actions.deliver
+      .mockImplementationOnce(async (_db, options) => {
+        seen.push([requestOrg(), options?.limit]);
+        return { sent: 0, failed: 1, skipped: 0 };
+      })
+      .mockImplementationOnce(async (_db, options) => {
+        seen.push([requestOrg(), options?.limit]);
+        return { sent: 1, failed: 0, skipped: 0 };
+      });
+    expect(await (await x.tick()).json()).toMatchObject({ ok: false });
+    expect(seen).toEqual([
+      [ids[0], 50],
+      [ids[1], 49],
+    ]);
+    expect(x.state.ready).toBe(false);
+    expect(x.query.mock.calls.filter(([, args]) => args?.[1] === 'defer')).toHaveLength(1);
+  });
   it('enforces one mail budget for the complete tick', async () => {
     const x = fixture();
     actions.deliver.mockResolvedValueOnce({ sent: 49, failed: 1, skipped: 0 });
