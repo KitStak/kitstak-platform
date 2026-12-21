@@ -108,7 +108,7 @@ export function SchedulePage({
       r.revision === null
         ? 'Nothing left to plan'
         : r.unplaced > 0
-          ? `Planned. ${qtyText(r.unplaced)} ${dto.unit} did not fit.`
+          ? `Planned. ${qtyText(r.unplaced)} ${dto.unit} did not fit before the line's last open day.`
           : 'Planned',
   });
   const carry = useServerAction(carryForwardAction, {
@@ -143,8 +143,15 @@ export function SchedulePage({
         : 'manual';
     await save.run({ key, source, changes });
   }
+  // Auto plan fills a line's free time, so it only takes builds on a line with a rate.
+  const rated = new Set(dto.lines.filter((l) => l.ratePerHour !== null).map((l) => l.id));
   const toPlan = dto.builds.filter(
-    (b) => !b.finished && !b.held && unplanned(b, plans.get(b.id), dto.today) > 0,
+    (b) =>
+      !b.finished &&
+      !b.held &&
+      b.lineId !== null &&
+      rated.has(b.lineId) &&
+      unplanned(b, plans.get(b.id), dto.today) > 0,
   );
   const over = overPlanned(dto, draft);
   const late = dto.builds.filter((b) => {
@@ -196,11 +203,13 @@ export function SchedulePage({
               </Button>
             </>
           ) : (
-            dto.canPlan && (
+            dto.canPlan &&
+            dto.lines.length > 0 && (
               <>
                 <Select
                   aria-label="How to plan"
                   size="sm"
+                  className="w-36"
                   value={autoMode}
                   onValueChange={(v) => setAutoMode(v as AutoMode)}
                   options={AUTO_OPTIONS}
