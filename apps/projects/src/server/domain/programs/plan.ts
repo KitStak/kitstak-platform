@@ -123,9 +123,11 @@ export async function loadActualByBuild(
   executor: Executor,
   ctx: DomainContext,
   buildIds: readonly string[],
+  range?: { readonly from: IsoDate; readonly to: IsoDate },
 ): Promise<Map<string, Map<IsoDate, number>>> {
   const map = new Map<string, Map<IsoDate, number>>();
   if (buildIds.length === 0) return map;
+  const inRange = range ? sql`and o.work_date between ${range.from}::date and ${range.to}::date` : sql``;
   const ids = sql.join(
     buildIds.map((id) => sql`${id}::uuid`),
     sql`, `,
@@ -133,7 +135,7 @@ export async function loadActualByBuild(
   const result = await executor.execute(sql`select o.build_id::text as "buildId", o.work_date::text as day,
       sum(o.qty)::float8 as qty
     from pm.build_output o
-    where o.org_id = ${ctx.orgId}::uuid and o.build_id in (${ids}) and o.deleted_at is null and ${COUNTED_OUTPUT}
+    where o.org_id = ${ctx.orgId}::uuid and o.build_id in (${ids}) and o.deleted_at is null and ${COUNTED_OUTPUT} ${inRange}
     group by o.build_id, o.work_date`);
   for (const row of result.rows as unknown as { buildId: string; day: IsoDate; qty: number }[]) {
     const days = map.get(row.buildId) ?? new Map<IsoDate, number>();

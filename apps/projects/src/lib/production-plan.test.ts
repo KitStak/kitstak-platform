@@ -71,6 +71,7 @@ const dto: ProductionPlanDTO = {
       variantIds: [],
     },
   ],
+  retiredLines: [],
   builds: [build('b1'), build('b2', { variantId: 'v2', open: 50, plannedQty: 50 })],
   plan: [
     { buildId: 'b1', day: '2026-12-07', qty: 100, source: 'auto', lineId: 'line-a' },

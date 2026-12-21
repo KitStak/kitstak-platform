@@ -50,7 +50,7 @@ export async function getProductionPlan(
     throw invalid(`Pick ${MAX_PLAN_RANGE_DAYS} days or fewer.`);
   const programId = access.program.id;
   const [lineRows, all, inRange, future, original, org, [latest]] = await Promise.all([
-    loadLines(db, ctx, programId, { activeOnly: true }),
+    loadLines(db, ctx, programId),
     loadProductionBuilds(db, ctx, access.program),
     loadCurrentPlan(db, ctx, programId, { from, to }),
     loadCurrentPlan(db, ctx, programId, { from: today }),
@@ -73,12 +73,25 @@ export async function getProductionPlan(
       lineId: row.lineId,
     });
   const touched = new Set([...plan.values()].map((r) => r.buildId));
-  const shown = all.filter((b) => b.category !== 'cancelled' && (isOpen(b) || touched.has(b.id)));
-  const actualBy = await loadActualByBuild(
-    db,
-    ctx,
-    shown.map((b) => b.id),
-  );
+  const kept = all.filter((b) => b.category !== 'cancelled');
+  const first = kept.filter((b) => isOpen(b) || touched.has(b.id));
+  const firstIds = new Set(first.map((b) => b.id));
+  // A finished build with no plan rows here still shows when it has output in the range.
+  const [actualBy, rangeOnly] = await Promise.all([
+    loadActualByBuild(
+      db,
+      ctx,
+      first.map((b) => b.id),
+    ),
+    loadActualByBuild(
+      db,
+      ctx,
+      kept.filter((b) => !firstIds.has(b.id)).map((b) => b.id),
+      { from, to },
+    ),
+  ]);
+  for (const [buildId, days] of rangeOnly) actualBy.set(buildId, days);
+  const shown = kept.filter((b) => firstIds.has(b.id) || rangeOnly.has(b.id));
   const builds: PlanBuildDTO[] = shown.map((b) => {
     const before = Array.from(actualBy.get(b.id) ?? []).reduce(
       (sum, [day, qty]) => (day < today ? sum + units(qty) : sum),
@@ -117,7 +130,10 @@ export async function getProductionPlan(
     to,
     calendar,
     holidays: org.holidays.filter((h) => h.date >= from && h.date <= to && calendar.daysOff.includes(h.date)),
-    lines: lineRows.map(toLineConfig),
+    lines: lineRows.filter((l) => l.status === 'active').map(toLineConfig),
+    retiredLines: lineRows
+      .filter((l) => l.status !== 'active' && builds.some((b) => b.lineId === l.id))
+      .map((l) => ({ id: l.id, name: `${l.name} (retired)` })),
     builds,
     plan: [...plan.values()].filter((r) => shownIds.has(r.buildId)),
     original: original

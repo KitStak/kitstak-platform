@@ -28,11 +28,12 @@ export interface PlanTimelineProps extends PlanEditProps {
 export function PlanTimeline(props: PlanTimelineProps) {
   const { dto, days, builds, plans } = props;
   const groups = [
-    ...dto.lines.map((line) => ({ id: line.id as string | null, name: line.name })),
-    { id: null, name: 'No line' },
+    ...dto.lines.map((line) => ({ id: line.id as string | null, name: line.name, active: true })),
+    ...dto.retiredLines.map((line) => ({ id: line.id as string | null, name: line.name, active: false })),
+    { id: null, name: 'No line', active: false },
   ]
     .map((group) => ({ ...group, builds: builds.filter((b) => (b.lineId ?? null) === group.id) }))
-    .filter((group) => group.id !== null || group.builds.length > 0);
+    .filter((group) => group.active || group.builds.length > 0);
   const template = { gridTemplateColumns: `14rem repeat(${days.length}, minmax(2.75rem, 1fr))` };
   return (
     <div className="overflow-x-auto rounded-lg border border-border-subtle" data-testid="plan-timeline">
@@ -66,6 +67,7 @@ function TimelineGroup(
     readonly group: {
       readonly id: string | null;
       readonly name: string;
+      readonly active: boolean;
       readonly builds: readonly PlanBuildDTO[];
     };
   },
@@ -77,7 +79,8 @@ function TimelineGroup(
         {group.name}
       </div>
       {days.map((day) => {
-        if (!group.id) return <div key={day} className="border-b border-border-subtle" aria-hidden />;
+        if (!group.id || !group.active)
+          return <div key={day} className="border-b border-border-subtle" aria-hidden />;
         const load = lineDay(dto, plans, group.id, day);
         const over =
           load.planned > 0 && (!load.open || (load.capacity !== null && load.planned > load.capacity));

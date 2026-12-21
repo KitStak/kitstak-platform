@@ -158,6 +158,7 @@ describe.skipIf(!ready)('programs: production lines and plan', () => {
       expect(sum(read.original.filter((r) => r.buildId === build!.id))).toBe(1000);
       expect(read.actual).toContainEqual({ buildId: build!.id, day: start, qty: 300 });
       expect(read.revision?.number).toBeGreaterThanOrEqual(3);
+      expect(read.retiredLines).toEqual([]);
       await expect(view.getProductionPlan(owner, 'LINE', { from: start, to: '2027-03-01' })).rejects.toThrow(
         'days or fewer',
       );

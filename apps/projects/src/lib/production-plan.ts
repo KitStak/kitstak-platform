@@ -67,6 +67,8 @@ export interface ProductionPlanDTO {
   readonly calendar: ProgramCalendar;
   readonly holidays: readonly { readonly date: IsoDate; readonly name: string }[];
   readonly lines: readonly LineConfig[];
+  /** Retired lines that shown builds still name, so their history keeps its group. */
+  readonly retiredLines: readonly { readonly id: string; readonly name: string }[];
   readonly builds: readonly PlanBuildDTO[];
   /** The current plan: rows in the range, and every row from today on. */
   readonly plan: readonly PlanRowDTO[];
