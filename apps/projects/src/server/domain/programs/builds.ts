@@ -256,6 +256,22 @@ export interface InsertBuildInput {
   readonly scheduleDate?: IsoDate | null;
   readonly splitFromId?: string | null;
   readonly description?: string | null;
+  /** The outside work order number; builds with the same number roll up to one work order. */
+  readonly workOrderRef?: string | null;
+  readonly customerDueOn?: IsoDate | null;
+  readonly held?: boolean;
+  readonly holdReason?: string | null;
+}
+
+/** A work order number as stored: trimmed, null when blank. Throws when it is too long. */
+export function cleanWorkOrderRef(value: string | null | undefined): string | null {
+  const text = value?.trim() ?? '';
+  if (!text) return null;
+  if (text.length > 64)
+    throw invalid('Use 64 characters or fewer for the work order number.', {
+      workOrderRef: 'Use 64 characters or fewer.',
+    });
+  return text;
 }
 
 /** A quantity from the planner (text) or the agent (a JSON number or a numeric string). */
@@ -357,6 +373,10 @@ export async function insertBuild(
     scheduleDate: input.scheduleDate ?? null,
     occurrenceVariantId: input.scheduleId ? (variant?.id ?? null) : null,
     splitFromId: input.splitFromId ?? null,
+    workOrderRef: cleanWorkOrderRef(input.workOrderRef),
+    customerDueOn: input.customerDueOn ?? null,
+    held: input.held ?? false,
+    holdReason: input.held ? (input.holdReason ?? null) : null,
   });
   return { taskId: task.id, number: task.number };
 }
@@ -1498,6 +1518,11 @@ export async function splitBuildIn(
     rateOverrideReason: current.rateOverrideReason,
     plannedFrom: 'split',
     splitFromId: taskId,
+    // The rest stays on the same work order, so the work order counts its quantity once.
+    workOrderRef: current.workOrderRef,
+    customerDueOn: current.customerDueOn,
+    held: current.held,
+    holdReason: current.holdReason,
   });
   const newPlanned = completed;
   await tx

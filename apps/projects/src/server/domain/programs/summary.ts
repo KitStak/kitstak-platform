@@ -323,7 +323,7 @@ export async function getProgramSummary(
   const orders =
     await db.execute(sql`with open_orders as (select b.build_date,t.number, ${program.key}::text || '-' || t.number::text as key,t.title,
     b.planned_qty::text as "plannedQty",b.prior_qty::text as "priorQty",b.built_qty::text as "builtQty",
-    s.category='in_progress' as active, (${held}::boolean or lower(trim(s.name)) in ('on hold','hold','paused')) as held
+    s.category='in_progress' as active, (${held}::boolean or b.held or lower(trim(s.name)) in ('on hold','hold','paused')) as held
     from pm.builds b join pm.tasks t on t.id=b.task_id and t.org_id=b.org_id and t.deleted_at is null
     join pm.statuses s on s.id=t.status_id and s.category in ('todo','in_progress')
     where b.org_id=${ctx.orgId}::uuid and b.program_id=${program.id}::uuid

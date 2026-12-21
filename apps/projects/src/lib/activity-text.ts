@@ -386,6 +386,22 @@ export function describeProgramActivity(event: ActivityDTO, lookups: ActivityLoo
         return variant(event.after)
           ? `changed the variant to ${variant(event.after)}`
           : 'changed the variant';
+      if (event.field === 'work_order_ref')
+        return typeof event.after === 'string' && event.after
+          ? `set the work order number to ${event.after}`
+          : 'cleared the work order number';
+      if (event.field === 'held')
+        return after.held === true
+          ? str(after.reason)
+            ? `put this build on hold: ${str(after.reason)}`
+            : 'put this build on hold'
+          : 'took this build off hold';
+      if (event.field === 'customer_due_on')
+        return shortDay(event.after)
+          ? `set the customer date to ${shortDay(event.after)}`
+          : 'cleared the customer date';
+      if (event.field === 'line')
+        return str(after.name) ? `assigned this build to ${str(after.name)}` : 'cleared the production line';
       if (typeof after.undone === 'number') return `undid ${after.undone} new builds`;
       return 'updated this build';
     case 'build.moved':

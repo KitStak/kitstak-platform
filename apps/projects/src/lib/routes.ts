@@ -98,6 +98,11 @@ export const routes = {
     tab === 'overview'
       ? `/programs/${encodeURIComponent(key)}`
       : `/programs/${encodeURIComponent(key)}/${tab}`,
+  /** A Production section: the overview, the work orders or the schedule. */
+  production: (key: string, section: 'overview' | 'work-orders' | 'schedule' = 'overview') =>
+    section === 'overview'
+      ? `/programs/${encodeURIComponent(key)}/production`
+      : `/programs/${encodeURIComponent(key)}/production/${section}`,
   programBuilds: (key: string, view: BuildView = 'runs') =>
     `/programs/${encodeURIComponent(key)}/builds/${view}`,
   /** Full page build: `/programs/GLOVE/212`. */
