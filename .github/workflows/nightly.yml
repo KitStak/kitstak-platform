@@ -1,0 +1,291 @@
+# The slow suites, once a day on main and by hand (fix list F-132). They used to run on every pull
+# request and held small changes for hours; ci.yml now runs only the checks a change needs.
+#
+# - screens: each app's production build, signed in with real browser sessions for every role and
+#   plan, with screenshots kept as an artifact.
+# - role-http: each app's HTTP answers per role against the pinned pre-T-08 source.
+# - config-matrix: every plan configuration at the server layer, plus the billing and warehouse
+#   worker rehearsal and the tenant isolation suites.
+#
+# A failure here does not block merges. It becomes an F-n item in docs/MASTER_FIX_LIST.md and is
+# fixed next (DIRECTIVE.md section 7.2).
+name: Nightly
+
+on:
+  schedule:
+    # 09:00 UTC, 3 a.m. in Chicago, so results are ready by morning.
+    - cron: '0 9 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+  NEXT_TELEMETRY_DISABLED: '1'
+  TZ: UTC
+  PERF_BUDGET_SCALE: '2'
+
+jobs:
+  # T-00. The build has a clean checkout, isolated from the test suites. Seven
+  # business apps exercise their production bundles with real browser sessions.
+  screens:
+    name: build and screens (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [crm, crew, ledger, portal, projects, pulse, wms, web]
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: kitstak_screens
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/kitstak_screens
+      DIRECT_URL: postgres://postgres:postgres@127.0.0.1:5432/kitstak_screens
+      BETTER_AUTH_SECRET: ci-only-auth-secret-not-used-anywhere-real
+      BETTER_AUTH_URL: http://127.0.0.1:3871
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3871
+      ENTITLEMENTS_DEV_ALLOW_ALL: '0'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Prepare disposable organization data
+        if: matrix.app != 'web'
+        env:
+          ENTITLEMENTS_DEV_ALLOW_ALL: '1'
+        run: |
+          # Suppress demo credentials printed by seeds.
+          echo 'Migrating and seeding the screenshot database'
+          bash deploy/ci/db-setup.sh >/dev/null 2>&1
+          echo 'Adding Crew roles'
+          pnpm --silent --filter kitstak-crew db:seed --org=all >/dev/null 2>&1
+          echo 'Adding Ledger roles'
+          pnpm --silent --filter kitstak-ledger db:seed >/dev/null 2>&1
+      - name: Production build
+        run: pnpm --filter kitstak-${{ matrix.app }} build
+      - name: Install Playwright Chromium
+        if: matrix.app != 'web'
+        run: pnpm --filter kitstak-portal exec playwright install --only-shell chromium
+      - name: Screenshot CLI regression tests
+        if: matrix.app == 'portal'
+        run: node --test deploy/dev/shot.test.mjs deploy/ci/screen-matrix.test.mjs
+      - name: Verify roles, all 19 browser configurations and view-only and locked plans
+        if: matrix.app != 'web'
+        env:
+          KITSTAK_CORE_ROLE_APPS: core,crm,wms,projects,pulse,crew,ledger
+        run: node deploy/ci/screens.mjs ${{ matrix.app }}
+      - name: Publish screenshots and manifest
+        if: matrix.app != 'web'
+        uses: actions/upload-artifact@v7
+        with:
+          name: screens-${{ matrix.app }}
+          path: test-results/screens/
+          if-no-files-found: error
+          retention-days: 365
+
+  # Compare actual HTTP decisions with the pinned pre-T-08 source. Shared
+  # fixtures live only in the job's Postgres service. Each app has its own pair.
+  role-http:
+    name: role-http (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.app == 'wms' && 70 || 50 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [crm, crew, ledger, portal, projects, pulse, wms]
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: kitstak_http_seed
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/kitstak_http_seed
+      T08_BASE_REVISION: b1093c0fbf4731b1dcad539c50e1f2ad026d983b
+      T08_NEXT_REVISION: ${{ github.sha }}
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          path: baseline
+          ref: ${{ env.T08_BASE_REVISION }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: candidate/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: |
+            candidate/pnpm-lock.yaml
+            baseline/pnpm-lock.yaml
+      - name: Install both revisions
+        run: |
+          test "$(git -C baseline rev-parse HEAD)" = "$T08_BASE_REVISION"
+          test "$(git -C candidate rev-parse HEAD)" = "$T08_NEXT_REVISION"
+          pnpm --dir candidate install --frozen-lockfile
+          pnpm --dir baseline install --frozen-lockfile
+      - name: Seed the local database
+        working-directory: candidate
+        env:
+          ENTITLEMENTS_DEV_ALLOW_ALL: '1'
+          BETTER_AUTH_SECRET: ci-only-auth-secret-not-used-anywhere-real
+          BETTER_AUTH_URL: http://localhost:3000
+        run: |
+          # Fixture CLIs can print demo sign-in details. Keep only the step labels.
+          echo 'Migrating and seeding the HTTP database'
+          bash deploy/ci/db-setup.sh >/dev/null 2>&1
+          echo 'Adding Crew roles'
+          pnpm --silent --filter kitstak-crew db:seed --org=all >/dev/null 2>&1
+          echo 'Adding Ledger roles'
+          pnpm --silent --filter kitstak-ledger db:seed >/dev/null 2>&1
+      - name: Compare seeded role responses with plan enforcement
+        working-directory: candidate
+        env:
+          T08_REPORT_PATH: ${{ runner.temp }}/role-http-${{ matrix.app }}.json
+        run: bash deploy/ci/role-http.sh "${{ matrix.app }}"
+      - name: Upload sanitized HTTP results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: role-http-${{ matrix.app }}
+          path: ${{ runner.temp }}/role-http-${{ matrix.app }}.json
+          if-no-files-found: error
+
+  # The configuration matrix (T-07, docs/architecture/CONFIGURATION_MATRIX.md section 5): every
+  # configuration of the release set at the server layer, with the plan gate on (each test stubs
+  # ENTITLEMENTS_DEV_ALLOW_ALL to 0). Its own job, so no app job grows past its timeout. A wrong
+  # answer fails the job unless packages/config-matrix/src/known-failures.ts lists it; a listed one
+  # that no longer happens fails it too. The results are kept as an artifact for the evidence index.
+  config-matrix:
+    name: config-matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: kitstak
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Test-only database and values. Not secrets: nothing here reaches a real service.
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/kitstak
+      DIRECT_URL: postgres://postgres:postgres@127.0.0.1:5432/kitstak
+      BETTER_AUTH_SECRET: ci-only-auth-secret-not-used-anywhere-real
+      BETTER_AUTH_URL: http://localhost:3000
+      CONFIG_MATRIX_RESULTS_DIR: ${{ github.workspace }}/config-matrix-results
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Database
+        run: deploy/ci/db-setup.sh
+
+      - name: Rehearse billing and warehouse workers in isolated PostgreSQL
+        timeout-minutes: 6
+        run: |
+          docker pull postgres@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
+          node deploy/tenant-guards/billing-dispatch.test.mjs
+          (cd apps/wms && node scripts/warehouse-queue-proof.cjs)
+
+      - name: T-07 check history through subscription changes
+        run: |
+          pnpm --silent --filter kitstak-crew db:seed --org=all >/dev/null 2>&1
+          pnpm --silent --filter kitstak-ledger db:seed >/dev/null 2>&1
+          pnpm --filter @kitstak/config-matrix exec tsx scripts/history.ts
+
+      - name: T-06 restricted service isolation across all seven apps
+        run: pnpm --filter @kitstak/config-matrix exec tsx scripts/service-isolation.ts
+
+      - name: Configuration matrix with legacy readers
+        env:
+          KITSTAK_CORE_ROLE_APPS: ''
+        run: pnpm exec turbo run test:matrix --ui=stream --continue
+
+      - name: Configuration matrix with all Core readers
+        env:
+          KITSTAK_CORE_ROLE_APPS: core,crm,wms,projects,pulse,crew,ledger
+          CONFIG_MATRIX_RESULTS_DIR: ${{ github.workspace }}/config-matrix-core
+        run: pnpm exec turbo run test:matrix --ui=stream --continue
+
+      - name: Compare both reader modes for every app and plan
+        run: pnpm --filter @kitstak/config-matrix exec tsx scripts/compare-readers.ts
+
+      - name: T-06 request isolation on recycled connections
+        run: |
+          psql "$DATABASE_URL" --single-transaction -v ON_ERROR_STOP=1 \
+            -f deploy/tenant-guards/stage.sql -f deploy/tenant-guards/runtime.sql \
+            -f deploy/tenant-guards/bootstrap.sql -f deploy/tenant-guards/lookups.sql \
+            -f deploy/tenant-guards/work-queues.sql -f deploy/tenant-guards/portal.sql -f deploy/tenant-guards/wms.sql
+          TENANT_TEST_DATABASE_URL="$DATABASE_URL" pnpm --filter @kitstak/db exec vitest run src/request-pool.db.test.ts src/portal-bootstrap.db.test.ts src/service-invitations.db.test.ts src/pending-invitations.db.test.ts src/order-service.db.test.ts --maxWorkers 1
+          TENANT_TEST_DATABASE_URL="$DATABASE_URL" pnpm --filter kitstak-projects exec vitest run src/server/domain/quote-project.db.test.ts --maxWorkers 1
+          TENANT_TEST_DATABASE_URL="$DATABASE_URL" pnpm --filter @kitstak/auth exec vitest run src/organization-scope.db.test.ts
+          TENANT_TEST_DATABASE_URL="$DATABASE_URL" pnpm --filter @kitstak/billing exec vitest run src/server/organization-scope.db.test.ts
+
+      - name: Core results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: config-matrix-core
+          path: config-matrix-core/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: config-matrix-results
+          path: config-matrix-results/
+          if-no-files-found: warn
+          retention-days: 30

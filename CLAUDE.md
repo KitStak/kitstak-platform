@@ -17,8 +17,10 @@ pnpm --filter kitstak-wms typecheck   # or lint, test; package names are kitstak
 pnpm format                           # Prettier, the whole repo
 ```
 
-CI (`.github/workflows/ci.yml`) runs typecheck, lint and unit tests for every app and the packages, plus the Prettier
-check. All of them must pass before a merge. Run them for the apps you touched before you push.
+CI (`.github/workflows/ci.yml`) runs typecheck, lint, unit tests and the production build for the apps a PR touches
+(`deploy/ci-scope.mjs`; shared packages and root files run them all), plus the Prettier check. All of them must pass
+before a merge. Run them for the apps you touched before you push. The browser, role HTTP and configuration matrix
+suites run nightly on `main` (`.github/workflows/nightly.yml`); a nightly failure becomes an F-n item.
 
 - DB tests need `DATABASE_URL`. Locally `pnpm --filter kitstak-crm db:start` starts an embedded Postgres on 5544;
   `deploy/ci/db-setup.sh` migrates and seeds it the way CI does. Without a database DB tests skip locally, but in CI
@@ -45,10 +47,11 @@ check. All of them must pass before a merge. Run them for the apps you touched b
   CORS guards (`@kitstak/auth/request-guards`, used by the `http/api.ts` and kiosk routes of the same four apps). Fix
   those once, there. CRM and WMS still keep their own origin checks. Run `/security-review` on any change to auth,
   sessions, billing, entitlements or tenancy.
-- **Production.** Never write to the production database except through the gates in
-  `docs/architecture/DIRECTIVE.md` section 6.10. A data fix is a dated SQL file in `deploy/data-fixes/` (idempotent, in
-  a transaction, notices for what it changes, the run command in its header), reviewed in a PR, rehearsed on a restore
-  of production and run by an executor agent with `deploy/with-prod-db.mjs`. Never read or print `deploy/secrets.env`.
+- **Production.** A merge to `main` deploys through Vercel. Before migrations or a data fix run on production, take a
+  Supabase backup, then follow "Releasing to production" in `docs/DEPLOYMENT.md`. A data fix is a dated SQL file in
+  `deploy/data-fixes/` (idempotent, in a transaction, notices for what it changes, the run command in its header),
+  reviewed in a PR and run with `deploy/with-prod-db.mjs`. No Preview load, restore rehearsal or extra reviewing agent
+  is needed (`docs/architecture/DIRECTIVE.md` section 7). Never read or print `deploy/secrets.env`.
 - **Fix list.** Bugs are tracked as `F-<n>` in `docs/MASTER_FIX_LIST.md`. Put the id in the PR title and update the
   item's status in the same PR.
 

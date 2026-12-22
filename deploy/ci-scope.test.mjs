@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { JOBS, selectJobs } from './ci-scope.mjs';
+
+const names = (paths) => selectJobs(paths).map((job) => job.name);
+
+test('runs only the app a change is in', () => {
+  assert.deepEqual(names(['apps/projects/src/app/page.tsx', 'apps/projects/drizzle/0019_lines.sql']), [
+    'projects',
+  ]);
+});
+
+test('runs each app a change touches, in job order', () => {
+  assert.deepEqual(names(['apps/pulse/src/a.ts', 'apps/crm/src/b.ts']), ['crm', 'pulse']);
+});
+
+test('runs the packages job for package tests and fixtures', () => {
+  assert.deepEqual(
+    names([
+      'apps/projects/src/app/api/lines/route.ts',
+      'packages/permissions/test/route-methods.json',
+      'packages/db/src/feed-delivery.db.test.ts',
+    ]),
+    ['projects', 'packages'],
+  );
+});
+
+test('runs nothing for docs, Markdown, data fixes and tools', () => {
+  assert.deepEqual(
+    names([
+      'docs/DEPLOYMENT.md',
+      'apps/wms/AGENTS.md',
+      'CLAUDE.md',
+      'deploy/data-fixes/2026-12-21-fix.sql',
+      'tools/kitstak-mcp/src/index.ts',
+      'deploy/tenant-guards/runtime.sql',
+      '.github/workflows/nightly.yml',
+    ]),
+    [],
+  );
+});
+
+test('runs every job for shared packages, deploy scripts, workflows and root files', () => {
+  for (const path of [
+    'packages/db/src/schema.ts',
+    'deploy/ci/db-setup.sh',
+    '.github/workflows/ci.yml',
+    'packages/permissions/src/registry.ts',
+    'pnpm-lock.yaml',
+    'turbo.json',
+    'apps/unknown/file.ts',
+  ]) {
+    assert.equal(selectJobs(['apps/projects/src/a.ts', path]), JOBS, path);
+  }
+});
+
+test('reads Windows separators and skips blank lines', () => {
+  assert.deepEqual(names(['apps\\ledger\\src\\a.ts', '', '  ']), ['ledger']);
+});
+
+test('builds every app and none of the package jobs', () => {
+  for (const job of JOBS) {
+    assert.equal(
+      job.build,
+      !['packages', 'events', 'contracts', 'capabilities'].includes(job.name),
+      job.name,
+    );
+  }
+});

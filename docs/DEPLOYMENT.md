@@ -144,8 +144,9 @@ shape as production.
 
 **Loading the preview database.** It holds only the CI demo data, and every preview shares it. The "Preview
 database" workflow (`.github/workflows/preview-db.yml`; Actions, Preview database, Run workflow) wipes it and loads
-one branch's migrations and demo data with that branch's `deploy/ci/db-setup.sh`. Run it before walking a pull
-request on its preview: put the branch in "ref" and type `wipe` in "confirm". A load takes 1.5 to 3.5 hours, almost all of it the WMS, Projects and Pulse seeds sending one statement at a time over the network (the WMS seed alone took 2 hours 42 minutes on 2026-12-11; the job stops at 6 hours, the most a hosted runner allows); previews are unusable until it finishes. Supabase's own schemas (auth, storage
+one branch's migrations and demo data with that branch's `deploy/ci/db-setup.sh`. It is optional: run it only to
+walk a pull request on its preview by hand, never as a merge step (F-132). Put the branch in "ref" and type `wipe` in
+"confirm". A load takes 1.5 to 3.5 hours, almost all of it the WMS, Projects and Pulse seeds sending one statement at a time over the network (the WMS seed alone took 2 hours 42 minutes on 2026-12-11; the job stops at 6 hours, the most a hosted runner allows); previews are unusable until it finishes. Supabase's own schemas (auth, storage
 and the rest) are left alone, and so are the database roles. Once "Restrict Preview services"
 (`.github/workflows/restrict-preview.yml`) has given each preview its own service login, the wipe drops those logins'
 grants with the schemas, so the load gives their `kitstak_scoped` group back its use of schema `core` before the
@@ -302,6 +303,25 @@ string `true`.
 - **Session cookie.** One Better Auth cookie (`AUTH_COOKIE_DOMAIN`) signs you into all five.
 - **Graceful when not bundled.** Every cross-app panel hides itself when the org isn't
   entitled to the other module or that app's schema isn't installed.
+
+## Releasing to production
+
+A merge to `main` deploys every changed app through Vercel (`deploy/vercel-ignore.sh` skips the rest). A PR needs CI
+green and the Claude review, plus `/security-review` for auth, tenancy, billing and data deletion; the slow suites run
+nightly (`.github/workflows/nightly.yml`). See `docs/architecture/DIRECTIVE.md` section 7.
+
+When the merge carries migrations:
+
+1. Take a backup in the Supabase dashboard (Database, Backups) right before.
+2. Convert the changed `drizzle/*.sql` files to LF first on a Windows checkout (`sed -i 's/\r$//' apps/<app>/drizzle/*.sql`),
+   or the runner reports a hash mismatch. Put them back with `git checkout -- apps/<app>/drizzle` afterwards.
+3. Run the changed streams in the order below with `node deploy/with-prod-db.mjs pnpm --filter <package> db:migrate`.
+   CRM and WMS also migrate during their own production build. Run Core and the other apps before the merge
+   deploys code that needs them.
+4. Open the changed screens on production once the deploy is live.
+
+A data fix is a dated SQL file in `deploy/data-fixes/` (idempotent, one transaction, notices, the run command in its
+header), reviewed in a PR and run the same way after a backup.
 
 ## Database schema (first deploy)
 
