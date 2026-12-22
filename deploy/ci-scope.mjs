@@ -5,8 +5,9 @@
 //   node deploy/ci-scope.mjs --all                   every job (pushes to main)
 //
 // Prints the job list as JSON and, inside GitHub Actions, writes it to $GITHUB_OUTPUT as `check`.
-// A change inside one app runs that app's job only. A change to a package's own tests (such as the
-// route list in packages/permissions/test that every new route updates) runs the packages job. A
+// A change inside one app runs that app's job and the packages job, because package tests read
+// every app's source (the route manifest, the role wrappers and the canonical writer check). A
+// change to a package's own tests runs the packages job alone. A
 // change to shared package code, a deploy script, ci.yml or a root file runs every job, because it
 // can break any app. Docs, Markdown, data fixes (run by hand), tools/ (not a workspace package),
 // the other workflows and the tenant guard SQL (run by the nightly configuration matrix) run none.
@@ -58,6 +59,7 @@ export function selectJobs(paths) {
     const app = /^apps\/([^/]+)\//.exec(path)?.[1];
     if (app && APP_JOBS.has(app)) {
       names.add(app);
+      names.add('packages');
       continue;
     }
     if (PACKAGE_TEST.test(path)) {

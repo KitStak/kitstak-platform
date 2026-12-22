@@ -5,24 +5,21 @@ import { JOBS, selectJobs } from './ci-scope.mjs';
 
 const names = (paths) => selectJobs(paths).map((job) => job.name);
 
-test('runs only the app a change is in', () => {
+test('runs the app a change is in and the packages job that reads app source', () => {
   assert.deepEqual(names(['apps/projects/src/app/page.tsx', 'apps/projects/drizzle/0019_lines.sql']), [
     'projects',
+    'packages',
   ]);
 });
 
 test('runs each app a change touches, in job order', () => {
-  assert.deepEqual(names(['apps/pulse/src/a.ts', 'apps/crm/src/b.ts']), ['crm', 'pulse']);
+  assert.deepEqual(names(['apps/pulse/src/a.ts', 'apps/crm/src/b.ts']), ['crm', 'pulse', 'packages']);
 });
 
-test('runs the packages job for package tests and fixtures', () => {
+test('runs the packages job alone for package tests and fixtures', () => {
   assert.deepEqual(
-    names([
-      'apps/projects/src/app/api/lines/route.ts',
-      'packages/permissions/test/route-methods.json',
-      'packages/db/src/feed-delivery.db.test.ts',
-    ]),
-    ['projects', 'packages'],
+    names(['packages/permissions/test/route-methods.json', 'packages/db/src/feed-delivery.db.test.ts']),
+    ['packages'],
   );
 });
 
@@ -56,7 +53,7 @@ test('runs every job for shared packages, deploy scripts, workflows and root fil
 });
 
 test('reads Windows separators and skips blank lines', () => {
-  assert.deepEqual(names(['apps\\ledger\\src\\a.ts', '', '  ']), ['ledger']);
+  assert.deepEqual(names(['apps\\ledger\\src\\a.ts', '', '  ']), ['ledger', 'packages']);
 });
 
 test('builds every app and none of the package jobs', () => {
