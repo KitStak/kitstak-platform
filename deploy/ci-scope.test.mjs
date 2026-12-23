@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { JOBS, needsMcp, selectJobs, skippedJobs } from './ci-scope.mjs';
@@ -8,12 +10,39 @@ const names = (paths) => selectJobs(paths).map((job) => job.name);
 test('runs the app a change is in and the packages job that reads app source', () => {
   assert.deepEqual(names(['apps/projects/src/app/page.tsx', 'apps/projects/drizzle/0019_lines.sql']), [
     'projects',
+    'web',
     'packages',
   ]);
+  assert.deepEqual(names(['apps/crew/src/app/page.tsx']), ['crew', 'packages']);
+});
+
+test('runs the web job for the files its claim tests read (F-164)', () => {
+  assert.deepEqual(names(['apps/pulse/src/lib/a.ts']), ['pulse', 'web', 'packages']);
+  assert.deepEqual(names(['docs/pulse/SPEC.md']), ['web']);
+  assert.deepEqual(names(['apps/pulse/drizzle/0001_a.sql']), ['pulse', 'packages']);
+});
+
+test('runs an app for every other app whose source its tests read', () => {
+  const root = new URL('../', import.meta.url);
+  const files = execFileSync('git', ['ls-files', 'apps'], { cwd: root, encoding: 'utf8' })
+    .split('\n')
+    .filter((file) => /\.test\.[cm]?tsx?$/.test(file));
+  const reads = new Set();
+  for (const file of files) {
+    const reader = file.split('/')[1];
+    const source = readFileSync(new URL(file, root), 'utf8');
+    for (const [, read] of source.matchAll(/\.\.\/([a-z]+)\/src\b/g))
+      if (read !== reader && JOBS.some((job) => job.name === read)) reads.add(`${reader} reads ${read}`);
+  }
+  assert.ok(reads.has('web reads projects') && reads.has('web reads pulse'), [...reads].join(', '));
+  for (const entry of reads) {
+    const [reader, read] = entry.split(' reads ');
+    assert.ok(names([`apps/${read}/src/a.ts`]).includes(reader), entry);
+  }
 });
 
 test('runs each app a change touches, in job order', () => {
-  assert.deepEqual(names(['apps/pulse/src/a.ts', 'apps/crm/src/b.ts']), ['crm', 'pulse', 'packages']);
+  assert.deepEqual(names(['apps/pulse/src/a.ts', 'apps/crm/src/b.ts']), ['crm', 'pulse', 'web', 'packages']);
 });
 
 test('runs the packages job alone for package tests and fixtures', () => {

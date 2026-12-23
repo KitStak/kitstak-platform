@@ -8,7 +8,8 @@
 // The names of the jobs left out go to `skip`: ci.yml reports each of them as passed under its own
 // name, because the ruleset on main requires every app check before a merge (fix list F-134).
 // A change inside one app runs that app's job and the packages job, because package tests read
-// every app's source (the route manifest, the role wrappers and the canonical writer check). A
+// every app's source (the route manifest, the role wrappers and the canonical writer check). A change
+// to a file that another app's tests read runs that app's job too (READ_BY, fix list F-164). A
 // change to a package's own tests runs the packages job alone. A
 // change to shared package code, a deploy script, ci.yml or a root file runs every job, because it
 // can break any app. Docs, Markdown, data fixes (run by hand), tools/ (not a workspace package),
@@ -44,7 +45,16 @@ const PACKAGE_TEST = /^packages\/(?:.+\/)?(?:test|tests|__tests__)\/|^packages\/
 
 const APP_JOBS = new Set(['wms', 'crm', 'projects', 'pulse', 'portal', 'crew', 'ledger', 'web']);
 
-/** True for a path no test reads. */
+// Files that the tests of another app read: the marketing site checks its product claims against the
+// source of Projects and Pulse and against the Pulse spec. ci-scope.test.mjs fails when an app test
+// reads another app's source that is not listed here.
+const READ_BY = [
+  { path: 'apps/projects/src/', job: 'web' },
+  { path: 'apps/pulse/src/', job: 'web' },
+  { path: 'docs/pulse/SPEC.md', job: 'web' },
+];
+
+/** True for a path no test reads, apart from the ones in READ_BY. */
 function isIgnored(path) {
   return (
     path.endsWith('.md') ||
@@ -63,6 +73,7 @@ export function selectJobs(paths) {
   const names = new Set();
   for (const raw of paths) {
     const path = raw.trim().replaceAll('\\', '/');
+    for (const read of READ_BY) if (path.startsWith(read.path)) names.add(read.job);
     if (!path || isIgnored(path)) continue;
     const app = /^apps\/([^/]+)\//.exec(path)?.[1];
     if (app && APP_JOBS.has(app)) {
