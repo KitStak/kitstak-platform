@@ -42,7 +42,10 @@ const readDb = async (): Promise<{
       close: () => Promise<void>;
     }>;
   };
-  return await mod.openRawDb();
+  const db = await mod.openRawDb();
+  // The demo org's warehouse tables are in the `wms` schema; the connection starts in `public`.
+  await db.query('SET search_path TO wms, public');
+  return db;
 };
 
 async function setup(a: Awaited<ReturnType<typeof api>>, sku: string, qty: number) {
@@ -137,7 +140,7 @@ test('directed putaway stamps the algorithm even when the suggestion predates th
     [po.id],
   );
   expect(log.filter((l) => l.field === 'receivedAt').map((l) => l.message)).toEqual([
-    expect.stringMatching(/^Actual Receiving Date is modified\. \(empty\) --> /),
+    expect.stringMatching(/^Actual Receiving Date is modified\. \(empty\) → /),
   ]);
   expect(log.some((l) => l.field === 'statusChangeReason' && /Open balance cancelled/.test(l.message))).toBe(
     true,

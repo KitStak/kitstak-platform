@@ -3,7 +3,7 @@ export interface UsageSummary {
   readonly used: number;
   readonly allowance: number;
   readonly percent: number;
-  /** `data` until the warning line, then warning, then danger at the allowance. */
+  /** `primary` until the warning line, then warning, then danger at the allowance. */
   readonly tone: 'primary' | 'warning' | 'danger';
   /** Linear projection of runs at month end. */
   readonly forecast: number;

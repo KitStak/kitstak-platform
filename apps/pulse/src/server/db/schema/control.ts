@@ -243,6 +243,19 @@ export const syncState = pulseSchema.table('sync_state', {
   updatedAt: updatedAt(),
 });
 
+/** Cash collected per Ledger invoice (0041). Written only by the Ledger pull. */
+export const invoiceCollections = pulseSchema.table('invoice_collections', {
+  ...base(),
+  invoiceId: uuid('invoice_id').notNull(),
+  coreCustomerId: uuid('core_customer_id').notNull(),
+  invoiceNumber: text('invoice_number'),
+  issueDate: date('issue_date').notNull(),
+  currency: text('currency').notNull(),
+  totalCents: cents('total_cents').notNull(),
+  collectedCents: cents('collected_cents').notNull(),
+  balanceCents: cents('balance_cents').notNull(),
+});
+
 export const syncRuns = pulseSchema.table('sync_runs', {
   ...base(),
   source: text('source').notNull(),

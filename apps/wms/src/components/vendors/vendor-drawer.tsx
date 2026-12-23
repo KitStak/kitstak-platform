@@ -267,7 +267,7 @@ export function VendorDrawer({
       <Callout
         variant="error"
         title={
-          isApiError(detail.error) && detail.error.status === 404
+          isApiError(detail.error) && detail.error.kind === 'not_found'
             ? 'Vendor not found'
             : "Couldn't load the vendor"
         }

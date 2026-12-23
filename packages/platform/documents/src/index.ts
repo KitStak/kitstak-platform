@@ -16,6 +16,7 @@
  * and row level security.
  */
 import { createHash } from 'node:crypto';
+import { cutText } from '@kitstak/contracts/cut-text';
 import { sql, type SQL } from 'drizzle-orm';
 
 /** The apps that own documents: the licensable apps (`MODULES` in `@kitstak/entitlements`). */
@@ -46,7 +47,10 @@ export interface DocumentRecord {
 export interface DocumentPolicy {
   /** At most `MAX_DOCUMENT_BYTES`. */
   readonly maxBytes: number;
-  /** Content types as this service detects them, such as `image/png` or `application/pdf`. */
+  /**
+   * Content types as this service detects them, such as `image/png` or `application/pdf`. With
+   * `UNKNOWN_TYPE` in the list, bytes nothing here recognizes are kept too, as a plain download.
+   */
   readonly types: readonly string[];
   /** Default false: an empty file is refused. */
   readonly allowEmpty?: boolean;
@@ -190,6 +194,11 @@ const starts = (bytes: Uint8Array, magic: readonly number[]): boolean =>
   bytes.length >= magic.length && magic.every((byte, i) => bytes[i] === byte);
 
 const HEIC_BRANDS = ['heic', 'heix', 'hevc', 'hevx', 'mif1', 'msf1'];
+const AVIF_BRANDS = ['avif', 'avis'];
+const MP4_BRANDS = ['isom', 'iso2', 'iso4', 'iso5', 'iso6', 'mp41', 'mp42', 'avc1', 'M4V ', 'MSNV', 'dash'];
+
+/** Bytes this service does not recognize. Stored only for a policy that lists it, and never shown in place. */
+export const UNKNOWN_TYPE = 'application/octet-stream';
 
 /** Types that are a zip file underneath; the bytes cannot tell them apart, so the sender's word picks among these only. */
 const ZIP_TYPES = [
@@ -201,7 +210,19 @@ const ZIP_TYPES = [
 /** Plain text types. Nothing a browser would run is here: html, svg and scripts are stored as `text/plain`. */
 const TEXT_TYPES = ['text/plain', 'text/csv', 'application/json'];
 /** Types a browser may show in place. Everything else is always sent as a download. */
-const INLINE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf'];
+const INLINE_TYPES = [
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+  'image/avif',
+  'application/pdf',
+  'video/mp4',
+  'video/webm',
+  'audio/mpeg',
+  'audio/mp4',
+  'audio/wav',
+];
 
 function isText(bytes: Uint8Array): boolean {
   for (const byte of bytes) if (byte < 0x20 && byte !== 0x09 && byte !== 0x0a && byte !== 0x0d) return false;
@@ -225,6 +246,16 @@ export function detectContentType(bytes: Uint8Array, declaredType?: string | nul
   if (ascii(bytes, 0, 'GIF87a') || ascii(bytes, 0, 'GIF89a')) return 'image/gif';
   if (ascii(bytes, 0, 'RIFF') && ascii(bytes, 8, 'WEBP')) return 'image/webp';
   if (ascii(bytes, 4, 'ftyp') && HEIC_BRANDS.some((brand) => ascii(bytes, 8, brand))) return 'image/heic';
+  if (ascii(bytes, 4, 'ftyp')) {
+    if (AVIF_BRANDS.some((brand) => ascii(bytes, 8, brand))) return 'image/avif';
+    if (MP4_BRANDS.some((brand) => ascii(bytes, 8, brand))) return 'video/mp4';
+    if (ascii(bytes, 8, 'qt  ')) return 'video/quicktime';
+    if (ascii(bytes, 8, 'M4A ')) return 'audio/mp4';
+  }
+  if (starts(bytes, [0x1a, 0x45, 0xdf, 0xa3]))
+    for (let at = 4; at < 60; at += 1) if (ascii(bytes, at, 'webm')) return 'video/webm';
+  if (ascii(bytes, 0, 'RIFF') && ascii(bytes, 8, 'WAVE')) return 'audio/wav';
+  if (ascii(bytes, 0, 'ID3')) return 'audio/mpeg';
   if (ascii(bytes, 0, '%PDF-')) return 'application/pdf';
   if (starts(bytes, [0x50, 0x4b, 0x03, 0x04]))
     return ZIP_TYPES.includes(declared) ? declared : 'application/zip';
@@ -253,7 +284,7 @@ export function safeFileName(name: string): string | null {
       continue;
     out += '<>:"|?*'.includes(char) ? '_' : char;
   }
-  out = out.trim().replace(/^\.+/, '').slice(0, 200).trim();
+  out = cutText(out.trim().replace(/^\.+/, ''), 200).trim();
   return out.length > 0 ? out : null;
 }
 
@@ -317,7 +348,11 @@ export async function storeDocument(
   if (size > rules.maxBytes) throw new DocumentRefusedError('too_large');
   const name = safeFileName(input.name);
   if (!name) throw new DocumentRefusedError('name');
-  const contentType = size === 0 ? 'text/plain' : detectContentType(input.bytes, input.declaredType);
+  const contentType =
+    size === 0
+      ? 'text/plain'
+      : (detectContentType(input.bytes, input.declaredType) ??
+        (rules.types.includes(UNKNOWN_TYPE) ? UNKNOWN_TYPE : null));
   if (!contentType) throw new DocumentRefusedError('type_unknown');
   if (!rules.types.includes(contentType)) throw new DocumentRefusedError('type_not_allowed', contentType);
 
