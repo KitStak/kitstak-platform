@@ -76,13 +76,16 @@ function unzip(bytes: Uint8Array): Map<string, string> {
 }
 
 /** Makes the read number `nth` of a table fail, as a dropped connection or a missing column would. */
-function failReads(table: unknown, nth: number): () => void {
+function failReads(table: unknown, nth: number, onFail?: () => void): () => void {
   // On the query builder, because the app's `db` is a lazy proxy.
   const builder = PgSelectBuilder.prototype as unknown as { from: (table: unknown) => unknown };
   const real = builder.from;
   let seen = 0;
   const spy = vi.spyOn(builder, 'from').mockImplementation(function (this: unknown, source) {
-    if (source === table && (seen += 1) === nth) throw new Error('read failed in the test');
+    if (source === table && (seen += 1) === nth) {
+      onFail?.();
+      throw new Error('read failed in the test');
+    }
     return real.call(this, source);
   });
   return () => spy.mockRestore();
@@ -816,6 +819,30 @@ describe.skipIf(!available)('GET /api/v1/export/everything.zip (integration)', a
         );
       expect(readme).toMatch(/^ {2}members\.csv: People of the organization \(\d+ rows\)$/m);
     } finally {
+      stop();
+    }
+  });
+
+  it('counts the time of a failed board against the limit, so the archive still closes', async () => {
+    const { exportEverything } = await import('../export-everything');
+    const owner = { db, orgId: orgB, userId: fixture.orgs.b!.users.owner!.id, roles: ['owner' as const] };
+    // The read of the first board fails after ten minutes.
+    const late = Date.now() + 600_000;
+    let clock: { mockRestore: () => void } | undefined;
+    const stop = failReads(schema.groups, 1, () => {
+      clock = vi.spyOn(Date, 'now').mockReturnValue(late);
+    });
+    try {
+      const zip = unzip(await bytesOf((await exportEverything(owner)).body));
+      expect([...zip.keys()].filter((name) => name.startsWith('boards/'))).toEqual([]);
+      const readme = zip.get('README.txt')!;
+      expect(readme).toContain('    boards/001 Bravo Deals.csv: NOT EXPORTED because of an error');
+      expect(readme).toMatch(
+        /^ {4}boards\/001 Bravo Deals \(subitems\)\.csv: NOT EXPORTED because of an error$/m,
+      );
+      expect(readme).toMatch(/^ {4}boards\/002 Bravo Big\.csv: NOT EXPORTED$/m);
+    } finally {
+      clock?.mockRestore();
       stop();
     }
   });

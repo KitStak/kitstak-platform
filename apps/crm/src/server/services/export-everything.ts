@@ -237,6 +237,17 @@ interface BoardExport {
   readonly failed: boolean;
 }
 
+/** Reading a board stopped with an error before a subitem was seen, so whether it has any is not known. */
+const unknownSubitems = (
+  board: typeof boards.$inferSelect,
+  names: { readonly items: string; readonly subitems: string },
+): ReadmeFile => ({
+  name: names.subitems,
+  about: `Subitems of the board "${board.name}", if it has any`,
+  rows: 0,
+  state: 'failed',
+});
+
 /**
  * One board: its items (and subitems) with every column, formatted as the board export does. Each
  * page of items goes into the archive as it is read. The subitems of the board are held until its
@@ -372,7 +383,10 @@ async function exportBoardFiles(
   );
 
   const failed = state === 'failed';
-  if (!subHeader) return { itemCount, subitemCount: 0, hasSubitems: false, failed };
+  if (!subHeader) {
+    if (failed) archive.done.push(unknownSubitems(board, names));
+    return { itemCount, subitemCount: 0, hasSubitems: false, failed };
+  }
   // The subitems read so far are in hand, so they are written even when the items were cut short
   // or could not all be read.
   await writeRows(
@@ -670,7 +684,10 @@ export async function exportEverything(
           rows: 0,
           state: 'failed',
         });
+        archive.done.push(unknownSubitems(board, names));
         setupMissing = true;
+        // The failed read took time too, for example until it timed out.
+        if (pastLimit(archive)) archive.exhausted = true;
         result = { itemCount: 0, subitemCount: 0, hasSubitems: false, failed: true };
       }
       const inArchive = result === null;
