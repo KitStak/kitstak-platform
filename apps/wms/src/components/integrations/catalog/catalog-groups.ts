@@ -16,7 +16,7 @@ export function isBetaCard(card: GroupCard): boolean {
   );
 }
 
-export type CatalogGroupKey = 'connected' | 'ready' | 'beta' | 'soon';
+export type CatalogGroupKey = 'connected' | 'ready' | 'beta';
 
 export interface CatalogGroup<T> {
   readonly key: CatalogGroupKey;
@@ -29,16 +29,16 @@ const GROUPS: readonly Omit<CatalogGroup<never>, 'cards'>[] = [
   { key: 'connected', title: 'Connected' },
   { key: 'ready', title: 'Ready to connect' },
   { key: 'beta', title: 'Beta', note: 'Not proven with a live account in this workspace yet.' },
-  { key: 'soon', title: 'Coming soon' },
 ];
 
-function groupOf(card: GroupCard): CatalogGroupKey {
+function groupOf(card: GroupCard): CatalogGroupKey | null {
   if (card.connected > 0) return 'connected';
-  if (card.availability === 'coming-soon') return 'soon';
+  // Not built yet: left out until it can be connected (UX-08).
+  if (card.availability === 'coming-soon') return null;
   return isBetaCard(card) ? 'beta' : 'ready';
 }
 
-/** Connected first, then what can be connected, then what is coming. Empty groups are left out. */
+/** Connected first, then what can be connected. Empty groups are left out. */
 export function catalogGroups<T extends GroupCard>(cards: readonly T[]): CatalogGroup<T>[] {
   return GROUPS.map((group) => ({
     ...group,

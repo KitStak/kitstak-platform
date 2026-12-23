@@ -73,7 +73,6 @@ const METHOD_COPY: readonly [string, string][] = [
 
 function status(e: HelpEntry): { label: string; tone: 'success' | 'neutral' | 'warning' } {
   if (e.key === 'kitstaks-sandbox') return { label: 'Sandbox', tone: 'neutral' };
-  if (e.availability === 'coming-soon') return { label: 'Coming soon · not available yet', tone: 'neutral' };
   if (e.key === 'custom-carrier') return { label: 'No API · manual tracking', tone: 'neutral' };
   // A live adapter is Beta until a connected account completes a successful call in this workspace (the integration card then reads Live API).
   if (e.live) return { label: 'Live adapter · Beta', tone: 'warning' };
@@ -103,12 +102,14 @@ function Section({
 }
 
 export function IntegrationHelpCenter({
-  entries,
+  entries: all,
   shopifyPublicApp,
 }: {
   readonly entries: readonly HelpEntry[];
   readonly shopifyPublicApp: boolean;
 }) {
+  // Help is for what can be connected (UX-08).
+  const entries = all.filter((e) => e.availability !== 'coming-soon');
   const channels = entries.filter((e) => e.kind === 'channel');
   const carriers = entries.filter((e) => e.kind === 'carrier' && e.key !== 'kitstaks-sandbox');
   return (
@@ -160,8 +161,7 @@ export function IntegrationHelpCenter({
               the credentials against the provider&apos;s API; a <strong>Run</strong> on Channel Methods (or a
               rate or label call for a carrier) then verifies it end to end. <strong>Sandbox only</strong>{' '}
               integrations don&apos;t have a live adapter yet: connecting creates a KitStak Sandbox store that
-              simulates orders, inventory and shipment confirmation so you can configure and test.{' '}
-              <strong>Coming soon</strong> integrations can&apos;t be connected yet.
+              simulates orders, inventory and shipment confirmation so you can configure and test.
             </p>
             <div className="overflow-x-auto">
               <table className="mt-1 w-full text-left text-xs">
@@ -232,22 +232,17 @@ export function IntegrationHelpCenter({
                       : "One-click install needs the workspace's Shopify app credentials (SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET). Until an administrator adds them, use a Custom App."}
                   </p>
                 ) : null}
-                {!e.live && e.availability !== 'coming-soon' && e.key !== 'kitstaks-sandbox' ? (
+                {!e.live && e.key !== 'kitstaks-sandbox' ? (
                   <p>
                     KitStak can&apos;t connect to a real {e.name} account yet. You can connect a KitStak
                     Sandbox store for {e.name} to set up mappings, methods and workflows, and switch to the
                     live adapter when it ships.
                   </p>
                 ) : null}
-                {e.availability === 'coming-soon' ? (
-                  <p>{e.name} is on the roadmap and can&apos;t be connected yet.</p>
-                ) : null}
                 <p className="flex flex-wrap gap-3">
-                  {e.availability !== 'coming-soon' ? (
-                    <Link className="text-primary hover:underline" href={`/integrations/channels/${e.key}`}>
-                      Open {e.name} connections
-                    </Link>
-                  ) : null}
+                  <Link className="text-primary hover:underline" href={`/integrations/channels/${e.key}`}>
+                    Open {e.name} connections
+                  </Link>
                   {PROVIDER_DOCS[e.key] ? (
                     <a
                       className="text-primary hover:underline"
@@ -281,21 +276,16 @@ export function IntegrationHelpCenter({
                     shopping become available once the connection is saved.
                   </p>
                 ) : null}
-                {!e.live && e.availability !== 'coming-soon' ? (
+                {!e.live ? (
                   <p>
                     KitStak can&apos;t buy real {e.name} labels yet. Its connection uses the KitStak Sandbox
                     carrier, which returns realistic rates, labels and tracking numbers for testing.
                   </p>
                 ) : null}
-                {e.availability === 'coming-soon' ? (
-                  <p>{e.name} is on the roadmap and can&apos;t be connected yet.</p>
-                ) : null}
                 <p className="flex flex-wrap gap-3">
-                  {e.availability !== 'coming-soon' ? (
-                    <Link className="text-primary hover:underline" href={`/integrations/carriers/${e.key}`}>
-                      Open {e.name} integration
-                    </Link>
-                  ) : null}
+                  <Link className="text-primary hover:underline" href={`/integrations/carriers/${e.key}`}>
+                    Open {e.name} integration
+                  </Link>
                   {PROVIDER_DOCS[e.key] ? (
                     <a
                       className="text-primary hover:underline"
