@@ -44,6 +44,20 @@ export function readKitstakMetadata(raw: string | null | undefined): KitstakMeta
   return { settings, profiles };
 }
 
+/** The IP allow list of an organization, as every request reads it. */
+export interface NetworkPolicy {
+  readonly enabled: boolean;
+  readonly rules: readonly string[];
+}
+
+/** The allow list out of the raw `core.organization.metadata`, without parsing the profiles in it. */
+export function readNetworkPolicy(raw: string | null | undefined): NetworkPolicy {
+  const root = parseMetadataJson(raw);
+  const section = isObject(root.kitstak) ? root.kitstak : {};
+  const settings = orgSettingsSchema.parse(isObject(section.settings) ? section.settings : {});
+  return { enabled: settings.ipAllowListEnabled, rules: settings.ipAllowList };
+}
+
 /** Returns the new metadata JSON string with the `kitstak` section replaced. */
 export function writeKitstakMetadata(raw: string | null | undefined, next: KitstakMetadata): string {
   const root = parseMetadataJson(raw);
