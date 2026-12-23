@@ -94,13 +94,24 @@ export class ApiClientError extends ApiStatusError {
  * The error for a failed body, read with the shared reader.
  *
  * The reader answers a body it does not accept as the contract with its own generic error. This
- * client never did: it passes on the `error` it was sent (a key the contract does not know, an
- * empty message, no code), and a body with no `error` object is not handled at all. Both are kept
- * as they were and pinned in `api.pinned.test.ts`.
+ * client passes on the `error` object it was sent (a key the contract does not know, an empty
+ * message, no code). The older body with the message as a string in `error` is read by the shared
+ * reader. A body with neither is an unexpected response, the same as one that is not JSON, and
+ * says `unexpected` (F-159). Pinned in `api.pinned.test.ts`.
  */
-export function apiFailure(status: number, body: unknown): ApiClientError {
+export function apiFailure(
+  status: number,
+  body: unknown,
+  unexpected = 'Unexpected response from the server.',
+): ApiClientError {
   const read = readApiError(status, body);
-  const sent = (body as ApiFailure).error;
+  const sent = (body as Partial<ApiFailure> | null)?.error as ApiFailure['error'] | string | null | undefined;
+  if (typeof sent === 'string' && sent) {
+    return new ApiClientError(read.code as ApiClientError['code'], read.message, status);
+  }
+  if (typeof sent !== 'object' || sent === null || Array.isArray(sent)) {
+    return new ApiClientError('INVALID_RESPONSE', unexpected, status);
+  }
   if (sent.code === read.code && sent.message === read.message && sent.details === read.details) {
     return new ApiClientError(read.code as ApiClientError['code'], read.message, status, read.details);
   }
@@ -132,13 +143,13 @@ export function buildApiUrl(path: string, query?: ApiRequestOptions['query']): s
 }
 
 async function parseEnvelope<T>(response: Response): Promise<{ data: T; meta?: ApiMeta }> {
-  let envelope: ApiEnvelope<T>;
+  let envelope: ApiEnvelope<T> | null;
   try {
-    envelope = (await response.json()) as ApiEnvelope<T>;
+    envelope = (await response.json()) as ApiEnvelope<T> | null;
   } catch {
     throw new ApiClientError('INVALID_RESPONSE', 'Unexpected response from the server.', response.status);
   }
-  if (!envelope.ok) throw apiFailure(response.status, envelope);
+  if (!envelope?.ok) throw apiFailure(response.status, envelope);
   return envelope.meta ? { data: envelope.data, meta: envelope.meta } : { data: envelope.data };
 }
 
