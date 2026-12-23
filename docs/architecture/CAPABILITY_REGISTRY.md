@@ -803,7 +803,7 @@ What the copies cannot do, and one table can:
 - Functions: `addNotifications`, `listNotifications`, `countUnreadNotifications`, `markNotificationsRead`,
   `archiveNotifications`, `purgeReadNotifications`, `removeAppNotifications`. Every statement names the organization and the app; every read or
   change of a list also names the reader. Ids, the link and the batch size are checked before a statement runs.
-- **Tenancy.** The table has row level security on, nothing granted to PUBLIC and no policy of its own. A guarded
+- **Tenancy.** The table has row level security on, nothing granted to PUBLIC and one policy of its own, a restrictive one: a role under row level security reaches only rows of an organization its session is scoped to (`notification_items_org`), whatever an app's policy allows. `removeAppNotifications` is for a person deleting an app's data, never for an entitlement that ends (ADR-022). A guarded
   app (Pulse, Crew, Ledger, Projects) gets its rows in its own runner: `GRANT` to its role and one policy,
   `app = '<app>' AND org_id = current_setting('<app>.org_id')`. So an app role can never read or write another
   app's or another organization's rows, even with a bug in the calling code. The restricted service logins of T-06

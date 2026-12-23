@@ -349,6 +349,8 @@ export async function purgeReadNotifications(
 /**
  * Deletes every notification of one app in one organization, read or not: for an app that removes
  * all of its data for an organization. Another app's notifications stay. Returns how many were deleted.
+ * Call it only where a person asked for that data to be deleted. Never call it when an entitlement
+ * ends: an app an organization no longer pays for stays view only and keeps its data (ADR-022).
  */
 export async function removeAppNotifications(
   db: NotificationExecutor,
