@@ -170,6 +170,8 @@ const PG_UNIQUE_VIOLATION = '23505';
 const PG_FOREIGN_KEY_VIOLATION = '23503';
 const PG_INVALID_TEXT_REPRESENTATION = '22P02';
 const PG_CHECK_VIOLATION = '23514';
+/** An approved quote was about to change (CRM 0012). */
+const QUOTE_LOCKED = 'KR001';
 
 function pgCode(error: unknown): string | undefined {
   let current: unknown = error;
@@ -193,6 +195,10 @@ export function toAppError(error: unknown): AppError {
       return new BadRequestError('An identifier in the request is malformed');
     case PG_CHECK_VIOLATION:
       return new BadRequestError('The request violates a data constraint');
+    case QUOTE_LOCKED:
+      return new ConflictError(
+        'An approved quote is fixed. Make a new deal and approve its quote to correct it.',
+      );
     default:
       return new InternalError(undefined, error);
   }

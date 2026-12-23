@@ -617,7 +617,18 @@ export async function exportEverything(ctx: ServiceContext): Promise<EverythingZ
     csvFile(
       'quotes.csv',
       'Approved quotes on deals',
-      ['Quote ID', 'Title', 'Deal ID', 'Deal', 'Customer ID', 'Total', 'Currency', 'Approved by', 'Approved'],
+      [
+        'Quote ID',
+        'Title',
+        'Deal ID',
+        'Deal',
+        'Customer ID',
+        'Total',
+        'Currency',
+        'Approved by',
+        'Approved',
+        'Customer',
+      ],
       quoteRows.map((row) => [
         row.id,
         row.title,
@@ -628,6 +639,7 @@ export async function exportEverything(ctx: ServiceContext): Promise<EverythingZ
         row.currency,
         userName(row.approvedBy),
         isoCell(row.approvedAt),
+        row.customerName ?? '',
       ]),
     ),
     csvFile(
