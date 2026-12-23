@@ -1125,6 +1125,8 @@ export const createJob = scoped(async function createJob(
   ctx: DomainContext,
   input: JobInput,
   options: ClientGuardOptions = {},
+  /** A transaction this job joins, so a caller can make the job and mark where it came from as one. */
+  executor?: Executor,
 ): Promise<JobDetailDTO> {
   const access = await requirePulse(ctx, 'job:manage');
   const account = await dealAccountFor(ctx, input);
@@ -1157,7 +1159,7 @@ export const createJob = scoped(async function createJob(
     if (input.linkProgramId) await attachProgramInTx(tx, ctx, job.id, input.linkProgramId);
     await recomputeJobs(tx, ctx, [job.id]);
     return detail(ctx, job.id, access, tx);
-  });
+  }, executor);
 });
 
 /**

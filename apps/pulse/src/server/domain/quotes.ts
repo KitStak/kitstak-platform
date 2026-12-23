@@ -757,63 +757,82 @@ export const createJobFromScenario = scoped(async function createJobFromScenario
   const run = runCalc(inputs, { workingDays: settings.workingDays });
   if (!run.summary || !run.plan || !run.summary.chosen)
     throw conflict('This scenario is missing numbers. Open it, fill in the form and save it again.');
-  if (row.jobId) {
-    const [made] = await rows<{ number: string }>(
-      db,
-      sql`SELECT j.number FROM pulse.jobs j JOIN pulse.job_plans p ON p.job_id = j.id WHERE j.org_id = ${ctx.orgId} AND j.id = ${row.jobId} AND j.deleted_at IS NULL AND p.plan = 'quote' AND p.origin = 'calculator' AND p.origin_ref = ${row.id}`,
-    );
-    if (made)
-      throw conflict(
-        `This scenario already became job ${made.number}. Save it under a new name to make another job.`,
-      );
-  }
   const crew = inputs.crew.filter(
     (line) => line.laborClassId && isUuid(line.laborClassId) && Number(line.headcount) > 0,
   );
-  const job = await createJob(
-    ctx,
-    {
-      name,
-      clientId,
-      clientName: clientId ? null : clientName,
-      createClient: input.createClient,
-      jobTypeId: row.jobTypeId,
-      status: 'planned',
-      pricingModel: 'per_unit',
-      unitLabel: inputs.unitLabel,
-      plannedUnits: run.plan.units,
-      unitPrice: run.summary.chosen.pricePerUnit,
-      materialMethod: 'standard',
-      materialCostPerUnit: run.input?.materialPerUnit ? String(run.input.materialPerUnit) : '0',
-      partsOwner: inputs.partsOwner,
-      defaultLaborClassId: crew[0]?.laborClassId ?? null,
-      usualCrew: crew.map((line) => ({
-        laborClassId: line.laborClassId as string,
-        headcount: Math.max(1, Math.round(Number(line.headcount))),
-      })),
-      standardUph: run.input ? String(run.input.standardUph) : null,
-      targetMarginBp: run.summary.targetMarginBp,
-      startDate: input.startDate ?? null,
-      dueDate: input.dueDate ?? null,
-      description: `Made from the calculator scenario "${row.name}".`,
-      quote: {
-        units: run.plan.units,
-        revenueCents: run.plan.revenueCents,
-        laborHours: run.plan.laborHours,
-        laborCents: run.plan.laborCents,
-        setupHours: run.plan.setupHours,
-        setupCents: run.plan.setupCents,
-        materialCents: run.plan.materialCents,
-        otherCents: run.plan.otherCents,
-        sharedCents: run.plan.sharedCents,
-        origin: 'calculator',
-        originRef: row.id,
-        note: `From the scenario "${row.name}".`,
+  // Kept under their checked types for the transaction below.
+  const plan = run.plan;
+  const summary = run.summary;
+  const chosen = run.summary.chosen;
+  // One transaction: the job, its quote and the scenario's mark are saved together or not at all.
+  return inTx(async (tx) => {
+    // The scenario row is locked first, so a second click or a retry waits here and then sees the job.
+    const [locked] = await tx
+      .select({ jobId: quoteScenarios.jobId })
+      .from(quoteScenarios)
+      .where(
+        and(
+          eq(quoteScenarios.orgId, ctx.orgId),
+          eq(quoteScenarios.id, row.id),
+          isNull(quoteScenarios.deletedAt),
+        ),
+      )
+      .for('update');
+    if (!locked) throw notFound('That scenario');
+    if (locked.jobId) {
+      const [made] = await rows<{ number: string }>(
+        tx,
+        sql`SELECT j.number FROM pulse.jobs j JOIN pulse.job_plans p ON p.job_id = j.id WHERE j.org_id = ${ctx.orgId} AND j.id = ${locked.jobId} AND j.deleted_at IS NULL AND p.plan = 'quote' AND p.origin = 'calculator' AND p.origin_ref = ${row.id}`,
+      );
+      if (made)
+        throw conflict(
+          `This scenario already became job ${made.number}. Save it under a new name to make another job.`,
+        );
+    }
+    const job = await createJob(
+      ctx,
+      {
+        name,
+        clientId,
+        clientName: clientId ? null : clientName,
+        createClient: input.createClient,
+        jobTypeId: row.jobTypeId,
+        status: 'planned',
+        pricingModel: 'per_unit',
+        unitLabel: inputs.unitLabel,
+        plannedUnits: plan.units,
+        unitPrice: chosen.pricePerUnit,
+        materialMethod: 'standard',
+        materialCostPerUnit: run.input?.materialPerUnit ? String(run.input.materialPerUnit) : '0',
+        partsOwner: inputs.partsOwner,
+        defaultLaborClassId: crew[0]?.laborClassId ?? null,
+        usualCrew: crew.map((line) => ({
+          laborClassId: line.laborClassId as string,
+          headcount: Math.max(1, Math.round(Number(line.headcount))),
+        })),
+        standardUph: run.input ? String(run.input.standardUph) : null,
+        targetMarginBp: summary.targetMarginBp,
+        startDate: input.startDate ?? null,
+        dueDate: input.dueDate ?? null,
+        description: `Made from the calculator scenario "${row.name}".`,
+        quote: {
+          units: plan.units,
+          revenueCents: plan.revenueCents,
+          laborHours: plan.laborHours,
+          laborCents: plan.laborCents,
+          setupHours: plan.setupHours,
+          setupCents: plan.setupCents,
+          materialCents: plan.materialCents,
+          otherCents: plan.otherCents,
+          sharedCents: plan.sharedCents,
+          origin: 'calculator',
+          originRef: row.id,
+          note: `From the scenario "${row.name}".`,
+        },
       },
-    },
-    options,
-  );
-  await inTx(async (tx) => {
+      options,
+      tx,
+    );
     await tx
       .update(quoteScenarios)
       .set({ jobId: job.id, clientId: job.clientId, status: 'won', updatedAt: new Date() })
@@ -826,6 +845,6 @@ export const createJobFromScenario = scoped(async function createJobFromScenario
       clientId: job.clientId,
       after: { jobNumber: job.number, name },
     });
+    return { jobId: job.id, jobNumber: job.number };
   });
-  return { jobId: job.id, jobNumber: job.number };
 });
