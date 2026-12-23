@@ -759,6 +759,7 @@ export async function customer360(
 export function customerWarehouse(
   ctx: DomainContext,
   customer: { readonly id: string; readonly code: string },
+  options: { readonly recentOrders: boolean },
 ): Promise<Customer360['wms']> {
-  return wmsPart(ctx, customer, { recentOrders: true });
+  return wmsPart(ctx, customer, options);
 }

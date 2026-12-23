@@ -4,6 +4,7 @@
  * loader then reads only those.
  */
 import 'server-only';
+import { canAccess } from '@kitstak/capabilities';
 import {
   loadPanel,
   resolvePanel,
@@ -53,9 +54,10 @@ export async function customerPanel(ctx: DomainContext, customerId: string): Pro
     }),
     warehouse ? wmsClientAssignments(ctx, warehouse.schema, warehouse.client) : Promise.resolve([]),
   ]);
+  const user = panelUser(ctx, [...projectAssignments(projects), ...crm, ...wms]);
   const sections = resolvePanel({
     tenant,
-    user: panelUser(ctx, [...projectAssignments(projects), ...crm, ...wms]),
+    user,
     host: 'projects',
     entity: 'customer',
     record: { orgId: customer.org_id, scopes: warehouse ? { wms: { client: warehouse.client } } : {} },
@@ -72,7 +74,16 @@ export async function customerPanel(ctx: DomainContext, customerId: string): Pro
       ],
     }),
     'crm.customer.relationship': () => crmSection(ctx, customer.id, reach),
-    'wms.customer.warehouse': () => (warehouse ? wmsSection(ctx, customer) : Promise.resolve(null)),
+    'wms.customer.warehouse': async () => {
+      if (!warehouse) return null;
+      // The section needs the client; orders and receipts each need their own warehouse permission.
+      const place = { orgId: customer.org_id, scope: { client: warehouse.client } };
+      const may = (permission: string) => canAccess(tenant, user, { permission }, place).allow;
+      return wmsSection(ctx, customer, {
+        orders: may('wms.shipment_orders.view'),
+        receipts: may('wms.purchase_orders.view'),
+      });
+    },
     'projects.customer.projects': async (section) => projectsSection(projects, section.allowsRow),
   };
   return {

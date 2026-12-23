@@ -234,6 +234,25 @@ describe.skipIf(!ready)('warehouse roles for a client', () => {
     expect(await sections(seeded.other)).toEqual([]);
   });
 
+  it('bounds Core warehouse roles by the warehouse profile and client list', async (test) => {
+    if (!seeded?.other) return test.skip();
+    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'wms');
+    const who = { orgId: seeded.org, userId: seeded.user };
+    // Whatever Core says, a client outside the person's warehouse client list grants nothing.
+    expect(await viewer.wmsClientAssignments(who, 'wms', seeded.other)).toEqual([]);
+    // No warehouse profile at all: nothing, before any Core role is read.
+    const stranger = { orgId: seeded.org, userId: '00000000-0000-4000-8000-000000000000' };
+    expect(await viewer.wmsClientAssignments(stranger, 'wms', seeded.client)).toEqual([]);
+    // A deactivated warehouse user gets nothing either.
+    await pool.query('update wms.users set is_active = false where id::text = $1', [seeded.user]);
+    try {
+      expect(await viewer.wmsClientAssignments(who, 'wms', seeded.client)).toEqual([]);
+    } finally {
+      await pool.query('update wms.users set is_active = true where id::text = $1', [seeded.user]);
+    }
+    vi.unstubAllEnvs();
+  });
+
   it('grants nothing to a person with no warehouse profile', async (test) => {
     if (!seeded) return test.skip();
     const who = { orgId: seeded.org, userId: '00000000-0000-4000-8000-000000000000' };

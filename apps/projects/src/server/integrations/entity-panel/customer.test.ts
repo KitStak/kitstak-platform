@@ -174,6 +174,32 @@ describe('customer panel in Projects', () => {
     expect(await idsOf()).not.toContain('crm.customer.relationship');
   });
 
+  it('shows warehouse orders and receipts only with the warehouse permission for each', async () => {
+    const custom = (permissions: string[]): RoleAssignment => ({
+      app: 'wms',
+      role: 'custom',
+      permissions,
+      scopes: { client: [CLIENT] },
+    });
+    await section('wms.customer.warehouse');
+    expect(reads.wmsSection).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), {
+      orders: true,
+      receipts: true,
+    });
+    state.wms = [custom(['wms.customers.view'])];
+    await section('wms.customer.warehouse');
+    expect(reads.wmsSection).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), {
+      orders: false,
+      receipts: false,
+    });
+    state.wms = [custom(['wms.customers.view', 'wms.purchase_orders.view'])];
+    await section('wms.customer.warehouse');
+    expect(reads.wmsSection).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), {
+      orders: false,
+      receipts: true,
+    });
+  });
+
   it('a warehouse role limited to another client does not get the section', async () => {
     const scoped = (client: string): RoleAssignment => ({
       app: 'wms',

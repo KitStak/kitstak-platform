@@ -130,18 +130,37 @@ export async function crmSection(
   };
 }
 
-/** The customer's warehouse numbers and newest orders. Carrier cost is never shown here. */
-export async function wmsSection(ctx: DomainContext, customer: CustomerRow): Promise<SectionContent | null> {
-  const wms = await customerWarehouse(ctx, { id: customer.id, code: customer.code });
+/** What of the warehouse the person may see for this client, each by its own WMS permission. */
+export interface WarehouseReach {
+  /** `wms.shipment_orders.view`: order counts, exceptions and the newest orders. */
+  readonly orders: boolean;
+  /** `wms.purchase_orders.view`: receipts and received SKUs. */
+  readonly receipts: boolean;
+}
+
+const ORDER_FACTS: ReadonlySet<string> = new Set(['open-orders', 'shipped', 'exceptions']);
+
+/**
+ * The customer's warehouse numbers and newest orders, each only with the WMS permission that shows it in the
+ * warehouse. Carrier cost is never shown here.
+ */
+export async function wmsSection(
+  ctx: DomainContext,
+  customer: CustomerRow,
+  may: WarehouseReach,
+): Promise<SectionContent | null> {
+  const wms = await customerWarehouse(
+    ctx,
+    { id: customer.id, code: customer.code },
+    { recentOrders: may.orders },
+  );
   if (!wms) return null;
   return {
     href: wms.clientUrl,
-    facts: warehouseFacts(wms).map((fact) => ({
-      label: fact.label,
-      value: String(fact.value),
-      href: fact.href,
-    })),
-    rows: wms.recentOrders.map((order) => {
+    facts: warehouseFacts(wms)
+      .filter((fact) => (ORDER_FACTS.has(fact.id) ? may.orders : may.receipts))
+      .map((fact) => ({ label: fact.label, value: String(fact.value), href: fact.href })),
+    rows: (may.orders ? wms.recentOrders : []).map((order) => {
       const line = recentOrderLine(order);
       return {
         id: order.id,

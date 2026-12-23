@@ -98,20 +98,18 @@ const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.flat().filter((item): item is string => typeof item === 'string') : [];
 
 /**
- * The person's warehouse roles for one client. On Core roles, their rows there (a client belongs to no
- * warehouse, so a role limited to some warehouses counts). Otherwise the warehouse's own identity tables, by the
- * same rule as the WMS (`wmsWarehouseAccess`, `wmsAssignments`): an active user with a profile, and the client
- * in their client list. A missing table or a failed read grants nothing.
+ * The person's warehouse roles for one client, by the same rule as the WMS. The warehouse's own identity
+ * tables bound everyone, on Core roles too (`wmsWarehouseAccess`, `intersectScope` in the WMS): an active user
+ * with a profile, and the client in their client list. Then the roles: on Core roles their rows there, where a
+ * row that names no warehouse or no client grants nothing (a client belongs to no warehouse, so a role limited
+ * to some warehouses counts); otherwise the warehouse's own roles (`wmsAssignments`), limited to this client.
+ * A missing table or a failed read grants nothing.
  */
 export async function wmsClientAssignments(
   who: Who,
   schema: string,
   clientId: string,
 ): Promise<readonly RoleAssignment[]> {
-  if (usesCoreRoles('wms')) {
-    const rows = await resolveAppAssignments(db, { orgId: who.orgId, userId: who.userId, app: 'wms' }, []);
-    return anyPlace(rows, 'wms', ['warehouse']);
-  }
   try {
     const present = await db.execute<{ ok: boolean }>(
       sql`select (${sql.join(
@@ -144,6 +142,14 @@ export async function wmsClientAssignments(
     );
     if (!access.ok) return [];
     if (row.all_clients !== true && row.client !== true) return [];
+    if (usesCoreRoles('wms')) {
+      const rows = await resolveAppAssignments(db, { orgId: who.orgId, userId: who.userId, app: 'wms' }, []);
+      return anyPlace(
+        rows.map((a) => (a.scopes?.warehouse && a.scopes.client ? a : { ...a, permissions: [] })),
+        'wms',
+        ['warehouse'],
+      );
+    }
     // The warehouse keeps no scope on a role: the client list is the scope, and this client passed it.
     return wmsAssignments({
       legacyRole: row.legacy_role ?? '',
