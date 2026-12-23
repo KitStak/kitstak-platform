@@ -51,7 +51,7 @@ async function notify(
 /** An approver without `ap:read` acts only on what was sent to them; anything else looks like it is not there. */
 async function assertCanAct(ctx: DomainContext, head: ExpenseHead): Promise<void> {
   const access = await requireRight(ctx, 'expense:approve');
-  const reach = expenseReachOf(access);
+  const reach = expenseReachOf(ctx, access);
   if (!canSeeExpense(reach, head, actorUserId(ctx))) throw notFound('That expense');
   if (reach !== 'all' && head.approverId !== actorUserId(ctx))
     throw forbidden('This expense was sent to someone else to approve.');
