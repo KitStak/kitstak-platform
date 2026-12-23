@@ -949,7 +949,7 @@ insert. Only two of the four stop rules from setting each other off. And every n
 fifth engine.
 
 **The service.** `@kitstak/workflow` (`packages/platform/workflow`) on `core.workflow_definitions` and
-`core.workflow_runs` (Core migration `0068_workflow`). It owns what must be the same everywhere:
+`core.workflow_runs` (Core migration `0069_workflow`). It owns what must be the same everywhere:
 
 - **A rule.** One row of one app in one organization: the trigger kind (the app's own name for it), the record it
   belongs to or none for the whole organization, All or Any, a condition list, an action list, settings only the
