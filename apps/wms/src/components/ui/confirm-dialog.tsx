@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 import { Button } from './button';
 import { overlayClass } from './dialog';
 import { Spinner } from './spinner';
+import { useDialogFocus } from './use-dialog-focus';
 
 /**
  * `offer` is the calm one: no coloured band, a soft icon, the usual primary button. It is for a
@@ -145,6 +146,14 @@ export function ConfirmDialog({
   // the stale `pending === false`, and would send the request again.
   const inFlight = React.useRef(false);
 
+  const { probe, ...focus } = useDialogFocus({
+    onOpenAutoFocus: (event) => {
+      if (!typeToConfirm) return;
+      event.preventDefault();
+      inputRef.current?.focus();
+    },
+  });
+
   const handleOpenChange = (next: boolean) => {
     if (pending) return;
     if (!next) {
@@ -179,12 +188,9 @@ export function ConfirmDialog({
         <AlertDialog.Content
           className="fixed left-1/2 top-1/2 z-50 w-[calc(100vw-32px)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-xl bg-surface shadow-lg outline-none"
           data-variant={variant}
-          onOpenAutoFocus={(event) => {
-            if (!typeToConfirm) return;
-            event.preventDefault();
-            inputRef.current?.focus();
-          }}
+          {...focus}
         >
+          {probe}
           <div className={cn('flex items-start gap-2.5 px-5 py-3.5', style.band)}>
             {style.iconWrap ? (
               <span
