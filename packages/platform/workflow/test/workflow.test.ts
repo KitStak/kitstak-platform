@@ -409,6 +409,8 @@ describe.skipIf(!withDb)('core.workflow_definitions and core.workflow_runs', () 
       const first = await claim();
       expect(first).toEqual(expect.any(String));
       expect(await claim()).toBeNull();
+      // A run still being worked on is not forgotten.
+      expect(await releaseRuns(tx, pm, [first!])).toBe(0);
       expect(
         await finishRun(tx, pm, first!, {
           status: 'done',
@@ -447,6 +449,16 @@ describe.skipIf(!withDb)('core.workflow_definitions and core.workflow_runs', () 
           values (${orgA}::uuid, 'projects', ${rule.id}::uuid, 'item', 'i-1', 'k', 'done')`),
       );
       await expect(again).rejects.toThrow();
+      // A run cannot name a rule of another app.
+      const wrongApp = tx.transaction((inner) =>
+        inner.execute(sql`insert into core.workflow_runs (org_id, app, definition_id, subject_type, subject_id, status)
+          values (${orgA}::uuid, 'crm', ${rule.id}::uuid, 'item', 'i-1', 'done')`),
+      );
+      await expect(wrongApp).rejects.toThrow();
+      // A rule put away takes no new run.
+      await removeDefinitions(tx, pm, [rule.id]);
+      expect(await claimRun(tx, pm, { definitionId: rule.id, subject: item, dedupeKey: 'k2' })).toBeNull();
+      expect(await recordRun(tx, pm, { definitionId: rule.id, subject: item, status: 'done' })).toBeNull();
       // A run cannot name a rule of another organization.
       const wrongOrg = tx.transaction((inner) =>
         inner.execute(sql`insert into core.workflow_runs (org_id, app, definition_id, subject_type, subject_id, status)
@@ -607,6 +619,30 @@ describe.skipIf(!withDb)('core.workflow_definitions and core.workflow_runs', () 
         { type: 'send_fax', failed: true, message: 'No handler for action "send_fax".' },
         { type: 'constructor', failed: true },
       ]);
+    }));
+
+  it('never copies a database error into the log, and tells an action when it is a dry run', () =>
+    world(async (tx, { orgA }) => {
+      const crm = { orgId: orgA, app: 'crm' } as const;
+      const flags: boolean[] = [];
+      const broken: ActionHandler<Tx> = async (inner, ctx) => {
+        flags.push(ctx.dryRun);
+        await inner.execute(sql`select ${'a secret value'}::int`);
+        return { applied: true };
+      };
+      await createDefinition(tx, crm, { kind: 'k', name: 'Rule', actions: [{ type: 'broken' }] });
+      const event = { kind: 'k', subject: { type: 'item', id: 'i-1', title: 'A\u0000 title' }, facts: {} };
+      const dry = await runWorkflows(tx, crm, event, {
+        handlers: { broken },
+        failure: 'continue',
+        dryRun: true,
+      });
+      const real = await runWorkflows(tx, crm, event, { handlers: { broken }, failure: 'continue' });
+      expect(flags).toEqual([true, false]);
+      for (const report of [dry, real]) expect(report.rules[0]!.message).toBe('A database statement failed.');
+      const log = await listRuns(tx, crm);
+      expect(JSON.stringify(log)).not.toContain('secret');
+      expect(log[0]!.subjectTitle).toBe('A title');
     }));
 
   it('logs a rule that had nothing to do as skipped', () =>

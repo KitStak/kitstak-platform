@@ -32,7 +32,7 @@ CREATE TABLE core.workflow_definitions (
   updated_at timestamptz NOT NULL DEFAULT now(),
   deleted_at timestamptz,
   CONSTRAINT workflow_definitions_scope CHECK ((scope_type IS NULL) = (scope_id IS NULL)),
-  CONSTRAINT workflow_definitions_org_id UNIQUE (org_id, id)
+  CONSTRAINT workflow_definitions_owner UNIQUE (org_id, app, id)
 );
 --> statement-breakpoint
 CREATE INDEX workflow_definitions_live ON core.workflow_definitions (org_id, app, kind, sequence)
@@ -55,9 +55,10 @@ CREATE TABLE core.workflow_runs (
   actor_id uuid REFERENCES core."user"(id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   finished_at timestamptz,
-  -- A run is always of a rule of the same organization, and goes when the rule or the organization goes.
-  CONSTRAINT workflow_runs_definition FOREIGN KEY (org_id, definition_id)
-    REFERENCES core.workflow_definitions (org_id, id) ON DELETE CASCADE
+  -- A run is always of a rule of the same organization and the same app, and goes when the rule or
+  -- the organization goes.
+  CONSTRAINT workflow_runs_definition FOREIGN KEY (org_id, app, definition_id)
+    REFERENCES core.workflow_definitions (org_id, app, id) ON DELETE CASCADE
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX workflow_runs_once ON core.workflow_runs (definition_id, dedupe_key)
