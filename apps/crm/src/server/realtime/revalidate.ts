@@ -4,7 +4,8 @@
  * still holds the route permission, and the board or dashboard is still visible (`stillVisible`).
  * Not checked again: the forced password change, the IP allow-list and the plan gate. A stream
  * carries change hints only, and the next request the client makes meets all three.
- * `createBoardEventStream` calls the result on every heartbeat and closes the stream on false.
+ * `createBoardEventStream` calls the result before it delivers events and on every heartbeat, and
+ * closes the stream on anything but true.
  *
  * It runs in its own request scope, so the session lookup is not bound to the organization the
  * connect resolved, exactly as on a fresh request.
