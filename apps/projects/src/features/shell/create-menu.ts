@@ -1,6 +1,6 @@
 /**
  * The create menu of the top bar, as data. One list says what can be created, which right it needs,
- * which feature has to be on and whether a view only plan still offers it; `createMenuFor` filters
+ * whether it needs a project the person can add to, which feature has to be on and whether a view only plan still offers it; `createMenuFor` filters
  * it. The top bar only draws the result, so a new entry never carries its own inline check.
  */
 import { newBuildLive, newProgramHref } from '@/features/programs/kit/live-pages';
@@ -27,6 +27,11 @@ export interface CreateMenuItem {
   readonly shortcut?: string;
   /** The org right the entry needs. None means anyone in the workspace. */
   readonly needs?: OrgAction;
+  /**
+   * The entry adds work to a project, so it needs a project this person can add to. That right is
+   * per project (`task:create`, the editor role), so no org right can stand in for it.
+   */
+  readonly needsEditableProject?: true;
   /** A workspace feature that has to be on. */
   readonly feature?: 'automations';
   /**
@@ -49,6 +54,7 @@ export function createMenu(): readonly CreateMenuItem[] {
       group: 'work',
       testId: 'topbar-new-task',
       shortcut: 'C',
+      needsEditableProject: true,
       plan: 'any',
       target: { kind: 'quick-add' },
     },
@@ -59,6 +65,7 @@ export function createMenu(): readonly CreateMenuItem[] {
           description: 'A batch of one kit for one day',
           group: 'work',
           testId: 'topbar-new-build',
+          needsEditableProject: true,
           plan: 'any',
           target: { kind: 'quick-add', mode: 'build' },
         }
@@ -125,6 +132,27 @@ export interface CreateMenuViewer {
   /** The plan is view only: the server refuses every change. */
   readonly readOnly: boolean;
   readonly automationsEnabled: boolean;
+  /** There is a project or program this person can add a task or a build to. */
+  readonly hasEditableProject: boolean;
+}
+
+/** The part of a project the create menu reads. */
+export interface CreateMenuProject {
+  readonly role: string | null;
+  readonly archivedAt?: unknown;
+}
+
+/**
+ * True when the person can add work to one of these projects: an owner or an editor of a project
+ * that is not archived, which is the list the quick add dialog offers. `undefined` means the list
+ * has not loaded yet; the entries stay until it has, so the menu does not lose rows and gain them
+ * back on every page load.
+ */
+export function hasEditableProject(projects: readonly CreateMenuProject[] | undefined): boolean {
+  if (!projects) return true;
+  return projects.some(
+    (project) => !project.archivedAt && (project.role === 'owner' || project.role === 'editor'),
+  );
 }
 
 /** The entries this person sees, in menu order. */
@@ -135,6 +163,7 @@ export function createMenuFor(
   return items.filter(
     (item) =>
       (!item.needs || viewer.can(item.needs)) &&
+      (!item.needsEditableProject || viewer.hasEditableProject) &&
       (item.feature !== 'automations' || viewer.automationsEnabled) &&
       (item.plan === 'any' || !viewer.readOnly),
   );

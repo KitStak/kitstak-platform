@@ -11,12 +11,16 @@ vi.mock('@/features/programs/kit/live-pages', () => ({
   newProgramHref: () => live.program,
 }));
 
-const { createMenu, createMenuFor } = await import('./create-menu');
+const { createMenu, createMenuFor, hasEditableProject } = await import('./create-menu');
 
-const viewer = (rights: readonly OrgAction[], over: { readOnly?: boolean; automations?: boolean } = {}) => ({
+const viewer = (
+  rights: readonly OrgAction[],
+  over: { readOnly?: boolean; automations?: boolean; editableProject?: boolean } = {},
+) => ({
   can: (action: OrgAction) => rights.includes(action),
   readOnly: over.readOnly ?? false,
   automationsEnabled: over.automations ?? true,
+  hasEditableProject: over.editableProject ?? true,
 });
 const ids = (items: readonly { id: string }[]) => items.map((item) => item.id);
 
@@ -33,8 +37,23 @@ describe('createMenuFor', () => {
     ]);
   });
 
-  it('offers a person without rights only task and build', () => {
+  it('offers a person without org rights who edits a project only task and build', () => {
     expect(ids(createMenuFor(viewer([])))).toEqual(['task', 'build']);
+  });
+
+  it('offers nothing to a person without org rights who can add to no project', () => {
+    expect(createMenuFor(viewer([], { editableProject: false }))).toEqual([]);
+  });
+
+  it('leaves task and build out for an admin of a workspace with no project to add to', () => {
+    const items = createMenuFor(viewer(['project:create', 'workspace:manage'], { editableProject: false }));
+    expect(ids(items)).toEqual(['project', 'program', 'form', 'automation', 'invite']);
+  });
+
+  it('asks for a project to add to on every entry that opens quick add, and on no other', () => {
+    for (const item of createMenu()) {
+      expect(item.needsEditableProject === true, item.id).toBe(item.target.kind === 'quick-add');
+    }
   });
 
   it('offers a project creator the create pages but not Invite people', () => {
@@ -94,5 +113,22 @@ describe('createMenu', () => {
   it('keeps each group in one run so the separators never repeat a group', () => {
     const runs = items.map((item) => item.group).filter((group, index, all) => group !== all[index - 1]);
     expect(new Set(runs).size).toBe(runs.length);
+  });
+});
+
+describe('hasEditableProject', () => {
+  it('is true for an owner or an editor of a project that is not archived', () => {
+    expect(hasEditableProject([{ role: 'commenter' }, { role: 'editor' }])).toBe(true);
+    expect(hasEditableProject([{ role: 'owner', archivedAt: null }])).toBe(true);
+  });
+
+  it('is false for a person who only views or comments, or whose projects are archived', () => {
+    expect(hasEditableProject([])).toBe(false);
+    expect(hasEditableProject([{ role: 'viewer' }, { role: 'commenter' }, { role: null }])).toBe(false);
+    expect(hasEditableProject([{ role: 'editor', archivedAt: '2026-01-01T00:00:00.000Z' }])).toBe(false);
+  });
+
+  it('keeps the entries while the project list is still loading', () => {
+    expect(hasEditableProject(undefined)).toBe(true);
   });
 });
