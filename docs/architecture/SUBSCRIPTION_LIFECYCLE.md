@@ -436,14 +436,14 @@ Clause 5 names a 30 day notice and clause 7 a 30 day limit: both are proposals (
 Every app has one download with everything the organization keeps in it. It is a GET, so the plan gate lets it
 through while the app is view only and refuses it (402) only when the app is locked.
 
-| App      | Route                               | Who may download                                                          |
-| -------- | ----------------------------------- | ------------------------------------------------------------------------- |
-| CRM      | `GET /api/v1/export/everything.zip` | `data:export`                                                             |
-| WMS      | `GET /api/exports/everything.zip`   | See the WMS export PR                                                     |
-| Projects | `GET /api/v1/export/everything.zip` | Org owner or admin who reaches every project and sees money everywhere    |
-| Pulse    | `GET /api/v1/export/everything.zip` | `export:run`; money columns follow the reader's sight                     |
-| Crew     | `GET /api/v1/export/everything.zip` | Crew owner or admin for every site; pay and private data follow the sight |
-| Ledger   | `GET /api/v1/export/everything.zip` | `export:run`                                                              |
+| App      | Route                               | Who may download                                                                               |
+| -------- | ----------------------------------- | ---------------------------------------------------------------------------------------------- |
+| CRM      | `GET /api/v1/export/everything.zip` | `data:export`                                                                                  |
+| WMS      | `GET /api/exports/everything.zip`   | Admin with `settings.company_settings.update`, every warehouse and client, no data restriction |
+| Projects | `GET /api/v1/export/everything.zip` | Org owner or admin who reaches every project and sees money everywhere                         |
+| Pulse    | `GET /api/v1/export/everything.zip` | `export:run`; money columns follow the reader's sight                                          |
+| Crew     | `GET /api/v1/export/everything.zip` | Crew owner or admin for every site; pay and private data follow the sight                      |
+| Ledger   | `GET /api/v1/export/everything.zip` | `export:run`                                                                                   |
 
 Where it is offered (`apps/portal/src/features/billing/data-export.ts`, `export-offer.tsx`):
 
