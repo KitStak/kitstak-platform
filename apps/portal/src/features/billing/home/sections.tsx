@@ -27,6 +27,7 @@ import { quote as quoteFor } from '@kitstak/billing/quote';
 import { PLAN_BADGE_LABELS, creditLine, type PlanBadge, type PlanState } from '@kitstak/billing/plan-state';
 import type { BillingManagerRow, BillingProfile, InvoiceRow } from '@kitstak/billing/server';
 import { Badge, Card, Eyebrow, LinkButton, cn } from '@/components/ui';
+import { ExportLink } from '../export-offer';
 import {
   addAppPriceNote,
   cardExpiry,
@@ -575,9 +576,14 @@ export interface AppsSectionProps {
    * is open, was never added, or whose retention could not be read.
    */
   readonly retention?: Readonly<Partial<Record<ProductId, string>>>;
+  /**
+   * Per app, the address of the app when Billing offers its "Export everything" (`offersExport`,
+   * LIFE-04). Absent for an app with nothing to offer.
+   */
+  readonly exportLinks?: Readonly<Partial<Record<ProductId, string>>>;
 }
 
-export function AppsSection({ state, badges, canAdd, retention }: AppsSectionProps) {
+export function AppsSection({ state, badges, canAdd, retention, exportLinks }: AppsSectionProps) {
   return (
     <Card aria-labelledby="billing-apps-heading" className="overflow-hidden">
       <div className="px-5 pt-5">
@@ -611,6 +617,7 @@ export function AppsSection({ state, badges, canAdd, retention }: AppsSectionPro
                     {retention[id]}
                   </p>
                 ) : null}
+                {exportLinks?.[id] ? <ExportLink product={id} appUrl={exportLinks[id]} /> : null}
               </div>
               {addable && canAdd ? (
                 <LinkButton

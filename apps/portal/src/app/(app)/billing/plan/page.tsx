@@ -14,8 +14,10 @@ import {
 import { canStartTrial, getPlanState } from '@kitstak/billing/server';
 import { appReturnPath } from '@/lib/routes';
 import { requireBillingContext } from '@/server/billing/context';
+import { appUrls } from '@/server/search/app-urls';
 import { LinkButton, Notice } from '@/components/ui';
 import { BackLink, BillingHeader, BillingMessage, TestModeBadge } from '@/features/billing/billing-chrome';
+import { ExportOffer } from '@/features/billing/export-offer';
 import { RememberAppReturn } from '@/features/billing/home/app-return';
 import { PlanPicker, type PlanPickerProps } from '@/features/billing/plan-picker/plan-picker';
 
@@ -186,6 +188,16 @@ export default async function PlanPage({
         canPay={access.canManage}
         payBlockedReason={context.emailVerified ? null : 'Verify your email first. It takes one minute.'}
       />
+      {/* Removing an app happens on this screen, so the export is offered here (LIFE-04). */}
+      {mode === 'change' || mode === 'trial_change' ? (
+        <ExportOffer
+          products={PRODUCT_IDS.filter(
+            (id) => state.modules[id].inPlan && state.modules[id].access !== 'locked',
+          )}
+          appUrls={appUrls()}
+          lead="Removing an app? It becomes view only and nothing is deleted. You can download everything first, or later while the app is view only."
+        />
+      ) : null}
     </div>
   );
 }

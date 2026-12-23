@@ -1,13 +1,15 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { CalendarCheck, Lock } from 'lucide-react';
-import { BILLING_POLICY, CATALOG, formatDay, formatMoney } from '@kitstak/billing/catalog';
+import { BILLING_POLICY, CATALOG, PRODUCT_IDS, formatDay, formatMoney } from '@kitstak/billing/catalog';
 import { cancelWords } from '@kitstak/billing/plan-state';
 import { getPlanState } from '@kitstak/billing/server';
 import { requireBillingContext } from '@/server/billing/context';
+import { appUrls } from '@/server/search/app-urls';
 import { LinkButton, Notice } from '@/components/ui';
 import { BackLink, BillingHeader, BillingMessage, TestModeBadge } from '@/features/billing/billing-chrome';
 import { CancelFlow, type PauseOption } from '@/features/billing/cancel/cancel-flow';
+import { ExportOffer } from '@/features/billing/export-offer';
 import { addMonthsUtc } from '@/features/billing/format';
 
 export const metadata: Metadata = { title: 'Cancel plan' };
@@ -101,6 +103,15 @@ export default async function CancelPage() {
           </span>
         ) : null}
       </Notice>
+
+      {/* The export, offered before the person decides (LIFE-04). Apps that still open only. */}
+      <ExportOffer
+        products={PRODUCT_IDS.filter(
+          (id) => state.modules[id].inPlan && state.modules[id].access !== 'locked',
+        )}
+        appUrls={appUrls()}
+        lead="Nothing is deleted when your plan ends, and your apps stay open to read. You can also download everything now."
+      />
 
       <CancelFlow
         pauseOptions={pauseOptions}

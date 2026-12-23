@@ -431,6 +431,46 @@ that the clock and the plan phase agree on what an open plan is).
 
 Clause 5 names a 30 day notice and clause 7 a 30 day limit: both are proposals (OA-12) and wait for the owner.
 
+### 3.11 Export before removal as built (T-26): LIFE-04
+
+Every app has one download with everything the organization keeps in it. It is a GET, so the plan gate lets it
+through while the app is view only and refuses it (402) only when the app is locked.
+
+| App      | Route                               | Who may download                                                          |
+| -------- | ----------------------------------- | ------------------------------------------------------------------------- |
+| CRM      | `GET /api/v1/export/everything.zip` | `data:export`                                                             |
+| WMS      | `GET /api/exports/everything.zip`   | See the WMS export PR                                                     |
+| Projects | `GET /api/v1/export/everything.zip` | Org owner or admin who reaches every project and sees money everywhere    |
+| Pulse    | `GET /api/v1/export/everything.zip` | `export:run`; money columns follow the reader's sight                     |
+| Crew     | `GET /api/v1/export/everything.zip` | Crew owner or admin for every site; pay and private data follow the sight |
+| Ledger   | `GET /api/v1/export/everything.zip` | `export:run`                                                              |
+
+Where it is offered (`apps/portal/src/features/billing/data-export.ts`, `export-offer.tsx`):
+
+- **Before removal.** The plan screen in change mode (where an app is removed) and the cancel screen list each app
+  on the plan that still opens, with its "Export everything" link.
+- **During the recovery period.** Billing home shows the link next to the retention end of each app that left the
+  plan and is view only, and on every app of a plan that is ending, paused or over (`offersExport`).
+- **By email.** The cancel and plan ended emails say where the export is
+  (`packages/billing/src/emails/templates/plan.ts`).
+
+Billing only links. Each app checks the session, the organization, the plan gate and the right. A locked app (a
+staff revoke) refuses every read, so Billing shows no link there: support hands out that export (no self service path is built).
+
+### 3.12 Activation as built (T-26): LIFE-01
+
+What each app does when an organization that already exists gets the app.
+
+| App      | Default configuration on activation                                                                                                   | Onboarding step                                                        |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Portal   | None needed                                                                                                                           | The setup guide lists the steps of each app on the plan                |
+| CRM      | No write on open. "Set up your workspace" makes the default workspace once, under a lock (`default-workspace.ts`)                     | Guide card on Home; a person without the right is told to ask an admin |
+| WMS      | An owner provisions the warehouse (`apps/wms/src/server/tenancy/provision.ts`)                                                        | The provisioning screen                                                |
+| Projects | None needed: a workspace works with no rows                                                                                           | The Projects steps of the Portal guide                                 |
+| Pulse    | None needed: settings fall back to defaults in code                                                                                   | The Pulse steps of the Portal guide                                    |
+| Crew     | Settings and one "Main site" when a person who manages Crew first opens it and the claim cannot run (`ensureSetupOnOpen`, `roles.ts`) | Settings, Sites and areas                                              |
+| Ledger   | Chart of accounts, terms, numbering and reminders on the first page, API call, action or agent call (`ensureLedgerSetup`)             | `/welcome`                                                             |
+
 ## 4. Standalone workflow matrix
 
 ### 4.1 Rules
