@@ -38,6 +38,22 @@ export interface RuleKindInfo {
   readonly scoped: boolean;
   readonly severity: AlertSeverity;
   readonly help: string;
+  /** The KitStak app the rule reads. A workspace without it is not offered the rule (UX-08). */
+  readonly needsApp?: 'wms' | 'crm';
+}
+
+/**
+ * The kinds a workspace can pick for a rule: every kind whose app is in the workspace. `keep` is the
+ * kind of the rule being edited, which stays listed whatever the workspace has. PURE.
+ */
+export function kindsOffered(
+  modules: { readonly wms: boolean; readonly crm: boolean },
+  keep?: AlertKind,
+): readonly AlertKind[] {
+  return (Object.keys(RULE_KINDS) as AlertKind[]).filter((kind) => {
+    const app = RULE_KINDS[kind].needsApp;
+    return kind === keep || !app || modules[app];
+  });
 }
 
 export const RULE_KINDS: Readonly<Record<AlertKind, RuleKindInfo>> = {
@@ -237,7 +253,8 @@ export const RULE_KINDS: Readonly<Record<AlertKind, RuleKindInfo>> = {
     threshold: null,
     scoped: true,
     severity: 'warning',
-    help: 'Needs KitStak WMS.',
+    help: 'Reads part shortages from KitStak WMS.',
+    needsApp: 'wms',
   },
   deal_won_no_job: {
     label: 'Won deal with no job',
@@ -246,7 +263,8 @@ export const RULE_KINDS: Readonly<Record<AlertKind, RuleKindInfo>> = {
     threshold: null,
     scoped: false,
     severity: 'info',
-    help: 'Needs KitStak CRM.',
+    help: 'Reads won deals from KitStak CRM.',
+    needsApp: 'crm',
   },
   import_failed: {
     label: 'Import did not finish',

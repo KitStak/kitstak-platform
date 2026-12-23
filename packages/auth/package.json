@@ -2,7 +2,7 @@
   "name": "@kitstak/auth",
   "version": "0.1.0",
   "private": true,
-  "description": "Shared KitStak Better Auth SSO: options, access control, createAuth/createKitstakAuthClient factories, bcrypt password compat, and the password-policy/lockout plugin (TypeScript source-shipped — consumers transpile via Next transpilePackages).",
+  "description": "Shared KitStak Better Auth SSO: options, access control, createAuth/createKitstakAuthClient factories, bcrypt password compat, and the password-policy/lockout plugin (TypeScript source-shipped \u2014 consumers transpile via Next transpilePackages).",
   "exports": {
     "./query-params": "./src/query-params.ts",
     ".": "./src/index.ts",
@@ -22,6 +22,7 @@
     "./org-metadata-guard": "./src/org-metadata-guard.ts",
     "./request-context": "./src/request-context.ts",
     "./request-guards": "./src/request-guards.ts",
+    "./csp": "./src/content-security-policy.ts",
     "./server-env": "./src/server-env.ts",
     "./vercel-preview": "./src/vercel-preview.ts"
   },
@@ -31,6 +32,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@kitstak/contracts": "workspace:*",
     "@kitstak/db": "workspace:*",
     "@kitstak/permissions": "workspace:*",
     "@kitstak/ui": "workspace:*",
