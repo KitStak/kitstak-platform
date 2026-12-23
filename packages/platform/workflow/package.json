@@ -9,7 +9,9 @@
     "typecheck": "tsc --noEmit"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./conditions": "./src/conditions.ts",
+    "./date-spec": "./src/date-spec.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4"
