@@ -14,7 +14,7 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-const { deniedOrNotFound } = await import('./page');
+const { deniedOrNotFound, recordExists } = await import('./page');
 const { forbidden, notFound, conflict } = await import('./errors');
 
 describe('deniedOrNotFound', () => {
@@ -31,5 +31,20 @@ describe('deniedOrNotFound', () => {
     expect(() => deniedOrNotFound(other)).toThrow(other);
     const crash = new Error('database down');
     expect(() => deniedOrNotFound(crash)).toThrow(crash);
+  });
+});
+
+describe('recordExists', () => {
+  it('counts a forbidden record as existing, so the shell lets the 403 screen render', () => {
+    expect(recordExists(forbidden())).toBe(true);
+  });
+
+  it('counts a missing or hidden record as not existing, so the shell answers 404', () => {
+    expect(recordExists(notFound('That project'))).toBe(false);
+  });
+
+  it('rethrows every other error', () => {
+    const crash = new Error('database down');
+    expect(() => recordExists(crash)).toThrow(crash);
   });
 });

@@ -27,3 +27,16 @@ export function deniedOrNotFound(error: unknown): null {
   }
   throw error;
 }
+
+/**
+ * For the shell's check before anything streams. `false` for a record that is missing or that the
+ * person cannot see at all (the shell answers 404). `true` for one they can see but whose page their
+ * role does not include: it exists, and the page below shows the 403 screen. Rethrows anything else.
+ */
+export function recordExists(error: unknown): boolean {
+  if (isDomainError(error)) {
+    if (error.code === 'NOT_FOUND') return false;
+    if (error.code === 'FORBIDDEN') return true;
+  }
+  throw error;
+}

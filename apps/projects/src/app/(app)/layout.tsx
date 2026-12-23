@@ -4,7 +4,7 @@ import { AppShell, LockedFrame } from '@/features/shell';
 import { loadShell } from '@/features/shell/shell-frame';
 import { getProjectDetail, listOrgPeople, resolveTaskKey } from '@/server/domain';
 import { requireProgram } from '@/server/domain/programs';
-import { isDomainError } from '@/server/errors';
+import { recordExists } from '@/server/page';
 import { requirePageContext } from '@/server/session';
 
 /** Org people for the shell's people cache, stamped with when they were read (undefined on failure). */
@@ -34,19 +34,11 @@ export default async function AppLayout({ children }: { readonly children: React
   const match = /^\/p\/([^/?#]+)(?:\/(\d+))?(?:[/?#]|$)/.exec(path);
   if (match) {
     const key = decodeURIComponent(match[1] ?? '').toUpperCase();
-    /** `false` for "no such project or task" (or one this person cannot see), rethrows anything else. */
-    const found = (error: unknown) => {
-      if (isDomainError(error) && error.code === 'NOT_FOUND') return false;
-      // The person can see the record but their role does not include this page: it exists, and
-      // the page below shows the 403 screen.
-      if (isDomainError(error) && error.code === 'FORBIDDEN') return true;
-      throw error;
-    };
     let exists = projects.some((project) => project.key.toUpperCase() === key);
     let programKey: string | null = null;
     if (!exists) {
       const detail = await getProjectDetail(ctx, { key }).catch((error: unknown) =>
-        found(error) ? ('denied' as const) : null,
+        recordExists(error) ? ('denied' as const) : null,
       );
       exists = detail !== null;
       if (detail !== null && detail !== 'denied' && detail.kind === 'program') programKey = detail.key;
@@ -59,7 +51,8 @@ export default async function AppLayout({ children }: { readonly children: React
       redirect(tab ? `/programs/${programKey}/builds/${tab[1]}` : `/programs/${programKey}${rest}`);
     }
     const number = match[2] ? Number(match[2]) : null;
-    if (number !== null && !(await resolveTaskKey(ctx, key, number).then(() => true, found))) notFound();
+    if (number !== null && !(await resolveTaskKey(ctx, key, number).then(() => true, recordExists)))
+      notFound();
   }
   // Program URLs (docs/programs/SPEC.md 4.1): /programs/KEY and /programs/KEY/NUMBER must be a
   // live program (a project key answers 404 here; /p/KEY redirects the other way).
@@ -67,17 +60,11 @@ export default async function AppLayout({ children }: { readonly children: React
   const programKey = programMatch ? decodeURIComponent(programMatch[1] ?? '') : '';
   if (programMatch && programKey !== 'new' && programKey !== 'today') {
     const key = programKey.toUpperCase();
-    const found = (error: unknown) => {
-      if (isDomainError(error) && error.code === 'NOT_FOUND') return false;
-      // The person can see the record but their role does not include this page: it exists, and
-      // the page below shows the 403 screen.
-      if (isDomainError(error) && error.code === 'FORBIDDEN') return true;
-      throw error;
-    };
-    const exists = await requireProgram(ctx, key).then(() => true, found);
+    const exists = await requireProgram(ctx, key).then(() => true, recordExists);
     if (!exists) notFound();
     const number = programMatch[2] ? Number(programMatch[2]) : null;
-    if (number !== null && !(await resolveTaskKey(ctx, key, number).then(() => true, found))) notFound();
+    if (number !== null && !(await resolveTaskKey(ctx, key, number).then(() => true, recordExists)))
+      notFound();
   }
   const people = await peoplePromise;
   return (
