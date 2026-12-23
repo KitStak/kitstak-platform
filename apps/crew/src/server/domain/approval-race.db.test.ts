@@ -23,8 +23,9 @@ import { saveLaborRules } from './labor-rules';
 import { createPerson, setWage } from './people';
 import { editPunch } from './punch-edits';
 import { recordPunch } from './punches';
+import { clearSampleData } from './sample-data';
 import { ensureSetup } from './settings';
-import { requestTimeOff } from './time-off';
+import { cancelTimeOff, decideTimeOff, requestTimeOff } from './time-off';
 import { ensureTimeOffTypes } from './time-off-core';
 import { hoursHash, siteWeekDays } from './week-hours';
 
@@ -148,16 +149,23 @@ describe.skipIf(!ready)('a week approval and another save at once (F-183)', { ti
     await expectApprovedHours();
   });
 
-  it('holds a punch and a fix until the approval is saved, then refuses both', async () => {
+  it('holds a punch until the approval is saved, then refuses it', async () => {
     await approveOpen();
     const late = tap(`${day(2)}T07:00:00Z`);
     await waitsForApprovalLock(org, late, WEEK);
+    await other.query('commit');
+    // Refused with a trace in the log, not lost in an error.
+    expect(await late).toMatchObject({ status: 'refused', reason: 'week_locked' });
+  });
+
+  it('holds a punch fix until the approval is saved, then refuses it', async () => {
+    await approveOpen();
     const fix = editPunch(owner, {
       personId: person,
       workDate: day(3),
       action: 'add',
       kind: 'in',
-      time: '7:00 AM',
+      time: '07:00',
       reasonCode: 'other',
       reason: 'Forgot to clock in',
     });
@@ -165,22 +173,41 @@ describe.skipIf(!ready)('a week approval and another save at once (F-183)', { ti
       code: 'CONFLICT',
       message: expect.stringContaining('locked'),
     });
+    await waitsForApprovalLock(org, fix, WEEK);
     await other.query('commit');
-    // A tap is refused with a trace in the log, not lost in an error.
-    expect(await late).toMatchObject({ status: 'refused', reason: 'week_locked' });
     await refused;
   });
 
-  it('holds time off until the approval is saved, then refuses it', async () => {
+  const askTimeOff = async (approveNow: boolean) => {
     const [type] = await withOrg(org.orgId, () => ensureTimeOffTypes(db, org.orgId));
-    await approveOpen();
-    const save = requestTimeOff(owner, {
+    return requestTimeOff(owner, {
       personId: person,
       typeId: type!.id,
       startDate: day(4),
       endDate: day(4),
-      approveNow: true,
+      approveNow,
     });
+  };
+  it.each([
+    ['entered and approved at once', async () => () => askTimeOff(true)],
+    [
+      'decided',
+      async () => {
+        const { id } = await askTimeOff(false);
+        return () => decideTimeOff(owner, { requestId: id, approve: true });
+      },
+    ],
+    [
+      'cancelled',
+      async () => {
+        const { id } = await askTimeOff(true);
+        return () => cancelTimeOff(owner, { requestId: id, reason: 'Came in after all' });
+      },
+    ],
+  ])('holds time off %s until the approval is saved, then refuses it', async (_name, prepare) => {
+    const run = await prepare();
+    await approveOpen();
+    const save = run();
     const refused = expect(save).rejects.toMatchObject({
       code: 'CONFLICT',
       message: expect.stringContaining('approved for payroll'),
@@ -188,6 +215,14 @@ describe.skipIf(!ready)('a week approval and another save at once (F-183)', { ti
     await waitsForApprovalLock(org, save, WEEK);
     await other.query('commit');
     await refused;
+  });
+
+  it('holds the clearing of sample data until the approval is saved', async () => {
+    await approveOpen();
+    const clear = clearSampleData(owner);
+    await waitsForApprovalLock(org, clear, WEEK);
+    await other.query('commit');
+    await clear;
   });
 
   it('does not hold a punch of another week', async () => {

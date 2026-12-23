@@ -60,6 +60,14 @@ export async function lockWeekHours(tx: Executor, orgId: string, weeks: readonly
 }
 
 /**
+ * Holds back every approval of the organization until the caller's transaction ends, for a save that removes hours or
+ * labor rules of many weeks. Take it before the first write.
+ */
+export async function lockAllApprovals(tx: Executor, orgId: string): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock_shared(hashtext(${`crew-rules:${orgId}`}))`);
+}
+
+/**
  * The approval side: waits for every running rule save and every change of the week's hours, and holds back
  * the next ones. Rules first, then hours: the order of Crew 0026, which keeps the two from deadlocking.
  */

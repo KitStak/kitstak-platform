@@ -142,4 +142,4 @@ default privileges of 0000). `src/server/domain/rls.db.test.ts` fails otherwise.
 - **0026_approval_race** (F-183). A labor rule or a punch, and the approval of its week, wait for each other. The guards of
   0006 take a lock shared and an approval takes it alone, always in this order: rules (one per organization), hours (one
   per organization and week, `crew.week_hours_key()`), wages (0025). `lockApproval` and `lockWeekHours` in
-  `week-hours.ts` take the same locks before the hours are read. No rows and no tables change. Safe to run again.
+  `week-hours.ts` take the same locks before the hours are read. Clearing sample data takes the rules lock first (`lockAllApprovals`). No rows and no tables change. Safe to run again.
