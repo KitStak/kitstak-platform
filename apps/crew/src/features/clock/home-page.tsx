@@ -25,9 +25,10 @@ import { Page, Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/crew/button-link';
 import { Badge, ProgressBar } from '@/components/ui';
 import { BlockedPage } from '@/features/people/blocked';
-import { readHome } from '@/server/domain/home';
+import { readHome, type HomeSiteHours } from '@/server/domain/home';
 import { pageFor } from '@/server/page';
 import { formatDate } from '@/lib/dates';
+import { homeSiteTiles } from '@/lib/home-access';
 import { hoursText } from '@/lib/time/round';
 import { routes } from '@/lib/routes';
 import { shortDay } from '@/lib/notices';
@@ -41,6 +42,35 @@ function greeting(hour: number): string {
 
 function stepHref(href: string): string {
   return href.startsWith('pulse:') ? routes.settingsApps() : href;
+}
+
+/** Worked against scheduled so far, under a site card. Drawn only with the site's hours (DYN-14). */
+function SiteHoursBar({
+  siteName,
+  weekStart,
+  hours,
+}: {
+  readonly siteName: string;
+  readonly weekStart: string;
+  readonly hours: HomeSiteHours;
+}) {
+  const { workedMinutes, scheduledSoFarMinutes } = hours;
+  const pct =
+    scheduledSoFarMinutes > 0 ? (workedMinutes / scheduledSoFarMinutes) * 100 : workedMinutes > 0 ? 100 : 0;
+  return (
+    <div className="border-t border-border-subtle px-4 py-3">
+      <ProgressBar
+        value={pct}
+        tone={pct > 110 ? 'warning' : 'primary'}
+        label={`Worked against scheduled so far at ${siteName}`}
+      />
+      <p className="mt-1.5 text-xs text-fg-secondary">
+        {scheduledSoFarMinutes > 0
+          ? `${hoursText(workedMinutes)} worked against ${hoursText(scheduledSoFarMinutes)} scheduled through today, week of ${formatDate(weekStart)}.`
+          : `No published shifts yet for the week of ${formatDate(weekStart)}.`}
+      </p>
+    </div>
+  );
 }
 
 /** `/` Home (docs/crew/SPEC.md 6.1): each site at a glance, what needs a fix, and the setup checklist. */
@@ -153,13 +183,10 @@ export async function HomePage() {
         ) : null}
 
         <div className="grid gap-4 lg:grid-cols-2">
-          {home.sites.map(({ board, workedMinutes, scheduledMinutes, scheduledSoFarMinutes, weekStart }) => {
-            const pct =
-              scheduledSoFarMinutes > 0
-                ? (workedMinutes / scheduledSoFarMinutes) * 100
-                : workedMinutes > 0
-                  ? 100
-                  : 0;
+          {home.sites.map((site) => {
+            const { board, weekStart } = site;
+            // "Hours this week" is time card data: only for a reader with the site's time cards (DYN-14).
+            const hours = homeSiteTiles(site).includes('hours') ? site.hours : null;
             return (
               <section
                 key={board.siteId}
@@ -170,7 +197,9 @@ export async function HomePage() {
                   <h2 className="text-base font-semibold text-fg">{board.siteName}</h2>
                   <span className="text-xs text-fg-secondary">{board.nowText} site time</span>
                 </header>
-                <div className="grid grid-cols-3 divide-x divide-border-subtle">
+                <div
+                  className={`grid divide-x divide-border-subtle ${hours ? 'grid-cols-3' : 'grid-cols-2'}`}
+                >
                   <Link href={routes.today(board.siteId)} className="flex flex-col gap-1 p-4 hover:bg-muted">
                     <span className="flex items-center gap-1.5 text-xs text-fg-secondary">
                       <HardHat aria-hidden className="size-3.5" />
@@ -204,29 +233,24 @@ export async function HomePage() {
                       {board.counts.late > 0 ? `${board.counts.late} late` : 'Nobody late'}
                     </span>
                   </Link>
-                  <div className="flex flex-col gap-1 p-4">
-                    <span className="flex items-center gap-1.5 text-xs text-fg-secondary">
-                      <Clock3 aria-hidden className="size-3.5" />
-                      Hours this week
-                    </span>
-                    <span className="text-3xl font-semibold text-fg tabular-nums">
-                      {hoursText(workedMinutes)}
-                    </span>
-                    <span className="text-xs text-fg-muted">of {hoursText(scheduledMinutes)} scheduled</span>
-                  </div>
+                  {hours ? (
+                    <div className="flex flex-col gap-1 p-4" data-testid="home-hours">
+                      <span className="flex items-center gap-1.5 text-xs text-fg-secondary">
+                        <Clock3 aria-hidden className="size-3.5" />
+                        Hours this week
+                      </span>
+                      <span className="text-3xl font-semibold text-fg tabular-nums">
+                        {hoursText(hours.workedMinutes)}
+                      </span>
+                      <span className="text-xs text-fg-muted">
+                        of {hoursText(hours.scheduledMinutes)} scheduled
+                      </span>
+                    </div>
+                  ) : null}
                 </div>
-                <div className="border-t border-border-subtle px-4 py-3">
-                  <ProgressBar
-                    value={pct}
-                    tone={pct > 110 ? 'warning' : 'primary'}
-                    label={`Worked against scheduled so far at ${board.siteName}`}
-                  />
-                  <p className="mt-1.5 text-xs text-fg-secondary">
-                    {scheduledSoFarMinutes > 0
-                      ? `${hoursText(workedMinutes)} worked against ${hoursText(scheduledSoFarMinutes)} scheduled through today, week of ${formatDate(weekStart)}.`
-                      : `No published shifts yet for the week of ${formatDate(weekStart)}.`}
-                  </p>
-                </div>
+                {hours ? (
+                  <SiteHoursBar siteName={board.siteName} weekStart={weekStart} hours={hours} />
+                ) : null}
               </section>
             );
           })}
