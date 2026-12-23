@@ -19,7 +19,7 @@ function overlayIsOpen(): boolean {
 
 export function useShellHotkeys(): void {
   const router = useRouter();
-  const { crewRole } = useShell();
+  const { crewRole, can } = useShell();
   useHotkey(
     'mod+k',
     () => {
@@ -40,7 +40,7 @@ export function useShellHotkeys(): void {
 
   const pendingG = useRef<number | null>(null);
   useEffect(() => {
-    const chords = chordTargets(crewRole);
+    const chords = chordTargets(crewRole, can);
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey || isEditableTarget(event.target)) return;
       if (overlayIsOpen()) return;
@@ -63,5 +63,5 @@ export function useShellHotkeys(): void {
       if (pendingG.current !== null) window.clearTimeout(pendingG.current);
       pendingG.current = null;
     };
-  }, [router, crewRole]);
+  }, [router, crewRole, can]);
 }

@@ -723,7 +723,7 @@ One function in Core, `authorize(principal, permission, resource?)`, evaluates i
   today (PR-7). Exports, search and bridges apply the same rules (B 18.7).
 - **Separation of duties.** `ledger.bills.approve` and `ledger.bills.pay` stay apart under the separate approval
   setting; nobody approves their own expense; WMS count self approval (`counts-ops.ts:443`). A role editor warns when a
-  custom role holds both halves of a pair named in the registry (`sodPairs`).
+  custom role holds both halves of a pair in `SOD_PAIRS` (`sodConflicts`, section 5.7).
 - **API tokens.** Effective set = owner's permissions intersected with the token scope's set. The scope's set is
   pinned to today's lists exactly: `crm:write` covers four CRM permissions
   (`apps/crm/src/server/services/platform-token-model.ts:21`), and each agent endpoint covers only its allowlisted
@@ -794,6 +794,70 @@ code still cannot cross them. T-06 builds the first part ([`ROADMAP.md`](ROADMAP
 A registry test lists every table that holds org data and asserts it has the org policy or lives in a per-org schema,
 and that each table with a facility or customer column has the scope policy once its app has moved (test 11).
 
+### 5.7 The common rule for sensitive permissions (AZ-22)
+
+One rule covers the 142 H permissions (`isSensitive`). It lives in `packages/permissions/src/sensitive.ts` and is pure.
+
+1. You grant only permissions you hold, and lift only restrictions you do not carry (F-110, PR-9).
+2. Only an app owner makes an owner.
+3. An H permission is granted only by an organization owner or admin.
+4. That person signed in within 15 minutes (`FRESH_SESSION_MS`, read by `isFresh`).
+5. A token, device, automation or job never grants.
+6. The default role new members get never holds an H permission. A default saved before the rule stays until it is
+   changed (D11, D12).
+7. A role that holds both halves of a pair in `SOD_PAIRS` is flagged by `sodConflicts`. The one pair today is
+   `ledger.bills.approve` with `ledger.bills.pay`. This is a warning in the role editor, not a refusal.
+
+`grantRefusal` (`grant.ts`) holds rules 1 to 6. Grant paths call it through `sensitiveGrantRefusal` or
+`defaultRoleRefusal`, which take the sign in time and work out freshness themselves. Audit of the grant is the
+database's job: the triggers on `core.member_roles` and `core.roles` write `core.role_change_log`.
+
+**Where it is enforced**
+
+| Path                                                                                                     | Check                                                    |
+| -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Core role store: assign, create, edit and remove (`packages/db/src/member-roles.ts`)                     | `grantRefusal`; the Portal role editor passes `isFresh`  |
+| Pulse, Crew and Ledger role editors with Core roles (`replaceAppTemplate`)                               | `grantRefusal` after `isFresh`                           |
+| Organization role changes, invitations, reactivation (`canChangeMembership`, `canAcceptInvitationGrant`) | `grantRefusal` with `isFresh` or the stored invite proof |
+| Warehouse access for a new profile (`packages/db/src/wms-provision.ts`)                                  | `grantRefusal` with `isFresh` on the database clock      |
+| Billing manager with Core roles (`packages/billing/src/server/access.ts`)                                | `sensitiveGrantRefusal`                                  |
+| Default member role in Pulse and Crew settings, both role models                                         | `defaultRoleRefusal`                                     |
+| Project owner with Core roles (`apps/projects/src/server/domain/owner-grant.ts`)                         | `sensitiveGrantRefusal`                                  |
+| Crew role editor, both role models                                                                       | Rule 5: only a signed in person changes a role           |
+
+`packages/permissions/test/sensitive-paths.test.ts` reads every source file. A file that writes a role table, an
+organization role, a billing manager, a project role or a default member role must import the rule or a gateway to it,
+or be listed with its reason in `test/sensitive-paths.json`. A new grant path fails that test until it does.
+
+**Open items**
+
+1. Pulse, Crew and Ledger role editors under the earlier role model. `replaceAppTemplate` returns early, so rules 3
+   and 4 do not apply: an app admin who is an organization member can give `manager`, `supervisor` or `bookkeeper`
+   with any session. Applying the rule would take that away from people who can do it today. It applies when the app
+   moves to Core roles.
+2. Project owner under the earlier role model. A project owner who is an organization member can make another
+   owner, with any session. Same reason as item 1.
+3. WMS role and user editors under the earlier role model (`repositories/roles.ts`, `repositories/users.ts`). They
+   keep the F-110 grant limit (rule 1) but not rules 3 and 4. Both are refused once WMS reads Core roles.
+4. CRM member editor (`services/members.ts`). It checks `canChangeMembership` and `canDelegate` only while an app
+   reads Core roles. `crm.member` holds two H permissions, so rule 3 would stop a CRM admin who is not an
+   organization admin.
+5. Billing manager under the earlier role model writes `core.billing_managers` after the owner check only, with any
+   session.
+6. `setRolePermissions` has no caller outside tests: no screen edits a custom role after it is made.
+7. Use of an H permission is audited by each app's own activity log, by convention. No test proves every H action
+   writes one.
+8. Separation of duties is a warning only, and the Ledger "Approves bills" switch gives a bookkeeper both halves of
+   the one pair without it.
+9. Pulse treats an automation, integration or job as the workspace owner in its role editor (`requirePulse`). The
+   default role setter refuses them; the role editor does so only with Core roles.
+10. The Pulse and Crew settings screens still offer `manager` and `supervisor` as a default. The server refuses with
+    a plain sentence.
+11. With Core roles, a Projects automation that makes a project for a set owner other than the person the automation
+    runs as is refused (`recipe-actor.ts` runs as `automation`; the won deal trigger passes `config.ownerId`,
+    `record-triggers.ts:611`). Owner decision before `projects` joins `KITSTAK_CORE_ROLE_APPS`: keep the refusal, or
+    check the owner once when a person saves the trigger.
+
 ## 6. Role regression test plan
 
 The aim: prove that T-08 changes no one's access, except the differences of section 4.9 that the owner accepted.
@@ -811,6 +875,8 @@ The aim: prove that T-08 changes no one's access, except the differences of sect
 | 9   | Field rules                              | For each field group, a role without it gets null and the hidden flag in the API, the export and Portal search                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `apps/<app>/tests/authz/fields.db.test.ts`                                                                                                         | DB job                                                                   |
 | 10  | Union properties                         | Adding a role never removes a permission; a field deny on any role hides the field; scopes stay with their grant. Property based where a generator is available (no property testing library found in the repo, unverified)                                                                                                                                                                                                                                                                                                                                                                            | `packages/permissions/test/union.test.ts`                                                                                                          | Unit                                                                     |
 | 11  | Scope and database policies              | After the facility rewrite (D14), each person sees the same WMS warehouses and Crew sites as before; a `customer` scope hides records of other customers and records with none, in the API, export and search; every table with org data has an org policy or a per-org schema; a scoped table returns no rows when the transaction sets no scope                                                                                                                                                                                                                                                      | `packages/permissions/test/scope-parity.test.ts`; `apps/<app>/tests/authz/rls.db.test.ts`                                                          | Unit and DB jobs                                                         |
+
+| 12 | Role names beside the central check | The central check of every app resolves through a registry id (test 8 and `wrappers.test.ts`). Server code that still compares a role name or calls an app's old role function (owner-only rules, rules on one record, flags a screen reads) is frozen per file: a new one fails, so a new permission check has to use the app's `*Allows` function and a registry id. A (U) entry is named by no server code, and every `fn` name of a (new) entry exists | `packages/permissions/test/inline-role-checks.test.ts` and `inline-role-checks.json` | Unit, in the packages job, which runs on every app change |
 
 Existing tests that stay and feed test 1: `apps/crm/src/server/rbac/permissions.test.ts`,
 `apps/wms/tests/unit/foundation-f3/permissions.test.ts` and `scope.test.ts`, `apps/projects/src/lib/permissions.test.ts`,
@@ -1011,6 +1077,30 @@ Core migration `packages/db/drizzle/0022_core_roles.sql` adds the rows PR-2 asks
 - **Not yet.** No app reads the tables: Core migrations are run by hand after the merge (`docs/DEPLOYMENT.md`), and
   each app moves in its own PR after 0022 has run in production. The PR-4 backfill, which writes each person's role
   of the day as rows, is a later data fix in `deploy/data-fixes/`, checked against the golden snapshot.
+
+### 7.3 Role names beside the central check (AZ-21)
+
+Read on `main` `61b5f91`. Every app's central check resolves through a registry id at run time: CRM `crmAllows`
+(`apps/crm/src/server/rbac/authorize.ts`), WMS `allows` (`apps/wms/src/server/auth/permissions.ts`), Projects
+`orgAllows` and `projectAllows`, Pulse `pulseAllows`, Crew `crewAllows`, Ledger `ledgerAllows`, Portal
+`portalAllows`, and the four bridges. Four checks went around it and now go through it, with no change for a built-in
+role: the CRM bulk delete and the CRM admin shell (they read the role list, so a Core custom role was ignored), the
+Ledger close task tick and the Crew agency check.
+
+What is left compares a role name in server code: 260 places in 90 files, frozen in
+`packages/permissions/test/inline-role-checks.json`. They are of four kinds, none of them a named permission today:
+
+- **Owner rules.** Only an owner makes or changes an owner (Pulse, Crew, Ledger `roles.ts` and `access.ts`); only the
+  owner starts fresh with another QuickBooks company; the CRM rank rule.
+- **Rules on one record.** A lead sees their own crew, the person a close task is for may tick it, a project owner
+  restores a project.
+- **Flags a screen reads** (`canSync`, `canEdit`, `canManage`). Whether the central check guards the write behind
+  each flag was not read for every one (unverified).
+- **Admin views of the CRM** (`isOrgAdmin`): `crm.boards.read_all`, `crm.trash.purge`, `crm.api_tokens.read_all` and
+  `crm.updates.moderate` name them in the registry, and owner and admin are the only templates that hold them.
+
+Moving these to registry ids changes who a Core custom role reaches, so each move is its own change with the golden
+snapshot as its proof. The freeze makes the number only go down.
 
 ## 8. Consequences for later tasks
 

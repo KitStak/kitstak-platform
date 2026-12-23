@@ -11,6 +11,10 @@
  *  - the billing organization hooks (seat checks, the invite email, the delete guard),
  *  - 6 digit email codes for verification and password reset (the emailOTP plugin),
  *  - Google and Microsoft sign in, only for the providers whose keys are set.
+ *
+ * Stays local (T-13): the product apps bind `createAppAuth` from `@kitstak/billing/app-auth`.
+ * The Portal is the front door, so its instance also carries the email code hooks, the extra
+ * plugins, the social providers and the checked mail settings, which that wrapper does not take.
  */
 import 'server-only';
 import { AsyncLocalStorage } from 'node:async_hooks';

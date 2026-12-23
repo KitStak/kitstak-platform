@@ -251,3 +251,6 @@ export function shortItemId(id: string): string {
   const hex = id.replace(/-/g, '').toLowerCase();
   return /^[0-9a-f]{8}/.test(hex) ? hex.slice(0, 8) : id.slice(0, 8).toLowerCase();
 }
+
+/** What a connect_boards cell shows for a linked item that was deleted or that the reader cannot see. */
+export const LINKED_ITEM_UNAVAILABLE = 'Item unavailable';

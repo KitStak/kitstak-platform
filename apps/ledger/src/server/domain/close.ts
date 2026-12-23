@@ -50,6 +50,7 @@ import { formatIsoDate } from '@/lib/dates';
 import { formatCents, inCentsBounds } from '@/lib/money';
 import { monthLabel } from '@/features/close/months';
 import { lockMonthForLedger, reopenMonthForLedger, type BridgeExecutor } from '@kitstak/pulse-bridge';
+import { ledgerAllows } from '@kitstak/ledger-bridge/authorize';
 import { requireRight } from './access';
 import { closeTaskLinks, type MadeTask } from './projects-tasks';
 import { logActivity } from './activity';
@@ -577,7 +578,7 @@ export const setCloseTaskDone = scoped(async function setCloseTaskDone(
     const task = found.rows[0];
     if (!task) throw notFound('That task');
     const isOwner = task.owner_id !== null && task.owner_id === actorUserId(ctx);
-    if (!isOwner && !access.rights.includes('period:close'))
+    if (!isOwner && !ledgerAllows(ctx, access.assignments, 'period:close'))
       throw forbidden('Only the person the task is for, or someone who closes months, can tick it.');
     await openMonthForEdit(tx, ctx, task.month);
     await tx.execute(
