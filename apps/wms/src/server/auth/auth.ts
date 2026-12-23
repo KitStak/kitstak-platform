@@ -21,6 +21,11 @@ import { restrictedWarehouse } from '../db/restricted';
  * instance is built lazily per database: `await getWmsAuth()`. Unit tests that mock
  * `@/server/api/db` therefore get an instance bound to their test database.
  * `nextCookies()` stays the LAST plugin (inside the shared factory).
+ *
+ * Stays local (T-13): the other product apps bind `createAppAuth` from
+ * `@kitstak/billing/app-auth`. This one cannot, because the instance is built per database
+ * handle behind an async getter, and it adds the sign in gate, the password policy loader,
+ * the audit sink, `protectSessionReads` and its own secret and preview origin rules.
  */
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';

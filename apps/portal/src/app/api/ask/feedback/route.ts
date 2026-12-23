@@ -7,6 +7,7 @@
 import { sql } from 'drizzle-orm';
 import { enforceRateLimit } from '@kitstak/billing/server';
 import { parseFeedbackRequest } from '@/lib/ask/request';
+import { portalErrorResponse, type PortalErrorStatus } from '@/server/api-error';
 import { db } from '@/server/db';
 import { errorTag } from '@/server/search/context';
 import { getSessionFromHeaders } from '@/server/session';
@@ -19,7 +20,10 @@ const RATE_WINDOW_SECONDS = 60;
 const RATE_MAX = 60;
 const MAX_BODY_BYTES = 500;
 
+function answer(ok: true, status: 200): Response;
+function answer(ok: false, status: PortalErrorStatus): Response;
 function answer(ok: boolean, status: number): Response {
+  if (!ok) return portalErrorResponse(status as PortalErrorStatus);
   return Response.json({ ok }, { status, headers: NO_STORE });
 }
 

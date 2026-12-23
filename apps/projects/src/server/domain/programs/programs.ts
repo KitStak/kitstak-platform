@@ -35,8 +35,10 @@ import {
 } from '@/lib/program-types';
 import { routes } from '@/lib/routes';
 import { toStatusDTO, type DomainContext } from '../_shared';
-import { requireOrg, visibleProjectsWhere } from '../access';
+import { requireOrg, rolesForProjects, visibleProjectsWhere } from '../access';
+import { projectAllows } from '../authz';
 import { logActivity } from '../activity';
+import { assertOwnerGrant } from '../owner-grant';
 import { getPeople } from '../people';
 import { crmRecordPrefill } from '@/server/integrations/crm';
 import { insertProject, listProjectMembers, takenProjectKeys } from '../projects';
@@ -104,9 +106,11 @@ async function listItems(
     ids.map((id) => sql`${id}::uuid`),
     sql`, `,
   );
-  const [settings, money, starred, owners] = await Promise.all([
+  const [settings, money, roles, starred, owners] = await Promise.all([
     settingsFor(executor, ids),
     seesMoneyFor(ctx, ids, executor),
+    // The same role the server checks a new build against (requireProject), in one member query.
+    rolesForProjects(ctx, rows, executor),
     executor
       .select({ id: favorites.entityId })
       .from(favorites)
@@ -177,10 +181,11 @@ async function listItems(
   const customerBy = new Map(customerRows.map((row) => [row.id, row.name]));
   const starredSet = new Set(starred.map((row) => row.id));
   const out: ProgramListItemDTO[] = [];
-  for (const row of rows) {
+  for (const [index, row] of rows.entries()) {
     const s = settings.get(row.id);
     if (!s) continue;
     const hidden = !money.has(row.id);
+    const role = roles[index] ?? null;
     const stats = await programMonthStats(executor, ctx, row, s);
     const calendar = stats.calendar;
     const mySchedules = schedules.filter((sc) => sc.programId === row.id);
@@ -270,6 +275,7 @@ async function listItems(
       archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
       updatedAt: row.updatedAt.toISOString(),
       moneyHidden: hidden,
+      canPlan: projectAllows(ctx, row.id, role, 'build:plan'),
     });
   }
   // Fill job numbers from the cached edge titles.
@@ -771,6 +777,7 @@ export async function updateProgram(
       .set({ ...set, updatedAt: new Date() })
       .where(eq(projects.id, program.id));
     if (patch.ownerId) {
+      assertOwnerGrant(ctx, program.id, access.role, [{ userId: patch.ownerId, role: 'owner' }]);
       await tx
         .insert(projectMembers)
         .values({

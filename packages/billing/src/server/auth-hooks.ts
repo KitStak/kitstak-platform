@@ -27,6 +27,7 @@ import {
   canChangeMembership,
   canDelegateInheritedRoles,
   coreAccess,
+  isFresh,
   templateFor,
   usesCoreRoles,
 } from '@kitstak/db/member-roles';
@@ -418,8 +419,7 @@ async function rememberFreshInvite(
   },
   signedInAt: Date | string | null | undefined,
 ) {
-  const age = Date.now() - new Date(signedInAt ?? '').getTime();
-  if (!(age >= 0 && age <= 15 * 60_000)) return;
+  if (!isFresh(signedInAt)) return;
   await db.execute(sql`insert into core.verification(identifier,value,expires_at)
     values (${'invite-grant:' + invite.id},
       jsonb_build_array(${invite.organizationId}::uuid,${invite.inviterId}::uuid,lower(${invite.email.trim()}::text),${invite.role}::text,${invite.teamId ?? null}::text)::text,

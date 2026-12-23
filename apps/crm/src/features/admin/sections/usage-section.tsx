@@ -4,14 +4,16 @@
  * `@kitstak/billing` and passed in), then fair use meters, content counts and seats.
  * Count tiles are the shared `StatTile`s: each one links to the list it counts.
  */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { Download } from 'lucide-react';
 import { Meter, StatRow, StatTile } from '@kitstak/ui/dashboard';
-import { Skeleton } from '@/components/ui';
+import { Button, Skeleton, toast } from '@/components/ui';
 import { useOrg } from '@/features/shell/org-context';
 import { routes } from '@/features/shell/routes';
 import { useActiveWorkspaceId } from '@/features/shell/sidebar/sidebar';
 import { ORG_ROLES } from '@/server/rbac/permissions';
-import { useUsage } from '../api';
+import { toastError, useOrgId } from '@/lib/hooks';
+import { downloadCsv, useUsage } from '../api';
 import {
   formatBytes,
   formatNumber,
@@ -55,9 +57,53 @@ function UsageMeter({
   );
 }
 
+/**
+ * "Export everything" (T-26, LIFE-04): one ZIP of CSV files with all of the organization's CRM
+ * data. A plain download (GET), so it works while the plan is view only. Owners and admins only;
+ * the server checks the same.
+ */
+function ExportEverythingCard() {
+  const orgId = useOrgId();
+  const [exporting, setExporting] = useState(false);
+  const exportAll = async () => {
+    setExporting(true);
+    try {
+      await downloadCsv(orgId, '/export/everything.zip');
+      toast.success('Export downloaded', 'A ZIP of CSV files');
+    } catch (error) {
+      toastError(error, 'Export failed');
+    } finally {
+      setExporting(false);
+    }
+  };
+  return (
+    <SettingsCard
+      title="Export everything"
+      description="Download all of your CRM data as a ZIP of CSV files: workspaces, boards, items, updates, people and file lists. Uploaded files themselves and the trash are not included."
+      testId="export-everything"
+      aside={
+        <Button
+          variant="secondary"
+          leadingIcon={<Download aria-hidden />}
+          loading={exporting}
+          onClick={() => void exportAll()}
+          data-testid="export-everything-button"
+        >
+          Export everything
+        </Button>
+      }
+    >
+      <p className="text-sm text-fg-muted">
+        The export also works while your plan is view only. Large organizations can take a minute.
+      </p>
+    </SettingsCard>
+  );
+}
+
 export function UsageSection({ planCard = null }: { readonly planCard?: ReactNode }) {
   const usage = useUsage();
-  const { org } = useOrg();
+  const { org, role } = useOrg();
+  const mayExportEverything = role === 'owner' || role === 'admin';
   const workspace = useActiveWorkspaceId();
   const data = usage.data;
   // Boards and items have no org wide list: they live in workspaces, so the tiles open the active one.
@@ -185,6 +231,7 @@ export function UsageSection({ planCard = null }: { readonly planCard?: ReactNod
           </SettingsCard>
         </>
       )}
+      {mayExportEverything ? <ExportEverythingCard /> : null}
     </>
   );
 }

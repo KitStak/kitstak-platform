@@ -16,8 +16,7 @@ import type { DomainContext } from '@/server/domain/_shared';
 import { crmItemUrl } from '../crm';
 import { tableExists } from '../detect';
 import { pulseProfit } from '../pulse-profit';
-import { visibleBoards } from './customer-reads';
-import type { CrmReach } from './viewer';
+import { crmItemsVisible } from '../crm-viewer';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -32,12 +31,10 @@ export async function pulseRoles(who: {
 }
 
 /** The deal or account this project is linked to, when it is on a CRM board this person reaches. */
-export async function linkedDeal(
-  ctx: DomainContext,
-  itemId: string | null,
-  reach: CrmReach,
-): Promise<SectionContent | null> {
+export async function linkedDeal(ctx: DomainContext, itemId: string | null): Promise<SectionContent | null> {
   if (!itemId || !UUID.test(itemId) || !(await tableExists('crm.items'))) return null;
+  // The CRM's own board rule for this person (`crm-viewer.ts`, F-137), and never an archived board.
+  const visible = sql`${await crmItemsVisible(ctx)} and b.archived_at is null`;
   const found = await db.execute<{
     id: string;
     board_id: string;
@@ -56,7 +53,7 @@ export async function linkedDeal(
       from ${crmRead.items(ctx.orgId)} i
       join ${crmRead.boards(ctx.orgId)} b on b.id = i.board_id
      where i.id = ${itemId}::uuid and i.deleted_at is null and i.archived_at is null
-       and ${visibleBoards(ctx.orgId, ctx.userId, reach)}
+       and ${visible}
      limit 1`);
   const deal = found.rows[0];
   if (!deal) return null;

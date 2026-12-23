@@ -4,7 +4,7 @@
  * the shared database through the scoped read contracts (`crmRead`, the organization's own warehouse schema).
  */
 import 'server-only';
-import { sql, type SQL } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import type { SectionContent } from '@kitstak/capabilities/entity-panel';
 import { crmRead } from '@kitstak/db/crm-read';
 import { wmsTable } from '@kitstak/db/wms-tenants';
@@ -16,9 +16,9 @@ import type { DomainContext } from '@/server/domain/_shared';
 import { listProjects } from '@/server/domain/projects';
 import { recentOrderLine, warehouseFacts } from '@/features/integrations/warehouse-facts';
 import { crmItemUrl } from '../crm';
+import { crmItemsVisible } from '../crm-viewer';
 import { customerWarehouse } from '../customer360';
 import { tableExists, wmsTenantSchemaFor } from '../detect';
-import type { CrmReach } from './viewer';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LOST = /\blost\b|closed[\s_-]?lost|\bdead\b|\bdisqualified\b/i;
@@ -35,20 +35,6 @@ export interface CustomerRow extends Record<string, unknown> {
 
 export const label = (value: string) => value.charAt(0).toUpperCase() + value.slice(1).replace(/_/g, ' ');
 
-/** Boards (alias `b`) the person reaches in CRM, by the same rule as the CRM board list. */
-export function visibleBoards(orgId: string, userId: string, reach: CrmReach): SQL {
-  const base = sql`b.org_id = ${orgId}::uuid and b.deleted_at is null and b.archived_at is null`;
-  if (reach === 'all') return base;
-  const onBoard = sql`exists (select 1 from ${crmRead.board_members(orgId)} bm
-    where bm.board_id = b.id and bm.org_id = b.org_id and bm.user_id = ${userId}::uuid)`;
-  if (reach === 'guest') return sql`${base} and ${onBoard}`;
-  const inWorkspace = sql`exists (select 1 from ${crmRead.workspaces(orgId)} w
-    where w.id = b.workspace_id and w.org_id = b.org_id
-      and (w.kind = 'open' or exists (select 1 from ${crmRead.workspace_members(orgId)} wm
-            where wm.workspace_id = w.id and wm.org_id = w.org_id and wm.user_id = ${userId}::uuid)))`;
-  return sql`${base} and (${onBoard} or (b.privacy = 'main' and ${inWorkspace}))`;
-}
-
 interface DealRow extends Record<string, unknown> {
   id: string;
   board_id: string;
@@ -61,13 +47,10 @@ interface DealRow extends Record<string, unknown> {
 }
 
 /** The customer's CRM account and its deals, on boards this person reaches. Null when CRM has no account for them. */
-export async function crmSection(
-  ctx: DomainContext,
-  customerId: string,
-  reach: CrmReach,
-): Promise<SectionContent | null> {
+export async function crmSection(ctx: DomainContext, customerId: string): Promise<SectionContent | null> {
   if (!(await tableExists('crm.customer_links'))) return null;
-  const visible = visibleBoards(ctx.orgId, ctx.userId, reach);
+  // The CRM's own board rule for this person (`crm-viewer.ts`, F-137), and never an archived board.
+  const visible = sql`${await crmItemsVisible(ctx)} and b.archived_at is null`;
   const accounts = await db.execute<{ id: string; board_id: string; name: string }>(sql`
     select a.id::text as id, a.board_id::text as board_id, a.name
       from ${crmRead.customer_links(ctx.orgId)} l

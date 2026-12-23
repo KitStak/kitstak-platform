@@ -8,12 +8,13 @@
 import { crmRead } from '@kitstak/db/crm-read';
 import 'server-only';
 import { displayText } from '@kitstak/ui/text';
-import { and, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { integrationLinks } from '@/server/db/schema';
 import type { DomainContext } from '@/server/domain/_shared';
 import { listProjects } from '@/server/domain';
 import { crmItemUrl, getCrmItems } from './crm';
+import { crmItemsVisible } from './crm-viewer';
 import { customer360, toCustomerProgram, type Customer360, type CustomerProgram } from './customer360';
 import { integrationAvailability } from './detect';
 import { closedDealTaskNeedsReview } from '@/lib/closed-deal-review';
@@ -436,6 +437,12 @@ async function livePrograms(ctx: DomainContext): Promise<ProgramListItemDTO[]> {
   }
 }
 
+/** The CRM board rule for the reader (AZ-03, F-137), for an item's `board_id` column. */
+async function onVisibleBoard(ctx: DomainContext, boardId: SQL): Promise<SQL> {
+  const visible = await crmItemsVisible(ctx);
+  return sql`${boardId} in (select b.id from ${crmRead.boards(ctx.orgId)} b where ${visible})`;
+}
+
 /** Deal id to its close date (YYYY-MM-DD) from the deal's Close date column. */
 async function dealCloseDates(ctx: DomainContext, dealIds: readonly string[]): Promise<Map<string, string>> {
   const valid = dealIds.filter((id) => /^[0-9a-f-]{36}$/i.test(id));
@@ -444,7 +451,8 @@ async function dealCloseDates(ctx: DomainContext, dealIds: readonly string[]): P
     const result = await db.execute<{ id: string; close_date: string | null }>(sql`
       select d.id, d.values #>> '{close_date,date}' as close_date
       from ${crmRead.items(ctx.orgId)} d
-      where d.org_id = ${ctx.orgId} and d.id = any(${sql.param(valid)}::uuid[]) and d.deleted_at is null`);
+      where d.org_id = ${ctx.orgId} and d.id = any(${sql.param(valid)}::uuid[]) and d.deleted_at is null
+        and ${await onVisibleBoard(ctx, sql`d.board_id`)}`);
     return new Map(
       result.rows
         .filter((row) => row.close_date && /^\d{4}-\d{2}-\d{2}$/.test(row.close_date))
@@ -486,7 +494,9 @@ async function dealFacts(
              a.id as account_id, a.board_id as account_board_id
       from ${crmRead.items(ctx.orgId)} d
       left join ${crmRead.items(ctx.orgId)} a on a.id::text = d.values #>> '{account,itemIds,0}' and a.org_id = d.org_id and a.deleted_at is null
-      where d.org_id = ${ctx.orgId} and d.id = any(${sql.param(valid)}::uuid[]) and d.deleted_at is null`);
+        and ${await onVisibleBoard(ctx, sql`a.board_id`)}
+      where d.org_id = ${ctx.orgId} and d.id = any(${sql.param(valid)}::uuid[]) and d.deleted_at is null
+        and ${await onVisibleBoard(ctx, sql`d.board_id`)}`);
     return new Map(
       result.rows.map((row) => {
         const amount = row.amount !== null && row.amount !== '' ? Number(row.amount) : null;
@@ -532,7 +542,9 @@ async function dealAccountNames(
       select d.id, a.name
       from ${crmRead.items(ctx.orgId)} d
       join ${crmRead.items(ctx.orgId)} a on a.id::text = d.values #>> '{account,itemIds,0}' and a.org_id = d.org_id and a.deleted_at is null
-      where d.org_id = ${ctx.orgId} and d.id = any(${sql.param(valid)}::uuid[])`);
+        and ${await onVisibleBoard(ctx, sql`a.board_id`)}
+      where d.org_id = ${ctx.orgId} and d.id = any(${sql.param(valid)}::uuid[])
+        and ${await onVisibleBoard(ctx, sql`d.board_id`)}`);
     return new Map(result.rows.map((row) => [row.id, undash(row.name)]));
   } catch {
     return new Map();

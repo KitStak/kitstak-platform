@@ -75,23 +75,23 @@ describe.skipIf(!ready)('project panel reads', () => {
   });
 
   it('shows the linked deal by the CRM board visibility rule', async () => {
-    const mine = await reads.linkedDeal(owner, deal, 'all');
+    const mine = await reads.linkedDeal(owner, deal);
     expect(mine?.facts).toEqual([
       expect.objectContaining({ label: 'Deal', value: 'Orion deal' }),
       { label: 'Value', value: expect.stringContaining('1,200') },
     ]);
     // The deal is on a private board the member is not on.
-    expect(await reads.linkedDeal(member, deal, 'member')).toBeNull();
+    expect(await reads.linkedDeal(member, deal)).toBeNull();
     await org.query('insert into crm.board_members (org_id, board_id, user_id) values ($1, $2, $3)', [
       org.orgId,
       dealBoard,
       member.userId,
     ]);
-    expect((await reads.linkedDeal(member, deal, 'member'))?.facts[0]).toMatchObject({ value: 'Orion deal' });
-    // Another organization never reaches it, whatever reach it claims.
-    expect(await reads.linkedDeal(outsider, deal, 'all')).toBeNull();
-    expect(await reads.linkedDeal(owner, 'not-a-uuid', 'all')).toBeNull();
-    expect(await reads.linkedDeal(owner, null, 'all')).toBeNull();
+    expect((await reads.linkedDeal(member, deal))?.facts[0]).toMatchObject({ value: 'Orion deal' });
+    // Another organization never reaches it, whoever asks.
+    expect(await reads.linkedDeal(outsider, deal)).toBeNull();
+    expect(await reads.linkedDeal(owner, 'not-a-uuid')).toBeNull();
+    expect(await reads.linkedDeal(owner, null)).toBeNull();
   });
 
   it('reads Pulse roles from Pulse, and none for a person outside the organization', async () => {
