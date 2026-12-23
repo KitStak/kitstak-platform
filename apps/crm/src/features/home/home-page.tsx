@@ -10,7 +10,7 @@ import { useRouter } from 'next/navigation';
 import { Plus, Upload } from 'lucide-react';
 import { DashColumns, DashboardFrame, DashboardHeader } from '@kitstak/ui/dashboard';
 import { useGreeting, useTodayLabel } from '@kitstak/ui/text';
-import { Button, cn } from '@/components/ui';
+import { Button, Tooltip, cn } from '@/components/ui';
 import { useShellHome, useWorkspaces } from '@/features/shell/api';
 import { useCan, useOrg } from '@/features/shell/org-context';
 import { useHydrated } from '@/lib/hooks';
@@ -18,35 +18,71 @@ import { routes } from '@/features/shell/routes';
 import { startRouteProgress } from '@/features/shell/route-progress';
 import { useShellStore } from '@/features/shell/store';
 import { weekWindow } from '@/server/services/shell-home-model';
-import { showWorkSection } from './format';
+import { useOpenWizard } from '@/features/wizards/use-open-wizard';
+import { ASK_ADMIN_FOR_WORKSPACE, newBoardMode, showWorkSection } from './format';
 import { FavoritesCard, InboxPreview, TemplatesRail, useRailCards } from './home-rail';
 import { MyWorkSection, RecentSection, UpdatesSection } from './home-sections';
 import { SetupGuideCard } from './setup-guide-card';
 
-function useActiveWorkspaceId(): string | null {
+/** The workspace Home acts in, and whether the list has answered (null then means there is none). */
+function useActiveWorkspace(): { readonly workspaceId: string | null; readonly loaded: boolean } {
   const { org } = useOrg();
   const workspaces = useWorkspaces(org.id);
   const stored = useShellStore((state) => state.activeWorkspaceByOrg[org.id]);
   const list = workspaces.data ?? [];
-  return list.find((workspace) => workspace.id === stored)?.id ?? list[0]?.id ?? null;
+  return {
+    workspaceId: list.find((workspace) => workspace.id === stored)?.id ?? list[0]?.id ?? null,
+    loaded: workspaces.isSuccess,
+  };
 }
 
-function QuickActions({ workspaceId }: { readonly workspaceId: string | null }) {
+function QuickActions({
+  workspaceId,
+  workspacesLoaded,
+}: {
+  readonly workspaceId: string | null;
+  readonly workspacesLoaded: boolean;
+}) {
   const router = useRouter();
   const { org } = useOrg();
   const requestCreate = useShellStore((state) => state.requestCreate);
   const canCreate = useCan('board:create');
   const canImport = useCan('data:import');
+  const openers = useOpenWizard();
+  // With no workspace the button never waits for one that is not coming (T-26).
+  const mode = newBoardMode({
+    workspaceId,
+    workspacesLoaded,
+    canCreateWorkspace: useCan('workspace:write'),
+  });
   // Enabled while workspaces load: a click is queued and opens the dialog once one is known.
   const [pendingCreate, setPendingCreate] = useState(false);
   useEffect(() => {
-    if (!pendingCreate || !workspaceId) return;
+    if (!pendingCreate || mode === 'wait') return;
     const timer = setTimeout(() => {
+      // The list answered: open the dialog, or drop the queued click when there is no workspace.
       setPendingCreate(false);
-      requestCreate({ kind: 'board', workspaceId });
+      if (workspaceId) requestCreate({ kind: 'board', workspaceId });
     }, 0);
     return () => clearTimeout(timer);
-  }, [pendingCreate, workspaceId, requestCreate]);
+  }, [pendingCreate, mode, workspaceId, requestCreate]);
+  const newBoard = (
+    <Button
+      leadingIcon={<Plus aria-hidden />}
+      data-testid="home-new-board"
+      // In view only this press opens the "view only" dialog instead (see ViewOnlyGuard).
+      data-plan-write
+      loading={pendingCreate && mode === 'wait'}
+      disabled={mode === 'ask_admin'}
+      onClick={() => {
+        if (workspaceId) requestCreate({ kind: 'board', workspaceId });
+        else if (mode === 'create_workspace') openers.workspace();
+        else setPendingCreate(true);
+      }}
+    >
+      New board
+    </Button>
+  );
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="home-quick-actions">
       {canImport ? (
@@ -63,21 +99,20 @@ function QuickActions({ workspaceId }: { readonly workspaceId: string | null }) 
           Import
         </Button>
       ) : null}
-      {canCreate ? (
-        <Button
-          leadingIcon={<Plus aria-hidden />}
-          data-testid="home-new-board"
-          // In view only this press opens the "view only" dialog instead (see ViewOnlyGuard).
-          data-plan-write
-          loading={pendingCreate}
-          onClick={() => {
-            if (workspaceId) requestCreate({ kind: 'board', workspaceId });
-            else setPendingCreate(true);
-          }}
-        >
-          New board
-        </Button>
-      ) : null}
+      {!canCreate ? null : mode === 'ask_admin' ? (
+        // A disabled button swallows pointer events; the focusable wrapper keeps the reason
+        // reachable by mouse and keyboard.
+        <Tooltip content={ASK_ADMIN_FOR_WORKSPACE}>
+          <span
+            tabIndex={0}
+            className="inline-flex rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          >
+            {newBoard}
+          </span>
+        </Tooltip>
+      ) : (
+        newBoard
+      )}
     </div>
   );
 }
@@ -86,7 +121,7 @@ export function HomePage() {
   const { user, org, role } = useOrg();
   const window = useMemo(() => weekWindow(new Date()), []);
   const home = useShellHome(org.id, window);
-  const workspaceId = useActiveWorkspaceId();
+  const { workspaceId, loaded: workspacesLoaded } = useActiveWorkspace();
   const firstName = user.name.split(' ')[0] ?? user.name;
   const greeting = useGreeting();
   // Decided in the browser only, in the account's saved zone or the browser's (F-69): the server is UTC.
@@ -111,7 +146,7 @@ export function HomePage() {
               {greeting ?? 'Good morning'}, {firstName}
             </span>
           }
-          actions={<QuickActions workspaceId={workspaceId} />}
+          actions={<QuickActions workspaceId={workspaceId} workspacesLoaded={workspacesLoaded} />}
         />
 
         {role === 'guest' ? (
