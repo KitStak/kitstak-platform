@@ -5,7 +5,7 @@
   "description": "Shared tooling configuration for KitStak apps and packages (tsconfig, vitest).",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node --test workspaces.test.mjs",
+    "test": "node --test workspaces.test.mjs architecture.test.mjs",
     "lint": "node boundaries.mjs && eslint ."
   },
   "exports": {
