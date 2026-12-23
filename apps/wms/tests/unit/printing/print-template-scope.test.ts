@@ -479,6 +479,30 @@ describe('template designers stay within their customers (F-172)', () => {
       expect((await remove(operator, own)).status).toBe(200);
   }, 60_000);
 
+  it('gives a person who may only create templates their customers to pick from, and nothing else', async () => {
+    const w = current();
+    const { GET } = await import('@/app/api/users/options/route');
+    const options = async () => {
+      const made = await send(GET, 'GET', '/api/users/options', operator);
+      return { status: made.status, data: made.data as Record<string, { readonly id: string }[]> };
+    };
+    await hold(['settings.printouts_labels.create']);
+    const creator = await options();
+    expect(creator.status).toBe(200);
+    expect(creator.data.clients!.map((client) => client.id)).toEqual([w.clientId]);
+    expect(creator.data).toMatchObject({ everyClient: false, roles: [], warehouses: [], users: [] });
+    const made = await create(operator, 'Creator label', [w.clientId]);
+    expect(made.status).toBe(201);
+    expect((await remove(admin, (made.data as { id: string }).id)).status).toBe(200);
+
+    await hold(DESIGNER);
+    const designer = await options();
+    expect(designer.data.users!.length).toBeGreaterThan(0);
+    expect(designer.data.roles!.length).toBeGreaterThan(0);
+    await hold([]);
+    expect((await options()).status).toBe(403);
+  }, 60_000);
+
   it('leaves a person with every customer as before', async () => {
     const copied = await copy(admin, ids.both);
     expect(copied.status).toBe(201);
