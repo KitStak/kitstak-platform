@@ -79,8 +79,9 @@ export const requestApprovalInTx = scoped(async function requestApprovalInTx(
   );
   if (!members.rows[0])
     throw invalid('That person is not in this workspace.', { approverId: 'Pick an approver.' });
-  const access = await ledgerAccessFor({ ...ctx, userId: wanted });
-  if (!mayLedger(ctx, access, 'bill:approve'))
+  const approver = { ...ctx, userId: wanted };
+  const access = await ledgerAccessFor(approver);
+  if (!mayLedger(approver, access, 'bill:approve'))
     throw invalid(
       `${members.rows[0].name} cannot approve bills. Give them the approver role, or pick someone else.`,
       { approverId: 'Cannot approve bills.' },

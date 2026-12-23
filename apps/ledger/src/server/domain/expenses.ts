@@ -417,8 +417,9 @@ export const submitInTx = scoped(async function submitInTx(
   );
   const name = member.rows[0]?.name;
   if (!name) throw invalid('That person is not in this workspace.', { approverId: 'Pick an approver.' });
-  const access = await ledgerAccessFor({ ...ctx, userId: wanted });
-  if (!mayLedger(ctx, access, 'expense:approve'))
+  const approver = { ...ctx, userId: wanted };
+  const access = await ledgerAccessFor(approver);
+  if (!mayLedger(approver, access, 'expense:approve'))
     throw invalid(`${name} cannot approve expenses. Pick someone else.`, {
       approverId: 'Cannot approve expenses.',
     });
