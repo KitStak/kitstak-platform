@@ -24,10 +24,9 @@ import {
   type CalcInputs,
   type CalcSummary,
 } from '@/features/calculator/calc-model';
-import { canPulse } from '@/lib/permissions';
 import { centsToDecimal } from '@/lib/money';
 import { cleanText, inTx, isUuid, isoRequired, jsonSafe, rows, type DomainContext } from './_shared';
-import { requireMoney, requirePulse } from './access';
+import { mayPulse, requireMoney, requirePulse } from './access';
 import { logActivity } from './activity';
 import type { ClientGuardOptions } from './catalog';
 import { createJob, getJob } from './jobs';
@@ -464,9 +463,9 @@ export const getCalculatorSetup = scoped(async function getCalculatorSetup(
       today: today[0]?.today ?? new Date().toISOString().slice(0, 10),
     },
     hasRate: defaultRate !== null || classes.some((row) => row.rate !== null),
-    canSave: canPulse(access, 'plan:manage'),
-    canCreateJob: canPulse(access, 'job:manage') && canPulse(access, 'plan:manage'),
-    canManageRates: canPulse(access, 'rate:manage'),
+    canSave: mayPulse(ctx, access, 'plan:manage'),
+    canCreateJob: mayPulse(ctx, access, 'job:manage') && mayPulse(ctx, access, 'plan:manage'),
+    canManageRates: mayPulse(ctx, access, 'rate:manage'),
   };
 });
 

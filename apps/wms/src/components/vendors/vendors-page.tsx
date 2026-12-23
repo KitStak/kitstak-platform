@@ -9,6 +9,7 @@
 import * as React from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Ban, CheckCircle2, Eye, History, Pencil, Plus, Trash2, Truck } from 'lucide-react';
+import { useRecordPanel } from '@/components/shared/record-panel';
 import { DataGrid, GridToolbar, useGrid, type BulkAction, type RowAction } from '@/components/grid';
 import { PageHeader } from '@/components/layout/page-header';
 import { ChangeLogDrawer } from '@/components/shared';
@@ -141,6 +142,7 @@ export function VendorsPage({ tabs }: { readonly tabs: 'receiving' | 'organizati
   const [drawer, setDrawer] = React.useState<{ id: string | null } | null>(null);
   const [logFor, setLogFor] = React.useState<VendorRow | null>(null);
   const [details, setDetails] = React.useState<string | null>(null);
+  const recordPanel = useRecordPanel();
   const [toggle, setToggle] = React.useState<VendorRow | null>(null);
   const [bulk, setBulk] = React.useState<{
     kind: 'activate' | 'deactivate' | 'delete';
@@ -174,6 +176,7 @@ export function VendorsPage({ tabs }: { readonly tabs: 'receiving' | 'organizati
 
   const rowActions = (row: VendorRow): readonly RowAction[] => [
     { key: 'details', label: 'Show details', icon: Eye, onSelect: () => setDetails(row.id) },
+    ...recordPanel.action({ type: 'vendor', id: row.id, name: row.displayName }),
     ...(can.edit
       ? [{ key: 'edit', label: 'Edit', icon: Pencil, onSelect: () => setDrawer({ id: row.id }) }]
       : []),
@@ -297,6 +300,7 @@ export function VendorsPage({ tabs }: { readonly tabs: 'receiving' | 'organizati
           emptyAction={createButton}
         />
       </div>
+      {recordPanel.panel}
       <VendorDetailsDrawer
         vendorId={details}
         onOpenChange={(open) => !open && setDetails(null)}

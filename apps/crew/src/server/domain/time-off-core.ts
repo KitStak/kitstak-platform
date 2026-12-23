@@ -23,6 +23,7 @@ import { weekStartOf } from '@/lib/time/zone';
 import { recomputePersonDays, rangeDates } from './attendance-engine';
 import { personShifts } from './schedule-core';
 import { rebuildTimeCards } from './time-cards';
+import { lockWeekHours } from './week-hours';
 
 export type TimeOffTypeRecord = typeof timeOffTypes.$inferSelect;
 export type TimeOffRequestRecord = typeof timeOffRequests.$inferSelect;
@@ -250,6 +251,21 @@ export async function approvedWeeksIn(
       ),
     );
   return rows.map((row) => row.weekStart).sort();
+}
+
+/** Holds back an approval of every week a range touches, for a save that changes their hours. */
+export async function lockTimeOffWeeks(
+  tx: Executor,
+  orgId: string,
+  person: PersonBasis,
+  startDate: string,
+  endDate: string,
+): Promise<void> {
+  await lockWeekHours(
+    tx,
+    orgId,
+    rangeDates(startDate, endDate).map((date) => weekStartOf(date, person.siteWeekStart)),
+  );
 }
 
 /** After approve or cancel: time cards of every week the range touches, then attendance of its past days. */

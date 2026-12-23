@@ -1320,6 +1320,7 @@ export async function calculateContract(
     periodStart: periodStartIso,
     periodEnd: periodEndIso,
     billStatus: 'Draft' as const,
+    clientName: null,
     totalPrice: total,
     currency: client?.currency ?? 'USD',
     errorMessage: error,

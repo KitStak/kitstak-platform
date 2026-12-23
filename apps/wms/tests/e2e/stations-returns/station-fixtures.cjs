@@ -11,7 +11,8 @@
 const path = require('path');
 const ROOT = path.resolve(__dirname, '../../..');
 const { chromium } = require(path.join(ROOT, 'node_modules/playwright'));
-const base = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
+const { LOCAL_ONLY_PROXY, localUrl } = require('@kitstak/config/playwright/local-hosts');
+const base = localUrl(process.env.E2E_BASE_URL ?? 'http://localhost:3000', 'E2E_BASE_URL');
 const OUT = process.argv[2] ?? path.join(ROOT, '.data');
 const EXE =
   process.env.PW_CHROMIUM ??
@@ -20,7 +21,7 @@ const SKU_A = 'APX-TEE-WHT-M',
   SKU_B = 'APX-TEE-NVY-M';
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: EXE });
+  const browser = await chromium.launch({ proxy: LOCAL_ONLY_PROXY, executablePath: EXE });
   const ctx = await browser.newContext({
     storageState: path.join(ROOT, '.data/e2e-auth/admin.json'),
     viewport: { width: 1440, height: 1000 },

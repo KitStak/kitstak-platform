@@ -494,7 +494,7 @@ it.each([
   ['wms', 1206, 6],
   ['portal', 16, 8],
   ['crm', 593, 8],
-  ['projects', 776, 8],
+  ['projects', 784, 8],
   ['pulse', 690, 6],
   ['crew', 177, 11],
   ['ledger', 144, 8],
@@ -898,6 +898,7 @@ const newProjectReads = [
   'projects.program-plan',
   'projects.export-zip',
   'projects.customer-panel',
+  'projects.project-panel',
 ];
 
 it.each([
@@ -906,19 +907,19 @@ it.each([
   ['baseline', 'L'],
   ['candidate', undefined],
   ['candidate', 'L'],
-] as const)('fails drift %s on %s for the six Projects routes added since', async (archiveFault, state) => {
+] as const)('fails drift %s on %s for the seven Projects routes added since', async (archiveFault, state) => {
   mockServers('projects', { archiveFault, state });
   const report = await run('projects', undefined, state);
   const failed = report.results.filter((r) => !r.pass).map((r) => r.id.replace(/^[vl]\./, ''));
   expect(new Set(failed.map((id) => id.split('.').slice(0, 2).join('.')))).toEqual(new Set(newProjectReads));
-  expect(failed).toHaveLength(48);
+  expect(failed).toHaveLength(56);
 });
 
-it('marks the six new Projects routes as absent on the pinned baseline and holds the candidate to each role', async () => {
+it('marks the seven new Projects routes as absent on the pinned baseline and holds the candidate to each role', async () => {
   mockServers('projects');
   const report = await run('projects');
   const added = report.results.filter((r) => newProjectReads.some((read) => r.id.startsWith(read + '.')));
-  expect(added).toHaveLength(48);
+  expect(added).toHaveLength(56);
   for (const r of added)
     expect(r).toMatchObject({
       pass: true,
@@ -931,9 +932,16 @@ it('marks the six new Projects routes as absent on the pinned baseline and holds
   expect(archive.map((r) => [r.role, r.expected])).toEqual(
     projectRoles.map((role) => [role, role === 'owner' || role === 'admin' ? 200 : 403]),
   );
-  expect(added.filter((r) => !archive.includes(r)).every((r) => r.expected === 404)).toBe(true);
-  // The production dashboard and these six, eight accounts each.
-  expect(report.results.filter((r) => 'baselineRouteAbsent' in r)).toHaveLength(56);
+  const panel = added.filter((r) => r.id.startsWith('projects.project-panel.'));
+  // The project panel follows the project's visibility: a guest outside the project does not find it.
+  expect(panel.map((r) => [r.role, r.expected])).toEqual(
+    projectRoles.map((role) => [role, role === 'guest' ? 404 : 200]),
+  );
+  expect(
+    added.filter((r) => !archive.includes(r) && !panel.includes(r)).every((r) => r.expected === 404),
+  ).toBe(true);
+  // The production dashboard and these seven, eight accounts each.
+  expect(report.results.filter((r) => 'baselineRouteAbsent' in r)).toHaveLength(64);
 });
 
 it('marks the Crew archive as absent on the pinned baseline and holds the candidate to each role', async () => {

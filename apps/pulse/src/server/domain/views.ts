@@ -6,11 +6,10 @@ import { scoped } from '@/server/db/scope';
 import { savedViews, userPrefs } from '@/server/db/schema';
 import { forbidden, invalid, notFound } from '@/server/errors';
 import type { SavedViewPage } from '@/lib/constants';
-import { canPulse } from '@/lib/permissions';
 import type { SavedViewDTO, UserPrefsDTO } from '@/lib/types';
 import { cleanText, inTx, isUuid, type DomainContext } from './_shared';
 import { softDeleteRow } from './_crud';
-import { requirePulse } from './access';
+import { mayPulse, requirePulse } from './access';
 import { logActivity } from './activity';
 
 type ViewRow = typeof savedViews.$inferSelect;
@@ -68,7 +67,7 @@ export const saveView = scoped(async function saveView(
   if (!name) throw invalid('Give the view a name.', { name: 'Give the view a name.' });
   if (JSON.stringify(input.config ?? {}).length > 20_000)
     throw invalid('That view holds too much. Remove some filters and try again.');
-  if (input.shared && !canPulse(access, 'job:manage'))
+  if (input.shared && !mayPulse(ctx, access, 'job:manage'))
     throw forbidden('Only a manager can share a view with the workspace.');
   return inTx(async (tx) => {
     if (input.isDefault)
@@ -92,7 +91,7 @@ export const saveView = scoped(async function saveView(
             )
         : [];
       if (!before) throw notFound('That view');
-      if (before.userId !== ctx.userId && !canPulse(access, 'job:manage'))
+      if (before.userId !== ctx.userId && !mayPulse(ctx, access, 'job:manage'))
         throw forbidden('You can only change your own views.');
       const [row] = await tx
         .update(savedViews)
@@ -152,7 +151,7 @@ export const deleteView = scoped(async function deleteView(
           )
       : [];
     if (!before) throw notFound('That view');
-    if (before.userId !== ctx.userId && !canPulse(access, 'job:manage'))
+    if (before.userId !== ctx.userId && !mayPulse(ctx, access, 'job:manage'))
       throw forbidden('You can only delete your own views.');
     await softDeleteRow(tx, ctx.orgId, 'saved_views', viewId, 'That view');
     await logActivity(tx, ctx, {

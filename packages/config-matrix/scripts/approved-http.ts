@@ -118,6 +118,14 @@ export const absentAtBaseline = [
     added: '#494',
   },
   {
+    app: 'pulse',
+    route: 'pulse.client-panel',
+    path: '/api/v1/clients/:id/panel',
+    permission: 'money:read',
+    fixture: undefined,
+    added: '#589',
+  },
+  {
     app: 'projects',
     route: 'projects.customer-panel',
     path: '/api/v1/customers/:id/panel',
@@ -142,12 +150,12 @@ export const absentAtBaseline = [
     added: '#574',
   },
   {
-    app: 'pulse',
-    route: 'pulse.client-panel',
-    path: '/api/v1/clients/:id/panel',
-    permission: 'money:read',
+    app: 'projects',
+    route: 'projects.project-panel',
+    path: '/api/v1/projects/:id/panel',
+    permission: 'project:read',
     fixture: undefined,
-    added: '#589',
+    added: '#499',
   },
 ] as const;
 

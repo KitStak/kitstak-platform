@@ -7,6 +7,7 @@
  * Publishing lives in `publish.ts`, shift requests in `shift-requests.ts`.
  */
 import 'server-only';
+import { crewAllows } from '@kitstak/crew-bridge/authorize';
 import { crewAtSite } from '@kitstak/crew-bridge';
 import { approvedTimeOffBetween } from './time-off-days';
 import { and, asc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
@@ -24,7 +25,6 @@ import {
 } from '@/server/db/schema';
 import { conflict, invalid, isDomainError, notFound } from '@/server/errors';
 import { addDays, isRealDate } from '@/lib/dates';
-import { canCrew } from '@/lib/permissions';
 import { isReason, MAX_SHIFT_MINUTES, shiftTimes, spanMinutes, templateDates } from '@/lib/schedule';
 import { wallClock, weekDates, weekStartOf } from '@/lib/time/zone';
 import { requireCrew, type CrewAccess } from './access';
@@ -164,7 +164,7 @@ export const getScheduleWeek = scoped(async function getScheduleWeek(
   const today = todayInZone(site.timezone);
   const weekStart = weekStartOf(input.week && isRealDate(input.week) ? input.week : today, site.weekStart);
   const dates = weekDates(weekStart);
-  const draft = canCrew(access, 'schedule:draft');
+  const draft = crewAllows(ctx, access, 'schedule:draft');
   const sight = scheduleSight(access, siteInScope(access, site.id), { draft });
   const week = await findWeek(db, ctx.orgId, site.id, weekStart);
   const state: WeekState = week
@@ -238,7 +238,7 @@ export const getScheduleWeek = scoped(async function getScheduleWeek(
       .from(areas)
       .where(and(eq(areas.orgId, ctx.orgId), eq(areas.siteId, site.id), isNull(areas.deletedAt)))
       .orderBy(asc(areas.position), asc(areas.name)),
-    canCrew(access, 'request:decide') && sight.canDraft
+    crewAllows(ctx, access, 'request:decide') && sight.canDraft
       ? db
           .select({ n: sql<number>`count(*)::int` })
           .from(shiftRequests)
@@ -264,7 +264,7 @@ export const getScheduleWeek = scoped(async function getScheduleWeek(
           body.people.map((person) => person.id),
         )
       : [];
-  const showType = canCrew(access, 'timeoff:decide');
+  const showType = crewAllows(ctx, access, 'timeoff:decide');
   const out: Record<string, Record<string, string>> = {};
   for (const row of outRows) {
     for (const date of dates) {
@@ -284,7 +284,7 @@ export const getScheduleWeek = scoped(async function getScheduleWeek(
     templates,
     areas: areaRows,
     pendingRequests: pending[0]?.n ?? 0,
-    canPublish: sight.canDraft && canCrew(access, 'schedule:publish'),
+    canPublish: sight.canDraft && crewAllows(ctx, access, 'schedule:publish'),
   };
 });
 
