@@ -6,6 +6,9 @@ import pg from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { listAudit, writeAudit } from '@kitstak/db/audit';
 import { tenantSettings } from '@kitstak/db/tenant-settings';
+import { projectsRecovery } from '../../pm-bridge/src/recovery';
+import { ledgerRecovery } from '../../ledger-bridge/src/recovery';
+import { pulseRecovery } from '../../pulse-bridge/src/recovery';
 
 const url = new URL(process.env.DATABASE_URL ?? '');
 assert.equal(url.hostname, '127.0.0.1');
@@ -205,6 +208,59 @@ async function previewQuarantine(runtime: string) {
   console.log('Preview quarantine passed for 4 tables and 14 roles, including the Ledger review grants');
 }
 
+// One parked row per workspace, inbox and action. Seeded before the guards go on.
+const inboxes = [
+  [
+    projectsRecovery,
+    "insert into pm.integration_events(org_id,id,source,kind,attempts,claimed_until) values($1,$2::uuid,'crm','record_status_changed',5,now()-interval '1 minute')",
+  ],
+  [
+    ledgerRecovery,
+    "insert into ledger.bridge_events(org_id,id,kind,target_id,attempts,parked_at,last_error) values($1,$2::uuid,'wms_bill_sent',$2::text,5,now(),'probe')",
+  ],
+  [
+    pulseRecovery,
+    "insert into pulse.bridge_events(org_id,id,kind,target_id,attempts,processed_at,last_error) values($1,$2::uuid,'pm_program_changed',$2::text,5,now(),'probe')",
+  ],
+] as const;
+const parked = new Map<string, { retry: string; dismiss: string }>();
+
+/**
+ * EVT-04, F-155: Portal's own login can list, retry and dismiss a parked row of each older inbox
+ * for the workspace it is scoped to, and reaches no row of the other workspace.
+ */
+async function portalRecovery(own: string, other: string) {
+  const handle = drizzle(client);
+  // The savepoint of the caller is the transaction: a nested begin would end the rehearsal.
+  const db: Parameters<typeof projectsRecovery.list>[0] = {
+    execute: (query) => handle.execute(query),
+    transaction: (fn) => fn(db),
+  };
+  const actor = { orgId: own, userId: actors.get(own)! };
+  for (const [inbox] of inboxes) {
+    const mine = parked.get(own + inbox.consumer)!;
+    const theirs = parked.get(other + inbox.consumer)!;
+    const rows = await inbox.list(db, actor);
+    assert.deepEqual(rows.map((row) => row.id).sort(), [mine.retry, mine.dismiss].sort(), inbox.consumer);
+    const generation = (id: string) => rows.find((row) => row.id === id)!.generation;
+    for (const id of [theirs.retry, theirs.dismiss]) {
+      assert.equal(await inbox.retry(db, actor, id, generation(mine.retry)), false);
+      assert.equal(await inbox.dismiss(db, actor, id, generation(mine.dismiss)), false);
+    }
+    assert.equal(await inbox.retry(db, actor, mine.retry, generation(mine.retry)), true, inbox.consumer);
+    assert.equal(
+      await inbox.dismiss(db, actor, mine.dismiss, generation(mine.dismiss)),
+      true,
+      inbox.consumer,
+    );
+    assert.deepEqual(await inbox.list(db, actor), [], inbox.consumer);
+  }
+  // A row's own facts stay out of reach: Portal closes it, it does not rewrite it.
+  await denied('update pm.integration_events set kind=kind where org_id=$1', [own]);
+  assert.equal((await run('select 1 from core.event_recoveries where org_id=$1', [own])).rowCount, 6);
+  assert.equal((await run('select 1 from core.event_recoveries where org_id=$1', [other])).rowCount, 0);
+}
+
 async function portalSignup() {
   const actor = randomUUID(),
     session = randomUUID();
@@ -259,6 +315,11 @@ async function main() {
       );
       for (const [table, cols, values] of Object.values(seed))
         await run(`insert into ${table} (${cols}) values (${values})`, [id]);
+      for (const [inbox, insert] of inboxes) {
+        const rows = { retry: randomUUID(), dismiss: randomUUID() };
+        parked.set(id + inbox.consumer, rows);
+        for (const row of Object.values(rows)) await run(insert, [id, row]);
+      }
       const schema = 'wms_' + id.replaceAll('-', '');
       schemas.set(id, schema);
       await run(
@@ -356,6 +417,7 @@ async function main() {
           if (readable)
             assert.equal((await run(`select org_id from ${sibling} where org_id=$1`, [other])).rowCount, 0);
         }
+        if (app === 'portal') await portalRecovery(own, other);
         await auditIsolation(app, own, other);
         await run('rollback to workspace');
       }
