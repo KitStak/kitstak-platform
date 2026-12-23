@@ -90,3 +90,85 @@ export function productionMetrics(
     finished: sum((row) => row.finished),
   };
 }
+
+export interface ProductionAlert {
+  readonly id: string;
+  readonly tone: 'risk' | 'warning';
+  readonly text: string;
+}
+
+interface AlertInput {
+  readonly held: boolean;
+  readonly today: string;
+  readonly workOrders: readonly {
+    readonly number: string;
+    readonly status: string;
+    readonly late: boolean;
+    readonly holdReason: string | null;
+  }[];
+  readonly shortages: number;
+  readonly unknown: number;
+  readonly capacity: number;
+  readonly series: readonly { readonly day: string; readonly hours: number | null }[];
+  readonly deadline: string | null;
+  readonly projected: string | null;
+  readonly remaining: number;
+}
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+/** Things the team should act on, most urgent first. Plain sentences, no numbering. */
+export function productionAlerts(input: AlertInput): ProductionAlert[] {
+  const alerts: ProductionAlert[] = [];
+  if (input.held) alerts.push({ id: 'paused', tone: 'risk', text: 'This program is paused.' });
+  const late = input.workOrders.filter((w) => w.late);
+  if (late.length)
+    alerts.push({
+      id: 'late',
+      tone: 'risk',
+      text: `${plural(late.length, 'work order is', 'work orders are')} past due: ${late
+        .slice(0, 3)
+        .map((w) => w.number)
+        .join(', ')}${late.length > 3 ? ' and more' : ''}.`,
+    });
+  const holds = input.workOrders.filter((w) => w.status === 'hold');
+  if (holds.length)
+    alerts.push({
+      id: 'holds',
+      tone: 'risk',
+      text:
+        holds.length === 1
+          ? `${holds[0]!.number} is on hold${holds[0]!.holdReason ? `: ${holds[0]!.holdReason}` : ''}.`
+          : `${holds.length} work orders are on hold.`,
+    });
+  if (input.shortages)
+    alerts.push({
+      id: 'shortages',
+      tone: 'risk',
+      text: `${plural(input.shortages, 'component is', 'components are')} short for the open work.`,
+    });
+  if (input.deadline && input.projected && input.projected > input.deadline && input.remaining > 0)
+    alerts.push({
+      id: 'behind',
+      tone: 'warning',
+      text: 'At the current pace, work finishes after the target date.',
+    });
+  if (input.capacity > 0) {
+    const over = input.series.filter(
+      (d) => d.day >= input.today && d.hours !== null && d.hours > input.capacity,
+    );
+    if (over.length)
+      alerts.push({
+        id: 'capacity',
+        tone: 'warning',
+        text: `${plural(over.length, 'day is', 'days are')} planned over capacity.`,
+      });
+  }
+  if (input.unknown)
+    alerts.push({
+      id: 'materials',
+      tone: 'warning',
+      text: `Material stock is unknown for ${plural(input.unknown, 'variant', 'variants')}.`,
+    });
+  return alerts;
+}

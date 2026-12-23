@@ -227,17 +227,51 @@ export const useDashboardPrograms = (opts?: Opts<DashboardProgramsDTO>) =>
 export const useProgram = (key: string, opts?: Opts<ProgramDetailDTO>) =>
   useQuery({ queryKey: qk.program(key), queryFn: () => apiGet<ProgramDetailDTO>(apiPath(p(key))), ...opts });
 
+type ProductionDTO = Awaited<ReturnType<typeof import('@/server/domain/programs/production').getProduction>>;
+type WorkOrdersDTO = import('@/server/domain/programs/work-orders').WorkOrdersDTO;
+type WorkOrderDetailDTO = import('@/server/domain/programs/work-orders').WorkOrderDetailDTO;
+
+/** The Production overview for a date range. The server render is the first range's data. */
 export function useProduction(
-  initialData: Awaited<ReturnType<typeof import('@/server/domain/programs/production').getProduction>>,
+  initialData: ProductionDTO,
+  range?: { readonly kind: string; readonly from: IsoDate; readonly to: IsoDate },
 ) {
   const key = initialData.key;
+  const current = range ?? initialData.range;
+  const params =
+    current.kind === 'custom'
+      ? { range: current.kind, from: current.from, to: current.to }
+      : { range: current.kind };
+  const isInitial =
+    current.kind === initialData.range.kind &&
+    current.from === initialData.range.from &&
+    current.to === initialData.range.to;
   return useQuery({
-    queryKey: [...qk.program(key), 'production'],
-    queryFn: () => apiGet<typeof initialData>(apiPath(p(key, '/production'))),
-    initialData,
+    queryKey: [...qk.program(key), 'production', current.kind, current.from, current.to],
+    queryFn: () => apiGet<ProductionDTO>(apiPath(p(key, '/production'), params)),
+    initialData: isInitial ? initialData : undefined,
+    placeholderData: (previous) => previous,
     staleTime: 0,
   });
 }
+
+export const useWorkOrders = (key: string, opts?: Opts<WorkOrdersDTO>) =>
+  useQuery({
+    queryKey: [...qk.program(key), 'work-orders'],
+    queryFn: () => apiGet<WorkOrdersDTO>(apiPath(p(key, '/work-orders'))),
+    staleTime: 0,
+    ...opts,
+  });
+
+export const useWorkOrder = (key: string, id: string | null, opts?: Opts<WorkOrderDetailDTO>) =>
+  useQuery({
+    queryKey: [...qk.program(key), 'work-orders', id],
+    queryFn: () =>
+      apiGet<WorkOrderDetailDTO>(apiPath(p(key, `/work-orders/${encodeURIComponent(id ?? '')}`))),
+    enabled: Boolean(id),
+    staleTime: 0,
+    ...opts,
+  });
 
 export const useProgramSummary = (key: string, month: IsoMonth, opts?: Opts<ProgramSummaryDTO>) =>
   useQuery({

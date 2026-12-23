@@ -465,6 +465,12 @@ export const builds = pmSchema.table(
     scheduleDate: day('schedule_date'),
     /** The variant the occurrence was made for. Never changes. */
     occurrenceVariantId: uuid('occurrence_variant_id'),
+    /** The outside work order number (0017). Splits copy it, so builds roll up to one work order. */
+    workOrderRef: text('work_order_ref'),
+    held: boolean('held').notNull().default(false),
+    holdReason: text('hold_reason'),
+    /** The customer's target date (0017), apart from the build date. */
+    customerDueOn: day('customer_due_on'),
     version: version(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

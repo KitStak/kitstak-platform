@@ -322,6 +322,8 @@
     "GET /api/v1/programs/[key]/summary direct apiRoute 'project:read' => projects.projects.read",
     "GET /api/v1/programs/[key]/variants direct apiRoute 'project:read' => projects.projects.read",
     "GET /api/v1/programs/[key]/variants/[id]/kit direct apiRoute 'project:read' => projects.projects.read",
+    "GET /api/v1/programs/[key]/work-orders direct apiRoute 'project:read' => projects.projects.read",
+    "GET /api/v1/programs/[key]/work-orders/[id] direct apiRoute 'project:read' => projects.projects.read",
     "GET /api/v1/programs/dashboard direct apiRoute 'core.org.read' => core.org.read",
     "GET /api/v1/programs/drafts direct apiRoute 'core.org.read' => core.org.read",
     "GET /api/v1/programs/drafts/[id] direct apiRoute 'core.org.read' => core.org.read",
