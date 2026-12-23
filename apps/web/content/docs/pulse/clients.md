@@ -50,6 +50,10 @@ Pick the period at the top. Every figure follows it.
 
 To change the target margin from the client page, select **Change the target margin**, type a percent from 0 to 99, and select **Save the target margin**. Leave it blank to use the workspace target. To start a job for this client, select **New job**.
 
+## See a client across apps
+
+Open a client and press **See across apps**. A panel opens on the right with what each app you can use knows about them: their details, their profit in the last 90 days, what they owe in Ledger and their projects. You see only the parts your role in each app lets you see, and each part links to the full page. Ledger and Projects show only for a client linked to a shared customer.
+
 ## Worked example (made-up figures)
 
 A client has two jobs in October with $9,000.00 of job cost on 6,000 units, plus a $600.00 storage cost put on the client. Cost to serve is $9,600.00: $1.60 a unit and $4,800.00 a job.

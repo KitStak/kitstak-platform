@@ -133,6 +133,7 @@ describe('routes absent on the pinned baseline', () => {
       'projects.program-lines',
       'projects.program-plan',
       'projects.export-zip',
+      'pulse.client-panel',
       'projects.customer-panel',
       'ledger.customer-panel',
       'ledger.vendor-panel',
