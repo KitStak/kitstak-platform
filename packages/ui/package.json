@@ -38,6 +38,8 @@
     "./primitives/drawer": "./src/primitives/drawer.tsx",
     "./primitives/avatar": "./src/primitives/avatar.tsx",
     "./primitives/checkbox": "./src/primitives/checkbox.tsx",
+    "./primitives/breadcrumbs": "./src/primitives/breadcrumbs.tsx",
+    "./primitives/page-header": "./src/primitives/page-header.tsx",
     "./primitives/empty-state": "./src/primitives/empty-state.tsx",
     "./primitives/user-picker": "./src/primitives/user-picker.tsx",
     "./primitives/use-mod-key": "./src/primitives/use-mod-key.ts",
@@ -78,14 +80,21 @@
     "tailwind-merge": "^3.7.3"
   },
   "peerDependencies": {
+    "next": "16.5.1",
     "react": "^19",
     "react-dom": "^19"
+  },
+  "peerDependenciesMeta": {
+    "next": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@kitstak/config": "workspace:*",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "jsdom": "31.0.1",
+    "next": "16.5.1",
     "typescript": "^5",
     "vitest": "^5.1.2"
   }
