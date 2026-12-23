@@ -24,6 +24,7 @@
     "./request-context": "./src/request-context.ts",
     "./request-guards": "./src/request-guards.ts",
     "./csp": "./src/content-security-policy.ts",
+    "./server-env": "./src/server-env.ts",
     "./vercel-preview": "./src/vercel-preview.ts"
   },
   "scripts": {
@@ -35,8 +36,10 @@
     "@kitstak/contracts": "workspace:*",
     "@kitstak/db": "workspace:*",
     "@kitstak/permissions": "workspace:*",
+    "@kitstak/ui": "workspace:*",
     "bcryptjs": "^3.0.3",
-    "better-auth": "^1.7.30"
+    "better-auth": "^1.7.30",
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "drizzle-orm": "^0.45.4",
