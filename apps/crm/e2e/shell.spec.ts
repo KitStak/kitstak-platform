@@ -124,6 +124,8 @@ authedTest.describe('shell', () => {
     const tree = page.getByTestId('workspace-tree');
     const rootBoards = tree.locator('[data-testid="sidebar-board-link"]:not([data-nested] *)');
     const folder = tree.getByTestId('sidebar-folder').first();
+    // Count only once the tree has loaded, or every run looks like a workspace without boards.
+    await expect(folder.or(rootBoards.first()).first()).toBeVisible({ timeout: 30_000 });
     authedTest.skip(
       (await rootBoards.count()) === 0 || (await folder.count()) === 0,
       'needs a root board and a folder',

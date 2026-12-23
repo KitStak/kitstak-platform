@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   canManageRole,
-  hasPermission,
   parseRoles,
   permissionsFor,
   primaryRole,
   PERMISSIONS,
   ROLE_PERMISSIONS,
+  type OrgRole,
+  type Permission,
 } from './permissions';
+
+const hasPermission = (roles: OrgRole | readonly OrgRole[], permission: Permission): boolean =>
+  permissionsFor(typeof roles === 'string' ? [roles] : roles).includes(permission);
 
 describe('rbac matrix', () => {
   it('grants owners every permission', () => {

@@ -16,10 +16,8 @@ import {
   MERGE_INHERITANCE,
   mergeCriteriaLabel,
   PACKING_WARNING_TRIGGERS,
-  SO_TYPE_FLAG_SECTIONS,
-  isMergeCriterionComingSoon,
   isSoTypeFlagEnforced,
-  ZONE_PUTAWAY_SETTINGS_ENFORCED,
+  soTypeFlagSections,
   VAS_CALCULATION_TYPES,
   VOLUME_UNITS,
   type LookupDef,
@@ -38,19 +36,6 @@ import { NumberField, SelectField, TextInput, YesNoField } from '../form-control
 import { useLookupNames } from './use-lookup-names';
 
 type F = LookupFormValues;
-
-/** Marks a setting whose runtime consumer is not wired yet: shown read-only, never a silent no-op. */
-export function ComingSoonBadge({
-  title = 'Saved settings are kept, but this behaviour is not applied yet',
-}: {
-  readonly title?: string;
-}) {
-  return (
-    <Badge tone="neutral" className="shrink-0" title={title}>
-      Coming soon
-    </Badge>
-  );
-}
 
 function TextAreaField({
   name,
@@ -490,13 +475,14 @@ export function CustomCarrierStep({ step }: { readonly step: number }) {
 }
 
 function SoTypeFlags() {
-  const { control } = useFormContext<F>();
+  const { control, formState } = useFormContext<F>();
   const flags = (useWatch({ control, name: 'flags' }) ?? []) as string[];
+  const saved = (formState.defaultValues?.flags ?? []) as string[];
   return (
     <FormField<F> name="flags">
       {(c) => (
         <div className="flex flex-col gap-2">
-          {SO_TYPE_FLAG_SECTIONS.map((section, si) => {
+          {soTypeFlagSections(saved).map((section, si) => {
             const on = section.flags.filter((f) => flags.includes(f.key)).length;
             return (
               <FormSection
@@ -523,13 +509,18 @@ function SoTypeFlags() {
                             className={`flex items-center gap-2 text-sm font-medium ${enforced ? 'text-strong' : 'text-secondary'}`}
                           >
                             {f.label}
-                            {enforced ? null : <ComingSoonBadge />}
+                            {enforced ? null : <Badge tone="neutral">Not used</Badge>}
                           </p>
-                          {f.hint ? <p className="text-2xs text-faint">{f.hint}</p> : null}
+                          {enforced ? null : (
+                            <p className="text-2xs text-faint">
+                              Switched on earlier. It changes nothing on an order.
+                            </p>
+                          )}
+                          {f.hint && enforced ? <p className="text-2xs text-faint">{f.hint}</p> : null}
                         </div>
                         <YesNoToggle
                           value={value}
-                          ariaLabel={enforced ? f.label : `${f.label} (coming soon)`}
+                          ariaLabel={enforced ? f.label : `${f.label} (not used)`}
                           disabled={c.disabled || !enforced}
                           onChange={(next) =>
                             c.onChange(next ? [...flags, f.key] : flags.filter((k) => k !== f.key))
@@ -574,8 +565,6 @@ function MergeRuleFields() {
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {group(rec).map((opt) => {
                     const on = criteria.includes(opt.key);
-                    // A not-yet-wired condition can be unticked (to clean up an old rule) but never added.
-                    const soon = isMergeCriterionComingSoon(opt.key);
                     return (
                       <div
                         key={opt.key}
@@ -583,13 +572,12 @@ function MergeRuleFields() {
                       >
                         <Checkbox
                           checked={on}
-                          disabled={c.disabled || (soon && !on)}
+                          disabled={c.disabled}
                           onCheckedChange={() =>
                             c.onChange(on ? criteria.filter((k) => k !== opt.key) : [...criteria, opt.key])
                           }
                           label={opt.label}
                         />
-                        {soon ? <ComingSoonBadge title="Orders have no tag field to compare yet" /> : null}
                       </div>
                     );
                   })}
@@ -609,15 +597,12 @@ function MergeRuleFields() {
             ariaLabel="Data inheritance"
             value={(c.value as string) ?? 'oldest'}
             onChange={c.onChange}
-            options={MERGE_INHERITANCE.map((m) => {
-              const soon = 'comingSoon' in m && m.comingSoon === true;
-              return {
-                value: m.value,
-                title: soon ? `${m.title} · Coming soon` : m.title,
-                description: soon ? `${m.description} Merges keep the oldest order for now.` : m.description,
-                disabled: c.disabled || (soon && c.value !== m.value),
-              };
-            })}
+            options={MERGE_INHERITANCE.map((m) => ({
+              value: m.value,
+              title: m.title,
+              description: m.description,
+              disabled: c.disabled,
+            }))}
           />
         )}
       </FormField>
@@ -796,9 +781,7 @@ export function LookupTypeFields({ def }: { readonly def: LookupDef }) {
           <div>
             <p className="text-sm font-semibold text-strong">Order behaviours</p>
             <p className="text-xs text-faint">
-              These switches apply to every shipment order of this type. All default to No. Switches marked
-              Coming soon are read-only until allocation, picking, packing and shipping apply them; values
-              saved earlier are kept.
+              These switches apply to every shipment order of this type. All default to No.
             </p>
           </div>
           <SoTypeFlags />
@@ -806,33 +789,24 @@ export function LookupTypeFields({ def }: { readonly def: LookupDef }) {
       );
     case 'location_zone':
       return (
-        <fieldset disabled={!ZONE_PUTAWAY_SETTINGS_ENFORCED} className="m-0 min-w-0 border-0 p-0">
-          {ZONE_PUTAWAY_SETTINGS_ENFORCED ? null : (
-            <p className="mb-2 flex items-center gap-2 text-xs text-faint">
-              <ComingSoonBadge />
-              Put-away doesn&apos;t read zone priority or the per-SKU location limit yet. Saved values are
-              kept.
-            </p>
-          )}
-          <FormGrid>
-            <NumberField<F>
-              name="priority"
-              label="Zone priority"
-              nullable
-              min={0}
-              max={9999}
-              info="Put-away rules sorted by Zone Priority try lower numbers first"
-            />
-            <NumberField<F>
-              name="maxLocationsPerSku"
-              label="Max locations per SKU"
-              nullable
-              min={1}
-              max={100000}
-              info="Put-away won't spread one SKU over more locations than this in the zone"
-            />
-          </FormGrid>
-        </fieldset>
+        <FormGrid>
+          <NumberField<F>
+            name="priority"
+            label="Zone priority"
+            nullable
+            min={0}
+            max={9999}
+            info="Put-away rules sorted by Zone Priority try lower numbers first"
+          />
+          <NumberField<F>
+            name="maxLocationsPerSku"
+            label="Max locations per SKU"
+            nullable
+            min={1}
+            max={100000}
+            info="Put-away won't spread one SKU over more locations than this in the zone"
+          />
+        </FormGrid>
       );
     case 'packing_warning_type':
       return (

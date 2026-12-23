@@ -69,5 +69,10 @@
     "packages/pm-bridge/src/permissions",
     "packages/pulse-bridge/src/access",
     "packages/pulse-bridge/src/types"
+  ],
+  "packages/config-matrix/scripts/service-isolation.ts": [
+    "packages/pm-bridge/src/recovery",
+    "packages/ledger-bridge/src/recovery",
+    "packages/pulse-bridge/src/recovery"
   ]
 }

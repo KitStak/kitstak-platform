@@ -703,6 +703,8 @@ export interface BillFormData {
   readonly approvers: readonly { readonly userId: string; readonly name: string }[];
   /** The warehouse can be read: a line's purchase order match shows (full or view only WMS). */
   readonly wmsConnected: boolean;
+  /** Crew can be read, so a temp agency bill is checked against its hours (`crewAvailability`). */
+  readonly crewConnected: boolean;
   /** A line can be matched to a new purchase order: WMS at full access (CR-4). */
   readonly wmsCanMatch: boolean;
   readonly autoApproveBelowCents: string | null;
@@ -720,44 +722,46 @@ const GROUP_WORDS: Readonly<Record<string, string>> = {
 export const billFormData = scoped(async function billFormData(ctx: DomainContext): Promise<BillFormData> {
   const access = await ledgerAccessFor(ctx);
   if (!mayLedger(ctx, access, 'bill:enter')) throw forbidden("Your Ledger role doesn't enter bills.");
-  const [today, vendors, accounts, terms, customers, approvers, wms, settings, count] = await Promise.all([
-    orgToday(ctx),
-    db.execute<{
-      id: string;
-      name: string;
-      kinds: string[];
-      terms_id: string | null;
-      default_account_id: string | null;
-      default_approver_id: string | null;
-      auto_approve: boolean | null;
-    }>(
-      sql`select v.id, v.name, v.kinds, p.terms_id, p.default_account_id, p.default_approver_id, p.auto_approve from core.vendors v
+  const [today, vendors, accounts, terms, customers, approvers, wms, crew, settings, count] =
+    await Promise.all([
+      orgToday(ctx),
+      db.execute<{
+        id: string;
+        name: string;
+        kinds: string[];
+        terms_id: string | null;
+        default_account_id: string | null;
+        default_approver_id: string | null;
+        auto_approve: boolean | null;
+      }>(
+        sql`select v.id, v.name, v.kinds, p.terms_id, p.default_account_id, p.default_approver_id, p.auto_approve from core.vendors v
             left join ledger.vendor_profiles p on p.org_id = v.org_id and p.vendor_id = v.id
            where v.org_id = ${ctx.orgId}::uuid and v.archived_at is null and v.deleted_at is null order by lower(v.name)`,
-    ),
-    db.execute<{ id: string; label: string; subtype: string }>(
-      sql`select id, number || ' ' || name as label, subtype from ledger.accounts
+      ),
+      db.execute<{ id: string; label: string; subtype: string }>(
+        sql`select id, number || ' ' || name as label, subtype from ledger.accounts
            where org_id = ${ctx.orgId}::uuid and archived_at is null and type in ('expense', 'asset', 'liability')
              and subtype not in ('bank', 'card', 'undeposited', 'receivable', 'payable', 'unbilled', 'sales_tax') order by number`,
-    ),
-    db.execute<{
-      id: string;
-      name: string;
-      is_default: boolean;
-      kind: TermsKind;
-      days: number | null;
-      day_of_month: number | null;
-    }>(
-      sql`select id, name, is_default, kind, days, day_of_month from ledger.terms where org_id = ${ctx.orgId}::uuid and active order by is_default desc, name`,
-    ),
-    db.execute<{ id: string; name: string }>(
-      sql`select id, name from core.customers where org_id = ${ctx.orgId}::uuid and deleted_at is null order by lower(name)`,
-    ),
-    approverOptions(ctx),
-    wmsPurchaseSchema(ctx, 'read'),
-    billSettings(db, ctx),
-    approverCount(ctx),
-  ]);
+      ),
+      db.execute<{
+        id: string;
+        name: string;
+        is_default: boolean;
+        kind: TermsKind;
+        days: number | null;
+        day_of_month: number | null;
+      }>(
+        sql`select id, name, is_default, kind, days, day_of_month from ledger.terms where org_id = ${ctx.orgId}::uuid and active order by is_default desc, name`,
+      ),
+      db.execute<{ id: string; name: string }>(
+        sql`select id, name from core.customers where org_id = ${ctx.orgId}::uuid and deleted_at is null order by lower(name)`,
+      ),
+      approverOptions(ctx),
+      wmsPurchaseSchema(ctx, 'read'),
+      crewAvailability(ctx, 'read'),
+      billSettings(db, ctx),
+      approverCount(ctx),
+    ]);
   // A view only WMS keeps the matches a bill has; a new match needs full access (CR-4).
   const wmsCanMatch =
     wms !== null &&
@@ -789,6 +793,7 @@ export const billFormData = scoped(async function billFormData(ctx: DomainContex
     customers: customers.rows,
     approvers,
     wmsConnected: wms !== null,
+    crewConnected: crew.available,
     wmsCanMatch,
     autoApproveBelowCents:
       settings.autoApproveBelowCents === null ? null : settings.autoApproveBelowCents.toString(),
