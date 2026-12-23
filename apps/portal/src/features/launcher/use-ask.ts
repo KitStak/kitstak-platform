@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { readApiError } from '@kitstak/contracts/api-error';
 import type { Day, Period } from '@/lib/ask/period';
 import type { AskResponse } from '@/lib/ask/types';
 
@@ -77,12 +78,21 @@ export function useAsk(): {
       .then(async (response) => {
         const body: unknown = await response.json();
         if (!isAskResponse(body)) throw new Error('The answer was not in the expected shape.');
-        setState({ status: 'done', question, changes, response: body });
+        // A refusal is read through the shared reader, so an older plain string still shows.
+        const answered: AskResponse = body.ok
+          ? body
+          : { ok: false, error: readApiError(response.status, body) };
+        setState({ status: 'done', question, changes, response: answered });
       })
       .catch(() => {
         // A newer question took over: its own request reports.
         if (controller.signal.aborted) return;
-        setState({ status: 'done', question, changes, response: { ok: false, error: ASK_FAILED } });
+        setState({
+          status: 'done',
+          question,
+          changes,
+          response: { ok: false, error: { code: 'NETWORK', message: ASK_FAILED } },
+        });
       });
   }, []);
 

@@ -21,7 +21,9 @@ import {
 } from '@/features/import-export/lib/view-filter';
 import { buildXlsx, XLSX_MIME } from '@/features/import-export/lib/xlsx-writer';
 import { BadRequestError } from '@/server/http/errors';
+import { LINKED_ITEM_UNAVAILABLE } from '@/features/cells/lib/values';
 import { requireBoard } from './access';
+import { resolveLinkedItems } from './cells-support';
 import { listOrgUsers } from './boards';
 import type { ServiceContext } from './context';
 import type { ItemDto } from './contracts/dto';
@@ -56,7 +58,15 @@ async function loadAllItems(ctx: ServiceContext, boardId: string, groupId?: stri
   return all;
 }
 
-async function loadLinkedNames(ctx: ServiceContext, list: readonly ItemDto[]): Promise<Map<string, string>> {
+/**
+ * Names for connect_boards cells, through the rule the board itself applies (`resolveLinkedItems`,
+ * DYN-27): a linked item that was deleted, or that sits on a board the exporter cannot see,
+ * exports as the text the cell shows for it, never as its name.
+ */
+export async function loadLinkedNames(
+  ctx: ServiceContext,
+  list: readonly ItemDto[],
+): Promise<Map<string, string>> {
   const ids = new Set<string>();
   for (const item of list) {
     for (const value of Object.values(item.values) as unknown[]) {
@@ -67,11 +77,9 @@ async function loadLinkedNames(ctx: ServiceContext, list: readonly ItemDto[]): P
   const names = new Map<string, string>();
   const all = [...ids];
   for (let start = 0; start < all.length; start += 1_000) {
-    const rows = await ctx.db
-      .select({ id: items.id, name: items.name })
-      .from(items)
-      .where(and(eq(items.orgId, ctx.orgId), inArray(items.id, all.slice(start, start + 1_000))));
-    for (const row of rows) names.set(row.id, row.name);
+    const batch = all.slice(start, start + 1_000);
+    for (const id of batch) names.set(id, LINKED_ITEM_UNAVAILABLE);
+    for (const row of await resolveLinkedItems(ctx, batch)) names.set(row.id, row.name);
   }
   return names;
 }

@@ -193,6 +193,13 @@ export interface SwitcherSearchAnswer {
   readonly error: string | null;
 }
 
+/** The sentence of a refusal: `error.message` in the API error contract, or the older plain string. */
+function errorSentence(error: unknown): string | null {
+  if (typeof error === 'string') return error || null;
+  const message = (error as { message?: unknown } | null | undefined)?.message;
+  return typeof message === 'string' && message ? message : null;
+}
+
 /** Reads the JSON the Portal search endpoint answers with. null when it is not that shape. */
 export function readSearchAnswer(body: unknown): SwitcherSearchAnswer | null {
   if (typeof body !== 'object' || body === null) return null;
@@ -205,7 +212,7 @@ export function readSearchAnswer(body: unknown): SwitcherSearchAnswer | null {
   return {
     ok: answer.ok,
     results: results.map((row) => ({ ...row, subtitle: row.subtitle ?? null })),
-    error: typeof answer.error === 'string' ? answer.error : null,
+    error: errorSentence(answer.error),
   };
 }
 

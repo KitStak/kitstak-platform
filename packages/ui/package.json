@@ -39,7 +39,11 @@
     "./primitives/scroll-area": "./src/primitives/scroll-area.tsx",
     "./primitives/popover": "./src/primitives/popover.tsx",
     "./primitives/illustrations": "./src/primitives/illustrations.tsx",
-    "./primitives/spinner": "./src/primitives/spinner.tsx"
+    "./primitives/spinner": "./src/primitives/spinner.tsx",
+    "./primitives/label-color": "./src/primitives/label-color.ts",
+    "./primitives/badge": "./src/primitives/badge.tsx",
+    "./primitives/color-picker": "./src/primitives/color-picker.tsx",
+    "./entity-panel": "./src/entity-panel/index.ts"
   },
   "scripts": {
     "lint": "eslint .",

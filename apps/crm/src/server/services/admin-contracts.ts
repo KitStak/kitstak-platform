@@ -330,6 +330,8 @@ export interface UsageDto {
 export const TRASH_TYPES = ['board', 'group', 'item'] as const;
 export type TrashType = (typeof TRASH_TYPES)[number];
 export const TRASH_RETENTION_DAYS = 30;
+/** Days a returning organization always has to restore before its trash is emptied again (SL-5). */
+export const TRASH_RESTORE_WINDOW_DAYS = 7;
 
 export const trashQuerySchema = z.object({
   type: z.enum(TRASH_TYPES).optional(),

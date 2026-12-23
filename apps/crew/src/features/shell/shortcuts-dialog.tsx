@@ -9,7 +9,7 @@ export function ShortcutsDialog() {
   const open = useShellStore((state) => state.shortcutsOpen);
   const close = useShellStore((state) => state.closeShortcuts);
   const mod = useModKey();
-  const { crewRole } = useShell();
+  const { crewRole, can } = useShell();
   const groups = [
     {
       title: 'Anywhere',
@@ -21,7 +21,7 @@ export function ShortcutsDialog() {
     },
     {
       title: 'Go to',
-      items: navFor(crewRole)
+      items: navFor(crewRole, can)
         .filter((entry) => entry.chord)
         .map((entry) => ({ keys: ['G', entry.chord!.toUpperCase()], label: entry.label })),
     },
