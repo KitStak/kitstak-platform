@@ -18,6 +18,10 @@ import {
   orgOf,
 } from './shared';
 
+/** Where the export is, said in every email about a plan that ends (LIFE-04, LC-6). */
+const EXPORT_NOTE =
+  'Want a copy of your data? Open Billing. Each app there has "Export everything", also while it is view only.';
+
 export function planStarted(raw: unknown): EmailContent {
   const payload = asPayload(raw);
   const orgName = text(payload, 'orgName', 120);
@@ -72,6 +76,7 @@ export function cancelScheduled(raw: unknown): EmailContent {
       { kind: 'text', text: `You canceled the plan for ${orgName}.` },
       { kind: 'text', text: `You keep everything until ${day(endsAt)}. After that your apps are view only.` },
       { kind: 'text', text: 'Nothing is deleted. Changed your mind? You can undo this with one click.' },
+      { kind: 'note', text: EXPORT_NOTE },
     ],
     button: { label: 'Keep my plan', url: billingLink(portalUrl, { to: 'home' }, undefined, orgOf(payload)) },
     footer: billingFooter(orgName),
@@ -156,6 +161,7 @@ export function planEnded(raw: unknown): EmailContent {
           kind: 'text',
           text: 'Nothing is deleted. Pick a plan any time to keep working. You only pay from the day you start again.',
         },
+        { kind: 'note', text: EXPORT_NOTE },
       ],
       button,
       footer,
@@ -180,6 +186,7 @@ export function planEnded(raw: unknown): EmailContent {
         },
         { kind: 'text', text: viewOnly },
         { kind: 'text', text: 'Nothing is deleted. Pick a plan any time to keep working.' },
+        { kind: 'note', text: EXPORT_NOTE },
       ],
       button,
       footer,
@@ -199,6 +206,7 @@ export function planEnded(raw: unknown): EmailContent {
       },
       { kind: 'text', text: viewOnly },
       { kind: 'text', text: 'Nothing is deleted. Pick a plan any time to keep working.' },
+      { kind: 'note', text: EXPORT_NOTE },
     ],
     button,
     footer,

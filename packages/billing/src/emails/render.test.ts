@@ -118,6 +118,15 @@ describe('what the emails say', () => {
     expect(reset.text).toContain('If you did not ask for this, ignore this email.');
   });
 
+  it('every email about a plan that ends says where the export is (LIFE-04)', () => {
+    const where = 'Each app there has "Export everything", also while it is view only.';
+    expect(renderEmail('cancel_scheduled', SAMPLE_EMAIL_PAYLOADS.cancel_scheduled).text).toContain(where);
+    for (const reason of ['canceled', 'canceled_unpaid', 'payment_failed', undefined] as const)
+      expect(renderEmail('plan_ended', { ...SAMPLE_EMAIL_PAYLOADS.plan_ended, reason }).text).toContain(
+        where,
+      );
+  });
+
   it('the trial reminder says tomorrow on the last day, and shows the price after the trial', () => {
     const last = renderEmail('trial_ending', { ...SAMPLE_EMAIL_PAYLOADS.trial_ending, daysLeft: 1 });
     expect(last.subject).toBe('Your KitStak trial ends tomorrow');
