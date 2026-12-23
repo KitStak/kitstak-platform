@@ -179,6 +179,49 @@ describe.skipIf(!ready)('money in program templates and copies (F-193, F-194)', 
     await setMoneyRole('SRC', 'editor');
   });
 
+  it('a template gives the stricter of its saved role and the one its source has now', async () => {
+    const loose = await programs.saveProgramTemplate(owner, 'SRC', { name: 'Saved as editor' });
+    await setMoneyRole('SRC', 'owner');
+    const from = async (key: string) => {
+      const payload = await programs.wizardPrefill(owner, { templateId: loose.templateId });
+      await programs.createProgram(owner, { ...payload, basics: { ...payload.basics, key } });
+      return moneyRole(key);
+    };
+    expect(await from('TIG')).toBe('owner');
+    await setMoneyRole('SRC', 'viewer');
+    expect(await from('LOO')).toBe('editor');
+    await setMoneyRole('SRC', 'editor');
+    await org.query(`update pm.templates set source_project_id = null where id = $1`, [loose.templateId]);
+    expect(await from('ORP')).toBe('owner');
+  });
+
+  it('a program or template picked and then left never makes a new program looser', async () => {
+    await setMoneyRole('SRC', 'viewer');
+    const base = fixture.fixturePayload({
+      key: 'PIK',
+      name: 'Pick',
+      ownerId: owner.userId,
+      startDate: TODAY,
+    });
+    await programs.createProgram(owner, { ...base, start: { mode: 'scratch', copyKey: 'SRC' } });
+    expect(await moneyRole('PIK')).toBe('editor');
+    await setMoneyRole('SRC', 'owner');
+    await programs.createProgram(owner, {
+      ...base,
+      start: { mode: 'scratch', copyKey: 'SRC' },
+      basics: { ...base.basics, key: 'PI2' },
+    });
+    expect(await moneyRole('PI2')).toBe('owner');
+    await setMoneyRole('SRC', 'editor');
+  });
+
+  it('refuses to replace the saved setup of a program template through the project template action', async () => {
+    await expect(gallery.updateTemplate(outsider, templateId, { payload: { statuses: [] } })).rejects.toThrow(
+      'Save the program as a template again to change its setup.',
+    );
+    await expectPrices(owner);
+  });
+
   it('shows money to program owners only when the source can no longer be read', async () => {
     const base = fixture.fixturePayload({
       key: 'LST',

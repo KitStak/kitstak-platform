@@ -13,7 +13,9 @@ import {
   buildSchedules,
   programAttributes,
   programOneTimeCharges,
+  programSettings,
   programVariants,
+  projects,
   templates,
 } from '@/server/db/schema';
 import { DomainError, invalid } from '@/server/errors';
@@ -24,6 +26,7 @@ import {
   type ProgramWizardPayload,
 } from '@/lib/program-types';
 import type { ProjectRole } from '@/lib/constants';
+import { strictestRole } from '@/lib/permissions';
 import type { TemplatePayload } from '@/lib/template-types';
 import type { DomainContext } from '../_shared';
 import { requireOrg } from '../access';
@@ -197,35 +200,77 @@ export function withoutPrices(payload: ProgramTemplatePayload): ProgramTemplateP
   return { ...payload, card: null, oneTime: [] };
 }
 
-/**
- * The money role a program takes over from the program or template it starts from (F-194). A source
- * that can no longer be read gives `owner`, the strictest. Undefined when it starts from neither.
- */
-export async function moneyRoleOfSource(
-  ctx: DomainContext,
-  start: Pick<ProgramWizardPayload['start'], 'copyKey' | 'templateId'>,
-): Promise<ProjectRole | undefined> {
-  if (start.copyKey) {
-    const source = await requireProgram(ctx, start.copyKey).catch((error: unknown) => {
-      if (error instanceof DomainError && error.code === 'NOT_FOUND') return null;
-      throw error;
-    });
-    return source?.settings.moneyMinRole ?? 'owner';
-  }
-  if (!start.templateId) return undefined;
+type StartSource = Pick<ProgramWizardPayload['start'], 'copyKey' | 'templateId'>;
+
+/** A live program template, with the source program and money role it has now. */
+async function templateSource(ctx: DomainContext, templateId: string) {
   const [row] = await db
-    .select({ payload: templates.payload })
+    .select({
+      payload: templates.payload,
+      sourceProjectId: templates.sourceProjectId,
+      sourceRole: programSettings.moneyMinRole,
+    })
     .from(templates)
+    .leftJoin(
+      projects,
+      and(
+        eq(projects.id, templates.sourceProjectId),
+        eq(projects.orgId, ctx.orgId),
+        isNull(projects.deletedAt),
+      ),
+    )
+    .leftJoin(programSettings, eq(programSettings.programId, projects.id))
     .where(
       and(
-        eq(sql`${templates.id}::text`, start.templateId.toLowerCase()),
+        eq(sql`${templates.id}::text`, templateId.toLowerCase()),
         eq(templates.orgId, ctx.orgId),
         eq(templates.kind, 'program'),
         isNull(templates.deletedAt),
       ),
     );
-  const parsed = programTemplatePayloadSchema.safeParse(row?.payload);
-  return parsed.success ? parsed.data.settings.moneyMinRole : 'owner';
+  return row ?? null;
+}
+
+/**
+ * The money role a program takes over from the program or template it starts from (F-194). A template
+ * gives the stricter of its saved role and the one its source has now. A source that can no longer be
+ * read gives `owner`, the strictest. A start in another mode that still names a source (a pick left
+ * behind in the wizard, a won deal) is never looser than the default. Undefined for the default.
+ */
+export async function moneyRoleOfSource(
+  ctx: DomainContext,
+  start: StartSource & Pick<ProgramWizardPayload['start'], 'mode'>,
+): Promise<ProjectRole | undefined> {
+  const copyRole = async (key: string): Promise<ProjectRole> => {
+    const source = await requireProgram(ctx, key).catch((error: unknown) => {
+      if (error instanceof DomainError && error.code === 'NOT_FOUND') return null;
+      throw error;
+    });
+    return source?.settings.moneyMinRole ?? 'owner';
+  };
+  const templateRole = async (id: string): Promise<ProjectRole> => {
+    const source = await templateSource(ctx, id);
+    const parsed = programTemplatePayloadSchema.safeParse(source?.payload);
+    if (!parsed.success || !source?.sourceRole) return 'owner';
+    return strictestRole([parsed.data.settings.moneyMinRole, source.sourceRole]);
+  };
+  if (start.mode === 'copy' && start.copyKey) return copyRole(start.copyKey);
+  if (start.mode === 'template' && start.templateId) return templateRole(start.templateId);
+  if (!start.copyKey && !start.templateId) return undefined;
+  return strictestRole([
+    'editor',
+    ...(start.copyKey ? [await copyRole(start.copyKey)] : []),
+    ...(start.templateId ? [await templateRole(start.templateId)] : []),
+  ]);
+}
+
+/** Whether the actor sees the prices of every source named here (F-193). */
+export async function seesSourceMoney(ctx: DomainContext, start: StartSource): Promise<boolean> {
+  if (start.copyKey && !(await requireProgram(ctx, start.copyKey)).caps.seesMoney) return false;
+  if (!start.templateId) return true;
+  const source = await templateSource(ctx, start.templateId);
+  if (!source) return false;
+  return (await templateMoneyFor(ctx, [source.sourceProjectId]))(source.sourceProjectId);
 }
 
 export async function listProgramTemplates(ctx: DomainContext): Promise<ProgramTemplateDTO[]> {
