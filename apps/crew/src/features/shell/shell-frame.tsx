@@ -6,6 +6,7 @@ import { AppShell } from './app-shell';
 import type { ShellContextValue, ShellProductId } from './shell-context';
 import { crewAccessFor, type CrewAccess } from '@/server/domain/access';
 import { unreadNoticeCount } from '@/server/domain/notices';
+import { ensureSetupOnOpen } from '@/server/domain/roles';
 import { readNeedsFix } from '@/server/domain/today-board';
 import { countTimeOffWaiting } from '@/server/domain/time-off-reads';
 import { toDomainContext } from '@/server/domain/_shared';
@@ -52,6 +53,12 @@ export async function loadShell(context: CrewContext): Promise<LoadedShell> {
         source: 'org' as const,
         linkedPersonId: null,
       };
+  // First open by someone who may manage Crew: the default site is there before a page needs it.
+  // A failure here must not take the shell down; the screens that need a site say so themselves.
+  if (entitled)
+    await ensureSetupOnOpen(ctx, access).catch((error: unknown) => {
+      console.error('[crew] default site not made', { orgId: ctx.orgId, error });
+    });
   const urls = appUrls();
   const unreadNotices = entitled ? await unreadNoticeCount(ctx).catch(() => 0) : 0;
   // Nav badges: time cards that need a fix (Time) and time off waiting (Time off). A failed count shows no badge.
