@@ -5,8 +5,10 @@
 'use client';
 
 import * as React from 'react';
+import { PanelRight } from 'lucide-react';
 import { EntityPanel, useEntityPanel, type EntityPanelSection } from '@kitstak/ui/entity-panel';
 import { apiFetch } from '@/lib/api-client';
+import { useMe } from '@/lib/permissions-client';
 
 export const RECORD_PANEL_LABEL = 'See across apps';
 
@@ -23,11 +25,24 @@ export interface RecordPanelTarget {
   readonly code?: string;
 }
 
-/** `show(target)` opens the panel for a record; `panel` is drawn once on the page. */
+/** The row menu entry for a record, or none when the server says this person gets no section for its type. */
+export function recordPanelAction(
+  types: readonly string[] | undefined,
+  target: RecordPanelTarget,
+  show: (target: RecordPanelTarget) => void,
+) {
+  return types?.includes(target.type)
+    ? [{ key: 'panel', label: RECORD_PANEL_LABEL, icon: PanelRight, onSelect: () => show(target) }]
+    : [];
+}
+
+/** `action(target)` is the row menu entry, `show(target)` opens the panel; `panel` is drawn once on the page. */
 export function useRecordPanel(): {
+  readonly action: (target: RecordPanelTarget) => ReturnType<typeof recordPanelAction>;
   readonly show: (target: RecordPanelTarget) => void;
   readonly panel: React.ReactNode;
 } {
+  const types = useMe().data?.data.recordPanels;
   const [target, setTarget] = React.useState<RecordPanelTarget | null>(null);
   const load = React.useCallback(async () => {
     if (!target) return [];
@@ -50,6 +65,7 @@ export function useRecordPanel(): {
     [shown],
   );
   return {
+    action: (record) => recordPanelAction(types, record, setTarget),
     show: setTarget,
     panel: target ? (
       <EntityPanel

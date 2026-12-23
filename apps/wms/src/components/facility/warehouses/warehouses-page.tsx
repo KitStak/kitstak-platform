@@ -6,8 +6,8 @@
  * Change log · Set as default · Deactivate (blocked while the warehouse has open work).
  */
 import * as React from 'react';
-import { AlertTriangle, Ban, CheckCircle2, Eye, History, PanelRight, Pencil, Plus, Star } from 'lucide-react';
-import { RECORD_PANEL_LABEL, useRecordPanel } from '@/components/shared/record-panel';
+import { AlertTriangle, Ban, CheckCircle2, Eye, History, Pencil, Plus, Star } from 'lucide-react';
+import { useRecordPanel } from '@/components/shared/record-panel';
 import {
   DataGrid,
   GridToolbar,
@@ -371,12 +371,7 @@ export function WarehousesPage() {
 
   const rowActions = (row: WarehouseRow): readonly RowAction[] => [
     { key: 'details', label: 'Show details', icon: Eye, onSelect: () => setDetailId(row.id) },
-    {
-      key: 'panel',
-      label: RECORD_PANEL_LABEL,
-      icon: PanelRight,
-      onSelect: () => recordPanel.show({ type: 'facility', id: row.id, name: row.name, code: row.code }),
-    },
+    ...recordPanel.action({ type: 'facility', id: row.id, name: row.name, code: row.code }),
     {
       key: 'edit',
       label: 'Edit',

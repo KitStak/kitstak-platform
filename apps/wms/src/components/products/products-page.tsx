@@ -24,9 +24,8 @@ import {
   RefreshCcw,
   Trash2,
   Upload,
-  PanelRight,
 } from 'lucide-react';
-import { RECORD_PANEL_LABEL, useRecordPanel } from '@/components/shared/record-panel';
+import { useRecordPanel } from '@/components/shared/record-panel';
 import { DataGrid, GridToolbar, useGrid, type RowAction } from '@/components/grid';
 import { PageHeader } from '@/components/layout/page-header';
 import { ChangeLogDrawer, PrintOptionsModal } from '@/components/shared';
@@ -301,12 +300,7 @@ function ProductsGrid() {
 
   const rowActions = (row: ProductListRow): readonly RowAction[] => [
     { key: 'details', label: 'Show details', icon: Eye, href: `/products/${row.id}` },
-    {
-      key: 'panel',
-      label: RECORD_PANEL_LABEL,
-      icon: PanelRight,
-      onSelect: () => recordPanel.show({ type: 'product', id: row.id, name: row.name, code: row.sku }),
-    },
+    ...recordPanel.action({ type: 'product', id: row.id, name: row.name, code: row.sku }),
     ...(can.edit ? [{ key: 'edit', label: 'Edit', icon: Pencil, onSelect: () => setEditId(row.id) }] : []),
     ...(can.log ? [{ key: 'log', label: 'Change log', icon: History, onSelect: () => setLogFor(row) }] : []),
     ...(can.create

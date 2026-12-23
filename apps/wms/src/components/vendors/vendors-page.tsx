@@ -8,8 +8,8 @@
  */
 import * as React from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Ban, CheckCircle2, Eye, History, PanelRight, Pencil, Plus, Trash2, Truck } from 'lucide-react';
-import { RECORD_PANEL_LABEL, useRecordPanel } from '@/components/shared/record-panel';
+import { Ban, CheckCircle2, Eye, History, Pencil, Plus, Trash2, Truck } from 'lucide-react';
+import { useRecordPanel } from '@/components/shared/record-panel';
 import { DataGrid, GridToolbar, useGrid, type BulkAction, type RowAction } from '@/components/grid';
 import { PageHeader } from '@/components/layout/page-header';
 import { ChangeLogDrawer } from '@/components/shared';
@@ -176,12 +176,7 @@ export function VendorsPage({ tabs }: { readonly tabs: 'receiving' | 'organizati
 
   const rowActions = (row: VendorRow): readonly RowAction[] => [
     { key: 'details', label: 'Show details', icon: Eye, onSelect: () => setDetails(row.id) },
-    {
-      key: 'panel',
-      label: RECORD_PANEL_LABEL,
-      icon: PanelRight,
-      onSelect: () => recordPanel.show({ type: 'vendor', id: row.id, name: row.displayName }),
-    },
+    ...recordPanel.action({ type: 'vendor', id: row.id, name: row.displayName }),
     ...(can.edit
       ? [{ key: 'edit', label: 'Edit', icon: Pencil, onSelect: () => setDrawer({ id: row.id }) }]
       : []),

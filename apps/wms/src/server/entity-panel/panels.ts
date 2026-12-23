@@ -68,6 +68,27 @@ async function sectionsFor(
   );
 }
 
+const RECORD_PANELS = ['product', 'vendor', 'facility'] as const;
+
+/**
+ * The record types this person can get at least one section for, on some record. The pages offer the panel only
+ * for these; each panel request still decides for its own record. A failed read offers none.
+ */
+export async function recordPanelTypes(db: AppDb, auth: AuthContext): Promise<EntityType[]> {
+  const who = { orgId: auth.user.orgId, userId: auth.user.id };
+  try {
+    const [tenant, core] = await Promise.all([panelOrg(db, who.orgId), coreAssignments(db, who)]);
+    const user = panelUser(auth, [...core, ...wmsRecordAssignments(auth, {})]);
+    return RECORD_PANELS.filter(
+      (entity) =>
+        resolvePanel({ tenant, user, host: 'wms', entity, record: { orgId: who.orgId } }).length > 0,
+    );
+  } catch (error) {
+    console.error('[wms] entity panel types read failed', error);
+    return [];
+  }
+}
+
 /** The panel for one product. */
 export async function productPanel(db: AppDb, auth: AuthContext, id: string): Promise<EntityPanelData> {
   const detail = await getProductDetail(db, auth.scope, auth.viewScope, id);
