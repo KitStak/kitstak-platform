@@ -16,6 +16,7 @@ import type { TaskSummary } from '@/lib/types';
 import { updatePrefsAction } from '@/server/actions/prefs';
 import { useUsedSearch } from '@/features/command/usage-flags';
 import { useShell } from '@/features/shell/shell-context';
+import { useQuickAddPlaces } from '@/features/shell/quick-add-doors';
 import { useShellStore } from '@/features/shell/store';
 import { gettingStartedSteps, optionalSteps, requiredSteps, type GettingStartedStepId } from './home-model';
 import { usePrograms } from '@/lib/hooks/use-programs';
@@ -61,6 +62,7 @@ export function GettingStartedCard({
   const { user, can, appUrls } = useShell();
   const openQuickAdd = useShellStore((state) => state.openQuickAdd);
   const openPalette = useShellStore((state) => state.openPalette);
+  const canAddTask = useQuickAddPlaces().task;
   const people = usePeople();
   const programs = usePrograms({}, { staleTime: 60_000, enabled: can('project:create') });
   const hydrated = useHydrated();
@@ -98,14 +100,19 @@ export function GettingStartedCard({
     project: can('project:create')
       ? { label: 'Start a project', run: () => router.push(routes.newProject()) }
       : null,
-    task: {
-      label: 'Add a task',
-      run: () => openQuickAdd({ assigneeId: user.id, text: 'Order shipping labels tomorrow !high' }),
-    },
-    due: {
-      label: 'Add a dated task',
-      run: () => openQuickAdd({ assigneeId: user.id, dueDate: addDaysIso(todayIso(), 1) }),
-    },
+    // Both open quick add, so they need a project the person can add to (quick-add-doors.ts).
+    task: canAddTask
+      ? {
+          label: 'Add a task',
+          run: () => openQuickAdd({ assigneeId: user.id, text: 'Order shipping labels tomorrow !high' }),
+        }
+      : null,
+    due: canAddTask
+      ? {
+          label: 'Add a dated task',
+          run: () => openQuickAdd({ assigneeId: user.id, dueDate: addDaysIso(todayIso(), 1) }),
+        }
+      : null,
     done: { label: 'Open My work', run: () => router.push(routes.myWork()) },
     search: { label: 'Try search', run: () => openPalette() },
     program:
