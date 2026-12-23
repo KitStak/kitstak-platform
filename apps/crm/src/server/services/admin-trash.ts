@@ -18,7 +18,8 @@ import { publish } from '@/server/realtime/publisher';
 import { requireBoard, requireBoardOwner, visibleBoardsPredicate } from './access';
 import { logActivity } from './activity';
 import { changeBoardLifecycle } from './boards';
-import { inTransaction, isOrgAdmin, type ServiceContext } from './context';
+import { inTransaction, type ServiceContext } from './context';
+import { adminMay } from '../rbac/authorize';
 import { changeItemLifecycle } from './items';
 import {
   TRASH_RESTORE_WINDOW_DAYS,
@@ -43,13 +44,13 @@ export function boardRoleSql(ctx: ServiceContext) {
 /** Restoring groups/items needs `item:write` and edit access to the board (not a board viewer). */
 export function canEditBoard(ctx: ServiceContext, boardRole: string | null): boolean {
   if (!contextHasPermission(ctx, 'item:write')) return false;
-  return isOrgAdmin(ctx) || ctx.userId === null || boardRole !== 'viewer';
+  return adminMay(ctx, 'crm.boards.read_all') || ctx.userId === null || boardRole !== 'viewer';
 }
 
 const LIST_LIMIT = 500;
 
 export function ownsBoardSql(ctx: ServiceContext): SQL {
-  if (isOrgAdmin(ctx) || ctx.userId === null) return sql`true`;
+  if (adminMay(ctx, 'crm.boards.read_all') || ctx.userId === null) return sql`true`;
   const userId = ctx.userId;
   return or(
     eq(boards.createdBy, userId),
@@ -176,7 +177,8 @@ async function listDeletedGroups(
       deletedAt: deletedAt.toISOString(),
       deletedBy: by ? person(by.id, by.name) : null,
       purgeAt: purgeDate(deletedAt, TRASH_RETENTION_DAYS, hold).toISOString(),
-      canPurge: isOrgAdmin(ctx) || row.boardCreatedBy === ctx.userId || row.boardRole === 'owner',
+      canPurge:
+        adminMay(ctx, 'crm.trash.purge') || row.boardCreatedBy === ctx.userId || row.boardRole === 'owner',
       canRestore: canEditBoard(ctx, row.boardRole),
     };
   });
@@ -231,7 +233,8 @@ async function listDeletedItems(
       deletedAt: deletedAt.toISOString(),
       deletedBy: person(row.byId, row.byName),
       purgeAt: purgeDate(deletedAt, TRASH_RETENTION_DAYS, hold).toISOString(),
-      canPurge: isOrgAdmin(ctx) || row.boardCreatedBy === ctx.userId || row.boardRole === 'owner',
+      canPurge:
+        adminMay(ctx, 'crm.trash.purge') || row.boardCreatedBy === ctx.userId || row.boardRole === 'owner',
       canRestore: canEditBoard(ctx, row.boardRole),
     };
   });
@@ -394,7 +397,7 @@ export async function restoreGroup(ctx: ServiceContext, groupId: string): Promis
 async function purgeOne(ctx: ServiceContext, type: TrashType, id: string): Promise<void> {
   await inTransaction(ctx, async (tx) => {
     if (type === 'board') {
-      const board = await requireBoardOwner(tx, id);
+      const board = await requireBoardOwner(tx, id, 'crm.trash.purge');
       if (!board.deletedAt) throw new BadRequestError('Move the board to the trash first');
       await tx.db.delete(boards).where(and(eq(boards.id, id), eq(boards.orgId, tx.orgId)));
       await publish(tx.db, {
@@ -407,7 +410,7 @@ async function purgeOne(ctx: ServiceContext, type: TrashType, id: string): Promi
     }
     if (type === 'group') {
       const group = await loadDeletedGroup(tx, id);
-      await requireBoardOwner(tx, group.boardId);
+      await requireBoardOwner(tx, group.boardId, 'crm.trash.purge');
       await tx.db.delete(groups).where(eq(groups.id, id));
       return;
     }
@@ -417,7 +420,7 @@ async function purgeOne(ctx: ServiceContext, type: TrashType, id: string): Promi
       .where(and(eq(items.id, id), eq(items.orgId, tx.orgId)))
       .limit(1);
     if (!item?.deletedAt) throw new NotFoundError('Item');
-    await requireBoardOwner(tx, item.boardId);
+    await requireBoardOwner(tx, item.boardId, 'crm.trash.purge');
     await tx.db.delete(items).where(eq(items.id, id));
   });
 }

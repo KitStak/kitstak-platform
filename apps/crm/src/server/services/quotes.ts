@@ -10,7 +10,7 @@ import { orgSiblingLevel } from '@/server/entitlements';
 import { commercialQuotes as quotes } from '@/server/db/schema';
 import { BadRequestError } from '@/server/http/errors';
 import { requireItem } from './access';
-import { inTransaction, isOrgAdmin, type ServiceContext } from './context';
+import { inTransaction, type ServiceContext } from './context';
 
 type Approval = {
   customerId: string;
@@ -24,7 +24,7 @@ export function quote(ctx: ServiceContext, dealId: string, approval?: Approval) 
     const { db, orgId, userId } = scope;
     const unavailable = () =>
       new BadRequestError('Check the linked account, amount, currency and any accepted estimate.');
-    if (!userId || !isOrgAdmin(scope)) throw unavailable();
+    if (!userId || !(scope.roles.includes('owner') || scope.roles.includes('admin'))) throw unavailable();
     const { item, board } = await requireItem(scope, dealId, 'write');
     if (board.kind !== 'deals' || item.parentItemId || item.archivedAt || board.archivedAt)
       throw unavailable();
@@ -49,6 +49,7 @@ export function quote(ctx: ServiceContext, dealId: string, approval?: Approval) 
       return {
         projectUrl: projects ? projectsUrl() + '/projects/from-quote/' + row.id : null,
         id: row.id,
+        customer: row.customerName,
         title: row.title,
         totalCents: String(row.totalCents),
         currency: row.currency,
@@ -74,8 +75,8 @@ export function quote(ctx: ServiceContext, dealId: string, approval?: Approval) 
       approval.totalCents !== proposal.totalCents
     )
       throw unavailable();
-    if (!(await lockQuoteCustomer(db, orgId, dealId, facts.accountItemId, proposal.customerId)))
-      throw unavailable();
+    const customerName = await lockQuoteCustomer(db, orgId, dealId, facts.accountItemId, proposal.customerId);
+    if (customerName === null) throw unavailable();
     let estimateId: string | null = null;
     if (approval.estimateNumber) {
       if (!ledger) throw unavailable();
@@ -88,7 +89,15 @@ export function quote(ctx: ServiceContext, dealId: string, approval?: Approval) 
     }
     const [saved] = await db
       .insert(quotes)
-      .values({ ...proposal, orgId, dealId, totalCents: facts.valueCents, approvedBy: userId, estimateId })
+      .values({
+        ...proposal,
+        customerName,
+        orgId,
+        dealId,
+        totalCents: facts.valueCents,
+        approvedBy: userId,
+        estimateId,
+      })
       .onConflictDoNothing()
       .returning();
     if (!saved) throw unavailable();

@@ -183,6 +183,13 @@
       "when": 1798310000000,
       "tag": "0025_wage_week_lock",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798320000000,
+      "tag": "0026_approval_race",
+      "breakpoints": true
     }
   ]
 }

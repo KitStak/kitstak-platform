@@ -53,6 +53,7 @@ Open the menu on a card or row to see these actions. What you see depends on you
 | -------------------- | ------------------------------ | ----------------------------------------------------------------------------------- |
 | **Open project**     | Everyone                       | Opens the project                                                                   |
 | **See reports**      | Everyone                       | Opens Dashboards for this project                                                   |
+| **See details**      | Everyone                       | Opens the project panel, with what each app you can use knows about the project     |
 | **Star project**     | Everyone                       | Adds it to **Starred** in the sidebar. **Remove star** takes it off                 |
 | **Make a copy**      | People who can create projects | Copies the project with its tasks, named with “(copy)”, and opens it                |
 | **Project settings** | Owners and editors             | Opens the project's settings                                                        |

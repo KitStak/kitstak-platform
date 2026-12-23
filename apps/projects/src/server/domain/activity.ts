@@ -35,7 +35,14 @@ import { db, type Executor } from '@/server/db';
 import { activity, goals, projects, tasks } from '@/server/db/schema';
 import type { ActivityDTO } from '@/lib/types';
 import { isoRequired, type DomainContext } from './_shared';
-import { readsWorkspaceRows, requireProject, requireTask, visibleProjectsWhere } from './access';
+import {
+  readsWorkspaceRows,
+  requireProject,
+  requireTask,
+  visibleProjectIds,
+  visibleProjectsWhere,
+} from './access';
+import { taskKey } from '@/lib/task-key';
 
 export interface ActivityEntry {
   readonly verb: string;
@@ -162,6 +169,48 @@ async function stripCopySource(ctx: DomainContext, items: readonly ActivityDTO[]
   });
 }
 
+/**
+ * "This waits on OPS-4" names the other task only to people who can open it (F-190). The key is read
+ * again because the task may have moved since; without it the event reads "another task".
+ */
+async function readableLinkedTasks(
+  ctx: DomainContext,
+  items: readonly ActivityDTO[],
+): Promise<ActivityDTO[]> {
+  const linkedTo = (item: ActivityDTO): string | undefined => {
+    if (item.verb !== 'task.dependency_added') return undefined;
+    const after = item.after as { readonly blockedBy?: string; readonly blocks?: string } | null;
+    return after?.blockedBy ?? after?.blocks;
+  };
+  const ids = [...new Set(items.map(linkedTo).filter((id): id is string => Boolean(id)))];
+  if (ids.length === 0) return [...items];
+  const rows = await db
+    .select({ id: tasks.id, projectKey: projects.key, number: tasks.number })
+    .from(tasks)
+    .innerJoin(projects, eq(projects.id, tasks.projectId))
+    .where(
+      and(
+        eq(tasks.orgId, ctx.orgId),
+        inArray(tasks.id, ids),
+        inArray(tasks.projectId, visibleProjectIds(ctx)),
+      ),
+    );
+  const keys = new Map(rows.map((row) => [row.id, taskKey(row.projectKey, row.number)]));
+  return items.map((item) => {
+    const id = linkedTo(item);
+    if (id === undefined) return item;
+    const { key: _key, ...after } = item.after as Record<string, unknown>;
+    void _key;
+    const key = keys.get(id);
+    return { ...item, after: key ? { ...after, key } : after };
+  });
+}
+
+/** What a reader may see of each event: no hidden money, and no name of a record they cannot open. */
+async function readableActivity(ctx: DomainContext, items: readonly ActivityDTO[]): Promise<ActivityDTO[]> {
+  return readableLinkedTasks(ctx, await stripCopySource(ctx, await stripActivityMoney(ctx, items)));
+}
+
 /** History stays in the original project when a task moves. Check both locations
  * before pagination, including the two project keys stored on each move event. */
 export async function visibleActivity(ctx: DomainContext): Promise<SQL> {
@@ -212,7 +261,7 @@ async function page(
     .orderBy(desc(activity.createdAt))
     .limit(limit + 1);
   const raw = rows.slice(0, limit).map(toDTO);
-  const items = await stripCopySource(ctx, await stripActivityMoney(ctx, raw));
+  const items = await readableActivity(ctx, raw);
   return { items, nextCursor: rows.length > limit ? (raw.at(-1)?.createdAt ?? null) : null };
 }
 
@@ -256,5 +305,5 @@ export async function listMyActivity(ctx: DomainContext, limit = 30): Promise<re
     .where(and(eq(activity.orgId, ctx.orgId), eq(activity.actorId, ctx.userId), await visibleActivity(ctx)))
     .orderBy(desc(activity.createdAt))
     .limit(limit);
-  return stripCopySource(ctx, await stripActivityMoney(ctx, rows.map(toDTO)));
+  return readableActivity(ctx, rows.map(toDTO));
 }

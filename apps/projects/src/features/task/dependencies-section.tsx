@@ -107,6 +107,16 @@ function DependencyRow({
   );
 }
 
+/** Links to tasks in projects this person can't open: how many, and nothing else. */
+function HiddenRow({ count }: { readonly count: number }) {
+  if (count === 0) return null;
+  return (
+    <li className="flex h-9 items-center px-1.5 text-sm text-fg-muted">
+      {count === 1 ? "1 task you can't open" : `${count} tasks you can't open`}
+    </li>
+  );
+}
+
 export function DependenciesSection() {
   const { task, canEdit, refresh } = useTaskContext();
   const [open, setOpen] = useState(false);
@@ -123,7 +133,8 @@ export function DependenciesSection() {
       ]),
     [task.blockedBy, task.blocking, task.id, task.parent, task.subtasks],
   );
-  const total = task.blockedBy.length + task.blocking.length;
+  const total =
+    task.blockedBy.length + task.blocking.length + task.hiddenBlockedByCount + task.hiddenBlockingCount;
 
   const add = async (otherId: string, otherKey: string) => {
     setBusy(true);
@@ -211,7 +222,7 @@ export function DependenciesSection() {
         </p>
       ) : (
         <div className="mt-1 flex flex-col gap-2">
-          {task.blockedBy.length ? (
+          {task.blockedBy.length || task.hiddenBlockedByCount ? (
             <div>
               <p className="flex items-center gap-1.5 px-1.5 text-xs font-medium text-fg-secondary">
                 <Hourglass aria-hidden className="size-3.5 text-icon" /> Waiting on
@@ -225,10 +236,11 @@ export function DependenciesSection() {
                     onRemove={() => void remove(dep)}
                   />
                 ))}
+                <HiddenRow count={task.hiddenBlockedByCount} />
               </ul>
             </div>
           ) : null}
-          {task.blocking.length ? (
+          {task.blocking.length || task.hiddenBlockingCount ? (
             <div>
               <p className="flex items-center gap-1.5 px-1.5 text-xs font-medium text-fg-secondary">
                 <Ban aria-hidden className="size-3.5 text-icon" /> Blocking
@@ -242,6 +254,7 @@ export function DependenciesSection() {
                     onRemove={() => void remove(dep)}
                   />
                 ))}
+                <HiddenRow count={task.hiddenBlockingCount} />
               </ul>
             </div>
           ) : null}

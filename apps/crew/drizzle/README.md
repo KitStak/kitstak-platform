@@ -139,3 +139,7 @@ default privileges of 0000). `src/server/domain/rls.db.test.ts` fails otherwise.
   week, stays open. The note and the "sent to Pulse" stamp still change; the purge and deleting a person or an
   organization pass. A wage save and an approval take the organization's wage lock (`crew.week_approval_wage_lock()`),
   so the second one waits for the first. No rows and no tables change. Safe to run again.
+- **0026_approval_race** (F-183). A labor rule or a punch, and the approval of its week, wait for each other. The guards of
+  0006 take a lock shared and an approval takes it alone, always in this order: rules (one per organization), hours (one
+  per organization and week, `crew.week_hours_key()`), wages (0025). `lockApproval` and `lockWeekHours` in
+  `week-hours.ts` take the same locks before the hours are read. Clearing sample data takes the rules lock first (`lockAllApprovals`). No rows and no tables change. Safe to run again.

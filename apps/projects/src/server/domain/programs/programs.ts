@@ -286,6 +286,7 @@ async function listItems(
       updatedAt: row.updatedAt.toISOString(),
       moneyHidden: hidden,
       canPlan: projectAllows(ctx, row.id, role, 'build:plan'),
+      canLog: projectAllows(ctx, row.id, role, 'output:log'),
     });
   }
   // Fill job numbers from the cached edge titles.

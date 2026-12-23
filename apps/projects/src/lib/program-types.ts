@@ -107,6 +107,8 @@ export interface ProgramListItemDTO {
   readonly moneyHidden: boolean;
   /** This person may plan builds here (`build:plan`), so quick add can offer the program. */
   readonly canPlan: boolean;
+  /** This person may log output here (`output:log`), so the command palette can offer the program. */
+  readonly canLog: boolean;
 }
 
 export interface ProgramSettingsDTO {

@@ -1,5 +1,6 @@
 'use client';
 import { Dialog, DialogBody, DialogContent, DialogHeader, Kbd, useModKey } from '@/components/ui';
+import { useNavKeys } from '../use-shell-hotkeys';
 
 interface Shortcut {
   readonly keys: readonly string[];
@@ -8,17 +9,14 @@ interface Shortcut {
 
 function useSections(): readonly { readonly title: string; readonly items: readonly Shortcut[] }[] {
   const mod = useModKey();
+  const pages = useNavKeys();
   return [
     {
       title: 'Navigation',
       items: [
         { keys: [mod, 'K'], label: 'Search & commands' },
         { keys: [mod, '\\'], label: 'Open the Workspaces menu' },
-        { keys: ['G', 'H'], label: 'Go to Home' },
-        { keys: ['G', 'M'], label: 'Go to My work' },
-        { keys: ['G', 'I'], label: 'Go to Inbox' },
-        { keys: ['G', 'D'], label: 'Go to Dashboards' },
-        { keys: ['G', 'P'], label: 'Go to Pipeline' },
+        ...pages.map((page) => ({ keys: (page.hint ?? '').split(' '), label: `Go to ${page.label}` })),
       ],
     },
     {
