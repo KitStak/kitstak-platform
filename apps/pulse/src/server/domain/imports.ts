@@ -17,6 +17,7 @@
  * "no change" for every row.
  */
 import 'server-only';
+import { cutText } from '@kitstak/contracts/cut-text';
 import { unitCode } from '@kitstak/db/units';
 import { and, desc, eq, getTableColumns, getTableName, inArray, sql, type SQL } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
@@ -2349,7 +2350,7 @@ export const createImportBatch = scoped(async function createImportBatch(
   const access = await accessFor(ctx, input.stream);
   void access;
   const stream = input.stream as StreamId;
-  const headers = input.headers.map((header) => String(header ?? '').slice(0, 200));
+  const headers = input.headers.map((header) => cutText(String(header ?? ''), 200));
   if (headers.length === 0 || headers.every((header) => header.trim() === ''))
     throw invalid('This file has no header row. The first row must name the columns.');
   if (headers.length > IMPORT_LIMITS.maxColumns)

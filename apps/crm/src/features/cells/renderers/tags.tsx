@@ -1,4 +1,5 @@
 'use client';
+import { cutText } from '@kitstak/contracts/cut-text';
 import { useId, useMemo, useState, type KeyboardEvent } from 'react';
 import { Hash, Plus, Tag, X } from 'lucide-react';
 import { Tooltip } from '@/components/ui';
@@ -10,7 +11,7 @@ const MAX_TAG = 64;
 const MAX_TAGS = 100;
 
 export function normalizeTag(input: string): string {
-  return input.trim().replace(/^#+/, '').replace(/\s+/g, '-').slice(0, MAX_TAG);
+  return cutText(input.trim().replace(/^#+/, '').replace(/\s+/g, '-'), MAX_TAG);
 }
 
 function TagChip({ tag }: { readonly tag: string }) {

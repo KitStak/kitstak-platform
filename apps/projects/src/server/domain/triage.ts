@@ -5,6 +5,7 @@
  * back on its own), or merged into an existing task as a comment (duplicates).
  */
 import 'server-only';
+import { cutText } from '@kitstak/contracts/cut-text';
 import { and, asc, desc, eq, inArray, lte, or, sql, type SQL } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { inOneTransaction } from '@/server/db/unit-of-work';
@@ -197,7 +198,7 @@ export async function insertTriageItem(
   ctx: DomainContext,
   input: NewTriageItem,
 ): Promise<TriageItem> {
-  const title = cleanText(input.title)?.slice(0, 500);
+  const title = cutText(cleanText(input.title), 500);
   if (!title) throw invalid('Give the request a short title.', { title: 'Give the request a short title.' });
   const [row] = await tx
     .insert(triageItems)
