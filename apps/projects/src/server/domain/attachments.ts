@@ -1,14 +1,29 @@
 /**
- * File attachments. Storage: Vercel Blob when BLOB_READ_WRITE_TOKEN is set, otherwise the bytes
- * go into pm.attachments.data (works everywhere, incl. serverless). Downloads always go through
- * GET /api/v1/attachments/[id] so access is checked on every read.
+ * Files on tasks and projects. The file itself (its bytes, checksum and detected type) is kept by the
+ * shared documents service, `@kitstak/documents`, as app `projects`. `pm.attachments` is the
+ * Projects record of what it is attached to: the project, the task, the comment and the name. The
+ * two share one id and are written in one transaction. The record decides who may read the file, so
+ * every read checks it first (GET /api/v1/attachments/[id]).
+ *
+ * A file an earlier release kept in the public Blob store (`storage = 'blob'`) is not in the service.
+ * It opens from there until it is brought in (docs/architecture/CAPABILITY_REGISTRY.md 8.2).
  */
 import 'server-only';
 import { and, desc, eq, isNull } from 'drizzle-orm';
+import {
+  DocumentRefusedError,
+  UNKNOWN_TYPE,
+  readDocument,
+  removeDocuments,
+  restoreDocuments,
+  storeDocument,
+  type DocumentOwner,
+  type DocumentPolicy,
+  type DocumentRecord,
+} from '@kitstak/documents';
 import { nativeCodes, setNativeCode } from '@kitstak/db/native-catalog';
 import { db } from '@/server/db';
 import { attachments } from '@/server/db/schema';
-import { env } from '@/server/env';
 import { invalid, notFound } from '@/server/errors';
 import { MAX_ATTACHMENT_BYTES } from '@/lib/constants';
 import type { AttachmentDTO } from '@/lib/types';
@@ -33,18 +48,43 @@ const META = {
   deletedAt: attachments.deletedAt,
 };
 
-const BLOCKED_TYPES = new Set([
-  'text/html',
-  'application/xhtml+xml',
-  'image/svg+xml',
-  'application/javascript',
-  'text/javascript',
-]);
+/**
+ * Work comes with every kind of file, so any file is kept. The service says what it is from its
+ * bytes: pages, drawings with scripts and scripts are plain text, and bytes it does not know are a
+ * download.
+ */
+const FILES: DocumentPolicy = {
+  maxBytes: MAX_ATTACHMENT_BYTES,
+  types: [
+    'image/png',
+    'image/jpeg',
+    'image/gif',
+    'image/webp',
+    'image/heic',
+    'image/avif',
+    'application/pdf',
+    'application/zip',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'text/plain',
+    'text/csv',
+    'application/json',
+    'video/mp4',
+    'video/quicktime',
+    'video/webm',
+    'audio/mpeg',
+    'audio/mp4',
+    'audio/wav',
+    UNKNOWN_TYPE,
+  ],
+};
 
-function safeName(name: string): string {
-  const cleaned = name.replace(/[\\/\0\r\n]/g, '_').trim();
-  return (cleaned || 'file').slice(0, 200);
-}
+const filesOf = (ctx: DomainContext): DocumentOwner => ({ orgId: ctx.orgId, app: 'projects' });
+
+/** What a file belongs to in the service: its task, or the project itself. A task keeps its id when it moves. */
+const recordOf = (row: { readonly taskId: string | null; readonly projectId: string }): DocumentRecord =>
+  row.taskId ? { ownerType: 'task', ownerId: row.taskId } : { ownerType: 'project', ownerId: row.projectId };
 
 export interface UploadInput {
   readonly projectId?: string;
@@ -66,44 +106,31 @@ export async function uploadAttachment(ctx: DomainContext, input: UploadInput): 
   }
   if (input.bytes.byteLength === 0) throw invalid('That file is empty.');
   if (input.bytes.byteLength > MAX_ATTACHMENT_BYTES) throw invalid('Files can be up to 25 MB.');
-  const name = safeName(input.name);
-  // Active content is stored as a download-only binary so it can never render in our origin.
-  const contentType =
-    BLOCKED_TYPES.has(input.contentType.toLowerCase()) || !input.contentType
-      ? 'application/octet-stream'
-      : input.contentType;
-  let storage: 'db' | 'blob' = 'db';
-  let storageKey: string | null = null;
-  let data: Buffer | null = Buffer.from(input.bytes);
-  if (env.BLOB_READ_WRITE_TOKEN) {
-    const { put } = await import('@vercel/blob');
-    const blob = await put(
-      `projects/${ctx.orgId}/${projectId}/${crypto.randomUUID()}-${name}`,
-      Buffer.from(input.bytes),
-      {
-        access: 'public',
-        contentType,
-        token: env.BLOB_READ_WRITE_TOKEN,
-        addRandomSuffix: false,
-      },
-    );
-    storage = 'blob';
-    storageKey = blob.url;
-    data = null;
-  }
+  const place = { projectId, taskId: input.taskId ?? null };
   const [row] = await db.transaction(async (tx) => {
+    const file = await storeDocument(tx, filesOf(ctx), {
+      purpose: 'attachment',
+      record: recordOf(place),
+      name: input.name,
+      bytes: input.bytes,
+      declaredType: input.contentType,
+      uploadedBy: ctx.userId,
+      policy: FILES,
+    }).catch((error: unknown) => {
+      if (error instanceof DocumentRefusedError && error.reason === 'name')
+        throw invalid('Give the file a name and try again.');
+      throw error;
+    });
     const inserted = await tx
       .insert(attachments)
       .values({
+        id: file.id,
         orgId: ctx.orgId,
-        projectId: projectId as string,
-        taskId: input.taskId ?? null,
-        name,
-        contentType,
-        sizeBytes: input.bytes.byteLength,
-        storage,
-        storageKey,
-        data,
+        ...place,
+        name: file.name,
+        contentType: file.contentType,
+        sizeBytes: file.sizeBytes,
+        storage: 'db',
         uploadedBy: ctx.userId,
       })
       .returning(META);
@@ -111,9 +138,8 @@ export async function uploadAttachment(ctx: DomainContext, input: UploadInput): 
       verb: 'attachment.added',
       entityType: 'attachment',
       entityId: inserted[0].id,
-      projectId: projectId as string,
-      taskId: input.taskId ?? null,
-      after: { name, size: input.bytes.byteLength },
+      ...place,
+      after: { name: file.name, size: file.sizeBytes },
     });
     return inserted;
   });
@@ -155,26 +181,36 @@ export interface AttachmentContent {
   readonly name: string;
   readonly contentType: string;
   readonly sizeBytes: number;
-  /** Bytes for db storage, or a redirect URL for blob storage. */
-  readonly bytes: Buffer | null;
+  /** The file, or null for one that is still in the public Blob store (`redirectUrl`). */
+  readonly bytes: Uint8Array | null;
   readonly redirectUrl: string | null;
 }
 
 export async function readAttachment(ctx: DomainContext, attachmentId: string): Promise<AttachmentContent> {
   const [row] = await db
-    .select()
+    .select(META)
     .from(attachments)
     .where(
       and(eq(attachments.id, attachmentId), eq(attachments.orgId, ctx.orgId), isNull(attachments.deletedAt)),
     );
   if (!row) throw notFound('That file');
   await requireProject(ctx, { id: row.projectId });
+  if (row.storage === 'blob')
+    return {
+      name: row.name,
+      contentType: row.contentType,
+      sizeBytes: row.sizeBytes,
+      bytes: null,
+      redirectUrl: row.storageKey,
+    };
+  const file = await readDocument(db, filesOf(ctx), row.id, recordOf(row));
+  if (!file) throw notFound('That file');
   return {
-    name: row.name,
-    contentType: row.contentType,
-    sizeBytes: row.sizeBytes,
-    bytes: row.storage === 'db' ? (row.data ?? Buffer.alloc(0)) : null,
-    redirectUrl: row.storage === 'blob' ? row.storageKey : null,
+    name: file.name,
+    contentType: file.contentType,
+    sizeBytes: file.sizeBytes,
+    bytes: file.bytes,
+    redirectUrl: null,
   };
 }
 
@@ -193,6 +229,7 @@ export async function deleteAttachment(ctx: DomainContext, attachmentId: string)
   );
   await db.transaction(async (tx) => {
     await tx.update(attachments).set({ deletedAt: new Date() }).where(eq(attachments.id, attachmentId));
+    await removeDocuments(tx, filesOf(ctx), recordOf(row), [row.id]);
     await logActivity(tx, ctx, {
       verb: 'attachment.deleted',
       entityType: 'attachment',
@@ -211,11 +248,14 @@ export async function restoreAttachment(ctx: DomainContext, attachmentId: string
     .where(and(eq(attachments.id, attachmentId), eq(attachments.orgId, ctx.orgId)));
   if (!row) throw notFound('That file');
   await requireProject(ctx, { id: row.projectId }, 'file:upload');
-  const [restored] = await db
-    .update(attachments)
-    .set({ deletedAt: null })
-    .where(eq(attachments.id, attachmentId))
-    .returning(META);
+  const [restored] = await db.transaction(async (tx) => {
+    await restoreDocuments(tx, filesOf(ctx), recordOf(row), [row.id]);
+    return tx
+      .update(attachments)
+      .set({ deletedAt: null })
+      .where(eq(attachments.id, attachmentId))
+      .returning(META);
+  });
   return toAttachmentDTO(restored);
 }
 

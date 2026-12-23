@@ -1,4 +1,6 @@
 /** Files on tasks and projects: who reads them, what follows a task, undo, and what a comment shows. */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import {
@@ -126,5 +128,101 @@ describe.skipIf(!(await databaseReady()))('files', () => {
     expect((await listProjectAttachments(owner, target.id)).map((f) => f.id)).toEqual([file.id]);
     expect((await listProjectAttachments(owner, project.id)).map((f) => f.id)).not.toContain(file.id);
     expect(Buffer.from((await readAttachment(owner, file.id)).bytes!).toString()).toBe('note');
+  });
+
+  const stored = (id: string) =>
+    org.query(
+      'select owner_type, owner_id, content_type, deleted_at is not null as gone from core.document_files where id = $1',
+      [id],
+    );
+
+  it('keeps the bytes in the documents service, not in the Projects row', async () => {
+    const [file] = await listTaskAttachments(owner, taskId);
+    expect(await stored(file!.id)).toMatchObject([{ owner_type: 'task', owner_id: taskId, gone: false }]);
+    expect(await org.query('select storage, data from pm.attachments where id = $1', [file!.id])).toEqual([
+      { storage: 'db', data: null },
+    ]);
+  });
+
+  it('carries over what the earlier release writes, puts away, brings back and deletes', async () => {
+    const id = crypto.randomUUID();
+    await org.query(
+      "insert into pm.attachments(id,org_id,project_id,name,content_type,size_bytes,storage,data) values($1,$2,$3,'a/b.txt','Text/Plain; charset=utf-8',3,'db','old')",
+      [id, org.orgId, project.id],
+    );
+    expect(await stored(id)).toEqual([
+      { owner_type: 'project', owner_id: project.id, content_type: 'text/plain', gone: false },
+    ]);
+    expect(Buffer.from((await readAttachment(owner, id)).bytes!).toString()).toBe('old');
+    await org.query('update pm.attachments set deleted_at = now() where id = $1', [id]);
+    expect(await stored(id)).toMatchObject([{ gone: true }]);
+    expect((await restoreAttachment(owner, id)).id).toBe(id);
+    expect(await stored(id)).toMatchObject([{ gone: false }]);
+    await org.query('delete from pm.attachments where id = $1', [id]);
+    expect(await stored(id)).toEqual([]);
+  });
+
+  it('deletes the file with a task that is deleted for good', async () => {
+    const task = await createTask(owner, { projectId: project.id, title: 'Gone' });
+    const file = await uploadAttachment(owner, {
+      taskId: task.id,
+      name: 'gone.txt',
+      contentType: 'text/plain',
+      bytes: text('gone'),
+    });
+    await org.query('delete from pm.tasks where id = $1', [task.id]);
+    expect(await stored(file.id)).toEqual([]);
+  });
+
+  it('still opens a file the earlier release kept in the public store', async () => {
+    const id = crypto.randomUUID();
+    await org.query(
+      "insert into pm.attachments(id,org_id,project_id,name,content_type,size_bytes,storage,storage_key) values($1,$2,$3,'b.png','image/png',3,'blob','https://files.example.test/b.png')",
+      [id, org.orgId, project.id],
+    );
+    expect(await stored(id)).toEqual([]);
+    expect(await readAttachment(owner, id)).toMatchObject({
+      bytes: null,
+      redirectUrl: 'https://files.example.test/b.png',
+    });
+  });
+
+  it('gives the guard role only the Projects files of its own organization', async () => {
+    const [file] = await listTaskAttachments(owner, taskId);
+    const { Client } = await import('pg');
+    const client = new Client({ connectionString: process.env.DATABASE_URL });
+    await client.connect();
+    try {
+      await client.query('begin');
+      // The guard scripts make this role after the migrations. Everything here is rolled back.
+      await client.query(
+        "do $$ begin if not exists (select from pg_roles where rolname = 'pm_app') then create role pm_app nologin nosuperuser nobypassrls noinherit; end if; end $$",
+      );
+      const migration = readFileSync(resolve(process.cwd(), 'drizzle/0020_core_documents.sql'), 'utf8');
+      await client.query(migration.split('--> statement-breakpoint')[0]!);
+      await client.query('grant usage on schema core to pm_app');
+      await client.query('set local role pm_app');
+      const seen = async (orgId: string, app = 'projects') => {
+        await client.query("select set_config('pm.org_id', $1, true)", [orgId]);
+        const found = await client.query('select id from core.document_files where id = $1 and app = $2', [
+          file!.id,
+          app,
+        ]);
+        return found.rowCount;
+      };
+      expect(await seen(org.orgId)).toBe(1);
+      expect(await seen(crypto.randomUUID())).toBe(0);
+      expect(await seen('')).toBe(0);
+      await seen(org.orgId);
+      await expect(
+        client.query(
+          "insert into core.document_files(org_id,app,purpose,owner_type,owner_id,name,content_type,size_bytes,sha256,storage,data) values($1,'ledger','bill','bill','1','x','text/plain',1,repeat('0',64),'db','x')",
+          [org.orgId],
+        ),
+      ).rejects.toThrow(/row-level security/);
+    } finally {
+      await client.query('rollback');
+      await client.end();
+    }
   });
 });

@@ -217,6 +217,13 @@ BEGIN
         -- the policy its own migration gives its guard role (CORE-16). A grant left by a rehearsal
         -- goes, so the result is the same on every database.
         REVOKE ALL ON core.document_files FROM kitstak_auth, kitstak_scoped, kitstak_portal;
+        -- pm_app is made by stage.sql, after the Projects migrations, so its grant and policy are made
+        -- here too. The same as apps/projects/drizzle/0020_core_documents.sql.
+        GRANT SELECT, INSERT, UPDATE, DELETE ON core.document_files TO pm_app;
+        DROP POLICY IF EXISTS projects_documents ON core.document_files;
+        CREATE POLICY projects_documents ON core.document_files FOR ALL TO pm_app
+          USING (app='projects' AND org_id=nullif(current_setting('pm.org_id',true),'')::uuid)
+          WITH CHECK (app='projects' AND org_id=nullif(current_setting('pm.org_id',true),'')::uuid);
         CONTINUE;
       END IF;
       IF tbl.t='notification_items' THEN
