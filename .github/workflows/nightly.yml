@@ -143,6 +143,11 @@ jobs:
             url: http://localhost:3100
             timeout: 40
             open_plan: '1'
+          # `e2e` leaves out the dead click crawler, a project of its own (`audit:dead-clicks`).
+          - app: wms
+            url: http://localhost:3000
+            timeout: 40
+            grant: wms
     services:
       postgres:
         image: postgres:16

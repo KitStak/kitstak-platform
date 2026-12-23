@@ -64,6 +64,15 @@ export const PULSE_ROLE_LABELS: Readonly<Record<PulseRole, string>> = {
   none: 'No access',
 };
 
+/**
+ * The roles the settings screen offers for new members (AZ-22): never one that holds a sensitive
+ * permission, which the server refuses. A role saved before that rule stays in the list until it is changed.
+ */
+export function defaultRoleChoices(saved: string): readonly PulseRole[] {
+  const open = ['none', 'viewer', 'supervisor'] as const;
+  return saved === 'manager' ? [...open, 'manager'] : open;
+}
+
 export function isPulseRole(value: unknown): value is PulseRole {
   return typeof value === 'string' && Object.hasOwn(PULSE_ROLE_RANK, value);
 }

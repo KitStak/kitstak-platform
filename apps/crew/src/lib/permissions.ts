@@ -44,6 +44,15 @@ export const CREW_ROLE_DESCRIPTIONS: Readonly<Record<CrewRole, string>> = {
   none: 'No Crew pages. A person linked to a login still gets the phone clock and My work.',
 };
 
+/**
+ * The roles the settings screen offers for plain members (AZ-22): never one that holds a sensitive
+ * permission, which the server refuses. A role saved before that rule stays in the list until it is changed.
+ */
+export function defaultRoleChoices(saved: string): readonly CrewRole[] {
+  const open = ['lead', 'viewer', 'none'] as const;
+  return saved === 'supervisor' ? ['supervisor', ...open] : open;
+}
+
 export type CrewAction =
   | 'crew:read'
   | 'schedule:read'

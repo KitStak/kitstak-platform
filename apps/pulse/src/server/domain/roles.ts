@@ -4,6 +4,7 @@
  */
 import 'server-only';
 import {
+  refusalMessage,
   replaceAppTemplate,
   roleEditorFailure,
   usesCoreRoles,
@@ -98,6 +99,14 @@ export const userIdsWithRoles = scoped(async function userIdsWithRoles(
 });
 
 /**
+ * The common rule for sensitive permissions (AZ-22): a device, integration, automation or job never grants
+ * a role, in either role mode. It acts as the owner for its own work only.
+ */
+function requirePerson(ctx: DomainContext): void {
+  if (ctx.actorKind !== 'user') throw forbidden(refusalMessage({ code: 'token' }));
+}
+
+/**
  * Sets a person's explicit Pulse role and money switch. Only an owner may make or unmake an
  * owner, and the last owner cannot be removed.
  */
@@ -106,6 +115,7 @@ export const setMemberRole = scoped(async function setMemberRole(
   userId: string,
   patch: { role?: PulseRole; seesMoney?: boolean },
 ): Promise<MemberRoleDTO> {
+  requirePerson(ctx);
   const actor = await requirePulse(ctx, 'roles:manage');
   return inTx(async (tx) => {
     const members = await resolveAllAccess(ctx, tx);
@@ -161,6 +171,7 @@ export const clearMemberRole = scoped(async function clearMemberRole(
   ctx: DomainContext,
   userId: string,
 ): Promise<MemberRoleDTO> {
+  requirePerson(ctx);
   const actor = await requirePulse(ctx, 'roles:manage');
   return inTx(async (tx) => {
     const members = await resolveAllAccess(ctx, tx);
