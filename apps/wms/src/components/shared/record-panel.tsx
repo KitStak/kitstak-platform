@@ -29,13 +29,11 @@ export function useRecordPanel(): {
   readonly panel: React.ReactNode;
 } {
   const [target, setTarget] = React.useState<RecordPanelTarget | null>(null);
-  const [loaded, setLoaded] = React.useState<readonly EntityPanelSection[]>([]);
   const load = React.useCallback(async () => {
     if (!target) return [];
     const data = await apiFetch<{ sections: readonly EntityPanelSection[] }>(
       `/api/${KINDS[target.type].path}/${encodeURIComponent(target.id)}/panel`,
     );
-    setLoaded(data.sections);
     return data.sections;
   }, [target]);
   const state = useEntityPanel(load);
@@ -44,10 +42,12 @@ export function useRecordPanel(): {
   React.useEffect(() => {
     if (target) open();
   }, [target, open]);
+  // From the sections the panel accepted, so a late answer for another record never supplies the link.
+  const shown = state.sections;
   const actionHref = React.useCallback(
     (sectionId: string, actionId: string) =>
-      actionId === 'edit' ? loaded.find((section) => section.id === sectionId)?.content?.href : undefined,
-    [loaded],
+      actionId === 'edit' ? shown.find((section) => section.id === sectionId)?.content?.href : undefined,
+    [shown],
   );
   return {
     show: setTarget,
