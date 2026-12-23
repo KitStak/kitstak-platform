@@ -23,7 +23,9 @@ describe('roles', () => {
     expect(e2ePassword({ SEED_PASSWORD: 'b' })).toBe('b');
     expect(e2ePassword({})).toBe('KitStak!demo2026');
     expect(e2eBaseUrl({})).toBe(DEFAULT_BASE_URL);
-    expect(e2eBaseUrl({ E2E_BASE_URL: 'http://staging.test' })).toBe('http://staging.test');
+    expect(e2eBaseUrl({ E2E_BASE_URL: 'http://localhost:3055' })).toBe('http://localhost:3055');
+    // Browser tests never leave this machine (F-147).
+    expect(() => e2eBaseUrl({ E2E_BASE_URL: 'http://staging.test' })).toThrow(/only run against localhost/);
   });
 
   it('stores auth state under the gitignored .data dir', () => {

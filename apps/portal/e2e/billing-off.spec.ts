@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { localUrl } from '@kitstak/config/playwright/local-hosts';
 import { newPerson, resetRateLimits } from './support';
 
 /**
@@ -15,7 +16,9 @@ import { newPerson, resetRateLimits } from './support';
  * portal on 3300 must be up as well, because the suite checks it before any spec runs. See
  * docs/billing/TESTING.md.
  */
-const OFF_URL = process.env.E2E_BILLING_OFF_URL?.replace(/\/+$/, '');
+const OFF_URL = process.env.E2E_BILLING_OFF_URL
+  ? localUrl(process.env.E2E_BILLING_OFF_URL, 'E2E_BILLING_OFF_URL').replace(/\/+$/, '')
+  : undefined;
 
 test.describe('billing is off in production with no key', () => {
   test.skip(

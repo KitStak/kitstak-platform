@@ -6,7 +6,7 @@
  */
 import 'server-only';
 import { projectFieldVisible, projectOrgRole } from '@kitstak/pm-bridge/permissions';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import {
   programSettings,
@@ -21,7 +21,7 @@ import { canReadMoney, canSeeSync, type ProjectAction } from '@/lib/permissions'
 import type { ProjectRole } from '@/lib/constants';
 import type { ProgramCapabilities } from '@/lib/program-types';
 import type { DomainContext } from '../_shared';
-import { requireProject, type ProjectAccess, type ProjectRefInput } from '../access';
+import { requireProject, visibleProjectsWhere, type ProjectAccess, type ProjectRefInput } from '../access';
 import { loadSettings } from './_program';
 
 export interface ProgramAccess extends ProjectAccess {
@@ -162,6 +162,17 @@ export async function seesMoneyFor(
     if (seesMoney(ctx, row, row, roleOf.get(row.id) ?? null)) out.add(row.id);
   }
   return out;
+}
+
+/** The ids among these that are projects this person can open, in lower case (F-167). */
+export async function openProjectIds(ctx: DomainContext, ids: readonly string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const wanted = ids.map((id) => id.toLowerCase());
+  const rows = await db
+    .select({ id: projects.id })
+    .from(projects)
+    .where(and(visibleProjectsWhere(ctx), inArray(sql`${projects.id}::text`, wanted)));
+  return new Set(rows.map((row) => row.id));
 }
 
 /** The ids among `projectIds` that are programs (for activity money stripping). */

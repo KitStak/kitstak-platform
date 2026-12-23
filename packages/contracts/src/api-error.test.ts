@@ -9,6 +9,7 @@ import {
   apiErrorKind,
   apiErrorRecovery,
   apiErrorSchema,
+  apiErrorSentence,
   readApiError,
 } from './api-error';
 
@@ -155,5 +156,26 @@ describe('readApiError', () => {
       code: 'INTERNAL',
       message: INTERNAL_API_ERROR.message,
     });
+  });
+});
+
+describe('apiErrorSentence', () => {
+  it("shows the server's sentence, from the contract or the older plain string", () => {
+    const error = { code: 'CONFLICT', message: 'The job is closed.' };
+    expect(apiErrorSentence(409, { error }, 'Fallback.')).toBe('The job is closed.');
+    expect(apiErrorSentence(409, { error: 'The job is closed.' }, 'Fallback.')).toBe('The job is closed.');
+  });
+
+  it.each([null, undefined, 'text', [], {}, { error: null }, { error: '' }])(
+    'shows the fallback for a body that carries no error: %j',
+    (body) => {
+      expect(apiErrorSentence(500, body, 'Fallback.')).toBe('Fallback.');
+    },
+  );
+
+  it('never shows an error it cannot read', () => {
+    expect(apiErrorSentence(500, { error: { stack: 'secret' } }, 'Fallback.')).toBe(
+      INTERNAL_API_ERROR.message,
+    );
   });
 });

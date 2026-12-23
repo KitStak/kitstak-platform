@@ -94,7 +94,7 @@ import {
 } from '@/lib/program-types';
 import { routes } from '@/lib/routes';
 import { inTx, isUuid, moneyOut, rows, todayInZone, type DomainContext } from './_shared';
-import { requirePulse, type PulseAccess } from './access';
+import { mayPulse, requirePulse, type PulseAccess } from './access';
 import { logActivity } from './activity';
 import { recomputeJobs } from './job-stats';
 import { getJobRow, getJobRowForReader, insertJob } from './jobs';
@@ -634,7 +634,7 @@ async function headerDTO(
     status,
     statusLabel: PROGRAM_STATUS_LABELS[status],
     deleted: program.deleted,
-    readOnly: program.deleted || !canManage(access),
+    readOnly: program.deleted || !mayPulse(ctx, access, 'job:manage'),
     customerName: program.customerName,
     unit: { singular: program.unitSingular, plural: program.unitPlural },
     timezone: program.timezone,
@@ -646,8 +646,6 @@ async function headerDTO(
   };
 }
 
-const canManage = (access: PulseAccess): boolean =>
-  access.role === 'owner' || access.role === 'admin' || access.role === 'manager';
 const isAdmin = (access: PulseAccess): boolean => access.role === 'owner' || access.role === 'admin';
 
 function targetDTO(built: BuiltMonth, job: ProgramJob | null, money: boolean): ProgramTargetDTO {
@@ -1351,7 +1349,7 @@ export const listTrackedPrograms = scoped(async function listTrackedPrograms(
         .map(([unitPlural, units]) => ({ unitPlural, units: fromScaled(units, 3) })),
     },
     // Tracking makes a job from the program, a write: never while Projects is view only.
-    canTrack: canManage(access) && !availability.readOnly,
+    canTrack: mayPulse(ctx, access, 'job:manage') && !availability.readOnly,
     moneyHidden: !money,
   };
 });

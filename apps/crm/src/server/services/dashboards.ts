@@ -4,9 +4,9 @@ import { z } from 'zod';
 import { boards, columns, dashboardWidgets, dashboards, groups, items, user } from '@/server/db/schema';
 import type { Label } from '@/server/db/schema/cell-values';
 import { NotFoundError } from '@/server/http/errors';
-import { filterVisibleBoardIds, requireWorkspace } from './access';
+import { filterVisibleBoardIds, requireWorkspace, visibleDashboardsPredicate } from './access';
 import { cellToScalar } from './computed';
-import { inTransaction, isOrgAdmin, type ServiceContext, concurrently } from './context';
+import { inTransaction, type ServiceContext, concurrently } from './context';
 import type {
   DashboardDto,
   DashboardWidgetDto,
@@ -107,22 +107,9 @@ async function requireDashboard(ctx: ServiceContext, dashboardId: string): Promi
   const [row] = await ctx.db
     .select()
     .from(dashboards)
-    .where(and(eq(dashboards.id, dashboardId), eq(dashboards.orgId, ctx.orgId), isNull(dashboards.deletedAt)))
+    .where(and(eq(dashboards.id, dashboardId), visibleDashboardsPredicate(ctx)))
     .limit(1);
   if (!row) throw new NotFoundError('Dashboard');
-  // Private dashboards (config.privacy, set by the dashboards feature) are visible to their
-  // creator and org admins only.
-  const privacy = (row.config as { privacy?: unknown } | null)?.privacy;
-  if (privacy === 'private' && row.createdBy !== ctx.userId && ctx.userId !== null && !isOrgAdmin(ctx)) {
-    throw new NotFoundError('Dashboard');
-  }
-  if (row.workspaceId) {
-    try {
-      await requireWorkspace(ctx, row.workspaceId);
-    } catch {
-      throw new NotFoundError('Dashboard');
-    }
-  }
   return row;
 }
 

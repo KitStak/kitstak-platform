@@ -52,9 +52,13 @@ function fixture(count: number) {
     payload: SAMPLE_EMAIL_PAYLOADS.plan_ended,
     dedupe_key: 'fixture-' + i,
     attempts: 3,
+    lease: '2026-12-18 12:05:00+00',
   }));
   const execute = vi.fn(async (_statement: SQL) => ({ rows: claims }));
-  const set = vi.fn((_patch: unknown) => ({ where: async () => undefined }));
+  // An update can be awaited as it is, or asked which rows it changed.
+  const set = vi.fn((_patch: unknown) => ({
+    where: () => Object.assign(Promise.resolve(), { returning: async () => [{ id: 'changed' }] }),
+  }));
   const db = { execute, update: () => ({ set }) } as unknown as BillingDb;
   return { claims, execute, set, db };
 }

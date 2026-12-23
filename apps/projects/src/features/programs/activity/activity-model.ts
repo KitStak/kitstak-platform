@@ -3,6 +3,7 @@
  * verbs into money, output, plan and setup; each tab filter asks the server for the closest group
  * and keeps only its own verbs, so paging stays cheap.
  */
+import { csvLine } from '@/lib/csv';
 import type { ActivityDTO } from '@/lib/types';
 
 export type ActivityFilter =
@@ -133,10 +134,6 @@ export function dayGroups<T extends Pick<ActivityDTO, 'createdAt'>>(
   return groups;
 }
 
-function cell(value: string): string {
-  return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
-}
-
 /** CSV of the loaded rows: When, Who, What, Kind. */
 export function activityCsv<T extends Pick<ActivityDTO, 'createdAt' | 'verb'>>(
   rows: readonly T[],
@@ -144,7 +141,7 @@ export function activityCsv<T extends Pick<ActivityDTO, 'createdAt' | 'verb'>>(
   what: (row: T) => string,
 ): string {
   const lines = ['When,Who,What,Kind'];
-  for (const row of rows) lines.push([row.createdAt, who(row), what(row), row.verb].map(cell).join(','));
+  for (const row of rows) lines.push(csvLine([row.createdAt, who(row), what(row), row.verb]));
   return `${lines.join('\n')}\n`;
 }
 
