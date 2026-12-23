@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getDb } from '@/server/db';
 import { runUnitOfWork } from '@/server/db/unit-of-work';
 import { isDomainError } from '@/server/errors';
+import { crmRecord } from '@/test/crm-record';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from '../_shared';
 import type { ProgramWizardPayload } from '@/lib/program-types';
@@ -110,7 +111,8 @@ describe.skipIf(!ready)('DUDE plan shape', () => {
       `insert into pm.org_calendar (org_id, timezone, working_days, holidays) values ($1, 'America/Chicago', '{1,2,3,4,5}', '[]'::jsonb)`,
       [org.orgId],
     );
-    const accountId = randomUUID();
+    const accountId = await crmRecord(org, 'accounts');
+    await org.query(`update crm.items set name = 'DUDE account' where id = $1`, [accountId]);
     const jobId = randomUUID();
     // With Pulse installed, a link to a job that does not exist reads as dangling, so the job must be
     // real. Without Pulse the link keeps its cached title. Either way the overview shows J-26137.
