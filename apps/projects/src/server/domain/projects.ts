@@ -174,6 +174,8 @@ export interface ListProjectsOptions {
   readonly status?: readonly ProjectStatus[];
   readonly ids?: readonly string[];
   readonly search?: string;
+  /** Only projects for this shared customer: set on the project, or linked to it. */
+  readonly customerId?: string;
   /** Default `'project'`: programs have their own directory (`listPrograms`). */
   readonly kind?: KindFilter;
 }
@@ -204,6 +206,12 @@ export async function listProjects(
   }
   if (options.status?.length) conditions.push(inArray(projects.status, [...options.status]));
   if (options.ids?.length) conditions.push(inArray(projects.id, [...options.ids]));
+  if (options.customerId) {
+    conditions.push(sql`(${projects.crmCustomerId} = ${options.customerId}::uuid
+      or exists (select 1 from pm.integration_links l
+                  where l.org_id = ${projects.orgId} and l.project_id = ${projects.id} and l.task_id is null
+                    and l.target_type = 'core_customer' and l.target_id = ${options.customerId}))`);
+  }
   if (options.search?.trim()) {
     const term = `%${options.search.trim().replace(/[%_]/g, (m) => `\\${m}`)}%`;
     conditions.push(sql`(${projects.name} ilike ${term} or ${projects.key} ilike ${term})`);

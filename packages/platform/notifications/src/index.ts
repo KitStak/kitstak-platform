@@ -361,3 +361,30 @@ export async function removeAppNotifications(
     delete from core.notification_items where org_id = ${orgId}::uuid and app = ${app} returning id`);
   return rows(gone).length;
 }
+
+/**
+ * Removes an app's notifications in one organization whose params name one of `ids` under `key`,
+ * for every reader. For the app's own cleanup when the records a notification is about are
+ * deleted. Returns how many were removed.
+ */
+export async function removeLinkedNotifications(
+  db: NotificationExecutor,
+  scope: NotificationOwner,
+  key: string,
+  ids: readonly string[],
+): Promise<number> {
+  const { orgId, app } = owner(scope);
+  if (!/^[A-Za-z_][A-Za-z0-9_]{0,59}$/.test(key))
+    throw new NotificationInputError('key must be a plain name');
+  let removed = 0;
+  const all = [...new Set(ids.filter((id) => typeof id === 'string' && UUID_RE.test(id)))];
+  for (let at = 0; at < all.length; at += MAX_IDS) {
+    const gone = await db.execute(sql`
+      delete from core.notification_items
+       where org_id = ${orgId}::uuid and app = ${app}
+         and params->>${key} in (select jsonb_array_elements_text(${uuidArray(all.slice(at, at + MAX_IDS))}))
+      returning id`);
+    removed += rows(gone).length;
+  }
+  return removed;
+}

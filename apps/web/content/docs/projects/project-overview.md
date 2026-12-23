@@ -27,7 +27,7 @@ The tabs are **Overview**, the view switcher, **Cycles**, **Triage**, **Files**,
 | **Linked records**     | Clients, CRM deals and WMS records this project is for                                                                                                              |
 | **Goals**              | Goals this project moves. Link one from the **Goals** page                                                                                                          |
 
-When the project is linked to a client or CRM deal, **Client 360** at the top shows the deal stage and warehouse activity. With KitStak Pulse, the **Profit** strip shows the profit on linked jobs. See [link CRM and WMS records](/docs/projects/link-crm-and-wms-records).
+When the project is linked to a client or CRM deal, the **Client** card at the top shows the linked deal with its stage and value. Select the client's name to open the client panel, with what each app you can use knows about them. With KitStak Pulse, the **Profit** strip shows the profit on linked jobs. See [link CRM and WMS records](/docs/projects/link-crm-and-wms-records).
 
 An archived project shows a yellow note: **This project is archived. It’s read-only in lists and reports until you restore it.** Editors see **Restore in Settings**.
 

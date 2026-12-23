@@ -483,11 +483,12 @@ async function recentOrdersPart(
   ctx: DomainContext,
   schema: string,
   clientId: string,
+  warehouses?: readonly string[],
 ): Promise<{ recentOrders: Customer360Order[]; costVisible: boolean }> {
   try {
     if (!(await wmsTableExists(schema, 'shipments'))) return { recentOrders: [], costVisible: false };
     const costVisible = await canSeeCarrierCost(schema, ctx.userId, clientId);
-    const rows = await readRecentOrders(schema, clientId, costVisible);
+    const rows = await readRecentOrders(schema, clientId, costVisible, undefined, warehouses);
     const wmsOrigin = appUrls().wms;
     return {
       recentOrders: rows.map((row) => toRecentOrder(row, { includeCost: costVisible, wmsOrigin })),
@@ -499,16 +500,29 @@ async function recentOrdersPart(
   }
 }
 
+export interface WarehouseReadOptions {
+  readonly recentOrders: boolean;
+  /** Count and list orders of these warehouses only. Left out, every warehouse of the client. */
+  readonly orderWarehouses?: readonly string[];
+  /** Count receipts of these warehouses only. Left out, every warehouse of the client. */
+  readonly receiptWarehouses?: readonly string[];
+}
+
 /** WMS side of the strip, read from the request org's own warehouse schema (null without one). */
 async function wmsPart(
   ctx: DomainContext,
   customer: { id: string; code: string },
-  options: { readonly recentOrders: boolean },
+  options: WarehouseReadOptions,
 ): Promise<Customer360['wms']> {
   try {
     const schema = await wmsSchemaFor(ctx, 'read');
     if (!schema) return null;
     const t = (table: string) => wmsTable(schema, table);
+    const within = (column: 'warehouse_id' | 'o.warehouse_id', ids: readonly string[] | undefined) =>
+      ids ? sql`and ${sql.raw(column)}::text = any(${sql.param([...ids])}::text[])` : sql``;
+    const orderPlace = within('warehouse_id', options.orderWarehouses);
+    const joinedOrderPlace = within('o.warehouse_id', options.orderWarehouses);
+    const receiptPlace = within('warehouse_id', options.receiptWarehouses);
     const client = await db.execute<{ id: string }>(
       sql`select id::text as id from ${t('clients')} where id::text = ${customer.id} or code = ${customer.code} order by (id::text = ${customer.id}) desc limit 1`,
     );
@@ -532,43 +546,43 @@ async function wmsPart(
       skus_30: number;
     }>(sql`
       select
-        (select count(*)::int from ${t('shipment_orders')} where client_id::text = ${clientId} and deleted_at is null
+        (select count(*)::int from ${t('shipment_orders')} where client_id::text = ${clientId} and deleted_at is null ${orderPlace}
            and status <> all(${sql.param(CLOSED_ORDER)}::text[])) as open_orders,
-        (select count(*)::int from ${t('shipment_orders')} where client_id::text = ${clientId} and deleted_at is null
+        (select count(*)::int from ${t('shipment_orders')} where client_id::text = ${clientId} and deleted_at is null ${orderPlace}
            and status = any(${sql.param(EXCEPTION_ORDER)}::text[])) as exception_orders,
         ${
           hasShortages
             ? sql`(select count(*)::int from ${t('order_line_shortages')} s join ${t('shipment_orders')} o on o.id = s.order_id
-                    where o.client_id::text = ${clientId} and o.deleted_at is null and s.resolved_at is null
+                    where o.client_id::text = ${clientId} and o.deleted_at is null ${joinedOrderPlace} and s.resolved_at is null
                       and o.status <> all(${sql.param(CLOSED_ORDER)}::text[]))`
             : sql`0`
         } as shortages,
         ${
           hasAllocExceptions
             ? sql`(select count(distinct order_id)::int from ${t('allocation_exceptions')}
-                    where client_id::text = ${clientId} and is_rolled_back is not true and ${ts('run_at')} >= now() - interval '30 days')`
+                    where client_id::text = ${clientId} ${orderPlace} and is_rolled_back is not true and ${ts('run_at')} >= now() - interval '30 days')`
             : sql`0`
         } as alloc_exceptions,
-        (select count(*)::int from ${t('shipment_orders')} where client_id::text = ${clientId} and deleted_at is null
+        (select count(*)::int from ${t('shipment_orders')} where client_id::text = ${clientId} and deleted_at is null ${orderPlace}
            and status = any(${sql.param(SHIPPED)}::text[]) and ${ts('shipped_at')} >= now() - interval '7 days') as shipped_7,
-        (select count(*)::int from ${t('shipment_orders')} where client_id::text = ${clientId} and deleted_at is null
+        (select count(*)::int from ${t('shipment_orders')} where client_id::text = ${clientId} and deleted_at is null ${orderPlace}
            and status = any(${sql.param(SHIPPED)}::text[]) and ${ts('shipped_at')} >= now() - interval '30 days') as shipped_30,
-        (select max(${ts('shipped_at')})::text from ${t('shipment_orders')} where client_id::text = ${clientId} and deleted_at is null) as last_shipped,
-        (select count(*)::int from ${t('purchase_orders')} where client_id::text = ${clientId}
+        (select max(${ts('shipped_at')})::text from ${t('shipment_orders')} where client_id::text = ${clientId} and deleted_at is null ${orderPlace}) as last_shipped,
+        (select count(*)::int from ${t('purchase_orders')} where client_id::text = ${clientId} ${receiptPlace}
            and status = any(${sql.param(OPEN_RECEIPT)}::text[])) as open_receipts,
-        (select count(*)::int from ${t('purchase_orders')} where client_id::text = ${clientId}
+        (select count(*)::int from ${t('purchase_orders')} where client_id::text = ${clientId} ${receiptPlace}
            and status = any(${sql.param(OPEN_RECEIPT)}::text[]) and received_quantity < total_quantity
            and ${ts('expected_date')} < now()) as late_receipts,
         ${
           hasReceipts
             ? sql`(select count(distinct product_id)::int from ${t('receipts')}
-                    where client_id::text = ${clientId} and cancelled_at is null and ${ts('received_at')} >= now() - interval '30 days')`
+                    where client_id::text = ${clientId} ${receiptPlace} and cancelled_at is null and ${ts('received_at')} >= now() - interval '30 days')`
             : sql`0`
         } as skus_30`);
     const row = result.rows[0];
     if (!row) return null;
     const recent = options.recentOrders
-      ? await recentOrdersPart(ctx, schema, clientId)
+      ? await recentOrdersPart(ctx, schema, clientId, options.orderWarehouses)
       : { recentOrders: [], costVisible: false };
     // The receipt to watch: the oldest late one, else the newest.
     const receipt = (
@@ -584,7 +598,7 @@ async function wmsPart(
                coalesce(${ts('completed_at')}, ${ts('received_at')})::text as received,
                (status = any(${sql.param(OPEN_RECEIPT)}::text[]) and received_quantity < total_quantity and ${ts('expected_date')} < now()) as late
           from ${t('purchase_orders')}
-         where client_id::text = ${clientId} and status <> 'Cancelled'
+         where client_id::text = ${clientId} ${receiptPlace} and status <> 'Cancelled'
          order by (status = any(${sql.param(OPEN_RECEIPT)}::text[]) and received_quantity < total_quantity and ${ts('expected_date')} < now()) desc,
                   case when status = any(${sql.param(OPEN_RECEIPT)}::text[]) and ${ts('expected_date')} < now() then ${ts('expected_date')} end asc nulls last,
                   coalesce(${ts('expected_date')}, ${ts('created_at')}) desc nulls last
@@ -766,4 +780,16 @@ export async function customer360(
     programs,
     checkedAt,
   };
+}
+
+/**
+ * The warehouse part for one customer, for the customer panel. The caller has already resolved that this
+ * person may see the customer's warehouse section.
+ */
+export function customerWarehouse(
+  ctx: DomainContext,
+  customer: { readonly id: string; readonly code: string },
+  options: WarehouseReadOptions,
+): Promise<Customer360['wms']> {
+  return wmsPart(ctx, customer, options);
 }

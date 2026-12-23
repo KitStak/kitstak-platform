@@ -17,6 +17,7 @@ import {
   markNotificationsRead,
   purgeReadNotifications,
   removeAppNotifications,
+  removeLinkedNotifications,
   type NotificationExecutor,
 } from '../src';
 
@@ -393,6 +394,37 @@ describe.skipIf(!withDb)('core.notification_items', () => {
         { org_id: orgA, app: 'crew' },
         { org_id: orgB, app: 'ledger' },
       ]);
+    }));
+
+  it('removes the notifications about given records, for one app in one organization', () =>
+    world(async (tx, { orgA, orgB, ann, bob }) => {
+      const [alert, other] = [randomUUID(), randomUUID()];
+      const pulse = { orgId: orgA, app: 'pulse' } as const;
+      await addNotifications(tx, pulse, [
+        { userId: ann, kind: 'a', params: { _alertId: alert } },
+        { userId: bob, kind: 'a', params: { _alertId: alert } },
+        { userId: ann, kind: 'b', params: { _alertId: other } },
+        { userId: ann, kind: 'c' },
+      ]);
+      await addNotifications(tx, { orgId: orgA, app: 'crew' }, [
+        { userId: ann, kind: 'a', params: { _alertId: alert } },
+      ]);
+      await addNotifications(tx, { orgId: orgB, app: 'pulse' }, [
+        { userId: ann, kind: 'a', params: { _alertId: alert } },
+      ]);
+      expect(await removeLinkedNotifications(tx, pulse, '_alertId', [alert, 'not-an-id'])).toBe(2);
+      expect(await removeLinkedNotifications(tx, pulse, '_alertId', [])).toBe(0);
+      const left = await tx.execute(sql`select app, kind from core.notification_items
+        where org_id in (${orgA}::uuid, ${orgB}::uuid) order by app, kind`);
+      expect(left.rows.map((row) => `${row.app}:${row.kind}`)).toEqual([
+        'crew:a',
+        'pulse:a',
+        'pulse:b',
+        'pulse:c',
+      ]);
+      await expect(removeLinkedNotifications(tx, pulse, "x' or 1=1", [alert])).rejects.toBeInstanceOf(
+        NotificationInputError,
+      );
     }));
 
   it('holds the same rules in the table as in code', () =>
