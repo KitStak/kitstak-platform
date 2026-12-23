@@ -10,7 +10,7 @@
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pulse_app') THEN
-    RAISE NOTICE 'pulse 0036: role pulse_app is missing, nothing to grant.';
+    RAISE NOTICE 'pulse 0038: role pulse_app is missing, nothing to grant.';
     RETURN;
   END IF;
   GRANT SELECT, INSERT, UPDATE, DELETE ON core.notification_items TO pulse_app;
@@ -78,6 +78,6 @@ BEGIN
   FROM pulse.notifications n
   ON CONFLICT (id) DO NOTHING;
   GET DIAGNOSTICS copied = ROW_COUNT;
-  RAISE NOTICE 'pulse 0036: % notifications in pulse.notifications, % copied to core.notification_items, % already there.',
+  RAISE NOTICE 'pulse 0038: % notifications in pulse.notifications, % copied to core.notification_items, % already there.',
     found, copied, found - copied;
 END $$;

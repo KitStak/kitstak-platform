@@ -1,5 +1,5 @@
 /**
- * Pulse notifications on the shared notification service (CORE-17, migration 0036), against the
+ * Pulse notifications on the shared notification service (CORE-17, migration 0038), against the
  * real database. Proves:
  *   - an alert tells its readers through core.notification_items as Pulse rows, with the alert in
  *     the DTO, the words made for the reader, the bell counting the unread and a muted kind skipped;
@@ -214,7 +214,7 @@ describe.skipIf(!ready)('Pulse notifications in core.notification_items', { time
 
   it('copies the rows that existed once, keeps their ids, and is safe to run again', async () => {
     const backfill = readFileSync(
-      new URL('../../../drizzle/0036_core_notifications.sql', import.meta.url),
+      new URL('../../../drizzle/0038_core_notifications.sql', import.meta.url),
       'utf8',
     )
       .split('--> statement-breakpoint')

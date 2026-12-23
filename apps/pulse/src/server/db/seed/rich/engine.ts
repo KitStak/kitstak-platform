@@ -1342,7 +1342,7 @@ async function summarize(
     );
     counts[table] = row?.n ?? 0;
   }
-  // Notifications live in the shared table since pulse 0036.
+  // Notifications live in the shared table since pulse 0038.
   const [shared] = await rows<{ n: number }>(
     db,
     sql`SELECT count(*)::int AS n FROM core.notification_items WHERE org_id = ${ctx.orgId} AND app = 'pulse'`,
