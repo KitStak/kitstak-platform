@@ -57,6 +57,7 @@ const records: Record<MatrixApp, Record<string, string>> = {
     missingFileId: uuid(17),
     missingPayrollId: uuid(18),
     missingBatchId: uuid(19),
+    missingAgencyId: uuid(23),
   },
   wms: { warehouseId: uuid(8), hiddenWarehouseId: uuid(9), missingRecordId: uuid(22) },
 };
@@ -495,7 +496,7 @@ it.each([
   ['crm', 593, 8],
   ['projects', 776, 8],
   ['pulse', 684, 6],
-  ['crew', 177, 11],
+  ['crew', 200, 11],
   ['ledger', 128, 8],
 ] as const)('uses isolated demo sessions for %s', async (app, pairs, count) => {
   const roles = mockServers(app);
@@ -856,30 +857,38 @@ it.each([
   expect(JSON.stringify(report)).not.toMatch(/private|@/);
 });
 
+const kitstakCrew = ['supervisor', 'viewer', 'payroll'];
+const crewRoles = [
+  ...kitstakCrew,
+  'owner',
+  'northwind-supervisor',
+  'lead',
+  'member1',
+  'member2',
+  'synthetic-admin',
+  'org-viewer',
+  'none',
+];
+
 it.each([
   ['baseline', undefined],
   ['baseline', 'V'],
   ['baseline', 'L'],
   ['candidate', undefined],
   ['candidate', 'L'],
-] as const)('fails Crew archive drift %s on %s', async (archiveFault, state) => {
+] as const)('fails drift %s on %s for the Crew routes added since', async (archiveFault, state) => {
   mockServers('crew', { archiveFault, state });
   const report = await run('crew', undefined, state);
   const failed = report.results.filter((r) => !r.pass);
   expect(failed.map((r) => r.id.replace(/^[vl]\./, '')).sort()).toEqual(
     [
-      'lead',
-      'member1',
-      'member2',
-      'none',
-      'northwind-supervisor',
-      'org-viewer',
-      'owner',
-      'payroll',
-      'supervisor',
-      'synthetic-admin',
-      'viewer',
-    ].map((role) => 'crew.everything.' + role),
+      ...crewRoles.flatMap((role) => [
+        'crew.everything.' + role,
+        'crew.agency-panel.' + role + '.missingagencyid',
+        'crew.person-panel.' + role + (kitstakCrew.includes(role) ? '.visiblepersonid' : '.personid'),
+      ]),
+      'crew.person-panel.supervisor.hiddenpersonid',
+    ].sort(),
   );
 });
 
@@ -945,7 +954,8 @@ it('marks the Crew archive as absent on the pinned baseline and holds the candid
   expect(archive.map((r) => r.expected).sort()).toEqual([
     200, 200, 403, 403, 403, 404, 404, 404, 404, 404, 404,
   ]);
-  expect(report.results.filter((r) => 'baselineRouteAbsent' in r)).toHaveLength(11);
+  // The archive and the two panels for eleven accounts, and the person outside the supervisor's sites.
+  expect(report.results.filter((r) => 'baselineRouteAbsent' in r)).toHaveLength(34);
 });
 
 it.each([
