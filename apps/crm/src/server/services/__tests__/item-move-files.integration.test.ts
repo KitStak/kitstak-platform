@@ -175,4 +175,26 @@ describe.skipIf(!available)('F-168 files and updates follow a moved item', () =>
     const [updateRow] = await owner.db.select().from(updates).where(eq(updates.id, update!.id));
     expect([fileRow?.boardId, updateRow?.boardId]).toEqual([to, to]);
   });
+
+  it('a subitem added while its parent moves does not stay behind on the old board', async () => {
+    const { and, eq, sql } = await import('drizzle-orm');
+    const { items } = await import('@/server/db/schema');
+    const { createItem, moveItem } = await import('../items');
+    const groupId = await group(to);
+    let late: Promise<unknown> = Promise.resolve();
+    await owner.db.transaction(async (tx) => {
+      await moveItem({ ...owner, db: tx } as unknown as Ctx, itemId, { boardId: to, groupId });
+      late = createItem(owner, from, { name: 'Late', parentItemId: itemId }).then(
+        () => 'added',
+        (error: Error) => error.message,
+      );
+      await tx.execute(sql`select pg_sleep(1)`);
+    });
+    expect(await late).toMatch(/parent item/i);
+    const behind = await owner.db
+      .select({ id: items.id })
+      .from(items)
+      .where(and(eq(items.parentItemId, itemId), eq(items.boardId, from)));
+    expect(behind).toEqual([]);
+  });
 });

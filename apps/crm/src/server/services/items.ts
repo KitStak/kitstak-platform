@@ -172,7 +172,9 @@ export async function insertItem(
       .select()
       .from(items)
       .where(and(eq(items.id, input.parentItemId), eq(items.orgId, tx.orgId), isNull(items.deletedAt)))
-      .limit(1);
+      .limit(1)
+      // Locked: a move of the parent takes its subitems along, so none may be added in between.
+      .for(ITEM_WRITE_LOCK);
     if (!found || found.boardId !== board.id) throw new NotFoundError('Parent item');
     if (found.parentItemId) throw new BadRequestError('Subitems cannot have their own subitems');
     parent = found;
