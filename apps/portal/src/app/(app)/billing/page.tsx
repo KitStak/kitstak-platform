@@ -233,7 +233,7 @@ export default async function BillingPage({
   const canAdd =
     access.canManage || (access.canStartTrial && (state.phase === 'trial' || state.phase === 'none'));
   // The retention end of each app that left the plan (OA-14, ADR-022). Not under the allow all
-  // switch, where every app is open. When the policy cannot be read (migration 0064 not applied
+  // switch, where every app is open. When the policy cannot be read (migration 0065 not applied
   // yet) no date is shown: never a default that a contract may extend.
   const retention: Partial<Record<ProductId, string>> = {};
   if (!devAllowAll) {

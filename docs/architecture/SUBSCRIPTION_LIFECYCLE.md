@@ -337,7 +337,7 @@ ADR-022 replaced the 12 month recommendation of LC-5 and OA-09: retention is a c
 recovery period, and nothing is deleted automatically until the owner approves a written policy. This is what the code
 does.
 
-**The policy table.** `core.retention_policies` (core migration `0064_core_retention_policies.sql`, mirrored in
+**The policy table.** `core.retention_policies` (core migration `0065_core_retention_policies.sql`, mirrored in
 `packages/db/src/schema/core/retention.ts`). One platform default row (no organization, 90 days) and rows that extend
 it for one organization, for every app or one app, with a basis of `contract`, `regulation` or `legal_hold`. A row only
 ever extends: the longest period that applies wins (`resolveRetentionTerms`), so a row below the default has no effect.
@@ -402,7 +402,7 @@ that the clock and the plan phase agree on what an open plan is).
    reports. Deletion on request stays a reviewed data fix run by a person (LC-5, OA-12).
 2. Approve the terms of service text below, or replace it (OA-14). It is a draft written from ADR-022, not legal
    advice; the legal check of OA-09 and OA-12 (which laws set a minimum or a maximum) is still open.
-3. Apply core migration 0064 to production with the usual backup (`docs/DEPLOYMENT.md`). Until then the billing screen
+3. Apply core migration 0065 to production with the usual backup (`docs/DEPLOYMENT.md`). Until then the billing screen
    shows no retention line.
 
 **Draft terms of service section (OA-14), for the owner.**

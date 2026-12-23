@@ -192,7 +192,7 @@ function carries(subscription: SubscriptionRow | undefined, module: Module): boo
 
 /**
  * The retention state of every app of one organization, read fresh (three small selects, no
- * cache). Throws when the policy table cannot be read (migration 0064 not applied yet): a caller
+ * cache). Throws when the policy table cannot be read (migration 0065 not applied yet): a caller
  * that shows dates to a customer must then show none, never a default that a contract may extend.
  */
 export async function getOrgRetention(

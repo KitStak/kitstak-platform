@@ -1,5 +1,5 @@
 /**
- * core.retention_policies (migration 0064, ADR-022): how long an organization's data stays
+ * core.retention_policies (migration 0065, ADR-022): how long an organization's data stays
  * recoverable after an app is removed, a plan ends or a trial ends. One platform default row
  * (`org_id` NULL, 90 days) plus rows that extend it for one organization, for every app (`module`
  * NULL) or one app. Read through `@kitstak/entitlements` (`retention.ts`); written only by staff
