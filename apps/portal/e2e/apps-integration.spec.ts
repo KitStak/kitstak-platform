@@ -11,6 +11,7 @@ import {
   sql,
   textOf,
   trialAccount,
+  whenReady,
 } from './support';
 
 type AppId = keyof typeof APP_URLS;
@@ -137,7 +138,7 @@ test.describe('one suite: the same banner and lock screen in every app', () => {
       });
       // With a second app the summary shows the bundle discount (on whichever app is not the largest).
       await expect(page.getByTestId('quote-bundle-discount').first()).toBeVisible();
-      await page.getByTestId('plan-submit').click();
+      await (await whenReady(page.getByTestId('plan-submit'))).click();
       clicks += 1;
       await page.waitForURL((url) => url.pathname === '/billing', { timeout: 90_000 });
       expect(clicks).toBeLessThanOrEqual(3);
@@ -317,7 +318,8 @@ test.describe('one suite: the same banner and lock screen in every app', () => {
     }
     expect(consoleErrors, 'no console error on the view only WMS dashboard').toEqual([]);
     await openViewOnly(`${APP_URLS.wms}/clients`);
-    const createClient = page.getByRole('button', { name: 'New client' }).first();
+    // With no client yet the page header hides its own button: the empty list shows the same one.
+    const createClient = page.getByRole('button', { name: 'New client' }).filter({ visible: true }).first();
     await expect(createClient).toHaveAttribute('data-plan-write', '', { timeout: 30_000 });
     await expect(createClient).toHaveCSS('opacity', '0.55');
     await expectDialog(() => createClient.click());

@@ -18,6 +18,7 @@ import {
   resetRateLimits,
   sql,
   trialAccount,
+  whenReady,
 } from './support';
 
 /**
@@ -228,7 +229,7 @@ test.describe("round 5: an account made in the WMS is nobody's proof of a mailbo
       await resetRateLimits();
       const asked = new Date();
       await ownPage.goto('/login');
-      await ownPage.getByLabel('Work email').fill(victim.email);
+      await (await whenReady(ownPage.getByLabel('Work email'))).fill(victim.email);
       await ownPage.getByTestId('login-email-code').click();
       await expect(ownPage.getByTestId('login-code-form')).toBeVisible();
       await ownPage.getByTestId('login-code').fill(await newestSignInCode(victim.email, asked));

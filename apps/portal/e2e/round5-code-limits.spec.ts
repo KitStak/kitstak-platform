@@ -7,7 +7,7 @@ import {
   type Page,
 } from '@playwright/test';
 import { LOCAL_ONLY_PROXY } from '@kitstak/config/playwright/local-hosts';
-import { BASE_URL, holdDevReloads, newPerson, resetRateLimits, sql, type Person } from './support';
+import { BASE_URL, holdDevReloads, newPerson, resetRateLimits, sql, type Person, whenReady } from './support';
 
 /**
  * Review round 5: a stranger must never be able to lock the owner of a "no password" account out
@@ -60,7 +60,7 @@ async function codeMailsSince(email: string, after: Date): Promise<number> {
 
 async function askForCode(page: Page, email: string): Promise<void> {
   await page.goto('/login');
-  await page.getByLabel('Work email').fill(email);
+  await (await whenReady(page.getByLabel('Work email'))).fill(email);
   await page.getByTestId('login-email-code').click();
   await expect(page.getByTestId('login-code-form')).toBeVisible();
 }
@@ -210,7 +210,7 @@ test.describe('round 5: email codes can not be used to lock the owner out', () =
     // "Forgot password" on that browser: a reset code arrives too, though the stranger asked 30 times.
     asked = new Date();
     await homePage.goto('/forgot-password');
-    await homePage.getByLabel('Work email').fill(owner.email);
+    await (await whenReady(homePage.getByLabel('Work email'))).fill(owner.email);
     await homePage.getByRole('button', { name: /send/i }).first().click();
     await homePage.waitForURL((url) => url.pathname.startsWith('/reset-password'), { timeout: 60_000 });
     expect(await newestCode(owner.email, 'reset', asked)).toMatch(/^\d{6}$/);

@@ -1,5 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
-import { BASE_URL, CART_PULSE, emailsTo, newPerson, resetRateLimits, sql, trialAccount } from './support';
+import {
+  BASE_URL,
+  CART_PULSE,
+  emailsTo,
+  newPerson,
+  resetRateLimits,
+  sql,
+  trialAccount,
+  whenReady,
+} from './support';
 
 /**
  * Review round 3: signup and sign in have a second door that needs no password. "Email me a code
@@ -32,7 +41,7 @@ async function newestCode(email: string, purpose: 'sign_in' | null, after: Date)
 
 async function askForCode(page: Page, email: string): Promise<void> {
   await page.goto('/login');
-  await page.getByLabel('Work email').fill(email);
+  await (await whenReady(page.getByLabel('Work email'))).fill(email);
   await page.getByTestId('login-email-code').click();
   await expect(page.getByTestId('login-code-form')).toBeVisible();
 }
@@ -91,7 +100,7 @@ test.describe('sign in with an emailed code', () => {
     await resetRateLimits();
     await page.goto('/billing?fix=payment');
     await page.waitForURL(/\/login\?next=%2Fbilling%3Ffix%3Dpayment/);
-    await page.getByLabel('Work email').fill(person.email);
+    await (await whenReady(page.getByLabel('Work email'))).fill(person.email);
     const first = new Date();
     await page.getByTestId('login-email-code').click();
     await expect(page.getByTestId('login-code-form')).toBeVisible();
@@ -121,7 +130,7 @@ test.describe('sign in with an emailed code', () => {
     // Asked for a page first, so `next` must survive the reload too.
     await page.goto('/billing/invoices');
     await page.waitForURL(/\/login\?next=%2Fbilling%2Finvoices/);
-    await page.getByLabel('Work email').fill(person.email);
+    await (await whenReady(page.getByLabel('Work email'))).fill(person.email);
     const asked = new Date();
     await page.getByTestId('login-email-code').click();
     await expect(page.getByTestId('login-code-form')).toBeVisible();
@@ -161,7 +170,7 @@ test.describe('sign in with an emailed code', () => {
     await context.clearCookies();
     await resetRateLimits();
     await page.goto('/login');
-    await page.getByLabel('Work email').fill(person.email);
+    await (await whenReady(page.getByLabel('Work email'))).fill(person.email);
     await page.getByTestId('login-email-code').click();
     await expect(page.getByTestId('login-code-form')).toBeVisible();
     await page.goBack();
