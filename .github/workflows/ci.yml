@@ -170,9 +170,16 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm exec turbo run lint --filter='${{ matrix.filter }}' --cache-dir=.turbo/cache --ui=stream --continue
 
+      # --force: tests read files outside their own package (another app's source, a deploy script),
+      # which the cache key does not cover, so a saved pass can be out of date (fix list F-163). Every
+      # job of a pull request runs its tests fresh, and so do the short package jobs on main.
+      # --concurrency=2: the packages job runs all packages fresh, and more at once starve each other
+      # of CPU until a test passes its time limit.
       - name: Unit tests
         if: ${{ !cancelled() }}
-        run: pnpm exec turbo run test --filter='${{ matrix.filter }}' --cache-dir=.turbo/cache --ui=stream --continue
+        run: >-
+          pnpm exec turbo run test --filter='${{ matrix.filter }}' --cache-dir=.turbo/cache --ui=stream --continue --concurrency=2
+          ${{ (github.event_name == 'pull_request' || !matrix.build) && '--force' || '' }}
 
       # The same production build Vercel runs, so a build break shows here even under [skip deploy].
       - name: Production build

@@ -11,7 +11,7 @@
  *  - Board members with role `viewer` cannot write.
  */
 import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
-import { boardMembers, boards, items, workspaceMembers, workspaces } from '@/server/db/schema';
+import { boardMembers, boards, dashboards, items, workspaceMembers, workspaces } from '@/server/db/schema';
 import { ForbiddenError, NotFoundError } from '@/server/http/errors';
 import { isGuest, type ServiceContext } from './context';
 import { adminMay, type AdminRight } from '../rbac/authorize';
@@ -139,18 +139,59 @@ export async function requireItem(
   }
 }
 
+/** The user whose reads are limited, or null for a system caller, an owner or an admin: they see the whole org. */
+const limitedUser = (ctx: ServiceContext): string | null =>
+  adminMay(ctx, 'crm.boards.read_all') ? null : ctx.userId;
+
 /**
  * SQL predicate restricting `boards` rows to those visible to the caller. Used by list and
  * search queries so access rules are applied in the database, not post-filtered.
  */
 export function visibleBoardsPredicate(ctx: ServiceContext): SQL {
   const base = and(eq(boards.orgId, ctx.orgId), isNull(boards.deletedAt)) as SQL;
-  if (ctx.userId === null || adminMay(ctx, 'crm.boards.read_all')) return base;
-  const userId = ctx.userId;
+  const userId = limitedUser(ctx);
+  if (userId === null) return base;
   const isBoardMember = sql`exists (select 1 from ${boardMembers} bm where bm.board_id = ${boards.id} and bm.user_id = ${userId})`;
   if (isGuest(ctx)) return and(base, isBoardMember) as SQL;
   const workspaceVisible = sql`exists (select 1 from ${workspaces} w where w.id = ${boards.workspaceId} and (w.kind = 'open' or exists (select 1 from ${workspaceMembers} wm where wm.workspace_id = w.id and wm.user_id = ${userId})))`;
   return and(base, or(isBoardMember, and(eq(boards.privacy, 'main'), workspaceVisible))) as SQL;
+}
+
+/** SQL predicate for `workspaces` rows the caller may open. `requireWorkspace` reads by it too. */
+export function visibleWorkspacesPredicate(ctx: ServiceContext): SQL {
+  const base = and(eq(workspaces.orgId, ctx.orgId), isNull(workspaces.deletedAt)) as SQL;
+  const userId = limitedUser(ctx);
+  if (userId === null) return base;
+  return and(
+    base,
+    or(
+      eq(workspaces.kind, 'open'),
+      sql`exists (select 1 from ${workspaceMembers} wm where wm.workspace_id = ${workspaces.id} and wm.user_id = ${userId})`,
+    ),
+  ) as SQL;
+}
+
+/**
+ * SQL predicate for `dashboards` rows the caller may open. `requireDashboard` (dashboards.ts)
+ * reads by it too. A private dashboard is its creator's and the admins', and one in a workspace needs
+ * that workspace. The name of a dashboard is held to the same rule as the dashboard.
+ */
+export function visibleDashboardsPredicate(ctx: ServiceContext): SQL {
+  const base = and(eq(dashboards.orgId, ctx.orgId), isNull(dashboards.deletedAt)) as SQL;
+  const workspace = or(
+    isNull(dashboards.workspaceId),
+    inArray(
+      dashboards.workspaceId,
+      ctx.db.select({ id: workspaces.id }).from(workspaces).where(visibleWorkspacesPredicate(ctx)),
+    ),
+  );
+  const userId = limitedUser(ctx);
+  if (userId === null) return and(base, workspace) as SQL;
+  return and(
+    base,
+    workspace,
+    or(sql`${dashboards.config} ->> 'privacy' is distinct from 'private'`, eq(dashboards.createdBy, userId)),
+  ) as SQL;
 }
 
 /** Ids among `boardIds` the caller can see (order not preserved). */
@@ -174,16 +215,8 @@ export async function requireWorkspace(
   const [row] = await ctx.db
     .select()
     .from(workspaces)
-    .where(and(eq(workspaces.id, workspaceId), eq(workspaces.orgId, ctx.orgId), isNull(workspaces.deletedAt)))
+    .where(and(eq(workspaces.id, workspaceId), visibleWorkspacesPredicate(ctx)))
     .limit(1);
   if (!row) throw new NotFoundError('Workspace');
-  if (row.kind === 'closed' && ctx.userId !== null && !adminMay(ctx, 'crm.boards.read_all')) {
-    const [membership] = await ctx.db
-      .select({ id: workspaceMembers.id })
-      .from(workspaceMembers)
-      .where(and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.userId, ctx.userId)))
-      .limit(1);
-    if (!membership) throw new NotFoundError('Workspace');
-  }
   return row;
 }

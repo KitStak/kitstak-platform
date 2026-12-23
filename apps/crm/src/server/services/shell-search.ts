@@ -18,7 +18,7 @@ import {
   workspaceMembers,
   workspaces,
 } from '@/server/db/schema';
-import { visibleBoardsPredicate } from './access';
+import { visibleBoardsPredicate, visibleDashboardsPredicate } from './access';
 import { type ServiceContext } from './context';
 import { adminMay } from '../rbac/authorize';
 import type { BoardKind } from './contracts/dto';
@@ -204,14 +204,7 @@ async function searchDashboards(
     })
     .from(dashboards)
     .leftJoin(workspaces, eq(workspaces.id, dashboards.workspaceId))
-    .where(
-      and(
-        eq(dashboards.orgId, ctx.orgId),
-        isNull(dashboards.deletedAt),
-        ilike(dashboards.name, like),
-        or(isNull(dashboards.workspaceId), workspaceVisible(ctx, sql`${dashboards.workspaceId}`)),
-      ),
-    )
+    .where(and(visibleDashboardsPredicate(ctx), ilike(dashboards.name, like)))
     .limit(query.limit * 3);
   return rankByMatch(query.q, rows, (row) => row.name).slice(0, query.limit + 1);
 }

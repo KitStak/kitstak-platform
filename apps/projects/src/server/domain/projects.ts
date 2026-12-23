@@ -57,6 +57,7 @@ import {
 import { requireVisibleSpace } from './spaces';
 import { requireOrg, requireProject, roleForProject, visibleProjectsWhere, type KindFilter } from './access';
 import { logActivity } from './activity';
+import { projectAllows } from './authz';
 import { assertOwnerGrant } from './owner-grant';
 import { notify } from './notifications';
 import { getPeople, isOrgMember } from './people';
@@ -836,7 +837,8 @@ export async function restoreProject(ctx: DomainContext, projectId: string): Pro
   if (!row) throw notFound('That project');
   assertNotProgram(row);
   const role = await roleForProject(ctx, { ...row, deletedAt: null });
-  if (role !== 'owner') throw notFound('That project');
+  // Whoever may delete a project may bring it back.
+  if (!projectAllows(ctx, row.id, role, 'project:delete')) throw notFound('That project');
   if (!(await isProjectKeyAvailable(ctx, row.key))) {
     throw conflict(`Another project now uses the key ${row.key}. Change that project's key first.`);
   }

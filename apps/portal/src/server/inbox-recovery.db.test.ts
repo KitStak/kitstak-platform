@@ -245,3 +245,66 @@ it.skipIf(!ready)(
     }
   },
 );
+
+// The 30 day limit (D9). Each inbox dates a parked row its own way.
+for (const [inbox, seed, age] of [
+  [
+    projectsRecovery,
+    "insert into pm.integration_events(org_id,id,source,kind,attempts,claimed_until) values($1,$2,'crm','record_status_changed',5,now()-interval '1 minute')",
+    'update pm.integration_events set created_at=now()-$3::interval where org_id=$1 and id=$2',
+  ],
+  [
+    ledgerRecovery,
+    "insert into ledger.bridge_events(org_id,id,kind,target_id,attempts,parked_at,last_error) values($1,$2::uuid,'wms_bill_sent',$2::text,5,now(),'private')",
+    'update ledger.bridge_events set parked_at=now()-$3::interval where org_id=$1 and id=$2',
+  ],
+  [
+    pulseRecovery,
+    "insert into pulse.bridge_events(org_id,id,kind,target_id,attempts,processed_at,last_error) values($1,$2::uuid,'pm_program_changed',$2::text,5,now(),'private')",
+    'update pulse.bridge_events set updated_at=now()-$3::interval where org_id=$1 and id=$2',
+  ],
+] as const) {
+  it.skipIf(!ready)(
+    inbox.consumer +
+      ' closes a row parked past 30 days once, for its workspace only, with no person on record',
+    async () => {
+      const a = await createTestOrg('limit'),
+        b = await createTestOrg('neighbor');
+      const old = randomUUID(),
+        recent = randomUUID(),
+        theirs = randomUUID();
+      try {
+        for (const [org, id, days] of [
+          [a, old, '31 days'],
+          [a, recent, '29 days'],
+          [b, theirs, '31 days'],
+        ] as const) {
+          await org.query(seed, [org.orgId, id]);
+          await org.query(age, [org.orgId, id, days]);
+        }
+        expect(await a.tx((c) => inbox.expire(c, a.orgId))).toBe(1);
+        expect(await a.tx((c) => inbox.expire(c, a.orgId))).toBe(0);
+        expect((await inbox.list(a.db, a)).map((r) => r.id)).toEqual([recent]);
+        expect((await inbox.list(b.db, b)).map((r) => r.id)).toEqual([theirs]);
+        expect(
+          await a.query(
+            'select org_id,event_id,actor_id,consumer,attempts,reason from core.event_recoveries where org_id in ($1,$2)',
+            [a.orgId, b.orgId],
+          ),
+        ).toEqual([
+          {
+            org_id: a.orgId,
+            event_id: old,
+            actor_id: null,
+            consumer: inbox.consumer,
+            attempts: 5,
+            reason: 'expired:legacy_handler_failed',
+          },
+        ]);
+      } finally {
+        await a.destroy();
+        await b.destroy();
+      }
+    },
+  );
+}
