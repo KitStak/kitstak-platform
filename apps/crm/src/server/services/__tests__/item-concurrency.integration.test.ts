@@ -5,7 +5,8 @@
  * requests mark it won. Each case runs several rounds because the race needs both requests to
  * read before either writes. Throwaway org, removed afterwards. Skipped with no database.
  */
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createTestOrgs, ctxFor, databaseAvailable, type TestOrg } from './db-fixture';
 
@@ -22,6 +23,11 @@ describe.skipIf(!available)('concurrent writers of one item (integration)', asyn
   const { createBoard, getBoardPayload } = await import('../boards');
   const { createItem, moveItem, setCellValue, updateItem } = await import('../items');
   const { bulkItems } = await import('../items-bulk');
+  const { runImportBatch } = await import('../import-export-batch');
+  const { undoImport } = await import('../import-export-import');
+  const { createColumn, updateColumn } = await import('../columns');
+  const { requireItem } = await import('../access');
+  const { inTransaction } = await import('../context');
 
   let fixture: Awaited<ReturnType<typeof createTestOrgs>>;
   let org: TestOrg;
@@ -166,5 +172,225 @@ describe.skipIf(!available)('concurrent writers of one item (integration)', asyn
       expect(stored.values.deal_value, `round ${round}`).toMatchObject({ amount: 2_000 + round });
       expect((await storedItem(other.id)).values.probability, `round ${round}`).toBe(round);
     }
+  });
+
+  /**
+   * Another request that has changed `probability` on the item and not committed yet. The writer
+   * under test starts while it holds the row, and it commits a moment later. A writer that read
+   * the row before taking the lock would write the old probability back.
+   */
+  async function whileAnotherRequestSetsProbability<T>(
+    itemId: string,
+    probability: number,
+    writer: () => Promise<T>,
+  ): Promise<T> {
+    const other = new pg.Client({ connectionString: process.env.DATABASE_URL });
+    await other.connect();
+    try {
+      await other.query('begin');
+      await other.query(
+        `update crm.items set "values" = jsonb_set("values", '{probability}', $2::jsonb) where id = $1`,
+        [itemId, String(probability)],
+      );
+      const pending = writer();
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      await other.query('commit');
+      return await pending;
+    } finally {
+      await other.end();
+    }
+  }
+
+  it('keeps an edit that lands while an import updates, and then undoes, the same item', async () => {
+    const owner = await ctxFor(org, 'owner');
+    const groupId = groupByTitle.get('This quarter') as string;
+    const deal = await createItem(owner, boardId, {
+      name: 'Import target',
+      groupId,
+      values: { deal_value: { amount: 100, currency: 'USD' }, probability: 10 },
+    });
+    const batchId = `lock-${Date.now()}`;
+    const result = await whileAnotherRequestSetsProbability(deal.id, 55, () =>
+      runImportBatch(owner, {
+        batchId,
+        boardId,
+        groupId,
+        fileName: 'deals.csv',
+        dedupe: { mode: 'update', key: 'name' },
+        createMissingLinks: false,
+        rows: [
+          {
+            row: 1,
+            name: 'Import target',
+            key: 'Import target',
+            values: { deal_value: { amount: 777, currency: 'USD' } },
+          },
+        ],
+      }),
+    );
+    expect(result).toMatchObject({ updated: 1, created: 0, failed: [] });
+    let stored = await storedItem(deal.id);
+    expect(stored.values.deal_value).toMatchObject({ amount: 777 });
+    expect(stored.values.probability).toBe(55);
+
+    const undone = await whileAnotherRequestSetsProbability(deal.id, 66, () =>
+      undoImport(owner, { batchId, boardId, removeSchema: false, deleteBoard: false }),
+    );
+    expect(undone.reverted).toBe(1);
+    stored = await storedItem(deal.id);
+    expect(stored.values.deal_value).toMatchObject({ amount: 100 });
+    expect(stored.values.probability).toBe(66);
+  });
+
+  it('an import run is undone once when two requests undo it together', async () => {
+    const owner = await ctxFor(org, 'owner');
+    const groupId = groupByTitle.get('This quarter') as string;
+    const batchId = `undo-${Date.now()}`;
+    await runImportBatch(owner, {
+      batchId,
+      boardId,
+      groupId,
+      fileName: 'new.csv',
+      dedupe: { mode: 'create', key: null },
+      createMissingLinks: false,
+      rows: [{ row: 1, name: 'Made by an import', values: {} }],
+    });
+    const undo = () => undoImport(owner, { batchId, boardId, removeSchema: false, deleteBoard: false });
+    const outcomes = await Promise.allSettled([undo(), undo()]);
+    expect(outcomes.filter((outcome) => outcome.status === 'fulfilled')).toHaveLength(1);
+    const refused = outcomes.find((outcome) => outcome.status === 'rejected') as PromiseRejectedResult;
+    expect(String(refused.reason?.message)).toBe('This import was already undone');
+  });
+
+  it('keeps an edit that lands while a column is converted to another type', async () => {
+    const owner = await ctxFor(org, 'owner');
+    const column = await createColumn(owner, boardId, {
+      title: 'Units',
+      type: 'text',
+      scope: 'item',
+      hidden: false,
+    });
+    const deal = await createItem(owner, boardId, {
+      name: 'Convert target',
+      groupId: groupByTitle.get('This quarter'),
+      values: { [column.key]: '42', probability: 10 },
+    });
+    await whileAnotherRequestSetsProbability(deal.id, 77, () =>
+      updateColumn(owner, boardId, column.id, { type: 'number' }),
+    );
+    const stored = await storedItem(deal.id);
+    expect(stored.values[column.key]).toBe(42);
+    expect(stored.values.probability).toBe(77);
+  });
+
+  it('runs a transaction again when Postgres ends it to break a deadlock', async () => {
+    const owner = await ctxFor(org, 'owner');
+    const groupId = groupByTitle.get('This quarter');
+    const first = await createItem(owner, boardId, { name: 'Deadlock one', groupId });
+    const second = await createItem(owner, boardId, { name: 'Deadlock two', groupId });
+    let attempts = 0;
+    let holding = 0;
+    let bothHold!: () => void;
+    const barrier = new Promise<void>((resolve) => (bothHold = resolve));
+    // Each writer locks one item, waits until the other holds its own, then asks for the other's.
+    const writer = (mine: string, theirs: string) =>
+      inTransaction(owner, async (tx) => {
+        attempts += 1;
+        await requireItem(tx, mine, 'write', { forUpdate: true });
+        holding += 1;
+        if (holding >= 2) bothHold();
+        await barrier;
+        await requireItem(tx, theirs, 'write', { forUpdate: true });
+        await tx.db.update(items).set({ updatedAt: new Date() }).where(eq(items.id, theirs));
+        return mine;
+      });
+    const done = await Promise.all([writer(first.id, second.id), writer(second.id, first.id)]);
+    expect(done).toEqual([first.id, second.id]);
+    // Two first runs, and the one Postgres rolled back ran once more.
+    expect(attempts).toBe(3);
+  });
+
+  it('undo gives back the value from before the import when two rows of a file wrote it', async () => {
+    const owner = await ctxFor(org, 'owner');
+    const groupId = groupByTitle.get('This quarter') as string;
+    const deal = await createItem(owner, boardId, {
+      name: 'Repeated target',
+      groupId,
+      values: { deal_value: { amount: 100, currency: 'USD' } },
+    });
+    const batchId = `repeat-${Date.now()}`;
+    const line = (row: number, amount: number) => ({
+      row,
+      name: 'Repeated target',
+      key: 'Repeated target',
+      values: { deal_value: { amount, currency: 'USD' } },
+    });
+    const run = (rows: ReturnType<typeof line>[]) =>
+      runImportBatch(owner, {
+        batchId,
+        boardId,
+        groupId,
+        fileName: 'deals.csv',
+        dedupe: { mode: 'update', key: 'name' },
+        createMissingLinks: false,
+        rows,
+      });
+    // Twice in one batch, and once more in the next batch of the same run.
+    await run([line(1, 200), line(2, 300)]);
+    await run([line(3, 400)]);
+    expect((await storedItem(deal.id)).values.deal_value).toMatchObject({ amount: 400 });
+    await undoImport(owner, { batchId, boardId, removeSchema: false, deleteBoard: false });
+    expect((await storedItem(deal.id)).values.deal_value).toMatchObject({ amount: 100 });
+  });
+
+  it('runs an import batch again when a row of it is ended by a deadlock', async () => {
+    const owner = await ctxFor(org, 'owner');
+    const groupId = groupByTitle.get('This quarter') as string;
+    const deal = await createItem(owner, boardId, {
+      name: 'Deadlock import',
+      groupId,
+      values: { deal_value: { amount: 100, currency: 'USD' } },
+    });
+    const other = new pg.Client({ connectionString: process.env.DATABASE_URL });
+    await other.connect();
+    try {
+      // The other side never looks for the deadlock itself, so Postgres always ends the import.
+      await other.query(`set deadlock_timeout = '60s'`);
+      const { rows } = await other.query('select pg_backend_pid() as pid');
+      await other.query('begin');
+      // The history line of the import row needs the board, and holds the item by then.
+      await other.query('select id from crm.boards where id = $1 for update', [boardId]);
+      const pending = runImportBatch(owner, {
+        batchId: `deadlock-${Date.now()}`,
+        boardId,
+        groupId,
+        fileName: 'deals.csv',
+        dedupe: { mode: 'update', key: 'name' },
+        createMissingLinks: false,
+        rows: [
+          {
+            row: 1,
+            name: 'Deadlock import',
+            key: 'Deadlock import',
+            values: { deal_value: { amount: 777, currency: 'USD' } },
+          },
+        ],
+      });
+      await vi.waitFor(
+        async () => {
+          const waiting = await db.execute(
+            sql`select 1 from pg_stat_activity where ${rows[0].pid}::int = any(pg_blocking_pids(pid))`,
+          );
+          expect(waiting.rows).toHaveLength(1);
+        },
+        { timeout: 5000, interval: 25 },
+      );
+      await other.query('select id from crm.items where id = $1 for update', [deal.id]);
+      await other.query('commit');
+      expect(await pending).toMatchObject({ updated: 1, failed: [] });
+    } finally {
+      await other.end();
+    }
+    expect((await storedItem(deal.id)).values.deal_value).toMatchObject({ amount: 777 });
   });
 });
