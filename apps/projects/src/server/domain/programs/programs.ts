@@ -32,6 +32,7 @@ import {
   type ProgramDetailDTO,
   type ProgramListItemDTO,
   type ProgramWizardPayload,
+  type TakenKeyDTO,
 } from '@/lib/program-types';
 import { routes } from '@/lib/routes';
 import { toStatusDTO, type DomainContext } from '../_shared';
@@ -428,6 +429,22 @@ export async function getProgramDetail(ctx: DomainContext, key: string): Promise
 
 export async function takenKeys(ctx: DomainContext): Promise<string[]> {
   return [...(await takenProjectKeys(ctx))].sort();
+}
+
+/**
+ * Every key in use, for the new program form. A key is unique in the whole workspace, so all of
+ * them are here; the name comes along only when this person can open the record (F-184).
+ */
+export async function takenKeysWithNames(ctx: DomainContext): Promise<TakenKeyDTO[]> {
+  const rows = await db
+    .select({ key: projects.key, name: projects.name, kind: projects.kind })
+    .from(projects)
+    .where(visibleProjectsWhere(ctx, { kind: 'any' }));
+  const open = new Map(rows.map((row) => [row.key, row]));
+  return (await takenKeys(ctx)).map((key) => {
+    const row = open.get(key);
+    return { key, usedBy: row ? { name: row.name, kind: row.kind as 'project' | 'program' } : null };
+  });
 }
 
 // --- Create ----------------------------------------------------------------------------------------

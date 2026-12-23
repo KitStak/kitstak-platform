@@ -141,6 +141,27 @@ export async function stripActivityMoney(
   );
 }
 
+/** A copied program names its source only to people who can open the source (F-185). */
+async function stripCopySource(ctx: DomainContext, items: readonly ActivityDTO[]): Promise<ActivityDTO[]> {
+  const sourceOf = (item: ActivityDTO) =>
+    item.verb === 'program.copied' ? (item.after as { readonly from?: unknown } | null)?.from : undefined;
+  const keys = [...new Set(items.map(sourceOf).filter((key): key is string => typeof key === 'string'))];
+  const open = keys.length
+    ? await db
+        .select({ key: projects.key })
+        .from(projects)
+        .where(and(visibleProjectsWhere(ctx, { kind: 'any' }), inArray(projects.key, keys)))
+    : [];
+  const readable = new Set<unknown>(open.map((row) => row.key));
+  return items.map((item) => {
+    const from = sourceOf(item);
+    if (from === undefined || readable.has(from)) return item;
+    const { from: _from, ...after } = item.after as Record<string, unknown>;
+    void _from;
+    return { ...item, after };
+  });
+}
+
 /** History stays in the original project when a task moves. Check both locations
  * before pagination, including the two project keys stored on each move event. */
 export async function visibleActivity(ctx: DomainContext): Promise<SQL> {
@@ -191,7 +212,7 @@ async function page(
     .orderBy(desc(activity.createdAt))
     .limit(limit + 1);
   const raw = rows.slice(0, limit).map(toDTO);
-  const items = await stripActivityMoney(ctx, raw);
+  const items = await stripCopySource(ctx, await stripActivityMoney(ctx, raw));
   return { items, nextCursor: rows.length > limit ? (raw.at(-1)?.createdAt ?? null) : null };
 }
 
@@ -235,5 +256,5 @@ export async function listMyActivity(ctx: DomainContext, limit = 30): Promise<re
     .where(and(eq(activity.orgId, ctx.orgId), eq(activity.actorId, ctx.userId), await visibleActivity(ctx)))
     .orderBy(desc(activity.createdAt))
     .limit(limit);
-  return stripActivityMoney(ctx, rows.map(toDTO));
+  return stripCopySource(ctx, await stripActivityMoney(ctx, rows.map(toDTO)));
 }

@@ -5,9 +5,8 @@
  * renders the wizard. Every sibling app read degrades to an empty list when the app is missing.
  */
 import 'server-only';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
-import { projects } from '@/server/db/schema';
 import {
   getDraft,
   getOrgCalendar,
@@ -15,6 +14,7 @@ import {
   listProgramTemplates,
   listPrograms,
   programKeysByDeal,
+  takenKeysWithNames,
   wizardPrefill,
 } from '@/server/domain/programs';
 import { bridge } from '@/server/domain/programs/_program';
@@ -69,15 +69,12 @@ export async function NewProgramPage({
   const crmOn = Boolean(flags.crm && availability.crm);
   const pulseOn = Boolean(flags.pulse);
 
-  const [calendar, drafts, templates, programs, keyRows, draft, prefill] = await Promise.all([
+  const [calendar, drafts, templates, programs, taken, draft, prefill] = await Promise.all([
     getOrgCalendar(ctx),
     safe(listDrafts(ctx), [] as WizardDraftDTO[]),
     safe(listProgramTemplates(ctx), []),
     safe(listPrograms(ctx), []),
-    db
-      .select({ key: projects.key, name: projects.name, kind: projects.kind })
-      .from(projects)
-      .where(and(eq(projects.orgId, ctx.orgId), isNull(projects.deletedAt))),
+    takenKeysWithNames(ctx),
     draftId ? safe(getDraft(ctx, draftId), null) : Promise.resolve(null),
     crmItem || template || copy || customer
       ? safe(
@@ -172,11 +169,6 @@ export async function NewProgramPage({
       (await safe(dealFactsFor(ctx, crmItem), null)))
     : null;
 
-  const taken = keyRows.map((row) => ({
-    key: row.key,
-    name: row.name,
-    kind: row.kind as 'project' | 'program',
-  }));
   const takenSet = new Set(taken.map((row) => row.key));
 
   const data: WizardData = {
