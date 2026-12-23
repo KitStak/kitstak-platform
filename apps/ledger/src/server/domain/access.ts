@@ -49,6 +49,18 @@ export const canClaimLedger = scoped(async function canClaimLedger(ctx: DomainCo
   return canClaim(await listLedgerAccess(bridgeDb(), ctx.orgId), ctx.userId);
 });
 
+/**
+ * Whether this person holds one of `rights`, asked of the central check with the access already
+ * loaded. A flag for the screen, a filter on rows and a second rule after `requireRight` ask here.
+ */
+export const mayLedger = scoped(function mayLedger(
+  who: Pick<DomainContext, 'orgId' | 'userId'>,
+  access: Pick<LedgerAccess, 'assignments'>,
+  ...rights: readonly LedgerRight[]
+): boolean {
+  return ledgerAllows(who, access.assignments, ...rights);
+});
+
 /** Throws FORBIDDEN unless the person holds one of `rights`. Returns their access. */
 export const requireRight = scoped(async function requireRight(
   ctx: DomainContext,
@@ -56,8 +68,7 @@ export const requireRight = scoped(async function requireRight(
 ): Promise<LedgerAccess> {
   const access = await ledgerAccessFor(ctx);
   // The central check (T-08): deny by default, through `authorize()` in @kitstak/permissions.
-  if (!ledgerAllows(ctx, access.assignments, ...rights))
-    throw forbidden("Your Ledger role doesn't include this.");
+  if (!mayLedger(ctx, access, ...rights)) throw forbidden("Your Ledger role doesn't include this.");
   return access;
 });
 
@@ -70,8 +81,7 @@ export const assertRight = scoped(function assertRight(
   access: LedgerAccess,
   ...rights: LedgerRight[]
 ): void {
-  if (!ledgerAllows(ctx, access.assignments, ...rights))
-    throw forbidden("Your Ledger role doesn't include this.");
+  if (!mayLedger(ctx, access, ...rights)) throw forbidden("Your Ledger role doesn't include this.");
 });
 
 async function upsertRole(
