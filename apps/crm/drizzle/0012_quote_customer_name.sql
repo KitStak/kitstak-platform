@@ -5,6 +5,7 @@
  *    an approved quote, there is no draft.
  * 2. Backfill: quotes approved before this get the customer's name as it is now, which is what they show
  *    today. An earlier name cannot be recovered. Only rows with no copy, so a second run changes nothing.
+ *    A fresh database runs the CRM before Core creates the customers and has no quotes, so it skips this.
  * 3. A trigger refuses any later change of the row (KR001, message quote_locked). The first copy of the
  *    name is allowed. A wrong quote is corrected on a new deal. Deleting the organization still removes it.
  * 4. The Projects service role reads the name where it already reads the quote's title. It still cannot
@@ -28,12 +29,17 @@ DROP TRIGGER IF EXISTS "keep_approved_quote" ON "crm"."commercial_quotes";
 CREATE TRIGGER "keep_approved_quote" BEFORE UPDATE ON "crm"."commercial_quotes"
 FOR EACH ROW EXECUTE FUNCTION "crm"."keep_approved_quote"();
 --> statement-breakpoint
-UPDATE "crm"."commercial_quotes" q
-   SET "customer_name" = c."name"
-  FROM "core"."customers" c
- WHERE c."id" = q."customer_id"
-   AND c."org_id" = q."org_id"
-   AND q."customer_name" IS NULL;
+DO $$
+BEGIN
+  IF to_regclass('core.customers') IS NOT NULL THEN
+    UPDATE "crm"."commercial_quotes" q
+       SET "customer_name" = c."name"
+      FROM "core"."customers" c
+     WHERE c."id" = q."customer_id"
+       AND c."org_id" = q."org_id"
+       AND q."customer_name" IS NULL;
+  END IF;
+END $$;
 --> statement-breakpoint
 DO $$
 BEGIN
