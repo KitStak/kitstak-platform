@@ -8,6 +8,7 @@ import { created } from '@/server/api/envelope';
 import { printRequestSchema, printToFile } from '@/server/print';
 import { idSchema } from '@/server/repositories/platform-common';
 import { requireEntity } from '@/server/repositories/platform-entities';
+import { assertTemplateInScope } from '@/server/repositories/printouts';
 
 const bodySchema = printRequestSchema
   .extend({
@@ -27,6 +28,7 @@ export const POST = defineRoute({
     const { ownerEntityType, ownerEntityId, ...request } = body;
     if (ownerEntityType && ownerEntityId)
       await requireEntity(db, auth, ownerEntityType, ownerEntityId, 'view');
+    if (request.templateId) await assertTemplateInScope(db, auth.scope, request.templateId);
     const file = await printToFile(db, { request, userId: auth.user.id, ownerEntityType, ownerEntityId });
     return created({
       fileId: file.id,
