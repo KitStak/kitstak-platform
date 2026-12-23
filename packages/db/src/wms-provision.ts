@@ -4,6 +4,7 @@ import {
   assignRole,
   coreAccess,
   createCustomRole,
+  isFresh,
   loadAssignments,
   RoleStoreError,
   type Executor,
@@ -68,10 +69,11 @@ interface NewProfile extends Profile, WmsPermissionInputs {
 /** Translate the selected roles once. Future profile edits cannot reinstate revoked grants. */
 export async function provisionWarehouseProfile(tx: Executor, input: NewProfile) {
   const { orgId, userId, actorId, sessionId } = input;
-  const actor = await queryFirst<{ role: string; fresh: boolean }>(
+  const actor = await queryFirst<{ role: string; signed_in_ms: number; now_ms: number }>(
     tx,
     sql`
-    SELECT m.role, s.created_at BETWEEN now()-interval '15 minutes' AND now() AS fresh
+    SELECT m.role, (extract(epoch from s.created_at)*1000)::float8 AS signed_in_ms,
+      (extract(epoch from now())*1000)::float8 AS now_ms
     FROM core.member m JOIN core.session s ON s.user_id=m.user_id
     WHERE m.organization_id=${orgId}::uuid AND m.user_id=${actorId}::uuid
       AND s.id::text=${sessionId} AND s.expires_at>now()
@@ -91,7 +93,7 @@ export async function provisionWarehouseProfile(tx: Executor, input: NewProfile)
     principal: { kind: 'session', orgId, userId: actorId, assignments },
     appOwner: false,
     orgOwnerOrAdmin: access.hasTemplate('owner') || access.hasTemplate('admin'),
-    freshSession: actor.fresh,
+    freshSession: isFresh(Number(actor.signed_in_ms), Number(actor.now_ms)),
   } as const;
   const admin = input.legacyRole === 'admin';
   const scopes = { warehouse: admin ? 'all' : input.warehouseIds, client: input.clients } as const;

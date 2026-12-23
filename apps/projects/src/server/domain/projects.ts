@@ -56,6 +56,7 @@ import {
 import { requireVisibleSpace } from './spaces';
 import { requireOrg, requireProject, roleForProject, visibleProjectsWhere, type KindFilter } from './access';
 import { logActivity } from './activity';
+import { assertOwnerGrant } from './owner-grant';
 import { notify } from './notifications';
 import { getPeople, isOrgMember } from './people';
 import { setFavorite } from './prefs';
@@ -516,6 +517,12 @@ export async function insertProject(
   const memberRows = new Map<string, ProjectRole>([[ctx.userId, 'owner']]);
   if (ownerId !== ctx.userId) memberRows.set(ownerId, 'owner');
   for (const m of input.members ?? []) if (!memberRows.has(m.userId)) memberRows.set(m.userId, m.role);
+  assertOwnerGrant(
+    ctx,
+    project.id,
+    'owner',
+    [...memberRows].map(([userId, role]) => ({ userId, role })),
+  );
   const validIds = new Set<string>([ctx.userId]);
   for (const id of memberRows.keys())
     if (id !== ctx.userId && (await isOrgMember(ctx, id, tx))) validIds.add(id);
@@ -635,7 +642,7 @@ export async function updateProject(
   patch: UpdateProjectInput,
 ): Promise<ProjectDetail> {
   const needsOwner = patch.visibility !== undefined || patch.ownerId !== undefined || patch.key !== undefined;
-  const { project } = await requireProject(
+  const { project, role: ownRole } = await requireProject(
     ctx,
     { id: projectId },
     needsOwner ? 'project:manage_members' : 'project:update',
@@ -714,6 +721,7 @@ export async function updateProject(
       .set(set)
       .where(and(eq(projects.orgId, ctx.orgId), eq(projects.id, projectId)));
     if (changed.includes('ownerId') && next.ownerId) {
+      assertOwnerGrant(ctx, projectId, ownRole, [{ userId: next.ownerId as string, role: 'owner' }]);
       await tx
         .insert(projectMembers)
         .values({
@@ -865,7 +873,8 @@ export async function addProjectMembers(
   projectId: string,
   members: readonly { readonly userId: string; readonly role: ProjectRole }[],
 ): Promise<ProjectMemberDTO[]> {
-  const { project } = await requireProject(ctx, { id: projectId }, 'project:manage_members');
+  const { project, role } = await requireProject(ctx, { id: projectId }, 'project:manage_members');
+  assertOwnerGrant(ctx, projectId, role, members);
   await db.transaction(async (tx) => {
     const added: string[] = [];
     for (const m of members) {
@@ -905,7 +914,8 @@ export async function updateProjectMemberRole(
   userId: string,
   role: ProjectRole,
 ): Promise<ProjectMemberDTO[]> {
-  await requireProject(ctx, { id: projectId }, 'project:manage_members');
+  const access = await requireProject(ctx, { id: projectId }, 'project:manage_members');
+  assertOwnerGrant(ctx, projectId, access.role, [{ userId, role }]);
   if (role !== 'owner') await assertAnotherOwner(projectId, userId);
   await db.transaction(async (tx) => {
     const [before] = await tx

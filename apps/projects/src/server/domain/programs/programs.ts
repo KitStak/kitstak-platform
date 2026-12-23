@@ -38,6 +38,7 @@ import { toStatusDTO, type DomainContext } from '../_shared';
 import { requireOrg, rolesForProjects, visibleProjectsWhere } from '../access';
 import { projectAllows } from '../authz';
 import { logActivity } from '../activity';
+import { assertOwnerGrant } from '../owner-grant';
 import { getPeople } from '../people';
 import { crmRecordPrefill } from '@/server/integrations/crm';
 import { insertProject, listProjectMembers, takenProjectKeys } from '../projects';
@@ -776,6 +777,7 @@ export async function updateProgram(
       .set({ ...set, updatedAt: new Date() })
       .where(eq(projects.id, program.id));
     if (patch.ownerId) {
+      assertOwnerGrant(ctx, program.id, access.role, [{ userId: patch.ownerId, role: 'owner' }]);
       await tx
         .insert(projectMembers)
         .values({
