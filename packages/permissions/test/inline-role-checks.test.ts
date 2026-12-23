@@ -130,7 +130,10 @@ it('writes no new permission check against a role name outside the central check
     return;
   }
   // Exact equality: a new comparison fails, and so does a stale entry after one is removed.
-  expect(found).toEqual(frozen);
+  // The counts of an app that has its own list are not read any more. They go away with the last app.
+  expect(found).toEqual(
+    Object.fromEntries(Object.entries(frozen).filter(([file]) => !moved.has(file.split('/')[1]!))),
+  );
 });
 
 // Files that define or label a key, not check it.
