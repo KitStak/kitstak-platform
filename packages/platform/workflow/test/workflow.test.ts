@@ -630,6 +630,29 @@ describe.skipIf(!withDb)('core.workflow_definitions and core.workflow_runs', () 
       ]);
     }));
 
+  it('ends the run when an action hands back more than the log holds, or something that is not JSON', () =>
+    world(async (tx, { orgA }) => {
+      const crm = { orgId: orgA, app: 'crm' } as const;
+      const big: ActionHandler<Tx> = async () => ({ applied: true, result: { blob: 'x'.repeat(100_000) } });
+      const odd: ActionHandler<Tx> = async () => ({ applied: true, result: { count: BigInt(10) } });
+      await createDefinition(tx, crm, { kind: 'big', name: 'Big', actions: [{ type: 'big' }] });
+      await createDefinition(tx, crm, { kind: 'odd', name: 'Odd', actions: [{ type: 'odd' }] });
+      for (const kind of ['big', 'odd']) {
+        const ran = await runWorkflows(
+          tx,
+          crm,
+          { kind, subject: item, facts: {}, dedupeKey: `${kind}:i-1` },
+          { handlers: { big, odd }, failure: 'stop' },
+        );
+        expect(ran.rules[0]!.status).toBe('done');
+      }
+      const runs = await listRuns(tx, crm);
+      expect(runs.map((r) => r.status)).toEqual(['done', 'done']);
+      for (const run of runs)
+        expect(run.result).toMatchObject({ truncated: true, actions: [{ applied: true, failed: false }] });
+      expect(JSON.stringify(runs)).not.toContain('xxxx');
+    }));
+
   it('fails a rule whose action the app has no handler for, and one named like something every object has', () =>
     world(async (tx, { orgA }) => {
       const crm = { orgId: orgA, app: 'crm' } as const;
