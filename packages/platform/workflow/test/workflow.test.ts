@@ -33,7 +33,7 @@ import {
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const migration = readFileSync(new URL('../../../db/drizzle/0068_workflow.sql', import.meta.url), 'utf8');
+const migration = readFileSync(new URL('../../../db/drizzle/0069_workflow.sql', import.meta.url), 'utf8');
 const NOW = new Date('2026-12-15T12:00:00Z');
 
 describe('the workflow contract', () => {
@@ -599,6 +599,35 @@ describe.skipIf(!withDb)('core.workflow_definitions and core.workflow_runs', () 
       ]);
       expect(await marks(tx)).toEqual(['two']);
       expect(await listRuns(tx, crm)).toHaveLength(2);
+    }));
+
+  it('keeps what an action hands back, and fails a rule whose transaction is refused at the end', () =>
+    world(async (tx, { orgA }) => {
+      const crm = { orgId: orgA, app: 'crm' } as const;
+      const make: ActionHandler<Tx> = async () => ({ applied: true, result: { recordId: 'r-1' } });
+      await createDefinition(tx, crm, { kind: 'k', name: 'Makes', actions: [{ type: 'make' }] });
+      const event = { kind: 'k', subject: item, facts: {} };
+      const kept = await runWorkflows(tx, crm, event, { handlers: { make }, failure: 'rollback' });
+      expect(kept.rules[0]!.actions[0]!.result).toEqual({ recordId: 'r-1' });
+      expect((await listRuns(tx, crm))[0]!.result).toMatchObject({
+        actions: [{ result: { recordId: 'r-1' } }],
+      });
+
+      // The handlers all return, then the transaction itself is refused (a deferred constraint, say).
+      const refusing = {
+        execute: (query: Parameters<Tx['execute']>[0]) => tx.execute(query),
+        transaction: <T>(fn: (inner: Tx) => Promise<T>): Promise<T> =>
+          tx.transaction(async (inner) => {
+            await fn(inner);
+            throw new Error('refused at the end');
+          }),
+      } as unknown as Tx;
+      const refused = await runWorkflows(refusing, crm, event, { handlers: { make }, failure: 'rollback' });
+      expect(refused.rules[0]!.status).toBe('failed');
+      expect(refused.rules[0]!.message).toBe('refused at the end');
+      expect(refused.rules[0]!.actions).toEqual([
+        { type: 'make', applied: false, failed: true, message: 'refused at the end' },
+      ]);
     }));
 
   it('fails a rule whose action the app has no handler for, and one named like something every object has', () =>

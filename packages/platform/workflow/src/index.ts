@@ -1,6 +1,6 @@
 /**
  * The shared workflow engine (CORE-15), on `core.workflow_definitions` and `core.workflow_runs`
- * (packages/db/drizzle/0068_workflow.sql).
+ * (packages/db/drizzle/0069_workflow.sql).
  *
  * A rule ("definition") belongs to one app in one organization: when something of `kind` happens
  * to a record, and the record's facts meet the rule's conditions, the rule's actions run. This
@@ -717,6 +717,8 @@ export interface ActionReport {
   readonly applied: boolean;
   readonly failed: boolean;
   readonly message: string;
+  /** What the action handed back (the id of a record it made, say). Kept in the run log. */
+  readonly result?: Record<string, unknown>;
 }
 
 export interface RuleReport {
@@ -779,6 +781,9 @@ async function runActions<Db extends WorkflowDb>(
       applied: done.applied,
       failed: false,
       message: (done.message ?? '').slice(0, 500),
+      ...(done.result && typeof done.result === 'object' && !Array.isArray(done.result)
+        ? { result: done.result }
+        : {}),
     };
   };
   if (options.failure === 'rollback') {
@@ -793,9 +798,20 @@ async function runActions<Db extends WorkflowDb>(
           }
         }
       });
-    } catch {
-      // Everything the rule did is undone; say so for the actions that had gone through.
-      return reports.map((r) => (r.failed ? r : { ...r, applied: false }));
+    } catch (error) {
+      // Everything the rule did is undone; say so for the actions that had gone through. When no
+      // action failed, the transaction itself did (a deferred constraint at the commit, say): the
+      // rule failed all the same, and the last action carries the reason.
+      const undoneReports = reports.map((r) => {
+        if (r.failed) return r;
+        const { result: _dropped, ...rest } = r;
+        return { ...rest, applied: false };
+      });
+      if (undoneReports.length > 0 && !undoneReports.some((r) => r.failed)) {
+        const last = undoneReports.length - 1;
+        undoneReports[last] = { ...undoneReports[last]!, failed: true, message: failureText(error) };
+      }
+      return undoneReports;
     }
     return reports;
   }

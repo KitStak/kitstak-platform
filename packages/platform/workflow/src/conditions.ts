@@ -65,9 +65,10 @@ const first = (v: ConditionValue | undefined): unknown => (Array.isArray(v) ? v[
 const asList = (v: ConditionValue | undefined): (string | number)[] =>
   Array.isArray(v)
     ? [...v]
-    : v === null || v === undefined || typeof v === 'boolean'
+    : v === null || typeof v === 'boolean'
       ? [String(v)]
-      : [v as string];
+      : // A stored condition with no value reads as the empty value, as it always has in the WMS.
+        [v as string];
 
 function toNumber(v: unknown): number | null {
   if (typeof v === 'number') return v;
