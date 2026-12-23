@@ -34,7 +34,10 @@ authedTest.describe('automations center', () => {
     await openCenter(page, url);
 
     // Recipe: "When Stage changes to Lost, then move the deal to <group>".
-    await page.getByRole('tab', { name: /^CRM/ }).click();
+    await page
+      .getByRole('group', { name: 'Filter recipes by category' })
+      .getByRole('button', { name: /^CRM/ })
+      .click();
     await page.locator('[data-recipe-id="crm-lost"]').click();
     const builder = page.getByTestId('automation-builder');
     await expect(builder).toBeVisible();
@@ -136,6 +139,7 @@ authedTest.describe('automations center', () => {
       .or(page.getByRole('dialog', { name: 'Discard this automation?' }));
     await expect(confirm).toBeVisible();
     await page.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(confirm).toBeHidden();
     await expect(builder).toBeVisible();
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Discard' }).click();

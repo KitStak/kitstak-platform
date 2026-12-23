@@ -5,7 +5,13 @@
 import pg from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { dbGuardStatus } from '@/server/db/system';
-import { createTestOrg, databaseReady, TEST_DATABASE_URL, type TestOrg } from '@/test/db';
+import {
+  createTestOrg,
+  databaseReady,
+  TEST_DATABASE_URL,
+  waitsForApprovalLock,
+  type TestOrg,
+} from '@/test/db';
 import type { DomainContext } from './_shared';
 import { reopenWeek } from './approvals';
 import { createPerson, removeWage, setWage } from './people';
@@ -151,31 +157,11 @@ describe.skipIf(!ready)('wages under an approved week (DB-09)', { timeout: 60_00
       await Promise.all([first.end(), second.end()]);
     });
 
-    /** Resolves once `client` waits for a lock; fails when its statement went through without waiting. */
-    const waits = async (client: pg.Client, statement: Promise<unknown>) => {
-      const pid = (client as unknown as { processID: number }).processID;
-      let done = false;
-      void statement.then(
-        () => (done = true),
-        () => (done = true),
-      );
-      for (let tries = 0; tries < 200; tries += 1) {
-        const [row] = await org.query<{ waiting: boolean }>(
-          `select exists (select 1 from pg_locks where pid = $1 and locktype = 'advisory' and not granted) as waiting`,
-          [pid],
-        );
-        if (row!.waiting) return;
-        if (done) break;
-        await new Promise((resolve) => setTimeout(resolve, 25));
-      }
-      throw new Error('The second save did not wait for the first one.');
-    };
-
     it('holds the wage until the approval is saved, then refuses it', async () => {
       await first.query(APPROVE, [org.orgId, site, WEEK]);
       const raise = second.query(RAISE, [org.orgId, person]);
       const refused = expect(raise).rejects.toMatchObject({ code: 'KC006' });
-      await waits(second, raise);
+      await waitsForApprovalLock(org, raise);
       await first.query('commit');
       await refused;
       await second.query('rollback');
@@ -185,7 +171,7 @@ describe.skipIf(!ready)('wages under an approved week (DB-09)', { timeout: 60_00
     it('holds the approval until the wage is saved', async () => {
       await first.query(RAISE, [org.orgId, person]);
       const approve = second.query(APPROVE, [org.orgId, site, WEEK]);
-      await waits(second, approve);
+      await waitsForApprovalLock(org, approve);
       await first.query('commit');
       await approve;
       await second.query('commit');

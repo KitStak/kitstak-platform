@@ -23,6 +23,8 @@ const LOOKUPS =
  */
 const DISPLAY_ONLY = [
   'features/clients/client-page.tsx#ClientPage',
+  // The "Open the CRM account" link on that page: only its address is read, and nothing is saved.
+  'features/clients/server/sibling-links.ts#clientSiblingLinks',
   'server/domain/entries.ts#warehouseBase',
   'server/domain/job-program.ts#getJobProgram',
   'server/domain/job-shipments.ts#getJobShipments',

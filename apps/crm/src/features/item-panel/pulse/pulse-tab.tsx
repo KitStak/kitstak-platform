@@ -156,7 +156,7 @@ function JobCard({
           <ProgressBar
             value={done}
             size="sm"
-            tone={tone === 'bad' ? 'danger' : tone === 'warn' ? 'warning' : 'data'}
+            tone={tone === 'bad' ? 'danger' : tone === 'warn' ? 'warning' : 'primary'}
             label={`${job.number} is ${done} percent done`}
           />
         )}

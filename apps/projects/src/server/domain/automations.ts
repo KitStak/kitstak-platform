@@ -5,6 +5,7 @@
  * MAX_AUTOMATION_DEPTH. A failing action records a failed run; it never breaks the user's change.
  */
 import 'server-only';
+import { cutText } from '@kitstak/contracts/cut-text';
 import { projectFeatureEnabled } from '@/server/entitlements';
 import { forbidden as featureDenied } from '@/server/errors';
 import { and, count, max, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
@@ -690,10 +691,11 @@ async function applyAction(
                   originalCtx,
                 )
               )[0] ?? null);
-      const title = (
+      const title = cutText(
         cleanText(fill(action.title.replaceAll('{task}', row.title), label, row.projectName, event)) ??
-        `Follow up on ${row.title}`
-      ).slice(0, 500);
+          `Follow up on ${row.title}`,
+        500,
+      );
       const created = await taskApi.createTask(autoCtx, {
         projectId: action.projectId ?? row.projectId,
         title,

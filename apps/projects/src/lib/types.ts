@@ -272,6 +272,9 @@ export interface TaskDetail extends TaskSummary {
   readonly blockedBy: readonly DependencyDTO[];
   /** Tasks waiting on this task. */
   readonly blocking: readonly DependencyDTO[];
+  /** How many more there are in projects the viewer cannot open. Never which ones. */
+  readonly hiddenBlockedByCount: number;
+  readonly hiddenBlockingCount: number;
   readonly watcherIds: readonly string[];
   readonly links: readonly IntegrationLinkDTO[];
   readonly timeTotalMinutes: number;

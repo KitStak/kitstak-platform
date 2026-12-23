@@ -14,6 +14,7 @@
  * Approval, rejection and void are in expense-approval.ts; paying people back in reimbursements.ts.
  */
 import 'server-only';
+import { cutText } from '@kitstak/contracts/cut-text';
 import { notifyPeople } from './notifications';
 import { sql } from 'drizzle-orm';
 import { db, type Transaction } from '@/server/db';
@@ -305,7 +306,7 @@ async function prepare(
   return {
     kind,
     spentOn: input.spentOn,
-    merchant: textOrNull(input.merchant)?.slice(0, 120) ?? null,
+    merchant: cutText(textOrNull(input.merchant), 120),
     paidFromAccountId: paidFrom,
     amountCents: input.amountCents,
     memo: textOrNull(input.memo)?.slice(0, 2000) ?? null,

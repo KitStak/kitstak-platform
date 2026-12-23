@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pickMostVisibleSection, visibleHeight } from '@/app/(app)/dev/ui/_components/showcase-nav';
-import { GOTO_SHORTCUTS, STATIC_SHORTCUTS, WHATS_NEW } from '@/components/layout/help-content';
+import { GOTO_SHORTCUTS, staticShortcutsFor, WHATS_NEW } from '@/components/layout/help-content';
 import { gotoTarget } from '@/components/layout/goto-shortcuts';
 import { withIntrinsicSize, renderBarcodeSvg } from '@/components/ui/barcode';
 import { BRAND_NAME, PRODUCT_NAME } from '@/config/brand';
@@ -118,9 +118,10 @@ describe('help content', () => {
     const keys = GOTO_SHORTCUTS.map((s) => s.key);
     expect(new Set(keys).size).toBe(keys.length);
     expect(keys).toEqual(expect.arrayContaining(['d', 'o', 'i', 'p', 'r', 'j']));
-    for (const s of GOTO_SHORTCUTS) expect(gotoTarget(s.key)).toBe(s.href);
-    expect(STATIC_SHORTCUTS.filter((s) => s.group === 'Navigation')).toHaveLength(GOTO_SHORTCUTS.length);
-    expect(STATIC_SHORTCUTS.some((s) => s.group === 'Grids')).toBe(true);
+    for (const s of GOTO_SHORTCUTS) expect(gotoTarget(s.key, GOTO_SHORTCUTS)).toBe(s.href);
+    const fixed = staticShortcutsFor(GOTO_SHORTCUTS);
+    expect(fixed.filter((s) => s.group === 'Navigation')).toHaveLength(GOTO_SHORTCUTS.length);
+    expect(fixed.some((s) => s.group === 'Grids')).toBe(true);
   });
 
   it("dates and versions every What's new entry", () => {

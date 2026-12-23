@@ -4,7 +4,7 @@ export interface UsageSummary {
   readonly allowance: number;
   readonly percent: number;
   /** `data` until the warning line, then warning, then danger at the allowance. */
-  readonly tone: 'data' | 'warning' | 'danger';
+  readonly tone: 'primary' | 'warning' | 'danger';
   /** Linear projection of runs at month end. */
   readonly forecast: number;
   readonly forecastOver: boolean;
@@ -26,7 +26,7 @@ export function summarizeUsage(input: {
     used: input.used,
     allowance,
     percent: Math.min(100, ratio * 100),
-    tone: ratio >= 1 ? 'danger' : ratio >= WARNING_RATIO ? 'warning' : 'data',
+    tone: ratio >= 1 ? 'danger' : ratio >= WARNING_RATIO ? 'warning' : 'primary',
     forecast,
     forecastOver: forecast > allowance,
   };

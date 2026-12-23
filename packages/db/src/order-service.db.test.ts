@@ -117,8 +117,11 @@ it.skipIf(!url).each(['build', 'deal'] as const)(
           [orgId, req.sourceId, customerId, userId],
         );
         const read = (tx: Executor) =>
-          queryRows(tx, sql`select title from crm.commercial_quotes where deal_id=${req.sourceId} for share`);
-        expect(await scoped('projects', read)).toEqual([{ title: 'Sample' }]);
+          queryRows(
+            tx,
+            sql`select title,customer_name from crm.commercial_quotes where deal_id=${req.sourceId} for share`,
+          );
+        expect(await scoped('projects', read)).toEqual([{ title: 'Sample', customer_name: null }]);
         expect(await scoped('projects', read, randomUUID())).toEqual([]);
         await expect(
           scoped('projects', (tx) => queryRows(tx, sql`select total_cents from crm.commercial_quotes`)),

@@ -9,7 +9,8 @@ import {
 } from '@/lib/grid-defs/integrations/rule-fields';
 import { matchesDateSpec, evaluateCondition } from '@/server/domain/conditions';
 import { connectionLabelOf } from '@/server/repositories/carriers';
-import { importTitle, unavailableReason } from '@/components/integrations/imports-hub';
+import { importTitle } from '@/components/integrations/imports-hub';
+import { IMPORT_DEFINITIONS } from '@/server/imports/registry';
 import { mergeApplyFailures } from '@/server/imports/pipeline';
 import type { ImportPreview } from '@/server/imports/validate';
 
@@ -114,11 +115,8 @@ describe('imports hub', () => {
     expect(importTitle('Import Po Serial Numbers')).toBe('Import PO Serial Numbers');
     expect(importTitle('Import Products')).toBe('Import Products');
   });
-  it('explains unconfigured imports', () => {
-    expect(unavailableReason({ configured: true, title: 'X' })).toBeNull();
-    expect(unavailableReason({ configured: false, title: 'Bulk Import Users' })).toMatch(
-      /isn't available yet/,
-    );
+  it('has a working handler for every registered import, so the hub hides none today', () => {
+    expect(IMPORT_DEFINITIONS.filter((def) => !def.handler.configured).map((def) => def.key)).toEqual([]);
   });
   it('folds dry-run apply failures into the preview', () => {
     const preview: ImportPreview = {

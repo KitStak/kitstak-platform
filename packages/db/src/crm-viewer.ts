@@ -1,0 +1,135 @@
+/**
+ * Who is reading CRM rows from a sibling app, and which records that person may be shown: the CRM
+ * board rule (AZ-03, F-137, F-173) for one request. The one copy Projects and Pulse share; each app
+ * passes its own permission check and role parser.
+ *
+ * The inputs are the ones the home page search uses for the same person: their CRM role templates
+ * (or their organization role while the CRM does not use Core roles) and the CRM read permissions.
+ * A person who holds no CRM read permission is shown no CRM row.
+ *
+ * Jobs, automations and integrations act for the organization, not for a person, and keep reading
+ * every board, as the CRM does for a caller with no user.
+ */
+import { sql, type SQL } from 'drizzle-orm';
+import { dealFactsMany } from './crm-deal-facts';
+import {
+  crmBoardViewer,
+  crmRead,
+  crmVisibleBoards,
+  type CrmBoardRole,
+  type CrmBoardViewer,
+} from './crm-read';
+import {
+  resolveAppAssignments,
+  templateAssignment,
+  unscopedAssignments,
+  usesCoreRoles,
+  type RoleAssignment,
+} from './member-roles';
+import { isUuid, queryRows, sqlUuidList, type Executor } from './programs/executor';
+
+export interface CrmReader {
+  readonly orgId: string;
+  readonly userId: string;
+  readonly actorKind: string;
+}
+
+export interface CrmViewerParts {
+  /** The organization role in a stored member role, or null when it names none. */
+  readonly parseOrgRole: (raw: string | null | undefined) => CrmBoardRole | null;
+  /** The CRM permission check of the capability registry over these assignments. */
+  readonly can: (
+    who: {
+      readonly kind: 'session';
+      readonly orgId: string;
+      readonly userId: string;
+      readonly assignments: readonly RoleAssignment[];
+    },
+    permission: string,
+  ) => boolean;
+}
+
+/** The CRM viewer behind a reader. Throws when the read fails: a failed read is never a grant. */
+export async function loadCrmViewer(
+  db: Pick<Executor, 'execute'>,
+  reader: CrmReader,
+  parts: CrmViewerParts,
+): Promise<CrmBoardViewer> {
+  const { orgId, userId } = reader;
+  if (reader.actorKind !== 'user')
+    return { orgId, userId, role: 'owner', readAll: true, boards: true, items: true };
+  // The organization membership, read here: with Core roles the role on the app's own context is the
+  // person's role in that app, and the CRM rule goes by the organization role.
+  const [row] = await queryRows<{ role: string }>(
+    db,
+    sql`select role from core.member where organization_id = ${orgId} and user_id = ${userId} limit 1`,
+  );
+  const membership = parts.parseOrgRole(row?.role);
+  if (!membership) return { orgId, userId, role: 'guest', readAll: false, boards: false, items: false };
+  const legacy = (row?.role ?? '')
+    .split(',')
+    .map((part) => templateAssignment('crm', 'crm.' + part.trim()))
+    .filter((grant) => grant != null);
+  const loaded = await resolveAppAssignments(db, { app: 'crm', orgId, userId }, legacy);
+  const who = {
+    kind: 'session',
+    orgId,
+    userId,
+    assignments: unscopedAssignments(loaded.filter((grant) => grant.app === 'crm')),
+  } as const;
+  return crmBoardViewer({
+    orgId,
+    userId,
+    membership,
+    coreRoles: usesCoreRoles('crm'),
+    assignments: loaded,
+    can: (permission) => parts.can(who, permission),
+  });
+}
+
+/**
+ * WHERE fragment for CRM boards (alias `b`) whose items this viewer may be shown. False for a
+ * person who does not hold `crm.items.read`.
+ */
+export const crmVisibleItems = (viewer: CrmBoardViewer): SQL =>
+  viewer.items ? crmVisibleBoards(viewer) : sql`false`;
+
+/** Ids among `itemIds` that sit on a board this viewer may be shown. */
+export async function visibleCrmItems(
+  db: Pick<Executor, 'execute'>,
+  viewer: CrmBoardViewer,
+  itemIds: readonly string[],
+): Promise<Set<string>> {
+  const valid = [...new Set(itemIds.filter(isUuid))];
+  if (valid.length === 0) return new Set();
+  const found = await queryRows<{ id: string }>(
+    db,
+    sql`select i.id::text as id
+          from ${crmRead.items(viewer.orgId)} i join ${crmRead.boards(viewer.orgId)} b on b.id = i.board_id
+         where i.org_id = ${viewer.orgId}::uuid and i.id in ${sqlUuidList(valid)} and i.deleted_at is null
+           and ${crmVisibleItems(viewer)}`,
+  );
+  return new Set(found.map((row) => row.id));
+}
+
+/** The one refusal for a record that is not there and one on a board the person may not see. */
+export const CRM_RECORD_UNAVAILABLE = 'That CRM record is not available in this workspace.';
+
+/** Ids among `itemIds` that are live deals (or accounts) on a board this viewer may be shown. */
+export async function visibleCrmRecords(
+  db: Executor,
+  viewer: CrmBoardViewer,
+  itemIds: readonly string[],
+  kind: 'deal' | 'account',
+): Promise<Set<string>> {
+  const facts = await dealFactsMany(
+    db,
+    viewer.orgId,
+    itemIds.map((id) => id.trim().toLowerCase()),
+  );
+  return visibleCrmItems(
+    db,
+    viewer,
+    facts.filter((fact) => fact.boardKind === kind).map((fact) => fact.itemId),
+  );
+}
