@@ -33,10 +33,14 @@ describe('the notification contract', () => {
     expect(list?.split(',').map((name) => name.trim().replaceAll("'", ''))).toEqual([...MODULES]);
   });
 
-  it('keeps the table closed: row level security on, nothing for PUBLIC, no policy of its own', () => {
+  it('keeps the table closed: row level security on, nothing for PUBLIC, no policy that lets a role in', () => {
     expect(migration).toContain('ALTER TABLE core.notification_items ENABLE ROW LEVEL SECURITY');
     expect(migration).toContain('REVOKE ALL ON core.notification_items FROM PUBLIC');
-    expect(migration).not.toMatch(/CREATE POLICY|GRANT /);
+    // The only policy is the restrictive organization lock, which can narrow access and never widen it.
+    const policies = migration.match(/CREATE POLICY [^;]+;/g) ?? [];
+    expect(policies).toHaveLength(1);
+    expect(policies[0]).toContain('notification_items_org ON core.notification_items AS RESTRICTIVE');
+    expect(migration).not.toMatch(/GRANT /);
   });
 
   it('accepts only a path inside the app as a link', () => {
@@ -397,6 +401,31 @@ describe.skipIf(!withDb)('core.notification_items', () => {
         sql`select org_id from core.notification_items where user_id in (${ann}, ${bob})`,
       );
       expect(left.rows).toEqual([{ org_id: orgA }]);
+    }));
+
+  it('keeps a role inside its organization even under a policy that forgets the organization', () =>
+    world(async (tx, { orgA, orgB, ann }) => {
+      await addNotifications(tx, { orgId: orgA, app: 'crew' }, [{ userId: ann, kind: 'k' }]);
+      await addNotifications(tx, { orgId: orgB, app: 'crew' }, [{ userId: ann, kind: 'k' }]);
+      await tx.execute(sql`grant usage on schema core to crew_app`);
+      await tx.execute(sql`grant select, insert, update, delete on core.notification_items to crew_app`);
+      await tx.execute(
+        sql`create policy test_forgets_org on core.notification_items for all to crew_app using (true) with check (true)`,
+      );
+      await tx.execute(sql`select set_config('crew.org_id', ${orgA}, true)`);
+      await tx.execute(sql`set local role crew_app`);
+      const seen = await tx.execute(sql`select distinct org_id from core.notification_items`);
+      expect(seen.rows).toEqual([{ org_id: orgA }]);
+      const gone = await tx.execute(sql`delete from core.notification_items where org_id = ${orgB}`);
+      expect(gone.rowCount).toBe(0);
+      await expect(
+        tx.transaction((inner) =>
+          inner.execute(
+            sql`insert into core.notification_items(org_id, user_id, app, kind) values (${orgB}, ${ann}, 'crew', 'k')`,
+          ),
+        ),
+      ).rejects.toThrow();
+      await tx.execute(sql`reset role`);
     }));
 
   it('gives a guarded app role nothing until its own runner grants it', () =>

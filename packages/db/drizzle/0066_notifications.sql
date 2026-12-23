@@ -35,3 +35,16 @@ CREATE INDEX notification_items_age ON core.notification_items(app,created_at);
 ALTER TABLE core.notification_items ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 REVOKE ALL ON core.notification_items FROM PUBLIC;
+--> statement-breakpoint
+-- A second lock under every app's own policy: whatever a later policy allows, a role under row level
+-- security reaches only rows of an organization its session is scoped to. Each app names its
+-- organization in its own setting; an app's policy still has to name the app and that setting.
+CREATE POLICY notification_items_org ON core.notification_items AS RESTRICTIVE FOR ALL TO PUBLIC
+  USING (org_id = ANY (ARRAY[
+    nullif(current_setting('core.org_id', true), ''), nullif(current_setting('crew.org_id', true), ''),
+    nullif(current_setting('crm.org_id', true), ''), nullif(current_setting('ledger.org_id', true), ''),
+    nullif(current_setting('pm.org_id', true), ''), nullif(current_setting('pulse.org_id', true), '')]::uuid[]))
+  WITH CHECK (org_id = ANY (ARRAY[
+    nullif(current_setting('core.org_id', true), ''), nullif(current_setting('crew.org_id', true), ''),
+    nullif(current_setting('crm.org_id', true), ''), nullif(current_setting('ledger.org_id', true), ''),
+    nullif(current_setting('pm.org_id', true), ''), nullif(current_setting('pulse.org_id', true), '')]::uuid[]));
