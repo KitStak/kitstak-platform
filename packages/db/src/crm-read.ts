@@ -172,6 +172,10 @@ export type DealSelection =
   | { kind: 'won'; sinceDays?: number; limit?: number }
   | { kind: 'search'; query: string; limit: number };
 
+/** Join condition for a deal's account `a`: on a board that `visible` (over alias `b`) lets through. */
+export const visibleAccount = (orgId: string, visible: SQL): SQL =>
+  sql` and exists (select 1 from ${crmRead.boards(orgId)} b where b.id = a.board_id and ${visible})`;
+
 /** Board summaries follow CRM dashboard rules. Only an explicit done label wins,
  * unlike the legacy name fallback used for program rate prefills. */
 export async function readDealSummaries(
@@ -179,6 +183,8 @@ export async function readDealSummaries(
   orgId: string,
   hasLinks: boolean,
   selection: DealSelection,
+  /** Boards (alias `b`) the reader may be shown (`crmVisibleItems`). Without it, every board. */
+  visible?: SQL,
 ): Promise<CrmDealSummary[]> {
   const ids = selection.kind === 'ids' ? [...new Set(selection.ids.filter(isUuid))] : [];
   if (selection.kind === 'ids' && !ids.length) return [];
@@ -207,6 +213,10 @@ export async function readDealSummaries(
   const customer = hasLinks
     ? sql`(select cl.core_customer_id::text from ${crmRead.customer_links(orgId)} cl where cl.item_id = a.id limit 1)`
     : sql`null::text`;
+  // An account the reader may not see is left off the deal, its id included.
+  const accountId = visible
+    ? sql`case when a.id is not null then i.values #>> '{account,itemIds,0}' end`
+    : sql`i.values #>> '{account,itemIds,0}'`;
   const found = await queryRows<DealRow>(
     db,
     sql`select d.*, d.label ->> 'name' as stage_name, ${won} as won
@@ -215,17 +225,17 @@ export async function readDealSummaries(
                    case when (i.values #>> '{deal_value,amount}') ~ '^-?[0-9]+(\\.[0-9]+)?$' then round((i.values #>> '{deal_value,amount}')::numeric * 100)::bigint::text end as value_cents,
                    i.values #>> '{deal_value,currency}' as currency,
                    left(i.values #>> '{close_date,date}', 10) as close_date,
-                   i.values #>> '{account,itemIds,0}' as account_item_id,
+                   ${accountId} as account_item_id,
                    a.name as account_name,
                    ${customer} as core_customer_id,
                    i.updated_at
               from ${crmRead.items(orgId)} i
               join ${crmRead.boards(orgId)} b on b.id = i.board_id
-              left join ${crmRead.items(orgId)} a on a.id::text = i.values #>> '{account,itemIds,0}' and a.org_id = i.org_id and a.deleted_at is null
+              left join ${crmRead.items(orgId)} a on a.id::text = i.values #>> '{account,itemIds,0}' and a.org_id = i.org_id and a.deleted_at is null${visible ? visibleAccount(orgId, visible) : sql``}
              where i.org_id = ${orgId} and b.kind::text = 'deals'
                and b.deleted_at is null and b.archived_at is null
                and i.deleted_at is null and i.archived_at is null and i.parent_item_id is null
-               and ${where}
+               and ${where} and ${visible ?? sql`true`}
           ) d
          ${selection.kind === 'won' ? sql`where ${won} ${since}` : sql``}
          order by ${order}
@@ -256,6 +266,8 @@ export async function readAccountSummaries(
   orgId: string,
   hasLinks: boolean,
   ids: readonly string[],
+  /** Boards (alias `b`) the reader may be shown (`crmVisibleItems`). Without it, every board. */
+  visible?: SQL,
 ): Promise<CrmAccountSummary[]> {
   const clean = [...new Set(ids.filter(isUuid))];
   if (!clean.length) return [];
@@ -275,7 +287,8 @@ export async function readAccountSummaries(
                     jsonb_array_elements(case when jsonb_typeof(c.settings -> 'labels') = 'array' then c.settings -> 'labels' else '[]'::jsonb end) l
                    where c.board_id = i.board_id and c.key = 'health' and c.deleted_at is null and l ->> 'id' = i.values #>> '{health,labelId}' limit 1) as health
             from ${crmRead.items(orgId)} i
-           where i.org_id = ${orgId} and i.deleted_at is null and i.id in ${sqlUuidList(clean)}`,
+           where i.org_id = ${orgId} and i.deleted_at is null and i.id in ${sqlUuidList(clean)}
+             ${visible ? sql`and exists (select 1 from ${crmRead.boards(orgId)} b where b.id = i.board_id and ${visible})` : sql``}`,
   );
   return found.map((row) => ({
     id: row.id,

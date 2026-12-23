@@ -8,6 +8,7 @@ export {
   wmsTenantSchemaFor,
   type IntegrationAvailability,
 } from './detect';
+export { crmItemsVisible } from './crm-viewer';
 export {
   crmReady,
   getAccounts,

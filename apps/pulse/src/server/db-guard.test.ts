@@ -86,6 +86,7 @@ const SIBLING_ALLOWED = new Set([
   'server/integrations/detect.ts',
   'server/integrations/index.ts',
   'server/integrations/crm.ts',
+  'server/integrations/crm-viewer.ts',
   'server/integrations/customers.ts',
   'server/integrations/crew.ts',
   'server/integrations/projects.ts',
@@ -96,7 +97,6 @@ const SIBLING_ALLOWED = new Set([
   'server/domain/ledger.ts',
   'server/domain/sync-ledger.ts',
   'features/jobs/server/job-sources.ts',
-  'features/clients/server/sibling-links.ts',
 ]);
 
 const SYSTEM_DB_ALLOWED = new Set(['server/db/system.ts', 'server/auth.ts']);
