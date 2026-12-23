@@ -6,7 +6,7 @@
  * counting minutes from every site. Not an entry point: callers check the role first.
  */
 import 'server-only';
-import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, notInArray } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, notInArray, sql } from 'drizzle-orm';
 import type { Executor } from '@/server/db';
 import {
   breakRules,
@@ -345,12 +345,17 @@ export async function rebuildTimeCards(
   return card;
 }
 
-/** Rebuilds every person with punches at a site from a date on (after a rule change). */
+/**
+ * Rebuilds every person with punches at a site from a date on (after a rule change). Each person's punch lock is taken
+ * before their punches are read, so a punch being saved is waited for and counted. `done` holds what was rebuilt and
+ * is skipped: a second pass finds only the people the first one could not see. The caller holds `lockAllApprovals`.
+ */
 export async function rebuildSiteFrom(
   tx: Executor,
   orgId: string,
   siteId: string,
   from: string,
+  done: Set<string> = new Set(),
 ): Promise<number> {
   const rows = await tx
     .selectDistinct({ personId: punches.personId, workDate: punches.workDate })
@@ -363,8 +368,8 @@ export async function rebuildSiteFrom(
         gte(punches.workDate, from),
         isNull(punches.supersededAt),
       ),
-    );
-  const done = new Set<string>();
+    )
+    .orderBy(asc(punches.personId), asc(punches.workDate));
   let rebuilt = 0;
   for (const row of rows) {
     const basis = await personWeekBasis(tx, orgId, row.personId, row.workDate);
@@ -372,6 +377,7 @@ export async function rebuildSiteFrom(
     const key = `${row.personId}:${basis.weekStart}`;
     if (done.has(key)) continue;
     done.add(key);
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`crew-punch:${row.personId}`}))`);
     await rebuildTimeCards(tx, orgId, row.personId, row.workDate);
     rebuilt += 1;
   }
