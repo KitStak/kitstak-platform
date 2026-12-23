@@ -225,6 +225,25 @@ describe('resolvePanel: permission', () => {
   });
 });
 
+describe('resolvePanel: field denies of a role that does not cover the record', () => {
+  it('keeps the deny of a role limited to places when the record names no place', () => {
+    const assignments: RoleAssignment[] = [
+      ...everything(),
+      {
+        app: 'wms',
+        role: 'custom:limited',
+        permissions: [],
+        denies: ['wms.carrier_cost'],
+        scopes: { warehouse: ['w-1'] },
+      },
+    ];
+    const section = resolvePanel(input({ assignments })).find((s) => s.id === 'wms.customer.warehouse');
+    expect(section?.denies).toEqual(['wms.carrier_cost']);
+    // The limited role itself still shows nothing.
+    expect(ids({ assignments: assignments.filter((a) => a.role === 'custom:limited') })).toEqual([]);
+  });
+});
+
 describe('resolvePanel: tenancy and principals', () => {
   it('shows nothing for a record of another organization', () => {
     expect(ids({ record: { orgId: 'org-b' } })).toEqual([]);

@@ -32,7 +32,9 @@ export interface PanelRecord {
   readonly orgId: string;
   /**
    * Where the record sits in each contributing app, by scope kind (`{ crew: { site: 'a' } }`). A role limited to
-   * places only counts for an app whose place the host names here, so leaving one out hides, never shows.
+   * places only counts for an app whose place the host names here, so leaving one out hides the section from
+   * that role. A role with no scope at all still reads a record with no place, as in `authorize()`, so a host
+   * names the place of every record that has one.
    */
   readonly scopes?: Readonly<Partial<Record<PanelApp, Place>>>;
 }
@@ -108,7 +110,10 @@ function resolveSection(input: ResolvePanelInput, id: PanelSectionId): ResolvedS
   }
 
   const mine = (a: RoleAssignment) => a.app === section.app || (section.app === 'core' && a.app === 'portal');
-  const held = principal.assignments.filter((a) => !mine(a) || placed(a, place, rowKinds));
+  // An unplaced role grants nothing here, but its field denies still apply (PR-7), so the row stays.
+  const held = principal.assignments.map((a) =>
+    !mine(a) || placed(a, place, rowKinds) ? a : { ...a, permissions: [] },
+  );
   const actor = (assignments: readonly RoleAssignment[]): Actor => ({
     apps: user.apps,
     principal: { ...principal, assignments } as Principal,
