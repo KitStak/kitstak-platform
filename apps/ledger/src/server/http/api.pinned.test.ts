@@ -95,6 +95,7 @@ const {
   errorResponse,
   readJson,
   withMeta,
+  csvResponse,
 } = await import('./api');
 const { DomainError, forbidden } = await import('@/server/errors');
 const DomainErrorClass = DomainError;
@@ -643,5 +644,43 @@ describe('Ledger corsPreflight, errorResponse and readJson', () => {
       code: 'VALIDATION',
       message: 'The request body must be valid JSON.',
     });
+  });
+});
+
+describe('csvResponse', () => {
+  const read = async (response: Response) => ({
+    status: response.status,
+    bytes: [...new Uint8Array(await response.arrayBuffer())],
+    headers: Object.fromEntries(response.headers),
+  });
+  const utf8 = (text: string): number[] => [...new TextEncoder().encode(text)];
+  const BOM = [0xef, 0xbb, 0xbf];
+
+  it('answers the file with these headers and one byte order mark', async () => {
+    expect(await read(csvResponse('jobs.csv', 'a,b\r\n1,2\r\n'))).toEqual({
+      status: 200,
+      bytes: [...BOM, ...utf8('a,b\r\n1,2\r\n')],
+      headers: {
+        'content-type': 'text/csv; charset=utf-8',
+        'content-disposition': 'attachment; filename="jobs.csv"',
+        'cache-control': 'no-store',
+        'x-content-type-options': 'nosniff',
+      },
+    });
+    expect((await read(csvResponse('jobs.csv', '\uFEFFa,b'))).bytes).toEqual([...BOM, ...utf8('a,b')]);
+    expect((await read(csvResponse('jobs.csv', ''))).bytes).toEqual(BOM);
+  });
+
+  it('keeps only letters, digits, dot, dash and underscore in the file name', () => {
+    const named = (fileName: string) => csvResponse(fileName, '').headers.get('content-disposition');
+    expect(named('Aging (May) 2026.csv')).toBe('attachment; filename="Aging-May-2026.csv"');
+    expect(named('a"; filename="evil.exe')).toBe('attachment; filename="a-filename-evil.exe"');
+    expect(named('../../etc/passwd')).toBe('attachment; filename="..-..-etc-passwd"');
+    expect(named('r\u00e9sum\u00e9\r\nX-Injected: 1.csv')).toBe(
+      'attachment; filename="r-sum-X-Injected-1.csv"',
+    );
+    expect(named('--jobs--')).toBe('attachment; filename="jobs"');
+    expect(named('')).toBe('attachment; filename="export.csv"');
+    expect(named('///')).toBe('attachment; filename="export.csv"');
   });
 });
