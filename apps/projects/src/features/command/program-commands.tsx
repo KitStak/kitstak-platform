@@ -30,14 +30,13 @@ import { PROGRAM_TAB_META } from '@/features/programs/frame/program-tabs';
 import {
   floorTodayHref,
   logOutputHref,
-  newBuildLive,
   newProgramHref,
   planBuildsHref,
   programBuildsHref,
   programHref,
-  programPageLive,
 } from '@/features/programs/kit/live-pages';
 import { Item, REMOTE, groupClass } from './palette-item';
+import { programCreateEntries, programPicksLive, programWorkspaceActions } from './palette-rules';
 
 export type ProgramPick = 'log' | 'plan';
 
@@ -85,17 +84,11 @@ export function pickHref(
   return pick === 'log' ? logOutputHref(program.key, program.today.date) : planBuildsHref(program.key);
 }
 
-/** Whether the program picker can lead anywhere (both picks need the program page and its overlays). */
-export function programPicksLive(): boolean {
-  return programPageLive('workspace') && programPageLive('overlays');
-}
+export { programPicksLive };
 
 /** Whether ProgramCreateItems would show anything. */
 export function programCreateLive(canCreate: boolean, hasPrograms: boolean): boolean {
-  return (
-    (canCreate && newProgramHref() !== null) ||
-    (hasPrograms && (newBuildLive() || programPicksLive() || floorTodayHref() !== null))
-  );
+  return programCreateEntries(canCreate, hasPrograms).length > 0;
 }
 
 export function ProgramCreateItems({
@@ -111,10 +104,10 @@ export function ProgramCreateItems({
   readonly onNewBuild: () => void;
   readonly onPick: (pick: ProgramPick) => void;
 }) {
-  // Each entry shows only once the page or form it opens exists (kit/live-pages.ts).
-  const newProgram = canCreate ? newProgramHref() : null;
-  const floor = floorTodayHref();
-  const picks = programPicksLive();
+  // Who is offered which entry is decided in palette-rules.ts.
+  const shown = new Set(programCreateEntries(canCreate, hasPrograms));
+  const newProgram = shown.has('new-program') ? newProgramHref() : null;
+  const floor = shown.has('floor-today') ? floorTodayHref() : null;
   return (
     <>
       {newProgram ? (
@@ -130,7 +123,7 @@ export function ProgramCreateItems({
       ) : null}
       {hasPrograms ? (
         <>
-          {newBuildLive() ? (
+          {shown.has('new-build') ? (
             <Item
               value="new-build"
               keywords={['create', 'build', 'batch', 'kit']}
@@ -141,7 +134,7 @@ export function ProgramCreateItems({
               New build
             </Item>
           ) : null}
-          {picks ? (
+          {shown.has('log-output') && shown.has('plan-builds') ? (
             <>
               <Item
                 value="log-output"
@@ -184,15 +177,27 @@ export function ProgramCreateItems({
 export function ProgramWorkspaceGroup({
   program,
   typing,
+  canCreate,
   go,
   onNewBuild,
 }: {
   readonly program: ProgramDetailDTO;
   readonly typing: boolean;
+  /** May start a project or a program (`canCreateProject`): Copy program follows it. */
+  readonly canCreate: boolean;
   readonly go: (href: string) => void;
   readonly onNewBuild: () => void;
 }) {
-  const caps = program.capabilities;
+  const today = program.calendar.today;
+  const thisMonth = monthOf(today);
+  const lastMonth = shiftMonth(thisMonth, -1);
+  const actions = programWorkspaceActions({
+    caps: program.capabilities,
+    moneyHidden: program.moneyHidden,
+    canCreate,
+    typing,
+    lastMonthClosed: program.locks.programClosed.includes(lastMonth),
+  });
   const tabs: ProgramTab[] = [
     'overview',
     'production',
@@ -201,12 +206,9 @@ export function ProgramWorkspaceGroup({
     'price-card',
     'linked',
     'activity',
-    ...(caps.canEdit ? (['settings'] as const) : []),
+    ...(actions.has('settings-tab') ? (['settings'] as const) : []),
   ];
   const icon = <ProgramIcon icon={program.icon} color={program.color} size={20} />;
-  const today = program.calendar.today;
-  const thisMonth = monthOf(today);
-  const lastMonth = shiftMonth(thisMonth, -1);
   const base = routes.program(program.key);
   const log = logOutputHref(program.key, today);
   const plan = planBuildsHref(program.key);
@@ -246,7 +248,7 @@ export function ProgramWorkspaceGroup({
           Builds: {VIEW_LABEL[view]}
         </Item>
       ))}
-      {caps.canLog && log ? (
+      {actions.has('log') && log ? (
         <Item
           value="program-log"
           keywords={['log', 'output', 'today']}
@@ -257,7 +259,7 @@ export function ProgramWorkspaceGroup({
           Log output
         </Item>
       ) : null}
-      {caps.canPlan && plan ? (
+      {actions.has('plan') && plan ? (
         <Item
           value="program-plan"
           keywords={['plan', 'builds', 'planner']}
@@ -273,7 +275,7 @@ export function ProgramWorkspaceGroup({
           Plan builds
         </Item>
       ) : null}
-      {caps.canPlan && newBuildLive() ? (
+      {actions.has('new-build') ? (
         <Item
           value="program-new-build"
           keywords={['new', 'build', 'add']}
@@ -284,7 +286,7 @@ export function ProgramWorkspaceGroup({
           New build
         </Item>
       ) : null}
-      {typing && caps.canEdit ? (
+      {actions.has('add-variants') ? (
         <Item
           value="program-add-variants"
           keywords={['add', 'variants', 'kits', 'sku']}
@@ -294,7 +296,7 @@ export function ProgramWorkspaceGroup({
           Add variants
         </Item>
       ) : null}
-      {typing && caps.canPropose && !program.moneyHidden ? (
+      {actions.has('new-version') ? (
         <Item
           value="program-new-version"
           keywords={['new', 'price', 'version', 'card', 'rates']}
@@ -304,7 +306,7 @@ export function ProgramWorkspaceGroup({
           New price version
         </Item>
       ) : null}
-      {typing && !program.moneyHidden ? (
+      {actions.has('statement') ? (
         <Item
           value="program-statement"
           keywords={['statement', 'invoice', 'month', 'bill']}
@@ -314,7 +316,7 @@ export function ProgramWorkspaceGroup({
           This month&apos;s statement
         </Item>
       ) : null}
-      {typing && caps.canClose && !program.locks.programClosed.includes(lastMonth) ? (
+      {actions.has('close') ? (
         <Item
           value="program-close"
           keywords={['close', 'month', 'lock', 'last month']}
@@ -324,7 +326,7 @@ export function ProgramWorkspaceGroup({
           Close last month
         </Item>
       ) : null}
-      {typing && caps.canLog && log ? (
+      {actions.has('import') && log ? (
         <Item
           value="program-import"
           keywords={['import', 'output', 'csv', 'paste']}
@@ -334,7 +336,7 @@ export function ProgramWorkspaceGroup({
           Import output
         </Item>
       ) : null}
-      {typing && copy ? (
+      {actions.has('copy') && copy ? (
         <Item
           value="program-copy"
           keywords={['copy', 'duplicate', 'program']}

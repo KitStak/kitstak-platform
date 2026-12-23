@@ -45,6 +45,7 @@ import { useShellStore } from '@/features/shell/store';
 import { markUsedSearch } from './usage-flags';
 import { useSelectionCommands } from './selection-commands';
 import { Item, REMOTE, groupClass, paletteFilter } from './palette-item';
+import { projectPaletteTabs } from './palette-rules';
 import {
   ProgramCreateItems,
   ProgramPickerGroup,
@@ -348,15 +349,18 @@ export function CommandPalette() {
             ) : null}
 
             {inProgram ? (
-              <ProgramWorkspaceGroup program={inProgram} typing={typing} go={go} onNewBuild={newBuild} />
+              <ProgramWorkspaceGroup
+                program={inProgram}
+                typing={typing}
+                canCreate={canCreate}
+                go={go}
+                onNewBuild={newBuild}
+              />
             ) : null}
 
             {currentProject ? (
               <Command.Group heading={`In ${currentProject.name}`} className={groupClass}>
-                {PROJECT_TABS.filter(
-                  (tab) =>
-                    tab !== 'settings' || currentProject.role === 'owner' || currentProject.role === 'editor',
-                ).map((tab) => (
+                {projectPaletteTabs(currentProject.role).map((tab) => (
                   <Item
                     key={tab}
                     value={`tab-${tab}`}
