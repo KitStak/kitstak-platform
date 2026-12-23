@@ -251,7 +251,11 @@ describe('T-08 paired local HTTP protocol', { timeout: 60_000 }, () => {
     for (const route of Object.keys(recordReads) as (keyof typeof recordReads)[]) {
       await expect(
         paired({ ...manifest, cases: [{ ...sample, route, expectedCrewRole: undefined }] }, env),
-      ).rejects.toThrow('Record comparison requires the disposable CI fixture');
+      ).rejects.toThrow(
+        'format' in recordReads[route] && recordReads[route].format === 'zip'
+          ? 'Archive export requires the disposable CI fixture'
+          : 'Record comparison requires the disposable CI fixture',
+      );
     }
     for (const cases of [
       [],

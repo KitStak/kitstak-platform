@@ -5,7 +5,16 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { billingLink } from '@kitstak/billing/links';
-import { ExternalLink, FolderKanban, MoreHorizontal, Pencil, Plus, Trash2, Users } from 'lucide-react';
+import {
+  Download,
+  ExternalLink,
+  FolderKanban,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Trash2,
+  Users,
+} from 'lucide-react';
 import {
   Avatar,
   AvatarGroup,
@@ -178,7 +187,13 @@ function SpaceDialog({
   );
 }
 
-export function WorkspaceSection({ spaces }: { readonly spaces: readonly SpaceDTO[] }) {
+export function WorkspaceSection({
+  spaces,
+  canExportEverything = false,
+}: {
+  readonly spaces: readonly SpaceDTO[];
+  readonly canExportEverything?: boolean;
+}) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { org, orgRole, appUrls, can } = useShell();
@@ -325,6 +340,27 @@ export function WorkspaceSection({ spaces }: { readonly spaces: readonly SpaceDT
           </ul>
         )}
       </Panel>
+
+      {canExportEverything ? (
+        <Panel title="Export everything">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="max-w-prose text-sm text-fg-muted">
+              Download every project, task, comment, time entry, goal, form and program in {org.name} as one
+              ZIP of spreadsheet files. Uploaded files are listed by name, not included. This also works when
+              your plan is view only.
+            </p>
+            {/* A plain link, so the browser saves the file. It is a read, so view only allows it. */}
+            <a
+              href="/api/v1/export/everything.zip"
+              download
+              data-testid="export-everything"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border-input bg-panel px-3 text-sm font-medium text-fg hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              <Download aria-hidden className="size-4" /> Export everything
+            </a>
+          </div>
+        </Panel>
+      ) : null}
 
       <SpaceDialog draft={editing} onOpenChange={(open) => !open && setEditing(null)} onSaved={refresh} />
       <ConfirmDialog
