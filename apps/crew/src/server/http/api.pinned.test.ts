@@ -362,6 +362,8 @@ describe('Crew apiUploadRoute', () => {
     expect((args.form as FormData).get('note')).toBe('front of the card');
   });
 
+  // Crew's own rule, kept on purpose (OR-129): Crew takes every write, an upload included, from a
+  // trusted sibling. Ledger takes uploads from its own pages only.
   it('answers null for no data, and lets a trusted sibling upload', async () => {
     const response = await apiUploadRoute(async () => undefined, { permission: 'membership' })(
       upload({ origin: SIBLING }),
@@ -478,6 +480,8 @@ describe('Crew apiFileRoute', () => {
     expect(response.headers.get('content-disposition')).toBe('inline; filename="forklift card _Ada_.pdf"');
   });
 
+  // Crew's own rule, kept on purpose (OR-129): a card a person may not see answers like a card that
+  // does not exist, so the answer never says that the file is there. Ledger answers 403, audited.
   it('answers a refused permission as a missing file, 404, with no audit row', async () => {
     requirePermission.mockRejectedValueOnce(new DomainError('FORBIDDEN', 'Not yours.'));
     const handler = vi.fn();
