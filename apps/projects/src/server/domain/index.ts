@@ -15,6 +15,7 @@ export * from './goals';
 export * from './links';
 export * from './materials';
 export * from './integration-summary';
+export * from './parked';
 export * from './notifications';
 export * from './onboarding';
 export * from './people';

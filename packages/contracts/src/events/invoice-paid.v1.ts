@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { envelope, id, currency, cents } from './workflow-fields';
+/** The invoice as it stands after a payment was applied. `amountPaidCents` is everything collected on
+ * it so far (no credits, no write offs), `balanceCents` what is still open, `paidAt` the day the money
+ * counts from and `sourceRefs` the Ledger payment behind this event. */
 export const invoicePaid = z
   .strictObject({
     ...envelope('invoice', 'paid', 'ledger'),

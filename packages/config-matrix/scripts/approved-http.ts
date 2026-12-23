@@ -62,6 +62,14 @@ export function approvedHttp(
 // answer is the Next missing page. The candidate still has to meet the role and plan expectation.
 export const absentAtBaseline = [
   {
+    app: 'crm',
+    route: 'crm.account-panel',
+    path: '/api/v1/crm/accounts/:id/panel',
+    permission: 'item:read',
+    fixture: undefined,
+    added: '#605',
+  },
+  {
     app: 'projects',
     route: 'projects.production',
     path: '/api/v1/programs/:id/production',
@@ -76,6 +84,22 @@ export const absentAtBaseline = [
     permission: 'export:run',
     fixture: undefined,
     added: '#480',
+  },
+  {
+    app: 'crew',
+    route: 'crew.person-panel',
+    path: '/api/v1/people/:id/panel',
+    permission: 'crew:read',
+    fixture: undefined,
+    added: '#562',
+  },
+  {
+    app: 'crew',
+    route: 'crew.agency-panel',
+    path: '/api/v1/agencies/:id/panel',
+    permission: 'person:manage',
+    fixture: undefined,
+    added: '#562',
   },
   {
     app: 'projects',
@@ -116,6 +140,14 @@ export const absentAtBaseline = [
     permission: 'workspace:manage',
     fixture: undefined,
     added: '#494',
+  },
+  {
+    app: 'pulse',
+    route: 'pulse.client-panel',
+    path: '/api/v1/clients/:id/panel',
+    permission: 'money:read',
+    fixture: undefined,
+    added: '#589',
   },
   {
     app: 'projects',

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { takenMessages } from './step-basics';
 import { programWizardPayloadSchema } from '@/lib/program-types';
 import { newValue, type EditorAxis } from '@/features/programs/editors';
 import {
@@ -115,6 +116,18 @@ describe('wizard model', () => {
         new Map([['GLOVE', 'GLOVE is taken by the project Glove research. Try GLOVK.']]),
       ).key,
     ).toContain('Try GLOVK');
+  });
+
+  it('says who has a key only when this person can open the record', () => {
+    const taken = takenMessages(
+      [
+        { key: 'GLOVE', usedBy: { name: 'Glove research', kind: 'project' } },
+        { key: 'QUIET', usedBy: null },
+      ],
+      'Glove',
+    );
+    expect(taken.get('GLOVE')).toMatch(/^GLOVE is taken by the project Glove research\. Try \w+\.$/);
+    expect(taken.get('QUIET')).toMatch(/^QUIET is taken\. Try \w+\.$/);
   });
 
   it('lets an add rule wait for the card rate on the next step', () => {

@@ -21,7 +21,12 @@ import { withOrg } from '@/server/db/scope';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { assertPlanAllows, isPlanSafeMethod } from '@/server/plan-gate';
 import { trustedOrigins } from '@/server/env';
-import { jsonReader, CROSS_SITE_WRITE_MESSAGE, isAllowedWriteOrigin } from '@kitstak/auth/request-guards';
+import {
+  jsonReader,
+  CROSS_SITE_WRITE_MESSAGE,
+  isAllowedWriteOrigin,
+  sendsJson,
+} from '@kitstak/auth/request-guards';
 import { DomainError, forbidden, isDomainError, notFound } from '@/server/errors';
 import { auditDenied, getApiContext, type CrewContext } from '@/server/session';
 
@@ -42,8 +47,7 @@ export function assertSafeOrigin(request: Request): void {
 /** Writes carry JSON (SPEC 8.8). */
 function assertJsonBody(request: Request): void {
   if (isPlanSafeMethod(request.method)) return;
-  const type = request.headers.get('content-type') ?? '';
-  if (!/^application\/json\b/i.test(type)) throw new DomainError('VALIDATION', 'Send the request as JSON.');
+  if (!sendsJson(request)) throw new DomainError('VALIDATION', 'Send the request as JSON.');
 }
 
 const toErrorResponse = createRouteErrorResponse<NextResponse>({

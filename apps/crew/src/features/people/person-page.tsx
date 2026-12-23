@@ -29,6 +29,7 @@ import { PersonSchedule } from './person-schedule';
 import { readPersonSchedule } from '@/server/domain/person-schedule';
 import { readAvailability } from '@/server/domain/availability';
 import { AvailabilityEditor } from './availability-editor';
+import { RecordPanelButton } from '@/features/entity-panel/record-panel';
 
 export const PERSON_TABS = [
   { id: 'overview', label: 'Overview' },
@@ -106,6 +107,9 @@ export async function PersonPage({
       title={person.displayName}
       breadcrumbs={[{ label: 'People', href: routes.people() }, { label: person.displayName }]}
       icon={<Icon aria-hidden className="size-6 text-icon" />}
+      actions={
+        <RecordPanelButton type="employee" id={person.id} name={person.displayName} code={person.number} />
+      }
       subtitle={
         <span className="flex flex-wrap items-center gap-2">
           <span className="font-mono tabular-nums">{person.number}</span>

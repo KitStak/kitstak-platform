@@ -2,8 +2,9 @@
 -- 0021 gave it one FOR ALL policy on receipts addressed to Ledger. With the INSERT grant of 0028 that
 -- policy also let it add a receipt addressed to Ledger for any event of its own workspace. Ledger never
 -- does: the WMS, the CRM and core.capture_feed() address events to Ledger, and Ledger reads the receipt
--- and settles it. So receipts addressed to Ledger become read and update only. The one insert Ledger
--- makes, its own document signal addressed to Pulse, keeps its narrow policy ledger_pulse_delivery (0028).
+-- and settles it. So receipts addressed to Ledger become read and update only. Ledger inserts
+-- only its own events addressed to Pulse, and those keep their narrow policies: ledger_pulse_delivery
+-- (0028) and ledger_workflow_delivery (0038).
 -- Safe to run again.
 DO $$
 BEGIN

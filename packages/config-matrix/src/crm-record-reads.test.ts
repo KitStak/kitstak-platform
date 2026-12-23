@@ -11,12 +11,12 @@ const id = '11111111-1111-4111-8111-111111111111';
 describe('CRM record parity', () => {
   it('maps each unique path to its intended fixture', () => {
     const routes = Object.values(crmRecordReads);
-    expect(new Set(routes.map((r) => r.path)).size).toBe(42);
+    expect(new Set(routes.map((r) => r.path)).size).toBe(43);
     for (const [fixture, total] of Object.entries({
       boardId: 6,
       itemId: 8,
       workspaceId: 3,
-      missingRecordId: 18,
+      missingRecordId: 19,
     })) {
       expect(routes.filter((r) => r.fixture === fixture)).toHaveLength(total);
     }
@@ -31,7 +31,7 @@ describe('CRM record parity', () => {
 
   it.each(roles)('keeps permission denials distinct from scoped and absent rows for %s', (role) => {
     const checks = crmRecordChecks(role);
-    expect(new Set(checks.map(([route]) => route)).size).toBe(42);
+    expect(new Set(checks.map(([route]) => route)).size).toBe(43);
     const elevated = role === 'owner' || role === 'admin';
     const guest = role === 'guest';
     const forbidden = elevated ? [] : ['crm.admin-usage', 'crm.admin-org'];
@@ -55,7 +55,7 @@ describe('CRM record parity', () => {
         .sort(),
     ).toEqual(forbidden.sort());
     expect(checks.filter(([, status]) => status === 404)).toHaveLength(
-      guest ? 26 : role === 'viewer' ? 17 : 18,
+      guest ? 27 : role === 'viewer' ? 18 : 19,
     );
     for (const [route, status, fixture] of checks) {
       expect(crmRecordReads[route as keyof typeof crmRecordReads].fixture).toBe(fixture);

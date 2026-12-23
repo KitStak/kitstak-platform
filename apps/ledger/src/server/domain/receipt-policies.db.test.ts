@@ -1,8 +1,9 @@
 /**
  * F-200: what the plain ledger role may write in `core.event_deliveries`. It settles the receipts
- * other apps address to Ledger and addresses its own document signal to Pulse. It cannot add a
+ * other apps address to Ledger and addresses its own two events to Pulse. It cannot add a
  * receipt addressed to Ledger, of any kind, or one for another app or workspace. The deliveries
- * themselves are proved in `bill-delivery`, `quote-delivery` and `program-invoices.db.test.ts`.
+ * themselves are proved in `bill-delivery`, `quote-delivery`, `program-invoices` and
+ * `invoice-events.db.test.ts`.
  * Skipped with no database.
  */
 import { randomUUID } from 'node:crypto';
@@ -62,20 +63,22 @@ describe.skipIf(!ready)('delivery receipts under the ledger role', { timeout: 60
       [id],
     );
 
-  it('refuses every receipt but its own signal addressed to Pulse', async () => {
+  it('refuses every receipt but its own events addressed to Pulse', async () => {
     const bill = await event(org, 'wms', 'warehouse_bill.sent.v1');
     const quote = await event(org, 'crm', 'quote.approved.v1');
     const feed = await event(org, 'projects', 'projects_feed.invalidated.v1');
     const unread = await event(org, 'crew', 'time_entry.approved.v1');
     const own = await event(org, 'ledger', SIGNAL);
+    const paid = await event(org, 'ledger', 'invoice.paid.v1');
     const foreign = await event(other, 'ledger', SIGNAL);
     const refused: [TestOrg, string, string][] = [
-      // Addressed to Ledger: the kinds it reads, a kind it does not, and its own signal.
+      // Addressed to Ledger: the kinds it reads, a kind it does not, and its own events.
       [org, bill, 'ledger'],
       [org, quote, 'ledger'],
       [org, feed, 'ledger'],
       [org, unread, 'ledger'],
       [org, own, 'ledger'],
+      [org, paid, 'ledger'],
       // Addressed to Pulse: an event of another app. Addressed to any other app: its own signal.
       [org, bill, 'pulse'],
       [org, own, 'crm'],
