@@ -168,6 +168,7 @@ function mockServers(
     state?: 'V' | 'L';
     leakedData?: boolean;
     productionFault?: 'allow' | 'malformed' | 'baseline';
+    archiveFault?: 'baseline' | 'candidate';
     wrongUser?: boolean;
     malformed?: boolean;
     wrongProjectAccess?: boolean;
@@ -260,6 +261,13 @@ function mockServers(
     const unprovisioned = app === 'wms' && email.startsWith('maya@');
     if (app === 'projects' && options.state === 'V' && /^\/api\/v1\/programs\/[^/]+\/report$/.test(pathname))
       return Response.json({ error: { code: 'NOT_ENTITLED' } }, { status: 402 });
+    // The pinned baseline has no Crew archive route. Its answer is the Next missing page.
+    if (
+      app === 'crew' &&
+      pathname === '/api/v1/export/everything.zip' &&
+      (port === '3741' ? options.archiveFault !== 'baseline' : options.archiveFault === 'candidate')
+    )
+      return new Response('Not Found', { status: 404, headers: { 'content-type': 'text/html' } });
     if (!unprovisioned && (options.state === 'L' || (options.state === 'V' && write))) {
       const crm = app === 'crm';
       const code = options.unexpectedError
@@ -807,8 +815,7 @@ it.each(['crm', 'wms', 'projects', 'crew', 'pulse', 'ledger'] as const)(
                   ? 'ENTITLEMENT_MISSING'
                   : 'NOT_ENTITLED',
           );
-          if (r.route === '/api/v1/programs/:id/production')
-            expect(r.baseline).toMatchObject({ status: 404, pass: true });
+          if ('baselineRouteAbsent' in r) expect(r.baseline).toMatchObject({ status: 404, pass: true });
           else expect(r.baseline.code).toBe(r.expectedCode);
           expect(r.candidate.code).toBe(r.expectedCode);
         }
@@ -841,6 +848,52 @@ it.each([
   const report = await run(app);
   expect(report.results.filter((r) => !r.pass).map((r) => r.id)).toEqual([id]);
   expect(JSON.stringify(report)).not.toMatch(/private|@/);
+});
+
+it.each([
+  ['baseline', undefined],
+  ['baseline', 'V'],
+  ['baseline', 'L'],
+  ['candidate', undefined],
+  ['candidate', 'L'],
+] as const)('fails Crew archive drift %s on %s', async (archiveFault, state) => {
+  mockServers('crew', { archiveFault, state });
+  const report = await run('crew', undefined, state);
+  const failed = report.results.filter((r) => !r.pass);
+  expect(failed.map((r) => r.id.replace(/^[vl]\./, '')).sort()).toEqual(
+    [
+      'lead',
+      'member1',
+      'member2',
+      'none',
+      'northwind-supervisor',
+      'org-viewer',
+      'owner',
+      'payroll',
+      'supervisor',
+      'synthetic-admin',
+      'viewer',
+    ].map((role) => 'crew.everything.' + role),
+  );
+});
+
+it('marks the Crew archive as absent on the pinned baseline and holds the candidate to each role', async () => {
+  mockServers('crew');
+  const report = await run('crew');
+  const archive = report.results.filter((r) => r.route === '/api/v1/export/everything.zip');
+  expect(archive).toHaveLength(11);
+  for (const r of archive)
+    expect(r).toMatchObject({
+      pass: true,
+      baselineRouteAbsent: true,
+      baselineExpected: 404,
+      baseline: { status: 404, code: null },
+      candidate: { status: r.expected, code: r.expectedCode ?? null },
+    });
+  expect(archive.map((r) => r.expected).sort()).toEqual([
+    200, 200, 403, 403, 403, 404, 404, 404, 404, 404, 404,
+  ]);
+  expect(report.results.filter((r) => 'baselineRouteAbsent' in r)).toHaveLength(11);
 });
 
 it.each([

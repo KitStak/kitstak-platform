@@ -58,6 +58,44 @@ export function approvedHttp(
   )?.id;
 }
 
+// Routes added after the pinned T-10 revision. That checkout has no handler for them, so its
+// answer is the Next missing page. The candidate still has to meet the role and plan expectation.
+export const absentAtBaseline = [
+  {
+    app: 'projects',
+    route: 'projects.production',
+    path: '/api/v1/programs/:id/production',
+    permission: 'project:read',
+    fixture: 'DUDE',
+    added: '#385',
+  },
+  {
+    app: 'crew',
+    route: 'crew.everything',
+    path: '/api/v1/export/everything.zip',
+    permission: 'export:run',
+    fixture: undefined,
+    added: '#480',
+  },
+] as const;
+
+export function routeAbsentAtBaseline(
+  revision: string,
+  probe: { route: string },
+  route: { app: string; path: string; permission: string; method?: string },
+  fixtureId?: string,
+) {
+  if (revision !== 'b1093c0fbf4731b1dcad539c50e1f2ad026d983b' || route.method !== undefined) return false;
+  return absentAtBaseline.some(
+    (r) =>
+      route.app === r.app &&
+      route.path === r.path &&
+      route.permission === r.permission &&
+      probe.route === r.route &&
+      (r.fixture === undefined || fixtureId === r.fixture),
+  );
+}
+
 const floor = ['production', 'indirect_time', 'time_punches', 'materials'];
 const legacy = [
   ...floor,
