@@ -410,11 +410,12 @@ date. A retry never runs a handler as the operator: it queues the row for the ap
 no retry can queue it. Records of recovery are kept for 365 days. Still open for the owner (OR-31): a 30 day limit on
 parked rows. Today parked rows stay until someone retries or dismisses them.
 
-**The list inside each app (OR-31).** Connected apps in Crew, Pulse and Ledger lists the app's own parked rows, oldest
+**The list inside each app (OR-31).** Connected apps in Crew, Pulse and Ledger, Settings, Integrations in Projects and Automations, Integrations in the CRM
+list the app's own parked rows, oldest
 first and at most 50, with the reason and the date, for a person who manages that app's settings
 (`parkedDeliveries` in `packages/db/src/delivery-operations.ts`). It is read only and links to App deliveries in Portal:
 Retry and Dismiss stay there, where the organization permission is checked and the action is recorded. No app role
-may write a recovery record. Projects and CRM follow. The WMS has none, because Portal takes in its feeds for it.
+may write a recovery record. The WMS has none, because Portal takes in its feeds for it.
 
 **Recovery after a lost worker (DATA-07).** `packages/platform/events/test/lost-worker.test.ts` ends a worker's
 database session while its handler runs, in CI and locally. The lease is the row lock, so the database drops it with

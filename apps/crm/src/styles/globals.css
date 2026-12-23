@@ -4,6 +4,7 @@
 @source '../../../../packages/ui/src/logo';
 @source '../../../../packages/ui/src/spinner.tsx';
 @source '../../../../packages/ui/src/primitives';
+@source '../../../../packages/ui/src/parked-deliveries/index.tsx';
 
 /* Dark variant follows the resolved theme attribute (set before paint by the theme script). */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
