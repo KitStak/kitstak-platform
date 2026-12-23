@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * UX-06: below 1024 px the menus fold into a drawer. The shell hands the drawer the same
+ * UX-06: below 1280 px the menus fold into a drawer. The shell hands the drawer the same
  * permission filtered menus it hands the wide bar, so the drawer must offer exactly those: every
  * menu the person has, every page in the open one, and nothing the role leaves out.
  */

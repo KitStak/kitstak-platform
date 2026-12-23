@@ -1,4 +1,5 @@
 /** Pure trigger matching and condition evaluation. */
+import { cutText } from '@kitstak/contracts/cut-text';
 import type { ItemEvent } from '@/server/services/item-events';
 import type { AutomationConditionRecipe, AutomationTriggerRecipe } from './recipes';
 
@@ -112,5 +113,8 @@ export function allConditionsHold(
 
 /** Render `{name}` / `{board}` placeholders. */
 export function renderTemplate(template: string, vars: { name: string; board: string }): string {
-  return template.replace(/\{(name|board)\}/g, (_, key: 'name' | 'board') => vars[key]).slice(0, 2_000);
+  return cutText(
+    template.replace(/\{(name|board)\}/g, (_, key: 'name' | 'board') => vars[key]),
+    2_000,
+  );
 }

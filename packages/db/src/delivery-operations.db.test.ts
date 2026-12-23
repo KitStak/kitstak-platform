@@ -9,6 +9,7 @@ import {
   expireParkedSql,
   dismissDelivery,
   failedDeliveries,
+  parkedDeliveries,
   recoverDelivery,
 } from './delivery-operations';
 it.skipIf(!(await databaseReady(['core.event_recoveries'])))(
@@ -184,6 +185,34 @@ case entity_id when 'failed' then 'handler_failed' when 'bad' then 'invalid_cont
     } finally {
       await a.destroy();
       await b.destroy();
+    }
+  },
+);
+it.skipIf(!(await databaseReady(['core.event_recoveries'])))(
+  'lists the oldest parked deliveries of one app, the same rows Portal lists for it, up to a limit',
+  async () => {
+    const a = await createTestOrg('parked');
+    try {
+      const park = (count: number) =>
+        a.query(
+          `with inserted as (
+insert into core.event_outbox(id,org_id,kind,source,entity_id,body) select gen_random_uuid(),$1,'warehouse_bill.approved.v1','wms','b','{}'::jsonb from generate_series(1,$2::int) returning *)
+insert into core.event_deliveries(org_id,event_id,consumer,parked_at,attempts,reason)
+select org_id,id,'ledger',now()-random()*interval '1 day',5,'handler_failed' from inserted`,
+          [a.orgId, count],
+        );
+      await park(50);
+      const full = await parkedDeliveries(a.db, a.orgId, 'ledger');
+      expect(full.more).toBe(false);
+      const portal = await failedDeliveries(a.db, a);
+      expect(full.rows.map((row) => row.id)).toEqual(portal.map((row) => row.id));
+      expect(await parkedDeliveries(a.db, a.orgId, 'crew')).toEqual({ rows: [], more: false });
+      await park(1);
+      const over = await parkedDeliveries(a.db, a.orgId, 'ledger');
+      expect(over.more).toBe(true);
+      expect(over.rows).toHaveLength(50);
+    } finally {
+      await a.destroy();
     }
   },
 );

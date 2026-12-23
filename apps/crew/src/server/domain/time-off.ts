@@ -28,6 +28,7 @@ import { markChanged } from './schedule-core';
 import {
   afterTimeOffChange,
   approvedWeeksIn,
+  lockTimeOffWeeks,
   balanceOne,
   ensureTimeOffTypes,
   personBasis,
@@ -222,6 +223,7 @@ async function approveInTx(
   type: TimeOffTypeRecord,
   options: { readonly clearShifts: boolean; readonly note: string | null },
 ): Promise<{ readonly clearedShifts: number; readonly days: number; readonly totalMinutes: number }> {
+  await lockTimeOffWeeks(tx, ctx.orgId, person, row.startDate, row.endDate);
   const locked = await approvedWeeksIn(tx, ctx.orgId, person, row.startDate, row.endDate);
   if (locked.length > 0)
     throw conflict(
@@ -347,6 +349,9 @@ export const requestTimeOff = scoped(async function requestTimeOff(
   const minutesPerDay = checkMinutes(input.minutesPerDay);
   const reason = cleanText(input.reason)?.slice(0, 500) ?? null;
   return inTx(async (tx) => {
+    // Before the first write, so it cannot deadlock with an approval.
+    if (input.approveNow && forSomeone)
+      await lockTimeOffWeeks(tx, ctx.orgId, person, input.startDate, input.endDate);
     const type = await loadType(tx, ctx.orgId, input.typeId);
     if ((await overlapping(tx, ctx.orgId, person.id, input.startDate, input.endDate)).length > 0)
       throw conflict(
@@ -545,6 +550,7 @@ export const cancelTimeOff = scoped(async function cancelTimeOff(
       .from(timeOffTypes)
       .where(and(eq(timeOffTypes.orgId, ctx.orgId), eq(timeOffTypes.id, row.typeId)));
     if (row.status === 'approved') {
+      await lockTimeOffWeeks(tx, ctx.orgId, person, row.startDate, row.endDate);
       const locked = await approvedWeeksIn(tx, ctx.orgId, person, row.startDate, row.endDate);
       if (locked.length > 0)
         throw conflict(

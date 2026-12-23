@@ -7,14 +7,20 @@
  * ships its CRM and WMS readers in `src/server/integrations`, swap the two queries for them.
  */
 import { dealFactsMany, type Executor } from '@kitstak/db/crm-deal-facts';
-import { crmRead } from '@kitstak/db/crm-read';
+import { crmRead, visibleAccount } from '@kitstak/db/crm-read';
 import 'server-only';
 import { dealPricing } from './deal-pricing';
 import { sql } from 'drizzle-orm';
 import { wmsTable } from '@kitstak/db/wms-tenants';
 import { scoped } from '@/server/db/scope';
 import { findJobsByLink, type DomainContext } from '@/server/domain';
-import { integrationAvailability, siblingDb, tableExists, wmsSchemaFor } from '@/server/integrations';
+import {
+  crmItemsVisible,
+  integrationAvailability,
+  siblingDb,
+  tableExists,
+  wmsSchemaFor,
+} from '@/server/integrations';
 
 export interface WonDealSource {
   readonly id: string;
@@ -76,6 +82,8 @@ async function wonDeals(ctx: DomainContext, currency: string | null): Promise<Wo
   const customer = hasCustomerLinks
     ? sql`(select cl.core_customer_id::text from ${crmRead.customer_links(ctx.orgId)} cl where cl.item_id = a.id limit 1)`
     : sql`null::text`;
+  // Only boards this person may be shown, for the deal and for its account.
+  const visible = await crmItemsVisible(ctx);
   // Won means the deal's stage label is marked done on its own board: the rule CRM itself uses.
   const result = await siblingDb.execute<{
     id: string;
@@ -89,13 +97,13 @@ async function wonDeals(ctx: DomainContext, currency: string | null): Promise<Wo
     select i.id::text as id, i.name,
            case when (i.values #>> '{deal_value,amount}') ~ '^-?[0-9]+(\\.[0-9]+)?$' then round((i.values #>> '{deal_value,amount}')::numeric * 100)::bigint::text end as value_cents,
            left(i.values #>> '{close_date,date}', 10) as close_date,
-           i.values #>> '{account,itemIds,0}' as account_item_id,
+           a.id::text as account_item_id,
            a.name as account_name,
            ${customer} as core_customer_id
       from ${crmRead.items(ctx.orgId)} i
       join ${crmRead.boards(ctx.orgId)} b on b.id = i.board_id
-      left join ${crmRead.items(ctx.orgId)} a on a.id::text = i.values #>> '{account,itemIds,0}' and a.deleted_at is null
-     where i.org_id = ${ctx.orgId} and b.kind::text = 'deals'
+      left join ${crmRead.items(ctx.orgId)} a on a.id::text = i.values #>> '{account,itemIds,0}' and a.deleted_at is null${visibleAccount(ctx.orgId, visible)}
+     where i.org_id = ${ctx.orgId} and b.kind::text = 'deals' and ${visible}
        and b.deleted_at is null and b.archived_at is null
        and i.deleted_at is null and i.archived_at is null and i.parent_item_id is null
        and exists (

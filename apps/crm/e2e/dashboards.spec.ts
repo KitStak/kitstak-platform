@@ -56,6 +56,15 @@ async function deleteDashboard(page: Page, { headers }: Fixture, id: string): Pr
   await page.request.delete(`/api/v1/dashboards/${id}`, { headers, timeout: 120_000 }).catch(() => undefined);
 }
 
+/** The server's answer to a widget save. Waited for before the next step removes what it saves to. */
+const widgetSaved = (page: Page, method: 'PATCH' | 'POST') =>
+  page.waitForResponse(
+    (response) =>
+      response.request().method() === method &&
+      /\/widgets(\/[0-9a-f-]+)?$/.test(new URL(response.url()).pathname),
+    { timeout: 180_000 },
+  );
+
 /** Dashboards this spec creates are named with these prefixes; leftovers of killed runs are removed. */
 const E2E_PREFIXES = ['E2E cockpit ', 'E2E dashboard '];
 
@@ -221,16 +230,20 @@ test.describe('dashboards', () => {
       // Rename inline.
       await widget.getByRole('heading', { level: 3 }).dblclick();
       await widget.getByLabel('Widget title').fill('Pipeline total');
+      const renamed = widgetSaved(page, 'PATCH');
       await widget.getByLabel('Widget title').press('Enter');
       await ui(widget.getByRole('heading', { level: 3 })).toHaveText('Pipeline total');
+      expect((await renamed).ok()).toBe(true);
 
       // Delete, then Undo.
       await widget.hover();
       await widget.getByTestId('widget-menu').click();
       await page.getByRole('menuitem', { name: 'Delete widget' }).click();
       await ui(page.getByTestId('dashboard-widget')).toHaveCount(0);
+      const restored = widgetSaved(page, 'POST');
       await page.getByRole('button', { name: 'Undo' }).click({ timeout: 180_000 });
       await ui(page.getByTestId('dashboard-widget')).toHaveCount(1);
+      expect((await restored).ok()).toBe(true);
 
       // Delete the dashboard from its menu.
       await page.getByTestId('dashboard-menu').click();

@@ -30,11 +30,6 @@ export interface ServiceContext extends PermissionContext {
   readonly skipAutomations?: boolean;
 }
 
-/** True for org roles that bypass board-level privacy (they can administer everything). */
-export function isOrgAdmin(ctx: Pick<ServiceContext, 'roles'>): boolean {
-  return ctx.roles.includes('owner') || ctx.roles.includes('admin');
-}
-
 export function isGuest(ctx: Pick<ServiceContext, 'roles'>): boolean {
   return ctx.roles.length > 0 && ctx.roles.every((role) => role === 'guest');
 }

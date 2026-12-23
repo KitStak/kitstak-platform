@@ -5,6 +5,7 @@
  * per unit with "Set prices later", and "Make builds every work day" with how many of each.
  * Everything else takes its default. "Use the full setup" keeps what was typed.
  */
+import { cutText } from '@kitstak/contracts/cut-text';
 import { useMemo, useState } from 'react';
 import { ArrowRight, Building2, ClipboardPaste, Handshake, ListPlus, Plus, Trash2, Zap } from 'lucide-react';
 import { Button, Combobox, Field, IconButton, Input, Switch, ToggleGroup, cn } from '@/components/ui';
@@ -168,7 +169,7 @@ export function QuickSetup({ state, set, data, env, creating, onCreate, onFullSe
                       onChange={(event) =>
                         set((s) => ({
                           ...s,
-                          basics: { ...s.basics, customOne: event.target.value.slice(0, 24) },
+                          basics: { ...s.basics, customOne: cutText(event.target.value, 24) },
                         }))
                       }
                       placeholder="case"
@@ -182,7 +183,7 @@ export function QuickSetup({ state, set, data, env, creating, onCreate, onFullSe
                       onChange={(event) =>
                         set((s) => ({
                           ...s,
-                          basics: { ...s.basics, customMany: event.target.value.slice(0, 24) },
+                          basics: { ...s.basics, customMany: cutText(event.target.value, 24) },
                         }))
                       }
                       placeholder="cases"

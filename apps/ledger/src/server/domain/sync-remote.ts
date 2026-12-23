@@ -13,6 +13,7 @@
  *     QuickBooks, not in Ledger" with "Bring into Ledger" or "Ignore".
  */
 import 'server-only';
+import { cutText } from '@kitstak/contracts/cut-text';
 import { sql } from 'drizzle-orm';
 import { scheduledScopes } from '@kitstak/db/tenant-settings';
 import { db, type Executor, type Transaction } from '@/server/db';
@@ -39,6 +40,7 @@ import { approveExpenseInTx } from './expense-approval';
 import { insertVendor } from './vendors';
 import { asDomainError } from './posting';
 import {
+  ASKED,
   findByRemote,
   loadConnection,
   notifySyncManagers,
@@ -179,6 +181,8 @@ export const classifyChange = scoped(async function classifyChange(
       );
       return 'conflict';
     }
+    // Our own send, whose answer was lost. The retry settles it, and looks for a change made there too.
+    if (known.pushedHash?.startsWith(ASKED)) return 'ignored';
     const entity = change.entity ?? (await provider.read(conn, change.remoteType, change.remoteId));
     if (!entity) return 'ignored';
     const token = entity.SyncToken === undefined ? null : String(entity.SyncToken);
@@ -438,7 +442,8 @@ export const resolveConflict = scoped(async function resolveConflict(
     if (choice === 'send_ledger') {
       if (change.kind === 'deleted_in_remote') {
         await tx.execute(
-          sql`update ledger.sync_objects set remote_id = null, remote_type = null, remote_sync_token = null, remote_extra = '{}'::jsonb, pushed_hash = null, remote_hash = null, status = 'pending', updated_at = now() where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER} and local_type = ${localType} and local_id = ${localId}::uuid`,
+          // The next version: the last send may have landed with its answer lost, and its request id would get that answer again.
+          sql`update ledger.sync_objects set local_version = coalesce(local_version, 0) + 1, remote_id = null, remote_type = null, remote_sync_token = null, remote_extra = '{}'::jsonb, pushed_hash = null, remote_hash = null, status = 'pending', updated_at = now() where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER} and local_type = ${localType} and local_id = ${localId}::uuid`,
         );
       } else {
         const remoteHash = getProvider(PROVIDER).ownedHashOf(change.remote_type, change.payload);
@@ -544,7 +549,7 @@ async function partyFor(
   if (!remoteId) throw invalid(`It has no ${kind} in QuickBooks.`);
   const known = await findByRemote(tx, ctx, kind === 'customer' ? 'Customer' : 'Vendor', remoteId);
   if (known) return known.localId;
-  const label = (name ?? `QuickBooks ${kind} ${remoteId}`).slice(0, 120);
+  const label = cutText(name ?? `QuickBooks ${kind} ${remoteId}`, 120);
   assertRight(ctx, access, kind === 'customer' ? 'invoice:write' : 'bill:enter');
   const local =
     kind === 'customer'
@@ -677,7 +682,7 @@ async function bringInTx(
         );
         invoiceLines.push({
           itemId: null,
-          description: String(line.Description ?? refName(detail.ItemRef) ?? 'From QuickBooks').slice(0, 500),
+          description: cutText(String(line.Description ?? refName(detail.ItemRef) ?? 'From QuickBooks'), 500),
           quantity: '1',
           unitPrice: money(amountToCents(line.Amount)),
           accountId,
@@ -714,7 +719,7 @@ async function bringInTx(
           throw invalid('This bill has item lines. Make it in Ledger by hand.');
         const detail = (line.AccountBasedExpenseLineDetail ?? {}) as Record<string, unknown>;
         billLines.push({
-          description: String(line.Description ?? 'From QuickBooks').slice(0, 500),
+          description: cutText(String(line.Description ?? 'From QuickBooks'), 500),
           accountId: await ledgerAccountFor(tx, ctx, ref(detail.AccountRef), null),
           quantity: null,
           unitPrice: null,

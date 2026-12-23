@@ -12,6 +12,7 @@ import { quantityTimesPriceMatches, taxByRate } from '@/lib/calc/invoice-math';
 import { discountFromRef, discountWords } from '@/lib/calc/discount';
 import type { EstimateStatus } from '@/lib/calc/estimate-status';
 import type { InvoiceDocument, DocumentLine } from './invoice-document';
+import { readLogo } from './attachments';
 import { isUuid, type DomainContext } from './_shared';
 import type { PostalAddress } from './customers';
 
@@ -56,8 +57,7 @@ type HeadRow = {
   company_address: PostalAddress | null;
   remit_text: string | null;
   pdf_footer_enabled: boolean;
-  logo_type: string | null;
-  logo_data: Buffer | null;
+  logo_id: string | null;
 };
 
 type LineRow = {
@@ -92,17 +92,17 @@ export const readEstimateDocument = scoped(async function readEstimateDocument(
                e.decided_at::text, e.decided_name, e.decided_note,
                c.id as customer_id, c.code as customer_code, c.name as customer_name, p.billing_contact_name, p.billing_emails, p.billing_address,
                s.company_name, o.name as org_name, s.company_address, s.remit_text, s.pdf_footer_enabled,
-               a.content_type as logo_type, case when a.storage = 'db' then a.data end as logo_data
+               s.logo_attachment_id as logo_id
           from ledger.estimates e
           join core.customers c on c.id = e.customer_id
           join core.organization o on o.id = e.org_id
           left join ledger.customer_profiles p on p.org_id = e.org_id and p.customer_id = e.customer_id
           left join ledger.settings s on s.org_id = e.org_id
-          left join ledger.attachments a on a.org_id = e.org_id and a.id = s.logo_attachment_id
          where e.org_id = ${ctx.orgId}::uuid and e.id = ${id}::uuid and e.deleted_at is null`,
   );
   const row = head.rows[0];
   if (!row) throw notFound('That estimate');
+  const logo = await readLogo(executor, ctx.orgId, row.logo_id);
   const lineResult = await executor.execute<LineRow>(
     sql`select l.id, l.position, l.item_id, it.code as item_code, l.description, l.quantity::text, l.unit_price::text, l.amount_cents::text, l.account_id,
                (a.number || ' ' || a.name) as account_label, l.tax_rate_id, r.name as tax_rate_name, l.rate_millionths, l.tax_cents::text, l.source_ref
@@ -201,10 +201,7 @@ export const readEstimateDocument = scoped(async function readEstimateDocument(
       address: row.company_address,
       remitText: row.remit_text,
       footer: row.pdf_footer_enabled,
-      logo:
-        row.logo_data && row.logo_type && LOGO_TYPES.has(row.logo_type)
-          ? { contentType: row.logo_type, data: new Uint8Array(row.logo_data) }
-          : null,
+      logo: logo && LOGO_TYPES.has(logo.contentType) ? logo : null,
     },
     lines,
     discount,

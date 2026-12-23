@@ -4,6 +4,7 @@
  * rules, conflicts and kit matching), "Paste a list" (engine `inferAxes`, then "Use these kits"
  * moves the result into the matrix) and "Add one by one" (a table editor).
  */
+import { cutText } from '@kitstak/contracts/cut-text';
 import { useMemo } from 'react';
 import {
   CheckCircle2,
@@ -192,7 +193,7 @@ function ManualTable({
                       aria-label={`SKU of variant ${index + 1}`}
                       value={row.sku}
                       className="font-key"
-                      onChange={(event) => update(row.id, { sku: event.target.value.slice(0, 64) })}
+                      onChange={(event) => update(row.id, { sku: cutText(event.target.value, 64) })}
                     />
                   </td>
                   <td className="px-2 py-1.5">

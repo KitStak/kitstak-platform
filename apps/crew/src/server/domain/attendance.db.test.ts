@@ -701,6 +701,19 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
     expect(again).toMatchObject({ ok: 0, unchanged: 3, errors: 0 });
   });
 
+  it('saves a balance file whose long name is cut at an emoji (F-174)', async () => {
+    const { rows } = readBalanceFile(
+      `employee_number,time_off_code,balance_hours,as_of\n5004,SICK,12,${addDays(W, -7)}`,
+    );
+    const saved = await commitBalanceImport(payroll, { rows, fileName: `${'a'.repeat(119)}\u{1F600}.csv` });
+    expect(saved).toMatchObject({ saved: 1 });
+    const logged = await org.query<{ file: string }>(
+      `select after->>'file' as file from crew.activity where org_id = $1 and entity_id::text = $2`,
+      [org.orgId, saved.importRef],
+    );
+    expect(logged).toEqual([{ file: 'a'.repeat(119) }]);
+  });
+
   it('T-08 keeps a supervisor from approving their own leave or editing their own punches despite higher roles elsewhere', async () => {
     const other = await createSite(owner, { code: 'OTHER', name: 'Other', timezone: TZ, weekStart: 0 });
     const date = addDays(FUTURE, 36);

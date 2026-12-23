@@ -15,7 +15,8 @@ import { visibleBoardsPredicate } from './access';
 import type { ArchiveEntryDto, TrashEntriesInput, TrashResultDto, TrashType } from './admin-contracts';
 import { boardRoleSql, canEditBoard, deleters, person, runEach } from './admin-trash';
 import { changeBoardLifecycle } from './boards';
-import { isOrgAdmin, type ServiceContext } from './context';
+import { type ServiceContext } from './context';
+import { adminMay } from '../rbac/authorize';
 import { setGroupArchived } from './groups';
 import { changeItemLifecycle } from './items';
 
@@ -23,7 +24,12 @@ const LIST_LIMIT = 500;
 
 /** True when the caller owns the board (or is an org admin): the rule for unarchiving a board. */
 function ownsBoard(ctx: ServiceContext, createdBy: string | null, boardRole: string | null): boolean {
-  return isOrgAdmin(ctx) || ctx.userId === null || createdBy === ctx.userId || boardRole === 'owner';
+  return (
+    adminMay(ctx, 'crm.boards.read_all') ||
+    ctx.userId === null ||
+    createdBy === ctx.userId ||
+    boardRole === 'owner'
+  );
 }
 
 async function listArchivedBoards(ctx: ServiceContext): Promise<ArchiveEntryDto[]> {
