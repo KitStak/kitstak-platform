@@ -13,6 +13,7 @@
  *   reminders   switched off or on for one invoice.
  */
 import 'server-only';
+import { notifyPeople } from './notifications';
 import { sql } from 'drizzle-orm';
 import { db, type Transaction } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -182,10 +183,16 @@ async function notifyApprovers(
   amountCents: Cents,
   ref: string,
 ): Promise<void> {
-  await tx.execute(
-    sql`insert into ledger.notifications (org_id, user_id, kind, params, url)
-        select ${ctx.orgId}::uuid, r.user_id, 'writeoff.waiting', ${JSON.stringify({ number, amountCents: amountCents.toString() })}::jsonb, ${`/invoices/${encodeURIComponent(ref)}`}
-          from ledger.member_roles r where r.org_id = ${ctx.orgId}::uuid and r.role in ('owner', 'admin') and r.user_id is distinct from ${actorUserId(ctx)}::uuid`,
+  const approvers = await tx.execute<{ user_id: string }>(
+    sql`select r.user_id from ledger.member_roles r where r.org_id = ${ctx.orgId}::uuid and r.role in ('owner', 'admin') and r.user_id is distinct from ${actorUserId(ctx)}::uuid`,
+  );
+  await notifyPeople(
+    tx,
+    ctx.orgId,
+    approvers.rows.map((row) => row.user_id),
+    'writeoff.waiting',
+    { number, amountCents: amountCents.toString() },
+    `/invoices/${encodeURIComponent(ref)}`,
   );
 }
 
@@ -698,22 +705,19 @@ export const checkPromises = scoped(async function checkPromises(
         continue;
       }
       missed += 1;
-      const params = JSON.stringify({
+      const params = {
         customer: row.customer_name,
         promisedDate: row.promised_date,
         amountCents: row.amount,
-      });
-      const url = `/customers/${row.customer_id}`;
-      if (row.owner) {
-        await tx.execute(
-          sql`insert into ledger.notifications (org_id, user_id, kind, params, url) values (${ctx.orgId}::uuid, ${row.owner}::uuid, 'promise.missed', ${params}::jsonb, ${url})`,
-        );
-      } else {
-        await tx.execute(
-          sql`insert into ledger.notifications (org_id, user_id, kind, params, url)
-              select ${ctx.orgId}::uuid, r.user_id, 'promise.missed', ${params}::jsonb, ${url} from ledger.member_roles r where r.org_id = ${ctx.orgId}::uuid and r.role in ('owner', 'admin', 'bookkeeper')`,
-        );
-      }
+      };
+      const people = row.owner
+        ? [row.owner]
+        : (
+            await tx.execute<{ user_id: string }>(
+              sql`select r.user_id from ledger.member_roles r where r.org_id = ${ctx.orgId}::uuid and r.role in ('owner', 'admin', 'bookkeeper')`,
+            )
+          ).rows.map((found) => found.user_id);
+      await notifyPeople(tx, ctx.orgId, people, 'promise.missed', params, `/customers/${row.customer_id}`);
     }
     return { kept, missed };
   });
