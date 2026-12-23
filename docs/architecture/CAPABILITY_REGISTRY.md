@@ -977,19 +977,45 @@ on the screen. The engine checks no permission.
 
 **Tenancy.** Every statement names the organization and the app. Both tables have row level security on, nothing
 for PUBLIC, and a restrictive organization lock like 8.1 and 8.2; a run can only name a rule of its own
-organization (a foreign key on both columns). No role is granted anything: each app's move grants its own role its
+organization and app (a foreign key on all three columns). No role is granted anything: each app's move grants its own role its
 own rows. The guard registry (`deploy/tenant-guards/runtime.sql`) takes back any grant to the three shared roles.
 
-**The moves.** One app per PR, characterization tests first, ids kept, the old tables kept one release.
+**The first move: WMS conditions.** The WMS evaluates its rule conditions through
+`@kitstak/workflow/conditions` (`apps/wms/src/server/domain/conditions.ts`): workflows, allocation and putaway
+algorithms, job conditions and billing rules. No table moves. The answers of the evaluator were recorded before the
+move (`apps/wms/tests/unit/foundation/domain/conditions-characterization.test.ts`: every comparator, grid filter,
+group and relative date against a fixed set of facts) and are the same after it. The grid filter grammar is the
+WMS's own and stays there.
 
-1. **Projects record triggers** (the proof). Two organization scoped tables, already driven by a claim, no coupling
-   to a write. The claim rows must move with their ids, or an old deal fires again.
-2. **Projects automations.** Needs the time sweep to carry a key per due date (today it lives in JSON).
-3. **CRM automations.** `rollback`, runs inside the write. The webhook outbox is a separate subject and stays.
+**What is left, and why it is not in this round.** The rule tables of all three apps that have engines sit behind
+the tenant guard runner, not behind an app role with its own migration:
+
+- CRM, WMS and Projects sign in as shared logins; their policies are written by `deploy/tenant-guards/runtime.sql`
+  and their scheduled work is found by `core.workspaces_due` in `deploy/tenant-guards/work-queues.sql`, which reads
+  `crm.automations`, `pm.automations` and `pm.record_triggers` by name.
+- `@kitstak/pm-bridge` (`src/events.ts`) reads `pm.record_triggers` for the CRM login to decide whether a won deal
+  wakes Projects, and the runner grants the shared scoped login SELECT on that table for it.
+- The record trigger candidate queries and the recipe lists join the run table inside one statement with the CRM,
+  WMS and project visibility reads.
+
+So moving any rule table to `core.workflow_definitions` changes the guard runner, the work queue function and a
+bridge in the same release as the app. That is a tenancy change across three streams and needs its own review, not
+a proof inside this one. Per app, in the order they should go:
+
+1. **Projects record triggers.** Two tables, already claim driven. Needs: a runner case that gives the Projects
+   login its own rows (`app = 'projects'`), `workspaces_due` reading `core.workflow_definitions`, a Core function
+   for "does this organization have a deal recipe" in place of the bridge's direct read, the anti join on runs as
+   an engine helper, and a backfill that keeps rule and run ids (or an old deal fires again). Status map:
+   `created` to `done`; the key is the record type and id.
+2. **Projects automations.** The same guard work, plus a key per due date for the time sweep (today it lives in
+   JSON and is checked by a select before the insert).
+3. **CRM automations.** `rollback`, inside the write. `workspaces_due` reads the past due rules by trigger type.
+   The webhook outbox is a separate subject and stays.
 4. **WMS workflows.** Last: one table per warehouse schema with text ids and no organization column, so the move
    needs a new id for every rule and an owner decision on how a WMS role is scoped (the lock reads no `wms`
-   setting, see 8.2). Rules run inside the order write; allocation, putaway, jobs and waves use the same
-   evaluator and are not workflows, so they keep it until they are looked at on their own.
+   setting, see 8.2). Rules run inside the order write.
+
+Each move keeps the old tables one release, with characterization tests first.
 
 **Not built.** A rule builder screen in common, cross app actions through `@kitstak/events` (a rule in one app
 acting in another needs a consumer in `@kitstak/contracts`), and retry of a failed run beyond "forget the run and
