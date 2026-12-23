@@ -8,7 +8,6 @@ Progress so far is in [`COMPLIANCE_MATRIX.md`](COMPLIANCE_MATRIX.md). On Decembe
 PR CI is green on that commit and the nightly suites passed on it (Actions run 51326609063).
 
 The report cannot be written yet: sixty rows are not verified. What each one waits for is in its matrix row. The
-choices and steps that are the owner's are in
-[`OWNER_REVIEW.md`](OWNER_REVIEW.md): the release steps, OR-116 for the seven rows held at IMPLEMENTED, and OR-117
-to OR-142 from the fan-out. Nothing merged in the fan-out has been deployed, and none of its migrations has run on
-a hosted database.
+choices and steps that are the owner's are in [`OWNER_REVIEW.md`](OWNER_REVIEW.md): the release steps, OR-116 for
+the seven rows held at IMPLEMENTED, and OR-117 to OR-142 from the fan-out. Nothing merged in the fan-out has been
+deployed, and none of its migrations has run on a hosted database.
