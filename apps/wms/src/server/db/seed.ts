@@ -10,6 +10,7 @@
 import { createFileStore } from '../files';
 import { closeDb, configuredDatabaseKind, getDb } from './index';
 import { runSeed, type SeedReport } from './seed/index';
+import { isProductionSeedTarget } from '@kitstak/db/seed-target';
 
 function out(line: string): void {
   process.stdout.write(`${line}\n`);
@@ -33,7 +34,8 @@ function printReport(report: SeedReport, ms: number): void {
 }
 
 async function main(): Promise<void> {
-  if (process.env.NODE_ENV === 'production' && !process.env.ALLOW_PROD_SEED) {
+  // Also true for a workstation whose DATABASE_URL names the production database (F-144).
+  if (isProductionSeedTarget() && !process.env.ALLOW_PROD_SEED) {
     throw new Error('Refusing to seed demo data in production. Set ALLOW_PROD_SEED=1 to override.');
   }
   const db = await getDb();

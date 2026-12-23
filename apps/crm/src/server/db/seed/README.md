@@ -4,12 +4,17 @@
 is set. On Vercel, a production deploy with that variable set reloads the demo organization on
 every build (`scripts/vercel-build.sh`), so remove the variable once the data is in place.
 
+Production never gets the demo password below (F-144). A seed that would write to production (a
+production process, or a database address that names the production project) also needs
+`SEED_PASSWORD`: a password of your own, 12 characters or more. Without it the Vercel build skips
+the seed and says so, and a seed run by hand stops before it changes anything.
+
 - **Idempotent:** each run deletes the demo org (`northwind-robotics`) and the eight demo users,
   then recreates them. Other organizations are never touched.
 - **Deterministic:** content comes from a fixed-seed RNG (`rng.ts`). Dates are relative to the
   day the seed runs, so "This quarter", upcoming activities and renewals stay realistic.
 
-## Demo login (development only)
+## Demo login (local and CI databases only)
 
 All demo users share the password `Northwind-Demo-2026!` (defined as `DEMO_PASSWORD` in `index.ts`).
 

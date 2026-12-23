@@ -88,6 +88,10 @@ export function toDomainError(error: unknown): unknown {
   }
   if (pg.code === 'KC005')
     return conflict('That week is approved for payroll, so it is locked. Ask payroll to reopen it first.');
+  if (pg.code === 'KC006')
+    return conflict(
+      'This wage covers a week that is approved for payroll. Pick a later start date, or ask payroll to reopen the week first.',
+    );
   if (pg.code === '23503') return invalid('That points at a record that does not exist in this workspace.');
   if (pg.code === '23514')
     return invalid('One of the values is outside what Crew can store. Check it and try again.');

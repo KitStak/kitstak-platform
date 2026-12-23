@@ -1,7 +1,7 @@
 import 'server-only';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
-import { requireRight } from './access';
+import { mayLedger, requireRight } from './access';
 import { sql } from 'drizzle-orm';
 import { hasPendingPricing, receivePricing, type Executor } from '@kitstak/events';
 import { orgLedgerAccess, orgSiblingLevel } from '@/server/entitlements';
@@ -41,7 +41,7 @@ async function mayRecordPricing(ctx: DomainContext) {
 export const pricingPending = scoped(async function pricingPending(ctx: DomainContext, estimate: string) {
   if (!(await mayRecordPricing(ctx))) return false;
   const access = await requireRight(ctx, 'money:read');
-  if (!access.rights.includes('invoice:write')) return false;
+  if (!mayLedger(ctx, access, 'invoice:write')) return false;
   return hasPendingPricing(db, ctx.orgId, estimate);
 });
 export const collectPricing = scoped(async function collectPricing(ctx: DomainContext, estimate: string) {

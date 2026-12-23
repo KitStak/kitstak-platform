@@ -83,6 +83,26 @@ describe('apiFetch', () => {
     ]);
   });
 
+  it('says what kind of failure it was and what to do next, as every KitStak client does', () => {
+    const read = (status: number) => {
+      const error = new ApiError({ code: 'X', message: 'Message.', status });
+      return [error.status, error.kind, error.recovery];
+    };
+    expect(read(402)).toEqual([402, 'plan', 'change_plan']);
+    expect(read(404)).toEqual([404, 'not_found', 'none']);
+    expect(read(409)).toEqual([409, 'conflict', 'reload']);
+    expect(read(0)).toEqual([0, 'unavailable', 'retry_later']);
+    // Getters on the class: a copy or a log of the error is unchanged.
+    expect({ ...new ApiError({ code: 'X', message: 'Message.', status: 409 }) }).toEqual({
+      name: 'ApiError',
+      code: 'X',
+      status: 409,
+      fieldErrors: {},
+      requestId: undefined,
+      planUrl: undefined,
+    });
+  });
+
   it('mutations carry no CSRF token header (retired — same-origin check server-side)', async () => {
     fetchMock.mockResolvedValueOnce(json(200, { success: true, data: { ok: true } }));
     await apiFetch('/api/x', { method: 'POST', body: { a: 1 } });

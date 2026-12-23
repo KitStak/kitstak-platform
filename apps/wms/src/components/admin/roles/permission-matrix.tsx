@@ -7,6 +7,7 @@
  */
 import * as React from 'react';
 import { ChevronDown, ChevronsDownUp, ChevronsUpDown, Search } from 'lucide-react';
+import { isUncheckedWmsKey } from '@kitstak/permissions/apps/wms-unchecked';
 import { cn } from '@/lib/utils';
 import {
   filterMatrix,
@@ -30,6 +31,21 @@ function Counter({ granted, total }: { readonly granted: number; readonly total:
   return (
     <span className={cn('text-xs font-semibold tabular-nums', tone)}>
       ({granted}/{total})
+    </span>
+  );
+}
+
+/** PR-11: nothing checks this permission yet, so the editor does not present it as protection. */
+export const NOT_ENFORCED_LABEL = 'Not enforced yet';
+export const NOT_ENFORCED_HINT = 'Nothing checks this permission yet, so clearing it does not limit anyone.';
+
+function NotEnforced() {
+  return (
+    <span
+      className="ml-1.5 rounded border border-border px-1 py-px text-[10px] font-medium text-faint"
+      title={NOT_ENFORCED_HINT}
+    >
+      {NOT_ENFORCED_LABEL}
     </span>
   );
 }
@@ -74,7 +90,12 @@ function PageColumn({
               checked={granted.has(a.key)}
               disabled={readOnly}
               onCheckedChange={() => onToggle([a.key])}
-              label={<span className="text-xs text-body">{a.label}</span>}
+              label={
+                <span className="text-xs text-body">
+                  {a.label}
+                  {isUncheckedWmsKey(a.key) && <NotEnforced />}
+                </span>
+              }
             />
           </li>
         ))}
