@@ -10,7 +10,14 @@ import {
   useQueryClient,
   type QueryKey,
 } from '@tanstack/react-query';
-import { apiRequest, apiRequestWithMeta, apiUpload, buildApiUrl, ApiClientError } from '@/lib/api';
+import {
+  apiFailure,
+  apiRequest,
+  apiRequestWithMeta,
+  apiUpload,
+  buildApiUrl,
+  ApiClientError,
+} from '@/lib/api';
 import { toastError, useOrgId } from '@/lib/hooks';
 import { queryKeys } from '@/lib/query-keys';
 import { ORG_HEADER } from '@/server/http/envelope';
@@ -336,7 +343,8 @@ export async function downloadCsv(
     let message = 'The export failed. Please try again.';
     try {
       const body = (await response.json()) as { error?: { message?: string } };
-      message = body.error?.message ?? message;
+      // Only the message is used: the code stays INTERNAL, and a body with no message keeps ours.
+      if (body.error?.message != null) message = apiFailure(response.status, body).message;
     } catch {
       /* not json */
     }
