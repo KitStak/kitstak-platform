@@ -106,7 +106,7 @@ function UploadRow({
           <ProgressBar
             value={Math.round(entry.progress * 100)}
             size="sm"
-            tone={entry.status === 'done' ? 'success' : 'data'}
+            tone={entry.status === 'done' ? 'success' : 'primary'}
             label={`Uploading ${entry.file.name}`}
             className="mt-1"
           />

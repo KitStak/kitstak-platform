@@ -295,7 +295,8 @@ export function FilterPanel(props: FilterPanelProps) {
     (props.filters.groups?.length ?? 0) > 0 ||
     props.filters.rules.some((rule) => !['any_of', 'is_empty', 'within'].includes(rule.operator));
   return (
-    <div className="flex max-h-[min(640px,calc(100dvh-160px))] flex-col">
+    // A filter is the person's own view of the board: "Add rule" works in view only.
+    <div className="flex max-h-[min(640px,calc(100dvh-160px))] flex-col" data-plan-read="">
       <PanelHeader
         title="Filter"
         aside={

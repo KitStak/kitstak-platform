@@ -95,7 +95,7 @@ describe.skipIf(!available)('inbox + my work (integration)', async () => {
   const { createWorkspace } = await import('../workspaces');
   const { createBoard, getBoardPayload } = await import('../boards');
   const { createItem, updateItem } = await import('../items');
-  const { createUpdate, deleteUpdate } = await import('../updates');
+  const { createUpdate, deleteUpdate, editUpdate } = await import('../updates');
   const { listMyWork } = await import('../inbox-mywork-my-work');
   const { listInboxBoards, listInboxFeed, markInboxRead } = await import('../inbox-mywork-feed');
   const { deleteNotification, listNotifications, markNotifications } = await import('../notifications');
@@ -271,6 +271,24 @@ describe.skipIf(!available)('inbox + my work (integration)', async () => {
 
     const undone = await markNotifications(rep, { ids: marked.ids, read: false });
     expect(undone.unreadCount).toBe(unreadBefore.length);
+  });
+
+  it('posts and edits an update with an emoji where its preview is cut', async () => {
+    const owner = await ctxFor(orgA, 'owner');
+    const rep = orgA.users.rep?.id as string;
+    for (const at of [119, 279]) {
+      const text = `${'a'.repeat(at)}\u{1F600} and more`;
+      const posted = await createUpdate(owner, assignedItemId, { body: doc(text) });
+      expect(posted.bodyText).toBe(text);
+      const mention = { type: 'mention', attrs: { id: rep, label: 'Rep' } };
+      const edited = await editUpdate(owner, posted.id, {
+        body: {
+          type: 'doc',
+          content: [{ type: 'paragraph', content: [{ type: 'text', text }, mention] }],
+        } as never,
+      });
+      expect(edited.bodyText).toContain(text);
+    }
   });
 
   it('skips update notifications for people who turned the item off, but not mentions', async () => {

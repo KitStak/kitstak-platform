@@ -4,6 +4,7 @@
  * ready-made rules, and a run history log. Rules are built with the sentence builder
  * (automation-builder.tsx). URL: /automations?tab=recipes|history&project=<id>&edit=<id>&new=1
  */
+import { cutText } from '@kitstak/contracts/cut-text';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -496,7 +497,7 @@ export function AutomationsView({
   const duplicate = async (rule: AutomationRow) => {
     const result = await createAutomationAction({
       projectId: rule.projectId,
-      name: `${rule.name} (copy)`.slice(0, 120),
+      name: cutText(`${rule.name} (copy)`, 120),
       description: rule.description,
       enabled: false,
       trigger: rule.trigger,

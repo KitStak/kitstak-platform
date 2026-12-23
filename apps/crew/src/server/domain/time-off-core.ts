@@ -253,7 +253,10 @@ export async function approvedWeeksIn(
   return rows.map((row) => row.weekStart).sort();
 }
 
-/** Holds back an approval of every week a range touches, for a save that changes their hours. */
+/**
+ * Holds back an approval of every week a range touches, for a save that changes their hours. The person's punch lock
+ * comes first, as in a punch: it also keeps a rule save from rebuilding the same card at the same time (F-187).
+ */
 export async function lockTimeOffWeeks(
   tx: Executor,
   orgId: string,
@@ -261,6 +264,7 @@ export async function lockTimeOffWeeks(
   startDate: string,
   endDate: string,
 ): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`crew-punch:${person.id}`}))`);
   await lockWeekHours(
     tx,
     orgId,

@@ -9,6 +9,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { user } from '@kitstak/db/schema';
 import type { Executor } from '@/server/db';
 import { timeDays, weekApprovals } from '@/server/db/schema';
+import { addDays } from '@/lib/dates';
 import { hoursHashInput, type HoursDay } from '@/lib/time/hours';
 
 export type TimeDayRecord = typeof timeDays.$inferSelect;
@@ -65,6 +66,27 @@ export async function lockWeekHours(tx: Executor, orgId: string, weeks: readonly
  */
 export async function lockAllApprovals(tx: Executor, orgId: string): Promise<void> {
   await tx.execute(sql`SELECT pg_advisory_xact_lock_shared(hashtext(${`crew-rules:${orgId}`}))`);
+}
+
+/** How far back `waitForHoursBeingSaved` looks: two years, so one call never holds thousands of locks. */
+const WAIT_WEEKS = 104;
+
+/**
+ * Waits until every punch, fix and time off of these weeks that is being saved right now is done (F-187). Run it in a
+ * transaction of its own that ends at once: the locks are the ones of an approval, so new punches wait while it holds
+ * them. Both weeks start on the same weekday.
+ */
+export async function waitForHoursBeingSaved(
+  tx: Executor,
+  orgId: string,
+  fromWeek: string,
+  throughWeek: string,
+): Promise<void> {
+  const oldest = addDays(throughWeek, -7 * WAIT_WEEKS);
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`crew-rules:${orgId}`}))`);
+  await tx.execute(sql`
+    SELECT pg_advisory_xact_lock(crew.week_hours_key(${orgId}::uuid, week::date))
+    FROM generate_series(${fromWeek > oldest ? fromWeek : oldest}::date, ${throughWeek}::date, interval '7 days') AS week`);
 }
 
 /**

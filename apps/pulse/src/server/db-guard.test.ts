@@ -86,6 +86,7 @@ const SIBLING_ALLOWED = new Set([
   'server/integrations/detect.ts',
   'server/integrations/index.ts',
   'server/integrations/crm.ts',
+  'server/integrations/crm-viewer.ts',
   'server/integrations/customers.ts',
   'server/integrations/crew.ts',
   'server/integrations/projects.ts',
@@ -96,7 +97,6 @@ const SIBLING_ALLOWED = new Set([
   'server/domain/ledger.ts',
   'server/domain/sync-ledger.ts',
   'features/jobs/server/job-sources.ts',
-  'features/clients/server/sibling-links.ts',
   // The client panel (UX-09): plan switches and the Core role, and the Ledger and Projects bridges.
   'server/entity-panel/viewer.ts',
   'server/entity-panel/sibling-reads.ts',

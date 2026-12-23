@@ -82,6 +82,7 @@ import {
   resolveSite,
 } from './catalog';
 import { getDeals } from '@/server/integrations/crm';
+import { assertCrmRecordVisible, readableLinks } from '@/server/integrations/crm-viewer';
 import { isLiveSharedCustomer } from '@/server/integrations/customers';
 import { isWarehouseClient, warehouseClientIds } from '@/server/integrations/wms';
 import { recomputeJobs } from './job-stats';
@@ -691,11 +692,14 @@ async function detail(
     .where(and(eq(jobPrices.orgId, ctx.orgId), eq(jobPrices.jobId, jobId)))
     .orderBy(desc(jobPrices.effectiveFrom));
   const plans = await loadPlans(ctx, jobId, access, executor);
-  const links = await executor
-    .select()
-    .from(jobLinks)
-    .where(and(eq(jobLinks.orgId, ctx.orgId), eq(jobLinks.jobId, jobId)))
-    .orderBy(asc(jobLinks.createdAt));
+  const links = await readableLinks(
+    ctx,
+    await executor
+      .select()
+      .from(jobLinks)
+      .where(and(eq(jobLinks.orgId, ctx.orgId), eq(jobLinks.jobId, jobId)))
+      .orderBy(asc(jobLinks.createdAt)),
+  );
   const modules = links.length > 0 ? await linkModules(ctx) : { crm: false, wms: false, projects: false };
   const people = await getPeople(row.job.ownerId ? [row.job.ownerId] : [], executor);
   const plan = plans.budget ?? plans.quote;
@@ -897,6 +901,9 @@ export const insertLinks = scoped(async function insertLinks(
     ctx,
     links.filter((link) => cleanText(link.targetId)).map((link) => link.targetType),
   );
+  for (const link of links)
+    if ((link.targetType === 'crm_deal' || link.targetType === 'crm_account') && cleanText(link.targetId))
+      await assertCrmRecordVisible(ctx, link.targetType, link.targetId, 'links');
   const customers = links.flatMap((link) =>
     link.targetType === 'wms_client' && cleanText(link.targetId) ? [link.targetId.trim()] : [],
   );
@@ -1140,6 +1147,8 @@ export const createJob = scoped(async function createJob(
     const deal = input.links?.find((link) => link.targetType === 'crm_deal')?.targetId.trim();
     if (deal) {
       await requireLinkWrite(ctx, ['crm_deal']);
+      // Before the look for a job with that name, whose answer would confirm a hidden deal.
+      await assertCrmRecordVisible(ctx, 'crm_deal', deal, 'links');
       await tx.execute(
         sql`select pg_advisory_xact_lock(hashtextextended(${'pulse:won:' + ctx.orgId + ':' + deal},0))`,
       );
@@ -1941,11 +1950,14 @@ export const addJobLink = scoped(async function addJobLink(
   return inTx(async (tx) => {
     const job = await getJobRow(ctx, jobId, tx);
     await insertLinks(tx, ctx, job.id, [link]);
-    const found = await tx
-      .select()
-      .from(jobLinks)
-      .where(and(eq(jobLinks.orgId, ctx.orgId), eq(jobLinks.jobId, job.id)))
-      .orderBy(asc(jobLinks.createdAt));
+    const found = await readableLinks(
+      ctx,
+      await tx
+        .select()
+        .from(jobLinks)
+        .where(and(eq(jobLinks.orgId, ctx.orgId), eq(jobLinks.jobId, job.id)))
+        .orderBy(asc(jobLinks.createdAt)),
+    );
     const modules = await linkModules(ctx);
     return found.map((link) => toLinkDTO(link, modules, job));
   });
