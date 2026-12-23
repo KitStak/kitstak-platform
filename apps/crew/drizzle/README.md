@@ -109,3 +109,19 @@ default privileges of 0000). `src/server/domain/rls.db.test.ts` fails otherwise.
   0004 and the other launch migrations add back on a fresh database. The list of licensable apps now has one owner,
   `entitlements_module_known` in `@kitstak/db` 0021; never add a module check here again. Ledger 0019 does the same,
   whichever of the two runs last. Safe to run again. The next Crew migration is **0014**.
+- **0021_time_entry_events** (EVT-06). Lets `crew_app` publish `time_entry.approved.v1` for the workspace of
+  `crew.org_id`: column grants to insert into `core.event_outbox` and `core.event_deliveries` and to read
+  `org_id, module, revoked_at` of `core.entitlements`, with policies `crew_workflow_add` and `crew_workflow_read` (that
+  kind from Crew only), `crew_workflow_delivery` (a delivery of its own event to Pulse only) and
+  `crew_workflow_subscription` (whether its workspace has Pulse). The `crew_receipts` policy of 0019 covered every
+  command, so it is replaced by `crew_receipts_read` and `crew_receipts_update`: the new insert grant cannot add a
+  delivery addressed to Crew. Skipped when the role is missing. Safe to run again.
+- **0022_core_notifications** (CORE-17). Crew notices move to the shared notification service,
+  `core.notification_items` (core 0066, `@kitstak/notifications`). Grants crew_app SELECT, INSERT and UPDATE there
+  with the policy `crew_notifications` (Crew rows of the active organization only). Copies every row of
+  `crew.notifications` across once, keeping ids, `params->>'subject'` becoming `subject`; safe to run again. A trigger
+  on `crew.notifications` copies forward what the earlier release still writes until the new code is live. The old
+  table is no longer read or written by the code and is dropped in a later release. Run the core runner first.
+- **0023_work_order_events** (EVT-06). Lets `crew_app` read `work_order.released.v1` events from the warehouse in the
+  workspace of `crew.org_id` (policy `crew_workflow_inbox` on `core.event_outbox`). Read only; its receipts stay under
+  `crew_receipts_read` and `crew_receipts_update` of 0021. Skipped when the role is missing. Safe to run again.

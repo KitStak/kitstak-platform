@@ -1,0 +1,283 @@
+/*
+ * The universal entity panel (UX-09). tokens.css custom properties only, so the panel follows each
+ * app's light and dark theme. No app Tailwind utilities here; this file ships with @kitstak/ui.
+ */
+
+.ks-entity-link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.ks-entity-link:hover {
+  text-decoration-color: currentColor;
+}
+
+.ks-entity-link:focus-visible,
+.ks-entity-close:focus-visible,
+.ks-entity-tab:focus-visible,
+.ks-entity-body:focus-visible,
+.ks-entity-panel a:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.ks-entity-panel {
+  box-sizing: border-box;
+  width: min(480px, 100vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--border-subtle);
+  background: var(--surface-panel);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  box-shadow: var(--elevation-modal);
+}
+
+.ks-entity-panel::backdrop {
+  background: color-mix(in srgb, var(--surface-overlay) 62%, transparent);
+}
+
+.ks-entity-sheet {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.ks-entity-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-5) var(--space-4);
+}
+
+.ks-entity-titles {
+  min-width: 0;
+}
+
+.ks-entity-name {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.ks-entity-line {
+  margin: var(--space-1) 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.ks-entity-close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--icon-default);
+  cursor: pointer;
+}
+
+.ks-entity-close:hover {
+  background: var(--surface-hover);
+  color: var(--icon-strong);
+}
+
+.ks-entity-tabs {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+  overflow-x: auto;
+}
+
+.ks-entity-tab {
+  flex: none;
+  padding: var(--space-2) var(--space-2);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ks-entity-tab:hover {
+  color: var(--text-primary);
+}
+
+.ks-entity-tab[aria-selected='true'] {
+  border-bottom-color: var(--text-primary);
+  color: var(--text-primary);
+}
+
+.ks-entity-body {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-4) var(--space-5) var(--space-6);
+  overflow-y: auto;
+}
+
+.ks-entity-pad {
+  padding: var(--space-4) var(--space-5);
+}
+
+.ks-entity-section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 20px;
+  margin-bottom: var(--space-3);
+  font-size: 12px;
+}
+
+.ks-entity-source {
+  color: var(--text-muted);
+}
+
+.ks-entity-readonly {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.ks-entity-open {
+  margin-left: auto;
+  color: var(--text-link);
+  font-weight: 500;
+}
+
+.ks-entity-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ks-entity-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.ks-entity-fact {
+  min-width: 0;
+}
+
+.ks-entity-fact dt {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.ks-entity-fact dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.ks-entity-fact dd a {
+  color: var(--text-link);
+}
+
+.ks-entity-rows {
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  border-top: 1px solid var(--border-subtle);
+  list-style: none;
+}
+
+.ks-entity-facts + .ks-entity-rows {
+  margin-top: var(--space-5);
+}
+
+.ks-entity-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border-subtle);
+  color: inherit;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+a.ks-entity-row:hover .ks-entity-row-title {
+  text-decoration: underline;
+}
+
+.ks-entity-row-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ks-entity-row-detail {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.ks-entity-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+.ks-entity-action {
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-height-sm);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.ks-entity-action:hover {
+  border-color: var(--border-input-hover);
+  background: var(--surface-hover);
+}
+
+@media (max-width: 520px) {
+  .ks-entity-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

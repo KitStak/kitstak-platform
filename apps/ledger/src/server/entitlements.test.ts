@@ -131,11 +131,22 @@ describe('every gate goes through the plan gate', () => {
   });
 
   it('route handlers, server actions, pages, cron and public links use it', () => {
+    // API routes: the binding passes the org to the gate and says what a write is, and the shared
+    // runner asks the gate before the permission check and the handler (`@kitstak/auth/route-runner`).
     expect(read('http/api.ts')).toContain(
-      'await assertPlanAllows(context.org, { write: !isPlanSafeMethod(request.method) })',
+      'assertPlanAllows: (context, kind) => assertPlanAllows(context.org, kind)',
     );
+    expect(read('http/api.ts')).toContain('write: () => !isPlanSafeMethod(request.method),');
+    expect(read('../../../../packages/auth/src/route-runner.ts')).toContain(
+      'await runner.assertPlanAllows(context, { write: call.write() })',
+    );
+    // Server actions: the binding passes the org to the gate, and the shared runner asks it before
+    // the permission check and the handler (`@kitstak/auth/action-runner`).
     expect(read('actions/_action.ts')).toContain(
-      'await assertPlanAllows(context.org, { write: options.read !== true })',
+      'assertPlanAllows: (context, kind) => assertPlanAllows(context.org, kind)',
+    );
+    expect(read('../../../../packages/auth/src/action-runner.ts')).toContain(
+      'await runner.assertPlanAllows(context, { write: options.read !== true })',
     );
     expect(read('page.ts')).toContain('await orgLedgerAccess(context.org)');
     expect(read('domain/cron.ts')).toContain('await orgLedgerAccess(org)');

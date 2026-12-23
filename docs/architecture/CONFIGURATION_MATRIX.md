@@ -455,6 +455,74 @@ Browser configuration.
 | N-14 | CRM account card with WMS at L (G-2)                                                                         | No WMS counts                                                                                                                              | Counts shown (`apps/crm/src/server/services/wms-link.ts:55-57`)                                                                                                                                     |
 | N-15 | Portal search hints with Pulse at L, with Pulse role `none`, and for a scoped user                           | No Pulse names; no customer names outside the user's rights and scope                                                                      | Names shown (M-6)                                                                                                                                                                                   |
 
+### 4.4 Coverage (CFG-10)
+
+What pins each row of 4.1, 4.2 and 4.3 today. The role rows are one data file,
+`packages/config-matrix/src/roles/contract.ts` (`ROLE_CONTRACT`): per row the subject, the registry ids it `may` and
+`mayNot` hold, and `holds`, the count of ids its app's central check allows. A change to what a role may do shows as a
+diff in that file. `describeRoleContract` (`packages/config-matrix/src/roles/runner.ts`) runs the rows of one app
+against that app's own central check, from a test inside the app. Every test below is named
+`<row id>: <what the row proves>`.
+
+The role dimension is a second runner beside `describeMatrix`, not a multiplier on its 98 configurations. The central
+checks take the plan (layer 1) as already gated, so a role answer does not vary with the configuration, and a package
+may not import an app (`packages/config/boundaries.mjs`), so each app's adapter lives in that app. Role by HTTP
+response and role by screen stay in the nightly `role-http` and `screens` jobs.
+
+**Roles (4.1).** All run in CI with the app's unit tests. No database.
+
+| App      | Test file                                              | Central check                   | Rows (`<app>/<name>`)                                                                                                                                                                                                                                                                                                             |
+| -------- | ------------------------------------------------------ | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Portal   | `apps/portal/src/server/authz/role-contract.test.ts`   | `portalAllows`, `searchModules` | owner, admin, member, viewer, guest, billing, warehouse, deactivated, deactivated-in-list, unknown-role; and the search sources per org role (`PORTAL_SEARCH_CONTRACT`)                                                                                                                                                           |
+| CRM      | `apps/crm/src/server/authz/role-contract.test.ts`      | `parseRoles`, `crmAllows`       | owner, admin, member, viewer, guest, warehouse, billing, warehouse-billing, deactivated, deactivated-in-list, unknown-role                                                                                                                                                                                                        |
+| WMS      | `apps/wms/tests/unit/authz/role-contract.test.ts`      | `wmsAssignments`, `allows`      | admin, manager, operator, viewer, client, no-profile, unknown-role. The four large roles list a sample under `may` and pin the total with `holds`                                                                                                                                                                                 |
+| Projects | `apps/projects/src/server/authz/role-contract.test.ts` | `orgAllows`, `projectAllows`    | Org: owner, admin, member, viewer, guest, warehouse, billing, deactivated, unknown-role. Project: project-owner, project-editor, project-commenter, project-viewer, private-not-a-member, private-not-a-member-viewer, private-org-admin, private-made-it, open-member, open-viewer, open-guest, open-warehouse, open-deactivated |
+| Pulse    | `apps/pulse/src/server/authz/role-contract.test.ts`    | `resolveAccess`, `pulseAllows`  | owner, admin, manager, supervisor, viewer, viewer-sees-money, supervisor-sees-money, none, none-explicit, none-sees-money, member-default-viewer, org-viewer, warehouse, billing, deactivated, unknown-role, unknown-app-role                                                                                                     |
+| Crew     | `apps/crew/src/server/authz/role-contract.test.ts`     | `resolveRole`, `crewAllows`     | owner, admin, payroll, supervisor, lead, viewer, none, none-linked, viewer-linked, member-default-viewer, warehouse, warehouse-default-viewer, org-viewer, billing, deactivated, unknown-role, unknown-app-role                                                                                                                   |
+| Ledger   | `apps/ledger/src/server/authz/role-contract.test.ts`   | `resolveAccess`, `ledgerAllows` | owner, admin, bookkeeper, bookkeeper-approves-bills, approver, viewer, viewer-approves-bills, submitter, submitter-sees-balances, none, none-explicit, none-sees-balances, member-default-submitter, member-default-other, warehouse, billing, deactivated, unknown-role, unknown-app-role                                        |
+
+The data itself is checked in `packages/config-matrix/src/roles/contract.test.ts` (every 4.1 role has a row, ids are
+registry ids of the app that answers, no id on both sides) and the runner in `runner.test.ts`.
+
+**Scoped users (4.2).**
+
+| Case | Covered by                                                                                                                                                                                                                                                                                                                                                      |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S-1  | `apps/wms/tests/unit/authz/scoped-users.test.ts`, "S-1: a WMS user linked to MLT1 and a KS2 order" (5 tests, shipment orders: by id, by code, list, bulk select, header context). Other WMS endpoints: not covered per endpoint                                                                                                                                 |
+| S-2  | Same file, "S-2: a WMS user with a profile and no warehouse links". The "Today" cell of 4.2 is stale: F-114 is in the code, a person with no links sees no warehouse                                                                                                                                                                                            |
+| S-3  | Same file, "S-3: a WMS client user for one client" (4 tests)                                                                                                                                                                                                                                                                                                    |
+| S-4  | `apps/crew/src/server/authz/scoped-users.db.test.ts`, "S-4: a supervisor tied to the main site and a KS2 person or punch" (database). One part is left out, see the note below                                                                                                                                                                                  |
+| S-5  | Role contract rows `projects/private-not-a-member`, `projects/private-not-a-member-viewer`, `projects/private-org-admin`, `projects/private-made-it`; and `apps/projects/src/server/authz/scoped-users.db.test.ts`, "S-5: a private project and an org member who is not on it" (database)                                                                      |
+| S-6  | Existing tests: `apps/portal/src/server/search/sources/wms.test.ts` "searchWms warehouse scope (F-114)" (S-1, S-2), `apps/portal/src/server/search/permissions.test.ts` "checks each private project and task against the actual membership after the SQL filter" (S-5). Not covered: a WMS client user (S-3) and a Crew site supervisor (S-4) in Portal search |
+
+Note on S-4. A supervisor tied to one site can add a punch for a person of another site when the request names the
+supervisor's own site as the punch site (`apps/crew/src/server/domain/punch-edits.ts:137-139`: the site check reads
+the punch site first and the person's home site only when the punch site is out of scope). The same supervisor reads
+that person as missing. Whether this is meant (a borrowed worker) is an owner decision, so it is not pinned either
+way. `readPersonAttendance` answers an empty list, not 404, for a person outside the reader's sites or workspace: that
+is the "hidden" outcome and is not pinned either.
+
+**Negative cases (4.3).** "Nightly" means the `screens` or `role-http` job of `.github/workflows/nightly.yml`; those
+need a built app and a browser or HTTP client and are not repeated in Vitest.
+
+| Id   | Covered by                                                                                                                                                                                                                                                                                                                                   |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| N-1  | Crew and Projects: "N-1" blocks of the two `scoped-users.db.test.ts` files (read, update, remove, a link field; nothing written). Rule: `packages/permissions/test/authorize.test.ts` "reads another org record as missing". CRM, Pulse, Ledger and Portal per endpoint: not covered here                                                    |
+| N-2  | Role contract rows `pulse/none`, `pulse/none-explicit`, `crew/none`, `ledger/none`, `ledger/none-explicit`, `wms/no-profile` and the switch rows beside them. Tile: `apps/portal/src/lib/launcher-access.test.ts` "role none hides the Pulse, Crew and Ledger tiles". Screen and 403: nightly                                                |
+| N-3  | API: `describeMatrix` (section 5.5), as the org owner. Rule: `authorize.test.ts` "refuses writes in view only, allows reads, and refuses everything when locked or unknown". Disabled controls: nightly `screens`                                                                                                                            |
+| N-4  | Same as N-3                                                                                                                                                                                                                                                                                                                                  |
+| N-5  | Existing: `authorize.test.ts` "limits a token to its scopes and its owner, and never to role management"; `packages/db/src/api-tokens.db.test.ts` "refuses an app the token has no scope for"; CRM `platform-token.integration.test.ts` "a write token never exceeds its owner: a viewer cannot write". Other apps per endpoint: not covered |
+| N-6  | Existing: `apps/wms/tests/unit/foundation-f3/define-route.test.ts` "403 + audit row when the permission is missing" and "401 without a session, 200 with one". A platform token sent to the WMS: not covered                                                                                                                                 |
+| N-7  | Crew: existing `apps/crew/src/server/domain/device-access.test.ts` (kiosk and agency link at full, view only and not in the plan). Other apps: `describeMatrix` public surfaces. Not repeated here                                                                                                                                           |
+| N-8  | Crew: existing `apps/crew/src/server/domain/cron-access.test.ts`. Other apps: not covered here (the open items are in the "Today" cell)                                                                                                                                                                                                      |
+| N-9  | Existing: `packages/entitlements/src/read.test.ts` "reads the stamp before it trusts the cached rows, and keeps them while the stamp stands". A signed in browser session: not covered                                                                                                                                                       |
+| N-10 | Role contract rows `crm/warehouse`, `crm/warehouse-billing`, `projects/warehouse`, `projects/open-warehouse`, `pulse/warehouse`, `ledger/warehouse`, `crew/warehouse`, `crew/warehouse-default-viewer` (Crew admits a warehouse person as a member), `portal/warehouse`                                                                      |
+| N-11 | Role contract rows `<app>/billing` of Portal, CRM, Projects, Pulse, Crew and Ledger. The WMS has no org role input: a person without a WMS profile is `wms/no-profile`                                                                                                                                                                       |
+| N-12 | Role contract rows `<app>/deactivated` of the same six apps, `crm/deactivated-in-list`, `portal/deactivated-in-list`, `projects/open-deactivated`                                                                                                                                                                                            |
+| N-13 | Unknown role: rows `<app>/unknown-role` (all seven) and `unknown-app-role` (Pulse, Crew, Ledger). No entitlement row: `packages/entitlements/src/read.test.ts` "blocks canceled and missing entitlements". Unknown permission: `authorize.test.ts` "refuses an unknown permission, deny by default"                                          |
+| N-14 | Existing: `apps/crm/src/server/services/__tests__/sibling-rule.test.ts` "the orders and stock peek shows for a view only WMS and not for a locked one"                                                                                                                                                                                       |
+| N-15 | Existing: `apps/portal/src/server/search-hints.test.ts` "never fetches hidden hints and checks Pulse independently of the directory". A scoped user: not covered                                                                                                                                                                             |
+
 ## 5. How T-07 implements it
 
 ### 5.1 Data setup per configuration
@@ -542,7 +610,7 @@ and the `config-matrix` CI job.
   no row only; no records are seeded, so the "no data" half of A and the cross-org cases (N-1) are not covered yet. The
   WMS tenant is a schema cloned from `wms` with `LIKE`, registered in `core.wms_tenants`, with an admin profile for the
   owner. V is the canceled Stripe row only; the ended trial path is not covered.
-- **Users.** The org owner only. The role rows of 4.1 are a later PR.
+- **Users.** The org owner only. The role rows of 4.1 run beside it, without a database (section 4.4).
 - **Where it runs.** In process, against each app's own gate, plan view, API wrapper (`apiRoute`, `withApi`,
   `requireWmsEntitlement`), switcher model and sibling gates, with the session mocked. Over HTTP, against a deployed
   environment, `pnpm --filter @kitstak/config-matrix preview` (header of `packages/config-matrix/scripts/preview.ts`)

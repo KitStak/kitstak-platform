@@ -123,7 +123,7 @@ export async function changeRole(form: FormData) {
         principal: { ...principal, assignments },
         orgOwnerOrAdmin: has('core.owner') || has('core.admin'),
         appOwner: has(app + '.owner'),
-        freshSession: true,
+        freshSession: ctx.freshSession,
       };
       if (!grantor.orgOwnerOrAdmin) return false;
       if (operation === 'create') {

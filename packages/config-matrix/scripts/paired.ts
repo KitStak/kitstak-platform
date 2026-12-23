@@ -3,7 +3,13 @@
  * this process. Never follow redirects or accept a path or write body from a manifest.
  */
 import { RELEASE_SET, type MatrixApp } from '../src/configurations';
-import { approvedHttp, approvedBaselineData, supervisorHistory, type HttpDecision } from './approved-http';
+import {
+  approvedHttp,
+  approvedBaselineData,
+  routeAbsentAtBaseline,
+  supervisorHistory,
+  type HttpDecision,
+} from './approved-http';
 import { supervisorHeader, zipHeader } from './download-checks';
 import { recordReads, validRecordRead } from './record-reads';
 import { httpStep } from './http-diagnostic';
@@ -236,7 +242,7 @@ async function probe(
   route: Route,
   checks?: SessionChecks,
   approved?: { decision: HttpDecision; side: Side },
-  beforeDashboard = false,
+  baselineAbsent = false,
 ) {
   const headers = {
     cookie: f.cookie,
@@ -278,7 +284,7 @@ async function probe(
   const status = response.status;
   const csv = status === 200 && route.format === 'csv';
   const type = response.headers.get('content-type') ?? '';
-  if (beforeDashboard) {
+  if (baselineAbsent) {
     await response.body?.cancel();
     return { status, code: null, pass: status === 404 && /^text\/html(?:;|$)/i.test(type) };
   }
@@ -492,17 +498,9 @@ async function compare(manifest: Manifest, env: Env, ci: boolean, hiddenWarehous
   for (const { c, route, before, after } of prepared) {
     // The CI copies are isolated. Keep the sequence on each server, with one request per side.
     const decision = ci ? approvedHttp(baseline.revision, c, route, before.email, after.email) : undefined;
-    // The pinned T-10 checkout predates #385. Verify the actual Next missing-page response
-    // only on that checkout. The dashboard itself must satisfy the normal role and plan checks.
-    const beforeDashboard =
-      ci &&
-      baseline.revision === 'b1093c0fbf4731b1dcad539c50e1f2ad026d983b' &&
-      c.route === 'projects.production' &&
-      route.path === '/api/v1/programs/:id/production' &&
-      route.app === 'projects' &&
-      route.permission === 'project:read' &&
-      route.method === undefined &&
-      before.fixtureId === 'DUDE';
+    // The pinned T-10 checkout predates these routes. Verify the actual Next missing-page response
+    // only on that checkout. The candidate must satisfy the normal role and plan checks.
+    const baselineAbsent = ci && routeAbsentAtBaseline(baseline.revision, c, route, before.fixtureId);
     const expectedBefore: CiProbe = decision ? { ...c, expected: 200, expectedCode: undefined } : c;
     const [a, b] = ci
       ? await Promise.all([
@@ -512,7 +510,7 @@ async function compare(manifest: Manifest, env: Env, ci: boolean, hiddenWarehous
             route,
             baselineChecks,
             decision && { decision, side: 'baseline' },
-            beforeDashboard,
+            baselineAbsent,
           ),
           probe(after, c, route, candidateChecks, decision && { decision, side: 'candidate' }),
         ])
@@ -529,13 +527,13 @@ async function compare(manifest: Manifest, env: Env, ci: boolean, hiddenWarehous
       expectedCrewRole: c.expectedCrewRole,
       expectedCode: c.expectedCode,
       ...(decision ? { decision, baselineExpected: expectedBefore.expected } : {}),
-      ...(beforeDashboard ? { baselineExpected: 404, baselineRouteAbsent: true } : {}),
+      ...(baselineAbsent ? { baselineExpected: 404, baselineRouteAbsent: true } : {}),
       baseline: a,
       candidate: b,
       pass:
         a.pass &&
         b.pass &&
-        (beforeDashboard
+        (baselineAbsent
           ? a.status === 404 && b.status === c.expected && b.code === (c.expectedCode ?? null)
           : decision
             ? a.status === 200 &&

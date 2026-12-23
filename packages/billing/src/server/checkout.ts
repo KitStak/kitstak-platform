@@ -209,14 +209,16 @@ async function openCheckout(
     });
     // Stored before anything else is asked of the gateway, so every later step and every event of
     // this organization meets the same customer.
-    await rt.db
-      .insert(stripeCustomers)
-      .values({ orgId: input.orgId, stripeCustomerId: customerId })
-      .onConflictDoUpdate({ target: stripeCustomers.orgId, set: { stripeCustomerId: customerId } });
-    await rt.db
-      .update(billingAccounts)
-      .set({ gateway: gateway.kind, updatedAt: rt.now() })
-      .where(eq(billingAccounts.orgId, input.orgId));
+    await rt.db.transaction(async (tx) => {
+      await tx
+        .insert(stripeCustomers)
+        .values({ orgId: input.orgId, stripeCustomerId: customerId })
+        .onConflictDoUpdate({ target: stripeCustomers.orgId, set: { stripeCustomerId: customerId } });
+      await tx
+        .update(billingAccounts)
+        .set({ gateway: gateway.kind, updatedAt: rt.now() })
+        .where(eq(billingAccounts.orgId, input.orgId));
+    });
 
     // One plan per organization, checked at the gateway too. A plan that was paid a moment ago in
     // another tab may not be in our tables yet (its event is still on the way). Take it in now and

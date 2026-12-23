@@ -7,7 +7,7 @@
  * of an hour, with the Federal example numbers; the export log tells a week that changed after export;
  * time cards rebuilt exactly after any edit sequence. Runs with the database guard on. Skipped with no database.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { db } from '@/server/db';
 import { withOrg } from '@/server/db/scope';
 import { dbGuardStatus } from '@/server/db/system';
@@ -313,7 +313,7 @@ describe.skipIf(!ready)('Crew Phase 4: approve hours and export', { timeout: 120
       { code: 'CONFLICT' },
     );
     const [notice] = await org.query<{ kind: string }>(
-      "select kind from crew.notifications where org_id = $1 and user_id = $2 and kind = 'week_approved'",
+      "select kind from core.notification_items where app = 'crew' and org_id = $1 and user_id = $2 and kind = 'week_approved'",
       [org.orgId, payroll.userId],
     );
     expect(notice?.kind).toBe('week_approved');
@@ -479,6 +479,67 @@ describe.skipIf(!ready)('Crew Phase 4: approve hours and export', { timeout: 120
     expect(punchesFile.rows).toBeGreaterThan(10);
   });
 
+  it('DYN-27 a payroll file drops pay_type for a reader who may not see pay', async () => {
+    // Only a custom role holds the payroll export without pay sight: every built in role with one has both.
+    const custom = await org.member('member', 'Cory Custom');
+    const { orgId } = org;
+    const [role] = await org.query<{ id: string }>(
+      "insert into core.roles(org_id,app,label) values ($1,'crew','Export without pay') returning id",
+      [orgId],
+    );
+    for (const permission of ['crew.workspace.read', 'crew.payroll.export'])
+      await org.query("insert into core.role_permissions(role_id,permission,effect) values($1,$2,'grant')", [
+        role!.id,
+        permission,
+      ]);
+    const scopes = { site: 'all' };
+    await org.query(
+      "insert into core.member_roles(org_id,user_id,app,role_id,scopes) values($1,$2,'crew',$3,$4)",
+      [orgId, custom.userId, role!.id, scopes],
+    );
+    await org.query(
+      "insert into core.member_roles(org_id,user_id,app,template,scopes) values($1,$2,'crew','crew.payroll',$3)",
+      [orgId, payroll.userId, scopes],
+    );
+    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'crew');
+    try {
+      const weeks = [{ siteId: site, weekStart: W }];
+      const header = (csv: string) =>
+        csv
+          .replace(/^\uFEFF/, '')
+          .split('\r\n')[0]!
+          .split(',');
+      for (const layout of ['generic_week', 'generic_day'] as const) {
+        const seen = await previewPayrollExport(payroll, { weeks, layout });
+        const blind = await previewPayrollExport(custom, { weeks, layout });
+        expect(seen.columns).toContain('pay_type');
+        expect(blind.columns).toEqual(seen.columns.filter((column) => column !== 'pay_type'));
+        expect(blind.rowCount).toBe(seen.rowCount);
+        expect(blind.totals).toEqual(seen.totals);
+        const at = seen.columns.indexOf('pay_type');
+        expect(blind.rows).toEqual(seen.rows.map((row) => row.filter((_, index) => index !== at)));
+      }
+      // A file the reader makes, and a stored file made by someone who sees pay.
+      const own = await createPayrollExport(custom, { weeks, layout: 'generic_week' });
+      const ownFile = await downloadPayrollExport(custom, own.exportId);
+      expect(header(ownFile.csv)).not.toContain('pay_type');
+      const full = await createPayrollExport(payroll, { weeks, layout: 'generic_week' });
+      const fullFile = await downloadPayrollExport(payroll, full.exportId);
+      expect(header(fullFile.csv)).toContain('pay_type');
+      expect(fullFile.csv).toMatch(/,hourly,/);
+      const masked = await downloadPayrollExport(custom, full.exportId);
+      expect(header(masked.csv)).toEqual(header(fullFile.csv).filter((column) => column !== 'pay_type'));
+      expect(masked.csv).toBe(ownFile.csv);
+      expect(masked.rows).toBe(fullFile.rows);
+      // Unchanged for payroll: the stored file of the reader without pay sight is served as it is.
+      expect((await downloadPayrollExport(payroll, own.exportId)).csv).toBe(ownFile.csv);
+    } finally {
+      vi.unstubAllEnvs();
+      await org.query("delete from core.member_roles where org_id=$1 and app='crew'", [orgId]);
+      await org.query('delete from core.roles where id=$1', [role!.id]);
+    }
+  });
+
   it('reopen is payroll only, needs a reason, is logged and says when the week was sent', async () => {
     await expect(
       reopenWeek(supervisor, { siteId: site, weekStart: W, reason: 'Wrong hours' }),
@@ -498,7 +559,7 @@ describe.skipIf(!ready)('Crew Phase 4: approve hours and export', { timeout: 120
     expect(logged?.after.reason).toBe('Ben worked Friday too');
     expect(
       await org.query(
-        "select 1 from crew.notifications where org_id = $1 and user_id = $2 and kind = 'week_reopened'",
+        "select 1 from core.notification_items where app = 'crew' and org_id = $1 and user_id = $2 and kind = 'week_reopened'",
         [org.orgId, supervisor.userId],
       ),
     ).toHaveLength(1);

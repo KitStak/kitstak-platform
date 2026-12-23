@@ -65,7 +65,8 @@ describe('integration event drain and the access level (LC-2)', () => {
 
   it('claims events at full access', async () => {
     await drainIntegrationEvents(ctx('org-full'), { force: true });
-    expect(state.signals).toBe(1);
+    // One look for signals and one for workflow events (EVT-06).
+    expect(state.signals).toBe(2);
     expect(state.looked).toBe(1);
     expect(state.claims).toBeGreaterThan(0);
   });

@@ -6,6 +6,7 @@
  * the open slots ready. Below: plan against actual for the last 7 days, new work coming, and how the plan
  * counts (the default shift, time not on a job, the temp rate for pay readers).
  */
+import { useShell } from '@/features/shell/shell-context';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
@@ -589,6 +590,7 @@ function PastPanel({ data }: { readonly data: PlanPageDto }) {
 }
 
 function SignalsPanel({ data }: { readonly data: PlanPageDto }) {
+  const { modules } = useShell();
   const { run, pending } = useRun();
   const [editing, setEditing] = useState<SignalEdit | null>(null);
   const [adding, setAdding] = useState(false);
@@ -617,8 +619,9 @@ function SignalsPanel({ data }: { readonly data: PlanPageDto }) {
     >
       {data.signals.length === 0 ? (
         <p className="text-sm text-fg-secondary" data-testid="signals-empty">
-          Nothing on the way yet. When a deal is won in CRM it shows here with its start date. You can also
-          add new work by hand, so hiring starts before the first day.
+          {modules.crm
+            ? 'Nothing on the way yet. When a deal is won in CRM it shows here with its start date. You can also add new work by hand, so hiring starts before the first day.'
+            : 'Nothing on the way yet. Add new work by hand, so hiring starts before the first day.'}
         </p>
       ) : (
         <div className="flex flex-col gap-3" data-testid="signals">

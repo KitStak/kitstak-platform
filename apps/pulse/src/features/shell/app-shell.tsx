@@ -13,6 +13,7 @@ import { ShellProvider, type ShellContextValue } from './shell-context';
 import { ShortcutsDialog } from './shortcuts-dialog';
 import { PlanBanner } from '@kitstak/ui/plan-banner';
 import { ViewOnlyGuard, ViewOnlyPage, WRITE_LABEL, isWritePath } from '@kitstak/ui/view-only';
+import { PULSE_WRITE_PATHS } from './write-paths';
 import { TopBar } from './top-bar';
 import { useShellHotkeys } from './use-shell-hotkeys';
 
@@ -45,18 +46,6 @@ function Hotkeys() {
   useShellHotkeys();
   return null;
 }
-
-/**
- * Pulse screens that are a form from the first pixel: the new job wizard, the day grid and the
- * bulk grid where work is logged, the new import, and the first run steps ("Save the rate").
- */
-const PULSE_WRITE_PATHS: readonly (string | RegExp)[] = [
-  /^\/jobs\/new$/,
-  /^\/log$/,
-  /^\/log\/bulk$/,
-  /^\/import\/new$/,
-  /^\/welcome$/,
-];
 
 /**
  * View only is told before a form opens (docs/billing/SPEC.md 9.4). A press on a link to one of

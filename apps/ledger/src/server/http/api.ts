@@ -12,13 +12,19 @@
  * Writes also pass the CSRF guard (`assertSafeOrigin`) and must send `Content-Type: application/json`.
  *
  * CSV downloads use `csvResponse` (the JSON envelope does not apply to files).
+ *
+ * The order of the checks, the audit of a 403 and the error envelope live in
+ * `@kitstak/auth/route-runner`. This file passes in what is Ledger's own: its session, plan gate,
+ * org scope, role and right check (inside the scope, with the first setup), request guards and files.
  */
 import 'server-only';
-import { apiErrorBody } from '@kitstak/auth/domain-errors';
+import { createRouteErrorResponse, createRouteRunner } from '@kitstak/auth/route-runner';
+import { csvResponse, safeFileName, successBody } from '@kitstak/auth/route-responses';
 import { NextResponse } from 'next/server';
 import { withOrg } from '@/server/db/scope';
 import { ledgerAccessFor } from '@/server/domain/access';
 import { asDomainError } from '@/server/domain/posting';
+import { ensureLedgerSetup } from '@/server/domain/setup';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { assertPlanAllows, isPlanSafeMethod } from '@/server/plan-gate';
 import { ledgerAllows } from '@kitstak/ledger-bridge/authorize';
@@ -64,31 +70,30 @@ function assertSafeOrigin(request: Request): void {
   if (!isAllowedOrigin(request, trustedOrigins)) throw new DomainError('FORBIDDEN', CROSS_SITE_WRITE_MESSAGE);
 }
 
+const toErrorResponse = createRouteErrorResponse<NextResponse>({
+  app: 'ledger',
+  isDomainError,
+  mapError: (error) => asDomainError(error),
+  json: (body, init) => NextResponse.json(body, init),
+});
+
 export function errorResponse(caught: unknown, headers: Record<string, string> = {}): NextResponse {
-  const error = asDomainError(caught);
-  if (isDomainError(error)) {
-    return NextResponse.json(apiErrorBody(error), { status: error.status, headers });
-  }
-  console.error('[ledger] api error', error);
-  return NextResponse.json(apiErrorBody(), { status: 500, headers });
+  return toErrorResponse(caught, { headers });
 }
+
+const routes = createRouteRunner<LedgerContext, DomainContext>({
+  getContext: (request) => getApiContext(request, forbidden),
+  unauthenticated: (message) => new DomainError('UNAUTHENTICATED', message),
+  // Plan gate (SPEC 3.1): not in the plan answers 402 NOT_ENTITLED, view only refuses writes.
+  assertPlanAllows: (context, kind) => assertPlanAllows(context.org, kind),
+  toDomainContext: (context) => toDomainContext(context),
+  // The whole handler runs for one workspace: the database guard ties every statement to it.
+  scope: (context, work) => withOrg(context.org.id, work),
+  permission: 'in-scope',
+  auditDenied: (context) => auditDenied(context),
+});
 
 type RouteContext<P> = { params: Promise<P> };
-
-const META = Symbol('ledger.api.meta');
-interface WithMeta<T> {
-  readonly [META]: Readonly<Record<string, unknown>>;
-  readonly data: T;
-}
-
-/** A list answer with paging facts next to it: `{ data, meta }` (meta is never inside `data`). */
-export function withMeta<T>(data: T, meta: Readonly<Record<string, unknown>>): WithMeta<T> {
-  return { [META]: meta, data };
-}
-
-function isWithMeta(value: unknown): value is WithMeta<unknown> {
-  return typeof value === 'object' && value !== null && META in value;
-}
 
 async function requireApiPermission(ctx: DomainContext, permission: ApiOptions['permission']) {
   const access = await ledgerAccessFor(ctx);
@@ -96,6 +101,9 @@ async function requireApiPermission(ctx: DomainContext, permission: ApiOptions['
   if (permission !== 'role' && (!permission || !ledgerAllows(ctx, access.assignments, ...permission))) {
     throw new DomainError('FORBIDDEN', "Your Ledger role doesn't include this.");
   }
+  // The first call for an org may come before its shell ever loaded: its defaults are made here
+  // (SPEC 4), after the plan gate and the role check, so a refused caller makes nothing.
+  await ensureLedgerSetup(ctx.orgId);
   return access;
 }
 
@@ -105,29 +113,18 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
 ) {
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
     const cors = corsHeaders(request, Boolean(options.cors));
-    let verified: Parameters<typeof auditDenied>[0] | null = null;
-    try {
-      assertSafeOrigin(request);
-      const context = await getApiContext(request, forbidden);
-      verified = context;
-      if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
-      // Plan gate (SPEC 3.1): not in the plan answers 402 NOT_ENTITLED, view only refuses writes.
-      await assertPlanAllows(context.org, { write: !isPlanSafeMethod(request.method) });
-      const params = route?.params ? await route.params : ({} as P);
-      const ctx = toDomainContext(context);
-      const searchParams = new URL(request.url).searchParams;
-      // The whole handler runs for one workspace: the database guard ties every statement to it.
-      const data = await withOrg(context.org.id, async () => {
-        const access = await requireApiPermission(ctx, options.permission);
-        return handler({ ctx, context, access, request, params, searchParams });
-      });
-      const body = isWithMeta(data) ? { data: data.data ?? null, meta: data[META] } : { data: data ?? null };
-      return NextResponse.json(body, { headers: cors });
-    } catch (error) {
-      const response = errorResponse(error, cors);
-      if (verified && response.status === 403) await auditDenied(verified);
-      return response;
-    }
+    return routes.handle({
+      request,
+      route,
+      guard: assertSafeOrigin,
+      write: () => !isPlanSafeMethod(request.method),
+      authorize: ({ ctx }) => requireApiPermission(ctx, options.permission),
+      handler: (args, access) => handler({ ...args, access }),
+      respond: (data): NextResponse => {
+        return NextResponse.json(successBody(data), { headers: cors });
+      },
+      fail: (error) => errorResponse(error, cors),
+    });
   };
 }
 
@@ -139,27 +136,16 @@ export function apiCsvRoute<P = Record<string, never>>(
   handler: (args: ApiArgs<P>) => Promise<{ readonly fileName: string; readonly csv: string }>,
   options: ApiOptions,
 ) {
-  return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
-    let verified: Parameters<typeof auditDenied>[0] | null = null;
-    try {
-      const context = await getApiContext(request, forbidden);
-      verified = context;
-      if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
-      await assertPlanAllows(context.org, { write: false });
-      const params = route?.params ? await route.params : ({} as P);
-      const ctx = toDomainContext(context);
-      const searchParams = new URL(request.url).searchParams;
-      const file = await withOrg(context.org.id, async () => {
-        const access = await requireApiPermission(ctx, options.permission);
-        return handler({ ctx, context, access, request, params, searchParams });
-      });
-      return csvResponse(file.fileName, file.csv);
-    } catch (error) {
-      const response = errorResponse(error);
-      if (verified && response.status === 403) await auditDenied(verified);
-      return response;
-    }
-  };
+  return async (request: Request, route: RouteContext<P>): Promise<NextResponse> =>
+    routes.handle({
+      request,
+      route,
+      write: () => false,
+      authorize: ({ ctx }) => requireApiPermission(ctx, options.permission),
+      handler: (args, access) => handler({ ...args, access }),
+      respond: (file): NextResponse => csvResponse(file.fileName, file.csv),
+      fail: (error) => errorResponse(error),
+    });
 }
 
 /** Preflight handler for CORS-enabled routes. */
@@ -171,30 +157,8 @@ export function corsPreflight() {
 /** Parses a JSON body; throws VALIDATION on bad JSON. */
 export const readJson = jsonReader((message) => new DomainError('VALIDATION', message));
 
-/** Safe file name part: letters, digits, dot, dash and underscore only. */
-function safeFileName(name: string): string {
-  const cleaned = name.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
-  return cleaned.length > 0 ? cleaned : 'export.csv';
-}
-
-/**
- * A CSV file download. Adds the byte order mark Excel needs and never lets the browser cache it.
- * `body` is the finished CSV text (CRLF line ends, formula guard already applied by the writer).
- */
-export function csvResponse(fileName: string, body: string): NextResponse {
-  const withBom = body.startsWith('\uFEFF') ? body : `\uFEFF${body}`;
-  return new NextResponse(withBom, {
-    status: 200,
-    headers: {
-      'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': `attachment; filename="${safeFileName(fileName)}"`,
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
-    },
-  });
-}
-
 export { boolParam } from '@kitstak/auth/request-guards';
+export { csvResponse, withMeta } from '@kitstak/auth/route-responses';
 
 export interface FileAnswer {
   readonly fileName: string;
@@ -223,27 +187,16 @@ export function apiFileRoute<P = Record<string, never>>(
   handler: (args: ApiArgs<P>) => Promise<FileAnswer>,
   options: ApiOptions,
 ) {
-  return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
-    let verified: Parameters<typeof auditDenied>[0] | null = null;
-    try {
-      const context = await getApiContext(request, forbidden);
-      verified = context;
-      if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
-      await assertPlanAllows(context.org, { write: false });
-      const params = route?.params ? await route.params : ({} as P);
-      const ctx = toDomainContext(context);
-      const searchParams = new URL(request.url).searchParams;
-      const file = await withOrg(context.org.id, async () => {
-        const access = await requireApiPermission(ctx, options.permission);
-        return handler({ ctx, context, access, request, params, searchParams });
-      });
-      return fileResponse(file);
-    } catch (error) {
-      const response = errorResponse(error);
-      if (verified && response.status === 403) await auditDenied(verified);
-      return response;
-    }
-  };
+  return async (request: Request, route: RouteContext<P>): Promise<NextResponse> =>
+    routes.handle({
+      request,
+      route,
+      write: () => false,
+      authorize: ({ ctx }) => requireApiPermission(ctx, options.permission),
+      handler: (args, access) => handler({ ...args, access }),
+      respond: (file): NextResponse => fileResponse(file),
+      fail: (error) => errorResponse(error),
+    });
 }
 
 /** Same origin check as JSON writes, for a file upload (multipart form data, never JSON). */
@@ -255,6 +208,15 @@ function assertSafeUpload(request: Request): void {
   if (!isAllowedOrigin(request)) throw new DomainError('FORBIDDEN', CROSS_SITE_WRITE_MESSAGE);
 }
 
+/** The uploaded form. Read after the plan gate and before the org scope and the role check. */
+async function uploadedForm(request: Request): Promise<FormData> {
+  try {
+    return await request.formData();
+  } catch {
+    throw new DomainError('VALIDATION', 'The file did not arrive. Try again.');
+  }
+}
+
 /**
  * A file upload route (a photo or PDF of a bill): multipart form data from this app only, then the
  * same session, plan gate and rights checks as `apiRoute`, answered with the JSON envelope.
@@ -263,32 +225,16 @@ export function apiUploadRoute<P = Record<string, never>, T = unknown>(
   handler: (args: ApiArgs<P> & { readonly form: FormData }) => Promise<T>,
   options: ApiOptions,
 ) {
-  return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
-    let verified: Parameters<typeof auditDenied>[0] | null = null;
-    try {
-      assertSafeUpload(request);
-      const context = await getApiContext(request, forbidden);
-      verified = context;
-      if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
-      await assertPlanAllows(context.org, { write: true });
-      const params = route?.params ? await route.params : ({} as P);
-      const ctx = toDomainContext(context);
-      const searchParams = new URL(request.url).searchParams;
-      let form: FormData;
-      try {
-        form = await request.formData();
-      } catch {
-        throw new DomainError('VALIDATION', 'The file did not arrive. Try again.');
-      }
-      const data = await withOrg(context.org.id, async () => {
-        const access = await requireApiPermission(ctx, options.permission);
-        return handler({ ctx, context, access, request, params, searchParams, form });
-      });
-      return NextResponse.json({ data: data ?? null });
-    } catch (error) {
-      const response = errorResponse(error);
-      if (verified && response.status === 403) await auditDenied(verified);
-      return response;
-    }
-  };
+  return async (request: Request, route: RouteContext<P>): Promise<NextResponse> =>
+    routes.handle({
+      request,
+      route,
+      guard: assertSafeUpload,
+      write: () => true,
+      authorize: ({ ctx }) => requireApiPermission(ctx, options.permission),
+      prepare: () => uploadedForm(request),
+      handler: (args, access, form) => handler({ ...args, access, form }),
+      respond: (data): NextResponse => NextResponse.json({ data: data ?? null }),
+      fail: (error) => errorResponse(error),
+    });
 }

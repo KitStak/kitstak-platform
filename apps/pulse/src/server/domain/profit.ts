@@ -46,6 +46,7 @@ import {
 import { requirePulse, type PulseAccess } from './access';
 import { refreshAlertsIfStale } from './alerts';
 import { resolveSite } from './catalog';
+import { countUnreadNotifications } from './notifications';
 import { loadSettings } from './settings';
 
 type Access = Pick<PulseAccess, 'seesMoney'>;
@@ -770,15 +771,18 @@ export const getBadges = scoped(async function getBadges(ctx: DomainContext): Pr
   if (!access) return { jobsAtRisk: 0, openAlerts: 0, unreadNotifications: 0 };
   // The Jobs badge counts the jobs the Jobs list shows: program jobs live under Programs.
   const hideProgramJobs = await programsReady(ctx, 'read');
-  const [row] = await rows<{ risk: number; alerts: number; unread: number }>(
+  const [row] = await rows<{ risk: number; alerts: number }>(
     db,
     sql`SELECT
           (SELECT count(*) FROM pulse.job_stats st JOIN pulse.jobs j ON j.id = st.job_id
             WHERE st.org_id = ${ctx.orgId} AND st.risk_status IN ('losing', 'at_risk') AND j.deleted_at IS NULL AND j.archived_at IS NULL AND j.status = 'active' ${hideProgramJobs ? sql`AND NOT j.program_job` : sql``})::int AS risk,
-          (SELECT count(*) FROM pulse.alerts a WHERE a.org_id = ${ctx.orgId} AND a.status = 'open')::int AS alerts,
-          (SELECT count(*) FROM pulse.notifications n WHERE n.org_id = ${ctx.orgId} AND n.user_id = ${ctx.userId} AND n.read_at IS NULL AND n.archived_at IS NULL)::int AS unread`,
+          (SELECT count(*) FROM pulse.alerts a WHERE a.org_id = ${ctx.orgId} AND a.status = 'open')::int AS alerts`,
   );
-  return { jobsAtRisk: row?.risk ?? 0, openAlerts: row?.alerts ?? 0, unreadNotifications: row?.unread ?? 0 };
+  return {
+    jobsAtRisk: row?.risk ?? 0,
+    openAlerts: row?.alerts ?? 0,
+    unreadNotifications: await countUnreadNotifications(ctx),
+  };
 });
 
 /** Home: counts by status, the period totals with the prior period, the bridge, entry progress and things to fix. */

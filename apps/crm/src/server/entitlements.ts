@@ -14,18 +14,20 @@
  *
  * Read per call (not cached at import) so tests can toggle the switch.
  */
+import { createSiblingLevelReader } from '@kitstak/entitlements/app-readers';
 import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import 'server-only';
 import {
   getModuleAccess,
   isDevAllowAll,
-  siblingLevel,
   type EntitlementsDb,
   type Module,
   type ModuleAccess,
   type SiblingLevel,
   type SiblingUse,
 } from '@kitstak/entitlements';
+import { and, eq } from 'drizzle-orm';
+import { entitlements } from '@kitstak/db/schema';
 import { db } from '@/server/db';
 
 /** True when billing is bypassed: only when the flag is `1` or `true`, never by default. */
@@ -45,6 +47,24 @@ export async function orgHasCrmModule(orgId: string): Promise<boolean> {
  */
 export async function orgCrmAccess(orgId: string): Promise<ModuleAccess> {
   return orgAppAccess(orgId, 'crm');
+}
+
+/**
+ * The org's CRM access together with when its plan row last changed (a purchase, a renewal, a
+ * removal, a grant). The trash asks this before it empties anything (`trashHoldUntil`, SL-5).
+ * Offline allow-all answers full with no date. Throws when the read fails; the caller holds.
+ */
+export async function crmPlanClock(
+  orgId: string,
+): Promise<{ readonly access: ModuleAccess; readonly planChangedAt: Date | null }> {
+  if (offlineEntitlements()) return { access: 'full', planChangedAt: null };
+  const access = await orgCrmAccess(orgId);
+  const [row] = await db
+    .select({ updatedAt: entitlements.updatedAt })
+    .from(entitlements)
+    .where(and(eq(entitlements.orgId, orgId), eq(entitlements.module, 'crm')))
+    .limit(1);
+  return { access, planChangedAt: row?.updatedAt ?? null };
 }
 
 /** Explicit API requests must distinguish a locked app from a failed billing read. */
@@ -67,6 +87,9 @@ export type OrgModuleAccess = Readonly<Record<keyof OrgModuleFlags, ModuleAccess
 /**
  * Every KitStak module's access level for the org (the shell: app switcher and sibling panels).
  * Fails closed per module on read errors (`locked`), so a billing hiccup only hides integrations.
+ * Stays local (T-13): the other apps read one row of flags and fail whole (`createModuleFlagsReader`
+ * in `@kitstak/entitlements/app-readers`); the CRM reads an access level per module and fails per
+ * module, and no other app does.
  */
 export async function orgModuleAccess(orgId: string): Promise<OrgModuleAccess> {
   if (offlineEntitlements())
@@ -97,6 +120,13 @@ export async function orgModuleFlags(orgId: string): Promise<OrgModuleFlags> {
   };
 }
 
+// getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
+const readSiblingLevel = createSiblingLevelReader({
+  onReadFailure: 'off',
+  access: (orgId, module, capability) =>
+    getModuleAccess(db as unknown as EntitlementsDb, orgId, module, capability),
+});
+
 /**
  * What the CRM may do with a sibling app's data (CR-4, F-127), the same rule as Projects and
  * Pulse: `read` shows it at full access and read only at view only; `write` (creating tasks,
@@ -110,14 +140,5 @@ export async function orgSiblingLevel(
   use: SiblingUse,
   capability?: string,
 ): Promise<SiblingLevel> {
-  if (offlineEntitlements()) return 'full';
-  try {
-    // getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
-    return siblingLevel(
-      await getModuleAccess(db as unknown as EntitlementsDb, orgId, module, capability),
-      use,
-    );
-  } catch {
-    return 'off';
-  }
+  return readSiblingLevel(orgId, module, use, capability);
 }

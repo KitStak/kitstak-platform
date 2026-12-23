@@ -760,7 +760,268 @@ Crew probes `ledger.bills` instead (`apps/crew/src/server/integrations/sibling.t
 - **Also:** T-22 turns R-5 into lint rules (no app to app import, no package reading app tables once G-4 moves into
   the CRM and WMS bridges); T-17 replaces the "today" event kinds in section 4 with contract names and decides G-1.
 
-## 8. Unverified
+## 8. Core shared services (CORE-15 to CORE-17)
+
+The brief puts a workflow engine, documents and notifications in Core (B 1, figure 1; `BRIEF.md` line 36). This
+section is the design and the move plan for each, in the order they are built: notifications, documents, workflow
+engine. Each service is a `packages/platform/*` package (OR-12, OR-14) with its tables in `core` under a prefix
+(OR-11), read and written with the calling app's own database handle (the bridge rule in `packages/README.md`).
+
+### 8.1 Notifications (CORE-17)
+
+**The problem (PROC-03).** Six apps each keep their own notification table and their own copy of the same five
+operations (add, list, count unread, mark read, put away):
+
+| App      | Table                                    | Shape                                                                    | Code                                                |
+| -------- | ---------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------- |
+| Crew     | `crew.notifications`                     | `kind`, `params`, `url`, read, archived; subject kept inside `params`    | `apps/crew/src/server/domain/notices.ts`            |
+| Ledger   | `ledger.notifications`                   | `kind`, `params`, `url`, read                                            | `apps/ledger/src/server/domain/notifications.ts`    |
+| Pulse    | `pulse.notifications`                    | `kind`, `params`, `url`, `alert_id`, `job_id`, read, archived            | `apps/pulse/src/server/domain/notifications.ts`     |
+| Projects | `pm.notifications`                       | `kind`, stored `title` and `body`, `project_id`, `task_id`, `comment_id` | `apps/projects/src/server/actions/notifications.ts` |
+| CRM      | `crm.notifications`                      | enum `kind`, `payload`, `board_id`, `item_id`, `update_id`, email digest | `apps/crm/src/server/services/notifications.ts`     |
+| WMS      | `notifications` in each warehouse schema | text ids and dates, stored `title` and `body`, `severity`, no `org_id`   | WMS repositories                                    |
+
+What the copies cannot do, and one table can:
+
+- **One list per person.** A person who works in three apps has three bells and no place that shows all of them.
+  Portal cannot build one without reading six schemas, which the boundary rules forbid (R-5, T-22).
+- **One set of rules.** The link check (a path inside the app, never a host), the reader scoping and the retention
+  sweep are written six times and differ: Ledger never puts a row away, WMS stores dates as text, only three tables
+  check the link in SQL, and only Pulse and Ledger delete old rows.
+- **A notification from another app.** Today CRM and WMS write `pm.notifications` through `@kitstak/pm-bridge`
+  (`ENTITY_REGISTRY.md`, tasks). With one table an app reports to a reader without knowing a sibling's schema.
+
+**The service.** `@kitstak/notifications` (`packages/platform/notifications`) on `core.notification_items`
+(core migration `0066_notifications`):
+
+- A row is `{ org_id, user_id, app, kind, params, url, subject, actor_id, read_at, archived_at }`. Rows hold ids and
+  numbers, never a sentence. The app that owns the kind makes the words at read time for the reader, so a reader
+  without money rights never receives an amount (the Pulse, Ledger and Crew rule, now the platform rule).
+- `app` is one of `MODULES`; a test keeps the code list, the SQL CHECK and `MODULES` equal (OR-22).
+- `subject` names what the notification is about. A newer one for the same reader, app and subject puts the older
+  one away in the same statement (Crew's rule, made general).
+- Functions: `addNotifications`, `listNotifications`, `countUnreadNotifications`, `markNotificationsRead`,
+  `archiveNotifications`, `purgeReadNotifications`, `removeAppNotifications`. Every statement names the organization and the app; every read or
+  change of a list also names the reader. Ids, the link and the batch size are checked before a statement runs.
+- **Tenancy.** The table has row level security on, nothing granted to PUBLIC and one policy of its own, a restrictive one: a role under row level security reaches only rows of an organization its session is scoped to (`notification_items_org`), whatever an app's policy allows. `removeAppNotifications` is for a person deleting an app's data, never for an entitlement that ends (ADR-022). A guarded
+  app (Pulse, Crew, Ledger, Projects) gets its rows in its own runner: `GRANT` to its role and one policy,
+  `app = '<app>' AND org_id = current_setting('<app>.org_id')`. So an app role can never read or write another
+  app's or another organization's rows, even with a bug in the calling code. The restricted service logins of T-06
+  get nothing more: `deploy/tenant-guards/runtime.sql` registers the table and gives it no shared grant or policy,
+  so a service login reaches it only through its guard role.
+- Email stays where it is (`crew.outbox_email`, CRM and Projects notification email): delivery is a separate concern
+  and `@kitstak/mail` already owns sending.
+
+**Moving the apps.** One PR per app, stacked on the service PR, each with characterization tests of the app's
+screens and API first. Each move adds an app migration that grants the app role, then copies the app's rows into
+`core.notification_items` keeping their ids (`ON CONFLICT (id) DO NOTHING`, so it is safe to run twice), and switches
+the code. The app table stays, unwritten, for one release and is dropped in a later one (RD-4, READINESS section 5).
+Migrations run before the merge deploys the code (`docs/DEPLOYMENT.md`), so for a while the earlier release still
+writes the app table: the same migration adds a trigger on it that copies each insert and update forward, and the
+trigger goes when the table is dropped. If the code is rolled back, notices made by the new code are not in the old
+table and do not show until the code is forward again; nothing is lost.
+
+| Order | App      | What is particular                                                                                                                                                                                                                                                          |
+| ----- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Crew     | `params->>'subject'` becomes `subject`. The tidy step for decided requests stays in Crew and uses the service to list and put away                                                                                                                                          |
+| 2     | Ledger   | No archive today; rows arrive unarchived. The 90 day sweep becomes `purgeReadNotifications`. The org purge list drops the table                                                                                                                                             |
+| 3     | Pulse    | `alert_id` and `job_id` move into `params` as `_alertId` and `_jobId`; the mute switch stays in `pulse.user_prefs`. Deleting sample jobs and their alerts removes the notifications about them with `removeLinkedNotifications`, which replaces the old foreign key cascade |
+| 4     | Projects | Stored `title` and `body` go into `params` under a `stored` kind family so old rows read the same; record ids go into `params`                                                                                                                                              |
+| 5     | CRM      | Backfill cannot run in the CRM runner (RD-4): it goes in a core migration after the CRM code writes both. Realtime and the email digest read the core table                                                                                                                 |
+| 6     | WMS      | One table per warehouse schema, text ids and no `org_id`: needs the tenant registry to map schema to organization, and a data fix, not a migration (RD-4)                                                                                                                   |
+
+**Where the moves stand.** Crew, Ledger and Pulse are on the service (one PR each, stacked on the service PR). Their
+old tables stay for one release with a copy forward trigger, and are dropped in a later one (RD-4). Three apps are
+left, and each needs a decision the first three did not:
+
+- **Projects.** The inbox is not a plain list. Every read joins the notification to what the reader may still see
+  (`notification-visibility.ts`: the project, the task, the comment and the goal link, each checked against
+  `pm.projects`, `pm.tasks` and `pm.comments`), the tab counts use the same joins, and `pm.notifications` has
+  foreign keys that remove a row with its project, task or comment. Three more writers read the table in SQL: the
+  due reminders (one per task, person and day), the automation reminders, and the email digest, which paces itself
+  with the `emailed_at` column. The service lists by organization, app and reader only, and domain code may not
+  name a `core` table (R-5), so the join cannot be written in Projects today. What is needed first: a service read
+  that takes the visible record ids as a filter on `params` (or a `pm` view over the app's own rows, if the
+  boundary rule is to allow one), a place for `emailed_at` (a `pm` side table keyed by notification id), and
+  `removeLinkedNotifications` calls where projects, tasks and comments are deleted. Then the move is the same
+  shape as Pulse: grant and policy for `pm_app`, copy forward trigger, backfill keeping ids, in the reserved
+  Projects migration `0020_core_notifications`.
+- **CRM.** As in row 5. CRM is not a guarded app, so its rows are reached through the shared scope
+  (`core.org_id`), which the organization lock on the table already accepts; the grant goes to the CRM login in
+  the guard runner, not in a CRM migration.
+- **WMS.** As in row 6. It is a data fix per warehouse schema, reviewed and run as `deploy/data-fixes/` asks, and
+  needs production access for the run.
+
+### 8.2 Documents (CORE-16, ME-12)
+
+The brief also lists documents among the master data every configuration has (B 6, figure 3; `BRIEF.md` line 74).
+
+**The problem (PROC-03).** Five apps keep their own file tables and their own copy of the same rules:
+
+| App      | Table                                   | Bytes                            | Limit and types                                      | Belongs to                                   | Delete                     |
+| -------- | --------------------------------------- | -------------------------------- | ---------------------------------------------------- | -------------------------------------------- | -------------------------- |
+| CRM      | `crm.files`, `crm.assets`               | Supabase, private Blob or disk   | 25 MB, allow list, checked from the bytes            | board, item, update (foreign keys)           | Soft; bytes never removed  |
+| WMS      | `files` and `attachments` per warehouse | Supabase or disk, one bucket     | 10 MB uploads, 50 MB generated files                 | type and id in text                          | Hard, bytes removed        |
+| Projects | `pm.attachments`                        | In the row, or a public Blob URL | 25 MB, a block list, the sender's word kept          | project, task, comment (foreign keys)        | Soft with undo             |
+| Crew     | `crew.attachments`                      | In the row                       | 5 MB, images and PDF from the bytes                  | type and id; punches and exports point here  | Hard                       |
+| Ledger   | `ledger.attachments`                    | In the row                       | 10 MB, images and PDF from the bytes and a SQL CHECK | type and id, empty until the record is saved | Hard, locked by the record |
+
+Pulse and Portal store no files. What the copies cannot do, and one service can:
+
+- **One answer to "what is this file".** Three apps read the type from the bytes, two store what the browser said.
+  Projects accepts any type that is not on a short block list. One detector, used by every upload, closes that.
+- **One way to send a file back.** Four apps send `nosniff` and a sandbox; Ledger sends no sandbox; Projects
+  redirects to a public URL, so the check happens once and the link works for anyone after. The service owns the
+  download headers.
+- **One checksum, one retention sweep.** Only CRM and WMS take a checksum. Crew sets an expiry on punch photos that
+  nothing enforces. Ledger keeps uploads that were never attached for ever.
+- **Documents as master data (ME-12).** Portal and the shared catalog can only know "the documents of this
+  organization" by reading five schemas, which the boundary rules forbid (R-5). One table in `core` is the place a
+  later read model starts from.
+
+**The service.** `@kitstak/documents` (`packages/platform/documents`) on `core.document_files` (core migration
+`0067_documents`):
+
+- A row is one file of one `app` in one organization: `purpose`, the record it belongs to (`owner_type`, `owner_id`
+  as text, so WMS text ids fit), further record ids in `links` (a Projects file is a task's and a project's),
+  `name`, `content_type`, `size_bytes`, `sha256`, the bytes, `uploaded_by` (empty for a kiosk or a generated file),
+  `expires_at`, `deleted_at`.
+- **The type is what the bytes are.** `detectContentType` knows PNG, JPEG, GIF, WebP, HEIC, PDF, zip based files
+  and plain text. The sender's word only picks among types that share the same bytes (docx among zips, csv among
+  text) and never widens the answer. HTML, SVG and scripts are stored as `text/plain`. Unknown bytes are refused.
+- **Each purpose has its own policy.** The caller passes `{ maxBytes, types }` on every upload; there is no default.
+  The table caps every file at 25 MB.
+- **Who may read is the app's decision.** The service cannot know that a bill's file needs `ap:read`. The app reads
+  the file's details (`getDocument`), checks the person against that record with its own rules, then asks for the
+  bytes naming the record it checked (`readDocument`). The bytes come back only while the file still belongs
+  there. A file uploaded before its record is saved belongs to its uploader alone until `attachDocument`.
+- **Two ways to delete.** `removeDocuments` puts files away and `restoreDocuments` brings them back (CRM,
+  Projects). `purgeDocuments` and `purgeLinkedDocuments` delete for good (Crew, Ledger, WMS, and the files of a
+  record that is deleted for good, since a `core` table cannot cascade from an app's table).
+  `sweepDocuments` deletes expired files, files put away long ago and uploads nobody attached.
+- **Downloads.** `downloadHeaders` gives every app the same headers: shown in place only for images and PDF and
+  only when asked, a download otherwise, `nosniff`, a sandbox, never cached by a shared cache.
+
+**Tenancy.** Row level security is on and nothing is granted. A restrictive policy keeps any role under row level
+security inside the organization its session is scoped to, whatever a later policy says. Each guarded app grants
+its own role its own rows (`app = '<app>'` and its own `org_id` setting) in the migration that moves it. The guard
+runner (`deploy/tenant-guards/runtime.sql`) revokes the table from the shared logins and gives it no shared
+policy, because file bytes must never be reachable through the scoped or Portal login. Every statement in the
+service names the organization and the app.
+
+**Two notes for the moves.** `sweepDocuments` deletes for good and checks no plan, so its first caller (Crew punch
+photos) must hold it back like every other purge (ADR-022): no sweep while the organization's access to the app is
+below full or inside its recovery period. And the organization lock reads six settings (`core`, `crew`, `crm`,
+`ledger`, `pm`, `pulse`); there is no `wms` setting, so a WMS role would be scoped through `core.org_id`. That is an
+owner decision for the WMS move.
+
+**Bytes.** This version keeps bytes in the row (`storage = 'db'`), which is what Projects (without a Blob token),
+Crew and Ledger do today and what lets a file and its record commit together. `storage = 'object'` and
+`storage_key` are in the table for CRM and WMS, whose files are in an object store; the service does not read
+those rows yet.
+
+**Move plan (RD-4).** One app per PR, each with characterization tests first. Per app: a migration that grants the
+app's role its rows, copies new writes forward from the old table by trigger while the earlier release runs, and
+copies the existing rows once, keeping their ids (so `punches.photo_id`, `settings.logo_attachment_id` and the
+catalog's document ids keep pointing at the same file). The old table is left in place and dropped in a later
+release.
+
+| Order | App      | What the move needs                                                                                                                                                                                                                                        |
+| ----- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Crew     | Smallest: bytes in the row, type and id, hard delete. The two foreign keys into `crew.attachments` are dropped (not the table) and kept in code; the punch photo expiry starts being enforced by `sweepDocuments`.                                         |
+| 2     | Ledger   | Uploads before save map to `attachDocument`. The SQL that joins bytes into PDFs, emails and the estimate copy becomes service reads, since domain code may not name a `core` table (R-5).                                                                  |
+| 3     | Projects | Soft delete and undo map directly. `project_id` becomes a link that is rewritten when a task moves; the catalog binding keeps the ids. Public Blob files must be brought into private storage first (owner step).                                          |
+| 4     | CRM      | Needs `storage = 'object'` reads through CRM's store, or a copy of the objects into the table. `crm.assets` (logos and photos, some with no organization) stays outside: it is identity data, not a record's file.                                         |
+| 5     | WMS      | One table pair per warehouse schema, text ids, and generated files (labels, exports) in the same table. Generated files run to 50 MB, over the table's 25 MB. A data fix per schema, and a decision on whether generated files are documents (owner step). |
+
+### 8.3 Workflow engine (CORE-15)
+
+**The problem.** Four engines run rules today and no two agree on what a rule is, when it runs or what a failure
+means. The figures below are from reading the code at `1439cf5`, not from running it.
+
+| Engine                   | Rules in                                   | Triggers | Conditions                 | Runs                                  | When an action fails        | Loop guard                      |
+| ------------------------ | ------------------------------------------ | -------- | -------------------------- | ------------------------------------- | --------------------------- | ------------------------------- |
+| WMS workflows            | `workflows`, one copy per warehouse schema | 5        | All or Any, one group deep | inside the write                      | the others still run        | none                            |
+| CRM automations          | `crm.automations`                          | 7        | all must hold, 6 kinds     | inside the write, one savepoint a run | the whole run is undone     | depth 3, 25 runs for one change |
+| Projects automations     | `pm.automations`                           | 19       | all must hold              | after the commit, and on a sweep      | earlier actions stay, stops | depth 3 and a chain             |
+| Projects record triggers | `pm.record_triggers`                       | 3        | settings per kind          | polls CRM and WMS records             | claim and work together     | one run per record              |
+
+The per app copies cannot fix this where they are. A rule that reaches across apps (a won CRM deal starts a project)
+has to live in one of them and reach into the other. Each engine keeps its own answer to "did this rule already run
+for this record": only the record triggers make it a fact of the table, the Projects automations select and then
+insert. Only two of the four stop rules from setting each other off. And every new app that wants rules starts a
+fifth engine.
+
+**The service.** `@kitstak/workflow` (`packages/platform/workflow`) on `core.workflow_definitions` and
+`core.workflow_runs` (Core migration `0069_workflow`). It owns what must be the same everywhere:
+
+- **A rule.** One row of one app in one organization: the trigger kind (the app's own name for it), the record it
+  belongs to or none for the whole organization, All or Any, a condition list, an action list, settings only the
+  app's actions read, on or off, order, "stop after this rule", a version that rises with every change.
+- **Conditions.** One evaluator, lifted from the WMS (16 comparators, one level of groups, relative dates), so the
+  WMS rules move as they are and the narrower CRM and Projects conditions map onto it. A stored list the engine
+  cannot read turns the rule off; it never throws on a read.
+- **Once per record.** `workflow_runs` has a unique key on the rule and a key the app chooses. `claimRun` is the one
+  statement that decides which of two workers runs a record.
+- **No endless chains.** A rule never runs twice in one chain, events deeper than 3 run nothing, and one event runs
+  at most 25 rules (the CRM numbers; each caller may lower them).
+- **Failure is a stated choice.** `continue`, `stop` or `rollback`: the three behaviors above, so each app keeps its
+  own when it moves.
+- **Both ways of running.** `runWorkflows` runs on the handle it is given. Inside the change it gives each action a
+  savepoint, so a WMS rule that blocks an order lands with the order. After the commit it runs on its own.
+- **A dry run** that does everything and then undoes all of it, the log included.
+
+**What stays in the app.** Noticing that something happened, building the facts, the actions themselves (handlers
+the app passes in), who may make or change a rule, what a rule may reach, the plan check (`allow`), and every word
+on the screen. The engine checks no permission.
+
+**Tenancy.** Every statement names the organization and the app. Both tables have row level security on, nothing
+for PUBLIC, and a restrictive organization lock like 8.1 and 8.2; a run can only name a rule of its own
+organization and app (a foreign key on all three columns). No role is granted anything: each app's move grants its own role its
+own rows. The guard registry (`deploy/tenant-guards/runtime.sql`) takes back any grant to the three shared roles.
+
+**The first move: WMS conditions.** The WMS evaluates its rule conditions through
+`@kitstak/workflow/conditions` (`apps/wms/src/server/domain/conditions.ts`): workflows, allocation and putaway
+algorithms, job conditions and billing rules. No table moves. The answers of the evaluator were recorded before the
+move (`apps/wms/tests/unit/foundation/domain/conditions-characterization.test.ts`: every comparator, grid filter,
+group and relative date against a fixed set of facts) and are the same after it. The grid filter grammar is the
+WMS's own and stays there.
+
+**What is left, and why it is not in this round.** The rule tables of all three apps that have engines sit behind
+the tenant guard runner, not behind an app role with its own migration:
+
+- CRM, WMS and Projects sign in as shared logins; their policies are written by `deploy/tenant-guards/runtime.sql`
+  and their scheduled work is found by `core.workspaces_due` in `deploy/tenant-guards/work-queues.sql`, which reads
+  `crm.automations`, `pm.automations` and `pm.record_triggers` by name.
+- `@kitstak/pm-bridge` (`src/events.ts`) reads `pm.record_triggers` for the CRM login to decide whether a won deal
+  wakes Projects, and the runner grants the shared scoped login SELECT on that table for it.
+- The record trigger candidate queries and the recipe lists join the run table inside one statement with the CRM,
+  WMS and project visibility reads.
+
+So moving any rule table to `core.workflow_definitions` changes the guard runner, the work queue function and a
+bridge in the same release as the app. That is a tenancy change across three streams and needs its own review, not
+a proof inside this one. Per app, in the order they should go:
+
+1. **Projects record triggers.** Two tables, already claim driven. Needs: a runner case that gives the Projects
+   login its own rows (`app = 'projects'`), `workspaces_due` reading `core.workflow_definitions`, a Core function
+   for "does this organization have a deal recipe" in place of the bridge's direct read, the anti join on runs as
+   an engine helper, and a backfill that keeps rule and run ids (or an old deal fires again). Status map:
+   `created` to `done`; the key is the record type and id.
+2. **Projects automations.** The same guard work, plus a key per due date for the time sweep (today it lives in
+   JSON and is checked by a select before the insert).
+3. **CRM automations.** `rollback`, inside the write. `workspaces_due` reads the past due rules by trigger type.
+   The webhook outbox is a separate subject and stays.
+4. **WMS workflows.** Last: one table per warehouse schema with text ids and no organization column, so the move
+   needs a new id for every rule and an owner decision on how a WMS role is scoped (the lock reads no `wms`
+   setting, see 8.2). Rules run inside the order write.
+
+Each move keeps the old tables one release, with characterization tests first.
+
+**Not built.** A rule builder screen in common, cross app actions through `@kitstak/events` (a rule in one app
+acting in another needs a consumer in `@kitstak/contracts`), and retry of a failed run beyond "forget the run and
+let it fire again" (`releaseRuns`).
+
+## 9. Unverified
 
 - Whether every bridge read filters by org; this file traced which edges exist, not each query's scoping.
 - The UI effect of G-1 and G-2 (the code paths were read; the screens were not run).

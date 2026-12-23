@@ -1,5 +1,5 @@
 /**
- * Seed WMS link step (fix list F-137) against the dev Postgres. The step links only customers of
+ * Seed WMS link step (fix list F-144) against the dev Postgres. The step links only customers of
  * the org being seeded, so a database where the WMS seed already ran for another org seeds again
  * without an error. Needs the @kitstak/db core migrations; skipped when the database or those
  * tables are not available, unless `REQUIRE_DB=1`.

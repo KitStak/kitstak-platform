@@ -5,7 +5,9 @@ import { countResults, type MatrixCounts, type MatrixResult } from './results';
 
 // Keep the reviewed surfaces independent from the two runs. A missing probe in
 // the suite would otherwise remove it from both reports without a mismatch.
-const surfacesByApp: Record<MatrixApp, readonly string[]> = {
+// `matrix-surfaces.test.ts` holds this list against each app's matrix suite in PR CI, so a new
+// surface is added here in the same change (fix list F-141).
+export const SURFACES_BY_APP: Record<MatrixApp, readonly string[]> = {
   crew: [
     'gate',
     'page',
@@ -52,6 +54,7 @@ const surfacesByApp: Record<MatrixApp, readonly string[]> = {
     'cap:ledger.projects.programs#write',
     'cap:ledger.crew.agency_hours',
     'cap:ledger.crew.agency_hours#write',
+    'fallback:FB-06 own report',
   ],
   portal: [
     'launcher',
@@ -76,6 +79,9 @@ const surfacesByApp: Record<MatrixApp, readonly string[]> = {
     'cap:projects.inventory.availability#write',
     'cap:projects.pulse.profit',
     'cap:projects.crew.time_off',
+    'fallback:FB-01 manual materials',
+    'fallback:FB-02 manual hours',
+    'fallback:FB-06 own report',
   ],
   pulse: [
     'gate',
@@ -129,7 +135,7 @@ export function compareReaders(app: MatrixApp, revision: string, legacy: Report,
     assert.equal(report.counts.configurations, RELEASE_SET.length);
     assert.ok(report.counts.pass > 0);
     assert.equal(report.counts.fail, 0);
-    const surfaces = new Set(surfacesByApp[app]);
+    const surfaces = new Set(SURFACES_BY_APP[app]);
     for (const plan of RELEASE_SET) {
       const rows = report.results.filter((r) => r.configuration === plan.id);
       assert.equal(rows.length, surfaces.size, app + ' ' + plan.id);

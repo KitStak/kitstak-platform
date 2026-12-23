@@ -18,17 +18,19 @@
  *    per day a supervisor typed are kept.
  */
 import { runFeedPull } from '@kitstak/db/feed-pulls';
+import { deliverWorkflow, type Executor as EventExecutor } from '@kitstak/events';
 import 'server-only';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { jobMayRun } from '@kitstak/entitlements';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
+import { runUnitOfWork } from '@/server/db/unit-of-work';
 import { laborClasses, people, planInputs, planSignals, settings, sites } from '@/server/db/schema';
 import { addDays } from '@/lib/dates';
 import { inTx, rows, todayInZone, type DomainContext } from '@/server/domain/_shared';
 import { requireCrew } from '@/server/domain/access';
 import { logActivity } from '@/server/domain/activity';
-import { orgCrewAccess } from '@/server/entitlements';
+import { orgCrewAccess, orgSiblingLevels } from '@/server/entitlements';
 import { readPlannedBuilds, readPulseSetup, readWmsSetup, readWmsWork, readWonDeals } from './readers';
 import { siblingRows, siblingStates, SIBLING_APPS, type SiblingApp } from './sibling';
 import { pickSiteLink } from './site-link';
@@ -663,6 +665,46 @@ export const syncNow = scoped(async function syncNow(
 });
 
 /**
+ * Workflow events addressed to Crew (EVT-06). `work_order.released.v1` is answered by the warehouse
+ * pull, which stores a work order as one plan input by `wms_wo:<id>`, so the event, the feed pull and
+ * the timed pull land on one row. The payload is not applied. One pull answers every release that
+ * was waiting before it began.
+ */
+async function drainWorkflows(ctx: DomainContext, wmsHere: boolean, trigger: 'page' | 'cron') {
+  // The state reader never throws and reads a failed check as "not here". The warehouse published
+  // the event, so it exists: only a workspace whose plan does not let Crew use the warehouse closes
+  // it. Anything else was a failed read and is tried again. Read before the delivery holds a
+  // connection, so a pool of one connection is enough.
+  const wmsOff = !wmsHere && (await orgSiblingLevels(ctx.orgId, ['wms'], 'write')).wms === 'off';
+  for (let i = 0; i < 10; i += 1) {
+    const result = await deliverWorkflow(
+      db as unknown as EventExecutor,
+      ctx.orgId,
+      'work_order.released.v1',
+      'crew',
+      async () => (await orgCrewAccess({ id: ctx.orgId, slug: ctx.orgSlug })) === 'full',
+      // The pull writes on the delivery's own connection, so its rows and the receipt commit together.
+      (tx, event) =>
+        runUnitOfWork(
+          tx as unknown as Parameters<typeof runUnitOfWork>[0],
+          async () => {
+            if (event.tenantId !== ctx.orgId) throw new Error('Wrong workspace');
+            if (!wmsHere) {
+              if (wmsOff) return;
+              throw new Error('Source availability unknown');
+            }
+            if ((await runAppSync(ctx, 'wms', trigger)).status !== 'ok')
+              throw new Error('Source refresh incomplete');
+          },
+          { dryRun: false, beforeCommit: async () => undefined },
+        ),
+      { fold: true },
+    );
+    if (result !== 'delivered') break;
+  }
+}
+
+/**
  * Background refresh (page load or cron): every connected app whose last run is older than 10 minutes.
  * Never throws. It writes, so it runs only while Crew is at full access for the workspace (LC-2).
  */
@@ -679,6 +721,8 @@ export const syncIfStale = scoped(async function syncIfStale(
   if (!mayRun) return;
   try {
     const states = await siblingStates(ctx.orgId);
+    // Before the freshness read, so a pull an event just ran is not run again below.
+    await drainWorkflows(ctx, states.wms.state === 'connected', trigger);
     const fresh = new Set(
       (
         await rows<{ source: string }>(

@@ -162,6 +162,7 @@ const nextConfig: NextConfig = {
   transpilePackages: [
     '@kitstak/auth',
     '@kitstak/billing',
+    '@kitstak/contracts',
     '@kitstak/db',
     '@kitstak/entitlements',
     '@kitstak/log',
@@ -171,6 +172,7 @@ const nextConfig: NextConfig = {
     '@kitstak/programs-engine',
     '@kitstak/pulse-bridge',
     '@kitstak/ui',
+    '@kitstak/workflow',
   ],
   // Database drivers stay outside the server bundle: PGlite loads its WASM + data files from
   // its own package directory at runtime (docs/POSTGRES_MIGRATION.md).

@@ -86,7 +86,8 @@ export function BuildQuickAddForm({
   const programContainers = useMemo<BuildQuickAddContainer[]>(
     () =>
       (programs.data ?? [])
-        .filter((program) => !program.archivedAt)
+        // Only programs this person may plan builds in; the server refuses the rest (`build:plan`).
+        .filter((program) => !program.archivedAt && program.canPlan)
         .map((program) => ({
           id: program.id,
           key: program.key,

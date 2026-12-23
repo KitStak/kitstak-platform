@@ -6,56 +6,21 @@
  * Also the health check of the guard: is the guard enabled, can this login become the plain role, and
  * is the guard in force right now?
  */
+import { createDbGuardStatus, createOwnerHandle } from '@kitstak/db/db-scope';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { getOwnerPool, refreshGuardRole, schema, type Database } from '@/server/db';
 import { DB_GUARD_ROLE, dbGuardOn } from '@/server/db/scope';
 
-interface SystemGlobal {
-  __kitstakPulseSystemDb?: Database;
-}
-const globalSlot = globalThis as typeof globalThis & SystemGlobal;
+export type { DbGuardStatus } from '@kitstak/db/db-scope';
 
-const resolve = (): Database => (globalSlot.__kitstakPulseSystemDb ??= drizzle(getOwnerPool(), { schema }));
+export const systemDb: Database = createOwnerHandle<Database>('__kitstakPulseSystemDb', () =>
+  drizzle(getOwnerPool(), { schema }),
+);
 
-export const systemDb: Database = new Proxy({} as Database, {
-  get(_target, property, receiver) {
-    const instance = resolve();
-    const value: unknown = Reflect.get(instance, property, receiver);
-    return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(instance) : value;
-  },
+/** The state of the guard, checked fresh. Never throws. The fresh check says whether statements run as `pulse_app` right now. */
+export const dbGuardStatus = createDbGuardStatus({
+  role: DB_GUARD_ROLE,
+  dbGuardOn,
+  refreshGuardRole: () => refreshGuardRole(),
+  plainRoleWorks: (fresh) => fresh.ready,
 });
-
-export interface DbGuardStatus {
-  /** Production or local opt in. */
-  readonly on: boolean;
-  /** The guard is enabled and the plain role works: statements run as `pulse_app` right now. */
-  readonly active: boolean;
-  /**
-   * The app's login can do what a guarded statement does (it really switches to pulse_app in a
-   * transaction that is rolled back), the role cannot skip row level security, and it holds its
-   * grants. Checked fresh on every call.
-   */
-  readonly ready: boolean;
-  /** Why `ready` is false, in plain words with the SQL to run. Null when ready. */
-  readonly reason: string | null;
-  readonly role: string;
-  /** The login the app signs in as. */
-  readonly login: string | null;
-  /** The login itself skips row level security, so SQL that steps back out of the plain role sees every workspace. */
-  readonly loginCanStepOut: boolean | null;
-}
-
-/** The state of the guard, checked fresh. Never throws. */
-export async function dbGuardStatus(): Promise<DbGuardStatus> {
-  const check = await refreshGuardRole();
-  const on = dbGuardOn();
-  return {
-    on,
-    active: on && check.ready,
-    ready: check.ready,
-    reason: check.reason,
-    role: DB_GUARD_ROLE,
-    login: check.login,
-    loginCanStepOut: check.loginCanStepOut,
-  };
-}

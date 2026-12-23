@@ -104,7 +104,7 @@ const WMS_PAIRINGS: ReadonlyArray<readonly [code: string, namePrefix: string]> =
 /**
  * Pre-link 2 to 3 seeded accounts to WMS clients mirrored into `core.customers` (demo pairing
  * only). Only customers of the org being seeded are linked: `crm.customer_links` refuses a
- * customer of another org (fix list F-137). Fail-soft: when the core registry tables are absent
+ * customer of another org (fix list F-144). Fail-soft: when the core registry tables are absent
  * (CRM-only database) or the org has none of the paired customers, nothing is written and the
  * seed carries on.
  */

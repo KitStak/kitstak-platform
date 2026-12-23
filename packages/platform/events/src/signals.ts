@@ -1,9 +1,18 @@
 import { randomUUID } from 'node:crypto';
-import { feedSources, signalContracts as contracts, type Signal, type SignalKind } from '@kitstak/contracts';
+import {
+  feedSources,
+  signalContracts as contracts,
+  workflowContracts,
+  workflowRoutes,
+  type Signal,
+  type SignalKind,
+} from '@kitstak/contracts';
 import { sql } from 'drizzle-orm';
 import type { Executor } from './index';
 export type { Signal, SignalKind } from '@kitstak/contracts';
 type Consumer = 'projects' | 'pulse';
+// Crew has no signal route; it is here for the D5 transitions of its live workflow routes.
+type Held = Consumer | 'crew';
 function rows(value: unknown): Record<string, unknown>[] {
   if (Array.isArray(value)) return value;
   if (value && typeof value === 'object' && 'rows' in value && Array.isArray(value.rows)) return value.rows;
@@ -59,6 +68,19 @@ function route(consumer: Consumer) {
     sql` or `,
   );
 }
+// Access transitions (D5) and discovery also cover the live workflow routes to this consumer.
+// deliverSignal must not: it parses signal contracts only.
+function held(consumer: Held) {
+  const live = Object.entries(workflowRoutes as Record<string, readonly string[]>)
+    .filter(([, consumers]) => consumers.includes(consumer))
+    .map(
+      ([kind]) =>
+        sql`(e.kind=${kind} and e.source=${workflowContracts[kind as keyof typeof workflowContracts].source})`,
+    );
+  const signals = Object.values(contracts).some((c) => c.consumers[0] === consumer);
+  // A consumer with neither kind of route matches nothing.
+  return sql.join([sql`false`, ...(signals ? [route(consumer as Consumer)] : []), ...live], sql` or `);
+}
 
 // D5. For a held delivery available_at records when the hold began.
 // A delayed retry or an ordinary backlog is never expired by age alone.
@@ -70,7 +92,7 @@ const expiredHold = sql`(d.reason is not distinct from 'access_held' and d.avail
 export async function reconcileSignalAccess(
   db: Pick<Executor, 'execute'>,
   org: string,
-  consumer: Consumer,
+  consumer: Held,
   access: 'locked' | 'read_only' | 'full',
 ) {
   if (!['locked', 'read_only', 'full'].includes(access)) throw Error('Unknown signal access');
@@ -79,7 +101,7 @@ export async function reconcileSignalAccess(
   await db.execute(sql`with candidates as (
     select d.event_id, ${expiredHold} as expired
     from core.event_deliveries d join core.event_outbox e on (d.org_id,d.event_id)=(e.org_id,e.id)
-    where d.org_id=${org}::uuid and d.consumer=${consumer} and (${route(consumer)})
+    where d.org_id=${org}::uuid and d.consumer=${consumer} and (${held(consumer)})
     and d.processed_at is null and d.parked_at is null and d.available_at<=now()
     and (d.reason is null or d.reason in ('access_held', 'handler_failed'))
     and (${locked} or ${expiredHold}
@@ -126,7 +148,7 @@ export async function pendingSignalOrgs(
   return rows(
     await db.execute(sql`select distinct d.org_id from core.event_deliveries d
  join core.event_outbox e on (d.org_id,d.event_id)=(e.org_id,e.id)
- where d.consumer=${consumer} and (${route(consumer)} or (d.consumer='projects' and (e.source='wms' AND e.kind='wms_feed.invalidated.v1' AND e.body#>>'{payload,table}' IN (${sql.join(warehouseTables, sql`,`)})))) and d.processed_at is null and d.parked_at is null
+ where d.consumer=${consumer} and (${held(consumer)} or (d.consumer='projects' and (e.source='wms' AND e.kind='wms_feed.invalidated.v1' AND e.body#>>'{payload,table}' IN (${sql.join(warehouseTables, sql`,`)})))) and d.processed_at is null and d.parked_at is null
  and d.available_at<=now() and (${after}::uuid is null or d.org_id>${after}::uuid)
  order by d.org_id limit ${limit}`),
   ).map((r) => String(r.org_id));

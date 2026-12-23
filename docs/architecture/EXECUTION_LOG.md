@@ -5,6 +5,223 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
+### December 22 to 23, 2026. Fan-out merges
+
+Eighty-one fan-out PRs and five test fixes were squash merged to `main` after #444, from `ce228c1d` (#459) to
+`5b3f68c5` (#536). Each PR took one row, one fix or one slice of a task. None edited the matrix, the verification
+record, this log or the roadmap. This entry and eighteen verification entries bring those up to date.
+[V-035](VERIFICATION.md#v-035-structural-architecture-tests) records the structural rows,
+[V-036](VERIFICATION.md#v-036-standalone-fallbacks) the standalone fallbacks and
+[V-037](VERIFICATION.md#v-037-plan-role-and-state-gates) the plan, role and state gates.
+[V-038](VERIFICATION.md#v-038-fan-out-implementation-evidence) holds every row that moved without reaching
+VERIFIED COMPLETE through #525. The 18 PRs merged after it are in
+[V-039](VERIFICATION.md#v-039-authorization-rows),
+[V-040](VERIFICATION.md#v-040-lifecycle-retention-and-manual-materials),
+[V-041](VERIFICATION.md#v-041-shared-server-modules-and-services) and
+[V-042](VERIFICATION.md#v-042-interface-and-event-rows), and none of them verifies a row. The seven PRs merged
+after #528 are in [V-043](VERIFICATION.md#v-043-panel-and-dialog-rows),
+[V-044](VERIFICATION.md#v-044-shared-documents-service), [V-045](VERIFICATION.md#v-045-notification-moves) and
+[V-046](VERIFICATION.md#v-046-database-guard-and-route-answers), and none of those verifies a row either. The nine
+PRs merged after #533 are in [V-047](VERIFICATION.md#v-047-browser-api-client),
+[V-048](VERIFICATION.md#v-048-crew-notifications),
+[V-049](VERIFICATION.md#v-049-workflow-engine-and-wms-conditions),
+[V-050](VERIFICATION.md#v-050-work-order-receiving-and-production-events) and
+[V-051](VERIFICATION.md#v-051-nightly-comparison-fixes), with the final reports of the last four streams in
+[V-052](VERIFICATION.md#v-052-final-reports-of-four-streams), and none of those verifies a row. The matrix counts
+122 of 182 rows verified complete, up from 109, with 21 implemented, 37 partial, 1 missing and 1 not reviewed.
+Seven rows that a PR claimed as verified are held at IMPLEMENTED: FB-01, FB-02 and FB-06 until the owner decides
+whether a nightly pass verifies them (OR-116; the nightly matrix passed on `5b3f68c5`), FB-03 until a preview
+pass, and DYN-18, DYN-21 and DYN-23 because the new tests cover the WMS only.
+
+- **Nine merges after #533.** The browser API client of four apps as one module (#534), Crew notifications on the
+  shared notification service (#472), the shared workflow engine in Core (#519) with the WMS rule conditions on
+  its evaluator (#520), three event slices, work order released, inventory received and production completed
+  (#498, #504, #512), and two fixes for the red nightly (#535, #536). One status word rose: CORE-15 from MISSING
+  to PARTIALLY IMPLEMENTED. None fell. CORE-14, CORE-17, MAINT-03, MAINT-06, MAINT-07, MAINT-10, EVT-06 and UX-09
+  keep their word with a new note, and EVT-06 now counts six of seven types delivered. EVT-04, DATA-07 and CAP-05
+  keep their word: the final reports claim what the matrix holds. FB-01, FB-02 and FB-06 keep their hold at
+  IMPLEMENTED. The coordinator checks before each merge are in the verification entry of each PR.
+- **Seven merges after #528.** The customer panel in Projects (#492), one dialog and side panel source in
+  `@kitstak/ui` (#513), the shared documents service (#511), Pulse and Ledger notifications on the shared
+  notification service (#500, #484), the Crew and Ledger database guard as one module (#532) and the CSV and
+  paged answers of Pulse and Ledger as one module (#533). One status word rose: CORE-16 from MISSING to PARTIALLY
+  IMPLEMENTED. One fell: ME-12 from IMPLEMENTED to PARTIALLY IMPLEMENTED, because #511 claims it as partial and
+  the lower word is kept. UX-01, UX-02, UX-09, CORE-14, CORE-17, MAINT-03, MAINT-06 and MAINT-10 keep their word
+  with a new note. The coordinator checks before each merge are in
+  [V-043](VERIFICATION.md#v-043-panel-and-dialog-rows).
+- **Open and held, not merged.** #531 (F-138, streaming exports) is green, reviewed and verified by the
+  coordinator. It waits for one export above 4.5 MB per app on the Vercel preview, an owner step, and LIFE-04
+  stays partial until it merges. #499 (project panel in Projects) and #517 (product, vendor and facility panels in
+  the WMS) are green and reviewed and wait for the owner's signed in pass on the Vercel preview. No other fan-out
+  PR is open. #472, #519, #520, #534, #498, #504 and #512, which were in CI or waiting when the pass before this
+  one was written, have all merged.
+- **Stream reports.** All nine streams have sent a final report. The Data integrity, Authorization and Compliance
+  streams reported first. T-14 is final with 14 PRs merged, #513 the last. T-26 is final with ten merged and #531
+  open. T-13 is final with 15 merged, #534 the last. T-25 is final with three merged and #499 and #517 held. The
+  Core shared services stream is final with eight merged, and T-17 with T-04 with six.
+  [V-052](VERIFICATION.md#v-052-final-reports-of-four-streams) reads the last four against the matrix, and each
+  claims the word the matrix holds. The T-26 report claims LIFE-01 as IMPLEMENTED. The row stays PARTIALLY
+  IMPLEMENTED: the matrix holds no claim for the WMS, Projects or Pulse part, and T-18 still lists it. What the
+  reports leave for a person is in [`OWNER_REVIEW.md`](OWNER_REVIEW.md), OR-130 to OR-142 and the gap rows.
+
+- **Three breakages on `main`, all fixed.** F-139: a permissions scan test in `inline-role-checks.test.ts` timed
+  out under load in the `packages` job after #458. #523 lists each app's files once and gives the suite a 30
+  second limit. F-140: the CORE-01 architecture test of #445 counted direct `createAuth` calls and did not know
+  the shared wrapper that #489 moved five apps onto, so `packages` failed at `25612373`. #526 teaches it
+  `createAppAuth`. Both PRs were green alone; the failure came from the two together. The third has no F-n
+  item: #490 added `signedInAt` to the Projects context and #527 added a test that lists every field of it, so
+  `apps/projects/src/server/actions/_action.pinned.test.ts` failed from `126dab40` until #530 (`cb606fd1`) made
+  the test expect the field.
+- **CI fixes merged on the way.** F-133 (#459), F-134 and F-135 (#485) and F-136 (#491).
+- **Migrations on `main`, applied nowhere by this work.** Core 0064 (#447), 0065 (#451), 0066 (#452), 0067 (#511),
+  0068 (#504) and 0069 (#519), Projects 0019 (#473), Pulse 0036 (#469), 0037 (#483), 0038 (#500), 0039 (#498) and
+  0040 (#512), Crew 0021 (#483), 0022 (#472) and 0023 (#498) and Ledger 0032 (#450) and 0033 (#484). Pulse 0038,
+  Crew 0022 and Ledger 0033 grant on `core.notification_items`, so Core 0066 runs before them, as the documented
+  order gives. Core 0069 merged before Core 0068. Core 0068 sits at journal idx 70 and Core 0069 at idx 71, and
+  the Core runner applies every tag it has not recorded, in idx order, so both run. Core 0068 replaces
+  `core.pending_signal_orgs`, and `deploy/tenant-guards/lookups.sql` carries the same body. Crew 0023 and Pulse
+  0039 and 0040 only replace a read policy on `core.event_outbox` and return early when the guard role does not
+  exist. #451, #452, #462, #473, #511 and #519 changed `deploy/tenant-guards/runtime.sql`, #504 changed
+  `lookups.sql` and #454 added two data fix files; none was run. Projects 0017 and 0018 came with #440 and #441,
+  merged the same day outside the fan-out. `main` now holds Core through 0069, Pulse through 0040, Ledger through
+  0033, Crew through 0023 and Projects through 0019.
+- **No deployment.** Every merge used `[skip deploy]`, so nothing was deployed to production.
+- **Held back.** AZ-03 stays PARTIALLY IMPLEMENTED after F-137 (#522): Ledger and the WMS still read CRM accounts
+  without the board rule. AZ-23 (#470), LIFE-05 (#451), DYN-13 (#516) and FB-01 (#473) are IMPLEMENTED and not
+  verified. LIFE-04 stays partial: the CRM, Crew and Projects exports need F-138 before a large workspace can
+  download on Vercel, and the T-26 report counts the Ledger export as a fourth that is built in memory.
+- **CI on `main`.** The run on `e2955970` finished green. `main` was red on the one Projects unit test named above
+  between `126dab40` and `cb606fd1`, and green again in every job on `5ec686cc` (Actions run 51281176466: the WMS
+  job, the DB tests and the production builds included) and on `5c2f7618` (Actions run 51284642895). The run on
+  `98bc6a4c` finished green (Actions run 51285440530). After it, the runs on `691a3587` (51290151003), `c9d6796b`
+  (51292214105), `6612de9e` (51295206579) and `76803aa5` (51297747346) finished green. The runs on `acfe457e`
+  (51294658473) and `a15667b5` (51298458184) were cancelled in the queue by the next push before any job started,
+  so nothing failed in them. The run on `a6877571` finished green (Actions run 51298486158). After it, the runs on
+  `feaeb914` (51300795276), `f428f976` (51302929028), `7454fd64` (51307063771), `fdcad181` (51311679484) and
+  `2701acaf` (51315632549) finished green. The runs on `6ffa02f7` (51311854762) and `58bb934e` (51326285158) were
+  cancelled by the next push before any job started. The runs on `80be4899` (51323724973) and on the tip,
+  `5b3f68c5` (51326414014), finished green.
+- **Nightly.** The nightly suites last ran green on `4d9fb3f7`, before these merges. The scheduled run of December
+  23 started on `acfe457e` (Actions run 51294728897), which holds every merge through #511. It ended red in three
+  of 16 jobs. `config-matrix` passed both matrix steps and the service isolation step, then failed in the reader
+  comparison: Projects reports 14 surfaces where the comparison lists 11, and the three fallback surfaces of
+  FB-01, FB-02 and FB-06 are not in that list. `role-http (crew)` failed on 11 of 177 pairs and
+  `role-http (projects)` on 48 of 776. The build and screens jobs of all eight apps passed.
+  [V-043](VERIFICATION.md#v-043-panel-and-dialog-rows) has the detail of the run. The three failures are F-141,
+  F-142 and F-143. The Compliance and Authorization streams reproduced and classified them, and none is a product
+  regression. The comparison list did not name the fallback surfaces of #460 and #473. Every failing role pair is
+  a read on a route the pinned baseline `b1093c0` does not have, one Crew route and six Projects routes, and each
+  candidate answer is the expected one. #535 and #536 fix all three on `main` and add a PR CI check for each
+  cause. A nightly run started by hand on `5b3f68c5` (Actions run 51326609063) finished green in all 16 jobs, the
+  three that had failed among them, so the nightly suites pass on `main` with every fan-out merge. The three items
+  are closed. [V-051](VERIFICATION.md#v-051-nightly-comparison-fixes) has the classification and the retest.
+  FB-01, FB-02 and FB-06 stay at IMPLEMENTED until the owner decides whether a nightly pass verifies them
+  (OR-116).
+
+| PR   | Title                                                                                                                          | Merge      | Rows                                                                   | Migration   |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------ | ---------- | ---------------------------------------------------------------------- | ----------- |
+| #445 | Architecture tests for the structural compliance rows (CORE-01, DYN-07, MAINT-02, ME-01, DOM-01, DOM-06, EVT-07, DB-11, UX-07) | `56318d63` | CORE-01, DYN-07, MAINT-02, ME-01, DOM-01, DOM-06, EVT-07, DB-11, UX-07 | None        |
+| #446 | T-25: entity panel section contract and server resolver (UX-09)                                                                | `0a0f5cf5` | UX-09                                                                  | None        |
+| #447 | T-03: Refuse deleting a customer other apps still use                                                                          | `188a011c` | MOD-06, DATA-01, DB-07                                                 | Core 0064   |
+| #448 | T-14: share label colors, badges and the color picker in @kitstak/ui                                                           | `6eca05d1` | UX-02                                                                  | None        |
+| #450 | T-24: Lock the customer header of an issued invoice in the database                                                            | `af489e90` | DB-09                                                                  | Ledger 0032 |
+| #453 | T-13: One API error contract in @kitstak/contracts                                                                             | `80bbc29d` | MAINT-06, MAINT-07, MAINT-03, CORE-14                                  | None        |
+| #454 | T-10: Data fix files for catalog codes (ME-10, ME-11, ME-12)                                                                   | `9fc225a3` | ME-10, ME-11, ME-12                                                    | None        |
+| #455 | T-14: one 403 screen for a page the role does not include                                                                      | `d11c5552` | DYN-19, UX-05                                                          | None        |
+| #456 | AZ-21: Route inline checks through the permission registry and freeze role name comparisons                                    | `462b98e8` | AZ-21                                                                  | None        |
+| #457 | T-21: Billing cancel, pause, checkout and manager writes are atomic (DB-05)                                                    | `fcca7c3e` | DB-05                                                                  | None        |
+| #458 | DYN-27: Exports apply the field and scope rules of the API                                                                     | `afe6dcf2` | DYN-27                                                                 | None        |
+| #459 | F-133: Read the four new Projects program routes in the role checks                                                            | `ce228c1d` | None (F-133)                                                           | None        |
+| #460 | Tests for the standalone fallbacks (FB-02, FB-04, FB-05, FB-06, FB-08, FB-09)                                                  | `18101a0b` | FB-02, FB-04, FB-05, FB-06, FB-08, FB-09                               | None        |
+| #461 | T-21: Lock the item row before every CRM item write (DB-08)                                                                    | `a35e1080` | DB-08                                                                  | None        |
+| #462 | T-26: no data destroyed on a lapsed plan (CRM trash hold, org delete guard)                                                    | `9ac85833` | LIFE-06                                                                | None        |
+| #463 | T-13: Portal answers API errors in the one contract                                                                            | `6ae6bd9c` | MAINT-06, MAINT-07                                                     | None        |
+| #464 | T-14: Projects create menu as one list filtered by role and plan (DYN-16)                                                      | `a7bc2ded` | DYN-16                                                                 | None        |
+| #465 | T-21: Ledger bring in and Projects tasks are one transaction each (DB-05)                                                      | `24d6ecbc` | DB-05                                                                  | None        |
+| #466 | T-21: Pulse bulk adds, scenario to job and usage moves are atomic (DB-05)                                                      | `791d4129` | DB-05                                                                  | None        |
+| #467 | T-21: Projects linked task, Triage accept and build form answers are atomic (DB-05)                                            | `d0ac1a2f` | DB-05                                                                  | None        |
+| #468 | Add Core customer creation in Portal (FB-03)                                                                                   | `82332c32` | FB-03                                                                  | None        |
+| #469 | T-17 EVT-06: shipment.confirmed.v1 from WMS to Pulse                                                                           | `3943c5ab` | EVT-06                                                                 | Pulse 0036  |
+| #471 | T-14: every create screen is on its app's view only list (UX-05)                                                               | `8d7b957a` | UX-05                                                                  | None        |
+| #474 | T-21: RMA return label create and void are one transaction each (DB-05)                                                        | `a9ba9ff3` | DB-05                                                                  | None        |
+| #475 | Tests for plan, role and state gates: DYN-12, DYN-18, DYN-21, DYN-23, AZ-10                                                    | `e2682397` | DYN-12, DYN-18, DYN-21, DYN-23, AZ-10                                  | None        |
+| #476 | T-21: write integrity audit in READINESS.md (DB-05, DB-08, DB-09)                                                              | `487d066a` | DB-05, DB-08, DB-09                                                    | None        |
+| #477 | Test the handheld screen route gates (DYN-25)                                                                                  | `2f2915f1` | DYN-25                                                                 | None        |
+| #478 | T-26: export everything for the CRM (LIFE-04)                                                                                  | `e2955970` | LIFE-04                                                                | None        |
+| #479 | T-26: Setup guide shows the steps of an app added later (LIFE-01)                                                              | `000e9b8e` | LIFE-01                                                                | None        |
+| #480 | T-26: export everything for Crew (LIFE-04)                                                                                     | `cc277738` | LIFE-04                                                                | None        |
+| #481 | T-14: WMS dashboard cards need their grid's view permission (DYN-14)                                                           | `6d4a5ac5` | DYN-14                                                                 | None        |
+| #482 | T-13: Share the org scope and owner handle of the database guard (Crew, Ledger, Pulse)                                         | `aeb3bc4e` | MAINT-03, CORE-14                                                      | None        |
+| #485 | F-134, F-135: Let one app PRs merge and pull the Postgres image from Docker Hub                                                | `66e1e4d0` | None (F-134, F-135)                                                    | None        |
+| #486 | T-14: palette and shortcuts filter pages like the menu in Crew and Pulse (UX-04, DYN-13)                                       | `bbe8ace4` | UX-04, DYN-13                                                          | None        |
+| #487 | T-26: make the default site on first activation of Crew (LIFE-01)                                                              | `75170942` | LIFE-01                                                                | None        |
+| #488 | T-26: make the defaults at every entry point on first activation of Ledger (LIFE-01)                                           | `8981a01f` | LIFE-01                                                                | None        |
+| #489 | T-13: One wrapper for the product apps' Better Auth instance                                                                   | `b3c1452b` | MAINT-03, CORE-14                                                      | None        |
+| #491 | F-136: Pick a live build in the Projects plan test                                                                             | `2885115b` | None (F-136)                                                           | None        |
+| #493 | T-26: set up the default workspace on first activation of CRM (LIFE-01)                                                        | `8abd6ed3` | LIFE-01                                                                | None        |
+| #495 | T-13: One plan gate and entitlement reader factory in @kitstak/entitlements                                                    | `cd8127ab` | MAINT-03, CORE-14                                                      | None        |
+| #496 | T-14: WMS navigation and search groups held in sentence case (UX-03)                                                           | `b28d462a` | UX-03                                                                  | None        |
+| #497 | T-14: working screens stop offering apps the workspace does not have (UX-08)                                                   | `d431ebfd` | UX-08                                                                  | None        |
+| #502 | T-14: phone menu tests for Crew, Pulse, Ledger and the WMS (UX-06)                                                             | `df67594b` | UX-06, UX-04                                                           | None        |
+| #505 | CAP-05: lifecycle rules on every application manifest, with tests                                                              | `60851934` | CAP-05, MAINT-10                                                       | None        |
+| #506 | T-26: export everything for WMS (LIFE-04)                                                                                      | `4804ae4c` | LIFE-04                                                                | None        |
+| #508 | CFG-10: permission contract tests for every app role                                                                           | `473f7cf1` | CFG-10                                                                 | None        |
+| #509 | T-13: CRM and WMS take their origin decision from @kitstak/auth/request-guards (TD-52)                                         | `c440d839` | MAINT-03, CORE-14                                                      | None        |
+| #514 | T-13: Share the Content-Security-Policy builder of CRM, Crew, Ledger and Pulse                                                 | `3b004dbe` | CORE-14, MAINT-03                                                      | None        |
+| #515 | EVT-04, DATA-07: dismiss in every inbox and lost worker recovery proof                                                         | `25612373` | EVT-04, DATA-07                                                        | None        |
+| #523 | F-139: List each app's files once in the permissions scan test                                                                 | `67eb58ab` | None (F-139)                                                           | None        |
+| #526 | F-140: Teach the one identity architecture test the shared auth wrapper                                                        | `7be7e8cc` | None (F-140, the CORE-01 test)                                         | None        |
+| #525 | T-14 DYN-16: New task and New build need a project the person can add to                                                       | `4abdd8ec` | DYN-16                                                                 | None        |
+
+Merged after #525, in merge order:
+
+| PR   | Title                                                                             | Merge      | Rows                                  | Migration             |
+| ---- | --------------------------------------------------------------------------------- | ---------- | ------------------------------------- | --------------------- |
+| #449 | T-25: universal entity panel component in @kitstak/ui (UX-09)                     | `5bb7ca44` | UX-09                                 | None                  |
+| #516 | T-14: Crew and Pulse palette actions as data (DYN-13)                             | `6aeafd8c` | DYN-13                                | None                  |
+| #494 | T-26: export everything for Projects (LIFE-04)                                    | `30234175` | LIFE-04                               | None                  |
+| #451 | T-26: data retention policy with a 90 day recovery period (LIFE-05, ADR-022)      | `5b5ac491` | LIFE-05, LIFE-06                      | Core 0065             |
+| #483 | EVT-06: time_entry.approved.v1 from Crew approval to Pulse                        | `031d4437` | EVT-06                                | Crew 0021, Pulse 0037 |
+| #501 | T-14: dropdown menu, context menu and ScrollX move into @kitstak/ui (UX-02)       | `7b756673` | UX-02                                 | None                  |
+| #503 | CORE-14 WMS answers API errors in the one contract shape                          | `f8d29418` | CORE-14, MAINT-06, MAINT-07           | None                  |
+| #522 | F-137: CRM reads from Projects follow the CRM board rule (AZ-03)                  | `b76d47dc` | AZ-03 (F-137)                         | None                  |
+| #470 | AZ-23: revocation takes effect on the next request, with tests                    | `452fc41a` | AZ-23                                 | None                  |
+| #490 | AZ-22: one common rule for sensitive permissions                                  | `ee806ee6` | AZ-22                                 | None                  |
+| #527 | T-13: Move the server action runner into @kitstak/auth/action-runner              | `126dab40` | CORE-14, MAINT-03, MAINT-06, MAINT-07 | None                  |
+| #473 | Add a manual material list to projects (FB-01)                                    | `46fc40fd` | FB-01                                 | Projects 0019         |
+| #452 | Shared notification service in Core (CORE-17)                                     | `ef30eaee` | CORE-17, MAINT-10                     | Core 0066             |
+| #530 | T-13: Projects action pinned test expects signedInAt                              | `cb606fd1` | None (test fix for #527)              | None                  |
+| #518 | T-13: Share the server environment loader and common variables                    | `b47894db` | CORE-14, MAINT-03, MAINT-07           | None                  |
+| #507 | T-26: offer the data export before removal and in the recovery period (LIFE-04)   | `5ec686cc` | LIFE-04                               | None                  |
+| #510 | T-14: Move avatar, checkbox, switch, empty state and user picker into @kitstak/ui | `5c2f7618` | UX-02                                 | None                  |
+| #528 | T-13: Move the API route plumbing into @kitstak/auth/route-runner                 | `98bc6a4c` | CORE-14, MAINT-03, MAINT-06, MAINT-07 | None                  |
+
+Merged after #528, in merge order:
+
+| PR   | Title                                                                                       | Merge      | Rows                        | Migration   |
+| ---- | ------------------------------------------------------------------------------------------- | ---------- | --------------------------- | ----------- |
+| #492 | T-25: customer panel in Projects, replacing the customer strip (UX-09)                      | `691a3587` | UX-09                       | None        |
+| #513 | T-14: one dialog and side panel source in @kitstak/ui (UX-01, UX-02)                        | `c9d6796b` | UX-01, UX-02                | None        |
+| #511 | Shared documents service in Core (CORE-16)                                                  | `acfe457e` | CORE-16, ME-12, MAINT-10    | Core 0067   |
+| #500 | Pulse notifications on the shared notification service (CORE-17)                            | `6612de9e` | CORE-17, MAINT-10           | Pulse 0038  |
+| #484 | Ledger notifications on the shared notification service (CORE-17)                           | `76803aa5` | CORE-17, MAINT-10           | Ledger 0033 |
+| #532 | T-13: Move the Crew and Ledger database guard into @kitstak/db/guarded-db                   | `a15667b5` | CORE-14, MAINT-03, MAINT-06 | None        |
+| #533 | T-13: Move the CSV and paged answers of Pulse and Ledger into @kitstak/auth/route-responses | `a6877571` | CORE-14, MAINT-03, MAINT-06 | None        |
+
+Merged after #533, in merge order:
+
+| PR   | Title                                                                            | Merge      | Rows                                  | Migration             |
+| ---- | -------------------------------------------------------------------------------- | ---------- | ------------------------------------- | --------------------- |
+| #534 | T-13: Move the browser API helper into @kitstak/contracts/api-client             | `feaeb914` | CORE-14, MAINT-03, MAINT-06, MAINT-07 | None                  |
+| #472 | Crew notices on the shared notification service (CORE-17)                        | `f428f976` | CORE-17                               | Crew 0022             |
+| #519 | Shared workflow engine in Core (CORE-15)                                         | `7454fd64` | CORE-15, MAINT-10                     | Core 0069             |
+| #520 | WMS rule conditions on the shared workflow engine (CORE-15)                      | `fdcad181` | CORE-15, MAINT-10                     | None                  |
+| #535 | F-141: List the fallback surfaces in the nightly reader comparison               | `6ffa02f7` | None (F-141)                          | None                  |
+| #498 | EVT-06: work_order.released.v1 from WMS allocation to Crew and Pulse             | `2701acaf` | EVT-06                                | Crew 0023, Pulse 0039 |
+| #504 | EVT-06: inventory.received.v1 from WMS receive to Projects                       | `80be4899` | EVT-06                                | Core 0068             |
+| #512 | EVT-06: production.completed.v1 from Projects output to Pulse                    | `58bb934e` | EVT-06                                | Pulse 0040            |
+| #536 | F-142, F-143: Nightly role comparison knows the routes the pinned baseline lacks | `5b3f68c5` | None (F-142, F-143)                   | None                  |
+
 ### December 21, 2026 UTC. Production reconciliation
 
 [V-034](VERIFICATION.md#v-034-production-reconciliation-and-worker-tests) supersedes the initial
