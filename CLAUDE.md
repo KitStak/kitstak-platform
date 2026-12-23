@@ -56,8 +56,8 @@ suites run nightly on `main` (`.github/workflows/nightly.yml`); a nightly failur
   to it (`*.pinned.test.ts`, `env.characterization.test.ts`); a change in behaviour should fail there first. Run
   `/security-review` on any change to auth, sessions, billing, entitlements or tenancy.
 - **Shared Core services.** In app notifications, attached files and workflow rules have one service each in
-  `packages/platform/`: `@kitstak/notifications` (Pulse, Ledger and Crew use it), `@kitstak/documents` and
-  `@kitstak/workflow` (the WMS evaluates its rule conditions with it). Their tables live in `core` with row security
+  `packages/platform/`: `@kitstak/notifications` (Pulse, Ledger and Crew use it), `@kitstak/documents` (Crew uses
+  it) and `@kitstak/workflow` (the WMS evaluates its rule conditions with it). Their tables live in `core` with row security
   on and nothing granted. An app that adopts one adds its own policy and grant for its guard role in its own
   migration, and every call passes the session's org and the app. Don't add a new per app table for these.
 - **Production.** A merge to `main` deploys through Vercel. Before migrations or a data fix run on production, take a

@@ -46,7 +46,7 @@ const envSchema = z.object({
    * seal key comes from BETTER_AUTH_SECRET. Changing it makes every tablet need a new link.
    */
   CREW_KIOSK_PRIVATE_KEY: z.string().optional(),
-  /** Optional: card copies and punch photos in Vercel Blob. Without it the bytes go into crew.attachments.data. */
+  /** Optional: card copies and punch photos in Vercel Blob. Not read today: the bytes are kept by the documents service. */
   BLOB_READ_WRITE_TOKEN: z.string().optional(),
   /** Optional: schedule notices through @kitstak/mail (Phase 2). */
   RESEND_API_KEY: z.string().optional(),

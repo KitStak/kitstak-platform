@@ -160,7 +160,8 @@ export async function createUpdate(
   input: CreateUpdateInput,
 ): Promise<UpdateDto> {
   return inTransaction(ctx, async (tx) => {
-    const { item, board } = await requireItem(tx, itemId, 'read');
+    // Locked: the update takes the item's board, so the item must not move before this is saved.
+    const { item, board } = await requireItem(tx, itemId, 'read', { forUpdate: true });
     const sanitized = sanitizeRichText(input.body);
     if (sanitized.text.length === 0 && sanitized.mentionedUserIds.length === 0) {
       throw new BadRequestError('An update cannot be empty');

@@ -46,6 +46,7 @@ import { routes } from './shot-routes.mjs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { isLocalUrl, LOCAL_ONLY_PROXY } from '../../packages/config/playwright/local-hosts.mjs';
 
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -196,6 +197,8 @@ function parseArgs(argv) {
       throw new CaptureError(`Unknown --app. Use one of: ${Object.keys(PORTS).join(', ')}.`);
     options.base = `http://localhost:${PORTS[options.app]}`;
   }
+  if (!isLocalUrl(options.base))
+    throw new CaptureError('--base must be a local app origin, such as http://localhost:3300 (F-147).');
   options.base = options.base.replace(/\/+$/, '');
   if (options.manifest) {
     const warehouse = options.app === 'ledger' || options.app === 'wms';
@@ -296,7 +299,10 @@ async function main() {
   const options = parseArgs(process.argv.slice(2));
   const { chromium } = loadPlaywright();
   fs.mkdirSync(options.out, { recursive: true });
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE_PATH });
+  const browser = await chromium.launch({
+    proxy: LOCAL_ONLY_PROXY,
+    executablePath: process.env.CHROMIUM_EXECUTABLE_PATH,
+  });
   let failed = false;
   try {
     for (const size of options.sizes) {

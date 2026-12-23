@@ -15,8 +15,9 @@
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
+import { LOCAL_ONLY_PROXY, localUrl } from '@kitstak/config/playwright/local-hosts';
 
-const BASE = process.env.SHOT_BASE_URL ?? 'http://localhost:3000';
+const BASE = localUrl(process.env.SHOT_BASE_URL ?? 'http://localhost:3000', 'SHOT_BASE_URL');
 const EMAIL = process.env.SHOT_EMAIL ?? 'admin@kitstak.io';
 const PASSWORD = process.env.SHOT_PASSWORD ?? 'KitStak!demo2026';
 
@@ -42,7 +43,7 @@ if (!outDir || paths.length === 0) {
 }
 mkdirSync(outDir, { recursive: true });
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ proxy: LOCAL_ONLY_PROXY });
 const context = await browser.newContext({
   viewport: { width: 1440, height: 900 },
   deviceScaleFactor: 1,

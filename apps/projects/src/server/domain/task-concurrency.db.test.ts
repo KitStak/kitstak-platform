@@ -39,18 +39,19 @@ describe.skipIf(!ready)('two people edit one task', () => {
     )[0]!;
 
   /**
-   * Another request has saved custom field `region` on the task and not committed yet. The edit
-   * under test starts while it holds the row, and it commits a moment later.
+   * Another request has written the task and not committed yet. The edit under test starts while it
+   * holds the row, and it commits a moment later.
    */
-  async function whileAnotherRequestSetsRegion<T>(taskId: string, edit: () => Promise<T>): Promise<T> {
+  async function whileAnotherRequestWrites<T>(
+    write: string,
+    values: unknown[],
+    edit: () => Promise<T>,
+  ): Promise<T> {
     const other = new pg.Client({ connectionString: process.env.DATABASE_URL });
     await other.connect();
     try {
       await other.query('begin');
-      await other.query(
-        `update pm.tasks set custom_fields = custom_fields || '{"region":"west"}'::jsonb where id = $1`,
-        [taskId],
-      );
+      await other.query(write, values);
       const pending = edit();
       await new Promise((resolve) => setTimeout(resolve, 400));
       await other.query('commit');
@@ -59,6 +60,13 @@ describe.skipIf(!ready)('two people edit one task', () => {
       await other.end();
     }
   }
+
+  const whileAnotherRequestSetsRegion = <T>(taskId: string, edit: () => Promise<T>) =>
+    whileAnotherRequestWrites(
+      `update pm.tasks set custom_fields = custom_fields || '{"region":"west"}'::jsonb where id = $1`,
+      [taskId],
+      edit,
+    );
 
   it('keeps both custom fields when two people set different ones at the same time', async () => {
     const task = await tasks.createTask(owner, { projectId, title: 'Two editors' });
@@ -87,5 +95,40 @@ describe.skipIf(!ready)('two people edit one task', () => {
       ]);
       expect((await stored(task.id)).custom_fields, `round ${round}`).toEqual({ left: round, right: round });
     }
+  });
+
+  it('F-161: a reorder names the status the task is in, not the one it was loaded with', async () => {
+    const first = await tasks.createTask(owner, { projectId, title: 'First in the list' });
+    const task = await tasks.createTask(owner, { projectId, title: 'Reordered' });
+    const [other] = await org.query<{ id: string; name: string }>(
+      'select id, name from pm.statuses where project_id = $1 and id <> $2 order by position limit 1',
+      [projectId, task.statusId],
+    );
+    await whileAnotherRequestWrites(
+      'update pm.tasks set status_id = $2 where id = $1',
+      [task.id, other!.id],
+      () => tasks.moveTask(helper, task.id, { beforeTaskId: first.id }),
+    );
+    const lines = await org.query<{ after: { statusName: string; direction: string } }>(
+      "select after from pm.activity where task_id = $1 and verb = 'task.moved'",
+      [task.id],
+    );
+    expect(lines.map((line) => line.after)).toEqual([
+      expect.objectContaining({ statusName: other!.name, direction: 'up' }),
+    ]);
+  });
+
+  it('F-161: a reorder keeps the parent another person gave the task in the same moment', async () => {
+    const parent = await tasks.createTask(owner, { projectId, title: 'New parent' });
+    const first = await tasks.createTask(owner, { projectId, title: 'Neighbor' });
+    const task = await tasks.createTask(owner, { projectId, title: 'Becomes a subtask' });
+    await whileAnotherRequestWrites(
+      'update pm.tasks set parent_task_id = $2 where id = $1',
+      [task.id, parent.id],
+      () => tasks.moveTask(helper, task.id, { beforeTaskId: first.id }),
+    );
+    expect(await org.query('select parent_task_id from pm.tasks where id = $1', [task.id])).toEqual([
+      { parent_task_id: parent.id },
+    ]);
   });
 });

@@ -9,7 +9,7 @@ import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { workOrderRequestsEnabled } from '../../integrations/work-order-access';
 import { COUNTED_OUTPUT } from '@kitstak/db/programs';
 import { customers } from '@kitstak/db/schema';
-import { linkRecords, listRecordLinks, unlinkRecords } from '@kitstak/db/record-links';
+import { listRecordLinks, RecordLinkError, unlinkRecords } from '@kitstak/db/record-links';
 import { addDays, monthOf } from '@kitstak/programs-engine/calendar';
 import { describeRule, nextWorkDay } from '@kitstak/programs-engine/schedule';
 import { db, type Executor } from '@/server/db';
@@ -40,7 +40,7 @@ import { projectAllows } from '../authz';
 import { logActivity } from '../activity';
 import { assertOwnerGrant } from '../owner-grant';
 import { getPeople } from '../people';
-import { crmRecordPrefill } from '@/server/integrations/crm';
+import { assertCrmRecordVisible, crmRecordPrefill } from '@/server/integrations/crm';
 import { insertProject, listProjectMembers, takenProjectKeys } from '../projects';
 import {
   calendarFor,
@@ -61,6 +61,15 @@ import { cardOverview, insertVersion, pendingRateChanges, type ResolvedLine } fr
 import { generateForSchedule, insertSchedule } from './schedules';
 import { programMonthStats } from './stats';
 import { insertAttributes, insertVariants, type VariantRowInput } from './variants';
+import { storeRecordLink } from './record-link-store';
+
+/**
+ * A link that cannot be written does not stop a new program, but a CRM record the person may not
+ * link does: nothing is saved and they are told.
+ */
+const keepRefusal = (error: unknown): void => {
+  if (!(error instanceof RecordLinkError)) throw error;
+};
 
 // --- List ------------------------------------------------------------------------------------------
 
@@ -465,6 +474,11 @@ export async function createProgram(
     throw invalid('The end date has to be on or after the start date.', {
       'basics.endDate': 'End is before the start.',
     });
+  // A CRM account is linked only when the CRM would show this person its board (AZ-03). The deal
+  // is checked by `insertProject`.
+  const linkedAccountId =
+    basics.customer?.kind === 'crm_account' ? basics.customer.id : payload.links.crmAccountId;
+  if (linkedAccountId) await assertCrmRecordVisible(db, ctx, linkedAccountId, 'crm_account');
   // WMS may have linked the account while this wizard was open. Never infer ownership by name.
   const selected = basics.customer;
   let customerId = selected?.kind === 'core' ? selected.id : null;
@@ -645,39 +659,31 @@ export async function createProgram(
     if (basics.customer?.kind === 'crm_account' || payload.links.crmAccountId) {
       const accountId =
         basics.customer?.kind === 'crm_account' ? basics.customer.id : payload.links.crmAccountId!;
-      await linkRecords(shared(tx), {
-        orgId: ctx.orgId,
+      await storeRecordLink(tx, ctx, {
         from: ref,
         to: { type: 'crm_account', id: accountId },
         relation: 'belongs_to',
-        createdBy: ctx.userId,
-      }).catch(() => undefined);
+      }).catch(keepRefusal);
     }
     if (customerId) {
-      await linkRecords(shared(tx), {
-        orgId: ctx.orgId,
+      await storeRecordLink(tx, ctx, {
         from: ref,
         to: { type: 'core_customer', id: customerId },
         relation: 'belongs_to',
-        createdBy: ctx.userId,
       }).catch(() => undefined);
     }
     if (payload.links.crmDealId) {
-      await linkRecords(shared(tx), {
-        orgId: ctx.orgId,
+      await storeRecordLink(tx, ctx, {
         from: ref,
         to: { type: 'crm_deal', id: payload.links.crmDealId },
         relation: 'created_from',
-        createdBy: ctx.userId,
-      }).catch(() => undefined);
+      }).catch(keepRefusal);
     }
     for (const projectId of payload.links.projectIds ?? []) {
-      await linkRecords(shared(tx), {
-        orgId: ctx.orgId,
+      await storeRecordLink(tx, ctx, {
         from: ref,
         to: { type: 'pm_project', id: projectId },
         relation: 'related',
-        createdBy: ctx.userId,
       }).catch(() => undefined);
     }
     // Ledger for the start month (setup fees, a monthly fee already due).
@@ -1059,12 +1065,10 @@ export async function copyProgram(
   const created = await createProgram(ctx, full, { versionSource: 'copy' });
   const target = await requireProgram(ctx, created.key);
   await db.transaction(async (tx) => {
-    await linkRecords(shared(tx), {
-      orgId: ctx.orgId,
+    await storeRecordLink(tx, ctx, {
       from: { type: 'pm_program', id: target.program.id },
       to: { type: 'pm_program', id: access.program.id },
       relation: 'created_from',
-      createdBy: ctx.userId,
     }).catch(() => undefined);
     await logActivity(tx, ctx, {
       verb: 'program.copied',

@@ -15,6 +15,7 @@
 import { execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
+import { LOCAL_ONLY_PROXY, localUrl } from '@kitstak/config/playwright/local-hosts';
 
 const require = createRequire(import.meta.url);
 
@@ -34,9 +35,15 @@ const opt = (name, fallback) => {
   const index = argv.indexOf(`--${name}`);
   return index >= 0 ? argv[index + 1] : fallback;
 };
-const BASE = opt('base', process.env.PROJECTS_URL ?? 'http://localhost:3400').replace(/\/+$/, '');
-const PULSE = opt('pulse', process.env.PULSE_URL ?? 'http://localhost:3500').replace(/\/+$/, '');
-const CRM = opt('crm', process.env.CRM_URL ?? 'http://localhost:3100').replace(/\/+$/, '');
+const BASE = localUrl(opt('base', process.env.PROJECTS_URL ?? 'http://localhost:3400'), '--base').replace(
+  /\/+$/,
+  '',
+);
+const PULSE = localUrl(opt('pulse', process.env.PULSE_URL ?? 'http://localhost:3500'), '--pulse').replace(
+  /\/+$/,
+  '',
+);
+const CRM = localUrl(opt('crm', process.env.CRM_URL ?? 'http://localhost:3100'), '--crm').replace(/\/+$/, '');
 const DATABASE_URL = process.env.DATABASE_URL ?? 'postgres://postgres@localhost:5432/kitstak';
 const OUT = opt('out', '/tmp/claude-0/e2e-programs');
 const valueFlags = new Set(['--base', '--pulse', '--crm', '--out']);
@@ -59,7 +66,7 @@ function assert(condition, message) {
 
 fs.mkdirSync(OUT, { recursive: true });
 const { chromium } = loadPlaywright();
-const browser = await chromium.launch();
+const browser = await chromium.launch({ proxy: LOCAL_ONLY_PROXY });
 const results = [];
 
 const signedIn = new Map();

@@ -4,6 +4,10 @@ import { base, createdAt, crewSchema, id, orgId, tstz, updatedAt } from './_shar
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
 
+/**
+ * Where files were kept before the shared documents service (`@kitstak/documents`, migration 0024).
+ * Left in place for one release and not read or written by Crew any more.
+ */
 export const attachments = crewSchema.table('attachments', {
   ...base(),
   ownerType: text('owner_type').notNull(),
