@@ -934,6 +934,27 @@ release.
 | 4     | CRM      | Needs `storage = 'object'` reads through CRM's store, or a copy of the objects into the table. `crm.assets` (logos and photos, some with no organization) stays outside: it is identity data, not a record's file.                                         |
 | 5     | WMS      | One table pair per warehouse schema, text ids, and generated files (labels, exports) in the same table. Generated files run to 50 MB, over the table's 25 MB. A data fix per schema, and a decision on whether generated files are documents (owner step). |
 
+**Where the moves stand.** Crew is on the service (Crew migration `0024_core_documents`): card copies, punch
+photos and payroll files are stored and read through `@kitstak/documents` as app `crew`, with the record each
+belongs to checked in Crew before the bytes are asked for (`apps/crew/src/server/domain/files.ts`, `skills.ts`,
+`kiosk-public.ts`, `payroll-export.ts`). The move added two reads to the service: `getDocuments` (details of
+several files by id, for a list that shows the file name) and `pageDocuments` (every file of an app, a page at a
+time, for the export of an organization's own data). `crew.attachments` stays for one release with a trigger that
+copies forward what the earlier release writes and deletes. Two things the plan named are not in this move: the
+punch photo expiry is still not swept, because a sweep deletes data and waits for the owner (the service already
+leaves an expired file out of every read), and the type check is now the service's, which is stricter than Crew's
+was for a file that only starts like an image.
+
+Ledger is on the service too (Ledger migration `0036_core_documents`): bill files, expense receipts, files on
+invoices and estimates and the invoice logo are stored and read as app `ledger`, all through
+`apps/ledger/src/server/domain/attachments.ts`. The record a file belongs to decides who reads it, and the bytes are
+asked for with the record that was checked. "Send with the email" is the label `send` on the file, and the logo
+belongs to the organization's settings. The move added five calls to the service: `countDocuments` (how many files
+each record of a list has), `labelDocument` (one label on one file), `copyDocuments` (an estimate's files onto its
+invoice), `purgeRecordDocuments` (the files of the sample data) and `removeAppDocuments` (one app's files of a
+workspace that is purged). `ledger.attachments` stays for one release with a trigger that copies forward what the
+earlier release writes, changes and deletes.
+
 ### 8.3 Workflow engine (CORE-15)
 
 **The problem.** Four engines run rules today and no two agree on what a rule is, when it runs or what a failure

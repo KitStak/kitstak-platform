@@ -24,9 +24,9 @@ export const GET = defineRoute({
   query,
   handler: async ({ db, auth, query: q, grid }) => {
     if (q.typeKeys !== undefined)
-      return await printTemplatesFor(db, listParam(q.typeKeys), q.clientId ?? null);
+      return await printTemplatesFor(db, auth.scope, listParam(q.typeKeys), q.clientId || null);
     // The template grid is admin metadata: same gate as the /settings/printouts page. The
-    // `typeKeys` branch above stays open to print callers (active template names only).
+    // `typeKeys` branch above stays open to print callers: active template names, within their clients.
     if (!auth.permissions.has('settings.printouts_labels.view'))
       throw forbiddenError("You don't have permission to view printout templates");
     const gq = grid();

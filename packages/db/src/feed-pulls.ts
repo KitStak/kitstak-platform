@@ -44,6 +44,8 @@ export function pendingCrmLedgerWorkspaces() {
 
 // A five minute lease avoids holding a second connection during an app's idempotent
 // reconciliation. A concurrent source write cannot be acknowledged by an older scan.
+// The claim counts the try, so a worker that dies before it settles has used one (F-154). A settle
+// gives its try back unless the pull failed. A delivery whose five tries are used is parked, not run.
 export async function runFeedPull(
   db: Pick<Executor, 'execute'>,
   org: string,
@@ -53,7 +55,13 @@ export async function runFeedPull(
 ): Promise<boolean> {
   const route = pulls.find((r) => r.consumer === consumer && r.source === source);
   if (!route) return false;
-  const claimed = await queryRows<{ id: string; entity_id: string; body: unknown; lease: string }>(
+  const taken = await queryRows<{
+    id: string;
+    entity_id: string;
+    body: unknown;
+    lease: string;
+    parked: boolean;
+  }>(
     db,
     sql`
  with batch as (
@@ -65,10 +73,15 @@ export async function runFeedPull(
  )})
  and d.processed_at is null and d.parked_at is null and d.available_at<=now()
  order by d.available_at,e.sequence_no limit 500 for update of d skip locked)
- update core.event_deliveries d set available_at=clock_timestamp()+interval '5 minutes'
+ update core.event_deliveries d set
+ attempts=case when d.attempts>=5 then d.attempts else d.attempts+1 end,
+ parked_at=case when d.attempts>=5 then now() end,
+ reason=case when d.attempts>=5 then 'handler_failed' else d.reason end,
+ available_at=case when d.attempts>=5 then d.available_at else clock_timestamp()+interval '5 minutes' end
  from batch b where d.org_id=${org}::uuid and d.event_id=b.event_id and d.consumer=${consumer}
- returning d.event_id id,b.entity_id,b.body,d.available_at::text lease`,
+ returning d.event_id id,b.entity_id,b.body,d.available_at::text lease,d.parked_at is not null parked`,
   );
+  const claimed = taken.filter((r) => !r.parked);
   if (!claimed.length) return false;
   const receipts = claimed.map(({ id, body, entity_id, lease }) => ({
     id,
@@ -86,11 +99,11 @@ export async function runFeedPull(
   }
   await db.execute(sql`
  update core.event_deliveries d set
- attempts=d.attempts+case when r.valid and ${status}='failed' then 1 else 0 end,
+ attempts=case when r.valid and ${status}='failed' then d.attempts else greatest(0,d.attempts-1) end,
  processed_at=case when r.valid and ${status}='ok' then now() end,
- parked_at=case when not r.valid or (${status}='failed' and d.attempts>=4) then now() end,
+ parked_at=case when not r.valid or (${status}='failed' and d.attempts>=5) then now() end,
  reason=case when not r.valid then 'invalid_contract' when ${status}='failed' then 'handler_failed' end,
- available_at=now()+make_interval(secs=>30*power(2,least(4,d.attempts)))
+ available_at=now()+make_interval(secs=>30*power(2,least(4,greatest(0,d.attempts-1))))
  from jsonb_to_recordset(${JSON.stringify(receipts)}::jsonb) r(id uuid,lease timestamptz,valid boolean)
  where d.org_id=${org}::uuid and d.consumer=${consumer} and d.event_id=r.id and d.available_at=r.lease
  and d.parked_at is null and d.processed_at is null`);

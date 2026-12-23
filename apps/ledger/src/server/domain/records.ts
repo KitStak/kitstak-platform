@@ -8,7 +8,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import type { LedgerRight } from '@/lib/permissions';
-import { ledgerAccessFor } from './access';
+import { mayLedger, ledgerAccessFor } from './access';
 import { isUuid, type DomainContext } from './_shared';
 
 export const RECORD_KINDS = [
@@ -112,8 +112,8 @@ export const findRecord = scoped(async function findRecord(
 ): Promise<RecordSummary | null> {
   const trimmed = ref.trim();
   if (trimmed.length === 0 || trimmed.length > 80) return null;
-  const { rights } = await ledgerAccessFor(ctx);
-  if (!READ_RIGHTS[kind].some((right) => rights.includes(right))) return null;
+  const access = await ledgerAccessFor(ctx);
+  if (!mayLedger(ctx, access, ...READ_RIGHTS[kind])) return null;
   const result = await db.execute<{ id: string; label: string; status: string | null }>(
     lookup(kind, ctx.orgId, trimmed),
   );
@@ -121,7 +121,7 @@ export const findRecord = scoped(async function findRecord(
   if (
     row?.id &&
     (kind === 'bill' || kind === 'expense') &&
-    !rights.includes('ap:read') &&
+    !mayLedger(ctx, access, 'ap:read') &&
     !(await inOwnQueue(ctx, kind, row.id))
   )
     return null;

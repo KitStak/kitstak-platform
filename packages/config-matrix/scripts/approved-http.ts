@@ -125,6 +125,22 @@ export const absentAtBaseline = [
     fixture: undefined,
     added: '#492',
   },
+  {
+    app: 'ledger',
+    route: 'ledger.customer-panel',
+    path: '/api/v1/customers/:id/panel',
+    permission: 'money:read',
+    fixture: undefined,
+    added: '#574',
+  },
+  {
+    app: 'ledger',
+    route: 'ledger.vendor-panel',
+    path: '/api/v1/vendors/:id/panel',
+    permission: 'ap:read',
+    fixture: undefined,
+    added: '#574',
+  },
 ] as const;
 
 export function routeAbsentAtBaseline(
