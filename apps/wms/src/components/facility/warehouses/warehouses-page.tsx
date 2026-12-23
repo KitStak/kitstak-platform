@@ -6,7 +6,8 @@
  * Change log · Set as default · Deactivate (blocked while the warehouse has open work).
  */
 import * as React from 'react';
-import { AlertTriangle, Ban, CheckCircle2, Eye, History, Pencil, Plus, Star } from 'lucide-react';
+import { AlertTriangle, Ban, CheckCircle2, Eye, History, PanelRight, Pencil, Plus, Star } from 'lucide-react';
+import { RECORD_PANEL_LABEL, useRecordPanel } from '@/components/shared/record-panel';
 import {
   DataGrid,
   GridToolbar,
@@ -289,6 +290,7 @@ export function WarehousesPage() {
     editId: null,
   });
   const [detailId, setDetailId] = React.useState<string | null>(null);
+  const recordPanel = useRecordPanel();
   // The plan's warehouse limit is known before the form opens (docs/billing/SPEC.md 6.9). At the
   // limit, "Create warehouse" shows the price and "Add to my plan" first, so nobody fills in the
   // two step form and hears "not in your plan" at the last click. The server checks again on save.
@@ -369,6 +371,12 @@ export function WarehousesPage() {
 
   const rowActions = (row: WarehouseRow): readonly RowAction[] => [
     { key: 'details', label: 'Show details', icon: Eye, onSelect: () => setDetailId(row.id) },
+    {
+      key: 'panel',
+      label: RECORD_PANEL_LABEL,
+      icon: PanelRight,
+      onSelect: () => recordPanel.show({ type: 'facility', id: row.id, name: row.name, code: row.code }),
+    },
     {
       key: 'edit',
       label: 'Edit',
@@ -583,6 +591,7 @@ export function WarehousesPage() {
           setDefaultTarget(null);
         }}
       />
+      {recordPanel.panel}
     </div>
   );
 }
