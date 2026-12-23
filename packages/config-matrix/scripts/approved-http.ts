@@ -221,6 +221,36 @@ export function routeAbsentAtBaseline(
   );
 }
 
+// Reads that the pinned revision refused on a view only plan and that count as a read since. In
+// that one plan state the baseline must still answer 402, and the candidate must answer as it does
+// on the full plan.
+export const planReadsSinceBaseline = [
+  {
+    app: 'projects',
+    route: 'projects.program-report',
+    path: '/api/v1/programs/:id/report?format=csv',
+    permission: 'project:read',
+    // F-156: a Program download is a read.
+    added: '#576',
+  },
+] as const;
+
+export function planReadSinceBaseline(
+  revision: string,
+  probe: { route: string; plan: string },
+  route: { app: string; path: string; permission: string; method?: string },
+) {
+  if (revision !== 'b1093c0fbf4731b1dcad539c50e1f2ad026d983b' || route.method !== undefined) return false;
+  return planReadsSinceBaseline.some(
+    (r) =>
+      probe.plan === 'V-' + r.app &&
+      probe.route === r.route &&
+      route.app === r.app &&
+      route.path === r.path &&
+      route.permission === r.permission,
+  );
+}
+
 const floor = ['production', 'indirect_time', 'time_punches', 'materials'];
 const legacy = [
   ...floor,

@@ -237,9 +237,7 @@ export async function compareCi(app: string, base: string, next: string, state =
     }
     const locked = state === 'L' && !(app === 'wms' && role === 'unprovisioned');
     for (const [route, fullStatus, key] of reads) {
-      // Projects fileRoute requires full access, including for this missing report.
-      const deniedByPlan = locked || (state === 'V' && route === 'projects.program-report');
-      const expected = deniedByPlan ? 402 : fullStatus;
+      const expected = locked ? 402 : fullStatus;
       const expectedCrewRole = route === 'crew.me' && !locked ? key : undefined;
       const record = key && route !== 'crew.me' ? ids.get(key) : undefined;
       const id = idPrefix + route + '.' + role + (record ? '.' + key!.toLowerCase() : '');
@@ -251,7 +249,7 @@ export async function compareCi(app: string, base: string, next: string, state =
         role,
         expected,
         expectedCrewRole,
-        ...(deniedByPlan ? { expectedCode: lockedCode(app) } : {}),
+        ...(locked ? { expectedCode: lockedCode(app) } : {}),
         ...(expected === 404 ? { expectedCode: 'NOT_FOUND' } : {}),
         ...(expected === 403 ? { expectedCode: 'FORBIDDEN' } : {}),
       });

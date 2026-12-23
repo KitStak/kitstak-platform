@@ -7,6 +7,8 @@ import {
   approvedHttp,
   approvedBaselineData,
   missingRouteAnswer,
+  planReadSinceBaseline,
+  planReadsSinceBaseline,
   routeAbsentAtBaseline,
   supervisorHistory,
 } from '../scripts/approved-http';
@@ -120,6 +122,26 @@ it('requires meaningful T-10 payloads and rejects malformed and duplicated strea
     }
   }
 });
+
+it.each(planReadsSinceBaseline)(
+  'lets $route differ only on the pinned revision and a view only plan',
+  (r) => {
+    const probe = { route: r.route, plan: 'V-' + r.app };
+    expect(r.added).toMatch(/^#\d+$/);
+    expect(planReadSinceBaseline(baseline, probe, r)).toBe(true);
+    expect(planReadSinceBaseline('abcdef0', probe, r)).toBe(false);
+    for (const plan of ['C-63', 'L-' + r.app, 'V-crm'])
+      expect(planReadSinceBaseline(baseline, { ...probe, plan }, r)).toBe(false);
+    expect(planReadSinceBaseline(baseline, { ...probe, route: 'other' }, r)).toBe(false);
+    for (const change of [
+      { app: 'crm' },
+      { path: '/api/other' },
+      { permission: 'other' },
+      { method: 'POST' },
+    ])
+      expect(planReadSinceBaseline(baseline, probe, { ...r, ...change })).toBe(false);
+  },
+);
 
 describe('routes absent on the pinned baseline', () => {
   it('lists each route once, with the pull request that added it', () => {

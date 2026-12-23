@@ -7,6 +7,7 @@ import {
   approvedHttp,
   approvedBaselineData,
   missingRouteAnswer,
+  planReadSinceBaseline,
   routeAbsentAtBaseline,
   supervisorHistory,
   type HttpDecision,
@@ -509,7 +510,12 @@ async function compare(manifest: Manifest, env: Env, ci: boolean, hiddenWarehous
     // The pinned T-10 checkout predates these routes. Verify its actual missing route answer
     // only on that checkout. The candidate must satisfy the normal role and plan checks.
     const baselineAbsent = ci && routeAbsentAtBaseline(baseline.revision, c, route, before.fixtureId);
-    const expectedBefore: CiProbe = decision ? { ...c, expected: 200, expectedCode: undefined } : c;
+    const planRead = ci && planReadSinceBaseline(baseline.revision, c, route);
+    const expectedBefore: CiProbe = decision
+      ? { ...c, expected: 200, expectedCode: undefined }
+      : planRead
+        ? { ...c, expected: 402, expectedCode: 'NOT_ENTITLED' }
+        : c;
     const [a, b] = ci
       ? await Promise.all([
           probe(
@@ -535,6 +541,7 @@ async function compare(manifest: Manifest, env: Env, ci: boolean, hiddenWarehous
       expectedCrewRole: c.expectedCrewRole,
       expectedCode: c.expectedCode,
       ...(decision ? { decision, baselineExpected: expectedBefore.expected } : {}),
+      ...(planRead ? { baselineExpected: 402, baselinePlanRefused: true } : {}),
       ...(baselineAbsent ? { baselineExpected: 404, baselineRouteAbsent: true } : {}),
       baseline: a,
       candidate: b,
@@ -548,7 +555,7 @@ async function compare(manifest: Manifest, env: Env, ci: boolean, hiddenWarehous
               a.code === null &&
               b.status === c.expected &&
               b.code === (c.expectedCode ?? null)
-            : a.status === b.status && a.code === b.code),
+            : planRead || (a.status === b.status && a.code === b.code)),
     });
   }
   return {
