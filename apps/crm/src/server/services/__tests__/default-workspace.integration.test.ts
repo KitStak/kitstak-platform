@@ -55,6 +55,7 @@ describe.skipIf(!available)('default CRM workspace on first activation', async (
       { key: 'denied', users: { owner: 'owner', viewer: 'viewer' } },
       { key: 'other', users: { owner: 'owner' } },
       { key: 'viewonly', users: { owner: 'owner' } },
+      { key: 'boardrule', users: { owner: 'owner', member: 'member' } },
     ]);
     first = fixture.orgs.first!;
     racing = fixture.orgs.racing!;
@@ -115,6 +116,20 @@ describe.skipIf(!available)('default CRM workspace on first activation', async (
     expect((await getSetupGuide(viewer)).workspaceSetup).toBe('ask_admin');
     await expect(ensureDefaultWorkspace(viewer)).rejects.toBeInstanceOf(ForbiddenError);
     expect(await liveWorkspaces(denied)).toEqual([]);
+  });
+
+  it('honours the board rule of the org: the default workspace comes with boards', async () => {
+    const org = fixture.orgs.boardrule!;
+    const { updateOrgPolicy } = await import('../admin-org');
+    const owner = await ctxOf(org, 'owner');
+    const member = await ctxOf(org, 'member');
+    expect((await getSetupGuide(member)).workspaceSetup).toBe('can_set_up');
+    await updateOrgPolicy(owner, { boardCreation: 'admins' }, null);
+    expect((await getSetupGuide(member)).workspaceSetup).toBe('ask_admin');
+    await expect(ensureDefaultWorkspace(member)).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await liveWorkspaces(org)).toEqual([]);
+    // An admin is not held by the rule.
+    expect((await ensureDefaultWorkspace(owner)).created).toBe(true);
   });
 
   it('view only: the route makes nothing, and reading the guide makes nothing either', async () => {

@@ -44,6 +44,8 @@ export async function canSetUpDefaultWorkspace(ctx: ServiceContext): Promise<boo
   if (!holdsRequiredPermissions(ctx)) return false;
   try {
     await assertCreationAllowed(ctx, 'workspace');
+    // The default workspace comes with boards, so the org's board rule counts too.
+    await assertCreationAllowed(ctx, 'board');
     return true;
   } catch (error: unknown) {
     if (error instanceof ForbiddenError) return false;
@@ -66,6 +68,7 @@ export async function ensureDefaultWorkspace(ctx: ServiceContext): Promise<Defau
       .limit(1);
     if (existing) return { workspaceId: existing.id, created: false };
     await assertCreationAllowed(tx, 'workspace');
+    await assertCreationAllowed(tx, 'board');
     const provisioned = await provisionCrmWorkspace(tx, {
       workspaceName: DEFAULT_WORKSPACE_NAME,
       withSampleData: false,
