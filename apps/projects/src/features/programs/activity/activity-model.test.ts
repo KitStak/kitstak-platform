@@ -59,6 +59,14 @@ describe('activity model', () => {
       'When,Who,What,Kind\n2026-11-25T15:00:00Z,Maya Chen,"logged 100 kits, ""Small""",build.output_logged\n',
     );
   });
+  it('writes a name or a sentence that looks like a formula as text (F-170)', () => {
+    const csv = activityCsv(
+      [{ createdAt: '2026-11-25T15:00:00Z', verb: 'comment.added' }],
+      () => '=1+1',
+      () => '@SUM(A1)',
+    );
+    expect(csv.split('\n')[1]).toBe("2026-11-25T15:00:00Z,'=1+1,'@SUM(A1),comment.added");
+  });
 });
 
 describe('activity folding', () => {

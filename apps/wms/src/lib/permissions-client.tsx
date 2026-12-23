@@ -44,6 +44,8 @@ export interface MeResponse {
   readonly preferences: Readonly<Record<string, unknown>>;
   /** Active add-on app keys (Settings → Apps); absent on older responses. */
   readonly activeApps?: readonly string[];
+  /** Record types the person can get an entity panel section for; absent on older responses. */
+  readonly recordPanels?: readonly string[];
 }
 
 export type PermissionMode = 'all' | 'any';

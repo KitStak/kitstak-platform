@@ -16,6 +16,7 @@
  * and row level security.
  */
 import { createHash } from 'node:crypto';
+import { cutText } from '@kitstak/contracts/cut-text';
 import { sql, type SQL } from 'drizzle-orm';
 
 /** The apps that own documents: the licensable apps (`MODULES` in `@kitstak/entitlements`). */
@@ -286,7 +287,7 @@ export function safeFileName(name: string): string | null {
       continue;
     out += '<>:"|?*'.includes(char) ? '_' : char;
   }
-  out = out.trim().replace(/^\.+/, '').slice(0, 200).trim();
+  out = cutText(out.trim().replace(/^\.+/, ''), 200).trim();
   return out.length > 0 ? out : null;
 }
 

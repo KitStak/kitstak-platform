@@ -241,7 +241,7 @@ describe.skipIf(!withDb)('core.notification_items', () => {
 
   it('stores text with half an emoji, as a cut can leave it, the way a text column does', () =>
     world(async (tx, { orgA, ann }) => {
-      const me = { orgId: orgA, userId: ann, app: 'projects' } as const;
+      const me = { orgId: orgA, userId: ann, app: 'pulse' } as const;
       const half = 'Done \u{1F600}'.slice(0, 6);
       await addNotifications(tx, me, [
         { userId: ann, kind: 'comment', subject: half, params: { title: half, deep: { list: [half, 1] } } },

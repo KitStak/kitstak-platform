@@ -10,6 +10,7 @@
  */
 import 'server-only';
 import { and, eq, isNull, sql } from 'drizzle-orm';
+import { parkedDeliveries } from '@kitstak/db/delivery-operations';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { people, sites } from '@/server/db/schema';
@@ -162,6 +163,15 @@ export const readConnectedApps = scoped(async function readConnectedApps(
       wmsUserId: row.wmsUserId,
     })),
   };
+});
+
+/** Updates for Crew that stopped after their tries (OR-31). Null when the list cannot be read. */
+export const parkedForCrew = scoped(async function parkedForCrew(ctx: DomainContext) {
+  await requireCrew(ctx, 'settings:manage');
+  return parkedDeliveries(db, ctx.orgId, 'crew').catch((error: unknown) => {
+    console.error('[crew] parked list failed', error instanceof Error ? error.message : error);
+    return null;
+  });
 });
 
 /** The refusal when a link would change while its app is view only (CR-4: links need full access). */

@@ -4,6 +4,7 @@
  * fields (`mapTo`); unmapped answers are written into the description as a Q&A list.
  */
 import 'server-only';
+import { cutText } from '@kitstak/contracts/cut-text';
 import { bindOrg, runRequest, restrictedLogin } from '@kitstak/db/request-pool';
 import { env } from '@/server/env';
 import { randomBytes } from 'node:crypto';
@@ -436,7 +437,7 @@ export const submitForm = runRequest(async function submitForm(
     await db.transaction(async (tx) => {
       const item = await insertTriageItem(tx, ctx, {
         projectId: project.id,
-        title: title.slice(0, 500),
+        title: cutText(title, 500),
         descriptionHtml: descriptionParts.join('') || null,
         priority: priority ?? 'none',
         source: 'form',
@@ -545,7 +546,7 @@ export const submitForm = runRequest(async function submitForm(
       project,
       {
         projectId: project.id,
-        title: title.slice(0, 500),
+        title: cutText(title, 500),
         description: descriptionParts.join('') || null,
         statusId: form.settings.statusId ?? null,
         sectionId: form.settings.sectionId ?? null,

@@ -121,6 +121,8 @@ describe('the document contract', () => {
     expect(safeFileName('photo\u202egpj.exe')).toBe('photogpj.exe');
     expect(safeFileName('  résumé.pdf  ')).toBe('résumé.pdf');
     expect(safeFileName('x'.repeat(400))).toHaveLength(200);
+    // Never half an emoji where a long name is cut (F-174).
+    expect(safeFileName(`${'x'.repeat(199)}\u{1F600}.pdf`)).toBe('x'.repeat(199));
     for (const empty of ['', '   ', '...', '/', '\u0000\u0007']) expect(safeFileName(empty)).toBeNull();
   });
 

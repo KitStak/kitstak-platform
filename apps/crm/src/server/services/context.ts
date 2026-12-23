@@ -30,11 +30,6 @@ export interface ServiceContext extends PermissionContext {
   readonly skipAutomations?: boolean;
 }
 
-/** True for org roles that bypass board-level privacy (they can administer everything). */
-export function isOrgAdmin(ctx: Pick<ServiceContext, 'roles'>): boolean {
-  return ctx.roles.includes('owner') || ctx.roles.includes('admin');
-}
-
 export function isGuest(ctx: Pick<ServiceContext, 'roles'>): boolean {
   return ctx.roles.length > 0 && ctx.roles.every((role) => role === 'guest');
 }
@@ -68,7 +63,33 @@ export async function inTransaction<T>(
   ctx: ServiceContext,
   fn: (tx: ServiceContext) => Promise<T>,
 ): Promise<T> {
-  return ctx.db.transaction(async (tx) => fn(withExecutor(ctx, tx)));
+  const run = () => ctx.db.transaction(async (tx) => fn(withExecutor(ctx, tx)));
+  // Only the outermost call retries: running a savepoint again keeps the outer locks that are part
+  // of the deadlock. A caller that catches errors inside a transaction must let this one through.
+  if (ctx.db instanceof PgTransaction) return run();
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await run();
+    } catch (error) {
+      if (attempt >= DEADLOCK_ATTEMPTS || !isDeadlock(error)) throw error;
+    }
+  }
+}
+
+/**
+ * Two writers that lock the same items in opposite order (a merge against a merge, or two linked
+ * items edited from each side) are resolved by Postgres rolling one of them back with 40P01.
+ * Nothing of that transaction was kept, so running it again is safe, and it then reads the rows
+ * the other writer committed.
+ */
+const DEADLOCK_ATTEMPTS = 3;
+
+export function isDeadlock(error: unknown): boolean {
+  for (let cause = error, depth = 0; cause && depth < 5; depth += 1) {
+    if ((cause as { code?: unknown }).code === '40P01') return true;
+    cause = (cause as { cause?: unknown }).cause;
+  }
+  return false;
 }
 
 type Thunks<T extends readonly unknown[]> = { readonly [K in keyof T]: () => PromiseLike<T[K]> };

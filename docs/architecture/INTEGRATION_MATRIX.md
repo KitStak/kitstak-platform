@@ -407,14 +407,28 @@ twice changes nothing.
 
 Ledger's Connected apps screen dates its last warehouse sync from the newest done note, so a dismissal moves that
 date. A retry never runs a handler as the operator: it queues the row for the app's own worker. A dismissed row is done, so
-no retry can queue it. Records of recovery are kept for 365 days. Still open for the owner (OR-31): a list inside each
-app's Connected apps screen, and a 30 day limit on parked rows. Today parked rows stay until someone retries or
-dismisses them.
+no retry can queue it. Records of recovery are kept for 365 days.
+
+**The 30 day limit (OR-31).** With `KITSTAK_PARKED_LIMIT=1` the Portal identities tick closes a row parked longer than
+30 days, in all four tables, the way Dismiss does. Nothing is deleted. The receipt reads `expired` and the record in
+`core.event_recoveries` has no person and keeps why the row parked (`expired:<reason>`). At most 100 rows per table,
+workspace and tick. The count starts at `parked_at` for the outbox and Ledger, at the last write for Pulse, and at the
+note's creation for Projects, which stores no park time. The switch is off until the owner turns it on; while it is off
+parked rows stay until someone retries or dismisses them.
+
+**The list inside each app (OR-31).** Connected apps in Crew, Pulse and Ledger lists the app's own parked rows, oldest
+first and at most 50, with the reason and the date, for a person who manages that app's settings
+(`parkedDeliveries` in `packages/db/src/delivery-operations.ts`). It is read only and links to App deliveries in Portal:
+Retry and Dismiss stay there, where the organization permission is checked and the action is recorded. No app role
+may write a recovery record. Projects and CRM follow. The WMS has none, because Portal takes in its feeds for it.
 
 **Recovery after a lost worker (DATA-07).** `packages/platform/events/test/lost-worker.test.ts` ends a worker's
 database session while its handler runs, in CI and locally. The lease is the row lock, so the database drops it with
 the session: the half done effect is gone, the receipt has no try counted, the next worker delivers at once and the
 effect is stored once. The older inboxes hold a timed lease; V-032 covers their takeover after it runs out.
+
+A feed pull (`runFeedPull`) also holds a timed lease, and its claim counts the try. A pull whose worker always dies is
+parked after five tries like any other failure, and shows on App deliveries with Retry and Dismiss (F-154).
 
 The hosted check that remains is an owner step, on the Preview project against the Preview database, never production:
 

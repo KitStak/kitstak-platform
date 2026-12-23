@@ -8,12 +8,12 @@
  * updates of matched items) use a savepoint each, so one bad row never fails the batch.
  */
 import 'server-only';
-import { and, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { auditLog, groups, items, member } from '@/server/db/schema';
 import type { StoredCellValue } from '@/server/db/schema/cell-values';
 import { recordAudit } from '@/server/audit';
 import { AppError, BadRequestError, NotFoundError } from '@/server/http/errors';
-import { requireBoard, type BoardRow, type ItemRow } from './access';
+import { ITEM_WRITE_LOCK, requireBoard, type BoardRow, type ItemRow } from './access';
 import { logActivity, type ActivityInput } from './activity';
 import {
   validateValues,
@@ -21,7 +21,7 @@ import {
   type ValidationColumn,
   type ValuesPatch,
 } from './cell-validation';
-import { inTransaction, type ServiceContext } from './context';
+import { inTransaction, isDeadlock, type ServiceContext } from './context';
 import { createGroup } from './groups';
 import type { ItemEvent } from './item-events';
 import { loadBoardColumns } from './item-reads';
@@ -147,6 +147,35 @@ async function findMatches(
     for (const row of rows) if (!found.has(row.key)) found.set(row.key, row.item);
   }
   return found;
+}
+
+/**
+ * Lock the given items until the transaction ends, in id order (the order every multi row writer
+ * uses), and return them as committed. `values` is written whole, so an update built from a row
+ * read before the lock would put back what another request changed in between.
+ */
+export async function lockItemsForWrite(
+  tx: ServiceContext,
+  ids: readonly string[],
+): Promise<Map<string, ItemRow>> {
+  const sorted = [...new Set(ids)].sort();
+  const locked = new Map<string, ItemRow>();
+  for (let start = 0; start < sorted.length; start += 1_000) {
+    const rows = await tx.db
+      .select()
+      .from(items)
+      .where(
+        and(
+          eq(items.orgId, tx.orgId),
+          inArray(items.id, sorted.slice(start, start + 1_000)),
+          isNull(items.deletedAt),
+        ),
+      )
+      .orderBy(asc(items.id))
+      .for(ITEM_WRITE_LOCK);
+    for (const row of rows) locked.set(row.id, row);
+  }
+  return locked;
 }
 
 export async function matchImportKeys(
@@ -467,6 +496,15 @@ export async function runImportBatch(
       keyColumn && dedupe
         ? await findMatches(tx, board.id, keyColumn, input.rows.map((row) => row.key ?? '').filter(Boolean))
         : new Map<string, ItemRow>();
+    // Update mode writes the matched rows: lock them all now, in id order.
+    // A row that was removed since the match is treated as no match.
+    if (dedupe?.mode === 'update') {
+      const locked = await lockItemsForWrite(
+        tx,
+        [...matches.values()].map((item) => item.id),
+      );
+      for (const [key, item] of matches) if (!locked.has(item.id)) matches.delete(key);
+    }
 
     const updated: { id: string; before: Record<string, unknown> }[] = [];
     const failed: { row: number; message: string }[] = [];
@@ -512,10 +550,14 @@ export async function runImportBatch(
         if (match && dedupe?.mode === 'update') {
           await inTransaction(tx, async (rowTx) => {
             const patch = await validateValues(rowTx, boardColumns, nonEmpty(values as ValuesPatch), 'item');
+            // Read again under the lock: an earlier row of this file (the same key, or a link
+            // back to this item) may have written it since the batch locked it.
+            const row = (await lockItemsForWrite(rowTx, [match.id])).get(match.id);
+            if (!row) throw new NotFoundError('Item');
             const before = Object.fromEntries(
-              Object.keys(patch).map((key) => [key, match.values[key] ?? null]),
+              Object.keys(patch).map((key) => [key, row.values[key] ?? null]),
             );
-            const result = await persistItemChanges(rowTx, match, board, boardColumns, patch);
+            const result = await persistItemChanges(rowTx, row, board, boardColumns, patch);
             events.push(...result.events);
             updated.push({ id: match.id, before });
           });
@@ -526,6 +568,8 @@ export async function runImportBatch(
           : group.id;
         candidates.push({ row, groupId, values, matchKey });
       } catch (error) {
+        // Not a problem with the row: the outermost transaction runs the batch again.
+        if (isDeadlock(error)) throw error;
         failed.push({ row: row.row, message: rowMessage(error) });
       }
     }
@@ -535,7 +579,8 @@ export async function runImportBatch(
     if (pending.length) {
       try {
         created = await bulkInsert(tx, board, pending);
-      } catch {
+      } catch (bulkError) {
+        if (isDeadlock(bulkError)) throw bulkError;
         // Something the in-memory checks missed: isolate the offending rows one by one.
         for (const entry of pending) {
           try {
@@ -549,6 +594,7 @@ export async function runImportBatch(
             );
             created.push(result.row);
           } catch (error) {
+            if (isDeadlock(error)) throw error;
             failed.push({ row: entry.row.row, message: rowMessage(error) });
           }
         }

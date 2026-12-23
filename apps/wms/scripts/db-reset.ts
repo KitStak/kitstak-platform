@@ -3,9 +3,10 @@
  * (`db:reset` then runs `db:migrate`, `db:seed` and `db:fixtures`.)
  *
  * Targets local PGlite (.data/pglite) by default, or DIRECT_URL / DATABASE_URL when set.
- * PGlite is single-process: stop `next dev` first. Refuses to run in production unless
- * ALLOW_PROD_SEED=1.
+ * PGlite is single-process: stop `next dev` first. Refuses to run in production, or on the
+ * production database from any machine, unless ALLOW_PROD_SEED=1.
  */
+import { isProductionSeedTarget } from '@kitstak/db/seed-target';
 import { openPglite, openPostgres, PGLITE_DIR } from '../src/server/db';
 import { migrationUrl } from '../src/server/db/migrate';
 import { dropAllObjects } from './lib/drop-all';
@@ -15,7 +16,7 @@ function out(line: string): void {
 }
 
 async function main(): Promise<void> {
-  if (process.env.NODE_ENV === 'production' && !process.env.ALLOW_PROD_SEED) {
+  if (isProductionSeedTarget() && !process.env.ALLOW_PROD_SEED) {
     throw new Error('Refusing to reset the database in production. Set ALLOW_PROD_SEED=1 to override.');
   }
   const url = migrationUrl();

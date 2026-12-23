@@ -26,7 +26,7 @@ import { daysBetween, formatIsoDate, monthOf, weekdayOf } from '@/lib/dates';
 import { monthLabel } from '@/features/close/months';
 import type { BillStatus, TermsKind } from '@/lib/ledger-enums';
 import { orgSiblingLevel } from '@/server/entitlements';
-import { ledgerAccessFor } from './access';
+import { mayLedger, ledgerAccessFor } from './access';
 import { fileCounts, listBillFiles, type AttachmentRow } from './attachments';
 import { approverCount, approverOptions, billSettings } from './bill-core';
 import { crewAvailability, readAgencyHours } from './crew-hours';
@@ -86,8 +86,8 @@ const TAB_ORDER: Readonly<Record<BillTab, SQL>> = {
 /** Whose bills the reader may see: all with `ap:read`, else only the ones sent to them. */
 async function scopeFor(ctx: DomainContext): Promise<{ readonly all: boolean; readonly where: SQL }> {
   const access = await ledgerAccessFor(ctx);
-  if (access.rights.includes('ap:read')) return { all: true, where: sql`true` };
-  if (access.rights.includes('ap:queue'))
+  if (mayLedger(ctx, access, 'ap:read')) return { all: true, where: sql`true` };
+  if (mayLedger(ctx, access, 'ap:queue'))
     return { all: false, where: sql`b.approver_id = ${ctx.userId}::uuid` };
   throw forbidden("Your Ledger role doesn't include bills.");
 }
@@ -127,7 +127,7 @@ export const listBills = scoped(async function listBills(
   const today = await orgToday(ctx);
   const q = filter.q?.trim().slice(0, 80) ?? '';
   const search = q
-    ? sql`and (b.number ilike ${`%${q}%`} or v.name ilike ${`%${q}%`} or b.vendor_ref ilike ${`%${q}%`})`
+    ? sql`and (b.number ilike ${`%${q}%`} or v.name ilike ${`%${q}%`} or b.vendor_name ilike ${`%${q}%`} or b.vendor_ref ilike ${`%${q}%`})`
     : sql``;
   const vendor =
     filter.vendorId && isUuid(filter.vendorId) ? sql`and b.vendor_id = ${filter.vendorId}::uuid` : sql``;
@@ -137,7 +137,7 @@ export const listBills = scoped(async function listBills(
       : TAB_ORDER[filter.tab];
   const [rows, counts] = await Promise.all([
     db.execute<ListDbRow>(
-      sql`select b.id, b.kind, b.number, b.status, b.vendor_id, v.name as vendor_name, b.vendor_ref, b.bill_date::text, b.due_date::text, b.pay_on::text,
+      sql`select b.id, b.kind, b.number, b.status, b.vendor_id, coalesce(b.vendor_name, v.name) as vendor_name, b.vendor_ref, b.bill_date::text, b.due_date::text, b.pay_on::text,
                  b.total_cents::text as total, b.balance_cents::text as balance, b.paid_cents::text as paid, b.approver_id, u.name as approver_name,
                  b.approval_requested_at is not null as requested, b.sent_back_note is not null as sent_back,
                  (b.checks -> 'receipt' ->> 'flagged')::boolean as receipt_flag, (b.checks -> 'agency' ->> 'flagged')::boolean as agency_flag
@@ -456,7 +456,7 @@ export const getBillDetail = scoped(async function getBillDetail(
   const scope = await scopeFor(ctx);
   const today = await orgToday(ctx);
   const result = await db.execute<DetailRow>(
-    sql`select b.id, b.kind, b.number, b.status, b.vendor_id, v.name as vendor_name, v.kinds as vendor_kinds, b.vendor_ref, b.bill_date::text, b.due_date::text,
+    sql`select b.id, b.kind, b.number, b.status, b.vendor_id, coalesce(b.vendor_name, v.name) as vendor_name, v.kinds as vendor_kinds, b.vendor_ref, b.bill_date::text, b.due_date::text,
                b.terms_id, t.name as terms_name, b.pay_on::text, b.memo, b.total_cents::text as total, b.paid_cents::text as paid, b.credited_cents::text as credited,
                b.balance_cents::text as balance, b.agency_week_start::text, b.billed_hours::text, b.version, b.checks, b.source, b.is_sample,
                b.approver_id, ua.name as approver_name, b.approval_requested_at::text, b.approved_at::text, b.approved_by, ub.name as approved_by_name, b.auto_approved,
@@ -517,7 +517,7 @@ export const getBillDetail = scoped(async function getBillDetail(
     approvedBy: row.approved_by,
   };
   const me = actorUserId(ctx) ?? '';
-  const approveBlock = !access.rights.includes('bill:approve')
+  const approveBlock = !mayLedger(ctx, access, 'bill:approve')
     ? "Your Ledger role doesn't approve bills."
     : !scope.all && row.approver_id !== me
       ? 'This bill is not in your queue.'
@@ -525,7 +525,7 @@ export const getBillDetail = scoped(async function getBillDetail(
           const refusal = approveRefusal(facts, me);
           return refusal ? refusalWords(refusal) : null;
         })();
-  const payBlock = !access.rights.includes('bill:pay')
+  const payBlock = !mayLedger(ctx, access, 'bill:pay')
     ? "Your Ledger role doesn't record payments."
     : (() => {
         const refusal = payRefusal(facts, me);
@@ -703,6 +703,8 @@ export interface BillFormData {
   readonly approvers: readonly { readonly userId: string; readonly name: string }[];
   /** The warehouse can be read: a line's purchase order match shows (full or view only WMS). */
   readonly wmsConnected: boolean;
+  /** Crew can be read, so a temp agency bill is checked against its hours (`crewAvailability`). */
+  readonly crewConnected: boolean;
   /** A line can be matched to a new purchase order: WMS at full access (CR-4). */
   readonly wmsCanMatch: boolean;
   readonly autoApproveBelowCents: string | null;
@@ -719,45 +721,47 @@ const GROUP_WORDS: Readonly<Record<string, string>> = {
 
 export const billFormData = scoped(async function billFormData(ctx: DomainContext): Promise<BillFormData> {
   const access = await ledgerAccessFor(ctx);
-  if (!access.rights.includes('bill:enter')) throw forbidden("Your Ledger role doesn't enter bills.");
-  const [today, vendors, accounts, terms, customers, approvers, wms, settings, count] = await Promise.all([
-    orgToday(ctx),
-    db.execute<{
-      id: string;
-      name: string;
-      kinds: string[];
-      terms_id: string | null;
-      default_account_id: string | null;
-      default_approver_id: string | null;
-      auto_approve: boolean | null;
-    }>(
-      sql`select v.id, v.name, v.kinds, p.terms_id, p.default_account_id, p.default_approver_id, p.auto_approve from core.vendors v
+  if (!mayLedger(ctx, access, 'bill:enter')) throw forbidden("Your Ledger role doesn't enter bills.");
+  const [today, vendors, accounts, terms, customers, approvers, wms, crew, settings, count] =
+    await Promise.all([
+      orgToday(ctx),
+      db.execute<{
+        id: string;
+        name: string;
+        kinds: string[];
+        terms_id: string | null;
+        default_account_id: string | null;
+        default_approver_id: string | null;
+        auto_approve: boolean | null;
+      }>(
+        sql`select v.id, v.name, v.kinds, p.terms_id, p.default_account_id, p.default_approver_id, p.auto_approve from core.vendors v
             left join ledger.vendor_profiles p on p.org_id = v.org_id and p.vendor_id = v.id
            where v.org_id = ${ctx.orgId}::uuid and v.archived_at is null and v.deleted_at is null order by lower(v.name)`,
-    ),
-    db.execute<{ id: string; label: string; subtype: string }>(
-      sql`select id, number || ' ' || name as label, subtype from ledger.accounts
+      ),
+      db.execute<{ id: string; label: string; subtype: string }>(
+        sql`select id, number || ' ' || name as label, subtype from ledger.accounts
            where org_id = ${ctx.orgId}::uuid and archived_at is null and type in ('expense', 'asset', 'liability')
              and subtype not in ('bank', 'card', 'undeposited', 'receivable', 'payable', 'unbilled', 'sales_tax') order by number`,
-    ),
-    db.execute<{
-      id: string;
-      name: string;
-      is_default: boolean;
-      kind: TermsKind;
-      days: number | null;
-      day_of_month: number | null;
-    }>(
-      sql`select id, name, is_default, kind, days, day_of_month from ledger.terms where org_id = ${ctx.orgId}::uuid and active order by is_default desc, name`,
-    ),
-    db.execute<{ id: string; name: string }>(
-      sql`select id, name from core.customers where org_id = ${ctx.orgId}::uuid and deleted_at is null order by lower(name)`,
-    ),
-    approverOptions(ctx),
-    wmsPurchaseSchema(ctx, 'read'),
-    billSettings(db, ctx),
-    approverCount(ctx),
-  ]);
+      ),
+      db.execute<{
+        id: string;
+        name: string;
+        is_default: boolean;
+        kind: TermsKind;
+        days: number | null;
+        day_of_month: number | null;
+      }>(
+        sql`select id, name, is_default, kind, days, day_of_month from ledger.terms where org_id = ${ctx.orgId}::uuid and active order by is_default desc, name`,
+      ),
+      db.execute<{ id: string; name: string }>(
+        sql`select id, name from core.customers where org_id = ${ctx.orgId}::uuid and deleted_at is null order by lower(name)`,
+      ),
+      approverOptions(ctx),
+      wmsPurchaseSchema(ctx, 'read'),
+      crewAvailability(ctx, 'read'),
+      billSettings(db, ctx),
+      approverCount(ctx),
+    ]);
   // A view only WMS keeps the matches a bill has; a new match needs full access (CR-4).
   const wmsCanMatch =
     wms !== null &&
@@ -789,6 +793,7 @@ export const billFormData = scoped(async function billFormData(ctx: DomainContex
     customers: customers.rows,
     approvers,
     wmsConnected: wms !== null,
+    crewConnected: crew.available,
     wmsCanMatch,
     autoApproveBelowCents:
       settings.autoApproveBelowCents === null ? null : settings.autoApproveBelowCents.toString(),

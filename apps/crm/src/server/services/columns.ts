@@ -1,4 +1,5 @@
 /** Board columns: add / rename / reorder / resize / hide / settings (labels) / type change / delete. */
+import { cutText } from '@kitstak/contracts/cut-text';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { customAlphabet } from 'nanoid';
 import { columns, itemLinks, items } from '@/server/db/schema';
@@ -12,7 +13,7 @@ import {
 import { COLUMN_TYPE_REGISTRY, defaultStoredWidth } from '@/server/db/schema/column-types';
 import { BadRequestError, ConflictError, NotFoundError, ValidationError } from '@/server/http/errors';
 import { publish } from '@/server/realtime/publisher';
-import { filterVisibleBoardIds, requireBoard } from './access';
+import { filterVisibleBoardIds, ITEM_WRITE_LOCK, requireBoard } from './access';
 import { logActivity } from './activity';
 import { inTransaction, type ServiceContext } from './context';
 import type { ColumnDto } from './contracts/dto';
@@ -174,7 +175,10 @@ async function clearRemovedLabels(
     const rows = await ctx.db
       .select({ id: items.id, values: items.values })
       .from(items)
-      .where(and(eq(items.boardId, boardId), sql`${items.values} ? ${key}::text`));
+      .where(and(eq(items.boardId, boardId), sql`${items.values} ? ${key}::text`))
+      // Locked, in id order: `values` is written back whole below.
+      .orderBy(asc(items.id))
+      .for(ITEM_WRITE_LOCK);
     for (const row of rows) {
       const current = (row.values[key] as { labelIds?: string[] } | undefined)?.labelIds ?? [];
       const next = current.filter((id) => kept.has(id));
@@ -203,7 +207,7 @@ export function convertValue(from: ColumnType, to: ColumnType, value: unknown): 
   let candidate: unknown = null;
   switch (to) {
     case 'text':
-      candidate = asText()?.slice(0, 2_000) ?? null;
+      candidate = cutText(asText(), 2_000);
       break;
     case 'long_text':
       candidate = asText();
@@ -255,7 +259,11 @@ async function convertColumnValues(
   const rows = await ctx.db
     .select({ id: items.id, values: items.values })
     .from(items)
-    .where(and(eq(items.boardId, boardId), sql`${items.values} ? ${key}::text`));
+    .where(and(eq(items.boardId, boardId), sql`${items.values} ? ${key}::text`))
+    // Locked, in id order: `values` is written back whole below, so a cell edit made while the
+    // column converts waits and is then applied to the converted row.
+    .orderBy(asc(items.id))
+    .for(ITEM_WRITE_LOCK);
   for (const row of rows) {
     const converted = convertValue(from, to, row.values[key]);
     const values: Record<string, StoredCellValue> = { ...row.values };

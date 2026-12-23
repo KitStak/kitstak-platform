@@ -72,6 +72,36 @@ export interface ViewOnlyGuardProps {
 export const WRITE_LABEL =
   /^(add|create|new|edit|bulk (import|update|edit)|import|update|save|delete|remove|upload|invite|duplicate|clone|rename|receive|log (work|production|time|hours|many)|assign|archive|restore|activate|deactivate|approve|adjust|transfer|connect|re-create|change status)\b/i;
 
+/** The words that follow the verb in the write controls of the CRM and Projects. See `WRITE_COMMAND`. */
+const COMMAND_WORDS = [
+  'a an the and or to from in on of for as by with this these new another one more',
+  'account accounts action adjustment allow-list app attribute attributes automation automations board boards',
+  'build builds calendar card change changes check-in choice comment computer condition conditions contact',
+  'csv custom cycle dashboard data date dates deal deals dependency description details documents domain domains',
+  'draft due email estimate excel field fields file files folder folders form goal group groups history holiday',
+  'image invoice item items job key kitstak label labels lead leads line link links location me member members',
+  'milestone name note notes open password people person phone photo plan prices price priority private program',
+  'programs project projects pulse question questions quotas quote recipe record records reaction request result',
+  'row rows rule rules schedule section sections settings someone space status sub-folder subitem subtask tag',
+  'tags task tasks team teams template time token update user users value values variant variants version',
+  'webhook widget widgets wms workspace workspaces forever above below right left output api day off here today',
+  'anywhere starter cell entry notification close step',
+]
+  .join(' ')
+  .replaceAll(' ', '|');
+
+/**
+ * `WRITE_LABEL`, held to labels made only of the interface's own words: "Add task", "New deal",
+ * "Invite / 7". For an app where a record's name is itself a button or a link (a task row in Projects, a
+ * deal in the CRM): a task called "Approve the budget for samples" starts with a write word too, and
+ * view only must still open it. A label this misses is not marked, and the server still refuses the
+ * change.
+ */
+export const WRITE_COMMAND = new RegExp(
+  `${WRITE_LABEL.source}(?:[\\s,&]+(?:${COMMAND_WORDS})(?![\\w-]))*\\s*(?:/\\s*\\d+)?[.…?]*$`,
+  'i',
+);
+
 /**
  * Labels that start with a write word but change no data: a person's own view of a list (filters,
  * columns, saved views, a new tab) and pages that only list things ("Import and export", "Import

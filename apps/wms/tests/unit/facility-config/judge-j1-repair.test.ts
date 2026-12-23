@@ -3,6 +3,8 @@
  * naming, seed location structure from the code, zone put-away settings (priority, max locations
  * per SKU), the phone card summary and the change-log query key.
  */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '@/server/db/schema';
@@ -15,7 +17,6 @@ import {
 } from '@/server/domain/mobile-cart-cells';
 import { zoneSpreadAllows } from '@/server/domain/putaway-actions';
 import { cellBarcode, cellDisplayName } from '@/lib/grid-defs/facility/mobile-carts';
-import { ZONE_PUTAWAY_SETTINGS_ENFORCED } from '@/lib/grid-defs/admin/lookups';
 import { locationStructure } from '@/server/db/seed/facility';
 import { LOCATION_ZONES, LOCATION_ZONE_SETTINGS } from '@/server/db/seed/lookups';
 import { locationWhere } from '@/components/locations/location-card-list';
@@ -217,8 +218,19 @@ describe('seed data (blind judge J1)', () => {
 });
 
 describe('zone put-away settings are live', () => {
-  it('the zone page no longer marks them Coming soon', () =>
-    expect(ZONE_PUTAWAY_SETTINGS_ENFORCED).toBe(true));
+  it('the zone form and page never switch them off', () => {
+    const form = readFileSync(
+      path.resolve(import.meta.dirname, '../../../src/components/admin/data-setup/lookup-type-fields.tsx'),
+      'utf8',
+    );
+    const zone = form.slice(
+      form.indexOf("case 'location_zone':"),
+      form.indexOf("case 'packing_warning_type':"),
+    );
+    expect(zone).toContain('name="priority"');
+    expect(zone).toContain('name="maxLocationsPerSku"');
+    expect(zone).not.toMatch(/disabled/);
+  });
   it('max locations per SKU refuses a new location once the zone holds the SKU in that many', () => {
     const holds = new Set(['l1', 'l2']);
     const byZone = new Map([['zA', 2]]);

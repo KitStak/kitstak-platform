@@ -40,6 +40,9 @@ export const ledgerReads = {
     format: 'csv',
   },
   'ledger.statement': { app: 'ledger', path: '/api/v1/customers/:id/statement', permission: 'money:read' },
+  // Bridge scope: ledger.money + pulse.client.profit + projects.linked, each checked per person on the server.
+  'ledger.customer-panel': { app: 'ledger', path: '/api/v1/customers/:id/panel', permission: 'money:read' },
+  'ledger.vendor-panel': { app: 'ledger', path: '/api/v1/vendors/:id/panel', permission: 'ap:read' },
   'ledger.invoice-pdf': { app: 'ledger', path: '/api/v1/invoices/:id/pdf', permission: 'money:read' },
   'ledger.estimate-pdf': { app: 'ledger', path: '/api/v1/estimates/:id/pdf', permission: 'money:read' },
 } as const;
@@ -68,6 +71,8 @@ function scenario(role: (typeof roles)[number], northwindAlias?: string): Scenar
     ['ledger.attachment', 404, 'missingAttachmentId'],
     ['ledger.import-errors', money && role !== 'viewer' ? 404 : 403, 'missingImportBatchId'],
     ['ledger.statement', money ? 404 : 403, 'missingCustomerId'],
+    ['ledger.customer-panel', money ? 404 : 403, 'missingCustomerId'],
+    ['ledger.vendor-panel', money ? 404 : 403, 'missingVendorId'],
     ['ledger.invoice-pdf', money ? 404 : 403, 'missingInvoiceId'],
     ['ledger.estimate-pdf', money ? 404 : 403, 'missingEstimateId'],
   ];

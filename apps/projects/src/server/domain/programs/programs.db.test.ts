@@ -65,7 +65,7 @@ describe.skipIf(!ready)('programs: create, isolation and guards', () => {
       const { fixturePayload } = await import('./fixture');
       const crm = await import('@/server/integrations/crm');
       const id = crypto.randomUUID(),
-        account = crypto.randomUUID(),
+        account = await crmRecord(org, 'accounts'),
         deal = await crmRecord(org);
       await org.query(
         "insert into core.customers(org_id,id,code,name,contact_email) values($1,$2,'CY14','Cypress','qa@example.test')",
@@ -260,16 +260,21 @@ describe.skipIf(!ready)('programs: create, isolation and guards', () => {
     expect(ownerSummary.result.totalCents).not.toBeNull();
   });
 
-  it('says in the list who may plan builds, by the role the server checks a new build against', async () => {
+  it('says in the list who may plan builds and log output, by the role the server checks them against', async () => {
     const viewer = await org.member('viewer', 'Vera Viewer');
     const forOwner = (await programs.listPrograms(owner)).find((p) => p.id === programId);
     const forMember = (await programs.listPrograms(member)).find((p) => p.id === programId);
     const forViewer = (await programs.listPrograms(viewer)).find((p) => p.id === programId);
     expect(forOwner?.canPlan).toBe(true);
     expect(forMember?.canPlan).toBe(true);
+    expect([forOwner?.canLog, forMember?.canLog]).toEqual([true, true]);
     // An org viewer sees the program and comments on it; planning a build is refused.
     expect(forViewer).toBeDefined();
     expect(forViewer?.canPlan).toBe(false);
+    expect(forViewer?.canLog).toBe(false);
+    await expect(programs.requireProgram(viewer, programId, 'output:log')).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
     await expect(programs.requireProgram(viewer, programId, 'build:plan')).rejects.toMatchObject({
       code: 'FORBIDDEN',
     });

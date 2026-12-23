@@ -14,6 +14,9 @@
 // can break any app. Docs, Markdown, data fixes (run by hand), tools/ (not a workspace package),
 // the other workflows and the tenant guard SQL (run by the nightly configuration matrix) run none.
 // The format job always runs.
+// The MCP server (tools/kitstak-mcp) has its own npm lockfile and its own job in ci.yml, outside this
+// list. `mcp` in $GITHUB_OUTPUT is true when the server, the Projects schemas its tests parse with, a
+// migration of an app it reads, or anything that runs every job changes.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -76,6 +79,21 @@ export function selectJobs(paths) {
   return JOBS.filter((job) => names.has(job.name));
 }
 
+/** True when a change needs the MCP server's own job. */
+export function needsMcp(paths) {
+  const changed = paths
+    .map((raw) => raw.trim().replaceAll('\\', '/'))
+    .filter((path) => path && !path.endsWith('.md'));
+  return (
+    changed.some(
+      (path) =>
+        path.startsWith('tools/kitstak-mcp/') ||
+        path.startsWith('apps/projects/src/lib/') ||
+        /^apps\/(crm|wms|projects)\/drizzle\//.test(path),
+    ) || selectJobs(changed) === JOBS
+  );
+}
+
 /** The names of the jobs a selection leaves out, in the order of JOBS. */
 export function skippedJobs(selected) {
   const chosen = new Set(selected.map((job) => job.name));
@@ -89,10 +107,14 @@ function changedPaths(base, head) {
 
 function main(args) {
   let jobs;
+  let mcp;
   if (args[0] === '--all') {
     jobs = JOBS;
+    mcp = true;
   } else if (args.length === 2 && args.every(Boolean)) {
-    jobs = selectJobs(changedPaths(args[0], args[1]));
+    const paths = changedPaths(args[0], args[1]);
+    jobs = selectJobs(paths);
+    mcp = needsMcp(paths);
   } else {
     console.error('Usage: node deploy/ci-scope.mjs <base-sha> <head-sha> | --all');
     process.exit(2);
@@ -101,8 +123,9 @@ function main(args) {
   const skip = skippedJobs(jobs);
   console.log(jobs.length ? `Jobs: ${jobs.map((job) => job.name).join(', ')}` : 'Jobs: none');
   console.log(skip.length ? `Not needed: ${skip.join(', ')}` : 'Not needed: none');
+  console.log(`MCP server: ${mcp ? 'yes' : 'not needed'}`);
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, `check=${json}\nskip=${JSON.stringify(skip)}\n`);
+    appendFileSync(process.env.GITHUB_OUTPUT, `check=${json}\nskip=${JSON.stringify(skip)}\nmcp=${mcp}\n`);
   }
 }
 

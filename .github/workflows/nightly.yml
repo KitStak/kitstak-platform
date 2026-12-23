@@ -6,6 +6,8 @@
 # - role-http: each app's HTTP answers per role against the pinned pre-T-08 source.
 # - config-matrix: every plan configuration at the server layer, plus the billing and warehouse
 #   worker rehearsal and the tenant isolation suites.
+# - e2e: each app's Playwright spec suite on localhost, against its production build (the CRM's
+#   against `next dev`).
 #
 # A failure here does not block merges. It becomes an F-n item in docs/MASTER_FIX_LIST.md and is
 # fixed next (DIRECTIVE.md section 7.2).
@@ -104,6 +106,116 @@ jobs:
           path: test-results/screens/
           if-no-files-found: error
           retention-days: 365
+
+  # The Playwright spec suites (apps/<app>/playwright.config.ts), one job per app, side by side. An
+  # app joins with a row in the matrix once its suite passes with these same commands.
+  #
+  # Every browser stays on localhost: a production build with no NEXT_PUBLIC_*_URL for a sibling app
+  # links (and sends /login) to the real host, so all seven are set here.
+  #
+  # Specs that do not run here, and why:
+  # - crew: sign-in.spec.ts "a workspace without Crew sees the locked screen" (skips itself, once in
+  #   each of its 4 projects). It needs a sign in whose workspace has no Crew (E2E_LOCKED_EMAIL), and
+  #   the Crew seed grants Crew to every seeded workspace. The screens job checks Crew's locked frame.
+  e2e:
+    name: e2e (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.timeout }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: crew
+            url: http://localhost:3800
+            timeout: 40
+          - app: projects
+            url: http://localhost:3400
+            timeout: 30
+            grant: projects
+          - app: pulse
+            url: http://localhost:3500
+            timeout: 30
+            grant: pulse
+          # On `next dev`, not a production build: its specs drive the /dev pages and send webhooks
+          # over http, and production has neither. The onboarding specs create a new company and
+          # invite people to it, which needs a plan no grant made here can give, so its gate is open.
+          - app: crm
+            url: http://localhost:3100
+            timeout: 40
+            open_plan: '1'
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: kitstak_e2e
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Test-only database and values. Not secrets: nothing here reaches a real service.
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/kitstak_e2e
+      DIRECT_URL: postgres://postgres:postgres@127.0.0.1:5432/kitstak_e2e
+      BETTER_AUTH_SECRET: ci-only-auth-secret-not-used-anywhere-real
+      BETTER_AUTH_URL: ${{ matrix.url }}
+      NEXT_PUBLIC_APP_URL: ${{ matrix.url }}
+      NEXT_PUBLIC_PORTAL_URL: http://localhost:3300
+      NEXT_PUBLIC_CRM_URL: http://localhost:3100
+      NEXT_PUBLIC_WMS_URL: http://localhost:3000
+      NEXT_PUBLIC_PROJECTS_URL: http://localhost:3400
+      NEXT_PUBLIC_PULSE_URL: http://localhost:3500
+      NEXT_PUBLIC_CREW_URL: http://localhost:3800
+      NEXT_PUBLIC_LEDGER_URL: http://localhost:3700
+      ENTITLEMENTS_DEV_ALLOW_ALL: ${{ matrix.open_plan || '0' }}
+      # The CRM's suite would start its own embedded Postgres; the job has one.
+      ENSURE_DEV_SKIP_DB: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Prepare disposable organization data
+        env:
+          ENTITLEMENTS_DEV_ALLOW_ALL: '1'
+        run: |
+          # Suppress demo credentials printed by seeds.
+          echo 'Migrating and seeding the e2e database'
+          bash deploy/ci/db-setup.sh >/dev/null 2>&1
+          echo 'Adding Crew roles'
+          pnpm --silent --filter kitstak-crew db:seed --org=all >/dev/null 2>&1
+          echo 'Adding Ledger roles'
+          pnpm --silent --filter kitstak-ledger db:seed >/dev/null 2>&1
+      # The suite signs in as the demo workspace's admin, and the seeds give that workspace only Crew.
+      # A real grant keeps the plan gate on, the way it runs in production.
+      - name: Give the demo workspace the app
+        if: matrix.grant
+        run: pnpm --silent --filter @kitstak/entitlements grant grant kitstak ${{ matrix.grant }}
+      - name: Install Playwright Chromium
+        run: pnpm --filter kitstak-${{ matrix.app }} exec playwright install --only-shell chromium
+      # The suite's config builds and serves the app (the CRM's starts `next dev`). No traces: they
+      # slow every test, and the report below already has each failure's error and page.
+      - name: Playwright spec suite
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+          PLAYWRIGHT_HTML_OUTPUT_DIR: ${{ github.workspace }}/e2e-report
+        run: pnpm --filter kitstak-${{ matrix.app }} e2e --trace off --reporter=list,html
+      - name: Publish the report of a failed run
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-${{ matrix.app }}
+          path: e2e-report/
+          if-no-files-found: warn
+          retention-days: 30
 
   # Compare actual HTTP decisions with the pinned pre-T-08 source. Shared
   # fixtures live only in the job's Postgres service. Each app has its own pair.

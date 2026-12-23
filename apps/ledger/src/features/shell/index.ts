@@ -11,4 +11,4 @@ export {
   type ShellContextValue,
 } from './shell-context';
 export { useShellStore } from './store';
-export { SHORTCUT_GROUPS } from './shortcuts-dialog';
+export { shortcutGroupsFor } from './shortcuts';

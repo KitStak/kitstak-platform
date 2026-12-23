@@ -67,12 +67,17 @@ test.describe('board views', () => {
       await page.mouse.up();
     };
 
+    const saved = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PUT' && response.url().includes(`/items/${cardId}/values`),
+    );
     await dragTo(card, target);
     const moved = target.locator(`[data-card-id="${cardId}"]`);
     await expect(moved).toBeVisible();
     await expect(target.getByTestId('kanban-lane-count')).toHaveText(String(beforeTarget + 1));
 
-    // Persisted after reload.
+    // Persisted after reload (once the save has answered: a reload before that would cancel it).
+    expect((await saved).ok()).toBe(true);
     await page.reload({ timeout: 150_000, waitUntil: 'domcontentloaded' });
     await expect(
       page.locator(`[data-testid="kanban-lane"][data-lane-id="discovery"] [data-card-id="${cardId}"]`),
@@ -108,10 +113,15 @@ test.describe('board views', () => {
     const cardId = await card.getAttribute('data-card-id');
     expect(cardId).toBeTruthy();
 
+    // The arrows belong to the drag only once the card is picked up; before that they scroll.
+    const announcement = page.locator('[id^="DndLiveRegion"]');
     await card.focus();
     await page.keyboard.press('Space');
+    await expect(announcement).toContainText('is over Lead');
+    // dnd-kit starts listening for the arrows in a timer it queued just before; let that run first.
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve)));
     await page.keyboard.press('ArrowRight');
-    await page.waitForTimeout(400);
+    await expect(announcement).toContainText('is over Discovery');
     await page.keyboard.press('Space');
     await expect(discovery.locator(`[data-card-id="${cardId}"]`)).toBeVisible({ timeout: 30_000 });
 

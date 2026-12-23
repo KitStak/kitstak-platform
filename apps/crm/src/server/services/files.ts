@@ -4,6 +4,7 @@
  * it is attached to, under the same id, written in the same transaction, and it decides who may read
  * the file. A file uploaded before CRM 0013 has a `storageKey` and is read from the object store.
  */
+import { cutText } from '@kitstak/contracts/cut-text';
 import {
   DocumentRefusedError,
   MAX_DOCUMENT_BYTES,
@@ -23,7 +24,8 @@ import { publish } from '@/server/realtime/publisher';
 import { localObjectPath, objectStore, uploadRoot } from '@/server/storage';
 import { requireBoard, requireItem } from './access';
 import { logActivity } from './activity';
-import { inTransaction, isOrgAdmin, type ServiceContext } from './context';
+import { inTransaction, type ServiceContext } from './context';
+import { adminMay } from '../rbac/authorize';
 import type { FileDto } from './contracts/dto';
 
 type FileRow = typeof files.$inferSelect;
@@ -108,10 +110,7 @@ export function storagePath(storageKey: string): string {
 /** Strip path separators and control characters from a display file name. */
 export function sanitizeFileName(name: string): string {
   const base = name.split(/[\\/]/).pop() ?? 'file';
-  const cleaned = base
-    .replace(/[\u0000-\u001f\u007f<>:"|?*]/g, '')
-    .trim()
-    .slice(0, 200);
+  const cleaned = cutText(base.replace(/[\u0000-\u001f\u007f<>:"|?*]/g, '').trim(), 200);
   return cleaned.length > 0 ? cleaned : 'file';
 }
 
@@ -143,7 +142,7 @@ export interface UploadInput {
 }
 
 export async function uploadFile(ctx: ServiceContext, input: UploadInput): Promise<FileDto> {
-  const { item, board } = await requireItem(ctx, input.itemId, 'write');
+  const { item } = await requireItem(ctx, input.itemId, 'write');
   if (input.updateId) {
     const [update] = await ctx.db
       .select({ itemId: updates.itemId })
@@ -162,6 +161,8 @@ export async function uploadFile(ctx: ServiceContext, input: UploadInput): Promi
   });
   try {
     return await inTransaction(ctx, async (tx) => {
+      // Read again and locked: the item may have moved to another board while the file was read.
+      const { board } = await requireItem(tx, item.id, 'write', { forUpdate: true });
       const file = await storeDocument(tx.db, filesOf(tx), {
         purpose: 'attachment',
         record: recordOf(item.id),
@@ -300,7 +301,12 @@ export async function deleteFile(ctx: ServiceContext, fileId: string): Promise<{
   return inTransaction(ctx, async (tx) => {
     const row = await requireFile(tx, fileId);
     if (row.boardId) await requireBoard(tx, row.boardId, 'write');
-    if (tx.userId && row.uploadedBy !== tx.userId && !isOrgAdmin(tx) && row.boardId === null) {
+    if (
+      tx.userId &&
+      row.uploadedBy !== tx.userId &&
+      !adminMay(tx, 'crm.boards.read_all') &&
+      row.boardId === null
+    ) {
       throw new NotFoundError('File');
     }
     await tx.db.update(files).set({ deletedAt: new Date() }).where(eq(files.id, fileId));

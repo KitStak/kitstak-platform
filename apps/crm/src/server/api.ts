@@ -18,6 +18,16 @@
  *
  * Org scoping: the org is taken from route param `orgId`/`orgSlug` if present, else from the
  * `x-org-id` header. It is required whenever `permission` is set or `org: 'required'`.
+ *
+ * Not on `@kitstak/auth/route-runner` (T-13), because the runner's order cannot hold these without
+ * changing an answer; `api.order.pinned.test.ts` pins the order here:
+ * - the route params are read before the session's org is known, since they can name the org;
+ * - a platform token is checked, charged and logged between the origin check and the session, and
+ *   a refused write is logged with its code after each later check;
+ * - the network policy, the rate limit and the body come between or after the runner's steps, and
+ *   the rate limit headers go on refusals too;
+ * - a locked plan is answered as a fixed 402 body and not thrown;
+ * - a missing org answers 400 or 404, and optional and public routes run with no context at all.
  */
 import { auditForbidden } from '@kitstak/db/forbidden';
 import { runRequest } from '@kitstak/db/request-pool';
@@ -298,8 +308,8 @@ export function withApi<const O extends ApiOptions, T>(
       if (orgMode === 'required' && !membership) {
         throw session ? new OrgRequiredError() : new UnauthenticatedError();
       }
-      // Org IP allow-list (admin center → Security). Cached per org; no-op when disabled.
-      if (membership) await enforceNetworkPolicy(membership.organization.id, ip);
+      // Org IP allow-list (admin center → Security). Comes with the membership; no-op when disabled.
+      if (membership) enforceNetworkPolicy(membership.network, ip);
 
       // Plan gate (docs/billing/CONTRACTS.md section 18), after org resolution and before RBAC.
       // Org-scoped calls need the `crm` module (dev/test default to allow-all, see

@@ -8,13 +8,12 @@ import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { invalid } from '@/server/errors';
-import { canPulse } from '@/lib/permissions';
 import { endOfMonth, startOfMonth } from '@/lib/profit';
 import { marginBp } from '@/lib/money';
 import { routes } from '@/lib/routes';
 import type { CompanyBridgeDTO, ProfitRowDTO } from '@/lib/types';
 import { fullMonthViewWords, monthName, rows, todayInZone, type DomainContext } from './_shared';
-import { requirePulse } from './access';
+import { mayPulse, requirePulse } from './access';
 import { listActivity } from './activity';
 import { getPeople } from './people';
 import { listProgramJobLinks } from './jobs';
@@ -182,8 +181,8 @@ export const getCloseBoard = scoped(async function getCloseBoard(ctx: DomainCont
       };
     }),
     today,
-    canClose: canPulse(access, 'period:close'),
-    canReopen: canPulse(access, 'period:reopen'),
+    canClose: mayPulse(ctx, access, 'period:close'),
+    canReopen: mayPulse(ctx, access, 'period:reopen'),
     moneyHidden: !access.seesMoney,
   };
 });

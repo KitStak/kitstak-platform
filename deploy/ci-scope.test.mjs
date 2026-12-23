@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { JOBS, selectJobs, skippedJobs } from './ci-scope.mjs';
+import { JOBS, needsMcp, selectJobs, skippedJobs } from './ci-scope.mjs';
 
 const names = (paths) => selectJobs(paths).map((job) => job.name);
 
@@ -76,4 +76,36 @@ test('names every job a change leaves out, so each still reports on the pull req
   assert.deepEqual([...one.map((job) => job.name), ...skippedJobs(one)].sort(), [...all].sort());
   assert.ok(!skippedJobs(one).includes('projects'));
   assert.ok(!skippedJobs(one).includes('packages'));
+});
+
+test('runs the MCP server job for the server, the Projects schemas, the migrations it reads and shared code', () => {
+  for (const path of [
+    'tools/kitstak-mcp/src/index.ts',
+    'tools/kitstak-mcp/test/access.test.ts',
+    'tools/kitstak-mcp/package-lock.json',
+    'tools\\kitstak-mcp\\src\\index.ts',
+    'apps/projects/src/lib/program-types.ts',
+    'apps/wms/drizzle/0001_new.sql',
+    'packages/entitlements/src/read.ts',
+    'packages/contracts/src/api-error.ts',
+    '.github/workflows/ci.yml',
+    'deploy/ci-scope.mjs',
+    'pnpm-lock.yaml',
+  ]) {
+    assert.equal(needsMcp(['docs/DEPLOYMENT.md', path]), true, path);
+  }
+});
+
+test('leaves the MCP server job out for docs and for other app code', () => {
+  for (const path of [
+    'tools/kitstak-mcp/README.md',
+    'apps/crm/src/a.ts',
+    'apps/projects/src/app/page.tsx',
+    'apps/pulse/drizzle/0001_new.sql',
+    'packages/db/src/feed-delivery.db.test.ts',
+    'docs/DEPLOYMENT.md',
+    '',
+  ]) {
+    assert.equal(needsMcp([path]), false, path);
+  }
 });

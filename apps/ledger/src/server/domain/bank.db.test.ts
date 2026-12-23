@@ -200,6 +200,20 @@ describe.skipIf(!ready)('bank import and matching on the database', () => {
     ).toMatchObject({ newCount: 0, duplicateCount: 1 });
   });
 
+  it('keeps a statement whose long file name is cut at an emoji (F-174)', async () => {
+    const saved = await importStatement(w.roles.bookkeeper, {
+      bankAccountId: w.card,
+      fileName: `${'a'.repeat(199)}\u{1F600}.csv`,
+      text: csv([['2026-11-04', 'LONG FILE NAME', '-1.00']]),
+    });
+    expect(saved).toMatchObject({ newCount: 1 });
+    const logged = await w.org.query<{ file: string }>(
+      `select after->>'file' as file from ledger.activity where org_id = $1 and after->>'file' like 'aaa%'`,
+      [w.org.orgId],
+    );
+    expect(logged).toEqual([{ file: 'a'.repeat(199) }]);
+  });
+
   it('refuses a statement in another currency and a person without the right', async () => {
     const eur = writeOfx({
       kind: 'bank',

@@ -71,6 +71,23 @@ async function loadBulkTargets(
   return { board, rows };
 }
 
+/**
+ * Lock the parents of the subitems among these items before the subitems themselves, the order a
+ * move takes its locks in. `duplicateItemRow` then checks each parent is still on the same board.
+ */
+async function lockParents(ctx: ServiceContext, itemIds: readonly string[]): Promise<void> {
+  const parents = ctx.db
+    .select({ id: items.parentItemId })
+    .from(items)
+    .where(and(eq(items.orgId, ctx.orgId), inArray(items.id, [...new Set(itemIds)])));
+  await ctx.db
+    .select({ id: items.id })
+    .from(items)
+    .where(and(eq(items.orgId, ctx.orgId), inArray(items.id, parents)))
+    .orderBy(asc(items.id))
+    .for(ITEM_WRITE_LOCK);
+}
+
 export interface BulkResult {
   readonly action: BulkItemsInput['action'];
   readonly itemIds: readonly string[];
@@ -91,6 +108,7 @@ export async function bulkItems(ctx: ServiceContext, input: BulkItemsInput): Pro
   }
 
   return inTransaction(ctx, async (tx) => {
+    if (input.action === 'duplicate') await lockParents(tx, input.itemIds);
     const { board, rows } = await loadBulkTargets(tx, input.itemIds, input.action === 'restore');
     switch (input.action) {
       case 'update': {
