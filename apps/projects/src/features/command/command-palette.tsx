@@ -40,6 +40,7 @@ import { useTaskDrawer } from '@/lib/hooks/use-task-drawer';
 import { PROJECT_TABS, routes, type ProjectTab } from '@/lib/routes';
 import { useShell } from '@/features/shell/shell-context';
 import { orgInitials } from '@/features/shell/org-switcher';
+import { useQuickAddPlaces } from '@/features/shell/quick-add-doors';
 import { useShellStore } from '@/features/shell/store';
 import { markUsedSearch } from './usage-flags';
 import { useSelectionCommands } from './selection-commands';
@@ -103,6 +104,8 @@ export function CommandPalette() {
   const results = useSearch(debounced, { enabled: open && debounced.length > 0 });
   const projects = useProjects({}, { enabled: open });
   const programs = usePrograms({}, { enabled: open, staleTime: 60_000 });
+  // New task is offered only to a person with a project to add to, as in the create menu.
+  const places = useQuickAddPlaces({ enabled: open });
   const programKey = programKeyFromPath(pathname);
   const currentProgram = useProgram(programKey ?? '', {
     enabled: open && programKey !== null,
@@ -301,15 +304,17 @@ export function CommandPalette() {
 
             {typing ? null : (
               <Command.Group heading="Create" className={groupClass}>
-                <Item
-                  value="new-task"
-                  keywords={['create', 'add', 'task', 'todo']}
-                  onSelect={() => openQuickAdd()}
-                  icon={<Plus aria-hidden className="size-4" />}
-                  hint={<Kbd>C</Kbd>}
-                >
-                  New task
-                </Item>
+                {places.task ? (
+                  <Item
+                    value="new-task"
+                    keywords={['create', 'add', 'task', 'todo']}
+                    onSelect={() => openQuickAdd()}
+                    icon={<Plus aria-hidden className="size-4" />}
+                    hint={<Kbd>C</Kbd>}
+                  >
+                    New task
+                  </Item>
+                ) : null}
                 {canCreate ? (
                   <Item
                     value="new-project"
@@ -448,16 +453,18 @@ export function CommandPalette() {
 
             {typing ? (
               <Command.Group heading="Create" className={groupClass} forceMount>
-                <Item
-                  value={`${REMOTE}create-task`}
-                  forceMount
-                  onSelect={() => openQuickAdd({ text: query.trim() })}
-                  icon={<Plus aria-hidden className="size-4" />}
-                  meta="Dates, !priority, @people and #labels are filled in for you"
-                  testId="palette-create-task"
-                >
-                  New task “{query.trim()}”
-                </Item>
+                {places.task ? (
+                  <Item
+                    value={`${REMOTE}create-task`}
+                    forceMount
+                    onSelect={() => openQuickAdd({ text: query.trim() })}
+                    icon={<Plus aria-hidden className="size-4" />}
+                    meta="Dates, !priority, @people and #labels are filled in for you"
+                    testId="palette-create-task"
+                  >
+                    New task “{query.trim()}”
+                  </Item>
+                ) : null}
                 <Item
                   value={`${REMOTE}search-all`}
                   forceMount

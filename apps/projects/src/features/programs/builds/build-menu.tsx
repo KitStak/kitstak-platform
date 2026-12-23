@@ -35,6 +35,7 @@ import {
 } from '@/components/ui';
 import { useProjects } from '@/lib/hooks/use-data';
 import { usePrograms } from '@/lib/hooks/use-programs';
+import { programsToMoveTo, projectsToMoveTo } from './move-targets';
 import type { TaskSummary } from '@/lib/types';
 import { useCurrentProgram } from '../program-context';
 import { VariantDot } from '../kit/chips';
@@ -106,16 +107,9 @@ export function BuildMenuItems({
   const canPlan = capabilities.canPlan;
   const logDate = build.buildDate > today ? today : build.buildDate;
   const nextWork = program.calendar.nextWorkDay;
-  const otherPrograms = (programs.data ?? []).filter(
-    (entry) => entry.key !== key && !entry.archivedAt && entry.status !== 'archived',
-  );
-  const otherProjects = (projects.data ?? []).filter(
-    (entry) =>
-      !entry.archivedAt &&
-      !entry.isTemplate &&
-      (entry.role === 'owner' || entry.role === 'editor') &&
-      entry.kind !== 'program',
-  );
+  // Only places the person may add a build to (move-targets.ts).
+  const otherPrograms = programsToMoveTo(programs.data, key);
+  const otherProjects = projectsToMoveTo(projects.data);
 
   return (
     <>

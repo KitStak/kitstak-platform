@@ -14,11 +14,18 @@ import { toast } from '@/components/ui';
 import { takeEarlyKeys } from '@/features/command/early-keys';
 import { PALETTE_INPUT, QUICK_ADD_INPUT, catchTypeAhead } from '@/features/command/type-ahead';
 import { overlayIsOpen, startLetterKeyGuard } from '@/features/task/task-keys';
+import { requestTaskQuickAdd, useQuickAddPlaces } from './quick-add-doors';
 import { useShellStore } from './store';
 
 export function useShellHotkeys(): void {
   const router = useRouter();
   const store = useShellStore;
+  // Read through a ref so the shortcut sees the lists once they load.
+  const places = useQuickAddPlaces();
+  const canAddTask = useRef(places.task);
+  useEffect(() => {
+    canAddTask.current = places.task;
+  }, [places.task]);
   useHotkey(
     'mod+k',
     () => {
@@ -61,8 +68,15 @@ export function useShellHotkeys(): void {
       // letters of the name fall through to page shortcuts and lost the first letter).
       if (event.key !== 'c' || overlayIsOpen()) return;
       event.preventDefault();
-      catchTypeAhead(QUICK_ADD_INPUT);
-      store.getState().openQuickAdd();
+      // No project to add to: say so, and leave the next letters to the page.
+      requestTaskQuickAdd(
+        canAddTask.current,
+        () => {
+          catchTypeAhead(QUICK_ADD_INPUT);
+          store.getState().openQuickAdd();
+        },
+        toast.info,
+      );
     },
     { allowInDialogs: true, preventDefault: false },
   );
@@ -86,6 +100,8 @@ export function useShellHotkeys(): void {
     if (early !== null) {
       catchTypeAhead(QUICK_ADD_INPUT, early);
       // Let the rest of the page finish hydrating before the modal hides it from screen readers.
+      // Deliberately not asked of quick-add-doors.ts: this runs before the project list has loaded,
+      // when the answer is still yes. The form's project picker then says there is none to add to.
       const openNow = () => useShellStore.getState().openQuickAdd();
       // Not cancelled on cleanup: the keys were already taken, so the open must still happen.
       if (typeof window.requestIdleCallback === 'function')
