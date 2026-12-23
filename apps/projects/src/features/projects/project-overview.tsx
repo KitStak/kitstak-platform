@@ -87,6 +87,7 @@ import { ProjectDescription } from './project-description';
 import { ProgramChip } from '@/features/programs/kit/chips';
 import { useProjectRecordLinks } from '@/lib/hooks/use-programs';
 import { formatQty } from '@kitstak/programs-engine';
+import { MaterialsPanel } from './materials-panel';
 import { StatusUpdatesPanel } from './status-updates-panel';
 import { RecordPicker, TARGET_ICONS } from './record-picker';
 
@@ -973,6 +974,7 @@ export function ProjectOverview({ initial }: { readonly initial?: OverviewInitia
           <ProjectDescription html={project.description} canEdit={canEdit} onSave={saveDescription} />
         </Panel>
         <MilestonesPanel project={project} canEdit={canEdit} />
+        <MaterialsPanel project={project} canEdit={canEdit} onChange={refresh} />
         <RecentActivity project={project} />
       </div>
       <div className="flex min-w-0 flex-col gap-5">
