@@ -81,7 +81,9 @@ export const readableLinks = scoped(async function readableLinks<
   if (crm.length === 0) return [...links];
   try {
     const viewer = await crmViewer(ctx);
-    if ((viewer.readAll && viewer.items) || !(await tableExists('crm.items'))) return [...links];
+    if (viewer.readAll && viewer.items) return [...links];
+    // Also the answer of a failed look, so it hides the links and never shows them.
+    if (!(await tableExists('crm.items'))) return links.filter((link) => !isCrm(link));
     const seen = await visibleCrmItems(
       reader,
       viewer,

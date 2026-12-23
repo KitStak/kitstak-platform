@@ -154,6 +154,21 @@ describe.skipIf(!ready)('F-173: CRM links follow the CRM board rule', () => {
     expect(titles(await listLinkedJobs(manager, { limit: 1 }))).toEqual(['Open deal']);
   });
 
+  it('hides CRM links when the look for the CRM tables fails', async () => {
+    const detect = await import('@/server/integrations/detect');
+    const failed = vi.spyOn(detect, 'tableExists').mockResolvedValue(false);
+    try {
+      expect(await listLinkedJobs(manager)).toEqual([]);
+      expect((await getJob(manager, jobId)).links).toEqual([]);
+      expect(titles(await listLinkedJobs(owner))).toEqual(
+        expect.arrayContaining(['Open deal', 'Quiet Harbor merger']),
+      );
+      expect(failed).toHaveBeenCalled();
+    } finally {
+      failed.mockRestore();
+    }
+  });
+
   it('keeps hidden records out of live records, the link dialog and the new job page', async () => {
     const targets = [
       { type: 'crm_deal' as const, id: hiddenDeal },
