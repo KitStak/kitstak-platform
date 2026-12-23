@@ -13,6 +13,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { dbGuardStatus } from '@/server/db/system';
 import { db } from '@/server/db';
+import { mapHeaders } from '@/lib/csv/headers';
+import { DOC_STREAM_DEFS } from '@/server/csv/doc-streams';
 import { ensureBankAccounts } from '@/server/domain/bank-core';
 import { createCustomer } from '@/server/domain/customers';
 import { createVendor } from '@/server/domain/vendors';
@@ -379,6 +381,41 @@ describe.skipIf(!ready)('document imports (7.3)', () => {
     expect(
       (await checkDocImport(w.owner, { stream: 'bills', fileName: 'bills.csv', text: bills })).counts,
     ).toMatchObject({ create: 0, unchanged: 2 });
+
+    // The export (F-206): the vendor's name today, and last the name frozen on the bill.
+    await w.org.query(
+      `update ledger.bills set vendor_name = 'Ridgeway Before The Rename' where org_id = $1 and source = 'csv'`,
+      [w.org.orgId],
+    );
+    const exported = await exportBookFile(w.owner, 'bills.csv');
+    const [head, ...lines] = exported.csv
+      .replace(/^\ufeff/, '')
+      .trimEnd()
+      .split(/\r?\n/);
+    expect(head).toBe(
+      'bill_ref,vendor,vendor_ref,bill_date,due_date,account_number,description,amount,customer_code,vendor_at_approval',
+    );
+    const mine = lines.filter((line) => line.includes('RP-501'));
+    expect(mine).toHaveLength(2);
+    for (const line of mine) {
+      expect(line).toContain(',Ridgeway Polish Packaging,RP-501,');
+      expect(line).toMatch(/,Ridgeway Before The Rename$/);
+    }
+    // The import reads every column but the extra one, so the frozen name never stands in for the vendor.
+    const columns = head!.split(',');
+    expect(mapHeaders(columns, DOC_STREAM_DEFS.bills.columns).columns).toEqual([
+      ...columns.slice(0, -1),
+      null,
+    ]);
+    expect(
+      (
+        await checkDocImport(w.owner, {
+          stream: 'bills',
+          fileName: exported.fileName,
+          text: [head, ...mine].join('\r\n'),
+        })
+      ).counts,
+    ).toMatchObject({ create: 0, unchanged: 2, error: 0 });
 
     const expenses = csv(
       'Expense ref,Spent on,Kind,Merchant,Account number,Amount',
