@@ -46,7 +46,7 @@ import { ForbiddenError } from '@/server/http/errors';
 import { contextHasPermission, type Permission } from '@/server/rbac/permissions';
 import { visibleBoardsPredicate } from './access';
 import { listOrgUsers } from './boards';
-import type { ServiceContext } from './context';
+import { isOrgAdmin, type ServiceContext } from './context';
 import type { ItemDto, UserSummaryDto } from './contracts/dto';
 import { loadLinkedNames } from './import-export-export';
 import { hydrateItems, loadBoardColumns } from './item-reads';
@@ -75,6 +75,10 @@ const NEEDED: readonly Permission[] = [
 /** Owners and admins only, signed in themselves. API tokens are refused. */
 export function mayExportEverything(ctx: ServiceContext): boolean {
   if (ctx.userId === null || ctx.viaToken) return false;
+  // The app shows closed workspaces, private dashboards and approved quotes to owners and admins
+  // by role (`isOrgAdmin`), not by a permission. Under Core roles a custom role can hold every
+  // permission below without being one, so the role is asked for as well.
+  if (!isOrgAdmin(ctx)) return false;
   return NEEDED.every((permission) => contextHasPermission(ctx, permission));
 }
 
@@ -245,7 +249,7 @@ async function seesEveryBoard(ctx: ServiceContext): Promise<boolean> {
 
 export async function exportEverything(ctx: ServiceContext): Promise<EverythingZip> {
   if (!mayExportEverything(ctx) || !(await seesEveryBoard(ctx))) {
-    throw new ForbiddenError('Only an owner or an admin can export everything.');
+    throw new ForbiddenError('Only an owner or an admin of the CRM can export everything.');
   }
   const now = new Date();
   const orgId = ctx.orgId;

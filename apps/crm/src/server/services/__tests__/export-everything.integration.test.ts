@@ -473,7 +473,7 @@ describe.skipIf(!available)('GET /api/v1/export/everything.zip (integration)', a
     expect(mayExportEverything({ ...base, roles: ['owner'], permissions: ['data:export'] })).toBe(false);
   });
 
-  it('refuses a custom role that holds every permission but does not see every board (Core roles)', async () => {
+  it('refuses a custom role that holds every permission but is not an owner or admin (Core roles)', async () => {
     const { exportEverything } = await import('../export-everything');
     const { permissionIds, PERMISSIONS } = await import('@/server/rbac/permissions');
     const { ForbiddenError } = await import('@/server/http/errors');
@@ -491,9 +491,31 @@ describe.skipIf(!available)('GET /api/v1/export/everything.zip (integration)', a
     const person = { db, orgId: orgA, userId: fixture.orgs.a!.users.admin!.id, assignments };
     for (const roles of [['guest'], ['member']] as const) {
       const ctx = { ...person, roles: [...roles] };
-      expect(mayExportEverything(ctx)).toBe(true);
+      expect(mayExportEverything(ctx)).toBe(false);
       await expect(exportEverything(ctx)).rejects.toBeInstanceOf(ForbiddenError);
     }
+    // Org B has no private board, so no board is hidden from anyone. The app still hides a closed
+    // workspace, a private dashboard and every approved quote from a person who is not an owner
+    // or admin, so the role decides.
+    const ownerB = fixture.orgs.b!.users.owner!.id;
+    const [closed] = await db
+      .insert(schema.workspaces)
+      .values({ orgId: orgB, name: 'CLOSED-WORKSPACE', kind: 'closed', position: 'z1', createdBy: ownerB })
+      .returning();
+    await db.insert(schema.dashboards).values({
+      orgId: orgB,
+      workspaceId: closed!.id,
+      name: 'PRIVATE-DASHBOARD',
+      config: { privacy: 'private' },
+      position: 'a0',
+      createdBy: ownerB,
+    });
+    const inB = { db, orgId: orgB, userId: crypto.randomUUID(), assignments };
+    expect(mayExportEverything({ ...inB, roles: ['member'] })).toBe(false);
+    await expect(exportEverything({ ...inB, roles: ['member'] })).rejects.toBeInstanceOf(ForbiddenError);
+    const ofB = unzip((await exportEverything({ ...inB, userId: ownerB, roles: ['owner'] })).body);
+    expect(ofB.get('workspaces.csv')).toContain('CLOSED-WORKSPACE');
+    expect(ofB.get('dashboards.csv')).toContain('PRIVATE-DASHBOARD');
     // The same grants on a real admin, who sees every board, still export.
     const zip = await exportEverything({ ...person, roles: ['admin'] });
     expect(zip.body.byteLength).toBeGreaterThan(0);
