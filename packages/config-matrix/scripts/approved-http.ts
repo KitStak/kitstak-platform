@@ -131,7 +131,7 @@ export const absentAtBaseline = [
     path: '/api/v1/crm/accounts/:id/panel',
     permission: 'item:read',
     fixture: undefined,
-    added: '#590',
+    added: '#605',
   },
 ] as const;
 
