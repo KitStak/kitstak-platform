@@ -176,6 +176,13 @@
       "when": 1798300000000,
       "tag": "0024_core_documents",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798310000000,
+      "tag": "0025_wage_week_lock",
+      "breakpoints": true
     }
   ]
 }
