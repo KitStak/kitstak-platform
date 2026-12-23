@@ -45,7 +45,7 @@ Collections, Payments, AR aging and Customer statement screens, Settings Reminde
 lands on a Collections list it is acted on from (`domain/collections-attention.ts`, `features/collections/attention-panels.tsx`: write offs
 waiting with Approve and Turn down, missed promises with the follow up buttons, open disputes).
 Phase 4: bills and vendor credits entered as numbered drafts with the photo or PDF (`domain/bills.ts`, files in `domain/attachments.ts`
-behind `POST /api/v1/attachments` and `GET /api/v1/attachments/[id]`, bytes in the database); duplicates (vendor reference key, look alike
+behind `POST /api/v1/attachments` and `GET /api/v1/attachments/[id]`, kept by `@kitstak/documents`); duplicates (vendor reference key, look alike
 asks with `fields.duplicate`); approval, send back, void, schedule and vendor credits in `bill-approval.ts`; the approve vs pay rule and auto
 approve are pure in `lib/calc/bills.ts` (two approvers: enterer never approves, approver never pays; one approver: off); payments, the pay
 run (one payment per vendor) and void payment in `bill-payments.ts`; stored amounts refreshed from applications in `bill-core.ts`; AP aging
