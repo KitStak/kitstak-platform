@@ -283,6 +283,7 @@
     "GET /api/v1/custom-fields direct apiRoute 'core.org.read' => core.org.read",
     "GET /api/v1/cycles/[id] direct apiRoute 'core.org.read' => core.org.read",
     "GET /api/v1/dashboards direct apiRoute 'core.org.read' => core.org.read",
+    "GET /api/v1/export/everything.zip direct apiFileRoute 'workspace:manage' => projects.workspace.manage",
     "GET /api/v1/forms direct apiRoute 'core.org.read' => core.org.read",
     "GET /api/v1/forms/[id]/submissions direct apiRoute 'core.org.read' => core.org.read",
     "GET /api/v1/goals direct apiRoute 'core.org.read' => core.org.read",
