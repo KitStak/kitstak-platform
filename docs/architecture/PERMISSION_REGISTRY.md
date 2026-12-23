@@ -812,6 +812,8 @@ The aim: prove that T-08 changes no one's access, except the differences of sect
 | 10  | Union properties                         | Adding a role never removes a permission; a field deny on any role hides the field; scopes stay with their grant. Property based where a generator is available (no property testing library found in the repo, unverified)                                                                                                                                                                                                                                                                                                                                                                            | `packages/permissions/test/union.test.ts`                                                                                                          | Unit                                                                     |
 | 11  | Scope and database policies              | After the facility rewrite (D14), each person sees the same WMS warehouses and Crew sites as before; a `customer` scope hides records of other customers and records with none, in the API, export and search; every table with org data has an org policy or a per-org schema; a scoped table returns no rows when the transaction sets no scope                                                                                                                                                                                                                                                      | `packages/permissions/test/scope-parity.test.ts`; `apps/<app>/tests/authz/rls.db.test.ts`                                                          | Unit and DB jobs                                                         |
 
+| 12 | Role names beside the central check | The central check of every app resolves through a registry id (test 8 and `wrappers.test.ts`). Server code that still compares a role name or calls an app's old role function (owner-only rules, rules on one record, flags a screen reads) is frozen per file: a new one fails, so a new permission check has to use the app's `*Allows` function and a registry id. A (U) entry is named by no server code, and every `fn` name of a (new) entry exists | `packages/permissions/test/inline-role-checks.test.ts` and `inline-role-checks.json` | Unit, in the packages job, which runs on every app change |
+
 Existing tests that stay and feed test 1: `apps/crm/src/server/rbac/permissions.test.ts`,
 `apps/wms/tests/unit/foundation-f3/permissions.test.ts` and `scope.test.ts`, `apps/projects/src/lib/permissions.test.ts`,
 `apps/pulse/src/lib/permissions.test.ts`, `apps/pulse/src/server/domain/access.test.ts`,
@@ -1011,6 +1013,30 @@ Core migration `packages/db/drizzle/0022_core_roles.sql` adds the rows PR-2 asks
 - **Not yet.** No app reads the tables: Core migrations are run by hand after the merge (`docs/DEPLOYMENT.md`), and
   each app moves in its own PR after 0022 has run in production. The PR-4 backfill, which writes each person's role
   of the day as rows, is a later data fix in `deploy/data-fixes/`, checked against the golden snapshot.
+
+### 7.3 Role names beside the central check (AZ-21)
+
+Read on `main` `61b5f91`. Every app's central check resolves through a registry id at run time: CRM `crmAllows`
+(`apps/crm/src/server/rbac/authorize.ts`), WMS `allows` (`apps/wms/src/server/auth/permissions.ts`), Projects
+`orgAllows` and `projectAllows`, Pulse `pulseAllows`, Crew `crewAllows`, Ledger `ledgerAllows`, Portal
+`portalAllows`, and the four bridges. Four checks went around it and now go through it, with no change for a built-in
+role: the CRM bulk delete and the CRM admin shell (they read the role list, so a Core custom role was ignored), the
+Ledger close task tick and the Crew agency check.
+
+What is left compares a role name in server code: 260 places in 90 files, frozen in
+`packages/permissions/test/inline-role-checks.json`. They are of four kinds, none of them a named permission today:
+
+- **Owner rules.** Only an owner makes or changes an owner (Pulse, Crew, Ledger `roles.ts` and `access.ts`); only the
+  owner starts fresh with another QuickBooks company; the CRM rank rule.
+- **Rules on one record.** A lead sees their own crew, the person a close task is for may tick it, a project owner
+  restores a project.
+- **Flags a screen reads** (`canSync`, `canEdit`, `canManage`). Whether the central check guards the write behind
+  each flag was not read for every one (unverified).
+- **Admin views of the CRM** (`isOrgAdmin`): `crm.boards.read_all`, `crm.trash.purge`, `crm.api_tokens.read_all` and
+  `crm.updates.moderate` name them in the registry, and owner and admin are the only templates that hold them.
+
+Moving these to registry ids changes who a Core custom role reaches, so each move is its own change with the golden
+snapshot as its proof. The freeze makes the number only go down.
 
 ## 8. Consequences for later tasks
 

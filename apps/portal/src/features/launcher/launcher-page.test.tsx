@@ -237,6 +237,27 @@ describe('launcher tiles by app role', () => {
   });
 });
 
+// DYN-12: the launcher follows the plan. A view only app keeps its tile and says so; an app in full says nothing.
+describe('the plan note on a tile', () => {
+  test('a view only app keeps its tile and reads View only, and an app in full has no note', async () => {
+    state.viewOnly = ['crm'];
+    const apps = await tiles();
+    expect(modulesOf(apps)).toEqual(['crm', 'wms', 'projects']);
+    expect(tile(apps, 'crm')?.planNote).toEqual({
+      tone: 'danger',
+      text: 'View only. Ask your organization owner to pick a plan.',
+    });
+    expect(tile(apps, 'crm')?.href).toBe('https://crm.test');
+    expect(tile(apps, 'wms')?.planNote).toBeNull();
+    expect(tile(apps, 'projects')?.planNote).toBeNull();
+  });
+
+  test('a view only app the person has no role in still shows no tile and no note', async () => {
+    state.viewOnly = ['pulse'];
+    expect(tile(await tiles(), 'pulse')).toBeUndefined();
+  });
+});
+
 describe('the WMS tile', () => {
   test('a member with no profile in the warehouse sees no WMS tile', async () => {
     roles.wmsProfile = false;

@@ -9,6 +9,7 @@ import { projectFeatureEnabled } from '@/server/entitlements';
 import { forbidden as featureDenied } from '@/server/errors';
 import { and, count, max, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/server/db';
+import { currentUnitOfWork } from '@/server/db/unit-of-work';
 import {
   activity,
   programVariants,
@@ -773,8 +774,11 @@ export async function runAutomationsForEvents(
       let status: 'success' | 'failed' = 'success';
       let errorMessage: string | undefined;
       for (const action of run.actions) {
+        const apply = () => applyAction(runCtx, ctx, action, event.task.id, ruleName, event);
         try {
-          summaries.push(await applyAction(runCtx, ctx, action, event.task.id, ruleName, event));
+          // Inside a unit of work each action runs in a savepoint: a statement that fails in it is
+          // undone, and the write around it (the task that set the rule off) still commits.
+          summaries.push(currentUnitOfWork() ? await db.transaction(apply) : await apply());
         } catch (error) {
           status = 'failed';
           errorMessage = error instanceof Error ? error.message : String(error);

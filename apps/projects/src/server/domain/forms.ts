@@ -488,20 +488,22 @@ export const submitForm = runRequest(async function submitForm(
   ).build;
   if (project.kind === 'program' && buildMode?.variantFieldId && buildMode.qtyFieldId) {
     const { formBuild } = await import('./programs/form-builds');
-    const created = await formBuild(ctx, project, {
-      variantAnswer: answerText(
-        form.fields.find((f) => f.id === buildMode.variantFieldId)!,
-        answers[buildMode.variantFieldId],
-      ),
-      qtyAnswer: String(answers[buildMode.qtyFieldId] ?? ''),
-      dateAnswer:
-        buildMode.dateFieldId && isIsoDate(answers[buildMode.dateFieldId])
-          ? (answers[buildMode.dateFieldId] as string)
-          : null,
-      title: titleField ? title : null,
-      description: descriptionParts.join('') || null,
-    });
+    // The build and the answer are saved together: a failed answer leaves no build behind.
+    const { variantFieldId, qtyFieldId } = buildMode;
     await db.transaction(async (tx) => {
+      const created = await formBuild(tx, ctx, project, {
+        variantAnswer: answerText(
+          form.fields.find((f) => f.id === variantFieldId)!,
+          answers[variantFieldId],
+        ),
+        qtyAnswer: String(answers[qtyFieldId] ?? ''),
+        dateAnswer:
+          buildMode.dateFieldId && isIsoDate(answers[buildMode.dateFieldId])
+            ? (answers[buildMode.dateFieldId] as string)
+            : null,
+        title: titleField ? title : null,
+        description: descriptionParts.join('') || null,
+      });
       await tx.insert(formSubmissions).values({
         orgId: form.orgId,
         formId: form.id,
