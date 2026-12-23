@@ -54,8 +54,9 @@ export async function loadShell(context: CrewContext): Promise<LoadedShell> {
         linkedPersonId: null,
       };
   // First open by someone who may manage Crew: the default site is there before a page needs it.
+  // Only on a plan that allows changes: a view only workspace is never written to on open.
   // A failure here must not take the shell down; the screens that need a site say so themselves.
-  if (entitled)
+  if (gate === 'full')
     await ensureSetupOnOpen(ctx, access).catch((error: unknown) => {
       console.error('[crew] default site not made', { orgId: ctx.orgId, error });
     });
