@@ -45,6 +45,7 @@ describe.skipIf(!available)('the client of a program on a deal (integration)', a
   let owner: Ctx, rep: Ctx, onBoard: Ctx;
   let dealId: string;
   let accountsBoard: string;
+  let accountId: string;
   const programId = randomUUID();
 
   beforeAll(async () => {
@@ -61,7 +62,7 @@ describe.skipIf(!available)('the client of a program on a deal (integration)', a
       createBoard(owner, { workspaceId: workspace.id, name, templateId, privacy, withSampleData: false });
     accountsBoard = (await board('Accounts', 'crm-accounts', 'private')).id;
     const deals = await board('Deals', 'crm-deals', 'main');
-    const accountId = (await createItem(owner, accountsBoard, { name: ACCOUNT })).id;
+    accountId = (await createItem(owner, accountsBoard, { name: ACCOUNT })).id;
     dealId = (await createItem(owner, deals.id, { name: 'Glove kitting' })).id;
     await db.execute(
       sql`update crm.items set values = jsonb_set(coalesce(values, '{}'::jsonb), '{account}', ${JSON.stringify({ itemIds: [accountId] })}::jsonb) where id = ${dealId}`,
@@ -82,6 +83,8 @@ describe.skipIf(!available)('the client of a program on a deal (integration)', a
     if (!org) return;
     await db.execute(sql`delete from core.record_links where org_id = ${org.orgId}`);
     await db.execute(sql`delete from pm.projects where org_id = ${org.orgId}`);
+    await db.execute(sql`delete from crm.customer_links where org_id = ${org.orgId}`);
+    await db.execute(sql`delete from core.customers where org_id = ${org.orgId}`);
     await fixture.cleanup();
   });
 
@@ -99,5 +102,29 @@ describe.skipIf(!available)('the client of a program on a deal (integration)', a
     expect(seen.programs.map((program) => [program.key, program.customerName])).toEqual([['GLOVE', null]]);
     expect(seen.deal?.accountName).toBeNull();
     expect(JSON.stringify(seen)).not.toContain(ACCOUNT);
+  });
+
+  it('holds when the program names the shared customer of that account', async () => {
+    const customer = async (code: string, name: string) => {
+      const id = randomUUID();
+      await db.execute(
+        sql`insert into core.customers (id, org_id, code, name) values (${id}, ${org.orgId}, ${code}, ${name})`,
+      );
+      return id;
+    };
+    const shared = await customer('QUIET', ACCOUNT);
+    const other = await customer('OTHER', 'Open Trading');
+    await db.execute(
+      sql`insert into crm.customer_links (org_id, board_id, item_id, core_customer_id) values (${org.orgId}, ${accountsBoard}, ${accountId}, ${shared})`,
+    );
+    const names = async (ctx: Ctx) =>
+      (await getItemPrograms(ctx, dealId)).programs.map((program) => program.customerName);
+    await db.execute(sql`update pm.projects set crm_customer_id = ${shared} where id = ${programId}`);
+    expect(await names(owner)).toEqual([ACCOUNT]);
+    expect(await names(onBoard)).toEqual([ACCOUNT]);
+    expect(JSON.stringify(await getItemPrograms(rep, dealId))).not.toContain(ACCOUNT);
+    // Another customer says nothing about the account of this deal, and stays.
+    await db.execute(sql`update pm.projects set crm_customer_id = ${other} where id = ${programId}`);
+    expect(await names(rep)).toEqual(['Open Trading']);
   });
 });

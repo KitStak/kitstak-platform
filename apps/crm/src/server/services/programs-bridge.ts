@@ -187,9 +187,13 @@ export async function getItemPrograms(ctx: ServiceContext, itemId: string): Prom
     facts?.accountItemId,
     ...result.programs.map((program) => program.customerAccountId),
   ]);
+  // The shared customer of an account they cannot open would say which account the deal belongs to.
+  const hiddenCustomerId =
+    facts?.accountItemId && !readable.has(facts.accountItemId) ? facts.coreCustomerId : null;
   const programs = result.programs.map((program) =>
-    program.customerAccountId && !readable.has(program.customerAccountId)
-      ? { ...program, customerName: null, customerAccountId: null }
+    (program.customerAccountId && !readable.has(program.customerAccountId)) ||
+    (program.customerId && program.customerId === hiddenCustomerId)
+      ? { ...program, customerName: null, customerAccountId: null, customerId: null }
       : program,
   );
   const deal: ItemProgramsDeal | null =
