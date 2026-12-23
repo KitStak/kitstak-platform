@@ -21,6 +21,7 @@ import { inTx, todayInZone, type DomainContext } from './_shared';
 import { personName } from './schedule-dto';
 import { loadSite, requireSiteScope } from './schedule-core';
 import { computeWeekCard, personWeekBasis, rebuildSiteFrom, toRuleSet } from './time-cards';
+import { lockAllApprovals, waitForHoursBeingSaved } from './week-hours';
 
 export interface RuleRow {
   readonly id: string;
@@ -191,7 +192,9 @@ export const saveLaborRules = scoped(async function saveLaborRules(
   if (!isRealDate(input.effectiveFrom))
     throw invalid('Pick the date these rules start.', { effectiveFrom: 'Pick a date.' });
   const rules = cleanRules(input.rules);
-  return inTx(async (tx) => {
+  const done = new Set<string>();
+  const first = await inTx(async (tx) => {
+    await lockAllApprovals(tx, ctx.orgId);
     const site = await loadSite(tx, ctx.orgId, input.siteId);
     const from = weekStartOf(input.effectiveFrom, site.weekStart);
     const touched = (
@@ -232,7 +235,7 @@ export const saveLaborRules = scoped(async function saveLaborRules(
       await tx
         .insert(breakRules)
         .values(rules.breaks.map((rule) => ({ orgId: ctx.orgId, siteRuleId: row!.id, ...rule })));
-    const rebuilt = await rebuildSiteFrom(tx, ctx.orgId, site.id, from);
+    const rebuilt = await rebuildSiteFrom(tx, ctx.orgId, site.id, from, done);
     await logActivity(tx, ctx, {
       verb: 'rules.saved',
       entityType: 'site_rules',
@@ -240,8 +243,19 @@ export const saveLaborRules = scoped(async function saveLaborRules(
       after: { siteId: site.id, effectiveFrom: from, ...values, breaks: rules.breaks.length },
       meta: { rebuilt },
     });
-    return { id: row!.id, rebuilt };
+    return { id: row!.id, rebuilt, site, from };
   });
+  // Someone's first punch may have been saving meanwhile: it read the old rules, and the rebuild could not see it.
+  // The new rules are saved now, so wait for such punches and rebuild only the people missed above (F-187).
+  const { site, from } = first;
+  // Two days on: a night shift can count for the next day, and another site can be a day ahead.
+  const through = weekStartOf(addDays(todayInZone(site.timezone), 2), site.weekStart);
+  await inTx((tx) => waitForHoursBeingSaved(tx, ctx.orgId, from, through));
+  const missed = await inTx(async (tx) => {
+    await lockAllApprovals(tx, ctx.orgId);
+    return rebuildSiteFrom(tx, ctx.orgId, site.id, from, done);
+  });
+  return { id: first.id, rebuilt: first.rebuilt + missed };
 });
 
 export interface PreviewDay {

@@ -225,6 +225,62 @@ describe.skipIf(!ready)('a week approval and another save at once (F-183)', { ti
     await clear;
   });
 
+  /** A punch that is saved but not committed until `finish` is called. */
+  const heldPunch = async (kind: 'in' | 'out', at: string) => {
+    let release = () => {};
+    let saved = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const ready = new Promise<void>((resolve) => (saved = resolve));
+    const done = withOrg(org.orgId, () =>
+      db.transaction(async (tx) => {
+        const result = await recordPunch(tx, org.orgId, {
+          personId: person,
+          siteId: site,
+          kind,
+          at: new Date(at),
+          source: 'web',
+          createdBy: owner.userId,
+        });
+        expect(result.status).toBe('saved');
+        saved();
+        await held;
+      }),
+    );
+    await Promise.race([ready, done]);
+    return () => {
+      release();
+      return done;
+    };
+  };
+  const rulesOfCard = (date: string) =>
+    org.query<{ rulesId: string | null }>(
+      'select rules_id as "rulesId" from crew.time_days where org_id = $1 and person_id = $2 and work_date = $3',
+      [org.orgId, person, date],
+    );
+  const settled = (work: Promise<unknown>, ms = 1500) =>
+    Promise.race([work.catch(() => undefined), new Promise((resolve) => setTimeout(resolve, ms))]);
+
+  it('rebuilds the card of a first punch that was still being saved when the rule was (F-187)', async () => {
+    await org.query('delete from crew.site_rules where org_id = $1', [org.orgId]);
+    const finish = await heldPunch('in', `${day(2)}T07:00:00Z`);
+    const save = saveLaborRules(owner, { siteId: site, effectiveFrom: WEEK, rules: FEDERAL });
+    await settled(save);
+    await finish();
+    const { id } = await save;
+    expect(await rulesOfCard(day(2))).toEqual([{ rulesId: id }]);
+  });
+
+  it('gives a card that a punch was changing the new rule as well (F-187)', async () => {
+    await org.query('delete from crew.site_rules where org_id = $1', [org.orgId]);
+    await tap(`${day(2)}T07:00:00Z`);
+    const finish = await heldPunch('out', `${day(2)}T15:00:00Z`);
+    const save = saveLaborRules(owner, { siteId: site, effectiveFrom: WEEK, rules: FEDERAL });
+    await settled(save);
+    await finish();
+    const { id } = await save;
+    expect(await rulesOfCard(day(2))).toEqual([{ rulesId: id }]);
+  });
+
   it('does not hold a punch of another week', async () => {
     await approveOpen();
     await expect(tap(`${day(7)}T07:00:00Z`)).resolves.toMatchObject({ status: 'saved' });
