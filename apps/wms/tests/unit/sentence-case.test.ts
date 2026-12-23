@@ -47,7 +47,9 @@ describe('sentence case', () => {
   });
 
   it('holds for the group names of the global search', () => {
-    const names = SEARCH_PROVIDERS.flatMap((provider) => [provider.label, provider.singular]);
+    const names = SEARCH_PROVIDERS.flatMap((provider) => [provider.label, provider.singular]).filter(
+      (name): name is string => typeof name === 'string',
+    );
     expect(names.filter((label) => titleCaseWords(label).length > 0)).toEqual([]);
   });
 });
