@@ -400,7 +400,7 @@ export async function updateDefinition(
   options: { readonly expectedVersion?: number } = {},
 ): Promise<WorkflowDefinition | null> {
   const o = owner(scope);
-  const has = <K extends keyof WorkflowDefinitionPatch>(k: K) => patch[k] !== undefined;
+  const has = <K extends keyof WorkflowDefinitionPatch>(k: K) => patch[k] != null;
   const result = await db.execute(sql`
     update core.workflow_definitions set
       name = coalesce(${has('name') ? text(patch.name, 'name', 200) : null}, name),
@@ -480,14 +480,25 @@ export interface ClaimInput {
   readonly actorId?: string | null;
 }
 
+function cleanTitle(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  let out = '';
+  for (const char of value) {
+    const code = char.codePointAt(0)!;
+    if (code >= 0x20 && code !== 0x7f && out.length + char.length <= 500) out += char;
+  }
+  return out === '' ? null : out;
+}
+
 const subjectOf = (subject: RunSubject): { type: string; id: string; title: string | null } => ({
   ...record(subject, 'subject'),
-  title: subject.title == null || subject.title === '' ? null : subject.title.slice(0, 500),
+  title: cleanTitle(subject.title),
 });
 
 const live = (o: WorkflowOwner, definitionId: string): SQL => sql`
   select d.org_id, d.app, d.id from core.workflow_definitions d
-  where d.org_id = ${o.orgId}::uuid and d.app = ${o.app} and d.id = ${uuid(definitionId, 'definitionId')}::uuid`;
+  where d.org_id = ${o.orgId}::uuid and d.app = ${o.app} and d.id = ${uuid(definitionId, 'definitionId')}::uuid
+    and d.deleted_at is null`;
 
 /**
  * Takes a record for a rule: the one statement that decides which of two workers runs it. Returns
@@ -570,7 +581,8 @@ export async function recordRun(
 }
 
 /**
- * Forgets runs, so their rules may meet those records again (a person chose "run again").
+ * Forgets finished runs, so their rules may meet those records again (a person chose "run again").
+ * A run still being worked on is left alone.
  * Returns how many were forgotten.
  */
 export async function releaseRuns(
@@ -583,6 +595,7 @@ export async function releaseRuns(
   const result = await db.execute(sql`
     delete from core.workflow_runs
     where org_id = ${o.orgId}::uuid and app = ${o.app}
+      and status <> 'claimed'
       and id in (select value::uuid from jsonb_array_elements_text(${idList(runIds, 'runIds')}::jsonb))
     returning id`);
   return rows(result).length;
@@ -645,6 +658,11 @@ export interface ActionContext {
   /** The rules that already ran in this chain, this one included. Pass it on with any event the action causes. */
   readonly chain: readonly string[];
   readonly actorId: string | null;
+  /**
+   * True in a dry run. The engine undoes what the action writes on the handle it is given; anything
+   * else (mail, a webhook, another connection) the action must hold back itself.
+   */
+  readonly dryRun: boolean;
 }
 
 export interface ActionResult {
@@ -737,8 +755,13 @@ async function undone<Db extends WorkflowDb, T>(db: Db, fn: (tx: Db) => Promise<
   throw new Error('unreachable');
 }
 
-const failureText = (error: unknown): string =>
-  (error instanceof Error ? error.message : String(error)).slice(0, 500) || 'The action failed.';
+/** What the log says about a failed action. A database error carries the statement and its values, so it is never copied. */
+function failureText(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  const database = (error instanceof Error && error.cause != null) || /^Failed query/i.test(message);
+  if (database) return 'A database statement failed.';
+  return message.split('\n')[0]!.slice(0, 500) || 'The action failed.';
+}
 
 async function runActions<Db extends WorkflowDb>(
   db: Db,
@@ -751,7 +774,12 @@ async function runActions<Db extends WorkflowDb>(
     const handler = Object.hasOwn(options.handlers, action.type) ? options.handlers[action.type] : undefined;
     if (!handler) throw new Error(`No handler for action "${action.type}".`);
     const done = await handler(tx, { ...base, params: action.params });
-    return { type: action.type, applied: done.applied, failed: false, message: done.message ?? '' };
+    return {
+      type: action.type,
+      applied: done.applied,
+      failed: false,
+      message: (done.message ?? '').slice(0, 500),
+    };
   };
   if (options.failure === 'rollback') {
     try {
@@ -838,7 +866,16 @@ async function dispatch<Db extends WorkflowDb>(
     const actions = await runActions(
       db,
       def,
-      { owner: o, definition: def, subject, facts: event.facts, depth, chain: [...ran], actorId },
+      {
+        owner: o,
+        definition: def,
+        subject,
+        facts: event.facts,
+        depth,
+        chain: [...ran],
+        actorId,
+        dryRun: options.dryRun === true,
+      },
       options,
     );
     const failed = actions.filter((a) => a.failed);
@@ -864,7 +901,9 @@ async function dispatch<Db extends WorkflowDb>(
  *
  * It runs on the handle it is given. Pass the transaction of the change to run rules inside it
  * (each action then gets a savepoint, and a rule that blocks the record lands with the change);
- * pass the plain database handle after the commit to run them on their own.
+ * pass the plain database handle after the commit to run them on their own. An app whose handle
+ * is scoped per transaction (the guarded apps) passes a transaction scoped to the organization
+ * either way; without one its own row level security shows the engine nothing.
  *
  * It checks no permission and no plan. `allow` is where the app says which rules may run now.
  */
