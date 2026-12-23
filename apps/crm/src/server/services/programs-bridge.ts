@@ -171,7 +171,11 @@ async function readableAccounts(
  */
 export async function hiddenAccounts(ctx: ServiceContext, values: unknown): Promise<string[]> {
   const account = (values as { account?: { itemIds?: unknown } | null } | null | undefined)?.account;
-  const ids = Array.isArray(account?.itemIds) ? (account.itemIds as unknown[]) : [];
+  return hiddenAmong(ctx, Array.isArray(account?.itemIds) ? (account.itemIds as unknown[]) : []);
+}
+
+/** The accounts among `ids` this person cannot open, archived and deleted ones by the same rule. */
+export async function hiddenAmong(ctx: ServiceContext, ids: readonly unknown[]): Promise<string[]> {
   const hidden: string[] = [];
   for (const id of new Set(ids)) {
     if (typeof id !== 'string' || !UUID.test(id)) continue;

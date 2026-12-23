@@ -15,10 +15,11 @@
 import { handoffOrigin } from './handoff-origin';
 import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
-import { sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import {
   emitBridgeEvent,
   getClientProfit,
+  getClientRecords,
   getJobsForRecord,
   lastDays,
   pulseAvailability,
@@ -31,6 +32,7 @@ import {
   type PulsePeriodProfit,
 } from '@kitstak/pulse-bridge';
 import { dealFacts as sharedDealFacts, type Executor as DealFactsExecutor } from '@kitstak/db/crm-deal-facts';
+import { customerLinks } from '@kitstak/db/schema';
 import { linkRecords, RecordLinkError, type Executor as LinksExecutor } from '@kitstak/db/record-links';
 import { fromScaled } from '@kitstak/programs-engine/money';
 import { env } from '@/server/env';
@@ -40,7 +42,7 @@ import { linkableDealJobs } from '@/lib/pulse-links';
 
 import { requireItem } from './access';
 import type { ServiceContext } from './context';
-import { hiddenAccounts } from './programs-bridge';
+import { hiddenAccounts, hiddenAmong } from './programs-bridge';
 
 export type ItemPulseReason = 'not_licensed' | 'not_installed' | 'no_access' | 'not_applicable';
 
@@ -201,9 +203,11 @@ export async function getItemPulse(ctx: ServiceContext, itemId: string): Promise
     const linkable = canManageJobs
       ? linkableDealJobs(await clientJobsOfDeal(ctx, who, facts), result.jobs)
       : [];
-    // The account is named only to people who can open it, here and as the client of a job (F-202).
+    // An account is named only to people who can open it, here and as the client of a job (F-202).
     const named = (await hiddenAccounts(ctx, item.values)).length === 0;
-    const forReader = (job: PulseJobSummary) => withUrls(named ? job : { ...job, clientName: null });
+    const clientNamed = await namedClients(ctx, [...result.jobs, ...linkable], named);
+    const forReader = (job: PulseJobSummary) =>
+      withUrls(job.clientId && clientNamed.get(job.clientId) ? job : { ...job, clientName: null });
     return {
       available: true,
       reason: null,
@@ -276,6 +280,47 @@ export async function getItemPulse(ctx: ServiceContext, itemId: string): Promise
       : null,
     linkableJobs: [],
   };
+}
+
+/**
+ * For each client of these jobs, whether this person may see its name: they can open every CRM account
+ * the client stands for, its own and those of its shared customer. A client with no account follows
+ * the accounts of the deal (`dealNamed`).
+ */
+async function namedClients(
+  ctx: ServiceContext,
+  jobs: readonly PulseJobSummary[],
+  dealNamed: boolean,
+): Promise<ReadonlyMap<string, boolean>> {
+  const clients = await getClientRecords(
+    bridgeDb(ctx),
+    ctx.orgId,
+    jobs.flatMap((job) => (job.clientId ? [job.clientId] : [])),
+  );
+  if (clients.length === 0) return new Map();
+  const customers = clients.flatMap((client) => (client.coreCustomerId ? [client.coreCustomerId] : []));
+  const links = customers.length
+    ? await ctx.db
+        .select({ customerId: customerLinks.coreCustomerId, itemId: customerLinks.itemId })
+        .from(customerLinks)
+        .where(and(eq(customerLinks.orgId, ctx.orgId), inArray(customerLinks.coreCustomerId, customers)))
+    : [];
+  const accountsOf = new Map(
+    clients.map((client) => [
+      client.id,
+      [
+        ...(client.crmAccountItemId ? [client.crmAccountItemId] : []),
+        ...links.filter((link) => link.customerId === client.coreCustomerId).map((link) => link.itemId),
+      ],
+    ]),
+  );
+  const hidden = new Set(await hiddenAmong(ctx, [...accountsOf.values()].flat()));
+  return new Map(
+    [...accountsOf].map(([id, accounts]) => [
+      id,
+      accounts.length === 0 ? dealNamed : !accounts.some((account) => hidden.has(account)),
+    ]),
+  );
 }
 
 /** The Pulse jobs of a deal's client: by the CRM account, else by the shared customer. */
