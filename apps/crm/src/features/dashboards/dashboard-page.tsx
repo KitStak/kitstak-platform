@@ -72,7 +72,11 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
-  const dashboard = useDashboard(dashboardId);
+  const deleteDashboard = useDeleteDashboard();
+  // The live stream reports the delete to this page too, often before the list has replaced it.
+  const dashboard = useDashboard(dashboardId, {
+    enabled: !deleteDashboard.isPending && !deleteDashboard.isSuccess,
+  });
   const sources = useDashboardSources();
   const workspaces = useWorkspaces();
   const favorites = useFavorites();
@@ -80,7 +84,6 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
   const recordVisit = useRecordVisit();
   const actions = useDashboardActions(dashboardId);
   const duplicateDashboard = useDuplicateDashboard();
-  const deleteDashboard = useDeleteDashboard();
   const refreshWidgets = useRefreshWidgets();
   const canEdit = permissions.includes('dashboard:write');
 
@@ -651,8 +654,7 @@ export function DashboardPage({ dashboardId }: { readonly dashboardId: string })
           destructive
           loading={deleteDashboard.isPending}
           onConfirm={() => {
-            // Leave first so this page's queries never refetch a deleted dashboard (404s);
-            // the list shows the Undo toast once the delete lands.
+            // Leave first; the list shows the Undo toast once the delete lands.
             setConfirmDelete(false);
             router.push(`/${org.slug}/dashboards`);
             deleteDashboard.mutate(data);
