@@ -88,6 +88,21 @@ export interface LabelDTO {
   readonly color: string;
 }
 
+export type MaterialStatus = 'needed' | 'ordered' | 'on_hand';
+/** One line of a project's manual material list. A plan only: nothing is reserved. */
+export interface MaterialRequirementDTO {
+  readonly id: string;
+  readonly projectId: string;
+  readonly name: string;
+  readonly sku: string | null;
+  /** A decimal string, up to three places. */
+  readonly quantity: string;
+  readonly unit: string;
+  readonly neededBy: IsoDate | null;
+  readonly status: MaterialStatus;
+  readonly note: string | null;
+}
+
 export interface MilestoneDTO {
   readonly id: string;
   readonly projectId: string;
@@ -167,6 +182,7 @@ export interface ProjectDetail extends ProjectSummary {
   readonly labels: readonly LabelDTO[];
   readonly customFields: readonly CustomFieldDTO[];
   readonly milestones: readonly MilestoneDTO[];
+  readonly materials: readonly MaterialRequirementDTO[];
   readonly members: readonly ProjectMemberDTO[];
   readonly capabilities: Capabilities;
 }
