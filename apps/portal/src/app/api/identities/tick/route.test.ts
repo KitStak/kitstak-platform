@@ -116,6 +116,55 @@ it('commits identity work before opt-in retention and reports cleanup failure se
   }
 });
 
+it('closes parked deliveries past 30 days only when the limit is switched on', async () => {
+  const run = async () => {
+    m.env.CRON_SECRET = 'test-only';
+    const client = {
+      query: vi.fn(async () => ({ rows: [{ n: 0, removed: 0 }], rowCount: 2 })),
+      release: vi.fn(),
+    };
+    m.query.mockResolvedValueOnce({ rows: [{ ready: true }] }).mockResolvedValueOnce({ rows: [{ id: 'a' }] });
+    m.connect.mockResolvedValueOnce(client);
+    const res = await GET(
+      new Request('https://example.invalid', { headers: { authorization: 'Bearer test-only' } }),
+    );
+    const statements = (client.query.mock.calls as unknown as [string][]).map(([s]) => s);
+    return { body: await res.json(), limit: statements.filter((s) => s.includes("'expired")) };
+  };
+  const off = await run();
+  expect(off.limit).toEqual([]);
+  expect(off.body).not.toHaveProperty('parkedClosed');
+  vi.stubEnv('KITSTAK_PARKED_LIMIT', '1');
+  try {
+    const on = await run();
+    // The outbox receipts and the three older inboxes, two rows each.
+    expect(on.limit).toHaveLength(4);
+    expect(on.body).toMatchObject({ ok: true, processed: 1, parkedClosed: 8 });
+    m.env.CRON_SECRET = 'test-only';
+    const client = {
+      query: vi.fn(async (statement: string) => {
+        // Only the Projects inbox fails. The other three still close.
+        if (statement.includes("'expired") && statement.includes('pm.integration_events'))
+          throw Error('limit failed');
+        return { rows: [{ n: 0, removed: 0 }], rowCount: 2 };
+      }),
+      release: vi.fn(),
+    };
+    m.query.mockResolvedValueOnce({ rows: [{ ready: true }] }).mockResolvedValueOnce({ rows: [{ id: 'a' }] });
+    m.connect.mockResolvedValueOnce(client);
+    const res = await GET(
+      new Request('https://example.invalid', { headers: { authorization: 'Bearer test-only' } }),
+    );
+    expect(res.status).toBe(500);
+    expect(await res.json()).toMatchObject({ processed: 1, failed: 0, parkedClosed: 6, parkedFailures: 1 });
+    const calls = client.query.mock.calls.map(([statement]) => statement);
+    expect(calls.filter((statement) => statement === 'rollback')).toHaveLength(1);
+    expect(calls.lastIndexOf('commit')).toBeGreaterThan(calls.indexOf('rollback'));
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
 it('rejects a misdirected Preview scheduler before connecting', async () => {
   const previous = m.env.DATABASE_URL;
   vi.stubEnv('VERCEL_ENV', 'preview');
