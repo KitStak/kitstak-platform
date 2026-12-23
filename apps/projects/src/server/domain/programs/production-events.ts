@@ -47,7 +47,7 @@ export async function publishProductionCompleted(
     { otherType: 'wms_work_order' },
   );
   if (fed.length > 0) return;
-  await publishFact(tx, ctx.orgId, 'production.completed.v1', {
+  const result = await publishFact(tx, ctx.orgId, 'production.completed.v1', {
     actorId: ctx.actorKind === 'user' ? ctx.userId : null,
     entityId: logged.buildId,
     entityVersion: logged.version,
@@ -60,4 +60,7 @@ export async function publishProductionCompleted(
       workOrderId: null,
     },
   });
+  // A record that does not fit the contract publishes nothing; the output still saves.
+  if (result === 'invalid')
+    console.warn('[projects] workflow event skipped', { kind: 'production.completed.v1' });
 }

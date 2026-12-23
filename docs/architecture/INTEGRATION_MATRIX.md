@@ -630,3 +630,10 @@ only this kind for its own workspace and address it only to Pulse (Crew migratio
 - One warehouse recipe run closes every receipt event that was waiting, and a run makes a capped
   number of tasks. A backlog of discrepant purchase orders past that cap is finished by the
   warehouse feed or the timed sweep, not by another event.
+- `invoice.paid.v1` has a contract and no live route, so Ledger does not publish it. None of its three consumers
+  stores anything a payment would change. Pulse stores what Ledger billed, not what was collected (`sync-ledger.ts`).
+  CRM reads the balance from Ledger when the page loads, and its past due automations fire for an account that is
+  late, never for one that paid (`ledger-bridge.ts`). Projects has no program billing state. Owner decision: which
+  app should store payment state (for example cash collected per job in Pulse). Once one does, Ledger publishes from
+  `recordPaymentInTx` and that app pulls, as the other five types do; `ledger_app` then needs an insert policy for
+  this kind.
