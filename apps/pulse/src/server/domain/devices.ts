@@ -29,7 +29,6 @@ import { orgHasPulseModule } from '@/server/entitlements';
 import { env } from '@/server/env';
 import { crewOwnsTime } from '@/server/integrations/crew';
 import { DomainError, forbidden, invalid, notFound } from '@/server/errors';
-import { canPulse } from '@/lib/permissions';
 import { addDays, unitsPerHour } from '@/lib/profit';
 import type {
   CreatedDeviceLinkDTO,
@@ -41,7 +40,7 @@ import type {
   KioskStateDTO,
 } from '@/lib/types';
 import { cleanText, inTx, iso, isoRequired, isUuid, rows, todayInZone, type DomainContext } from './_shared';
-import { requirePulse } from './access';
+import { mayPulse, requirePulse } from './access';
 import { logActivity } from './activity';
 import { getSiteRow, resolveSite } from './catalog';
 import { getJobRow } from './jobs';
@@ -371,7 +370,11 @@ async function kioskPeople(
   };
   const members = await resolveAllAccess(probe);
   return members
-    .filter((member) => member.hasKioskPin && canPulse(member.access, 'production:log'))
+    .filter(
+      (member) =>
+        member.hasKioskPin &&
+        mayPulse({ orgId: probe.orgId, userId: member.person.id }, member.access, 'production:log'),
+    )
     .map((member) => ({ id: member.person.id, name: member.person.name, orgRole: member.person.orgRole }));
 }
 
@@ -811,7 +814,7 @@ const readKioskPin = scoped(async function readKioskPin(
     .select({ hash: memberRoles.kioskPinHash })
     .from(memberRoles)
     .where(and(eq(memberRoles.orgId, ctx.orgId), eq(memberRoles.userId, ctx.userId)));
-  return { hasKioskPin: Boolean(row?.hash), canUseKiosk: canPulse(access, 'production:log') };
+  return { hasKioskPin: Boolean(row?.hash), canUseKiosk: mayPulse(ctx, access, 'production:log') };
 });
 
 export const myKioskPinState = scoped(async function myKioskPinState(ctx: DomainContext) {

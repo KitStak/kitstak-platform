@@ -26,7 +26,7 @@ import { daysBetween, formatIsoDate, monthOf, weekdayOf } from '@/lib/dates';
 import { monthLabel } from '@/features/close/months';
 import type { BillStatus, TermsKind } from '@/lib/ledger-enums';
 import { orgSiblingLevel } from '@/server/entitlements';
-import { ledgerAccessFor } from './access';
+import { mayLedger, ledgerAccessFor } from './access';
 import { listBillFiles, type AttachmentRow } from './attachments';
 import { approverCount, approverOptions, billSettings } from './bill-core';
 import { crewAvailability, readAgencyHours } from './crew-hours';
@@ -86,8 +86,8 @@ const TAB_ORDER: Readonly<Record<BillTab, SQL>> = {
 /** Whose bills the reader may see: all with `ap:read`, else only the ones sent to them. */
 async function scopeFor(ctx: DomainContext): Promise<{ readonly all: boolean; readonly where: SQL }> {
   const access = await ledgerAccessFor(ctx);
-  if (access.rights.includes('ap:read')) return { all: true, where: sql`true` };
-  if (access.rights.includes('ap:queue'))
+  if (mayLedger(ctx, access, 'ap:read')) return { all: true, where: sql`true` };
+  if (mayLedger(ctx, access, 'ap:queue'))
     return { all: false, where: sql`b.approver_id = ${ctx.userId}::uuid` };
   throw forbidden("Your Ledger role doesn't include bills.");
 }
@@ -513,7 +513,7 @@ export const getBillDetail = scoped(async function getBillDetail(
     approvedBy: row.approved_by,
   };
   const me = actorUserId(ctx) ?? '';
-  const approveBlock = !access.rights.includes('bill:approve')
+  const approveBlock = !mayLedger(ctx, access, 'bill:approve')
     ? "Your Ledger role doesn't approve bills."
     : !scope.all && row.approver_id !== me
       ? 'This bill is not in your queue.'
@@ -521,7 +521,7 @@ export const getBillDetail = scoped(async function getBillDetail(
           const refusal = approveRefusal(facts, me);
           return refusal ? refusalWords(refusal) : null;
         })();
-  const payBlock = !access.rights.includes('bill:pay')
+  const payBlock = !mayLedger(ctx, access, 'bill:pay')
     ? "Your Ledger role doesn't record payments."
     : (() => {
         const refusal = payRefusal(facts, me);
@@ -715,7 +715,7 @@ const GROUP_WORDS: Readonly<Record<string, string>> = {
 
 export const billFormData = scoped(async function billFormData(ctx: DomainContext): Promise<BillFormData> {
   const access = await ledgerAccessFor(ctx);
-  if (!access.rights.includes('bill:enter')) throw forbidden("Your Ledger role doesn't enter bills.");
+  if (!mayLedger(ctx, access, 'bill:enter')) throw forbidden("Your Ledger role doesn't enter bills.");
   const [today, vendors, accounts, terms, customers, approvers, wms, settings, count] = await Promise.all([
     orgToday(ctx),
     db.execute<{

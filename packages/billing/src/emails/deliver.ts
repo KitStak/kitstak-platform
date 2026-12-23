@@ -10,9 +10,12 @@
  *     answer does not send a second copy.
  *  3. The row is marked `sent`. After 3 tries that did not work it is marked `failed`.
  *
+ * A worker that ran past its claim may still report a send that worked, since the email did go out.
+ * It may not report a problem: another worker holds the row by then (F-153).
+ *
  * No database transaction is held open while a network call runs.
  */
-import { and, desc, eq, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, lte, ne, sql } from 'drizzle-orm';
 import { billingEmails } from '@kitstak/db/schema';
 import { mailHeld } from '@kitstak/mail';
 import type { EmailTemplateId } from '../email-types';
@@ -56,6 +59,8 @@ interface ClaimedRow {
   readonly payload: unknown;
   readonly dedupe_key: string;
   readonly attempts: number;
+  /** The `send_after` this claim set. With `attempts` it names the claim. */
+  readonly lease: string;
 }
 
 type Outcome = 'sent' | 'failed' | 'retry' | 'skipped' | 'stop' | 'unstarted';
@@ -104,7 +109,8 @@ async function claimDue(db: BillingDb, limit: number, now: Date, keyPrefix?: str
               LIMIT ${limit}
                 FOR UPDATE SKIP LOCKED)
        AND e."status" = 'queued'
-    RETURNING e."id", e."org_id", e."to_email", e."template", e."payload", e."dedupe_key", e."attempts"
+    RETURNING e."id", e."org_id", e."to_email", e."template", e."payload", e."dedupe_key", e."attempts",
+              e."send_after"::text AS "lease"
   `);
   return rows<ClaimedRow>(result);
 }
@@ -117,7 +123,8 @@ async function claimOne(db: BillingDb, id: string, now: Date): Promise<ClaimedRo
      WHERE e."id" = ${id}::uuid
        AND e."status" = 'queued'
        AND (e."attempts" = 0 OR e."send_after" <= ${dueBy(now).toISOString()}::timestamptz)
-    RETURNING e."id", e."org_id", e."to_email", e."template", e."payload", e."dedupe_key", e."attempts"
+    RETURNING e."id", e."org_id", e."to_email", e."template", e."payload", e."dedupe_key", e."attempts",
+              e."send_after"::text AS "lease"
   `);
   return rows<ClaimedRow>(result)[0] ?? null;
 }
@@ -132,6 +139,15 @@ function payloadAfterSend(
   return rest;
 }
 
+/** The row, while the claim that took it still holds it. */
+const held = (row: ClaimedRow) =>
+  and(
+    eq(billingEmails.id, row.id),
+    eq(billingEmails.status, 'queued'),
+    eq(billingEmails.attempts, row.attempts),
+    sql`${billingEmails.sendAfter} = ${row.lease}::timestamptz`,
+  );
+
 async function markSent(
   db: BillingDb,
   row: ClaimedRow,
@@ -140,7 +156,7 @@ async function markSent(
   sent: { provider: EmailProvider; messageId: string | null; keepBody: boolean; now: Date },
 ): Promise<void> {
   const payload = payloadObject(row.payload);
-  await db
+  const marked = await db
     .update(billingEmails)
     .set({
       status: 'sent',
@@ -154,7 +170,10 @@ async function markSent(
       error: null,
       sentAt: sent.now,
     })
-    .where(eq(billingEmails.id, row.id));
+    .where(and(eq(billingEmails.id, row.id), ne(billingEmails.status, 'sent')))
+    .returning({ id: billingEmails.id });
+  // Another worker marked it first, and wrote the activity row.
+  if (marked.length === 0) return;
 
   const summary = row.org_id ? emailAuditSummary(template, row.to_email) : null;
   if (row.org_id && summary) {
@@ -189,7 +208,7 @@ async function markProblem(
       error: change.error.slice(0, 500),
       ...(change.giveBackAttempt ? { attempts: Math.max(0, row.attempts - 1) } : {}),
     })
-    .where(eq(billingEmails.id, row.id));
+    .where(held(row));
 }
 
 async function deliverClaimed(
