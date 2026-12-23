@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Panel } from '@/components/layout/page';
 import { Button, Checkbox, Field, Input, Select } from '@/components/ui';
 import { updateGeneralSettingsAction } from '@/server/actions/settings';
-import { CREW_ROLE_LABELS } from '@/lib/permissions';
+import { CREW_ROLE_LABELS, defaultRoleChoices } from '@/lib/permissions';
 import { useRun, WEEKDAYS } from '@/features/people/bits';
 
 export interface GeneralValues {
@@ -67,7 +67,7 @@ export function GeneralPanel({ settings }: { readonly settings: GeneralValues })
               id={inputId}
               value={form.defaultMemberRole}
               onValueChange={(value) => set('defaultMemberRole', value)}
-              options={(['supervisor', 'lead', 'viewer', 'none'] as const).map((role) => ({
+              options={defaultRoleChoices(settings.defaultMemberRole).map((role) => ({
                 value: role,
                 label: CREW_ROLE_LABELS[role],
               }))}

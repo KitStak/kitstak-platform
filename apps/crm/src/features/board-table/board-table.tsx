@@ -56,7 +56,7 @@ export function BoardTable({
   if (payload.isError || !payload.data) {
     const error = payload.error;
     const message =
-      error instanceof ApiClientError && error.status === 404
+      error instanceof ApiClientError && error.kind === 'not_found'
         ? "This board doesn't exist or you don't have access to it."
         : 'Check your connection and try again.';
     return (

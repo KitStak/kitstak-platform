@@ -13,6 +13,8 @@
  *  - A line that left Ledger (a void, a deleted bill) is taken out here in open months.
  *  - Rows in a closed month are never written or removed; they are counted as skipped.
  *  - Ledger rows cannot be changed in Pulse by a person (entries.ts); change them in Ledger.
+ *  - What each invoice collected is kept beside it in `invoice_collections` (EVT-06). It is cash, not
+ *    revenue: no job, profit or closed month reads it, so it is kept in step whatever month it is in.
  *  - One run per workspace at a time (the five minute lease on `sync_state`, source `ledger`).
  *
  * Ledger is optional: when Ledger is not in this workspace's plan, or the ledger schema is
@@ -25,10 +27,12 @@ import { providerFor } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import {
+  collectionsForPulse,
   feedForPulse,
   ledgerAvailability,
   ledgerHasSentInvoices,
   type BridgeExecutor,
+  type PulseCollectionRow,
   type PulseFeedRow,
 } from '@kitstak/ledger-bridge';
 import type { SiblingUse } from '@kitstak/entitlements';
@@ -344,6 +348,36 @@ async function syncCosts(
   }
 }
 
+/** Cash collected per invoice, keyed by the invoice, so a second run or a repeated event changes nothing. */
+async function syncCollections(
+  ctx: DomainContext,
+  feed: readonly PulseCollectionRow[],
+  from: string,
+): Promise<void> {
+  const gone = feed.filter((row) => !row.live).map((row) => row.invoiceId);
+  await db.execute(
+    sql`WITH feed AS (
+          SELECT * FROM jsonb_to_recordset(${JSON.stringify(feed.filter((row) => row.live))}::jsonb)
+            AS f("invoiceId" uuid, "customerId" uuid, "number" text, "issueDate" date, "currency" text,
+                 "totalCents" bigint, "collectedCents" bigint, "balanceCents" bigint)
+        ), gone AS (
+          DELETE FROM pulse.invoice_collections c
+           WHERE c.org_id = ${ctx.orgId}
+             AND (c.invoice_id IN (SELECT value::uuid FROM jsonb_array_elements_text(${JSON.stringify(gone)}::jsonb))
+                  OR (c.issue_date >= ${from}::date AND NOT EXISTS (SELECT 1 FROM feed f WHERE f."invoiceId" = c.invoice_id)))
+        )
+        INSERT INTO pulse.invoice_collections AS c
+               (org_id, invoice_id, core_customer_id, invoice_number, issue_date, currency, total_cents, collected_cents, balance_cents)
+        SELECT ${ctx.orgId}, f."invoiceId", f."customerId", f."number", f."issueDate", f."currency", f."totalCents", f."collectedCents", f."balanceCents" FROM feed f
+        ON CONFLICT (org_id, invoice_id) DO UPDATE
+           SET core_customer_id = excluded.core_customer_id, invoice_number = excluded.invoice_number, issue_date = excluded.issue_date,
+               currency = excluded.currency, total_cents = excluded.total_cents, collected_cents = excluded.collected_cents,
+               balance_cents = excluded.balance_cents, updated_at = now()
+         WHERE (c.core_customer_id, c.invoice_number, c.issue_date, c.currency, c.total_cents, c.collected_cents, c.balance_cents)
+               IS DISTINCT FROM (excluded.core_customer_id, excluded.invoice_number, excluded.issue_date, excluded.currency, excluded.total_cents, excluded.collected_cents, excluded.balance_cents)`,
+  );
+}
+
 /** The work of one run. Exported for the database test. */
 export const syncLedgerFeed = scoped(async function syncLedgerFeed(
   ctx: DomainContext,
@@ -353,12 +387,14 @@ export const syncLedgerFeed = scoped(async function syncLedgerFeed(
   const from = isoDay(new Date(Date.parse(`${today}T00:00:00Z`) - LEDGER_SYNC_DAYS * 86_400_000));
   // Only up to today: Pulse keeps no rows dated ahead (a bill dated next week comes in on that day).
   const feed = await feedForPulse(ledgerDb(), ctx.orgId, { from, to: today });
-  if (feed === null) throw new Error('Ledger could not be read.');
+  const collections = await collectionsForPulse(ledgerDb(), ctx.orgId, { from });
+  if (feed === null || collections === null) throw new Error('Ledger could not be read.');
   const closed = await closedMonths(db, ctx.orgId);
   const writer = asIntegration(ctx);
   await moveBillingToLedger(writer, tally, closed);
   await syncRevenue(writer, feed, tally, closed, from);
   await syncCosts(writer, feed, tally, closed, from);
+  await syncCollections(ctx, collections, from);
 });
 
 function resultMessage(tally: LedgerSyncTally): string {
@@ -379,7 +415,7 @@ function resultMessage(tally: LedgerSyncTally): string {
 /** One Ledger sync with the lease. Never throws. */
 export const runLedgerSync = scoped(async function runLedgerSync(
   ctx: DomainContext,
-  trigger: 'manual' | 'page' | 'cron',
+  trigger: 'manual' | 'page' | 'cron' | 'event',
   renewNotes?: () => Promise<void>,
 ): Promise<LedgerSyncResultDTO> {
   const none = { created: 0, updated: 0, removed: 0, skippedClosed: 0 };

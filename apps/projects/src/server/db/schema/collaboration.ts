@@ -56,9 +56,9 @@ export const attachments = pmSchema.table(
     contentType: text('content_type').notNull(),
     sizeBytes: integer('size_bytes').notNull(),
     storage: text('storage', { enum: ATTACHMENT_STORAGES }).notNull(),
-    /** Blob URL (storage=blob) or relative path under .data/attachments (storage=disk). */
+    /** `db`: the file is in the shared documents service under this id. `blob`: an older file at `storageKey`. */
     storageKey: text('storage_key'),
-    /** File bytes when storage=db. Never selected in list queries. */
+    /** Bytes an earlier release wrote here, copied to the documents service by 0020. Not read or written. */
     data: bytea('data'),
     uploadedBy: uuid('uploaded_by'),
     createdAt: createdAt(),

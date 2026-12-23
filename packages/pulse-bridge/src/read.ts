@@ -263,6 +263,36 @@ export function recordFilter(
   }
 }
 
+/** The CRM account and the shared customer a Pulse client stands for. */
+export interface PulseClientRecords {
+  readonly id: string;
+  readonly crmAccountItemId: string | null;
+  readonly coreCustomerId: string | null;
+}
+
+/**
+ * The sibling records of these clients, so the CRM can check them before it names a client. A client
+ * that is missing from the answer (another org, or a failed read) must not be named.
+ */
+export async function getClientRecords(
+  db: BridgeExecutor,
+  orgId: string,
+  clientIds: readonly string[],
+): Promise<PulseClientRecords[]> {
+  const ids = [...new Set(clientIds)].filter(isUuid);
+  if (!isUuid(orgId) || ids.length === 0) return [];
+  try {
+    const rows = await query<{ id: string; account: string | null; customer: string | null }>(
+      db,
+      sql`select c.id::text as id, c.crm_account_item_id::text as account, c.core_customer_id::text as customer
+            from pulse.clients c where c.org_id = ${orgId}::uuid and c.id::text in ${list(ids)}`,
+    );
+    return rows.map((row) => ({ id: row.id, crmAccountItemId: row.account, coreCustomerId: row.customer }));
+  } catch {
+    return [];
+  }
+}
+
 /**
  * The Pulse jobs tied to one sibling record: a CRM deal or account, a warehouse work order,
  * shipment order or client, a shared customer, or a project. Worst health first.
