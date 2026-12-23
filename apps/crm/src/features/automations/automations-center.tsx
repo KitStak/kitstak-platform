@@ -44,7 +44,14 @@ function isTab(value: string | null): value is CenterTab {
   return value !== null && (CENTER_TABS as readonly string[]).includes(value);
 }
 
-export function AutomationsCenter({ boardId }: { readonly boardId: string }) {
+export function AutomationsCenter({
+  boardId,
+  parked,
+}: {
+  readonly boardId: string;
+  /** Updates that did not arrive, rendered on the server for owners and admins. */
+  readonly parked?: ReactNode;
+}) {
   const { org, user, permissions, apps } = useOrg();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -413,6 +420,7 @@ export function AutomationsCenter({ boardId }: { readonly boardId: string }) {
             </TabsPrimitive.Content>
             <TabsPrimitive.Content value="integrations" className="outline-none">
               <Integrations
+                parked={parked}
                 boardId={boardId}
                 canManageWebhooks={canManageWebhooks}
                 canEditBoard={Boolean(board.data?.board.canEdit)}
