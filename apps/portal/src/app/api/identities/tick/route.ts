@@ -8,6 +8,7 @@ import {
   expireRecoveriesSql,
 } from '@kitstak/db/delivery-operations';
 import { completeProgramCustomers } from '@kitstak/db/program-customers';
+import { portalErrorResponse } from '@/server/api-error';
 import { getPool } from '@/server/db';
 import { env } from '@/server/env';
 import { authorizeTick } from '../../billing/jobs/tick/auth';
@@ -23,9 +24,11 @@ export async function GET(request: Request): Promise<Response> {
     authorization: request.headers.get('authorization'),
   });
   const headers = { 'Cache-Control': 'no-store' };
-  if (!auth.ok) return Response.json({ ok: false }, { status: auth.status, headers });
+  if (!auth.ok) return portalErrorResponse(auth.status);
   if (process.env.VERCEL_ENV === 'preview' && !isPreviewTarget(env.DATABASE_URL)) {
-    return Response.json({ ok: false, error: 'preview_target_mismatch' }, { status: 503, headers });
+    return portalErrorResponse(503, 'This Preview does not point at the Preview database.', {
+      code: 'preview_target_mismatch',
+    });
   }
   const restricted = new URL(env.DATABASE_URL).username.split('.')[0] === 'kitstak_portal';
   const pool = getPool();
@@ -37,7 +40,9 @@ export async function GET(request: Request): Promise<Response> {
     to_regprocedure('core.prune_dead_links(uuid)') is not null and
     to_regprocedure('core.reject_link_truncate()') is not null as ready`);
   if (graph.rows[0]?.ready !== true) {
-    return Response.json({ ok: false, error: 'link_graph_unavailable' }, { status: 503, headers });
+    return portalErrorResponse(503, 'The link graph is not installed yet. Nothing was processed.', {
+      code: 'link_graph_unavailable',
+    });
   }
   let linksRemoved = 0,
     programsLinked = 0,

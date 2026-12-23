@@ -12,6 +12,7 @@ import { schema } from '@/server/db';
 import { parseGridQuery, serializeGridQuery, type GridFilter } from '@/server/query/grid-query';
 import { can } from '@/server/auth/permissions';
 import { TASK_TYPES_BY_KIND } from '@/lib/grid-defs/jobs/tasks';
+import { ORDER_PERMISSIONS } from '@/lib/grid-defs/orders/shipment-orders';
 import { LINE_STATES, lineStateCaseSql, type LineState } from '@/lib/grid-defs/reports/order-lines';
 import { SNAPSHOT_DEF } from '@/lib/grid-defs/reports/inventory';
 import { compileOrderGrid } from './orders-grid';
@@ -215,7 +216,7 @@ export interface SnapshotGap {
 /** Nights looked back over for the dashboard's snapshot alert. */
 export const SNAPSHOT_ALERT_DAYS = 7;
 
-/** The one permission gated part of the dashboard payload. Also part of its cache key. */
+/** Whether this person may see snapshot gaps. Part of the dashboard cache key, next to `dashboardAccess`. */
 function canSeeSnapshotGaps(auth: AuthContext): boolean {
   return can(auth, SNAPSHOT_DEF.permission as Parameters<typeof can>[1]);
 }
@@ -248,8 +249,31 @@ export interface ShiftInfo {
   readonly end: string;
 }
 
+/**
+ * What the viewer's role lets the dashboard show (DYN-14). Each card reads the same rows as a grid,
+ * so it needs that grid's view permission. A card the role does not include is not queried and
+ * comes back empty, and the page leaves it out.
+ */
+export interface DashboardAccess {
+  /** Order counts, lines, ranks and the status breakdown: the shipment orders grid. */
+  readonly orders: boolean;
+  /** Task progress: the tasks grid. */
+  readonly tasks: boolean;
+  /** The jobs card: the jobs grid. */
+  readonly jobs: boolean;
+}
+
+export function dashboardAccess(auth: AuthContext): DashboardAccess {
+  return {
+    orders: can(auth, ORDER_PERMISSIONS.view),
+    tasks: can(auth, 'fulfillment.task_details.view'),
+    jobs: can(auth, 'fulfillment.job_management.view'),
+  };
+}
+
 export interface LiveDashboard {
   readonly asOf: string;
+  readonly access: DashboardAccess;
   /**
    * Business day every "today" / "tomorrow" figure uses: the local date in `timeZone` (the
    * selected warehouses' zone; `mixedZones` when they differ and the first warehouse's zone,
@@ -594,7 +618,7 @@ async function taskScopeQs(ctx: Ctx): Promise<string> {
   return `${wh.length ? `&f.warehouse=in:${wh.map(esc).join(',')}` : ''}${cl.length ? `&f.client=in:${cl.map(esc).join(',')}` : ''}`;
 }
 
-async function progress(ctx: Ctx): Promise<LiveDashboard['progress']> {
+async function progress(ctx: Ctx, access: DashboardAccess): Promise<LiveDashboard['progress']> {
   const t0 = ctx.days.start(0);
   const types = sql.join(
     ORDER_TASK_TYPES.map((x) => sql`${x}`),
@@ -605,34 +629,42 @@ async function progress(ctx: Ctx): Promise<LiveDashboard['progress']> {
     sql`${schema.tasks.taskType} IN (${types})`,
     sql`${schema.tasks.status} <> 'Cancelled' AND (${schema.tasks.status} IN ('Pending', 'Started') OR (${schema.tasks.status} = 'Completed' AND ${schema.tasks.finishedAt} >= ${t0}))`,
   );
-  const t = await dbGet<{ total: number; done: number }>(
-    ctx.db,
-    sql`SELECT COUNT(*) AS total, COALESCE(SUM((status = 'Completed')::int), 0) AS done FROM tasks WHERE ${whereTasks}`,
-  );
+  const t = access.tasks
+    ? await dbGet<{ total: number; done: number }>(
+        ctx.db,
+        sql`SELECT COUNT(*) AS total, COALESCE(SUM((status = 'Completed')::int), 0) AS done FROM tasks WHERE ${whereTasks}`,
+      )
+    : undefined;
 
   const shippedToday = orderWhere(ctx, 'shipped', [...ctx.base, ...parseFilters(shippedTodayQs(ctx.days))]);
   // Same predicate and the same line-state CASE as the Order Line Progress grid, so each
   // part's count is exactly that grid's Total.
-  const lines = await dbGet<{ total: number; done: number; pickedOnly: number }>(
-    ctx.db,
-    sql`
+  const lines = !access.orders
+    ? undefined
+    : await dbGet<{ total: number; done: number; pickedOnly: number }>(
+        ctx.db,
+        sql`
     SELECT COUNT(*) AS total, COALESCE(SUM((${LINE_STATE_SQL} = ${LINE_STATES[0]})::int), 0) AS done,
            COALESCE(SUM((${LINE_STATE_SQL} = ${LINE_STATES[1]})::int), 0) AS "pickedOnly"
     FROM order_lines l JOIN shipment_orders ON shipment_orders.id = l.order_id
     WHERE ${dashboardLinesWhere(ctx.scope, ctx.base, ctx.days)}`,
-  );
+      );
 
   const dueFilters = [...ctx.base, ...parseFilters(`f.expectedShipDate=${daySpan(ctx.days, null, 0)}`)];
   const due = orderWhere(ctx, 'backlog', dueFilters);
   const packedStatuses = sql.raw(`(${PACKED_STATUSES.map((s) => `'${s}'`).join(',')})`);
-  const dueRow = await dbGet<{ total: number; done: number }>(
-    ctx.db,
-    sql`SELECT COUNT(*) AS total, COALESCE(SUM((status IN ${packedStatuses})::int), 0) AS done FROM shipment_orders WHERE ${due}`,
-  );
-  const shippedRow = await dbGet<{ n: number }>(
-    ctx.db,
-    sql`SELECT COUNT(*) AS n FROM shipment_orders WHERE ${shippedToday}`,
-  );
+  const dueRow = !access.orders
+    ? undefined
+    : await dbGet<{ total: number; done: number }>(
+        ctx.db,
+        sql`SELECT COUNT(*) AS total, COALESCE(SUM((status IN ${packedStatuses})::int), 0) AS done FROM shipment_orders WHERE ${due}`,
+      );
+  const shippedRow = !access.orders
+    ? undefined
+    : await dbGet<{ n: number }>(
+        ctx.db,
+        sql`SELECT COUNT(*) AS n FROM shipment_orders WHERE ${shippedToday}`,
+      );
   const shippedN = Number(shippedRow?.n ?? 0);
   const shippedTodayFilters = [...ctx.base, ...parseFilters(shippedTodayQs(ctx.days))];
   const shippedTodayHref = orderHref('shipped', shippedTodayFilters);
@@ -858,9 +890,11 @@ async function shiftInfos(db: AppDb, scope: Scope): Promise<ShiftInfo[]> {
  * viewer + effective scope + selection; concurrent identical requests (SSR + the client's
  * first fetch) share one in-flight computation instead of running the ~20 queries twice.
  *
- * Permissions are never 30 s stale: the decision for the gated part (snapshot gaps) is in the
- * key, and it is applied again to whatever the cache answers, so a permission taken away is
- * honoured on the very next request while the aggregates stay cached.
+ * Permissions are never 30 s stale: every permission decision that shapes the payload is in the
+ * key (`dashboardAccess` for orders, tasks and jobs, and the snapshot gaps decision), so a
+ * payload computed for one access is never served to another. The snapshot gaps decision is
+ * also applied again to whatever the cache answers, so a permission taken away is honoured on
+ * the very next request while the aggregates stay cached.
  */
 const DASHBOARD_CACHE_TTL_MS = 30_000;
 const DASHBOARD_CACHE_MAX_ENTRIES = 200;
@@ -870,6 +904,7 @@ function dashboardCacheKey(auth: AuthContext, sel: DashboardSelection): string {
   return JSON.stringify([
     auth.user.id,
     auth.user.sessionVersion,
+    dashboardAccess(auth),
     canSeeSnapshotGaps(auth),
     auth.viewScope.warehouseIds,
     auth.viewScope.clientIds,
@@ -921,6 +956,16 @@ async function computeLiveDashboard(
   const zone = await dashboardZone(db, scope.warehouseIds);
   const days = dashboardDays(zone.tz, now);
   const ctx: Ctx = { db, scope, base: scopeFilters(scope, sel), days };
+  const access = dashboardAccess(auth);
+  /** Runs an orders query only for a viewer who may see orders; anyone else gets `empty`. */
+  const orders = <T>(load: () => Promise<T>, empty: T): Promise<T> =>
+    access.orders ? load() : Promise.resolve(empty);
+  const noMetric = (label: string): Metric => ({
+    label,
+    count: 0,
+    packQty: 0,
+    href: orderHref('backlog', []),
+  });
   // Every widget's queries are independent reads: run them in parallel, not one after the
   // other — this cut the dashboard payload's compute time by roughly the number of widgets.
   const [
@@ -939,20 +984,26 @@ async function computeLiveDashboard(
     snapshotGapRows,
     jobRows,
   ] = await Promise.all([
-    metric(ctx, 'Open', 'backlog', inStatuses(['Open'])),
-    metric(ctx, 'In Progress', 'backlog', inStatuses(IN_PROGRESS_STATUSES)),
+    orders(() => metric(ctx, 'Open', 'backlog', inStatuses(['Open'])), noMetric('Open')),
+    orders(
+      () => metric(ctx, 'In Progress', 'backlog', inStatuses(IN_PROGRESS_STATUSES)),
+      noMetric('In Progress'),
+    ),
     shiftInfos(db, scope),
-    progress(ctx),
-    unfulfilledAge(ctx),
-    breakdown(ctx),
-    metric(ctx, 'Backlog orders', 'backlog', ''),
-    ranks(ctx, sql`channel`, 'channel', 'enum'),
-    clientRanks(ctx),
-    ranks(ctx, sql`NULLIF(carrier, '')`, 'carrier', 'enum'),
-    ranks(ctx, sql`NULLIF(ship_country, '')`, 'shipCountry', 'text'),
-    ranks(ctx, sql`NULLIF(carrier, '')`, 'carrier', 'enum', 'shipped', carrierShippedQs(days)),
+    progress(ctx, access),
+    orders(() => unfulfilledAge(ctx), []),
+    orders(() => breakdown(ctx), []),
+    orders(() => metric(ctx, 'Backlog orders', 'backlog', ''), noMetric('Backlog orders')),
+    orders(() => ranks(ctx, sql`channel`, 'channel', 'enum'), []),
+    orders(() => clientRanks(ctx), []),
+    orders(() => ranks(ctx, sql`NULLIF(carrier, '')`, 'carrier', 'enum'), []),
+    orders(() => ranks(ctx, sql`NULLIF(ship_country, '')`, 'shipCountry', 'text'), []),
+    orders(
+      () => ranks(ctx, sql`NULLIF(carrier, '')`, 'carrier', 'enum', 'shipped', carrierShippedQs(days)),
+      [],
+    ),
     snapshotGaps(db, auth, scope, days),
-    jobs(ctx),
+    access.jobs ? jobs(ctx) : Promise.resolve({ priority: [], status: [], type: [] }),
   ]);
   const total: Metric = {
     label: 'Total',
@@ -962,6 +1013,7 @@ async function computeLiveDashboard(
   };
   return {
     asOf: now.toISOString(),
+    access,
     businessDay: { date: days.day(0), timeZone: days.tz, mixedZones: zone.mixed, zoneWarehouse: zone.label },
     selection: { warehouseIds: scope.warehouseIds, clientIds: scope.clientIds },
     shift: scope.warehouseIds.length === 1 ? (shifts[0] ?? null) : null,

@@ -7,6 +7,7 @@ import {
   greetingFor,
   guideMode,
   homeTemplateOffers,
+  newBoardMode,
   pluralize,
   proportions,
   showWorkSection,
@@ -174,5 +175,23 @@ describe('guideMode (F-39 follow-up)', () => {
     expect(guideMode({ ...base, allDone: true, celebrate: true })).toBe('celebrate');
     expect(guideMode({ ...base, visible: false })).toBe('hidden');
     expect(guideMode(base)).toBe('checklist');
+  });
+});
+
+describe('newBoardMode (T-26)', () => {
+  const base = { workspaceId: null, workspacesLoaded: true, canCreateWorkspace: false };
+
+  it('opens the board dialog when a workspace is known', () => {
+    expect(newBoardMode({ ...base, workspaceId: 'ws-1' })).toBe('open');
+  });
+
+  it('waits only while the workspace list is loading', () => {
+    expect(newBoardMode({ ...base, workspacesLoaded: false })).toBe('wait');
+    expect(newBoardMode({ ...base, workspacesLoaded: false, canCreateWorkspace: true })).toBe('wait');
+  });
+
+  it('never waits for a workspace that is not coming', () => {
+    expect(newBoardMode({ ...base, canCreateWorkspace: true })).toBe('create_workspace');
+    expect(newBoardMode(base)).toBe('ask_admin');
   });
 });
