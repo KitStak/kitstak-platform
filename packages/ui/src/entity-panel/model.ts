@@ -117,6 +117,8 @@ export function nextTab(count: number, current: number, key: string): number {
  */
 export function safeHref(href: string | null | undefined): string | undefined {
   if (!href) return undefined;
+  // Browsers drop tabs and line breaks before they read an address, so "/\t/host" would read as "//host".
+  if (/[\u0000-\u001f\u007f]/.test(href)) return undefined;
   if (href.startsWith('/')) return href.startsWith('//') || href.startsWith('/\\') ? undefined : href;
   return /^https?:\/\//i.test(href) ? href : undefined;
 }
