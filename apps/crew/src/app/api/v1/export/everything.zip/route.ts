@@ -3,10 +3,9 @@
  * of CSV files. A read, so it passes the plan gate while Crew is view only; a workspace without
  * Crew in its plan is still refused.
  *
- * The wrapper checks the session, the workspace and the plan. The right itself is checked in
- * `exportEverything` (an owner or admin of Crew for every site), so a refusal is a plain 403 that
- * the wrapper writes to the denied log. `apiFileRoute` would answer 404 for a right named here,
- * which suits card copies and not this file.
+ * The wrapper checks the session, the workspace, the plan and the export right, as for the single
+ * files (a reader without it gets the 404 of `apiFileRoute`). `exportEverything` then asks for more:
+ * an owner or admin of Crew for every site. That refusal is a plain 403 in the denied log.
  */
 import { exportEverything } from '@/server/domain/export-everything';
 import { apiFileRoute } from '@/server/http/api';
@@ -19,5 +18,5 @@ export const GET = apiFileRoute(
     const zip = await exportEverything(ctx);
     return { fileName: zip.fileName, contentType: 'application/zip', body: zip.body };
   },
-  { permission: 'membership' },
+  { permission: 'export:run' },
 );

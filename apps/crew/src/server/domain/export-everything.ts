@@ -16,7 +16,7 @@
 import 'server-only';
 import { seesEverySite } from '@kitstak/crew-bridge';
 import { member, user, vendors } from '@kitstak/db/schema';
-import { and, asc, eq, gt, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, not, or, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { toCsv, type CsvCell } from '@/lib/csv/write';
 import {
@@ -150,6 +150,9 @@ interface FileSpec {
   readonly payColumns: readonly string[];
   readonly privateColumns: readonly string[];
   readonly where?: SQL;
+  /** Rows that are pay or private as a whole: left out for a reader without that sight. */
+  readonly payRows?: SQL;
+  readonly privateRows?: SQL;
   /** Plan rows that came from a sibling app follow that app's access (plan-sources.ts). */
   readonly sibling?: 'inputs' | 'signals';
 }
@@ -166,6 +169,8 @@ function file<T extends OrgTable>(
     readonly payColumns?: readonly ColumnKey<T>[];
     readonly privateColumns?: readonly ColumnKey<T>[];
     readonly where?: SQL;
+    readonly payRows?: SQL;
+    readonly privateRows?: SQL;
     readonly sibling?: 'inputs' | 'signals';
   } = {},
 ): FileSpec {
@@ -180,6 +185,8 @@ function file<T extends OrgTable>(
     payColumns: extra.payColumns ?? [],
     privateColumns: extra.privateColumns ?? [],
     where: extra.where,
+    payRows: extra.payRows,
+    privateRows: extra.privateRows,
     sibling: extra.sibling,
   };
 }
@@ -363,7 +370,8 @@ export const EVERYTHING_FILES: readonly FileSpec[] = [
         leadPersonId: 'person',
         agencyVendorId: 'agency',
       },
-      privateColumns: ['email', 'phone'],
+      // As the person page reads them (people-dto.ts): notes are private.
+      privateColumns: ['email', 'phone', 'notes'],
     },
   ),
   file(
@@ -960,7 +968,8 @@ export const EVERYTHING_FILES: readonly FileSpec[] = [
       'uploadedBy',
       'createdAt',
     ],
-    { refs: { uploadedBy: 'user' } },
+    // A payroll file is listed for the people who may see payroll_exports.csv.
+    { refs: { uploadedBy: 'user' }, payRows: eq(attachments.ownerType, 'payroll_export') },
   ),
   file(
     'imports.csv',
@@ -991,7 +1000,13 @@ export const EVERYTHING_FILES: readonly FileSpec[] = [
     'The activity log: who did what, and when.',
     activity,
     ['id', 'createdAt', 'actorId', 'actorKind', 'verb', 'entityType', 'entityId'],
-    { refs: { actorId: 'user' } },
+    {
+      refs: { actorId: 'user' },
+      // The activity list drops person pay and private rows whole for a reader without the sight
+      // (people-dto.ts); payroll file rows follow payroll_exports.csv.
+      payRows: inArray(activity.entityType, ['person_pay', 'person_wage', 'payroll_export']),
+      privateRows: eq(activity.entityType, 'person_private'),
+    },
   ),
 ];
 
@@ -1115,6 +1130,8 @@ async function buildFile(
   const live = columnsOf(spec.table).deletedAt;
   const where = and(
     spec.where,
+    !sight.pay && spec.payRows ? not(spec.payRows) : undefined,
+    !sight.private && spec.privateRows ? not(spec.privateRows) : undefined,
     live ? isNull(live) : undefined,
     spec.sibling ? siblingWhere[spec.sibling] : undefined,
   );
@@ -1201,6 +1218,10 @@ export const exportEverything = scoped(async function exportEverything(
     built.push(result.built);
     if (result.hidden.length > 0)
       leftOut.push(`${spec.name}: ${result.hidden.join(', ')} left out, because your role does not show it.`);
+    if ((!sight.pay && spec.payRows) || (!sight.private && spec.privateRows))
+      leftOut.push(
+        `${spec.name}: rows about pay or private details left out, because your role does not show them.`,
+      );
   }
   const madeAt = new Date();
   const files: ReadmeFile[] = built.map(({ name, about, rows }) => ({ name, about, rows }));

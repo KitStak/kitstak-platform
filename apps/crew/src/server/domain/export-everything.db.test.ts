@@ -4,7 +4,8 @@
  *
  *   - the ZIP holds this workspace's rows, read in pages, and none of another workspace's;
  *   - no hash, key or file body is in it, and formula like text is guarded;
- *   - a supervisor, a payroll person, a viewer and a person with no role get 403, and nothing is read;
+ *   - a supervisor and a payroll person get 403, a viewer and a person with no role get 404, and
+ *     nothing is read;
  *   - a view only workspace can export, a locked one cannot (402);
  *   - a reader without pay or private rights gets the ZIP without those files and columns;
  *   - the export is written to the activity log.
@@ -188,6 +189,17 @@ describe.skipIf(!ready)('Crew export everything', { timeout: 180_000 }, () => {
        values ($1, 'certification', $2, 'forklift-card.png', 'image/png', 9, 'db', 'FILE-BODY'::bytea)`,
       [org.orgId, randomUUID()],
     );
+    await org.query(
+      `insert into crew.attachments (org_id, owner_type, owner_id, name, content_type, size_bytes, storage, data)
+       values ($1, 'payroll_export', $2, 'payroll-week-2.csv', 'text/csv', 9, 'db', 'FILE-BODY'::bytea)`,
+      [org.orgId, randomUUID()],
+    );
+    await org.query(
+      `insert into crew.activity (org_id, actor_kind, verb, entity_type, entity_id)
+       values ($1, 'user', 'wage.sight-probe', 'person_wage', $2), ($1, 'user', 'private.sight-probe', 'person_private', $2),
+              ($1, 'user', 'person.sight-probe', 'person', $2)`,
+      [org.orgId, ana],
+    );
     // More than one page in a table walked by id and in one walked by a two column key.
     await org.query(
       `insert into crew.plan_inputs (org_id, site_id, work_date, label, units)
@@ -252,13 +264,19 @@ describe.skipIf(!ready)('Crew export everything', { timeout: 180_000 }, () => {
         .map((row) => `${row.user_name}:${row.role}`)
         .sort(),
     ).toEqual(['Pia Payroll:payroll', 'Sue Supervisor:supervisor', 'Vic Viewer:viewer']);
-    expect(table(files.get('attachments.csv'))).toEqual([
+    const attached = table(files.get('attachments.csv'));
+    expect(attached).toHaveLength(2);
+    expect(attached).toContainEqual(
       expect.objectContaining({
         name: 'forklift-card.png',
         size_bytes: '9',
         owner_type: 'certification',
       }),
-    ]);
+    );
+    // An owner sees pay, so the payroll file and the pay and private activity rows are listed.
+    expect(attached).toContainEqual(expect.objectContaining({ name: 'payroll-week-2.csv' }));
+    expect(files.get('activity.csv')).toContain('wage.sight-probe');
+    expect(files.get('activity.csv')).toContain('private.sight-probe');
 
     expect(files.get('labor_classes.csv')).toContain('wage_cents');
     expect(files.get('settings.csv')).toContain('payroll_codes');
@@ -304,16 +322,23 @@ describe.skipIf(!ready)('Crew export everything', { timeout: 180_000 }, () => {
     expect(await exportsLogged(other.orgId)).toBe(0);
   });
 
-  it('refuses everyone who does not run Crew for every site with 403, and reads nothing', async () => {
+  it('refuses everyone who does not run Crew for every site, and reads nothing', async () => {
     const before = await exportsLogged(org.orgId);
     mocks.auditDenied.mockClear();
-    for (const reader of [payroll, supervisor, viewer, nobody]) {
+    // People who may export single files are told why: 403, written to the denied log.
+    for (const reader of [payroll, supervisor]) {
       const response = await download(reader);
       expect(response.status, reader.userName).toBe(403);
       expect(await response.json()).toMatchObject({ error: { code: 'FORBIDDEN' } });
       expect(await mayExportEverything(reader)).toBe(false);
     }
-    expect(mocks.auditDenied).toHaveBeenCalledTimes(4);
+    expect(mocks.auditDenied).toHaveBeenCalledTimes(2);
+    // People with no export right get the wrapper's answer for a file they may not have: 404.
+    for (const reader of [viewer, nobody]) {
+      const response = await download(reader);
+      expect(response.status, reader.userName).toBe(404);
+      expect(await mayExportEverything(reader)).toBe(false);
+    }
     expect(await exportsLogged(org.orgId)).toBe(before);
     expect(await mayExportEverything(owner)).toBe(true);
     expect(await mayExportEverything(admin)).toBe(true);
@@ -364,6 +389,12 @@ describe.skipIf(!ready)('Crew export everything', { timeout: 180_000 }, () => {
       expect(person.number).toBe('7001');
       expect(person).not.toHaveProperty('email');
       expect(person).not.toHaveProperty('phone');
+      expect(person).not.toHaveProperty('notes');
+      expect(files.get('attachments.csv')).toContain('forklift-card.png');
+      expect(files.get('attachments.csv')).not.toContain('payroll-week-2.csv');
+      expect(files.get('activity.csv')).toContain('person.sight-probe');
+      expect(files.get('activity.csv')).not.toContain('wage.sight-probe');
+      expect(files.get('activity.csv')).not.toContain('private.sight-probe');
       expect(files.get('labor_classes.csv')).not.toContain('wage_cents');
       expect(files.get('settings.csv')).not.toContain('payroll_codes');
       const all = [...files.values()].join('\n');
@@ -371,7 +402,8 @@ describe.skipIf(!ready)('Crew export everything', { timeout: 180_000 }, () => {
         expect(all).not.toContain(hidden);
       const readme = files.get('README.txt')!;
       expect(readme).toContain('wages.csv is for people who may see pay, so it is left out.');
-      expect(readme).toContain('people.csv: email, phone left out');
+      expect(readme).toContain('people.csv: email, phone, notes left out');
+      expect(readme).toContain('activity.csv: rows about pay or private details left out');
     } finally {
       spy.mockRestore();
     }
