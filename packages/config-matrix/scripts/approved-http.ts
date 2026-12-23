@@ -125,6 +125,14 @@ export const absentAtBaseline = [
     fixture: undefined,
     added: '#492',
   },
+  {
+    app: 'pulse',
+    route: 'pulse.client-panel',
+    path: '/api/v1/clients/:id/panel',
+    permission: 'money:read',
+    fixture: undefined,
+    added: '#575',
+  },
 ] as const;
 
 export function routeAbsentAtBaseline(

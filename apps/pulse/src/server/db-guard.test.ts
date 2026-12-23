@@ -97,6 +97,9 @@ const SIBLING_ALLOWED = new Set([
   'server/domain/sync-ledger.ts',
   'features/jobs/server/job-sources.ts',
   'features/clients/server/sibling-links.ts',
+  // The client panel (UX-09): plan switches and the Core role, and the Ledger and Projects bridges.
+  'server/entity-panel/viewer.ts',
+  'server/entity-panel/sibling-reads.ts',
 ]);
 
 const SYSTEM_DB_ALLOWED = new Set(['server/db/system.ts', 'server/auth.ts']);
