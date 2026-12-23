@@ -21,6 +21,7 @@ import {
   type SharedCustomer,
   suggestSharedCode,
 } from '@/server/integrations/customers';
+import { assertCrmRecordVisible } from '@/server/integrations/crm-viewer';
 import { isWarehouseClient, warehouseClientIds } from '@/server/integrations/wms';
 import type { PartsOwnerValue, PricingModelValue, StreamSource, VasBilling } from '@/lib/constants';
 import type {
@@ -636,6 +637,8 @@ export const insertClient = scoped(async function insertClient(
   if (!name) throw invalid('Give the client a name.', { name: 'Give the client a name.' });
   // Every path that makes a client comes through here (fix list F-129).
   await assertOwnCustomer(ctx, input.coreCustomerId);
+  if (input.crmAccountItemId)
+    await assertCrmRecordVisible(ctx, 'crm_account', input.crmAccountItemId, 'crmAccountItemId');
   await loadSettings(ctx.orgId, tx);
   const wanted = cleanText(input.code);
   const code = wanted ?? (await freeClientCode(tx, ctx, name));
@@ -813,6 +816,12 @@ export const updateClient = scoped(async function updateClient(
     // below trusts it (fix list F-129). An unchanged link stays, even when its customer was deleted.
     if (patch.coreCustomerId && patch.coreCustomerId.toLowerCase() !== before.coreCustomerId?.toLowerCase())
       await assertOwnCustomer(ctx, patch.coreCustomerId);
+    // The same for its CRM account: a new one must be a record this person may be shown (F-173).
+    if (
+      patch.crmAccountItemId &&
+      patch.crmAccountItemId.toLowerCase() !== before.crmAccountItemId?.toLowerCase()
+    )
+      await assertCrmRecordVisible(ctx, 'crm_account', patch.crmAccountItemId, 'crmAccountItemId');
     // A new code a person types gets the same check as on a new client (fix list F-29). An unchanged
     // code, or the code of the shared customer this client links to, stays allowed.
     const newCode = patch.code === undefined ? null : cleanText(patch.code);

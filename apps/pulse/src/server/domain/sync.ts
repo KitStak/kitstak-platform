@@ -30,6 +30,7 @@ import { appUrls } from '@/server/env';
 import { orgPulseAccess, orgModuleFlags, orgSiblingLevels } from '@/server/entitlements';
 import { integrationAvailability, tableExists } from '@/server/integrations/detect';
 import { getAccounts, getDeals, listWonDeals } from '@/server/integrations/crm';
+import { readableLinks } from '@/server/integrations/crm-viewer';
 import { getProjects, projectTimeByDay } from '@/server/integrations/projects';
 import {
   listBilledRevenue,
@@ -1718,7 +1719,7 @@ export const listLinkedJobs = scoped(async function listLinkedJobs(
          ORDER BY l.created_at DESC, l.id
          LIMIT ${Math.min(options.limit ?? 200, 500)}`,
   );
-  return found.map((row) => ({
+  const links = found.map((row) => ({
     linkId: row.link_id,
     jobId: row.job_id,
     jobNumber: row.number,
@@ -1730,6 +1731,7 @@ export const listLinkedJobs = scoped(async function listLinkedJobs(
     status: row.cached_status,
     path: row.cached_url,
   }));
+  return readableLinks(ctx, links);
 });
 
 /** Turns "count this project's time as labor hours" on or off for one link. */

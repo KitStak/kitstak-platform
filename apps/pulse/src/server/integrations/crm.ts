@@ -1,5 +1,6 @@
 /**
- * CRM reader: deals (with the board's own "won" rule) and accounts, for this organization only.
+ * CRM reader: deals (with the board's own "won" rule) and accounts, for this organization only and
+ * only on boards the reader may be shown (`crm-viewer.ts`).
  * Read only, fail soft: when CRM is not licensed, not installed, or anything goes wrong, every
  * function answers with an empty list. Pulse never writes into `crm.*`.
  */
@@ -15,6 +16,7 @@ import type { SiblingUse } from '@kitstak/entitlements';
 import { scoped } from '@/server/db/scope';
 import type { DomainContext } from '@/server/domain/_shared';
 import { integrationAvailability, tableExists, siblingDb } from './detect';
+import { crmItemsVisible } from './crm-viewer';
 import { logSoftFail } from './log';
 
 export interface CrmDeal extends CrmDealSummary {
@@ -35,6 +37,7 @@ async function dealRows(ctx: DomainContext, selection: DealSelection): Promise<C
     ctx.orgId,
     await tableExists('crm.customer_links'),
     selection,
+    await crmItemsVisible(ctx),
   );
   return found.map(withPath(ctx));
 }
@@ -124,6 +127,7 @@ export const getAccounts = scoped(async function getAccounts(
       ctx.orgId,
       await tableExists('crm.customer_links'),
       ids,
+      await crmItemsVisible(ctx),
     );
     return found.map(withPath(ctx));
   } catch (error) {

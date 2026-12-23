@@ -3,6 +3,7 @@
  * warehouse and no projects (the "Pulse on its own" case). Skipped when no database answers.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createCrmBoard } from '@/test/crm-records';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import { getAccounts, getDeals, listWonDeals, searchDeals } from '@/server/integrations/crm';
 import { getProjects, projectTimeByDay, searchProjects } from '@/server/integrations/projects';
@@ -89,9 +90,11 @@ describe.skipIf(!ready)('sibling sync with nothing to read', () => {
       status: 'Open',
       url: '/work-orders/no-such-work-order',
     });
+    // The deal was there when the job was linked, and was deleted in the CRM since.
+    const goneDeal = await (await createCrmBoard(org, 'deals')).item('Old deal');
     await addJobLink(owner, jobId, {
       targetType: 'crm_deal',
-      targetId: NOBODY,
+      targetId: goneDeal,
       title: 'Old deal',
       status: 'Won',
     });
@@ -101,9 +104,10 @@ describe.skipIf(!ready)('sibling sync with nothing to read', () => {
       title: 'Old project',
       importsTime: true,
     });
+    await org.query('update crm.items set deleted_at = now() where org_id = $1', [org.orgId]);
     const live = await resolveRecords(owner, [
       { type: 'wms_work_order', id: 'no-such-work-order' },
-      { type: 'crm_deal', id: NOBODY },
+      { type: 'crm_deal', id: goneDeal },
       { type: 'pm_project', id: NOBODY },
     ]);
     expect(live.map((record) => record.state)).toEqual(['offline', 'gone', 'gone']);
