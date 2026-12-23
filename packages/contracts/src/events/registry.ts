@@ -90,4 +90,5 @@ export const workflowRoutes: {
   readonly [K in WorkflowKind]?: readonly (typeof workflowContracts)[K]['consumers'][number][];
 } = {
   'shipment.confirmed.v1': ['pulse'],
+  'time_entry.approved.v1': ['pulse'],
 };
