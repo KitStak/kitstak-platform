@@ -1,7 +1,7 @@
 'use client';
 
 /** Renders whichever board-level dialog is open (share, duplicate, move, settings). */
-import type { BoardDto, ColumnDto, UserSummaryDto, ViewDto } from '@/server/services/contracts/dto';
+import type { BoardDto, UserSummaryDto, ViewDto } from '@/server/services/contracts/dto';
 import type { BoardCommands } from '../hooks/use-board-commands';
 import { BoardSettingsDialog, DuplicateBoardDialog, MoveBoardDialog } from './board-dialogs';
 import { ShareDialog } from './share-dialog';
@@ -15,7 +15,6 @@ export interface BoardDialogsHostProps {
   readonly users: readonly UserSummaryDto[];
   readonly commands: BoardCommands;
   readonly views: readonly ViewDto[];
-  readonly columns: readonly ColumnDto[];
   readonly onSetDefaultView: (viewId: string) => void;
 }
 
@@ -26,7 +25,6 @@ export function BoardDialogsHost({
   users,
   commands,
   views,
-  columns,
   onSetDefaultView,
 }: BoardDialogsHostProps) {
   const openChange = (name: BoardDialog) => (open: boolean) => {
@@ -53,7 +51,6 @@ export function BoardDialogsHost({
         board={board}
         commands={commands}
         views={views}
-        columns={columns}
         onSetDefaultView={onSetDefaultView}
       />
     </>

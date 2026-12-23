@@ -4,7 +4,8 @@ import {
   orderPaletteGroups,
   type PaletteSearchDto,
 } from '@/server/services/shell-search-model';
-import { G_CHORDS, buildNavCommands } from './nav-registry';
+import { permissionsFor } from '@/server/rbac/permissions';
+import { buildNavCommands, gChordTargets } from './nav-registry';
 import { canManageMembers, isLastOwner } from './pages/workspace-members-model';
 import { sortTreeAlpha, type TreeNode } from './sidebar/tree-model';
 import { sanitizeTreeSort } from './store';
@@ -109,7 +110,7 @@ describe('nav registry', () => {
       orgSlug: 'acme',
       crmBoards: { deals: { id: 'd1' }, contacts: { id: 'c1' } },
       workspaces: [{ id: 'w1', name: 'Sales CRM', color: 'green' }],
-      canAdmin: false,
+      permissions: permissionsFor(['member']),
     });
     const ids = list.map((command) => command.id);
     expect(ids).toEqual(
@@ -129,7 +130,7 @@ describe('nav registry', () => {
   });
 
   it('hides CRM rows until boards are known and shows Settings to admins', () => {
-    const list = buildNavCommands({ orgSlug: 'acme', canAdmin: true });
+    const list = buildNavCommands({ orgSlug: 'acme', permissions: permissionsFor(['admin']) });
     const ids = list.map((command) => command.id);
     expect(list.find((command) => command.id === 'go-admin')).toMatchObject({
       label: 'Settings',
@@ -140,9 +141,20 @@ describe('nav registry', () => {
   });
 
   it('maps G-chords to routes', () => {
-    expect(G_CHORDS.p?.('acme')).toBe('/acme/crm/pipeline');
-    expect(G_CHORDS.d?.('acme')).toBe('/acme/dashboards');
-    expect(G_CHORDS.h?.('acme')).toBe('/acme');
+    const targets = gChordTargets(
+      buildNavCommands({
+        orgSlug: 'acme',
+        crmBoards: { deals: { id: 'd1' } },
+        permissions: permissionsFor(['member']),
+      }),
+    );
+    expect(targets).toEqual({
+      h: '/acme',
+      m: '/acme/my-work',
+      i: '/acme/inbox',
+      p: '/acme/crm/pipeline',
+      d: '/acme/dashboards',
+    });
   });
 });
 

@@ -21,6 +21,7 @@ import {
   type InvoiceEmailFacts,
 } from '@/server/mail/invoice-email';
 import type { EmailAttachmentMeta } from '@/server/db/schema/receivables';
+import { filesToSend } from './attachments';
 import { documentFileName, readInvoiceDocument, type InvoiceDocument } from './invoice-document';
 import { issuePublicLink, publicInvoicePath } from './public-links';
 import type { DomainContext } from './_shared';
@@ -94,20 +95,7 @@ export const filesForEmail = scoped(async function filesForEmail(
   invoiceId: string,
   entityType: 'invoice' | 'estimate' = 'invoice',
 ): Promise<readonly { name: string; contentType: string; content: Uint8Array }[]> {
-  const found = await db.execute<{ name: string; content_type: string; data: Buffer | null }>(
-    sql`select name, content_type, data from ledger.attachments
-         where org_id = ${ctx.orgId}::uuid and entity_type = ${entityType} and entity_id = ${invoiceId}::uuid and send_with_email and storage = 'db' and data is not null
-         order by created_at`,
-  );
-  const files: { name: string; contentType: string; content: Uint8Array }[] = [];
-  let total = 0;
-  for (const row of found.rows) {
-    if (!row.data) continue;
-    total += row.data.byteLength;
-    if (total > MAX_EXTRA_BYTES) break;
-    files.push({ name: row.name, contentType: row.content_type, content: new Uint8Array(row.data) });
-  }
-  return files;
+  return filesToSend(ctx, entityType, invoiceId, MAX_EXTRA_BYTES);
 });
 
 const MAX_ATTEMPTS = 8;

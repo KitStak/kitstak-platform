@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Card, Eyebrow } from '@/components/ui';
-import { auditPath, readHistory, type HistoryParams } from '@/server/audit-history';
+import { ForbiddenPage } from '@/features/access/forbidden-page';
+import { auditPath, auditReader, readHistory, type HistoryParams } from '@/server/audit-history';
 
 export const metadata: Metadata = { title: 'Audit history' };
 const labels = {
@@ -28,7 +29,8 @@ const date = new Intl.DateTimeFormat('en-US', {
 
 export default async function AuditHistoryPage({ searchParams }: { searchParams: Promise<HistoryParams> }) {
   const history = await readHistory(await searchParams);
-  if (!history) notFound();
+  // A mangled link of a person who may read it is a missing page, not a refusal.
+  if (!history) return (await auditReader()) ? notFound() : <ForbiddenPage />;
   const { organization, sources, selected, page } = history;
   const latest = auditPath + '?source=' + selected;
   return (

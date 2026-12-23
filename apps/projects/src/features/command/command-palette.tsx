@@ -45,6 +45,7 @@ import { useShellStore } from '@/features/shell/store';
 import { markUsedSearch } from './usage-flags';
 import { useSelectionCommands } from './selection-commands';
 import { Item, REMOTE, groupClass, paletteFilter } from './palette-item';
+import { projectPaletteTabs } from './palette-rules';
 import {
   ProgramCreateItems,
   ProgramPickerGroup,
@@ -104,7 +105,7 @@ export function CommandPalette() {
   const results = useSearch(debounced, { enabled: open && debounced.length > 0 });
   const projects = useProjects({}, { enabled: open });
   const programs = usePrograms({}, { enabled: open, staleTime: 60_000 });
-  // New task is offered only to a person with a project to add to, as in the create menu.
+  // New task and New build are offered only to a person with a place to add to, as in the create menu.
   const places = useQuickAddPlaces({ enabled: open });
   const programKey = programKeyFromPath(pathname);
   const currentProgram = useProgram(programKey ?? '', {
@@ -197,6 +198,8 @@ export function CommandPalette() {
   const allPrograms = useMemo(() => (programs.data ?? []).filter((p) => !p.archivedAt), [programs.data]);
   const programKeys = useMemo(() => new Set(allPrograms.map((p) => p.key)), [allPrograms]);
   const inProgram = programKey && currentProgram.data?.key === programKey ? currentProgram.data : null;
+  // Inside a program its own group has these commands, so the general ones stay out.
+  const typedPrograms = { canCreate, canAddBuild: places.build, programs: inProgram ? [] : allPrograms };
 
   const pages = navigation();
 
@@ -326,8 +329,7 @@ export function CommandPalette() {
                   </Item>
                 ) : null}
                 <ProgramCreateItems
-                  canCreate={canCreate}
-                  hasPrograms={allPrograms.length > 0}
+                  viewer={{ canCreate, canAddBuild: places.build, programs: allPrograms }}
                   go={go}
                   onNewBuild={newBuild}
                   onPick={startPick}
@@ -335,28 +337,25 @@ export function CommandPalette() {
               </Command.Group>
             )}
 
-            {typing && programCreateLive(canCreate, allPrograms.length > 0 && !inProgram) ? (
+            {typing && programCreateLive(typedPrograms) ? (
               <Command.Group heading="Program commands" className={groupClass}>
-                <ProgramCreateItems
-                  canCreate={canCreate}
-                  hasPrograms={allPrograms.length > 0 && !inProgram}
-                  go={go}
-                  onNewBuild={newBuild}
-                  onPick={startPick}
-                />
+                <ProgramCreateItems viewer={typedPrograms} go={go} onNewBuild={newBuild} onPick={startPick} />
               </Command.Group>
             ) : null}
 
             {inProgram ? (
-              <ProgramWorkspaceGroup program={inProgram} typing={typing} go={go} onNewBuild={newBuild} />
+              <ProgramWorkspaceGroup
+                program={inProgram}
+                typing={typing}
+                canCreate={canCreate}
+                go={go}
+                onNewBuild={newBuild}
+              />
             ) : null}
 
             {currentProject ? (
               <Command.Group heading={`In ${currentProject.name}`} className={groupClass}>
-                {PROJECT_TABS.filter(
-                  (tab) =>
-                    tab !== 'settings' || currentProject.role === 'owner' || currentProject.role === 'editor',
-                ).map((tab) => (
+                {projectPaletteTabs(currentProject.role).map((tab) => (
                   <Item
                     key={tab}
                     value={`tab-${tab}`}

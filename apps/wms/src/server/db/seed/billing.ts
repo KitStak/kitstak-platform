@@ -300,6 +300,7 @@ async function seedContract(
           billNumber: await billNumber16(tx, new Date(calculatedAt)),
           calcStatus: 'Successful',
           clientId: client.id,
+          clientName: approved ? client.name : null,
           warehouseId,
           calculatedAt: isoOf(calculatedAt),
           periodStart: p.billStart,

@@ -442,6 +442,88 @@ export async function pageDocuments(
   return found.map(meta);
 }
 
+/** How many files each of these records has, for a list that shows a count. Files that were put away or have expired are not counted. */
+export async function countDocuments(
+  db: DocumentExecutor,
+  scope: DocumentOwner,
+  ownerType: string,
+  ownerIds: readonly string[],
+): Promise<ReadonlyMap<string, number>> {
+  const o = owner(scope);
+  const type = key(ownerType, 'ownerType');
+  if (ownerIds.length > MAX_IDS) throw new DocumentInputError(`at most ${MAX_IDS} ids`);
+  const list = ownerIds.map((id) => recordId(id, 'ownerIds'));
+  const counts = new Map<string, number>();
+  if (list.length === 0) return counts;
+  const found = rows(
+    await db.execute(sql`
+      select owner_id, count(*)::int as n from core.document_files
+       where org_id = ${o.orgId}::uuid and app = ${o.app} and owner_type = ${type}
+         and owner_id in (select jsonb_array_elements_text(${JSON.stringify(list)}::jsonb))
+         and deleted_at is null and (expires_at is null or expires_at > now())
+       group by owner_id`),
+  );
+  for (const row of found) counts.set(String(row.owner_id), Number(row.n));
+  return counts;
+}
+
+/**
+ * Sets labels on one file of a record (merged into what it has), such as whether it goes out with an
+ * email. The file's details afterwards, or null when it is not a live file of that record.
+ */
+export async function labelDocument(
+  db: DocumentExecutor,
+  scope: DocumentOwner,
+  of: DocumentRecord,
+  id: string,
+  labels: Record<string, string>,
+): Promise<DocumentMeta | null> {
+  const o = owner(scope);
+  const extra = links(labels);
+  if (typeof id !== 'string' || !UUID_RE.test(id)) return null;
+  const changed = rows(
+    await db.execute(sql`
+      update core.document_files
+         set links = links || ${JSON.stringify(extra)}::jsonb, updated_at = now()
+       where org_id = ${o.orgId}::uuid and app = ${o.app} and id = ${id}::uuid and ${belongs(of)}
+         and deleted_at is null and (expires_at is null or expires_at > now())
+      returning ${META}`),
+  );
+  return changed[0] ? meta(changed[0]) : null;
+}
+
+/**
+ * Copies the live files of one record onto another record of the same app and organization, as new
+ * files with the same bytes, names and labels, in the order they were added. Only files whose bytes
+ * are in the database are copied, so no two files ever share one stored object. Returns how many.
+ */
+export async function copyDocuments(
+  db: DocumentExecutor,
+  scope: DocumentOwner,
+  from: DocumentRecord,
+  to: DocumentRecord & { readonly purpose: string },
+): Promise<number> {
+  const o = owner(scope);
+  const source = record(from);
+  const target = record(to);
+  const purpose = key(to.purpose, 'purpose');
+  const made = rows(
+    await db.execute(sql`
+      insert into core.document_files
+        (org_id, app, purpose, owner_type, owner_id, links, name, content_type, size_bytes, sha256,
+         storage, data, uploaded_by, expires_at, created_at)
+      select org_id, app, ${purpose}, ${target.ownerType}, ${target.ownerId}, links, name, content_type,
+             size_bytes, sha256, 'db', data, uploaded_by, expires_at,
+             now() + (row_number() over (order by created_at, id)) * interval '1 microsecond'
+        from core.document_files
+       where org_id = ${o.orgId}::uuid and app = ${o.app}
+         and owner_type = ${source.ownerType} and owner_id = ${source.ownerId} and deleted_at is null
+         and (expires_at is null or expires_at > now()) and storage = 'db'
+      returning id`),
+  );
+  return made.length;
+}
+
 /** The files of one record, oldest first, never their bytes. Files that were put away or have expired are left out. */
 export async function listDocuments(
   db: DocumentExecutor,
@@ -597,6 +679,43 @@ export async function purgeLinkedDocuments(
       delete from core.document_files
        where org_id = ${o.orgId}::uuid and app = ${o.app} and links ->> ${link} in (select jsonb_array_elements_text(${JSON.stringify(list)}::jsonb))
       returning id`),
+  );
+  return gone.length;
+}
+
+/**
+ * Deletes every file that belongs to one of these records, whatever each file's purpose. For a set
+ * of records an app deletes for good in one go (its sample data). Returns how many.
+ */
+export async function purgeRecordDocuments(
+  db: DocumentExecutor,
+  scope: DocumentOwner,
+  ownerTypes: readonly string[],
+  ownerIds: readonly string[],
+): Promise<number> {
+  const o = owner(scope);
+  const types = ownerTypes.map((type) => key(type, 'ownerTypes'));
+  if (ownerIds.length > MAX_IDS) throw new DocumentInputError(`at most ${MAX_IDS} ids`);
+  const list = ownerIds.map((id) => recordId(id, 'ownerIds'));
+  if (types.length === 0 || list.length === 0) return 0;
+  const gone = rows(
+    await db.execute(sql`
+      delete from core.document_files
+       where org_id = ${o.orgId}::uuid and app = ${o.app}
+         and owner_type in (select jsonb_array_elements_text(${JSON.stringify(types)}::jsonb))
+         and owner_id in (select jsonb_array_elements_text(${JSON.stringify(list)}::jsonb))
+      returning id`),
+  );
+  return gone.length;
+}
+
+/** Deletes every file of one app in one organization, for an app that removes all of a workspace's data. Returns how many. */
+export async function removeAppDocuments(db: DocumentExecutor, scope: DocumentOwner): Promise<number> {
+  const o = owner(scope);
+  const gone = rows(
+    await db.execute(
+      sql`delete from core.document_files where org_id = ${o.orgId}::uuid and app = ${o.app} returning id`,
+    ),
   );
   return gone.length;
 }
