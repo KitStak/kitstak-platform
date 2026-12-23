@@ -298,8 +298,8 @@ export function withApi<const O extends ApiOptions, T>(
       if (orgMode === 'required' && !membership) {
         throw session ? new OrgRequiredError() : new UnauthenticatedError();
       }
-      // Org IP allow-list (admin center → Security). Cached per org; no-op when disabled.
-      if (membership) await enforceNetworkPolicy(membership.organization.id, ip);
+      // Org IP allow-list (admin center → Security). Comes with the membership; no-op when disabled.
+      if (membership) enforceNetworkPolicy(membership.network, ip);
 
       // Plan gate (docs/billing/CONTRACTS.md section 18), after org resolution and before RBAC.
       // Org-scoped calls need the `crm` module (dev/test default to allow-all, see
