@@ -56,7 +56,10 @@ async function loadAllItems(ctx: ServiceContext, boardId: string, groupId?: stri
   return all;
 }
 
-async function loadLinkedNames(ctx: ServiceContext, list: readonly ItemDto[]): Promise<Map<string, string>> {
+export async function loadLinkedNames(
+  ctx: ServiceContext,
+  list: readonly ItemDto[],
+): Promise<Map<string, string>> {
   const ids = new Set<string>();
   for (const item of list) {
     for (const value of Object.values(item.values) as unknown[]) {
