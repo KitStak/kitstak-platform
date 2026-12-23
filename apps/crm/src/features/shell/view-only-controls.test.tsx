@@ -9,7 +9,7 @@ import { act, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ViewOnlyGuard, WRITE_LABEL } from '@kitstak/ui/view-only';
+import { ViewOnlyGuard, WRITE_COMMAND } from '@kitstak/ui/view-only';
 import { TooltipProvider } from '@/components/ui';
 import type { ColumnDto } from '@/server/services/contracts/dto';
 
@@ -57,7 +57,7 @@ const render = (children: ReactNode) =>
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <TooltipProvider>
           {children}
-          <ViewOnlyGuard active notice={null} pathname="/acme" writeLabel={WRITE_LABEL} homeHref="/acme" />
+          <ViewOnlyGuard active notice={null} pathname="/acme" writeLabel={WRITE_COMMAND} homeHref="/acme" />
         </TooltipProvider>
       </QueryClientProvider>,
     ),
@@ -87,7 +87,7 @@ const COLUMN = {
 describe('the CRM in view only', () => {
   it('turns the label rule on in the shell', () => {
     const shell = readFileSync(path.join(import.meta.dirname, 'app-shell.tsx'), 'utf8');
-    expect(shell).toMatch(/<ViewOnlyGuard[^>]*writeLabel=\{WRITE_LABEL\}/);
+    expect(shell).toMatch(/<ViewOnlyGuard[^>]*writeLabel=\{WRITE_COMMAND\}/);
   });
 
   it('holds back a control that changes data', async () => {

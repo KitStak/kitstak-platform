@@ -20,7 +20,7 @@ import { ShellProvider, type ShellContextValue } from './shell-context';
 import { ShortcutsDialog } from './shortcuts-dialog';
 import { Sidebar } from './sidebar';
 import { PlanBanner } from '@kitstak/ui/plan-banner';
-import { ViewOnlyGuard, ViewOnlyPage, WRITE_LABEL, isWritePath } from '@kitstak/ui/view-only';
+import { ViewOnlyGuard, ViewOnlyPage, WRITE_COMMAND, isWritePath } from '@kitstak/ui/view-only';
 import { PROJECTS_WRITE_PATHS } from './write-paths';
 import { TopBar } from './top-bar';
 import { useShellHotkeys } from './use-shell-hotkeys';
@@ -84,7 +84,7 @@ function PlanViewOnly({ plan }: { readonly plan: ShellContextValue['plan'] }) {
       notice={plan?.notice ?? null}
       pathname={pathname}
       writePaths={PROJECTS_WRITE_PATHS}
-      writeLabel={WRITE_LABEL}
+      writeLabel={WRITE_COMMAND}
       writePage="inline"
       homeHref="/"
     />

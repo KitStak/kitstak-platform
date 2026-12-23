@@ -8,7 +8,7 @@ import path from 'node:path';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ViewOnlyGuard, WRITE_LABEL } from '@kitstak/ui/view-only';
+import { ViewOnlyGuard, WRITE_COMMAND } from '@kitstak/ui/view-only';
 
 const updateUser = vi.hoisted(() => vi.fn(async () => ({ data: {}, error: null })));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -55,7 +55,7 @@ const render = (children: ReactNode) =>
     root.render(
       <>
         {children}
-        <ViewOnlyGuard active notice={null} pathname="/" writeLabel={WRITE_LABEL} homeHref="/" />
+        <ViewOnlyGuard active notice={null} pathname="/" writeLabel={WRITE_COMMAND} homeHref="/" />
       </>,
     ),
   );
@@ -68,7 +68,7 @@ const held = () => document.querySelector<HTMLDialogElement>('[data-testid="view
 describe('Projects in view only', () => {
   it('turns the label rule on in the shell', () => {
     const shell = readFileSync(path.join(import.meta.dirname, 'app-shell.tsx'), 'utf8');
-    expect(shell).toMatch(/<ViewOnlyGuard[^>]*writeLabel=\{WRITE_LABEL\}/);
+    expect(shell).toMatch(/<ViewOnlyGuard[^>]*writeLabel=\{WRITE_COMMAND\}/);
   });
 
   it('holds back a control that changes data', async () => {
@@ -81,6 +81,18 @@ describe('Projects in view only', () => {
     await press('Add task');
     expect(add).not.toHaveBeenCalled();
     expect(held()).toBe(true);
+  });
+
+  it('opens a task whose name starts with a write word', async () => {
+    const open = vi.fn();
+    await render(
+      <button type="button" onClick={open}>
+        Approve the budget for samples
+      </button>,
+    );
+    await press('Approve the budget for samples');
+    expect(open).toHaveBeenCalledOnce();
+    expect(held()).toBe(false);
   });
 
   it('still lets a person save their own name', async () => {
