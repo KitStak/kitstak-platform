@@ -40,6 +40,7 @@ jobs:
     outputs:
       check: ${{ steps.pick.outputs.check }}
       skip: ${{ steps.pick.outputs.skip }}
+      mcp: ${{ steps.pick.outputs.mcp }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -190,6 +191,36 @@ jobs:
     steps:
       - name: Not needed for this change
         run: echo "deploy/ci-scope.mjs found no change that this job checks."
+
+  # The MCP server is outside the pnpm workspace, with its own npm lockfile, so turbo does not see it.
+  # Its tests also check what it sends against the Projects app's own schemas, so that app is installed
+  # too; with CI=true a missing schema fails instead of skipping. The tests that need a database with
+  # the read only role skip here (tools/kitstak-mcp/README.md, "Tests").
+  mcp:
+    name: mcp
+    needs: scope
+    if: ${{ needs.scope.outputs.mcp == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install the Projects workspace
+        run: pnpm install --frozen-lockfile --filter kitstak-projects...
+      - name: Install
+        working-directory: tools/kitstak-mcp
+        run: npm ci
+      - name: Typecheck
+        working-directory: tools/kitstak-mcp
+        run: npm run typecheck
+      - name: Unit tests
+        if: ${{ !cancelled() }}
+        working-directory: tools/kitstak-mcp
+        run: npm test
 
   # Prettier over the whole repo (.prettierrc.json, .prettierignore). Fix with `pnpm format`.
   format:
