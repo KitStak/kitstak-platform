@@ -104,13 +104,18 @@ async function addCustomerScoped(form: FormData) {
   const who = await actor();
   const input = newCustomer.safeParse(Object.fromEntries(form));
   if (!input.success || form.get('org') !== who.orgId) redirect(path + '?error=invalid');
+  // The name is checked under a lock, so a unique violation here is the suggested code: another app
+  // added a customer and took it first. A second try picks the next free code.
+  const codeTaken = (error: unknown) => {
+    const cause = error instanceof Error ? error.cause : undefined;
+    return !!cause && typeof cause === 'object' && 'code' in cause && cause.code === '23505';
+  };
+  const add = () => addSharedCustomer(db, who, input.data);
   try {
-    await addSharedCustomer(db, who, input.data);
+    await add().catch((error: unknown) => (codeTaken(error) ? add() : Promise.reject(error)));
   } catch (error) {
     if (error instanceof Error && error.message === 'Directory access denied') notFound();
-    const cause = error instanceof Error ? error.cause : undefined;
-    const code = cause && typeof cause === 'object' && 'code' in cause ? cause.code : null;
-    if (code === '23505' || (error instanceof Error && error.message === 'Customer name in use'))
+    if (error instanceof Error && error.message === 'Customer name in use')
       redirect(path + '?error=customer');
     if (error instanceof Error && error.message === 'Invalid customer') redirect(path + '?error=invalid');
     console.error('[portal] Customer add failed');
