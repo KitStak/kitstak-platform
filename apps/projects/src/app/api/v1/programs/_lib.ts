@@ -1,15 +1,15 @@
 /**
  * Helpers for the program routes (docs/programs/SPEC.md 4.7): query parsing and file downloads.
- * File routes use the same session and entitlement checks as `apiRoute`, then answer with the file.
+ * File routes use the same session and plan checks as `apiRoute`, then answer with the file.
  */
 import { runRequest } from '@kitstak/db/request-pool';
 import 'server-only';
 import { requirePermission, type Permission } from '@/server/request-permission';
 import { NextResponse } from 'next/server';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
-import { orgHasProjectsModule } from '@/server/entitlements';
 import { DomainError } from '@/server/errors';
 import { errorResponse } from '@/server/http/api';
+import { assertPlanAllows } from '@/server/plan-gate';
 import { auditDenied, getApiContext } from '@/server/session';
 
 export const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -60,8 +60,8 @@ export function fileRoute<P>(
       const context = await getApiContext(request);
       verified = context;
       if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
-      if (!(await orgHasProjectsModule(context.org.id)))
-        throw new DomainError('NOT_ENTITLED', 'KitStak Projects is not turned on for this organization.');
+      // A download is a read: it works in view only and is refused when Projects is not in the plan (F-156).
+      await assertPlanAllows(context.org.id, { write: false });
       const ctx = toDomainContext(context);
       const params = await route.params;
       await requirePermission(ctx, options.permission, params);

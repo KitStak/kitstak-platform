@@ -7,12 +7,13 @@
  * The standalone fallbacks (`SUBSCRIPTION_LIFECYCLE.md` section 4.2) run in every configuration that
  * has Projects, whatever the partner's state: the material list kept by hand without the WMS
  * (FB-01), hours logged by hand without Crew (FB-02) and the Projects report without Pulse (FB-06).
+ * Those three checks live in `src/test/matrix-fallbacks.ts`, because the Projects job of a pull
+ * request runs them too, on a cut of the release set (`standalone-fallbacks.db.test.ts`).
  *
  * Runs with `pnpm --filter kitstak-projects test:matrix` against DATABASE_URL.
  */
 import * as vitest from 'vitest';
 import { vi } from 'vitest';
-import { sql } from 'drizzle-orm';
 import { switcherApps } from '@kitstak/ui/app-switcher';
 import {
   LOCAL_URLS,
@@ -23,7 +24,6 @@ import {
   expectedGate,
   expectedSwitcher,
   levelOf,
-  NOT_APPLICABLE,
   ownerContext,
   ownerDomainContext,
   switcherList,
@@ -45,20 +45,13 @@ const { getPlanView } = await import('@/server/plan');
 const { integrationAvailability } = await import('@/server/integrations/detect');
 const { pulseProfit } = await import('@/server/integrations/pulse-profit');
 const { readCrewTimeOff } = await import('@/server/integrations/crew-time-off');
-const { createProject } = await import('@/server/domain/projects');
-const { createTask } = await import('@/server/domain/tasks');
-const time = await import('@/server/domain/time');
-const materials = await import('@/server/domain/materials');
-const { getPortfolioReport } = await import('@/server/domain/portfolio');
+const { fallbackChecks, setupFallbacks } = await import('@/test/matrix-fallbacks');
 type DomainContext = import('@/server/domain/_shared').DomainContext;
 
 const ORIGIN = LOCAL_URLS.projects;
 const handler = apiRoute(async () => ({ ok: true }), { permission: 'core.org.read' });
 const domainContext = (org: MatrixOrg) => ownerDomainContext(org) as unknown as DomainContext;
 const level = levelOf;
-
-/** The task the fallback checks log hours on, made once for the matrix organization. */
-const fixture = { projectId: '', taskId: '' };
 
 const checks: MatrixCheck[] = [
   {
@@ -159,76 +152,16 @@ const checks: MatrixCheck[] = [
       return answer.available ? 'on' : 'off';
     },
   },
-  {
-    // FB-01: project materials without the WMS are a list typed by hand. The same answer whether
-    // the WMS is full, view only or locked: Projects never asks the WMS before it takes a line.
-    surface: 'fallback:FB-01 manual materials',
-    expected: (s) => (expectedGate(s, 'projects') === 'full' ? 'listed 12 box by hand' : NOT_APPLICABLE),
-    actual: async (org) => {
-      const ctx = domainContext(org);
-      const line = await materials.createMaterial(ctx, fixture.projectId, {
-        name: 'Corner brackets',
-        quantity: 12,
-        unit: 'box',
-      });
-      try {
-        const listed = await materials.listMaterials(ctx, fixture.projectId);
-        const row = listed.find((material) => material.id === line.id);
-        return row ? `listed ${row.quantity} ${row.unit} by hand` : 'not saved';
-      } finally {
-        await materials.deleteMaterial(ctx, line.id);
-      }
-    },
-  },
-  {
-    // FB-02: project labor without Crew is hours typed by hand. The same answer whether Crew is
-    // full, view only or locked: Projects never asks Crew before it takes an entry.
-    surface: 'fallback:FB-02 manual hours',
-    expected: (s) => (expectedGate(s, 'projects') === 'full' ? 'logged 90 minutes by hand' : NOT_APPLICABLE),
-    actual: async (org) => {
-      const ctx = domainContext(org);
-      const entry = await time.addManualTime(ctx, {
-        taskId: fixture.taskId,
-        minutes: 90,
-        date: '2026-12-01',
-      });
-      try {
-        const minutes = await db.execute<{ minutes: number; source: string }>(
-          sql`select duration_minutes as minutes, source from pm.time_entries where id = ${entry.id} and org_id = ${org.orgId}`,
-        );
-        const row = minutes.rows[0];
-        return row
-          ? `logged ${row.minutes} minutes by ${row.source === 'manual' ? 'hand' : row.source}`
-          : 'not saved';
-      } finally {
-        await time.deleteTimeEntry(ctx, entry.id);
-      }
-    },
-  },
-  {
-    // FB-06: the Projects report is Projects' own and needs no Pulse.
-    surface: 'fallback:FB-06 own report',
-    expected: (s) => (expectedGate(s, 'projects') === 'locked' ? NOT_APPLICABLE : 'report on 1 project'),
-    actual: async (org) => {
-      const report = await getPortfolioReport(domainContext(org), { weeks: 4 });
-      return report.scope.kind === 'portfolio'
-        ? `report on ${report.scope.projectCount} project`
-        : 'not a portfolio report';
-    },
-  },
+  // FB-01, FB-02 and FB-06. The pull request cut reads the same three checks
+  // (`standalone-fallbacks.db.test.ts`).
+  ...fallbackChecks,
 ];
 
 await describeMatrix(vitest, {
   app: 'projects',
   warehouse: true,
   checks,
-  setup: async (org) => {
-    const ctx = domainContext(org);
-    const project = await createProject(ctx, { key: 'FBK', name: 'Standalone work', visibility: 'org' });
-    const task = await createTask(ctx, { projectId: project.id, title: 'Build by hand' });
-    fixture.projectId = project.id;
-    fixture.taskId = task.id;
-  },
+  setup: setupFallbacks,
   beforeEach: async (org) => {
     const owner = ownerContext(org);
     const { assignments: coreAssignments } = await coreAccess(db, org.orgId, org.userId, [owner.orgRole]);
