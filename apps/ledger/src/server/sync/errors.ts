@@ -4,6 +4,7 @@
  * code is kept for the log.
  */
 import { cutText } from '@kitstak/contracts/cut-text';
+import type { RemoteRef } from './types';
 
 export type SyncErrorKind =
   'auth' | 'rate_limited' | 'stale' | 'refused' | 'network' | 'not_found' | 'setup' | 'duplicate';
@@ -12,6 +13,8 @@ export class SyncError extends Error {
   readonly kind: SyncErrorKind;
   readonly remoteCode: string | null;
   readonly retryAfterSeconds: number | null;
+  /** Set when the main record was saved there and only a write that follows it failed. */
+  landed: RemoteRef | null = null;
   constructor(
     kind: SyncErrorKind,
     message: string,

@@ -6,7 +6,8 @@ import { BadRequestError, ForbiddenError, NotFoundError } from '@/server/http/er
 import { publish } from '@/server/realtime/publisher';
 import { requireBoard, requireItem } from './access';
 import { logActivity } from './activity';
-import { inTransaction, isOrgAdmin, type ServiceContext, concurrently } from './context';
+import { inTransaction, type ServiceContext, concurrently } from './context';
+import { adminMay } from '../rbac/authorize';
 import type { FileDto, ReactionDto, UpdateDto, UserSummaryDto } from './contracts/dto';
 import type { CreateUpdateInput, EditUpdateInput } from './contracts/item-inputs';
 import { toFileDto } from './files';
@@ -256,7 +257,7 @@ export async function createUpdate(
 }
 
 function assertAuthorOrModerator(ctx: ServiceContext, row: UpdateRow): void {
-  if (ctx.userId !== null && row.authorId !== ctx.userId && !isOrgAdmin(ctx)) {
+  if (ctx.userId !== null && row.authorId !== ctx.userId && !adminMay(ctx, 'crm.updates.moderate')) {
     throw new ForbiddenError('Only the author can change this update');
   }
 }

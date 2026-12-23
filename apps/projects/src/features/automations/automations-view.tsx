@@ -62,13 +62,13 @@ import {
 } from '@/server/actions/automations';
 import { useShell } from '@/features/shell/shell-context';
 import { usePrograms } from '@/lib/hooks/use-programs';
+import { automationsTab, hasOtherApps, offeredCategories, offeredRecipes } from './offers';
 import { RecordRecipes } from './record-recipes';
 import { LocalTime } from '@/features/task/local-time';
 import { SampleProjectButton } from '@/features/onboarding/sample-project-button';
 import { AutomationBuilder, blankDraft, draftFromRule, type AutomationDraft } from './automation-builder';
 import {
   RECIPES,
-  RECIPE_CATEGORIES,
   actsOnBuilds,
   buildWords,
   triggerOption,
@@ -82,7 +82,6 @@ export interface AutomationRow extends AutomationDTO {
   readonly sentence: string;
 }
 
-type Tab = 'rules' | 'recipes' | 'history' | 'apps';
 type StateFilter = 'all' | 'on' | 'off';
 const STATE_FILTERS: readonly StateFilter[] = ['all', 'on', 'off'];
 const RUN_FILTERS: readonly RunFilter[] = ['all', 'success', 'failed'];
@@ -135,15 +134,7 @@ function RecipeIcon({ recipe, className }: { readonly recipe: Recipe; readonly c
   );
 }
 
-function RecipeCard({
-  recipe,
-  onUse,
-  connected,
-}: {
-  readonly recipe: Recipe;
-  readonly onUse: () => void;
-  readonly connected: boolean;
-}) {
+function RecipeCard({ recipe, onUse }: { readonly recipe: Recipe; readonly onUse: () => void }) {
   return (
     <li className="group flex flex-col gap-3 rounded-xl border border-border-subtle bg-panel p-4 shadow-xs transition-[border-color,box-shadow] duration-[var(--duration-fast)] hover:border-border-strong hover:shadow-sm">
       <div className="flex items-start gap-3">
@@ -162,10 +153,7 @@ function RecipeCard({
       </p>
       <div className="flex items-center justify-between gap-2">
         {recipe.needs ? (
-          <Badge tone={connected ? 'info' : 'neutral'}>
-            {recipe.needs === 'crm' ? 'Uses KitStak CRM' : 'Uses KitStak WMS'}
-            {connected ? '' : ' (not connected)'}
-          </Badge>
+          <Badge tone="info">{recipe.needs === 'crm' ? 'Uses KitStak CRM' : 'Uses KitStak WMS'}</Badge>
         ) : (
           <span />
         )}
@@ -346,9 +334,7 @@ export function AutomationsView({
     () => (programsQuery.data ?? []).filter((program) => !program.archivedAt),
     [programsQuery.data],
   );
-  const tab = (
-    ['rules', 'recipes', 'apps', 'history'].includes(params?.get('tab') ?? '') ? params?.get('tab') : 'rules'
-  ) as Tab;
+  const tab = automationsTab(params?.get('tab'), integrations);
   const projectFilter = params?.get('project') ?? 'all';
   const [query, setQuery] = useState('');
   // In the URL so the tiles above the list link to it already filtered (`?state=on`, `?result=failed`).
@@ -545,7 +531,7 @@ export function AutomationsView({
     void queryClient.invalidateQueries({ queryKey: ['automations', 'history'] });
   };
 
-  const recipeList = RECIPES.filter(
+  const recipeList = offeredRecipes(RECIPES, integrations).filter(
     (recipe) => recipeCategory === 'All' || recipe.categories.includes(recipeCategory),
   );
   const rulesEmpty = list.length === 0;
@@ -615,7 +601,7 @@ export function AutomationsView({
               <TabsTrigger value="recipes" data-testid="automations-tab-recipes">
                 Recipes
               </TabsTrigger>
-              {integrations.crm || integrations.wms ? (
+              {hasOtherApps(integrations) ? (
                 <TabsTrigger value="apps" data-testid="automations-tab-apps">
                   From CRM and WMS
                 </TabsTrigger>
@@ -663,12 +649,7 @@ export function AutomationsView({
                   {RECIPES.filter((r) => r.categories.includes('Popular') && !r.needs)
                     .slice(0, 3)
                     .map((recipe) => (
-                      <RecipeCard
-                        key={recipe.id}
-                        recipe={recipe}
-                        connected
-                        onUse={() => openRecipe(recipe)}
-                      />
+                      <RecipeCard key={recipe.id} recipe={recipe} onUse={() => openRecipe(recipe)} />
                     ))}
                 </ul>
               </div>
@@ -772,7 +753,7 @@ export function AutomationsView({
               className="min-w-max [&>button]:whitespace-nowrap"
               value={recipeCategory}
               onValueChange={(value) => setRecipeCategory(value as RecipeCategory | 'All')}
-              options={[...RECIPE_CATEGORIES, 'All' as const].map((category) => ({
+              options={[...offeredCategories(RECIPES, integrations), 'All' as const].map((category) => ({
                 value: category,
                 label: category,
               }))}
@@ -788,7 +769,6 @@ export function AutomationsView({
               <RecipeCard
                 key={recipe.id}
                 recipe={recipe}
-                connected={!recipe.needs || integrations[recipe.needs]}
                 onUse={() =>
                   canAdd
                     ? openRecipe(recipe)

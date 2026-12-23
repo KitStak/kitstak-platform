@@ -4,7 +4,7 @@
  * group collapse, selection + bulk bar, keyboard grid, Column Center, search empty state.
  * Every record the spec creates is deleted again.
  */
-import path from 'node:path';
+import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { authedTest as test, expect } from './support/fixtures';
 
@@ -19,25 +19,13 @@ async function openDeals(page: Page) {
 
 /** axe-core run scoped to the table root; returns serious/critical violations only. */
 async function axeViolations(page: Page) {
-  await page.addScriptTag({ path: path.resolve('node_modules/axe-core/axe.min.js') });
-  return page.evaluate(async () => {
-    const axe = (
-      window as unknown as {
-        axe: {
-          run: (
-            ctx: unknown,
-          ) => Promise<{ violations: { id: string; impact: string; nodes: { target: string[] }[] }[] }>;
-        };
-      }
-    ).axe;
-    const result = await axe.run('[data-testid="board-table-root"]');
-    return result.violations
-      .filter((violation) => violation.impact === 'critical' || violation.impact === 'serious')
-      .map(
-        (violation) =>
-          `${violation.impact} ${violation.id} x${violation.nodes.length} ${violation.nodes[0]?.target.join(' ')}`,
-      );
-  });
+  const result = await new AxeBuilder({ page }).include('[data-testid="board-table-root"]').analyze();
+  return result.violations
+    .filter((violation) => violation.impact === 'critical' || violation.impact === 'serious')
+    .map(
+      (violation) =>
+        `${violation.impact} ${violation.id} x${violation.nodes.length} ${violation.nodes[0]?.target.join(' ')}`,
+    );
 }
 
 // The dev server is shared by many agents; first compiles and loaded APIs can be slow.
@@ -80,15 +68,22 @@ test.describe('board table', () => {
     await expect(row).toBeVisible();
     await expect(row).not.toHaveAttribute('data-pending', 'true', { timeout: 60_000 });
 
-    // Inline rename: click the text, type, Enter.
+    // Inline rename: the pencil that shows on hover (a click on the name opens the item), type, Enter.
     const itemId = await row.getAttribute('data-item-id');
-    await row.locator('[data-name-text]').click();
+    await row.hover();
+    await row.getByTestId('name-edit').click();
     const nameInput = grid(page).locator(`[data-item-id="${itemId}"]`).getByTestId('name-input');
     await expect(nameInput).toBeFocused();
     await nameInput.fill(`${name} renamed`);
+    // The rename is saved before the row is deleted: the first save compiles its route on a dev server.
+    const saved = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PATCH' && response.url().endsWith(`/api/v1/items/${itemId}`),
+    );
     await nameInput.press('Enter');
     const renamed = rowNamed(page, `${name} renamed`);
     await expect(renamed).toBeVisible();
+    expect((await saved).ok()).toBe(true);
 
     // Delete from the row menu, then Undo, then delete for good.
     await renamed.hover();
@@ -186,14 +181,12 @@ test.describe('board table', () => {
     expect(diagnostics.errors).toEqual([]);
   });
 
-  test('double-click rename fills the name cell and selects the whole name', async ({
-    page,
-    diagnostics,
-  }) => {
+  test('rename fills the name cell and selects the whole name', async ({ page, diagnostics }) => {
     await openDeals(page);
     const row = grid(page).getByTestId('item-row').first();
     const original = (await row.locator('[data-name-text]').textContent()) ?? '';
-    await row.locator('[data-name-text]').dblclick();
+    await row.hover();
+    await row.getByTestId('name-edit').click();
     const input = row.getByTestId('name-input');
     await expect(input).toBeFocused();
     await expect
