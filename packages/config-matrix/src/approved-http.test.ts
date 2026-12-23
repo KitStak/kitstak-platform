@@ -125,6 +125,8 @@ describe('routes absent on the pinned baseline', () => {
     expect(absentAtBaseline.map((r) => r.route)).toEqual([
       'projects.production',
       'crew.everything',
+      'crew.person-panel',
+      'crew.agency-panel',
       'projects.program-work-orders',
       'projects.program-work-order',
       'projects.program-lines',

@@ -39,6 +39,26 @@ export function crewMock({ url, email, org, init, records }: MockRequest): Respo
       return ['owner', 'admin', 'payroll'].includes(role) ? absent() : deny();
     case '/api/v1/import/' + records.missingBatchId + '/errors.csv':
       return ['owner', 'admin', 'payroll', 'supervisor'].includes(role) ? absent() : deny();
+    case '/api/v1/people/' + records.hiddenPersonId + '/panel':
+      if (!kitstak || role !== 'supervisor') throw Error('Unexpected Crew person panel');
+      return absent();
+    case '/api/v1/people/' + (kitstak ? records.visiblePersonId : records.personId) + '/panel': {
+      const id = kitstak ? records.visiblePersonId : records.personId;
+      return role === 'none'
+        ? deny()
+        : ok({
+            subject: { kind: 'employee', name: 'Demo' },
+            sections: [
+              { id: 'core.employee.overview', content: { facts: [] } },
+              {
+                id: 'crew.employee.schedule',
+                content: { href: '/people/' + id + '?tab=schedule', facts: [] },
+              },
+            ],
+          });
+    }
+    case '/api/v1/agencies/' + records.missingAgencyId + '/panel':
+      return ['owner', 'admin', 'payroll', 'supervisor'].includes(role) ? absent() : deny();
     case '/api/v1/me':
       return ok({
         user: { email },

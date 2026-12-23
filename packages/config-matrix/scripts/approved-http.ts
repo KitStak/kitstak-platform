@@ -78,6 +78,22 @@ export const absentAtBaseline = [
     added: '#480',
   },
   {
+    app: 'crew',
+    route: 'crew.person-panel',
+    path: '/api/v1/people/:id/panel',
+    permission: 'crew:read',
+    fixture: undefined,
+    added: '#562',
+  },
+  {
+    app: 'crew',
+    route: 'crew.agency-panel',
+    path: '/api/v1/agencies/:id/panel',
+    permission: 'person:manage',
+    fixture: undefined,
+    added: '#562',
+  },
+  {
     app: 'projects',
     route: 'projects.program-work-orders',
     path: '/api/v1/programs/:id/work-orders',
