@@ -113,11 +113,13 @@ test.describe('board views', () => {
     const cardId = await card.getAttribute('data-card-id');
     expect(cardId).toBeTruthy();
 
-    // The arrows belong to the drag only once the pick up is announced; before that they scroll.
+    // The arrows belong to the drag only once the card is picked up; before that they scroll.
     const announcement = page.locator('[id^="DndLiveRegion"]');
     await card.focus();
     await page.keyboard.press('Space');
     await expect(announcement).toContainText('is over Lead');
+    // dnd-kit starts listening for the arrows in a timer it queued just before; let that run first.
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve)));
     await page.keyboard.press('ArrowRight');
     await expect(announcement).toContainText('is over Discovery');
     await page.keyboard.press('Space');

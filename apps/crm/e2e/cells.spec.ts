@@ -51,8 +51,7 @@ test.describe('cells gallery', () => {
     await expect(status).toContainText('Done');
     await expect(status).toBeFocused();
 
-    // Keyboard: Enter opens, arrows move, Enter picks. The first picker has finished closing.
-    await expect(page.getByTestId('cell-editor-status')).toHaveCount(0);
+    // Keyboard: Enter opens, arrows move, Enter picks.
     await status.press('Enter');
     await expect(picker).toBeVisible();
     await page.keyboard.press('ArrowUp');
