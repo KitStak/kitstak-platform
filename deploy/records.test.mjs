@@ -15,13 +15,20 @@ const doc = (name) => read(DOCS + name);
 
 /** The text under a heading that starts with `title`, up to the next heading of the same level. */
 function section(text, level, title) {
+  // A line that starts with # inside a code fence is not a heading.
+  let fenced = false;
   const lines = text.split('\n');
+  const heading = lines.map((line) => {
+    if (/^\s*```/.test(line)) fenced = !fenced;
+    return !fenced && /^#+ /.test(line);
+  });
   const mark = '#'.repeat(level) + ' ';
   const start = lines.findIndex(
-    (line) => line.startsWith(mark + title) && !/^\w/.test(line.slice((mark + title).length)),
+    (line, i) =>
+      heading[i] && line.startsWith(mark + title) && !/^\w/.test(line.slice((mark + title).length)),
   );
   if (start < 0) return null;
-  const end = lines.findIndex((line, i) => i > start && /^#+ /.test(line) && line.indexOf(' ') <= level);
+  const end = lines.findIndex((line, i) => i > start && heading[i] && line.indexOf(' ') <= level);
   return lines.slice(start + 1, end < 0 ? undefined : end).join('\n');
 }
 
@@ -188,6 +195,7 @@ test('PROC-03: every shared package states its purpose and has two users or a re
     ]),
   );
   const reasons = section(readme, 3, 'Packages with fewer than two users');
+  assert.ok(reasons, 'packages/README.md lists the packages with fewer than two users');
   const excused = new Set([...reasons.matchAll(/^- `(@kitstak\/[a-z-]+)`: \S/gm)].map((match) => match[1]));
 
   assert.deepEqual([...purpose.keys()].sort(), packages.map(({ name }) => name).sort());
