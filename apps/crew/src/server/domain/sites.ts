@@ -51,15 +51,11 @@ export const updateGeneralSettings = scoped(async function updateGeneralSettings
     const nextDefault = isDefaultMemberRole(input.defaultMemberRole) ? input.defaultMemberRole : 'none';
     if (nextDefault !== before.defaultMemberRole) {
       if (ctx.actorKind !== 'user') throw forbidden(refusalMessage({ code: 'token' }));
+      const assignments = access.assignments ?? crewAssignments(access);
       const refusal = defaultRoleRefusal(
         {
-          principal: {
-            kind: 'session',
-            orgId: ctx.orgId,
-            userId: ctx.userId,
-            assignments: access.assignments ?? crewAssignments(access),
-          },
-          ...grantorStanding(access.role, ctx.orgRole),
+          principal: { kind: 'session', orgId: ctx.orgId, userId: ctx.userId, assignments },
+          ...grantorStanding('crew', assignments, ctx.orgRole),
           signedInAt: ctx.signedInAt ?? null,
         },
         {

@@ -16,6 +16,7 @@
  */
 import { grantRefusal, type GrantRefusal, type GrantRequest, type Grantor } from './grant';
 import { isSensitive } from './registry';
+import type { RoleAssignment } from './types';
 
 /** How long after signing in a session may make a sensitive change. The shared sign in layer's `freshAge`. */
 export const FRESH_SESSION_MS = 15 * 60_000;
@@ -84,14 +85,21 @@ export interface SensitiveGrantor extends Omit<Grantor, 'freshSession'> {
 }
 
 /**
- * The grantor's standing for the rule, from the role names an app session carries under the earlier role model.
- * Kept here so app code passes its roles in and does not compare role names beside the rule.
+ * The grantor's standing for the rule. App owner is read from the registry: the grantor holds the app's owner
+ * template. Organization owner or admin is read from the organization role the session carries, which is the
+ * one input with no registry record in an app that does not load Core assignments. Kept here so app code
+ * passes its facts in and compares no role name beside the rule.
  */
 export function grantorStanding(
-  appRole: string | null | undefined,
+  app: string,
+  assignments: readonly RoleAssignment[],
   orgRole: string | null | undefined,
 ): Pick<Grantor, 'appOwner' | 'orgOwnerOrAdmin'> {
-  return { appOwner: appRole === 'owner', orgOwnerOrAdmin: orgRole === 'owner' || orgRole === 'admin' };
+  const owner = app + '.owner';
+  return {
+    appOwner: assignments.some((grant) => grant.role === owner && grant.permissions.length > 0),
+    orgOwnerOrAdmin: orgRole === 'owner' || orgRole === 'admin',
+  };
 }
 
 /** Null when the grantor may make the change, else the first rule of the common rule that refuses it. */

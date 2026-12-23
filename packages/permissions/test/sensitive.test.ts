@@ -172,10 +172,15 @@ describe('refusalMessage', () => {
     expect(sensitiveOf(PERMISSIONS.map((p) => p.id))).toHaveLength(142);
   });
 
-  it('reads a grantor standing from role names in one place', () => {
-    expect(grantorStanding('owner', 'member')).toEqual({ appOwner: true, orgOwnerOrAdmin: false });
-    expect(grantorStanding('admin', 'admin')).toEqual({ appOwner: false, orgOwnerOrAdmin: true });
-    expect(grantorStanding('manager', 'owner')).toEqual({ appOwner: false, orgOwnerOrAdmin: true });
-    expect(grantorStanding(null, undefined)).toEqual({ appOwner: false, orgOwnerOrAdmin: false });
+  it('reads a grantor standing from the registry owner template and the organization role', () => {
+    const owner = [assignTemplate('pulse.owner')];
+    const admin = [assignTemplate('pulse.admin')];
+    expect(grantorStanding('pulse', owner, 'member')).toEqual({ appOwner: true, orgOwnerOrAdmin: false });
+    expect(grantorStanding('pulse', admin, 'admin')).toEqual({ appOwner: false, orgOwnerOrAdmin: true });
+    expect(grantorStanding('crew', owner, 'owner')).toEqual({ appOwner: false, orgOwnerOrAdmin: true });
+    expect(grantorStanding('pulse', [{ ...owner[0]!, permissions: [] }], null)).toEqual({
+      appOwner: false,
+      orgOwnerOrAdmin: false,
+    });
   });
 });

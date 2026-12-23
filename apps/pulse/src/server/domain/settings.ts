@@ -347,15 +347,11 @@ export const updateSettings = scoped(async function updateSettings(
     // at once, so it is checked like a grant and may hold no sensitive permission. The saved value stays.
     if (patch.defaultMemberRole !== undefined && patch.defaultMemberRole !== before.defaultMemberRole) {
       if (ctx.actorKind !== 'user') throw forbidden(refusalMessage({ code: 'token' }));
+      const assignments = access.assignments ?? pulseAssignments(access.role, access.seesMoneySwitch);
       const refusal = defaultRoleRefusal(
         {
-          principal: {
-            kind: 'session',
-            orgId: ctx.orgId,
-            userId: ctx.userId,
-            assignments: access.assignments ?? pulseAssignments(access.role, access.seesMoneySwitch),
-          },
-          ...grantorStanding(access.role, ctx.orgRole),
+          principal: { kind: 'session', orgId: ctx.orgId, userId: ctx.userId, assignments },
+          ...grantorStanding('pulse', assignments, ctx.orgRole),
           signedInAt: ctx.signedInAt ?? null,
         },
         {
