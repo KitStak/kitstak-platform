@@ -40,7 +40,7 @@ describe('envelope', () => {
     });
     expect(failureBody(new AppError('VALIDATION', 'Bad', { fieldErrors: { a: ['x'] } }), 'r1')).toEqual({
       success: false,
-      error: 'Bad',
+      error: { code: 'VALIDATION', message: 'Bad', fields: { a: 'x' }, requestId: 'r1' },
       code: 'VALIDATION',
       fieldErrors: { a: ['x'] },
       requestId: 'r1',

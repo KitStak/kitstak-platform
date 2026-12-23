@@ -134,7 +134,10 @@ describe('defineRoute entitlement gate', () => {
     expect(await blocked.json()).toMatchObject({
       success: false,
       code: 'ENTITLEMENT_MISSING',
-      error: 'WMS is not in your plan yet. Add it in the Portal to use it.',
+      error: {
+        code: 'ENTITLEMENT_MISSING',
+        message: 'WMS is not in your plan yet. Add it in the Portal to use it.',
+      },
     });
 
     await grantModule(entitlementsDb(), orgId, 'wms');
@@ -156,7 +159,10 @@ describe('defineRoute entitlement gate', () => {
     expect(await write.json()).toMatchObject({
       success: false,
       code: 'PLAN_READ_ONLY',
-      error: 'Your plan is view only right now. Pick a plan in the Portal to make changes.',
+      error: {
+        code: 'PLAN_READ_ONLY',
+        message: 'Your plan is view only right now. Pick a plan in the Portal to make changes.',
+      },
     });
   });
 

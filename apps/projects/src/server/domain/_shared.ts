@@ -36,6 +36,8 @@ export interface DomainContext {
   readonly orgRole: OrgRole;
   readonly coreAssignments?: ProjectsContext['coreAssignments'];
   readonly assignments?: ProjectsContext['assignments'];
+  /** When the session was made. Null for a token. A sensitive grant needs a recent one (AZ-22). */
+  readonly signedInAt?: Date | string | null;
   /** `automation` / `integration` / `system` actors skip notifications to themselves and automations re-entry rules. */
   readonly actorKind: ActorKind;
   /** Automation recursion depth (executor sets it; user requests start at 0). */
@@ -53,6 +55,7 @@ export function toDomainContext(ctx: ProjectsContext): DomainContext {
     orgRole: ctx.orgRole,
     coreAssignments: ctx.coreAssignments,
     ...(ctx.assignments ? { assignments: ctx.assignments } : {}),
+    signedInAt: ctx.session?.session?.createdAt ?? null,
     actorKind: 'user',
   };
 }
