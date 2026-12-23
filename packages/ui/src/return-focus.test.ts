@@ -6,7 +6,7 @@
  * found again, or replaced by something close to it.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { rememberOpener, returnFocusTarget } from './dialog';
+import { rememberOpener, returnFocusTarget } from './primitives/dialog';
 
 beforeEach(() => {
   // jsdom draws nothing, so every element would look hidden. Here every element is on screen.
