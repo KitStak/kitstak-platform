@@ -124,6 +124,7 @@ describe.skipIf(!ready)('an approved bill keeps its vendor (DB-09)', () => {
     // The draft takes the name of the day it is approved.
     await approveBill(owner, draft.id);
     await rename(vendorId, 'Corner Three');
+    // Approval copied the name, so the later rename does not reach the bill.
     expect((await getBillDetail(owner, draft.number))!.vendor.name).toBe('Corner Holdings');
   });
 
