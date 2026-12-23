@@ -13,7 +13,6 @@ import { pickableTasks, tasksOfProjects } from '@/server/integrations/projects';
 import { buildBillsToJob, readBuilds } from '@/server/integrations/programs';
 import { conflict, DomainError, forbidden, invalid, notFound } from '@/server/errors';
 import { SUPERVISOR_EDIT_DAYS, type JobStatusValue, type StreamSource } from '@/lib/constants';
-import { canPulse } from '@/lib/permissions';
 import { addDays } from '@/lib/profit';
 import type {
   LogGridDTO,
@@ -40,7 +39,7 @@ import {
   type DomainContext,
 } from './_shared';
 import { isTypedSource } from '@/lib/entry-dates';
-import { requirePulse, type PulseAccess } from './access';
+import { mayPulse, requirePulse, type PulseAccess } from './access';
 import { logActivity } from './activity';
 import { getSiteRow, resolveSite } from './catalog';
 import { getJobRow, type JobRow } from './jobs';
@@ -143,7 +142,7 @@ export const assertCanLogDay = scoped(async function assertCanLogDay(
   timezone: string,
   date: string,
 ): Promise<void> {
-  if (canPulse(access, 'production:edit_any')) return;
+  if (mayPulse(ctx, access, 'production:edit_any')) return;
   const reason = await dayLockReason(executor, ctx, access, siteId, timezone, date);
   if (reason) throw forbidden(reason);
 }, 1);
@@ -157,9 +156,9 @@ export const dayLockReason = scoped(async function dayLockReason(
   timezone: string,
   date: string,
 ): Promise<string | null> {
-  if (!canPulse(access, 'production:log'))
+  if (!mayPulse(ctx, access, 'production:log'))
     return 'Your Pulse role cannot log work. Ask an admin of your workspace if you need it.';
-  if (canPulse(access, 'production:edit_any')) return null;
+  if (mayPulse(ctx, access, 'production:edit_any')) return null;
   const today = todayInZone(timezone);
   if (date > today) return FUTURE_DAY;
   if (date < addDays(today, -SUPERVISOR_EDIT_DAYS))

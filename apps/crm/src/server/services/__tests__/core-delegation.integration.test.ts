@@ -48,6 +48,7 @@ it('preserves an item-only grant through service and transaction contexts', asyn
       role: 'guest',
       roleString: 'owner',
       permissions: ['item:read'],
+      network: { enabled: false, rules: [] },
       assignments: [{ app: 'crm', role: 'custom:item-only', permissions: ['crm.items.read'] }],
     },
   });

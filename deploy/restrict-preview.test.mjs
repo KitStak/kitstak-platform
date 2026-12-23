@@ -59,6 +59,25 @@ test('never patch a mixed, branch-specific, custom or readable destination', () 
     assert.throws(() => targets({ ...project, env: [{ ...entry, ...override }] }, 'crm'));
   assert.throws(() => targets(project, 'wms'));
 });
+test('a variable of one git branch is left alone and never stands in for the shared one (F-166)', () => {
+  const entry = {
+    key: 'DATABASE_URL',
+    type: 'sensitive',
+    target: ['preview'],
+    id: 'shared',
+    updatedAt: 100,
+  };
+  const branch = { ...entry, id: 'branch', gitBranch: 'other', updatedAt: 200 };
+  const project = (env) => ({ name: 'crm', rootDirectory: 'apps/crm', ssoProtection: {}, env });
+  assert.deepEqual(
+    targets(project([branch, entry]), 'crm').map((e) => e.id),
+    ['shared'],
+  );
+  // Only the branch has one, or the shared one exists twice: still refused.
+  assert.throws(() => targets(project([branch]), 'crm'));
+  assert.throws(() => targets(project([branch, entry, { ...entry, id: 'again' }]), 'crm'));
+  assert.throws(() => targets(project([branch, { ...entry, target: ['production', 'preview'] }]), 'crm'));
+});
 
 const portalProject = 'prj_KggeRswyUVKK5XwzkJgZRuz6KoiM';
 const portalEntry = 'Np1aYPO8VuDo0CVB';
