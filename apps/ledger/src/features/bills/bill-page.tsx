@@ -492,13 +492,11 @@ function ApprovalCallout({ detail, canEnter }: { readonly detail: BillDetail; re
 function AgencyCheckRow({ detail }: { readonly detail: BillDetail }) {
   const agency = detail.agency;
   if (!agency || !agency.crewConnected) {
+    // Without Crew there is nothing to compare with, so the row states the billed hours and stops.
+    if (!detail.billedHours) return null;
     return (
       <p className="text-fg-secondary" data-testid="agency-check">
-        {detail.billedHours
-          ? `Billed ${detail.billedHours} hours${detail.agencyWeekStart ? ` for the week of ${formatIsoDate(detail.agencyWeekStart)}` : ''}. `
-          : ''}
-        Connect Crew to check agency hours: Ledger compares the billed hours with the hours Crew approved for
-        this agency and week.
+        {`Billed ${detail.billedHours} hours${detail.agencyWeekStart ? ` for the week of ${formatIsoDate(detail.agencyWeekStart)}` : ''}.`}
       </p>
     );
   }
