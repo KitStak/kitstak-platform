@@ -8,7 +8,8 @@ import {
   type PulseAction,
   type PulseRole,
 } from '@/lib/permissions';
-import { resolveAccess } from './access';
+import { pulseAssignments } from '@kitstak/pulse-bridge/permissions';
+import { mayPulse, resolveAccess } from './access';
 import { ACTIVITY_SAFE_FIELDS } from './activity';
 
 const base = {
@@ -170,5 +171,45 @@ describe('singular unit word', () => {
     expect(singular('each')).toBe('each');
     expect(singular('')).toBe('unit');
     expect(singular(null)).toBe('unit');
+  });
+});
+
+// AZ-21: the server asked `canPulse` in some places, `requirePulse` in others and compared a role name in a few.
+// They read the same grants, so asking `mayPulse` changes nothing, for every shape of access the server holds.
+describe('mayPulse', () => {
+  const who = { orgId: '0b000000-0000-4000-8000-000000000001', userId: 'user' };
+  const roles = ['owner', 'admin', 'manager', 'supervisor', 'viewer', 'none'] as const;
+  const actions = Object.keys(PULSE_ACTION_MIN) as PulseAction[];
+
+  it.each(roles)('answers what canPulse answers for %s', (role) => {
+    const custom: ReturnType<typeof pulseAssignments>[number] = {
+      app: 'pulse',
+      role: 'custom',
+      permissions: ['pulse.workspace.read', 'pulse.jobs.manage'],
+      scopes: {},
+    };
+    for (const seesMoneySwitch of [false, true]) {
+      const plain = { role, seesMoneySwitch, seesMoney: false, seesWages: false };
+      const granted = pulseAssignments(role, seesMoneySwitch);
+      for (const access of [
+        plain,
+        { ...plain, assignments: granted },
+        { ...plain, assignments: [] },
+        { ...plain, assignments: [custom] },
+        { ...plain, assignments: [...granted, custom] },
+      ])
+        for (const action of actions)
+          expect(mayPulse(who, access, action), JSON.stringify([access, action])).toBe(
+            canPulse(access, action),
+          );
+    }
+  });
+
+  it.each(roles)('gives %s the flags the role names gave', (role) => {
+    const access = { role, seesMoneySwitch: false };
+    // Sync now and a program that can be changed: owner, admin and manager.
+    expect(mayPulse(who, access, 'job:manage')).toBe(['owner', 'admin', 'manager'].includes(role));
+    // The import templates: everyone with a role.
+    expect(mayPulse(who, access, 'pulse:read')).toBe(role !== 'none');
   });
 });
