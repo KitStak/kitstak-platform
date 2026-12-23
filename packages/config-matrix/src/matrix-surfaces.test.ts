@@ -16,13 +16,19 @@ import { SURFACES_BY_APP } from './reader-comparison';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 
-/** Where each app keeps its matrix suite. */
-const SUITES: Record<MatrixApp, string> = {
+/**
+ * Where each app keeps its matrix suite. Projects and Ledger keep their standalone fallback checks
+ * in a second file, which the suite spreads into its checks and their pull request cut reads too.
+ */
+const SUITES: Record<MatrixApp, string | readonly string[]> = {
   crew: 'apps/crew/src/server/config-matrix.matrix.test.ts',
   crm: 'apps/crm/src/server/config-matrix.matrix.test.ts',
-  ledger: 'apps/ledger/src/server/config-matrix.matrix.test.ts',
+  ledger: ['apps/ledger/src/server/config-matrix.matrix.test.ts', 'apps/ledger/src/test/matrix-fallbacks.ts'],
   portal: 'apps/portal/src/server/config-matrix.matrix.test.ts',
-  projects: 'apps/projects/src/server/config-matrix.matrix.test.ts',
+  projects: [
+    'apps/projects/src/server/config-matrix.matrix.test.ts',
+    'apps/projects/src/test/matrix-fallbacks.ts',
+  ],
   pulse: 'apps/pulse/src/server/config-matrix.matrix.test.ts',
   wms: 'apps/wms/tests/matrix/config-matrix.matrix.test.ts',
 };
@@ -49,9 +55,16 @@ export function surfaceGaps(source: string, listed: readonly string[]) {
 
 it('lists every surface each matrix suite names, and nothing a suite does not report', () => {
   expect(Object.keys(SUITES).sort()).toEqual(Object.keys(SURFACES_BY_APP).sort());
-  for (const [app, file] of Object.entries(SUITES) as [MatrixApp, string][]) {
-    const gaps = surfaceGaps(readFileSync(root + file, 'utf8'), SURFACES_BY_APP[app]);
-    expect(gaps, app + ': keep SURFACES_BY_APP in reader-comparison.ts in step with ' + file).toEqual({
+  for (const [app, suite] of Object.entries(SUITES) as [MatrixApp, string | readonly string[]][]) {
+    const files = typeof suite === 'string' ? [suite] : suite;
+    const source = files.map((file) => readFileSync(root + file, 'utf8')).join('\n');
+    // A fallback file counts only while the suite spreads its checks in.
+    if (files.length > 1) expect(source, app).toContain('...fallbackChecks');
+    const gaps = surfaceGaps(source, SURFACES_BY_APP[app]);
+    expect(
+      gaps,
+      app + ': keep SURFACES_BY_APP in reader-comparison.ts in step with ' + files.join(' and '),
+    ).toEqual({
       notListed: [],
       notInSuite: [],
     });

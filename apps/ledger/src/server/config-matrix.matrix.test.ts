@@ -4,6 +4,10 @@
  * lock decision, an API read and write through `apiRoute`, the app switcher, the Connected apps
  * list, and every sibling gate Ledger owns, compared with the oracle of `@kitstak/config-matrix`.
  *
+ * The FB-06 check (Ledger's own report without Pulse) lives in `src/test/matrix-fallbacks.ts`,
+ * because the Ledger job of a pull request runs it too, on a cut of the release set
+ * (`standalone-fallbacks.db.test.ts`).
+ *
  * Runs with `pnpm --filter kitstak-ledger test:matrix` against DATABASE_URL.
  */
 import * as vitest from 'vitest';
@@ -17,7 +21,6 @@ import {
   expectedCapability,
   expectedGate,
   expectedSwitcher,
-  NOT_APPLICABLE,
   ownerContext,
   ownerDomainContext,
   switcherList,
@@ -42,7 +45,7 @@ const { pulseJobsAvailable, pulseMonthState, pulseRepeatMonths } = await import(
 const { projectsAvailable } = await import('@/server/domain/projects-tasks');
 const { programsToBill } = await import('@/server/domain/program-invoices');
 const { crewAvailability } = await import('@/server/domain/crew-hours');
-const { trialBalance } = await import('@/server/domain/reports');
+const { fallbackChecks } = await import('@/test/matrix-fallbacks');
 type DomainContext = import('@/server/domain/_shared').DomainContext;
 
 const ORIGIN = LOCAL_URLS.ledger;
@@ -127,16 +130,8 @@ const checks: MatrixCheck[] = [
     'ledger.crew.agency_hours',
     async (context, use) => (await crewAvailability(context, use)).available,
   ),
-  {
-    // FB-06 (SUBSCRIPTION_LIFECYCLE.md section 4.2): Ledger's own reports need no Pulse. The trial
-    // balance answers in every configuration that has Ledger, whatever Pulse's state.
-    surface: 'fallback:FB-06 own report',
-    expected: (s) => (expectedGate(s, 'ledger') === 'locked' ? NOT_APPLICABLE : 'trial balance'),
-    actual: async (org) => {
-      const report = await trialBalance(ctx(org), '2026-11-30');
-      return Array.isArray(report.rows) ? 'trial balance' : 'no rows';
-    },
-  },
+  // FB-06. The pull request cut reads the same check (`standalone-fallbacks.db.test.ts`).
+  ...fallbackChecks,
 ];
 
 await describeMatrix(vitest, {

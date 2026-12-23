@@ -11,11 +11,11 @@ import { kioskAllows } from '@kitstak/crew-bridge/authorize';
 import 'server-only';
 import { and, asc, eq, gte, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import { organization } from '@kitstak/db/schema';
+import { DocumentRefusedError, storeDocument } from '@kitstak/documents';
 import { db, type Executor } from '@/server/db';
 import { asSystem, withOrg } from '@/server/db/scope';
 import {
   areas,
-  attachments,
   kioskDevices,
   people,
   publishedAssignments,
@@ -32,6 +32,7 @@ import { allowedNext, currentRun, type ClockState, type PunchKind } from '@/lib/
 import { formatClock } from '@/lib/time/zone';
 import { readFloorJobs } from '@/server/integrations/readers';
 import { todayInZone } from './_shared';
+import { crewFiles, fileOf, PHOTO_FILE } from './files';
 import { openQueuedPin, readPersonToken, signPersonToken } from './kiosk-keys';
 import { hashBadge, sha256, verifyPin } from './pins';
 import {
@@ -795,23 +796,21 @@ export async function kioskPhoto(
         )
         .then((result) => result.rows);
       const days = settingsRow?.days ?? 90;
-      const [file] = await tx
-        .insert(attachments)
-        .values({
-          orgId: device.orgId,
-          ownerType: 'punch_photo',
-          ownerId: punch.id,
-          name: `punch-${punch.id}.jpg`,
-          contentType: 'image/jpeg',
-          sizeBytes: bytes.length,
-          storage: 'db',
-          data: bytes,
-          expiresAt: new Date(Date.now() + days * 86_400_000),
-        })
-        .returning({ id: attachments.id });
+      const file = await storeDocument(tx, crewFiles(device.orgId), {
+        purpose: PHOTO_FILE,
+        record: fileOf(PHOTO_FILE, punch.id),
+        name: `punch-${punch.id}.jpg`,
+        bytes,
+        declaredType: 'image/jpeg',
+        expiresAt: new Date(Date.now() + days * 86_400_000),
+        policy: { maxBytes: PHOTO_MAX_BYTES, types: ['image/jpeg'] },
+      }).catch((error: unknown) => {
+        if (error instanceof DocumentRefusedError) throw invalid('The photo must be a JPEG.');
+        throw error;
+      });
       await tx
         .update(punches)
-        .set({ photoId: file!.id })
+        .set({ photoId: file.id })
         .where(and(eq(punches.orgId, device.orgId), eq(punches.id, punch.id)));
       return { saved: true };
     }),
