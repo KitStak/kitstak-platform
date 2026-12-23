@@ -19,7 +19,13 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import { createPgClient, schema } from '@kitstak/db/client-pg';
 import { MODULES, isModule, type Module } from '../src/modules';
-import { DEFAULT_RECOVERY_DAYS, getOrgRetention, retentionReport, type AppRetention } from '../src/retention';
+import {
+  DEFAULT_RECOVERY_DAYS,
+  clearRetentionRow,
+  getOrgRetention,
+  retentionReport,
+  type AppRetention,
+} from '../src/retention';
 
 const APPS = `${MODULES.join('|')}|all`;
 const USAGE = `Usage:
@@ -113,9 +119,11 @@ async function main(): Promise<void> {
     const label = `${module ?? 'every app'} of ${org.name} (${slug})`;
 
     if (action === 'clear') {
-      const removed = await client.db.delete(policies).where(scope).returning({ id: policies.id });
+      const cleared = await clearRetentionRow(client.db, org.id, module);
+      if (cleared === 'held')
+        fail(`A legal hold is on for ${label}. Lift it first: hold <org> <app|all> off.`);
       process.stdout.write(
-        removed.length > 0
+        cleared === 'cleared'
           ? `Cleared the retention row for ${label}. The platform default applies again.\n`
           : `Nothing to clear for ${label}.\n`,
       );

@@ -22,7 +22,7 @@ import type { EntitlementsDb } from './db';
 import { revokeModule } from './grant';
 import type { Module } from './modules';
 import { clearEntitlementsCache, getModuleAccess, resetBillingStampProbe } from './read';
-import { getOrgRetention, retentionReport } from './retention';
+import { clearRetentionRow, getOrgRetention, retentionReport } from './retention';
 import { setEntitlement } from './write';
 
 const url = process.env.DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:5544/kitstak';
@@ -271,6 +271,22 @@ describe.skipIf(!available)('the retention policy (T-26, ADR-022, database)', ()
     });
     const report = await retentionReport(db);
     expect(report.at(-1)).toMatchObject({ orgId: org, module: 'crm', endsAt: null });
+  });
+
+  it('clearing a row never drops a legal hold: the hold is lifted first', async () => {
+    await policy(org, 'crm', 90, 'legal_hold', true);
+    await policy(org, null, 365, 'contract');
+    const writer = db as unknown as Parameters<typeof clearRetentionRow>[0];
+    expect(await clearRetentionRow(writer, org, 'crm')).toBe('held');
+    expect((await getOrgRetention(db, org)).crm).toMatchObject({ endsAt: null, legalHold: true });
+    expect(await clearRetentionRow(writer, org, null)).toBe('cleared');
+    expect(await clearRetentionRow(writer, org, null)).toBe('none');
+    await client.query(
+      `update core.retention_policies set legal_hold = false, basis = 'contract' where org_id = $1 and module = 'crm'`,
+      [org],
+    );
+    expect(await clearRetentionRow(writer, org, 'crm')).toBe('cleared');
+    expect((await getOrgRetention(db, org)).crm).toMatchObject({ endsAt: RETENTION_END, legalHold: false });
   });
 
   it('a staff revoke locks the app and its data has the same clock', async () => {

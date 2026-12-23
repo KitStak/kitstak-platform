@@ -14,7 +14,7 @@
  * as eligible; it stays view only and it stays restorable. No job purges customer data until the
  * owner approves a written policy (ADR-022), and the table refuses `purge_enabled` until then.
  */
-import { eq, isNull, or } from 'drizzle-orm';
+import { and, eq, isNull, or } from 'drizzle-orm';
 import {
   billingSubscriptions,
   entitlements,
@@ -24,6 +24,7 @@ import {
   type EntitlementStatus,
   type RetentionBasis,
 } from '@kitstak/db/schema';
+import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import type { EntitlementsDb } from './db';
 import { MODULES, isModule, type Module } from './modules';
 import { GRACE_DAYS, moduleAccess } from './read';
@@ -109,10 +110,14 @@ export interface RetentionClockInput {
  *  - `past_due` with no open plan  -> the end of the grace days (the row's last write when undated)
  *  - `canceled` by billing         -> the day it was removed or the plan ended (`period end`)
  *  - `canceled` by staff           -> the revoke (the row's last write for an ended manual grant)
+ *
+ * A staff revoke ends access whatever the plan says: billing never opens a revoked app again, also
+ * while the subscription still carries it, so its clock runs from the revoke.
  */
 export function accessEndedAt(row: RetentionClockInput, now: Date = new Date()): Date | null {
   const entitlement = { status: row.status, source: row.source, periodEnd: row.periodEnd, seats: null };
   if (moduleAccess(entitlement, now) === 'full') return null;
+  if (row.revokedAt) return row.revokedAt;
   if (row.planOpen) return null;
   switch (row.status) {
     case 'trialing':
@@ -295,4 +300,30 @@ export async function retentionReport(db: ReadDb, now: Date = new Date()): Promi
   return report.sort(
     (a, b) => order(a) - order(b) || a.orgName.localeCompare(b.orgName) || a.module.localeCompare(b.module),
   );
+}
+
+/** What a staff tool needs to remove a retention row. */
+type PolicyWriteDb = Pick<PgDatabase<PgQueryResultHKT, Record<string, unknown>>, 'select' | 'delete'>;
+
+/**
+ * Removes the retention row of one organization for one app (null = its every app row), so the
+ * platform default applies again. Never removes a row under a legal hold: the hold is lifted
+ * first, on purpose. The check is part of the delete itself. Staff CLI only.
+ */
+export async function clearRetentionRow(
+  db: PolicyWriteDb,
+  orgId: string,
+  module: Module | null,
+): Promise<'cleared' | 'held' | 'none'> {
+  const scope = and(
+    eq(retentionPolicies.orgId, orgId),
+    module ? eq(retentionPolicies.module, module) : isNull(retentionPolicies.module),
+  );
+  const removed = await db
+    .delete(retentionPolicies)
+    .where(and(scope, eq(retentionPolicies.legalHold, false)))
+    .returning({ id: retentionPolicies.id });
+  if (removed.length > 0) return 'cleared';
+  const [left] = await db.select({ id: retentionPolicies.id }).from(retentionPolicies).where(scope);
+  return left ? 'held' : 'none';
 }

@@ -353,7 +353,7 @@ and under the restricted database roles every runtime reads only its own organiz
 | The app was removed from the plan (TR-13)       | The moment of removal (the period end the sync wrote) |
 | The plan ended (TR-8, TR-12)                    | The day the plan ended                                |
 | The trial ended with nothing bought (TR-4)      | The trial's end                                       |
-| Staff revoked the app (TR-16)                   | The revoke                                            |
+| Staff revoked the app (TR-16)                   | The revoke, also while the plan still bills the app   |
 | Late payment, unpaid plan or pause (TR-7, TR-9) | Not started: an open plan still carries the app       |
 
 The clock is derived from the entitlement row and the subscription row. Nothing is written when access ends, and any
@@ -382,7 +382,8 @@ pnpm --filter @kitstak/entitlements retention clear <org> <app|all>
 ```
 
 `report` lists every app of every organization whose recovery period is running or over, soonest end first. It reads
-only. The platform default is not changed from the CLI: it is an owner decision made in a reviewed migration.
+only. `set` and `clear` refuse a row under a legal hold: the hold is lifted first. The platform default is not changed
+from the CLI: it is an owner decision made in a reviewed migration.
 
 **The billing screen (OA-14).** Portal Billing, "Your apps": an app with a running clock shows "Your data is kept until
 at least Mar 1, 2027. Add CRM again to pick up where you left off." Past the end it shows "The recovery period ended on

@@ -140,6 +140,13 @@ describe('accessEndedAt', () => {
     expect(accessEndedAt(row({ planOpen: true }), now)).toBeNull();
     expect(accessEndedAt(row({ status: 'past_due', periodEnd: REMOVED, planOpen: true }), now)).toBeNull();
   });
+
+  it('a staff revoke starts the clock also while the plan still carries and bills the app', () => {
+    const revokedAt = new Date('2026-12-05T08:00:00.000Z');
+    expect(accessEndedAt(row({ source: 'manual', periodEnd: null, revokedAt, planOpen: true }), now)).toEqual(
+      revokedAt,
+    );
+  });
 });
 
 describe('appRetention', () => {
