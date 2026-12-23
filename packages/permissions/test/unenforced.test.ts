@@ -1,0 +1,68 @@
+/**
+ * AZ-10: every action has a permission and the server checks it. The WMS catalog also holds keys
+ * that no code names (AF-75): a role editor offers them, and clearing one restricts nothing. This
+ * test pins that list in `unenforced-wms.json` so it can only shrink:
+ *
+ *  - a catalog key that no WMS code names and that is not on the list fails here, so a new
+ *    permission cannot ship without a check;
+ *  - a key on the list that code now names fails here until it is taken off the list.
+ *
+ * "Names" means the key appears as a whole string literal in WMS source (server, routes, screens),
+ * outside tests. The catalog and the generated role tables live in packages and are not read. The
+ * pinned keys are the mobile RF screens that do not exist yet, the barcode template keys and a few
+ * single actions. Whether to build or remove each one is an owner decision (OR-70).
+ */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { expect, it } from 'vitest';
+import { PERMISSION_KEYS } from '../../db/src/wms-permission-catalog';
+import pinned from './unenforced-wms.json';
+
+const root = join(import.meta.dirname, '../../..');
+const SKIP = /(\.test\.tsx?|\.d\.ts)$|\/(node_modules|\.next|tests|drizzle|golden)\//;
+
+function sources(dir: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (SKIP.test(path + (entry.isDirectory() ? '/' : ''))) continue;
+    if (entry.isDirectory()) sources(path, out);
+    else if (/\.tsx?$/.test(entry.name)) out.push(path);
+  }
+  return out;
+}
+
+/** Every dotted string literal in WMS source: the candidates for a permission key. */
+function namedInCode(): Set<string> {
+  const named = new Set<string>();
+  for (const file of sources(join(root, 'apps/wms/src'))) {
+    const text = readFileSync(file, 'utf8');
+    for (const match of text.matchAll(/['"`]([a-z0-9_]+\.[a-z0-9_]+\.[a-z0-9_]+)['"`]/g)) named.add(match[1]);
+  }
+  return named;
+}
+
+it('pins the WMS permission keys that no code names, so the list can only shrink (AF-75)', () => {
+  const named = namedInCode();
+  // The scan must see real checks, or an empty scan would pin every key as unenforced.
+  expect(named.has('fulfillment.shipment_orders.view')).toBe(true);
+  const unnamed = PERMISSION_KEYS.filter((key) => !named.has(key)).sort();
+
+  const list = [...(pinned as string[])];
+  expect(list, 'the pinned list is sorted and has no repeats').toEqual([...new Set(list)].sort());
+  expect(
+    unnamed.filter((key) => !list.includes(key)),
+    'new permission keys that no WMS code checks: add the check, do not add the key to the list',
+  ).toEqual([]);
+  expect(
+    list.filter((key) => !unnamed.includes(key)),
+    'keys that are now checked or gone from the catalog: take them off unenforced-wms.json',
+  ).toEqual([]);
+  expect(list.length).toBeLessThan(PERMISSION_KEYS.length / 4);
+});
+
+it('reads only files under the WMS source tree', () => {
+  const files = sources(join(root, 'apps/wms/src')).map((file) => relative(root, file));
+  expect(files.length).toBeGreaterThan(500);
+  expect(files.every((file) => file.startsWith('apps/wms/src/'))).toBe(true);
+  expect(files.some((file) => /\.test\.tsx?$/.test(file))).toBe(false);
+});
