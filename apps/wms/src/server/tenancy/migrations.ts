@@ -262,6 +262,16 @@ ALTER TABLE __TENANT__.shipments ADD COLUMN IF NOT EXISTS shipment_mail_note tex
     sql: 'ALTER TABLE __TENANT__.background_tasks ADD COLUMN IF NOT EXISTS export_policy text',
   },
   { name: '0025_deal_order_cents', sql: ORDER_CENTS },
+  {
+    // DB-09: an approved bill keeps the client name it was approved with. A draft has none. Bills
+    // already past draft get today's name, which is what they show now. A second run changes nothing.
+    name: '0026_bill_client_name',
+    sql: [
+      'ALTER TABLE __TENANT__.billing_reports ADD COLUMN IF NOT EXISTS client_name text',
+      `UPDATE __TENANT__.billing_reports b SET client_name = c.name FROM __TENANT__.clients c
+        WHERE c.id = b.client_id AND b.bill_status <> 'Draft' AND b.client_name IS NULL`,
+    ].join('\n--> statement-breakpoint\n'),
+  },
 ];
 
 const BREAKPOINT = '--> statement-breakpoint';
