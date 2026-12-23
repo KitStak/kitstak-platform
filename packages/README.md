@@ -23,6 +23,7 @@ Next compiles them along with the app.
 | `@kitstak/crew-bridge`     | Lets Pulse, Ledger, WMS, Projects and Portal read Crew: who is on site, approved and agency hours, certifications, class wages and setup signals. Reads answer "not available" when Crew is absent.           |
 | `@kitstak/ledger-bridge`   | Lets CRM, Pulse, Portal, Projects, WMS and Crew read Ledger: access and roles, customer balances, open invoices, the cost feed for Pulse and the overhead summary. See [its README](ledger-bridge/README.md). |
 | `@kitstak/notifications`   | The shared in app notification service on `core.notification_items` (`packages/platform/notifications`). Apps add, list, mark read and put away through it with their own database handle.                    |
+| `@kitstak/documents`       | The shared documents service on `core.document_files` (`packages/platform/documents`). Apps store, list, read and remove the files attached to their records through it with their own database handle.       |
 
 ## Rules
 

@@ -848,6 +848,88 @@ left, and each needs a decision the first three did not:
 - **WMS.** As in row 6. It is a data fix per warehouse schema, reviewed and run as `deploy/data-fixes/` asks, and
   needs production access for the run.
 
+### 8.2 Documents (CORE-16, ME-12)
+
+The brief also lists documents among the master data every configuration has (B 6, figure 3; `BRIEF.md` line 74).
+
+**The problem (PROC-03).** Five apps keep their own file tables and their own copy of the same rules:
+
+| App      | Table                                   | Bytes                            | Limit and types                                      | Belongs to                                   | Delete                     |
+| -------- | --------------------------------------- | -------------------------------- | ---------------------------------------------------- | -------------------------------------------- | -------------------------- |
+| CRM      | `crm.files`, `crm.assets`               | Supabase, private Blob or disk   | 25 MB, allow list, checked from the bytes            | board, item, update (foreign keys)           | Soft; bytes never removed  |
+| WMS      | `files` and `attachments` per warehouse | Supabase or disk, one bucket     | 10 MB uploads, 50 MB generated files                 | type and id in text                          | Hard, bytes removed        |
+| Projects | `pm.attachments`                        | In the row, or a public Blob URL | 25 MB, a block list, the sender's word kept          | project, task, comment (foreign keys)        | Soft with undo             |
+| Crew     | `crew.attachments`                      | In the row                       | 5 MB, images and PDF from the bytes                  | type and id; punches and exports point here  | Hard                       |
+| Ledger   | `ledger.attachments`                    | In the row                       | 10 MB, images and PDF from the bytes and a SQL CHECK | type and id, empty until the record is saved | Hard, locked by the record |
+
+Pulse and Portal store no files. What the copies cannot do, and one service can:
+
+- **One answer to "what is this file".** Three apps read the type from the bytes, two store what the browser said.
+  Projects accepts any type that is not on a short block list. One detector, used by every upload, closes that.
+- **One way to send a file back.** Four apps send `nosniff` and a sandbox; Ledger sends no sandbox; Projects
+  redirects to a public URL, so the check happens once and the link works for anyone after. The service owns the
+  download headers.
+- **One checksum, one retention sweep.** Only CRM and WMS take a checksum. Crew sets an expiry on punch photos that
+  nothing enforces. Ledger keeps uploads that were never attached for ever.
+- **Documents as master data (ME-12).** Portal and the shared catalog can only know "the documents of this
+  organization" by reading five schemas, which the boundary rules forbid (R-5). One table in `core` is the place a
+  later read model starts from.
+
+**The service.** `@kitstak/documents` (`packages/platform/documents`) on `core.document_files` (core migration
+`0067_documents`):
+
+- A row is one file of one `app` in one organization: `purpose`, the record it belongs to (`owner_type`, `owner_id`
+  as text, so WMS text ids fit), further record ids in `links` (a Projects file is a task's and a project's),
+  `name`, `content_type`, `size_bytes`, `sha256`, the bytes, `uploaded_by` (empty for a kiosk or a generated file),
+  `expires_at`, `deleted_at`.
+- **The type is what the bytes are.** `detectContentType` knows PNG, JPEG, GIF, WebP, HEIC, PDF, zip based files
+  and plain text. The sender's word only picks among types that share the same bytes (docx among zips, csv among
+  text) and never widens the answer. HTML, SVG and scripts are stored as `text/plain`. Unknown bytes are refused.
+- **Each purpose has its own policy.** The caller passes `{ maxBytes, types }` on every upload; there is no default.
+  The table caps every file at 25 MB.
+- **Who may read is the app's decision.** The service cannot know that a bill's file needs `ap:read`. The app reads
+  the file's details (`getDocument`), checks the person against that record with its own rules, then asks for the
+  bytes naming the record it checked (`readDocument`). The bytes come back only while the file still belongs
+  there. A file uploaded before its record is saved belongs to its uploader alone until `attachDocument`.
+- **Two ways to delete.** `removeDocuments` puts files away and `restoreDocuments` brings them back (CRM,
+  Projects). `purgeDocuments` and `purgeLinkedDocuments` delete for good (Crew, Ledger, WMS, and the files of a
+  record that is deleted for good, since a `core` table cannot cascade from an app's table).
+  `sweepDocuments` deletes expired files, files put away long ago and uploads nobody attached.
+- **Downloads.** `downloadHeaders` gives every app the same headers: shown in place only for images and PDF and
+  only when asked, a download otherwise, `nosniff`, a sandbox, never cached by a shared cache.
+
+**Tenancy.** Row level security is on and nothing is granted. A restrictive policy keeps any role under row level
+security inside the organization its session is scoped to, whatever a later policy says. Each guarded app grants
+its own role its own rows (`app = '<app>'` and its own `org_id` setting) in the migration that moves it. The guard
+runner (`deploy/tenant-guards/runtime.sql`) revokes the table from the shared logins and gives it no shared
+policy, because file bytes must never be reachable through the scoped or Portal login. Every statement in the
+service names the organization and the app.
+
+**Two notes for the moves.** `sweepDocuments` deletes for good and checks no plan, so its first caller (Crew punch
+photos) must hold it back like every other purge (ADR-022): no sweep while the organization's access to the app is
+below full or inside its recovery period. And the organization lock reads six settings (`core`, `crew`, `crm`,
+`ledger`, `pm`, `pulse`); there is no `wms` setting, so a WMS role would be scoped through `core.org_id`. That is an
+owner decision for the WMS move.
+
+**Bytes.** This version keeps bytes in the row (`storage = 'db'`), which is what Projects (without a Blob token),
+Crew and Ledger do today and what lets a file and its record commit together. `storage = 'object'` and
+`storage_key` are in the table for CRM and WMS, whose files are in an object store; the service does not read
+those rows yet.
+
+**Move plan (RD-4).** One app per PR, each with characterization tests first. Per app: a migration that grants the
+app's role its rows, copies new writes forward from the old table by trigger while the earlier release runs, and
+copies the existing rows once, keeping their ids (so `punches.photo_id`, `settings.logo_attachment_id` and the
+catalog's document ids keep pointing at the same file). The old table is left in place and dropped in a later
+release.
+
+| Order | App      | What the move needs                                                                                                                                                                                                                                        |
+| ----- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Crew     | Smallest: bytes in the row, type and id, hard delete. The two foreign keys into `crew.attachments` are dropped (not the table) and kept in code; the punch photo expiry starts being enforced by `sweepDocuments`.                                         |
+| 2     | Ledger   | Uploads before save map to `attachDocument`. The SQL that joins bytes into PDFs, emails and the estimate copy becomes service reads, since domain code may not name a `core` table (R-5).                                                                  |
+| 3     | Projects | Soft delete and undo map directly. `project_id` becomes a link that is rewritten when a task moves; the catalog binding keeps the ids. Public Blob files must be brought into private storage first (owner step).                                          |
+| 4     | CRM      | Needs `storage = 'object'` reads through CRM's store, or a copy of the objects into the table. `crm.assets` (logos and photos, some with no organization) stays outside: it is identity data, not a record's file.                                         |
+| 5     | WMS      | One table pair per warehouse schema, text ids, and generated files (labels, exports) in the same table. Generated files run to 50 MB, over the table's 25 MB. A data fix per schema, and a decision on whether generated files are documents (owner step). |
+
 ## 9. Unverified
 
 - Whether every bridge read filters by org; this file traced which edges exist, not each query's scoping.
