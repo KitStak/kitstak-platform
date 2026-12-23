@@ -3,14 +3,18 @@
  *
  * With cacheComponents the (app) shell streams before a page can call `notFound()`, so the
  * response is already committed to 200. The proxy runs before rendering, so it applies the
- * real status here (BUILD_PLAN 0.3: 403 page for unauthorized routes, 404 for missing records)
- * while the page still renders its own in-shell 403/404 view.
+ * real status here (BUILD_PLAN 0.3: 403 page for unauthorized routes, 404 for missing records):
+ * it rewrites to a page under `(status)`, which the build stores with that status. A status on
+ * `NextResponse.next()` is lost, because Next sends a prerendered page with its stored status.
  *
  * Only full document loads are gated. RSC (client-side) requests keep 200, because the
  * router treats a non-OK RSC response as a hard navigation.
  */
 
 export const FORBIDDEN_PATH = '/forbidden';
+
+/** The page that shows each status in the app shell. */
+export const STATUS_PAGES = { 403: '/access-denied', 404: '/record-not-found' } as const;
 
 /** Path segments under a record route that are pages, not record ids. */
 const RESERVED_SEGMENTS: ReadonlySet<string> = new Set(['new', 'shipped', 'returns']);
