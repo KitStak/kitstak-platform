@@ -442,7 +442,7 @@ describe.skipIf(!ready)('what people see and agree to', { timeout: 60_000 }, () 
     await publishWeek(owner, { siteId: site, weekStart: later, email: false });
     const { params } = (
       await org.query<{ params: { shifts: { date: string }[] } }>(
-        'select params from crew.notifications where org_id = $1 and user_id = $2 order by created_at desc limit 1',
+        "select params from core.notification_items where app = 'crew' and org_id = $1 and user_id = $2 order by created_at desc limit 1",
         [org.orgId, ann.userId],
       )
     )[0]!;

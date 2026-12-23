@@ -1,5 +1,5 @@
 /**
- * In app notices (`crew.notifications`) and schedule email (`crew.outbox_email` sent through
+ * In app notices (the shared notification service, `@kitstak/notifications`, as app `crew`) and schedule email (`crew.outbox_email` sent through
  * `@kitstak/mail`), docs/crew/SPEC.md 5.8 and 12 Phase 2. No SMS in the first release.
  *
  * Email follows the platform rule of `resolveEmailProvider` (packages/mail):
@@ -10,12 +10,20 @@
  * Each row has a unique idempotency key per week, publish and person, so a publish emails once.
  */
 import 'server-only';
-import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
+import {
+  addNotifications,
+  archiveNotifications,
+  archiveRepeatedNotifications,
+  countUnreadNotifications,
+  listNotifications,
+  markNotificationsRead,
+} from '@kitstak/notifications';
 import { renderContent } from '@kitstak/mail/layout';
 import { resendReady, resolveEmailProvider, sendWithResend, type EmailProvider } from '@kitstak/mail';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
-import { notifications, outboxEmail, people, settings } from '@/server/db/schema';
+import { outboxEmail, people, settings } from '@/server/db/schema';
 import { appUrl } from '@/server/env';
 import { renderNotice, scheduleEmailParts, type NoticeKind } from '@/lib/notices';
 import { inTx, rows, type DomainContext } from './_shared';
@@ -51,34 +59,21 @@ export async function addNotices(
   orgId: string,
   notices: readonly NoticeInput[],
 ): Promise<number> {
-  if (notices.length === 0) return 0;
-  const now = new Date();
-  for (const notice of notices) {
-    if (!notice.subject) continue;
-    // The older notice about the same thing is put away (kept for the record, never shown again).
-    await tx
-      .update(notifications)
-      .set({ archivedAt: now, updatedAt: now })
-      .where(
-        and(
-          eq(notifications.orgId, orgId),
-          eq(notifications.userId, notice.userId),
-          isNull(notifications.archivedAt),
-          sql`${notifications.params}->>'subject' = ${notice.subject}`,
-        ),
-      );
-  }
-  await tx.insert(notifications).values(
+  // The service puts the older notice about the same subject away (kept for the record, never shown again).
+  return addNotifications(
+    tx,
+    { orgId, app: 'crew' },
     notices.map((notice) => ({
-      orgId,
       userId: notice.userId,
       kind: notice.kind,
-      params: notice.subject ? { ...notice.params, subject: notice.subject } : notice.params,
+      params: notice.params,
       url: notice.url,
+      subject: notice.subject,
     })),
   );
-  return notices.length;
 }
+
+const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 
 /**
  * Puts away this reader's notices that no longer point at anything, before a list is read:
@@ -87,41 +82,47 @@ export async function addNotices(
  * Returns how many were put away.
  */
 export async function tidyNotices(executor: Executor, orgId: string, userId: string): Promise<number> {
-  const decided = await rows<{ id: string }>(
-    executor,
-    sql`update crew.notifications n set archived_at = now(), updated_at = now()
-         where n.org_id = ${orgId} and n.user_id = ${userId} and n.archived_at is null
-           and n.kind in (${sql.join(
-             WAITING_KINDS.map((kind) => sql`${kind}`),
-             sql`, `,
-           )})
-           and not exists (
-             select 1 from crew.time_off_requests r
-               join crew.people p on p.org_id = r.org_id and p.id = r.person_id and p.deleted_at is null
-              where n.kind = 'time_off_asked' and r.org_id = n.org_id and r.status = 'pending'
-                and (case when n.params ? 'subject' then 'time_off:' || r.id::text = n.params->>'subject'
-                          else r.start_date::text = n.params->>'startDate' and r.end_date::text = n.params->>'endDate'
-                               and trim(coalesce(p.preferred_name, p.first_name) || ' ' || p.last_name) = n.params->>'name' end)
-             union all
-             select 1 from crew.shift_requests q
-              where n.kind = 'swap_asked' and q.org_id = n.org_id and q.status = 'pending'
-                and (case when n.params ? 'subject' then 'shift_request:' || q.id::text = n.params->>'subject' else true end)
-           )
-       returning n.id`,
-  );
-  const repeats = await rows<{ id: string }>(
-    executor,
-    sql`update crew.notifications n set archived_at = now(), updated_at = now()
-         where n.org_id = ${orgId} and n.user_id = ${userId} and n.archived_at is null
-           and exists (
-             select 1 from crew.notifications m
-              where m.org_id = n.org_id and m.user_id = n.user_id and m.archived_at is null and m.kind = n.kind
-                and m.params = n.params and coalesce(m.url, '') = coalesce(n.url, '')
-                and (m.created_at, m.id) > (n.created_at, n.id)
-           )
-       returning n.id`,
-  );
-  return decided.length + repeats.length;
+  const reader = { orgId, userId, app: 'crew' } as const;
+  const waiting = await listNotifications(executor, reader, { kinds: WAITING_KINDS, limit: 200 });
+  const decided: string[] = [];
+  const asks = waiting.filter((notice) => notice.kind === 'time_off_asked');
+  if (asks.length > 0) {
+    const pending = await rows<{ id: string; start_date: string; end_date: string; name: string }>(
+      executor,
+      sql`select r.id, r.start_date::text as start_date, r.end_date::text as end_date,
+                 trim(coalesce(p.preferred_name, p.first_name) || ' ' || p.last_name) as name
+            from crew.time_off_requests r
+            join crew.people p on p.org_id = r.org_id and p.id = r.person_id and p.deleted_at is null
+           where r.org_id = ${orgId} and r.status = 'pending'`,
+    );
+    const subjects = new Set(pending.map((request) => `time_off:${request.id}`));
+    // Rows from before subjects existed name the request by its dates and the person's name.
+    const words = new Set(
+      pending.map((request) => [request.start_date, request.end_date, request.name].join('\n')),
+    );
+    for (const notice of asks) {
+      const open = notice.subject
+        ? subjects.has(notice.subject)
+        : words.has(
+            [text(notice.params.startDate), text(notice.params.endDate), text(notice.params.name)].join('\n'),
+          );
+      if (!open) decided.push(notice.id);
+    }
+  }
+  const swaps = waiting.filter((notice) => notice.kind === 'swap_asked');
+  if (swaps.length > 0) {
+    const pending = await rows<{ id: string }>(
+      executor,
+      sql`select q.id from crew.shift_requests q where q.org_id = ${orgId} and q.status = 'pending'`,
+    );
+    const subjects = new Set(pending.map((request) => `shift_request:${request.id}`));
+    for (const notice of swaps) {
+      const open = notice.subject ? subjects.has(notice.subject) : pending.length > 0;
+      if (!open) decided.push(notice.id);
+    }
+  }
+  const putAway = await archiveNotifications(executor, reader, decided);
+  return putAway + (await archiveRepeatedNotifications(executor, reader));
 }
 
 export interface EmailInput {
@@ -300,23 +301,10 @@ export const listMyNotices = scoped(async function listMyNotices(
   ctx: DomainContext,
   options: { readonly limit?: number } = {},
 ): Promise<{ readonly items: NoticeDto[]; readonly unread: number }> {
+  const reader = { orgId: ctx.orgId, userId: ctx.userId, app: 'crew' } as const;
   await tidyNotices(db, ctx.orgId, ctx.userId);
-  const found = await db
-    .select()
-    .from(notifications)
-    .where(
-      and(
-        eq(notifications.orgId, ctx.orgId),
-        eq(notifications.userId, ctx.userId),
-        isNull(notifications.archivedAt),
-      ),
-    )
-    .orderBy(desc(notifications.createdAt))
-    .limit(Math.min(options.limit ?? 20, 100));
-  const [count] = await rows<{ n: number }>(
-    db,
-    sql`select count(*)::int as n from crew.notifications where org_id = ${ctx.orgId} and user_id = ${ctx.userId} and read_at is null and archived_at is null`,
-  );
+  const found = await listNotifications(db, reader, { limit: Math.min(options.limit ?? 20, 100) });
+  const unread = await countUnreadNotifications(db, reader);
   return {
     items: found.map((row) => ({
       id: row.id,
@@ -326,7 +314,7 @@ export const listMyNotices = scoped(async function listMyNotices(
       read: row.readAt !== null,
       createdAt: row.createdAt.toISOString(),
     })),
-    unread: count?.n ?? 0,
+    unread,
   };
 });
 
@@ -334,11 +322,7 @@ export const unreadNoticeCount = scoped(async function unreadNoticeCount(
   ctx: DomainContext,
 ): Promise<number> {
   await tidyNotices(db, ctx.orgId, ctx.userId);
-  const [count] = await rows<{ n: number }>(
-    db,
-    sql`select count(*)::int as n from crew.notifications where org_id = ${ctx.orgId} and user_id = ${ctx.userId} and read_at is null and archived_at is null`,
-  );
-  return count?.n ?? 0;
+  return countUnreadNotifications(db, { orgId: ctx.orgId, userId: ctx.userId, app: 'crew' });
 });
 
 /** Marks the user's own notices read (all of them, or the ids given). */
@@ -346,19 +330,8 @@ export const markNoticesRead = scoped(async function markNoticesRead(
   ctx: DomainContext,
   ids?: readonly string[],
 ): Promise<{ readonly marked: number }> {
-  const done = await db
-    .update(notifications)
-    .set({ readAt: new Date(), updatedAt: new Date() })
-    .where(
-      and(
-        eq(notifications.orgId, ctx.orgId),
-        eq(notifications.userId, ctx.userId),
-        isNull(notifications.readAt),
-        ids ? (ids.length > 0 ? inArray(notifications.id, [...ids]) : sql`false`) : undefined,
-      ),
-    )
-    .returning({ id: notifications.id });
-  return { marked: done.length };
+  const reader = { orgId: ctx.orgId, userId: ctx.userId, app: 'crew' } as const;
+  return { marked: await markNotificationsRead(db, reader, ids) };
 });
 
 /** Settings, Notifications: schedule email on or off for the workspace (in app notices always go). */

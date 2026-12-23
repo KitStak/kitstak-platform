@@ -255,11 +255,11 @@ export async function removeTestPeople(): Promise<void> {
     await purgeClockRows(client, orgId, ids);
     // The notices the flows made about the test people (time off asks, called out) or for the test login.
     await client.query(
-      `delete from crew.notifications n
-        where n.org_id = $1
+      `delete from core.notification_items n
+        where n.app = 'crew' and n.org_id = $1
           and (n.params->>'name' like '% Clocktest'
                or n.user_id in (select id from core."user" where email = $2)
-               or (n.params->>'subject' like 'time_off:%' and not exists (select 1 from crew.time_off_requests r where r.org_id = n.org_id and 'time_off:' || r.id::text = n.params->>'subject')))`,
+               or (n.subject like 'time_off:%' and not exists (select 1 from crew.time_off_requests r where r.org_id = n.org_id and 'time_off:' || r.id::text = n.subject)))`,
       [orgId, PHONE_EMAIL],
     );
     if (ids.length > 0) {
