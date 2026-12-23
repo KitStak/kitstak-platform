@@ -109,3 +109,8 @@ default privileges of 0000). `src/server/domain/rls.db.test.ts` fails otherwise.
   0004 and the other launch migrations add back on a fresh database. The list of licensable apps now has one owner,
   `entitlements_module_known` in `@kitstak/db` 0021; never add a module check here again. Ledger 0019 does the same,
   whichever of the two runs last. Safe to run again. The next Crew migration is **0014**.
+- **0021_time_entry_events** (EVT-06). Lets `crew_app` publish `time_entry.approved.v1` for the workspace of
+  `crew.org_id`: column grants to insert into `core.event_outbox` and `core.event_deliveries` and to read
+  `org_id, module, revoked_at` of `core.entitlements`, with policies `crew_workflow_add` and `crew_workflow_read` (that
+  kind from Crew only), `crew_workflow_delivery` (a delivery of its own event to Pulse only) and
+  `crew_workflow_subscription` (whether its workspace has Pulse). Skipped when the role is missing. Safe to run again.

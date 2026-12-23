@@ -588,12 +588,17 @@ cannot be published.
 
 ### 9.2 Live routes
 
-| Event                   | Source transaction                            | Live destination and effect                                                                     | Duplicate rule                                                                         | Not live yet                                                                                                                                                         |
-| ----------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `shipment.confirmed.v1` | WMS `shipOne` (Shipped and Partially Shipped) | Pulse: warehouse pull (`syncWms`), which stores shipped units and label cost per client and day | `wms:shipped:<clientId>:<date>` and `wms:label:<clientId>:<date>`; the feed pull stays | CRM: shipments are a live read on the deal, so a stored activity would show each one twice. Ledger: bills come from WMS bills, so a shipment charge would bill twice |
+| Event                    | Source transaction                                               | Live destination and effect                                                                     | Duplicate rule                                                                         | Not live yet                                                                                                                                                         |
+| ------------------------ | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shipment.confirmed.v1`  | WMS `shipOne` (Shipped and Partially Shipped)                    | Pulse: warehouse pull (`syncWms`), which stores shipped units and label cost per client and day | `wms:shipped:<clientId>:<date>` and `wms:label:<clientId>:<date>`; the feed pull stays | CRM: shipments are a live read on the deal, so a stored activity would show each one twice. Ledger: bills come from WMS bills, so a shipment charge would bill twice |
+| `time_entry.approved.v1` | Crew `approveWeek`, one event per site week and approval version | Pulse: Crew hours pull (`runCrewSync`), which stores approved hours as punches                  | `crew:<person>:<date>:<laborClass>`; the feed pull, the timer and Sync now stay        | Projects: no stored labor effect for Crew hours. Ledger: no stored effect; payroll cost reaches it through Pulse                                                     |
 
 An order ships once, so there is one event per order. The payload carries the label cost. It is
 delivered only to Pulse, which already reads that cost from the warehouse.
+
+A week reopened in Crew publishes nothing. Pulse learns of it through its Crew pull, which takes the
+hours back out, so the second approval is the next version of the same site week. `crew_app` may add
+only this kind for its own workspace and address it only to Pulse (Crew migration 0021).
 
 ### 9.3 Open
 
