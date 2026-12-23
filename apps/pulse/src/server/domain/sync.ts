@@ -30,6 +30,7 @@ import { appUrls } from '@/server/env';
 import { orgPulseAccess, orgModuleFlags, orgSiblingLevels } from '@/server/entitlements';
 import { integrationAvailability, tableExists } from '@/server/integrations/detect';
 import { getAccounts, getDeals, listWonDeals } from '@/server/integrations/crm';
+import { readableLinks } from '@/server/integrations/crm-viewer';
 import { getProjects, projectTimeByDay } from '@/server/integrations/projects';
 import {
   listBilledRevenue,
@@ -50,7 +51,7 @@ import type {
   SyncRunDTO,
 } from '@/features/integrations/types';
 import { inTx, monthStart, rows, uuidArray, type DomainContext } from './_shared';
-import { requirePulse } from './access';
+import { mayPulse, requirePulse } from './access';
 import { logActivity } from './activity';
 import { deleteCost, deleteRevenue, saveCost, saveRevenue } from './entries';
 import { recomputeJobs } from './job-stats';
@@ -1690,7 +1691,7 @@ export const getConnectedApps = scoped(async function getConnectedApps(
   });
   return {
     apps,
-    canManage: access.role === 'owner' || access.role === 'admin' || access.role === 'manager',
+    canManage: mayPulse(ctx, access, 'job:manage'),
     switches: {
       wmsSyncMaterials: settings.wmsSyncMaterials,
       wmsSyncBilling: settings.wmsSyncBilling,
@@ -1707,37 +1708,44 @@ export const listLinkedJobs = scoped(async function listLinkedJobs(
   options: { limit?: number } = {},
 ): Promise<LinkedJobDTO[]> {
   await requirePulse(ctx, 'pulse:read');
-  const found = await rows<{
-    link_id: string;
-    job_id: string;
-    number: string;
-    name: string;
-    target_type: LinkTargetType;
-    target_id: string;
-    imports_time: boolean;
-    cached_title: string | null;
-    cached_status: string | null;
-    cached_url: string | null;
-  }>(
-    db,
-    sql`SELECT l.id AS link_id, j.id AS job_id, j.number, j.name, l.target_type, l.target_id, l.imports_time, l.cached_title, l.cached_status, l.cached_url
-          FROM pulse.job_links l JOIN pulse.jobs j ON j.id = l.job_id AND j.deleted_at IS NULL
-         WHERE l.org_id = ${ctx.orgId}
-         ORDER BY l.created_at DESC, l.id
-         LIMIT ${Math.min(options.limit ?? 200, 500)}`,
-  );
-  return found.map((row) => ({
-    linkId: row.link_id,
-    jobId: row.job_id,
-    jobNumber: row.number,
-    jobName: row.name,
-    targetType: row.target_type,
-    targetId: row.target_id,
-    importsTime: row.imports_time,
-    title: row.cached_title,
-    status: row.cached_status,
-    path: row.cached_url,
-  }));
+  const limit = Math.min(options.limit ?? 200, 500);
+  const readable: LinkedJobDTO[] = [];
+  // Links this person may not read must not use up the limit, so it reads on until the list is full.
+  for (let offset = 0; ; offset += limit) {
+    const found = await rows<{
+      link_id: string;
+      job_id: string;
+      number: string;
+      name: string;
+      target_type: LinkTargetType;
+      target_id: string;
+      imports_time: boolean;
+      cached_title: string | null;
+      cached_status: string | null;
+      cached_url: string | null;
+    }>(
+      db,
+      sql`SELECT l.id AS link_id, j.id AS job_id, j.number, j.name, l.target_type, l.target_id, l.imports_time, l.cached_title, l.cached_status, l.cached_url
+            FROM pulse.job_links l JOIN pulse.jobs j ON j.id = l.job_id AND j.deleted_at IS NULL
+           WHERE l.org_id = ${ctx.orgId}
+           ORDER BY l.created_at DESC, l.id
+           LIMIT ${limit} OFFSET ${offset}`,
+    );
+    const links = found.map((row) => ({
+      linkId: row.link_id,
+      jobId: row.job_id,
+      jobNumber: row.number,
+      jobName: row.name,
+      targetType: row.target_type,
+      targetId: row.target_id,
+      importsTime: row.imports_time,
+      title: row.cached_title,
+      status: row.cached_status,
+      path: row.cached_url,
+    }));
+    readable.push(...(await readableLinks(ctx, links)));
+    if (readable.length >= limit || found.length < limit) return readable.slice(0, limit);
+  }
 });
 
 /** Turns "count this project's time as labor hours" on or off for one link. */

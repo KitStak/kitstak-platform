@@ -15,10 +15,14 @@ export interface HubGroup {
   readonly items: readonly HubImport[];
 }
 
-/** Groups imports by area, keeping registry order for both groups and items. */
+/**
+ * Groups imports by area, keeping registry order for both groups and items. An import whose handler has
+ * not shipped is left out: the hub offers only what works (UX-08).
+ */
 export function groupImports(items: readonly HubImport[]): HubGroup[] {
   const map = new Map<string, { area: string; href: string; items: HubImport[] }>();
   for (const it of items) {
+    if (!it.configured) continue;
     const g = map.get(it.area) ?? { area: it.area, href: it.href, items: [] };
     g.items.push(it);
     map.set(it.area, g);
@@ -53,11 +57,4 @@ const ACRONYMS: Readonly<Record<string, string>> = {
 /** Display title with acronyms upper-cased; everything else as registered. */
 export function importTitle(title: string): string {
   return title.replace(/\b[A-Za-z]+\b/g, (w) => ACRONYMS[w.toLowerCase()] ?? w);
-}
-
-/** Why an import cannot be opened yet (stub handler), or null when it can. */
-export function unavailableReason(item: Pick<HubImport, 'configured' | 'title'>): string | null {
-  return item.configured
-    ? null
-    : `${importTitle(item.title)} isn't available yet: its import handler hasn't shipped, so uploads would be refused.`;
 }

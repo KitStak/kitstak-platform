@@ -4,6 +4,7 @@ import { Page, Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/ledger/button-link';
 import { Badge } from '@/components/ui';
 import { PageBlocked } from '@/features/access/page-blocked';
+import { RecordPanelButton } from '@/features/entity-panel/record-panel-button';
 import { Fact, addressText } from '@/features/setup/parts';
 import { getCustomer } from '@/server/domain/customers';
 import { listInvoices } from '@/server/domain/invoice-reads';
@@ -40,6 +41,9 @@ export async function CustomerPage({ id }: { readonly id: string }) {
           <ButtonLink href={routes.customers()} variant="secondary">
             All customers
           </ButtonLink>
+          <RecordPanelButton
+            target={{ type: 'customer', id: customer.id, name: customer.name, code: customer.code }}
+          />
           {page.can('invoice:write') ? (
             <CustomerForm
               customer={customer}

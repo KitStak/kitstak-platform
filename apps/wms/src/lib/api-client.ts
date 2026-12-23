@@ -10,6 +10,7 @@
  * `x-csrf-token` header any more. A confirmed session expiry sends the browser to `/login?next=<current path>`.
  */
 
+import { ApiStatusError } from '@kitstak/contracts/api-client';
 import { readApiError } from '@kitstak/contracts/api-error';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -32,7 +33,8 @@ export interface ApiErrorInit {
   readonly planUrl?: string;
 }
 
-export class ApiError extends Error {
+/** The shared base gives it `kind` and `recovery`, the same answers as in every other app. */
+export class ApiError extends ApiStatusError {
   readonly code: string;
   readonly status: number;
   readonly fieldErrors: FieldErrors;

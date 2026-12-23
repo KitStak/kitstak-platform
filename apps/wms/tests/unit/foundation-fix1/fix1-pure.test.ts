@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { codeNameLabel } from '@/lib/utils';
 import { validateLogin } from '@/app/login/login-schema';
 import { markReadInCache } from '@/components/layout/notifications-cache';
-import { mergeShortcutRows, STATIC_SHORTCUTS } from '@/components/layout/help-content';
+import { GOTO_SHORTCUTS, mergeShortcutRows, staticShortcutsFor } from '@/components/layout/help-content';
 import { gotoTarget } from '@/components/layout/goto-shortcuts';
 import { backTargetFor } from '@/components/layout/not-found-back-link';
 import {
@@ -81,12 +81,12 @@ describe('shortcuts sheet', () => {
   });
 
   it('lists go-to sequences and Esc, and resolves sequence targets', () => {
-    expect(STATIC_SHORTCUTS.map((s) => s.description)).toEqual(
+    expect(staticShortcutsFor(GOTO_SHORTCUTS).map((s) => s.description)).toEqual(
       expect.arrayContaining(['Go to Dashboard', 'Go to shipment orders', 'Close a dialog, menu or drawer']),
     );
-    expect(gotoTarget('D')).toBe('/dashboard');
-    expect(gotoTarget('o')).toBe('/orders');
-    expect(gotoTarget('x')).toBeNull();
+    expect(gotoTarget('D', GOTO_SHORTCUTS)).toBe('/dashboard');
+    expect(gotoTarget('o', GOTO_SHORTCUTS)).toBe('/orders');
+    expect(gotoTarget('x', GOTO_SHORTCUTS)).toBeNull();
   });
 });
 

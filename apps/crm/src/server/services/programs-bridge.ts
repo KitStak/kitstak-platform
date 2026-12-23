@@ -31,7 +31,8 @@ import { orgSiblingLevel } from '@/server/entitlements';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '@/server/http/errors';
 import { logger } from '@/server/logger';
 import { requireItem } from './access';
-import { isOrgAdmin, type ServiceContext } from './context';
+import { type ServiceContext } from './context';
+import { adminMay } from '../rbac/authorize';
 
 export type ItemProgramsReason = 'not_licensed' | 'not_installed' | 'not_applicable' | 'no_access';
 
@@ -155,7 +156,9 @@ export async function getItemPrograms(ctx: ServiceContext, itemId: string): Prom
   // Programs are a read: a view only Projects still shows them, read only (CR-4, F-127).
   const gate = await availability(ctx, 'read');
   if (gate.reason === 'not_licensed') {
-    return empty('not_licensed', kind, { addProjectsUrl: isOrgAdmin(ctx) ? portalBillingUrl() : null });
+    return empty('not_licensed', kind, {
+      addProjectsUrl: adminMay(ctx, 'core.billing.start_trial') ? portalBillingUrl() : null,
+    });
   }
   if (!ctx.userId) return empty('no_access', kind);
   const urls = { projectsUrl: projectsUrl() };

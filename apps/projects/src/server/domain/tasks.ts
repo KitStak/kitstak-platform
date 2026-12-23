@@ -43,7 +43,13 @@ import { taskKey } from '@/lib/task-key';
 import type { IntegrationLinkDTO, TaskDetail, TaskSummary } from '@/lib/types';
 import type { TaskEvent } from '@/server/automations/engine';
 import { cleanText, toIntegrationLinkDTO, toTimeEntryDTO, type DomainContext } from './_shared';
-import { requireProject, requireTask, visibleProjectsWhere } from './access';
+import {
+  requireProject,
+  requireTask,
+  visibleProjectIds,
+  visibleProjectsWhere,
+  visibleTaskIds,
+} from './access';
 import { logActivity, type ActivityEntry } from './activity';
 import { addWatchers, listWatcherIds, notify } from './notifications';
 import { filterOrgMembers, isOrgMember } from './people';
@@ -392,7 +398,9 @@ export async function getTaskDetail(ctx: DomainContext, taskId: string): Promise
   const [summary, subtasks, depsBlocked, depsBlocking, watcherIds, links, timeTotal, running] =
     await Promise.all([
       selectTaskSummary(taskId),
-      selectTaskSummaries(eq(tasks.parentTaskId, taskId)),
+      selectTaskSummaries(
+        and(eq(tasks.parentTaskId, taskId), inArray(tasks.projectId, visibleProjectIds(ctx))),
+      ),
       db.select().from(taskDependencies).where(eq(taskDependencies.blockedTaskId, taskId)),
       db.select().from(taskDependencies).where(eq(taskDependencies.blockingTaskId, taskId)),
       listWatcherIds(taskId),
@@ -419,7 +427,7 @@ export async function getTaskDetail(ctx: DomainContext, taskId: string): Promise
         .limit(1),
     ]);
   if (!summary) throw notFound('That task');
-  const refs = await selectTaskRefs([
+  const { refs, hidden } = await selectTaskRefs(ctx, [
     ...depsBlocked.map((d) => d.blockingTaskId),
     ...depsBlocking.map((d) => d.blockedTaskId),
     ...(task.parentTaskId ? [task.parentTaskId] : []),
@@ -437,6 +445,8 @@ export async function getTaskDetail(ctx: DomainContext, taskId: string): Promise
     subtasks,
     blockedBy: depsBlocked.flatMap((row) => dep(row.blockingTaskId, row)),
     blocking: depsBlocking.flatMap((row) => dep(row.blockedTaskId, row)),
+    hiddenBlockedByCount: depsBlocked.filter((row) => hidden.has(row.blockingTaskId)).length,
+    hiddenBlockingCount: depsBlocking.filter((row) => hidden.has(row.blockedTaskId)).length,
     watcherIds,
     links: links.map(toIntegrationLinkDTO),
     timeTotalMinutes: Number(timeTotal[0]?.total ?? 0),
@@ -997,8 +1007,16 @@ export async function moveTask(
   taskId: string,
   input: MoveTaskInput,
 ): Promise<MoveResult> {
-  const { task, project } = await requireTask(ctx, taskId, 'task:update');
+  const { task: loaded, project } = await requireTask(ctx, taskId, 'task:update');
   const outcome = await db.transaction(async (tx) => {
+    // F-161. The spot, the parent and the history line are built from this row, so lock it and read it
+    // again: another person may have moved the task since it was loaded.
+    const [task] = await tx
+      .select()
+      .from(tasks)
+      .where(and(eq(tasks.id, loaded.id), eq(tasks.orgId, ctx.orgId), isNull(tasks.deletedAt)))
+      .for('no key update');
+    if (!task) throw notFound('That task');
     let parentTaskId = task.parentTaskId;
     if (input.parentTaskId !== undefined && input.parentTaskId !== task.parentTaskId) {
       if (input.parentTaskId) {
@@ -1514,7 +1532,7 @@ export async function removeDependency(ctx: DomainContext, dependencyId: string)
   });
 }
 
-/** Every dependency inside a project (timeline arrows). */
+/** Every dependency inside a project (timeline arrows), when the reader can open both tasks. */
 export async function listProjectDependencies(
   ctx: DomainContext,
   projectId: string,
@@ -1530,7 +1548,13 @@ export async function listProjectDependencies(
     })
     .from(taskDependencies)
     .innerJoin(tasks, eq(tasks.id, taskDependencies.blockedTaskId))
-    .where(and(eq(tasks.projectId, projectId), isNull(tasks.deletedAt)));
+    .where(
+      and(
+        eq(tasks.projectId, projectId),
+        isNull(tasks.deletedAt),
+        inArray(taskDependencies.blockingTaskId, visibleTaskIds(ctx)),
+      ),
+    );
 }
 
 /** Validates people ids for bulk assignment pickers. */

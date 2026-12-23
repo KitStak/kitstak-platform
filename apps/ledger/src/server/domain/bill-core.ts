@@ -12,6 +12,7 @@ import { notFound } from '@/server/errors';
 import type { BillStatus } from '@/lib/ledger-enums';
 import type { BillKind } from '@/lib/calc/bills';
 import { isUuid, type DomainContext } from './_shared';
+import { mayLedger } from './access';
 
 export interface BillHead {
   readonly id: string;
@@ -90,7 +91,7 @@ export const lockBill = scoped(async function lockBill(
 ): Promise<BillHead> {
   if (!isUuid(id)) throw notFound('That bill');
   const result = await tx.execute<HeadRow>(
-    sql`select b.id, b.kind, b.number, b.status, b.vendor_id, v.name as vendor_name, b.vendor_ref, b.bill_date::text, b.due_date::text, b.pay_on::text,
+    sql`select b.id, b.kind, b.number, b.status, b.vendor_id, coalesce(b.vendor_name, v.name) as vendor_name, b.vendor_ref, b.bill_date::text, b.due_date::text, b.pay_on::text,
                b.total_cents::text as total, b.paid_cents::text as paid, b.credited_cents::text as credited, b.balance_cents::text as balance,
                b.approver_id, b.approval_requested_at::text, b.approved_by, b.created_by, b.last_entry_id, b.version
           from ledger.bills b join core.vendors v on v.id = b.vendor_id
@@ -152,7 +153,9 @@ export const refreshBill = scoped(async function refreshBill(
 /** How many people in the workspace can approve bills now (the approve vs pay rule, SPEC 3.3). */
 export const approverCount = scoped(async function approverCount(ctx: DomainContext): Promise<number> {
   const members = await listLedgerAccess(db as unknown as BridgeExecutor, ctx.orgId);
-  return members.filter((member) => member.access.rights.includes('bill:approve')).length;
+  return members.filter((member) =>
+    mayLedger({ orgId: ctx.orgId, userId: member.userId }, member.access, 'bill:approve'),
+  ).length;
 });
 
 /** The people who can approve bills, for the approver picker. */
@@ -161,7 +164,7 @@ export const approverOptions = scoped(async function approverOptions(
 ): Promise<readonly { readonly userId: string; readonly name: string }[]> {
   const members = await listLedgerAccess(db as unknown as BridgeExecutor, ctx.orgId);
   const ids = members
-    .filter((member) => member.access.rights.includes('bill:approve'))
+    .filter((member) => mayLedger({ orgId: ctx.orgId, userId: member.userId }, member.access, 'bill:approve'))
     .map((member) => member.userId);
   if (ids.length === 0) return [];
   const result = await db.execute<{ id: string; name: string }>(

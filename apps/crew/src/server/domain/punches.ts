@@ -25,7 +25,8 @@ import {
 } from '@/lib/time/segments';
 import { wallClock, weekStartOf } from '@/lib/time/zone';
 import { publishedPersonShifts } from './schedule-core';
-import { rebuildTimeCards, type PunchRecord } from './time-cards';
+import { personWeekBasis, rebuildTimeCards, type PunchRecord } from './time-cards';
+import { lockWeekHours } from './week-hours';
 import { recomputePersonDays } from './attendance-engine';
 
 export { OPEN_SHIFT_LIMIT_MINUTES };
@@ -239,6 +240,9 @@ export async function recordPunch(tx: Executor, orgId: string, input: PunchInput
   } else workDate = before.workDate ?? wallClock(input.at, site.timezone).date;
 
   const weekStart = weekStartOf(workDate, site.weekStart);
+  // The card below is rebuilt for the week of the home site, which can start on another day.
+  const home = await personWeekBasis(tx, orgId, input.personId, workDate);
+  await lockWeekHours(tx, orgId, [weekStart, home?.weekStart ?? weekStart]);
   if (await isWeekApproved(tx, orgId, input.siteId, weekStart)) {
     // An approved week is locked (SPEC 4.6). The tap is refused, never lost without a trace: the
     // activity log keeps what came in, so payroll can reopen the week and add it by hand.

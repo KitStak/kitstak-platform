@@ -6,6 +6,7 @@
  * only with `pay:manage`. "Fill the gap" writes the schedule, so it needs `schedule:draft`.
  */
 import 'server-only';
+import { crewAllows } from '@kitstak/crew-bridge/authorize';
 import { planSources, planWrites, type PlanWrites } from './plan-sources';
 import { and, asc, desc, eq, gte, isNull, lte, sql } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
@@ -24,7 +25,6 @@ import {
 } from '@/server/db/schema';
 import { conflict, invalid, notFound } from '@/server/errors';
 import { addDays, isRealDate } from '@/lib/dates';
-import { canCrew } from '@/lib/permissions';
 import {
   ACTIVITY_LABELS,
   ACTIVITY_UNITS,
@@ -163,7 +163,7 @@ export const readPlanPage = scoped(async function readPlanPage(
 ): Promise<PlanPageDto> {
   const access = await requireCrew(ctx, 'plan:read');
   const { site, visible } = await readableSite(ctx, access, input.siteId);
-  const pay = canCrew(access, 'pay:read');
+  const pay = crewAllows(ctx, access, 'pay:read');
   const today = todayInZone(site.timezone);
   const planSite = toPlanSite(site);
   const run = await planDays(db, ctx.orgId, planSite, datesFrom(today, PLAN_DAYS_AHEAD), {
@@ -232,8 +232,8 @@ export const readPlanPage = scoped(async function readPlanPage(
       version: signal.version,
     }));
   const paceRows = await loadPaces(db, ctx.orgId);
-  const manage = canCrew(access, 'plan:manage') && siteInScope(access, site.id);
-  const pulseConnected = canCrew(access, 'settings:manage')
+  const manage = crewAllows(ctx, access, 'plan:manage') && siteInScope(access, site.id);
+  const pulseConnected = crewAllows(ctx, access, 'settings:manage')
     ? await isAppConnected(ctx.orgId, 'pulse')
     : false;
   return {
@@ -279,10 +279,10 @@ export const readPlanPage = scoped(async function readPlanPage(
       })),
     can: {
       manage,
-      fill: canCrew(access, 'schedule:draft') && siteInScope(access, site.id),
+      fill: crewAllows(ctx, access, 'schedule:draft') && siteInScope(access, site.id),
       pay,
-      payManage: canCrew(access, 'pay:manage'),
-      settings: canCrew(access, 'settings:manage'),
+      payManage: crewAllows(ctx, access, 'pay:manage'),
+      settings: crewAllows(ctx, access, 'settings:manage'),
     },
     pulseConnected,
   };
@@ -355,7 +355,7 @@ export const readPlanGaps = scoped(async function readPlanGaps(
   const access = await requireCrew(ctx, 'plan:read').catch(() => null);
   if (!access || !siteInScope(access, siteId)) return null;
   const site = await loadSite(db, ctx.orgId, siteId);
-  const canSeePay = canCrew(access, 'pay:read');
+  const canSeePay = crewAllows(ctx, access, 'pay:read');
   const run = await planDays(db, ctx.orgId, toPlanSite(site), dates, { canSeePay, pulseUse: 'read' });
   return run.days.map((day) => ({
     date: day.date,
@@ -473,7 +473,7 @@ export const readPacesPage = scoped(async function readPacesPage(ctx: DomainCont
       ),
     sites: visible.map((site) => ({ id: site.id, code: site.code, name: site.name })),
     today,
-    canManage: canCrew(access, 'plan:manage'),
+    canManage: crewAllows(ctx, access, 'plan:manage'),
   };
 });
 

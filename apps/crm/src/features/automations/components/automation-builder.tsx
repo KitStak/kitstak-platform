@@ -7,17 +7,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
-import {
-  ArrowDown,
-  ArrowUp,
-  CircleAlert,
-  CircleCheck,
-  Clock,
-  ListPlus,
-  Plus,
-  Trash2,
-  Zap,
-} from 'lucide-react';
+import { ArrowDown, ArrowUp, CircleAlert, CircleCheck, ListPlus, Plus, Trash2, Zap } from 'lucide-react';
 import {
   Button,
   ConfirmDialog,
@@ -685,29 +675,6 @@ function TriggerChooser({
           {def.title}
         </button>
       ))}
-      {UPCOMING_TRIGGERS.map((title) => (
-        <span
-          key={title}
-          aria-disabled="true"
-          className="flex cursor-not-allowed items-center gap-2.5 rounded-md border border-dashed border-border-subtle px-3 py-2.5 text-sm font-medium text-fg-muted"
-        >
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-sunken text-icon">
-            <Clock aria-hidden className="size-4" />
-          </span>
-          <span className="min-w-0 flex-1">{title}</span>
-          <span className="shrink-0 rounded-full bg-sunken px-2 py-0.5 text-2xs font-semibold text-fg-secondary">
-            Coming soon
-          </span>
-        </span>
-      ))}
     </div>
   );
 }
-
-/** Triggers the engine does not run yet; listed (disabled) so the catalog's breadth is honest. */
-const UPCOMING_TRIGGERS = [
-  'Every time period (recurring)',
-  'When an update is created',
-  'When a button is clicked',
-  'When a subitem is created',
-] as const;

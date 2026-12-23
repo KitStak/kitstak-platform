@@ -12,6 +12,7 @@ loadDotenv({ path: path.join(APP_ROOT, '.env'), quiet: true });
 
 import { and, eq, sql } from 'drizzle-orm';
 import { hashPassword } from 'better-auth/crypto';
+import { resolveSeedPassword } from '@kitstak/db/seed-target';
 import { account, member, organization, user } from '@kitstak/db/schema';
 import { db, getPool } from '@/server/db';
 import { asSystem } from '@/server/db/scope';
@@ -126,12 +127,16 @@ export const ensureDemoLogin = asSeed(async function ensureDemoLogin(
   const email = login.email.trim().toLowerCase();
   let found = await userByEmail(email);
   if (!found) {
+    // Production never gets the demo password from the repository (F-144). Throws before the insert.
+    const password = await hashPassword(
+      resolveSeedPassword({ given: process.env.SEED_PASSWORD, devDefault: login.password }),
+    );
     [found] = await db.insert(user).values({ name: login.name, email, emailVerified: true }).returning();
     await db.insert(account).values({
       accountId: found!.id,
       providerId: 'credential',
       userId: found!.id,
-      password: await hashPassword(login.password),
+      password,
       updatedAt: new Date(),
     });
   }

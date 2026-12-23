@@ -321,16 +321,13 @@ publicTest.describe('wizards', () => {
         // Keep editing returns focus into the wizard, not <body>.
         await confirm.getByRole('button', { name: 'Keep editing' }).click();
         await expect(confirm).toBeHidden();
-        const focusInDialog = await page.evaluate(() =>
-          Boolean(document.activeElement?.closest('[role="dialog"]')),
-        );
-        expect(focusInDialog).toBe(true);
+        await expect(page.getByRole('dialog').locator(':focus')).toHaveCount(1);
 
         await page.keyboard.press('Escape');
         await page.getByTestId('discard-confirm-button').click();
         await expect(setup).toBeHidden();
-        const focusTag = await page.evaluate(() => document.activeElement?.tagName ?? 'BODY');
-        expect(focusTag).not.toBe('BODY');
+        // A link opened the wizard, so no button gets focus back: the page content does, a frame later.
+        await expect(page.locator('#main-content')).toBeFocused();
       }
     });
 
@@ -422,7 +419,15 @@ publicTest.describe('wizards', () => {
           expect(link).not.toContain('?');
           const invitationId = link.split('/').pop() ?? '';
           // An older copied link (the CRM's own page) still opens.
-          await page.goto(`/welcome/invite/${invitationId}`, { timeout: 90_000 });
+          const older = `/welcome/invite/${invitationId}`;
+          if (new URL(link).pathname !== older) {
+            // With a Portal address set it forwards to the Portal's page, which is not running here.
+            const forward = await page.request.get(older, { maxRedirects: 0, timeout: 90_000 });
+            expect(forward.status()).toBe(307);
+            expect(forward.headers().location).toBe(link);
+            return;
+          }
+          await page.goto(older, { timeout: 90_000 });
           // Signed in as the owner, not Cara: the page explains instead of 404-ing.
           await expect(page.getByTestId('invite-accept')).toHaveAttribute('data-state', 'mismatch', SLOW);
           await page.screenshot({ path: '.qa/screens/wizr3-invite-accept-mismatch.png' });
