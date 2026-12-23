@@ -886,7 +886,8 @@ function PanelBody({
 
   if (!item) {
     const notFound =
-      data.error instanceof ApiClientError && (data.error.status === 404 || data.error.status === 403);
+      data.error instanceof ApiClientError &&
+      (data.error.kind === 'not_found' || data.error.kind === 'forbidden');
     return (
       <div className="flex flex-1 flex-col">
         <div className="flex h-12 items-center justify-end border-b border-border-subtle px-3">
