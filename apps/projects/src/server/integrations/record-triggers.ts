@@ -671,6 +671,8 @@ async function programPayloadFor(
   const dealHasRates = base.priceCard.lines.length > 0;
   return {
     ...base,
+    // The new program takes over the money role of its template or copied program (F-194).
+    start: { ...base.start, templateId: source.start.templateId, copyKey: source.start.copyKey },
     basics: {
       ...base.basics,
       unit: source.basics.unit,

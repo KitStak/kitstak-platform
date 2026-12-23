@@ -16,18 +16,20 @@ import {
   programVariants,
   templates,
 } from '@/server/db/schema';
-import { invalid } from '@/server/errors';
+import { DomainError, invalid } from '@/server/errors';
 import {
   programTemplatePayloadSchema,
   type ProgramTemplateDTO,
   type ProgramTemplatePayload,
+  type ProgramWizardPayload,
 } from '@/lib/program-types';
+import type { ProjectRole } from '@/lib/constants';
 import type { TemplatePayload } from '@/lib/template-types';
 import type { DomainContext } from '../_shared';
 import { requireOrg } from '../access';
 import { logActivity } from '../activity';
 import { todayInZone } from './_program';
-import { requireProgram } from './access';
+import { requireProgram, templateMoneyFor } from './access';
 import { versionsFor } from './pricing';
 
 export async function saveProgramTemplate(
@@ -190,21 +192,63 @@ export async function saveProgramTemplate(
   return { templateId: row!.id };
 }
 
+/** A template's setup for someone who may not see its prices (F-193). */
+export function withoutPrices(payload: ProgramTemplatePayload): ProgramTemplatePayload {
+  return { ...payload, card: null, oneTime: [] };
+}
+
+/**
+ * The money role a program takes over from the program or template it starts from (F-194). A source
+ * that can no longer be read gives `owner`, the strictest. Undefined when it starts from neither.
+ */
+export async function moneyRoleOfSource(
+  ctx: DomainContext,
+  start: Pick<ProgramWizardPayload['start'], 'copyKey' | 'templateId'>,
+): Promise<ProjectRole | undefined> {
+  if (start.copyKey) {
+    const source = await requireProgram(ctx, start.copyKey).catch((error: unknown) => {
+      if (error instanceof DomainError && error.code === 'NOT_FOUND') return null;
+      throw error;
+    });
+    return source?.settings.moneyMinRole ?? 'owner';
+  }
+  if (!start.templateId) return undefined;
+  const [row] = await db
+    .select({ payload: templates.payload })
+    .from(templates)
+    .where(
+      and(
+        eq(sql`${templates.id}::text`, start.templateId.toLowerCase()),
+        eq(templates.orgId, ctx.orgId),
+        eq(templates.kind, 'program'),
+        isNull(templates.deletedAt),
+      ),
+    );
+  const parsed = programTemplatePayloadSchema.safeParse(row?.payload);
+  return parsed.success ? parsed.data.settings.moneyMinRole : 'owner';
+}
+
 export async function listProgramTemplates(ctx: DomainContext): Promise<ProgramTemplateDTO[]> {
   const rows = await db
     .select()
     .from(templates)
     .where(and(eq(templates.orgId, ctx.orgId), eq(templates.kind, 'program'), isNull(templates.deletedAt)))
     .orderBy(desc(templates.updatedAt));
+  const seesMoney = await templateMoneyFor(
+    ctx,
+    rows.map((row) => row.sourceProjectId),
+  );
   return rows.flatMap((row) => {
     const parsed = programTemplatePayloadSchema.safeParse(row.payload);
+    const moneyHidden = !seesMoney(row.sourceProjectId);
     return parsed.success
       ? [
           {
             id: row.id,
             name: row.name,
             description: row.description,
-            payload: parsed.data,
+            payload: moneyHidden ? withoutPrices(parsed.data) : parsed.data,
+            moneyHidden,
             updatedAt: row.updatedAt.toISOString(),
           },
         ]

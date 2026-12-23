@@ -76,6 +76,35 @@ describe.skipIf(!ready)('record triggers: start a program from a won deal', () =
     expect(after).toHaveLength(1);
   });
 
+  it('keeps the money role of the template or the copied program (F-194)', async () => {
+    const { fixturePayload } = await import('@/server/domain/programs/fixture');
+    const base = fixturePayload({
+      key: 'MROL',
+      name: 'Money role',
+      ownerId: owner.userId,
+      startDate: '2026-11-25',
+      withSchedule: false,
+    });
+    await programs.createProgram(owner, { ...base, priceCard: { ...base.priceCard, rules: [] } });
+    await org.query(
+      `update pm.program_settings set money_min_role = 'owner'
+        where program_id = (select id from pm.projects where org_id = $1 and key = 'MROL')`,
+      [org.orgId],
+    );
+    const { templateId } = await programs.saveProgramTemplate(owner, 'MROL', { name: 'Money role' });
+    for (const from of [{ programTemplateId: templateId }, { copyProgramKey: 'MROL' }]) {
+      const deal = { id: await crmRecord(org), title: 'Won deal' };
+      const config = { action: 'create_program' as const, ownerId: owner.userId, ...from };
+      expect(await triggers.fireDealWonForTest(actor(), config, deal, randomUUID())).toBe(true);
+      const [made] = await org.query<{ role: string }>(
+        `select s.money_min_role as role from pm.program_settings s
+           join pm.projects p on p.id = s.program_id where p.org_id = $1 and p.crm_item_id = $2`,
+        [org.orgId, deal.id],
+      );
+      expect(made?.role).toBe('owner');
+    }
+  });
+
   it('reads the action from the stored config, defaulting to a project', () => {
     expect(triggers.dealWonAction({})).toBe('create_project');
     expect(triggers.dealWonAction({ action: 'create_project' })).toBe('create_project');

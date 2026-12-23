@@ -59,6 +59,7 @@ import { assertOpen, programLocks } from './locks';
 import { programJobId } from './postings';
 import { cardOverview, insertVersion, pendingRateChanges, type ResolvedLine } from './price-cards';
 import { generateForSchedule, insertSchedule } from './schedules';
+import { moneyRoleOfSource } from './templates';
 import { programMonthStats } from './stats';
 import { insertAttributes, insertVariants, type VariantRowInput } from './variants';
 import { storeRecordLink } from './record-link-store';
@@ -500,6 +501,7 @@ export async function createProgram(
       throw invalid('The CRM account could not be checked. Refresh before saving.');
     customerId = account.customer?.id ?? null;
   }
+  const moneyMinRole = await moneyRoleOfSource(ctx, payload.start);
   const created = await db.transaction(async (tx) => {
     const project = await insertProject(tx, ctx, {
       kind: 'program',
@@ -523,6 +525,7 @@ export async function createProgram(
         extraDaysOff: basics.calendar.extraDaysOff,
         extraWorkDays: basics.calendar.extraWorkDays,
         monthlyTargetCents: basics.monthlyTargetCents ? BigInt(basics.monthlyTargetCents) : null,
+        ...(moneyMinRole ? { moneyMinRole } : {}),
       },
     }).catch((error) => {
       if (

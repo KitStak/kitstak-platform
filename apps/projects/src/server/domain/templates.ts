@@ -40,6 +40,8 @@ function templateCounts(payload: TemplatePayload): { taskCount: number; subtaskC
 }
 
 function orgTemplateDTO(row: Template): TemplateDTO {
+  // A program template holds prices, and only `listProgramTemplates` knows who may see them (F-193).
+  const payload: TemplatePayload = row.kind === 'program' ? { statuses: [] } : row.payload;
   return {
     id: row.id,
     builtIn: false,
@@ -48,9 +50,9 @@ function orgTemplateDTO(row: Template): TemplateDTO {
     category: row.category,
     icon: row.icon,
     color: row.color,
-    payload: row.payload,
+    payload,
     useCount: row.useCount,
-    ...templateCounts(row.payload),
+    ...templateCounts(payload),
   };
 }
 
