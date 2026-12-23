@@ -1,4 +1,4 @@
--- Crew notices move to the shared notification service (CORE-17, core 0064_notifications).
+-- Crew notices move to the shared notification service (CORE-17, core 0066_notifications).
 -- Needs core.notification_items: run the core runner first (docs/DEPLOYMENT.md).
 --   1. crew_app may read and write only Crew's rows of the active organization.
 --   2. While the earlier release still runs, every row it writes to crew.notifications is copied
