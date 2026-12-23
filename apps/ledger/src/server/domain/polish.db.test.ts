@@ -447,7 +447,8 @@ describe.skipIf(!ready)('document imports (7.3)', () => {
     expect(all.files).toEqual(
       expect.arrayContaining(['invoices.csv', 'customers.csv', 'journal.csv', 'audit_log.csv']),
     );
-    expect(new DataView(all.body.buffer, all.body.byteOffset).getUint32(0, true)).toBe(0x04034b50);
+    const bytes = new Uint8Array(await new Response(all.body).arrayBuffer());
+    expect(new DataView(bytes.buffer, bytes.byteOffset).getUint32(0, true)).toBe(0x04034b50);
   });
 });
 

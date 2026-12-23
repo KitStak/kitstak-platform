@@ -1,8 +1,10 @@
 /**
  * Pure parts of "Export everything" (T-26, LIFE-04): file names inside the ZIP, CSV file bytes and
  * the README. The CSV writer is the board export's (`./csv`), so cells that a spreadsheet would run
- * as a formula are neutralised the same way. The ZIP writer is `zipStore` in `./xlsx-writer`.
+ * as a formula are neutralised the same way. The ZIP is written as a stream by
+ * `@kitstak/export-archive` in the service (F-138).
  */
+import { EXPORT_ERROR_LINES, failedFileText } from '@kitstak/export-archive/readme';
 import { toCsv, UTF8_BOM, type CsvCell } from './csv';
 
 export interface EverythingFile {
@@ -29,6 +31,16 @@ export function csvFile(
     rows: rows.length,
     data: encoder.encode(UTF8_BOM + toCsv([header, ...rows]) + '\r\n'),
   };
+}
+
+/** The start of a CSV file written in pieces: the byte order mark and the header row. */
+export function csvHead(header: readonly string[]): string {
+  return `${UTF8_BOM}${toCsv([header])}\r\n`;
+}
+
+/** The next rows of a CSV file written in pieces. `csvHead` and then these read as `csvFile` does. */
+export function csvRows(rows: readonly (readonly CsvCell[])[]): string {
+  return rows.length === 0 ? '' : `${toCsv(rows)}\r\n`;
 }
 
 /** A board name as a file name part: no path separators, control characters or reserved characters. */
@@ -75,28 +87,71 @@ export function centsText(cents: bigint): string {
   return `${negative ? '-' : ''}${whole}.${rest}`;
 }
 
+/** How the reading of a file went. */
+export type ReadState = 'complete' | 'cut' | 'failed';
+
+/** One file as README.txt lists it. */
+export interface ReadmeFile {
+  readonly name: string;
+  readonly about: string;
+  readonly rows: number;
+  /**
+   * `cut`: the time or size limit was reached while this file was written, so rows are missing.
+   * `skipped`: it was reached before this file. `failed`: rows are missing because reading this
+   * file, or one it depends on, stopped with an error. Default `complete`.
+   */
+  readonly state?: ReadState | 'skipped';
+}
+
 export function readmeText(input: {
   readonly orgName: string;
   readonly exportedAt: Date;
-  readonly files: readonly EverythingFile[];
+  readonly files: readonly ReadmeFile[];
 }): string {
   const boardFiles = input.files.filter((file) => file.name.startsWith('boards/'));
   const others = input.files.filter((file) => !file.name.startsWith('boards/'));
+  const failed = input.files.some((file) => file.state === 'failed');
+  const limited = input.files.some((file) => file.state === 'cut' || file.state === 'skipped');
+  const state = (file: ReadmeFile): string =>
+    file.state === 'cut'
+      ? `CUT SHORT after ${file.rows} rows`
+      : file.state === 'skipped'
+        ? 'NOT EXPORTED'
+        : file.state === 'failed'
+          ? failedFileText(file.rows)
+          : `${file.rows} rows`;
   const lines = [
     'KitStak CRM: export of everything',
     '',
     `Organization: ${input.orgName}`,
     `Exported at: ${input.exportedAt.toISOString()} (UTC)`,
     '',
+    ...(failed || limited ? ['THIS EXPORT IS NOT COMPLETE.'] : []),
+    ...(failed ? EXPORT_ERROR_LINES : []),
+    ...(limited
+      ? [
+          'One download holds at most 3.5 GB and reads for at most 4 minutes. This organization is',
+          'larger than that, so the files listed below as "CUT SHORT" or "NOT EXPORTED" are missing',
+          'rows. Export the missing boards one by one from each board, or ask KitStak support for a',
+          'full export.',
+        ]
+      : []),
+    failed || limited
+      ? 'Every other file is complete.'
+      : 'This export is complete: every file holds all of its rows.',
+    '',
     'Every file is CSV: UTF-8 with a byte order mark, comma separated, one header row.',
     'Dates and times are ISO 8601 in UTC. Text that a spreadsheet would run as a formula',
     "starts with an apostrophe (').",
     '',
     'Files',
-    ...others.map((file) => `  ${file.name}: ${file.about} (${file.rows} rows)`),
+    ...others.map((file) => `  ${file.name}: ${file.about} (${state(file)})`),
     `  boards/: one file per board, ${boardFiles.length} files. boards.csv lists them.`,
     '    Each board file holds the items of the board with every column of the board.',
     '    A file that ends in "(subitems).csv" holds the subitems of that board.',
+    ...boardFiles
+      .filter((file) => (file.state ?? 'complete') !== 'complete')
+      .map((file) => `    ${file.name}: ${state(file)}`),
     '',
     'Included',
     '  Archived boards, groups and items. The "Archived" column says which.',

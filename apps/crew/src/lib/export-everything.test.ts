@@ -79,4 +79,28 @@ describe('buildReadme', () => {
   it('follows the copy rules', () => {
     expect(text).not.toMatch(/[\u2013\u2014]|--/);
   });
+
+  it('says the export is complete when every file is', () => {
+    expect(text).toContain('This export is complete: every file holds all of its rows.');
+    expect(text).not.toContain('NOT COMPLETE');
+  });
+
+  it('says plainly when the export is not complete, and which files are cut short or not exported', () => {
+    const cut = buildReadme({
+      orgName: 'Acme Kitting',
+      madeAt: new Date(Date.UTC(2026, 11, 2, 14, 30)),
+      files: [
+        { name: 'people.csv', about: 'Everyone who works here.', rows: 2, state: 'complete' },
+        { name: 'punches.csv', about: 'Every punch.', rows: 3000, state: 'cut' },
+        { name: 'sites.csv', about: 'Your sites.', rows: 0, state: 'skipped' },
+      ],
+      leftOut: [],
+    });
+    expect(cut).toContain('THIS EXPORT IS NOT COMPLETE.');
+    expect(cut).not.toContain('This export is complete');
+    expect(cut).toContain('  people.csv   2 rows. Everyone who works here.');
+    expect(cut).toContain('  punches.csv  CUT SHORT after 3000 rows. Every punch.');
+    expect(cut).toContain('  sites.csv    NOT EXPORTED. Your sites.');
+    expect(cut).not.toMatch(/[\u2013\u2014]|--/);
+  });
 });
