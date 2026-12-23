@@ -259,21 +259,22 @@ export async function convertLead(
   if (input.deal && deals) await requireBoard(ctx, deals.row.id, 'write');
 
   const lc = leadColumns(lead.board.columns);
-  const leadValues = lead.item.values;
-  const ownerId = input.ownerId ?? readPeople(leadValues, lc.owner)[0] ?? ctx.userId ?? undefined;
-  const ownerValue = ownerId ? { ids: [ownerId] } : undefined;
 
   return inTransaction(ctx, async (tx) => {
     // Serialise concurrent conversions of the same lead: lock the lead row, then re-check the
     // durable marker under the lock, so a double-click or parallel POST gets a 409 instead of
     // creating a second account/contact/deal.
     const [locked] = await tx.db
-      .select({ id: items.id })
+      .select()
       .from(items)
       .where(and(eq(items.id, lead.item.id), eq(items.orgId, tx.orgId), isNull(items.deletedAt)))
       .for('update');
     if (!locked) throw new NotFoundError('Lead');
     if (await conversionMarker(tx, itemId)) throw new ConflictError('This lead was already converted');
+    // The lead's values are the ones read under the lock, not the read before the transaction.
+    const leadValues = locked.values;
+    const ownerId = input.ownerId ?? readPeople(leadValues, lc.owner)[0] ?? ctx.userId ?? undefined;
+    const ownerValue = ownerId ? { ids: [ownerId] } : undefined;
 
     // Account -----------------------------------------------------------------------------
     let account: ConvertedRecordDto;
@@ -307,7 +308,10 @@ export async function convertLead(
     };
     let contact: ConvertedRecordDto;
     if (input.contact.mode === 'existing') {
-      const [row] = await loadItemsByIds(tx, [input.contact.itemId], [contacts.row.id]);
+      // Locked: the fill-empty patch and the account link are built from the contact's values.
+      const [row] = await loadItemsByIds(tx, [input.contact.itemId], [contacts.row.id], {
+        forUpdate: true,
+      });
       if (!row) throw new BadRequestError('The selected contact no longer exists');
       const patch: Record<string, unknown> = {};
       const fill = (column: ColumnRow | undefined, value: unknown) => {
@@ -388,7 +392,7 @@ export async function convertLead(
       });
     }
     const groupId = await qualifiedGroup(tx, lead.board.row.id);
-    if (groupId && groupId !== lead.item.groupId) {
+    if (groupId && groupId !== locked.groupId) {
       await moveItem(tx, lead.item.id, { groupId, position: 'top' } as never);
     }
     await logActivity(tx, {
