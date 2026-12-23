@@ -7,6 +7,7 @@
  * - CRLF / LF / CR line endings; a leading UTF-8 BOM is stripped.
  * - Hard limits on rows and columns so a hostile file cannot exhaust memory.
  */
+import { cutText } from '@kitstak/contracts/cut-text';
 
 export type Delimiter = ',' | ';' | '\t' | '|';
 
@@ -83,7 +84,7 @@ export function parseCsv(input: string, options: CsvParseOptions = {}): CsvParse
   let totalRows = 0;
 
   const pushField = () => {
-    if (row.length < maxColumns) row.push(field.length > maxCell ? field.slice(0, maxCell) : field);
+    if (row.length < maxColumns) row.push(cutText(field, maxCell));
     field = '';
     fieldStarted = false;
   };

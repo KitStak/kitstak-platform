@@ -11,6 +11,7 @@
  * unique (trigger, record) row committed with its work and result. Only records changed after
  * the trigger's `since` moment are considered. Never throws from the sweep.
  */
+import { cutText } from '@kitstak/contracts/cut-text';
 import { crmRead } from '@kitstak/db/crm-read';
 import 'server-only';
 import { recipeActor } from './recipe-actor';
@@ -606,7 +607,7 @@ async function fireDealWon(
     return finish(runId, 'skipped', `This deal already has project ${already}`, routes.project(already));
   const { instantiateTemplate, addLink } = await domain();
   const project = await instantiateTemplate(ctx, config.templateId, {
-    name: candidate.title.replace(/\s*[\u2014\u2013]\s*/g, ': ').slice(0, 120),
+    name: cutText(candidate.title.replace(/\s*[\u2014\u2013]\s*/g, ': '), 120),
     spaceId: config.spaceId ?? null,
     ownerId: config.ownerId ?? null,
     crmItemId: candidate.id,
@@ -656,7 +657,7 @@ async function programPayloadFor(
 ): Promise<ProgramWizardPayload> {
   const { wizardPrefill } = await import('@/server/domain/programs/prefill');
   const deal = await wizardPrefill(ctx, { crmItemId: candidate.id });
-  const name = candidate.title.replace(/\s*[\u2014\u2013]\s*/g, ': ').slice(0, 120);
+  const name = cutText(candidate.title.replace(/\s*[\u2014\u2013]\s*/g, ': '), 120);
   const owner = config.ownerId ?? ctx.userId;
   const base: ProgramWizardPayload = {
     ...deal,
@@ -833,7 +834,7 @@ async function fireWmsTask(
       : `<p>${escapeHtml(candidate.detail)}.</p><p>Recount the lines that are off, look for mispicks or misplaced stock, then approve or adjust the count in WMS.</p>`;
   const task = await createTask(ctx, {
     projectId: project.id,
-    title: title.slice(0, 250),
+    title: cutText(title, 250),
     description,
     priority: config.priority ?? (kind === 'wms_receipt_discrepancy' ? 'urgent' : 'high'),
     assigneeId: config.assigneeId ?? null,

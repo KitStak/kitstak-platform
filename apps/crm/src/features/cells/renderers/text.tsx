@@ -1,4 +1,5 @@
 'use client';
+import { cutText } from '@kitstak/contracts/cut-text';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { AlignLeft, Maximize2, Minimize2 } from 'lucide-react';
 import {
@@ -90,7 +91,7 @@ function Counter({ length }: { readonly length: number }) {
 
 function LongTextEditor({ ctx }: { readonly ctx: CellRenderContext }) {
   const initial = readText(ctx.value);
-  const [draft, setDraft] = useState((ctx.seed ? initial + ctx.seed : initial).slice(0, LONG_TEXT_MAX));
+  const [draft, setDraft] = useState(cutText(ctx.seed ? initial + ctx.seed : initial, LONG_TEXT_MAX));
   const [expanded, setExpanded] = useState(false);
   const ref = useRef<HTMLTextAreaElement>(null);
   useAutoFocusEnd(ref);

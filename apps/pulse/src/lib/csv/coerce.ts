@@ -3,6 +3,7 @@
  * words. Every reader takes trimmed, non empty text and returns `{ ok: true, value }` or
  * `{ ok: false, message }`. The message completes the sentence "Row 14, labor_hours: ...".
  */
+import { cutText } from '@kitstak/contracts/cut-text';
 import { fromScaled, pow10, toScaled } from '../money';
 import { isRealDate } from '../profit/calendar';
 import { unguardFormula } from './write';
@@ -30,7 +31,7 @@ const fail = <T>(message: string): Coerced<T> => ({ ok: false, message });
 
 /** Shortens a long cell for an error message. */
 function show(text: string): string {
-  return text.length > 40 ? `${text.slice(0, 37)}...` : text;
+  return text.length > 40 ? `${cutText(text, 37)}...` : text;
 }
 
 /**
