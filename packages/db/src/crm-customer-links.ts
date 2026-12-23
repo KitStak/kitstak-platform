@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import { crmRead } from './crm-read';
 import { queryFirst, type Executor } from './programs/executor';
 
 /**
@@ -38,7 +39,7 @@ export async function linkCrmCustomer(
     if (input.beforeReplace) {
       const current = await queryFirst<{ id: string }>(
         tx,
-        sql`select core_customer_id::text as id from crm.customer_links where ${scope}`,
+        sql`select core_customer_id::text as id from ${crmRead.customer_links(orgId)} l where item_id=${itemId}::uuid`,
       );
       if (current) input.beforeReplace(current.id);
     }

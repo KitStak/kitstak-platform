@@ -42,7 +42,7 @@ function fakeDb(pairExists = true, role: string | null = 'owner'): AppDb {
     if (sql.includes('for update of i for share of b,c')) return { rows: pairExists ? [{ id: ITEM }] : [] };
     if (/to_regclass\('crm\.customer_links'\)/.test(sql)) return { rows: [{ ok: true }] };
     if (/from core\.organization o/.test(sql)) return { rows: [{ slug: 'acme', member: true }] };
-    if (/^select core_customer_id::text as id from crm\.customer_links/.test(sql))
+    if (/^select core_customer_id::text as id from \(select .* from crm\.customer_links/.test(sql))
       return { rows: [{ id: CLIENT }] };
     if (/^select role from core\.member/.test(sql)) return { rows: role ? [{ role }] : [] };
     if (/from core\.customers/.test(sql)) return { rows: [{ id: CLIENT }] };
