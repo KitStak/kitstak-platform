@@ -139,6 +139,9 @@ describe('totals and csv', () => {
       ]),
     ).toBe('a,"b,c"\n"say ""hi""",x');
   });
+  it('writes a title that looks like a formula as text and keeps negative numbers (F-170)', () => {
+    expect(toCsv([['GLOVE-1', '=1+1', '+SUM(A1)', '-12.50']])).toBe("GLOVE-1,'=1+1,'+SUM(A1),-12.50");
+  });
 });
 
 describe('build display helpers', () => {
