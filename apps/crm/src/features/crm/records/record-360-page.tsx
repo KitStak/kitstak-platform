@@ -88,7 +88,8 @@ export function Record360Page({
 
   if (query.isError && !record) {
     const missing =
-      query.error instanceof ApiClientError && (query.error.status === 404 || query.error.status === 403);
+      query.error instanceof ApiClientError &&
+      (query.error.kind === 'not_found' || query.error.kind === 'forbidden');
     return (
       <div className="h-full overflow-y-auto">
         <div className={FRAME}>

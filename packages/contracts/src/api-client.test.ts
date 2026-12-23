@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiClientError, ApiStatusError } from './api-client';
+import { ApiClientError, ApiStatusError, shouldRetryQuery } from './api-client';
 
 describe('ApiClientError', () => {
   it('says what kind of failure a status is and what to do next', () => {
@@ -46,5 +46,38 @@ describe('ApiStatusError', () => {
       'reload',
     ]);
     expect(Object.keys(error)).toEqual(['status']);
+  });
+});
+
+/** The rule each of the five apps kept in its own `providers.tsx`, word for word. */
+function retryBefore(failureCount: number, error: unknown): boolean {
+  if (failureCount >= 2) return false;
+  if (error instanceof ApiClientError)
+    return error.code === 'NETWORK_ERROR' || error.status >= 500 || error.status === 429;
+  return true;
+}
+
+describe('shouldRetryQuery', () => {
+  it('answers every status the way the copies in the apps did', () => {
+    const errors = [
+      new ApiClientError('NETWORK_ERROR', 'Offline.', 0),
+      ...Array.from({ length: 400 }, (_, i) => new ApiClientError('X', 'Message.', 200 + i)),
+      new TypeError('Not an answer of the API'),
+    ];
+    for (const failures of [0, 1, 2, 3])
+      for (const error of errors)
+        expect([failures, error, shouldRetryQuery(failures, error)]).toEqual([
+          failures,
+          error,
+          retryBefore(failures, error),
+        ]);
+  });
+
+  it('asks again only for a failure that can pass, and twice at most', () => {
+    const asks = (status: number, failures = 0) =>
+      shouldRetryQuery(failures, new ApiClientError('X', 'Message.', status));
+    expect([0, 429, 500, 503].map((status) => asks(status))).toEqual([true, true, true, true]);
+    expect([200, 401, 402, 403, 404, 409, 410, 422].some((status) => asks(status))).toBe(false);
+    expect([asks(503, 1), asks(503, 2)]).toEqual([true, false]);
   });
 });

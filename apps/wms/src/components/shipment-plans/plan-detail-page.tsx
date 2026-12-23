@@ -483,7 +483,7 @@ export function PlanDetailPage({ id }: { readonly id: string }) {
   const a = usePlanActions({ onChanged: refetch, onDeleted: () => router.push('/shipment-plans') });
 
   if (q.isError) {
-    const missing = q.error.status === 404;
+    const missing = q.error.kind === 'not_found';
     return (
       <div className="px-6 py-10">
         <EmptyState

@@ -132,7 +132,7 @@ export function AutomationsCenter({ boardId }: { readonly boardId: string }) {
   const visibleCount = list.filter((automation) => !pendingDeletes.has(automation.id)).length;
 
   if (board.isError) {
-    const notFound = board.error instanceof ApiClientError && board.error.status === 404;
+    const notFound = board.error instanceof ApiClientError && board.error.kind === 'not_found';
     return (
       <div className="flex h-full items-center justify-center p-6">
         <EmptyState
