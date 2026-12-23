@@ -7,6 +7,7 @@
  *   /projects/new?template=builtin:client-onboarding&crmItem=<id>&customer=<id>&name=…&space=<id>
  */
 import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useUnsavedChanges } from '@kitstak/ui/primitives/unsaved-changes';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import {
@@ -421,6 +422,13 @@ export function NewProjectWizard({ prefill }: { readonly prefill: NewProjectPref
   };
   const [customerChoice, setCustomer] = useState<ResolvedTargetDTO | null | undefined>(undefined);
   const [creating, setCreating] = useState(false);
+  const typed =
+    (nameInput !== null && nameInput.trim() !== (prefill.name ?? '').trim()) ||
+    keyInput !== null ||
+    description.trim() !== '' ||
+    members.length > 0 ||
+    Boolean(dueChoice);
+  const { guard } = useUnsavedChanges(typed, router.push);
 
   const crmAvailable = integrations.data?.crm === true && !integrations.isError;
   // A blank search is limited to the first 20 records. Its title is a convenience,
@@ -627,6 +635,7 @@ export function NewProjectWizard({ prefill }: { readonly prefill: NewProjectPref
       width="default"
       breadcrumbs={[{ label: 'Projects', href: routes.projects() }, { label: 'New project' }]}
     >
+      {guard}
       <WizardSteps steps={STEPS} current={step} className="mb-6 max-w-[640px] px-0" />
 
       {step === 0 ? (

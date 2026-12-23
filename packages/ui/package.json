@@ -41,6 +41,7 @@
     "./primitives/checkbox": "./src/primitives/checkbox.tsx",
     "./primitives/feedback": "./src/primitives/feedback.tsx",
     "./primitives/empty-state": "./src/primitives/empty-state.tsx",
+    "./primitives/unsaved-changes": "./src/primitives/unsaved-changes.tsx",
     "./primitives/user-picker": "./src/primitives/user-picker.tsx",
     "./primitives/use-mod-key": "./src/primitives/use-mod-key.ts",
     "./primitives/icon-button": "./src/primitives/icon-button.tsx",

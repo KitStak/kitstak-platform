@@ -1,11 +1,12 @@
 'use client';
+
 /**
- * Unsaved-changes guard for settings forms: warns on tab close / reload (beforeunload) and
- * intercepts in-app link clicks while the form is dirty, asking before navigating away.
+ * One question before half finished work is dropped (UX-01). While `dirty`, a reload or a closed
+ * tab gets the browser's own prompt, a link inside the app asks first, and `leave` asks for a
+ * Cancel button. The browser's Back button is not covered: the app router gives no way to stop it.
  */
-import { useEffect, useState, type ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
-import { ConfirmDialog } from '@/components/ui';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { ConfirmDialog } from './dialog';
 
 /** Same-origin, same-tab navigation target of a click, or null when the click should pass through. */
 export function interceptableHref(
@@ -29,8 +30,15 @@ export function interceptableHref(
   return next === current ? null : `${next}${url.hash}`;
 }
 
-export function useUnsavedChangesGuard(dirty: boolean): ReactNode {
-  const router = useRouter();
+export interface UnsavedChanges {
+  /** Render this once on the page: the question. */
+  readonly guard: ReactNode;
+  /** Go to a page, asking first when there are unsaved changes. For a Cancel button. */
+  readonly leave: (href: string) => void;
+}
+
+/** `navigate` is the app router's `push`. */
+export function useUnsavedChanges(dirty: boolean, navigate: (href: string) => void): UnsavedChanges {
   const [pending, setPending] = useState<string | null>(null);
 
   useEffect(() => {
@@ -60,20 +68,31 @@ export function useUnsavedChangesGuard(dirty: boolean): ReactNode {
     };
   }, [dirty]);
 
-  return (
-    <ConfirmDialog
-      open={pending !== null}
-      onOpenChange={(open) => (open ? undefined : setPending(null))}
-      destructive
-      title="Leave without saving?"
-      description="Your changes to this page haven’t been saved and will be lost."
-      confirmLabel="Discard changes"
-      cancelLabel="Keep editing"
-      onConfirm={() => {
-        const href = pending;
-        setPending(null);
-        if (href) router.push(href);
-      }}
-    />
+  const leave = useCallback(
+    (href: string) => {
+      if (dirty) setPending(href);
+      else navigate(href);
+    },
+    [dirty, navigate],
   );
+
+  return {
+    leave,
+    guard: (
+      <ConfirmDialog
+        open={pending !== null}
+        onOpenChange={(open) => (open ? undefined : setPending(null))}
+        destructive
+        title="Leave without saving?"
+        description="Your changes to this page haven’t been saved and will be lost."
+        confirmLabel="Discard changes"
+        cancelLabel="Keep editing"
+        onConfirm={() => {
+          const href = pending;
+          setPending(null);
+          if (href) navigate(href);
+        }}
+      />
+    ),
+  };
 }
