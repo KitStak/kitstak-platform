@@ -25,7 +25,8 @@ import type { AccountingProvider } from '@/server/sync/provider';
 import { getProvider } from '@/server/sync/registry';
 import { changeWindow, hashOf, parseInstant } from '@/server/sync/rules';
 import { isDocType, type Connection, type RemoteChange } from '@/server/sync/types';
-import { requireRight } from './access';
+import type { LedgerAccess } from '@kitstak/ledger-bridge/types';
+import { assertRight, requireRight } from './access';
 import { logActivity } from './activity';
 import { insertCustomer } from './customers';
 import { createInvoiceDraftInTx } from './invoices';
@@ -535,6 +536,7 @@ async function ledgerAccountFor(
 async function partyFor(
   tx: Transaction,
   ctx: DomainContext,
+  access: LedgerAccess,
   kind: 'customer' | 'vendor',
   remoteId: string | null,
   name: string | null,
@@ -543,7 +545,7 @@ async function partyFor(
   const known = await findByRemote(tx, ctx, kind === 'customer' ? 'Customer' : 'Vendor', remoteId);
   if (known) return known.localId;
   const label = (name ?? `QuickBooks ${kind} ${remoteId}`).slice(0, 120);
-  await requireRight(ctx, kind === 'customer' ? 'invoice:write' : 'bill:enter');
+  assertRight(ctx, access, kind === 'customer' ? 'invoice:write' : 'bill:enter');
   const local =
     kind === 'customer'
       ? await insertCustomer(tx, ctx, {
@@ -634,7 +636,7 @@ async function bringInTx(
   date: string,
   itemAccounts: ReadonlyMap<string, string | null>,
   provider: AccountingProvider,
-  access: Awaited<ReturnType<typeof requireRight>>,
+  access: LedgerAccess,
 ): Promise<{ readonly localType: string; readonly localId: string }> {
   const id = change.id;
   // The change is held until this commits: a second bring in waits here, then finds it decided.
@@ -659,6 +661,7 @@ async function bringInTx(
       const customerId = await partyFor(
         tx,
         ctx,
+        access,
         'customer',
         ref(entity.CustomerRef),
         refName(entity.CustomerRef),
@@ -683,7 +686,7 @@ async function bringInTx(
         });
       }
       if (invoiceLines.length === 0) throw invalid('This invoice has no lines Ledger can read.');
-      await requireRight(ctx, 'invoice:write');
+      assertRight(ctx, access, 'invoice:write');
       localId = await createInvoiceDraftInTx(tx, ctx, 'invoice', {
         customerId,
         issueDate: date,
@@ -697,7 +700,14 @@ async function bringInTx(
       await sendInTx(tx, ctx, localId, { email: false });
       localType = 'invoice';
     } else if (change.remote_type === 'Bill') {
-      const vendorId = await partyFor(tx, ctx, 'vendor', ref(entity.VendorRef), refName(entity.VendorRef));
+      const vendorId = await partyFor(
+        tx,
+        ctx,
+        access,
+        'vendor',
+        ref(entity.VendorRef),
+        refName(entity.VendorRef),
+      );
       const billLines = [];
       for (const line of lines(entity)) {
         if (line.DetailType !== 'AccountBasedExpenseLineDetail')
@@ -711,7 +721,7 @@ async function bringInTx(
           amountCents: amountToCents(line.Amount),
         });
       }
-      await requireRight(ctx, 'bill:enter');
+      assertRight(ctx, access, 'bill:enter');
       const saved = await createBillInTx(tx, ctx, {
         kind: 'bill',
         vendorId,
@@ -731,6 +741,7 @@ async function bringInTx(
       const customerId = await partyFor(
         tx,
         ctx,
+        access,
         'customer',
         ref(entity.CustomerRef),
         refName(entity.CustomerRef),
@@ -761,7 +772,7 @@ async function bringInTx(
             )
           ).rows[0]?.subtype
         : null;
-      await requireRight(ctx, 'payment:record');
+      assertRight(ctx, access, 'payment:record');
       const made = await recordPaymentInTx(tx, ctx, {
         customerId,
         receivedOn: date,
@@ -786,7 +797,7 @@ async function bringInTx(
           amountCents: amountToCents(line.Amount),
         });
       }
-      await requireRight(ctx, 'expense:submit');
+      assertRight(ctx, access, 'expense:submit');
       const saved = await createExpenseInTx(
         tx,
         ctx,
