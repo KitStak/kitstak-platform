@@ -96,7 +96,7 @@ export function shownActions(
 ): { readonly id: string; readonly label: string; readonly href: string }[] {
   if (section.access !== 'full' || !section.content || !actionHref) return [];
   return section.actions.flatMap((action) => {
-    const href = actionHref(section.id, action.id);
+    const href = safeHref(actionHref(section.id, action.id));
     return href ? [{ ...action, href }] : [];
   });
 }
@@ -109,4 +109,14 @@ export function nextTab(count: number, current: number, key: string): number {
   if (key === 'Home') return 0;
   if (key === 'End') return count - 1;
   return current;
+}
+
+/**
+ * A link the panel may draw: a path inside the app (`/...`) or an http(s) address. Anything else, such as a
+ * `javascript:` or `data:` address that reached a stored field, is drawn as plain text.
+ */
+export function safeHref(href: string | null | undefined): string | undefined {
+  if (!href) return undefined;
+  if (href.startsWith('/')) return href.startsWith('//') || href.startsWith('/\\') ? undefined : href;
+  return /^https?:\/\//i.test(href) ? href : undefined;
 }

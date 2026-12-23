@@ -21,6 +21,7 @@ import {
   activeSection,
   factValue,
   nextTab,
+  safeHref,
   shownActions,
   subjectLine,
   type EntityPanelSection,
@@ -48,6 +49,7 @@ function Section({
   readonly actionHref: EntityPanelProps['actionHref'];
 }) {
   const content = section.content;
+  const contentHref = safeHref(content?.href);
   const actions = shownActions(section, actionHref);
   const empty = content && content.facts.length === 0 && !content.rows?.length;
   return (
@@ -59,8 +61,8 @@ function Section({
             {READ_ONLY_LABEL}
           </span>
         ) : null}
-        {content?.href ? (
-          <a className="ks-entity-open" href={content.href}>
+        {contentHref ? (
+          <a className="ks-entity-open" href={contentHref}>
             Open in {ENTITY_PANEL_APP_LABEL[section.app]}
           </a>
         ) : null}
@@ -79,7 +81,11 @@ function Section({
                 <div key={fact.label} className="ks-entity-fact">
                   <dt>{fact.label}</dt>
                   <dd>
-                    {fact.href ? <a href={fact.href}>{factValue(fact.value)}</a> : factValue(fact.value)}
+                    {safeHref(fact.href) ? (
+                      <a href={safeHref(fact.href)}>{factValue(fact.value)}</a>
+                    ) : (
+                      factValue(fact.value)
+                    )}
                   </dd>
                 </div>
               ))}
@@ -96,8 +102,8 @@ function Section({
                 );
                 return (
                   <li key={row.id}>
-                    {row.href ? (
-                      <a className="ks-entity-row" href={row.href}>
+                    {safeHref(row.href) ? (
+                      <a className="ks-entity-row" href={safeHref(row.href)}>
                         {body}
                       </a>
                     ) : (
@@ -162,8 +168,11 @@ export function EntityPanel({
       className="ks-entity-panel"
       aria-labelledby={titleId}
       data-testid={rest['data-testid'] ?? 'entity-panel'}
-      onClose={onClose}
-      onCancel={onClose}
+      // Escape closes the dialog natively and fires `close` once. A close the host asked for (open is already
+      // false) is not reported back.
+      onClose={() => {
+        if (open) onClose();
+      }}
       // A click on the backdrop lands on the dialog element itself.
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
