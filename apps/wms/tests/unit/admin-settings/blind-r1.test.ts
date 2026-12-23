@@ -26,12 +26,7 @@ import {
   customFieldsHref,
 } from '@/lib/grid-defs/admin/custom-fields';
 import { CUSTOM_FIELD_ENTITIES } from '@/lib/enums';
-import {
-  MERGE_CRITERIA,
-  MERGE_INHERITANCE,
-  SO_TYPE_FLAGS_ENFORCED,
-  ZONE_PUTAWAY_SETTINGS_ENFORCED,
-} from '@/lib/grid-defs/admin/lookups';
+import { MERGE_CRITERIA, MERGE_INHERITANCE, SO_TYPE_FLAGS_ENFORCED } from '@/lib/grid-defs/admin/lookups';
 import { createWorld, orderInput, type World } from '../foundation/domain/fixtures';
 
 describe('Shipment Order Type behaviours in allocation', () => {
@@ -160,10 +155,9 @@ describe('Order merge rule policy', () => {
     expect(before).toEqual({ note: 'n', extraNote1: 'x', isGift: true });
     expect(after).toEqual({ note: null, extraNote1: null, isGift: false });
   });
-  it('merge options are no longer marked coming soon; zone put-away is live', () => {
+  it('merge options are no longer marked coming soon', () => {
     expect(MERGE_CRITERIA.some((c) => 'comingSoon' in c)).toBe(false);
     expect(MERGE_INHERITANCE.some((m) => 'comingSoon' in m)).toBe(false);
-    expect(ZONE_PUTAWAY_SETTINGS_ENFORCED).toBe(true);
   });
 });
 

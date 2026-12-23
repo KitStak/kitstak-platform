@@ -311,6 +311,23 @@ export async function listRecordLinksMany(
   return rows.map(toRow);
 }
 
+/** Both ids of every edge from one record type to another, oldest first. `[]` when the table is missing. */
+export async function listLinkedIds(
+  db: Executor,
+  orgId: string,
+  fromType: RecordType,
+  toType: RecordType,
+): Promise<{ fromId: string; toId: string }[]> {
+  if (!isUuid(orgId) || !(await recordLinksAvailable(db))) return [];
+  const rows = await queryRows<{ from_id: string; to_id: string }>(
+    db,
+    sql`select from_id, to_id from core.record_links
+         where org_id = ${orgId}::uuid and from_type = ${fromType} and to_type = ${toType}
+         order by created_at, id`,
+  );
+  return rows.map((row) => ({ fromId: row.from_id, toId: row.to_id }));
+}
+
 export interface LinkRecordsInput {
   readonly orgId: string;
   readonly from: RecordRef;

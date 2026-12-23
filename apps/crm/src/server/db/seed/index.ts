@@ -5,13 +5,15 @@
  * - Deterministic: content comes from a fixed-seed RNG (dates are relative to today).
  * - Idempotent: the demo org and demo users are deleted and recreated on every run; other
  *   organizations in the database are never touched.
- * - Refuses to run in production unless `ALLOW_DEMO_SEED=1` is set.
+ * - Refuses to run in production unless `ALLOW_DEMO_SEED=1` is set, and then only with a password
+ *   of the operator's own in `SEED_PASSWORD` (F-144).
  *
  * Demo credentials are documented in ./README.md. They are dev-only and never used in UI code.
  */
 import '../../../../scripts/load-env';
 import { eq, inArray } from 'drizzle-orm';
 import { hashPassword } from 'better-auth/crypto';
+import { isProductionSeedTarget, resolveSeedPassword } from '@kitstak/db/seed-target';
 import { loadEnv } from '../../env';
 import { db, getPool } from '../index';
 import {
@@ -37,7 +39,7 @@ import { addRateColumns, grantDemoApps, programItems } from './programs';
 import { createRng, startOfDay } from './rng';
 import { writeActivity, writeItems, writeLinks, writeWmsLinks, type BoardTarget } from './writer';
 
-/** Dev-only demo password shared by every seeded user (documented in README.md). */
+/** Demo password shared by every seeded user on a local or CI database (documented in README.md). */
 const DEMO_PASSWORD = 'Northwind-Demo-2026!';
 const SEED = 20_261_105;
 /** Fixed org id, so Projects and Pulse seed ids (uuidv5 of the org) stay the same across reseeds. */
@@ -50,7 +52,10 @@ async function seed(): Promise<void> {
   const now = new Date();
   const today = startOfDay(now);
   const emails = DEMO_USERS.map((entry) => demoEmail(entry.key));
-  const passwordHash = await hashPassword(DEMO_PASSWORD);
+  // Production never gets the demo password from the repository (F-144). Throws before the reset below.
+  const passwordHash = await hashPassword(
+    resolveSeedPassword({ given: process.env.SEED_PASSWORD, devDefault: DEMO_PASSWORD }),
+  );
 
   const summary = await db.transaction(async (tx) => {
     // Reset: org cascade removes all domain data; deleting users removes sessions/accounts.
@@ -287,7 +292,7 @@ async function seed(): Promise<void> {
 async function main(): Promise<void> {
   const env = loadEnv();
   // `ALLOW_DEMO_SEED=1` is the explicit opt-in for demo data on a deployed test environment.
-  const production = env.NODE_ENV === 'production' || process.env.VERCEL_ENV === 'production';
+  const production = env.NODE_ENV === 'production' || isProductionSeedTarget();
   if (production && process.env.ALLOW_DEMO_SEED !== '1') {
     throw new Error('Refusing to seed in production (set ALLOW_DEMO_SEED=1 to load demo data)');
   }

@@ -3,6 +3,8 @@
  * (docs/ledger/SPEC.md 8.5). Every message is plain words a shop owner can act on; the remote
  * code is kept for the log.
  */
+import type { RemoteRef } from './types';
+
 export type SyncErrorKind =
   'auth' | 'rate_limited' | 'stale' | 'refused' | 'network' | 'not_found' | 'setup' | 'duplicate';
 
@@ -10,6 +12,8 @@ export class SyncError extends Error {
   readonly kind: SyncErrorKind;
   readonly remoteCode: string | null;
   readonly retryAfterSeconds: number | null;
+  /** Set when the main record was saved there and only a write that follows it failed. */
+  landed: RemoteRef | null = null;
   constructor(
     kind: SyncErrorKind,
     message: string,

@@ -1,4 +1,4 @@
-import { pulseAccessFor } from '@/server/domain';
+import { mayPulse, pulseAccessFor } from '@/server/domain';
 import { notFound } from '@/server/errors';
 import { csvResponse } from '@/server/http/api';
 import { fileRoute } from '@/features/reports/server/file-route';
@@ -17,7 +17,7 @@ import { STREAMS, streamInfo } from '@/lib/streams';
 export const GET = fileRoute<{ file: string }>(
   async ({ ctx, params }) => {
     const access = await pulseAccessFor(ctx);
-    if (access.role === 'none') throw notFound('That template');
+    if (!mayPulse(ctx, access, 'pulse:read')) throw notFound('That template');
     const filter = { canSeeMoney: access.seesMoney, canSeeWages: access.seesWages };
     const file = decodeURIComponent(params.file);
     if (file === 'all.zip') {

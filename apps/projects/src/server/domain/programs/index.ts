@@ -98,6 +98,7 @@ export {
   unlinkPulseJob,
   allLinkedWork,
   projectProgramChips,
+  programKeysByDeal,
 } from './links';
 export {
   variantKit,

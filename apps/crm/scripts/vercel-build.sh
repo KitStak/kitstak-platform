@@ -9,8 +9,14 @@ set -e
 if [ "$VERCEL_ENV" = "production" ]; then
   tsx scripts/db-migrate.ts
   # Opt-in: (re)load the Northwind Robotics demo organization. Leave unset for real data.
+  # Production never gets the demo password from the repository (F-144), so the seed needs a password
+  # of your own in SEED_PASSWORD (12+ characters). Without one it is skipped, and the build goes on.
   if [ "$ALLOW_DEMO_SEED" = "1" ]; then
-    tsx src/server/db/seed/index.ts
+    if [ "${#SEED_PASSWORD}" -ge 12 ]; then
+      tsx src/server/db/seed/index.ts
+    else
+      echo "Demo seed skipped: ALLOW_DEMO_SEED=1 needs SEED_PASSWORD with 12 or more characters (F-144)."
+    fi
   fi
 fi
 

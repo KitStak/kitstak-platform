@@ -28,6 +28,7 @@ import { programPulseReport, visibleParity } from './pulse-report';
 import { db } from '@/server/db';
 import { programCloses, programVariants } from '@/server/db/schema';
 import { appUrls } from '@/server/env';
+import { csvLine } from '@/lib/csv';
 import type {
   DayRollupDTO,
   ForecastResultDTO,
@@ -564,11 +565,6 @@ async function feeLines(
   return out;
 }
 
-function csvCell(value: string | number | null): string {
-  const text = value === null ? '' : String(value);
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
 const dollars = (cents: string): string => fromScaled(BigInt(cents), 2);
 
 export async function statementCsv(
@@ -590,7 +586,7 @@ export async function statementCsv(
   ]);
   return {
     filename: `${s.program.key}-${month}-statement.csv`,
-    body: `${rows.map((r) => r.map(csvCell).join(',')).join('\n')}\n`,
+    body: `${rows.map(csvLine).join('\n')}\n`,
   };
 }
 

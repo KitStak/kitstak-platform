@@ -24,7 +24,7 @@ import { conflict, forbidden, invalid, notFound } from '@/server/errors';
 import { approveRefusal, refusalWords } from '@/lib/calc/bills';
 import { isIsoDate } from '@/lib/dates';
 import { formatCents, ZERO, type Cents } from '@/lib/money';
-import { ledgerAccessFor, requireRight } from './access';
+import { mayLedger, ledgerAccessFor, requireRight } from './access';
 import { notePulseLedgerChange } from './pulse-jobs';
 import { logActivity } from './activity';
 import { approverCount, billSettings, lockBill, lockBills, refreshBill, type BillHead } from './bill-core';
@@ -56,7 +56,7 @@ const billUrl = (head: Pick<BillHead, 'number' | 'id'>) =>
 /** An approver without `ap:read` acts only on the bills sent to them; anything else looks like it is not there. */
 async function assertInQueue(ctx: DomainContext, head: BillHead): Promise<void> {
   const access = await ledgerAccessFor(ctx);
-  if (access.rights.includes('ap:read')) return;
+  if (mayLedger(ctx, access, 'ap:read')) return;
   if (head.approverId !== actorUserId(ctx)) throw notFound('That bill');
 }
 
@@ -79,8 +79,9 @@ export const requestApprovalInTx = scoped(async function requestApprovalInTx(
   );
   if (!members.rows[0])
     throw invalid('That person is not in this workspace.', { approverId: 'Pick an approver.' });
-  const access = await ledgerAccessFor({ ...ctx, userId: wanted });
-  if (!access.rights.includes('bill:approve'))
+  const approver = { ...ctx, userId: wanted };
+  const access = await ledgerAccessFor(approver);
+  if (!mayLedger(approver, access, 'bill:approve'))
     throw invalid(
       `${members.rows[0].name} cannot approve bills. Give them the approver role, or pick someone else.`,
       { approverId: 'Cannot approve bills.' },

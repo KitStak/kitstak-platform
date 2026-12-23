@@ -10,7 +10,9 @@
  *
  * Worker: in-process. It drains shortly after an enqueue and then every 30 s (timer unref'd),
  * claiming rows with `FOR UPDATE SKIP LOCKED` so several app instances never double-send.
- * Rows left pending by a crash are picked up the next time the worker runs.
+ * Rows left pending by a crash are picked up the next time the worker runs. A claim holds its rows
+ * until `lockedUntil`. A worker that ran past it may still remove a row it delivered, but it may not
+ * put back, give up on or drop a row that another worker holds by then (F-153).
  *
  * Access (docs/architecture/SUBSCRIPTION_LIFECYCLE.md LC-2, LC-7): a delivery calls outside, so it
  * goes out only while the CRM is at full access for its org. Below full (view only or locked) the
@@ -182,6 +184,14 @@ type OutboxRow = Pick<
   'id' | 'orgId' | 'actorId' | 'targetId' | 'metadata' | 'createdAt'
 >;
 
+/** The row, while the claim that took it still holds it. */
+const held = (entry: OutboxRow) =>
+  and(
+    eq(auditLog.id, entry.id),
+    sql`${auditLog.metadata}->>'state' = 'sending'`,
+    sql`${auditLog.metadata}->>'lockedUntil' = ${(entry.metadata as unknown as OutboxMetadata).lockedUntil}`,
+  );
+
 async function claim(executor: Executor, now: Date): Promise<OutboxRow[]> {
   const lockedUntil = new Date(now.getTime() + LOCK_MS).toISOString();
   const nowIso = now.toISOString();
@@ -245,25 +255,30 @@ async function hold(
   const meta = entry.metadata as unknown as OutboxMetadata;
   const age = now.getTime() - new Date(entry.createdAt).getTime();
   if (reason === 'below' && age > HOLD_MAX_DAYS * 24 * 60 * 60_000) {
-    await executor.insert(auditLog).values({
-      orgId: hook.orgId,
-      actorId: entry.actorId ?? null,
-      action: DELIVERY_ACTION,
-      targetType: 'webhook',
-      targetId: hook.id,
-      metadata: {
-        kind: 'event',
-        attempt: meta.attempts ?? 0,
-        event: meta.event,
-        ok: false,
-        status: null,
-        durationMs: 0,
-        error: HOLD_DROPPED_MESSAGE,
-        requestBody: '',
-        responseBody: null,
-      },
+    const dropped = await executor.transaction(async (tx) => {
+      const gone = await tx.delete(auditLog).where(held(entry)).returning({ id: auditLog.id });
+      if (gone.length === 0) return false;
+      await tx.insert(auditLog).values({
+        orgId: hook.orgId,
+        actorId: entry.actorId ?? null,
+        action: DELIVERY_ACTION,
+        targetType: 'webhook',
+        targetId: hook.id,
+        metadata: {
+          kind: 'event',
+          attempt: meta.attempts ?? 0,
+          event: meta.event,
+          ok: false,
+          status: null,
+          durationMs: 0,
+          error: HOLD_DROPPED_MESSAGE,
+          requestBody: '',
+          responseBody: null,
+        },
+      });
+      return true;
     });
-    await executor.delete(auditLog).where(eq(auditLog.id, entry.id));
+    if (!dropped) return;
     logger.warn('webhooks.held_dropped', {
       orgId: hook.orgId,
       webhookId: hook.id,
@@ -281,7 +296,7 @@ async function hold(
         lockedUntil: undefined,
       },
     })
-    .where(eq(auditLog.id, entry.id));
+    .where(held(entry));
 }
 
 async function processRow(executor: Executor, entry: OutboxRow, mayDeliver: AccessCheck): Promise<void> {
@@ -317,7 +332,7 @@ async function processRow(executor: Executor, entry: OutboxRow, mayDeliver: Acce
     return;
   }
   const next = afterFailure(attempt, new Date());
-  if (next.giveUp) await remove();
+  if (next.giveUp) await executor.delete(auditLog).where(held(entry));
   else {
     await executor
       .update(auditLog)
@@ -330,7 +345,7 @@ async function processRow(executor: Executor, entry: OutboxRow, mayDeliver: Acce
           lockedUntil: undefined,
         },
       })
-      .where(eq(auditLog.id, entry.id));
+      .where(held(entry));
   }
   const [counter] = await executor
     .select({ failureCount: webhooks.failureCount })
