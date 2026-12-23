@@ -11,10 +11,12 @@ import { exportEverythingHref } from './data-export';
 export interface ExportOfferProps {
   readonly products: readonly ProductId[];
   readonly appUrls: Readonly<Record<ProductId, string>>;
+  /** The organization's slug: the CRM link opens a page under it. */
+  readonly orgSlug: string;
   readonly lead: string;
 }
 
-export function ExportOffer({ products, appUrls, lead }: ExportOfferProps) {
+export function ExportOffer({ products, appUrls, orgSlug, lead }: ExportOfferProps) {
   if (products.length === 0) return null;
   return (
     <Card data-testid="export-offer" aria-labelledby="export-offer-heading" className="p-5 sm:p-6">
@@ -27,22 +29,23 @@ export function ExportOffer({ products, appUrls, lead }: ExportOfferProps) {
           <li key={id} className="flex flex-wrap items-center gap-3 py-2.5">
             <AppIcon app={id} size={24} />
             <span className="min-w-0 flex-1 text-sm font-semibold text-fg">{CATALOG.products[id].name}</span>
-            <ExportLink product={id} appUrl={appUrls[id]} />
+            <ExportLink product={id} href={exportEverythingHref(appUrls[id], id, orgSlug)} />
           </li>
         ))}
       </ul>
       <p className="mt-3 text-sm text-fg-secondary">
         Each download is a ZIP of spreadsheet files. An owner or admin of the app can download it, also while
         the app is view only.
+        {products.includes('crm') ? ' The CRM link opens Admin, Usage, where the download button is.' : null}
       </p>
     </Card>
   );
 }
 
-export function ExportLink({ product, appUrl }: { readonly product: ProductId; readonly appUrl: string }) {
+export function ExportLink({ product, href }: { readonly product: ProductId; readonly href: string }) {
   return (
     <a
-      href={exportEverythingHref(appUrl, product)}
+      href={href}
       data-testid={`export-everything-${product}`}
       aria-label={`Export everything from ${CATALOG.products[product].shortName}`}
       className="inline-flex min-h-9 items-center gap-1.5 rounded-md text-sm font-semibold text-fg underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"

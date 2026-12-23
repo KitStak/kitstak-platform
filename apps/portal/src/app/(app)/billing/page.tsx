@@ -17,7 +17,7 @@ import { appReturnPath } from '@/lib/routes';
 import { appsAskedToday } from '@/server/ask';
 import { requireBillingContext } from '@/server/billing/context';
 import { appUrls } from '@/server/search/app-urls';
-import { offersExport } from '@/features/billing/data-export';
+import { exportEverythingHref, offersExport } from '@/features/billing/data-export';
 import { firstNameOf } from '@/features/signup/fields';
 import { env, isProduction } from '@/server/env';
 import { Badge, Card, Notice } from '@/components/ui';
@@ -250,7 +250,8 @@ export default async function BillingPage({
     for (const id of PRODUCT_IDS) {
       const entry = byApp?.[id];
       if (entry) retention[id] = retentionNote(id, entry, timeZone);
-      if (offersExport(state, id, entry?.access ?? null)) exportLinks[id] = urls[id];
+      if (offersExport(state, id, entry?.access ?? null))
+        exportLinks[id] = exportEverythingHref(urls[id], id, org.slug);
     }
   }
 

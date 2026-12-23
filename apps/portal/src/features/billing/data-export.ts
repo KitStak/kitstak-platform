@@ -7,9 +7,12 @@
 import type { ProductId } from '@kitstak/billing/catalog';
 import type { PlanState } from '@kitstak/billing/plan-state';
 
-/** Where each app serves its full export, under the app's own address. */
-export const EXPORT_EVERYTHING_PATH: Readonly<Record<ProductId, string>> = {
-  crm: '/api/v1/export/everything.zip',
+/**
+ * Where each app serves its full export, under the app's own address. The CRM is not here: its API
+ * takes the organization from a request header, which a link cannot send, so Billing links to the
+ * CRM page that holds the "Export everything" button (Admin, Usage).
+ */
+export const EXPORT_EVERYTHING_PATH: Readonly<Record<Exclude<ProductId, 'crm'>, string>> = {
   wms: '/api/exports/everything.zip',
   projects: '/api/v1/export/everything.zip',
   pulse: '/api/v1/export/everything.zip',
@@ -17,8 +20,10 @@ export const EXPORT_EVERYTHING_PATH: Readonly<Record<ProductId, string>> = {
   ledger: '/api/v1/export/everything.zip',
 };
 
-export function exportEverythingHref(appUrl: string, product: ProductId): string {
-  return `${appUrl.replace(/\/+$/, '')}${EXPORT_EVERYTHING_PATH[product]}`;
+export function exportEverythingHref(appUrl: string, product: ProductId, orgSlug: string): string {
+  const base = appUrl.replace(/\/+$/, '');
+  if (product === 'crm') return `${base}/${encodeURIComponent(orgSlug)}/admin/usage`;
+  return `${base}${EXPORT_EVERYTHING_PATH[product]}`;
 }
 
 /** Phases in which the plan is on its way out or over: every app in it gets the export link. */

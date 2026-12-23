@@ -195,6 +195,7 @@ export default async function PlanPage({
             (id) => state.modules[id].inPlan && state.modules[id].access !== 'locked',
           )}
           appUrls={appUrls()}
+          orgSlug={org.slug}
           lead="Removing an app? It becomes view only and nothing is deleted. You can download everything first, or later while the app is view only."
         />
       ) : null}

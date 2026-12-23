@@ -110,6 +110,7 @@ export default async function CancelPage() {
           (id) => state.modules[id].inPlan && state.modules[id].access !== 'locked',
         )}
         appUrls={appUrls()}
+        orgSlug={org.slug}
         lead="Nothing is deleted when your plan ends, and your apps stay open to read. You can also download everything now."
       />
 

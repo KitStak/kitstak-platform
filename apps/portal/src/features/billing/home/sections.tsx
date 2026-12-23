@@ -617,7 +617,7 @@ export function AppsSection({ state, badges, canAdd, retention, exportLinks }: A
                     {retention[id]}
                   </p>
                 ) : null}
-                {exportLinks?.[id] ? <ExportLink product={id} appUrl={exportLinks[id]} /> : null}
+                {exportLinks?.[id] ? <ExportLink product={id} href={exportLinks[id]} /> : null}
               </div>
               {addable && canAdd ? (
                 <LinkButton

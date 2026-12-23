@@ -14,12 +14,27 @@ function modules(over: Partial<Record<ProductId, Partial<ModulePlan>>>): PlanSta
 
 describe('exportEverythingHref', () => {
   it('has a path for every app, under the address of the app', () => {
-    for (const id of PRODUCT_IDS) expect(EXPORT_EVERYTHING_PATH[id]).toMatch(/^\/api\/.+\/everything\.zip$/);
-    expect(exportEverythingHref('https://crm.kitstak.test/', 'crm')).toBe(
-      'https://crm.kitstak.test/api/v1/export/everything.zip',
-    );
-    expect(exportEverythingHref('https://wms.kitstak.test', 'wms')).toBe(
+    for (const id of PRODUCT_IDS) {
+      if (id !== 'crm') expect(EXPORT_EVERYTHING_PATH[id]).toMatch(/^\/api\/.+\/everything\.zip$/);
+      expect(exportEverythingHref(`https://${id}.kitstak.test`, id, 'acme')).toMatch(
+        new RegExp(`^https://${id}\\.kitstak\\.test/`),
+      );
+    }
+    expect(exportEverythingHref('https://wms.kitstak.test', 'wms', 'acme')).toBe(
       'https://wms.kitstak.test/api/exports/everything.zip',
+    );
+    expect(exportEverythingHref('https://crew.kitstak.test/', 'crew', 'acme')).toBe(
+      'https://crew.kitstak.test/api/v1/export/everything.zip',
+    );
+  });
+
+  it('opens the CRM page with the export button, under the organization, not the API', () => {
+    // The CRM API reads the organization from a header a link cannot send (400 without it).
+    expect(exportEverythingHref('https://crm.kitstak.test/', 'crm', 'acme')).toBe(
+      'https://crm.kitstak.test/acme/admin/usage',
+    );
+    expect(exportEverythingHref('https://crm.kitstak.test', 'crm', 'a b/c')).toBe(
+      'https://crm.kitstak.test/a%20b%2Fc/admin/usage',
     );
   });
 });
