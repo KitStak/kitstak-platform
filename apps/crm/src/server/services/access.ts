@@ -95,20 +95,35 @@ export async function requireBoardOwner(ctx: ServiceContext, boardId: string): P
 
 export type ItemRow = typeof items.$inferSelect;
 
-/** Load an item (org-scoped, not deleted) and check access to its board. */
+/**
+ * The row lock every writer of an item takes before it reads the values it is about to change.
+ * `values` is one jsonb blob that is written whole, so a writer that built it from an unlocked
+ * read would put back the old value of a field another request changed in between. This is the
+ * lock an UPDATE of the row takes anyway, taken earlier: the second writer waits here and then
+ * reads the committed row. It does not block inserts of rows that reference the item (links,
+ * updates, activity), which FOR UPDATE would.
+ */
+export const ITEM_WRITE_LOCK = 'no key update';
+
+/**
+ * Load an item (org-scoped, not deleted) and check access to its board. With `forUpdate` the row
+ * is locked until the caller's transaction ends (see `ITEM_WRITE_LOCK`); the access check then runs
+ * on the locked row.
+ */
 export async function requireItem(
   ctx: ServiceContext,
   itemId: string,
   mode: AccessMode = 'read',
-  options: { includeDeleted?: boolean } = {},
+  options: { includeDeleted?: boolean; forUpdate?: boolean } = {},
 ): Promise<{ item: ItemRow; board: BoardRow }> {
   const conditions: SQL[] = [eq(items.id, itemId), eq(items.orgId, ctx.orgId)];
   if (!options.includeDeleted) conditions.push(isNull(items.deletedAt));
-  const [item] = await ctx.db
+  const query = ctx.db
     .select()
     .from(items)
     .where(and(...conditions))
     .limit(1);
+  const [item] = await (options.forUpdate ? query.for(ITEM_WRITE_LOCK) : query);
   if (!item) throw new NotFoundError('Item');
   try {
     const board = await requireBoard(ctx, item.boardId, mode);
