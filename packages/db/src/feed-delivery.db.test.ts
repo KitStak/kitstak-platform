@@ -126,3 +126,86 @@ testDb('restricted Projects discovery matches the warehouse pull contract', asyn
     await a.destroy();
   }
 });
+
+// DATA-07: the five minute pull lease shared by Projects, Pulse, Ledger, Crew and the CRM.
+testDb(
+  'a pull whose worker is lost keeps its lease, is taken again when it runs out, and the late worker settles nothing',
+  async () => {
+    const a = await createTestOrg('feed-lost');
+    try {
+      const route = pulls.find((r) => r.consumer === 'pulse' && r.source === 'wms')!;
+      const eventId = randomUUID();
+      const body = {
+        type: route.kind,
+        source: route.source,
+        eventId,
+        tenantId: a.orgId,
+        entityId: a.orgId,
+        entityVersion: null,
+        actorId: null,
+        entityType: route.source + '_feed',
+        occurredAt: new Date().toISOString(),
+        payload: { table: route.tables[0], operation: 'UPDATE' },
+      };
+      await a.query(
+        `with ins as (insert into core.event_outbox(id,org_id,entity_id,source,kind,body)
+values($1::uuid,$2::uuid,$2::uuid::text,$3,$4,$5::jsonb) returning id)
+insert into core.event_deliveries(org_id,event_id,consumer) select $2::uuid,id,'pulse' from ins`,
+        [eventId, a.orgId, route.source, route.kind, JSON.stringify(body)],
+      );
+      const receipt = async () =>
+        (
+          await a.query<{ attempts: number; done: boolean; parked: boolean; leased: boolean }>(
+            `select attempts,processed_at is not null done,parked_at is not null parked,available_at>now() leased
+from core.event_deliveries where org_id=$1 and event_id=$2::uuid and consumer='pulse'`,
+            [a.orgId, eventId],
+          )
+        )[0];
+      // The first worker claims, does its work and dies before it can settle: its second
+      // statement never reaches the database. It is kept to be sent late, below.
+      let late: (() => PromiseLike<unknown>) | undefined;
+      let calls = 0;
+      const lost = {
+        execute: (query: Parameters<typeof a.db.execute>[0]) => {
+          if (++calls === 1) return a.db.execute(query);
+          late = () => a.db.execute(query);
+          return Promise.reject(new Error('connection lost'));
+        },
+      } as typeof a.db;
+      let effects = 0;
+      const work = async () => {
+        effects++;
+        return 'ok' as const;
+      };
+      await expect(runFeedPull(lost, a.orgId, 'pulse', 'wms', work)).rejects.toThrow('connection lost');
+      expect(effects).toBe(1);
+      expect(await receipt()).toEqual({ attempts: 0, done: false, parked: false, leased: true });
+      // While the lease holds, nobody else takes the delivery.
+      expect(await runFeedPull(a.db, a.orgId, 'pulse', 'wms', work)).toBe(false);
+      expect(effects).toBe(1);
+      // The lease runs out and the next worker takes it and finishes.
+      await a.query(
+        `update core.event_deliveries set available_at=now()-interval '1 second' where org_id=$1 and event_id=$2::uuid`,
+        [a.orgId, eventId],
+      );
+      // The lost worker's settle arrives while the next worker holds the delivery: it names a
+      // lease that is gone, so it closes nothing.
+      const takeover = async () => {
+        await late!();
+        expect(await receipt()).toEqual({ attempts: 0, done: false, parked: false, leased: true });
+        return work();
+      };
+      expect(await runFeedPull(a.db, a.orgId, 'pulse', 'wms', takeover)).toBe(true);
+      expect(effects).toBe(2);
+      const settled = await receipt();
+      expect(settled).toMatchObject({ attempts: 0, done: true, parked: false });
+      // And it changes nothing once the delivery is closed.
+      await late!();
+      expect(await receipt()).toEqual(settled);
+      expect(await runFeedPull(a.db, a.orgId, 'pulse', 'wms', work)).toBe(false);
+      expect(effects).toBe(2);
+    } finally {
+      await a.destroy();
+    }
+  },
+);

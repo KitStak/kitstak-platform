@@ -211,4 +211,29 @@ describe.skipIf(!ready)('work_order.released.v1 reaches Crew', { timeout: 60_000
     await syncIfStale(owner, 'cron');
     expect((await receipts())[0]).toMatchObject({ closed: true, reason: null });
   });
+
+  // DATA-07: the worker that held the pull is gone and never gave its lease back.
+  it('a pull whose worker was lost is taken over once its five minute lease runs out', async () => {
+    await release(randomUUID(), 1);
+    await pool.query(
+      `insert into crew.sync_state(org_id, source, locked_until) values($1,'wms',now()+interval '5 minutes')
+       on conflict (org_id, source) do update set locked_until = excluded.locked_until`,
+      [org.orgId],
+    );
+    await syncIfStale(owner, 'cron');
+    expect(await receipts()).toEqual([{ closed: false, attempts: 1, reason: 'handler_failed' }]);
+    // Nobody clears the lease. Time passes it.
+    await pool.query(
+      `update crew.sync_state set locked_until = now() - interval '1 second' where org_id = $1 and source = 'wms'`,
+      [org.orgId],
+    );
+    await pool.query(`update core.event_deliveries set available_at=now() where org_id=$1`, [org.orgId]);
+    await syncIfStale(owner, 'cron');
+    expect((await receipts())[0]).toMatchObject({ closed: true, reason: null });
+    const state = await pool.query<{ free: boolean; last_status: string }>(
+      `select locked_until is null as free, last_status from crew.sync_state where org_id = $1 and source = 'wms'`,
+      [org.orgId],
+    );
+    expect(state.rows).toEqual([{ free: true, last_status: 'ok' }]);
+  });
 });

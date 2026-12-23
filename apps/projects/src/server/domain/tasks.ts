@@ -642,9 +642,18 @@ export async function applyTaskUpdate(
   tx: Executor,
   ctx: DomainContext,
   project: Project,
-  current: Task,
+  loaded: Task,
   patch: UpdateTaskInput,
 ): Promise<UpdateOutcome> {
+  // F-151. The caller read the task before this transaction. `customFields` is written whole and
+  // the status and date rules compare against the row, so take the row lock an UPDATE takes anyway
+  // and work from the committed row: a second writer waits here and then sees the first one's change.
+  const [current] = await tx
+    .select()
+    .from(tasks)
+    .where(and(eq(tasks.id, loaded.id), eq(tasks.orgId, ctx.orgId), isNull(tasks.deletedAt)))
+    .for('no key update');
+  if (!current) throw notFound('That task');
   const next: Partial<Record<TrackedField, unknown>> = {};
   if (patch.title !== undefined) {
     const title = cleanText(patch.title);

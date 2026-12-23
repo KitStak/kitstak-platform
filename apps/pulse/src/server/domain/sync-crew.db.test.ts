@@ -202,6 +202,26 @@ insert into core.event_deliveries(event_id,org_id,consumer) select id,org_id,'pu
     expect(await punches()).toHaveLength(3);
   }, 60_000);
 
+  // DATA-07: a worker that died holding the lease never clears it. Time does.
+  it('a Crew sync whose worker was lost is taken over once its five minute lease runs out', async () => {
+    await org.query(
+      "update pulse.sync_state set locked_until = now() + interval '5 minutes' where org_id = $1 and source = 'crew'",
+      [org.orgId],
+    );
+    expect(await runCrewSync(owner, 'manual')).toMatchObject({ status: 'skipped' });
+    expect(await punches()).toHaveLength(3);
+    await org.query(
+      "update pulse.sync_state set locked_until = now() - interval '1 second' where org_id = $1 and source = 'crew'",
+      [org.orgId],
+    );
+    expect(await runCrewSync(owner, 'manual')).toMatchObject({ status: 'ok', created: 0, updated: 0 });
+    const state = await org.query<{ free: boolean; last_status: string }>(
+      "select locked_until is null as free, last_status from pulse.sync_state where org_id = $1 and source = 'crew'",
+      [org.orgId],
+    );
+    expect(state).toEqual([{ free: true, last_status: 'ok' }]);
+  }, 60_000);
+
   it('a reopened week goes out of paid hours, and comes back when approved again', async () => {
     const approved = fake.rows;
     fake.rows = approved.filter((item) => item.workDate === closedDay);

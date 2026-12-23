@@ -37,18 +37,12 @@ import {
   Tooltip,
   useModKey,
 } from '@/components/ui';
-import { useProjects, useUnreadCount } from '@/lib/hooks/use-data';
-import { usePrograms } from '@/lib/hooks/use-programs';
+import { useUnreadCount } from '@/lib/hooks/use-data';
 import { routes } from '@/lib/routes';
 import { Logo, ProjectsMark } from './logo';
 import { OrgSwitcher } from './org-switcher';
-import {
-  createMenuFor,
-  hasBuildPlace,
-  hasTaskPlace,
-  type CreateItemId,
-  type CreateTarget,
-} from './create-menu';
+import { createMenuFor, type CreateItemId, type CreateTarget } from './create-menu';
+import { useQuickAddPlaces } from './quick-add-doors';
 import { useShell } from './shell-context';
 import { useOnboardingStore } from '@/features/onboarding/store';
 import { RunningTimerPill } from '@/features/task/running-timer-pill';
@@ -131,17 +125,15 @@ export function TopBar() {
   const setMobileNavOpen = useShellStore((state) => state.setMobileNavOpen);
   const unread = useUnreadCount();
   const count = unread.data?.count ?? 0;
-  const projects = useProjects();
-  // The same cache entry as the sidebar and the build form of quick add.
-  const programs = usePrograms({}, { staleTime: 60_000 });
   // What this person can create: by right, feature, plan and whether quick add has a place to offer
-  // them (create-menu.ts).
+  // them (create-menu.ts, quick-add-doors.ts).
+  const places = useQuickAddPlaces();
   const createItems = createMenuFor({
     can,
     readOnly: plan?.access === 'read_only',
     automationsEnabled,
-    canAddTask: hasTaskPlace(projects.data),
-    canAddBuild: hasBuildPlace(projects.data, programs.data),
+    canAddTask: places.task,
+    canAddBuild: places.build,
   });
   // The button beside the menu is the New task entry, so it goes when that entry does.
   const offersTask = createItems.some((item) => item.id === 'task');
