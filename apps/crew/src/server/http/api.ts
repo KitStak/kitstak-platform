@@ -8,10 +8,14 @@
  * sibling apps read Crew through `@kitstak/crew-bridge` on their own servers. Writes pass the CSRF
  * guard (`assertSafeOrigin`) and must send JSON. A workspace without Crew in its plan answers 402
  * NOT_ENTITLED, and a view only plan refuses writes with 402 `plan.read_only` (SPEC 3.4).
+ *
+ * The order of the checks, the audit of a 403 and the error envelope live in
+ * `@kitstak/auth/route-runner`. This file passes in what is Crew's own: its session, plan gate,
+ * permission check (before the org scope opens), org scope, request guards, request id and files.
  */
 import 'server-only';
 import { requirePermission, type Permission } from '@/server/request-permission';
-import { apiErrorBody } from '@kitstak/auth/domain-errors';
+import { createRouteErrorResponse, createRouteRunner } from '@kitstak/auth/route-runner';
 import { NextResponse } from 'next/server';
 import { withOrg } from '@/server/db/scope';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
@@ -42,12 +46,30 @@ function assertJsonBody(request: Request): void {
   if (!/^application\/json\b/i.test(type)) throw new DomainError('VALIDATION', 'Send the request as JSON.');
 }
 
+const toErrorResponse = createRouteErrorResponse<NextResponse>({
+  app: 'crew',
+  isDomainError,
+  json: (body, init) => NextResponse.json(body, init),
+});
+
 export function errorResponse(error: unknown, requestId?: string): NextResponse {
-  if (isDomainError(error)) {
-    return NextResponse.json(apiErrorBody(error), { status: error.status });
-  }
-  console.error('[crew] api error', { requestId, error });
-  return NextResponse.json(apiErrorBody(), { status: 500 });
+  return toErrorResponse(error, { logged: (error) => ({ requestId, error }) });
+}
+
+const routes = createRouteRunner<CrewContext, DomainContext>({
+  getContext: (request) => getApiContext(request, forbidden),
+  unauthenticated: (message) => new DomainError('UNAUTHENTICATED', message),
+  assertPlanAllows: (context, kind) => assertPlanAllows(context.org, kind),
+  toDomainContext: (context) => toDomainContext(context),
+  // The whole handler runs for one workspace: the database guard ties every statement to it.
+  scope: (context, work) => withOrg(context.org.id, work),
+  permission: 'before-scope',
+  auditDenied: (context) => auditDenied(context),
+});
+
+/** The id the platform gave the request, or one made here. It is logged with an unknown error. */
+function requestIdOf(request: Request): string {
+  return request.headers.get('x-vercel-id') ?? crypto.randomUUID();
 }
 
 interface ApiOptions {
@@ -60,29 +82,20 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
   options: ApiOptions,
 ) {
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
-    const requestId = request.headers.get('x-vercel-id') ?? crypto.randomUUID();
-    let verified: Parameters<typeof auditDenied>[0] | null = null;
-    try {
-      assertSafeOrigin(request);
-      assertJsonBody(request);
-      const context = await getApiContext(request, forbidden);
-      verified = context;
-      if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
-      await assertPlanAllows(context.org, { write: !isPlanSafeMethod(request.method) });
-      const params = route?.params ? await route.params : ({} as P);
-      const ctx = toDomainContext(context);
-      await requirePermission(ctx, options.permission);
-      const searchParams = new URL(request.url).searchParams;
-      // The whole handler runs for one workspace: the database guard ties every statement to it.
-      const data = await withOrg(context.org.id, () =>
-        handler({ ctx, context, request, params, searchParams }),
-      );
-      return NextResponse.json({ data: data ?? null });
-    } catch (error) {
-      const response = errorResponse(error, requestId);
-      if (verified && response.status === 403) await auditDenied(verified);
-      return response;
-    }
+    const requestId = requestIdOf(request);
+    return routes.handle({
+      request,
+      route,
+      guard: (request) => {
+        assertSafeOrigin(request);
+        assertJsonBody(request);
+      },
+      write: () => !isPlanSafeMethod(request.method),
+      authorize: ({ ctx }) => requirePermission(ctx, options.permission),
+      handler,
+      respond: (data): NextResponse => NextResponse.json({ data: data ?? null }),
+      fail: (error) => errorResponse(error, requestId),
+    });
   };
 }
 
@@ -95,35 +108,27 @@ export function csvRoute<P = Record<string, never>>(
   options: ApiOptions,
 ) {
   return async (request: Request, route: RouteContext<P>): Promise<Response> => {
-    const requestId = request.headers.get('x-vercel-id') ?? crypto.randomUUID();
-    let verified: Parameters<typeof auditDenied>[0] | null = null;
-    try {
-      const context = await getApiContext(request, forbidden);
-      verified = context;
-      if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
-      await assertPlanAllows(context.org, { write: false });
-      const params = route?.params ? await route.params : ({} as P);
-      const ctx = toDomainContext(context);
-      await requirePermission(ctx, options.permission);
-      const searchParams = new URL(request.url).searchParams;
-      const file = await withOrg(context.org.id, () =>
-        handler({ ctx, context, request, params, searchParams }),
-      );
-      const safeName = file.fileName.replace(/[^A-Za-z0-9._-]/g, '_');
-      return new Response(file.csv, {
-        status: 200,
-        headers: {
-          'content-type': 'text/csv; charset=utf-8',
-          'content-disposition': `attachment; filename="${safeName}"`,
-          'cache-control': 'no-store',
-          'x-content-type-options': 'nosniff',
-        },
-      });
-    } catch (error) {
-      const response = errorResponse(error, requestId);
-      if (verified && response.status === 403) await auditDenied(verified);
-      return response;
-    }
+    const requestId = requestIdOf(request);
+    return routes.handle({
+      request,
+      route,
+      write: () => false,
+      authorize: ({ ctx }) => requirePermission(ctx, options.permission),
+      handler,
+      respond: (file): Response => {
+        const safeName = file.fileName.replace(/[^A-Za-z0-9._-]/g, '_');
+        return new Response(file.csv, {
+          status: 200,
+          headers: {
+            'content-type': 'text/csv; charset=utf-8',
+            'content-disposition': `attachment; filename="${safeName}"`,
+            'cache-control': 'no-store',
+            'x-content-type-options': 'nosniff',
+          },
+        });
+      },
+      fail: (error) => errorResponse(error, requestId),
+    });
   };
 }
 
@@ -133,6 +138,15 @@ function assertSafeUpload(request: Request): void {
     throw new DomainError('VALIDATION', 'Send the file as a form upload.');
   }
   assertSafeOrigin(request);
+}
+
+/** The uploaded form. Read after the permission check, so a refused caller's body is never read. */
+async function uploadedForm(request: Request): Promise<FormData> {
+  try {
+    return await request.formData();
+  } catch {
+    throw new DomainError('VALIDATION', 'The file did not arrive. Try again.');
+  }
 }
 
 /**
@@ -145,40 +159,24 @@ export function apiUploadRoute<P = Record<string, never>, T = unknown>(
   options: ApiOptions,
 ) {
   return async (request: Request, route: RouteContext<P>): Promise<NextResponse> => {
-    const requestId = request.headers.get('x-vercel-id') ?? crypto.randomUUID();
-    let verified: Parameters<typeof auditDenied>[0] | null = null;
-    try {
-      assertSafeUpload(request);
-      const context = await getApiContext(request, forbidden);
-      verified = context;
-      if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
-      await assertPlanAllows(context.org, { write: true });
-      const params = route?.params ? await route.params : ({} as P);
-      const ctx = toDomainContext(context);
-      await requirePermission(ctx, options.permission);
-      const searchParams = new URL(request.url).searchParams;
-      let form: FormData;
-      try {
-        form = await request.formData();
-      } catch {
-        throw new DomainError('VALIDATION', 'The file did not arrive. Try again.');
-      }
-      const data = await withOrg(context.org.id, () =>
-        handler({ ctx, context, request, params, searchParams, form }),
-      );
-      return NextResponse.json({ data: data ?? null });
-    } catch (error) {
-      const response = errorResponse(error, requestId);
-      if (verified && response.status === 403) await auditDenied(verified);
-      return response;
-    }
+    const requestId = requestIdOf(request);
+    return routes.handle({
+      request,
+      route,
+      guard: assertSafeUpload,
+      write: () => true,
+      authorize: ({ ctx }) => requirePermission(ctx, options.permission),
+      prepare: () => uploadedForm(request),
+      handler: (args, _granted, form) => handler({ ...args, form }),
+      respond: (data): NextResponse => NextResponse.json({ data: data ?? null }),
+      fail: (error) => errorResponse(error, requestId),
+    });
   };
 }
 
 export interface FileAnswer {
   readonly fileName: string;
   readonly contentType: string;
-  /** A stream is sent as it is produced ("Export everything"); bytes are sent whole. */
   readonly body: Uint8Array | ReadableStream<Uint8Array>;
   /** Show in the browser (a photo or PDF preview) instead of saving. */
   readonly inline?: boolean;
@@ -190,41 +188,36 @@ export function apiFileRoute<P = Record<string, never>>(
   options: ApiOptions,
 ) {
   return async (request: Request, route: RouteContext<P>): Promise<Response> => {
-    const requestId = request.headers.get('x-vercel-id') ?? crypto.randomUUID();
-    let verified: Parameters<typeof auditDenied>[0] | null = null;
-    try {
-      const context = await getApiContext(request, forbidden);
-      verified = context;
-      if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to continue.');
-      await assertPlanAllows(context.org, { write: false });
-      const params = route?.params ? await route.params : ({} as P);
-      const ctx = toDomainContext(context);
+    const requestId = requestIdOf(request);
+    return routes.handle({
+      request,
+      route,
+      write: () => false,
       // Match readCard's response for an inaccessible card without reading the file.
-      try {
-        await requirePermission(ctx, options.permission);
-      } catch (error) {
-        if (isDomainError(error) && error.code === 'FORBIDDEN') throw notFound('That file');
-        throw error;
-      }
-      const searchParams = new URL(request.url).searchParams;
-      const file = await withOrg(context.org.id, () =>
-        handler({ ctx, context, request, params, searchParams }),
-      );
-      const safeName = file.fileName.replace(/[^A-Za-z0-9._ -]/g, '_');
-      return new Response(file.body instanceof ReadableStream ? file.body : Buffer.from(file.body), {
-        status: 200,
-        headers: {
-          'content-type': file.contentType,
-          'content-disposition': `${file.inline ? 'inline' : 'attachment'}; filename="${safeName}"`,
-          'cache-control': 'no-store',
-          'x-content-type-options': 'nosniff',
-          'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
-        },
-      });
-    } catch (error) {
-      const response = errorResponse(error, requestId);
-      if (verified && response.status === 403) await auditDenied(verified);
-      return response;
-    }
+      authorize: async ({ ctx }) => {
+        try {
+          await requirePermission(ctx, options.permission);
+        } catch (error) {
+          if (isDomainError(error) && error.code === 'FORBIDDEN') throw notFound('That file');
+          throw error;
+        }
+      },
+      handler,
+      respond: (file): Response => {
+        const safeName = file.fileName.replace(/[^A-Za-z0-9._ -]/g, '_');
+        return new Response(file.body instanceof ReadableStream ? file.body : Buffer.from(file.body), {
+          status: 200,
+          headers: {
+            'content-type': file.contentType,
+            'content-disposition': `${file.inline ? 'inline' : 'attachment'}; filename="${safeName}"`,
+            'cache-control': 'no-store',
+            'x-content-type-options': 'nosniff',
+            'content-security-policy':
+              "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+          },
+        });
+      },
+      fail: (error) => errorResponse(error, requestId),
+    });
   };
 }
