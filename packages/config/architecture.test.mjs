@@ -132,16 +132,28 @@ test('MAINT-02: every @kitstak import is a declared dependency, so the manifest 
 // CORE-01: one identity. Every app signs people in through the shared Better Auth setup and
 // reads the one session cookie.
 
+/**
+ * The two ways an app may build its one auth instance: the shared factory, or the product apps'
+ * wrapper over it (`createAppAuth`, which adds the billing rules and is itself one `createAuth`).
+ */
+const AUTH_BUILDERS = [
+  { name: 'createAuth', from: '@kitstak/auth' },
+  { name: 'createAppAuth', from: '@kitstak/billing/app-auth' },
+];
+
 function identityBreaches(app, files) {
   const errors = [];
   const calls = files.flatMap(({ file, source }) =>
-    [...source.matchAll(/\bcreateAuth\(/g)].map(() => ({ file, source })),
+    AUTH_BUILDERS.flatMap((builder) =>
+      [...source.matchAll(new RegExp(`\\b${builder.name}\\(`, 'g'))].map(() => ({ file, source, builder })),
+    ),
   );
-  if (calls.length !== 1) errors.push(`${app} calls createAuth ${calls.length} times, expected once`);
-  for (const { file, source } of calls) {
-    if (!/import\s*\{[^}]*\bcreateAuth\b[^}]*\}\s*from\s*['"]@kitstak\/auth['"]/.test(source)) {
-      errors.push(`${file} does not take createAuth from @kitstak/auth`);
-    }
+  if (calls.length !== 1) errors.push(`${app} builds its auth instance ${calls.length} times, expected once`);
+  for (const { file, source, builder } of calls) {
+    const imported = new RegExp(
+      `import\\s*\\{[^}]*\\b${builder.name}\\b[^}]*\\}\\s*from\\s*['"]${builder.from}['"]`,
+    );
+    if (!imported.test(source)) errors.push(`${file} does not take ${builder.name} from ${builder.from}`);
   }
   for (const { file, source } of files) {
     if (/\bbetterAuth\(/.test(source)) errors.push(`${file} builds its own Better Auth instance`);
@@ -171,6 +183,10 @@ test('CORE-01: every app uses the one shared sign-in and the one session cookie'
     .filter(({ source }) => /\bbetterAuth\(\{/.test(source))
     .map(({ file }) => file);
   assert.deepEqual(builders, ['packages/auth/src/create-auth.ts']);
+  // The product apps' wrapper is one call of the shared factory, taken from @kitstak/auth.
+  const wrapper = read(join(root, 'packages/billing/src/app-auth.ts'));
+  assert.equal([...wrapper.matchAll(/\bcreateAuth\(/g)].length, 1);
+  assert.match(wrapper, /import\s*\{[^}]*\bcreateAuth\b[^}]*\}\s*from\s*['"]@kitstak\/auth['"]/);
   assert.match(read(join(root, 'packages/auth/src/options.ts')), /cookiePrefix:\s*SESSION_COOKIE_PREFIX/);
   const authSchema = read(join(root, 'packages/db/src/schema/core/auth.ts'));
   assert.match(authSchema, /pgSchema\('core'\)/);
@@ -186,6 +202,23 @@ test('CORE-01: every app uses the one shared sign-in and the one session cookie'
     },
   ];
   assert.deepEqual(identityBreaches('y', prefix), ['y.ts sets its own cookie prefix']);
+  const wrapped = [
+    {
+      file: 'z.ts',
+      source: "import { createAppAuth } from '@kitstak/billing/app-auth';\ncreateAppAuth({})",
+    },
+  ];
+  assert.deepEqual(identityBreaches('z', wrapped), []);
+  const elsewhere = [{ file: 'w.ts', source: "import { createAppAuth } from './mine';\ncreateAppAuth({})" }];
+  assert.deepEqual(identityBreaches('w', elsewhere), [
+    'w.ts does not take createAppAuth from @kitstak/billing/app-auth',
+  ]);
+  const twice = [
+    ...wrapped,
+    { file: 'v.ts', source: "import { createAuth } from '@kitstak/auth';\ncreateAuth({})" },
+  ];
+  assert.deepEqual(identityBreaches('v', twice), ['v builds its auth instance 2 times, expected once']);
+  assert.deepEqual(identityBreaches('u', []), ['u builds its auth instance 0 times, expected once']);
 });
 
 // ---------------------------------------------------------------------------------------------
