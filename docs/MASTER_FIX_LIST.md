@@ -2238,7 +2238,7 @@ Every open item, F-01 through F-137 and F-139 through F-143, with priority, app,
 - **Why it matters:** The nightly configuration matrix job is red, and the tenant guard step after the comparison (T-06 request isolation) is skipped until it passes.
 - **Suggested fix:** Add the four fallback surfaces to the list, and add a test in the `packages` CI job that holds the list against the surfaces each app's matrix suite names in its source.
 - **Source / status notes:** Found by the coordinator on the scheduled nightly after the fan-out merges. Reproduced on a local database built the way the nightly builds it: both matrix runs passed and the comparison failed with the same message. Fixed in the F-141 PR: `SURFACES_BY_APP` lists `fallback:FB-01 manual materials`, `fallback:FB-02 manual hours` and `fallback:FB-06 own report` for Projects and `fallback:FB-06 own report` for Ledger, and `matrix-surfaces.test.ts` fails a pull request that adds or drops a surface without the list. With the fix the comparison and the tenant guard step pass locally. Closed Dec 23, 2026: the nightly run on `main` (`5b3f68c5`, run 51326609063) passed the `config-matrix` job, the reader comparison and the tenant guard step included.
-- **Still to do:** check the `config-matrix` job passes on the next nightly on `main`.
+- **Still to do:** none.
 
 ### F-142: The nightly Crew role comparison reads a route the pinned baseline does not have
 
@@ -2249,7 +2249,7 @@ Every open item, F-01 through F-137 and F-139 through F-143, with priority, app,
 - **Why it matters:** The nightly Crew job stays red with no defect behind it, which would hide a real change in a Crew role answer.
 - **Suggested fix:** Record the route in a fixed list of routes the pinned baseline does not have (`absentAtBaseline` in `packages/config-matrix/scripts/approved-http.ts`), as the Projects production dashboard already was: the baseline must answer the Next missing page and the candidate must meet the normal role and plan expectation. The baseline revision stays.
 - **Source / status notes:** Found by the coordinator on the nightly run of Dec 23, pairs listed by the authorization session. Reproduced locally on `main` (`f428f976`) with `deploy/ci/role-http.sh crew` on a disposable loopback database: 531 pairs, 33 failed, all on this route, none a regression. Fixed in the PR for F-142 and F-143, with unit tests for the list and for a baseline or candidate that answers the wrong way. Closed Dec 23, 2026: the nightly run on `main` (`5b3f68c5`, run 51326609063) passed the `role-http (crew)` job.
-- **Still to do:** check the `role-http (crew)` job passes on the next nightly run on `main`.
+- **Still to do:** none.
 
 ### F-143: The nightly Projects role comparison reads six routes the pinned baseline does not have
 
@@ -2260,7 +2260,7 @@ Every open item, F-01 through F-137 and F-139 through F-143, with priority, app,
 - **Why it matters:** The nightly Projects job stays red with no defect behind it, which would hide a real change in a Projects role answer.
 - **Suggested fix:** Add the six routes to the list of routes the pinned baseline does not have (`absentAtBaseline` in `packages/config-matrix/scripts/approved-http.ts`, from F-142): the baseline must answer the Next missing page and the candidate must meet the normal role and plan expectation. The baseline revision stays.
 - **Source / status notes:** Found by the coordinator on the nightly run of Dec 23, pairs listed by the authorization session. Reproduced locally on `main` (`f428f976`) with `deploy/ci/role-http.sh projects` on a disposable loopback database: 776 pairs, 48 failed on the full plan, all on these six routes, none a regression. No pair on a route both revisions have differs. Fixed in the PR for F-142 and F-143, with unit tests for a baseline or candidate that answers the wrong way. `baseline-routes.test.ts` now fails a pull request that adds a read for a route the baseline lacks without listing it. Closed Dec 23, 2026: the nightly run on `main` (`5b3f68c5`, run 51326609063) passed the `role-http (projects)` job.
-- **Still to do:** check the `role-http (projects)` job passes on the next nightly run on `main`.
+- **Still to do:** none.
 
 ## Fixed in PR #87, and excluded
 
