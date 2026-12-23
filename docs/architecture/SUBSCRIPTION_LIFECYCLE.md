@@ -331,6 +331,105 @@ without a card, there is no limit (`usage.ts:129`, `:163`, `:199`, `:218`). Targ
 LIFE-06. A quantity lowered outside the Portal (in the Stripe dashboard) below the floor is unverified: the limits
 above would refuse only new additions.
 
+### 3.10 Retention policy as built (T-26, ADR-022): LIFE-05, LIFE-06
+
+ADR-022 replaced the 12 month recommendation of LC-5 and OA-09: retention is a configurable policy with a 90 day
+recovery period, and nothing is deleted automatically until the owner approves a written policy. This is what the code
+does.
+
+**The policy table.** `core.retention_policies` (core migration `0064_core_retention_policies.sql`, mirrored in
+`packages/db/src/schema/core/retention.ts`). One platform default row (no organization, 90 days) and rows that extend
+it for one organization, for every app or one app, with a basis of `contract`, `regulation` or `legal_hold`. A row only
+ever extends: the longest period that applies wins (`resolveRetentionTerms`), so a row below the default has no effect.
+A legal hold removes the retention end while it is on. Staff write the table with the retention CLI; no app writes it,
+and under the restricted database roles every runtime reads only its own organization's rows and the default
+(`deploy/tenant-guards/runtime.sql`).
+
+**The clock.** The recovery period of an app starts when the organization's access to it ended for good
+(`accessEndedAt` in `packages/entitlements/src/retention.ts`):
+
+| What happened                                   | Clock starts                                          |
+| ----------------------------------------------- | ----------------------------------------------------- |
+| The app was removed from the plan (TR-13)       | The moment of removal (the period end the sync wrote) |
+| The plan ended (TR-8, TR-12)                    | The day the plan ended                                |
+| The trial ended with nothing bought (TR-4)      | The trial's end                                       |
+| Staff revoked the app (TR-16)                   | The revoke                                            |
+| Late payment, unpaid plan or pause (TR-7, TR-9) | Not started: an open plan still carries the app       |
+
+The clock is derived from the entitlement row and the subscription row. Nothing is written when access ends, and any
+write that gives full access again (a purchase, a new trial, a manual grant) ends the clock by itself.
+
+**The retention end.** `endedAt` plus the recovery days. From that moment the app is reported as eligible
+(`AppRetention.eligible`), and that is all that happens (ADR-022: "expiry only marks data as eligible and reports
+it"):
+
+- the app stays view only (LC-8); the retention end changes no access level;
+- no row is changed or deleted; there is no purge job, and `core.retention_policies.purge_enabled` is held false by a
+  CHECK until a later reviewed migration ships the approved policy;
+- adding the app again restores full access with the same records (LC-4), before or after the retention end.
+
+The archived state of LC-5 (read only to staff) is not built: ADR-022 keeps expired data visible to the customer as
+view only until the written policy says otherwise.
+
+**The eligibility report and the CLI.** Staff only, on a staff connection:
+
+```bash
+pnpm --filter @kitstak/entitlements retention report [eligible]
+pnpm --filter @kitstak/entitlements retention show <org-slug or org id>
+pnpm --filter @kitstak/entitlements retention set <org> <app|all> <days> <contract|regulation> [note]
+pnpm --filter @kitstak/entitlements retention hold <org> <app|all> <on|off> [note]
+pnpm --filter @kitstak/entitlements retention clear <org> <app|all>
+```
+
+`report` lists every app of every organization whose recovery period is running or over, soonest end first. It reads
+only. The platform default is not changed from the CLI: it is an owner decision made in a reviewed migration.
+
+**The billing screen (OA-14).** Portal Billing, "Your apps": an app with a running clock shows "Your data is kept until
+at least Mar 1, 2027. Add CRM again to pick up where you left off." Past the end it shows "The recovery period ended on
+Mar 1, 2027. Nothing has been deleted." (`packages/billing/src/retention-words.ts`). A legal hold is not named to the
+customer; the line then gives no date. If the policy table cannot be read (the migration is not applied yet) no date is
+shown, never a default that a contract may extend. People without the right to see billing do not see the line.
+
+**Tests.** `packages/entitlements/src/retention.test.ts` (the rule) and `retention.db.test.ts` (real Postgres:
+removal, the 90 days, expiry, view only, kept data, contract extension, legal hold, staff revoke, paused and unpaid
+plans, restoration, purge refused by the database); `packages/billing/src/retention-words.test.ts` (the sentences, and
+that the clock and the plan phase agree on what an open plan is).
+
+**Owner steps.**
+
+1. Approve the written retention and deletion policy (ADR-022). Until then purge stays off and the retention end only
+   reports. Deletion on request stays a reviewed data fix run by a person (LC-5, OA-12).
+2. Approve the terms of service text below, or replace it (OA-14). It is a draft written from ADR-022, not legal
+   advice; the legal check of OA-09 and OA-12 (which laws set a minimum or a maximum) is still open.
+3. Apply core migration 0064 to production with the usual backup (`docs/DEPLOYMENT.md`). Until then the billing screen
+   shows no retention line.
+
+**Draft terms of service section (OA-14), for the owner.**
+
+> **Data retention and recovery.**
+>
+> 1. _Your data stays yours._ When you remove an app from your plan, when your plan or free trial ends, or when we end
+>    your access to an app, we do not delete the data you created in it. The app becomes view only: you can still read
+>    and export your data, and you cannot add or change it.
+> 2. _Recovery period._ We keep that data for a recovery period of at least 90 days from the day your access to the
+>    app ended. Your billing page shows the last day of the recovery period for each app. If you add the app again, you
+>    pick up where you left off, with the same data.
+> 3. _Longer periods._ The recovery period is longer where your written agreement with us says so, where a law or
+>    regulation that applies to the data requires it, or while a legal hold applies. The longest period that applies is
+>    the one we use.
+> 4. _Late payments and pauses._ The recovery period does not run while your plan is open, including while a payment
+>    is late or your plan is paused.
+> 5. _After the recovery period._ The end of the recovery period does not delete your data by itself. We may delete
+>    data after the recovery period only under our published data deletion policy, and only after we have told the
+>    organization owner by email at least 30 days before. Until then your data remains available to export.
+> 6. _Export._ You can export your data from each app at any time while your organization exists, including while the
+>    app is view only.
+> 7. _Deletion on request._ The organization owner can ask us in writing to delete the organization's data. We
+>    confirm the request, offer a full export first, and complete the deletion within 30 days, except for records we
+>    must keep by law.
+
+Clause 5 names a 30 day notice and clause 7 a 30 day limit: both are proposals (OA-12) and wait for the owner.
+
 ## 4. Standalone workflow matrix
 
 ### 4.1 Rules
@@ -590,7 +689,7 @@ job writes below full (3.7) and that exports work in view only (3.2).
 TR-16 and TR-17 against seeded data and check: no record deleted (LIFE-06), no write below full (LIFE-02), held events
 processed on return (LC-1, LC-4), and the fallbacks of section 4.2 shown. Run with `ENTITLEMENTS_DEV_ALLOW_ALL` off.
 
-**T-26 (removal: export and retention).** Build LC-6 (one export per app, linked from remove and cancel), the
+**T-26 (removal: export and retention).** Retention is built as section 3.10 says (ADR-022). Build LC-6 (one export per app, linked from remove and cancel), the
 retention end and the archived state of LC-5 once the owner answers the retention OA, the staff deletion procedure, and
 the LC-9 soft close (export, 30 day restore window, staff purge) on top of F-120 (#234). Fix SL-5 (trash clock stops
 below full) and SL-7.

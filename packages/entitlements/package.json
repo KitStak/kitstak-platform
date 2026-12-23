@@ -11,6 +11,7 @@
     "./jobs": "./src/jobs.ts",
     "./sibling": "./src/sibling.ts",
     "./write": "./src/write.ts",
+    "./retention": "./src/retention.ts",
     "./dev": "./src/dev.ts"
   },
   "scripts": {
@@ -18,7 +19,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "grant": "tsx scripts/grant.ts"
+    "grant": "tsx scripts/grant.ts",
+    "retention": "tsx scripts/retention.ts"
   },
   "dependencies": {
     "@kitstak/db": "workspace:*"

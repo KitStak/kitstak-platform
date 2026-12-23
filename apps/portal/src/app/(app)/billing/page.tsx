@@ -11,7 +11,8 @@ import {
   listInvoices,
   retryPayment,
 } from '@kitstak/billing/server';
-import { isDevAllowAll } from '@kitstak/entitlements';
+import { retentionNote } from '@kitstak/billing/retention-words';
+import { getOrgRetention, isDevAllowAll } from '@kitstak/entitlements';
 import { appReturnPath } from '@/lib/routes';
 import { appsAskedToday } from '@/server/ask';
 import { requireBillingContext } from '@/server/billing/context';
@@ -231,6 +232,20 @@ export default async function BillingPage({
   ) as Record<ProductId, PlanBadge>;
   const canAdd =
     access.canManage || (access.canStartTrial && (state.phase === 'trial' || state.phase === 'none'));
+  // The retention end of each app that left the plan (OA-14, ADR-022). Not under the allow all
+  // switch, where every app is open. When the policy cannot be read (migration 0064 not applied
+  // yet) no date is shown: never a default that a contract may extend.
+  const retention: Partial<Record<ProductId, string>> = {};
+  if (!devAllowAll) {
+    const byApp = await getOrgRetention(rt.db, org.id, rt.now()).catch((error: unknown) => {
+      console.error('[billing] retention read failed', error instanceof Error ? error.message : error);
+      return null;
+    });
+    for (const id of PRODUCT_IDS) {
+      const entry = byApp?.[id];
+      if (entry) retention[id] = retentionNote(id, entry, timeZone);
+    }
+  }
 
   return (
     <div data-testid="billing-home" className="flex flex-col gap-6">
@@ -296,7 +311,7 @@ export default async function BillingPage({
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
         <div className="flex min-w-0 flex-col gap-6">
           <UsageSection state={state} canManage={access.canManage} />
-          <AppsSection state={state} badges={badges} canAdd={canAdd} />
+          <AppsSection state={state} badges={badges} canAdd={canAdd} retention={retention} />
           {state.mode === 'test_gateway' && access.canManage && state.phase !== 'none' ? (
             <TestTools
               trialDaysLeft={state.trial?.daysLeft ?? null}
