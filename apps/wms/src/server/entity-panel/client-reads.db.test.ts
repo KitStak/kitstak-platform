@@ -144,6 +144,36 @@ describe.skipIf(!run)('the client panel reads on the real database', () => {
     });
   });
 
+  it('the CRM card, its search and linking leave out an account on an archived board, as the panel does', async () => {
+    await inWorld(async ({ db, org, customer, people, write }) => {
+      warehouse.org = org;
+      await write(
+        sql`insert into wms.clients (id, code, name, contact_name, contact_email, phone, billing_plan, status, created_at, updated_at)
+            values (${customer}, 'PANEL', 'Panel Client', '', '', '', '', 'Active', '2026-01-01', '2026-01-01')`,
+      );
+      await write(
+        sql`update crm.boards set archived_at = now() where org_id = ${org}::uuid and name = 'Private account'`,
+      );
+      const auth = {
+        user: { id: people.owner, orgId: org },
+        scope: { clientIds: 'all' },
+      } as unknown as AuthContext;
+      expect(names(await relationship(db, { orgId: org, userId: people.owner }, customer))).toEqual([
+        'Open account',
+      ]);
+      expect((await getClientCrm(db, auth, customer)).accounts.map((a) => a.name)).toEqual(['Open account']);
+      expect((await searchCrmAccounts(db, auth, 'account')).accounts.map((a) => a.name)).toEqual([
+        'Open account',
+      ]);
+      const [archived] = (await write(
+        sql`select id::text as id from crm.items where org_id = ${org}::uuid and name = 'Private account'`,
+      )) as { id: string }[];
+      await expect(linkCrmAccount(db, auth, customer, archived!.id)).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+      });
+    });
+  });
+
   it('the CRM card and its pickers follow the same board rule (F-179)', async () => {
     await inWorld(async ({ db, org, customer, people, write }) => {
       warehouse.org = org;

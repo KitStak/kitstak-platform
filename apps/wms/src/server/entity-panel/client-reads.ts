@@ -95,7 +95,7 @@ export async function relationship(
       select i.id::text as id, i.board_id::text as board_id, i.name, o.slug
         from ${crmRead.customer_links(who.orgId)} l
         join ${crmRead.items(who.orgId)} i on i.id = l.item_id
-        join ${crmRead.boards(who.orgId)} b on b.id = i.board_id and b.archived_at is null
+        join ${crmRead.boards(who.orgId)} b on b.id = i.board_id
         join core.organization o on o.id = l.org_id
        where l.core_customer_id = ${clientId}::uuid and ${LIVE_ACCOUNT} and ${view.visible}
        order by i.name, i.id
