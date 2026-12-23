@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { apiRoute, corsPreflight, readJson } from '@/server/http/api';
-import { addLink, createTask, requireProject } from '@/server/domain';
+import { createLinkedTask, createTask, requireProject } from '@/server/domain';
 import { INTEGRATION_TARGET_TYPES, PRIORITIES } from '@/lib/constants';
 
 const body = z.object({
@@ -42,14 +42,14 @@ export const POST = apiRoute(
       /^[0-9a-f-]{36}$/i.test(parsed.project) ? { id: parsed.project } : { key: parsed.project },
       'task:create',
     );
-    const task = await createTask(ctx, { ...parsed, projectId: project.id });
-    const link = parsed.link
-      ? await addLink(ctx, {
-          taskId: task.id,
-          targetType: parsed.link.targetType,
-          targetId: parsed.link.targetId,
-        })
-      : null;
+    // With a link, the task and its link are saved together or not at all.
+    const { task, link } = parsed.link
+      ? await createLinkedTask(
+          ctx,
+          { ...parsed, projectId: project.id },
+          { targetType: parsed.link.targetType, targetId: parsed.link.targetId },
+        )
+      : { task: await createTask(ctx, { ...parsed, projectId: project.id }), link: null };
     return { task, link, url: `/p/${project.key}/${task.number}` };
   },
   { permission: 'core.org.read', cors: true },

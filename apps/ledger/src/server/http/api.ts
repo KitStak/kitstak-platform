@@ -19,6 +19,7 @@ import { NextResponse } from 'next/server';
 import { withOrg } from '@/server/db/scope';
 import { ledgerAccessFor } from '@/server/domain/access';
 import { asDomainError } from '@/server/domain/posting';
+import { ensureLedgerSetup } from '@/server/domain/setup';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { assertPlanAllows, isPlanSafeMethod } from '@/server/plan-gate';
 import { ledgerAllows } from '@kitstak/ledger-bridge/authorize';
@@ -96,6 +97,9 @@ async function requireApiPermission(ctx: DomainContext, permission: ApiOptions['
   if (permission !== 'role' && (!permission || !ledgerAllows(ctx, access.assignments, ...permission))) {
     throw new DomainError('FORBIDDEN', "Your Ledger role doesn't include this.");
   }
+  // The first call for an org may come before its shell ever loaded: its defaults are made here
+  // (SPEC 4), after the plan gate and the role check, so a refused caller makes nothing.
+  await ensureLedgerSetup(ctx.orgId);
   return access;
 }
 

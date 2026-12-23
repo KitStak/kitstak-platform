@@ -13,6 +13,7 @@ import { canSearch } from '@/lib/org-permissions';
 import { enforceRateLimit } from '@kitstak/billing/server';
 import { homeLists } from '@/lib/search/affinity';
 import type { HomeListsResponse } from '@/lib/search/types';
+import { portalError } from '@/server/api-error';
 import { db } from '@/server/db';
 import { getOrgPlan } from '@/server/entitlements';
 import { listUserOrgs, resolveActiveOrg } from '@/server/orgs';
@@ -41,7 +42,7 @@ export async function GET(request: Request): Promise<Response> {
 }
 async function GETScoped(request: Request): Promise<Response> {
   const session = await getSessionFromHeaders(request.headers);
-  if (!session) return answer({ ok: false, results: [], error: 'Sign in to search.' }, 401);
+  if (!session) return answer({ ok: false, results: [], error: portalError(401, 'Sign in to search.') }, 401);
 
   try {
     const allowed = await enforceRateLimit(db, {
@@ -49,7 +50,8 @@ async function GETScoped(request: Request): Promise<Response> {
       windowSeconds: RATE_WINDOW_SECONDS,
       max: RATE_MAX,
     });
-    if (!allowed) return answer({ ok: false, results: [], error: 'Too many requests.' }, 429);
+    if (!allowed)
+      return answer({ ok: false, results: [], error: portalError(429, 'Too many requests.') }, 429);
 
     const activeOrg = await resolveActiveOrg(session, await listUserOrgs(session.user.id));
     if (!activeOrg || !canSearch(activeOrg.roleString)) return answer({ ok: true, results: [] }, 200);
@@ -73,6 +75,9 @@ async function GETScoped(request: Request): Promise<Response> {
     return answer({ ok: true, results: lists.recent, suggested: lists.suggested }, 200);
   } catch (error: unknown) {
     console.error(`[portal] could not read recent searches: ${errorTag(error)}`);
-    return answer({ ok: false, results: [], error: 'Recent items are not available right now.' }, 500);
+    return answer(
+      { ok: false, results: [], error: portalError(500, 'Recent items are not available right now.') },
+      500,
+    );
   }
 }

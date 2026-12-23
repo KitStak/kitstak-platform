@@ -55,6 +55,7 @@ import { usePeople, useProjects, useTemplates } from '@/lib/hooks/use-data';
 import { usePrograms, useProgramTemplates } from '@/lib/hooks/use-programs';
 import {
   RECORD_TRIGGER_RECIPES,
+  recipesFor,
   type RecordTriggerDTO,
   type RecordTriggerKind,
   type RecordTriggerRecipe,
@@ -704,11 +705,7 @@ function RecipeTile({
         <Button variant="secondary" leadingIcon={<Plus aria-hidden />} onClick={onUse} className="self-start">
           Use this recipe
         </Button>
-      ) : (
-        <p className="text-sm text-fg-muted">
-          Needs KitStak {recipe.app === 'crm' ? 'CRM' : 'WMS'} in this workspace.
-        </p>
-      )}
+      ) : null}
     </li>
   );
 }
@@ -876,11 +873,11 @@ export function RecordRecipes() {
           </p>
         )}
         <ul className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {RECIPES.map((recipe) => (
+          {recipesFor(integrations, RECIPES).map((recipe) => (
             <RecipeTile
               key={recipe.kind}
               recipe={recipe}
-              available={canManage && integrations[recipe.app]}
+              available={canManage}
               onUse={() => setDraft(draftFor(recipe, user.id))}
             />
           ))}

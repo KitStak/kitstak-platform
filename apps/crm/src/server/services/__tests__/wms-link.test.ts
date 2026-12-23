@@ -33,7 +33,7 @@ const available = await coreTablesAvailable();
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
 
 describe.skipIf(!available)('wms-link service (integration)', async () => {
-  const { and, eq, inArray } = await import('drizzle-orm');
+  const { and, eq } = await import('drizzle-orm');
   const { customerLinks, customers: coreCustomers } = await import('@kitstak/db/schema');
   const { db } = await import('@/server/db');
   const { createWorkspace } = await import('../workspaces');
@@ -50,12 +50,10 @@ describe.skipIf(!available)('wms-link service (integration)', async () => {
   let acmeId: string;
   let globexId: string;
   let foreignId: string;
-  const customerIds: string[] = [];
 
   async function seedCustomer(orgId: string, code: string, name: string, status = 'Active') {
     const [row] = await db.insert(coreCustomers).values({ orgId, code, name, status }).returning();
     if (!row) throw new Error('customer insert failed');
-    customerIds.push(row.id);
     return row.id;
   }
 
@@ -90,8 +88,7 @@ describe.skipIf(!available)('wms-link service (integration)', async () => {
   }, 60_000);
 
   afterAll(async () => {
-    // Deleting the customers cascades crm.customer_links rows.
-    if (customerIds.length) await db.delete(coreCustomers).where(inArray(coreCustomers.id, customerIds));
+    // Deleting the orgs removes their customers and, with them, the crm.customer_links rows.
     await fixture?.cleanup();
   });
 

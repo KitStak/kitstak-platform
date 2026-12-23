@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { JOBS, selectJobs } from './ci-scope.mjs';
+import { JOBS, selectJobs, skippedJobs } from './ci-scope.mjs';
 
 const names = (paths) => selectJobs(paths).map((job) => job.name);
 
@@ -66,4 +66,14 @@ test('builds every app and none of the package jobs', () => {
       job.name,
     );
   }
+});
+
+test('names every job a change leaves out, so each still reports on the pull request', () => {
+  const all = JOBS.map((job) => job.name);
+  assert.deepEqual(skippedJobs(selectJobs(['docs/DEPLOYMENT.md'])), all);
+  assert.deepEqual(skippedJobs(selectJobs(['turbo.json'])), []);
+  const one = selectJobs(['apps/projects/src/app/page.tsx']);
+  assert.deepEqual([...one.map((job) => job.name), ...skippedJobs(one)].sort(), [...all].sort());
+  assert.ok(!skippedJobs(one).includes('projects'));
+  assert.ok(!skippedJobs(one).includes('packages'));
 });
