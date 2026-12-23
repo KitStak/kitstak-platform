@@ -3,6 +3,7 @@
  * in the URL (`bf`), run grouping, the Done fold rule, totals and CSV. No React; unit tested in
  * `builds-model.test.ts`. Quantities are 3 decimal strings and are summed as scaled bigints.
  */
+import { csvLine } from '@/lib/csv';
 import { progress } from '@/lib/production-progress';
 import { fromScaled, quantityToScaled } from '@kitstak/programs-engine';
 import type { BuildBlockDTO, IsoDate } from '@/lib/program-types';
@@ -174,11 +175,9 @@ export function totalsOf(tasks: readonly TaskSummary[]): QtyTotals {
   };
 }
 
-/** RFC 4180 CSV text. */
+/** RFC 4180 CSV text. A cell that a spreadsheet would run as a formula is written as text. */
 export function toCsv(rows: readonly (readonly string[])[]): string {
-  return rows
-    .map((row) => row.map((cell) => (/[",\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell)).join(','))
-    .join('\n');
+  return rows.map(csvLine).join('\n');
 }
 
 /* Display: what build cards and rows show, and the build orders (SPEC 5.7). */

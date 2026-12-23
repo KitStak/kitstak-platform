@@ -9,6 +9,7 @@ import { seedCustomer } from '@kitstak/db/master-data';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { hashPassword } from 'better-auth/crypto';
+import { isProductionSeedTarget, resolveSeedPassword } from '@kitstak/db/seed-target';
 import { db } from '@/server/db';
 import { asSystem } from '@/server/db/scope';
 
@@ -18,7 +19,7 @@ export const LEDGER_ONLY_ORG_ID = '5f0e2c4b-7d1a-4c8e-b3f6-1a9d2e7c4b10';
 /** Same dev only default as the WMS seed (apps/wms/src/server/db/seed/access.ts); SEED_PASSWORD wins. */
 const DEV_PASSWORD_FALLBACK = 'KitStak!demo2026';
 
-const PEOPLE = [
+export const LEDGER_ONLY_PEOPLE = [
   { email: 'owner@ledger-only.example', name: 'Rosa Patel', orgRole: 'owner' },
   { email: 'books@ledger-only.example', name: 'Sam Ortiz', orgRole: 'member' },
 ] as const;
@@ -57,9 +58,10 @@ async function ensurePerson(
 
 /** Makes (or finds) the org, its owner and bookkeeper, and its 4 customers. */
 export async function ensureLedgerOnlyOrg(): Promise<LedgerOnlyOrg> {
-  if (process.env.NODE_ENV === 'production')
-    throw new Error('The ledger-only seed is for local databases only.');
-  const passwordHash = await hashPassword(process.env.SEED_PASSWORD || DEV_PASSWORD_FALLBACK);
+  if (isProductionSeedTarget()) throw new Error('The ledger-only seed is for local databases only.');
+  const passwordHash = await hashPassword(
+    resolveSeedPassword({ given: process.env.SEED_PASSWORD, devDefault: DEV_PASSWORD_FALLBACK }),
+  );
   return asSystem('seed: make the ledger-only org, its people and customers', async () => {
     const existing = await db.execute<{ id: string }>(
       sql`select id from core.organization where slug = ${LEDGER_ONLY_SLUG} limit 1`,
@@ -74,7 +76,7 @@ export async function ensureLedgerOnlyOrg(): Promise<LedgerOnlyOrg> {
       );
     }
     let people = 0;
-    for (const person of PEOPLE) {
+    for (const person of LEDGER_ONLY_PEOPLE) {
       const { id, made } = await ensurePerson(person.email, person.name, passwordHash);
       if (made) people += 1;
       await db.execute(

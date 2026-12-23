@@ -197,4 +197,62 @@ describe.skipIf(!available)('F-168 files and updates follow a moved item', () =>
       .where(and(eq(items.parentItemId, itemId), eq(items.boardId, from)));
     expect(behind).toEqual([]);
   });
+
+  const duplicates: Array<[string, () => Promise<unknown>]> = [
+    [
+      'one subitem',
+      async () =>
+        (await import('../items')).duplicateItem(owner, subitemId, {
+          withSubitems: false,
+          withUpdates: false,
+        }),
+    ],
+    [
+      'a bulk duplicate',
+      async () =>
+        (await import('../items-bulk')).bulkItems(owner, { action: 'duplicate', itemIds: [subitemId] }),
+    ],
+  ];
+
+  it.each(duplicates)(
+    'F-175 %s: a copy made while the parent moves does not stay behind',
+    async (_name, copy) => {
+      const { eq, sql } = await import('drizzle-orm');
+      const { items } = await import('@/server/db/schema');
+      const { moveItem } = await import('../items');
+      const groupId = await group(to);
+      let late: Promise<unknown> = Promise.resolve();
+      await owner.db.transaction(async (tx) => {
+        await moveItem({ ...owner, db: tx } as unknown as Ctx, itemId, { boardId: to, groupId });
+        late = copy().then(
+          () => 'copied',
+          (error: Error) => error.message,
+        );
+        await tx.execute(sql`select pg_sleep(1)`);
+      });
+      const outcome = await late;
+      const subitems = await owner.db
+        .select({ boardId: items.boardId })
+        .from(items)
+        .where(eq(items.parentItemId, itemId));
+      // Either refused or copied next to the original: never left on the old board.
+      expect(outcome === 'copied' || /item/i.test(String(outcome))).toBe(true);
+      expect(subitems.every((row) => row.boardId === to)).toBe(true);
+      expect(subitems).toHaveLength(outcome === 'copied' ? 2 : 1);
+    },
+  );
+
+  it.each(duplicates)(
+    'F-175 %s: a copy without a move still lands next to the original',
+    async (_name, copy) => {
+      const { eq } = await import('drizzle-orm');
+      const { items } = await import('@/server/db/schema');
+      await copy();
+      const subitems = await owner.db
+        .select({ boardId: items.boardId })
+        .from(items)
+        .where(eq(items.parentItemId, itemId));
+      expect(subitems).toEqual([{ boardId: from }, { boardId: from }]);
+    },
+  );
 });
