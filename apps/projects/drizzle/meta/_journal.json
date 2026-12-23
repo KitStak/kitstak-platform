@@ -134,6 +134,13 @@
       "when": 1797552090018,
       "tag": "0018_production_lines",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797552090019,
+      "tag": "0019_material_requirements",
+      "breakpoints": true
     }
   ]
 }

@@ -20,7 +20,8 @@ const successEnvelope = z.object({
 
 const failureEnvelope = z.object({
   success: z.literal(false),
-  error: z.string(),
+  // The API error contract, or the older plain sentence.
+  error: z.union([z.string(), z.object({ message: z.string() })]),
   code: z.string().optional(),
 });
 
@@ -48,7 +49,9 @@ export function parseListResponse(body: unknown, listPath: string): ExportPage {
   }
   const failed = failureEnvelope.safeParse(body);
   if (failed.success) {
-    throw new AppError('INVALID_STATE', `Export source ${listPath} failed: ${failed.data.error}`);
+    const { error } = failed.data;
+    const sentence = typeof error === 'string' ? error : error.message;
+    throw new AppError('INVALID_STATE', `Export source ${listPath} failed: ${sentence}`);
   }
   throw new AppError('INVALID_STATE', `Export source ${listPath} did not return a list`);
 }
