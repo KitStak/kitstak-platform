@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { collector, readZip } from '../../../../tests/setup/read-zip';
-import { streamFromSink, ZipStream } from './zip-stream';
+import { collector, readZip } from './read-zip.test-helper';
+import { INCOMPLETE_COMMENT, streamFromSink, ZipStream } from './zip-stream';
 
 const encoder = new TextEncoder();
 
@@ -34,6 +34,34 @@ describe('ZipStream', () => {
     const bytes = out.bytes();
     expect(bytes.length).toBeLessThan(200_000);
     expect(readZip(bytes).get('big.csv')?.length).toBe(20_000 * 202);
+  });
+
+  it('closes a file whose reading fails in the middle, goes on, and still opens', async () => {
+    const out = collector();
+    const zip = new ZipStream(out.sink);
+    const boom = new Error('relation does not exist');
+    await zip.text('before.csv', 'a');
+    const failure = await zip.tryFile('broken.csv', async (push) => {
+      await push(encoder.encode('id\r\n1\r\n'));
+      throw boom;
+    });
+    expect(failure).toEqual({ error: boom });
+    expect(await zip.tryFile('after.csv', async (push) => push(encoder.encode('b')))).toBeNull();
+    await zip.end(false);
+    const files = readZip(out.bytes());
+    expect([...files]).toEqual([
+      ['before.csv', 'a'],
+      ['broken.csv', 'id\r\n1\r\n'],
+      ['after.csv', 'b'],
+    ]);
+    expect(new TextDecoder().decode(out.bytes()).endsWith(INCOMPLETE_COMMENT)).toBe(true);
+  });
+
+  it('does not take a reader that went away for a file that failed', async () => {
+    const zip = new ZipStream(() => {
+      throw new Error('reader gone');
+    });
+    await expect(zip.tryFile('a.csv', async () => undefined)).rejects.toThrow('reader gone');
   });
 
   it('fails the writer when the sink fails, and never hangs', async () => {

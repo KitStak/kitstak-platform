@@ -23,7 +23,7 @@ const envSchema = z.object({
   TRUST_PROXY: envFields.trustProxy,
   /** Org that owns the single-tenant WMS install; WMS links are only offered to it. */
   WMS_PLATFORM_ORG_SLUG: z.string().min(1).default('kitstak'),
-  /** Attachments go to Vercel Blob when set, else into the database. */
+  /** The store of files an earlier release kept in Vercel Blob. New files go to the documents service. */
   BLOB_READ_WRITE_TOKEN: z.string().min(1).optional(),
   /** Bearer token for scheduled routes (Vercel Cron sends `Authorization: Bearer $CRON_SECRET`). */
   CRON_SECRET: envFields.cronSecret,

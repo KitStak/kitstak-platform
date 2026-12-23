@@ -65,6 +65,9 @@ importers:
       '@kitstak/events':
         specifier: workspace:*
         version: link:../../packages/platform/events
+      '@kitstak/export-archive':
+        specifier: workspace:*
+        version: link:../../packages/export-archive
       '@kitstak/ledger-bridge':
         specifier: workspace:*
         version: link:../../packages/ledger-bridge
@@ -270,6 +273,9 @@ importers:
       '@kitstak/events':
         specifier: workspace:*
         version: link:../../packages/platform/events
+      '@kitstak/export-archive':
+        specifier: workspace:*
+        version: link:../../packages/export-archive
       '@kitstak/ledger-bridge':
         specifier: workspace:*
         version: link:../../packages/ledger-bridge
@@ -523,6 +529,9 @@ importers:
       '@kitstak/events':
         specifier: workspace:*
         version: link:../../packages/platform/events
+      '@kitstak/export-archive':
+        specifier: workspace:*
+        version: link:../../packages/export-archive
       '@kitstak/ledger-bridge':
         specifier: workspace:*
         version: link:../../packages/ledger-bridge
@@ -864,12 +873,18 @@ importers:
       '@kitstak/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@kitstak/documents':
+        specifier: workspace:*
+        version: link:../../packages/platform/documents
       '@kitstak/entitlements':
         specifier: workspace:*
         version: link:../../packages/entitlements
       '@kitstak/events':
         specifier: workspace:*
         version: link:../../packages/platform/events
+      '@kitstak/export-archive':
+        specifier: workspace:*
+        version: link:../../packages/export-archive
       '@kitstak/ledger-bridge':
         specifier: workspace:*
         version: link:../../packages/ledger-bridge
@@ -957,9 +972,6 @@ importers:
       '@tiptap/suggestion':
         specifier: ^3.35.2
         version: 3.35.2(@floating-ui/dom@1.8.0)(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)
-      '@vercel/blob':
-        specifier: ^2.9.0
-        version: 2.9.0
       better-auth:
         specifier: ^1.7.30
         version: 1.7.30(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@electric-sql/pglite@0.5.17)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)(postgres@3.4.9(patch_hash=fe75950e7983e2c23638bc301bfa5b3a20bb5a4ce050da5adf504b0e75114ee0)))(next@16.5.1(@playwright/test@1.65.2)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2)
@@ -1368,6 +1380,9 @@ importers:
       '@kitstak/events':
         specifier: workspace:*
         version: link:../../packages/platform/events
+      '@kitstak/export-archive':
+        specifier: workspace:*
+        version: link:../../packages/export-archive
       '@kitstak/ledger-bridge':
         specifier: workspace:*
         version: link:../../packages/ledger-bridge
@@ -1839,6 +1854,25 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.3.8(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
 
+  packages/export-archive:
+    dependencies:
+      '@kitstak/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+    devDependencies:
+      '@kitstak/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/node':
+        specifier: ^22.20.7
+        version: 22.20.7
+      typescript:
+        specifier: ^5
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.3.8(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
   packages/ledger-bridge:
     dependencies:
       '@kitstak/capabilities':
@@ -1948,6 +1982,9 @@ importers:
 
   packages/platform/documents:
     dependencies:
+      '@kitstak/contracts':
+        specifier: workspace:*
+        version: link:../../contracts
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@electric-sql/pglite@0.5.17)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)(postgres@3.4.9(patch_hash=fe75950e7983e2c23638bc301bfa5b3a20bb5a4ce050da5adf504b0e75114ee0))
@@ -2191,6 +2228,9 @@ importers:
       '@radix-ui/react-scroll-area':
         specifier: ^1.4.3
         version: 1.4.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@radix-ui/react-select':
+        specifier: ^2.4.4
+        version: 2.4.4(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-separator':
         specifier: ^1.2.3
         version: 1.2.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2212,6 +2252,9 @@ importers:
       cmdk:
         specifier: ^1.1.1
         version: 1.1.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      date-fns:
+        specifier: ^4.4.0
+        version: 4.4.0
       lucide-react:
         specifier: ^1.89.0
         version: 1.89.0(@types/react@19.3.3)(react@19.3.1)
@@ -2221,6 +2264,9 @@ importers:
       react:
         specifier: ^19
         version: 19.3.1
+      react-day-picker:
+        specifier: ^10.0.2
+        version: 10.0.2(@types/react@19.3.3)(react@19.3.1)
       react-dom:
         specifier: ^19
         version: 19.3.1(react@19.3.1)
@@ -2240,6 +2286,9 @@ importers:
       jsdom:
         specifier: 31.0.1
         version: 31.0.1(@noble/hashes@2.5.0)
+      next:
+        specifier: 16.5.1
+        version: 16.5.1(@babel/core@7.29.13)(@playwright/test@1.65.2)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       typescript:
         specifier: ^5
         version: 5.9.3

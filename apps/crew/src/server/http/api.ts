@@ -181,7 +181,7 @@ export function apiUploadRoute<P = Record<string, never>, T = unknown>(
 export interface FileAnswer {
   readonly fileName: string;
   readonly contentType: string;
-  readonly body: Uint8Array;
+  readonly body: Uint8Array | ReadableStream<Uint8Array>;
   /** Show in the browser (a photo or PDF preview) instead of saving. */
   readonly inline?: boolean;
 }
@@ -209,7 +209,7 @@ export function apiFileRoute<P = Record<string, never>>(
       handler,
       respond: (file): Response => {
         const safeName = file.fileName.replace(/[^A-Za-z0-9._ -]/g, '_');
-        return new Response(Buffer.from(file.body), {
+        return new Response(file.body instanceof ReadableStream ? file.body : Buffer.from(file.body), {
           status: 200,
           headers: {
             'content-type': file.contentType,

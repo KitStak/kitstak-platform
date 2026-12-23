@@ -231,6 +231,46 @@ describe('writeEverything', () => {
     expect(readme).toContain('customers.csv · Customers · NOT EXPORTED');
   }, 60_000);
 
+  it('closes a table that cannot be read to its end, names it and goes on (F-138)', async () => {
+    for (let i = 0; i < 5; i += 1) await addCustomer(current.db, current.ids.c1, `Name${i}`);
+    const tables = EXPORT_TABLES.filter((t) =>
+      ['warehouses.csv', 'customers.csv', 'vendors.csv'].includes(t.file),
+    );
+    let pages = 0;
+    const failing = new Proxy(current.db, {
+      get(target, key) {
+        const value: unknown = Reflect.get(target, key, target);
+        if (key !== 'select') return typeof value === 'function' ? value.bind(target) : value;
+        return (...args: Parameters<typeof target.select>) => {
+          const builder = target.select(...args);
+          const from = builder.from.bind(builder) as (table: unknown) => unknown;
+          return Object.assign(builder, {
+            from: (table: unknown) => {
+              if (table === customers && (pages += 1) === 2) throw new Error('read failed in the test');
+              return from(table);
+            },
+          });
+        };
+      },
+    });
+    const onFileError = vi.fn();
+    const { summary, files } = await archive(failing, { tables, pageRows: 2, onFileError });
+    expect(summary.complete).toBe(false);
+    expect(Object.fromEntries(summary.files.map((f) => [f.file, f.state]))).toEqual({
+      'warehouses.csv': 'complete',
+      'customers.csv': 'failed',
+      'vendors.csv': 'complete',
+    });
+    // `archive` reads the ZIP back, so it opens and every entry is whole.
+    expect(files.get('customers.csv')!.trim().split('\r\n')).toHaveLength(1 + 2);
+    expect(files.has('vendors.csv')).toBe(true);
+    const readme = files.get('README.txt')!;
+    expect(readme).toContain('THIS EXPORT IS NOT COMPLETE.');
+    expect(readme).toContain('customers.csv · Customers · NOT COMPLETE because of an error, holds 2 rows');
+    expect(readme).not.toMatch(/3\.5 GB|[\u2013\u2014]|--/);
+    expect(onFileError).toHaveBeenCalledExactlyOnceWith('customers.csv', expect.any(Error));
+  }, 60_000);
+
   it('holds the rows of the session org and none of another org', async () => {
     await ensurePlatformOrg(current.db);
     const orgId = randomUUID();

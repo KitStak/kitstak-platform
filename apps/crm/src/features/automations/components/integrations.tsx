@@ -5,7 +5,7 @@
  * Email, Slack, Gmail and Outlook need provider credentials that are not configured in this
  * workspace; their cards say so plainly instead of pretending to connect.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   Bell,
   CircleAlert,
@@ -140,9 +140,10 @@ export interface IntegrationsProps {
   readonly boardId: string;
   readonly canManageWebhooks: boolean;
   readonly canEditBoard: boolean;
+  readonly parked?: ReactNode;
 }
 
-export function Integrations({ boardId, canManageWebhooks, canEditBoard }: IntegrationsProps) {
+export function Integrations({ boardId, canManageWebhooks, canEditBoard, parked }: IntegrationsProps) {
   const [requirement, setRequirement] = useState<IntegrationCard | null>(null);
   const [creating, setCreating] = useState(false);
 
@@ -156,6 +157,7 @@ export function Integrations({ boardId, canManageWebhooks, canEditBoard }: Integ
 
   return (
     <div className="flex flex-col gap-8" data-testid="integrations">
+      {parked}
       <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Integrations">
         {CARDS.map((card) => {
           const badge = STATUS_BADGE[card.status];
