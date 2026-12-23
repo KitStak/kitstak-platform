@@ -98,7 +98,9 @@ describe('F-79: the task screen does not complete packing', () => {
     });
     expect(packed.status).toBe(409);
     expect(packed.json.code).toBe('INVALID_STATE');
-    expect(String(packed.json.error)).toMatch(/Pack order SO\S+ at the packing station/);
+    expect(packed.json.error).toMatchObject({
+      message: expect.stringMatching(/Pack order SO\S+ at the packing station/),
+    });
     expect(await status(orderId)).not.toBe('Ready to Ship');
     const pending = await w.db
       .select()

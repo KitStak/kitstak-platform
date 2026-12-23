@@ -271,8 +271,13 @@ describe('no query path around the database guard', () => {
     expect(read(path.join(SRC, '../../../packages/auth/src/route-runner.ts'))).toMatch(
       /runner\.scope\(context, async \(\) => \{\s*const granted = early \? early\.granted : await call\.authorize\(subject\);\s*return call\.handler\(/,
     );
+    // Server actions: the binding names the scope, and the shared runner (`@kitstak/auth/action-runner`)
+    // runs the permission check and the handler inside it.
     expect(read(path.join(SRC, 'server/actions/_action.ts'))).toMatch(
-      /withOrg\(context\.org\.id, async \(\) => \{\s*await requirePermission\(ctx, options\.permission\);\s*return handler\(/,
+      /scope: \(context, work\) => withOrg\(context\.org\.id, work\),/,
+    );
+    expect(read(path.join(SRC, '../../../packages/auth/src/action-runner.ts'))).toMatch(
+      /runner\.scope\(context, async \(\) => \{\s*await runner\.requirePermission\(ctx, options\.permission, parsed\.data\);\s*return handler\(/,
     );
   });
 });

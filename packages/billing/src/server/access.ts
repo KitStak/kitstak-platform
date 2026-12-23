@@ -3,7 +3,13 @@
  * managers can do everything. Admins can see billing and start the free trial. The billing manager
  * role lives in `core.billing_managers`; it gives no rights over data.
  */
-import { coreAccess, usesCoreRoles } from '@kitstak/db/member-roles';
+import {
+  coreAccess,
+  refusalMessage,
+  sensitiveGrantRefusal,
+  templateFor,
+  usesCoreRoles,
+} from '@kitstak/db/member-roles';
 import { and, asc, eq, gt, sql } from 'drizzle-orm';
 import { billingManagers, invitation, member, memberRoles, user } from '@kitstak/db/schema';
 import { type BillingResult, billingError, billingOk } from '../errors';
@@ -288,7 +294,7 @@ export async function checkBillingInvite(
 // which updates the legacy manager record, Core template and audit.
 async function changeManager(
   rt: BillingRuntime,
-  input: { orgId: string; userId: string; actor: BillingActor },
+  input: { orgId: string; userId: string; actor: BillingActor; signedInAt?: Date | string | null },
   add: boolean,
 ): Promise<BillingResult<null>> {
   const actor = input.actor.userId;
@@ -318,6 +324,20 @@ async function changeManager(
     if (!target || !isActiveRole(target.role))
       return billingError('not_found', 'That person is not on your team.');
     if (add) {
+      // The common rule for sensitive permissions (AZ-22): `core.billing` holds `core.billing.manage`.
+      const access = await coreAccess(tx, input.orgId, actor, roleParts(principal.role));
+      const template = templateFor('core', 'core.billing');
+      if (!template) return billingError('forbidden');
+      const refusal = sensitiveGrantRefusal(
+        {
+          principal: { kind: 'session', orgId: input.orgId, userId: actor, assignments: access.assignments },
+          appOwner: access.hasTemplate('owner'),
+          orgOwnerOrAdmin: access.hasTemplate('owner') || access.hasTemplate('admin'),
+          signedInAt: input.signedInAt ?? null,
+        },
+        { app: 'core', permissions: template.permissions },
+      );
+      if (refusal) return billingError('forbidden', refusalMessage(refusal));
       await tx
         .insert(billingManagers)
         .values({ orgId: input.orgId, userId: input.userId, addedBy: actor })
@@ -368,10 +388,13 @@ async function changeManager(
   return result;
 }
 
-/** A billing manager must be an active member of the org; `not_found` otherwise. */
+/**
+ * A billing manager must be an active member of the org; `not_found` otherwise. With Core roles the grant goes
+ * through the common rule for sensitive permissions, so `signedInAt` (the owner's session) must be recent.
+ */
 export async function addBillingManager(
   rt: BillingRuntime,
-  input: { orgId: string; userId: string; actor: BillingActor },
+  input: { orgId: string; userId: string; actor: BillingActor; signedInAt?: Date | string | null },
 ): Promise<BillingResult<null>> {
   if (usesCoreRoles('core')) return changeManager(rt, input, true);
   const [person] = await rt.db

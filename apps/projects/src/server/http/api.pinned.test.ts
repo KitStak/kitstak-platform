@@ -22,6 +22,7 @@ const CTX = {
   orgRole: 'owner',
   coreAssignments: CONTEXT.coreAssignments,
   actorKind: 'user',
+  signedInAt: null,
 };
 const APP = 'https://projects.kitstak.test';
 const SIBLING = 'https://portal.kitstak.test';

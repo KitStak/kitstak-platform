@@ -140,8 +140,13 @@ describe('every gate goes through the plan gate', () => {
     expect(read('../../../../packages/auth/src/route-runner.ts')).toContain(
       'await runner.assertPlanAllows(context, { write: call.write() })',
     );
+    // Server actions: the binding passes the org to the gate, and the shared runner asks it before
+    // the permission check and the handler (`@kitstak/auth/action-runner`).
     expect(read('actions/_action.ts')).toContain(
-      'await assertPlanAllows(context.org, { write: options.read !== true })',
+      'assertPlanAllows: (context, kind) => assertPlanAllows(context.org, kind)',
+    );
+    expect(read('../../../../packages/auth/src/action-runner.ts')).toContain(
+      'await runner.assertPlanAllows(context, { write: options.read !== true })',
     );
     expect(read('page.ts')).toContain('await orgLedgerAccess(context.org)');
     expect(read('domain/cron.ts')).toContain('await orgLedgerAccess(org)');
