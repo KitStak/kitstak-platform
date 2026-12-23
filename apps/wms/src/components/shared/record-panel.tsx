@@ -1,5 +1,5 @@
 /**
- * The entity panel in the WMS (UX-09): one product, vendor or warehouse with a section from each app that
+ * The entity panel in the WMS (UX-09): one product, vendor, warehouse or client with a section from each app that
  * knows it. The server decides which sections this person gets; this only draws them.
  */
 'use client';
@@ -14,6 +14,7 @@ const KINDS = {
   product: { path: 'products', kind: 'Product' },
   vendor: { path: 'vendors', kind: 'Vendor' },
   facility: { path: 'warehouses', kind: 'Warehouse' },
+  customer: { path: 'clients', kind: 'Client' },
 } as const;
 
 export interface RecordPanelTarget {
@@ -23,17 +24,23 @@ export interface RecordPanelTarget {
   readonly code?: string;
 }
 
+const recordKey = (target: RecordPanelTarget) => `${target.type}/${target.id}`;
+
 /** `show(target)` opens the panel for a record; `panel` is drawn once on the page. */
 export function useRecordPanel(): {
   readonly show: (target: RecordPanelTarget) => void;
   readonly panel: React.ReactNode;
 } {
   const [target, setTarget] = React.useState<RecordPanelTarget | null>(null);
+  // Kept per record, so a late answer for another record never supplies a link.
+  const links = React.useRef(new Map<string, Readonly<Record<string, string>>>());
   const load = React.useCallback(async () => {
     if (!target) return [];
-    const data = await apiFetch<{ sections: readonly EntityPanelSection[] }>(
-      `/api/${KINDS[target.type].path}/${encodeURIComponent(target.id)}/panel`,
-    );
+    const data = await apiFetch<{
+      sections: readonly EntityPanelSection[];
+      actionLinks?: Readonly<Record<string, string>>;
+    }>(`/api/${KINDS[target.type].path}/${encodeURIComponent(target.id)}/panel`);
+    links.current.set(recordKey(target), data.actionLinks ?? {});
     return data.sections;
   }, [target]);
   const state = useEntityPanel(load);
@@ -46,8 +53,9 @@ export function useRecordPanel(): {
   const shown = state.sections;
   const actionHref = React.useCallback(
     (sectionId: string, actionId: string) =>
-      actionId === 'edit' ? shown.find((section) => section.id === sectionId)?.content?.href : undefined,
-    [shown],
+      (target && links.current.get(recordKey(target))?.[`${sectionId}/${actionId}`]) ??
+      (actionId === 'edit' ? shown.find((section) => section.id === sectionId)?.content?.href : undefined),
+    [shown, target],
   );
   return {
     show: setTarget,

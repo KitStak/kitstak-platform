@@ -608,6 +608,7 @@
     "GET /api/clients/[id] direct defineRoute 'settings.clients.view' => wms.clients.view",
     "GET /api/clients/[id]/change-log direct defineRoute ['settings.clients.change_log', 'settings.clients.view'] => wms.clients.change_log,wms.clients.view",
     "GET /api/clients/[id]/crm direct defineRoute 'settings.clients.view' => wms.clients.view",
+    "GET /api/clients/[id]/panel direct defineRoute 'settings.clients.view' => wms.clients.view",
     "GET /api/clients/[id]/projects direct defineRoute 'settings.clients.view' => wms.clients.view",
     "GET /api/clients/[id]/pulse direct defineRoute 'settings.clients.view' => wms.clients.view",
     "GET /api/clients/code-check direct defineRoute ['settings.clients.create', 'settings.clients.edit'] => wms.clients.create,wms.clients.edit",
