@@ -74,20 +74,5 @@
   "apps/crew/src/server/domain/time-card-view.ts": 4,
   "apps/crew/src/server/domain/time-off-reads.ts": 5,
   "apps/crew/src/server/domain/time-off.ts": 3,
-  "apps/crew/src/server/domain/today-board.ts": 9,
-  "apps/ledger/src/server/domain/access.ts": 4,
-  "apps/ledger/src/server/domain/attachments.ts": 4,
-  "apps/ledger/src/server/domain/bill-approval.ts": 2,
-  "apps/ledger/src/server/domain/bill-core.ts": 2,
-  "apps/ledger/src/server/domain/bill-reads.ts": 5,
-  "apps/ledger/src/server/domain/bill-settings.ts": 3,
-  "apps/ledger/src/server/domain/collections.ts": 1,
-  "apps/ledger/src/server/domain/doc-exports.ts": 1,
-  "apps/ledger/src/server/domain/expense-core.ts": 5,
-  "apps/ledger/src/server/domain/expense-reads.ts": 6,
-  "apps/ledger/src/server/domain/expenses.ts": 1,
-  "apps/ledger/src/server/domain/quote-delivery.ts": 1,
-  "apps/ledger/src/server/domain/records.ts": 2,
-  "apps/ledger/src/server/domain/sync-connection.ts": 1,
-  "apps/ledger/src/server/domain/sync-remote.ts": 1
+  "apps/crew/src/server/domain/today-board.ts": 9
 }

@@ -24,7 +24,7 @@ import { isIsoDate } from '@/lib/dates';
 import { mileageCents, mileageWords, parseMiles } from '@/lib/calc/mileage';
 import type { ExpenseKind } from '@/lib/ledger-enums';
 import { formatCents, inCentsBounds, ZERO, type Cents } from '@/lib/money';
-import { ledgerAccessFor, requireRight } from './access';
+import { mayLedger, ledgerAccessFor, requireRight } from './access';
 import { logActivity } from './activity';
 import { expenseApproverCount, expenseSettings, lockExpense, type ExpenseHead } from './expense-core';
 import { orgToday } from './invoices';
@@ -418,7 +418,7 @@ export const submitInTx = scoped(async function submitInTx(
   const name = member.rows[0]?.name;
   if (!name) throw invalid('That person is not in this workspace.', { approverId: 'Pick an approver.' });
   const access = await ledgerAccessFor({ ...ctx, userId: wanted });
-  if (!access.rights.includes('expense:approve'))
+  if (!mayLedger(ctx, access, 'expense:approve'))
     throw invalid(`${name} cannot approve expenses. Pick someone else.`, {
       approverId: 'Cannot approve expenses.',
     });
