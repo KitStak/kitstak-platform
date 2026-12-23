@@ -357,6 +357,65 @@ describe.skipIf(!ready)('Crew Phase 3: kiosk and clock', { timeout: 60_000 }, ()
       ).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
     });
 
+    it('AZ-23: an ended person is refused at the very next punch, inside the 2 minutes their person token lasts', async () => {
+      const person = await createPerson(owner, {
+        number: '3950',
+        firstName: 'Enid',
+        lastName: 'Ender',
+        homeSiteId: site,
+      });
+      await org.query('update crew.people set pin_hash = $1 where id = $2', [
+        await hashPin('2468'),
+        person.id,
+      ]);
+      const found = await kioskIdentify(token, { number: '3950', pin: '2468' });
+      if (!found.ok) throw new Error('identify failed');
+      const first = await kioskPunch(token, {
+        clientRef: 'ended-0001',
+        kind: 'in',
+        personToken: found.personToken,
+      });
+      expect(first.status).toBe('saved');
+
+      await org.query("update crew.people set status = 'ended', end_date = $2 where id = $1", [
+        person.id,
+        today,
+      ]);
+      // The same token, seconds later: refused, and nothing is stored.
+      await expect(
+        kioskPunch(token, { clientRef: 'ended-0002', kind: 'out', personToken: found.personToken }),
+      ).rejects.toMatchObject({ code: 'VALIDATION', message: 'That person is not on this tablet.' });
+      expect(await kioskIdentify(token, { number: '3950', pin: '2468' })).toMatchObject({
+        ok: false,
+        reason: 'not_found',
+      });
+
+      // A tap saved on the tablet on or before the end date really happened: it is kept.
+      const queued = { personId: person.id, via: 'number', pinCipher: seal('2468'), keyVersion: 1 } as const;
+      const kept = await kioskPunch(token, {
+        clientRef: 'ended-0003',
+        kind: 'out',
+        deviceTime: new Date().toISOString(),
+        queued,
+      });
+      expect(kept.status).toBe('saved');
+      // One timed after the end date did not: refused.
+      await org.query('update crew.people set end_date = $2 where id = $1', [person.id, addDays(today, -1)]);
+      await expect(
+        kioskPunch(token, {
+          clientRef: 'ended-0004',
+          kind: 'in',
+          deviceTime: new Date().toISOString(),
+          queued,
+        }),
+      ).rejects.toMatchObject({ code: 'VALIDATION' });
+      const stored = await org.query<{ client_ref: string }>(
+        "select client_ref from crew.punches where person_id = $1 and client_ref like 'ended-%' order by client_ref",
+        [person.id],
+      );
+      expect(stored.map((row) => row.client_ref)).toEqual(['ended-0001', 'ended-0003']);
+    });
+
     it('the roster never carries a pay, private or PIN field, and a revoked link stops at once', async () => {
       const state = await kioskState(token);
       const text = JSON.stringify(state);

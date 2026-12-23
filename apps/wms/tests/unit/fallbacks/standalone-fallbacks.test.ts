@@ -240,6 +240,9 @@ describe('the WMS with every partner app locked', () => {
       req('POST', '/api/orders?orderRequest=33333333-3333-4333-8333-333333333333', { cookie, body }),
     );
     expect(handoff.status).toBe(400);
-    expect(handoff.json.error).toBe('This order request is unavailable.');
+    expect(handoff.json.error).toMatchObject({
+      code: 'VALIDATION',
+      message: 'This order request is unavailable.',
+    });
   });
 });

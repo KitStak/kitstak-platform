@@ -17,6 +17,7 @@ import type { DomainContext } from '@/server/domain/_shared';
 import type { IntegrationTargetType } from '@/lib/constants';
 import type { RecordDetail, RecordDetailFact, RecordDetailLine } from '@/lib/types';
 import { crmItemUrl } from './crm';
+import { crmItemsVisible } from './crm-viewer';
 import { integrationAvailability, wmsSchemaFor, wmsTableExists } from './detect';
 import { wmsUrl } from './wms';
 
@@ -79,6 +80,8 @@ async function crmDetail(
   id: string,
 ): Promise<RecordDetail | null> {
   if (!UUID.test(id)) return null;
+  // The CRM board rule for the reader (AZ-03, F-137): a record on a hidden board has no detail.
+  const visible = await crmItemsVisible(ctx);
   const result = await db.execute<{
     id: string;
     board_id: string;
@@ -113,6 +116,7 @@ async function crmDetail(
            i.updated_at::text as updated_at
     from ${crmRead.items(ctx.orgId)} i join ${crmRead.boards(ctx.orgId)} b on b.id = i.board_id
     where i.org_id = ${ctx.orgId} and i.id = ${id}::uuid and i.deleted_at is null
+      and ${visible}
     limit 1`);
   const row = result.rows[0];
   if (!row) return null;
