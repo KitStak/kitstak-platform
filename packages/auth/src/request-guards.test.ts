@@ -75,6 +75,49 @@ describe('isAllowedOrigin', () => {
   });
 });
 
+describe('isAllowedOrigin decision table, the rows the cases above leave out', () => {
+  it('when Origin is present it decides alone; Sec-Fetch-Site is not read', () => {
+    expect(isAllowedOrigin(request('POST', { origin: APP, 'sec-fetch-site': 'cross-site' }), trusted)).toBe(
+      true,
+    );
+    expect(
+      isAllowedOrigin(request('POST', { origin: PORTAL, 'sec-fetch-site': 'cross-site' }), trusted),
+    ).toBe(true);
+    expect(
+      isAllowedOrigin(
+        request('POST', { origin: 'https://evil.test', 'sec-fetch-site': 'same-origin' }),
+        trusted,
+      ),
+    ).toBe(false);
+  });
+
+  it('without an Origin, an unknown Sec-Fetch-Site value passes', () => {
+    expect(isAllowedOrigin(request('POST', { 'sec-fetch-site': 'something-new' }), trusted)).toBe(true);
+  });
+
+  it('an empty Origin counts as no Origin', () => {
+    expect(isAllowedOrigin(request('POST', { origin: '' }), trusted)).toBe(true);
+    expect(isAllowedOrigin(request('POST', { origin: '', 'sec-fetch-site': 'cross-site' }), trusted)).toBe(
+      false,
+    );
+  });
+
+  it('Referer is never read', () => {
+    expect(isAllowedOrigin(request('POST', { referer: 'https://evil.test/page' }), trusted)).toBe(true);
+    expect(
+      isAllowedOrigin(request('POST', { origin: 'https://evil.test', referer: `${APP}/things` }), trusted),
+    ).toBe(false);
+  });
+
+  it('a malformed request URL (no Request can hold one) is read only when Origin is present', () => {
+    const malformed = (headers: Record<string, string>) =>
+      ({ method: 'POST', url: 'not a url', headers: new Headers(headers) }) as unknown as Request;
+    expect(isAllowedOrigin(malformed({}), trusted)).toBe(true);
+    expect(isAllowedOrigin(malformed({ 'sec-fetch-site': 'cross-site' }), trusted)).toBe(false);
+    expect(() => isAllowedOrigin(malformed({ origin: APP }), trusted)).toThrow(TypeError);
+  });
+});
+
 describe('isAllowedWriteOrigin', () => {
   it('lets reads through from anywhere', () => {
     for (const method of ['GET', 'HEAD', 'OPTIONS'])
