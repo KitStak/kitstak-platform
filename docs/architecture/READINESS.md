@@ -561,3 +561,72 @@ All read only, from the worktree root unless noted.
 - The production Postgres major version, which decides the unique index form for org-level products (step 3).
 - Whether a re-encryption tool exists for rotating `WEBHOOK_KDF_SECRET` and `INTEGRATION_KEY` (PA-2, OA-06, OA-07).
 - How long Vercel keeps runtime logs on the current plan (PA-3, OA-15). It matters more now that Vercel runtime logs are the interim log store (ADR-024, 2026-12-12).
+
+## 9. Write integrity audit (DB-05, DB-08, DB-09)
+
+Read on `main` at `61b5f91` on 2026-12-23. The audit covers every write of more than one statement on money,
+inventory, entitlements and links between apps, in the seven apps and `@kitstak/billing`. A gap is a write that
+could commit part of its rows.
+
+The fixes named below are on `main`: PR #450 (`af489e9`), #457 (`fcca7c3`), #461 (`a35e108`), #465 (`24d6ecb`),
+#466 (`791d412`), #467 (`d0ac1a2`) and #474 (`a9ba9ff`).
+
+### 9.1 Multi-step writes (DB-05)
+
+| App             | How writes are made atomic                                                                                                                           | Gaps found and where they are fixed                                                                                                         |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| WMS             | `defineRoute` runs every handler that is not a GET inside `withWriteTx`. Receiving, picking, packing, adjustments and billing runs all go through it | `attachReturnLabel` and `voidReturnLabel` (`repositories/returns.ts`) wrote the RMA in a second transaction after the label. PR #474        |
+| CRM             | Quotes, the Ledger link, the warehouse link and Projects hand off each run in one `db.transaction`                                                   | None on money or links between apps. Item edits: see 9.2                                                                                    |
+| Portal, billing | The webhook, checkout completion, plan changes and trial start each run in one transaction. The gateway call comes first                             | Cancel, pause, checkout and the manager writes ran several statements with no transaction. PR #457                                          |
+| Ledger          | Posting, payments, bills and close run in one transaction through `asSystem`, `narrowToWorkspace` and `withOrg`                                      | `bringIntoLedger` (a QuickBooks change became several commits) and `makeTask` (the Projects task committed before the Ledger link). PR #465 |
+| Pulse           | Domain writes go through `inTx`                                                                                                                      | Bulk add of costs, usage, revenue and VAS rows; scenario to job; the warehouse usage row move. PR #466                                      |
+| Projects        | Agent and API writes use `runUnitOfWork`                                                                                                             | Linked task create, Triage accept and build form answers. PR #467. Automations set off by these writes now run in a savepoint per action    |
+| Crew            | Time approval, pay period lock and kiosk punches each run in one transaction                                                                         | None                                                                                                                                        |
+
+Left as they are, on purpose:
+
+- `retryPayment` (`packages/billing/src/server/payment.ts`): the gateway call comes first and the webhook brings
+  the database in line.
+- Pulse `sync-ledger.ts`: a converging sync. A failed run is repeated and ends in the same state.
+- A gateway or carrier call is never inside the same transaction as the rows that record it. If the transaction
+  fails after the call, the charge or the label exists with no row. For labels only Stamps sends an idempotency
+  key, and the call log row rolls back with the transaction. A call log written outside the transaction would
+  close this.
+
+Not settled by this audit:
+
+- Stale reads in WMS `completePacking` and `voidLabel`: the row is read before the carrier call and not read
+  again inside the transaction.
+- `requireSeat` (`auth-hooks.ts`) reads the seat count and then writes, with no lock. Two invites at the same
+  moment can pass a limit of one.
+- `rejectSecondSubscription` and `checkout.ts` each make one gateway call inside a transaction.
+- Projects `closeMonth` and Ledger `draftPeriod` write many rows in a loop. Each is repeatable, so a failed run
+  can be run again.
+- The three mapping and external id pairs in Ledger `sync-worker.ts` are now one transaction each (PR #465), with
+  no failure test.
+
+### 9.2 Concurrent edits in CRM (DB-08)
+
+Every CRM item write now locks the item row (`FOR NO KEY UPDATE`) before it reads it, so two edits of different
+fields of one item both land (PR #461). What remains:
+
+- Two edits of the same field at the same moment: the last write wins. There is no version check and no
+  warning. This is the accepted behavior until an owner decision asks for more.
+- Import update, import undo, and column delete or convert do not take the row lock.
+- Two merges that share a link source, or two cross links made in opposite order, can deadlock. Postgres ends
+  one with `40P01` and the user can repeat it.
+
+### 9.3 Snapshots on issued documents (DB-09)
+
+An issued Ledger invoice keeps its own customer header, and the database refuses a change to it (Ledger 0032,
+`KL011`, PR #450). Invoices issued before Ledger 0018 hold the customer as it was when 0018 ran, not as it
+was at issue. The earlier values cannot be recovered, and later customer edits no longer change them. What
+still reads live data:
+
+- Ledger estimates, statements, aging and the CSV exports read the customer as it is today.
+- Ledger bills show the vendor name as it is today.
+- The WMS billing report header reads the client as it is today.
+- CRM quotes store the total only, not the lines' item names and prices at the time.
+- Crew approved time stores hours, not the wage at approval.
+
+Each of these needs a decision on whether the document is a record (store the values) or a view (read live).

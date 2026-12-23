@@ -511,7 +511,12 @@ async function addBillingManagerActionScoped(
   const parsed = userInput.safeParse(input);
   if (!parsed.success) return billingError('invalid_input');
   return guarded('add billing manager', () =>
-    addBillingManager(ctx.rt, { orgId: ctx.org.id, userId: parsed.data.userId, actor: ctx.actor }),
+    addBillingManager(ctx.rt, {
+      orgId: ctx.org.id,
+      userId: parsed.data.userId,
+      actor: ctx.actor,
+      signedInAt: ctx.session.session.createdAt,
+    }),
   );
 }
 

@@ -728,7 +728,7 @@ async function defaultSiteId(tx: Executor, orgId: string): Promise<string> {
     .select({ id: sites.id })
     .from(sites)
     .where(and(eq(sites.orgId, orgId), eq(sites.isDefault, true), isNull(sites.deletedAt)));
-  if (!site) throw invalid('Crew has no default site yet. Open Getting started first.');
+  if (!site) throw invalid('Crew has no default site yet. Add a site under Settings, Sites and areas first.');
   return site.id;
 }
 

@@ -2,6 +2,7 @@
  * What the question endpoint answers with. Shared by the server and the box, so it holds only plain
  * data: money is whole cents, a margin is basis points, a day is YYYY-MM-DD.
  */
+import type { ApiError } from '@kitstak/contracts/api-error';
 import type { AskFocus, AskIntent } from './parse';
 import type { Period } from './period';
 
@@ -120,7 +121,7 @@ export type AskResponse =
       readonly logId: string | null;
       readonly examples: readonly string[];
     }
-  | { readonly ok: false; readonly error: string };
+  | { readonly ok: false; readonly error: ApiError };
 
 export type AskStatus = Extract<AskResponse, { ok: true }>['status'];
 

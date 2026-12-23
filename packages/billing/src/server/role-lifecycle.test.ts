@@ -50,7 +50,17 @@ it.skipIf(!available)(
       expect((await addBillingManager(rt, { ...input, actor: { ...actor, userId: person.id } })).ok).toBe(
         false,
       );
-      expect((await addBillingManager(rt, input)).ok).toBe(true);
+      // The common rule for sensitive permissions (AZ-22): `core.billing` is granted only after a recent sign in.
+      const signIn = { code: 'forbidden', message: expect.stringContaining('sign in again') };
+      const stale = new Date(Date.now() - 16 * 60_000);
+      expect(await addBillingManager(rt, input)).toMatchObject({ ok: false, error: signIn });
+      expect(await addBillingManager(rt, { ...input, signedInAt: stale })).toMatchObject({
+        ok: false,
+        error: signIn,
+      });
+      expect((await access()).canManage).toBe(false);
+      expect(await templates()).toEqual(['core.member', 'crm.member', 'projects.member']);
+      expect((await addBillingManager(rt, { ...input, signedInAt: new Date() })).ok).toBe(true);
       expect((await access()).canManage).toBe(true);
       expect(await billingRecipients(db, orgId)).toContain(person.email);
       expect((await removeBillingManager(rt, input)).ok).toBe(true);

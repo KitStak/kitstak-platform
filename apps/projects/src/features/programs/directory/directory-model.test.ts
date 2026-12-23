@@ -57,6 +57,7 @@ function program(over: Partial<ProgramListItemDTO> & { key: string }): ProgramLi
     archivedAt: null,
     updatedAt: '2026-11-25T10:00:00.000Z',
     moneyHidden: false,
+    canPlan: true,
     ...rest,
     key: over.key,
   };

@@ -17,11 +17,13 @@
     "./sign-in-block": "./src/sign-in-block.ts",
     "./front-door": "./src/front-door.ts",
     "./domain-errors": "./src/domain-errors.ts",
+    "./action-runner": "./src/action-runner.ts",
     "./org-metadata": "./src/org-metadata.ts",
     "./org-delete-guard": "./src/org-delete-guard.ts",
     "./org-metadata-guard": "./src/org-metadata-guard.ts",
     "./request-context": "./src/request-context.ts",
     "./request-guards": "./src/request-guards.ts",
+    "./csp": "./src/content-security-policy.ts",
     "./vercel-preview": "./src/vercel-preview.ts"
   },
   "scripts": {

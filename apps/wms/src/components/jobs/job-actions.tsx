@@ -6,6 +6,7 @@
  * Every control is disabled with a reason until the selection makes it valid.
  */
 import * as React from 'react';
+import { readApiError } from '@kitstak/contracts/api-error';
 import {
   Ban,
   ChevronDown,
@@ -207,8 +208,8 @@ export function JobActions({
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
         throw new Error(
-          typeof body?.error === 'string' && body.error
-            ? body.error
+          body?.error
+            ? readApiError(res.status, body).message
             : `The ${title.toLowerCase()} couldn't be printed (${res.status})`,
         );
       }
