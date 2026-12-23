@@ -100,6 +100,8 @@ export function useShellHotkeys(): void {
     if (early !== null) {
       catchTypeAhead(QUICK_ADD_INPUT, early);
       // Let the rest of the page finish hydrating before the modal hides it from screen readers.
+      // Deliberately not asked of quick-add-doors.ts: this runs before the project list has loaded,
+      // when the answer is still yes. The form's project picker then says there is none to add to.
       const openNow = () => useShellStore.getState().openQuickAdd();
       // Not cancelled on cleanup: the keys were already taken, so the open must still happen.
       if (typeof window.requestIdleCallback === 'function')
