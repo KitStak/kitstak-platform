@@ -21,7 +21,7 @@ type Row = Record<string, unknown>;
 export function billingLinesSql(auth: AuthContext): SQL {
   return sql`
     SELECT l.id AS "rowId", b.id AS "billId", b.bill_number AS "billNumber", '/billing/reports/' || b.id AS "billHref",
-           b.bill_status AS "billStatus", b.client_id AS "clientId", c.name AS "client",
+           b.bill_status AS "billStatus", b.client_id AS "clientId", coalesce(b.client_name, c.name) AS "client",
            b.warehouse_id AS "warehouseId", ${warehouseLabel('w')} AS "warehouse",
            k.name AS "contract",
            substr(b.period_start, 1, 10) AS "periodStart", substr(b.period_end, 1, 10) AS "periodEnd",

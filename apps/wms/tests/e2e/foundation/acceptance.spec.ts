@@ -11,6 +11,7 @@
  * freshly reset database: `npm run db:reset && npx playwright test --project=e2e tests/e2e/foundation`.
  */
 import { request as playwrightRequest, type APIRequestContext, type Page } from '@playwright/test';
+import { LOCAL_ONLY_PROXY } from '@kitstak/config/playwright/local-hosts';
 import { ROUTE_PATTERNS, ROUTE_REGISTRY } from '../../../src/config/route-registry';
 import { LEGACY_TAB_REDIRECTS } from '../../../next.config';
 import { expect, test } from '../fixtures/auth';
@@ -37,7 +38,7 @@ async function errorCode(res: Awaited<ReturnType<APIRequestContext['post']>>): P
  * the database (local PGlite is single-process), so the spec never opens it directly.
  */
 async function setUserActive(email: string, active: boolean): Promise<void> {
-  const api = await playwrightRequest.newContext({ baseURL: baseUrl });
+  const api = await playwrightRequest.newContext({ proxy: LOCAL_ONLY_PROXY, baseURL: baseUrl });
   try {
     await loginViaApi(api, 'admin');
     const list = await api.get(`${baseUrl}/api/users?q=${encodeURIComponent(email)}&qm=eq`);

@@ -10,17 +10,23 @@ import {
   sharedDirectory,
   type DirectoryChange,
 } from '@kitstak/db/shared-directory';
+import { ForbiddenPage } from '@/features/access/forbidden-page';
 import { db } from '@/server/db';
 import { portalAllows } from '@/server/portal-permissions';
 import { listUserOrgs, resolveActiveOrg } from '@/server/orgs';
 import { requirePageSession } from '@/server/session';
 
 const path = '/settings/organization/directory';
-async function actor() {
+/** The person and their organization, or null when their role does not include this page. */
+async function reader() {
   const session = await requirePageSession(path);
   const org = await resolveActiveOrg(session, await listUserOrgs(session.user.id));
-  if (!org || !(await portalAllows(org, session.user.id, 'core.org.update'))) notFound();
+  if (!org || !(await portalAllows(org, session.user.id, 'core.org.update'))) return null;
   return { orgId: org.id, userId: session.user.id };
+}
+/** For a save: refused outright, there is no page to explain it on. */
+async function actor() {
+  return (await reader()) ?? notFound();
 }
 const text = z.string().trim().max(200);
 const base = z.object({
@@ -131,7 +137,9 @@ export default async function Directory({
 }: {
   searchParams: Promise<{ error?: string; saved?: string }>;
 }) {
-  const who = await actor();
+  const allowed = await reader();
+  if (!allowed) return <ForbiddenPage />;
+  const who = allowed;
   const { owners, entries } = await sharedDirectory(db, who);
   const params = await searchParams;
   function editor(kind: 'contact' | 'address', row?: { snapshot: DirectoryChange; version: number }) {

@@ -129,6 +129,19 @@ export function accessDenied(role: PulseRole): Error {
   );
 }
 
+/**
+ * Whether this person may do `action`, asked of the central check with the access already resolved.
+ * The server half of `canPulse`: a flag for the screen, a filter on rows and a second rule after
+ * `requirePulse` all ask here, never a role name.
+ */
+export const mayPulse = scoped(function mayPulse(
+  who: Pick<DomainContext, 'orgId' | 'userId'>,
+  access: Pick<PulseAccess, 'role'> & Partial<Pick<PulseAccess, 'seesMoneySwitch' | 'assignments'>>,
+  action: PulseAction,
+): boolean {
+  return pulseAllows(who, access.role, Boolean(access.seesMoneySwitch), action, access.assignments);
+});
+
 /** Throws FORBIDDEN unless the actor may perform `action`. Returns the resolved access. */
 export const requirePulse = scoped(async function requirePulse(
   ctx: DomainContext,
@@ -136,8 +149,7 @@ export const requirePulse = scoped(async function requirePulse(
 ): Promise<PulseAccess> {
   const access = await pulseAccessFor(ctx);
   // The central check (T-08): deny by default, through `authorize()` in @kitstak/permissions.
-  if (!pulseAllows(ctx, access.role, access.seesMoneySwitch, action, access.assignments))
-    throw accessDenied(access.role);
+  if (!mayPulse(ctx, access, action)) throw accessDenied(access.role);
   return access;
 });
 
