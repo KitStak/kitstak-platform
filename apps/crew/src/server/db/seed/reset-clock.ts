@@ -40,7 +40,7 @@ export async function resetClock(orgId: string): Promise<ResetClockSummary> {
     const fileIds = files.rows.map((row) => row.file_attachment_id).filter((id): id is string => Boolean(id));
     if (fileIds.length > 0)
       await client.query(
-        `delete from crew.attachments where org_id = $1 and owner_type = 'payroll_export' and id = any($2::uuid[])`,
+        `delete from core.document_files where org_id = $1 and app = 'crew' and purpose = 'payroll_export' and id = any($2::uuid[])`,
         [orgId, fileIds],
       );
     await client.query('commit');
