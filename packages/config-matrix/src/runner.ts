@@ -53,6 +53,13 @@ export interface MatrixSuite {
   readonly beforeEach?: (org: MatrixOrg, states: StateVector) => void | Promise<void>;
   /** Default: the entries of `KNOWN_FAILURES` for this app. */
   readonly knownFailures?: readonly KnownFailure[];
+  /** Words after the app in the suite's name, for a run that is not the whole matrix (`./cut`). */
+  readonly label?: string;
+  /**
+   * Default true: the reads go to the app's files in `CONFIG_MATRIX_RESULTS_DIR`. A cut sets false,
+   * so it never replaces the evidence of the whole matrix; its one line in the test log stays.
+   */
+  readonly evidence?: boolean;
 }
 
 /** The part of the Vitest API the runner uses. */
@@ -151,7 +158,11 @@ export async function describeMatrix(t: VitestApi, suite: MatrixSuite): Promise<
   let org: MatrixOrg | null = null;
   const started = Date.now();
 
-  t.describe.skipIf(!ready)(`configuration matrix: ${suite.app}`, () => {
+  const name = suite.label ? `${suite.app} (${suite.label})` : suite.app;
+  const resultsEnv =
+    suite.evidence === false ? { ...process.env, CONFIG_MATRIX_RESULTS_DIR: '' } : process.env;
+
+  t.describe.skipIf(!ready)(`configuration matrix: ${name}`, () => {
     t.beforeAll(async () => {
       // Each app's vitest config opens every module; the matrix runs with the gate on (CM-5).
       t.vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
@@ -166,7 +177,7 @@ export async function describeMatrix(t: VitestApi, suite: MatrixSuite): Promise<
       t.vi.unstubAllEnvs();
       clearEntitlementsCache();
       try {
-        await writeResults(suite.app, results, Date.now() - started);
+        await writeResults(suite.app, results, Date.now() - started, resultsEnv);
       } finally {
         try {
           if (org) await deleteMatrixOrg(pool, org);

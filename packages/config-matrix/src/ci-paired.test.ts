@@ -48,6 +48,7 @@ const records: Record<MatrixApp, Record<string, string>> = {
     missingImportBatchId: uuid(14),
     missingCustomerId: uuid(15),
     missingEstimateId: uuid(16),
+    missingVendorId: uuid(23),
   },
   portal: {},
   crew: {
@@ -496,7 +497,7 @@ it.each([
   ['projects', 776, 8],
   ['pulse', 690, 6],
   ['crew', 177, 11],
-  ['ledger', 128, 8],
+  ['ledger', 144, 8],
 ] as const)('uses isolated demo sessions for %s', async (app, pairs, count) => {
   const roles = mockServers(app);
   const report = await run(app);
@@ -653,9 +654,12 @@ it('keeps known denial codes when the server answers for the wrong plan', async 
   mockServers('ledger', { state: 'L' });
   const full = await run('ledger');
   expect(full.failed).toBe(full.pairs);
-  expect(
-    full.results.every((r) => r.baseline.code === 'NOT_ENTITLED' && r.candidate.code === 'NOT_ENTITLED'),
-  ).toBe(true);
+  // The baseline has no handler for the panels, so its answer there is the missing page, with no code.
+  for (const r of full.results)
+    expect([r.baseline.code, r.candidate.code], r.id).toEqual([
+      'baselineRouteAbsent' in r ? null : 'NOT_ENTITLED',
+      'NOT_ENTITLED',
+    ]);
 });
 
 it('fails unexpected denial codes without copying them into the report', async () => {
@@ -664,7 +668,10 @@ it('fails unexpected denial codes without copying them into the report', async (
   expect(report.failed).toBeGreaterThan(0);
   expect(report.failed).toBe(report.results.filter((r) => r.expected >= 400).length);
   for (const row of report.results.filter((r) => !r.pass)) {
-    expect([row.baseline.code, row.candidate.code]).toEqual(['OTHER', 'OTHER']);
+    expect([row.baseline.code, row.candidate.code], row.id).toEqual([
+      'baselineRouteAbsent' in row ? null : 'OTHER',
+      'OTHER',
+    ]);
   }
   expect(JSON.stringify(report)).not.toContain('secretResponse');
 });
@@ -963,6 +970,37 @@ it('marks the Pulse client panel as absent on the pinned baseline and holds the 
   // A person who sees money is told the client is not there; a supervisor and a person with no role are refused.
   expect(panel.map((r) => r.expected).sort()).toEqual([403, 403, 404, 404, 404, 404]);
   expect(report.results.filter((r) => 'baselineRouteAbsent' in r)).toHaveLength(6);
+});
+
+it.each([
+  ['baseline', undefined],
+  ['baseline', 'V'],
+  ['baseline', 'L'],
+  ['candidate', undefined],
+  ['candidate', 'L'],
+] as const)('fails drift %s on %s for the Ledger panels', async (archiveFault, state) => {
+  mockServers('ledger', { archiveFault, state });
+  const report = await run('ledger', undefined, state);
+  const failed = report.results.filter((r) => !r.pass);
+  expect(failed).toHaveLength(16);
+  expect(new Set(failed.map((r) => r.route))).toEqual(
+    new Set(['/api/v1/customers/:id/panel', '/api/v1/vendors/:id/panel']),
+  );
+});
+
+it('marks the Ledger panels as absent on the pinned baseline and holds the candidate to each role', async () => {
+  mockServers('ledger');
+  const report = await run('ledger');
+  const panels = report.results.filter((r) => r.route.endsWith('/panel'));
+  expect(panels).toHaveLength(16);
+  for (const r of panels)
+    expect(r).toMatchObject({
+      pass: true,
+      baselineRouteAbsent: true,
+      baseline: { status: 404, code: null },
+      candidate: { status: r.expected, code: r.expectedCode },
+    });
+  expect(report.results.filter((r) => 'baselineRouteAbsent' in r)).toHaveLength(16);
 });
 
 it.each([

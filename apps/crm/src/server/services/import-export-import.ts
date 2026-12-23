@@ -33,6 +33,7 @@ import { applyLifecycle, finishItemMutation } from './items';
 import {
   IMPORT_BATCH_ACTION as BATCH_ACTION,
   lockImportRun,
+  lockItemsForWrite,
   type ImportBatchMetadata,
 } from './import-export-batch';
 import { toBoardSummaryDto, toColumnDto } from './mappers';
@@ -493,6 +494,8 @@ async function removeImportSchema(
 export async function undoImport(ctx: ServiceContext, input: ImportUndoInput): Promise<ImportUndoResult> {
   return inTransaction(ctx, async (tx) => {
     const board = await requireBoard(tx, input.boardId, 'write');
+    // One undo of a run at a time: a second request waits here and then sees the first one's audit row.
+    await lockImportRun(tx, input.batchId);
     const audit = await loadRunAudit(tx, input.batchId, board.id);
     if (audit.some((entry) => entry.action === UNDO_ACTION))
       throw new ConflictError('This import was already undone');
@@ -529,12 +532,16 @@ export async function undoImport(ctx: ServiceContext, input: ImportUndoInput): P
     const boardColumns = await loadBoardColumns(tx, board.id);
     const known = new Set(boardColumns.map((column) => column.key));
     let reverted = 0;
-    for (const entry of metadata.flatMap((batch) => batch.updated ?? [])) {
-      const [row] = await tx.db
-        .select()
-        .from(items)
-        .where(and(eq(items.id, entry.id), eq(items.orgId, tx.orgId), isNull(items.deletedAt)))
-        .limit(1);
+    // Newest write first, so an item that two rows of the file updated ends on the value from
+    // before the first of them. The batches already come newest first.
+    const toRevert = metadata.flatMap((batch) => [...(batch.updated ?? [])].reverse());
+    // Locked in id order before any is written back (see `lockItemsForWrite`).
+    await lockItemsForWrite(
+      tx,
+      toRevert.map((entry) => entry.id),
+    );
+    for (const entry of toRevert) {
+      const row = (await lockItemsForWrite(tx, [entry.id])).get(entry.id);
       if (!row) continue;
       const patch = Object.fromEntries(
         Object.entries(entry.before).filter(([key]) => known.has(key)),

@@ -9,7 +9,21 @@ import ts from 'typescript';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const read = (name: string) => readFileSync(resolve(root, name), 'utf8');
-const tables = ['customers', 'items', 'vendors', 'contacts', 'people', 'facilities', 'addresses'];
+const tables = [
+  'customers',
+  'items',
+  'vendors',
+  'contacts',
+  'people',
+  'facilities',
+  'addresses',
+  // ME-10 to ME-12: services, departments and documents are kinds of one Core catalog.
+  'catalog_entries',
+  'catalog_history',
+  'catalog_bindings',
+];
+/** A Drizzle export is camel case where the table name has an underscore. */
+const tableOfExport = (name: string) => name.replace(/[A-Z]/g, (letter) => '_' + letter.toLowerCase());
 const dml =
   /\b(?:insert\s+into|update|delete\s+from|merge\s+into|truncate(?:\s+table)?|copy)\s+(?:only\s+)?"?core"?\s*\.\s*"?([\w]+)"?/gi;
 
@@ -34,7 +48,7 @@ function writers(file: string, source: string) {
     if (ts.isNamespaceImport(binding)) namespaces.add(binding.name.text);
     else
       for (const el of binding.elements) {
-        const name = (el.propertyName ?? el.name).text;
+        const name = tableOfExport((el.propertyName ?? el.name).text);
         if (tables.includes(name)) aliases.set(el.name.text, name);
       }
   }
@@ -44,9 +58,9 @@ function writers(file: string, source: string) {
       ts.isPropertyAccessExpression(expr) &&
       ts.isIdentifier(expr.expression) &&
       namespaces.has(expr.expression.text) &&
-      tables.includes(expr.name.text)
+      tables.includes(tableOfExport(expr.name.text))
     )
-      return expr.name.text;
+      return tableOfExport(expr.name.text);
     return undefined;
   }
   function visit(node: ts.Node) {
@@ -93,10 +107,21 @@ describe('canonical writers', () => {
             'const clients = master; tx.update(clients); tx.insert(core.items); tx.delete(s.people);',
             'sql`delete from ${vendors}`;',
             'sql`UPDATE "core"."contacts" SET display_name = 1`;',
+            "import {catalogEntries} from '@kitstak/db/schema';",
+            'tx.update(catalogEntries); tx.delete(core.catalogBindings);',
+            'sql`insert into core.catalog_history(org_id) values (1)`;',
           ].join('\n'),
         ),
       ].sort(),
-    ).toEqual(['contacts', 'customers', 'items', 'vendors']);
+    ).toEqual([
+      'catalog_bindings',
+      'catalog_entries',
+      'catalog_history',
+      'contacts',
+      'customers',
+      'items',
+      'vendors',
+    ]);
   });
   it('requires an approved Core writer for each canonical table', () => {
     const expected = new Map<string, Set<string>>();

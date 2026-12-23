@@ -17,6 +17,7 @@ import 'server-only';
 import { seesEverySite } from '@kitstak/crew-bridge';
 import { assignmentsByMember, usesCoreRoles } from '@kitstak/db/member-roles';
 import { member, user, vendors } from '@kitstak/db/schema';
+import { pageDocuments } from '@kitstak/documents';
 import { and, asc, eq, gt, inArray, isNull, not, or, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { toCsv, type CsvCell } from '@/lib/csv/write';
@@ -35,7 +36,6 @@ import {
   agencyLinks,
   agencySubmissions,
   areas,
-  attachments,
   attendanceEvents,
   breakRules,
   certificationTypes,
@@ -80,6 +80,7 @@ import {
 import { forbidden, isDomainError } from '@/server/errors';
 import { requireCrew, type CrewAccess } from './access';
 import { todayInZone, type DomainContext } from './_shared';
+import { crewFiles, PAYROLL_FILE } from './files';
 import { logActivity } from './activity';
 import { planSources } from './plan-sources';
 import { listMemberAccess } from './roles';
@@ -194,6 +195,9 @@ function file<T extends OrgTable>(
 }
 
 const ROLES_FILE = 'roles.csv';
+const FILES_FILE = 'attachments.csv';
+const FILES_ABOUT =
+  'The files Crew stores (card copies, punch photos, payroll files): name, size and what each belongs to.';
 
 /**
  * Every file of the ZIP. A table that is not here is left out on purpose: notifications, the email
@@ -964,24 +968,9 @@ export const EVERYTHING_FILES: readonly FileSpec[] = [
     ],
     { refs: { siteId: 'site' }, sibling: 'signals' },
   ),
-  file(
-    'attachments.csv',
-    'The files Crew stores (card copies, punch photos, payroll files): name, size and what each belongs to.',
-    attachments,
-    [
-      'id',
-      'ownerType',
-      'ownerId',
-      'name',
-      'contentType',
-      'sizeBytes',
-      'expiresAt',
-      'uploadedBy',
-      'createdAt',
-    ],
-    // A payroll file is listed for the people who may see payroll_exports.csv.
-    { refs: { uploadedBy: 'user' }, payRows: eq(attachments.ownerType, 'payroll_export') },
-  ),
+  // Built from the documents service (`filesFile`), not from the table named here: this entry only
+  // keeps the file's place in the ZIP and the README.
+  file(FILES_FILE, FILES_ABOUT, payrollExports, ['id']),
   file(
     'imports.csv',
     'The files that were imported, with their row counts.',
@@ -1166,6 +1155,54 @@ async function buildFile(
 }
 
 /**
+ * `attachments.csv`: the files Crew keeps in the shared documents service, never their bytes. The
+ * columns are the ones the file always had.
+ */
+async function filesFile(orgId: string, sight: Sight, labels: Labels): Promise<BuiltFile> {
+  const userLabels = REF_LABELS.user.map((suffix) => labelHeader('uploaded_by', suffix));
+  const headers = [
+    'id',
+    'owner_type',
+    'owner_id',
+    'name',
+    'content_type',
+    'size_bytes',
+    'expires_at',
+    'uploaded_by',
+    ...userLabels,
+    'created_at',
+  ];
+  const lines: CsvCell[][] = [];
+  let afterId: string | null = null;
+  for (;;) {
+    const page = await pageDocuments(db, crewFiles(orgId), {
+      afterId,
+      limit: EXPORT_PAGE_SIZE,
+      // A payroll file is listed for the people who may see payroll_exports.csv.
+      withoutPurposes: sight.pay ? [] : [PAYROLL_FILE],
+    });
+    for (const item of page) {
+      const who = item.uploadedBy ? labels.get('user')?.get(item.uploadedBy) : undefined;
+      lines.push([
+        exportCell(item.id),
+        exportCell(item.record?.ownerType ?? item.purpose),
+        exportCell(item.record?.ownerId ?? null),
+        exportCell(item.name),
+        exportCell(item.contentType),
+        exportCell(item.sizeBytes),
+        exportCell(item.expiresAt),
+        exportCell(item.uploadedBy),
+        ...userLabels.map((_, at) => who?.[at] ?? ''),
+        exportCell(item.createdAt),
+      ]);
+    }
+    if (page.length < EXPORT_PAGE_SIZE) break;
+    afterId = page[page.length - 1]!.id;
+  }
+  return { name: FILES_FILE, about: FILES_ABOUT, rows: lines.length, csv: toCsv(headers, lines) };
+}
+
+/**
  * `roles.csv` when Crew roles are managed in Core: `crew.member_roles` is no longer written there,
  * so the file lists the role each member holds now, as Crew resolves it for them.
  */
@@ -1251,6 +1288,14 @@ export const exportEverything = scoped(async function exportEverything(
     }
     if (spec.name === ROLES_FILE && usesCoreRoles('crew')) {
       built.push(await coreRolesFile(ctx));
+      continue;
+    }
+    if (spec.name === FILES_FILE) {
+      built.push(await filesFile(ctx.orgId, sight, labels));
+      if (!sight.pay)
+        leftOut.push(
+          `${spec.name}: rows about pay or private details left out, because your role does not show them.`,
+        );
       continue;
     }
     const result = await buildFile(ctx.orgId, spec, sight, labels, sources);
