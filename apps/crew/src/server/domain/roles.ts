@@ -18,14 +18,7 @@ import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { memberRoles, sites } from '@/server/db/schema';
 import { forbidden, invalid, notFound } from '@/server/errors';
-import {
-  assignableRoles,
-  canCrew,
-  isCrewRole,
-  parseOrgRole,
-  type CrewRole,
-  type OrgRole,
-} from '@/lib/permissions';
+import { assignableRoles, isCrewRole, parseOrgRole, type CrewRole, type OrgRole } from '@/lib/permissions';
 import { inTx, type DomainContext } from './_shared';
 import { logActivity } from './activity';
 import { ensureSetup, loadSettings } from './settings';
@@ -114,7 +107,7 @@ export const ensureSetupOnOpen = scoped(async function ensureSetupOnOpen(
   ctx: DomainContext,
   access: CrewAccess,
 ): Promise<void> {
-  if (ctx.actorKind !== 'user' || !canCrew(access, 'settings:manage')) return;
+  if (ctx.actorKind !== 'user' || !crewAllows(ctx, access, 'settings:manage')) return;
   const [site] = await db
     .select({ id: sites.id })
     .from(sites)
