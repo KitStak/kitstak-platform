@@ -17,6 +17,7 @@
  * "no change" for every row.
  */
 import 'server-only';
+import { cutText } from '@kitstak/contracts/cut-text';
 import { unitCode } from '@kitstak/db/units';
 import { and, desc, eq, getTableColumns, getTableName, inArray, sql, type SQL } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
@@ -104,6 +105,8 @@ import { entryDateProblem, type EntryDateKind } from '@/lib/entry-dates';
 import { mayPulse, pulseAccessFor, type PulseAccess } from './access';
 import { logActivity } from './activity';
 import { insertClient, insertItem, insertJobType } from './catalog';
+import { linkableCrmRecords } from '@/server/integrations/crm-viewer';
+import { CRM_RECORD_UNAVAILABLE } from '@kitstak/db/crm-viewer';
 import { sharedCustomerCodes, type SharedCodeHolder } from '@/server/integrations/customers';
 import { countStreamRows, loadStreamRows, type StreamRow } from './exports';
 import { insertJob, insertLinks, linkWriteRefusal, requireLinkWrite, type JobInput } from './jobs';
@@ -2060,12 +2063,28 @@ async function planLinkWrites(ctx: DomainContext, plans: RowPlan[]): Promise<voi
   const used = new Set([...wanted.values()].flatMap((writes) => writes.map(([, , type]) => type)));
   const refusals = new Map<LinkTargetType, string | null>();
   for (const type of used) refusals.set(type, await linkWriteRefusal(ctx, [type]));
+  const dealOf = (plan: RowPlan) => String(plan.planned?.rec.crmDealId ?? '').trim();
+  const deals = [...wanted].filter(([, writes]) => writes.some(([, , type]) => type === 'crm_deal'));
+  const linkable =
+    deals.length > 0 && !refusals.get('crm_deal')
+      ? await linkableCrmRecords(
+          ctx,
+          'crm_deal',
+          deals.map(([plan]) => dealOf(plan)),
+        )
+      : null;
   for (const [plan, writes] of wanted) {
-    const refused = writes.filter(([, , type]) => refusals.get(type));
+    // The save refuses a deal that is not there or is on a board this person may not see.
+    const refusalOf = (type: LinkTargetType): string | null =>
+      refusals.get(type) ??
+      (type === 'crm_deal' && linkable && dealOf(plan) && !linkable.has(dealOf(plan).toLowerCase())
+        ? CRM_RECORD_UNAVAILABLE
+        : null);
+    const refused = writes.filter(([, , type]) => refusalOf(type));
     if (refused.length === 0) continue;
     plan.action = 'error';
     for (const [column, , type] of refused)
-      plan.messages.push({ level: 'error', column, text: refusals.get(type) as string });
+      plan.messages.push({ level: 'error', column, text: refusalOf(type) as string });
   }
 }
 
@@ -2331,7 +2350,7 @@ export const createImportBatch = scoped(async function createImportBatch(
   const access = await accessFor(ctx, input.stream);
   void access;
   const stream = input.stream as StreamId;
-  const headers = input.headers.map((header) => String(header ?? '').slice(0, 200));
+  const headers = input.headers.map((header) => cutText(String(header ?? ''), 200));
   if (headers.length === 0 || headers.every((header) => header.trim() === ''))
     throw invalid('This file has no header row. The first row must name the columns.');
   if (headers.length > IMPORT_LIMITS.maxColumns)

@@ -14,6 +14,7 @@
  * Approval, rejection and void are in expense-approval.ts; paying people back in reimbursements.ts.
  */
 import 'server-only';
+import { cutText } from '@kitstak/contracts/cut-text';
 import { notifyPeople } from './notifications';
 import { sql } from 'drizzle-orm';
 import { db, type Transaction } from '@/server/db';
@@ -26,6 +27,7 @@ import type { ExpenseKind } from '@/lib/ledger-enums';
 import { formatCents, inCentsBounds, ZERO, type Cents } from '@/lib/money';
 import { mayLedger, ledgerAccessFor, requireRight } from './access';
 import { logActivity } from './activity';
+import { attachWaitingFiles, fileCounts } from './attachments';
 import { expenseApproverCount, expenseSettings, lockExpense, type ExpenseHead } from './expense-core';
 import { orgToday } from './invoices';
 import { nextNumber } from './numbering';
@@ -304,7 +306,7 @@ async function prepare(
   return {
     kind,
     spentOn: input.spentOn,
-    merchant: textOrNull(input.merchant)?.slice(0, 120) ?? null,
+    merchant: cutText(textOrNull(input.merchant), 120),
     paidFromAccountId: paidFrom,
     amountCents: input.amountCents,
     memo: textOrNull(input.memo)?.slice(0, 2000) ?? null,
@@ -328,22 +330,6 @@ async function writeLines(
           values (${ctx.orgId}::uuid, ${expenseId}::uuid, ${position}, ${line.accountId}::uuid, ${line.amountCents.toString()}::bigint, ${line.customerId}::uuid, ${line.pulseJobId}::uuid, ${line.memo})`,
     );
   }
-}
-
-/** Links receipts uploaded on the new expense screen: only the uploader's, only unlinked ones. */
-async function linkAttachments(
-  tx: Transaction,
-  ctx: DomainContext,
-  expenseId: string,
-  ids: readonly string[],
-): Promise<void> {
-  const wanted = ids.filter(isUuid);
-  const by = actorUserId(ctx);
-  if (wanted.length === 0 || !by) return;
-  await tx.execute(
-    sql`update ledger.attachments set entity_id = ${expenseId}::uuid, updated_at = now()
-         where org_id = ${ctx.orgId}::uuid and entity_type = 'expense' and entity_id is null and uploaded_by = ${by}::uuid and id in (${uuidList(wanted)})`,
-  );
 }
 
 const snapshot = (doc: Prepared) => ({
@@ -399,10 +385,8 @@ export const submitInTx = scoped(async function submitInTx(
   );
   const isMileage = Boolean(driven.rows[0]?.miles);
   if (!isMileage && receiptNeeded(head.amountCents, settings.receiptLimitCents)) {
-    const files = await tx.execute<{ n: number }>(
-      sql`select count(*)::int as n from ledger.attachments where org_id = ${ctx.orgId}::uuid and entity_type = 'expense' and entity_id = ${id}::uuid`,
-    );
-    if ((files.rows[0]?.n ?? 0) === 0) {
+    const files = await fileCounts(tx, ctx.orgId, 'expense', [head.id]);
+    if ((files.get(head.id) ?? 0) === 0) {
       throw invalid(
         `${receiptRuleWords(settings.receiptLimitCents, formatCents)} Take a photo of it, then send it.`,
         { receipt: 'Add a photo of the receipt.' },
@@ -508,7 +492,7 @@ export const createExpenseInTx = scoped(async function createExpenseInTx(
   );
   const id = result.rows[0]!.id;
   await writeLines(tx, ctx, id, doc);
-  await linkAttachments(tx, ctx, id, input.attachmentIds ?? []);
+  await attachWaitingFiles(tx, ctx, 'expense', id, input.attachmentIds ?? []);
   await logActivity(tx, ctx, {
     verb: 'expense.created',
     entityType: 'expense',
@@ -554,7 +538,7 @@ export const updateExpense = scoped(async function updateExpense(
              where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`,
       );
       await writeLines(tx, ctx, id, doc);
-      await linkAttachments(tx, ctx, id, input.attachmentIds ?? []);
+      await attachWaitingFiles(tx, ctx, 'expense', id, input.attachmentIds ?? []);
       await logActivity(tx, ctx, {
         verb: 'expense.edited',
         entityType: 'expense',

@@ -265,8 +265,11 @@ export class QboSandbox {
         failure.message ?? '',
       );
     if (auth !== `Bearer ${this.accessToken}`) return new Response('{}', { status: 401 });
-    if (requestId && this.answered.has(`${path}|${requestId}`))
+    if (requestId && this.answered.has(`${path}|${requestId}`)) {
+      if (failure?.kind === 'timeout_after_write')
+        throw new DOMException('The operation timed out.', 'TimeoutError');
       return Response.json(this.answered.get(`${path}|${requestId}`));
+    }
     const answer = this.route(method, path, url, init?.body ? JSON.parse(String(init.body)) : null);
     if (answer instanceof Response) return answer;
     if (requestId) this.answered.set(`${path}|${requestId}`, answer);
@@ -380,6 +383,9 @@ export class QboSandbox {
       table.set(current.Id, updated);
       return { [entity]: updated, time: now };
     }
+    // A deposit or journal entry with nothing on it is refused.
+    if ((entity === 'Deposit' || entity === 'JournalEntry') && !(body.Line as unknown[] | undefined)?.length)
+      return this.required('Line');
     if (entity === 'Item' || entity === 'Account' || entity === 'Customer' || entity === 'Vendor') {
       const nameKey = entity === 'Customer' || entity === 'Vendor' ? 'DisplayName' : 'Name';
       const taken = ['Customer', 'Vendor'].includes(entity)

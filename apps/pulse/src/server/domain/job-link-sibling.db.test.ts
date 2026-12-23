@@ -4,6 +4,7 @@
  * takes no new ones, by hand or on a new job. Skipped when no database answers.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createCrmBoard } from '@/test/crm-records';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
 import { addJobLink, createClient, createJob } from './test-exports';
@@ -41,7 +42,7 @@ describe.skipIf(!ready)('F-127: new job links need full access to the app', () =
   it('links a record in an app the plan has in full', async () => {
     const links = await addJobLink(owner, jobId, {
       targetType: 'crm_deal',
-      targetId: '00000000-0000-4000-8000-0000000000d2',
+      targetId: await (await createCrmBoard(org, 'deals')).item('Sibling deal'),
       title: 'Sibling deal',
     });
     expect(links.map((link) => link.targetType)).toEqual(['crm_deal']);

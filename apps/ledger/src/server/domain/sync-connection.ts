@@ -10,6 +10,7 @@
  * this company", which clears the remote ids for QuickBooks.
  */
 import 'server-only';
+import { cutText } from '@kitstak/contracts/cut-text';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
@@ -104,7 +105,7 @@ export const finishConnect = scoped(async function finishConnect(
   if (!/^[0-9A-Za-z]{1,40}$/.test(input.realmId))
     throw invalid('QuickBooks did not say which company was picked. Start connecting again.');
   const tokens = await provider.exchangeCode(input.code, input.realmId);
-  const companyName = (await provider.companyName({ realmId: input.realmId, tokens })).slice(0, 200);
+  const companyName = cutText(await provider.companyName({ realmId: input.realmId, tokens }), 200);
   const existing = await loadConnection(db, ctx);
   const hasHistory = existing?.realmId
     ? ((

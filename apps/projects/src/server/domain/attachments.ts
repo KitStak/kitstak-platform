@@ -4,6 +4,7 @@
  * GET /api/v1/attachments/[id] so access is checked on every read.
  */
 import 'server-only';
+import { cutText } from '@kitstak/contracts/cut-text';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { nativeCodes, setNativeCode } from '@kitstak/db/native-catalog';
 import { db } from '@/server/db';
@@ -43,7 +44,7 @@ const BLOCKED_TYPES = new Set([
 
 function safeName(name: string): string {
   const cleaned = name.replace(/[\\/\0\r\n]/g, '_').trim();
-  return (cleaned || 'file').slice(0, 200);
+  return cutText(cleaned || 'file', 200);
 }
 
 export interface UploadInput {

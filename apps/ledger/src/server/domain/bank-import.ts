@@ -7,6 +7,7 @@
  * statement never posts anything; it only adds lines to match.
  */
 import 'server-only';
+import { cutText } from '@kitstak/contracts/cut-text';
 import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
@@ -223,7 +224,7 @@ export const importStatement = scoped(async function importStatement(
         entityId: importId,
         after: {
           account: account.name,
-          file: input.fileName.slice(0, 200),
+          file: cutText(input.fileName, 200),
           lines: parsed.lines.length,
           added,
           alreadyIn: parsed.lines.length - added,

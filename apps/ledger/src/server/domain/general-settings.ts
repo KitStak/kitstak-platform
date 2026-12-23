@@ -11,9 +11,9 @@ import { scoped } from '@/server/db/scope';
 import { conflict, invalid } from '@/server/errors';
 import { requireRight } from './access';
 import { logActivity } from './activity';
-import { sniffType } from './attachments';
+import { dropLogo, keepLogo, sniffType } from './attachments';
 import { cleanAddress, type PostalAddress } from './customers';
-import { actorUserId, type DomainContext } from './_shared';
+import type { DomainContext } from './_shared';
 
 export interface GeneralSettings {
   readonly companyName: string | null;
@@ -136,6 +136,7 @@ export const saveGeneralSettings = scoped(async function saveGeneralSettings(
 
 /** Largest logo Ledger keeps: invoices print it small, so 1 MB is plenty. */
 export const MAX_LOGO_BYTES = 1024 * 1024;
+const LOGO_REFUSED = 'Use a PNG or JPG for the logo.';
 
 /** Stores the invoice logo (PNG or JPG) and points settings at it; the old one is removed. */
 export const uploadLogo = scoped(async function uploadLogo(
@@ -147,26 +148,24 @@ export const uploadLogo = scoped(async function uploadLogo(
   if (input.bytes.byteLength > MAX_LOGO_BYTES)
     throw invalid('A logo can be up to 1 MB. Save it smaller and try again.');
   const type = sniffType(input.bytes, input.contentType);
-  if (type !== 'image/png' && type !== 'image/jpeg') throw invalid('Use a PNG or JPG for the logo.');
+  if (type !== 'image/png' && type !== 'image/jpeg') throw invalid(LOGO_REFUSED);
   const name = input.name.replace(/[^\w. ()+-]/g, '').slice(0, 120) || 'logo';
   return db.transaction(async (tx) => {
     const before = await tx.execute<{ logo_attachment_id: string | null }>(
       sql`select logo_attachment_id from ledger.settings where org_id = ${ctx.orgId}::uuid for update`,
     );
     const old = before.rows[0]?.logo_attachment_id ?? null;
-    const inserted = await tx.execute<{ id: string }>(
-      sql`insert into ledger.attachments (org_id, entity_type, entity_id, name, content_type, size_bytes, storage, data, uploaded_by)
-          values (${ctx.orgId}::uuid, 'settings', null, ${name}, ${type}, ${input.bytes.byteLength}, 'db', ${Buffer.from(input.bytes)}, ${actorUserId(ctx)}::uuid)
-          returning id`,
-    );
-    const id = inserted.rows[0]!.id;
+    const id = await keepLogo(tx, ctx, {
+      name,
+      type,
+      bytes: input.bytes,
+      maxBytes: MAX_LOGO_BYTES,
+      refused: LOGO_REFUSED,
+    });
     await tx.execute(
       sql`update ledger.settings set logo_attachment_id = ${id}::uuid, version = version + 1, updated_at = now() where org_id = ${ctx.orgId}::uuid`,
     );
-    if (old)
-      await tx.execute(
-        sql`delete from ledger.attachments where org_id = ${ctx.orgId}::uuid and id = ${old}::uuid and entity_type = 'settings'`,
-      );
+    if (old) await dropLogo(tx, ctx.orgId, old);
     await logActivity(tx, ctx, {
       verb: 'settings.changed',
       entityType: 'settings',
@@ -189,9 +188,7 @@ export const removeLogo = scoped(async function removeLogo(ctx: DomainContext): 
     await tx.execute(
       sql`update ledger.settings set logo_attachment_id = null, version = version + 1, updated_at = now() where org_id = ${ctx.orgId}::uuid`,
     );
-    await tx.execute(
-      sql`delete from ledger.attachments where org_id = ${ctx.orgId}::uuid and id = ${old}::uuid and entity_type = 'settings'`,
-    );
+    await dropLogo(tx, ctx.orgId, old);
     await logActivity(tx, ctx, {
       verb: 'settings.changed',
       entityType: 'settings',

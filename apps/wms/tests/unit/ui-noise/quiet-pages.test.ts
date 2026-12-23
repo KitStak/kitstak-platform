@@ -118,7 +118,7 @@ describe('integration catalog', () => {
     ...over,
   });
 
-  it('puts connected cards first and says Beta once, on the group', () => {
+  it('puts connected cards first, says Beta once, and leaves out what cannot be connected', () => {
     const groups = catalogGroups([
       card('soon', { availability: 'coming-soon' }),
       card('unverified', { hasLiveApi: true }),
@@ -130,7 +130,6 @@ describe('integration catalog', () => {
       ['connected', ['mine']],
       ['ready', ['verified']],
       ['beta', ['unverified', 'beta']],
-      ['soon', ['soon']],
     ]);
   });
 

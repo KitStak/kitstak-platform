@@ -52,9 +52,10 @@ import {
 } from '@/server/services/shell-search-model';
 import { usePaletteSearch, useWorkspaces, type PaletteSearchDto } from './api';
 import { DEFAULT_NAV_IDS, buildNavCommands, type NavIconKey } from './nav-registry';
+import { paletteActionsFor, type PaletteActionId } from './palette-actions';
 import { EntityIcon } from './entity-icon';
 import { HighlightText } from './highlight';
-import { useCan, useOrg } from './org-context';
+import { useOrg } from './org-context';
 import { entityHref, routes } from './routes';
 import { startRouteProgress } from './route-progress';
 import { useShellStore } from './store';
@@ -83,6 +84,16 @@ function useDebounced<T>(value: T, delay: number): T {
     return () => window.clearTimeout(id);
   }, [value, delay]);
   return debounced;
+}
+
+interface PaletteAction {
+  readonly id: PaletteActionId;
+  readonly label: string;
+  readonly keywords: string;
+  readonly icon: ReactNode;
+  readonly hint?: string;
+  readonly href?: string;
+  readonly run?: () => void;
 }
 
 interface Entry {
@@ -201,7 +212,7 @@ export interface CommandPaletteProps {
 
 export function CommandPalette({ extraGroups }: CommandPaletteProps) {
   const router = useRouter();
-  const { org } = useOrg();
+  const { org, permissions } = useOrg();
   const open = useShellStore((state) => state.panel === 'search');
   const openPanel = useShellStore((state) => state.openPanel);
   const closePanel = useShellStore((state) => state.closePanel);
@@ -210,10 +221,6 @@ export function CommandPalette({ extraGroups }: CommandPaletteProps) {
   const activeWorkspaceId = useShellStore((state) => state.activeWorkspaceByOrg[org.id] ?? null);
   const setActiveWorkspace = useShellStore((state) => state.setActiveWorkspace);
   const { resolved, setPreference } = useTheme();
-  const canCreateBoard = useCan('board:create');
-  const canInvite = useCan('member:invite');
-  const canAdmin = useCan('org:update');
-  const canReadWorkspaces = useCan('workspace:read');
   const crmBoards = useCrmBoards();
   const workspaceList = useWorkspaces(org.id);
   const [query, setQuery] = useState('');
@@ -282,12 +289,12 @@ export function CommandPalette({ extraGroups }: CommandPaletteProps) {
     const list = buildNavCommands({
       orgSlug: org.slug,
       crmBoards: crmBoards.data?.primary,
-      workspaces: (canReadWorkspaces ? workspaceList.data : undefined)?.map((workspace) => ({
+      workspaces: workspaceList.data?.map((workspace) => ({
         id: workspace.id,
         name: workspace.name,
         color: workspace.color,
       })),
-      canAdmin,
+      permissions,
     }).map((command) => ({
       ...command,
       icon:
@@ -300,46 +307,29 @@ export function CommandPalette({ extraGroups }: CommandPaletteProps) {
           NAV_ICON[command.icon]
         ),
     }));
-    const actions: {
-      id: string;
-      label: string;
-      keywords: string;
-      icon: ReactNode;
-      hint?: string;
-      href?: string;
-      run?: () => void;
-    }[] = [];
-    if (canCreateBoard && activeWorkspaceId) {
-      actions.push({
-        id: 'new-board',
+    const rows: Record<PaletteActionId, Omit<PaletteAction, 'id'>> = {
+      'new-board': {
         label: 'New board',
         keywords: 'new board create add',
         icon: <Plus aria-hidden className="size-4" />,
         run: () => {
           close();
-          requestCreate({ kind: 'board', workspaceId: activeWorkspaceId });
+          if (activeWorkspaceId) requestCreate({ kind: 'board', workspaceId: activeWorkspaceId });
         },
-      });
-    }
-    actions.push({
-      id: 'import',
-      label: 'Import data',
-      keywords: 'import csv excel upload',
-      icon: <Upload aria-hidden className="size-4" />,
-      href: routes.importData(org.slug),
-    });
-    if (canInvite) {
-      actions.push({
-        id: 'invite',
+      },
+      import: {
+        label: 'Import data',
+        keywords: 'import csv excel upload',
+        icon: <Upload aria-hidden className="size-4" />,
+        href: routes.importData(org.slug),
+      },
+      invite: {
         label: 'Invite members',
         keywords: 'invite teammates people add users',
         icon: <UserPlus aria-hidden className="size-4" />,
         run: () => openPanel('invite'),
-      });
-    }
-    actions.push(
-      {
-        id: 'theme',
+      },
+      theme: {
         label: `Switch to ${resolved === 'dark' ? 'light' : 'dark'} theme`,
         keywords: 'theme dark light mode appearance',
         icon:
@@ -353,8 +343,7 @@ export function CommandPalette({ extraGroups }: CommandPaletteProps) {
           close();
         },
       },
-      {
-        id: 'sidebar',
+      sidebar: {
         label: 'Open the Workspaces menu',
         keywords: 'sidebar workspaces boards folders navigation',
         icon: <PanelLeft aria-hidden className="size-4" />,
@@ -363,24 +352,24 @@ export function CommandPalette({ extraGroups }: CommandPaletteProps) {
           close();
         },
       },
-      {
-        id: 'shortcuts',
+      shortcuts: {
         label: 'Keyboard shortcuts',
         keywords: 'keyboard shortcuts help hotkeys',
         icon: <Keyboard aria-hidden className="size-4" />,
         hint: '?',
         run: () => openPanel('shortcuts'),
       },
-    );
+    };
+    const actions: PaletteAction[] = paletteActionsFor(permissions, Boolean(activeWorkspaceId)).map((id) => ({
+      id,
+      ...rows[id],
+    }));
     return { nav: list, actions };
   }, [
     org.slug,
     crmBoards.data,
     workspaceList.data,
-    canAdmin,
-    canReadWorkspaces,
-    canCreateBoard,
-    canInvite,
+    permissions,
     activeWorkspaceId,
     resolved,
     close,
@@ -759,7 +748,7 @@ export function CommandPalette({ extraGroups }: CommandPaletteProps) {
   if (showEmpty && !expanded) {
     const term = query.trim();
     const fallbacks: ReactNode[] = [];
-    if (canCreateBoard && activeWorkspaceId) {
+    if (activeWorkspaceId && paletteActionsFor(permissions, true).includes('new-board')) {
       const entry = register({
         value: 'fallback:create-board',
         run: () => {
