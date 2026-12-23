@@ -278,8 +278,32 @@ export function toCsv(headers: readonly string[], rows: ReadonlyArray<readonly u
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export function purgeDate(deletedAt: Date, retentionDays: number): Date {
-  return new Date(deletedAt.getTime() + retentionDays * DAY_MS);
+/** When a trash entry leaves for good: its days in the trash, and never before a hold ends. */
+export function purgeDate(deletedAt: Date, retentionDays: number, holdUntil: Date | null = null): Date {
+  const due = deletedAt.getTime() + retentionDays * DAY_MS;
+  return new Date(holdUntil ? Math.max(due, holdUntil.getTime()) : due);
+}
+
+/**
+ * The earliest moment anything may leave an organization's trash for good, or null when nothing
+ * holds it (SL-5, AF-66, LIFE-06). Pure.
+ *
+ * Restore is a write, and writes are refused below full access. So while CRM is view only or
+ * locked, or the access read failed (`access` null), the trash is never emptied: the hold is always
+ * `windowDays` ahead. Once CRM is back in full the hold ends `windowDays` after the plan row last
+ * changed, so a returning organization always has that long to restore what it could not restore
+ * while it was away. A renewal also moves the plan row, which only ever delays a purge.
+ */
+export function trashHoldUntil(
+  access: 'full' | 'read_only' | 'locked' | null,
+  planChangedAt: Date | null,
+  now: Date,
+  windowDays: number,
+): Date | null {
+  if (access !== 'full') return new Date(now.getTime() + windowDays * DAY_MS);
+  if (!planChangedAt) return null;
+  const until = planChangedAt.getTime() + windowDays * DAY_MS;
+  return until > now.getTime() ? new Date(until) : null;
 }
 
 export function daysUntil(target: Date | string, now: Date = new Date()): number {

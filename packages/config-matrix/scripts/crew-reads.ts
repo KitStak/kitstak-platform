@@ -35,6 +35,14 @@ export const crewReads = {
   'crew.plan-inputs': csv('plan_inputs'),
   'crew.punches': csv('punches'),
   'crew.skills': csv('skills'),
+  // The export right opens the route. Only an owner or admin of Crew gets the ZIP; the paired
+  // check reads its signature, never the records.
+  'crew.everything': {
+    app: 'crew',
+    path: '/api/v1/export/everything.zip',
+    format: 'zip',
+    permission: 'export:run',
+  },
 } as const;
 
 type CrewRole = 'admin' | 'owner' | 'payroll' | 'supervisor' | 'lead' | 'viewer' | 'none';
@@ -70,6 +78,8 @@ function scenario(alias: string, label: string, role: CrewRole, kitstak = false)
     ['crew.plan-inputs', download],
     ['crew.punches', download],
     ['crew.skills', download],
+    // Without the export right the file route answers 404. With it, anyone but an owner or admin is refused.
+    ['crew.everything', role === 'owner' || role === 'admin' ? 200 : download === 200 ? 403 : 404],
   ];
   if (kitstak && role === 'supervisor') checks.push(['crew.time', 403, 'hiddenPersonId']);
   return [fixture, label, ...checks];

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { NAV, SUB_PAGES, chordTargets, landingPath, navFor, navMatches, subPagesFor } from './nav';
+import {
+  NAV,
+  SUB_PAGES,
+  chordTargets,
+  landingPath,
+  navFor,
+  navMatches,
+  shellNavRole,
+  subPagesFor,
+} from './nav';
 
 const entry = (id: string) => {
   const found = NAV.find((item) => item.id === id);
@@ -131,5 +140,38 @@ describe('navigation', () => {
     expect(floor).not.toContain('settings-audit');
     expect(subPagesFor('owner', true)).toHaveLength(SUB_PAGES.length);
     expect(subPagesFor('none', false)).toEqual([]);
+  });
+});
+
+describe('the role the shell draws navigation for (UX-04)', () => {
+  it('treats a person with no Pulse role and a read grant as a viewer', () => {
+    expect(shellNavRole('none', true)).toBe('viewer');
+    expect(navFor(shellNavRole('none', true)).map((item) => item.id)).toEqual(
+      navFor('viewer').map((item) => item.id),
+    );
+    expect(chordTargets(shellNavRole('none', true))).toEqual(chordTargets('viewer'));
+  });
+
+  it('leaves a person with no role and no grant with nothing, and every real role as it is', () => {
+    expect(shellNavRole('none', false)).toBe('none');
+    expect(navFor(shellNavRole('none', false))).toEqual([]);
+    for (const role of ['viewer', 'supervisor', 'manager', 'admin', 'owner'] as const) {
+      expect(shellNavRole(role, true)).toBe(role);
+      expect(shellNavRole(role, false)).toBe(role);
+    }
+  });
+
+  it('is what the top bar, the command palette and the go to keys all use', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { fileURLToPath } = await import('node:url');
+    for (const file of [
+      '../features/command/command-palette.tsx',
+      '../features/shell/use-shell-hotkeys.ts',
+      '../features/shell/nav-model.ts',
+    ]) {
+      const source = readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8');
+      expect(source, file).toContain('shellNavRole(pulseRole, can(');
+      expect(source, file).not.toMatch(/(navFor|chordTargets|subPagesFor)\(pulseRole\b/);
+    }
   });
 });

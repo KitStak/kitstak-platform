@@ -33,11 +33,15 @@ import { startRouteProgress } from '@/features/shell/route-progress';
 import { useShellStore } from '@/features/shell/store';
 import { useOpenWizard } from '@/features/wizards/use-open-wizard';
 import { useHydrated } from '@/lib/hooks';
-import type { SetupGuideStepDto, SetupStepKey } from '@/server/services/setup-guide-model';
+import {
+  stepCallToAction,
+  type SetupGuideStepDto,
+  type SetupStepKey,
+} from '@/server/services/setup-guide-model';
 import { ConfettiBurst } from './confetti-burst';
-import { GUIDE_PARAM, claimCelebration, guideMode } from './format';
+import { ASK_ADMIN_FOR_WORKSPACE, GUIDE_PARAM, claimCelebration, guideMode } from './format';
 import { ProgressRing } from './progress-ring';
-import { useSetupGuide, useSetupGuideAction } from './use-setup-guide';
+import { useSetUpWorkspace, useSetupGuide, useSetupGuideAction } from './use-setup-guide';
 
 const CTA_LABELS: Readonly<Record<SetupStepKey, string>> = {
   crm_workspace: 'Browse templates',
@@ -152,6 +156,45 @@ function StepCta({
   );
 }
 
+/**
+ * A step that needs a workspace in an org that has none (T-26): a person who may set one up gets
+ * the button, everyone else reads who to ask. Never a button that cannot work.
+ */
+function WorkspaceSetupCta({
+  step,
+  current,
+  canSetUp,
+  pending,
+  onSetUp,
+}: {
+  readonly step: SetupGuideStepDto;
+  readonly current: boolean;
+  readonly canSetUp: boolean;
+  readonly pending: boolean;
+  readonly onSetUp: () => void;
+}) {
+  if (!canSetUp) {
+    return (
+      <p className="shrink-0 text-xs text-fg-muted" data-testid={`setup-guide-ask-admin-${step.key}`}>
+        {ASK_ADMIN_FOR_WORKSPACE}
+      </p>
+    );
+  }
+  return (
+    <Button
+      variant={current ? 'secondary' : 'tertiary'}
+      size="sm"
+      data-testid={`setup-guide-set-up-${step.key}`}
+      // In view only this press opens the "view only" dialog instead (see ViewOnlyGuard).
+      data-plan-write
+      loading={pending}
+      onClick={onSetUp}
+    >
+      Set up your workspace
+    </Button>
+  );
+}
+
 function Celebration({
   canManage,
   pending,
@@ -217,6 +260,7 @@ export function SetupGuideCard({ workspaceId }: { readonly workspaceId: string |
   const guide = useSetupGuide(org.id);
   const hydrated = useHydrated();
   const action = useSetupGuideAction(org.id);
+  const setUpWorkspace = useSetUpWorkspace(org.id);
   const openers = useOpenWizard();
   const requestCreate = useShellStore((state) => state.requestCreate);
   const celebrate = useCelebrateOnce(Boolean(guide.data?.visible && guide.data.allDone), user.id);
@@ -249,6 +293,7 @@ export function SetupGuideCard({ workspaceId }: { readonly workspaceId: string |
     allSettled,
     remainingMinutes,
     visible,
+    workspaceSetup,
   } = guide.data;
   // Celebration ONLY when every step is genuinely done (skips never celebrate), and only once
   // per viewer and browser: after that a set-up org's Home has no setup card at all (F-39).
@@ -409,7 +454,17 @@ export function SetupGuideCard({ workspaceId }: { readonly workspaceId: string |
                         Skip
                       </Button>
                     ) : null}
-                    <StepCta step={step} current={current} workspaceId={workspaceId} onRun={runAction} />
+                    {stepCallToAction(step, workspaceSetup) === 'action' ? (
+                      <StepCta step={step} current={current} workspaceId={workspaceId} onRun={runAction} />
+                    ) : (
+                      <WorkspaceSetupCta
+                        step={step}
+                        current={current}
+                        canSetUp={workspaceSetup === 'can_set_up'}
+                        pending={setUpWorkspace.isPending}
+                        onSetUp={() => setUpWorkspace.mutate()}
+                      />
+                    )}
                   </>
                 ) : step.status === 'skipped' && canManage ? (
                   <Button

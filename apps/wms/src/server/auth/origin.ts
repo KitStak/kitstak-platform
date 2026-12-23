@@ -6,6 +6,8 @@
  * origin check for every other mutation. Cookies are SameSite=Lax, so the origin check
  * is the backstop for the cross-site POSTs Lax still allows (top-level form posts).
  */
+import { originDecision, type OriginRules } from '@kitstak/auth/request-guards';
+
 export type OriginFailureReason = 'cross_origin';
 
 export type OriginCheck =
@@ -36,20 +38,27 @@ function safeUrlHost(url: string): string | null {
 }
 
 /**
+ * Where the WMS differs from the default rules of the shared guard: it has no trusted origin
+ * list, it knows itself by host (`requestHost`, so behind a proxy the scheme is not compared), and
+ * `Sec-Fetch-Site: cross-site` refuses a request even when its `Origin` matches.
+ */
+function wmsOriginRules(request: Request): OriginRules {
+  return { appHost: requestHost(request), crossSiteBeatsOrigin: true };
+}
+
+/**
  * Rejects requests a browser marks as cross-site. Requests without Origin/Sec-Fetch-Site
  * (curl, server-to-server) pass this check — they cannot carry a victim's cookies.
  *
  * Accepted residual (auth review 2026-11-11, L2): this is a CSRF control only. It is no
  * barrier to a non-browser attacker, so endpoints behind it must still carry their own
  * authn/rate limits, and header-derived addresses (`auditIp`) stay data, never trust.
+ *
+ * The decision is `originDecision` from `@kitstak/auth/request-guards`, the one origin rule of
+ * every KitStak app, with the rules in `wmsOriginRules`.
  */
 export function isSameOriginRequest(request: Request): boolean {
-  const fetchSite = request.headers.get('sec-fetch-site');
-  if (fetchSite === 'cross-site') return false;
-  const origin = request.headers.get('origin');
-  if (!origin || origin === 'null') return origin !== 'null';
-  const host = requestHost(request);
-  return host !== null && safeUrlHost(origin) === host;
+  return originDecision(request, wmsOriginRules(request)).allowed;
 }
 
 /** Full check for state-changing requests. Safe methods always pass. */

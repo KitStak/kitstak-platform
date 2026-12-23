@@ -240,6 +240,11 @@ BEGIN
                        'retention_policies') THEN
         EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON core.%I TO kitstak_portal',tbl.t);
       END IF;
+      IF tbl.t='organization' THEN
+        -- LIFE-06, SL-6: deleting an organization cascades through every app. No runtime may do it;
+        -- closing one is a reviewed data fix on the owner connection (docs/DEPLOYMENT.md).
+        REVOKE DELETE, TRUNCATE ON core.organization FROM kitstak_portal, kitstak_scoped, kitstak_auth;
+      END IF;
     ELSE
       IF NOT tbl.direct THEN RAISE EXCEPTION 'Missing UUID scope %.%',tbl.ns,tbl.t USING ERRCODE = 'K6' || lpad(table_no::text,3,'0'); END IF;
       service := 'kitstak_'||CASE WHEN tbl.ns='pm' THEN 'projects' ELSE tbl.ns END;
@@ -271,6 +276,13 @@ BEGIN
     IF NOT EXISTS (SELECT FROM pg_class c JOIN pg_namespace n ON c.relnamespace=n.oid
                    WHERE n.nspname=expected.ns AND c.relname=expected.t AND c.relkind IN ('r','p')) THEN
       RAISE EXCEPTION 'Missing registered table %.%',expected.ns,expected.t USING ERRCODE='K9001';
+    END IF;
+  END LOOP;
+  -- No service login may delete or truncate an organization, directly or through a group.
+  FOREACH app IN ARRAY services LOOP
+    IF has_table_privilege('kitstak_'||app,'core.organization','DELETE')
+       OR has_table_privilege('kitstak_'||app,'core.organization','TRUNCATE') THEN
+      RAISE EXCEPTION 'Service % may delete organizations','kitstak_'||app USING ERRCODE='K9002';
     END IF;
   END LOOP;
 END
