@@ -207,8 +207,9 @@ claude mcp add kitstak \
 
 ## Tests
 
-`npm test` always runs the write tool tests (fake apps, no database). The rest starts the server over
-stdio and calls every read tool. It needs a Postgres with the
+`npm test` always runs the write tool tests (fake apps, no database). The `mcp` job in CI
+runs them on each pull request that changes this server, `apps/projects/src/lib` or shared code. The rest
+starts the server over stdio and calls every read tool. CI skips it. It needs a Postgres with the
 migrations applied in journal order (`apps/crm`, then `packages/db`, `apps/wms`,
 `apps/projects`), then `test/fixture.sql` and the role script; see the header of
 `test/server.test.ts`. It checks that a second organization's data, private boards and

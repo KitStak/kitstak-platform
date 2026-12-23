@@ -53,8 +53,10 @@ export {
   type PlanGateOptions,
 } from './plan-gate';
 export {
+  createModuleAccessReader,
   createModuleFlagsReader,
   createSiblingLevelReader,
+  type ModuleAccessReaderOptions,
   type ModuleFlags,
   type ModuleFlagsReaderOptions,
   type SiblingLevelReaderOptions,

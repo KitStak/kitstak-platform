@@ -13,4 +13,6 @@ export const pulseRecovery = inboxRecovery(
   sql`last_error=null,updated_at=clock_timestamp()`,
   sql`exists(select 1 from pulse.bridge_events pending where pending.org_id=parked.org_id
     and pending.kind=parked.kind and pending.target_id=parked.target_id and pending.processed_at is null)`,
+  // A parked Pulse note is last written when its final try fails.
+  sql`updated_at`,
 );
