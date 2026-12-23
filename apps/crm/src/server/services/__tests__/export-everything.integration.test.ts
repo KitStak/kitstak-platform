@@ -595,7 +595,7 @@ describe.skipIf(!available)('GET /api/v1/export/everything.zip (integration)', a
     await db
       .insert(schema.commercialQuotes)
       .values([
-        quote(teamOnly!.id, 'QUOTE-LIVE'),
+        { ...quote(teamOnly!.id, 'QUOTE-LIVE'), customerName: 'Corner Store' },
         quote(trashedDeal!.id, 'QUOTE-OF-TRASHED-DEAL'),
         quote(trashedGroupDeal!.id, 'QUOTE-OF-TRASHED-GROUP'),
         quote(binned.items[0]!.id, 'QUOTE-OF-TRASHED-BOARD'),
@@ -619,6 +619,8 @@ describe.skipIf(!available)('GET /api/v1/export/everything.zip (integration)', a
 
     const quotes = zip.get('quotes.csv')!;
     expect(quotes.trim().split('\r\n')).toHaveLength(2);
+    expect(quotes.split('\r\n')[0]).toMatch(/,Approved,Customer$/);
+    expect(quotes.split('\r\n')[1]).toMatch(/,QUOTE-LIVE,.*,Corner Store$/);
     expect(quotes).toMatch(
       new RegExp(`[0-9a-f-]{36},QUOTE-LIVE,${teamOnly!.id},TEAM-ONLY-DEAL,[0-9a-f-]{36},123\\.45,USD,`),
     );

@@ -102,6 +102,8 @@ export const billingReports = wmsSchema.table(
     billNumber: text('bill_number').notNull(),
     calcStatus: text('calc_status', { enum: BILLING_CALC_STATUSES }).notNull(),
     clientId: text('client_id').notNull(),
+    /** The client's name when the bill was approved (tenant 0026). Null on a draft: read the client live. */
+    clientName: text('client_name'),
     warehouseId: text('warehouse_id').notNull(),
     calculatedAt: text('calculated_at').notNull(),
     periodStart: text('period_start').notNull(),

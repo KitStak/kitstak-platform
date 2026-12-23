@@ -38,6 +38,7 @@ import { publishWeek } from './publish';
 import { addShiftsFromTemplates, assignPeopleToTemplate } from './schedule';
 import { loadSettings } from './settings';
 import { createTemplate } from './templates';
+import { lockAllApprovals } from './week-hours';
 
 export const SAMPLE_SITE = { code: 'SAMPLE', name: 'Sample floor' } as const;
 
@@ -227,6 +228,7 @@ export const clearSampleData = scoped(async function clearSampleData(
 ): Promise<{ readonly people: number; readonly shifts: number }> {
   await requireCrew(ctx, 'sample:manage');
   return inTx(async (tx) => {
+    await lockAllApprovals(tx, ctx.orgId);
     const org = ctx.orgId;
     const siteIds = (
       await tx

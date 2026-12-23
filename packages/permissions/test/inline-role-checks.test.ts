@@ -172,10 +172,15 @@ it('names a function or access field that exists for every check that has no key
   }
 });
 
-/** Checked, but outside the app's server code: the file that makes the check and the text that shows it. */
+/** Checked, but not by its key in the app's server code: the file that makes the check and the text that shows it. */
 const CHECKED_IN: Readonly<Record<string, { file: string; text: string }>> = {
   // Closed for everyone, owners included (F-120), so no role decides it.
   'crm org:delete': { file: 'packages/auth/src/org-delete-guard.ts', text: 'ctx.path === ORG_DELETE_PATH' },
+  // The CRM asks for the registry id (`adminMay`), not the older key.
+  'crm update:moderate': {
+    file: 'apps/crm/src/server/services/updates.ts',
+    text: "adminMay(ctx, 'crm.updates.moderate')",
+  },
   // The import action calls `canImportStream`, which asks for this key.
   'pulse import:run': { file: 'apps/pulse/src/lib/permissions.ts', text: "canPulse(role, 'import:run')" },
 };

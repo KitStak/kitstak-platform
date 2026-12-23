@@ -24,6 +24,9 @@ step "migrate pulse";    pnpm --silent --filter kitstak-pulse db:migrate
 step "migrate crew";     pnpm --silent --filter kitstak-crew db:migrate
 step "migrate ledger";   pnpm --silent --filter kitstak-ledger db:migrate
 
+# A suite that brings its own rows (tools/kitstak-mcp) needs only the tables.
+if [ "${CI_DB_SEED:-1}" = "0" ]; then echo; echo "CI database is migrated, with no demo data."; exit 0; fi
+
 step "seed crm";          pnpm --silent --filter kitstak-crm db:seed
 step "seed wms";          pnpm --silent --filter kitstak-wms db:seed
 step "seed wms fixtures"; pnpm --silent --filter kitstak-wms db:fixtures
