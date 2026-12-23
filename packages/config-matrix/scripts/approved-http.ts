@@ -59,7 +59,7 @@ export function approvedHttp(
 }
 
 // Routes added after the pinned T-10 revision. That checkout has no handler for them, so its
-// answer is the Next missing page. The candidate still has to meet the role and plan expectation.
+// answer is the one of `missingRouteAnswer`. The candidate still has to meet the role and plan expectation.
 export const absentAtBaseline = [
   {
     app: 'crm',
@@ -182,6 +182,27 @@ export const absentAtBaseline = [
     added: '#499',
   },
 ] as const;
+
+/**
+ * How the pinned checkout answers a route it does not have: the CRM has a catch-all handler that
+ * says so in JSON, every other app here sends the Next missing page. A CRM 404 about a record has
+ * another message, so a route that does exist there never passes for a missing one.
+ */
+export async function missingRouteAnswer(app: string, response: Response): Promise<boolean> {
+  const type = response.headers.get('content-type') ?? '';
+  if (app !== 'crm') {
+    await response.body?.cancel();
+    return response.status === 404 && /^text\/html(?:;|$)/i.test(type);
+  }
+  const body: unknown = await response.json().catch(() => null);
+  const error = row(body) && body.ok === false && row(body.error) ? body.error : null;
+  return (
+    response.status === 404 &&
+    /^application\/json(?:;|$)/i.test(type) &&
+    error?.code === 'NOT_FOUND' &&
+    error.message === 'No such API endpoint'
+  );
+}
 
 export function routeAbsentAtBaseline(
   revision: string,

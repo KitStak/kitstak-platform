@@ -269,13 +269,20 @@ function mockServers(
     const unprovisioned = app === 'wms' && email.startsWith('maya@');
     if (app === 'projects' && options.state === 'V' && /^\/api\/v1\/programs\/[^/]+\/report$/.test(pathname))
       return Response.json({ error: { code: 'NOT_ENTITLED' } }, { status: 402 });
-    // The pinned baseline has none of the routes added since. Its answer is the Next missing page.
+    // The pinned baseline has none of the routes added since. Its answer is the Next missing page,
+    // or the JSON of the CRM's catch-all handler.
     if (
       absentPaths.some((r) => r.app === app && r.path.test(pathname)) &&
       !(app === 'projects' && pathname === '/api/v1/programs/DUDE/production') &&
       (port === '3741' ? options.archiveFault !== 'baseline' : options.archiveFault === 'candidate')
-    )
+    ) {
+      if (app === 'crm')
+        return Response.json(
+          { ok: false, error: { code: 'NOT_FOUND', message: 'No such API endpoint' } },
+          { status: 404 },
+        );
       return new Response('Not Found', { status: 404, headers: { 'content-type': 'text/html' } });
+    }
     if (!unprovisioned && (options.state === 'L' || (options.state === 'V' && write))) {
       const crm = app === 'crm';
       const code = options.unexpectedError

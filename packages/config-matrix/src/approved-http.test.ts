@@ -6,6 +6,7 @@ import {
   decisions,
   approvedHttp,
   approvedBaselineData,
+  missingRouteAnswer,
   routeAbsentAtBaseline,
   supervisorHistory,
 } from '../scripts/approved-http';
@@ -156,6 +157,20 @@ describe('routes absent on the pinned baseline', () => {
     ])
       expect(routeAbsentAtBaseline(baseline, probe, { ...route, ...change }, r.fixture)).toBe(false);
     if (r.fixture) expect(routeAbsentAtBaseline(baseline, probe, route, 'OTHER')).toBe(false);
+  });
+
+  it('reads the missing route answer of the CRM catch-all handler, and the Next page elsewhere', async () => {
+    const page = () =>
+      new Response('Not Found', { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } });
+    const json = (message: string, status = 404) =>
+      Response.json({ ok: false, error: { code: 'NOT_FOUND', message } }, { status });
+    const missing = 'No such API endpoint';
+    expect(await missingRouteAnswer('crm', json(missing))).toBe(true);
+    expect(await missingRouteAnswer('crm', json('Item not found'))).toBe(false);
+    expect(await missingRouteAnswer('crm', json(missing, 200))).toBe(false);
+    expect(await missingRouteAnswer('crm', page())).toBe(false);
+    expect(await missingRouteAnswer('projects', page())).toBe(true);
+    expect(await missingRouteAnswer('projects', json(missing))).toBe(false);
   });
 
   it('does not cover the Ledger archive, which the baseline has', () => {
