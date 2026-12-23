@@ -163,4 +163,12 @@ describe('rule conditions as recorded', () => {
       ]),
     ).toBe('1110');
   });
+
+  it('reads a stored condition with no value as the empty value', () => {
+    const bare = (comparator: 'in' | 'notIn') => ({ field: 'f', comparator }) as unknown as RuleConditionNode;
+    expect(evaluateConditions([bare('in')], { f: '' })).toBe(true);
+    expect(evaluateConditions([bare('in')], { f: 'x' })).toBe(false);
+    expect(evaluateConditions([bare('notIn')], { f: '' })).toBe(false);
+    expect(evaluateConditions([bare('notIn')], { f: 'x' })).toBe(true);
+  });
 });
