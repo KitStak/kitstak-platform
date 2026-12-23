@@ -10,13 +10,13 @@ import { disabledFeatures } from '@kitstak/entitlements/read';
  * `assertPlanAllows`, route handlers, actions, device and agency links) goes through it.
  * Also exposes sibling module flags for the app switcher and the sibling rule (`orgSiblingLevels`).
  */
-import { createModuleFlagsReader } from '@kitstak/entitlements/app-readers';
+import { createModuleAccessReader, createModuleFlagsReader } from '@kitstak/entitlements/app-readers';
 import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import 'server-only';
 import {
+  entitlementsAllowAll,
   getEntitlements,
   getModuleAccess,
-  isDevAllowAll,
   MODULES,
   moduleFlags,
   moduleAccess,
@@ -35,12 +35,26 @@ export interface AccessOrg {
   readonly slug: string;
 }
 
-/** The allow all switch, the same rule every app reads (billing org options use it for seat limits). */
-export function entitlementsAllowAll(env: NodeJS.ProcessEnv = process.env): boolean {
-  return isDevAllowAll(env);
-}
+/**
+ * The allow all switch, the same rule every app reads (billing org options use it for seat limits).
+ * The one copy in `@kitstak/entitlements` (dev.ts), which the local copy matched for every input.
+ */
+export { entitlementsAllowAll };
 
 const entitlementsDb = (): EntitlementsDb => db as unknown as EntitlementsDb;
+
+// The shared reader (T-13). The bypass stays Crew's own: the flag comes from the `env` argument,
+// production and Vercel from `process.env`, which `offlineEntitlements(env)` would not do.
+const readCrewAccess = createModuleAccessReader<[org: AccessOrg, env: NodeJS.ProcessEnv]>({
+  bypass: (_org, env) =>
+    entitlementsAllowAll(env) && !process.env.VERCEL_ENV && process.env.NODE_ENV !== 'production',
+  read: (org) =>
+    asSystem(
+      'entitlement check (core.entitlements)',
+      () => getModuleAccess(entitlementsDb(), org.id, 'crew', 'crew.app'),
+      org.id,
+    ),
+});
 
 /**
  * The org's access level to Crew (docs/billing/SPEC.md P14): `full`, `read_only` (view only: trial
@@ -51,13 +65,7 @@ export async function orgCrewAccess(
   org: AccessOrg,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<ModuleAccess> {
-  if (entitlementsAllowAll(env) && !process.env.VERCEL_ENV && process.env.NODE_ENV !== 'production')
-    return 'full';
-  return asSystem(
-    'entitlement check (core.entitlements)',
-    () => getModuleAccess(entitlementsDb(), org.id, 'crew', 'crew.app'),
-    org.id,
-  );
+  return readCrewAccess(org, env);
 }
 
 export type SiblingFlags = Readonly<Record<Module, boolean>>;

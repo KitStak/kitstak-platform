@@ -14,12 +14,12 @@
  *
  * Read per call (not cached at import) so tests can toggle the switch.
  */
-import { createSiblingLevelReader } from '@kitstak/entitlements/app-readers';
+import { createModuleAccessReader, createSiblingLevelReader } from '@kitstak/entitlements/app-readers';
 import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import 'server-only';
 import {
+  entitlementsAllowAll,
   getModuleAccess,
-  isDevAllowAll,
   type EntitlementsDb,
   type Module,
   type ModuleAccess,
@@ -30,10 +30,17 @@ import { and, eq } from 'drizzle-orm';
 import { entitlements } from '@kitstak/db/schema';
 import { db } from '@/server/db';
 
-/** True when billing is bypassed: only when the flag is `1` or `true`, never by default. */
-export function entitlementsAllowAll(env: NodeJS.ProcessEnv = process.env): boolean {
-  return isDevAllowAll(env);
-}
+/**
+ * True when billing is bypassed: only when the flag is `1` or `true`, never by default. The one
+ * copy in `@kitstak/entitlements` (dev.ts), which the local copy matched for every input.
+ */
+export { entitlementsAllowAll };
+
+// The shared reader (T-13): offline allow all answers full without a read; a failed read throws.
+const readAppAccess = createModuleAccessReader({
+  read: (orgId: string, module: Module) =>
+    getModuleAccess(db as unknown as EntitlementsDb, orgId, module, module + '.app'),
+});
 
 /** Whether the org may use the CRM module (offline allow-all short-circuits to true). */
 export async function orgHasCrmModule(orgId: string): Promise<boolean> {
@@ -69,8 +76,7 @@ export async function crmPlanClock(
 
 /** Explicit API requests must distinguish a locked app from a failed billing read. */
 export async function orgAppAccess(orgId: string, module: Module): Promise<ModuleAccess> {
-  if (offlineEntitlements()) return 'full';
-  return getModuleAccess(db as unknown as EntitlementsDb, orgId, module, module + '.app');
+  return readAppAccess(orgId, module);
 }
 
 export interface OrgModuleFlags {

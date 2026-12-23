@@ -17,6 +17,7 @@ import {
   purgeDate,
   trashHoldUntil,
   readKitstakMetadata,
+  readNetworkPolicy,
   toCsv,
   writeKitstakMetadata,
 } from './admin-policy';
@@ -76,6 +77,16 @@ describe('deactivated roles', () => {
 });
 
 describe('IP allow-list', () => {
+  it('reads the list out of the raw metadata, off unless it is switched on', () => {
+    const settings = { ipAllowListEnabled: true, ipAllowList: ['203.0.113.9'] };
+    expect(readNetworkPolicy(JSON.stringify({ other: 1, kitstak: { settings } }))).toEqual({
+      enabled: true,
+      rules: ['203.0.113.9'],
+    });
+    for (const raw of [null, undefined, '', 'not json', '[]', JSON.stringify({ kitstak: { settings: 1 } })])
+      expect(readNetworkPolicy(raw), String(raw)).toEqual({ enabled: false, rules: [] });
+  });
+
   it('parses IPv4, IPv6 and IPv4-mapped IPv6', () => {
     expect(parseIp('203.0.113.7')?.version).toBe(4);
     expect(parseIp('2001:db8::1')?.version).toBe(6);
