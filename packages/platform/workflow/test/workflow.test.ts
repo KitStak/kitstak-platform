@@ -949,7 +949,9 @@ describe.skipIf(!withDb)('core.workflow_definitions and core.workflow_runs', () 
       // No grant: nothing at all.
       expect(await asProjects(orgA, (inner) => getDefinition(inner, mineA, a.id))).toBe('denied');
       expect(await asProjects(orgA, (inner) => listRuns(inner, mineA))).toBe('denied');
-      // A grant and a policy that forgets the organization: the lock still holds.
+      // A grant and a policy that forgets the organization: the lock still holds. The tenant guard
+      // scripts take the schema from this role, so the grant an adopting app makes includes it.
+      await tx.execute(sql`grant usage on schema core to pm_app`);
       for (const table of ['workflow_definitions', 'workflow_runs'] as const) {
         await tx.execute(sql`grant select, insert, update, delete on core.${sql.raw(table)} to pm_app`);
         await tx.execute(
