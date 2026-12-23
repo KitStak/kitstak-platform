@@ -21,6 +21,7 @@ import { ShortcutsDialog } from './shortcuts-dialog';
 import { Sidebar } from './sidebar';
 import { PlanBanner } from '@kitstak/ui/plan-banner';
 import { ViewOnlyGuard, ViewOnlyPage, isWritePath } from '@kitstak/ui/view-only';
+import { PROJECTS_WRITE_PATHS } from './write-paths';
 import { TopBar } from './top-bar';
 import { useShellHotkeys } from './use-shell-hotkeys';
 
@@ -68,9 +69,6 @@ function LockedQueries({ locked, children }: { readonly locked: boolean; readonl
   if (!locked) return <>{children}</>;
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
-
-/** Projects screens that start a change: the new project wizard. */
-const PROJECTS_WRITE_PATHS: readonly (string | RegExp)[] = [/^\/projects\/new$/];
 
 /**
  * View only is told before a form opens (docs/billing/SPEC.md 9.4): "New project" and any control

@@ -9,7 +9,7 @@ const available = await databaseAvailable();
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
 
 describe.skipIf(!available)('admin services (integration)', async () => {
-  const { eq } = await import('drizzle-orm');
+  const { eq, sql } = await import('drizzle-orm');
   const schema = await import('@/server/db/schema');
   const { findOrgMembership } = await import('@/server/auth/session');
   const { ForbiddenError, BadRequestError } = await import('@/server/http/errors');
@@ -429,6 +429,70 @@ describe.skipIf(!available)('admin services (integration)', async () => {
       order: 'desc',
     });
     expect(audit.items[0]?.actorId).toBeNull();
+  });
+
+  it('never empties the trash while CRM is below full access, nor in the week after it returns (SL-5)', async () => {
+    const { clearEntitlementsCache } = await import('@kitstak/entitlements');
+    const owner = await ctxFor(orgA, 'owner');
+    const board = await createBoard(owner, {
+      workspaceId,
+      name: 'Held trash board',
+      privacy: 'main',
+      withSampleData: false,
+    });
+    const payload = await getBoardPayload(owner, board.id, { limit: 10 });
+    const stale = await createItem(owner, board.id, {
+      name: 'Deleted before the lapse',
+      groupId: payload.groups[0]?.id,
+    });
+    await changeItemLifecycle(owner, stale.id, 'delete');
+    const deletedAt = new Date(Date.now() - 45 * 86_400_000);
+    await owner.db.update(schema.items).set({ deletedAt }).where(eq(schema.items.id, stale.id));
+    const plan = (status: string, periodEnd: Date, changedDaysAgo: number) =>
+      owner.db.execute(sql`
+        insert into core.entitlements (org_id, module, status, source, current_period_end, updated_at)
+        values (${orgA.orgId}::uuid, 'crm', ${status}, 'stripe', ${periodEnd.toISOString()}::timestamptz,
+                now() - make_interval(days => ${changedDaysAgo}))
+        on conflict (org_id, module) do update set status = excluded.status,
+          current_period_end = excluded.current_period_end, updated_at = excluded.updated_at`);
+    const stillThere = async () =>
+      (await owner.db.select({ id: schema.items.id }).from(schema.items).where(eq(schema.items.id, stale.id)))
+        .length === 1;
+    const listed = async () => {
+      trash.__test.lastSweep.clear();
+      clearEntitlementsCache(orgA.orgId);
+      return (await trash.listTrash(owner, { boardId: board.id })).find((entry) => entry.id === stale.id);
+    };
+
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+    try {
+      // The plan ended 40 days ago: view only. Listing the trash purges nothing, and the entry
+      // shows a purge date ahead, so the page still lists it.
+      await plan('canceled', new Date(Date.now() - 40 * 86_400_000), 40);
+      const held = await listed();
+      expect(held).toBeDefined();
+      expect(Date.parse(held!.purgeAt)).toBeGreaterThan(Date.now() + 6 * 86_400_000);
+      expect(await trash.purgeExpiredTrash(owner)).toEqual({ boards: 0, groups: 0, items: 0 });
+      expect(await stillThere()).toBe(true);
+
+      // Bought again a day ago: full access, and six more days to restore.
+      await plan('active', new Date(Date.now() + 29 * 86_400_000), 1);
+      const back = await listed();
+      expect(back).toBeDefined();
+      expect(Date.parse(back!.purgeAt)).toBeGreaterThan(Date.now() + 5 * 86_400_000);
+      expect(await stillThere()).toBe(true);
+
+      // Full for more than the window: the entry is past its 30 days and leaves at the next listing.
+      await plan('active', new Date(Date.now() + 22 * 86_400_000), 8);
+      expect(await listed()).toBeUndefined();
+      expect(await stillThere()).toBe(false);
+    } finally {
+      vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
+      await owner.db.execute(
+        sql`delete from core.entitlements where org_id = ${orgA.orgId}::uuid and module = 'crm'`,
+      );
+      clearEntitlementsCache(orgA.orgId);
+    }
   });
 
   it('flags trash entries a viewer cannot restore', async () => {

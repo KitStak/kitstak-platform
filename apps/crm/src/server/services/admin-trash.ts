@@ -10,6 +10,7 @@ import 'server-only';
 import { and, desc, eq, inArray, isNotNull, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
 import { recordAudit } from '@/server/audit';
 import { activityLog, boardMembers, boards, groups, items, user, workspaces } from '@/server/db/schema';
+import { crmPlanClock } from '@/server/entitlements';
 import { AppError, BadRequestError, NotFoundError } from '@/server/http/errors';
 import { logger } from '@/server/logger';
 import { contextHasPermission } from '@/server/rbac/permissions';
@@ -20,13 +21,14 @@ import { changeBoardLifecycle } from './boards';
 import { inTransaction, isOrgAdmin, type ServiceContext } from './context';
 import { changeItemLifecycle } from './items';
 import {
+  TRASH_RESTORE_WINDOW_DAYS,
   TRASH_RETENTION_DAYS,
   type TrashEntriesInput,
   type TrashEntryDto,
   type TrashResultDto,
   type TrashType,
 } from './admin-contracts';
-import { purgeDate } from './admin-policy';
+import { purgeDate, trashHoldUntil } from './admin-policy';
 
 const DAY_MS = 86_400_000;
 
@@ -77,7 +79,11 @@ export function person(id: string | null, name: string | null) {
   return id && name ? { id, name } : null;
 }
 
-async function listDeletedBoards(ctx: ServiceContext, boardId?: string): Promise<TrashEntryDto[]> {
+async function listDeletedBoards(
+  ctx: ServiceContext,
+  hold: Date | null,
+  boardId?: string,
+): Promise<TrashEntryDto[]> {
   const conditions: SQL[] = [eq(boards.orgId, ctx.orgId), isNotNull(boards.deletedAt), ownsBoardSql(ctx)];
   if (boardId) conditions.push(eq(boards.id, boardId));
   const rows = await ctx.db
@@ -112,14 +118,18 @@ async function listDeletedBoards(ctx: ServiceContext, boardId?: string): Promise
       itemCount: Number(row.itemCount),
       deletedAt: deletedAt.toISOString(),
       deletedBy: by ? person(by.id, by.name) : null,
-      purgeAt: purgeDate(deletedAt, TRASH_RETENTION_DAYS).toISOString(),
+      purgeAt: purgeDate(deletedAt, TRASH_RETENTION_DAYS, hold).toISOString(),
       canPurge: true, // the query already restricts to boards the caller owns
       canRestore: contextHasPermission(ctx, 'item:write'),
     };
   });
 }
 
-async function listDeletedGroups(ctx: ServiceContext, boardId?: string): Promise<TrashEntryDto[]> {
+async function listDeletedGroups(
+  ctx: ServiceContext,
+  hold: Date | null,
+  boardId?: string,
+): Promise<TrashEntryDto[]> {
   const conditions: SQL[] = [
     eq(groups.orgId, ctx.orgId),
     isNotNull(groups.deletedAt),
@@ -165,14 +175,18 @@ async function listDeletedGroups(ctx: ServiceContext, boardId?: string): Promise
       itemCount: Number(row.itemCount),
       deletedAt: deletedAt.toISOString(),
       deletedBy: by ? person(by.id, by.name) : null,
-      purgeAt: purgeDate(deletedAt, TRASH_RETENTION_DAYS).toISOString(),
+      purgeAt: purgeDate(deletedAt, TRASH_RETENTION_DAYS, hold).toISOString(),
       canPurge: isOrgAdmin(ctx) || row.boardCreatedBy === ctx.userId || row.boardRole === 'owner',
       canRestore: canEditBoard(ctx, row.boardRole),
     };
   });
 }
 
-async function listDeletedItems(ctx: ServiceContext, boardId?: string): Promise<TrashEntryDto[]> {
+async function listDeletedItems(
+  ctx: ServiceContext,
+  hold: Date | null,
+  boardId?: string,
+): Promise<TrashEntryDto[]> {
   const conditions: SQL[] = [
     eq(items.orgId, ctx.orgId),
     isNotNull(items.deletedAt),
@@ -216,7 +230,7 @@ async function listDeletedItems(ctx: ServiceContext, boardId?: string): Promise<
       itemCount: null,
       deletedAt: deletedAt.toISOString(),
       deletedBy: person(row.byId, row.byName),
-      purgeAt: purgeDate(deletedAt, TRASH_RETENTION_DAYS).toISOString(),
+      purgeAt: purgeDate(deletedAt, TRASH_RETENTION_DAYS, hold).toISOString(),
       canPurge: isOrgAdmin(ctx) || row.boardCreatedBy === ctx.userId || row.boardRole === 'owner',
       canRestore: canEditBoard(ctx, row.boardRole),
     };
@@ -226,7 +240,25 @@ async function listDeletedItems(ctx: ServiceContext, boardId?: string): Promise<
 // ---------------------------------------------------------------------------------------------
 // Retention: entries older than TRASH_RETENTION_DAYS are removed permanently. Runs lazily (at most
 // every few minutes per org) whenever the trash is listed, so the countdown is always truthful.
+//
+// Never below full access (SL-5, AF-66, LIFE-06): a view only organization cannot restore, so its
+// trash is held, and stays held for TRASH_RESTORE_WINDOW_DAYS after the plan row last changed. The
+// same hold moves the purge date each entry shows.
 // ---------------------------------------------------------------------------------------------
+
+/**
+ * The hold on this org's trash, or null when it may be emptied (`trashHoldUntil`). An access read
+ * that fails holds too: nothing is deleted on a guess.
+ */
+export async function trashHold(orgId: string, now: Date = new Date()): Promise<Date | null> {
+  try {
+    const clock = await crmPlanClock(orgId);
+    return trashHoldUntil(clock.access, clock.planChangedAt, now, TRASH_RESTORE_WINDOW_DAYS);
+  } catch (error) {
+    logger.error('trash.hold_read_failed', { orgId, error });
+    return trashHoldUntil(null, null, now, TRASH_RESTORE_WINDOW_DAYS);
+  }
+}
 
 const SWEEP_INTERVAL_MS = 5 * 60_000;
 const lastSweep = new Map<string, number>();
@@ -237,11 +269,15 @@ export interface RetentionSweepResult {
   readonly items: number;
 }
 
-/** Hard-delete this org's trash older than the retention window. System action, audited. */
+/**
+ * Hard-delete this org's trash older than the retention window. System action, audited. Deletes
+ * nothing while the trash is held (`trashHold`): CRM below full access, or just back.
+ */
 export async function purgeExpiredTrash(
   ctx: Pick<ServiceContext, 'db' | 'orgId'>,
   now: Date = new Date(),
 ): Promise<RetentionSweepResult> {
+  if (await trashHold(ctx.orgId, now)) return { boards: 0, groups: 0, items: 0 };
   const cutoff = new Date(now.getTime() - TRASH_RETENTION_DAYS * DAY_MS);
   const result = await ctx.db.transaction(async (tx) => {
     const purgedBoards = await tx
@@ -297,11 +333,12 @@ export async function listTrash(
   query: { type?: TrashType; boardId?: string },
 ): Promise<TrashEntryDto[]> {
   await sweepIfDue(ctx);
+  const hold = await trashHold(ctx.orgId);
   const want = (type: TrashType) => !query.type || query.type === type;
   const [boardRows, groupRows, itemRows] = await Promise.all([
-    want('board') ? listDeletedBoards(ctx, query.boardId) : Promise.resolve([]),
-    want('group') ? listDeletedGroups(ctx, query.boardId) : Promise.resolve([]),
-    want('item') ? listDeletedItems(ctx, query.boardId) : Promise.resolve([]),
+    want('board') ? listDeletedBoards(ctx, hold, query.boardId) : Promise.resolve([]),
+    want('group') ? listDeletedGroups(ctx, hold, query.boardId) : Promise.resolve([]),
+    want('item') ? listDeletedItems(ctx, hold, query.boardId) : Promise.resolve([]),
   ]);
   return [...boardRows, ...groupRows, ...itemRows].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
 }
