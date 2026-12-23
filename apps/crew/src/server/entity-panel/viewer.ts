@@ -15,10 +15,10 @@ import {
 } from '@kitstak/capabilities/entity-panel';
 import { crewAtSite, parseOrgRole, type CrewAccess } from '@kitstak/crew-bridge';
 import { crewAssignments } from '@kitstak/crew-bridge/permissions';
-import { templateAssignment } from '@kitstak/db/member-roles';
+import { coreAccess } from '@kitstak/db/member-roles';
 import type { DomainContext } from '@/server/domain/_shared';
 import { orgPanelAccess } from '@/server/entitlements';
-import { siblingRows } from '@/server/integrations/sibling';
+import { siblingDb, siblingRows } from '@/server/integrations/sibling';
 
 export type RoleAssignment = Actor['principal']['assignments'][number];
 type Who = Pick<DomainContext, 'orgId' | 'userId'>;
@@ -49,7 +49,10 @@ export async function panelOrg(orgId: string): Promise<Tenant> {
   );
 }
 
-/** The Core role of the person's membership. A suspended or missing membership grants nothing. */
+/**
+ * The person's organization roles, through the shared `coreAccess`: their Core role rows once the organization
+ * is on Core roles, else the template of their membership. A suspended or missing membership grants nothing.
+ */
 export async function coreAssignments(who: Who): Promise<readonly RoleAssignment[]> {
   const member = await siblingRows<{ role: string }>(
     sql`select role from core.member where organization_id = ${who.orgId}::uuid and user_id = ${who.userId}::uuid limit 1`,
@@ -57,7 +60,8 @@ export async function coreAssignments(who: Who): Promise<readonly RoleAssignment
   const raw = member[0]?.role;
   // `parseOrgRole` answers null for a suspended membership, the rule Crew signs people in with.
   if (!raw || parseOrgRole(raw) === null) return [];
-  return raw.split(',').flatMap((role) => templateAssignment('core', 'core.' + role.trim()) ?? []);
+  const roles = raw.split(',').map((role) => role.trim());
+  return (await coreAccess(siblingDb, who.orgId, who.userId, roles)).assignments;
 }
 
 const own = (access: CrewAccess): RoleAssignment[] =>

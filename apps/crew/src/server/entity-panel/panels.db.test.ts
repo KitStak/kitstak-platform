@@ -131,6 +131,26 @@ describe.skipIf(!ready)('Crew entity panels', { timeout: 60_000 }, () => {
     }
   });
 
+  it('reads the Core role rows once the organization is on Core roles, not the membership', async () => {
+    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'core');
+    const grant = [org.orgId, owner.userId];
+    try {
+      // The membership still says owner, but no Core role is left: no Core section.
+      expect(ids(await personPanel(owner, personId))).not.toContain('core.employee.overview');
+      await org.query(
+        "insert into core.member_roles (org_id, user_id, app, template) values ($1, $2, 'core', 'core.admin')",
+        grant,
+      );
+      expect(ids(await personPanel(owner, personId))).toContain('core.employee.overview');
+    } finally {
+      vi.unstubAllEnvs();
+      await org.query(
+        "delete from core.member_roles where org_id = $1 and user_id = $2 and app = 'core'",
+        grant,
+      );
+    }
+  });
+
   it('reads the Core role from the membership, and a suspended one grants nothing', async () => {
     const who = { orgId: org.orgId, userId: viewer.userId };
     const roles = () => withOrg(org.orgId, () => coreAssignments(who));

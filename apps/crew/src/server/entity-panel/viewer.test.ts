@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { resolveRole } from '@kitstak/crew-bridge';
 
 vi.mock('@/server/entitlements', () => ({ orgPanelAccess: vi.fn() }));
-vi.mock('@/server/integrations/sibling', () => ({ siblingRows: vi.fn() }));
+vi.mock('@/server/integrations/sibling', () => ({ siblingRows: vi.fn(), siblingDb: {} }));
 
 const sibling = await import('@/server/integrations/sibling');
 const { coreAssignments, crewRolesAnywhere, crewRolesAt } = await import('./viewer');
