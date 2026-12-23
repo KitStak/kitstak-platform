@@ -4,12 +4,13 @@
  * real start scans on untimed completed tasks, so the labor analytics show measured work.
  * See src/server/repositories/analytics-labor-backfill.ts. Never rewrites a timed task.
  */
+import { isProductionSeedTarget } from '@kitstak/db/seed-target';
 import { closeDb, getDb } from '../src/server/db';
 import { backfillLaborHistory } from '../src/server/repositories/analytics-labor-backfill';
 import { withWriteTx } from '../src/server/db/sql';
 
 async function main(): Promise<void> {
-  if (process.env.NODE_ENV === 'production' && !process.env.ALLOW_PROD_SEED) {
+  if (isProductionSeedTarget() && !process.env.ALLOW_PROD_SEED) {
     throw new Error('Refusing to write demo labor history in production. Set ALLOW_PROD_SEED=1 to override.');
   }
   const db = await getDb();

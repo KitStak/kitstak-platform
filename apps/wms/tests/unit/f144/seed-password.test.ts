@@ -5,6 +5,7 @@
  *  - the hosted snapshot restore replaces the snapshot's password hashes (made with a demo
  *    password on the machine that built it) with the hash of the operator's own password.
  */
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -61,6 +62,25 @@ describe('runSeed never writes the repository password to production', () => {
     await expect(runSeed(untouchable, { files, password: OWN })).rejects.toThrow(/touched the database/);
     expect(isRuntimeInstalled()).toBe(false);
   });
+});
+
+describe('the WMS scripts that drop or fill the database', () => {
+  // `pnpm db:reset` drops every object first, so the seed's own refusal would come too late. The host
+  // is not real: the refusal comes before a connection.
+  it.each(['db-reset.ts', 'seed-labor-history.ts'])(
+    '%s refuses the production database when NODE_ENV is not production',
+    (script) => {
+      const url = `postgres://postgres.${PRODUCTION_SUPABASE_REF}:x@db.invalid:5432/postgres`;
+      const result = spawnSync('pnpm', ['exec', 'tsx', `scripts/${script}`], {
+        cwd: process.cwd(),
+        encoding: 'utf8',
+        env: { ...process.env, NODE_ENV: 'test', ALLOW_PROD_SEED: '', DATABASE_URL: url, DIRECT_URL: url },
+      });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toMatch(/Refusing to (reset|write)/);
+    },
+    60_000,
+  );
 });
 
 describe('withSnapshotPassword', () => {
