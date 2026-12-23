@@ -73,7 +73,7 @@ describe.skipIf(!available)('DYN-27 exports apply the field and scope rules of t
     for (const format of ['csv', 'xlsx'] as const) {
       const file = await exportBoard(rep, { boardId: dealsBoardId, format, includeSubitems: false });
       expect(file.rowCount).toBeGreaterThan(0);
-      if (format === 'xlsx') continue;
+      // The workbook is a stored (uncompressed) zip, so its cell text reads straight from the bytes.
       const csv = text(file.body);
       expect(csv).toContain('Fleet rollout');
       expect(csv).toContain('Visible Account 7731');
