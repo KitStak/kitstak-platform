@@ -8,6 +8,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { request, type APIRequestContext } from '@playwright/test';
+import { LOCAL_ONLY_PROXY } from '@kitstak/config/playwright/local-hosts';
 import { loadCredentials } from './credentials';
 import { withLock } from './lockfile';
 import { ADMIN_AUTH_STATUS, ADMIN_STORAGE_STATE, AUTH_DIR, AUTH_LOCK_FILE, baseUrl } from './paths';
@@ -27,6 +28,7 @@ interface SessionPayload {
 async function newContext(storageState?: string): Promise<APIRequestContext> {
   const origin = baseUrl();
   return request.newContext({
+    proxy: LOCAL_ONLY_PROXY,
     baseURL: origin,
     // Mutating requests must carry a trusted Origin (proxy + Better Auth both check it).
     extraHTTPHeaders: { origin },
