@@ -375,8 +375,8 @@ export const SO_TYPE_FLAGS: readonly SoTypeFlag[] = SO_TYPE_FLAG_SECTIONS.flatMa
 
 /**
  * Behaviours a runtime consumer actually reads (allocation, picking, packing, shipping). Every
- * other switch renders read-only with a "Coming soon" badge, so an admin never flips a setting
- * that silently does nothing (REQ-R2-1). A consumer module adds its key here when it wires one.
+ * other switch is left off the form (UX-08), so an admin never flips a setting that silently does
+ * nothing (REQ-R2-1). A consumer module adds its key here when it wires one.
  */
 export const SO_TYPE_FLAGS_ENFORCED: ReadonlySet<SoTypeFlag> = new Set<SoTypeFlag>([
   'createBackOrder',
@@ -385,16 +385,15 @@ export const SO_TYPE_FLAGS_ENFORCED: ReadonlySet<SoTypeFlag> = new Set<SoTypeFla
 ]);
 export const isSoTypeFlagEnforced = (key: string): boolean => SO_TYPE_FLAGS_ENFORCED.has(key as SoTypeFlag);
 
-/** Merge conditions with no consumer yet (no column on the order): shown disabled, "Coming soon". */
-export const isMergeCriterionComingSoon = (key: string): boolean =>
-  MERGE_CRITERIA.some((c) => c.key === key && 'comingSoon' in c && c.comingSoon === true);
-
 /**
- * Location Zone settings read by put-away (src/server/domain/putaway.ts): matched product groups
- * (Check Product Group / Location Zone Match), zone priority (the Zone Priority sort) and Max
- * locations per SKU (a location new to the SKU is refused once the zone holds it in that many).
+ * The order behaviours the form lists: the ones that work, and any other that was switched on
+ * earlier, so a saved value is still seen. A section with nothing to show is left out.
  */
-export const ZONE_PUTAWAY_SETTINGS_ENFORCED = true;
+export const soTypeFlagSections = (saved: readonly string[]) =>
+  SO_TYPE_FLAG_SECTIONS.map((section) => ({
+    title: section.title,
+    flags: section.flags.filter((f) => isSoTypeFlagEnforced(f.key) || saved.includes(f.key)),
+  })).filter((section) => section.flags.length > 0);
 export const soTypeFlagLabel = (key: string): string =>
   SO_TYPE_FLAG_SECTIONS.flatMap((s) => [...s.flags]).find((f) => f.key === key)?.label ?? key;
 
