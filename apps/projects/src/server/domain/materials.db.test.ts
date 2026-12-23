@@ -35,8 +35,10 @@ it.skipIf(!(await databaseReady(['pm.material_requirements'])))(
         neededBy: '2027-02-01',
         status: 'needed',
       });
-      const tape = await createMaterial(owner, project.id, { name: 'Tape', quantity: 12 });
+      const tape = await createMaterial(owner, project.id, { name: 'Tape', quantity: 12, neededBy: '' });
       expect(tape.unit).toBe('each');
+      // An empty date means no date.
+      expect(tape.neededBy).toBeNull();
       expect((await getProjectDetail(owner, { id: project.id })).materials.map((m) => m.name)).toEqual([
         'Shipping cartons',
         'Tape',

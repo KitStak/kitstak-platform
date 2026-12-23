@@ -70,7 +70,7 @@ function values(input: MaterialInput) {
   if (input.neededBy !== undefined) {
     if (input.neededBy && !isIsoDate(input.neededBy))
       throw invalid('Pick a valid date.', { neededBy: 'Pick a valid date.' });
-    set.neededBy = input.neededBy;
+    set.neededBy = input.neededBy || null;
   }
   if (input.status !== undefined) {
     if (!MATERIAL_STATUSES.includes(input.status))
