@@ -628,6 +628,10 @@ be overwritten (`role-editor.db.test.ts`).
 
 ### 9.3 Snapshots on issued documents (DB-09)
 
+An approved WMS bill keeps the client's name as it was at approval (tenant migration 0026). A bill moved back to
+Draft follows the client again. Bills approved before 0026 hold the name as it was when 0026 ran. The database does
+not refuse a change to the name.
+
 An issued Ledger invoice keeps its own customer header, and the database refuses a change to it (Ledger 0032,
 `KL011`, PR #450). Invoices issued before Ledger 0018 hold the customer as it was when 0018 ran, not as it
 was at issue. The earlier values cannot be recovered, and later customer edits no longer change them.
@@ -642,7 +646,6 @@ a day on an approved week (Crew 0025, `KC006`), so the wage behind approved hour
 correct one is a later start date, or to reopen the week. What still reads live data:
 
 - Ledger estimates, statements, aging and the CSV exports read the customer as it is today.
-- The WMS billing report header reads the client as it is today.
 - CRM quotes store the total only, not the lines' item names and prices at the time.
 
 Each of these needs a decision on whether the document is a record (store the values) or a view (read live).

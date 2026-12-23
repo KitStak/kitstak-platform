@@ -199,7 +199,8 @@ export const PANEL_SECTIONS = {
   'crm.project.deal': {
     entity: 'project',
     app: 'crm',
-    title: 'Deal',
+    // The linked CRM record is a deal or an account, so the tab does not say which.
+    title: 'CRM',
     permission: 'crm.items.read',
     integrations: { projects: 'projects.crm.deals' },
   },
