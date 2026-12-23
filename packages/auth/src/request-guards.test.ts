@@ -6,6 +6,9 @@ import {
   isAllowedOrigin,
   isAllowedWriteOrigin,
   isSafeMethod,
+  originDecision,
+  writeOriginDecision,
+  type OriginRequest,
 } from './request-guards';
 
 it('preserves valid JSON and translates malformed input to the local validation error', async () => {
@@ -75,6 +78,49 @@ describe('isAllowedOrigin', () => {
   });
 });
 
+describe('isAllowedOrigin decision table, the rows the cases above leave out', () => {
+  it('when Origin is present it decides alone; Sec-Fetch-Site is not read', () => {
+    expect(isAllowedOrigin(request('POST', { origin: APP, 'sec-fetch-site': 'cross-site' }), trusted)).toBe(
+      true,
+    );
+    expect(
+      isAllowedOrigin(request('POST', { origin: PORTAL, 'sec-fetch-site': 'cross-site' }), trusted),
+    ).toBe(true);
+    expect(
+      isAllowedOrigin(
+        request('POST', { origin: 'https://evil.test', 'sec-fetch-site': 'same-origin' }),
+        trusted,
+      ),
+    ).toBe(false);
+  });
+
+  it('without an Origin, an unknown Sec-Fetch-Site value passes', () => {
+    expect(isAllowedOrigin(request('POST', { 'sec-fetch-site': 'something-new' }), trusted)).toBe(true);
+  });
+
+  it('an empty Origin counts as no Origin', () => {
+    expect(isAllowedOrigin(request('POST', { origin: '' }), trusted)).toBe(true);
+    expect(isAllowedOrigin(request('POST', { origin: '', 'sec-fetch-site': 'cross-site' }), trusted)).toBe(
+      false,
+    );
+  });
+
+  it('Referer is never read', () => {
+    expect(isAllowedOrigin(request('POST', { referer: 'https://evil.test/page' }), trusted)).toBe(true);
+    expect(
+      isAllowedOrigin(request('POST', { origin: 'https://evil.test', referer: `${APP}/things` }), trusted),
+    ).toBe(false);
+  });
+
+  it('a malformed request URL (no Request can hold one) is read only when Origin is present', () => {
+    const malformed = (headers: Record<string, string>) =>
+      ({ method: 'POST', url: 'not a url', headers: new Headers(headers) }) as unknown as Request;
+    expect(isAllowedOrigin(malformed({}), trusted)).toBe(true);
+    expect(isAllowedOrigin(malformed({ 'sec-fetch-site': 'cross-site' }), trusted)).toBe(false);
+    expect(() => isAllowedOrigin(malformed({ origin: APP }), trusted)).toThrow(TypeError);
+  });
+});
+
 describe('isAllowedWriteOrigin', () => {
   it('lets reads through from anywhere', () => {
     for (const method of ['GET', 'HEAD', 'OPTIONS'])
@@ -87,6 +133,222 @@ describe('isAllowedWriteOrigin', () => {
       expect(isAllowedWriteOrigin(request(method, { 'sec-fetch-site': 'cross-site' }), trusted)).toBe(false);
       expect(isAllowedWriteOrigin(request(method, { origin: PORTAL }), trusted)).toBe(true);
     }
+  });
+});
+
+describe('originDecision', () => {
+  const EVIL = 'https://evil.test';
+  const ALLOWED = { allowed: true };
+  const malformed = (headers: Record<string, string> = {}): OriginRequest => ({
+    method: 'POST',
+    url: 'not a url',
+    headers: new Headers(headers),
+  });
+
+  it('gives the reason for each refusal under the default rules', () => {
+    expect(originDecision(request('POST', { origin: APP }), { trusted })).toEqual(ALLOWED);
+    expect(originDecision(request('POST', { origin: PORTAL }), { trusted })).toEqual(ALLOWED);
+    expect(originDecision(request('POST'))).toEqual(ALLOWED);
+    expect(originDecision(request('POST', { origin: EVIL }), { trusted })).toEqual({
+      allowed: false,
+      reason: 'untrusted_origin',
+      origin: EVIL,
+    });
+    expect(originDecision(request('POST', { origin: 'null' }), { trusted })).toEqual({
+      allowed: false,
+      reason: 'opaque_origin',
+      origin: 'null',
+    });
+    expect(originDecision(request('POST', { 'sec-fetch-site': 'cross-site' }), { trusted })).toEqual({
+      allowed: false,
+      reason: 'cross_site',
+      fetchSite: 'cross-site',
+    });
+  });
+
+  it('agrees with isAllowedOrigin on every row of the default table', () => {
+    const rows: Record<string, string>[] = [
+      {},
+      { origin: APP },
+      { origin: PORTAL },
+      { origin: EVIL },
+      { origin: 'null' },
+      { origin: '' },
+      { 'sec-fetch-site': 'cross-site' },
+      { 'sec-fetch-site': 'same-site' },
+      { 'sec-fetch-site': 'same-origin' },
+      { 'sec-fetch-site': 'none' },
+      { origin: APP, 'sec-fetch-site': 'cross-site' },
+      { referer: `${EVIL}/page` },
+    ];
+    for (const headers of rows)
+      for (const method of ['GET', 'POST']) {
+        const label = `${method} ${JSON.stringify(headers)}`;
+        expect(originDecision(request(method, headers), { trusted }).allowed, label).toBe(
+          isAllowedOrigin(request(method, headers), trusted),
+        );
+        expect(writeOriginDecision(request(method, headers), { trusted }).allowed, label).toBe(
+          isAllowedWriteOrigin(request(method, headers), trusted),
+        );
+      }
+  });
+
+  it('by default a literal null in the trusted list still matches Origin: null', () => {
+    // Kept as it was before `refuseOpaqueOrigin` existed. Listed for the owner in TD-52.
+    expect(originDecision(request('POST', { origin: 'null' }), { trusted: () => ['null'] })).toEqual(ALLOWED);
+  });
+
+  describe('writeOriginDecision', () => {
+    it('passes safe methods and holds writes to the rules it is given', () => {
+      const rules = { trusted, withoutOrigin: 'same-origin-only' } as const;
+      for (const method of ['GET', 'head', 'OPTIONS'])
+        expect(writeOriginDecision(request(method, { origin: EVIL }), rules)).toEqual(ALLOWED);
+      expect(writeOriginDecision(malformed(), { refuseUnreadableUrl: true })).toEqual({
+        allowed: false,
+        reason: 'unreadable_url',
+      });
+      expect(writeOriginDecision({ ...malformed(), method: 'GET' }, { refuseUnreadableUrl: true })).toEqual(
+        ALLOWED,
+      );
+      expect(writeOriginDecision(request('POST', { 'sec-fetch-site': 'same-site' }), rules)).toEqual({
+        allowed: false,
+        reason: 'cross_site',
+        fetchSite: 'same-site',
+      });
+    });
+  });
+
+  describe("rule withoutOrigin: 'same-origin-only' (CRM)", () => {
+    const rules = { trusted, withoutOrigin: 'same-origin-only' } as const;
+
+    it('with no Origin, passes only same-origin, none or no Sec-Fetch-Site', () => {
+      for (const site of ['same-origin', 'none'])
+        expect(originDecision(request('POST', { 'sec-fetch-site': site }), rules), site).toEqual(ALLOWED);
+      expect(originDecision(request('POST'), rules)).toEqual(ALLOWED);
+      for (const fetchSite of ['cross-site', 'same-site', 'something-new'])
+        expect(originDecision(request('POST', { 'sec-fetch-site': fetchSite }), rules), fetchSite).toEqual({
+          allowed: false,
+          reason: 'cross_site',
+          fetchSite,
+        });
+    });
+
+    it('changes nothing when an Origin is present', () => {
+      expect(
+        originDecision(request('POST', { origin: PORTAL, 'sec-fetch-site': 'same-site' }), rules),
+      ).toEqual(ALLOWED);
+      expect(
+        originDecision(request('POST', { origin: EVIL, 'sec-fetch-site': 'same-origin' }), rules),
+      ).toEqual({ allowed: false, reason: 'untrusted_origin', origin: EVIL });
+    });
+
+    it("is the default when set to 'refuse-cross-site'", () => {
+      const loose = { trusted, withoutOrigin: 'refuse-cross-site' } as const;
+      expect(originDecision(request('POST', { 'sec-fetch-site': 'same-site' }), loose)).toEqual(ALLOWED);
+      expect(originDecision(request('POST', { 'sec-fetch-site': 'cross-site' }), loose).allowed).toBe(false);
+    });
+  });
+
+  describe('rule refuseOpaqueOrigin (CRM)', () => {
+    it('refuses Origin: null even when the trusted list holds it', () => {
+      const rules = { trusted: () => ['null', PORTAL], refuseOpaqueOrigin: true };
+      expect(originDecision(request('POST', { origin: 'null' }), rules)).toEqual({
+        allowed: false,
+        reason: 'opaque_origin',
+        origin: 'null',
+      });
+      expect(originDecision(request('POST', { origin: PORTAL }), rules)).toEqual(ALLOWED);
+    });
+  });
+
+  describe('rule refuseUnreadableUrl (CRM)', () => {
+    it('refuses a request URL that cannot be parsed, before any header', () => {
+      const refusal = { allowed: false, reason: 'unreadable_url' };
+      const rules = { trusted, refuseUnreadableUrl: true };
+      expect(originDecision(malformed(), rules)).toEqual(refusal);
+      expect(originDecision(malformed({ origin: PORTAL }), rules)).toEqual(refusal);
+      expect(originDecision(malformed({ 'sec-fetch-site': 'same-origin' }), rules)).toEqual(refusal);
+    });
+
+    it('without it, the URL is read only for an Origin, and an unreadable one throws', () => {
+      expect(originDecision(malformed(), { trusted })).toEqual(ALLOWED);
+      expect(() => originDecision(malformed({ origin: PORTAL }), { trusted })).toThrow(TypeError);
+    });
+
+    it('changes nothing for a readable URL', () => {
+      const rules = { trusted, refuseUnreadableUrl: true };
+      expect(originDecision(request('POST', { origin: APP }), rules)).toEqual(ALLOWED);
+      expect(originDecision(request('POST', { origin: EVIL }), rules).allowed).toBe(false);
+    });
+  });
+
+  describe('rule appHost (WMS)', () => {
+    const host = 'pulse.kitstak.test';
+
+    it('knows the app by host, whatever the scheme of the Origin', () => {
+      expect(originDecision(request('POST', { origin: APP }), { appHost: host })).toEqual(ALLOWED);
+      expect(originDecision(request('POST', { origin: `http://${host}` }), { appHost: host })).toEqual(
+        ALLOWED,
+      );
+    });
+
+    it('refuses another host, another port, a look-alike and an Origin that is no URL', () => {
+      for (const origin of [EVIL, `${APP}:8443`, `${APP}.evil.test`, 'not a url'])
+        expect(originDecision(request('POST', { origin }), { appHost: host }), origin).toEqual({
+          allowed: false,
+          reason: 'untrusted_origin',
+          origin,
+        });
+      expect(originDecision(request('POST', { origin: 'null' }), { appHost: host })).toEqual({
+        allowed: false,
+        reason: 'opaque_origin',
+        origin: 'null',
+      });
+    });
+
+    it('uses the given host, not the request URL', () => {
+      const other = { appHost: 'wms.kitstak.test' };
+      expect(originDecision(request('POST', { origin: APP }), other).allowed).toBe(false);
+      expect(originDecision(request('POST', { origin: 'https://wms.kitstak.test' }), other)).toEqual(ALLOWED);
+      expect(originDecision(malformed({ origin: APP }), { appHost: host })).toEqual(ALLOWED);
+    });
+
+    it('with an unknown host (null) matches no Origin, and still passes a request without one', () => {
+      expect(originDecision(request('POST', { origin: APP }), { appHost: null }).allowed).toBe(false);
+      expect(originDecision(request('POST', { origin: 'not a url' }), { appHost: null }).allowed).toBe(false);
+      expect(originDecision(request('POST'), { appHost: null })).toEqual(ALLOWED);
+    });
+
+    it('still allows a trusted origin when a list is given, and none when it is not', () => {
+      expect(originDecision(request('POST', { origin: PORTAL }), { appHost: host, trusted })).toEqual(
+        ALLOWED,
+      );
+      expect(originDecision(request('POST', { origin: PORTAL }), { appHost: host }).allowed).toBe(false);
+    });
+  });
+
+  describe('rule crossSiteBeatsOrigin (WMS)', () => {
+    const rules = { trusted, crossSiteBeatsOrigin: true };
+
+    it('refuses Sec-Fetch-Site: cross-site even with an allowed Origin', () => {
+      for (const origin of [APP, PORTAL])
+        expect(
+          originDecision(request('POST', { origin, 'sec-fetch-site': 'cross-site' }), rules),
+          origin,
+        ).toEqual({ allowed: false, reason: 'cross_site', fetchSite: 'cross-site' });
+    });
+
+    it('changes nothing for any other Sec-Fetch-Site value', () => {
+      for (const site of ['same-origin', 'same-site', 'none']) {
+        expect(originDecision(request('POST', { origin: APP, 'sec-fetch-site': site }), rules), site).toEqual(
+          ALLOWED,
+        );
+        expect(
+          originDecision(request('POST', { origin: EVIL, 'sec-fetch-site': site }), rules).allowed,
+          site,
+        ).toBe(false);
+      }
+    });
   });
 });
 

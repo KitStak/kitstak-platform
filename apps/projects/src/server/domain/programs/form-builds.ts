@@ -1,11 +1,12 @@
 /**
  * Build forms (docs/programs/SPEC.md 5.17, 9.2 "a build form makes a build"): a form on a
  * program whose settings map a variant question and a qty question makes one build per answer.
+ * Runs in the caller's transaction, so the build and the form answer are saved together.
  */
 import 'server-only';
 import { and, eq, isNull } from 'drizzle-orm';
 import { matchVariant } from '@kitstak/programs-engine/import';
-import { db } from '@/server/db';
+import type { Executor } from '@/server/db';
 import { programVariants, type Project } from '@/server/db/schema';
 import { invalid } from '@/server/errors';
 import type { DomainContext } from '../_shared';
@@ -13,6 +14,7 @@ import { loadSettings, todayInZone } from './_program';
 import { insertBuild } from './builds';
 
 export async function formBuild(
+  tx: Executor,
   ctx: DomainContext,
   program: Project,
   input: {
@@ -23,8 +25,8 @@ export async function formBuild(
     readonly description: string | null;
   },
 ): Promise<{ taskId: string; number: number }> {
-  const settings = await loadSettings(db, program.id);
-  const variants = await db
+  const settings = await loadSettings(tx, program.id);
+  const variants = await tx
     .select()
     .from(programVariants)
     .where(
@@ -45,19 +47,17 @@ export async function formBuild(
   const qty = input.qtyAnswer.trim();
   if (!/^\d{1,8}(\.\d{1,3})?$/.test(qty) || Number(qty) <= 0)
     throw invalid('Enter how many to build.', { qty: 'Enter how many to build.' });
-  return db.transaction((tx) =>
-    insertBuild(
-      tx,
-      ctx,
-      { project: program, settings, programId: program.id, seesMoney: true, timezone: settings.timezone },
-      {
-        variantId: match.id,
-        buildDate: input.dateAnswer ?? todayInZone(settings.timezone),
-        plannedQty: qty,
-        title: input.title,
-        description: input.description,
-        plannedFrom: 'form',
-      },
-    ),
+  return insertBuild(
+    tx,
+    ctx,
+    { project: program, settings, programId: program.id, seesMoney: true, timezone: settings.timezone },
+    {
+      variantId: match.id,
+      buildDate: input.dateAnswer ?? todayInZone(settings.timezone),
+      plannedQty: qty,
+      title: input.title,
+      description: input.description,
+      plannedFrom: 'form',
+    },
   );
 }

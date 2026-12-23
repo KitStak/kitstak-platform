@@ -4,6 +4,7 @@
  * a target pace, new work coming, the percent of time not on a job and the temp rate. Each one shows the
  * numbers it will make before anything is saved.
  */
+import { useShell } from '@/features/shell/shell-context';
 import { useMemo, useState } from 'react';
 import {
   Button,
@@ -718,6 +719,7 @@ export function TempRateDialog({
   }[];
   readonly current: { readonly classId: string; readonly cents: number } | null;
 }) {
+  const { modules } = useShell();
   const { run, pending, fields } = useRun();
   const first =
     current?.classId ?? classes.find((row) => row.kind === 'temp_agency')?.id ?? classes[0]?.id ?? '';
@@ -742,7 +744,7 @@ export function TempRateDialog({
       <DialogContent size="sm">
         <DialogHeader
           title="What a temp costs"
-          description="The plan prices people short at this hourly wage. It is the wage only, not the real cost with the agency fee. Pulse gives the real cost once it is connected."
+          description={`The plan prices people short at this hourly wage. It is the wage only, not the real cost with the agency fee.${modules.pulse ? ' Pulse gives the real cost.' : ''}`}
         />
         <DialogBody className="flex flex-col gap-3">
           <Field label="Labor class for temps" error={fields.classId ?? null}>

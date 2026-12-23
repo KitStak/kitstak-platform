@@ -291,6 +291,9 @@ async function main() {
    and exists (select from pg_attribute where attrelid=c.oid and attname in ('org_id','organization_id') and not attisdropped)
    and not row_security_active(c.oid)`);
       assert.deepEqual(violations.rows, []);
+      // LIFE-06, SL-6: no service login deletes an organization, its own included.
+      for (const id of ids) await denied('delete from core.organization where id=$1', [id]);
+      await denied('truncate core.organization cascade', []);
       for (const own of ids) {
         const other = ids.find((id) => id !== own)!;
         await run('savepoint auth');

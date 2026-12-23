@@ -23,6 +23,19 @@ import { addDays, todayInZone } from '@/lib/dates';
 import type { DomainContext } from './_shared';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 
+// DB-05: one activity verb can be made to fail, to prove what it shares a transaction with.
+const failing = vi.hoisted(() => ({ verb: null as string | null }));
+vi.mock('@/server/domain/activity', async (original) => {
+  const real = await original<typeof import('@/server/domain/activity')>();
+  return {
+    ...real,
+    logActivity: ((executor, ctx, input) => {
+      if (input.verb === failing.verb) throw new Error(`forced failure of ${input.verb}`);
+      return real.logActivity(executor, ctx, input);
+    }) as typeof real.logActivity,
+  };
+});
+
 const base = (await databaseReady()) && (await dbGuardStatus()).ready;
 async function pmReady(org: TestOrg | null): Promise<boolean> {
   if (!org) return false;
@@ -216,6 +229,113 @@ describe.skipIf(!base)('Ledger tasks in Projects', () => {
       dueDate: null,
     }).catch((error: unknown) => error);
     expect(isDomainError(again) && again.code).toBe('VALIDATION');
+  });
+
+  it('DB-05: a close task that fails to save its Projects task leaves no task in Projects', async ({
+    skip,
+  }) => {
+    if (!ready) return skip('Projects integration links require the sibling schema');
+    const month = today.slice(0, 7);
+    const closeTaskId = await addCloseTask(owner, month, {
+      title: 'File the sales tax',
+      ownerId: owner.userId,
+      dueDate: today,
+    });
+    const input = { projectId, title: 'File the sales tax', assigneeId: owner.userId, dueDate: today };
+    const pmRows = async () =>
+      (
+        await org.query<{ tasks: number; links: number; signals: number }>(
+          `select (select count(*)::int from pm.tasks where org_id = $1) as tasks,
+                  (select count(*)::int from pm.integration_links where org_id = $1 and target_id = $2) as links,
+                  (select count(*)::int from core.event_outbox where org_id = $1 and kind = 'task.created.v1') as signals`,
+          [org.orgId, closeTaskId],
+        )
+      )[0]!;
+    const before = await pmRows();
+    failing.verb = 'close.task_in_projects';
+    try {
+      const failed = await makeCloseTaskInProjects(owner, closeTaskId, input).catch(
+        (error: unknown) => error,
+      );
+      expect(String(failed)).toContain('forced failure');
+    } finally {
+      failing.verb = null;
+    }
+    // Nothing of the first step is left: no Projects task, link or signal, and the close task is free.
+    expect(await pmRows()).toEqual(before);
+    expect(
+      await org.query('select pm_task_id from ledger.close_tasks where org_id = $1 and id = $2', [
+        org.orgId,
+        closeTaskId,
+      ]),
+    ).toEqual([{ pm_task_id: null }]);
+    // The retry makes exactly one.
+    const made = await makeCloseTaskInProjects(owner, closeTaskId, input);
+    expect(made.key).toMatch(/^MONEY-\d+$/);
+    expect(await pmRows()).toMatchObject({ tasks: before.tasks + 1, links: 1 });
+  });
+
+  it('DB-05: two clicks at once on a close task make one Projects task', async ({ skip }) => {
+    if (!ready) return skip('Projects integration links require the sibling schema');
+    const month = today.slice(0, 7);
+    const closeTaskId = await addCloseTask(owner, month, {
+      title: 'Review the accruals',
+      ownerId: owner.userId,
+      dueDate: today,
+    });
+    const input = { projectId, title: 'Review the accruals', assigneeId: null, dueDate: today };
+    const results = await Promise.allSettled([
+      makeCloseTaskInProjects(owner, closeTaskId, input),
+      makeCloseTaskInProjects(owner, closeTaskId, input),
+    ]);
+    const made = results.filter((result) => result.status === 'fulfilled');
+    const refused = results.filter((result) => result.status === 'rejected');
+    expect(made).toHaveLength(1);
+    expect(refused).toHaveLength(1);
+    expect(isDomainError(refused[0]!.reason) && refused[0]!.reason.code).toBe('VALIDATION');
+    const links = await org.query<{ task_id: string }>(
+      `select task_id from pm.integration_links where org_id = $1 and target_type = 'ledger_close_task' and target_id = $2`,
+      [org.orgId, closeTaskId],
+    );
+    expect(links).toHaveLength(1);
+    expect(
+      await org.query('select pm_task_id from ledger.close_tasks where org_id = $1 and id = $2', [
+        org.orgId,
+        closeTaskId,
+      ]),
+    ).toEqual([{ pm_task_id: links[0]!.task_id }]);
+    expect(
+      await org.query(
+        `select count(*)::int as n from ledger.activity where org_id = $1 and verb = 'close.task_in_projects' and entity_id = $2`,
+        [org.orgId, closeTaskId],
+      ),
+    ).toEqual([{ n: 1 }]);
+  });
+
+  it('DB-05: a follow up whose activity row fails leaves no task in Projects', async ({ skip }) => {
+    if (!ready) return skip('Projects integration links require the sibling schema');
+    const count = async () =>
+      (
+        await org.query<{ tasks: number; links: number }>(
+          `select (select count(*)::int from pm.tasks where org_id = $1) as tasks,
+                  (select count(*)::int from pm.integration_links where org_id = $1 and target_type = 'ledger_invoice') as links`,
+          [org.orgId],
+        )
+      )[0]!;
+    const before = await count();
+    failing.verb = 'collections.task_made';
+    try {
+      const failed = await makeFollowUpTask(owner, invoiceId, {
+        projectId,
+        title: 'Chase the promise',
+        assigneeId: null,
+        dueDate: null,
+      }).catch((error: unknown) => error);
+      expect(String(failed)).toContain('forced failure');
+    } finally {
+      failing.verb = null;
+    }
+    expect(await count()).toEqual(before);
   });
 
   it('checks live Projects grants for open and closed months, picker, audit and CSV', async ({ skip }) => {

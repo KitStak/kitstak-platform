@@ -7,6 +7,7 @@
  */
 import { usePathname } from 'next/navigation';
 import { ViewOnlyGuard, ViewOnlyPage, WRITE_LABEL, isWritePath } from '@kitstak/ui/view-only';
+import { WRITE_PATHS } from './write-paths';
 import type { ReactNode } from 'react';
 import { PlanBanner } from '@kitstak/ui/plan-banner';
 import { CommandPalette } from '@/features/command/command-palette';
@@ -14,8 +15,6 @@ import { ShellProvider, type ShellContextValue } from './shell-context';
 import { ShortcutsDialog } from './shortcuts-dialog';
 import { TopBar } from './top-bar';
 import { useShellHotkeys } from './use-shell-hotkeys';
-
-const WRITE_PATHS = ['/people/new'] as const;
 
 function Hotkeys() {
   useShellHotkeys();

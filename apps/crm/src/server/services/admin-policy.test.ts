@@ -15,6 +15,7 @@ import {
   parseIp,
   parseUserAgent,
   purgeDate,
+  trashHoldUntil,
   readKitstakMetadata,
   toCsv,
   writeKitstakMetadata,
@@ -153,6 +154,31 @@ describe('retention + audit helpers', () => {
     expect(purge.toISOString()).toBe('2026-01-31T00:00:00.000Z');
     expect(daysUntil(purge, new Date('2026-01-30T12:00:00Z'))).toBe(1);
     expect(daysUntil(purge, new Date('2026-02-05T00:00:00Z'))).toBe(0);
+  });
+
+  it('a hold moves the purge date, and never brings it forward', () => {
+    const deleted = new Date('2026-01-01T00:00:00Z');
+    const later = new Date('2026-03-01T00:00:00Z');
+    expect(purgeDate(deleted, 30, later)).toEqual(later);
+    expect(purgeDate(deleted, 30, new Date('2026-01-10T00:00:00Z')).toISOString()).toBe(
+      '2026-01-31T00:00:00.000Z',
+    );
+    expect(purgeDate(deleted, 30, null).toISOString()).toBe('2026-01-31T00:00:00.000Z');
+  });
+
+  it('holds the trash below full access, and for the window after the plan row changed (SL-5)', () => {
+    const now = new Date('2026-06-10T12:00:00Z');
+    const ahead = new Date('2026-06-17T12:00:00Z');
+    // View only, locked and a failed read: always the full window ahead, so never reached.
+    for (const access of ['read_only', 'locked', null] as const)
+      expect(trashHoldUntil(access, new Date('2025-01-01T00:00:00Z'), now, 7)).toEqual(ahead);
+    // Back in full two days ago: five more days to restore.
+    expect(trashHoldUntil('full', new Date('2026-06-08T12:00:00Z'), now, 7)).toEqual(
+      new Date('2026-06-15T12:00:00Z'),
+    );
+    // Full and settled, or no plan row at all: nothing holds.
+    expect(trashHoldUntil('full', new Date('2026-06-03T12:00:00Z'), now, 7)).toBeNull();
+    expect(trashHoldUntil('full', null, now, 7)).toBeNull();
   });
 
   it('maps categories to action prefixes and describes actions', () => {

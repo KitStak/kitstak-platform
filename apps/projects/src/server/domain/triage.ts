@@ -7,6 +7,7 @@
 import 'server-only';
 import { and, asc, desc, eq, inArray, lte, or, sql, type SQL } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
+import { inOneTransaction } from '@/server/db/unit-of-work';
 import { forms, projects, triageItems, type TriageItem } from '@/server/db/schema';
 import { invalid, notFound } from '@/server/errors';
 import { INTEGRATION_TARGET_TYPES, type IntegrationTargetType, type Priority } from '@/lib/constants';
@@ -306,38 +307,51 @@ export async function acceptTriageItem(
     settings = form?.settings ?? {};
   }
   if (input.dueDate && !isIsoDate(input.dueDate)) throw invalid('Pick a valid due date.');
-  const task = await createTask(ctx, {
-    projectId: item.projectId,
-    title: cleanText(input.title) ?? item.title,
-    description: item.description,
-    statusId: input.statusId ?? settings.statusId ?? null,
-    sectionId: settings.sectionId ?? null,
-    assigneeId: input.assigneeId !== undefined ? input.assigneeId : (settings.assigneeId ?? null),
-    priority: input.priority ?? (item.priority !== 'none' ? item.priority : (settings.priority ?? 'none')),
-    dueDate: input.dueDate ?? null,
-    labelIds: settings.labelIds ?? [],
-    at: 'top',
-  });
-  if (
-    item.linkType &&
-    item.linkId &&
-    (INTEGRATION_TARGET_TYPES as readonly string[]).includes(item.linkType)
-  ) {
-    await addLink(ctx, {
-      taskId: task.id,
-      targetType: item.linkType as IntegrationTargetType,
-      targetId: item.linkId,
-    }).catch((error: unknown) => {
-      console.error('[triage] could not carry the link over', error);
+  // One transaction: claim the request first, so of two people accepting at once only one makes a
+  // task, and a failure part way leaves no task behind.
+  const { task, row } = await inOneTransaction(db, async () => {
+    const [claimed] = await db
+      .select({ state: triageItems.state })
+      .from(triageItems)
+      .where(and(eq(triageItems.id, item.id), eq(triageItems.orgId, ctx.orgId)))
+      .for('update');
+    if (claimed?.state !== 'pending' && claimed?.state !== 'snoozed')
+      throw invalid('Someone already handled this request.');
+    const task = await createTask(ctx, {
+      projectId: item.projectId,
+      title: cleanText(input.title) ?? item.title,
+      description: item.description,
+      statusId: input.statusId ?? settings.statusId ?? null,
+      sectionId: settings.sectionId ?? null,
+      assigneeId: input.assigneeId !== undefined ? input.assigneeId : (settings.assigneeId ?? null),
+      priority: input.priority ?? (item.priority !== 'none' ? item.priority : (settings.priority ?? 'none')),
+      dueDate: input.dueDate ?? null,
+      labelIds: settings.labelIds ?? [],
+      at: 'top',
     });
-  }
-  const row = await decide(
-    ctx,
-    item,
-    { state: 'accepted', taskId: task.id, snoozedUntil: null },
-    'triage.accepted',
-    { taskId: task.id },
-  );
+    if (
+      item.linkType &&
+      item.linkId &&
+      (INTEGRATION_TARGET_TYPES as readonly string[]).includes(item.linkType)
+    ) {
+      // A link that cannot be carried over does not stop the accept. It runs in its own savepoint,
+      // so a failed statement in it is undone without ending the transaction around it.
+      const link = { targetType: item.linkType as IntegrationTargetType, targetId: item.linkId };
+      await db
+        .transaction(() => addLink(ctx, { taskId: task.id, ...link }))
+        .catch((error: unknown) => {
+          console.error('[triage] could not carry the link over', error);
+        });
+    }
+    const row = await decide(
+      ctx,
+      item,
+      { state: 'accepted', taskId: task.id, snoozedUntil: null },
+      'triage.accepted',
+      { taskId: task.id },
+    );
+    return { task, row };
+  });
   if (item.requesterId && item.requesterId !== ctx.userId) {
     const [project] = await db
       .select({ key: projects.key })
