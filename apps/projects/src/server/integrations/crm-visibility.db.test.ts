@@ -180,6 +180,14 @@ describe.skipIf(!ready)('CRM board rule on Projects reads', () => {
     ).toContainEqual({ target_id: ids.lead });
   });
 
+  it('goes by the organization membership, not the role the Projects context carries', async () => {
+    // With Core roles for Projects, `orgRole` holds the Projects role (a guest can be a Projects admin).
+    const raised: DomainContext = { ...leadsGuest, orgRole: 'admin' };
+    expect([...(await getCrmItems(raised, [ids.bigDeal, ids.lead], 'read')).keys()]).toEqual([ids.lead]);
+    const lowered: DomainContext = { ...owner, orgRole: 'guest' };
+    expect((await getCrmItems(lowered, [ids.bigDeal], 'read')).size).toBe(1);
+  });
+
   it('keeps jobs and automations reading for the organization', async () => {
     const job: DomainContext = { ...outsider, actorKind: 'automation' };
     expect([...(await getCrmItems(job, [ids.bigDeal])).keys()]).toEqual([ids.bigDeal]);

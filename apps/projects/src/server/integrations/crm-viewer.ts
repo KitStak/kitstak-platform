@@ -15,6 +15,7 @@ import { domainAccess } from '@kitstak/capabilities';
 import { crmBoardViewer, crmRead, crmVisibleBoards, type CrmBoardViewer } from '@kitstak/db/crm-read';
 import { resolveAppAssignments, templateAssignment, usesCoreRoles } from '@kitstak/db/member-roles';
 import { unscopedAssignments } from '@kitstak/permissions/effective';
+import { parseOrgRole } from '@kitstak/pm-bridge/permissions';
 import { db } from '@/server/db';
 import type { DomainContext } from '@/server/domain/_shared';
 
@@ -24,8 +25,18 @@ async function load(ctx: DomainContext): Promise<CrmBoardViewer> {
   const { orgId, userId } = ctx;
   if (ctx.actorKind !== 'user')
     return { orgId, userId, role: 'owner', readAll: true, boards: true, items: true };
-  const legacy = templateAssignment('crm', 'crm.' + ctx.orgRole);
-  const loaded = await resolveAppAssignments(db, { app: 'crm', orgId, userId }, legacy ? [legacy] : []);
+  // The organization membership, read here: with Core roles for Projects `ctx.orgRole` is the
+  // person's Projects role, and the CRM rule goes by the organization role.
+  const found = await db.execute<{ role: string }>(sql`
+    select role from core.member where organization_id = ${orgId} and user_id = ${userId} limit 1`);
+  const raw = found.rows[0]?.role;
+  const membership = parseOrgRole(raw);
+  if (!membership) return { orgId, userId, role: 'guest', readAll: false, boards: false, items: false };
+  const legacy = (raw ?? '')
+    .split(',')
+    .map((part) => templateAssignment('crm', 'crm.' + part.trim()))
+    .filter((grant) => grant != null);
+  const loaded = await resolveAppAssignments(db, { app: 'crm', orgId, userId }, legacy);
   const who = {
     kind: 'session',
     orgId,
@@ -35,7 +46,7 @@ async function load(ctx: DomainContext): Promise<CrmBoardViewer> {
   return crmBoardViewer({
     orgId,
     userId,
-    membership: ctx.orgRole,
+    membership,
     coreRoles: usesCoreRoles('crm'),
     assignments: loaded,
     can: (permission) => domainAccess('crm', who, permission, { orgId }).allow,
