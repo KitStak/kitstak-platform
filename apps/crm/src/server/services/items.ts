@@ -3,7 +3,7 @@
  * validation → transactional write → activity_log → realtime NOTIFY → automation events.
  */
 import { and, asc, desc, eq, gt, inArray, isNull, lt, ne, or, type SQL } from 'drizzle-orm';
-import { groups, itemLinks, items, updates } from '@/server/db/schema';
+import { files, groups, itemLinks, items, updates } from '@/server/db/schema';
 import type { StoredCellValue } from '@/server/db/schema/cell-values';
 import { BadRequestError, NotFoundError } from '@/server/http/errors';
 import { publish } from '@/server/realtime/publisher';
@@ -172,7 +172,9 @@ export async function insertItem(
       .select()
       .from(items)
       .where(and(eq(items.id, input.parentItemId), eq(items.orgId, tx.orgId), isNull(items.deletedAt)))
-      .limit(1);
+      .limit(1)
+      // Locked: a move of the parent takes its subitems along, so none may be added in between.
+      .for(ITEM_WRITE_LOCK);
     if (!found || found.boardId !== board.id) throw new NotFoundError('Parent item');
     if (found.parentItemId) throw new BadRequestError('Subitems cannot have their own subitems');
     parent = found;
@@ -384,7 +386,17 @@ export async function moveItem(ctx: ServiceContext, itemId: string, input: MoveI
           .set({ boardId: targetBoard.id, groupId: group.id, values: kept, updatedAt: new Date() })
           .where(eq(items.id, sub.id));
       }
-      await tx.db.update(updates).set({ boardId: targetBoard.id }).where(eq(updates.itemId, item.id));
+      // Updates and files carry the board of their item: it decides who may read them, and they are
+      // deleted with it. The activity log and notifications stay with the board they happened on.
+      const movedIds = [item.id, ...subitems.map((sub) => sub.id)];
+      await tx.db
+        .update(updates)
+        .set({ boardId: targetBoard.id })
+        .where(and(eq(updates.orgId, tx.orgId), inArray(updates.itemId, movedIds)));
+      await tx.db
+        .update(files)
+        .set({ boardId: targetBoard.id })
+        .where(and(eq(files.orgId, tx.orgId), inArray(files.itemId, movedIds)));
     }
 
     const [row] = await tx.db

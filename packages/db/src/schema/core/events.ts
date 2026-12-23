@@ -70,7 +70,8 @@ export const eventRecoveries = coreSchema
       .notNull()
       .references(() => organization.id, { onDelete: 'cascade' }),
     eventId: uuid('event_id').notNull(),
-    actorId: uuid('actor_id').notNull(),
+    /** Who retried or dismissed. Null when the 30 day limit closed it. */
+    actorId: uuid('actor_id'),
     consumer: text('consumer').notNull().default('ledger'),
     attempts: integer('attempts').notNull(),
     reason: text('reason'),

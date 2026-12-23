@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { LOCAL_ONLY_PROXY } from '@kitstak/config/playwright/local-hosts';
 import { e2eBaseUrl, storageStatePath } from './tests/e2e/fixtures/roles';
 
 /**
@@ -27,6 +28,8 @@ export default defineConfig({
   reporter: [['list'], ['html', { outputFolder: `${OUTPUT_ROOT}/report`, open: 'never' }]],
   use: {
     baseURL,
+    // Only this machine: a redirect or a link to any other host fails (F-147).
+    proxy: LOCAL_ONLY_PROXY,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     viewport: { width: 1440, height: 900 },
