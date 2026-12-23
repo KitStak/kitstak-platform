@@ -1,10 +1,12 @@
 /**
  * Typed application errors. Services throw these; `withApi` maps them to the JSON envelope
- * `{ ok: false, error: { code, message, details? } }` with the matching HTTP status.
+ * `{ ok: false, error: { code, message, fields?, details? } }` with the matching HTTP status. `error` is the
+ * one API error contract (`@kitstak/contracts/api-error`); `ok` stays for clients that read it.
  * Anything that is not an `AppError` becomes a generic 500 with no internals leaked.
  */
 
 import { publicError, BASE_ERROR_STATUS } from '@kitstak/auth/domain-errors';
+import { apiError } from '@kitstak/contracts/api-error';
 
 export const ERROR_CODES = {
   BAD_REQUEST: 400,
@@ -30,7 +32,21 @@ export interface ErrorBody {
   readonly code: ErrorCode;
   readonly message: string;
   readonly module?: 'crm';
+  /** One message per invalid field, keyed by its path. The full list stays in `details.issues`. */
+  readonly fields?: Readonly<Record<string, string>>;
   readonly details?: unknown;
+}
+
+/** The first message of each field in a validation failure's `details.issues`. */
+function issueFields(details: unknown): Record<string, string> | undefined {
+  const issues = (details as { issues?: unknown } | undefined)?.issues;
+  if (!Array.isArray(issues)) return undefined;
+  const fields: Record<string, string> = {};
+  for (const issue of issues as readonly Partial<FieldIssue>[]) {
+    if (typeof issue?.path !== 'string' || typeof issue.message !== 'string') continue;
+    fields[issue.path] ??= issue.message;
+  }
+  return fields;
 }
 
 export class AppError extends Error {
@@ -54,11 +70,12 @@ export class AppError extends Error {
   }
 
   toBody(): ErrorBody {
-    return {
+    return apiError({
       ...publicError(this),
-      ...(this.code === 'entitlement.missing' ? { module: 'crm' as const } : {}),
-      ...(this.details === undefined ? {} : { details: this.details }),
-    };
+      fields: this.code === 'VALIDATION_FAILED' ? issueFields(this.details) : undefined,
+      details: this.details,
+      module: this.code === 'entitlement.missing' ? 'crm' : undefined,
+    }) as ErrorBody;
   }
 }
 

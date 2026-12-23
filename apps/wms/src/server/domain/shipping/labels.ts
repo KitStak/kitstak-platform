@@ -514,6 +514,8 @@ export async function voidLabel(
   db: AppDb,
   ctx: DomainCtx,
   input: { shipmentId: string },
+  /** Runs inside the void transaction after its writes, so a caller's own rows commit or roll back with it. */
+  afterVoid?: (tx: AppDb) => Promise<void>,
 ): Promise<{ voided: number }> {
   const shipment = (
     await db.select().from(schema.shipments).where(eq(schema.shipments.id, input.shipmentId)).limit(1)
@@ -612,6 +614,7 @@ export async function voidLabel(
         .set({ returnTrackingNumbers: remaining, updatedBy: ctx.userId })
         .where(eq(schema.shipmentOrders.id, order.id));
     }
+    if (afterVoid) await afterVoid(tx);
     return { voided: ids.length };
   });
 }
@@ -631,6 +634,8 @@ export async function createReturnLabel(
   ctx: DomainCtx,
   input: ReturnLabelInput,
   opts?: ShippingOptions,
+  /** Runs inside the label transaction after its writes, so a caller's own rows commit or roll back with it. */
+  afterInsert?: (tx: AppDb, shipment: ShipmentRow) => Promise<void>,
 ): Promise<{ shipment: ShipmentRow; trackingNumber: string }> {
   const order = await loadOrder(db, ctx, input.orderId);
   const ro = input.returnOrderId
@@ -686,6 +691,7 @@ export async function createReturnLabel(
         })
         .where(eq(schema.returnOrders.id, ro.id));
     }
+    if (afterInsert) await afterInsert(tx, row);
     return { shipment: row, trackingNumber: tracking };
   });
 }

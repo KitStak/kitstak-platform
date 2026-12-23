@@ -7,7 +7,7 @@ import { groups, itemLinks, items, updates } from '@/server/db/schema';
 import type { StoredCellValue } from '@/server/db/schema/cell-values';
 import { BadRequestError, NotFoundError } from '@/server/http/errors';
 import { publish } from '@/server/realtime/publisher';
-import { requireBoard, requireItem, type BoardRow, type ItemRow } from './access';
+import { ITEM_WRITE_LOCK, requireBoard, requireItem, type BoardRow, type ItemRow } from './access';
 import { logActivity } from './activity';
 import { validateValues, type ValidationColumn } from './cell-validation';
 import { inTransaction, type ServiceContext, concurrently } from './context';
@@ -253,7 +253,9 @@ export async function updateItem(
   input: UpdateItemInput,
 ): Promise<ItemDto> {
   return inTransaction(ctx, async (tx) => {
-    const { item, board } = await requireItem(tx, itemId, 'write');
+    // Locked: the values the patch, the close-out guard and the events are computed from are the
+    // committed ones, so a concurrent edit of another column is kept and a deal closes once.
+    const { item, board } = await requireItem(tx, itemId, 'write', { forUpdate: true });
     const boardColumns = await loadBoardColumns(tx, board.id);
     let patch = input.values ? await validateValues(tx, boardColumns, input.values, scopeOf(item)) : {};
     // A deal moved to won or lost leaves the pipeline: 100% or 0%, and the Closed group (F-12).
@@ -313,7 +315,8 @@ export async function setCellValue(
 
 export async function moveItem(ctx: ServiceContext, itemId: string, input: MoveItemInput): Promise<ItemDto> {
   return inTransaction(ctx, async (tx) => {
-    const { item, board } = await requireItem(tx, itemId, 'write');
+    // Locked: the move writes `values` back, so it must not start from a stale read.
+    const { item, board } = await requireItem(tx, itemId, 'write', { forUpdate: true });
     if (item.parentItemId) {
       // Subitems reorder within their parent only.
       const position = await placeItem(
@@ -366,7 +369,9 @@ export async function moveItem(ctx: ServiceContext, itemId: string, input: MoveI
       const subitems = await tx.db
         .select()
         .from(items)
-        .where(and(eq(items.parentItemId, item.id), eq(items.orgId, tx.orgId)));
+        .where(and(eq(items.parentItemId, item.id), eq(items.orgId, tx.orgId)))
+        .orderBy(asc(items.id))
+        .for(ITEM_WRITE_LOCK);
       for (const sub of subitems) {
         const kept = Object.fromEntries(
           Object.entries(sub.values).filter(([key]) => {
