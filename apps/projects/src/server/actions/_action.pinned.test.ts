@@ -52,6 +52,7 @@ const CTX = {
   orgRole: 'owner',
   coreAssignments: CONTEXT.coreAssignments,
   actorKind: 'user',
+  signedInAt: null,
 };
 
 beforeEach(() => {

@@ -257,11 +257,20 @@ describe('no query path around the database guard', () => {
   });
 
   it('runs API handlers and server actions inside withOrg', () => {
+    // API routes: the binding names the scope, says the rights check runs inside it, and each of the
+    // four wrappers hands that check to the shared runner (`@kitstak/auth/route-runner`), which runs
+    // it and the handler inside the scope.
+    const api = read(path.join(SRC, 'server/http/api.ts'));
+    expect(api).toMatch(
+      /scope: \(context, work\) => withOrg\(context\.org\.id, work\),\s*permission: 'in-scope',/,
+    );
+    expect(api.match(/\broutes\.handle\(\{/g)).toHaveLength(4);
     expect(
-      read(path.join(SRC, 'server/http/api.ts')).match(
-        /withOrg\(context\.org\.id, async \(\) => \{\s*const access = await requireApiPermission\(ctx, options\.permission\);\s*return handler\(/g,
-      ),
+      api.match(/authorize: \(\{ ctx \}\) => requireApiPermission\(ctx, options\.permission\),/g),
     ).toHaveLength(4);
+    expect(read(path.join(SRC, '../../../packages/auth/src/route-runner.ts'))).toMatch(
+      /runner\.scope\(context, async \(\) => \{\s*const granted = early \? early\.granted : await call\.authorize\(subject\);\s*return call\.handler\(/,
+    );
     // Server actions: the binding names the scope, and the shared runner (`@kitstak/auth/action-runner`)
     // runs the permission check and the handler inside it.
     expect(read(path.join(SRC, 'server/actions/_action.ts'))).toMatch(
