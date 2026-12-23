@@ -69,5 +69,5 @@ export async function publishShipmentConfirmed(tx: Tx, ctx: DomainCtx, order: Sh
     },
   });
   if (result === 'invalid')
-    log.warn('wms.workflow_event_skipped', { kind: 'shipment.confirmed.v1', entityId: order.id });
+    log.warn('workflow.event_skipped', { kind: 'shipment.confirmed.v1', entityId: order.id });
 }
