@@ -20,20 +20,54 @@ export function programPicksLive(): boolean {
   return programPageLive('workspace') && programPageLive('overlays');
 }
 
+/** What a pick does: log today's output, or open the build planner. */
+export type ProgramPick = 'log' | 'plan';
+
+/** The part of a program the picker rule reads. */
+export interface PickableProgram {
+  readonly status: string;
+  readonly canLog: boolean;
+  readonly canPlan: boolean;
+}
+
+/** The running programs this person may do the pick in: `output:log` to log, `build:plan` to plan. */
+export function programsForPick<T extends PickableProgram>(
+  pick: ProgramPick,
+  programs: readonly T[],
+): readonly T[] {
+  return programs.filter(
+    (program) =>
+      (program.status === 'active' || program.status === 'on_hold') &&
+      (pick === 'log' ? program.canLog : program.canPlan),
+  );
+}
+
 export type ProgramCreateId = 'new-program' | 'new-build' | 'log-output' | 'plan-builds' | 'floor-today';
 
+export interface ProgramCreateViewer {
+  /** May start a project or a program: the `project:create` right, on a plan that is not view only. */
+  readonly canCreate: boolean;
+  /** Quick add has a program or a project to offer this person for a build (`useQuickAddPlaces`). */
+  readonly canAddBuild: boolean;
+  readonly programs: readonly PickableProgram[];
+}
+
 /**
- * The program rows of the Create group, in order. New program needs `canCreate`; the others need a
- * program to act on. Each row shows only once the page or form it opens exists (kit/live-pages.ts).
+ * The program rows of the Create group, in order. New program needs `canCreate`. The others need a
+ * program, and all but Floor today, which only reads, a right in one. Each row shows only once the
+ * page or form it opens exists (kit/live-pages.ts).
  */
-export function programCreateEntries(canCreate: boolean, hasPrograms: boolean): readonly ProgramCreateId[] {
+export function programCreateEntries(viewer: ProgramCreateViewer): readonly ProgramCreateId[] {
+  const { canCreate, canAddBuild, programs } = viewer;
   const entries: ProgramCreateId[] = [];
   if (canCreate && newProgramHref() !== null) entries.push('new-program');
-  if (hasPrograms) {
-    if (newBuildLive()) entries.push('new-build');
-    if (programPicksLive()) entries.push('log-output', 'plan-builds');
-    if (floorTodayHref() !== null) entries.push('floor-today');
+  if (programs.length === 0) return entries;
+  if (canAddBuild && newBuildLive()) entries.push('new-build');
+  if (programPicksLive()) {
+    if (programsForPick('log', programs).length > 0) entries.push('log-output');
+    if (programsForPick('plan', programs).length > 0) entries.push('plan-builds');
   }
+  if (floorTodayHref() !== null) entries.push('floor-today');
   return entries;
 }
 

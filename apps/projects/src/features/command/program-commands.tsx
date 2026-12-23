@@ -36,9 +36,16 @@ import {
   programHref,
 } from '@/features/programs/kit/live-pages';
 import { Item, REMOTE, groupClass } from './palette-item';
-import { programCreateEntries, programPicksLive, programWorkspaceActions } from './palette-rules';
+import {
+  programCreateEntries,
+  programPicksLive,
+  programsForPick,
+  programWorkspaceActions,
+  type ProgramCreateViewer,
+  type ProgramPick,
+} from './palette-rules';
 
-export type ProgramPick = 'log' | 'plan';
+export type { ProgramPick };
 
 const VIEW_LABEL: Readonly<Record<BuildView, string>> = {
   runs: 'Runs',
@@ -87,25 +94,23 @@ export function pickHref(
 export { programPicksLive };
 
 /** Whether ProgramCreateItems would show anything. */
-export function programCreateLive(canCreate: boolean, hasPrograms: boolean): boolean {
-  return programCreateEntries(canCreate, hasPrograms).length > 0;
+export function programCreateLive(viewer: ProgramCreateViewer): boolean {
+  return programCreateEntries(viewer).length > 0;
 }
 
 export function ProgramCreateItems({
-  canCreate,
-  hasPrograms,
+  viewer,
   go,
   onNewBuild,
   onPick,
 }: {
-  readonly canCreate: boolean;
-  readonly hasPrograms: boolean;
+  readonly viewer: ProgramCreateViewer;
   readonly go: (href: string) => void;
   readonly onNewBuild: () => void;
   readonly onPick: (pick: ProgramPick) => void;
 }) {
   // Who is offered which entry is decided in palette-rules.ts.
-  const shown = new Set(programCreateEntries(canCreate, hasPrograms));
+  const shown = new Set(programCreateEntries(viewer));
   const newProgram = shown.has('new-program') ? newProgramHref() : null;
   const floor = shown.has('floor-today') ? floorTodayHref() : null;
   return (
@@ -121,53 +126,49 @@ export function ProgramCreateItems({
           New program
         </Item>
       ) : null}
-      {hasPrograms ? (
-        <>
-          {shown.has('new-build') ? (
-            <Item
-              value="new-build"
-              keywords={['create', 'build', 'batch', 'kit']}
-              onSelect={onNewBuild}
-              icon={<Boxes aria-hidden className="size-4" />}
-              meta="A batch of one kit for one day"
-            >
-              New build
-            </Item>
-          ) : null}
-          {shown.has('log-output') && shown.has('plan-builds') ? (
-            <>
-              <Item
-                value="log-output"
-                keywords={['log', 'output', 'built', 'count', 'program']}
-                onSelect={() => onPick('log')}
-                icon={<ClipboardPen aria-hidden className="size-4" />}
-                meta="Pick a program, then log today's output"
-              >
-                Log output
-              </Item>
-              <Item
-                value="plan-builds"
-                keywords={['plan', 'builds', 'planner', 'week']}
-                onSelect={() => onPick('plan')}
-                icon={<CalendarRange aria-hidden className="size-4" />}
-                meta="Pick a program, then open the planner"
-              >
-                Plan builds
-              </Item>
-            </>
-          ) : null}
-          {floor ? (
-            <Item
-              value="floor-today"
-              keywords={['floor', 'today', 'runs', 'production']}
-              onSelect={() => go(floor)}
-              icon={<Factory aria-hidden className="size-4" />}
-              meta="Every run on the floor today"
-            >
-              Floor today
-            </Item>
-          ) : null}
-        </>
+      {shown.has('new-build') ? (
+        <Item
+          value="new-build"
+          keywords={['create', 'build', 'batch', 'kit']}
+          onSelect={onNewBuild}
+          icon={<Boxes aria-hidden className="size-4" />}
+          meta="A batch of one kit for one day"
+        >
+          New build
+        </Item>
+      ) : null}
+      {shown.has('log-output') ? (
+        <Item
+          value="log-output"
+          keywords={['log', 'output', 'built', 'count', 'program']}
+          onSelect={() => onPick('log')}
+          icon={<ClipboardPen aria-hidden className="size-4" />}
+          meta="Pick a program, then log today's output"
+        >
+          Log output
+        </Item>
+      ) : null}
+      {shown.has('plan-builds') ? (
+        <Item
+          value="plan-builds"
+          keywords={['plan', 'builds', 'planner', 'week']}
+          onSelect={() => onPick('plan')}
+          icon={<CalendarRange aria-hidden className="size-4" />}
+          meta="Pick a program, then open the planner"
+        >
+          Plan builds
+        </Item>
+      ) : null}
+      {floor ? (
+        <Item
+          value="floor-today"
+          keywords={['floor', 'today', 'runs', 'production']}
+          onSelect={() => go(floor)}
+          icon={<Factory aria-hidden className="size-4" />}
+          meta="Every run on the floor today"
+        >
+          Floor today
+        </Item>
       ) : null}
     </>
   );
@@ -425,7 +426,8 @@ export function ProgramPickerGroup({
   readonly go: (href: string) => void;
   readonly onBack: () => void;
 }) {
-  const running = programs.filter((program) => program.status === 'active' || program.status === 'on_hold');
+  // Only the programs this person may do the pick in (palette-rules.ts).
+  const running = programsForPick(pick, programs);
   return (
     <Command.Group
       heading={pick === 'log' ? 'Log output for which program?' : 'Plan builds for which program?'}

@@ -8,8 +8,10 @@ import { PROJECT_TABS } from '@/lib/routes';
 import {
   programCreateEntries,
   programPicksLive,
+  programsForPick,
   programWorkspaceActions,
   projectPaletteTabs,
+  type ProgramCreateViewer,
   type ProgramPaletteViewer,
 } from './palette-rules';
 
@@ -28,6 +30,9 @@ const viewer = (over: Partial<ProgramPaletteViewer> = {}): ProgramPaletteViewer 
   lastMonthClosed: false,
   ...over,
 });
+const PROGRAM = { status: 'active', canLog: true, canPlan: true };
+const creates = (over: Partial<ProgramCreateViewer> = {}) =>
+  programCreateEntries({ canCreate: true, canAddBuild: true, programs: [PROGRAM], ...over });
 const actions = (over: Partial<ProgramPaletteViewer> = {}) => [...programWorkspaceActions(viewer(over))];
 
 describe('the pages of the palette and the G keys (UX-04)', () => {
@@ -82,26 +87,47 @@ describe('creating from the palette by role and plan (UX-04)', () => {
     expect(source('../shell/sidebar.tsx')).toContain(`const canCreate = ${rule};`);
     const palette = source('./command-palette.tsx');
     expect(palette).toMatch(/\{canCreate \? \(\s*<Item\s+value="new-project"/);
-    expect(palette.match(/canCreate=\{canCreate\}/g)?.length).toBe(3);
+    expect(palette.match(/canCreate=\{canCreate\}/g)?.length).toBe(1);
+    expect(palette.match(/\{ canCreate, canAddBuild: places\.build, programs: /g)?.length).toBe(2);
   });
 
   it('offers New program only to a person who may create, on a plan that takes changes', () => {
     expect(newProgramHref()).not.toBeNull();
     for (const role of ORG_ROLES) {
-      const offered = programCreateEntries(mayCreate(role), true).includes('new-program');
+      const offered = creates({ canCreate: mayCreate(role) }).includes('new-program');
       expect(offered, role).toBe(role === 'owner' || role === 'admin' || role === 'member');
-      expect(programCreateEntries(mayCreate(role, true), true), role).not.toContain('new-program');
+      expect(creates({ canCreate: mayCreate(role, true) }), role).not.toContain('new-program');
     }
   });
 
   it('offers the program rows that need a program only when there is one', () => {
-    expect(programCreateEntries(false, false)).toEqual([]);
-    expect(programCreateEntries(true, false)).toEqual(['new-program']);
-    expect(programCreateEntries(false, true)).toEqual([
+    expect(creates({ canCreate: false, programs: [] })).toEqual([]);
+    expect(creates({ programs: [] })).toEqual(['new-program']);
+    expect(creates({ canCreate: false })).toEqual([
       ...(newBuildLive() ? (['new-build'] as const) : []),
       ...(programPicksLive() ? (['log-output', 'plan-builds'] as const) : []),
       ...(programPageLive('floor') ? (['floor-today'] as const) : []),
     ]);
+  });
+
+  it('ties New build, Log output and Plan builds to the right to do them (DYN-16)', () => {
+    const readsOnly = { ...PROGRAM, canLog: false, canPlan: false };
+    const offered = (over: Partial<ProgramCreateViewer>) =>
+      creates({ canCreate: false, canAddBuild: false, ...over }).filter((id) => id !== 'floor-today');
+    expect(offered({ programs: [readsOnly] })).toEqual([]);
+    expect(offered({ programs: [readsOnly], canAddBuild: true })).toEqual(['new-build']);
+    expect(offered({ programs: [readsOnly, { ...readsOnly, canLog: true }] })).toEqual(['log-output']);
+    expect(offered({ programs: [readsOnly, { ...readsOnly, canPlan: true }] })).toEqual(['plan-builds']);
+    expect(offered({ programs: [{ ...PROGRAM, status: 'done' }] })).toEqual([]);
+  });
+
+  it('lists in the picker only the running programs the person may do the pick in', () => {
+    const logs = { ...PROGRAM, canPlan: false };
+    const plans = { ...PROGRAM, status: 'on_hold', canLog: false };
+    const ended = { ...PROGRAM, status: 'done' };
+    expect(programsForPick('log', [logs, plans, ended])).toEqual([logs]);
+    expect(programsForPick('plan', [logs, plans, ended])).toEqual([plans]);
+    expect(source('./program-commands.tsx')).toContain('programsForPick(pick, programs)');
   });
 });
 
@@ -162,7 +188,7 @@ describe('the commands inside a program by what the person may do there (UX-04)'
   it('is what the palette draws: no check of its own in the component', () => {
     const component = source('./program-commands.tsx');
     expect(component).toContain('programWorkspaceActions({');
-    expect(component).toContain('new Set(programCreateEntries(canCreate, hasPrograms))');
+    expect(component).toContain('new Set(programCreateEntries(viewer))');
     expect(component).not.toMatch(/caps\.can[A-Z]/);
   });
 });

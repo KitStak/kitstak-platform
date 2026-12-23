@@ -105,7 +105,7 @@ export function CommandPalette() {
   const results = useSearch(debounced, { enabled: open && debounced.length > 0 });
   const projects = useProjects({}, { enabled: open });
   const programs = usePrograms({}, { enabled: open, staleTime: 60_000 });
-  // New task is offered only to a person with a project to add to, as in the create menu.
+  // New task and New build are offered only to a person with a place to add to, as in the create menu.
   const places = useQuickAddPlaces({ enabled: open });
   const programKey = programKeyFromPath(pathname);
   const currentProgram = useProgram(programKey ?? '', {
@@ -198,6 +198,8 @@ export function CommandPalette() {
   const allPrograms = useMemo(() => (programs.data ?? []).filter((p) => !p.archivedAt), [programs.data]);
   const programKeys = useMemo(() => new Set(allPrograms.map((p) => p.key)), [allPrograms]);
   const inProgram = programKey && currentProgram.data?.key === programKey ? currentProgram.data : null;
+  // Inside a program its own group has these commands, so the general ones stay out.
+  const typedPrograms = { canCreate, canAddBuild: places.build, programs: inProgram ? [] : allPrograms };
 
   const pages = navigation();
 
@@ -327,8 +329,7 @@ export function CommandPalette() {
                   </Item>
                 ) : null}
                 <ProgramCreateItems
-                  canCreate={canCreate}
-                  hasPrograms={allPrograms.length > 0}
+                  viewer={{ canCreate, canAddBuild: places.build, programs: allPrograms }}
                   go={go}
                   onNewBuild={newBuild}
                   onPick={startPick}
@@ -336,15 +337,9 @@ export function CommandPalette() {
               </Command.Group>
             )}
 
-            {typing && programCreateLive(canCreate, allPrograms.length > 0 && !inProgram) ? (
+            {typing && programCreateLive(typedPrograms) ? (
               <Command.Group heading="Program commands" className={groupClass}>
-                <ProgramCreateItems
-                  canCreate={canCreate}
-                  hasPrograms={allPrograms.length > 0 && !inProgram}
-                  go={go}
-                  onNewBuild={newBuild}
-                  onPick={startPick}
-                />
+                <ProgramCreateItems viewer={typedPrograms} go={go} onNewBuild={newBuild} onPick={startPick} />
               </Command.Group>
             ) : null}
 
