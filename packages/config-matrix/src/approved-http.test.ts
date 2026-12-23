@@ -23,7 +23,7 @@ it('matches only the three paired HTTP inputs in the owner decision registry', (
   expect(pairs).toEqual(approved.filter((d) => d.decision !== 'T08-04'));
   expect(pairs.map((d) => d.decision)).not.toContain('T08-04');
   expect(decisions.map((d) => d.app)).not.toContain('projects');
-  const workflow = readFileSync(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  const workflow = readFileSync(new URL('../../../.github/workflows/nightly.yml', import.meta.url), 'utf8');
   expect(workflow.match(/^\s*T08_BASE_REVISION:\s*([0-9a-f]{40})$/m)?.[1]).toBe(baseline);
 });
 

@@ -1096,3 +1096,53 @@ security control to get an action through.
 - Turning on live billing, that is, charging customers' cards (ADR-026 keeps it separate from entitlement enforcement).
 - Giving agents the production credentials 6.10 needs: a read-only login, and access for the executor to run
   `deploy/with-prod-db.mjs`. Until that exists, the production steps in 6.10 are a blocker, and all other work goes on.
+
+# 7. AMENDMENT 2: PLAIN CI AND REGULAR RELEASES
+
+**Approved by the owner on 2026-12-21 (fix list F-132).** Small changes were waiting most of a day on Preview loads,
+browser runs and release gates. Where this section conflicts with sections 1 to 6, this section wins.
+
+## 7.1 What a pull request needs
+
+- CI green: typecheck, lint, unit tests and the production build for each app the change touches, and the format
+  check. `deploy/ci-scope.mjs` picks the jobs. A change to a shared package, a deploy script, a workflow or a root
+  file runs every app.
+- The Claude review, with each finding answered or fixed.
+- Tier 1 changes (auth, sessions, roles, tenancy, billing, entitlements, money, deleting data) also get a clean
+  `/security-review`. No reviewing agent is required on top of that.
+- No Preview database load, no Playwright run, no screenshots and no `VERIFICATION.md` entry. The tiers in 6.1 stay
+  only to decide whether `/security-review` runs.
+
+## 7.2 Nightly suites
+
+- The browser screens for every role and plan, the role HTTP comparison and the configuration matrix (with the worker
+  rehearsal and tenant isolation suites) run once a day on `main` in `.github/workflows/nightly.yml`, and by hand
+  from the Actions tab.
+- A nightly failure does not block merges. It becomes an F-n item and is fixed next.
+
+## 7.3 Previews
+
+- Loading the Preview database is optional. Run it only to walk a change by hand. The daily seven-app Preview run in
+  6.2 ends.
+
+## 7.4 Production
+
+- The production hold ends. A merge to `main` deploys through Vercel as usual.
+- Migrations: take a Supabase backup right before, then run the changed streams in the documented order
+  (`docs/DEPLOYMENT.md`, "Releasing to production"). A shipped migration is never edited.
+- Data fixes: the dated SQL file in `deploy/data-fixes/` stays (idempotent, one transaction, notices, run command in
+  its header), lands in a reviewed Tier 1 PR and runs with `deploy/with-prod-db.mjs` after a backup.
+- These steps from 6.10 end: the rehearsal on a production restore, the second run, the two reviewing agents, the
+  reverse SQL and the separate executor agent. Entitlement activation follows the data fix rule.
+- The rules on `deploy/secrets.env` and credentials in 6.10 stand, and so does 6.11.
+
+## 7.5 Sections this changes
+
+- **6.1 and 6.9:** evidence per tier is replaced by 7.1.
+- **6.2:** replaced by 7.2 and 7.3.
+- **6.6:** a task closes when its exit criteria are met and the nightly suites pass on `main`. No separate closure
+  Preview run.
+- **6.8:** reviewing agents are no longer required. CI and the Claude review are enough, plus `/security-review` for
+  Tier 1.
+- **6.10:** data fixes, migrations, deployments and activation follow 7.4.
+- **The 2026-12-17 hold decision:** replaced by 7.4.
