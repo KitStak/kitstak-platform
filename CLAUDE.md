@@ -40,13 +40,26 @@ suites run nightly on `main` (`.github/workflows/nightly.yml`); a nightly failur
   list in code, never for anything from a request or the database.
 - **Tenancy.** Every query on org data is scoped to the session's org. In the WMS, org data goes through the tenant
   handle (`apps/wms/src/server/db/tenant.ts`), never the base `wms` schema handle.
-- **Auth and request guards are copied per app.** `server/auth.ts`, `session.ts`, `http/api.ts` (CSRF and CORS),
-  `plan-gate.ts` and `errors.ts` exist in several apps. A security fix in one copy goes into every copy in the same
-  PR. Shared rules live in `@kitstak/auth`: the org metadata guard (mounted by `createAuth`), the request context
-  (`@kitstak/auth/request-context`, used by the `session.ts` of Pulse, Ledger, Crew and Projects) and the origin and
-  CORS guards (`@kitstak/auth/request-guards`, used by the `http/api.ts` and kiosk routes of the same four apps). Fix
-  those once, there. CRM and WMS still keep their own origin checks. Run `/security-review` on any change to auth,
-  sessions, billing, entitlements or tenancy.
+- **Auth and request guards are bindings over shared modules.** Each app keeps `server/auth.ts`, `session.ts`,
+  `env.ts`, `http/api.ts`, `actions/_action.ts`, `plan-gate.ts` and `errors.ts`, and most of them only pass the app's
+  own parts to a shared module. Fix a rule once, in the module: `@kitstak/billing/app-auth` (the Better Auth setup of
+  every app, over `createAuth`, which mounts the org metadata guard), `@kitstak/auth/request-context` (the
+  `session.ts` of Pulse, Ledger, Crew and Projects), `@kitstak/auth/request-guards` (the origin and CORS rule of all
+  six product apps), `@kitstak/auth/route-runner` and `@kitstak/auth/action-runner` (the order of checks for `/api/v1`
+  routes and server actions in Crew, Ledger, Projects and Pulse), `@kitstak/auth/server-env` (the environment loader
+  and trusted origins, every app but the WMS), `@kitstak/auth/route-responses` (the CSV and paged answers of Pulse and
+  Ledger), `@kitstak/auth/csp`, `@kitstak/auth/domain-errors`, `@kitstak/entitlements/plan-gate`,
+  `@kitstak/db/db-scope`, `@kitstak/db/guarded-db` (the `server/db.ts` guard of Crew and Ledger), and
+  `@kitstak/contracts/api-error` with `@kitstak/contracts/api-client` (the one error body, and the browser helper of
+  Pulse, Crew, Ledger and Projects). What is still copied (the CRM and WMS route wrappers, the stricter Pulse
+  `server/db.ts`, and anything a binding adds) gets a security fix in every copy in the same PR. Each binding is pinned by a test next
+  to it (`*.pinned.test.ts`, `env.characterization.test.ts`); a change in behaviour should fail there first. Run
+  `/security-review` on any change to auth, sessions, billing, entitlements or tenancy.
+- **Shared Core services.** In app notifications, attached files and workflow rules have one service each in
+  `packages/platform/`: `@kitstak/notifications` (Pulse, Ledger and Crew use it), `@kitstak/documents` and
+  `@kitstak/workflow` (the WMS evaluates its rule conditions with it). Their tables live in `core` with row security
+  on and nothing granted. An app that adopts one adds its own policy and grant for its guard role in its own
+  migration, and every call passes the session's org and the app. Don't add a new per app table for these.
 - **Production.** A merge to `main` deploys through Vercel. Before migrations or a data fix run on production, take a
   Supabase backup, then follow "Releasing to production" in `docs/DEPLOYMENT.md`. A data fix is a dated SQL file in
   `deploy/data-fixes/` (idempotent, in a transaction, notices for what it changes, the run command in its header),
