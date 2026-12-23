@@ -12,7 +12,7 @@
   },
   "packages/db/src/crm-read.ts": {
     "crm.board_members": 1,
-    "crm.boards": 2,
+    "crm.boards": 1,
     "crm.columns": 1,
     "crm.customer_links": 1,
     "crm.groups": 1,
