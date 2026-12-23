@@ -130,6 +130,13 @@ jobs:
         if: matrix.name == 'packages'
         run: pnpm --filter @kitstak/db exec vitest run src/master-writers.test.ts
 
+      # The database shape reads every app's migrations, outside the Core package cache key.
+      - name: Check the one database and the core organization (DB-11, ME-01)
+        if: matrix.name == 'packages'
+        env:
+          REQUIRE_DB: '1'
+        run: pnpm --filter @kitstak/db exec vitest run src/architecture.db.test.ts
+
       # T-08. The role regression plan against the migrated database.
       - name: Role regression (Core, CRM, WMS, Projects, Pulse, Crew and Ledger)
         if: matrix.name == 'packages'
