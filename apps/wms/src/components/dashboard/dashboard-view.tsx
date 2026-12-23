@@ -328,6 +328,15 @@ export function DashboardView({
       ) : (
         <PanelFreshnessContext.Provider value={freshness}>
           <SnapshotGapAlert gaps={data.snapshotGaps ?? []} />
+          {data.access && !data.access.orders && !data.access.tasks && !data.access.jobs ? (
+            <p
+              className="rounded-xl border border-border bg-surface px-4 py-6 text-center text-sm text-secondary"
+              data-testid="dashboard-no-access"
+            >
+              Your role does not include orders, tasks or jobs, so there is nothing to show here yet. Ask an
+              admin of your workspace if you need them.
+            </p>
+          ) : null}
           <div
             className={cn(
               'grid grid-cols-1 items-stretch gap-[var(--dash-gap)] transition-opacity md:grid-cols-12',

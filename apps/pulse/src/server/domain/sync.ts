@@ -22,7 +22,7 @@ import { LEASE_MINUTES, withSyncHeartbeat } from './sync-heartbeat';
 import 'server-only';
 import { runUnitOfWork } from '@/server/db/unit-of-work';
 import { runFeedPull } from '@kitstak/db/feed-pulls';
-import { deliverSignal } from '@kitstak/events';
+import { deliverSignal, deliverWorkflow } from '@kitstak/events';
 import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -69,7 +69,7 @@ import {
 } from './recalc';
 import { loadSettings } from './settings';
 import { syncPrograms } from './sync-programs';
-import { crewSyncIfStale } from './sync-crew';
+import { crewReady, crewSyncIfStale, runCrewSync } from './sync-crew';
 import { ledgerReadiness, runLedgerSync, ledgerSyncIfStale } from './sync-ledger';
 import { BILL_REVENUE_PREFIX, billRevenueRef } from './warehouse-bill';
 import { applyWmsContractPrices, pullWmsServices } from './wms-services';
@@ -1411,6 +1411,61 @@ async function drainSignals(ctx: DomainContext, trigger: 'page' | 'cron') {
         ),
     );
     if (result !== 'delivered') break;
+  }
+  await drainWorkflows(ctx);
+}
+
+// The brief's workflow events (EVT-06) that reach Pulse. Each maps to the app whose pull already
+// stores the fact by its `source_ref`, so the event and the timed or feed pull converge on one row
+// and never count a thing twice. The payload is not applied: money and units are reread from the
+// owner. One reread answers every event of the kind that was waiting before it began.
+type WorkflowPull = (ctx: DomainContext) => Promise<void>;
+
+/** A sibling's pull: wait when its availability is unknown, pass when it is off for the workspace. */
+const siblingPull =
+  (source: SiblingApp): WorkflowPull =>
+  async (ctx) => {
+    const ready = await signalReadiness(ctx, source);
+    if (ready === null) throw new Error('Source availability unknown');
+    if (ready && (await runOne(ctx, source, 'event')).status !== 'ok')
+      throw new Error('Source refresh incomplete');
+  };
+
+const WORKFLOW_PULLS = {
+  'shipment.confirmed.v1': siblingPull('wms'),
+  // Approved hours: the Crew pull rereads every approved week and keys punches by person, day and
+  // labor class, so the event, the feed pull and "Sync now" land on one row.
+  'time_entry.approved.v1': async (ctx) => {
+    if (!(await crewReady(ctx))) return;
+    if ((await runCrewSync(ctx, 'cron')).status !== 'ok') throw new Error('Source refresh incomplete');
+  },
+} as const satisfies { readonly [kind: string]: WorkflowPull };
+
+async function drainWorkflows(ctx: DomainContext) {
+  for (const [kind, pull] of Object.entries(WORKFLOW_PULLS) as [
+    keyof typeof WORKFLOW_PULLS,
+    WorkflowPull,
+  ][]) {
+    for (let i = 0; i < 10; i++) {
+      const result = await deliverWorkflow(
+        db,
+        ctx.orgId,
+        kind,
+        'pulse',
+        async () => (await orgPulseAccess(ctx.orgId)) === 'full',
+        (tx, event) =>
+          runUnitOfWork(
+            tx as typeof db,
+            async () => {
+              if (event.tenantId !== ctx.orgId) throw new Error('Wrong workspace');
+              await pull(ctx);
+            },
+            { dryRun: false, beforeCommit: async () => undefined },
+          ),
+        { fold: true },
+      );
+      if (result !== 'delivered') break;
+    }
   }
 }
 

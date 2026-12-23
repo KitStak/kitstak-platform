@@ -5,6 +5,8 @@
 //   node deploy/ci-scope.mjs --all                   every job (pushes to main)
 //
 // Prints the job list as JSON and, inside GitHub Actions, writes it to $GITHUB_OUTPUT as `check`.
+// The names of the jobs left out go to `skip`: ci.yml reports each of them as passed under its own
+// name, because the ruleset on main requires every app check before a merge (fix list F-134).
 // A change inside one app runs that app's job and the packages job, because package tests read
 // every app's source (the route manifest, the role wrappers and the canonical writer check). A
 // change to a package's own tests runs the packages job alone. A
@@ -73,6 +75,12 @@ export function selectJobs(paths) {
   return JOBS.filter((job) => names.has(job.name));
 }
 
+/** The names of the jobs a selection leaves out, in the order of JOBS. */
+export function skippedJobs(selected) {
+  const chosen = new Set(selected.map((job) => job.name));
+  return JOBS.filter((job) => !chosen.has(job.name)).map((job) => job.name);
+}
+
 function changedPaths(base, head) {
   const out = execFileSync('git', ['diff', '--name-only', `${base}...${head}`], { encoding: 'utf8' });
   return out.split('\n').filter(Boolean);
@@ -89,8 +97,12 @@ function main(args) {
     process.exit(2);
   }
   const json = JSON.stringify(jobs);
+  const skip = skippedJobs(jobs);
   console.log(jobs.length ? `Jobs: ${jobs.map((job) => job.name).join(', ')}` : 'Jobs: none');
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `check=${json}\n`);
+  console.log(skip.length ? `Not needed: ${skip.join(', ')}` : 'Not needed: none');
+  if (process.env.GITHUB_OUTPUT) {
+    appendFileSync(process.env.GITHUB_OUTPUT, `check=${json}\nskip=${JSON.stringify(skip)}\n`);
+  }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main(process.argv.slice(2));

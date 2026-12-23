@@ -41,10 +41,12 @@ import type { AlertRuleDTO } from '@/lib/types';
 import { deleteAlertRuleAction } from '@/server/actions/alerts';
 import { saveAlertRuleFullAction, type SaveAlertRuleFullActionInput } from '@/server/actions/money-ops';
 import type { RulePreviewDTO } from '@/server/domain/alert-ops';
+import { useShell } from '@/features/shell/shell-context';
 import { clockLabel, quietOf, quietSentence, type QuietHours } from './quiet-hours';
 import {
   RULE_GROUPS,
   RULE_KINDS,
+  kindsOffered,
   readThreshold,
   ruleSentence,
   storedRuleName,
@@ -523,6 +525,7 @@ function RuleBuilder({
   readonly onClose: () => void;
   readonly onSaved: (saved: AlertRuleDTO, before: Draft | null) => Promise<void>;
 }) {
+  const { modules } = useShell();
   const [draft, setDraft] = useState(start);
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -549,16 +552,18 @@ function RuleBuilder({
       ? null
       : (scopeLists[draft.scopeKind].find((item) => item.id === draft.scopeId)?.name ?? null);
 
+  // A rule that reads another KitStak app is offered only when that app is in the workspace.
+  const offered = useMemo(() => new Set(kindsOffered(modules, start.kind)), [modules, start.kind]);
   const kindOptions = useMemo(
     () =>
       RULE_GROUPS.flatMap((group) =>
-        ALERT_KINDS.filter((kind) => RULE_KINDS[kind].group === group).map((kind) => ({
+        ALERT_KINDS.filter((kind) => offered.has(kind) && RULE_KINDS[kind].group === group).map((kind) => ({
           value: kind,
           label: RULE_KINDS[kind].label,
           description: group,
         })),
       ),
-    [],
+    [offered],
   );
 
   const save = async () => {

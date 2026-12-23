@@ -225,6 +225,8 @@ export const takeBillTo = scoped(async function takeBillTo(
   ctx: DomainContext,
   invoiceId: string,
 ): Promise<void> {
+  // The copy of an issued invoice is locked in the database (0032, KL011); this is the one writer.
+  await tx.execute(sql`select set_config('ledger.retake_bill_to', 'on', true)`);
   await tx.execute(
     sql`update ledger.invoices i
            set bill_to_code = c.code, bill_to_name = c.name, bill_to_contact = p.billing_contact_name,
@@ -233,6 +235,7 @@ export const takeBillTo = scoped(async function takeBillTo(
           left join ledger.customer_profiles p on p.org_id = c.org_id and p.customer_id = c.id
          where i.org_id = ${ctx.orgId}::uuid and i.id = ${invoiceId}::uuid and c.org_id = i.org_id and c.id = i.customer_id`,
   );
+  await tx.execute(sql`select set_config('ledger.retake_bill_to', 'off', true)`);
 }, 1);
 
 type TermsRow = { id: string; kind: TermsKind; days: number | null; day_of_month: number | null };

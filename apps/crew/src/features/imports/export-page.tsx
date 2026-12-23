@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Download } from 'lucide-react';
 import { Page, Panel } from '@/components/layout/page';
 import { BlockedPage } from '@/features/people/blocked';
+import { mayExportEverything } from '@/server/domain/export-everything';
 import { personFormOptions } from '@/server/domain/people';
 import { pageFor } from '@/server/page';
 import { todayInZone } from '@/server/domain/_shared';
@@ -27,7 +28,7 @@ export async function ExportPage() {
   const { ctx, can, locked, access } = await pageFor('/export');
   if (locked) return null;
   if (!can('export:run')) return <BlockedPage title="Export" role={access.role} />;
-  const options = await personFormOptions(ctx);
+  const [options, everything] = await Promise.all([personFormOptions(ctx), mayExportEverything(ctx)]);
   return (
     <Page
       title="Export"
@@ -54,6 +55,24 @@ export async function ExportPage() {
             ))}
           </ul>
         </Panel>
+        {everything ? (
+          <Panel title="Export everything">
+            <p className="mb-3 text-sm text-fg-secondary">
+              One ZIP with every Crew record of your workspace as CSV files: people, schedules, punches,
+              hours, time off, certifications, skills, the labor plan and your setup, with a README that lists
+              them. It also works while your plan is view only. Pay and private files are in it only when your
+              role shows them.
+            </p>
+            <a
+              href="/api/v1/export/everything.zip"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-fg hover:bg-primary-hover"
+              data-testid="export-everything"
+            >
+              <Download aria-hidden className="size-4" />
+              Export everything
+            </a>
+          </Panel>
+        ) : null}
       </div>
     </Page>
   );

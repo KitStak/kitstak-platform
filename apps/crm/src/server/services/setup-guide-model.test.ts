@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildSetupGuide,
+  stepCallToAction,
   isSetupStepKey,
   SETUP_GUIDE_ROW_KEY,
   SETUP_STEP_KEYS,
@@ -10,6 +11,7 @@ import {
 
 function signals(overrides: Partial<SetupGuideSignals> = {}): SetupGuideSignals {
   return {
+    hasWorkspace: true,
     hasBoard: false,
     hasDeal: false,
     hasTeam: false,
@@ -224,5 +226,44 @@ describe('isSetupStepKey', () => {
     expect(isSetupStepKey('crm_workspace')).toBe(true);
     expect(isSetupStepKey(SETUP_GUIDE_ROW_KEY)).toBe(false);
     expect(isSetupStepKey('')).toBe(false);
+  });
+});
+
+describe('workspace setup on first activation (T-26, LIFE-01)', () => {
+  const noWorkspace = signals({ hasWorkspace: false });
+  const stepOf = (guide: ReturnType<typeof buildSetupGuide>, key: string) =>
+    guide.steps.find((step) => step.key === key)!;
+
+  it('reports a workspace that exists and keeps the usual step actions', () => {
+    const guide = buildSetupGuide(signals(), [], { canSetUpWorkspace: false });
+    expect(guide.workspaceSetup).toBe('exists');
+    expect(stepCallToAction(stepOf(guide, 'crm_workspace'), guide.workspaceSetup)).toBe('action');
+  });
+
+  it('offers "Set up your workspace" to a person who may create one', () => {
+    const guide = buildSetupGuide(noWorkspace, [], { canSetUpWorkspace: true });
+    expect(guide.workspaceSetup).toBe('can_set_up');
+    expect(stepCallToAction(stepOf(guide, 'crm_workspace'), guide.workspaceSetup)).toBe('set_up');
+  });
+
+  it('tells a member without the right to ask an owner or admin, with no dead button', () => {
+    const guide = buildSetupGuide(noWorkspace, [], { canSetUpWorkspace: false });
+    expect(guide.workspaceSetup).toBe('ask_admin');
+    expect(stepCallToAction(stepOf(guide, 'crm_workspace'), guide.workspaceSetup)).toBe('ask_admin');
+  });
+
+  it('fails closed when the viewer is not given', () => {
+    expect(buildSetupGuide(noWorkspace, []).workspaceSetup).toBe('ask_admin');
+  });
+
+  it('covers every step that needs a workspace, and never the invite step', () => {
+    // The workspace step was skipped, so the dashboard step is ready with no workspace to hold it.
+    const guide = buildSetupGuide(noWorkspace, [{ stepKey: 'crm_workspace', status: 'skipped' }], {
+      canSetUpWorkspace: false,
+    });
+    expect(stepOf(guide, 'crm_dashboard').status).toBe('ready');
+    expect(stepCallToAction(stepOf(guide, 'crm_dashboard'), guide.workspaceSetup)).toBe('ask_admin');
+    expect(stepCallToAction(stepOf(guide, 'crm_first_deal'), guide.workspaceSetup)).toBe('ask_admin');
+    expect(stepCallToAction(stepOf(guide, 'invite_team'), guide.workspaceSetup)).toBe('action');
   });
 });
