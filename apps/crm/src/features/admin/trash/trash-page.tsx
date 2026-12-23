@@ -159,7 +159,8 @@ export function TrashPage() {
         >
           <Clock3 aria-hidden className="mt-0.5 size-4 shrink-0" />
           Items stay in the trash for {TRASH_RETENTION_DAYS} days after they’re deleted, then they’re removed
-          permanently and automatically. Only board owners and admins can delete permanently.
+          permanently and automatically. Nothing is removed while your CRM is view only. Only board owners and
+          admins can delete permanently.
         </p>
 
         <SettingsCard padded={false} testId="trash-card">

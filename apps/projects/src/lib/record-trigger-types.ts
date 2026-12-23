@@ -122,3 +122,14 @@ export function describeRecordTrigger(
     }
   }
 }
+
+/**
+ * The recipes a workspace is offered: only those whose app is in the workspace. A recipe for an app
+ * the workspace does not have is left out, not shown as something to buy (UX-08). PURE.
+ */
+export function recipesFor<T extends { readonly app: 'crm' | 'wms' }>(
+  integrations: { readonly crm: boolean; readonly wms: boolean },
+  recipes: readonly T[],
+): readonly T[] {
+  return recipes.filter((recipe) => integrations[recipe.app]);
+}

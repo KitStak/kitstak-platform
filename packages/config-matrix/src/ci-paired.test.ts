@@ -479,9 +479,9 @@ it.each([
   ['wms', 1206, 6],
   ['portal', 16, 8],
   ['crm', 593, 8],
-  ['projects', 760, 8],
+  ['projects', 768, 8],
   ['pulse', 684, 6],
-  ['crew', 166, 11],
+  ['crew', 177, 11],
   ['ledger', 128, 8],
 ] as const)('uses isolated demo sessions for %s', async (app, pairs, count) => {
   const roles = mockServers(app);

@@ -17,6 +17,7 @@ import type { AskIntent } from '@/lib/ask/parse';
 import { parseAskRequest } from '@/lib/ask/request';
 import type { AskResponse, AskStatus } from '@/lib/ask/types';
 import { answerQuestion } from '@/server/ask/answer';
+import { portalError } from '@/server/api-error';
 import { db } from '@/server/db';
 import { getOrgPlan } from '@/server/entitlements';
 import { env } from '@/server/env';
@@ -79,10 +80,11 @@ export async function POST(request: Request): Promise<Response> {
 }
 async function POSTScoped(request: Request): Promise<Response> {
   const session = await getSessionFromHeaders(request.headers);
-  if (!session) return answer({ ok: false, error: 'Sign in to ask a question.' }, 401);
+  if (!session) return answer({ ok: false, error: portalError(401, 'Sign in to ask a question.') }, 401);
 
   const asked = parseAskRequest(await readBody(request));
-  if (asked === null) return answer({ ok: false, error: 'That is not a question the box can read.' }, 400);
+  if (asked === null)
+    return answer({ ok: false, error: portalError(400, 'That is not a question the box can read.') }, 400);
 
   let log: Omit<LogLine, 'intent' | 'status'> | null = null;
   try {
@@ -92,7 +94,10 @@ async function POSTScoped(request: Request): Promise<Response> {
       max: RATE_MAX,
     });
     if (!allowed)
-      return answer({ ok: false, error: 'Too many questions. Wait a minute and try again.' }, 429);
+      return answer(
+        { ok: false, error: portalError(429, 'Too many questions. Wait a minute and try again.') },
+        429,
+      );
 
     const activeOrg = await resolveActiveOrg(session, await listUserOrgs(session.user.id));
     // Ask only serves Pulse and Ledger. Both exclude billing-only and warehouse-only members.
@@ -101,7 +106,7 @@ async function POSTScoped(request: Request): Promise<Response> {
       (!canSearch(activeOrg.roleString, 'pulse') && !canSearch(activeOrg.roleString, 'ledger'))
     ) {
       if (activeOrg) await auditForbidden('portal', session.user.id, activeOrg.id, (work) => work(db));
-      return answer({ ok: false, error: 'There is no organization to ask about.' }, 403);
+      return answer({ ok: false, error: portalError(403, 'There is no organization to ask about.') }, 403);
     }
     log = { orgId: activeOrg.id, userId: session.user.id, question: asked.question };
 
@@ -110,7 +115,10 @@ async function POSTScoped(request: Request): Promise<Response> {
     const sources = plan.controls.ask;
     if (!sources.length) {
       if (activeOrg) await auditForbidden('portal', session.user.id, activeOrg.id, (work) => work(db));
-      return answer({ ok: false, error: 'Questions are unavailable for this organization.' }, 403);
+      return answer(
+        { ok: false, error: portalError(403, 'Questions are unavailable for this organization.') },
+        403,
+      );
     }
     const hasPulse = canSearch(activeOrg.roleString, 'pulse') && sources.includes('pulse');
     const hasLedger = canSearch(activeOrg.roleString, 'ledger') && sources.includes('ledger');
@@ -131,6 +139,6 @@ async function POSTScoped(request: Request): Promise<Response> {
   } catch (error: unknown) {
     console.error(`[portal] question failed: ${errorTag(error)}`);
     if (log !== null) await writeLog({ ...log, intent: null, status: 'error' });
-    return answer({ ok: false, error: FAILED }, 500);
+    return answer({ ok: false, error: portalError(500, FAILED) }, 500);
   }
 }

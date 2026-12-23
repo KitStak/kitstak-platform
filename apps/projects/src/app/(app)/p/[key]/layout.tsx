@@ -1,19 +1,16 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
-import { notFound, redirect } from 'next/navigation';
+import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { ProjectFrame, ProjectProvider } from '@/features/projects';
 import { getProjectDetail, listOrgPeople, listProjectTasks, recordVisit } from '@/server/domain';
-import { isDomainError } from '@/server/errors';
-import { pageContext } from '@/server/page';
+import { ForbiddenPage, FORBIDDEN_METADATA } from '@/features/access/forbidden-page';
+import { deniedOrNotFound, pageContext } from '@/server/page';
 
 /** One project load per request, shared by the layout and its metadata. */
 const loadProject = cache(async (key: string) => {
   const { ctx } = await pageContext(`/p/${key}`);
-  const project = await getProjectDetail(ctx, { key }).catch((error: unknown) => {
-    if (isDomainError(error) && (error.code === 'NOT_FOUND' || error.code === 'FORBIDDEN')) notFound();
-    throw error;
-  });
+  const project = await getProjectDetail(ctx, { key }).catch(deniedOrNotFound);
   return { ctx, project };
 });
 
@@ -33,6 +30,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { key } = await params;
   const { project } = await loadProject(decodeURIComponent(key));
+  if (!project) return FORBIDDEN_METADATA;
   // Tabs read "Board · Holiday peak readiness · KitStak Projects"; the overview gets the project name alone.
   return { title: { default: project.name, template: `%s · ${project.name} · KitStak Projects` } };
 }
@@ -47,6 +45,7 @@ export default async function ProjectLayout({
 }) {
   const { key } = await params;
   const { ctx, project } = await loadProject(decodeURIComponent(key));
+  if (!project) return <ForbiddenPage what="project" />;
   if (project.kind === 'program') {
     // Programs live at /programs/KEY (docs/programs/SPEC.md 4.1): keep the tab or build number.
     const path = (await headers()).get('x-ks-path') ?? '';

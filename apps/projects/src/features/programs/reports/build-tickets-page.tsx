@@ -1,8 +1,7 @@
-import { notFound } from 'next/navigation';
 import { addDays, formatQty, parseRunId, unitLabel } from '@kitstak/programs-engine';
 import { getProgramDetail, listBuilds, listVariants } from '@/server/domain/programs';
-import { isDomainError } from '@/server/errors';
-import { pageContext } from '@/server/page';
+import { ForbiddenPage } from '@/features/access/forbidden-page';
+import { deniedOrNotFound, pageContext } from '@/server/page';
 import type { BuildDTO } from '@/lib/program-types';
 import { dayLabel, rangeLabel } from '../kit/format';
 import { TicketsChrome } from './tickets-chrome';
@@ -27,10 +26,8 @@ export async function BuildTicketsPage({
   readonly to: string | null;
 }) {
   const { ctx } = await pageContext(`/programs/${programKey}/tickets`);
-  const program = await getProgramDetail(ctx, programKey).catch((error: unknown) => {
-    if (isDomainError(error) && (error.code === 'NOT_FOUND' || error.code === 'FORBIDDEN')) notFound();
-    throw error;
-  });
+  const program = await getProgramDetail(ctx, programKey).catch(deniedOrNotFound);
+  if (!program) return <ForbiddenPage what="program" />;
   const parsedRun = run ? parseRunId(run) : null;
   const today = program.calendar.today;
   const start = parsedRun?.date ?? (from && ISO.test(from) ? from : today);

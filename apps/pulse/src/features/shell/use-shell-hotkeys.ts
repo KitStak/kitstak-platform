@@ -7,8 +7,7 @@
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { isEditableTarget, useHotkey } from '@/lib/hooks/use-hotkeys';
-import { chordTargets } from '@/lib/nav';
-import { canPulse } from '@/lib/permissions';
+import { chordTargets, shellNavRole } from '@/lib/nav';
 import { routes } from '@/lib/routes';
 import { toast } from '@/components/ui';
 import { PALETTE_INPUT, catchTypeAhead } from '@/features/command/type-ahead';
@@ -26,7 +25,7 @@ function overlayIsOpen(): boolean {
 
 export function useShellHotkeys(): void {
   const router = useRouter();
-  const { pulseRole, seesMoney, programs } = useShell();
+  const { pulseRole, seesMoney, programs, can } = useShell();
   const store = useShellStore;
   useHotkey(
     'mod+k',
@@ -58,7 +57,7 @@ export function useShellHotkeys(): void {
 
   const pendingG = useRef<number | null>(null);
   useEffect(() => {
-    const chords = chordTargets(pulseRole, seesMoney, { programs });
+    const chords = chordTargets(shellNavRole(pulseRole, can('pulse:read')), seesMoney, { programs });
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey || isEditableTarget(event.target)) return;
       if (overlayIsOpen()) return;
@@ -78,10 +77,10 @@ export function useShellHotkeys(): void {
         return;
       }
       // A capital letter (Caps Lock, Shift) is text, not a shortcut.
-      if (event.key === 'l' && canPulse(pulseRole, 'production:log')) {
+      if (event.key === 'l' && can('production:log')) {
         event.preventDefault();
         router.push(routes.log());
-      } else if (event.key === 'n' && canPulse(pulseRole, 'job:manage')) {
+      } else if (event.key === 'n' && can('job:manage')) {
         event.preventDefault();
         router.push(routes.newJob());
       }
@@ -92,5 +91,5 @@ export function useShellHotkeys(): void {
       if (pendingG.current !== null) window.clearTimeout(pendingG.current);
       pendingG.current = null;
     };
-  }, [router, pulseRole, seesMoney, programs]);
+  }, [router, pulseRole, seesMoney, programs, can]);
 }
