@@ -2,7 +2,9 @@
  * Made on first read (docs/ledger/SPEC.md 4): the settings row, the default chart of accounts,
  * the payment terms, the numbering and the reminder schedule. Idempotent and safe when two
  * requests arrive at once (one transaction under an advisory lock, every insert ON CONFLICT DO
- * NOTHING). Called by the shell before any page reads Ledger data.
+ * NOTHING). Called by every signed in entry point after its plan gate, never for a locked org: the
+ * shell, `ledgerPage`, the API route wrappers, `runAction` and the agent endpoint. An org that is
+ * set up costs one read of its settings row by primary key.
  */
 import 'server-only';
 import { invalid } from '@/server/errors';

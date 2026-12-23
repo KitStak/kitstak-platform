@@ -79,6 +79,12 @@ export function crewMock({ url, email, org, init, records }: MockRequest): Respo
         throw Error('Unexpected Crew time card');
       return canSeeTime ? ok({ person: { id } }) : deny();
     }
+    case '/api/v1/export/everything.zip':
+      if (role === 'owner' || role === 'admin')
+        return new Response(new Uint8Array([0x50, 0x4b, 0x03, 0x04]), {
+          headers: { 'content-type': 'application/zip' },
+        });
+      return ['payroll', 'supervisor'].includes(role) ? deny() : absent();
     default:
       if (
         !/^\/api\/v1\/export\/(people|hours|skills|plan_inputs|attendance|punches|certifications)\.csv$/.test(

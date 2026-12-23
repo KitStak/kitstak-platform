@@ -460,6 +460,23 @@ export const CAPABILITIES = {
   },
 } as const satisfies Record<`${AppId | 'core'}.${string}`, Capability>;
 export type CapabilityId = keyof typeof CAPABILITIES;
+/**
+ * Activation, deactivation and history rules of one application (CAP-05). `rule` and `gate` name the
+ * code that enforces them as `path#symbol`; `test/lifecycle.test.ts` checks both exist and that the
+ * access engine behaves as written here.
+ */
+export interface Lifecycle {
+  /** `entitlement`: on when the organization's plan includes the app. `always`: on for everyone. */
+  readonly activation: 'entitlement' | 'always';
+  readonly activates: string;
+  /** `view_only`: an ended plan leaves the app readable. `never`: the app cannot be removed. */
+  readonly deactivation: 'view_only' | 'never';
+  readonly deactivates: string;
+  /** What happens to the app's records when it is deactivated. */
+  readonly history: string;
+  readonly rule: string | null;
+  readonly gate: string | null;
+}
 export const MANIFESTS = {
   crm: {
     name: 'KitStak CRM',
@@ -503,7 +520,19 @@ export const MANIFESTS = {
     standalone:
       'Full pipeline, accounts, contacts and boards. Customer onboarding through Core customer creation (FB-03). Without Ledger, a quote has a total and is exported (FB-07, T-15)',
     on_removal:
-      'View only: records stay readable; links from other apps keep pointing at accounts (packages/entitlements/src/read.ts:187-205)',
+      'View only: records stay readable; links from other apps keep pointing at accounts (packages/entitlements/src/read.ts#moduleAccess)',
+    lifecycle: {
+      activation: 'entitlement',
+      activates:
+        'A core.entitlements row for the app that reads as full access (active, a running trial, a late payment inside the grace days, a canceled plan inside its paid time)',
+      deactivation: 'view_only',
+      deactivates:
+        'The row reads as view only (trial ended, payment late past the grace days, plan ended): pages and exports open, every change is refused. With no row, or after a staff revoke, the app is locked and leaves navigation',
+      history:
+        'Accounts, deals, boards and quotes are kept and stay readable; nothing is deleted when the plan ends',
+      rule: 'packages/entitlements/src/read.ts#moduleAccess',
+      gate: 'apps/crm/src/server/plan-gate.ts#PLAN_READ_ONLY_CODE',
+    },
   },
   wms: {
     name: 'KitStak WMS',
@@ -540,7 +569,19 @@ export const MANIFESTS = {
     standalone:
       'Complete warehouse. Billing without Ledger exports charges (FB-04). Basic people list without Crew (FB-05, FB-09). Manual or API order intake (FB-08)',
     on_removal:
-      'View only (apps/wms/src/server/auth/entitlements.ts:113-124); bills already sent stay in Ledger',
+      'View only (apps/wms/src/server/auth/entitlements.ts#planReadOnlyError); bills already sent stay in Ledger',
+    lifecycle: {
+      activation: 'entitlement',
+      activates:
+        'A core.entitlements row for the app that reads as full access (active, a running trial, a late payment inside the grace days, a canceled plan inside its paid time)',
+      deactivation: 'view_only',
+      deactivates:
+        'The row reads as view only (trial ended, payment late past the grace days, plan ended): pages and exports open, every change is refused. With no row, or after a staff revoke, the app is locked and leaves navigation',
+      history:
+        'Inventory, orders, receipts and billing charges are kept and stay readable; exports keep working',
+      rule: 'packages/entitlements/src/read.ts#moduleAccess',
+      gate: 'apps/wms/src/server/auth/entitlements.ts#planReadOnlyError',
+    },
   },
   projects: {
     name: 'KitStak Projects',
@@ -586,7 +627,18 @@ export const MANIFESTS = {
     standalone:
       'Manual material requirements (FB-01), manual hours (FB-02), estimated costs, basic reporting (B 6)',
     on_removal:
-      'View only (apps/projects/src/server/plan-gate.ts:26-29); links from CRM and WMS keep their cached status',
+      'View only (apps/projects/src/server/plan-gate.ts#assertPlanAllows); links from CRM and WMS keep their cached status',
+    lifecycle: {
+      activation: 'entitlement',
+      activates:
+        'A core.entitlements row for the app that reads as full access (active, a running trial, a late payment inside the grace days, a canceled plan inside its paid time)',
+      deactivation: 'view_only',
+      deactivates:
+        'The row reads as view only (trial ended, payment late past the grace days, plan ended): pages and exports open, every change is refused. With no row, or after a staff revoke, the app is locked and leaves navigation',
+      history: 'Projects, tasks, programs and their activity are kept and stay readable',
+      rule: 'packages/entitlements/src/read.ts#moduleAccess',
+      gate: 'apps/projects/src/server/plan-gate.ts#assertPlanAllows',
+    },
   },
   pulse: {
     name: 'KitStak Pulse',
@@ -623,7 +675,18 @@ export const MANIFESTS = {
     bridge: '@kitstak/pulse-bridge',
     standalone:
       'Manual and file punch entry without Crew (RC-02, OR-09); jobs entered by hand; basic domain reports for others (FB-06)',
-    on_removal: 'View only (apps/pulse/src/server/plan-gate.ts:27-30)',
+    on_removal: 'View only (apps/pulse/src/server/plan-gate.ts#assertPlanAllows)',
+    lifecycle: {
+      activation: 'entitlement',
+      activates:
+        'A core.entitlements row for the app that reads as full access (active, a running trial, a late payment inside the grace days, a canceled plan inside its paid time)',
+      deactivation: 'view_only',
+      deactivates:
+        'The row reads as view only (trial ended, payment late past the grace days, plan ended): pages and exports open, every change is refused. With no row, or after a staff revoke, the app is locked and leaves navigation',
+      history: 'Jobs, costs, revenue and closed months are kept and stay readable',
+      rule: 'packages/entitlements/src/read.ts#moduleAccess',
+      gate: 'apps/pulse/src/server/plan-gate.ts#assertPlanAllows',
+    },
   },
   crew: {
     name: 'KitStak Crew',
@@ -654,7 +717,18 @@ export const MANIFESTS = {
     bridge: '@kitstak/crew-bridge',
     standalone: 'Complete workforce app with its own sites',
     on_removal:
-      'View only (apps/crew/src/server/plan-gate.ts:26-29); Pulse reopens manual punch entry (OR-09); historical labor costs stay (B 10 figure 6)',
+      'View only (apps/crew/src/server/plan-gate.ts#assertPlanAllows); Pulse reopens manual punch entry (OR-09); historical labor costs stay (B 10 figure 6)',
+    lifecycle: {
+      activation: 'entitlement',
+      activates:
+        'A core.entitlements row for the app that reads as full access (active, a running trial, a late payment inside the grace days, a canceled plan inside its paid time)',
+      deactivation: 'view_only',
+      deactivates:
+        'The row reads as view only (trial ended, payment late past the grace days, plan ended): pages and exports open, every change is refused. With no row, or after a staff revoke, the app is locked and leaves navigation',
+      history: 'Schedules, punches, approved weeks and payroll exports are kept and stay readable',
+      rule: 'packages/entitlements/src/read.ts#moduleAccess',
+      gate: 'apps/crew/src/server/plan-gate.ts#assertPlanAllows',
+    },
   },
   ledger: {
     name: 'KitStak Ledger',
@@ -701,7 +775,18 @@ export const MANIFESTS = {
     bridge: '@kitstak/ledger-bridge',
     standalone: 'Complete accounting with its own customers and vendors written through Core',
     on_removal:
-      'View only (apps/ledger/src/server/plan-gate.ts:26-32); WMS falls back to charge export (FB-04)',
+      'View only (apps/ledger/src/server/plan-gate.ts#assertPlanAllows); WMS falls back to charge export (FB-04)',
+    lifecycle: {
+      activation: 'entitlement',
+      activates:
+        'A core.entitlements row for the app that reads as full access (active, a running trial, a late payment inside the grace days, a canceled plan inside its paid time)',
+      deactivation: 'view_only',
+      deactivates:
+        'The row reads as view only (trial ended, payment late past the grace days, plan ended): pages and exports open, every change is refused. With no row, or after a staff revoke, the app is locked and leaves navigation',
+      history: 'Invoices, bills, payments, the journal and closed months are kept and stay readable',
+      rule: 'packages/entitlements/src/read.ts#moduleAccess',
+      gate: 'apps/ledger/src/server/plan-gate.ts#assertPlanAllows',
+    },
   },
   portal: {
     name: 'KitStak Portal',
@@ -718,6 +803,15 @@ export const MANIFESTS = {
     standalone:
       'Portal only is one of the 64 configurations: launcher, billing, settings and the setup guide',
     on_removal: 'Not removable',
+    lifecycle: {
+      activation: 'always',
+      activates: 'On for every organization from sign up; no entitlement row',
+      deactivation: 'never',
+      deactivates: 'Not removable',
+      history: 'Owns no domain records; billing history stays in Core',
+      rule: null,
+      gate: null,
+    },
   },
 } as const satisfies Record<
   AppId,
@@ -725,6 +819,14 @@ export const MANIFESTS = {
     requires: readonly Extract<CapabilityId, `core.${string}`>[];
     provides: readonly CapabilityId[];
     enhancesWith: readonly CapabilityId[];
+    name: string;
+    licensed: boolean;
+    owns: string;
+    reads: string;
+    routes_nav: string;
+    standalone: string;
+    on_removal: string;
+    lifecycle: Lifecycle;
     [key: string]: unknown;
   }
 >;
