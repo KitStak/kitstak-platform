@@ -9,6 +9,7 @@
  * sites). Card copies open for the people who manage skills at the person's site and for the person.
  */
 import 'server-only';
+import { crewAllows } from '@kitstak/crew-bridge/authorize';
 import { and, asc, eq, gt, inArray, isNull, ne, or } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -36,7 +37,6 @@ import {
   type RequirementTarget,
   type SkillKind,
 } from '@/lib/certs';
-import { canCrew } from '@/lib/permissions';
 import { exportFileName, toCsv } from '@/lib/csv/write';
 import { CERT_COLUMNS, SKILL_COLUMNS } from '@/lib/csv/skill-files';
 import { crewAccessFor, requireCrew, requireSelf, type CrewAccess } from './access';
@@ -223,7 +223,7 @@ export const readSkillsPage = scoped(async function readSkillsPage(
     filters.siteId && siteList.some((site) => site.id === filters.siteId) ? filters.siteId : null;
   const zone = siteList.find((site) => site.id === siteId)?.timezone ?? siteList[0]?.timezone ?? 'UTC';
   const today = todayInZone(zone);
-  const manage = canCrew(access, 'skills:manage');
+  const manage = crewAllows(ctx, access, 'skills:manage');
   const [typeRows, skillRows] = await Promise.all([liveCertTypes(db, ctx.orgId), liveSkills(db, ctx.orgId)]);
   const peopleRows = await db
     .select({
@@ -432,7 +432,7 @@ export const readSkillsPage = scoped(async function readSkillsPage(
     areas: areaRows
       .filter((area) => siteName.has(area.siteId))
       .map((area) => ({ id: area.id, name: area.name, siteName: siteName.get(area.siteId) ?? '' })),
-    can: { manage, types: canCrew(access, 'certtype:manage'), cards: manage },
+    can: { manage, types: crewAllows(ctx, access, 'certtype:manage'), cards: manage },
   };
 });
 
@@ -521,7 +521,7 @@ export const readPersonSkills = scoped(async function readPersonSkills(
     );
   if (!person) throw notFound('That person');
   const today = todayInZone(person.timezone);
-  const manage = canCrew(access, 'skills:manage') && siteInScope(access, person.homeSiteId);
+  const manage = crewAllows(ctx, access, 'skills:manage') && siteInScope(access, person.homeSiteId);
   const [types, skillRows] = await Promise.all([liveCertTypes(db, ctx.orgId), liveSkills(db, ctx.orgId)]);
   const levels = await db
     .select({ skillId: personSkills.skillId, level: personSkills.level })
@@ -603,7 +603,7 @@ export const countCertsEnding = scoped(async function countCertsEnding(ctx: Doma
   }[];
 } | null> {
   const access = await crewAccessFor(ctx);
-  if (!canCrew(access, 'skills:manage')) return null;
+  if (!crewAllows(ctx, access, 'skills:manage')) return null;
   const siteList = await sitesFor(access, ctx.orgId);
   const today = todayInZone(siteList[0]?.timezone ?? 'UTC');
   const rows = await db

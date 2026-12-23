@@ -511,6 +511,9 @@ importers:
       '@kitstak/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@kitstak/documents':
+        specifier: workspace:*
+        version: link:../../packages/platform/documents
       '@kitstak/entitlements':
         specifier: workspace:*
         version: link:../../packages/entitlements

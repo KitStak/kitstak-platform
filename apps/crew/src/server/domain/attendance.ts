@@ -10,8 +10,9 @@
  * see attendance (no read here returns it to them).
  */
 import 'server-only';
+import { crewAllows } from '@kitstak/crew-bridge/authorize';
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne } from 'drizzle-orm';
-import { seesSite } from '@kitstak/crew-bridge';
+import { crewAtSite, seesSite } from '@kitstak/crew-bridge';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { attendanceEvents, people, publishedAssignments, publishedShifts, sites } from '@/server/db/schema';
@@ -317,7 +318,7 @@ export const readAttendance = scoped(async function readAttendance(
     counts: countsOf(rows),
     totals,
     truncated: shown.length > MAX_ROWS,
-    canEdit: access.role !== 'lead' && access.role !== 'viewer',
+    canEdit: crewAllows(ctx, siteId ? crewAtSite(access, siteId) : access, 'attendance:edit'),
     people: peopleRows.map((row) => ({ id: row.id, name: personName(row), number: row.number })),
     today: todayInZone(zone),
   };

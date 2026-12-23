@@ -9,6 +9,7 @@
  * and the person or the supervisors get a notice.
  */
 import 'server-only';
+import { crewAllows } from '@kitstak/crew-bridge/authorize';
 import { crewForAction } from '@kitstak/crew-bridge';
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
@@ -19,7 +20,6 @@ import { addDays, formatDate, isRealDate } from '@/lib/dates';
 import { MAX_REQUEST_DAYS, totalMinutes, usedRows, type PlannedDay } from '@/lib/time-off';
 import { hoursText } from '@/lib/time/round';
 import { formatClock } from '@/lib/time/zone';
-import { canCrew } from '@/lib/permissions';
 import { logActivity } from './activity';
 import { canManageOwnRecord, crewAccessFor, type CrewAccess } from './access';
 import { decidersFor } from './deciders';
@@ -89,7 +89,7 @@ async function resolveTarget(
   const person = await personBasis(db, ctx.orgId, id);
   if (!person) throw notFound('That person');
   const own = person.id === access.linkedPersonId;
-  const mayDecide = canCrew(access, 'timeoff:decide') && siteAllowed(access, person.homeSiteId);
+  const mayDecide = crewAllows(ctx, access, 'timeoff:decide') && siteAllowed(access, person.homeSiteId);
   if (!own && !mayDecide) throw forbidden('You can enter time off only for people at your own sites.');
   return { person, access, deciding: mayDecide && !own };
 }
@@ -435,7 +435,7 @@ export const decideTimeOff = scoped(async function decideTimeOff(
   },
 ): Promise<{ readonly status: 'approved' | 'declined'; readonly clearedShifts: number }> {
   const access = crewForAction(await crewAccessFor(ctx), 'timeoff:decide');
-  if (!canCrew(access, 'timeoff:decide'))
+  if (!crewAllows(ctx, access, 'timeoff:decide'))
     throw forbidden('Your Crew role cannot decide time off. Ask a supervisor.');
   const row = await loadRequest(db, ctx.orgId, input.requestId);
   assertVersion(row.version, input.version);
@@ -527,7 +527,7 @@ export const cancelTimeOff = scoped(async function cancelTimeOff(
   const person = await personBasis(db, ctx.orgId, row.personId);
   if (!person) throw notFound('That person');
   const own = access.linkedPersonId === person.id;
-  const mayDecide = canCrew(access, 'timeoff:decide') && siteAllowed(access, person.homeSiteId);
+  const mayDecide = crewAllows(ctx, access, 'timeoff:decide') && siteAllowed(access, person.homeSiteId);
   const today = todayInZone(person.timezone);
   if (!mayDecide) {
     if (!own) throw forbidden('You can cancel only your own time off.');
