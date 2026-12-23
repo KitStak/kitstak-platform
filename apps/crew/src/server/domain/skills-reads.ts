@@ -14,7 +14,6 @@ import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import {
   areas,
-  attachments,
   certificationTypes,
   dismissals,
   people,
@@ -25,6 +24,7 @@ import {
   skills,
 } from '@/server/db/schema';
 import { notFound } from '@/server/errors';
+import { fileNames } from './files';
 import { addDays } from '@/lib/dates';
 import { formatTimeOfDay } from '@/lib/time/zone';
 import {
@@ -171,16 +171,9 @@ type CertRow = { cert: typeof personCertifications.$inferSelect; cardName: strin
 
 async function certRowsFor(orgId: string, personIds: readonly string[]): Promise<CertRow[]> {
   if (personIds.length === 0) return [];
-  return db
-    .select({ cert: personCertifications, cardName: attachments.name })
+  const certs = await db
+    .select({ cert: personCertifications })
     .from(personCertifications)
-    .leftJoin(
-      attachments,
-      and(
-        eq(attachments.orgId, personCertifications.orgId),
-        eq(attachments.id, personCertifications.cardAttachmentId),
-      ),
-    )
     .where(
       and(
         eq(personCertifications.orgId, orgId),
@@ -189,6 +182,15 @@ async function certRowsFor(orgId: string, personIds: readonly string[]): Promise
       ),
     )
     .orderBy(asc(personCertifications.expiresOn));
+  const names = await fileNames(
+    db,
+    orgId,
+    certs.flatMap((row) => (row.cert.cardAttachmentId ? [row.cert.cardAttachmentId] : [])),
+  );
+  return certs.map((row) => ({
+    cert: row.cert,
+    cardName: row.cert.cardAttachmentId ? (names.get(row.cert.cardAttachmentId) ?? null) : null,
+  }));
 }
 
 function toCell(row: CertRow, today: string, warnDays: number, openCard: boolean): CertCellDto {
