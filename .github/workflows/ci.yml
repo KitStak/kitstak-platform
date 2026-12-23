@@ -70,8 +70,12 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.scope.outputs.check) }}
     services:
+      # The official image from Docker Hub, which does not rate limit public pulls from GitHub's
+      # own runners. The copy on public.ecr.aws allows 500 GB a month per source address without
+      # a sign in, and the runners share addresses, so pulls failed with "Data limit exceeded"
+      # (fix list F-135).
       postgres:
-        image: public.ecr.aws/docker/library/postgres:16
+        image: postgres:16
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
