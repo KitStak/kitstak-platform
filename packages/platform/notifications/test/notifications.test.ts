@@ -79,6 +79,8 @@ describe('the notification contract', () => {
     await add({ params: [] });
     await add({ subject: '' });
     await add({ actorId: 'nobody' });
+    await add({ params: { note: 'a\u0000b' } });
+    await add({ subject: 'a\u0000b' });
     await bad(() =>
       addNotifications(
         never,
@@ -193,6 +195,71 @@ describe.skipIf(!withDb)('core.notification_items', () => {
       ]);
       expect(await listNotifications(tx, { ...owner, userId: ann })).toHaveLength(2);
     }));
+
+  it('adds only the last of several inputs about one subject for one reader', () =>
+    world(async (tx, { orgA, ann, bob }) => {
+      const owner = { orgId: orgA, app: 'crew' } as const;
+      expect(
+        await addNotifications(tx, owner, [
+          { userId: ann, kind: 'time_off_asked', subject: 'time_off:1' },
+          { userId: bob, kind: 'time_off_asked', subject: 'time_off:1' },
+          { userId: ann, kind: 'no_subject' },
+          { userId: ann, kind: 'time_off_changed', subject: 'time_off:1' },
+          { userId: ann, kind: 'no_subject' },
+          { userId: ann, kind: 'text', params: { note: 'C:\\u0000 is six characters, not a NUL' } },
+        ]),
+      ).toBe(5);
+      const mine = await listNotifications(tx, { ...owner, userId: ann });
+      expect(mine.map((row) => row.kind).sort()).toEqual([
+        'no_subject',
+        'no_subject',
+        'text',
+        'time_off_changed',
+      ]);
+      expect((await listNotifications(tx, { ...owner, userId: bob })).map((row) => row.kind)).toEqual([
+        'time_off_asked',
+      ]);
+    }));
+
+  it('makes two transactions adding the same subject take turns, so one stays listed', async () => {
+    const org = randomUUID();
+    const user = randomUUID();
+    const owner = { orgId: org, app: 'crew' } as const;
+    await db.execute(
+      sql`insert into core.organization(id,name,slug,created_at) values(${org},'Notices',${org},now())`,
+    );
+    await db.execute(
+      sql`insert into core."user"(id,name,email,email_verified,created_at,updated_at) values(${user},'Reader',${user + '@example.test'},true,now(),now())`,
+    );
+    try {
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      let firstIn!: () => void;
+      const firstAdded = new Promise<void>((resolve) => (firstIn = resolve));
+      const first = db.transaction(async (tx) => {
+        await addNotifications(tx, owner, [{ userId: user, kind: 'first', subject: 'week:1' }]);
+        firstIn();
+        await held;
+      });
+      await firstAdded;
+      let secondDone = false;
+      const second = db
+        .transaction((tx) =>
+          addNotifications(tx, owner, [{ userId: user, kind: 'second', subject: 'week:1' }]),
+        )
+        .then(() => (secondDone = true));
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(secondDone).toBe(false);
+      release();
+      await Promise.all([first, second]);
+      expect((await listNotifications(db, { ...owner, userId: user })).map((row) => row.kind)).toEqual([
+        'second',
+      ]);
+    } finally {
+      await db.execute(sql`delete from core.organization where id = ${org}`);
+      await db.execute(sql`delete from core."user" where id = ${user}`);
+    }
+  });
 
   it('never crosses an organization, a reader or an app', () =>
     world(async (tx, { orgA, orgB, ann, bob }) => {
