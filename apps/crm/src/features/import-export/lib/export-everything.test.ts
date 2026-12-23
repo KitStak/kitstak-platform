@@ -8,7 +8,9 @@ import {
   readmeText,
   safeNamePart,
 } from './export-everything';
+import { exportCell, projectItems, projectSubitems } from './export-format';
 import { zipStore } from './xlsx-writer';
+import type { ColumnDto, ItemDto, UserSummaryDto } from '@/server/services/contracts/dto';
 
 const text = (bytes: Uint8Array) => new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
 
@@ -97,5 +99,34 @@ describe('export everything: pure parts', () => {
     const zip = zipStore([{ name: file.name, data: file.data }]);
     expect([...zip.slice(0, 4)]).toEqual([0x50, 0x4b, 0x03, 0x04]);
     expect(new TextDecoder().decode(zip.slice(30, 41))).toBe('members.csv');
+  });
+
+  it('lists the teams assigned to a people cell, for items and subitems, when the team names are given', () => {
+    const column = { key: 'owner', title: 'Owner', type: 'people', settings: {} } as unknown as ColumnDto;
+    const item = (values: Record<string, unknown>) =>
+      ({
+        id: 'i1',
+        name: 'Deal',
+        groupId: 'g1',
+        parentItemId: null,
+        values,
+        computed: {},
+      }) as unknown as ItemDto;
+    const users = new Map([['u1', { id: 'u1', name: 'Ana', email: 'ana@example.com' } as UserSummaryDto]]);
+    const teams = new Map([['t1', 'Sales']]);
+    const teamOnly = item({ owner: { ids: [], teamIds: ['t1'] } });
+    const mixed = item({ owner: { ids: ['u1'], teamIds: ['t1', 'unknown-team'] } });
+
+    expect(exportCell(column, teamOnly, { users, teams })).toBe('Sales');
+    expect(exportCell(column, mixed, { users, teams })).toBe('Ana, Sales');
+    expect(
+      projectItems({ columns: [column], items: [teamOnly], groups: [], ctx: { users, teams } }).rows,
+    ).toEqual([['Deal', '', 'Sales', '']]);
+    expect(projectSubitems([column], [teamOnly], new Map(), { users, teams }).rows).toEqual([
+      ['', 'Deal', 'Sales'],
+    ]);
+    // Without the team names (the single board export) the cell reads as it did before.
+    expect(exportCell(column, teamOnly, { users })).toBe('');
+    expect(exportCell(column, mixed, { users })).toBe('Ana');
   });
 });

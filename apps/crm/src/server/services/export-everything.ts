@@ -109,6 +109,7 @@ async function exportBoardFiles(
   board: typeof boards.$inferSelect,
   names: { readonly items: string; readonly subitems: string },
   users: ReadonlyMap<string, UserSummaryDto>,
+  teams: ReadonlyMap<string, string>,
   itemNames: Map<string, string>,
   columnRows: Awaited<ReturnType<typeof loadBoardColumns>>,
   groupRows: readonly (typeof groups.$inferSelect)[],
@@ -169,7 +170,7 @@ async function exportBoardFiles(
       .orderBy(asc(items.parentItemId), asc(items.position), asc(items.id));
     const subitems = await hydrateItems(ctx, subitemRows, subColumnRows);
     const linkedNames = await loadLinkedNames(ctx, [...parents, ...subitems]);
-    const exportCtx = { users, linkedNames };
+    const exportCtx = { users, teams, linkedNames };
 
     const table = projectItems(
       { columns: itemColumns, items: parents, groups: groupDtos, ctx: exportCtx },
@@ -237,6 +238,13 @@ export async function exportEverything(ctx: ServiceContext): Promise<EverythingZ
   const users = new Map(userList.map((entry) => [entry.id, entry]));
   const userName = (id: string | null): string => (id ? (users.get(id)?.name ?? '') : '');
   const userEmail = (id: string | null): string => (id ? (users.get(id)?.email ?? '') : '');
+  // Teams of this organization: a people cell can be assigned to a team as well as to a person.
+  const teamRows = await ctx.db
+    .select({ id: team.id, name: team.name, createdAt: team.createdAt })
+    .from(team)
+    .where(eq(team.organizationId, orgId))
+    .orderBy(asc(team.name), asc(team.id));
+  const teamNames = new Map(teamRows.map((row) => [row.id, row.name]));
 
   // Workspaces, folders and boards: the trash is left out, the archive is kept.
   const workspaceRows = await ctx.db
@@ -284,7 +292,16 @@ export async function exportEverything(ctx: ServiceContext): Promise<EverythingZ
       .from(groups)
       .where(and(eq(groups.orgId, orgId), eq(groups.boardId, board.id), isNull(groups.deletedAt)))
       .orderBy(asc(groups.position), asc(groups.id));
-    const result = await exportBoardFiles(ctx, board, names, users, itemNames, columnRows, groupRows);
+    const result = await exportBoardFiles(
+      ctx,
+      board,
+      names,
+      users,
+      teamNames,
+      itemNames,
+      columnRows,
+      groupRows,
+    );
     boardFiles.push(...result.files);
     boardIndex.push([
       names.items,
@@ -422,11 +439,6 @@ export async function exportEverything(ctx: ServiceContext): Promise<EverythingZ
     .innerJoin(user, eq(user.id, member.userId))
     .where(eq(member.organizationId, orgId))
     .orderBy(asc(user.name), asc(user.email));
-  const teamRows = await ctx.db
-    .select({ id: team.id, name: team.name, createdAt: team.createdAt })
-    .from(team)
-    .where(eq(team.organizationId, orgId))
-    .orderBy(asc(team.name), asc(team.id));
   const teamMemberRows = await ctx.db
     .select({ teamId: team.id, team: team.name, name: user.name, email: user.email })
     .from(teamMember)
@@ -450,11 +462,14 @@ export async function exportEverything(ctx: ServiceContext): Promise<EverythingZ
       .orderBy(asc(boardMembers.boardId), asc(user.name), asc(user.email))
   ).filter((row) => boardName.has(row.boardId));
 
-  const quoteRows = await ctx.db
-    .select()
-    .from(commercialQuotes)
-    .where(eq(commercialQuotes.orgId, orgId))
-    .orderBy(asc(commercialQuotes.approvedAt), asc(commercialQuotes.id));
+  // A quote of a deal in the trash goes with it.
+  const quoteRows = (
+    await ctx.db
+      .select()
+      .from(commercialQuotes)
+      .where(eq(commercialQuotes.orgId, orgId))
+      .orderBy(asc(commercialQuotes.approvedAt), asc(commercialQuotes.id))
+  ).filter((row) => itemNames.has(row.dealId));
   const automationRows = (
     await ctx.db
       .select({

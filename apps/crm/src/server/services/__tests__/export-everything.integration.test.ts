@@ -472,6 +472,113 @@ describe.skipIf(!available)('GET /api/v1/export/everything.zip (integration)', a
     expect(mayExportEverything({ ...base, roles: ['owner'], permissions: ['data:export'] })).toBe(false);
   });
 
+  it('keeps team assignments in people cells and leaves out the quotes of deals in the trash', async () => {
+    const a = fixture.orgs.a!.users;
+    const [alphaTeam] = await db
+      .select()
+      .from(schema.team)
+      .where(and(eq(schema.team.organizationId, orgA), eq(schema.team.name, 'Alpha Sales')));
+    const [bravoTeam] = await db
+      .insert(schema.team)
+      .values({ name: 'Bravo Crew', organizationId: orgB, createdAt: new Date() })
+      .returning();
+    const teamsBoard = await seedBoard(orgA, a.owner!.id, {
+      at: 'a3',
+      board: 'Alpha Teams',
+      items: ['TEAM-ONLY-DEAL', 'TEAM-AND-PERSON-DEAL', 'TEAM-TRASHED-DEAL', 'TEAM-TRASHED-GROUP-DEAL'],
+    });
+    const boardId = teamsBoard.board.id;
+    await db.insert(schema.columns).values([
+      { orgId: orgA, boardId, key: 'owner', title: 'Owner', type: 'people', position: 'a3' },
+      {
+        orgId: orgA,
+        boardId,
+        key: 'sub_owner',
+        title: 'Sub owner',
+        type: 'people',
+        scope: 'subitem',
+        position: 'a4',
+      },
+    ]);
+    const [teamOnly, teamAndPerson, trashedDeal, trashedGroupDeal] = teamsBoard.items;
+    // A team of another organization in the cell must not be named.
+    await db
+      .update(schema.items)
+      .set({ values: { owner: { ids: [], teamIds: [alphaTeam!.id, bravoTeam!.id] } } })
+      .where(eq(schema.items.id, teamOnly!.id));
+    await db
+      .update(schema.items)
+      .set({ values: { owner: { ids: [a.member!.id], teamIds: [alphaTeam!.id] } } })
+      .where(eq(schema.items.id, teamAndPerson!.id));
+    await db.insert(schema.items).values({
+      orgId: orgA,
+      boardId,
+      groupId: teamsBoard.group.id,
+      parentItemId: teamOnly!.id,
+      name: 'TEAM-ONLY-SUBITEM',
+      position: 'a0',
+      values: { sub_owner: { ids: [], teamIds: [alphaTeam!.id] } },
+    });
+    await db.update(schema.items).set({ deletedAt: new Date() }).where(eq(schema.items.id, trashedDeal!.id));
+    const [trashedGroup] = await db
+      .insert(schema.groups)
+      .values({ orgId: orgA, boardId, title: 'Gone', position: 'a1', deletedAt: new Date() })
+      .returning();
+    await db
+      .update(schema.items)
+      .set({ groupId: trashedGroup!.id })
+      .where(eq(schema.items.id, trashedGroupDeal!.id));
+    const binned = await seedBoard(orgA, a.owner!.id, {
+      at: 'a4',
+      board: 'Alpha Bin Two',
+      items: ['TEAM-BINNED-BOARD-DEAL'],
+      deleted: true,
+    });
+    const quote = (dealId: string, title: string) => ({
+      orgId: orgA,
+      dealId,
+      customerId: crypto.randomUUID(),
+      title,
+      totalCents: BigInt(12_345),
+      currency: 'USD',
+      approvedBy: crypto.randomUUID(),
+    });
+    await db
+      .insert(schema.commercialQuotes)
+      .values([
+        quote(teamOnly!.id, 'QUOTE-LIVE'),
+        quote(trashedDeal!.id, 'QUOTE-OF-TRASHED-DEAL'),
+        quote(trashedGroupDeal!.id, 'QUOTE-OF-TRASHED-GROUP'),
+        quote(binned.items[0]!.id, 'QUOTE-OF-TRASHED-BOARD'),
+      ]);
+
+    signIn('a', 'owner');
+    const response = await call(orgA);
+    expect(response.status).toBe(200);
+    const zip = unzip(new Uint8Array(await response.arrayBuffer()));
+    const deals = zip.get('boards/003 Alpha Teams.csv')!;
+    expect(deals.split('\r\n')[0]).toBe(
+      '\ufeffItem ID,Deal,Group,Note,Owner,Owner (emails),Archived,Created,Updated',
+    );
+    expect(deals).toContain(`${teamOnly!.id},TEAM-ONLY-DEAL,Open,,Alpha Sales,,No,`);
+    expect(deals).toMatch(
+      /,TEAM-AND-PERSON-DEAL,Open,,"member a, Alpha Sales",member\.a\.[a-z0-9]+@test\.example,No,/,
+    );
+    expect(zip.get('boards/003 Alpha Teams (subitems).csv')).toContain(
+      `${teamOnly!.id},TEAM-ONLY-DEAL,TEAM-ONLY-SUBITEM,,Alpha Sales,No,`,
+    );
+
+    const quotes = zip.get('quotes.csv')!;
+    expect(quotes.trim().split('\r\n')).toHaveLength(2);
+    expect(quotes).toMatch(
+      new RegExp(`[0-9a-f-]{36},QUOTE-LIVE,${teamOnly!.id},TEAM-ONLY-DEAL,[0-9a-f-]{36},123\\.45,USD,`),
+    );
+    const everything = [...zip.values()].join('\n');
+    for (const gone of ['QUOTE-OF-TRASHED', 'TEAM-TRASHED', 'TEAM-BINNED', 'Bravo', bravoTeam!.id]) {
+      expect(everything).not.toContain(gone);
+    }
+  });
+
   it('view only: the export still works, and it stays locked when the CRM is not in the plan', async () => {
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
     await db.delete(entitlements).where(eq(entitlements.orgId, orgA));
