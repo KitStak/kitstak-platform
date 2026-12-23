@@ -17,7 +17,7 @@ const roles = ['owner', 'admin', 'member1', 'member2', 'member3', 'member4', 'vi
 
 it.each(roles)('checks all Projects record routes for %s', (role) => {
   const cases = projectsRecordChecks(role);
-  expect(cases).toHaveLength(55);
+  expect(cases).toHaveLength(59);
   expect(cases.filter(([route]) => route.startsWith('projects.record-links'))).toEqual([
     ['projects.record-links', role === 'guest' ? 404 : 200, 'projectKey'],
     ['projects.record-links-uuid', 404, 'projectId'],
@@ -74,7 +74,7 @@ it.each(roles)('checks all Projects record routes for %s', (role) => {
     )
       expect(validProjectsRecordRead(route, data, role, 'different'), route).toBe(false);
   }
-  expect(paths.size).toBe(54);
+  expect(paths.size).toBe(58);
   expect(cases.slice(-3).map(([route]) => route)).toEqual([
     'projects.programs',
     'projects.today',
