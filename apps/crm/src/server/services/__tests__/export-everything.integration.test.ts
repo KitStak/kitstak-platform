@@ -465,6 +465,7 @@ describe.skipIf(!available)('GET /api/v1/export/everything.zip (integration)', a
     expect(mayExportEverything({ ...base, roles: ['owner'] })).toBe(true);
     expect(mayExportEverything({ ...base, roles: ['admin'] })).toBe(true);
     expect(mayExportEverything({ ...base, roles: ['member'] })).toBe(false);
+    expect(mayExportEverything({ ...base, roles: ['viewer'] })).toBe(false);
     expect(mayExportEverything({ ...base, roles: ['guest'] })).toBe(false);
     expect(mayExportEverything({ ...base, roles: ['owner'], viaToken: true })).toBe(false);
     expect(mayExportEverything({ ...base, roles: ['owner'], userId: null })).toBe(false);

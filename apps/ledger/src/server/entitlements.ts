@@ -11,13 +11,12 @@
  * Also exposes sibling module flags for the app switcher, and `orgSiblingLevel` for what Ledger may do
  * with a sibling app's data (CR-4).
  */
-import { offlineEntitlements } from '@kitstak/entitlements/dev';
+import { createModuleFlagsReader, createSiblingLevelReader } from '@kitstak/entitlements/app-readers';
 import 'server-only';
 import {
   getModuleAccess,
   isDevAllowAll,
   moduleFlags,
-  siblingLevel,
   type EntitlementsDb,
   type Module,
   type ModuleAccess,
@@ -57,30 +56,33 @@ export async function orgLedgerAccess(
 
 export type ModuleFlags = Readonly<Record<Module, boolean>>;
 
-const ALL_OPEN: ModuleFlags = { crm: true, wms: true, projects: true, pulse: true, crew: true, ledger: true };
-const ALL_LOCKED: ModuleFlags = {
-  crm: false,
-  wms: false,
-  projects: false,
-  pulse: false,
-  crew: false,
-  ledger: false,
-};
+const readModuleFlags = createModuleFlagsReader({
+  onReadFailure: 'locked',
+  onError: (error) =>
+    console.error('[ledger] module flags read failed', error instanceof Error ? error.message : error),
+  read: (orgId) =>
+    asSystem('entitlement check (core.entitlements)', () => moduleFlags(entitlementsDb(), orgId), orgId),
+});
 
 /** Every module's entitlement for the org (app switcher). Fails soft to locked rows. */
 export async function orgModuleFlags(orgId: string): Promise<ModuleFlags> {
-  if (offlineEntitlements()) return ALL_OPEN;
-  try {
-    return await asSystem(
-      'entitlement check (core.entitlements)',
-      () => moduleFlags(entitlementsDb(), orgId),
-      orgId,
-    );
-  } catch (error) {
-    console.error('[ledger] module flags read failed', error instanceof Error ? error.message : error);
-    return ALL_LOCKED;
-  }
+  return readModuleFlags(orgId);
 }
+
+// getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
+const readSiblingAccess = (orgId: string, module: Module, capability?: string): Promise<ModuleAccess> =>
+  asSystem(
+    'entitlement check (core.entitlements)',
+    () => getModuleAccess(entitlementsDb(), orgId, module, capability),
+    orgId,
+  );
+const siblingLevelOrOff = createSiblingLevelReader({
+  access: readSiblingAccess,
+  onReadFailure: 'off',
+  onError: (error) =>
+    console.error('[ledger] sibling access read failed', error instanceof Error ? error.message : error),
+});
+const siblingLevelOrThrow = createSiblingLevelReader({ access: readSiblingAccess, onReadFailure: 'throw' });
 
 /**
  * What Ledger may do with a sibling app's data (docs/architecture/CAPABILITY_REGISTRY.md CR-4, F-127):
@@ -96,12 +98,7 @@ export async function orgSiblingLevel(
   use: SiblingUse,
   capability?: string,
 ): Promise<SiblingLevel> {
-  try {
-    return await orgSiblingLevelOrThrow(orgId, module, use, capability);
-  } catch (error) {
-    console.error('[ledger] sibling access read failed', error instanceof Error ? error.message : error);
-    return 'off';
-  }
+  return siblingLevelOrOff(orgId, module, use, capability);
 }
 
 /**
@@ -114,12 +111,5 @@ export async function orgSiblingLevelOrThrow(
   use: SiblingUse,
   capability?: string,
 ): Promise<SiblingLevel> {
-  if (offlineEntitlements()) return 'full';
-  // getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
-  const access = await asSystem(
-    'entitlement check (core.entitlements)',
-    () => getModuleAccess(entitlementsDb(), orgId, module, capability),
-    orgId,
-  );
-  return siblingLevel(access, use);
+  return siblingLevelOrThrow(orgId, module, use, capability);
 }

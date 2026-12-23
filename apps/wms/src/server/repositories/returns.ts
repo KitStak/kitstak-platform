@@ -1012,44 +1012,50 @@ export async function attachReturnLabel(
     throw new DomainError('INVALID_STATE', 'Return labels need a shipment order. Manual returns have none.');
   if (ro.status === 'Completed' || ro.status === 'Cancelled')
     throw new DomainError('INVALID_STATE', `A ${ro.status.toLowerCase()} return can't get a new label.`);
-  const res = await shipping.createReturnLabel(db, ctx, {
-    orderId: ro.shipmentOrderId,
-    carrierConnectionId: label.carrierConnectionId,
-    carrierServiceId: label.carrierServiceId,
-    package: label.package,
-  });
-  await withWriteTx(db, async (tx) => {
-    const after = (
-      await tx
-        .update(schema.returnOrders)
-        .set({
-          trackingNumber: res.trackingNumber,
-          returnLabelShipmentId: res.shipment.id,
-          carrierCode: res.shipment.carrierCode,
-          carrierServiceName: res.shipment.serviceName,
-          updatedBy: ctx.userId,
-          version: sql`${schema.returnOrders.version} + 1`,
-        })
-        .where(eq(schema.returnOrders.id, ro.id))
-        .returning()
-    )[0];
-    await writeRmaTracking(tx, ro.id, [res.trackingNumber]);
-    await changeLog.recordUpdate(tx, ctx, {
-      entityType: 'return_order',
-      entityId: ro.id,
-      entityCode: ro.rmaCode,
-      before: {
-        trackingNumber: ro.trackingNumber,
-        carrierCode: ro.carrierCode,
-        carrierServiceName: ro.carrierServiceName,
-      },
-      after: {
-        trackingNumber: after.trackingNumber,
-        carrierCode: after.carrierCode,
-        carrierServiceName: after.carrierServiceName,
-      },
-    });
-  });
+  // The RMA link is written in the label's own transaction: a failure here rolls the shipment back too.
+  const res = await shipping.createReturnLabel(
+    db,
+    ctx,
+    {
+      orderId: ro.shipmentOrderId,
+      carrierConnectionId: label.carrierConnectionId,
+      carrierServiceId: label.carrierServiceId,
+      package: label.package,
+    },
+    undefined,
+    async (tx, shipment) => {
+      const after = (
+        await tx
+          .update(schema.returnOrders)
+          .set({
+            trackingNumber: shipment.trackingNumber,
+            returnLabelShipmentId: shipment.id,
+            carrierCode: shipment.carrierCode,
+            carrierServiceName: shipment.serviceName,
+            updatedBy: ctx.userId,
+            version: sql`${schema.returnOrders.version} + 1`,
+          })
+          .where(eq(schema.returnOrders.id, ro.id))
+          .returning()
+      )[0];
+      await writeRmaTracking(tx, ro.id, [shipment.trackingNumber]);
+      await changeLog.recordUpdate(tx, ctx, {
+        entityType: 'return_order',
+        entityId: ro.id,
+        entityCode: ro.rmaCode,
+        before: {
+          trackingNumber: ro.trackingNumber,
+          carrierCode: ro.carrierCode,
+          carrierServiceName: ro.carrierServiceName,
+        },
+        after: {
+          trackingNumber: after.trackingNumber,
+          carrierCode: after.carrierCode,
+          carrierServiceName: after.carrierServiceName,
+        },
+      });
+    },
+  );
   return { trackingNumber: res.trackingNumber, labelFileId: res.shipment.labelFileId };
 }
 
@@ -1358,8 +1364,16 @@ export async function voidReturnLabel(
     throw new DomainError('INVALID_STATE', `${ro.rmaCode} has no return label to void.`);
   if (ro.status === 'Completed')
     throw new DomainError('INVALID_STATE', "The label of a completed return can't be voided.");
-  const res = await shipping.voidLabel(db, ctx, { shipmentId: ro.returnLabelShipmentId });
-  await withWriteTx(db, async (tx) => {
+  const shipmentId = ro.returnLabelShipmentId;
+  const label = (
+    await db
+      .select({ labelStatus: schema.shipments.labelStatus })
+      .from(schema.shipments)
+      .where(eq(schema.shipments.id, shipmentId))
+      .limit(1)
+  )[0];
+  const alreadyVoided = label?.labelStatus === 'Voided';
+  const clearRmaLabel = async (tx: AppDb): Promise<void> => {
     await tx
       .update(schema.returnOrders)
       .set({
@@ -1374,11 +1388,18 @@ export async function voidReturnLabel(
       entityType: 'return_order',
       entityId: ro.id,
       entityCode: ro.rmaCode,
-      before: { trackingNumber: ro.trackingNumber, returnLabel: 'Active' },
+      before: { trackingNumber: ro.trackingNumber, returnLabel: alreadyVoided ? 'Voided' : 'Active' },
       after: { trackingNumber: null, returnLabel: 'Voided' },
     });
-  });
-  return res;
+  };
+  // The label was voided earlier (from the order, or by a void that failed half way): the carrier
+  // has nothing left to void, so only the RMA is cleared.
+  if (alreadyVoided) {
+    await withWriteTx(db, clearRmaLabel);
+    return { voided: 0 };
+  }
+  // The RMA is cleared in the void's own transaction: a failure here leaves the label Active.
+  return await shipping.voidLabel(db, ctx, { shipmentId }, clearRmaLabel);
 }
 
 /* ------------------------------------------------- per-RMA return info edit */

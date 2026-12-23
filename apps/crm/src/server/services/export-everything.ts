@@ -43,7 +43,7 @@ import { zipStore } from '@/features/import-export/lib/xlsx-writer';
 import { ForbiddenError } from '@/server/http/errors';
 import { contextHasPermission, type Permission } from '@/server/rbac/permissions';
 import { listOrgUsers } from './boards';
-import { isOrgAdmin, type ServiceContext } from './context';
+import type { ServiceContext } from './context';
 import type { ItemDto, UserSummaryDto } from './contracts/dto';
 import { loadLinkedNames } from './import-export-export';
 import { hydrateItems, loadBoardColumns } from './item-reads';
@@ -54,6 +54,9 @@ const ROW_PAGE = 1_000;
 
 /** Every kind of record in the ZIP has a read permission; the caller must hold them all. */
 const NEEDED: readonly Permission[] = [
+  // Held by owners and admins only: the two that make this an administrator's download.
+  'org:update',
+  'audit:read',
   'data:export',
   'workspace:read',
   'board:read',
@@ -69,7 +72,7 @@ const NEEDED: readonly Permission[] = [
 /** Owners and admins only, signed in themselves. API tokens are refused. */
 export function mayExportEverything(ctx: ServiceContext): boolean {
   if (ctx.userId === null || ctx.viaToken) return false;
-  return isOrgAdmin(ctx) && NEEDED.every((permission) => contextHasPermission(ctx, permission));
+  return NEEDED.every((permission) => contextHasPermission(ctx, permission));
 }
 
 export interface EverythingZip {

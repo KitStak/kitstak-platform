@@ -43,6 +43,7 @@ const nextConfig: NextConfig = {
   transpilePackages: [
     '@kitstak/auth',
     '@kitstak/billing',
+    '@kitstak/contracts',
     '@kitstak/mail',
     '@kitstak/db',
     '@kitstak/entitlements',
