@@ -124,6 +124,14 @@ interface Lookups {
   readonly spaces: ReadonlyMap<string, string>;
   readonly statuses: ReadonlyMap<string, { readonly name: string; readonly category: string }>;
   readonly labels: ReadonlyMap<string, string>;
+  /** Custom fields that are not deleted. A value of a deleted field is never exported. */
+  readonly fields: ReadonlyMap<string, FieldInfo>;
+}
+
+interface FieldInfo {
+  readonly name: string;
+  readonly type: string;
+  readonly options: ReadonlyMap<string, string>;
 }
 
 /** Extra columns worked out for one page of rows. */
@@ -261,7 +269,40 @@ async function loadLookups(ctx: DomainContext): Promise<Lookups> {
       for (const row of rows) labels.set(row.id as string, row.name as string);
     },
   );
-  return { people, projects, spaces, statuses, labels };
+  const fields = new Map<string, FieldInfo>();
+  await readPages(
+    pm.customFields,
+    {
+      id: pm.customFields.id,
+      name: pm.customFields.name,
+      type: pm.customFields.type,
+      config: pm.customFields.config,
+    },
+    and(
+      eq(pm.customFields.orgId, ctx.orgId),
+      isNull(pm.customFields.deletedAt),
+      or(isNull(pm.customFields.projectId), inArray(pm.customFields.projectId, visibleProjectIds(ctx))),
+    ),
+    [pm.customFields.id],
+    (rows) => {
+      for (const row of rows) {
+        const config = (row.config ?? {}) as pm.CustomFieldConfig;
+        fields.set(row.id as string, {
+          name: row.name as string,
+          type: row.type as string,
+          options: new Map((config.options ?? []).map((option) => [option.id, option.label])),
+        });
+      }
+    },
+  );
+  return { people, projects, spaces, statuses, labels, fields };
+}
+
+/** The custom field values of a task without those of deleted fields (they stay in the row). */
+function liveFieldValues(value: unknown, look: Lookups): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries((value ?? {}) as Record<string, unknown>).filter(([fieldId]) => look.fields.has(fieldId)),
+  );
 }
 
 /** Human task ids (`OPS-42`) for the task ids of one page. Only tasks of this organization. */
@@ -427,6 +468,7 @@ function fileSpecs(ctx: DomainContext, look: Lookups, activityWhere: SQL): FileS
       table: pm.tasks,
       where: and(org(pm.tasks.orgId), isNull(pm.tasks.deletedAt), inProjects(pm.tasks.projectId)),
       omit: ['search'],
+      rewrite: (row) => ({ ...row, customFields: liveFieldValues(row.customFields, look) }),
       extras: [
         {
           headers: ['task_key', 'project_key', 'status_name', 'status_category'],
@@ -830,12 +872,6 @@ async function peopleFile(ctx: DomainContext): Promise<BuiltFile> {
   };
 }
 
-interface FieldInfo {
-  readonly name: string;
-  readonly type: string;
-  readonly options: ReadonlyMap<string, string>;
-}
-
 /** A custom field value as a person reads it: option labels and names in place of ids. */
 function fieldValue(field: FieldInfo | undefined, value: unknown, look: Lookups): unknown {
   if (!field) return value;
@@ -850,31 +886,6 @@ function fieldValue(field: FieldInfo | undefined, value: unknown, look: Lookups)
 
 /** `task_custom_field_values.csv`: one row per filled in custom field of a task. */
 async function customFieldValuesFile(ctx: DomainContext, look: Lookups): Promise<BuiltFile> {
-  const fields = new Map<string, FieldInfo>();
-  await readPages(
-    pm.customFields,
-    {
-      id: pm.customFields.id,
-      name: pm.customFields.name,
-      type: pm.customFields.type,
-      config: pm.customFields.config,
-    },
-    and(
-      eq(pm.customFields.orgId, ctx.orgId),
-      or(isNull(pm.customFields.projectId), inArray(pm.customFields.projectId, visibleProjectIds(ctx))),
-    ),
-    [pm.customFields.id],
-    (rows) => {
-      for (const row of rows) {
-        const config = (row.config ?? {}) as pm.CustomFieldConfig;
-        fields.set(row.id as string, {
-          name: row.name as string,
-          type: row.type as string,
-          options: new Map((config.options ?? []).map((option) => [option.id, option.label])),
-        });
-      }
-    },
-  );
   const lines: string[] = [];
   await readPages(
     pm.tasks,
@@ -894,9 +905,9 @@ async function customFieldValuesFile(ctx: DomainContext, look: Lookups): Promise
     (rows) => {
       for (const row of rows) {
         const key = look.projects.get(row.projectId as string);
-        for (const [fieldId, value] of Object.entries((row.customFields ?? {}) as Record<string, unknown>)) {
+        for (const [fieldId, value] of Object.entries(liveFieldValues(row.customFields, look))) {
           if (value === null || value === undefined || value === '') continue;
-          const field = fields.get(fieldId);
+          const field = look.fields.get(fieldId);
           lines.push(
             csvLine([
               row.id,

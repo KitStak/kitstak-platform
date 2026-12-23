@@ -76,8 +76,8 @@ describe.skipIf(!ready)('export everything', () => {
   beforeAll(async () => {
     const { createSpace } = await import('./spaces');
     const { createProject } = await import('./projects');
-    const { createTask, setTaskLabels } = await import('./tasks');
-    const { createLabel, createCustomField } = await import('./structure');
+    const { createTask, setTaskLabels, updateTask } = await import('./tasks');
+    const { createLabel, createCustomField, deleteCustomField } = await import('./structure');
     const { addComment } = await import('./comments');
     const { addManualTime } = await import('./time');
     const { uploadAttachment } = await import('./attachments');
@@ -114,6 +114,12 @@ describe.skipIf(!ready)('export everything', () => {
       dueDate: '2026-12-31',
       customFields: { [field.id]: 'opt-west' },
     });
+    // A deleted field: its values stay in the task row and must not be exported.
+    const dropped = await createCustomField(owner, { projectId: null, name: 'Dropped field', type: 'text' });
+    await updateTask(owner, task.id, {
+      customFields: { [field.id]: 'opt-west', [dropped.id]: 'DROPPED-VALUE' },
+    });
+    await deleteCustomField(owner, dropped.id);
     await setTaskLabels(owner, task.id, [label.id]);
     await createTask(owner, { projectId: open.id, title: 'Plain task, with a comma' });
     await addComment(owner, { taskId: task.id, body: 'A private note' });
@@ -235,6 +241,9 @@ describe.skipIf(!ready)('export everything', () => {
     expect(values).toHaveLength(2);
     expect(values[1]).toContain('HIDE-1');
     expect(values[1]).toContain('Region,select,West coast');
+    for (const name of ['tasks.csv', 'task_custom_field_values.csv', 'custom_fields.csv'])
+      expect(files.get(name)).not.toContain('DROPPED-VALUE');
+    expect(files.get('tasks.csv')).toContain('opt-west');
 
     expect(lines(files.get('comments.csv')).some((line) => line.includes('A private note'))).toBe(true);
     const time = lines(files.get('time_entries.csv'));
