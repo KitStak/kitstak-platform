@@ -4,7 +4,13 @@ import { describe, expect, it } from 'vitest';
 import * as schema from '@/server/db/schema';
 import { encryptCredentials } from '@/server/integrations/crypto';
 import { csvCell, csvLine, everythingFileName, readmeText, withoutSecrets } from './export-everything';
-import { EXCLUDED_TABLES, EXPORT_TABLES, exportColumnsOf, SECRET_COLUMN } from './tables';
+import {
+  EXCLUDED_TABLES,
+  EXPORT_TABLES,
+  exportColumnsOf,
+  SECRET_COLUMN,
+  TABLES_OUTSIDE_SCHEMA_FILE,
+} from './tables';
 
 /** An en dash, an em dash, or two hyphens in a row: none may appear in anything a person reads. */
 const DASHES = new RegExp('[\\u2013\\u2014]|-{2}');
@@ -20,7 +26,9 @@ describe('the table list of Export everything', () => {
     for (const name of exported) expect(EXCLUDED_TABLES[name], name).toBeUndefined();
     const known = new Set([...exported, ...Object.keys(EXCLUDED_TABLES)]);
     expect(schemaTables.filter((name) => !known.has(name))).toEqual([]);
-    expect([...known].filter((name) => !schemaTables.includes(name))).toEqual([]);
+    expect([...known].filter((name) => !schemaTables.includes(name)).sort()).toEqual(
+      TABLES_OUTSIDE_SCHEMA_FILE,
+    );
   });
 
   it('never exports credentials, sign-in data, printer tokens or logs', () => {

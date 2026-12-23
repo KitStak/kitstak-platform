@@ -150,7 +150,7 @@ export interface ExportedWeek {
   readonly hoursHash: string;
 }
 
-/** The payroll export log (migration 0005). The file itself is a `crew.attachments` row. */
+/** The payroll export log (migration 0005). The file itself is in the documents service. */
 export const payrollExports = crewSchema.table('payroll_exports', {
   ...base(),
   format: text('format').notNull(),

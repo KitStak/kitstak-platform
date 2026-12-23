@@ -151,6 +151,15 @@ const CODE_BY_KIND: Readonly<Record<ApiErrorKind, string>> = {
 };
 
 /**
+ * The sentence to show for a failed answer: the server's own when the body carries an error, else
+ * the caller's `fallback`. For a request that does not go through an app's API client (a file, a
+ * PDF, the launcher's answers).
+ */
+export function apiErrorSentence(status: number, body: unknown, fallback: string): string {
+  return isRecord(body) && body.error ? readApiError(status, body).message : fallback;
+}
+
+/**
  * Reads a failed response body on the client, the same way for every app. A body that is not the
  * contract (a proxy's HTML page, an empty body) becomes a generic error for its status. The older
  * bodies with the message as a string in `error` (WMS with `code` and `fieldErrors` next to it,

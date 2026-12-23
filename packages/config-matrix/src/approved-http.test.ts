@@ -131,6 +131,8 @@ describe('routes absent on the pinned baseline', () => {
       'projects.program-plan',
       'projects.export-zip',
       'projects.customer-panel',
+      'ledger.customer-panel',
+      'ledger.vendor-panel',
       'crew.person-panel',
       'crew.agency-panel',
     ]);
@@ -144,7 +146,11 @@ describe('routes absent on the pinned baseline', () => {
     expect(routeAbsentAtBaseline('abcdef0', probe, route, r.fixture)).toBe(false);
     expect(routeAbsentAtBaseline(baseline, probe, { ...route, method: 'POST' }, r.fixture)).toBe(false);
     expect(routeAbsentAtBaseline(baseline, { route: 'crew.people' }, route, r.fixture)).toBe(false);
-    for (const change of [{ app: 'ledger' }, { path: r.path + '/other' }, { permission: 'membership' }])
+    for (const change of [
+      { app: r.app === 'ledger' ? 'crew' : 'ledger' },
+      { path: r.path + '/other' },
+      { permission: 'membership' },
+    ])
       expect(routeAbsentAtBaseline(baseline, probe, { ...route, ...change }, r.fixture)).toBe(false);
     if (r.fixture) expect(routeAbsentAtBaseline(baseline, probe, route, 'OTHER')).toBe(false);
   });
