@@ -17,6 +17,7 @@ import {
   expectedCapability,
   expectedGate,
   expectedSwitcher,
+  NOT_APPLICABLE,
   ownerContext,
   ownerDomainContext,
   switcherList,
@@ -41,6 +42,7 @@ const { pulseJobsAvailable, pulseMonthState, pulseRepeatMonths } = await import(
 const { projectsAvailable } = await import('@/server/domain/projects-tasks');
 const { programsToBill } = await import('@/server/domain/program-invoices');
 const { crewAvailability } = await import('@/server/domain/crew-hours');
+const { trialBalance } = await import('@/server/domain/reports');
 type DomainContext = import('@/server/domain/_shared').DomainContext;
 
 const ORIGIN = LOCAL_URLS.ledger;
@@ -125,6 +127,16 @@ const checks: MatrixCheck[] = [
     'ledger.crew.agency_hours',
     async (context, use) => (await crewAvailability(context, use)).available,
   ),
+  {
+    // FB-06 (SUBSCRIPTION_LIFECYCLE.md section 4.2): Ledger's own reports need no Pulse. The trial
+    // balance answers in every configuration that has Ledger, whatever Pulse's state.
+    surface: 'fallback:FB-06 own report',
+    expected: (s) => (expectedGate(s, 'ledger') === 'locked' ? NOT_APPLICABLE : 'trial balance'),
+    actual: async (org) => {
+      const report = await trialBalance(ctx(org), '2026-11-30');
+      return Array.isArray(report.rows) ? 'trial balance' : 'no rows';
+    },
+  },
 ];
 
 await describeMatrix(vitest, {
