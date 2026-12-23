@@ -1,8 +1,7 @@
 /**
  * What one person may do for one client of an organization's warehouse, read by an app next to the WMS (UX-09,
- * T-25). The rule is the WMS's own (`./wms-access`), over the warehouse's identity tables. The Projects entity
- * panel has the same read in `apps/projects/src/server/integrations/entity-panel/viewer.ts`; it moves here
- * once its open pull request has merged.
+ * T-25). The rule is the WMS's own (`./wms-access`), over the warehouse's identity tables. The entity panels of
+ * the CRM and Projects use it.
  */
 import { sql } from 'drizzle-orm';
 import type { RoleAssignment } from '@kitstak/permissions';

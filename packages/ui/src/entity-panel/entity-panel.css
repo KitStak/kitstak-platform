@@ -30,6 +30,12 @@
   outline-offset: 2px;
 }
 
+/* The tab strip and the body scroll, so a ring outside their edge would be cut off. */
+.ks-entity-tab:focus-visible,
+.ks-entity-body:focus-visible {
+  outline-offset: -2px;
+}
+
 .ks-entity-panel {
   box-sizing: border-box;
   width: min(480px, 100vw);
