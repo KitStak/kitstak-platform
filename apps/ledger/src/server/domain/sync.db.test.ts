@@ -1235,6 +1235,33 @@ describe.skipIf(!ready)('QuickBooks Online sync on the database', () => {
   );
 
   it(
+    'a record queued again while its old send fails starts fresh',
+    async () => {
+      const id = await sendNewInvoice(w, inM(24), '34.00');
+      const row = async () => (await queue()).find((item) => item.local_id === id);
+      await w.org.query('update ledger.sync_queue set attempts = 7 where org_id = $1 and local_id = $2', [
+        w.org.orgId,
+        id,
+      ]);
+      const late = await slowRun(
+        async () => {
+          await db.transaction((tx) => enqueueSync(tx, w.owner, 'invoice', id, inM(24)));
+        },
+        () => new Response('{}', { status: 503 }),
+      );
+      expect(late).toMatchObject({ failed: 0, parked: 0 });
+      expect(await row()).toMatchObject({ attempts: 0, parked_at: null, last_error: null });
+      // Free to take at once, and it goes.
+      await run();
+      expect(await row()).toBeUndefined();
+      expect((await objects('invoice')).find((item) => item.local_id === id)).toMatchObject({
+        status: 'synced',
+      });
+    },
+    WIDE.timeout,
+  );
+
+  it(
     'updates and voids every other document type once, keeping each QuickBooks Id and moving its SyncToken',
     async () => {
       const bk = w.roles.bookkeeper;

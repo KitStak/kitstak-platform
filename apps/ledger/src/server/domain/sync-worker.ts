@@ -18,7 +18,7 @@
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
-import { db } from '@/server/db';
+import { db, type Transaction } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { buildSyncDoc, itemAccounts } from '@/server/sync/docs';
 import { isSyncError, SyncError } from '@/server/sync/errors';
@@ -641,19 +641,26 @@ export const claimRows = scoped(async function claimRows(
 const held = (ctx: DomainContext, row: QueueRow) =>
   sql`org_id = ${ctx.orgId}::uuid and id = ${row.id}::uuid and parked_at is null and claimed_until = ${row.lease}::timestamptz`;
 
-async function done(ctx: DomainContext, row: QueueRow): Promise<void> {
-  const gone = await db.execute(
-    sql`delete from ledger.sync_queue where ${held(ctx, row)} and updated_at = ${row.seen}::timestamptz`,
+/** Still the version it claimed: no post queued the record again while it was being sent. */
+const asClaimed = (ctx: DomainContext, row: QueueRow) =>
+  sql`${held(ctx, row)} and updated_at = ${row.seen}::timestamptz`;
+
+/** Lets go of a record queued again during the send, so the newer change goes out from a fresh start. */
+async function letGo(tx: Pick<Transaction, 'execute'>, ctx: DomainContext, row: QueueRow): Promise<void> {
+  await tx.execute(
+    sql`update ledger.sync_queue set claimed_until = null, updated_at = now() where ${held(ctx, row)}`,
   );
-  // A post queued the record again while it was being sent. That change still has to go, so the row
-  // stays and is only let go of.
-  if (!gone.rowCount)
-    await db.execute(
-      sql`update ledger.sync_queue set claimed_until = null, updated_at = now() where ${held(ctx, row)}`,
-    );
 }
 
-/** `lost`: the lease ran out and another worker has the row, so this failure says nothing about it. */
+async function done(ctx: DomainContext, row: QueueRow): Promise<void> {
+  const gone = await db.execute(sql`delete from ledger.sync_queue where ${asClaimed(ctx, row)}`);
+  if (!gone.rowCount) await letGo(db, ctx, row);
+}
+
+/**
+ * `lost`: this failure says nothing about the row any more. The lease ran out and another worker has
+ * it, or a post queued the record again and the newer change has not been tried.
+ */
 async function failed(
   ctx: DomainContext,
   row: QueueRow,
@@ -675,9 +682,12 @@ async function failed(
       ? sql`parked_at = now()`
       : sql`next_try_at = now() + make_interval(mins => ${step.delayMinutes})`;
     const kept = await tx.execute(
-      sql`update ledger.sync_queue set attempts = ${attempts}, ${set}, claimed_until = null, last_error = ${message.slice(0, 1000)}, updated_at = now() where ${held(ctx, row)}`,
+      sql`update ledger.sync_queue set attempts = ${attempts}, ${set}, claimed_until = null, last_error = ${message.slice(0, 1000)}, updated_at = now() where ${asClaimed(ctx, row)}`,
     );
-    if (!kept.rowCount) return false;
+    if (!kept.rowCount) {
+      await letGo(tx, ctx, row);
+      return false;
+    }
     if (step.park) {
       await logActivity(tx, ctx, {
         verb: 'sync.failed',
