@@ -131,6 +131,7 @@ describe('routes absent on the pinned baseline', () => {
       'projects.program-plan',
       'projects.export-zip',
       'projects.customer-panel',
+      'projects.project-panel',
     ]);
     for (const r of absentAtBaseline) expect(r.added).toMatch(/^#\d+$/);
   });
