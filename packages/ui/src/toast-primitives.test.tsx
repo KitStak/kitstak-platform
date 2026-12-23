@@ -29,7 +29,11 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await act(async () => void toast.dismiss());
-  await settle();
+  // A closed toast stays in the page for its 200 ms exit. Its timer must not outlive the test page.
+  await vi.waitFor(async () => {
+    await settle();
+    expect(document.querySelector('[data-sonner-toast]')).toBeNull();
+  });
   await act(async () => root.unmount());
   host.remove();
   vi.unstubAllGlobals();
