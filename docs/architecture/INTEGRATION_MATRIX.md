@@ -607,7 +607,7 @@ transitions to Crew's deliveries as it does for Pulse and Projects.
 The warehouse has no receipt header, so the first receipt row of a receive names its event. Each
 line is the purchase order line as it stands after that receive. Returns and kit builds also write
 receipt rows and are not purchase order receives, so they publish nothing. The Projects cron finds a
-workspace by this kind through `core.pending_signal_orgs` (Core migration 0065).
+workspace by this kind through `core.pending_signal_orgs` (Core migration 0068).
 
 The production event carries whole units, the build's total for that day after the write. A day
 left with no units or with a part unit publishes nothing; the program signal written with every
