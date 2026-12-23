@@ -493,7 +493,7 @@ CREATE POLICY handoff_lock ON crm.customer_links AS RESTRICTIVE FOR UPDATE TO ki
   USING (true) WITH CHECK (false);
 
 -- The Projects quote preview excludes prices and financial identifiers.
-GRANT SELECT(id,org_id,deal_id,customer_id,title,approved_by,approved_at) ON crm.commercial_quotes TO kitstak_projects;
+GRANT SELECT(id,org_id,deal_id,customer_id,customer_name,title,approved_by,approved_at) ON crm.commercial_quotes TO kitstak_projects;
 GRANT UPDATE(id) ON ledger.estimates TO kitstak_crm;
 DROP POLICY IF EXISTS handoff_lock ON ledger.estimates;
 CREATE POLICY handoff_lock ON ledger.estimates AS RESTRICTIVE FOR UPDATE TO kitstak_crm

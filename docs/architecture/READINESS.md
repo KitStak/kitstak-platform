@@ -636,6 +636,10 @@ An issued Ledger invoice keeps its own customer header, and the database refuses
 `KL011`, PR #450). Invoices issued before Ledger 0018 hold the customer as it was when 0018 ran, not as it
 was at issue. The earlier values cannot be recovered, and later customer edits no longer change them.
 
+An approved CRM quote keeps the customer's name, and the database refuses any later change of the quote (CRM
+0012, `KR001`). A wrong quote is corrected on a new deal. Quotes approved before 0012 hold the name as it was
+when 0012 ran.
+
 Crew approved time stores hours, not the wage. The database refuses to add, change or remove a wage that covers
 a day on an approved week (Crew 0025, `KC006`), so the wage behind approved hours stays as it was. The way to
 correct one is a later start date, or to reopen the week. What still reads live data:

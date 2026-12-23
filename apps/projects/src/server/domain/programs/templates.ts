@@ -33,7 +33,7 @@ import { requireOrg } from '../access';
 import { logActivity } from '../activity';
 import { todayInZone } from './_program';
 import { requireProgram, templateMoneyFor } from './access';
-import { versionsFor } from './pricing';
+import { linesToCopy, versionsFor } from './pricing';
 
 export async function saveProgramTemplate(
   ctx: DomainContext,
@@ -137,18 +137,7 @@ export async function saveProgramTemplate(
     })),
     card: card
       ? {
-          lines: card.lines
-            .filter((l) => !l.ruleId)
-            .map((l) => ({
-              kind: l.kind,
-              variantKey: l.variantId ? (keyOf.get(l.variantId) ?? null) : null,
-              unitPrice: l.unitPrice,
-              rateCents: l.rateCents,
-              amountCents: l.amountCents,
-              prorate: l.prorate,
-              chargeWhilePaused: l.chargeWhilePaused,
-              label: l.label,
-            })),
+          lines: linesToCopy(card, keyOf),
           rules: card.rules.map((r) => ({
             attributeId: r.attributeId,
             valueId: r.valueId,
