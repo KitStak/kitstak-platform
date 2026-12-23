@@ -24,6 +24,7 @@ import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
 import {
   fileCounts,
+  listBillFiles,
   listInvoiceFiles,
   readAttachment,
   removeInvoiceFile,
@@ -244,6 +245,27 @@ describe.skipIf(!ready)('Ledger files in core.document_files', { timeout: 120_00
     // Replacing the old logo removes it.
     await uploadLogo(owner, { name: 'new.png', contentType: 'image/png', bytes: PNG });
     await expect(readAttachment(owner, logo)).rejects.toSatisfy(notFound);
+  });
+
+  it('files a record under the same id however the caller wrote it', async () => {
+    const billId = 'abcdef00-0000-4000-8000-00000000abcd';
+    const id = await oldWrite('bill', billId, 'kept.png');
+    expect((await listBillFiles(owner, billId.toUpperCase())).map((file) => file.id)).toEqual([id]);
+    await loadSample(owner);
+    const [real] = await org.query<{ id: string }>(
+      'select id from ledger.invoices where org_id = $1 and is_sample limit 1',
+      [org.orgId],
+    );
+    const sent = await uploadInvoiceFile(owner, {
+      invoiceId: real!.id.toUpperCase(),
+      name: 'upper.png',
+      contentType: 'image/png',
+      bytes: PNG,
+    });
+    expect((await listInvoiceFiles(owner, real!.id)).map((file) => file.id)).toEqual([sent.id]);
+    expect(await copyOf(sent.id)).toMatchObject({ owner_id: real!.id });
+    await clearSample(owner);
+    expect(await copyOf(sent.id)).toBeUndefined();
   });
 
   it('prints the logo, clears the files of sample documents, and purges a workspace', async () => {

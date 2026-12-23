@@ -100,7 +100,8 @@ const LOGO_FILE = 'settings';
 const SEND_LABEL = 'send';
 
 const ledgerFiles = (orgId: string): DocumentOwner => ({ orgId, app: 'ledger' });
-const fileOf = (kind: string, id: string): DocumentRecord => ({ ownerType: kind, ownerId: id });
+/** The service keeps record ids as text, so an id is written the one way Postgres writes a uuid. */
+const fileOf = (kind: string, id: string): DocumentRecord => ({ ownerType: kind, ownerId: id.toLowerCase() });
 const logoOf = (orgId: string): DocumentRecord => fileOf(LOGO_FILE, orgId);
 const sendsWithEmail = (file: DocumentMeta): boolean => file.links[SEND_LABEL] === 'yes';
 

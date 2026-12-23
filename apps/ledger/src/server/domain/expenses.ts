@@ -384,8 +384,8 @@ export const submitInTx = scoped(async function submitInTx(
   );
   const isMileage = Boolean(driven.rows[0]?.miles);
   if (!isMileage && receiptNeeded(head.amountCents, settings.receiptLimitCents)) {
-    const files = await fileCounts(tx, ctx.orgId, 'expense', [id]);
-    if ((files.get(id) ?? 0) === 0) {
+    const files = await fileCounts(tx, ctx.orgId, 'expense', [head.id]);
+    if ((files.get(head.id) ?? 0) === 0) {
       throw invalid(
         `${receiptRuleWords(settings.receiptLimitCents, formatCents)} Take a photo of it, then send it.`,
         { receipt: 'Add a photo of the receipt.' },
