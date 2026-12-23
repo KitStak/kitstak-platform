@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { RECIPES } from './catalog';
-import { automationsTab, offeredRecipes } from './offers';
+import { RECIPE_CATEGORIES, RECIPES } from './catalog';
+import { automationsTab, offeredCategories, offeredRecipes } from './offers';
 
 const ALONE = { crm: false, wms: false };
 const BOTH = { crm: true, wms: true };
@@ -24,6 +24,14 @@ describe('what Automations offers by the apps of the workspace (UX-08)', () => {
     expect(offeredRecipes(RECIPES, ALONE).some((recipe) => recipe.needs)).toBe(false);
     expect(offeredRecipes(RECIPES, { crm: true, wms: false }).some((recipe) => recipe.needs === 'wms')).toBe(
       false,
+    );
+  });
+
+  it('offers a recipe filter only where it leads to a recipe', () => {
+    expect(offeredCategories(RECIPES, BOTH)).toEqual(RECIPE_CATEGORIES);
+    expect(offeredCategories(RECIPES, { crm: true, wms: false })).toContain('CRM and WMS');
+    expect(offeredCategories(RECIPES, ALONE)).toEqual(
+      RECIPE_CATEGORIES.filter((category) => category !== 'CRM and WMS'),
     );
   });
 });

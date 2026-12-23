@@ -61,14 +61,13 @@ import {
 } from '@/server/actions/automations';
 import { useShell } from '@/features/shell/shell-context';
 import { usePrograms } from '@/lib/hooks/use-programs';
-import { automationsTab, hasOtherApps, offeredRecipes } from './offers';
+import { automationsTab, hasOtherApps, offeredCategories, offeredRecipes } from './offers';
 import { RecordRecipes } from './record-recipes';
 import { LocalTime } from '@/features/task/local-time';
 import { SampleProjectButton } from '@/features/onboarding/sample-project-button';
 import { AutomationBuilder, blankDraft, draftFromRule, type AutomationDraft } from './automation-builder';
 import {
   RECIPES,
-  RECIPE_CATEGORIES,
   actsOnBuilds,
   buildWords,
   triggerOption,
@@ -753,7 +752,7 @@ export function AutomationsView({
               className="min-w-max [&>button]:whitespace-nowrap"
               value={recipeCategory}
               onValueChange={(value) => setRecipeCategory(value as RecipeCategory | 'All')}
-              options={[...RECIPE_CATEGORIES, 'All' as const].map((category) => ({
+              options={[...offeredCategories(RECIPES, integrations), 'All' as const].map((category) => ({
                 value: category,
                 label: category,
               }))}
