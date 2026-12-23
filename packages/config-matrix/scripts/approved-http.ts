@@ -62,6 +62,14 @@ export function approvedHttp(
 // answer is the Next missing page. The candidate still has to meet the role and plan expectation.
 export const absentAtBaseline = [
   {
+    app: 'crm',
+    route: 'crm.account-panel',
+    path: '/api/v1/crm/accounts/:id/panel',
+    permission: 'item:read',
+    fixture: undefined,
+    added: '#605',
+  },
+  {
     app: 'projects',
     route: 'projects.production',
     path: '/api/v1/programs/:id/production',
@@ -76,6 +84,22 @@ export const absentAtBaseline = [
     permission: 'export:run',
     fixture: undefined,
     added: '#480',
+  },
+  {
+    app: 'crew',
+    route: 'crew.person-panel',
+    path: '/api/v1/people/:id/panel',
+    permission: 'crew:read',
+    fixture: undefined,
+    added: '#562',
+  },
+  {
+    app: 'crew',
+    route: 'crew.agency-panel',
+    path: '/api/v1/agencies/:id/panel',
+    permission: 'person:manage',
+    fixture: undefined,
+    added: '#562',
   },
   {
     app: 'projects',
@@ -124,6 +148,30 @@ export const absentAtBaseline = [
     permission: 'core.org.read',
     fixture: undefined,
     added: '#492',
+  },
+  {
+    app: 'ledger',
+    route: 'ledger.customer-panel',
+    path: '/api/v1/customers/:id/panel',
+    permission: 'money:read',
+    fixture: undefined,
+    added: '#574',
+  },
+  {
+    app: 'ledger',
+    route: 'ledger.vendor-panel',
+    path: '/api/v1/vendors/:id/panel',
+    permission: 'ap:read',
+    fixture: undefined,
+    added: '#574',
+  },
+  {
+    app: 'projects',
+    route: 'projects.project-panel',
+    path: '/api/v1/projects/:id/panel',
+    permission: 'project:read',
+    fixture: undefined,
+    added: '#499',
   },
 ] as const;
 

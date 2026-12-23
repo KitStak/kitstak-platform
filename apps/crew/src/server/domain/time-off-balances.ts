@@ -6,6 +6,7 @@
  * Rights: `timeoff:balance` (payroll and up) for balances; `settings:manage` for types.
  */
 import 'server-only';
+import { cutText } from '@kitstak/contracts/cut-text';
 import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
@@ -334,7 +335,7 @@ export const commitBalanceImport = scoped(async function commitBalanceImport(
           : 'Every balance in the file is already what it says. Nothing to save.',
       );
     const importRef = randomUUID();
-    const fileNote = cleanText(input.fileName)?.slice(0, 120) ?? 'balance file';
+    const fileNote = cutText(cleanText(input.fileName), 120) ?? 'balance file';
     await tx.insert(timeOffLedger).values(
       good.map((row) => ({
         orgId: ctx.orgId,

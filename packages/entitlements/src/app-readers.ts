@@ -1,12 +1,14 @@
 /**
- * The entitlement readers every app's `server/entitlements.ts` binds (T-13, TD-05): the module
- * flags of the app switcher and the sibling level of one integration. The offline allow all rule
- * and the order of the steps live here once. What differs per app stays an explicit parameter:
- * the read itself (its database handle and scope) and what a failed read answers.
+ * The entitlement readers every app's `server/entitlements.ts` binds (T-13, TD-05): the app's own
+ * access level, the module flags of the app switcher and the sibling level of one integration. The
+ * offline allow all rule and the order of the steps live here once. What differs per app stays an
+ * explicit parameter: the read itself (its database handle and scope), what a failed read answers
+ * and, for the access level, the allow all rule of Crew and Ledger.
  *
  * A failed read (`onReadFailure`) is a real difference between the apps and is kept as it was:
  *  - module flags: Crew and Ledger answer every app locked; Projects and Pulse throw.
  *  - sibling level: Ledger and the CRM answer `off`; Projects and Pulse throw.
+ *  - access level: every app throws, so the reader has no such option.
  */
 import { offlineEntitlements } from './dev';
 import type { Module } from './modules';
@@ -23,6 +25,34 @@ const allFlags = (value: boolean): ModuleFlags => ({
   crew: value,
   ledger: value,
 });
+
+export interface ModuleAccessReaderOptions<Args extends readonly unknown[]> {
+  /**
+   * The app's read of the access level (its database handle, its scope, the module and the
+   * capability). It gets the reader's arguments as they are. Its answer and its error pass through.
+   */
+  readonly read: (...args: Args) => Promise<ModuleAccess>;
+  /**
+   * When to answer `full` without a read. Left out: the offline allow all rule on `process.env`
+   * (`offlineEntitlements()`), as Projects, the CRM, Pulse and the WMS gate. Crew and Ledger pass their own,
+   * because they take the flag from an `env` argument and production and Vercel from `process.env`.
+   */
+  readonly bypass?: (...args: Args) => boolean;
+}
+
+/**
+ * An org's access level to a module: `full` when the bypass says so, without a read, and otherwise
+ * what the app's read answers. Nothing is caught: a failed read rejects with the error as it is.
+ * The bypass is asked on every call, never when the reader is made.
+ */
+export function createModuleAccessReader<Args extends readonly unknown[]>(
+  options: ModuleAccessReaderOptions<Args>,
+): (...args: Args) => Promise<ModuleAccess> {
+  return async (...args) => {
+    if (options.bypass ? options.bypass(...args) : offlineEntitlements()) return 'full';
+    return options.read(...args);
+  };
+}
 
 export interface ModuleFlagsReaderOptions {
   /** The app's read of every module's flag for the org (its database handle and scope). */

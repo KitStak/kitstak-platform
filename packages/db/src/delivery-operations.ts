@@ -1,3 +1,4 @@
+import { PARKED_LIMIT, type inboxRecovery } from './inbox-recovery';
 export { inboxRecovery } from './inbox-recovery';
 import { feedRoute } from './feed-delivery';
 export { feedActivity, consumeFeeds } from './feed-delivery';
@@ -38,6 +39,41 @@ and d.parked_at is not null and d.processed_at is null
 order by d.parked_at,e.id,d.consumer`,
     );
   });
+}
+export interface ParkedDelivery {
+  readonly id: string;
+  readonly kind: string;
+  readonly attempts: number;
+  /** `handler_failed` can be retried. Anything else can only be dismissed. */
+  readonly reason: string;
+  /** When it parked. For a row of an older inbox, when its note was written. */
+  readonly since: string;
+}
+/**
+ * What waits for a person in one app: its own parked deliveries and, for an app with an older inbox,
+ * the parked rows of that inbox. The same rows Portal lists for the app, read only and with no
+ * payload. The app checks the person and scopes the connection. Retry and Dismiss stay in Portal.
+ */
+export async function parkedDeliveries(
+  db: Pick<Executor, 'execute'>,
+  orgId: string,
+  app: string,
+  inbox?: Pick<ReturnType<typeof inboxRecovery>, 'parked'>,
+): Promise<{ rows: ParkedDelivery[]; more: boolean }> {
+  const events = await queryRows<ParkedDelivery>(
+    db,
+    sql`
+select e.id::text id,e.kind,d.attempts,coalesce(d.reason,'unknown') reason,d.parked_at::text since from core.event_outbox e
+join core.event_deliveries d on (e.org_id,e.id)=(d.org_id,d.event_id)
+where e.org_id=${orgId}::uuid and d.consumer=${app} and ${recoverable}
+and d.parked_at is not null and d.processed_at is null
+order by d.parked_at,e.id limit ${PARKED_LIMIT + 1}`,
+  );
+  const older = inbox ? await inbox.parked(db, orgId) : [];
+  const rows = [...events, ...older.map((row) => ({ ...row, reason: 'handler_failed' }))].sort(
+    (a, b) => Date.parse(a.since) - Date.parse(b.since),
+  );
+  return { rows: rows.slice(0, PARKED_LIMIT), more: rows.length > PARKED_LIMIT };
 }
 /** Accept a specific failure generation once. Requeue only, never execute a handler as an operator. */
 export function recoverDelivery(
@@ -102,6 +138,20 @@ select org_id,event_id,consumer,${actor.userId},attempts,'dismissed:'||coalesce(
     );
   });
 }
+/**
+ * The 30 day limit on parked deliveries (D9). A delivery parked longer is closed, never deleted:
+ * the receipt reads `expired`, and the recovery record keeps why it parked and names no person.
+ */
+export const expireParkedSql = `with old as (
+select d.org_id,d.event_id,d.consumer,d.attempts,d.reason from core.event_deliveries d
+where d.org_id=$1 and d.parked_at<now()-interval '30 days' and d.processed_at is null
+order by d.parked_at limit 100 for update skip locked),
+closed as (
+update core.event_deliveries d set processed_at=now(),parked_at=null,reason='expired' from old o
+where d.org_id=o.org_id and d.event_id=o.event_id and d.consumer=o.consumer
+returning o.org_id,o.event_id,o.consumer,o.attempts,o.reason)
+insert into core.event_recoveries(org_id,event_id,consumer,actor_id,attempts,reason)
+select org_id,event_id,consumer,null,attempts,'expired:'||coalesce(reason,'unknown') from closed`;
 // Closed transport records only. Business documents have independent retention rules.
 export const expireBillsSql = `with eligible as (
 select e.id from core.event_outbox e where e.org_id=$1 and e.source='wms'

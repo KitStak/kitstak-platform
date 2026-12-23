@@ -123,14 +123,20 @@ it('requires meaningful T-10 payloads and rejects malformed and duplicated strea
 describe('routes absent on the pinned baseline', () => {
   it('lists each route once, with the pull request that added it', () => {
     expect(absentAtBaseline.map((r) => r.route)).toEqual([
+      'crm.account-panel',
       'projects.production',
       'crew.everything',
+      'crew.person-panel',
+      'crew.agency-panel',
       'projects.program-work-orders',
       'projects.program-work-order',
       'projects.program-lines',
       'projects.program-plan',
       'projects.export-zip',
       'projects.customer-panel',
+      'ledger.customer-panel',
+      'ledger.vendor-panel',
+      'projects.project-panel',
     ]);
     for (const r of absentAtBaseline) expect(r.added).toMatch(/^#\d+$/);
   });
@@ -142,7 +148,11 @@ describe('routes absent on the pinned baseline', () => {
     expect(routeAbsentAtBaseline('abcdef0', probe, route, r.fixture)).toBe(false);
     expect(routeAbsentAtBaseline(baseline, probe, { ...route, method: 'POST' }, r.fixture)).toBe(false);
     expect(routeAbsentAtBaseline(baseline, { route: 'crew.people' }, route, r.fixture)).toBe(false);
-    for (const change of [{ app: 'ledger' }, { path: r.path + '/other' }, { permission: 'membership' }])
+    for (const change of [
+      { app: r.app === 'ledger' ? 'crew' : 'ledger' },
+      { path: r.path + '/other' },
+      { permission: 'membership' },
+    ])
       expect(routeAbsentAtBaseline(baseline, probe, { ...route, ...change }, r.fixture)).toBe(false);
     if (r.fixture) expect(routeAbsentAtBaseline(baseline, probe, route, 'OTHER')).toBe(false);
   });

@@ -171,3 +171,38 @@ it('names a function or access field that exists for every check that has no key
     }
   }
 });
+
+/** Checked, but not by its key in the app's server code: the file that makes the check and the text that shows it. */
+const CHECKED_IN: Readonly<Record<string, { file: string; text: string }>> = {
+  // Closed for everyone, owners included (F-120), so no role decides it.
+  'crm org:delete': { file: 'packages/auth/src/org-delete-guard.ts', text: 'ctx.path === ORG_DELETE_PATH' },
+  // The CRM asks for the registry id (`adminMay`), not the older key.
+  'crm update:moderate': {
+    file: 'apps/crm/src/server/services/updates.ts',
+    text: "adminMay(ctx, 'crm.updates.moderate')",
+  },
+  // The import action calls `canImportStream`, which asks for this key.
+  'pulse import:run': { file: 'apps/pulse/src/lib/permissions.ts', text: "canPulse(role, 'import:run')" },
+};
+
+// The WMS names its keys in shared constants outside server code; `unenforced.test.ts` reads its whole tree.
+it('finds in server code every permission that is not marked unchecked (AZ-10)', () => {
+  const missing: string[] = [];
+  for (const def of PERMISSIONS.filter((p) => !p.unchecked))
+    for (const name of def.today) {
+      const [model, key] = name.split(' ') as [string, string];
+      if (model === 'wms' || !(APPS as readonly string[]).includes(model)) continue;
+      // A key is a quoted string; a check that has no key is named by its function.
+      const named = serverFiles(model).some((file) =>
+        /^[A-Za-z]+$/.test(key)
+          ? read(file).includes(key)
+          : !DEFINES.test(file) && (read(file).includes(`'${key}'`) || read(file).includes(`"${key}"`)),
+      );
+      if (!named) missing.push(name);
+    }
+  expect(missing.sort(), 'declared, not marked unchecked, and named by no server code').toEqual(
+    Object.keys(CHECKED_IN).sort(),
+  );
+  for (const [name, { file, text }] of Object.entries(CHECKED_IN))
+    expect(read(file).includes(text), name + ' is checked in ' + file).toBe(true);
+});

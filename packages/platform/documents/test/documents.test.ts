@@ -14,7 +14,14 @@ import {
   detectContentType,
   downloadHeaders,
   getDocument,
+  copyDocuments,
+  countDocuments,
+  getDocuments,
+  labelDocument,
   listDocuments,
+  pageDocuments,
+  purgeRecordDocuments,
+  removeAppDocuments,
   purgeDocuments,
   purgeLinkedDocuments,
   readDocument,
@@ -295,6 +302,129 @@ describe.skipIf(!withDb)('core.document_files', () => {
       expect(await readDocument(tx, { orgId: orgA, app: 'crew' }, mine.id, cert)).not.toBeNull();
     }));
 
+  it('counts, labels, copies and clears the files of records, inside one app and organization', () =>
+    world(async (tx, { orgA, orgB, ann }) => {
+      const ledger = { orgId: orgA, app: 'ledger' as const };
+      const invoice = { ownerType: 'invoice', ownerId: randomUUID() };
+      const estimate = { ownerType: 'estimate', ownerId: randomUUID() };
+      const bill = { ownerType: 'bill', ownerId: randomUUID() };
+      const make = (scope: { orgId: string; app: 'ledger' | 'crew' }, rec: typeof bill, name: string) =>
+        storeDocument(tx, scope, {
+          purpose: rec.ownerType,
+          record: rec,
+          name,
+          bytes: PNG,
+          uploadedBy: ann,
+          policy: CARDS,
+        });
+      const drawing = await make(ledger, estimate, 'drawing.png');
+      const photo = await make(ledger, estimate, 'photo.png');
+      const away = await make(ledger, estimate, 'away.png');
+      await removeDocuments(tx, ledger, estimate, [away.id]);
+      const scan = await make(ledger, bill, 'scan.png');
+      // The same record ids under another app and another organization.
+      await make({ orgId: orgA, app: 'crew' }, bill, 'crew.png');
+      await make({ orgId: orgB, app: 'ledger' }, bill, 'other-org.png');
+
+      const counts = await countDocuments(tx, ledger, 'estimate', [estimate.ownerId, bill.ownerId]);
+      expect([...counts]).toEqual([[estimate.ownerId, 2]]);
+      expect([...(await countDocuments(tx, ledger, 'bill', [bill.ownerId]))]).toEqual([[bill.ownerId, 1]]);
+      expect((await countDocuments(tx, ledger, 'bill', [])).size).toBe(0);
+      await expect(countDocuments(tx, ledger, "bill'", [bill.ownerId])).rejects.toBeInstanceOf(
+        DocumentInputError,
+      );
+
+      // A label is merged in, only on a live file of the record that was named.
+      expect((await labelDocument(tx, ledger, estimate, photo.id, { send: 'no' }))?.links).toEqual({
+        send: 'no',
+      });
+      expect(await labelDocument(tx, ledger, bill, photo.id, { send: 'yes' })).toBeNull();
+      expect(await labelDocument(tx, ledger, estimate, away.id, { send: 'yes' })).toBeNull();
+      expect(
+        await labelDocument(tx, { orgId: orgB, app: 'ledger' }, estimate, photo.id, { send: 'yes' }),
+      ).toBeNull();
+      await expect(labelDocument(tx, ledger, estimate, photo.id, { 'x y': '1' })).rejects.toBeInstanceOf(
+        DocumentInputError,
+      );
+
+      // A copy is a new file on the other record, with the bytes, the name and the labels, in order.
+      expect(await copyDocuments(tx, ledger, estimate, { ...invoice, purpose: 'invoice' })).toBe(2);
+      const copies = await listDocuments(tx, ledger, invoice);
+      expect(copies.map((file) => [file.name, file.purpose, file.links])).toEqual([
+        ['drawing.png', 'invoice', {}],
+        ['photo.png', 'invoice', { send: 'no' }],
+      ]);
+      expect(copies.map((file) => file.id)).not.toContain(drawing.id);
+      const read = await readDocument(tx, ledger, copies[0]!.id, invoice);
+      expect([...read!.bytes]).toEqual([...PNG]);
+      expect((await listDocuments(tx, ledger, estimate)).length).toBe(2);
+      expect(
+        await copyDocuments(tx, { orgId: orgB, app: 'ledger' }, estimate, { ...invoice, purpose: 'invoice' }),
+      ).toBe(0);
+
+      // Clearing records takes only this app's files of this organization.
+      expect(await purgeRecordDocuments(tx, ledger, ['bill'], [estimate.ownerId, bill.ownerId])).toBe(1);
+      expect(await getDocument(tx, ledger, scan.id)).toBeNull();
+      expect(await purgeRecordDocuments(tx, ledger, [], [bill.ownerId])).toBe(0);
+      const left = async (scope: { orgId: string; app: 'ledger' | 'crew' }) =>
+        (await pageDocuments(tx, scope, { limit: 100 })).length;
+      expect(await left({ orgId: orgA, app: 'crew' })).toBe(1);
+      expect(await left({ orgId: orgB, app: 'ledger' })).toBe(1);
+      // Every file of the app in the organization, put away ones too.
+      expect(await removeAppDocuments(tx, ledger)).toBe(5);
+      expect(await left(ledger)).toBe(0);
+      expect(await left({ orgId: orgA, app: 'crew' })).toBe(1);
+      expect(await left({ orgId: orgB, app: 'ledger' })).toBe(1);
+    }));
+
+  it('lists details by id and by page for one app in one organization, and nothing put away', () =>
+    world(async (tx, { orgA, orgB, ann }) => {
+      const crew = { orgId: orgA, app: 'crew' as const };
+      const make = (scope: typeof crew | { orgId: string; app: 'ledger' }, purpose: string, name: string) =>
+        storeDocument(tx, scope, {
+          purpose,
+          record: { ownerType: purpose, ownerId: randomUUID() },
+          name,
+          bytes: PNG,
+          uploadedBy: ann,
+          policy: CARDS,
+        });
+      const card = await make(crew, 'certification', 'card.png');
+      const photo = await make(crew, 'punch_photo', 'photo.png');
+      const away = await make(crew, 'certification', 'away.png');
+      const elsewhere = await make({ orgId: orgB, app: 'crew' }, 'certification', 'other-org.png');
+      const otherApp = await make({ orgId: orgA, app: 'ledger' }, 'bill', 'bill.png');
+      await removeDocuments(tx, crew, away.record!, [away.id]);
+
+      const all = [card.id, photo.id, away.id, elsewhere.id, otherApp.id];
+      const byId = await getDocuments(tx, crew, all);
+      expect(byId.map((file) => file.name).sort()).toEqual(['card.png', 'photo.png']);
+      expect(Object.keys(byId[0]!)).not.toContain('bytes');
+      expect(await getDocuments(tx, crew, [])).toEqual([]);
+      expect(await getDocuments(tx, { orgId: orgB, app: 'crew' }, [card.id])).toEqual([]);
+      await expect(getDocuments(tx, crew, ['not-an-id'])).rejects.toBeInstanceOf(DocumentInputError);
+
+      const mine = [card.id, photo.id].sort();
+      const first = await pageDocuments(tx, crew, { limit: 1 });
+      expect(first.map((file) => file.id)).toEqual([mine[0]]);
+      const second = await pageDocuments(tx, crew, { limit: 1, afterId: first[0]!.id });
+      expect(second.map((file) => file.id)).toEqual([mine[1]]);
+      expect(await pageDocuments(tx, crew, { limit: 1, afterId: second[0]!.id })).toEqual([]);
+      expect(
+        (await pageDocuments(tx, crew, { limit: 10, withoutPurposes: ['punch_photo'] })).map(
+          (file) => file.id,
+        ),
+      ).toEqual([card.id]);
+      for (const limit of [0, 1001, 1.5])
+        await expect(pageDocuments(tx, crew, { limit })).rejects.toBeInstanceOf(DocumentInputError);
+      await expect(pageDocuments(tx, crew, { limit: 5, afterId: 'x' })).rejects.toBeInstanceOf(
+        DocumentInputError,
+      );
+      await expect(
+        pageDocuments(tx, crew, { limit: 5, withoutPurposes: ["x'; drop"] }),
+      ).rejects.toBeInstanceOf(DocumentInputError);
+    }));
+
   it('returns the bytes only for the record the caller checked', () =>
     world(async (tx, { orgA, ann, bob }) => {
       const ledger = { orgId: orgA, app: 'ledger' as const };
@@ -535,6 +665,10 @@ describe.skipIf(!withDb)('core.document_files', () => {
       const hasRole =
         (await tx.execute(sql`select 1 from pg_roles where rolname = 'crew_app'`)).rows.length === 1;
       if (!hasRole) return;
+      // Crew's own migration grants this role its files. Take that back for this transaction, so
+      // the test starts from the table as Core makes it, on a database with or without that migration.
+      await tx.execute(sql`revoke all on core.document_files from crew_app`);
+      await tx.execute(sql`drop policy if exists crew_documents on core.document_files`);
       const asCrew = async <T>(org: string, run: (inner: Tx) => Promise<T>): Promise<T | 'denied'> => {
         try {
           return await tx.transaction(async (inner) => {

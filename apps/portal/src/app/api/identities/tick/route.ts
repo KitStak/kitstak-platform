@@ -6,10 +6,12 @@ import {
   expireQuotesSql,
   expireBillsSql,
   expireRecoveriesSql,
+  expireParkedSql,
 } from '@kitstak/db/delivery-operations';
 import { completeProgramCustomers } from '@kitstak/db/program-customers';
 import { portalErrorResponse } from '@/server/api-error';
 import { getPool } from '@/server/db';
+import { inboxes } from '@/server/delivery-retry';
 import { env } from '@/server/env';
 import { authorizeTick } from '../../billing/jobs/tick/auth';
 
@@ -51,6 +53,8 @@ export async function GET(request: Request): Promise<Response> {
     processed = 0;
   let retentionFailures = 0;
   const expired = { bills: 0, quotes: 0, recoveries: 0 };
+  let parkedClosed = 0,
+    parkedFailures = 0;
   const until = Date.now() + 40000;
   // A failed tenant goes to the end of the queue. A retry never changes a verified binding.
   const batch = await pool.query<{ id: string }>(
@@ -118,6 +122,33 @@ export async function GET(request: Request): Promise<Response> {
             }
           }
         }
+        // The 30 day limit on parked deliveries (D9). Off until the owner turns it on. Each table
+        // closes in its own transaction, so one that fails does not hold back the others.
+        if (process.env.KITSTAK_PARKED_LIMIT === '1') {
+          const tenant = client;
+          const closes = [
+            async () => (await tenant.query(expireParkedSql, [id])).rowCount ?? 0,
+            ...inboxes.map((inbox) => () => inbox.expire(tenant, id)),
+          ];
+          for (const close of closes) {
+            if (discard || Date.now() >= until) break;
+            try {
+              await client.query('begin');
+              await client.query("set local statement_timeout='3s'");
+              await client.query("set local lock_timeout='1s'");
+              const closed = await close();
+              await client.query('commit');
+              parkedClosed += closed;
+            } catch {
+              parkedFailures++;
+              try {
+                await client.query('rollback');
+              } catch {
+                discard = true;
+              }
+            }
+          }
+        }
       } catch (error) {
         failed++;
         const code =
@@ -141,7 +172,7 @@ export async function GET(request: Request): Promise<Response> {
   }
   return Response.json(
     {
-      ok: failed === 0 && !retentionFailures,
+      ok: failed === 0 && !retentionFailures && !parkedFailures,
       processed,
       failed,
       added,
@@ -149,7 +180,9 @@ export async function GET(request: Request): Promise<Response> {
       linksRemoved,
       ...(process.env.KITSTAK_BILL_RETENTION === '1' ? { expired } : {}),
       ...(retentionFailures ? { retentionFailures } : {}),
+      ...(process.env.KITSTAK_PARKED_LIMIT === '1' ? { parkedClosed } : {}),
+      ...(parkedFailures ? { parkedFailures } : {}),
     },
-    { status: failed || retentionFailures ? 500 : 200, headers },
+    { status: failed || retentionFailures || parkedFailures ? 500 : 200, headers },
   );
 }

@@ -158,7 +158,8 @@ const fieldNames = new Map(
 );
 
 export type HistoryParams = { source?: string | string[]; before?: string | string[] };
-export async function readHistory({ source = 'core', before }: HistoryParams) {
+/** The person and their organization, or null when their role does not include the audit history. */
+export async function auditReader() {
   const session = await requirePageSession(auditPath);
   const org = await resolveActiveOrg(session);
   const userId = session.user.id;
@@ -168,6 +169,13 @@ export async function readHistory({ source = 'core', before }: HistoryParams) {
     !(await canReadAudit(org, userId))
   )
     return null;
+  return { org, userId };
+}
+
+export async function readHistory({ source = 'core', before }: HistoryParams) {
+  const reader = await auditReader();
+  if (!reader) return null;
+  const { org, userId } = reader;
   const sources = await visibleSources(org, userId);
   const selected = sources.find((s) => s === source);
   if (!selected || (before !== undefined && (typeof before !== 'string' || !isAuditCursor(before))))

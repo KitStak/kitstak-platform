@@ -24,6 +24,7 @@ import {
 import { Panel } from '@/components/layout/page';
 import { createBillAction, updateBillAction } from '@/server/actions/bills';
 import type { AttachmentRow } from '@/server/domain/attachments';
+import { agencyWeekHint } from './agency-hours';
 import type { BillDetail, BillFormData } from '@/server/domain/bill-reads';
 import type { PoLineOption } from '@/server/domain/wms-purchase-orders';
 import { billLineAmount, autoApproves } from '@/lib/calc/bills';
@@ -358,10 +359,7 @@ export function BillEditor({
             ) : null}
             {isAgency && kind === 'bill' ? (
               <>
-                <Field
-                  label="Week the hours are for"
-                  hint="Ledger checks the billed hours against Crew for this week."
-                >
+                <Field label="Week the hours are for" hint={agencyWeekHint(data.crewConnected)}>
                   {({ inputId, describedBy }) => (
                     <IsoDatePicker
                       id={inputId}

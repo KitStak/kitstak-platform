@@ -229,9 +229,9 @@ describe.skipIf(!available)('automations center services (integration)', async (
     expect(retried.status).toBe('succeeded');
 
     // Org viewers are stopped by RBAC at the route (automation:write), as for every automation write.
-    const { hasPermission } = await import('@/server/rbac/permissions');
-    expect(hasPermission('viewer', 'automation:write')).toBe(false);
-    expect(hasPermission('member', 'webhook:manage')).toBe(false);
+    const { permissionsFor } = await import('@/server/rbac/permissions');
+    expect(permissionsFor(['viewer'])).not.toContain('automation:write');
+    expect(permissionsFor(['member'])).not.toContain('webhook:manage');
   });
 
   it('creates a webhook, shows the secret once, signs test deliveries and logs them', async () => {

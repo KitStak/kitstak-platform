@@ -107,6 +107,8 @@ export interface ProgramListItemDTO {
   readonly moneyHidden: boolean;
   /** This person may plan builds here (`build:plan`), so quick add can offer the program. */
   readonly canPlan: boolean;
+  /** This person may log output here (`output:log`), so the command palette can offer the program. */
+  readonly canLog: boolean;
 }
 
 export interface ProgramSettingsDTO {
@@ -709,6 +711,12 @@ export type LinkedRecordType =
   | 'wms_shipment_order'
   | 'wms_client'
   | 'wms_product';
+/** A project or program key in use. `usedBy` is null when the reader cannot open the record. */
+export interface TakenKeyDTO {
+  readonly key: string;
+  readonly usedBy: { readonly name: string; readonly kind: 'project' | 'program' } | null;
+}
+
 export type LinkRelation = 'related' | 'belongs_to' | 'bills_to' | 'uses_kit' | 'created_from';
 
 export interface LinkedRecordDTO {
@@ -811,6 +819,8 @@ export interface ProgramTemplateDTO {
   readonly name: string;
   readonly description: string | null;
   readonly payload: ProgramTemplatePayload;
+  /** The prices were left out of `payload` because this person may not see them. */
+  readonly moneyHidden: boolean;
   readonly updatedAt: string;
 }
 

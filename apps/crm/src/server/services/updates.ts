@@ -1,11 +1,13 @@
 /** Item updates (comments): threads, replies, edit, delete, pin, reactions, read receipts. */
+import { cutText } from '@kitstak/contracts/cut-text';
 import { and, asc, count, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { columns, files, member, updateReactions, updateReads, updates, user } from '@/server/db/schema';
 import { BadRequestError, ForbiddenError, NotFoundError } from '@/server/http/errors';
 import { publish } from '@/server/realtime/publisher';
 import { requireBoard, requireItem } from './access';
 import { logActivity } from './activity';
-import { inTransaction, isOrgAdmin, type ServiceContext, concurrently } from './context';
+import { inTransaction, type ServiceContext, concurrently } from './context';
+import { adminMay } from '../rbac/authorize';
 import type { FileDto, ReactionDto, UpdateDto, UserSummaryDto } from './contracts/dto';
 import type { CreateUpdateInput, EditUpdateInput } from './contracts/item-inputs';
 import { toFileDto } from './files';
@@ -160,7 +162,8 @@ export async function createUpdate(
   input: CreateUpdateInput,
 ): Promise<UpdateDto> {
   return inTransaction(ctx, async (tx) => {
-    const { item, board } = await requireItem(tx, itemId, 'read');
+    // Locked: the update takes the item's board, so the item must not move before this is saved.
+    const { item, board } = await requireItem(tx, itemId, 'read', { forUpdate: true });
     const sanitized = sanitizeRichText(input.body);
     if (sanitized.text.length === 0 && sanitized.mentionedUserIds.length === 0) {
       throw new BadRequestError('An update cannot be empty');
@@ -186,7 +189,7 @@ export async function createUpdate(
       })
       .returning();
     if (!row) throw new Error('Update insert returned no row');
-    const preview = sanitized.text.slice(0, 280);
+    const preview = cutText(sanitized.text, 280);
     const payload = { itemName: item.name, boardName: board.name, preview };
     const notified = new Set(
       await notify(tx, {
@@ -233,7 +236,7 @@ export async function createUpdate(
       boardId: board.id,
       itemId,
       action: parent ? 'update.replied' : 'update.created',
-      after: { updateId: row.id, preview: preview.slice(0, 120) },
+      after: { updateId: row.id, preview: cutText(preview, 120) },
     });
     await publish(tx.db, {
       type: 'updates.changed',
@@ -254,7 +257,7 @@ export async function createUpdate(
 }
 
 function assertAuthorOrModerator(ctx: ServiceContext, row: UpdateRow): void {
-  if (ctx.userId !== null && row.authorId !== ctx.userId && !isOrgAdmin(ctx)) {
+  if (ctx.userId !== null && row.authorId !== ctx.userId && !adminMay(ctx, 'crm.updates.moderate')) {
     throw new ForbiddenError('Only the author can change this update');
   }
 }
@@ -288,7 +291,7 @@ export async function editUpdate(
       boardId: row.boardId,
       itemId: row.itemId,
       updateId: row.id,
-      payload: { preview: sanitized.text.slice(0, 280) },
+      payload: { preview: cutText(sanitized.text, 280) },
     });
     await publish(tx.db, {
       type: 'updates.changed',
