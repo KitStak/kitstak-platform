@@ -66,12 +66,17 @@ authedTest.describe('notifications panel', () => {
       await expect.poll(() => badgeCount(page)).toBe(before - 1);
       await markResponse;
       const row = panel.locator(`[data-notification-id="${id}"]`);
+      // A read row leaves the Unread tab. It is still in All, where it can be marked unread again.
+      await expect(row).toHaveCount(0);
+      await panel.getByTestId('notifications-tab-all').click();
+      await expect(row).toBeVisible();
       await expect(row).not.toHaveAttribute('data-unread');
       await row.hover();
       const restoreResponse = page.waitForResponse((res) => res.url().includes('/api/v1/notifications/read'));
       await row.getByTestId('notification-toggle-read').click();
       await expect.poll(() => badgeCount(page)).toBe(before);
       expect((await restoreResponse).ok()).toBe(true);
+      await expect(row).toHaveAttribute('data-unread');
 
       // Delete from the row menu (keyboard): focus lands on the next row, Undo puts it back
       // (the delete is only sent after the Undo window, so the seed data is untouched).

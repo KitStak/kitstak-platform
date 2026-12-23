@@ -8,7 +8,8 @@ import { boards, columns, dashboardWidgets, dashboards, groups, items } from '@/
 import { NotFoundError } from '@/server/http/errors';
 import { requireWorkspace, visibleBoardsPredicate } from './access';
 import { listOrgUsers } from './boards';
-import { concurrently, inTransaction, isOrgAdmin, type ServiceContext } from './context';
+import { concurrently, inTransaction, type ServiceContext } from './context';
+import { adminMay } from '../rbac/authorize';
 import type { DashboardDto, ItemDto } from './contracts/dto';
 import {
   createDashboardFlowSchema,
@@ -438,7 +439,12 @@ export async function restoreDashboard(ctx: ServiceContext, dashboardId: string)
     .limit(1);
   if (!existing) throw new NotFoundError('Dashboard');
   const privacy = (existing.config as { privacy?: unknown } | null)?.privacy;
-  if (privacy === 'private' && existing.createdBy !== ctx.userId && ctx.userId !== null && !isOrgAdmin(ctx)) {
+  if (
+    privacy === 'private' &&
+    existing.createdBy !== ctx.userId &&
+    ctx.userId !== null &&
+    !adminMay(ctx, 'crm.boards.read_all')
+  ) {
     throw new NotFoundError('Dashboard');
   }
   if (existing.workspaceId) {

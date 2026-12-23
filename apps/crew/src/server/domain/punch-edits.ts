@@ -29,9 +29,9 @@ import { canManageOwnRecord, requireCrew } from './access';
 import { inTx, isUuid, type DomainContext } from './_shared';
 import { siteInScope } from './people';
 import { isWeekApproved } from './punches';
-import { rebuildTimeCards, type PunchRecord } from './time-cards';
+import { personWeekBasis, rebuildTimeCards, type PunchRecord } from './time-cards';
 import { recomputePersonDays } from './attendance-engine';
-import { nameOr, userNames } from './week-hours';
+import { lockWeekHours, nameOr, userNames } from './week-hours';
 
 export interface EditPunchInput {
   readonly personId: string;
@@ -150,6 +150,8 @@ export const editPunch = scoped(async function editPunch(
     if (!site) throw notFound('That site');
     const workDate = old?.workDate ?? input.workDate;
     const weekStart = old?.weekStart ?? weekStartOf(workDate, site.weekStart);
+    const home = await personWeekBasis(tx, ctx.orgId, person.id, workDate);
+    await lockWeekHours(tx, ctx.orgId, [weekStart, home?.weekStart ?? weekStart]);
     if (await isWeekApproved(tx, ctx.orgId, site.id, weekStart)) throw conflict(lockedMessage(weekStart));
 
     const editedAt = new Date();

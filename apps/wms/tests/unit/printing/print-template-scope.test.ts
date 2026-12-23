@@ -1,0 +1,247 @@
+/**
+ * F-162: a printout template limited to some customers is not named, printed or rendered for a
+ * person who is assigned to none of them. Through the real route pipeline, for the three routes
+ * that take a customer or a template from a person who is not a template designer:
+ *
+ *  - `GET /api/printouts?typeKeys=...&clientId=...`, the list of the print dialog;
+ *  - `POST /api/print` with the picked template;
+ *  - `POST /api/printouts/[id]/render`, which a packer may call.
+ *
+ * F-169: `GET /api/printouts/[id]/change-log` follows the same rule, and names only the reader's
+ * customers in the history of a template that several customers share.
+ */
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { printoutDefaults, printoutSchema } from '@/lib/grid-defs/admin/printouts';
+import * as schema from '@/server/db/schema';
+import {
+  call,
+  closeWorld,
+  cookieFor,
+  current,
+  openWorld,
+  removeFilesRoot,
+  req,
+} from '../foundation-f7/harness';
+
+vi.mock('@/server/api/db', () => {
+  const get = async () => current().db;
+  return { getAppDb: get, getPlatformDb: get, getTenantDbFor: get };
+});
+
+const ROLE_ID = 'role-template-scope';
+const TYPE = 'location-label';
+const RECORD = { code: 'A-01-03-2', warehouseCode: 'BNT1' };
+const PACKER = ['fulfillment.packing_station.print_packing_slip'];
+const DESIGNER = ['settings.printouts_labels.view'];
+const LOG_READER = ['settings.printouts_labels.change_log'];
+
+let admin: string;
+let operator: string;
+const ids: Record<'open' | 'mine' | 'theirs' | 'both', string> = { open: '', mine: '', theirs: '', both: '' };
+
+/** The operator's one role holds exactly these keys from now on. */
+async function hold(keys: readonly string[]): Promise<void> {
+  const { db } = current();
+  await db.delete(schema.rolePermissions);
+  if (keys.length)
+    await db
+      .insert(schema.rolePermissions)
+      .values(keys.map((permission) => ({ roleId: ROLE_ID, permission })));
+}
+
+interface Listed {
+  readonly id: string;
+  readonly name: string;
+  readonly clientIds: readonly string[];
+}
+async function list(cookie: string, clientId?: string) {
+  const { GET } = await import('@/app/api/printouts/route');
+  const query = `?typeKeys=${TYPE}${clientId === undefined ? '' : `&clientId=${clientId}`}`;
+  const made = await call(GET, req('GET', `/api/printouts${query}`, { cookie }));
+  return { status: made.status, text: JSON.stringify(made.json), rows: (made.data ?? []) as Listed[] };
+}
+const mineOnly = (rows: readonly Listed[]) =>
+  rows.filter((row) => Object.values(ids).includes(row.id)).map((row) => row.id);
+
+async function print(cookie: string, templateId: string) {
+  const { POST } = await import('@/app/api/print/route');
+  const body = { typeKey: TYPE, templateId, records: [RECORD], options: { copies: 1 } };
+  const made = await call(POST, req('POST', '/api/print', { cookie, body }));
+  return { status: made.status, text: JSON.stringify(made.json) };
+}
+
+async function render(cookie: string, id: string): Promise<{ status: number; text: string }> {
+  const { POST } = await import('@/app/api/printouts/[id]/render/route');
+  const response = await POST(
+    req('POST', `/api/printouts/${id}/render`, { cookie, body: { orderIds: [] } }),
+    {
+      params: Promise.resolve({ id }),
+    },
+  );
+  return { status: response.status, text: response.status === 200 ? '' : await response.text() };
+}
+
+beforeAll(async () => {
+  const w = await openWorld();
+  await w.db.insert(schema.roles).values({ id: ROLE_ID, key: 'template-scope', name: 'Template scope' });
+  await w.db.insert(schema.userRoles).values({ userId: w.operatorId, roleId: ROLE_ID });
+  admin = await cookieFor(w.userId);
+  operator = await cookieFor(w.operatorId);
+  const { POST } = await import('@/app/api/printouts/route');
+  const make = async (name: string, clientIds: readonly string[]) => {
+    const body = printoutSchema.parse({
+      ...printoutDefaults(TYPE),
+      name,
+      description: 'Location label',
+      allClients: clientIds.length === 0,
+      clientIds,
+    });
+    const made = await call(POST, req('POST', '/api/printouts', { cookie: admin, body }));
+    expect(made.status).toBe(201);
+    return (made.data as { id: string }).id;
+  };
+  ids.open = await make('Everyone label', []);
+  ids.mine = await make('Mine label', [w.clientId]);
+  ids.theirs = await make('Theirs label', [w.otherClientId]);
+  ids.both = await make('Both label', [w.clientId, w.otherClientId]);
+}, 180_000);
+afterAll(() => {
+  closeWorld();
+  removeFilesRoot();
+});
+
+describe('printout templates stay within the caller customers (F-162)', () => {
+  it('answers 404 for a customer the person is not assigned to', async () => {
+    const w = current();
+    await hold([]);
+    for (const clientId of [w.otherClientId, 'no-such-client']) {
+      const made = await list(operator, clientId);
+      expect(made.status).toBe(404);
+      expect(made.text).not.toContain('label');
+    }
+  }, 60_000);
+
+  it('lists only templates open to a customer of the person, and names no other customer', async () => {
+    const w = current();
+    await hold([]);
+    for (const clientId of [w.clientId, undefined, '']) {
+      const made = await list(operator, clientId);
+      expect(made.status).toBe(200);
+      expect(mineOnly(made.rows).sort()).toEqual([ids.open, ids.mine, ids.both].sort());
+      expect(made.text).not.toContain('Theirs label');
+      expect(made.text).not.toContain(w.otherClientId);
+    }
+  }, 60_000);
+
+  it('leaves a person who works for every customer as before', async () => {
+    const w = current();
+    expect(mineOnly((await list(admin)).rows).sort()).toEqual(Object.values(ids).sort());
+    const theirs = await list(admin, w.otherClientId);
+    expect(mineOnly(theirs.rows).sort()).toEqual([ids.open, ids.theirs, ids.both].sort());
+    expect((await print(admin, ids.theirs)).status).toBe(201);
+  }, 60_000);
+
+  it('prints with a template of their own customer and not with one of another customer', async () => {
+    await hold([]);
+    for (const id of [ids.open, ids.mine, ids.both]) expect((await print(operator, id)).status).toBe(201);
+    const refused = await print(operator, ids.theirs);
+    expect(refused.status).toBe(404);
+    expect(refused.text).not.toContain('Theirs label');
+    // The same answer as for an id that does not exist.
+    expect((await print(operator, '00000000-0000-4000-8000-000000000000')).status).toBe(404);
+  }, 60_000);
+
+  it('renders the same way for a packer, and every template for a template designer', async () => {
+    await hold(PACKER);
+    expect((await render(operator, ids.mine)).status).toBe(200);
+    const refused = await render(operator, ids.theirs);
+    expect(refused.status).toBe(404);
+    expect(refused.text).not.toContain('Theirs label');
+    await hold(DESIGNER);
+    expect((await render(operator, ids.theirs)).status).toBe(200);
+  }, 60_000);
+});
+
+describe('printout change log stays within the caller customers (F-169)', () => {
+  const THEIR_NAME = 'Hidden, Customer Co';
+  interface Logged {
+    readonly field: string | null;
+    readonly fromValue: string | null;
+    readonly toValue: string | null;
+    readonly message: string | null;
+  }
+  async function log(cookie: string, id: string) {
+    const { GET } = await import('@/app/api/printouts/[id]/change-log/route');
+    const response = await GET(req('GET', `/api/printouts/${id}/change-log?ps=100`, { cookie }), {
+      params: Promise.resolve({ id }),
+    });
+    const text = await response.text();
+    const rows = ((JSON.parse(text) as { data?: Logged[] }).data ?? []) as Logged[];
+    return { status: response.status, text, access: rows.filter((row) => row.field === 'clientAccess') };
+  }
+  /** Saves the template again, open to these customers, through the real route. */
+  async function openTo(id: string, clientIds: readonly string[]): Promise<void> {
+    const { GET, PATCH } = await import('@/app/api/printouts/[id]/route');
+    const params = Promise.resolve({ id });
+    const now = (await (
+      await GET(req('GET', `/api/printouts/${id}`, { cookie: admin }), { params })
+    ).json()) as {
+      data: Record<string, unknown>;
+    };
+    const body = { ...now.data, allClients: clientIds.length === 0, clientIds };
+    const saved = await PATCH(req('PATCH', `/api/printouts/${id}`, { cookie: admin, body }), { params });
+    expect(saved.status, await saved.clone().text()).toBe(200);
+  }
+
+  beforeAll(async () => {
+    const w = current();
+    await w.db.update(schema.clients).set({ name: THEIR_NAME }).where(eq(schema.clients.id, w.otherClientId));
+    await openTo(ids.both, [w.clientId]);
+    await openTo(ids.both, [w.clientId, w.otherClientId]);
+    await openTo(ids.theirs, []);
+    await openTo(ids.theirs, [w.otherClientId]);
+  }, 60_000);
+
+  it('answers 404 for a template of another customer, as for an unknown id', async () => {
+    await hold(LOG_READER);
+    for (const id of [ids.theirs, '00000000-0000-4000-8000-000000000000']) {
+      const made = await log(operator, id);
+      expect(made.status).toBe(404);
+      expect(made.text).not.toContain('Theirs label');
+      expect(made.text).not.toContain('Hidden');
+    }
+    for (const id of [ids.open, ids.mine, ids.both]) expect((await log(operator, id)).status).toBe(200);
+  }, 60_000);
+
+  it('names only their own customers in the history of a shared template', async () => {
+    const w = current();
+    const [mine] = await w.db
+      .select({ name: schema.clients.name })
+      .from(schema.clients)
+      .where(eq(schema.clients.id, w.clientId));
+    await hold(LOG_READER);
+    const made = await log(operator, ids.both);
+    expect(made.text).not.toContain('Hidden');
+    expect(made.text).not.toContain('Customer Co');
+    expect(made.access.length).toBeGreaterThanOrEqual(2);
+    for (const row of made.access) {
+      const sides = [row.fromValue, row.toValue];
+      expect(sides).toContain(mine!.name);
+      expect(sides).toContain(`${mine!.name}, other clients`);
+      expect(row.message).toContain('other clients');
+    }
+  }, 60_000);
+
+  it('leaves the whole history to a template designer and to a person with every customer', async () => {
+    await hold(DESIGNER);
+    for (const made of [
+      await log(operator, ids.theirs),
+      await log(admin, ids.theirs),
+      await log(admin, ids.both),
+    ]) {
+      expect(made.status).toBe(200);
+      expect(made.access.some((row) => row.toValue?.includes(THEIR_NAME))).toBe(true);
+    }
+  }, 60_000);
+});

@@ -3,7 +3,7 @@ import { canAccess, CAPABILITIES } from '@kitstak/capabilities';
 import { templateAssignment, unscopedAssignments } from '@kitstak/db/member-roles';
 import { sql } from 'drizzle-orm';
 import { approvedProjectSource, salesEnabled } from '@kitstak/db/sales-workflows';
-import { linkRecords, listRecordLinks } from '@kitstak/db/record-links';
+import { listRecordLinks } from '@kitstak/db/record-links';
 import {
   getEntitlementsFresh,
   getModuleAccess,
@@ -16,6 +16,7 @@ import { conflict, forbidden, notFound } from '@/server/errors';
 import { requireOrg, requireProject } from './access';
 import type { DomainContext } from './_shared';
 import { insertProject } from './projects';
+import { storeRecordLink } from './programs/record-link-store';
 
 const capability = 'crm.quotes.projects';
 async function enabled(reader: EntitlementsDb, org: string) {
@@ -82,20 +83,16 @@ export async function quoteProject(ctx: DomainContext, quoteId: string, confirmR
       crmItemId: deal.id,
     });
     const from = { type: 'pm_project', id: project.id } as const;
-    await linkRecords(tx, {
-      orgId,
+    await storeRecordLink(tx, ctx, {
       from,
       to: deal,
       relation: 'created_from',
-      createdBy: userId,
       meta: { quoteId: quote },
     });
-    await linkRecords(tx, {
-      orgId,
+    await storeRecordLink(tx, ctx, {
       from,
       to: { type: 'core_customer', id: source.customer_id },
       relation: 'belongs_to',
-      createdBy: userId,
     });
     return { title, customer, revision, key: project.key };
   });

@@ -539,36 +539,42 @@ export class QboProvider implements AccountingProvider {
       request.doc.date,
     );
     const extra: Record<string, { remoteType: string; remoteId: string; syncToken: string | null }> = {};
-    for (const follow of plan.followups) {
-      const body = follow.build(main.id);
-      const had = existing?.extra[follow.key] ?? null;
-      if (body) {
-        const saved = await this.write(
-          conn,
-          follow.entity,
-          body,
-          had ? { id: had.remoteId, syncToken: had.syncToken } : null,
-          request.requestId(follow.key),
-          request.doc.date,
-        );
-        extra[follow.key] = { remoteType: follow.entity, remoteId: saved.id, syncToken: saved.syncToken };
-      } else if (had) {
-        await this.remove(
-          conn,
-          follow.entity,
-          { id: had.remoteId, syncToken: had.syncToken },
-          request.requestId(`${follow.key}:delete`),
-          'delete',
-        );
-      }
-    }
-    return {
+    const saved: RemoteRef = {
       remoteType: plan.main.entity,
       remoteId: main.id,
       syncToken: main.syncToken,
       extra,
       ownedHash: ownedHash(plan.main.entity, Object.keys(main.body).length > 0 ? main.body : plan.main.body),
     };
+    try {
+      for (const follow of plan.followups) {
+        const body = follow.build(main.id);
+        const had = existing?.extra[follow.key] ?? null;
+        if (body) {
+          const made = await this.write(
+            conn,
+            follow.entity,
+            body,
+            had ? { id: had.remoteId, syncToken: had.syncToken } : null,
+            request.requestId(follow.key),
+            request.doc.date,
+          );
+          extra[follow.key] = { remoteType: follow.entity, remoteId: made.id, syncToken: made.syncToken };
+        } else if (had) {
+          await this.remove(
+            conn,
+            follow.entity,
+            { id: had.remoteId, syncToken: had.syncToken },
+            request.requestId(`${follow.key}:delete`),
+            'delete',
+          );
+        }
+      }
+    } catch (error) {
+      if (error instanceof SyncError) error.landed = { ...saved, extra: { ...existing?.extra, ...extra } };
+      throw error;
+    }
+    return saved;
   }
 
   async voidDoc(

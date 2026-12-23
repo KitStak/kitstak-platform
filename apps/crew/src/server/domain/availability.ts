@@ -5,6 +5,7 @@
  * free people first, and the one click fill skips anyone it does not fit.
  */
 import 'server-only';
+import { crewAllows } from '@kitstak/crew-bridge/authorize';
 import { crewForAction } from '@kitstak/crew-bridge';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
@@ -13,7 +14,6 @@ import { people, personAvailability, sites } from '@/server/db/schema';
 import { invalid, notFound } from '@/server/errors';
 import { availabilityProblem, type Availability, type AvailabilityDay } from '@/lib/availability';
 import { isRealDate } from '@/lib/dates';
-import { canCrew } from '@/lib/permissions';
 import type { ScheduleWarning } from '@/lib/schedule';
 import { zonedToUtc } from '@/lib/time/zone';
 import { accessDenied, crewAccessFor, type CrewAccess } from './access';
@@ -121,7 +121,7 @@ async function personFor(
     .where(and(eq(people.orgId, ctx.orgId), eq(people.id, personId), isNull(people.deletedAt)));
   if (!found) throw notFound('That person');
   if (self) return { access, self };
-  if (!canCrew(access, 'person:manage') || !siteInScope(access, found.homeSiteId))
+  if (!crewAllows(ctx, access, 'person:manage') || !siteInScope(access, found.homeSiteId))
     throw accessDenied(access.role);
   return { access, self };
 }

@@ -489,7 +489,6 @@ function BoardWorkspace({
         users={payload.users}
         commands={commands}
         views={viewApi.views}
-        columns={columns}
         onSetDefaultView={(viewId) => {
           const view = viewApi.views.find((entry) => entry.id === viewId);
           if (view) actions.setDefault(view);

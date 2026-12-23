@@ -817,7 +817,9 @@ export async function updateUser(
   // Since billing review round 4 the block row in core.sign_in_blocks is the fact every app reads:
   // without it "Forgot password" in the Portal gave a deactivated person a new password.
   if (!input.isActive && managed) await switchOffSignIn(tx, id, actor.userId);
-  if (input.isActive && managed) await switchOnSignIn(tx, id);
+  // Only making an inactive person active lifts the block. Any other save (a role change, an import
+  // row) of someone who was active all along keeps a block written elsewhere, such as the F-144 fix.
+  if (input.isActive && !before.isActive && managed) await switchOnSignIn(tx, id);
 
   // Access, status or password changes end every session of the user (BUILD_PLAN F3 note).
   const accessChanged =
