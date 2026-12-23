@@ -9,6 +9,7 @@
  * a minute.
  */
 import 'server-only';
+import { isSignInBlocked } from '@kitstak/auth/sign-in-block';
 import { restrictedLogin, runForOrg } from '@kitstak/db/request-pool';
 import { env } from '@/server/env';
 import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
@@ -94,10 +95,8 @@ export async function authenticateApiToken(headers: Headers): Promise<TokenPrinc
     const principal = await runForOrg(orgId, () => authenticateInWorkspace(headers, digest, false));
     // The workspace role cannot read `core.sign_in_blocks`. The sign in role this request still
     // runs as (no organization bound yet) can, so the block is checked here, before any use.
-    const blocked = await db.execute(
-      sql`SELECT 1 FROM core.sign_in_blocks b WHERE b.user_id = ${principal.session.user.id} LIMIT 1`,
-    );
-    if (blocked.rows.length > 0) throw new UnauthenticatedError('Invalid, revoked or expired API token');
+    if (await isSignInBlocked(db, principal.session.user.id))
+      throw new UnauthenticatedError('Invalid, revoked or expired API token');
     return principal;
   }
   return authenticateInWorkspace(headers, digest, true);
@@ -118,14 +117,13 @@ async function authenticateInWorkspace(
         eq(apiTokens.tokenHash, digest),
         isNull(apiTokens.revokedAt),
         or(isNull(apiTokens.expiresAt), gt(apiTokens.expiresAt, now)),
-        // A switched off owner has no working token, in the same query as the token lookup.
-        checkBlock
-          ? sql`NOT EXISTS (SELECT 1 FROM core.sign_in_blocks b WHERE b.user_id = ${apiTokens.userId})`
-          : undefined,
       ),
     )
     .limit(1);
   if (!row) throw new UnauthenticatedError('Invalid, revoked or expired API token');
+  // A switched off owner has no working token. Checked before the token is marked as used.
+  if (checkBlock && (await isSignInBlocked(db, row.token.userId)))
+    throw new UnauthenticatedError('Invalid, revoked or expired API token');
 
   // Core records authentication in the winning last-used update, once per token per minute.
   if (shouldTouchLastUsed(row.token.lastUsedAt, now.getTime())) {
