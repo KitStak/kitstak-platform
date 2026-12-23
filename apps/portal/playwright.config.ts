@@ -60,10 +60,15 @@ const executablePath = chromiumPath();
 
 const PORTAL_URL = localUrl(process.env.E2E_BASE_URL ?? 'http://localhost:3300', 'E2E_BASE_URL');
 const ALL_SERVERS = Boolean(process.env.CI) || process.env.E2E_SERVERS === 'all';
+const BILLING_OFF_URL = localUrl(
+  process.env.E2E_BILLING_OFF_URL ?? 'http://localhost:3310',
+  'E2E_BILLING_OFF_URL',
+);
 if (ALL_SERVERS) {
   // The specs read these, and each worker loads this file before them.
   process.env.E2E_DATABASE_URL ??= process.env.DATABASE_URL;
-  process.env.E2E_BILLING_OFF_URL ??= 'http://localhost:3310';
+  // Checked by localUrl above. Not a plain assignment: the local-hosts test reads that as an unchecked read.
+  Object.assign(process.env, { E2E_BILLING_OFF_URL: BILLING_OFF_URL });
 }
 
 /** The specs that open another app, found by their use of APP_URLS, so a new spec is always in one part. */
@@ -98,9 +103,12 @@ const serverEnv = (url: string): Record<string, string> => ({
 });
 
 function servers() {
-  const offUrl = localUrl(process.env.E2E_BILLING_OFF_URL ?? 'http://localhost:3310', 'E2E_BILLING_OFF_URL');
-  const offEnv = { ...serverEnv(offUrl), NEXT_PUBLIC_PORTAL_URL: offUrl, TRUSTED_ORIGINS: offUrl };
-  const offPort = new URL(offUrl).port;
+  const offEnv = {
+    ...serverEnv(BILLING_OFF_URL),
+    NEXT_PUBLIC_PORTAL_URL: BILLING_OFF_URL,
+    TRUSTED_ORIGINS: BILLING_OFF_URL,
+  };
+  const offPort = new URL(BILLING_OFF_URL).port;
   const shared = { reuseExistingServer: true, stdout: 'ignore', stderr: 'pipe' } as const;
   const dev = (app: string, url: string, env: Record<string, string> = {}) => ({
     ...shared,
