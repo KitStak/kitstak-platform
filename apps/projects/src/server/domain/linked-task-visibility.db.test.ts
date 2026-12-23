@@ -95,6 +95,22 @@ describe.skipIf(!ready)('linked tasks in a project the reader cannot open', () =
     expect(JSON.stringify(await listMyActivity(owner))).toContain(hidden.key);
   });
 
+  it('leaves out a subtask that stayed behind when its parent moved', async () => {
+    const top = await make(secret.id, 'Top');
+    const child = await createTask(owner, { projectId: secret.id, title: 'Child', parentTaskId: top.id });
+    const grandchild = await createTask(owner, {
+      projectId: secret.id,
+      title: 'Grandchild',
+      parentTaskId: child.id,
+    });
+    await moveTaskToProject(owner, top.id, open.id);
+    const titles = async (ctx: DomainContext) =>
+      (await getTaskDetail(ctx, child.id)).subtasks.map((task) => task.title);
+    expect(await titles(owner)).toEqual(['Grandchild']);
+    expect(await titles(reader)).toEqual([]);
+    expect(JSON.stringify(await getTaskDetail(reader, child.id))).not.toContain(grandchild.id);
+  });
+
   it('stops naming a task that moved to a project the reader cannot open', async () => {
     const task = await make(open.id, 'Stays');
     const goes = await make(open.id, 'Goes away');

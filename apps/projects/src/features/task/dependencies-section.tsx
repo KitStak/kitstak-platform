@@ -32,10 +32,7 @@ const isOpen = (dep: DependencyDTO) =>
 export function BlockedBanner() {
   const { task, openTask } = useTaskContext();
   const open = task.blockedBy.filter(isOpen);
-  // The task's own count covers every open blocker, so the rest are in projects this person can't open.
-  const hidden = task.hiddenBlockedByCount ? Math.max(0, task.blockedByCount - open.length) : 0;
-  const total = open.length + hidden;
-  if (total === 0 || task.statusCategory === 'done' || task.statusCategory === 'cancelled') return null;
+  if (open.length === 0 || task.statusCategory === 'done' || task.statusCategory === 'cancelled') return null;
   return (
     <div
       role="status"
@@ -44,32 +41,23 @@ export function BlockedBanner() {
     >
       <Hourglass aria-hidden className="mt-0.5 size-4 shrink-0" />
       <p className="min-w-0">
-        <span className="font-semibold">Waiting on {total === 1 ? 'another task' : `${total} tasks`}.</span>{' '}
-        {open.length === 0 ? (
-          hidden === 1 ? (
-            "It is in a project you can't open."
-          ) : (
-            "They are in projects you can't open."
-          )
-        ) : (
-          <>
-            Finish{' '}
-            {open.slice(0, 3).map((dep, index) => (
-              <span key={dep.id}>
-                {index > 0 ? (index === open.slice(0, 3).length - 1 ? ' and ' : ', ') : ''}
-                <button
-                  type="button"
-                  className="font-medium underline underline-offset-2 hover:no-underline"
-                  onClick={() => openTask(dep.task.key)}
-                >
-                  {dep.task.key}
-                </button>
-              </span>
-            ))}
-            {open.length > 3 ? ` and ${open.length - 3} more` : ''}
-            {hidden ? ` and ${hidden} you can't open` : ''} first.
-          </>
-        )}
+        <span className="font-semibold">
+          Waiting on {open.length === 1 ? 'another task' : `${open.length} tasks`}.
+        </span>{' '}
+        Finish{' '}
+        {open.slice(0, 3).map((dep, index) => (
+          <span key={dep.id}>
+            {index > 0 ? (index === open.slice(0, 3).length - 1 ? ' and ' : ', ') : ''}
+            <button
+              type="button"
+              className="font-medium underline underline-offset-2 hover:no-underline"
+              onClick={() => openTask(dep.task.key)}
+            >
+              {dep.task.key}
+            </button>
+          </span>
+        ))}
+        {open.length > 3 ? ` and ${open.length - 3} more` : ''} first.
       </p>
     </div>
   );
