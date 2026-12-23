@@ -1,13 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
-import { signIn } from './support';
+import { ORIGIN, signIn } from './support';
 
 /**
  * Production team write screens: each test does the thing, reloads the page to prove it was
  * saved, and then puts the data back. Runs against a dev server with the seeded demo:
  * `E2E_BASE_URL=http://localhost:3500 npx playwright test e2e/production.spec.ts`.
  */
-
-const ORIGIN = () => process.env.E2E_AUTH_ORIGIN ?? process.env.E2E_BASE_URL ?? 'http://localhost:3500';
 
 interface GridRow {
   jobId: string;

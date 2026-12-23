@@ -11,12 +11,18 @@
  */
 import 'server-only';
 import { crewForAction } from '@kitstak/crew-bridge';
+import {
+  DocumentRefusedError,
+  getDocument,
+  purgeDocuments,
+  readDocument,
+  storeDocument,
+} from '@kitstak/documents';
 import { and, asc, eq, inArray, isNull, ne } from 'drizzle-orm';
 import { db, type Executor, type Transaction } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import {
   areas,
-  attachments,
   certificationTypes,
   dismissals,
   people,
@@ -41,6 +47,7 @@ import { isRealDate } from '@/lib/dates';
 import { canCrew } from '@/lib/permissions';
 import { crewAccessFor, requireCrew, type CrewAccess } from './access';
 import { logActivity } from './activity';
+import { CARD_FILE, crewFiles, fileOf } from './files';
 import { siteInScope } from './people';
 import { assertVersion, cleanText, inTx, isUuid, type DomainContext } from './_shared';
 
@@ -537,10 +544,7 @@ export const removeCertification = scoped(async function removeCertification(
         version: current.version + 1,
       })
       .where(and(eq(personCertifications.orgId, ctx.orgId), eq(personCertifications.id, current.id)));
-    if (current.cardAttachmentId)
-      await tx
-        .delete(attachments)
-        .where(and(eq(attachments.orgId, ctx.orgId), eq(attachments.id, current.cardAttachmentId)));
+    if (current.cardAttachmentId) await dropCard(tx, ctx.orgId, current.id, current.cardAttachmentId);
     const [type] = await tx
       .select({ name: certificationTypes.name })
       .from(certificationTypes)
@@ -568,6 +572,12 @@ export interface CardFile {
 
 export const cardUrl = (attachmentId: string): string => `/api/v1/files/${attachmentId}`;
 
+const CARD_PICK = 'Pick a photo (JPEG, PNG, WebP, GIF or HEIC) or a PDF of the card.';
+
+/** Deletes a card copy for good. Crew never keeps a replaced or removed copy. */
+const dropCard = (tx: Transaction, orgId: string, certId: string, fileId: string): Promise<number> =>
+  purgeDocuments(tx, crewFiles(orgId), fileOf(CARD_FILE, certId), [fileId]);
+
 /** Stores the photo or PDF of a card, replacing the one it had. */
 export const uploadCard = scoped(async function uploadCard(
   ctx: DomainContext,
@@ -583,28 +593,28 @@ export const uploadCard = scoped(async function uploadCard(
   if (input.bytes.byteLength > CARD_MAX_BYTES)
     throw invalid('A card copy can be up to 5 MB. Take the photo again, a little further away.');
   const type = sniffCardType(input.bytes, input.contentType);
-  if (!type) throw invalid('Pick a photo (JPEG, PNG, WebP, GIF or HEIC) or a PDF of the card.');
+  if (!type) throw invalid(CARD_PICK);
   return inTx(async (tx) => {
     const current = await lockCert(tx, ctx, access, input.certId);
-    const name = safeName(input.name);
-    const [made] = await tx
-      .insert(attachments)
-      .values({
-        orgId: ctx.orgId,
-        ownerType: 'certification',
-        ownerId: current.id,
-        name,
-        contentType: type,
-        sizeBytes: input.bytes.byteLength,
-        storage: 'db',
-        data: Buffer.from(input.bytes),
-        uploadedBy: ctx.userId,
-      })
-      .returning({ id: attachments.id });
+    // The service reads the type from the bytes again and stores what it finds.
+    const made = await storeDocument(tx, crewFiles(ctx.orgId), {
+      purpose: CARD_FILE,
+      record: fileOf(CARD_FILE, current.id),
+      links: { personId: current.personId },
+      name: safeName(input.name),
+      bytes: input.bytes,
+      declaredType: type,
+      uploadedBy: ctx.userId,
+      policy: { maxBytes: CARD_MAX_BYTES, types: CARD_TYPES },
+    }).catch((error: unknown) => {
+      if (error instanceof DocumentRefusedError) throw invalid(CARD_PICK);
+      throw error;
+    });
+    const name = made.name;
     await tx
       .update(personCertifications)
       .set({
-        cardAttachmentId: made!.id,
+        cardAttachmentId: made.id,
         verifiedBy: ctx.userId,
         verifiedAt: new Date(),
         updatedBy: ctx.userId,
@@ -612,10 +622,7 @@ export const uploadCard = scoped(async function uploadCard(
         version: current.version + 1,
       })
       .where(and(eq(personCertifications.orgId, ctx.orgId), eq(personCertifications.id, current.id)));
-    if (current.cardAttachmentId)
-      await tx
-        .delete(attachments)
-        .where(and(eq(attachments.orgId, ctx.orgId), eq(attachments.id, current.cardAttachmentId)));
+    if (current.cardAttachmentId) await dropCard(tx, ctx.orgId, current.id, current.cardAttachmentId);
     await logActivity(tx, ctx, {
       verb: 'person.cert_card_added',
       entityType: 'person_certification',
@@ -624,11 +631,11 @@ export const uploadCard = scoped(async function uploadCard(
       meta: { certificationId: current.id },
     });
     return {
-      id: made!.id,
+      id: made.id,
       name,
-      contentType: type,
-      sizeBytes: input.bytes.byteLength,
-      url: cardUrl(made!.id),
+      contentType: made.contentType,
+      sizeBytes: made.sizeBytes,
+      url: cardUrl(made.id),
     };
   });
 });
@@ -652,9 +659,7 @@ export const removeCard = scoped(async function removeCard(
         version: current.version + 1,
       })
       .where(and(eq(personCertifications.orgId, ctx.orgId), eq(personCertifications.id, current.id)));
-    await tx
-      .delete(attachments)
-      .where(and(eq(attachments.orgId, ctx.orgId), eq(attachments.id, current.cardAttachmentId)));
+    await dropCard(tx, ctx.orgId, current.id, current.cardAttachmentId);
     await logActivity(tx, ctx, {
       verb: 'person.cert_card_removed',
       entityType: 'person_certification',
@@ -676,38 +681,35 @@ export const readCard = scoped(async function readCard(
 ): Promise<{ readonly name: string; readonly contentType: string; readonly bytes: Uint8Array }> {
   if (!isUuid(attachmentId)) throw notFound('That file');
   const access = crewForAction(await crewAccessFor(ctx), 'skills:manage');
+  // The file's details name the card it belongs to; the card decides who may read it.
+  const details = await getDocument(db, crewFiles(ctx.orgId), attachmentId);
+  if (!details || details.purpose !== CARD_FILE || details.record?.ownerType !== CARD_FILE)
+    throw notFound('That file');
+  const certId = details.record.ownerId;
+  if (!isUuid(certId)) throw notFound('That file');
   const [found] = await db
-    .select({ file: attachments, personId: personCertifications.personId, homeSiteId: people.homeSiteId })
-    .from(attachments)
-    .innerJoin(
-      personCertifications,
-      and(
-        eq(personCertifications.orgId, attachments.orgId),
-        eq(personCertifications.id, attachments.ownerId),
-        eq(personCertifications.cardAttachmentId, attachments.id),
-      ),
-    )
+    .select({ personId: personCertifications.personId, homeSiteId: people.homeSiteId })
+    .from(personCertifications)
     .innerJoin(
       people,
       and(eq(people.orgId, personCertifications.orgId), eq(people.id, personCertifications.personId)),
     )
     .where(
       and(
-        eq(attachments.orgId, ctx.orgId),
-        eq(attachments.id, attachmentId),
-        eq(attachments.ownerType, 'certification'),
+        eq(personCertifications.orgId, ctx.orgId),
+        eq(personCertifications.id, certId),
+        eq(personCertifications.cardAttachmentId, attachmentId),
         isNull(personCertifications.deletedAt),
       ),
     );
-  if (!found || !found.file.data) throw notFound('That file');
+  if (!found) throw notFound('That file');
   const own = access.linkedPersonId !== null && access.linkedPersonId === found.personId;
   const manages = canCrew(access, 'skills:manage') && siteInScope(access, found.homeSiteId);
   if (!own && !manages) throw notFound('That file');
-  return {
-    name: found.file.name,
-    contentType: found.file.contentType,
-    bytes: new Uint8Array(found.file.data),
-  };
+  // The bytes come back only while the file still belongs to the card that was checked.
+  const file = await readDocument(db, crewFiles(ctx.orgId), attachmentId, fileOf(CARD_FILE, certId));
+  if (!file) throw notFound('That file');
+  return { name: file.name, contentType: file.contentType, bytes: file.bytes };
 });
 
 /* Skill levels ----------------------------------------------------------------------------------- */

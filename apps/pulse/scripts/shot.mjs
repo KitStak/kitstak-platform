@@ -15,6 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { LOCAL_ONLY_PROXY, localUrl } from '@kitstak/config/playwright/local-hosts';
 
 const require = createRequire(import.meta.url);
 
@@ -87,7 +88,7 @@ function parseArgs(argv) {
     }
   }
   if (options.paths.length === 0) options.paths = ['/'];
-  options.base = options.base.replace(/\/+$/, '');
+  options.base = localUrl(options.base, '--base').replace(/\/+$/, '');
   return options;
 }
 
@@ -104,7 +105,7 @@ async function main() {
   const options = parseArgs(process.argv.slice(2));
   const { chromium } = loadPlaywright();
   fs.mkdirSync(options.out, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ proxy: LOCAL_ONLY_PROXY });
   try {
     for (const theme of options.themes) {
       const context = await browser.newContext({

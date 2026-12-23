@@ -17,10 +17,11 @@ import {
 } from '@kitstak/entitlements';
 import type { AppDb } from '@/server/api/db';
 import { auditLog, companySettings, customers, entityTags, tags, users } from '@/server/db/schema';
-import { dbAll } from '@/server/db/sql';
+import { dbAll, dbRun } from '@/server/db/sql';
 import { buildTenantDb } from '@/server/db/tenant';
 import { writeEverything } from '@/server/exports/everything/export-everything';
-import { EXPORT_TABLES } from '@/server/exports/everything/tables';
+import { EXCLUDED_TABLES, EXPORT_TABLES, exportColumnsOf } from '@/server/exports/everything/tables';
+import { applyTenantMigrations } from '@/server/tenancy/migrations';
 import { provisionWarehouse } from '@/server/tenancy/provision';
 import { collector, readZip } from '../../setup/read-zip';
 import { assignRole, seededDb, type SeededDb } from '../foundation-f3/fixtures';
@@ -91,7 +92,57 @@ afterEach(async () => {
   await current.close();
 });
 
+describe('the table list against the migrated database', () => {
+  it('names every table of the warehouse schema: exported, or left out with a reason', async () => {
+    // Every migration stream, so a table made by plain SQL counts as much as one in the schema file.
+    await applyTenantMigrations(current.db);
+    const rows = await dbAll<{ name: string }>(
+      current.db,
+      sql`SELECT tablename AS name FROM pg_tables WHERE schemaname = 'wms' ORDER BY 1`,
+    );
+    const inDatabase = rows.map((r) => r.name);
+    const listed = [...EXPORT_TABLES.map((t) => exportColumnsOf(t).name), ...Object.keys(EXCLUDED_TABLES)];
+    expect(inDatabase.filter((name) => !listed.includes(name))).toEqual([]);
+    expect(listed.filter((name) => !inDatabase.includes(name))).toEqual([]);
+  }, 60_000);
+
+  it('exports every column of the two tables the schema file does not define', async () => {
+    for (const file of ['end_of_day_auto_close_rules.csv', 'packing_in_progress.csv']) {
+      const { name, columns } = exportColumnsOf(EXPORT_TABLES.find((t) => t.file === file)!);
+      const rows = await dbAll<{ name: string }>(
+        current.db,
+        sql`SELECT column_name AS name FROM information_schema.columns
+            WHERE table_schema = 'wms' AND table_name = ${name} ORDER BY ordinal_position`,
+      );
+      expect(Object.keys(columns), name).toEqual(rows.map((r) => r.name));
+    }
+  }, 60_000);
+});
+
 describe('writeEverything', () => {
+  it('holds end of day auto close rules and packing in progress (F-148)', async () => {
+    const at = '2026-12-23T09:00:00.000Z';
+    const state = JSON.stringify({ boxes: [{ seq: 1, items: { line1: 3 } }], active: 0 });
+    await dbRun(
+      current.db,
+      sql`INSERT INTO wms.eod_auto_close_rules (id, warehouse_id, carrier_connection_id, cutoff_time, updated_at, updated_by)
+          VALUES ('rule1', ${current.ids.wh1}, 'setup1', '17:30', ${at}, ${current.ids.admin})`,
+    );
+    await dbRun(
+      current.db,
+      sql`INSERT INTO wms.pack_drafts (order_id, station_id, state, updated_by, updated_at)
+          VALUES ('order1', 'station1', ${state}, ${current.ids.admin}, ${at})`,
+    );
+    const { files } = await archive(current.db);
+    const body = (name: string) => files.get(name)!.trim().split('\r\n').slice(1);
+    expect(body('end_of_day_auto_close_rules.csv')).toEqual([
+      `rule1,${current.ids.wh1},setup1,17:30,1,,,,${at},${current.ids.admin}`,
+    ]);
+    expect(body('packing_in_progress.csv')).toEqual([
+      `order1,station1,"${state.replaceAll('"', '""')}",${current.ids.admin},${at}`,
+    ]);
+  }, 60_000);
+
   it('holds one CSV per listed table plus README.txt, with this warehouse rows', async () => {
     await addCustomer(current.db, current.ids.c1, 'Rivera');
     await addCustomer(current.db, current.ids.c1, '=HYPERLINK("http://x")', 'Eve, "the" tester');

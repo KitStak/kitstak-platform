@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
+import { LOCAL_ONLY_PROXY, localUrl } from '@kitstak/config/playwright/local-hosts';
 
-const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:3400';
+const BASE_URL = localUrl(process.env.E2E_BASE_URL ?? 'http://localhost:3400', 'E2E_BASE_URL');
 const port = Number(new URL(BASE_URL).port || 80);
 
 /**
@@ -27,6 +28,8 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: BASE_URL,
+    // Only this machine: a redirect or a link to any other host fails (F-147).
+    proxy: LOCAL_ONLY_PROXY,
     navigationTimeout: 90_000,
     launchOptions: process.env.E2E_CHROMIUM ? { executablePath: process.env.E2E_CHROMIUM } : undefined,
   },

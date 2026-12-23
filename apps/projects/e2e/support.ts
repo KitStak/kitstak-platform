@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, type BrowserContext, type Page } from '@playwright/test';
+import { localUrl } from '@kitstak/config/playwright/local-hosts';
 
 /**
  * Sign in for the Projects browser suite, as admin@kitstak.io. It happens once per run and the
@@ -8,7 +9,10 @@ import { expect, type BrowserContext, type Page } from '@playwright/test';
  * because the auth server rate limits sign-ins and every spec shares it.
  */
 const ORIGIN = (): string =>
-  process.env.E2E_AUTH_ORIGIN ?? process.env.E2E_BASE_URL ?? 'http://localhost:3400';
+  localUrl(
+    process.env.E2E_AUTH_ORIGIN ?? process.env.E2E_BASE_URL ?? 'http://localhost:3400',
+    'E2E_AUTH_ORIGIN or E2E_BASE_URL',
+  );
 
 type Cookie = Awaited<ReturnType<BrowserContext['cookies']>>[number];
 const AUTH_FILE = path.join(__dirname, '..', 'test-results', '.auth', 'admin.json');

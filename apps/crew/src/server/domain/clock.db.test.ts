@@ -19,7 +19,7 @@ import { CALIFORNIA } from '@/lib/time/presets';
 import { weekStartOf, zonedToUtc } from '@/lib/time/zone';
 import { todayInZone, type DomainContext } from './_shared';
 import { createDevice, revokeDevice, savePhoneClockSettings, saveSiteFence } from './kiosk-devices';
-import { kioskIdentify, kioskPunch, kioskState, PIN_TRIES } from './kiosk-public';
+import { kioskIdentify, kioskPhoto, kioskPunch, kioskState, PIN_TRIES } from './kiosk-public';
 import { saveLaborRules } from './labor-rules';
 import { createPerson } from './people';
 import { phonePunch } from './phone-clock';
@@ -281,6 +281,39 @@ describe.skipIf(!ready)('Crew Phase 3: kiosk and clock', { timeout: 60_000 }, ()
       expect(days.find((row) => row.work_date === day)?.exceptions).toEqual(
         expect.arrayContaining(['unverified', 'missing_out']),
       );
+    });
+
+    it('a punch photo is kept once for its punch: a JPEG only, and nothing for a punch this clock never sent', async () => {
+      const jpeg = Buffer.from([
+        0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0xff, 0xd9,
+      ]);
+      const photoOf = async () =>
+        (
+          await org.query<{ photo_id: string | null }>(
+            'select photo_id from crew.punches where org_id = $1 and client_ref = $2',
+            [org.orgId, 'bad-pin-0001'],
+          )
+        )[0]?.photo_id ?? null;
+      expect(await photoOf()).toBeNull();
+      await expect(
+        kioskPhoto(token, {
+          clientRef: 'bad-pin-0001',
+          jpegBase64: Buffer.from('not a photo').toString('base64'),
+        }),
+      ).rejects.toMatchObject({ code: 'VALIDATION' });
+      expect(
+        await kioskPhoto(token, { clientRef: 'never-sent-0001', jpegBase64: jpeg.toString('base64') }),
+      ).toEqual({ saved: false });
+      expect(
+        await kioskPhoto(token, { clientRef: 'bad-pin-0001', jpegBase64: jpeg.toString('base64') }),
+      ).toEqual({ saved: true });
+      const first = await photoOf();
+      expect(first).not.toBeNull();
+      // Sent again (a retry from the queue): the first photo stays.
+      expect(
+        await kioskPhoto(token, { clientRef: 'bad-pin-0001', jpegBase64: jpeg.toString('base64') }),
+      ).toEqual({ saved: true });
+      expect(await photoOf()).toBe(first);
     });
 
     it('identifies by number and PIN online, and 5 wrong PINs lock the person for 5 minutes', async () => {

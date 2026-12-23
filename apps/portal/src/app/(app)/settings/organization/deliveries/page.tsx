@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { feedActivity, pendingDeliveries, failedDeliveries } from '@kitstak/db/delivery-operations';
+import { ForbiddenPage } from '@/features/access/forbidden-page';
 import { db } from '@/server/db';
 import { portalAllows } from '@/server/portal-permissions';
 import { listUserOrgs, resolveActiveOrg } from '@/server/orgs';
@@ -10,11 +11,16 @@ import { requirePageSession } from '@/server/session';
 
 import { inboxes, retryDelivery } from '@/server/delivery-retry';
 const path = '/settings/organization/deliveries';
-async function actor() {
+/** The person and their organization, or null when their role does not include this page. */
+async function reader() {
   const session = await requirePageSession(path);
   const org = await resolveActiveOrg(session, await listUserOrgs(session.user.id));
-  if (!org || !(await portalAllows(org, session.user.id, 'core.org.update'))) notFound();
+  if (!org || !(await portalAllows(org, session.user.id, 'core.org.update'))) return null;
   return { orgId: org.id, userId: session.user.id };
+}
+/** For a save: refused outright, there is no page to explain it on. */
+async function actor() {
+  return (await reader()) ?? notFound();
 }
 async function retry(form: FormData) {
   'use server';
@@ -43,8 +49,9 @@ export default async function Deliveries({
 }: {
   searchParams: Promise<{ queued?: string; dismissed?: string; error?: string }>;
 }) {
-  const who = await actor(),
-    params = await searchParams;
+  const who = await reader();
+  if (!who) return <ForbiddenPage />;
+  const params = await searchParams;
   const feeds = await feedActivity(db, who).catch(() => null);
   const pending = await pendingDeliveries(db, who).catch(() => null);
   const legacy = await Promise.all(
