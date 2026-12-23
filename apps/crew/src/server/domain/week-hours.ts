@@ -5,7 +5,7 @@
  */
 import 'server-only';
 import { createHash } from 'node:crypto';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { user } from '@kitstak/db/schema';
 import type { Executor } from '@/server/db';
 import { timeDays, weekApprovals } from '@/server/db/schema';
@@ -46,6 +46,28 @@ export async function siteWeekDays(
     .from(timeDays)
     .where(and(eq(timeDays.orgId, orgId), eq(timeDays.siteId, siteId), eq(timeDays.weekStart, weekStart)));
   return rows.map(toHoursDay);
+}
+
+/**
+ * Holds back an approval of these weeks until the caller's transaction ends, and waits for one that is running
+ * (Crew 0026). Take it before checking for an approval, and before any write.
+ */
+export async function lockWeekHours(tx: Executor, orgId: string, weeks: readonly string[]): Promise<void> {
+  for (const week of [...new Set(weeks)].sort())
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock_shared(crew.week_hours_key(${orgId}::uuid, ${week}::date))`,
+    );
+}
+
+/**
+ * The approval side: waits for every running rule save and every change of the week's hours, and holds back
+ * the next ones. Rules first, then hours: the order of Crew 0026, which keeps the two from deadlocking.
+ */
+export async function lockApproval(tx: Executor, orgId: string, weekStart: string): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`crew-rules:${orgId}`}))`);
+  await tx.execute(
+    sql`SELECT pg_advisory_xact_lock(crew.week_hours_key(${orgId}::uuid, ${weekStart}::date))`,
+  );
 }
 
 /** sha256 of the canonical text of the days (src/lib/time/hours.ts `hoursHashInput`). */

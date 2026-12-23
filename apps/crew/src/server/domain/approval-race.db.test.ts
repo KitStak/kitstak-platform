@@ -1,0 +1,211 @@
+/**
+ * F-183: what changes the hours of a week, and the approval of that week, wait for each other (Crew 0026).
+ * The approval then holds the hours the other save left behind, or the other save is refused (KC005).
+ */
+import pg from 'pg';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { db } from '@/server/db';
+import { withOrg } from '@/server/db/scope';
+import { dbGuardStatus } from '@/server/db/system';
+import { addDays } from '@/lib/dates';
+import { FEDERAL } from '@/lib/time/presets';
+import { weekStartOf } from '@/lib/time/zone';
+import {
+  createTestOrg,
+  databaseReady,
+  TEST_DATABASE_URL,
+  waitsForApprovalLock,
+  type TestOrg,
+} from '@/test/db';
+import { todayInZone, type DomainContext } from './_shared';
+import { approveWeek } from './approvals';
+import { saveLaborRules } from './labor-rules';
+import { createPerson, setWage } from './people';
+import { editPunch } from './punch-edits';
+import { recordPunch } from './punches';
+import { ensureSetup } from './settings';
+import { requestTimeOff } from './time-off';
+import { ensureTimeOffTypes } from './time-off-core';
+import { hoursHash, siteWeekDays } from './week-hours';
+
+const ready = (await databaseReady()) && (await dbGuardStatus()).ready;
+
+describe.skipIf(!ready)('a week approval and another save at once (F-183)', { timeout: 60_000 }, () => {
+  let org: TestOrg;
+  let owner: DomainContext;
+  let site: string;
+  let person: string;
+  let other: pg.Client;
+  let number = 7100;
+  /** Two weeks ago, Sunday: a week that is over. */
+  const WEEK = addDays(weekStartOf(todayInZone('UTC'), 0), -14);
+  const day = (index: number) => addDays(WEEK, index);
+
+  const approve = () => approveWeek(owner, { siteId: site, weekStart: WEEK, accepted: [] });
+  const approveOpen = () =>
+    other.query(
+      `insert into crew.week_approvals (org_id, site_id, week_start, hours_hash) values ($1, $2, $3, 'test')`,
+      [org.orgId, site, WEEK],
+    );
+  const punchOpen = () =>
+    other.query(
+      `insert into crew.punches (org_id, person_id, site_id, kind, punched_at, work_date, week_start, source)
+       values ($1, $2, $3, 'in', $4, $5, $6, 'web')`,
+      [org.orgId, person, site, `${day(1)}T07:00:00Z`, day(1), WEEK],
+    );
+  const overtimeOpen = () =>
+    other.query('update crew.time_days set regular_minutes = 480, ot_minutes = 120 where org_id = $1', [
+      org.orgId,
+    ]);
+  const tap = (at: string) =>
+    withOrg(org.orgId, () =>
+      db.transaction((tx) =>
+        recordPunch(tx, org.orgId, {
+          personId: person,
+          siteId: site,
+          kind: 'in',
+          at: new Date(at),
+          source: 'web',
+          createdBy: owner.userId,
+        }),
+      ),
+    );
+  const expectApprovedHours = async () => {
+    const [approval] = await org.query<{ hash: string }>(
+      'select hours_hash as hash from crew.week_approvals where org_id = $1',
+      [org.orgId],
+    );
+    const days = await withOrg(org.orgId, () => siteWeekDays(db, org.orgId, site, WEEK));
+    expect(days).toMatchObject([{ regularMinutes: 480, otMinutes: 120 }]);
+    expect(approval!.hash).toBe(hoursHash(days));
+  };
+
+  beforeAll(async () => {
+    org = await createTestOrg('crew-approval-race');
+    owner = await org.member('owner', 'Race Owner');
+    site = (await ensureSetup(owner.orgId, { timezone: 'UTC' })).defaultSite.id;
+  }, 60_000);
+
+  afterAll(async () => {
+    await org?.destroy();
+  });
+
+  // One person with ten hours on the Monday of a week that is over, and a second connection in a transaction.
+  beforeEach(async () => {
+    await org.query('delete from crew.week_approvals where org_id = $1', [org.orgId]);
+    await org.query('delete from crew.time_days where org_id = $1', [org.orgId]);
+    number += 1;
+    person = (
+      await createPerson(owner, {
+        number: String(number),
+        firstName: 'Race',
+        lastName: 'Tester',
+        homeSiteId: site,
+      })
+    ).id;
+    await org.query(
+      'insert into crew.time_days (org_id, person_id, work_date, site_id, week_start, worked_minutes, regular_minutes) values ($1, $2, $3, $4, $5, 600, 600)',
+      [org.orgId, person, day(1), site, WEEK],
+    );
+    other = new pg.Client({ connectionString: TEST_DATABASE_URL });
+    await other.connect();
+    await other.query('begin');
+  });
+  afterEach(async () => {
+    await other.end();
+  });
+
+  it('approves the hours a running rule save leaves behind', async () => {
+    await other.query('insert into crew.site_rules (org_id, site_id, effective_from) values ($1, $2, $3)', [
+      org.orgId,
+      site,
+      WEEK,
+    ]);
+    const approval = approve();
+    await waitsForApprovalLock(org, approval, WEEK);
+    await overtimeOpen();
+    await other.query('commit');
+    await approval;
+    await expectApprovedHours();
+  });
+
+  it('holds a rule until the approval is saved, then refuses it', async () => {
+    await approveOpen();
+    const save = saveLaborRules(owner, { siteId: site, effectiveFrom: WEEK, rules: FEDERAL });
+    const refused = expect(save).rejects.toMatchObject({ code: 'CONFLICT' });
+    await waitsForApprovalLock(org, save, WEEK);
+    await other.query('commit');
+    await refused;
+  });
+
+  it('approves the hours a running punch leaves behind', async () => {
+    await punchOpen();
+    const approval = approve();
+    await waitsForApprovalLock(org, approval, WEEK);
+    await overtimeOpen();
+    await other.query('commit');
+    await approval;
+    await expectApprovedHours();
+  });
+
+  it('holds a punch and a fix until the approval is saved, then refuses both', async () => {
+    await approveOpen();
+    const late = tap(`${day(2)}T07:00:00Z`);
+    await waitsForApprovalLock(org, late, WEEK);
+    const fix = editPunch(owner, {
+      personId: person,
+      workDate: day(3),
+      action: 'add',
+      kind: 'in',
+      time: '7:00 AM',
+      reasonCode: 'other',
+      reason: 'Forgot to clock in',
+    });
+    const refused = expect(fix).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: expect.stringContaining('locked'),
+    });
+    await other.query('commit');
+    // A tap is refused with a trace in the log, not lost in an error.
+    expect(await late).toMatchObject({ status: 'refused', reason: 'week_locked' });
+    await refused;
+  });
+
+  it('holds time off until the approval is saved, then refuses it', async () => {
+    const [type] = await withOrg(org.orgId, () => ensureTimeOffTypes(db, org.orgId));
+    await approveOpen();
+    const save = requestTimeOff(owner, {
+      personId: person,
+      typeId: type!.id,
+      startDate: day(4),
+      endDate: day(4),
+      approveNow: true,
+    });
+    const refused = expect(save).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: expect.stringContaining('approved for payroll'),
+    });
+    await waitsForApprovalLock(org, save, WEEK);
+    await other.query('commit');
+    await refused;
+  });
+
+  it('does not hold a punch of another week', async () => {
+    await approveOpen();
+    await expect(tap(`${day(7)}T07:00:00Z`)).resolves.toMatchObject({ status: 'saved' });
+    await other.query('commit');
+  });
+
+  it('does not deadlock a punch, an approval, and a wage of the same person', async () => {
+    await punchOpen();
+    const approval = approve();
+    await waitsForApprovalLock(org, approval, WEEK);
+    // The approval waits for the punch. A wage goes through meanwhile, it does not queue behind the approval.
+    await setWage(owner, person, { effectiveFrom: addDays(WEEK, 30), wageCents: 2100 });
+    await other.query('update crew.people set updated_at = now() where id = $1', [person]);
+    await overtimeOpen();
+    await other.query('commit');
+    await approval;
+    await expectApprovedHours();
+  });
+});

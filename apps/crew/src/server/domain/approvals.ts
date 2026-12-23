@@ -41,6 +41,7 @@ import { ensureTimeOffTypes, paidTypeCodes } from './time-off-core';
 import {
   approvalRow,
   hoursHash,
+  lockApproval,
   nameOr,
   siteWeekDays,
   userNames,
@@ -539,6 +540,7 @@ export const approveWeek = scoped(async function approveWeek(
     await tx.execute(
       sql`SELECT pg_advisory_xact_lock(hashtext(${`crew-week:${site.id}:${input.weekStart}`}))`,
     );
+    await lockApproval(tx, ctx.orgId, input.weekStart);
     const existing = await approvalRow(tx, ctx.orgId, site.id, input.weekStart);
     if (existing?.status === 'approved') throw conflict('This week is already approved.');
     const days = await siteWeekDays(tx, ctx.orgId, site.id, input.weekStart);
