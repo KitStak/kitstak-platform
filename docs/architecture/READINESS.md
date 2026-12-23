@@ -616,9 +616,10 @@ fields of one item both land (PR #461). What remains:
 ### 9.3 Snapshots on issued documents (DB-09)
 
 An issued Ledger invoice keeps its own customer header, and the database refuses a change to it (Ledger 0032,
-`KL011`, PR #450). What still reads live data:
+`KL011`, PR #450). Invoices issued before Ledger 0018 hold the customer as it was when 0018 ran, not as it
+was at issue. The earlier values cannot be recovered, and later customer edits no longer change them. What
+still reads live data:
 
-- Invoices issued before Ledger 0018 have no stored header.
 - Ledger estimates, statements, aging and the CSV exports read the customer as it is today.
 - Ledger bills show the vendor name as it is today.
 - The WMS billing report header reads the client as it is today.
