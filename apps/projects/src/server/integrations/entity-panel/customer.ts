@@ -52,9 +52,9 @@ export async function customerPanel(ctx: DomainContext, customerId: string): Pro
       console.error('[projects] entity panel CRM roles read failed', error);
       return [];
     }),
-    warehouse ? wmsClientAssignments(ctx, warehouse.schema, warehouse.client) : Promise.resolve([]),
+    warehouse ? wmsClientAssignments(ctx, warehouse.schema, warehouse.client) : Promise.resolve(null),
   ]);
-  const user = panelUser(ctx, [...projectAssignments(projects), ...crm, ...wms]);
+  const user = panelUser(ctx, [...projectAssignments(projects), ...crm, ...(wms?.roles ?? [])]);
   const sections = resolvePanel({
     tenant,
     user,
@@ -75,13 +75,23 @@ export async function customerPanel(ctx: DomainContext, customerId: string): Pro
     }),
     'crm.customer.relationship': () => crmSection(ctx, customer.id, reach),
     'wms.customer.warehouse': async () => {
-      if (!warehouse) return null;
-      // The section needs the client; orders and receipts each need their own warehouse permission.
-      const place = { orgId: customer.org_id, scope: { client: warehouse.client } };
-      const may = (permission: string) => canAccess(tenant, user, { permission }, place).allow;
+      if (!warehouse || !wms) return null;
+      // The section needs the client. Orders and receipts each need their own warehouse permission, and
+      // only count in the warehouses where the person holds it.
+      const placed = panelUser(ctx, wms.placed);
+      const where = (permission: string) =>
+        wms.warehouses.filter(
+          (id) =>
+            canAccess(
+              tenant,
+              placed,
+              { permission },
+              { orgId: customer.org_id, scope: { client: warehouse.client, warehouse: id } },
+            ).allow,
+        );
       return wmsSection(ctx, customer, {
-        orders: may('wms.shipment_orders.view'),
-        receipts: may('wms.purchase_orders.view'),
+        orders: where('wms.shipment_orders.view'),
+        receipts: where('wms.purchase_orders.view'),
       });
     },
     'projects.customer.projects': async (section) => projectsSection(projects, section.allowsRow),

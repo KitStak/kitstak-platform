@@ -177,6 +177,8 @@ describe.skipIf(!ready)('customer panel reads', () => {
   });
 });
 
+const NONE = { roles: [], placed: [], warehouses: [] };
+
 describe.skipIf(!ready)('warehouse roles for a client', () => {
   let pool: pg.Pool;
   let viewer: typeof import('./viewer');
@@ -206,10 +208,18 @@ describe.skipIf(!ready)('warehouse roles for a client', () => {
     if (!seeded?.other) return test.skip();
     const who = { orgId: seeded.org, userId: seeded.user };
     const mine = await viewer.wmsClientAssignments(who, 'wms', seeded.client);
-    expect(mine.length).toBeGreaterThan(0);
-    for (const assignment of mine)
+    expect(mine.roles.length).toBeGreaterThan(0);
+    for (const assignment of mine.roles)
       expect(assignment).toMatchObject({ app: 'wms', scopes: { client: [seeded.client] } });
-    expect(await viewer.wmsClientAssignments(who, 'wms', seeded.other)).toEqual([]);
+    // Each role is placed in the warehouses the person reaches in the warehouse app, and only those.
+    const linked = await pool.query(
+      'select warehouse_id::text as id from wms.user_warehouses where user_id::text = $1',
+      [seeded.user],
+    );
+    expect([...mine.warehouses].sort()).toEqual(linked.rows.map((row) => row.id as string).sort());
+    for (const assignment of mine.placed)
+      expect(assignment.scopes).toEqual({ client: [seeded.client], warehouse: mine.warehouses });
+    expect(await viewer.wmsClientAssignments(who, 'wms', seeded.other)).toEqual(NONE);
   });
 
   it('gives a warehouse admin the customer section for a client, through the resolver', async (test) => {
@@ -220,7 +230,7 @@ describe.skipIf(!ready)('warehouse roles for a client', () => {
     const { panelActor, panelTenant, resolvePanel } = await import('@kitstak/capabilities/entity-panel');
     const who = { orgId: seeded.org, userId: admin.rows[0].id as string };
     const sections = (client: string) =>
-      viewer.wmsClientAssignments(who, 'wms', seeded!.client).then((roles) =>
+      viewer.wmsClientAssignments(who, 'wms', seeded!.client).then(({ roles }) =>
         resolvePanel({
           tenant: panelTenant(seeded!.org, { projects: 'full', wms: 'full' }, []),
           user: panelActor(who, [templateAssignment('projects', 'projects.member')!, ...roles]),
@@ -239,23 +249,66 @@ describe.skipIf(!ready)('warehouse roles for a client', () => {
     vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'wms');
     const who = { orgId: seeded.org, userId: seeded.user };
     // Whatever Core says, a client outside the person's warehouse client list grants nothing.
-    expect(await viewer.wmsClientAssignments(who, 'wms', seeded.other)).toEqual([]);
+    expect(await viewer.wmsClientAssignments(who, 'wms', seeded.other)).toEqual(NONE);
     // No warehouse profile at all: nothing, before any Core role is read.
     const stranger = { orgId: seeded.org, userId: '00000000-0000-4000-8000-000000000000' };
-    expect(await viewer.wmsClientAssignments(stranger, 'wms', seeded.client)).toEqual([]);
+    expect(await viewer.wmsClientAssignments(stranger, 'wms', seeded.client)).toEqual(NONE);
     // A deactivated warehouse user gets nothing either.
     await pool.query('update wms.users set is_active = false where id::text = $1', [seeded.user]);
     try {
-      expect(await viewer.wmsClientAssignments(who, 'wms', seeded.client)).toEqual([]);
+      expect(await viewer.wmsClientAssignments(who, 'wms', seeded.client)).toEqual(NONE);
     } finally {
       await pool.query('update wms.users set is_active = true where id::text = $1', [seeded.user]);
     }
     vi.unstubAllEnvs();
   });
 
+  it('grants nothing to a person with no warehouse link, and reads orders only in their warehouses', async (test) => {
+    if (!seeded) return test.skip();
+    const who = { orgId: seeded.org, userId: seeded.user };
+    const mine = await viewer.wmsClientAssignments(who, 'wms', seeded.client);
+    if (mine.warehouses.length === 0) return test.skip();
+    const { customerWarehouse } = await import('../customer360');
+    const ctx = { ...who, orgSlug: 'x', memberRole: 'member' } as unknown as DomainContext;
+    const client = { id: seeded.client, code: '' };
+    const all = await customerWarehouse(ctx, client, { recentOrders: false });
+    const none = await customerWarehouse(ctx, client, {
+      recentOrders: true,
+      orderWarehouses: [],
+      receiptWarehouses: [],
+    });
+    const inMine = await customerWarehouse(ctx, client, {
+      recentOrders: false,
+      orderWarehouses: mine.warehouses,
+      receiptWarehouses: mine.warehouses,
+    });
+    if (!all || !none || !inMine) return test.skip();
+    expect(none).toMatchObject({ openOrders: 0, openReceipts: 0, recentOrders: [] });
+    expect(inMine.openOrders).toBeLessThanOrEqual(all.openOrders);
+    // Without a link the person reaches no warehouse, whatever their role.
+    const held = await pool.query(
+      'delete from wms.user_warehouses where user_id::text = $1 returning user_id, warehouse_id',
+      [seeded.user],
+    );
+    try {
+      const admin = await pool.query(
+        "select legacy_role = 'admin' as admin from wms.user_profiles where user_id::text = $1",
+        [seeded.user],
+      );
+      if (admin.rows[0]?.admin !== true)
+        expect(await viewer.wmsClientAssignments(who, 'wms', seeded.client)).toEqual(NONE);
+    } finally {
+      for (const row of held.rows)
+        await pool.query('insert into wms.user_warehouses (user_id, warehouse_id) values ($1, $2)', [
+          row.user_id,
+          row.warehouse_id,
+        ]);
+    }
+  });
+
   it('grants nothing to a person with no warehouse profile', async (test) => {
     if (!seeded) return test.skip();
     const who = { orgId: seeded.org, userId: '00000000-0000-4000-8000-000000000000' };
-    expect(await viewer.wmsClientAssignments(who, 'wms', seeded.client)).toEqual([]);
+    expect(await viewer.wmsClientAssignments(who, 'wms', seeded.client)).toEqual(NONE);
   });
 });

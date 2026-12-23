@@ -130,12 +130,12 @@ export async function crmSection(
   };
 }
 
-/** What of the warehouse the person may see for this client, each by its own WMS permission. */
+/** What of the warehouse the person may see for this client: the warehouses where they hold each permission. */
 export interface WarehouseReach {
   /** `wms.shipment_orders.view`: order counts, exceptions and the newest orders. */
-  readonly orders: boolean;
+  readonly orders: readonly string[];
   /** `wms.purchase_orders.view`: receipts and received SKUs. */
-  readonly receipts: boolean;
+  readonly receipts: readonly string[];
 }
 
 const ORDER_FACTS: ReadonlySet<string> = new Set(['open-orders', 'shipped', 'exceptions']);
@@ -149,18 +149,21 @@ export async function wmsSection(
   customer: CustomerRow,
   may: WarehouseReach,
 ): Promise<SectionContent | null> {
+  const orders = may.orders.length > 0;
+  const receipts = may.receipts.length > 0;
+  if (!orders && !receipts) return null;
   const wms = await customerWarehouse(
     ctx,
     { id: customer.id, code: customer.code },
-    { recentOrders: may.orders },
+    { recentOrders: orders, orderWarehouses: may.orders, receiptWarehouses: may.receipts },
   );
   if (!wms) return null;
   return {
     href: wms.clientUrl,
     facts: warehouseFacts(wms)
-      .filter((fact) => (ORDER_FACTS.has(fact.id) ? may.orders : may.receipts))
+      .filter((fact) => (ORDER_FACTS.has(fact.id) ? orders : receipts))
       .map((fact) => ({ label: fact.label, value: String(fact.value), href: fact.href })),
-    rows: (may.orders ? wms.recentOrders : []).map((order) => {
+    rows: (orders ? wms.recentOrders : []).map((order) => {
       const line = recentOrderLine(order);
       return {
         id: order.id,
@@ -181,19 +184,12 @@ export interface CustomerProject {
   readonly role: ProjectRole;
 }
 
-/** The projects for this customer that this person can see, by the Projects visibility rule. */
+/**
+ * The projects for this customer that this person can see. The domain read applies the visibility rule and
+ * leaves out deleted, archived and template projects before anything else.
+ */
 export async function customerProjects(ctx: DomainContext, customerId: string): Promise<CustomerProject[]> {
-  const linked = await db.execute<{ id: string }>(sql`
-    select p.id::text as id from pm.projects p
-     where p.org_id = ${ctx.orgId}
-       and (p.crm_customer_id = ${customerId}
-         or exists (select 1 from pm.integration_links l
-                     where l.org_id = p.org_id and l.project_id = p.id and l.task_id is null
-                       and l.target_type = 'core_customer' and l.target_id = ${customerId}))
-     limit 200`);
-  const ids = linked.rows.map((row) => row.id);
-  if (ids.length === 0) return [];
-  return (await listProjects(ctx, { ids })).map(({ id, key, name, status, role }) => ({
+  return (await listProjects(ctx, { customerId })).map(({ id, key, name, status, role }) => ({
     id,
     key,
     name,
