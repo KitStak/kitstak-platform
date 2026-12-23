@@ -59,7 +59,7 @@ export function ParkedDeliveries({
     <section
       aria-labelledby="parked-deliveries-title"
       data-testid="parked-deliveries"
-      className="flex flex-col gap-3 rounded-lg border border-border p-4"
+      className="flex flex-col gap-3 rounded-lg border border-border-subtle bg-panel p-4"
     >
       <h2 id="parked-deliveries-title" className="text-base font-semibold text-fg">
         Updates that did not arrive
