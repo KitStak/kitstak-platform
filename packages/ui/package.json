@@ -39,7 +39,8 @@
     "./primitives/scroll-area": "./src/primitives/scroll-area.tsx",
     "./primitives/popover": "./src/primitives/popover.tsx",
     "./primitives/illustrations": "./src/primitives/illustrations.tsx",
-    "./primitives/spinner": "./src/primitives/spinner.tsx"
+    "./primitives/spinner": "./src/primitives/spinner.tsx",
+    "./entity-panel": "./src/entity-panel/index.ts"
   },
   "scripts": {
     "lint": "eslint .",
