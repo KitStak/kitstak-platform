@@ -4,8 +4,10 @@
  * or locked app as a bad row, with the same words the save refuses with, so "Skip bad rows" saves
  * the rest of the file and the job keeps the link it had. Skipped when no database answers.
  */
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { parseCsv } from '@/lib/csv/parse';
+import { createCrmBoard } from '@/test/crm-records';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
 import {
@@ -20,6 +22,10 @@ import { createClient, createJob } from './test-exports';
 
 const ready = await databaseReady();
 process.env.PULSE_IMPORT_UPLOADS_PER_HOUR = '1000';
+
+// Deals of the CRM: a link needs a record that is there (F-173).
+const DEAL_OLD = randomUUID();
+const DEAL_NEW = randomUUID();
 
 const WMS_REFUSED = /KitStak WMS is not active on your plan right now, so nothing new can be linked to it/;
 const NOTHING_SAVED = /1 row has a problem, so nothing was saved/;
@@ -107,6 +113,9 @@ describe.skipIf(!ready)('F-127: a job file that updates a job needs full access 
               ($1, 'wms', 'trialing', 'trial', now() - interval '2 days')`,
       [org.orgId],
     );
+    const board = await createCrmBoard(org, 'deals');
+    await board.item('Old deal', {}, DEAL_OLD);
+    await board.item('New deal', {}, DEAL_NEW);
     // Made while every app is open (the test default), so the job has a deal and a work order.
     const client = await createClient(owner, { name: 'Import Sibling Client' });
     const job = await createJob(owner, {
@@ -114,7 +123,7 @@ describe.skipIf(!ready)('F-127: a job file that updates a job needs full access 
       clientId: client.id,
       status: 'active',
       links: [
-        { targetType: 'crm_deal', targetId: 'DEAL-OLD', title: 'Old deal' },
+        { targetType: 'crm_deal', targetId: DEAL_OLD, title: 'Old deal' },
         { targetType: 'wms_work_order', targetId: 'WO-OLD', title: 'Old work order' },
       ],
     });
@@ -145,7 +154,7 @@ describe.skipIf(!ready)('F-127: a job file that updates a job needs full access 
     expect(errors[0]!.text).toMatch(WMS_REFUSED);
     await expect(commitImportBatch(owner, batchId)).rejects.toThrow(NOTHING_SAVED);
     expect(await links()).toEqual([
-      { target_type: 'crm_deal', target_id: 'DEAL-OLD' },
+      { target_type: 'crm_deal', target_id: DEAL_OLD },
       { target_type: 'wms_work_order', target_id: 'WO-OLD' },
     ]);
   });
@@ -178,13 +187,13 @@ describe.skipIf(!ready)('F-127: a job file that updates a job needs full access 
 
   it('marks the whole row bad when one of its apps is view only, so an allowed link is not swapped either', async () => {
     const { batchId, checked } = await upload([
-      { number: jobNumber, columns: { crm_deal_id: 'DEAL-NEW', wms_work_order: 'WO-NEW' } },
+      { number: jobNumber, columns: { crm_deal_id: DEAL_NEW, wms_work_order: 'WO-NEW' } },
     ]);
     expect(checked.counts).toMatchObject({ update: 0, error: 1 });
     expect((await rowErrors(batchId)).map((error) => error.column)).toEqual(['wms_work_order']);
     await expect(commitImportBatch(owner, batchId)).rejects.toThrow(NOTHING_SAVED);
     expect(await links()).toEqual([
-      { target_type: 'crm_deal', target_id: 'DEAL-OLD' },
+      { target_type: 'crm_deal', target_id: DEAL_OLD },
       { target_type: 'wms_work_order', target_id: 'WO-OLD' },
     ]);
   });
@@ -203,7 +212,7 @@ describe.skipIf(!ready)('F-127: a job file that updates a job needs full access 
     expect(await unitPrice(jobId)).toBe(3.5);
     expect(await links(otherId)).toEqual([]);
     expect(await links()).toEqual([
-      { target_type: 'crm_deal', target_id: 'DEAL-OLD' },
+      { target_type: 'crm_deal', target_id: DEAL_OLD },
       { target_type: 'wms_work_order', target_id: 'WO-OLD' },
     ]);
     const report = await importErrorReport(owner, batchId);
@@ -214,9 +223,9 @@ describe.skipIf(!ready)('F-127: a job file that updates a job needs full access 
   });
 
   it('replaces a deal from a CRM the plan has in full', async () => {
-    await saveJob({ crm_deal_id: 'DEAL-NEW' });
+    await saveJob({ crm_deal_id: DEAL_NEW });
     expect(await links()).toEqual([
-      { target_type: 'crm_deal', target_id: 'DEAL-NEW' },
+      { target_type: 'crm_deal', target_id: DEAL_NEW },
       { target_type: 'wms_work_order', target_id: 'WO-OLD' },
     ]);
   });

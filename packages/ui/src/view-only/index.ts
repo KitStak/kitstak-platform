@@ -3,6 +3,7 @@ export {
   VIEW_ONLY_MESSAGE,
   ViewOnlyGuard,
   ViewOnlyPage,
+  WRITE_COMMAND,
   WRITE_LABEL,
   answerViewOnly,
   askViewOnly,

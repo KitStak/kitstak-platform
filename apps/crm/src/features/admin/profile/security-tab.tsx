@@ -28,7 +28,7 @@ const DEVICE_ICON = {
   bot: Bot,
   unknown: Monitor,
 } as const;
-const STRENGTH_TONE = { 0: 'danger', 1: 'danger', 2: 'warning', 3: 'data', 4: 'success' } as const;
+const STRENGTH_TONE = { 0: 'danger', 1: 'danger', 2: 'warning', 3: 'primary', 4: 'success' } as const;
 const MY_SESSIONS_KEY = ['me', 'sessions'] as const;
 
 interface SessionRow {
@@ -47,7 +47,10 @@ function iso(value: Date | string): string {
 export function SecurityTab() {
   return (
     <div className="flex flex-col gap-6" data-testid="profile-security">
-      <ChangePasswordCard />
+      {/* A person's own password: it changes in view only too. */}
+      <div data-plan-read="">
+        <ChangePasswordCard />
+      </div>
       <MySessionsCard />
       <SettingsCard title="Two-factor authentication">
         <SettingRow

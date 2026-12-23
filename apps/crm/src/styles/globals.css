@@ -17,6 +17,14 @@
 }
 
 /*
+ * The color of a progress bar here: the app's data color (indigo). Set on the bar, not on :root, so a view
+ * that sets its own --dash-data keeps it.
+ */
+.ks-progress {
+  --progress-fill: var(--dash-data);
+}
+
+/*
  * Tailwind theme → design tokens. `inline` makes utilities read the token variables directly,
  * so a theme switch is a single attribute change with no class churn.
  */

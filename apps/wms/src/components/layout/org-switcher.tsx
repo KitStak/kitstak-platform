@@ -31,7 +31,8 @@ export function OrgSwitcher({ org, orgs }: { readonly org?: OrgRef; readonly org
   const label = (
     <>
       <Building2 className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
-      <span className="max-w-[10rem] truncate">{org.name}</span>
+      {/* With the menus in the bar (xl) the name needs a wide window; until then it stays for screen readers. */}
+      <span className="max-w-[10rem] truncate xl:max-[1535px]:sr-only">{org.name}</span>
     </>
   );
   if (others.length === 0) {
