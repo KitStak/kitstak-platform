@@ -11,7 +11,7 @@
  *  - Board members with role `viewer` cannot write.
  */
 import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
-import { boardMembers, boards, items, workspaceMembers, workspaces } from '@/server/db/schema';
+import { boardMembers, boards, dashboards, items, workspaceMembers, workspaces } from '@/server/db/schema';
 import { ForbiddenError, NotFoundError } from '@/server/http/errors';
 import { isGuest, isOrgAdmin, type ServiceContext } from './context';
 
@@ -146,6 +146,44 @@ export function visibleBoardsPredicate(ctx: ServiceContext): SQL {
   if (isGuest(ctx)) return and(base, isBoardMember) as SQL;
   const workspaceVisible = sql`exists (select 1 from ${workspaces} w where w.id = ${boards.workspaceId} and (w.kind = 'open' or exists (select 1 from ${workspaceMembers} wm where wm.workspace_id = w.id and wm.user_id = ${userId})))`;
   return and(base, or(isBoardMember, and(eq(boards.privacy, 'main'), workspaceVisible))) as SQL;
+}
+
+/** SQL predicate for `workspaces` rows the caller may open: the list form of `requireWorkspace`. */
+export function visibleWorkspacesPredicate(ctx: ServiceContext): SQL {
+  const base = and(eq(workspaces.orgId, ctx.orgId), isNull(workspaces.deletedAt)) as SQL;
+  if (ctx.userId === null || isOrgAdmin(ctx)) return base;
+  return and(
+    base,
+    or(
+      eq(workspaces.kind, 'open'),
+      sql`exists (select 1 from ${workspaceMembers} wm where wm.workspace_id = ${workspaces.id} and wm.user_id = ${ctx.userId})`,
+    ),
+  ) as SQL;
+}
+
+/**
+ * SQL predicate for `dashboards` rows the caller may open: the list form of `requireDashboard`
+ * (dashboards.ts). A private dashboard is its creator's and the admins', and one in a workspace needs
+ * that workspace. The name of a dashboard is held to the same rule as the dashboard.
+ */
+export function visibleDashboardsPredicate(ctx: ServiceContext): SQL {
+  const base = and(eq(dashboards.orgId, ctx.orgId), isNull(dashboards.deletedAt)) as SQL;
+  const workspace = or(
+    isNull(dashboards.workspaceId),
+    inArray(
+      dashboards.workspaceId,
+      ctx.db.select({ id: workspaces.id }).from(workspaces).where(visibleWorkspacesPredicate(ctx)),
+    ),
+  );
+  if (ctx.userId === null || isOrgAdmin(ctx)) return and(base, workspace) as SQL;
+  return and(
+    base,
+    workspace,
+    or(
+      sql`${dashboards.config} ->> 'privacy' is distinct from 'private'`,
+      eq(dashboards.createdBy, ctx.userId),
+    ),
+  ) as SQL;
 }
 
 /** Ids among `boardIds` the caller can see (order not preserved). */

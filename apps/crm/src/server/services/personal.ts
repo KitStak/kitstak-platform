@@ -13,7 +13,14 @@ import {
 } from '@/server/db/schema';
 import { ForbiddenError, NotFoundError } from '@/server/http/errors';
 import { contextHasPermission } from '@/server/rbac/permissions';
-import { requireBoard, requireItem, requireWorkspace, visibleBoardsPredicate } from './access';
+import {
+  requireBoard,
+  requireItem,
+  requireWorkspace,
+  visibleBoardsPredicate,
+  visibleDashboardsPredicate,
+  visibleWorkspacesPredicate,
+} from './access';
 import type { ServiceContext } from './context';
 import type { BoardKind, EntityType, FavoriteDto, RecentVisitDto } from './contracts/dto';
 import { positionAfter, resolveMovePosition } from './positions';
@@ -30,9 +37,9 @@ function requireUser(ctx: ServiceContext): string {
 }
 
 /**
- * Whether this person's role opens dashboards and workspaces at all (DYN-14). Boards, items and views
- * are checked one by one with `visibleBoardsPredicate`; a dashboard and a workspace have no such rule,
- * so without this a person moved to guest kept the names of the ones they had visited or starred.
+ * Whether this person's role opens dashboards and workspaces at all (DYN-14). The rows are then held to
+ * the rule of the entity itself (access.ts), so a visit or a star from before a role change, a dashboard
+ * made private or a workspace closed since names nothing the person can no longer open.
  */
 const opensDashboards = (ctx: ServiceContext) => contextHasPermission(ctx, 'dashboard:read');
 const opensWorkspaces = (ctx: ServiceContext) => contextHasPermission(ctx, 'workspace:read');
@@ -47,9 +54,11 @@ async function assertEntityVisible(ctx: ServiceContext, ref: EntityRef): Promise
       await requireItem(ctx, ref.entityId, 'read');
       return;
     case 'workspace':
+      if (!opensWorkspaces(ctx)) throw new NotFoundError('Workspace');
       await requireWorkspace(ctx, ref.entityId);
       return;
     case 'folder': {
+      if (!opensWorkspaces(ctx)) throw new NotFoundError('Folder');
       const [row] = await ctx.db
         .select({ workspaceId: folders.workspaceId })
         .from(folders)
@@ -64,9 +73,7 @@ async function assertEntityVisible(ctx: ServiceContext, ref: EntityRef): Promise
       const [row] = await ctx.db
         .select({ id: dashboards.id })
         .from(dashboards)
-        .where(
-          and(eq(dashboards.id, ref.entityId), eq(dashboards.orgId, ctx.orgId), isNull(dashboards.deletedAt)),
-        )
+        .where(and(eq(dashboards.id, ref.entityId), visibleDashboardsPredicate(ctx)))
         .limit(1);
       if (!row) throw new NotFoundError('Dashboard');
       return;
@@ -123,13 +130,7 @@ async function describeEntities(
     const rows = await ctx.db
       .select({ id: workspaces.id, name: workspaces.name, icon: workspaces.icon })
       .from(workspaces)
-      .where(
-        and(
-          inArray(workspaces.id, workspaceIds),
-          eq(workspaces.orgId, ctx.orgId),
-          isNull(workspaces.deletedAt),
-        ),
-      );
+      .where(and(inArray(workspaces.id, workspaceIds), visibleWorkspacesPredicate(ctx)));
     for (const row of rows)
       out.set(`workspace:${row.id}`, {
         name: row.name,
@@ -143,13 +144,7 @@ async function describeEntities(
     const rows = await ctx.db
       .select({ id: dashboards.id, name: dashboards.name, workspaceId: dashboards.workspaceId })
       .from(dashboards)
-      .where(
-        and(
-          inArray(dashboards.id, dashboardIds),
-          eq(dashboards.orgId, ctx.orgId),
-          isNull(dashboards.deletedAt),
-        ),
-      );
+      .where(and(inArray(dashboards.id, dashboardIds), visibleDashboardsPredicate(ctx)));
     for (const row of rows)
       out.set(`dashboard:${row.id}`, {
         name: row.name,
@@ -185,7 +180,15 @@ async function describeEntities(
     const rows = await ctx.db
       .select({ id: folders.id, name: folders.name, workspaceId: folders.workspaceId })
       .from(folders)
-      .where(and(inArray(folders.id, folderIds), eq(folders.orgId, ctx.orgId), isNull(folders.deletedAt)));
+      .innerJoin(workspaces, eq(workspaces.id, folders.workspaceId))
+      .where(
+        and(
+          inArray(folders.id, folderIds),
+          eq(folders.orgId, ctx.orgId),
+          isNull(folders.deletedAt),
+          visibleWorkspacesPredicate(ctx),
+        ),
+      );
     for (const row of rows)
       out.set(`folder:${row.id}`, {
         name: row.name,

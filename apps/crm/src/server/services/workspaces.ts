@@ -3,7 +3,12 @@ import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { boards, dashboards, folders, workspaceMembers, workspaces } from '@/server/db/schema';
 import { BadRequestError, NotFoundError } from '@/server/http/errors';
 import { publish } from '@/server/realtime/publisher';
-import { requireWorkspace, visibleBoardsPredicate } from './access';
+import {
+  requireWorkspace,
+  visibleBoardsPredicate,
+  visibleDashboardsPredicate,
+  visibleWorkspacesPredicate,
+} from './access';
 import { assertCreationAllowed } from './admin-org';
 import { inTransaction, isOrgAdmin, type ServiceContext, concurrently } from './context';
 import type { FolderDto, WorkspaceDto, WorkspaceTreeDto } from './contracts/dto';
@@ -16,23 +21,11 @@ import type {
 import { toBoardSummaryDto, toFolderDto, toWorkspaceDto } from './mappers';
 import { positionAfter, resolveMovePosition } from './positions';
 
-function visibleWorkspacesWhere(ctx: ServiceContext) {
-  const base = and(eq(workspaces.orgId, ctx.orgId), isNull(workspaces.deletedAt));
-  if (ctx.userId === null || isOrgAdmin(ctx)) return base;
-  return and(
-    base,
-    or(
-      eq(workspaces.kind, 'open'),
-      sql`exists (select 1 from ${workspaceMembers} wm where wm.workspace_id = ${workspaces.id} and wm.user_id = ${ctx.userId})`,
-    ),
-  );
-}
-
 export async function listWorkspaces(ctx: ServiceContext): Promise<WorkspaceDto[]> {
   const rows = await ctx.db
     .select()
     .from(workspaces)
-    .where(visibleWorkspacesWhere(ctx))
+    .where(visibleWorkspacesPredicate(ctx))
     .orderBy(asc(workspaces.position), asc(workspaces.id));
   return rows.map(toWorkspaceDto);
 }
@@ -172,13 +165,7 @@ export async function getWorkspaceTree(ctx: ServiceContext, workspaceId: string)
           position: dashboards.position,
         })
         .from(dashboards)
-        .where(
-          and(
-            eq(dashboards.workspaceId, workspaceId),
-            eq(dashboards.orgId, ctx.orgId),
-            isNull(dashboards.deletedAt),
-          ),
-        )
+        .where(and(eq(dashboards.workspaceId, workspaceId), visibleDashboardsPredicate(ctx)))
         .orderBy(asc(dashboards.position)),
   ]);
   return {
