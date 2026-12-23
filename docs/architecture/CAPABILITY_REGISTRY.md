@@ -760,7 +760,95 @@ Crew probes `ledger.bills` instead (`apps/crew/src/server/integrations/sibling.t
 - **Also:** T-22 turns R-5 into lint rules (no app to app import, no package reading app tables once G-4 moves into
   the CRM and WMS bridges); T-17 replaces the "today" event kinds in section 4 with contract names and decides G-1.
 
-## 8. Unverified
+## 8. Core shared services (CORE-15 to CORE-17)
+
+The brief puts a workflow engine, documents and notifications in Core (B 1, figure 1; `BRIEF.md` line 36). This
+section is the design and the move plan for each, in the order they are built: notifications, documents, workflow
+engine. Each service is a `packages/platform/*` package (OR-12, OR-14) with its tables in `core` under a prefix
+(OR-11), read and written with the calling app's own database handle (the bridge rule in `packages/README.md`).
+
+### 8.1 Notifications (CORE-17)
+
+**The problem (PROC-03).** Six apps each keep their own notification table and their own copy of the same five
+operations (add, list, count unread, mark read, put away):
+
+| App      | Table                                    | Shape                                                                    | Code                                                |
+| -------- | ---------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------- |
+| Crew     | `crew.notifications`                     | `kind`, `params`, `url`, read, archived; subject kept inside `params`    | `apps/crew/src/server/domain/notices.ts`            |
+| Ledger   | `ledger.notifications`                   | `kind`, `params`, `url`, read                                            | `apps/ledger/src/server/domain/notifications.ts`    |
+| Pulse    | `pulse.notifications`                    | `kind`, `params`, `url`, `alert_id`, `job_id`, read, archived            | `apps/pulse/src/server/domain/notifications.ts`     |
+| Projects | `pm.notifications`                       | `kind`, stored `title` and `body`, `project_id`, `task_id`, `comment_id` | `apps/projects/src/server/actions/notifications.ts` |
+| CRM      | `crm.notifications`                      | enum `kind`, `payload`, `board_id`, `item_id`, `update_id`, email digest | `apps/crm/src/server/services/notifications.ts`     |
+| WMS      | `notifications` in each warehouse schema | text ids and dates, stored `title` and `body`, `severity`, no `org_id`   | WMS repositories                                    |
+
+What the copies cannot do, and one table can:
+
+- **One list per person.** A person who works in three apps has three bells and no place that shows all of them.
+  Portal cannot build one without reading six schemas, which the boundary rules forbid (R-5, T-22).
+- **One set of rules.** The link check (a path inside the app, never a host), the reader scoping and the retention
+  sweep are written six times and differ: Ledger never puts a row away, WMS stores dates as text, only three tables
+  check the link in SQL, and only Pulse and Ledger delete old rows.
+- **A notification from another app.** Today CRM and WMS write `pm.notifications` through `@kitstak/pm-bridge`
+  (`ENTITY_REGISTRY.md`, tasks). With one table an app reports to a reader without knowing a sibling's schema.
+
+**The service.** `@kitstak/notifications` (`packages/platform/notifications`) on `core.notification_items`
+(core migration `0066_notifications`):
+
+- A row is `{ org_id, user_id, app, kind, params, url, subject, actor_id, read_at, archived_at }`. Rows hold ids and
+  numbers, never a sentence. The app that owns the kind makes the words at read time for the reader, so a reader
+  without money rights never receives an amount (the Pulse, Ledger and Crew rule, now the platform rule).
+- `app` is one of `MODULES`; a test keeps the code list, the SQL CHECK and `MODULES` equal (OR-22).
+- `subject` names what the notification is about. A newer one for the same reader, app and subject puts the older
+  one away in the same statement (Crew's rule, made general).
+- Functions: `addNotifications`, `listNotifications`, `countUnreadNotifications`, `markNotificationsRead`,
+  `archiveNotifications`, `purgeReadNotifications`, `removeAppNotifications`. Every statement names the organization and the app; every read or
+  change of a list also names the reader. Ids, the link and the batch size are checked before a statement runs.
+- **Tenancy.** The table has row level security on, nothing granted to PUBLIC and one policy of its own, a restrictive one: a role under row level security reaches only rows of an organization its session is scoped to (`notification_items_org`), whatever an app's policy allows. `removeAppNotifications` is for a person deleting an app's data, never for an entitlement that ends (ADR-022). A guarded
+  app (Pulse, Crew, Ledger, Projects) gets its rows in its own runner: `GRANT` to its role and one policy,
+  `app = '<app>' AND org_id = current_setting('<app>.org_id')`. So an app role can never read or write another
+  app's or another organization's rows, even with a bug in the calling code. The restricted service logins of T-06
+  get nothing more: `deploy/tenant-guards/runtime.sql` registers the table and gives it no shared grant or policy,
+  so a service login reaches it only through its guard role.
+- Email stays where it is (`crew.outbox_email`, CRM and Projects notification email): delivery is a separate concern
+  and `@kitstak/mail` already owns sending.
+
+**Moving the apps.** One PR per app, stacked on the service PR, each with characterization tests of the app's
+screens and API first. Each move adds an app migration that grants the app role, then copies the app's rows into
+`core.notification_items` keeping their ids (`ON CONFLICT (id) DO NOTHING`, so it is safe to run twice), and switches
+the code. The app table stays, unwritten, for one release and is dropped in a later one (RD-4, READINESS section 5).
+
+| Order | App      | What is particular                                                                                                                                          |
+| ----- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Crew     | `params->>'subject'` becomes `subject`. The tidy step for decided requests stays in Crew and uses the service to list and put away                          |
+| 2     | Ledger   | No archive today; rows arrive unarchived. The 90 day sweep becomes `purgeReadNotifications`. The org purge list drops the table                             |
+| 3     | Pulse    | `alert_id` and `job_id` move into `params`; the mute switch stays in `pulse.user_prefs`                                                                     |
+| 4     | Projects | Stored `title` and `body` go into `params` under a `stored` kind family so old rows read the same; record ids go into `params`                              |
+| 5     | CRM      | Backfill cannot run in the CRM runner (RD-4): it goes in a core migration after the CRM code writes both. Realtime and the email digest read the core table |
+| 6     | WMS      | One table per warehouse schema, text ids and no `org_id`: needs the tenant registry to map schema to organization, and a data fix, not a migration (RD-4)   |
+
+**Where the moves stand.** Crew, Ledger and Pulse are on the service (one PR each, stacked on the service PR). Their
+old tables stay for one release with a copy forward trigger, and are dropped in a later one (RD-4). Three apps are
+left, and each needs a decision the first three did not:
+
+- **Projects.** The inbox is not a plain list. Every read joins the notification to what the reader may still see
+  (`notification-visibility.ts`: the project, the task, the comment and the goal link, each checked against
+  `pm.projects`, `pm.tasks` and `pm.comments`), the tab counts use the same joins, and `pm.notifications` has
+  foreign keys that remove a row with its project, task or comment. Three more writers read the table in SQL: the
+  due reminders (one per task, person and day), the automation reminders, and the email digest, which paces itself
+  with the `emailed_at` column. The service lists by organization, app and reader only, and domain code may not
+  name a `core` table (R-5), so the join cannot be written in Projects today. What is needed first: a service read
+  that takes the visible record ids as a filter on `params` (or a `pm` view over the app's own rows, if the
+  boundary rule is to allow one), a place for `emailed_at` (a `pm` side table keyed by notification id), and
+  `removeLinkedNotifications` calls where projects, tasks and comments are deleted. Then the move is the same
+  shape as Pulse: grant and policy for `pm_app`, copy forward trigger, backfill keeping ids, in the reserved
+  Projects migration `0020_core_notifications`.
+- **CRM.** As in row 5. CRM is not a guarded app, so its rows are reached through the shared scope
+  (`core.org_id`), which the organization lock on the table already accepts; the grant goes to the CRM login in
+  the guard runner, not in a CRM migration.
+- **WMS.** As in row 6. It is a data fix per warehouse schema, reviewed and run as `deploy/data-fixes/` asks, and
+  needs production access for the run.
+
+## 9. Unverified
 
 - Whether every bridge read filters by org; this file traced which edges exist, not each query's scoping.
 - The UI effect of G-1 and G-2 (the code paths were read; the screens were not run).
