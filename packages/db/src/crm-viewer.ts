@@ -112,6 +112,30 @@ export async function visibleCrmItems(
   return new Set(found.map((row) => row.id));
 }
 
+/**
+ * The stored links this viewer may be shown. A link keeps a copy of the record's name, so a CRM link
+ * is left out when its record is on a board the person may not see, or is gone and nothing says
+ * which board it was on. A person who reads every CRM board sees every link. `crmItemId` gives the CRM
+ * record behind a link, or null for a link to something else.
+ */
+export async function visibleCrmLinks<T>(
+  db: Pick<Executor, 'execute'>,
+  viewer: CrmBoardViewer,
+  links: readonly T[],
+  crmItemId: (link: T) => string | null,
+): Promise<T[]> {
+  if (viewer.readAll && viewer.items) return [...links];
+  const seen = await visibleCrmItems(
+    db,
+    viewer,
+    links.map(crmItemId).filter((id) => id !== null),
+  );
+  return links.filter((link) => {
+    const id = crmItemId(link);
+    return id === null || seen.has(id.toLowerCase());
+  });
+}
+
 /** The one refusal for a record that is not there and one on a board the person may not see. */
 export const CRM_RECORD_UNAVAILABLE = 'That CRM record is not available in this workspace.';
 

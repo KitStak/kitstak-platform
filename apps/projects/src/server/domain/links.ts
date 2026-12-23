@@ -13,6 +13,7 @@ import { db } from '@/server/db';
 import { integrationLinks, projects, tasks } from '@/server/db/schema';
 import { invalid, notFound } from '@/server/errors';
 import { assertCrmReference } from '@/server/integrations/crm';
+import { readableLinkDTOs } from '@/server/integrations/crm-viewer';
 import { resolveTarget, resolveTargets } from '@/server/integrations';
 import type { IntegrationTargetType } from '@/lib/constants';
 import { INTEGRATION_TARGET_LABELS } from '@/lib/constants';
@@ -38,7 +39,7 @@ export async function listLinks(
         : eq(integrationLinks.projectId, owner.projectId),
     )
     .orderBy(asc(integrationLinks.createdAt));
-  return rows.map(toIntegrationLinkDTO);
+  return readableLinkDTOs(ctx, rows);
 }
 
 /**
@@ -58,7 +59,10 @@ export async function listProjectTaskLinks(
       and(eq(integrationLinks.orgId, ctx.orgId), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)),
     )
     .orderBy(asc(integrationLinks.createdAt));
-  return rows.map((row) => toIntegrationLinkDTO(row.link));
+  return readableLinkDTOs(
+    ctx,
+    rows.map((row) => row.link),
+  );
 }
 
 export interface AddLinkInput {

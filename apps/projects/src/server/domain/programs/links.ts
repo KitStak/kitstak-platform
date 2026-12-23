@@ -24,6 +24,7 @@ import { db, type Executor } from '@/server/db';
 import { builds, integrationLinks, programVariants, projects, tasks } from '@/server/db/schema';
 import { appUrls } from '@/server/env';
 import { conflict, invalid, notFound } from '@/server/errors';
+import { readableCrmLinks } from '@/server/integrations/crm-viewer';
 import { linkHref } from '@/server/integrations/link-url';
 import type {
   IsoMonth,
@@ -251,11 +252,16 @@ export async function listRecordLinksFor(
       kind: ref.type === 'pm_program' ? 'program' : 'project',
     });
   const edges = await listRecordLinks(shared(executor), ctx.orgId, ref);
-  const linked = edges.map((edge) => fromEdge(edge, ref));
+  // The kept name of a CRM record goes only to people the CRM would show it to (F-195).
+  const linked = await readableCrmLinks(
+    ctx,
+    edges.map((edge) => fromEdge(edge, ref)),
+    (item) => item,
+  );
   const { titles: pm, hidden } = await pmTitles(executor, ctx, linked);
   const items = linked.filter((item) => !hidden.has(refKey(item)));
   // Legacy project and task links.
-  const legacy = await executor
+  const legacyRows = await executor
     .select()
     .from(integrationLinks)
     .where(
@@ -266,6 +272,10 @@ export async function listRecordLinksFor(
           : and(eq(integrationLinks.projectId, ref.id), isNull(integrationLinks.taskId)),
       ),
     );
+  const legacy = await readableCrmLinks(ctx, legacyRows, (row) => ({
+    type: row.targetType,
+    id: row.targetId,
+  }));
   // Pulse mirrors (`pulse.job_links`) that point at the record.
   let mirrors: { id: string; job_id: string; created_at: string | null }[] = [];
   try {

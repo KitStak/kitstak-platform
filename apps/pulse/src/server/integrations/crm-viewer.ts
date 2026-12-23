@@ -13,7 +13,7 @@ import {
   CRM_RECORD_UNAVAILABLE,
   crmVisibleItems,
   loadCrmViewer,
-  visibleCrmItems,
+  visibleCrmLinks,
   visibleCrmRecords,
 } from '@kitstak/db/crm-viewer';
 import { parseOrgRole } from '@/lib/permissions';
@@ -68,11 +68,7 @@ export const assertCrmRecordVisible = scoped(async function assertCrmRecordVisib
     throw invalid(CRM_RECORD_UNAVAILABLE, { [field]: CRM_RECORD_UNAVAILABLE });
 });
 
-/**
- * The stored links this reader may be shown. A link keeps a copy of the record's name, so a CRM link
- * is left out when its record is on a board the person may not see, or is gone and nothing says
- * which board it was on. A person who reads every CRM board sees every link.
- */
+/** The stored links this reader may be shown (`visibleCrmLinks`). A failed look hides the CRM links. */
 export const readableLinks = scoped(async function readableLinks<
   T extends { readonly targetType: string; readonly targetId: string },
 >(ctx: DomainContext, links: readonly T[]): Promise<T[]> {
@@ -84,12 +80,7 @@ export const readableLinks = scoped(async function readableLinks<
     if (viewer.readAll && viewer.items) return [...links];
     // Also the answer of a failed look, so it hides the links and never shows them.
     if (!(await tableExists('crm.items'))) return links.filter((link) => !isCrm(link));
-    const seen = await visibleCrmItems(
-      reader,
-      viewer,
-      crm.map((link) => link.targetId),
-    );
-    return links.filter((link) => !isCrm(link) || seen.has(link.targetId.toLowerCase()));
+    return await visibleCrmLinks(reader, viewer, links, (link) => (isCrm(link) ? link.targetId : null));
   } catch (error) {
     logSoftFail(ctx.orgId, 'crm.readableLinks', error);
     return links.filter((link) => !isCrm(link));

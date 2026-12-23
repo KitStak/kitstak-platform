@@ -33,6 +33,7 @@ import 'server-only';
 import { and, desc, eq, inArray, lt, or, sql, type SQL } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { activity, goals, projects, tasks } from '@/server/db/schema';
+import { readableCrmLinks } from '@/server/integrations/crm-viewer';
 import type { ActivityDTO } from '@/lib/types';
 import { isoRequired, type DomainContext } from './_shared';
 import {
@@ -206,9 +207,34 @@ async function readableLinkedTasks(
   });
 }
 
+/**
+ * "Linked Northwind renewal" names a CRM record only to people the CRM would show it to (F-195).
+ * Others read "linked a record".
+ */
+async function stripCrmLinkNames(ctx: DomainContext, items: readonly ActivityDTO[]): Promise<ActivityDTO[]> {
+  type Linked = { readonly targetType?: string; readonly targetId?: string } | null;
+  const shown = new Set(
+    await readableCrmLinks(ctx, items, (item) => {
+      if (item.verb !== 'task.link_added' && item.verb !== 'task.link_removed') return null;
+      const link = (item.after ?? item.before) as Linked;
+      return link?.targetType && link.targetId ? { type: link.targetType, id: link.targetId } : null;
+    }),
+  );
+  const unnamed = (value: unknown) => {
+    if (!value || typeof value !== 'object') return value;
+    const { title: _title, ...rest } = value as Record<string, unknown>;
+    void _title;
+    return rest;
+  };
+  return items.map((item) =>
+    shown.has(item) ? item : { ...item, before: unnamed(item.before), after: unnamed(item.after) },
+  );
+}
+
 /** What a reader may see of each event: no hidden money, and no name of a record they cannot open. */
 async function readableActivity(ctx: DomainContext, items: readonly ActivityDTO[]): Promise<ActivityDTO[]> {
-  return readableLinkedTasks(ctx, await stripCopySource(ctx, await stripActivityMoney(ctx, items)));
+  const named = await stripCopySource(ctx, await stripActivityMoney(ctx, items));
+  return stripCrmLinkNames(ctx, await readableLinkedTasks(ctx, named));
 }
 
 /** History stays in the original project when a task moves. Check both locations
