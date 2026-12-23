@@ -13,6 +13,7 @@ const GLOVE: BridgeProgram = {
   icon: 'repeat',
   unit: { singular: 'kit', plural: 'kits' },
   customerName: 'Gripwell Safety Supply',
+  customerAccountId: null,
   moneyHidden: false,
   month: {
     month: '2026-11',

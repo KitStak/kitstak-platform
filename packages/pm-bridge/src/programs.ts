@@ -54,6 +54,11 @@ export interface BridgeProgram {
   readonly icon: string;
   readonly unit: { readonly singular: string; readonly plural: string };
   readonly customerName: string | null;
+  /**
+   * The CRM account `customerName` was read from, null when it is the shared customer. The bridge
+   * does not check who may open that account: the caller has to, before it shows the name.
+   */
+  readonly customerAccountId: string | null;
   /** This person may not see money on this program: every cents field is null. */
   readonly moneyHidden: boolean;
   readonly month: {
@@ -248,6 +253,7 @@ interface ProgramRow {
   money_min_role: string | null;
   member_role: string | null;
   core_customer_name: string | null;
+  account_id: string | null;
   account_name: string | null;
 }
 
@@ -266,19 +272,26 @@ async function loadPrograms(
                ps.monthly_target_cents::text as monthly_target_cents, ps.money_min_role,
                (select m.role from pm.project_members m where m.project_id = p.id and m.user_id = ${actor.userId}::uuid) as member_role,
                ${hasCustomers ? sql`(select c.name from core.customers c where c.id = p.crm_customer_id and c.deleted_at is null)` : sql`null::text`} as core_customer_name,
+               ${hasLinks ? sql`account.id::text` : sql`null::text`} as account_id,
                ${
                  hasLinks
-                   ? sql`(select coalesce(l.cached_title, (select i.name from ${crmRead.items(actor.orgId)} i where i.id = case when l.from_type = 'crm_account' then l.from_uuid else l.to_uuid end))
-                            from core.record_links l
-                           where l.org_id = p.org_id and l.relation = 'belongs_to'
-                             and ((l.from_type = 'pm_program' and l.from_uuid = p.id and l.to_type = 'crm_account')
-                               or (l.to_type = 'pm_program' and l.to_uuid = p.id and l.from_type = 'crm_account'))
-                           order by l.created_at limit 1)`
+                   ? sql`coalesce(account.cached_title, (select i.name from ${crmRead.items(actor.orgId)} i where i.id = account.id))`
                    : sql`null::text`
                } as account_name
           from pm.projects p
           left join pm.program_settings ps on ps.program_id = p.id
           left join pm.org_calendar oc on oc.org_id = p.org_id
+          ${
+            hasLinks
+              ? sql`left join lateral (
+                  select case when l.from_type = 'crm_account' then l.from_uuid else l.to_uuid end as id, l.cached_title
+                    from core.record_links l
+                   where l.org_id = p.org_id and l.relation = 'belongs_to'
+                     and ((l.from_type = 'pm_program' and l.from_uuid = p.id and l.to_type = 'crm_account')
+                       or (l.to_type = 'pm_program' and l.to_uuid = p.id and l.from_type = 'crm_account'))
+                   order by l.created_at limit 1) account on true`
+              : sql``
+          }
          where p.org_id = ${actor.orgId}::uuid and p.kind = 'program' and p.is_template = false
            and ${visibleProjects(viewer, actor.userId)} and ${where}
          order by (p.archived_at is not null), (p.status in ('completed', 'archived')), p.name
@@ -418,6 +431,7 @@ export async function listLinkedPrograms(
         icon: row.icon,
         unit,
         customerName: row.core_customer_name ?? row.account_name ?? null,
+        customerAccountId: row.core_customer_name === null ? row.account_id : null,
         moneyHidden: hidden,
         month: {
           month: stats.month,

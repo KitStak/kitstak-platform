@@ -96,6 +96,8 @@ describe.skipIf(!ready)('pm-bridge programs (database)', () => {
     expect(program.key).toBe('GLVB');
     expect(program.linkVia).toBe('record_link');
     expect(program.customerName).toBe('Gripwell Safety Supply');
+    // The caller checks who may open this account before it shows the name (F-200).
+    expect(program.customerAccountId).toBe(accountId);
     expect(program.url).toBe('https://projects.example/programs/GLVB');
     const read = await readProgramMonth(org.db, org.orgId, glove.programId, '2026-11');
     const expected =

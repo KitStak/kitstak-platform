@@ -59,6 +59,7 @@ const PROGRAM = {
   icon: 'repeat',
   unit: { singular: 'kit', plural: 'kits' },
   customerName: 'Gripwell Safety Supply',
+  customerAccountId: null,
   moneyHidden: false,
   month: {
     month: '2026-11',
@@ -84,6 +85,7 @@ describe('getItemPrograms', () => {
       valueCents: BigInt(38640000),
       currency: 'USD',
       won: true,
+      accountItemId: '00000000-0000-4000-8000-0000000000d1',
       accountName: 'Gripwell Safety Supply',
       rates: { termMonths: 12 },
     });
