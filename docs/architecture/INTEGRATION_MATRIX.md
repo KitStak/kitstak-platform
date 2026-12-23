@@ -621,3 +621,6 @@ only this kind for its own workspace and address it only to Pulse (Crew migratio
 - Pulse's Crew readiness check never throws and reads a failed check as "not connected", so an
   approved hours event that arrives during such a failure closes without a pull. The timed Crew
   pull still brings the hours in within its 10 minute window.
+- One warehouse recipe run closes every receipt event that was waiting, and a run makes a capped
+  number of tasks. A backlog of discrepant purchase orders past that cap is finished by the
+  warehouse feed or the timed sweep, not by another event.
