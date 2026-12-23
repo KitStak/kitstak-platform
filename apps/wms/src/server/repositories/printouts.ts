@@ -632,6 +632,18 @@ export function isTemplateDesigner(auth: AuthContext): boolean {
   return TEMPLATE_DESIGNER_PERMISSIONS.some((key) => auth.permissions.has(key));
 }
 
+/**
+ * True for a template row `id` this person may see by name: every template for a designer or a person
+ * with every customer, else one open to a customer in their scope. False for a deleted template.
+ */
+export function templateNamedTo(auth: AuthContext, id: SQL): SQL {
+  if (isTemplateDesigner(auth) || auth.scope.clientIds === 'all') return sql`true`;
+  const c = s.printoutTemplateClients;
+  const mine = auth.scope.clientIds.length ? inArray(c.clientId, [...auth.scope.clientIds]) : sql`false`;
+  return sql`(EXISTS (SELECT 1 FROM ${p} WHERE ${p.id} = ${id} AND ${p.allClients} = true)
+    OR EXISTS (SELECT 1 FROM ${c} WHERE ${c.templateId} = ${id} AND ${c.hasAccess} = true AND ${mine}))`;
+}
+
 /** A logged list of customer names, with every name that is not in `own` told as "other clients". */
 function ownClientsOnly(value: string | null, own: readonly string[]): string | null {
   if (!value || value === ALL_CLIENTS) return value;

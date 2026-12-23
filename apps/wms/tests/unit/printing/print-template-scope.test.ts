@@ -9,6 +9,8 @@
  *
  * F-169: `GET /api/printouts/[id]/change-log` follows the same rule, and names only the reader's
  * customers in the history of a template that several customers share.
+ *
+ * F-171: `GET /api/audit` names a template to its reader by the same rule.
  */
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -243,5 +245,81 @@ describe('printout change log stays within the caller customers (F-169)', () => 
       expect(made.status).toBe(200);
       expect(made.access.some((row) => row.toValue?.includes(THEIR_NAME))).toBe(true);
     }
+  }, 60_000);
+});
+
+describe('the audit log names a template by the same rule (F-171)', () => {
+  const READER = ['settings.users.view'];
+  interface Event {
+    readonly entityLabel: string | null;
+    readonly detail: string | null;
+  }
+  async function audit(cookie: string, query: string) {
+    const { GET } = await import('@/app/api/audit/route');
+    const made = await call(GET, req('GET', `/api/audit?group=0&ps=100${query}`, { cookie }));
+    expect(made.status, JSON.stringify(made.json)).toBe(200);
+    return { text: JSON.stringify(made.json), rows: (made.data ?? []) as Event[] };
+  }
+  const labelOf = async (cookie: string, id: string) =>
+    (await audit(cookie, `&entity=printout&entityId=${id}`)).rows.map((row) => row.entityLabel);
+
+  it('keeps the event and hides the name of a template of another customer', async () => {
+    await hold(READER);
+    const made = await audit(operator, '&entity=printout');
+    expect(made.text).not.toContain('Theirs label');
+    expect(await labelOf(operator, ids.theirs)).toEqual(['Printout template']);
+    expect(await labelOf(operator, ids.open)).toEqual(['Everyone label']);
+    expect(await labelOf(operator, ids.mine)).toEqual(['Mine label']);
+    expect(await labelOf(operator, ids.both)).toEqual(['Both label']);
+  }, 60_000);
+
+  it('does not find the hidden name by search', async () => {
+    await hold(READER);
+    expect((await audit(operator, '&q=Theirs')).rows).toEqual([]);
+    expect((await audit(operator, '&q=Mine%20label')).rows.length).toBe(1);
+  }, 60_000);
+
+  it('hides the name of a deleted template, whose customers are no longer known', async () => {
+    const w = current();
+    await hold(READER);
+    const row = (await w.db.select().from(schema.auditLog)).find((r) => r.entityId === ids.theirs)!;
+    await w.db.insert(schema.auditLog).values({
+      action: row.action,
+      entity: 'printout',
+      entityId: 'gone-template',
+      outcome: 'success',
+      userId: w.userId,
+      at: row.at,
+      detail: JSON.stringify({ name: 'Gone label' }),
+    });
+    const made = await audit(operator, '&entityId=gone-template');
+    expect(made.rows.map((r) => r.entityLabel)).toEqual(['Printout template']);
+    expect(made.text).not.toContain('Gone label');
+    expect((await audit(operator, '&q=Gone')).rows).toEqual([]);
+    expect(await labelOf(admin, 'gone-template')).toEqual(['Gone label']);
+  }, 60_000);
+
+  it('exports the audit log with the same names', async () => {
+    const w = current();
+    const { auditExport } = await import('@/server/repositories/users-export');
+    const { EMPTY_GRID_QUERY } = await import('@/server/query/grid-query');
+    const labels = async (clientIds: 'all' | readonly string[]) => {
+      const scope = { warehouseIds: [], clientIds };
+      const auth = { scope, viewScope: scope, permissions: new Set(READER) };
+      const context = { db: w.db, auth, query: EMPTY_GRID_QUERY } as unknown as Parameters<
+        typeof auditExport.fetchPage
+      >[0];
+      return JSON.stringify((await auditExport.fetchPage(context, 1, 100)).rows);
+    };
+    const limited = await labels([w.clientId]);
+    expect(limited).toContain('Mine label');
+    expect(limited).not.toContain('Theirs label');
+    expect(await labels('all')).toContain('Theirs label');
+  }, 60_000);
+
+  it('names every template to a person with every customer and to a template designer', async () => {
+    expect(await labelOf(admin, ids.theirs)).toEqual(['Theirs label']);
+    await hold([...READER, ...DESIGNER]);
+    expect(await labelOf(operator, ids.theirs)).toEqual(['Theirs label']);
   }, 60_000);
 });
