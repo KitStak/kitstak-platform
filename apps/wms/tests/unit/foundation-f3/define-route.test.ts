@@ -216,7 +216,11 @@ describe('defineRoute', () => {
     const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f));
     expect(files.length).toBeGreaterThan(100);
     expect(
-      files.filter((f) => /api-tokens|api_tokens|ks_pat_/.test(readFileSync(join(src, f), 'utf8'))),
+      files.filter((f) =>
+        /api-tokens?\b|api_tokens|agent-endpoint|isPlatformBearer|ks_pat_/.test(
+          readFileSync(join(src, f), 'utf8'),
+        ),
+      ),
     ).toEqual([]);
   });
 

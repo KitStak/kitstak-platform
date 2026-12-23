@@ -95,7 +95,7 @@ describe('S-6: a WMS client user in the home page search', () => {
 
   test('orders are narrowed to the clients the person is linked to', async () => {
     expect(await orderQueryFor({ legacyRole: 'viewer', warehouseLinks: 1, allClients: false })).toMatch(
-      /o\.client_id in \(select uc\.client_id from "wms"\."user_clients" uc/,
+      /o\.client_id in \(select uc\.client_id from "wms"\."user_clients" uc where uc\.user_id = \$\d+\)/,
     );
   });
 
@@ -121,7 +121,9 @@ describe('S-6: a WMS client user in the home page search', () => {
     const listing = queries.filter((q) => q.includes(`from "wms"."${table}" ${alias}\n`));
     expect(listing).toHaveLength(1);
     const condition = listing[0]!.split(/\n\s+where /)[1]!;
-    expect(condition).toContain(`${column} in (select uc.client_id from "wms"."user_clients" uc`);
+    expect(condition).toContain(
+      `${column} in (select uc.client_id from "wms"."user_clients" uc where uc.user_id = $`,
+    );
   });
 
   test('a person who works for every client is not narrowed', async () => {

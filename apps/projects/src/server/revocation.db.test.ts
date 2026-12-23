@@ -86,7 +86,7 @@ describe.skipIf(!ready)('AZ-23 revocation takes effect on the next request (Proj
 
   // CFG-10, N-5: only the CRM takes platform API tokens on its own routes. Plan, scope and role of a
   // token are in `agent/agent.db.test.ts`.
-  it('N-5: a live platform API token opens the agent route and no other: 401 with no session', async () => {
+  it('N-5: a live platform API token opens the agent route and not a normal one: 401 with no session', async () => {
     const { db } = await import('@/server/db');
     const { token } = await createApiToken(db, {
       orgId: person.orgId,
