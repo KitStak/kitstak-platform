@@ -344,7 +344,7 @@ describe('stylesheet and copy', () => {
 
   it('draws the focus ring of the tabs and the body inside them, where scrolling cannot cut it off', () => {
     const inset =
-      /\.ks-entity-tab:focus-visible,\s*\.ks-entity-body:focus-visible \{\s*outline-offset: -2px;/;
+      /\.ks-entity-tab:focus-visible,\s*\.ks-entity-body:focus-visible \{\s*outline-offset: -3px;/;
     expect(css).toMatch(inset);
   });
 
