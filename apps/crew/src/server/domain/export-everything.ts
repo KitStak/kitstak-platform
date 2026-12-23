@@ -1163,6 +1163,13 @@ function planFile(
   return { spec, keys, cols, headers, where, hidden: hidden.map((key) => column(spec.table, key).name) };
 }
 
+/** How the reading of one file went. `failure` is set when it stopped with one: rows are missing. */
+interface FileResult {
+  readonly rows: number;
+  readonly cut: boolean;
+  readonly failure: { readonly error: unknown } | null;
+}
+
 interface Limits {
   readonly deadline: number;
   readonly maxBytes: number;
@@ -1183,10 +1190,10 @@ async function writeCsv(
     onLines: (lines: readonly (readonly CsvCell[])[]) => Promise<void>,
     goOn: () => boolean,
   ) => Promise<boolean>,
-): Promise<{ readonly rows: number; readonly cut: boolean }> {
+): Promise<FileResult> {
   let rows = 0;
   let cut = false;
-  await zip.file(name, async (push) => {
+  const failure = await zip.tryFile(name, async (push) => {
     let fileBytes = 0;
     const write = async (text: string): Promise<void> => {
       const bytes = encoder.encode(text);
@@ -1207,7 +1214,7 @@ async function writeCsv(
     );
     cut = !whole;
   });
-  return { rows, cut };
+  return { rows, cut, failure };
 }
 
 /** A file read from its own table. */
@@ -1431,23 +1438,38 @@ export const exportEverything = scoped(async function exportEverything(
         done.push({ name: item.name, about: item.about, rows: 0, state: 'skipped' });
         continue;
       }
-      let rows: number;
-      let cut = false;
+      let result: FileResult;
       if (item.kind === 'coreRoles') {
-        const roles = await coreRolesFile(ctx);
-        await zip.text(item.name, roles.csv);
-        rows = roles.rows;
+        let rows = 0;
+        const failure = await zip.tryFile(item.name, async (push) => {
+          const roles = await coreRolesFile(ctx);
+          await push(encoder.encode(roles.csv));
+          rows = roles.rows;
+        });
+        result = { rows, cut: false, failure };
       } else if (item.kind === 'files') {
-        ({ rows, cut } = await writeFilesList(zip, ctx.orgId, sight, labels, limits));
+        result = await writeFilesList(zip, ctx.orgId, sight, labels, limits);
       } else {
-        ({ rows, cut } = await writeTable(zip, ctx.orgId, item.plan, labels, limits));
+        result = await writeTable(zip, ctx.orgId, item.plan, labels, limits);
       }
-      done.push({ name: item.name, about: item.about, rows, state: cut ? 'cut' : 'complete' });
+      const { rows, cut, failure } = result;
+      if (failure)
+        console.error('[crew] export everything: a file could not be read', {
+          orgId: ctx.orgId,
+          file: item.name,
+          error: failure.error,
+        });
+      done.push({
+        name: item.name,
+        about: item.about,
+        rows,
+        state: failure ? 'failed' : cut ? 'cut' : 'complete',
+      });
       if (cut || Date.now() > limits.deadline || zip.bytesWritten > limits.maxBytes) exhausted = true;
     }
     // The last entry, because it reports how the reading went.
     await zip.text('README.txt', buildReadme({ orgName: ctx.orgSlug, madeAt, files: done, leftOut }));
-    await zip.end();
+    await zip.end(done.every((file) => file.state === 'complete'));
   };
 
   // Started here, inside the workspace scope: every later read of the stream keeps that scope.

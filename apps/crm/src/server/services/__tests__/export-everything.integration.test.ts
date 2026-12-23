@@ -8,6 +8,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { crc32, inflateRawSync } from 'node:zlib';
+import { PgSelectBuilder } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { databaseAvailable } from './db-fixture';
 
@@ -45,8 +46,10 @@ vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
 /** Reads a ZIP through its central directory: inflates each entry and checks its size and CRC. */
 function unzip(bytes: Uint8Array): Map<string, string> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const end = bytes.length - 22;
-  expect(view.getUint32(end, true)).toBe(0x06054b50);
+  // An archive that is not complete ends with a comment, which must reach exactly to the end.
+  const end = Buffer.from(bytes).lastIndexOf('PK\u0005\u0006', undefined, 'latin1');
+  expect(end).toBeGreaterThanOrEqual(0);
+  expect(end + 22 + view.getUint16(end + 20, true)).toBe(bytes.length);
   const count = view.getUint16(end + 10, true);
   let at = view.getUint32(end + 16, true);
   const out = new Map<string, string>();
@@ -70,6 +73,19 @@ function unzip(bytes: Uint8Array): Map<string, string> {
     at += 46 + nameLength;
   }
   return out;
+}
+
+/** Makes the read number `nth` of a table fail, as a dropped connection or a missing column would. */
+function failReads(table: unknown, nth: number): () => void {
+  // On the query builder, because the app's `db` is a lazy proxy.
+  const builder = PgSelectBuilder.prototype as unknown as { from: (table: unknown) => unknown };
+  const real = builder.from;
+  let seen = 0;
+  const spy = vi.spyOn(builder, 'from').mockImplementation(function (this: unknown, source) {
+    if (source === table && (seen += 1) === nth) throw new Error('read failed in the test');
+    return real.call(this, source);
+  });
+  return () => spy.mockRestore();
 }
 
 /** Reads a stream to its end. */
@@ -754,6 +770,54 @@ describe.skipIf(!available)('GET /api/v1/export/everything.zip (integration)', a
     expect(readme).toContain('    boards/002 Bravo Big.csv: NOT EXPORTED');
     expect(readme).not.toMatch(/[\u2013\u2014]|--/);
     expect([...zip.values()].join('\n')).not.toContain('ALPHA');
+  });
+
+  it('goes on after a file that cannot be read, and names it (F-138)', async () => {
+    const { exportEverything } = await import('../export-everything');
+    const owner = { db, orgId: orgB, userId: fixture.orgs.b!.users.owner!.id, roles: ['owner' as const] };
+    // As on a database without the newest column of the quotes table.
+    const stop = failReads(schema.commercialQuotes, 1);
+    try {
+      const zip = unzip(await bytesOf((await exportEverything(owner)).body));
+      const readme = zip.get('README.txt')!;
+      expect(readme).toContain('THIS EXPORT IS NOT COMPLETE.');
+      expect(readme).toContain('  quotes.csv: Approved quotes on deals (NOT EXPORTED because of an error)');
+      expect(readme.match(/because of an error\)/g)).toHaveLength(1);
+      expect(readme).not.toMatch(/3\.5 GB|[\u2013\u2014]|--/);
+      expect(zip.get('boards/001 Bravo Deals.csv')).toContain('BRAVO-SECRET');
+    } finally {
+      stop();
+    }
+  });
+
+  it('marks the files that depend on a board it could not read, and still exports the other boards', async () => {
+    const { exportEverything } = await import('../export-everything');
+    const owner = { db, orgId: orgB, userId: fixture.orgs.b!.users.owner!.id, roles: ['owner' as const] };
+    // The groups of the first board cannot be read, so nothing of that board can be written.
+    const stop = failReads(schema.groups, 1);
+    try {
+      const zip = unzip(await bytesOf((await exportEverything(owner)).body));
+      const readme = zip.get('README.txt')!;
+      expect(readme).toContain('    boards/001 Bravo Deals.csv: NOT EXPORTED because of an error');
+      expect(zip.has('boards/001 Bravo Deals.csv')).toBe(false);
+      expect(zip.has('boards/002 Bravo Big.csv')).toBe(true);
+      expect(readme).not.toContain('boards/002 Bravo Big.csv:');
+      // Their rows are matched to the items, so they cannot be called complete.
+      for (const name of [
+        'updates.csv',
+        'files.csv',
+        'quotes.csv',
+        'groups.csv',
+        'columns.csv',
+        'boards.csv',
+      ])
+        expect(readme, name).toMatch(
+          new RegExp(`^  ${name.replace('.', '\\.')}: .*because of an error`, 'm'),
+        );
+      expect(readme).toMatch(/^ {2}members\.csv: People of the organization \(\d+ rows\)$/m);
+    } finally {
+      stop();
+    }
   });
 
   it('cuts a board of many pages short at the size limit and names it', async () => {

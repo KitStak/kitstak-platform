@@ -4,6 +4,7 @@
  * as a formula are neutralised the same way. The ZIP is written as a stream by
  * `@kitstak/export-archive` in the service (F-138).
  */
+import { EXPORT_ERROR_LINES, failedFileText } from '@kitstak/export-archive/readme';
 import { toCsv, UTF8_BOM, type CsvCell } from './csv';
 
 export interface EverythingFile {
@@ -86,6 +87,9 @@ export function centsText(cents: bigint): string {
   return `${negative ? '-' : ''}${whole}.${rest}`;
 }
 
+/** How the reading of a file went. */
+export type ReadState = 'complete' | 'cut' | 'failed';
+
 /** One file as README.txt lists it. */
 export interface ReadmeFile {
   readonly name: string;
@@ -93,9 +97,10 @@ export interface ReadmeFile {
   readonly rows: number;
   /**
    * `cut`: the time or size limit was reached while this file was written, so rows are missing.
-   * `skipped`: it was reached before this file. Default `complete`.
+   * `skipped`: it was reached before this file. `failed`: rows are missing because reading this
+   * file, or one it depends on, stopped with an error. Default `complete`.
    */
-  readonly state?: 'complete' | 'cut' | 'skipped';
+  readonly state?: ReadState | 'skipped';
 }
 
 export function readmeText(input: {
@@ -105,28 +110,35 @@ export function readmeText(input: {
 }): string {
   const boardFiles = input.files.filter((file) => file.name.startsWith('boards/'));
   const others = input.files.filter((file) => !file.name.startsWith('boards/'));
-  const unfinished = input.files.filter((file) => (file.state ?? 'complete') !== 'complete');
+  const failed = input.files.some((file) => file.state === 'failed');
+  const limited = input.files.some((file) => file.state === 'cut' || file.state === 'skipped');
   const state = (file: ReadmeFile): string =>
     file.state === 'cut'
       ? `CUT SHORT after ${file.rows} rows`
       : file.state === 'skipped'
         ? 'NOT EXPORTED'
-        : `${file.rows} rows`;
+        : file.state === 'failed'
+          ? failedFileText(file.rows)
+          : `${file.rows} rows`;
   const lines = [
     'KitStak CRM: export of everything',
     '',
     `Organization: ${input.orgName}`,
     `Exported at: ${input.exportedAt.toISOString()} (UTC)`,
     '',
-    ...(unfinished.length > 0
+    ...(failed || limited ? ['THIS EXPORT IS NOT COMPLETE.'] : []),
+    ...(failed ? EXPORT_ERROR_LINES : []),
+    ...(limited
       ? [
-          'THIS EXPORT IS NOT COMPLETE.',
           'One download holds at most 3.5 GB and reads for at most 4 minutes. This organization is',
           'larger than that, so the files listed below as "CUT SHORT" or "NOT EXPORTED" are missing',
-          'rows. Every other file is complete. Export the missing boards one by one from each board,',
-          'or ask KitStak support for a full export.',
+          'rows. Export the missing boards one by one from each board, or ask KitStak support for a',
+          'full export.',
         ]
-      : ['This export is complete: every file holds all of its rows.']),
+      : []),
+    failed || limited
+      ? 'Every other file is complete.'
+      : 'This export is complete: every file holds all of its rows.',
     '',
     'Every file is CSV: UTF-8 with a byte order mark, comma separated, one header row.',
     'Dates and times are ISO 8601 in UTC. Text that a spreadsheet would run as a formula',

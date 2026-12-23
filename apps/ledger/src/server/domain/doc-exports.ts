@@ -507,7 +507,19 @@ export const exportEverything = scoped(async function exportEverything(
         done.push({ name: entry.name, state: 'skipped' });
         continue;
       }
-      const csv = `﻿${(await entry.read()).replace(/^﻿/, '')}`;
+      let csv: string;
+      try {
+        csv = `﻿${(await entry.read()).replace(/^﻿/, '')}`;
+      } catch (error) {
+        // The answer has begun, so an error can only be told inside the archive. Go on with the rest.
+        console.error('[ledger] export everything: a file could not be read', {
+          orgId: ctx.orgId,
+          file: entry.name,
+          error,
+        });
+        done.push({ name: entry.name, state: 'failed' });
+        continue;
+      }
       await zip.file(entry.name, async (push) => {
         let at = 0;
         while (at < csv.length) {
@@ -523,7 +535,7 @@ export const exportEverything = scoped(async function exportEverything(
     }
     // The last entry, because it reports how the reading went.
     await zip.text('README.txt', everythingReadme({ orgName: ctx.orgSlug, madeAt, files: done }));
-    await zip.end();
+    await zip.end(done.every((file) => file.state === 'complete'));
   };
 
   // Started here, inside the workspace scope: every later read of the stream keeps that scope.

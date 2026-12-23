@@ -4,6 +4,7 @@
  * the plan is view only, and it stays locked when Projects is not in the plan.
  */
 import { crc32, inflateRawSync } from 'node:zlib';
+import { PgSelectBuilder } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
@@ -28,8 +29,10 @@ const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
 /** Reads a ZIP through its central directory, inflating each entry and checking its size and CRC. */
 function unzip(zip: Uint8Array): Map<string, string> {
   const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
-  const end = zip.length - 22;
-  expect(view.getUint32(end, true)).toBe(0x06054b50);
+  // An archive that is not complete ends with a comment, which must reach exactly to the end.
+  const end = Buffer.from(zip).lastIndexOf('PK\u0005\u0006', undefined, 'latin1');
+  expect(end).toBeGreaterThanOrEqual(0);
+  expect(end + 22 + view.getUint16(end + 20, true)).toBe(zip.length);
   const count = view.getUint16(end + 10, true);
   let at = view.getUint32(end + 16, true);
   const files = new Map<string, string>();
@@ -52,6 +55,19 @@ function unzip(zip: Uint8Array): Map<string, string> {
     at += 46 + nameLength;
   }
   return files;
+}
+
+/** Makes the read number `nth` of a table fail, as a dropped connection or a missing column would. */
+function failReads(table: unknown, nth: number): () => void {
+  // On the query builder, because the app's `db` is a lazy proxy.
+  const builder = PgSelectBuilder.prototype as unknown as { from: (table: unknown) => unknown };
+  const real = builder.from;
+  let seen = 0;
+  const spy = vi.spyOn(builder, 'from').mockImplementation(function (this: unknown, source) {
+    if (source === table && (seen += 1) === nth) throw new Error('read failed in the test');
+    return real.call(this, source);
+  });
+  return () => spy.mockRestore();
 }
 
 /** Reads a stream to its end. */
@@ -469,6 +485,34 @@ describe.skipIf(!ready)('export everything', () => {
     expect(readme).toMatch(/projects\.csv\s+NOT EXPORTED/);
     expect(readme).not.toContain('This export is complete');
     expect(readme).not.toMatch(/[\u2013\u2014]|-{2}/);
+  });
+
+  it('closes a file that cannot be read to its end, names it and goes on (F-138)', async () => {
+    const { exportEverything } = await import('./export-everything');
+    const { goalProjects } = await import('@/server/db/schema');
+    const zip = await exportEverything(owner);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    // Planning the files names this table in subqueries too, so count only from here.
+    const stop = failReads(goalProjects, 2);
+    try {
+      // `unzip` checks that the archive opens and that every entry is whole.
+      const files = unzip(await bytesOf(zip.body));
+      expect([...files.keys()]).toEqual([...zip.files]);
+      expect(lines(files.get('goal_projects.csv'))).toHaveLength(1 + 1000);
+      const readme = files.get('README.txt')!;
+      expect(readme).toContain('THIS EXPORT IS NOT COMPLETE.');
+      expect(readme).toMatch(/goal_projects\.csv +NOT COMPLETE because of an error, holds 1000 rows\./);
+      expect(readme.match(/because of an error[.,]/g)).toHaveLength(1);
+      expect(readme).not.toContain('This export is complete');
+      expect(readme).not.toMatch(/3\.5 GB|[\u2013\u2014]|-{2}/);
+      expect(logged).toHaveBeenCalledWith(
+        expect.stringContaining('could not be read'),
+        expect.objectContaining({ file: 'goal_projects.csv' }),
+      );
+    } finally {
+      stop();
+      logged.mockRestore();
+    }
   });
 
   it('cuts a file short at the size limit and marks it in README.txt', async () => {

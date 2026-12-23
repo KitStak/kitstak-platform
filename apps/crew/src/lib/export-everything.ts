@@ -3,6 +3,7 @@
  * cell, the column a reference gets beside its id, the name of the ZIP and the text of README.txt.
  * The reads and the access check live in `src/server/domain/export-everything.ts`.
  */
+import { EXPORT_ERROR_LINES, failedFileText } from '@kitstak/export-archive/readme';
 import { rawCell, type CsvCell } from './csv/write';
 
 const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
@@ -50,9 +51,9 @@ export interface ReadmeFile {
   readonly rows: number;
   /**
    * `cut`: the time or size limit was reached inside this file. `skipped`: it was reached before
-   * this file. Default `complete`.
+   * this file. `failed`: reading it stopped with an error, so rows are missing. Default `complete`.
    */
-  readonly state?: 'complete' | 'cut' | 'skipped';
+  readonly state?: 'complete' | 'cut' | 'skipped' | 'failed';
 }
 
 export interface ReadmeInput {
@@ -67,20 +68,25 @@ export interface ReadmeInput {
 export function buildReadme(input: ReadmeInput): string {
   const width = Math.max(...input.files.map((file) => file.name.length), 0);
   const rows = (n: number): string => `${n} ${n === 1 ? 'row' : 'rows'}`;
-  const unfinished = input.files.some((file) => (file.state ?? 'complete') !== 'complete');
+  const failed = input.files.some((file) => file.state === 'failed');
+  const limited = input.files.some((file) => file.state === 'cut' || file.state === 'skipped');
   const lines = [
     'KitStak Crew: export of everything',
     `Workspace: ${input.orgName}`,
     `Made: ${input.madeAt.toISOString()} (UTC)`,
     '',
-    ...(unfinished
+    ...(failed || limited ? ['THIS EXPORT IS NOT COMPLETE.'] : []),
+    ...(failed ? EXPORT_ERROR_LINES : []),
+    ...(limited
       ? [
-          'THIS EXPORT IS NOT COMPLETE.',
           'One download holds at most 3.5 GB and reads for at most 4 minutes. This workspace is larger',
           'than that, so the files listed below as "CUT SHORT" or "NOT EXPORTED" are missing rows.',
-          'Every other file is complete. Ask KitStak support for a full export of the missing files.',
+          'Ask KitStak support for a full export of the missing files.',
         ]
-      : ['This export is complete: every file holds all of its rows.']),
+      : []),
+    failed || limited
+      ? 'Every other file is complete.'
+      : 'This export is complete: every file holds all of its rows.',
     '',
     'Files',
     ...input.files.map((file) => {
@@ -89,7 +95,9 @@ export function buildReadme(input: ReadmeInput): string {
           ? `CUT SHORT after ${rows(file.rows)}`
           : file.state === 'skipped'
             ? 'NOT EXPORTED'
-            : rows(file.rows);
+            : file.state === 'failed'
+              ? failedFileText(file.rows)
+              : rows(file.rows);
       return `  ${file.name.padEnd(width)}  ${state}. ${file.about}`;
     }),
     '',

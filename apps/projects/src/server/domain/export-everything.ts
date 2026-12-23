@@ -20,6 +20,7 @@ import { member, organization, user } from '@kitstak/db/schema';
 import { db } from '@/server/db';
 import * as pm from '@/server/db/schema';
 import { forbidden } from '@/server/errors';
+import { EXPORT_ERROR_LINES, failedFileText } from '@kitstak/export-archive/readme';
 import { streamFromSink, ZipStream, type ZipSink } from '@kitstak/export-archive/zip-stream';
 import { csvFile, csvLine } from '@/lib/csv';
 import { parseOrgRole } from '@/lib/permissions';
@@ -982,14 +983,18 @@ export interface ReadmeFile {
   readonly name: string;
   readonly about: string;
   readonly rows: number;
-  /** `cut`: a limit was reached with rows left. `skipped`: a limit was reached before this file. */
-  readonly state: 'complete' | 'cut' | 'skipped';
+  /**
+   * `cut`: a limit was reached with rows left. `skipped`: a limit was reached before this file.
+   * `failed`: reading it stopped with an error, so rows are missing.
+   */
+  readonly state: 'complete' | 'cut' | 'skipped' | 'failed';
 }
 
 function readmeFileLine(file: ReadmeFile, width: number): string {
   const rows = `${file.rows} ${file.rows === 1 ? 'row' : 'rows'}`;
   const name = file.name.padEnd(width);
   if (file.state === 'skipped') return `  ${name}  NOT EXPORTED. ${file.about}`;
+  if (file.state === 'failed') return `  ${name}  ${failedFileText(file.rows)}. ${file.about}`;
   if (file.state === 'cut') return `  ${name}  CUT SHORT after ${rows}. ${file.about}`;
   return `  ${name}  ${rows}. ${file.about}`;
 }
@@ -1004,22 +1009,26 @@ export function exportReadme(input: {
   readonly files: readonly ReadmeFile[];
 }): string {
   const width = Math.max(...input.files.map((file) => file.name.length), 0);
-  const unfinished = input.files.some((file) => file.state !== 'complete');
+  const failed = input.files.some((file) => file.state === 'failed');
+  const limited = input.files.some((file) => file.state === 'cut' || file.state === 'skipped');
   const lines = [
     'KitStak Projects: export of everything',
     '',
     `Organization: ${input.orgName}`,
     `Exported: ${input.exportedAt.toISOString()} (UTC)`,
     '',
-    ...(unfinished
+    ...(failed || limited ? ['THIS EXPORT IS NOT COMPLETE.'] : []),
+    ...(failed ? EXPORT_ERROR_LINES : []),
+    ...(limited
       ? [
-          'THIS EXPORT IS NOT COMPLETE.',
           'One download holds at most 3.5 GB and reads for at most 4 minutes. This organization holds',
           'more than that, so the files marked "CUT SHORT" below miss their last rows and the files',
-          'marked "NOT EXPORTED" are not in this ZIP. Every other file is complete.',
-          'Ask KitStak support for a full export.',
+          'marked "NOT EXPORTED" are not in this ZIP. Ask KitStak support for a full export.',
         ]
-      : ['This export is complete: every file holds all of its rows.']),
+      : []),
+    failed || limited
+      ? 'Every other file is complete.'
+      : 'This export is complete: every file holds all of its rows.',
     '',
     'Each file is a CSV table (UTF-8, comma separated, first line is the column names).',
     'Open them in a spreadsheet or load them into another tool. Times are in UTC.',
@@ -1109,7 +1118,7 @@ export async function exportEverything(
       }
       let rows = 0;
       let whole = true;
-      await zip.file(file.name, async (push) => {
+      const failure = await zip.tryFile(file.name, async (push) => {
         let fileBytes = 0;
         const write = async (text: string): Promise<void> => {
           const bytes = encoder.encode(text);
@@ -1127,12 +1136,23 @@ export async function exportEverything(
           () => Date.now() <= deadline && fileBytes <= maxBytes && zip.bytesWritten <= maxBytes,
         );
       });
-      done.push({ name: file.name, about: file.about, rows, state: whole ? 'complete' : 'cut' });
+      if (failure)
+        console.error('[projects] export everything: a file could not be read', {
+          orgId: ctx.orgId,
+          file: file.name,
+          error: failure.error,
+        });
+      done.push({
+        name: file.name,
+        about: file.about,
+        rows,
+        state: failure ? 'failed' : whole ? 'complete' : 'cut',
+      });
       if (!whole || Date.now() > deadline || zip.bytesWritten > maxBytes) exhausted = true;
     }
     // The last entry, because it reports how the reading went.
     await zip.text('README.txt', exportReadme({ orgName, exportedAt, files: done }));
-    await zip.end();
+    await zip.end(done.every((file) => file.state === 'complete'));
   };
 
   const body = streamFromSink(async (sink) => {

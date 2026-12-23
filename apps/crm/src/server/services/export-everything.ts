@@ -13,7 +13,8 @@
  * the rows) and written page by page; the small lists are written file by file. No file and no
  * archive sits in memory, so the answer is not held to the 4.5 MB a serverless function may send
  * as one buffer. Reading stops at a time and a size limit; README.txt, the last entry, says which
- * files are complete.
+ * files are complete. A file that cannot be read is closed where it stands, logged and named there
+ * too, and the rest is still written: once the first byte is sent, an error has no other way out.
  */
 import 'server-only';
 import { and, asc, eq, gt, inArray, isNull, not, sql, type SQL } from 'drizzle-orm';
@@ -45,6 +46,7 @@ import {
   isoCell,
   readmeText,
   type ReadmeFile,
+  type ReadState,
 } from '@/features/import-export/lib/export-everything';
 import type { CsvCell } from '@/features/import-export/lib/csv';
 import { cellText, projectItems, projectSubitems } from '@/features/import-export/lib/export-format';
@@ -139,6 +141,8 @@ interface Archive {
   readonly done: ReadmeFile[];
   /** Set once a limit is reached: nothing more is read from the database. */
   exhausted: boolean;
+  /** Logs a file that could not be read. */
+  readonly onFileError: (file: string, error: unknown) => void;
 }
 
 const pastLimit = (archive: Archive): boolean =>
@@ -146,25 +150,26 @@ const pastLimit = (archive: Archive): boolean =>
 
 /**
  * Writes one CSV file: the header, then `pages` as they come. `pages` hands rows to `write` and
- * returns false when it stopped with rows left (`cut`). Once a limit is reached, every later file
- * is listed as not exported and nothing more is read.
+ * returns `cut` when it stopped at a limit with rows left. Once a limit is reached, every later
+ * file is listed as not exported and nothing more is read. When `pages` throws, the file ends
+ * there as `failed` and the next one goes on.
  */
 async function writeCsv(
   archive: Archive,
   name: string,
   about: string,
   header: readonly string[] | (() => readonly string[]),
-  pages: (write: (rows: readonly Row[]) => Promise<void>, over: () => boolean) => Promise<boolean>,
+  pages: (write: (rows: readonly Row[]) => Promise<void>, over: () => boolean) => Promise<ReadState>,
   /** The rows are already read: write them even after a limit was reached. */
   inHand = false,
-): Promise<number> {
+): Promise<{ readonly count: number; readonly state: ReadState | 'skipped' }> {
   if (archive.exhausted && !inHand) {
     archive.done.push({ name, about, rows: 0, state: 'skipped' });
-    return 0;
+    return { count: 0, state: 'skipped' };
   }
   let count = 0;
-  let whole = true;
-  await archive.zip.file(name, async (push) => {
+  let state = 'complete' as ReadState;
+  const failure = await archive.zip.tryFile(name, async (push) => {
     let fileBytes = 0;
     let started = false;
     const send = async (text: string): Promise<void> => {
@@ -177,7 +182,7 @@ async function writeCsv(
       started = true;
       await send(csvHead(typeof header === 'function' ? header() : header));
     };
-    whole = await pages(
+    state = await pages(
       async (rows) => {
         await start();
         await send(csvRows(rows));
@@ -188,19 +193,26 @@ async function writeCsv(
     // A file with no row still gets its header row.
     await start();
   });
-  archive.done.push({ name, about, rows: count, state: whole ? 'complete' : 'cut' });
-  if (!whole || pastLimit(archive)) archive.exhausted = true;
-  return count;
+  if (failure) {
+    state = 'failed';
+    archive.onFileError(name, failure.error);
+  }
+  archive.done.push({ name, about, rows: count, state });
+  if (state === 'cut' || pastLimit(archive)) archive.exhausted = true;
+  return { count, state };
 }
 
-/** A file whose rows are in hand: written in pieces of `ROW_PAGE` rows. `whole` is false when rows are known to be missing. */
+/**
+ * A short file, written in pieces of `ROW_PAGE` rows even after a limit was reached: its rows are
+ * in hand, or `rows` reads them in one go. `state` says so when rows are known to be missing.
+ */
 async function writeRows(
   archive: Archive,
   name: string,
   about: string,
   header: readonly string[],
-  rows: readonly Row[],
-  whole = true,
+  rows: readonly Row[] | (() => Promise<readonly Row[]>),
+  state: ReadState = 'complete',
 ): Promise<void> {
   await writeCsv(
     archive,
@@ -208,8 +220,9 @@ async function writeRows(
     about,
     header,
     async (write) => {
-      for (let at = 0; at < rows.length; at += ROW_PAGE) await write(rows.slice(at, at + ROW_PAGE));
-      return whole;
+      const all = typeof rows === 'function' ? await rows() : rows;
+      for (let at = 0; at < all.length; at += ROW_PAGE) await write(all.slice(at, at + ROW_PAGE));
+      return state;
     },
     true,
   );
@@ -220,6 +233,8 @@ interface BoardExport {
   readonly subitemCount: number;
   /** The subitems file was written. */
   readonly hasSubitems: boolean;
+  /** Items or subitems are missing because of an error. */
+  readonly failed: boolean;
 }
 
 /**
@@ -248,8 +263,7 @@ async function exportBoardFiles(
   let header: string[] | null = null;
   let subHeader: string[] | null = null;
   const subRows: Row[] = [];
-  let itemsWhole = true;
-  const itemCount = await writeCsv(
+  const { count: itemCount, state } = await writeCsv(
     archive,
     names.items,
     `Items of the board "${board.name}"`,
@@ -351,26 +365,25 @@ async function exportBoardFiles(
           });
         }
         if (page.length < ITEM_PAGE) break;
-        if (over()) {
-          itemsWhole = false;
-          return false;
-        }
+        if (over()) return 'cut';
       }
-      return true;
+      return 'complete';
     },
   );
 
-  if (!subHeader) return { itemCount, subitemCount: 0, hasSubitems: false };
-  // The subitems read so far are in hand, so they are written even when the items were cut short.
+  const failed = state === 'failed';
+  if (!subHeader) return { itemCount, subitemCount: 0, hasSubitems: false, failed };
+  // The subitems read so far are in hand, so they are written even when the items were cut short
+  // or could not all be read.
   await writeRows(
     archive,
     names.subitems,
     `Subitems of the board "${board.name}"`,
     subHeader,
     subRows,
-    itemsWhole,
+    state === 'skipped' ? 'cut' : state,
   );
-  return { itemCount, subitemCount: subRows.length, hasSubitems: true };
+  return { itemCount, subitemCount: subRows.length, hasSubitems: true, failed };
 }
 
 /**
@@ -461,69 +474,75 @@ export async function exportEverything(
       maxBytes: options.maxBytes ?? EXPORT_MAX_BYTES,
       done: [],
       exhausted: false,
+      onFileError: (file, error) =>
+        logger.error('export.everything_file_failed', { orgId, userId: ctx.userId, file, error }),
     };
 
     // The short lists first: they need no item, and they are whole even when a limit cuts the rest.
+    // Each is read when its file is written, so one that cannot be read costs only that file.
     // People: names, emails and roles only.
-    const memberRows = await ctx.db
-      .select({ name: user.name, email: user.email, role: member.role, createdAt: member.createdAt })
-      .from(member)
-      .innerJoin(user, eq(user.id, member.userId))
-      .where(eq(member.organizationId, orgId))
-      .orderBy(asc(user.name), asc(user.email));
-    const teamMemberRows = await ctx.db
-      .select({ teamId: team.id, team: team.name, name: user.name, email: user.email })
-      .from(teamMember)
-      .innerJoin(team, eq(team.id, teamMember.teamId))
-      .innerJoin(user, eq(user.id, teamMember.userId))
-      .where(eq(team.organizationId, orgId))
-      .orderBy(asc(team.name), asc(user.name), asc(user.email));
-    const teamSize = new Map<string, number>();
-    for (const row of teamMemberRows) teamSize.set(row.teamId, (teamSize.get(row.teamId) ?? 0) + 1);
-    const boardMemberRows = (
-      await ctx.db
-        .select({
-          boardId: boardMembers.boardId,
-          name: user.name,
-          email: user.email,
-          role: boardMembers.role,
-        })
-        .from(boardMembers)
-        .innerJoin(user, eq(user.id, boardMembers.userId))
-        .where(eq(boardMembers.orgId, orgId))
-        .orderBy(asc(boardMembers.boardId), asc(user.name), asc(user.email))
-    ).filter((row) => boardName.has(row.boardId));
+    const readMembers = () =>
+      ctx.db
+        .select({ name: user.name, email: user.email, role: member.role, createdAt: member.createdAt })
+        .from(member)
+        .innerJoin(user, eq(user.id, member.userId))
+        .where(eq(member.organizationId, orgId))
+        .orderBy(asc(user.name), asc(user.email));
+    const readTeamMembers = () =>
+      ctx.db
+        .select({ teamId: team.id, team: team.name, name: user.name, email: user.email })
+        .from(teamMember)
+        .innerJoin(team, eq(team.id, teamMember.teamId))
+        .innerJoin(user, eq(user.id, teamMember.userId))
+        .where(eq(team.organizationId, orgId))
+        .orderBy(asc(team.name), asc(user.name), asc(user.email));
+    const readBoardMembers = async () =>
+      (
+        await ctx.db
+          .select({
+            boardId: boardMembers.boardId,
+            name: user.name,
+            email: user.email,
+            role: boardMembers.role,
+          })
+          .from(boardMembers)
+          .innerJoin(user, eq(user.id, boardMembers.userId))
+          .where(eq(boardMembers.orgId, orgId))
+          .orderBy(asc(boardMembers.boardId), asc(user.name), asc(user.email))
+      ).filter((row) => boardName.has(row.boardId));
 
-    const automationRows = (
-      await ctx.db
-        .select({
-          boardId: automations.boardId,
-          name: automations.name,
-          description: automations.description,
-          trigger: automations.trigger,
-          actions: automations.actions,
-          enabled: automations.enabled,
-          runCount: automations.runCount,
-          lastRunAt: automations.lastRunAt,
-          createdAt: automations.createdAt,
-        })
-        .from(automations)
-        .where(and(eq(automations.orgId, orgId), isNull(automations.deletedAt)))
-        .orderBy(asc(automations.boardId), asc(automations.createdAt), asc(automations.id))
-    ).filter((row) => boardName.has(row.boardId));
-    const dashboardRows = (
-      await ctx.db
-        .select({
-          name: dashboards.name,
-          description: dashboards.description,
-          workspaceId: dashboards.workspaceId,
-          createdBy: dashboards.createdBy,
-          createdAt: dashboards.createdAt,
-        })
-        .from(dashboards)
-        .where(and(eq(dashboards.orgId, orgId), isNull(dashboards.deletedAt)))
-        .orderBy(asc(dashboards.position), asc(dashboards.id))
-    ).filter((row) => !row.workspaceId || workspaceName.has(row.workspaceId));
+    const readAutomations = async () =>
+      (
+        await ctx.db
+          .select({
+            boardId: automations.boardId,
+            name: automations.name,
+            description: automations.description,
+            trigger: automations.trigger,
+            actions: automations.actions,
+            enabled: automations.enabled,
+            runCount: automations.runCount,
+            lastRunAt: automations.lastRunAt,
+            createdAt: automations.createdAt,
+          })
+          .from(automations)
+          .where(and(eq(automations.orgId, orgId), isNull(automations.deletedAt)))
+          .orderBy(asc(automations.boardId), asc(automations.createdAt), asc(automations.id))
+      ).filter((row) => boardName.has(row.boardId));
+    const readDashboards = async () =>
+      (
+        await ctx.db
+          .select({
+            name: dashboards.name,
+            description: dashboards.description,
+            workspaceId: dashboards.workspaceId,
+            createdBy: dashboards.createdBy,
+            createdAt: dashboards.createdAt,
+          })
+          .from(dashboards)
+          .where(and(eq(dashboards.orgId, orgId), isNull(dashboards.deletedAt)))
+          .orderBy(asc(dashboards.position), asc(dashboards.id))
+      ).filter((row) => !row.workspaceId || workspaceName.has(row.workspaceId));
 
     await writeRows(
       archive,
@@ -555,58 +574,61 @@ export async function exportEverything(
       'automations.csv',
       'Automations: names, triggers and action types',
       ['Board', 'Automation', 'Description', 'On', 'Trigger', 'Actions', 'Runs', 'Last run', 'Created'],
-      automationRows.map((row) => [
-        boardName.get(row.boardId) ?? '',
-        row.name,
-        row.description ?? '',
-        row.enabled ? 'Yes' : 'No',
-        row.trigger?.type ?? '',
-        (row.actions ?? []).map((action) => action.type).join(', '),
-        row.runCount,
-        isoCell(row.lastRunAt),
-        isoCell(row.createdAt),
-      ]),
+      async () =>
+        (await readAutomations()).map((row) => [
+          boardName.get(row.boardId) ?? '',
+          row.name,
+          row.description ?? '',
+          row.enabled ? 'Yes' : 'No',
+          row.trigger?.type ?? '',
+          (row.actions ?? []).map((action) => action.type).join(', '),
+          row.runCount,
+          isoCell(row.lastRunAt),
+          isoCell(row.createdAt),
+        ]),
     );
     await writeRows(
       archive,
       'dashboards.csv',
       'Dashboards',
       ['Dashboard', 'Description', 'Workspace', 'Created by', 'Created'],
-      dashboardRows.map((row) => [
-        row.name,
-        row.description ?? '',
-        row.workspaceId ? (workspaceName.get(row.workspaceId) ?? '') : '',
-        userName(row.createdBy),
-        isoCell(row.createdAt),
-      ]),
+      async () =>
+        (await readDashboards()).map((row) => [
+          row.name,
+          row.description ?? '',
+          row.workspaceId ? (workspaceName.get(row.workspaceId) ?? '') : '',
+          userName(row.createdBy),
+          isoCell(row.createdAt),
+        ]),
     );
     await writeRows(
       archive,
       'members.csv',
       'People of the organization',
       ['Name', 'Email', 'Role', 'Joined'],
-      memberRows.map((row) => [row.name, row.email, row.role, isoCell(row.createdAt)]),
+      async () => (await readMembers()).map((row) => [row.name, row.email, row.role, isoCell(row.createdAt)]),
     );
-    await writeRows(
-      archive,
-      'teams.csv',
-      'Teams',
-      ['Team', 'Members', 'Created'],
-      teamRows.map((row) => [row.name, teamSize.get(row.id) ?? 0, isoCell(row.createdAt)]),
-    );
-    await writeRows(
-      archive,
-      'team_members.csv',
-      'Who is on each team',
-      ['Team', 'Name', 'Email'],
-      teamMemberRows.map((row) => [row.team, row.name, row.email]),
+    await writeRows(archive, 'teams.csv', 'Teams', ['Team', 'Members', 'Created'], async () => {
+      const teamSize = new Map<string, number>();
+      for (const row of await readTeamMembers())
+        teamSize.set(row.teamId, (teamSize.get(row.teamId) ?? 0) + 1);
+      return teamRows.map((row) => [row.name, teamSize.get(row.id) ?? 0, isoCell(row.createdAt)]);
+    });
+    await writeRows(archive, 'team_members.csv', 'Who is on each team', ['Team', 'Name', 'Email'], async () =>
+      (await readTeamMembers()).map((row) => [row.team, row.name, row.email]),
     );
     await writeRows(
       archive,
       'board_members.csv',
       'Who each board is shared with',
       ['Board', 'Name', 'Email', 'Board role'],
-      boardMemberRows.map((row) => [boardName.get(row.boardId) ?? '', row.name, row.email, row.role]),
+      async () =>
+        (await readBoardMembers()).map((row) => [
+          boardName.get(row.boardId) ?? '',
+          row.name,
+          row.email,
+          row.role,
+        ]),
     );
 
     // The boards, one after the other, each written while it is read.
@@ -614,6 +636,10 @@ export async function exportEverything(
     const columnIndex: Row[] = [];
     const groupIndex: Row[] = [];
     const itemNames = new Map<string, string>();
+    // Updates, files and quotes are matched to the items that were read. Once a board could not be
+    // read, rows of its items cannot be told from rows of the trash, so those files are not whole.
+    let itemsMissing = false;
+    let setupMissing = false;
     for (const [index, board] of boardRows.entries()) {
       const names = boardFileNames(index, board.name);
       if (archive.exhausted) {
@@ -625,13 +651,30 @@ export async function exportEverything(
         });
         continue;
       }
-      const columnRows = await loadBoardColumns(ctx, board.id);
-      const groupRows = await ctx.db
-        .select()
-        .from(groups)
-        .where(and(eq(groups.orgId, orgId), eq(groups.boardId, board.id), isNull(groups.deletedAt)))
-        .orderBy(asc(groups.position), asc(groups.id));
-      const result = await exportBoardFiles(
+      let columnRows: Awaited<ReturnType<typeof loadBoardColumns>> = [];
+      let groupRows: (typeof groups.$inferSelect)[] = [];
+      let result: BoardExport | null = null;
+      try {
+        columnRows = await loadBoardColumns(ctx, board.id);
+        groupRows = await ctx.db
+          .select()
+          .from(groups)
+          .where(and(eq(groups.orgId, orgId), eq(groups.boardId, board.id), isNull(groups.deletedAt)))
+          .orderBy(asc(groups.position), asc(groups.id));
+      } catch (error) {
+        // Nothing of the board is in the archive yet: name its file and go on with the next board.
+        archive.onFileError(names.items, error);
+        archive.done.push({
+          name: names.items,
+          about: `Items of the board "${board.name}"`,
+          rows: 0,
+          state: 'failed',
+        });
+        setupMissing = true;
+        result = { itemCount: 0, subitemCount: 0, hasSubitems: false, failed: true };
+      }
+      const inArchive = result === null;
+      result ??= await exportBoardFiles(
         ctx,
         archive,
         board,
@@ -642,8 +685,9 @@ export async function exportEverything(
         columnRows,
         groupRows,
       );
+      if (result.failed) itemsMissing = true;
       boardIndex.push([
-        names.items,
+        inArchive ? names.items : '',
         result.hasSubitems ? names.subitems : '',
         board.id,
         board.name,
@@ -674,7 +718,10 @@ export async function exportEverything(
       }
     }
     // The index of the boards that were read is in hand. It is cut short when boards were not read.
-    const everyBoard = boardIndex.length === boardRows.length;
+    const boardsState: ReadState = boardIndex.length === boardRows.length ? 'complete' : 'cut';
+    const setupState: ReadState = setupMissing ? 'failed' : boardsState;
+    /** A file matched to the items, once it was read to its end. */
+    const itemsState = (): ReadState => (itemsMissing ? 'failed' : 'complete');
     await writeRows(
       archive,
       'boards.csv',
@@ -696,7 +743,7 @@ export async function exportEverything(
         'Created',
       ],
       boardIndex,
-      everyBoard,
+      itemsMissing ? 'failed' : boardsState,
     );
     await writeRows(
       archive,
@@ -704,7 +751,7 @@ export async function exportEverything(
       'Columns of every board',
       ['Board', 'Column', 'Type', 'For', 'Description', 'Required', 'Hidden'],
       columnIndex,
-      everyBoard,
+      setupState,
     );
     await writeRows(
       archive,
@@ -712,13 +759,13 @@ export async function exportEverything(
       'Groups of every board',
       ['Board', 'Group', 'Archived'],
       groupIndex,
-      everyBoard,
+      setupState,
     );
 
     // Updates (comments and replies) of the exported items, in time order. The ids and dates are
     // read first, in pages by id; the rows are then read and written a page at a time.
     const updateIds = new Set<string>();
-    await writeCsv(
+    const updatesFile = await writeCsv(
       archive,
       'updates.csv',
       'Updates and replies on items',
@@ -761,7 +808,7 @@ export async function exportEverything(
           over,
         );
         // A limit was reached while the ids were read: the file says so, with no rows.
-        if (!idsWhole) return false;
+        if (!idsWhole) return 'cut';
         // Rows are read in id order; the file reads better in time order.
         keys.sort((a, b) => a.at.localeCompare(b.at));
         for (let at = 0; at < keys.length; at += ROW_PAGE) {
@@ -804,9 +851,9 @@ export async function exportEverything(
             ]);
           }
           await write(rows);
-          if (at + ROW_PAGE < keys.length && over()) return false;
+          if (at + ROW_PAGE < keys.length && over()) return 'cut';
         }
-        return true;
+        return itemsState();
       },
     );
 
@@ -861,7 +908,7 @@ export async function exportEverything(
           },
           over,
         );
-        if (!idsWhole) return false;
+        if (!idsWhole) return 'cut';
         keys.sort((a, b) => a.at.localeCompare(b.at));
         for (let at = 0; at < keys.length; at += ROW_PAGE) {
           const ids = keys.slice(at, at + ROW_PAGE).map((key) => key.id);
@@ -903,9 +950,10 @@ export async function exportEverything(
             ]);
           }
           await write(rows);
-          if (at + ROW_PAGE < keys.length && over()) return false;
+          if (at + ROW_PAGE < keys.length && over()) return 'cut';
         }
-        return true;
+        // A file of an update that was not read is left out as well.
+        return updatesFile.state === 'failed' ? 'failed' : itemsState();
       },
     );
 
@@ -948,7 +996,7 @@ export async function exportEverything(
             row.customerName ?? '',
           ]),
         );
-        return true;
+        return itemsState();
       },
     );
 
@@ -957,13 +1005,14 @@ export async function exportEverything(
       'README.txt',
       readmeText({ orgName: org?.name ?? '', exportedAt: now, files: archive.done }),
     );
-    await archive.zip.end();
+    const complete = archive.done.every((file) => (file.state ?? 'complete') === 'complete');
+    await archive.zip.end(complete);
     logger.info('export.everything', {
       orgId,
       userId: ctx.userId,
       files: archive.done.filter((file) => file.state !== 'skipped').length + 1,
       rows: archive.done.reduce((sum, file) => sum + file.rows, 0),
-      complete: archive.done.every((file) => (file.state ?? 'complete') === 'complete'),
+      complete,
       bytes: archive.zip.bytesWritten,
     });
   };

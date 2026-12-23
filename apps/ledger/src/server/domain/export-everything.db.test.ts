@@ -9,6 +9,7 @@
  * Skipped with no database.
  */
 import { crc32, inflateRawSync } from 'node:zlib';
+import { PgDatabase } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
@@ -30,8 +31,10 @@ if (!ready && process.env.REQUIRE_DB === '1') throw new Error('Ledger export tes
 /** Reads a ZIP back into its files from the directory at its end: inflates each entry and checks its size and CRC. */
 function unzip(bytes: Uint8Array): Map<string, string> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const end = bytes.length - 22;
-  expect(view.getUint32(end, true)).toBe(0x06054b50);
+  // An archive that is not complete ends with a comment, which must reach exactly to the end.
+  const end = Buffer.from(bytes).lastIndexOf('PK\u0005\u0006', undefined, 'latin1');
+  expect(end).toBeGreaterThanOrEqual(0);
+  expect(end + 22 + view.getUint16(end + 20, true)).toBe(bytes.length);
   const count = view.getUint16(end + 10, true);
   let at = view.getUint32(end + 16, true);
   const files = new Map<string, string>();
@@ -162,6 +165,42 @@ describe.skipIf(!ready)('Ledger download everything, streamed', { timeout: 180_0
     for (const name of rest)
       expect(readme).toMatch(new RegExp(`^  ${name.replace('.', '\\.')} +NOT EXPORTED$`, 'm'));
     expect(readme).not.toMatch(/[\u2013\u2014]|--|billing|subscription/i);
+  });
+
+  it('leaves out a file that cannot be read, names it and goes on', async () => {
+    // On the class, because the app's `db` is a lazy proxy.
+    const target = PgDatabase.prototype as unknown as { execute: (query: unknown) => unknown };
+    const real = target.execute;
+    const failing = vi.spyOn(target, 'execute').mockImplementation(function (this: unknown, query) {
+      if (
+        JSON.stringify((query as { queryChunks?: unknown }).queryChunks ?? '').includes(
+          'from ledger.bank_lines',
+        )
+      )
+        throw new Error('read failed in the test');
+      return real.call(this, query);
+    });
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const zip = await exportEverything(owner);
+      const files = unzip(new Uint8Array(await new Response(zip.body).arrayBuffer()));
+      expect([...files.keys()]).toEqual([
+        ...zip.files.filter((name) => name !== 'bank_lines.csv'),
+        'README.txt',
+      ]);
+      const readme = files.get('README.txt')!;
+      expect(readme).toContain('THIS EXPORT IS NOT COMPLETE.');
+      expect(readme).toMatch(/^ {2}bank_lines\.csv +NOT EXPORTED because of an error$/m);
+      expect(readme.match(/because of an error$/gm)).toHaveLength(1);
+      expect(readme).not.toMatch(/3\.5 GB|[\u2013\u2014]|--/);
+      expect(logged).toHaveBeenCalledWith(
+        expect.stringContaining('could not be read'),
+        expect.objectContaining({ file: 'bank_lines.csv' }),
+      );
+    } finally {
+      failing.mockRestore();
+      logged.mockRestore();
+    }
   });
 
   it('puts the export on record before the first byte is read', async () => {

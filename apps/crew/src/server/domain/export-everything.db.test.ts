@@ -14,6 +14,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { crc32, inflateRawSync } from 'node:zlib';
+import { PgSelectBuilder } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ModuleAccess } from '@kitstak/entitlements';
 import { parseCsv } from '@/lib/csv/parse';
@@ -55,8 +56,10 @@ const TZ = 'America/Chicago';
 /** Reads a ZIP back into its files from the directory at its end: inflates each entry and checks its size and CRC. */
 function unzip(bytes: Uint8Array): Map<string, string> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const end = bytes.length - 22;
-  expect(view.getUint32(end, true)).toBe(0x06054b50);
+  // An archive that is not complete ends with a comment, which must reach exactly to the end.
+  const end = Buffer.from(bytes).lastIndexOf('PK\u0005\u0006', undefined, 'latin1');
+  expect(end).toBeGreaterThanOrEqual(0);
+  expect(end + 22 + view.getUint16(end + 20, true)).toBe(bytes.length);
   const count = view.getUint16(end + 10, true);
   let at = view.getUint32(end + 16, true);
   const files = new Map<string, string>();
@@ -80,6 +83,19 @@ function unzip(bytes: Uint8Array): Map<string, string> {
     at += 46 + nameLength;
   }
   return files;
+}
+
+/** Makes the read number `nth` of a table fail, as a dropped connection or a missing column would. */
+function failReads(table: unknown, nth: number): () => void {
+  // On the query builder, because the app's `db` is a lazy proxy.
+  const builder = PgSelectBuilder.prototype as unknown as { from: (table: unknown) => unknown };
+  const real = builder.from;
+  let seen = 0;
+  const spy = vi.spyOn(builder, 'from').mockImplementation(function (this: unknown, source) {
+    if (source === table && (seen += 1) === nth) throw new Error('read failed in the test');
+    return real.call(this, source);
+  });
+  return () => spy.mockRestore();
 }
 
 /** Reads a stream to its end. */
@@ -444,6 +460,32 @@ describe.skipIf(!ready)('Crew export everything', { timeout: 180_000 }, () => {
     expect(readme.match(/NOT EXPORTED\./g)).toHaveLength(EVERYTHING_FILES.length - 1);
     for (const file of EVERYTHING_FILES) expect(readme).toContain(file.name);
     expect(readme).not.toMatch(/[\u2013\u2014]|--/);
+  });
+
+  it('closes a file that cannot be read to its end, names it and goes on (F-138)', async () => {
+    const { planInputs } = await import('@/server/db/schema');
+    const stop = failReads(planInputs, 2);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const zip = await exportEverything(owner);
+      // `unzip` checks that the archive opens and that every entry is whole.
+      const files = unzip(await bytesOf(zip.body));
+      expect([...files.keys()]).toEqual([...EVERYTHING_FILES.map((file) => file.name), 'README.txt']);
+      expect(table(files.get('plan_inputs.csv'))).toHaveLength(EXPORT_PAGE_SIZE);
+      const readme = files.get('README.txt')!;
+      expect(readme).toContain('THIS EXPORT IS NOT COMPLETE.');
+      expect(readme).toMatch(/plan_inputs\.csv +NOT COMPLETE because of an error, holds 1000 rows\./);
+      expect(readme.match(/because of an error[.,]/g)).toHaveLength(1);
+      expect(readme).not.toContain('This export is complete');
+      expect(readme).not.toMatch(/3\.5 GB|[\u2013\u2014]|--/);
+      expect(logged).toHaveBeenCalledWith(
+        expect.stringContaining('could not be read'),
+        expect.objectContaining({ file: 'plan_inputs.csv' }),
+      );
+    } finally {
+      stop();
+      logged.mockRestore();
+    }
   });
 
   it('cuts a file of many pages short at the size limit and names it', async () => {

@@ -34,7 +34,17 @@ export const GET = defineRoute({
     const now = new Date();
     const body = streamFromSink(async (sink) => {
       try {
-        const summary = await writeEverything(db, sink, { madeBy: auth.user.email, now });
+        const summary = await writeEverything(db, sink, {
+          madeBy: auth.user.email,
+          now,
+          onFileError: (file, error) =>
+            log.error('export everything: a file could not be read', {
+              requestId,
+              userId: auth.user.id,
+              file,
+              err: error,
+            }),
+        });
         log.info('export everything', {
           requestId,
           userId: auth.user.id,

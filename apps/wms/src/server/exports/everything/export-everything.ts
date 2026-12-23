@@ -12,6 +12,7 @@ import { asc, gt, sql, type SQL } from 'drizzle-orm';
 import type { AppDb } from '@/server/api/db';
 import { companySettings } from '@/server/db/schema';
 import { EXPORT_TABLES, exportColumnsOf, type ExportTable } from './tables';
+import { EXPORT_ERROR_LINES, failedFileText } from '@kitstak/export-archive/readme';
 import { ZipStream, type ZipSink } from '@kitstak/export-archive/zip-stream';
 
 /** Rows read per statement. */
@@ -64,8 +65,11 @@ export interface ExportedFile {
   readonly file: string;
   readonly about: string;
   readonly rows: number;
-  /** `cut`: the limit was reached inside this file. `skipped`: it was reached before this file. */
-  readonly state: 'complete' | 'cut' | 'skipped';
+  /**
+   * `cut`: the limit was reached inside this file. `skipped`: it was reached before this file.
+   * `failed`: reading it stopped with an error, so rows are missing.
+   */
+  readonly state: 'complete' | 'cut' | 'skipped' | 'failed';
 }
 
 export interface ExportSummary {
@@ -83,6 +87,8 @@ export interface ExportEverythingOptions {
   readonly maxBytes?: number;
   /** The table list; tests pass a short one. */
   readonly tables?: readonly ExportTable[];
+  /** Told of each file that could not be read; the archive goes on without its missing rows. */
+  readonly onFileError?: (file: string, error: unknown) => void;
 }
 
 /** `kitstak-wms-export-2026-12-23.zip` */
@@ -137,17 +143,21 @@ export function readmeText(input: {
     `Made by: ${input.madeBy}`,
     '',
   ];
-  if (unfinished.length > 0) {
+  if (unfinished.length > 0) lines.push('THIS EXPORT IS NOT COMPLETE.');
+  if (unfinished.some((f) => f.state === 'failed')) lines.push(...EXPORT_ERROR_LINES);
+  if (unfinished.some((f) => f.state !== 'failed')) {
     lines.push(
-      'THIS EXPORT IS NOT COMPLETE.',
       'One download holds at most 3.5 GB and reads for at most 4 minutes. This warehouse is larger',
       'than that, so the files listed below as "cut short" or "not exported" are missing rows.',
-      'Every other file is complete. Ask KitStak support for a full export of the missing files.',
-      '',
+      'Ask KitStak support for a full export of the missing files.',
     );
-  } else {
-    lines.push('This export is complete: every file holds all of its rows.', '');
   }
+  lines.push(
+    unfinished.length > 0
+      ? 'Every other file is complete.'
+      : 'This export is complete: every file holds all of its rows.',
+    '',
+  );
   lines.push('Files');
   for (const f of input.files) {
     const state =
@@ -155,7 +165,9 @@ export function readmeText(input: {
         ? rows(f.rows)
         : f.state === 'cut'
           ? `CUT SHORT after ${rows(f.rows)}`
-          : 'NOT EXPORTED';
+          : f.state === 'failed'
+            ? failedFileText(f.rows)
+            : 'NOT EXPORTED';
     lines.push(`  ${f.file} · ${f.about} · ${state}`);
   }
   lines.push(
@@ -183,7 +195,8 @@ export function readmeText(input: {
 
 /**
  * Writes the whole archive to `sink`. Reading stops at the time or size limit; README.txt, the
- * last entry, says which files are complete, so a limit is never silent.
+ * last entry, says which files are complete, so a limit is never silent. A table that cannot be
+ * read is closed where it stands and named there too, and the other tables are still written.
  */
 export async function writeEverything(
   db: AppDb,
@@ -207,7 +220,7 @@ export async function writeEverything(
     const names = Object.keys(entry.columns);
     let rows = 0;
     let cut = false;
-    await zip.file(table.file, async (push) => {
+    const failure = await zip.tryFile(table.file, async (push) => {
       let fileBytes = 0;
       const write = async (text: string): Promise<void> => {
         const bytes = encoder.encode(text);
@@ -232,15 +245,30 @@ export async function writeEverything(
         }
       }
     });
-    files.push({ file: table.file, about: table.about, rows, state: cut ? 'cut' : 'complete' });
+    if (failure) options.onFileError?.(table.file, failure.error);
+    files.push({
+      file: table.file,
+      about: table.about,
+      rows,
+      state: failure ? 'failed' : cut ? 'cut' : 'complete',
+    });
     if (cut || Date.now() > deadline || zip.bytesWritten > maxBytes) exhausted = true;
   }
 
-  const [company] = await db.select({ name: companySettings.displayName }).from(companySettings).limit(1);
+  // Only a line of README.txt: a name that cannot be read is left out, not a reason to stop.
+  const [company] = await db
+    .select({ name: companySettings.displayName })
+    .from(companySettings)
+    .limit(1)
+    .catch((error: unknown) => {
+      options.onFileError?.('README.txt', error);
+      return [];
+    });
+  const complete = files.every((f) => f.state === 'complete');
   await zip.text(
     'README.txt',
     readmeText({ company: company?.name ?? null, madeBy: options.madeBy, at: now, files }),
   );
-  await zip.end();
-  return { files, complete: files.every((f) => f.state === 'complete'), bytes: zip.bytesWritten };
+  await zip.end(complete);
+  return { files, complete, bytes: zip.bytesWritten };
 }
