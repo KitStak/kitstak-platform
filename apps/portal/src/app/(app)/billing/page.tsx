@@ -16,6 +16,8 @@ import { getOrgRetention, isDevAllowAll } from '@kitstak/entitlements';
 import { appReturnPath } from '@/lib/routes';
 import { appsAskedToday } from '@/server/ask';
 import { requireBillingContext } from '@/server/billing/context';
+import { appUrls } from '@/server/search/app-urls';
+import { exportEverythingHref, offersExport } from '@/features/billing/data-export';
 import { firstNameOf } from '@/features/signup/fields';
 import { env, isProduction } from '@/server/env';
 import { Badge, Card, Notice } from '@/components/ui';
@@ -236,14 +238,20 @@ export default async function BillingPage({
   // switch, where every app is open. When the policy cannot be read (migration 0065 not applied
   // yet) no date is shown: never a default that a contract may extend.
   const retention: Partial<Record<ProductId, string>> = {};
+  // The link to each app's "Export everything" (LIFE-04): for an app in its recovery period, and
+  // for every app of a plan that is ending, paused or over.
+  const exportLinks: Partial<Record<ProductId, string>> = {};
   if (!devAllowAll) {
     const byApp = await getOrgRetention(rt.db, org.id, rt.now()).catch((error: unknown) => {
       console.error('[billing] retention read failed', error instanceof Error ? error.message : error);
       return null;
     });
+    const urls = appUrls();
     for (const id of PRODUCT_IDS) {
       const entry = byApp?.[id];
       if (entry) retention[id] = retentionNote(id, entry, timeZone);
+      if (offersExport(state, id, entry?.access ?? null))
+        exportLinks[id] = exportEverythingHref(urls[id], id, org.slug);
     }
   }
 
@@ -311,7 +319,13 @@ export default async function BillingPage({
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
         <div className="flex min-w-0 flex-col gap-6">
           <UsageSection state={state} canManage={access.canManage} />
-          <AppsSection state={state} badges={badges} canAdd={canAdd} retention={retention} />
+          <AppsSection
+            state={state}
+            badges={badges}
+            canAdd={canAdd}
+            retention={retention}
+            exportLinks={exportLinks}
+          />
           {state.mode === 'test_gateway' && access.canManage && state.phase !== 'none' ? (
             <TestTools
               trialDaysLeft={state.trial?.daysLeft ?? null}

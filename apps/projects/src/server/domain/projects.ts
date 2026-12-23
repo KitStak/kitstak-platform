@@ -42,6 +42,7 @@ import { projectOrgRole } from '@kitstak/pm-bridge/permissions';
 import { effectiveProjectRole, projectCapabilities } from '@/lib/permissions';
 import { rankAfter, ranksBetween } from '@/lib/rank';
 import { suggestProjectKey } from '@/lib/task-key';
+import { materialsOf } from './materials';
 import type { MilestoneDTO, ProjectDetail, ProjectMemberDTO, ProjectSummary } from '@/lib/types';
 import {
   cleanText,
@@ -314,44 +315,54 @@ export async function getProjectDetail(
   ref: { key: string } | { id: string },
 ): Promise<ProjectDetail> {
   const { project, role } = await requireProject(ctx, ref);
-  const [statusRows, sectionRows, labelRows, fieldRows, milestoneRows, memberRows, progress, starred] =
-    await Promise.all([
-      db
-        .select()
-        .from(statuses)
-        .where(eq(statuses.projectId, project.id))
-        .orderBy(sql`${statuses.position} COLLATE "C"`),
-      db
-        .select()
-        .from(sections)
-        .where(eq(sections.projectId, project.id))
-        .orderBy(sql`${sections.position} COLLATE "C"`),
-      db
-        .select()
-        .from(labels)
-        .where(
-          and(
-            eq(labels.orgId, ctx.orgId),
-            sql`(${labels.projectId} = ${project.id} or ${labels.projectId} is null)`,
-          ),
-        )
-        .orderBy(asc(labels.name)),
-      db
-        .select()
-        .from(customFields)
-        .where(
-          and(
-            eq(customFields.orgId, ctx.orgId),
-            isNull(customFields.deletedAt),
-            sql`(${customFields.projectId} = ${project.id} or ${customFields.projectId} is null)`,
-          ),
-        )
-        .orderBy(sql`${customFields.position} COLLATE "C"`),
-      milestoneDTOs(project.id),
-      membersOf(ctx, project.id),
-      progressFor([project.id]),
-      starredSet(ctx),
-    ]);
+  const [
+    statusRows,
+    sectionRows,
+    labelRows,
+    fieldRows,
+    milestoneRows,
+    materialRows,
+    memberRows,
+    progress,
+    starred,
+  ] = await Promise.all([
+    db
+      .select()
+      .from(statuses)
+      .where(eq(statuses.projectId, project.id))
+      .orderBy(sql`${statuses.position} COLLATE "C"`),
+    db
+      .select()
+      .from(sections)
+      .where(eq(sections.projectId, project.id))
+      .orderBy(sql`${sections.position} COLLATE "C"`),
+    db
+      .select()
+      .from(labels)
+      .where(
+        and(
+          eq(labels.orgId, ctx.orgId),
+          sql`(${labels.projectId} = ${project.id} or ${labels.projectId} is null)`,
+        ),
+      )
+      .orderBy(asc(labels.name)),
+    db
+      .select()
+      .from(customFields)
+      .where(
+        and(
+          eq(customFields.orgId, ctx.orgId),
+          isNull(customFields.deletedAt),
+          sql`(${customFields.projectId} = ${project.id} or ${customFields.projectId} is null)`,
+        ),
+      )
+      .orderBy(sql`${customFields.position} COLLATE "C"`),
+    milestoneDTOs(project.id),
+    materialsOf(ctx.orgId, project.id),
+    membersOf(ctx, project.id),
+    progressFor([project.id]),
+    starredSet(ctx),
+  ]);
   return {
     ...toSummary(project, {
       progress: progress.get(project.id),
@@ -367,6 +378,7 @@ export async function getProjectDetail(
     labels: labelRows.map(toLabelDTO),
     customFields: fieldRows.map(toCustomFieldDTO),
     milestones: milestoneRows,
+    materials: materialRows,
     members: memberRows,
     capabilities: projectCapabilities(role),
   };
