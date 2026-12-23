@@ -68,7 +68,33 @@ export async function inTransaction<T>(
   ctx: ServiceContext,
   fn: (tx: ServiceContext) => Promise<T>,
 ): Promise<T> {
-  return ctx.db.transaction(async (tx) => fn(withExecutor(ctx, tx)));
+  const run = () => ctx.db.transaction(async (tx) => fn(withExecutor(ctx, tx)));
+  // A savepoint cannot recover from a deadlock: the whole transaction is gone, so only the
+  // outermost call retries.
+  if (ctx.db instanceof PgTransaction) return run();
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await run();
+    } catch (error) {
+      if (attempt >= DEADLOCK_ATTEMPTS || !isDeadlock(error)) throw error;
+    }
+  }
+}
+
+/**
+ * Two writers that lock the same items in opposite order (a merge against a merge, or two linked
+ * items edited from each side) are resolved by Postgres rolling one of them back with 40P01.
+ * Nothing of that transaction was kept, so running it again is safe, and it then reads the rows
+ * the other writer committed.
+ */
+const DEADLOCK_ATTEMPTS = 3;
+
+export function isDeadlock(error: unknown): boolean {
+  for (let cause = error, depth = 0; cause && depth < 5; depth += 1) {
+    if ((cause as { code?: unknown }).code === '40P01') return true;
+    cause = (cause as { cause?: unknown }).cause;
+  }
+  return false;
 }
 
 type Thunks<T extends readonly unknown[]> = { readonly [K in keyof T]: () => PromiseLike<T[K]> };
