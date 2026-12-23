@@ -19,6 +19,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { localUrl } from '@kitstak/config/playwright/local-hosts';
 import { config as loadDotenv } from 'dotenv';
 import { e2eResultsDir } from '../../src/server/db/seed/output-dir';
 
@@ -28,11 +29,11 @@ export const ROOT = path.resolve(LEDGER_DIR, '..', '..');
 loadDotenv({ path: path.join(LEDGER_DIR, '.env.local'), quiet: true });
 loadDotenv({ path: path.join(ROOT, '.env.local'), quiet: true });
 
-export const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:3700';
-export const WMS_URL = process.env.E2E_WMS_URL ?? 'http://localhost:3000';
-export const GATE_URL = process.env.E2E_GATE_URL ?? 'http://localhost:3701';
-export const PORTAL_URL = process.env.E2E_PORTAL_URL ?? 'http://localhost:3300';
-export const CRM_URL = process.env.E2E_CRM_URL ?? 'http://localhost:3100';
+export const BASE_URL = localUrl(process.env.E2E_BASE_URL ?? 'http://localhost:3700', 'E2E_BASE_URL');
+export const WMS_URL = localUrl(process.env.E2E_WMS_URL ?? 'http://localhost:3000', 'E2E_WMS_URL');
+export const GATE_URL = localUrl(process.env.E2E_GATE_URL ?? 'http://localhost:3701', 'E2E_GATE_URL');
+export const PORTAL_URL = localUrl(process.env.E2E_PORTAL_URL ?? 'http://localhost:3300', 'E2E_PORTAL_URL');
+export const CRM_URL = localUrl(process.env.E2E_CRM_URL ?? 'http://localhost:3100', 'E2E_CRM_URL');
 export const ORG_SLUG = 'kitstak';
 
 /**

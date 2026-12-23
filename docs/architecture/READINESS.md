@@ -602,8 +602,9 @@ Not settled by this audit:
 - `rejectSecondSubscription` and `checkout.ts` each make one gateway call inside a transaction.
 - Projects `closeMonth` and Ledger `draftPeriod` write many rows in a loop. Each is repeatable, so a failed run
   can be run again.
-- The three mapping and external id pairs in Ledger `sync-worker.ts` are now one transaction each (PR #465), with
-  no failure test.
+
+The three mapping and external id pairs in Ledger `sync-worker.ts` are one transaction each (PR #465).
+`sync-pair.db.test.ts` fails the second write of each pair and finds neither half saved.
 
 ### 9.2 Concurrent edits in CRM (DB-08)
 
@@ -620,6 +621,10 @@ fields of one item both land (PR #461). What remains:
 - Two merges that share a link source, or two cross links made in opposite order, can still deadlock.
   Postgres ends one with `40P01`, and the outermost CRM transaction now runs again, up to three times.
 - `item-concurrency.integration.test.ts` holds each case, with a second connection that changes the same item.
+
+Outside CRM, two saves from the same version are tested for Ledger bills and vendors (`two-writers.db.test.ts`):
+one lands whole and the other is refused. Portal role changes add or remove a row and never edit one, so nothing can
+be overwritten (`role-editor.db.test.ts`).
 
 ### 9.3 Snapshots on issued documents (DB-09)
 

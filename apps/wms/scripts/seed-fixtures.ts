@@ -7,13 +7,14 @@ import { closeDb, getDb } from '../src/server/db';
 import { seedAcceptanceFixtures } from '../src/server/db/seed/acceptance-fixtures';
 import { systemCtx } from '../src/server/domain/types';
 import { withWriteTx } from '../src/server/db/sql';
+import { isProductionSeedTarget } from '@kitstak/db/seed-target';
 
 function out(line: string): void {
   process.stdout.write(`${line}\n`);
 }
 
 async function main(): Promise<void> {
-  if (process.env.NODE_ENV === 'production' && !process.env.ALLOW_PROD_SEED) {
+  if (isProductionSeedTarget() && !process.env.ALLOW_PROD_SEED) {
     throw new Error('Refusing to write demo fixtures in production. Set ALLOW_PROD_SEED=1 to override.');
   }
   const db = await getDb();

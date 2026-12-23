@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { LOCAL_ONLY_PROXY } from '@kitstak/config/playwright/local-hosts';
 import { BASE_URL, PHONE_AUTH_STATE, databaseUrl } from './e2e/support/env';
 
 /**
@@ -46,6 +47,8 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: BASE_URL,
+    // Only this machine: a redirect or a link to any other host fails (F-147).
+    proxy: LOCAL_ONLY_PROXY,
     navigationTimeout: 90_000,
     actionTimeout: 20_000,
     // A trace for a failed flow with DOM snapshots but no screencast (the Ledger suite's choice); E2E_TRACE=full records it too.

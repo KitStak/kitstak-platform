@@ -45,6 +45,7 @@ export async function ledgerRecords(c: PoolClient, maya: string, demoLogin: Demo
   const missingImportBatchId = 'de000000-0000-4000-8000-000000000004';
   const missingCustomerId = 'de000000-0000-4000-8000-000000000005';
   const missingEstimateId = 'de000000-0000-4000-8000-000000000006';
+  const missingVendorId = 'de000000-0000-4000-8000-000000000007';
   const result = await c.query<{ id: string }>(
     `select i.id from ledger.invoices i
     join core.organization o on o.id=i.org_id and o.slug='kitstak'
@@ -55,6 +56,7 @@ export async function ledgerRecords(c: PoolClient, maya: string, demoLogin: Demo
       and not exists(select from ledger.import_batches where id=$4)
       and not exists(select from core.customers where id=$5)
       and not exists(select from ledger.estimates where id=$6)
+      and not exists(select from core.vendors where id=$7)
     order by i.id limit 1`,
     [
       missingInvoiceId,
@@ -63,6 +65,7 @@ export async function ledgerRecords(c: PoolClient, maya: string, demoLogin: Demo
       missingImportBatchId,
       missingCustomerId,
       missingEstimateId,
+      missingVendorId,
     ],
   );
   const invoiceId = result.rows[0]?.id;
@@ -75,5 +78,6 @@ export async function ledgerRecords(c: PoolClient, maya: string, demoLogin: Demo
     missingImportBatchId,
     missingCustomerId,
     missingEstimateId,
+    missingVendorId,
   };
 }

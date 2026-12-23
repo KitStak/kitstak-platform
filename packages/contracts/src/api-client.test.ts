@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiClientError } from './api-client';
+import { ApiClientError, ApiStatusError } from './api-client';
 
 describe('ApiClientError', () => {
   it('says what kind of failure a status is and what to do next', () => {
@@ -29,5 +29,22 @@ describe('ApiClientError', () => {
       'name',
       'status',
     ]);
+  });
+});
+
+describe('ApiStatusError', () => {
+  it('gives an app with its own error class the same kind and recovery', () => {
+    class AppError extends ApiStatusError {
+      readonly status = 409;
+    }
+    const error = new AppError('Changed by someone else.');
+    expect(error).toBeInstanceOf(Error);
+    expect([error.message, error.status, error.kind, error.recovery]).toEqual([
+      'Changed by someone else.',
+      409,
+      'conflict',
+      'reload',
+    ]);
+    expect(Object.keys(error)).toEqual(['status']);
   });
 });

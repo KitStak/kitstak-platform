@@ -82,7 +82,7 @@ import {
 import { formatCell } from '@/lib/csv/template';
 import { toCsv } from '@/lib/csv/write';
 import { mulQuantityPrice } from '@/lib/money';
-import { canImportStream, canPulse } from '@/lib/permissions';
+import { canImportStream } from '@/lib/permissions';
 import { loadedRate } from '@/lib/profit/rates';
 import { shortDate } from '@/lib/profit/calendar';
 import { routes } from '@/lib/routes';
@@ -101,7 +101,7 @@ import {
   type DomainContext,
 } from './_shared';
 import { entryDateProblem, type EntryDateKind } from '@/lib/entry-dates';
-import { pulseAccessFor, type PulseAccess } from './access';
+import { mayPulse, pulseAccessFor, type PulseAccess } from './access';
 import { logActivity } from './activity';
 import { insertClient, insertItem, insertJobType } from './catalog';
 import { sharedCustomerCodes, type SharedCodeHolder } from '@/server/integrations/customers';
@@ -414,7 +414,7 @@ function taskRef(env: Env, job: Ent | null, rec: Rec, issues: RowIssue[]): void 
  * whose rows carry the rate. Either way it takes `rate:manage`, the same as adding one by hand.
  */
 function mayAddLaborClass(env: Env): boolean {
-  if (!canPulse(env.access, 'rate:manage')) return false;
+  if (!mayPulse(env.ctx, env.access, 'rate:manage')) return false;
   return env.stream === 'labor_rates' ? env.options.createMissing : env.options.createLaborClasses;
 }
 
@@ -1561,7 +1561,7 @@ async function planBatch(
     executor,
     ctx,
     access,
-    { ...options, createMissing: options.createMissing && canPulse(access, 'job:manage') },
+    { ...options, createMissing: options.createMissing && mayPulse(ctx, access, 'job:manage') },
     batch.id,
     stream,
   );
@@ -1905,7 +1905,7 @@ async function planBatch(
     }
     if (
       handler.floor &&
-      !canPulse(access, 'production:edit_any') &&
+      !mayPulse(ctx, access, 'production:edit_any') &&
       dateField &&
       typeof rec[dateField] === 'string'
     ) {
@@ -2262,10 +2262,10 @@ async function toBatchDTO(
   };
 }
 
-function allowedStreams(access: PulseAccess) {
+function allowedStreams(ctx: DomainContext, access: PulseAccess) {
   return STREAM_IDS.filter(
     (stream) =>
-      canImportStream(access, stream) && (stream !== 'labor_rates' || canPulse(access, 'rate:manage')),
+      canImportStream(access, stream) && (stream !== 'labor_rates' || mayPulse(ctx, access, 'rate:manage')),
   );
 }
 
@@ -2275,7 +2275,7 @@ async function accessFor(ctx: DomainContext, stream: string): Promise<PulseAcces
     throw invalid(`There is no kind of data called ${stream}. Pick one of: ${STREAM_IDS.join(', ')}.`);
   if (!canImportStream(access, stream))
     throw forbidden('Your Pulse role cannot import this kind of file. Ask a manager to do it.');
-  if (stream === 'labor_rates' && !canPulse(access, 'rate:manage'))
+  if (stream === 'labor_rates' && !mayPulse(ctx, access, 'rate:manage'))
     throw forbidden('Only an admin can import labor rates, because they hold wages.');
   return access;
 }
@@ -2697,7 +2697,7 @@ export const importBatchExists = scoped(async function importBatchExists(
   batchId: string,
 ): Promise<boolean> {
   if (!isUuid(batchId)) return false;
-  const allowed = allowedStreams(await pulseAccessFor(ctx));
+  const allowed = allowedStreams(ctx, await pulseAccessFor(ctx));
   const [row] = await db
     .select({ id: importBatches.id })
     .from(importBatches)
@@ -3497,7 +3497,7 @@ export const listImportBatches = scoped(async function listImportBatches(
   filters: { limit?: number; stream?: string | null } = {},
 ): Promise<ImportBatchDTO[]> {
   const access = await pulseAccessFor(ctx);
-  const allowed = allowedStreams(access);
+  const allowed = allowedStreams(ctx, access);
   if (allowed.length === 0) throw forbidden('Your Pulse role cannot see imports.');
   const visible = await db
     .select()
@@ -3523,7 +3523,7 @@ export const listImportBatches = scoped(async function listImportBatches(
 export const listImportStreams = scoped(async function listImportStreams(
   ctx: DomainContext,
 ): Promise<ImportStreamSummaryDTO[]> {
-  const allowed = allowedStreams(await pulseAccessFor(ctx));
+  const allowed = allowedStreams(ctx, await pulseAccessFor(ctx));
   const counts = (await countStreamRows(ctx)).filter((row) => allowed.includes(row.stream));
   const last = await rows<{ stream: string; id: string; at: Date; n: number }>(
     db,

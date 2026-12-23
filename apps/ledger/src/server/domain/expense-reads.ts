@@ -36,6 +36,7 @@ import { orgToday } from './invoices';
 import { findRecord } from './records';
 import { pulseJobLabels, pulseJobOptions, type PulseJobOption } from './pulse-jobs';
 import { actorUserId, type DomainContext } from './_shared';
+import { mayLedger } from './access';
 
 export const EXPENSE_TABS = ['mine', 'waiting', 'to_pay_back', 'all'] as const;
 export type ExpenseTab = (typeof EXPENSE_TABS)[number];
@@ -343,7 +344,7 @@ export const getExpenseDetail = scoped(async function getExpenseDetail(
   );
   const row = result.rows[0];
   if (!row) return null;
-  const seesBooks = access.rights.includes('ap:read');
+  const seesBooks = mayLedger(ctx, access, 'ap:read');
   const [lines, files, settings, count, today, timeline, entries] = await Promise.all([
     db.execute<{
       id: string;
@@ -387,7 +388,7 @@ export const getExpenseDetail = scoped(async function getExpenseDetail(
     lines.rows.map((line) => line.pulse_job_id).filter((id): id is string => Boolean(id)),
   );
   const sentToMe = row.approver_id !== null && row.approver_id === me;
-  const canApproveRight = access.rights.includes('expense:approve') && (reach === 'all' || sentToMe);
+  const canApproveRight = mayLedger(ctx, access, 'expense:approve') && (reach === 'all' || sentToMe);
   let cannotApprove: string | null = null;
   if (row.status !== 'submitted') cannotApprove = 'It is not waiting for approval.';
   else if (!canApproveRight) cannotApprove = 'It was sent to someone else to approve.';
@@ -519,7 +520,7 @@ export const expenseFormData = scoped(async function expenseFormData(
   ctx: DomainContext,
 ): Promise<ExpenseFormData> {
   const { access } = await expenseReach(ctx);
-  if (!access.rights.includes('expense:submit')) throw forbidden("Your Ledger role doesn't add expenses.");
+  if (!mayLedger(ctx, access, 'expense:submit')) throw forbidden("Your Ledger role doesn't add expenses.");
   const me = actorUserId(ctx);
   const [today, categories, cards, customers, jobs, approvers, settings, count, last, mileage] =
     await Promise.all([
@@ -632,7 +633,7 @@ export interface PayBackData {
 /** What Pay people back shows: approved reimbursements by person, accounts to pay from, past payments. */
 export const payBackData = scoped(async function payBackData(ctx: DomainContext): Promise<PayBackData> {
   const { access } = await expenseReach(ctx);
-  if (!access.rights.includes('bill:pay')) throw forbidden("Your Ledger role doesn't pay people back.");
+  if (!mayLedger(ctx, access, 'bill:pay')) throw forbidden("Your Ledger role doesn't pay people back.");
   const today = await orgToday(ctx);
   const [expenses, accounts, owed, payments] = await Promise.all([
     db.execute<{
@@ -730,7 +731,7 @@ export const expensesHome = scoped(async function expensesHome(
   if (!reach) return null;
   const me = actorUserId(ctx);
   if (!me) return null;
-  const pays = access.rights.includes('bill:pay');
+  const pays = mayLedger(ctx, access, 'bill:pay');
   const result = await db.execute<{
     waiting: number;
     sent_back: number;
@@ -747,7 +748,7 @@ export const expensesHome = scoped(async function expensesHome(
   );
   const row = result.rows[0];
   return {
-    waitingForMe: access.rights.includes('expense:approve') ? (row?.waiting ?? 0) : 0,
+    waitingForMe: mayLedger(ctx, access, 'expense:approve') ? (row?.waiting ?? 0) : 0,
     sentBackToMe: row?.sent_back ?? 0,
     myDrafts: row?.drafts ?? 0,
     toPayBackCount: pays ? (row?.to_pay ?? 0) : null,
