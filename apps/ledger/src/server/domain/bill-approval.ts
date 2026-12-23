@@ -16,6 +16,7 @@
  *                     sides are Bills to pay), dated the latest of today and both documents.
  */
 import 'server-only';
+import { notifyPeople } from './notifications';
 import { sql } from 'drizzle-orm';
 import { db, type Transaction } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -46,9 +47,7 @@ async function notify(
   url: string,
 ): Promise<void> {
   if (!userId || userId === actorUserId(ctx)) return;
-  await tx.execute(
-    sql`insert into ledger.notifications (org_id, user_id, kind, params, url) values (${ctx.orgId}::uuid, ${userId}::uuid, ${kind}, ${JSON.stringify(params)}::jsonb, ${url})`,
-  );
+  await notifyPeople(tx, ctx.orgId, [userId], kind, params, url);
 }
 
 const billUrl = (head: Pick<BillHead, 'number' | 'id'>) =>
