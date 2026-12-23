@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { localUrl } from '@kitstak/config/playwright/local-hosts';
 
 /**
  * Views layout checks (views round 3):
@@ -8,7 +9,11 @@ import { expect, test, type Page } from '@playwright/test';
  *   `E2E_BASE_URL=http://localhost:3420 npx playwright test e2e/views-layout.spec.ts`
  */
 
-const ORIGIN = () => process.env.E2E_AUTH_ORIGIN ?? process.env.E2E_BASE_URL ?? 'http://localhost:3400';
+const ORIGIN = () =>
+  localUrl(
+    process.env.E2E_AUTH_ORIGIN ?? process.env.E2E_BASE_URL ?? 'http://localhost:3400',
+    'E2E_AUTH_ORIGIN or E2E_BASE_URL',
+  );
 
 async function signIn(page: Page) {
   const response = await page.request.post('/api/auth/sign-in/email', {
