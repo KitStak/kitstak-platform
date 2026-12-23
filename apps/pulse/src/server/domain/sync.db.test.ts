@@ -164,6 +164,34 @@ describe.skipIf(!ready)('sibling sync with nothing to read', () => {
     await expect(runSync(viewer, 'crm')).rejects.toThrow();
   });
 
+  // DATA-07: a worker that died holding the lease never clears it. Time does.
+  // One lease serves every app here (`runOne`); this workspace has no warehouse to sync.
+  it.each(['crm', 'projects'] as const)(
+    'a %s sync whose worker was lost is taken over once its five minute lease runs out',
+    async (source) => {
+      await org.query(
+        `insert into pulse.sync_state (org_id, source, locked_until) values ($1, $2, now() + interval '5 minutes')
+         on conflict (org_id, source) do update set locked_until = excluded.locked_until`,
+        [org.orgId, source],
+      );
+      expect((await runSync(owner, source))[0]).toMatchObject({
+        status: 'skipped',
+        message: 'A sync is already running. Try again in a minute.',
+      });
+      await org.query(
+        "update pulse.sync_state set locked_until = now() - interval '1 second' where org_id = $1 and source = $2",
+        [org.orgId, source],
+      );
+      expect((await runSync(owner, source))[0]).toMatchObject({ status: 'ok' });
+      const state = await org.query<{ free: boolean; last_status: string }>(
+        'select locked_until is null as free, last_status from pulse.sync_state where org_id = $1 and source = $2',
+        [org.orgId, source],
+      );
+      expect(state).toEqual([{ free: true, last_status: 'ok' }]);
+    },
+    60_000,
+  );
+
   it('refreshes CRM once and retains the WMS note while its warehouse is unavailable', async () => {
     await org.query(
       "insert into pulse.bridge_events (org_id, kind, target_id, payload) values ($1, 'crm_deal_stage_changed', $2, '{}'::jsonb), ($1, 'wms_work_order_changed', 'wo-1', '{}'::jsonb)",

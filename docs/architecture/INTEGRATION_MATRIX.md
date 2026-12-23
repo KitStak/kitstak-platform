@@ -407,9 +407,15 @@ twice changes nothing.
 
 Ledger's Connected apps screen dates its last warehouse sync from the newest done note, so a dismissal moves that
 date. A retry never runs a handler as the operator: it queues the row for the app's own worker. A dismissed row is done, so
-no retry can queue it. Records of recovery are kept for 365 days. Still open for the owner (OR-31): a list inside each
-app's Connected apps screen, and a 30 day limit on parked rows. Today parked rows stay until someone retries or
-dismisses them.
+no retry can queue it. Records of recovery are kept for 365 days.
+
+**The 30 day limit (OR-31).** With `KITSTAK_PARKED_LIMIT=1` the Portal identities tick closes a row parked longer than
+30 days, in all four tables, the way Dismiss does. Nothing is deleted. The receipt reads `expired` and the record in
+`core.event_recoveries` has no person and keeps why the row parked (`expired:<reason>`). At most 100 rows per table,
+workspace and tick. The count starts at `parked_at` for the outbox and Ledger, at the last write for Pulse, and at the
+note's creation for Projects, which stores no park time. The switch is off until the owner turns it on; while it is off
+parked rows stay until someone retries or dismisses them. Still open (OR-31): a list inside each app's Connected apps
+screen.
 
 **Recovery after a lost worker (DATA-07).** `packages/platform/events/test/lost-worker.test.ts` ends a worker's
 database session while its handler runs, in CI and locally. The lease is the row lock, so the database drops it with
