@@ -21,7 +21,7 @@ import { resolvePulseAccess } from '@kitstak/pulse-bridge';
 import type { AppDb } from '@/server/api/db';
 import type { AuthContext } from '@/server/auth/context';
 import { wmsSiblingLevel } from '@/server/auth/entitlements';
-import { crmAccountUrl, crmUrl } from '@/server/crm/accounts';
+import { crmAccountUrl, crmUrl, LIVE_ACCOUNT } from '@/server/crm/accounts';
 import { crmMember, crmViewOf } from '@/server/crm/viewer';
 import { rowsOf } from '@/server/db/sql';
 import { ledgerUrl } from '@/server/ledger/bridge';
@@ -94,10 +94,10 @@ export async function relationship(
     await db.execute(sql`
       select i.id::text as id, i.board_id::text as board_id, i.name, o.slug
         from ${crmRead.customer_links(who.orgId)} l
-        join ${crmRead.items(who.orgId)} i on i.id = l.item_id and i.deleted_at is null and i.archived_at is null
+        join ${crmRead.items(who.orgId)} i on i.id = l.item_id
         join ${crmRead.boards(who.orgId)} b on b.id = i.board_id and b.archived_at is null
         join core.organization o on o.id = l.org_id
-       where l.core_customer_id = ${clientId}::uuid and ${view.visible}
+       where l.core_customer_id = ${clientId}::uuid and ${LIVE_ACCOUNT} and ${view.visible}
        order by i.name, i.id
        limit 5`),
   );

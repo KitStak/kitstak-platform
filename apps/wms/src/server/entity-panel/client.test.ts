@@ -71,7 +71,8 @@ vi.mock('@kitstak/pulse-bridge', async (original) => ({
 vi.mock('@/server/ledger/bridge', () => ({ ledgerUrl: () => 'http://ledger.test' }));
 vi.mock('@/server/projects/bridge', () => ({ getClientProjects: reads.getClientProjects }));
 vi.mock('@/server/pulse/bridge', () => ({ getClientPulse: reads.getClientPulse }));
-vi.mock('@/server/crm/accounts', () => ({
+vi.mock('@/server/crm/accounts', async () => ({
+  LIVE_ACCOUNT: (await import('drizzle-orm')).sql`true`,
   crmUrl: () => 'http://crm.test',
   crmAccountUrl: (base: string, slug: string, board: string, item: string) =>
     `${base}/${slug}/boards/${board}?item=${item}`,

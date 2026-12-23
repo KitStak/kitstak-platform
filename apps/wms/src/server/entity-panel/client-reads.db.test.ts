@@ -126,6 +126,24 @@ describe.skipIf(!run)('the client panel reads on the real database', () => {
     });
   });
 
+  it('shows the same linked records as the CRM card: accounts, and no other linked record', async () => {
+    await inWorld(async ({ db, org, customer, people, write }) => {
+      warehouse.org = org;
+      await write(
+        sql`insert into wms.clients (id, code, name, contact_name, contact_email, phone, billing_plan, status, created_at, updated_at)
+            values (${customer}, 'PANEL', 'Panel Client', '', '', '', '', 'Active', '2026-01-01', '2026-01-01')`,
+      );
+      await write(
+        sql`update crm.boards set kind = 'deals' where org_id = ${org}::uuid and name = 'Private account'`,
+      );
+      const owner = { orgId: org, userId: people.owner };
+      expect(names(await relationship(db, owner, customer))).toEqual(['Open account']);
+      const auth = { user: { id: people.owner, orgId: org }, scope: { clientIds: 'all' } };
+      const card = await getClientCrm(db, auth as unknown as AuthContext, customer);
+      expect(card.accounts.map((account) => account.name)).toEqual(['Open account']);
+    });
+  });
+
   it('the CRM card and its pickers follow the same board rule (F-179)', async () => {
     await inWorld(async ({ db, org, customer, people, write }) => {
       warehouse.org = org;
