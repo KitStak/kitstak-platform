@@ -100,6 +100,13 @@ export async function orgModuleFlags(orgId: string): Promise<OrgModuleFlags> {
   };
 }
 
+// getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
+const readSiblingLevel = createSiblingLevelReader({
+  onReadFailure: 'off',
+  access: (orgId, module, capability) =>
+    getModuleAccess(db as unknown as EntitlementsDb, orgId, module, capability),
+});
+
 /**
  * What the CRM may do with a sibling app's data (CR-4, F-127), the same rule as Projects and
  * Pulse: `read` shows it at full access and read only at view only; `write` (creating tasks,
@@ -115,9 +122,3 @@ export async function orgSiblingLevel(
 ): Promise<SiblingLevel> {
   return readSiblingLevel(orgId, module, use, capability);
 }
-// getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
-const readSiblingLevel = createSiblingLevelReader({
-  onReadFailure: 'off',
-  access: (orgId, module, capability) =>
-    getModuleAccess(db as unknown as EntitlementsDb, orgId, module, capability),
-});

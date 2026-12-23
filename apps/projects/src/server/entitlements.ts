@@ -51,12 +51,6 @@ export async function projectFeatureEnabled(
   return (await getModuleAccess(entitlementsDb(), orgId, 'projects', feature)) === 'full';
 }
 
-export type ModuleFlags = Readonly<Record<Module, boolean>>;
-
-/** Every module's entitlement for the org (app switcher + integration UI gating). */
-export async function orgModuleFlags(orgId: string): Promise<ModuleFlags> {
-  return readModuleFlags(orgId);
-}
 // A failed read throws here (Crew and Ledger answer locked instead): kept as it was.
 const readModuleFlags = createModuleFlagsReader({
   onReadFailure: 'throw',
@@ -67,6 +61,13 @@ const readSiblingLevel = createSiblingLevelReader({
   onReadFailure: 'throw',
   access: (orgId, module, capability) => getModuleAccess(entitlementsDb(), orgId, module, capability),
 });
+
+export type ModuleFlags = Readonly<Record<Module, boolean>>;
+
+/** Every module's entitlement for the org (app switcher + integration UI gating). */
+export async function orgModuleFlags(orgId: string): Promise<ModuleFlags> {
+  return readModuleFlags(orgId);
+}
 
 /**
  * What Projects may do with a sibling app's data (CR-4, F-127): `read` shows it at full access and
