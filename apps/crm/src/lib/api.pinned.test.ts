@@ -1,7 +1,8 @@
 /**
  * Pins what the CRM browser client throws for a failed answer (T-13), so the move to the shared
  * reader `readApiError` cannot change it. Every expectation here is what the client did before
- * the move, including the bodies it never handled.
+ * the move, except the bodies with no `error` object: the client threw a raw TypeError for those
+ * until F-159.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { downloadCsv } from '@/features/admin/api';
@@ -295,13 +296,13 @@ describe('apiRequest: an `error` that is not quite the contract is passed on as 
   });
 });
 
-describe('apiRequest: bodies the client does not handle (pinned as they are, not as they should be)', () => {
-  it('the older body with the message as a string in `error` loses its message and has no code', async () => {
+describe('apiRequest: bodies with no `error` object (F-159)', () => {
+  it('the older body with the message as a string in `error` keeps its message and code', async () => {
     stubFetch(answer(403, { error: 'Not allowed', code: 'FORBIDDEN' }));
     expect(seen(await thrown(apiRequest('/boards')))).toEqual({
       name: 'ApiClientError',
-      code: undefined,
-      message: '',
+      code: 'FORBIDDEN',
+      message: 'Not allowed',
       status: 403,
       details: undefined,
     });
@@ -313,12 +314,18 @@ describe('apiRequest: bodies the client does not handle (pinned as they are, not
     ['`error: null`', { ok: false, error: null }],
     ['JSON null', null],
     ['an array', []],
+    ['`error` as an array', { ok: false, error: [] }],
+    ['an empty string in `error`', { ok: false, error: '' }],
     ['a WMS style success body', { success: true, data: 1 }],
-  ])('%s throws a TypeError, not a client error', async (_name, body) => {
+  ])('%s is an unexpected response with the status', async (_name, body) => {
     stubFetch(answer(500, body));
-    const error = await thrown(apiRequest('/boards'));
-    expect(error).toBeInstanceOf(TypeError);
-    expect(error).not.toBeInstanceOf(ApiClientError);
+    expect(seen(await thrown(apiRequest('/boards')))).toEqual({
+      name: 'ApiClientError',
+      code: 'INVALID_RESPONSE',
+      message: 'Unexpected response from the server.',
+      status: 500,
+      details: undefined,
+    });
   });
 });
 
@@ -429,12 +436,12 @@ describe('requestExport (import and export): a failed answer', () => {
     });
   });
 
-  it('the older string error loses both its message and the code (not handled)', async () => {
+  it('the older string error keeps its message', async () => {
     stubFetch(answer(403, { error: 'Not allowed' }));
     expect(seen(await thrown(call()))).toEqual({
       name: 'ApiClientError',
-      code: undefined,
-      message: '',
+      code: 'FORBIDDEN',
+      message: 'Not allowed',
       status: 403,
       details: undefined,
     });
@@ -517,9 +524,20 @@ describe('uploadForParse (import and export): a failed answer', () => {
     });
   });
 
-  it('a body with no error object throws out of the load handler (not handled)', () => {
-    const { xhr } = upload();
-    expect(() => xhr.finish(500, {})).toThrow(TypeError);
+  it.each([
+    ['an empty object', {}],
+    ['`error: null`', { ok: false, error: null }],
+    ['JSON null', null],
+  ])('%s rejects as an unexpected response, so the upload does not hang (F-159)', async (_name, body) => {
+    const { promise, xhr } = upload();
+    xhr.finish(500, body);
+    expect(seen(await thrown(promise))).toEqual({
+      name: 'ApiClientError',
+      code: 'INVALID_RESPONSE',
+      message: 'The server sent back something unexpected. Try uploading the file again.',
+      status: 500,
+      details: undefined,
+    });
   });
 
   it('a network failure is a network error with status 0', async () => {
