@@ -7,7 +7,9 @@
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { isEditableTarget } from '@/lib/keyboard';
-import { GOTO_SHORTCUTS } from './help-content';
+import type { NavItem, NavMenu } from '@/config/nav-config';
+import { GOTO_SHORTCUTS, type GotoShortcut } from './help-content';
+import { flattenPages } from './search-utils';
 
 /** True when a wizard form has unsaved values. Shortcuts must not navigate away from it. */
 export function dirtyWizardOpen(): boolean {
@@ -16,12 +18,24 @@ export function dirtyWizardOpen(): boolean {
 
 export const GOTO_WINDOW_MS = 1200;
 
-/** Destination for the second key of an armed sequence, or null. */
-export function gotoTarget(key: string): string | null {
-  return GOTO_SHORTCUTS.find((s) => s.key === key.toLowerCase())?.href ?? null;
+/**
+ * The go to keys this person has (UX-04): only those whose page is in the menus and account pages the
+ * shell already filtered by permission and add-on app. The page search lists the same pages.
+ */
+export function gotoShortcutsFor(
+  menus: readonly NavMenu[],
+  extraPages: readonly NavItem[],
+): readonly GotoShortcut[] {
+  const pages = new Set(flattenPages(menus, extraPages).map((page) => page.href));
+  return GOTO_SHORTCUTS.filter((shortcut) => pages.has(shortcut.href));
 }
 
-export function useGotoShortcuts(): void {
+/** Destination for the second key of an armed sequence, or null when the person has no such key. */
+export function gotoTarget(key: string, shortcuts: readonly GotoShortcut[]): string | null {
+  return shortcuts.find((s) => s.key === key.toLowerCase())?.href ?? null;
+}
+
+export function useGotoShortcuts(shortcuts: readonly GotoShortcut[]): void {
   const router = useRouter();
   React.useEffect(() => {
     let armedAt = 0;
@@ -38,7 +52,7 @@ export function useGotoShortcuts(): void {
       const key = event.key.toLowerCase();
       if (armedAt && event.timeStamp - armedAt <= GOTO_WINDOW_MS) {
         armedAt = 0;
-        const href = gotoTarget(key);
+        const href = gotoTarget(key, shortcuts);
         if (href) {
           event.preventDefault();
           router.push(href);
@@ -49,5 +63,5 @@ export function useGotoShortcuts(): void {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [router]);
+  }, [router, shortcuts]);
 }

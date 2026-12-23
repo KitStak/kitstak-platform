@@ -1,6 +1,8 @@
-import { sql } from 'drizzle-orm';
+import fs from 'node:fs';
+import path from 'node:path';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it, vi, describe } from 'vitest';
-import { setSalesWorkflow } from '@kitstak/db/sales-workflows';
+import { approvedProjectSource, setSalesWorkflow } from '@kitstak/db/sales-workflows';
 import { databaseAvailable, ctxFor, createTestOrgs, type TestOrg } from './db-fixture';
 
 vi.setConfig({ testTimeout: 60000, hookTimeout: 90000 });
@@ -12,9 +14,12 @@ describe.skipIf(!(await databaseAvailable()))('CRM sales workflows', async () =>
   const { setCustomerLink } = await import('../wms-link');
   const { startShipment } = await import('../deal-wms-client');
   const { customers } = await import('@kitstak/db/schema');
+  const { commercialQuotes } = await import('@/server/db/schema');
+  const { toAppError } = await import('../../http/errors');
   let fixture: Awaited<ReturnType<typeof createTestOrgs>>;
   let owner: Awaited<ReturnType<typeof ctxFor>>, viewer: typeof owner;
   let customerId: string, deal: string;
+  let addDeal: (name: string, coreCustomerId: string) => Promise<string>;
   beforeAll(async () => {
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
     fixture = await createTestOrgs([{ key: 'sales', users: { owner: 'owner', viewer: 'viewer' } }]);
@@ -34,21 +39,25 @@ describe.skipIf(!(await databaseAvailable()))('CRM sales workflows', async () =>
       const data = await getBoardPayload(owner, board.id, { limit: 10 });
       return (await createItem(owner, board.id, { name, groupId: data.groups[0]?.id })).id;
     }
+    addDeal = async (name, coreCustomerId) => {
+      const account = await item('crm-accounts', 'Example');
+      await setCustomerLink(owner, account, { coreCustomerId });
+      const id = await item('crm-deals', name);
+      const values = {
+        account: { itemIds: [account] },
+        stage: { labelId: 'won' },
+        deal_value: { amount: 572.5, currency: 'USD' },
+      };
+      await db.execute(
+        sql`update crm.items set values=values||${JSON.stringify(values)}::jsonb where org_id=${orgId} and id=${id}`,
+      );
+      return id;
+    };
     const customer = (
       await db.insert(customers).values({ orgId, code: 'QTE', name: 'Example', status: 'Active' }).returning()
     )[0]!;
     customerId = customer.id;
-    const account = await item('crm-accounts', 'Example');
-    await setCustomerLink(owner, account, { coreCustomerId: customerId });
-    deal = await item('crm-deals', 'First order');
-    const values = {
-      account: { itemIds: [account] },
-      stage: { labelId: 'won' },
-      deal_value: { amount: 572.5, currency: 'USD' },
-    };
-    await db.execute(
-      sql`update crm.items set values=values||${JSON.stringify(values)}::jsonb where org_id=${orgId} and id=${deal}`,
-    );
+    deal = await addDeal('First order', customerId);
   });
   afterAll(async () => {
     vi.unstubAllEnvs();
@@ -81,6 +90,92 @@ describe.skipIf(!(await databaseAvailable()))('CRM sales workflows', async () =>
         'https://projects-git-architecture-flow11-kitstakllc.vercel.app/projects/from-quote/',
       ),
     });
+  });
+  it('keeps the customer name an approved quote had, and refuses any later change (DB-09)', async () => {
+    const { orgId, userId, db } = owner;
+    const customer = async (code: string, name: string) =>
+      (await db.insert(customers).values({ orgId, code, name, status: 'Active' }).returning())[0]!.id;
+    const approve = async (dealId: string, id: string, title: string) => {
+      const saved = await quote(owner, dealId, {
+        title,
+        customerId: id,
+        currency: 'USD',
+        totalCents: '57250',
+      });
+      if (!('id' in saved)) throw Error('Not approved');
+      return saved;
+    };
+    const wrong = await customer('QT1', 'Corner Store');
+    const wrongDeal = await addDeal('Wrong order', wrong);
+    const saved = await approve(wrongDeal, wrong, 'Wrong order');
+    expect(saved.customer).toBe('Corner Store');
+
+    await db.update(customers).set({ name: 'Corner Holdings' }).where(eq(customers.id, wrong));
+    expect(await quote(owner, wrongDeal)).toMatchObject({ id: saved.id, customer: 'Corner Store' });
+    expect(await approvedProjectSource(db, orgId, userId, saved.id)).toMatchObject({
+      customer: 'Corner Store',
+    });
+
+    const right = await customer('QT2', 'Right Store');
+    for (const change of [
+      { customerId: right },
+      { customerName: 'Right Store' },
+      { customerName: null },
+      { title: 'Other' },
+      { totalCents: BigInt(1) },
+      { estimateId: crypto.randomUUID() },
+    ]) {
+      const refused = await db
+        .update(commercialQuotes)
+        .set(change)
+        .where(eq(commercialQuotes.id, saved.id))
+        .then(
+          () => null,
+          (error: unknown) => error,
+        );
+      expect(toAppError(refused)).toMatchObject({
+        code: 'CONFLICT',
+        message: 'An approved quote is fixed. Make a new deal and approve its quote to correct it.',
+      });
+    }
+
+    // The way to correct it: a new deal for the right customer, approved on its own. The first stays.
+    const again = await approve(await addDeal('Right order', right), right, 'Right order');
+    expect(again).toMatchObject({ customer: 'Right Store', title: 'Right order' });
+    expect(await quote(owner, wrongDeal)).toMatchObject({ customer: 'Corner Store', title: 'Wrong order' });
+  });
+  it('gives quotes approved before the change the name of today, once (CRM 0012)', async () => {
+    const { orgId, userId, db } = owner;
+    const statements = fs
+      .readFileSync(path.join(process.cwd(), 'drizzle/0012_quote_customer_name.sql'), 'utf8')
+      .split('--> statement-breakpoint');
+    // One transaction, rolled back: the run never touches another suite's rows for good.
+    await expect(
+      db.transaction(async (tx) => {
+        const [old] = await tx
+          .insert(commercialQuotes)
+          .values({
+            orgId,
+            dealId: crypto.randomUUID(),
+            customerId,
+            title: 'Before 0012',
+            totalCents: BigInt(100),
+            currency: 'USD',
+            approvedBy: userId!,
+          })
+          .returning();
+        const run = async (name: string) => {
+          await tx.update(customers).set({ name }).where(eq(customers.id, customerId));
+          await tx.execute(sql`set constraints all immediate`);
+          for (const statement of statements) await tx.execute(sql.raw(statement));
+          const [row] = await tx.select().from(commercialQuotes).where(eq(commercialQuotes.id, old!.id));
+          return row!.customerName;
+        };
+        expect(await run('Name today')).toBe('Name today');
+        expect(await run('Name later')).toBe('Name today');
+        throw Error('roll back');
+      }),
+    ).rejects.toThrow('roll back');
   });
   it('never ships by default, rolls back receipts and deduplicates retries', async () => {
     const { orgId, userId, db } = owner;

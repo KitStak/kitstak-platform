@@ -641,6 +641,10 @@ change of its vendor or of that name (Ledger 0037, `KL012`). Bills approved befo
 was when 0037 ran. The pay run, payables aging, the 1099 report, the bill CSV exports (read back in by the
 vendor's name) and a Pulse cost line with no description use the name of today on purpose.
 
+An approved CRM quote keeps the customer's name, and the database refuses any later change of the quote (CRM
+0012, `KR001`). A wrong quote is corrected on a new deal. Quotes approved before 0012 hold the name as it was
+when 0012 ran.
+
 Crew approved time stores hours, not the wage. The database refuses to add, change or remove a wage that covers
 a day on an approved week (Crew 0025, `KC006`), so the wage behind approved hours stays as it was. The way to
 correct one is a later start date, or to reopen the week. What still reads live data:

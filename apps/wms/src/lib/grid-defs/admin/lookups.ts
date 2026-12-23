@@ -12,7 +12,7 @@ export type LookupScope = 'global' | 'warehouse' | 'client';
 export interface LookupDef {
   readonly type: LookupType;
   readonly slug: string;
-  /** Singular noun for buttons ("VAS Type" -> "Create New VAS Type"). */
+  /** Singular noun, in sentence case, for buttons and labels ("VAS type" gives the label "VAS type name"). */
   readonly noun: string;
   readonly title: string;
   readonly description: string;
@@ -26,7 +26,7 @@ export const LOOKUP_DEFS: readonly LookupDef[] = [
   {
     type: 'po_type',
     slug: 'purchase-order-type',
-    noun: 'Purchase Order Type',
+    noun: 'Purchase order type',
     title: 'Purchase order type',
     description: 'Types offered on purchase orders and used by screen configuration conditions.',
     scope: 'global',
@@ -34,7 +34,7 @@ export const LOOKUP_DEFS: readonly LookupDef[] = [
   {
     type: 'so_type',
     slug: 'shipment-order-type',
-    noun: 'Shipment Order Type',
+    noun: 'Shipment order type',
     title: 'Shipment order type',
     description: 'Order types for shipment orders, used by job type and workflow conditions.',
     scope: 'global',
@@ -42,7 +42,7 @@ export const LOOKUP_DEFS: readonly LookupDef[] = [
   {
     type: 'order_merge_rule',
     slug: 'order-merge-rule',
-    noun: 'Order Merge Rule',
+    noun: 'Order merge rule',
     title: 'Order merge rule',
     description: 'Which open orders are merged into one shipment before picking, per warehouse.',
     scope: 'warehouse',
@@ -51,7 +51,7 @@ export const LOOKUP_DEFS: readonly LookupDef[] = [
   {
     type: 'work_order_type',
     slug: 'work-order-type',
-    noun: 'Work Order Type',
+    noun: 'Work order type',
     title: 'Work order type',
     description: 'Types of kitting and assembly work orders.',
     scope: 'global',
@@ -59,7 +59,7 @@ export const LOOKUP_DEFS: readonly LookupDef[] = [
   {
     type: 'damage_reason',
     slug: 'damaged-reasons',
-    noun: 'Damage Reason',
+    noun: 'Damage reason',
     title: 'Damage reasons',
     description: 'Reasons offered when stock is marked damaged during picking, counting or receiving.',
     scope: 'global',
@@ -67,7 +67,7 @@ export const LOOKUP_DEFS: readonly LookupDef[] = [
   {
     type: 'pack_type',
     slug: 'pack-types',
-    noun: 'Pack Type',
+    noun: 'Pack type',
     title: 'Pack type',
     description: 'Units of measure for product pack types (Each, Case, Pallet…).',
     scope: 'global',
@@ -75,7 +75,7 @@ export const LOOKUP_DEFS: readonly LookupDef[] = [
   {
     type: 'product_type',
     slug: 'product-types',
-    noun: 'Product Type',
+    noun: 'Product type',
     title: 'Product type',
     description: 'Product types, optionally limited to one client.',
     scope: 'client',
@@ -83,7 +83,7 @@ export const LOOKUP_DEFS: readonly LookupDef[] = [
   {
     type: 'product_group',
     slug: 'product-groups',
-    noun: 'Product Group',
+    noun: 'Product group',
     title: 'Product group',
     description: 'Product groups used for picking, billing and count conditions.',
     scope: 'client',
@@ -91,7 +91,7 @@ export const LOOKUP_DEFS: readonly LookupDef[] = [
   {
     type: 'location_group',
     slug: 'location-group',
-    noun: 'Location Group',
+    noun: 'Location group',
     title: 'Location group',
     description: 'Groups of locations within a warehouse.',
     scope: 'warehouse',
@@ -100,7 +100,7 @@ export const LOOKUP_DEFS: readonly LookupDef[] = [
   {
     type: 'location_zone',
     slug: 'location-zone',
-    noun: 'Location Zone',
+    noun: 'Location zone',
     title: 'Location zone',
     description: 'Zones within a warehouse, used by picking and put-away.',
     scope: 'warehouse',
@@ -110,7 +110,7 @@ export const LOOKUP_DEFS: readonly LookupDef[] = [
   {
     type: 'vas_type',
     slug: 'vas-type',
-    noun: 'VAS Type',
+    noun: 'VAS type',
     title: 'VAS type',
     description: 'Value-added services billed to clients.',
     scope: 'client',
@@ -118,7 +118,7 @@ export const LOOKUP_DEFS: readonly LookupDef[] = [
   {
     type: 'mobile_cart_type',
     slug: 'mobile-cart-type',
-    noun: 'Mobile Cart Type',
+    noun: 'Mobile cart type',
     title: 'Mobile cart type',
     description: 'Cart layouts (levels × columns, cart and cell dimensions) for pick-and-sort carts.',
     scope: 'warehouse',
@@ -126,7 +126,7 @@ export const LOOKUP_DEFS: readonly LookupDef[] = [
   {
     type: 'packing_warning_type',
     slug: 'packing-warning-type',
-    noun: 'Packing Warning Type',
+    noun: 'Packing warning type',
     title: 'Packing warning type',
     description: 'Warnings shown to packers for an order (fragile, gift, inspect…).',
     scope: 'global',
@@ -134,7 +134,7 @@ export const LOOKUP_DEFS: readonly LookupDef[] = [
   {
     type: 'custom_carrier',
     slug: 'custom-carrier',
-    noun: 'Custom Carrier',
+    noun: 'Custom carrier',
     title: 'Custom carrier',
     description: 'Carriers without an integration (local courier, customer pickup).',
     scope: 'global',
@@ -143,7 +143,7 @@ export const LOOKUP_DEFS: readonly LookupDef[] = [
   {
     type: 'return_process',
     slug: 'return-process',
-    noun: 'Return Process',
+    noun: 'Return process',
     title: 'Return process',
     description: 'What happens to returned items (restock, quarantine, dispose…).',
     scope: 'global',
@@ -151,7 +151,7 @@ export const LOOKUP_DEFS: readonly LookupDef[] = [
   {
     type: 'adjustment_reason',
     slug: 'inventory-adjustment-reason',
-    noun: 'Inventory Adjustment Reason',
+    noun: 'Inventory adjustment reason',
     title: 'Inventory adjustment reason',
     description: 'Reasons required when inventory is adjusted by hand.',
     scope: 'global',
@@ -159,7 +159,7 @@ export const LOOKUP_DEFS: readonly LookupDef[] = [
   {
     type: 'so_cancel_reason',
     slug: 'shipment-order-cancel-reason',
-    noun: 'Shipment Order Cancel Reason',
+    noun: 'Shipment order cancel reason',
     title: 'Shipment order cancel reason',
     description: 'Reasons offered in the Cancel Order modal.',
     scope: 'global',
@@ -167,7 +167,7 @@ export const LOOKUP_DEFS: readonly LookupDef[] = [
   {
     type: 'return_reason',
     slug: 'return-reason',
-    noun: 'Return Reason',
+    noun: 'Return reason',
     title: 'Return reason',
     description: 'Customer and actual reasons recorded on return orders.',
     scope: 'global',
@@ -192,7 +192,7 @@ export interface DataSetupNavDef {
 /** Data Setup nav: Auto Code Generation, then every lookup that has its own page. */
 export function dataSetupNavDefs(): readonly DataSetupNavDef[] {
   return [
-    { slug: CODE_GENERATION_SLUG, title: 'Auto Code Generation', countType: null },
+    { slug: CODE_GENERATION_SLUG, title: 'Auto code generation', countType: null },
     ...LOOKUP_DEFS.filter((d) => !EMBEDDED_LOOKUPS[d.slug]).map((d) => ({
       slug: d.slug,
       title: d.title,

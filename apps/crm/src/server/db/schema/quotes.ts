@@ -12,6 +12,8 @@ export const commercialQuotes = crmSchema
         .references(() => organization.id, { onDelete: 'cascade' }),
       dealId: uuid('deal_id').notNull(),
       customerId: uuid('customer_id').notNull(),
+      /** The customer's name when the quote was approved (0012). */
+      customerName: text('customer_name'),
       title: text('title').notNull(),
       totalCents: bigint('total_cents', { mode: 'bigint' }).notNull(),
       currency: text('currency').notNull(),

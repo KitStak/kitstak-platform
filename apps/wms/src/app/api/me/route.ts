@@ -15,6 +15,7 @@ import {
   hasWarehouse,
 } from '@/server/auth/scope';
 import { clients, users, warehouses } from '@/server/db/schema';
+import { recordPanelTypes } from '@/server/entity-panel/panels';
 import { listActiveAppKeys } from '@/server/shell/active-apps';
 
 const MAX_CONTEXT_CLIENTS = 1000;
@@ -91,6 +92,7 @@ export const GET = defineRoute({
       context: auth.context,
       contextOptions: await contextOptions(db, auth),
       activeApps: await listActiveAppKeys(db),
+      recordPanels: await recordPanelTypes(db, auth),
       preferences,
       session: { id: auth.user.sessionId, expiresAt: auth.user.sessionExpiresAt },
     };

@@ -11,7 +11,14 @@ import {
   TableRow,
 } from '@/components/ui';
 import { listChart } from '@/server/domain/chart';
-import { connectedApps, type ConnectedApp, type ConnectedAppStatus } from '@/server/domain/connected-apps';
+import { ParkedDeliveries } from '@kitstak/ui/parked-deliveries';
+import { appUrls } from '@/server/env';
+import {
+  connectedApps,
+  parkedForLedger,
+  type ConnectedApp,
+  type ConnectedAppStatus,
+} from '@/server/domain/connected-apps';
 import { wmsChangesAfterSending } from '@/server/domain/wms-bills';
 import { formatIsoDate } from '@/lib/dates';
 import { listItems } from '@/server/domain/items';
@@ -480,14 +487,15 @@ function AppCard({ app, children }: { readonly app: ConnectedApp; readonly child
 }
 
 export async function AppsSection({ page }: { readonly page: LedgerPage }) {
-  const [mappings, items, apps, changes] = await Promise.all([
+  const manage = page.can('settings:manage');
+  const [mappings, items, apps, changes, parked] = await Promise.all([
     listMappings(page.ctx),
     listItems(page.ctx),
     connectedApps(page.ctx),
     wmsChangesAfterSending(page.ctx),
+    manage ? parkedForLedger(page.ctx) : null,
   ]);
   const wmsRows: WmsChangeRow[] = changes.map((row) => ({ ...row }));
-  const manage = page.can('settings:manage');
   const options = items.map((item) => ({ value: item.id, label: `${item.code} ${item.name}` }));
   const sources = (Object.keys(SOURCE_WORDS) as MappingSource[]).filter(
     (source) => KNOWN_MAPPING_KEYS[source].length > 0 || mappings.some((row) => row.source === source),
@@ -511,6 +519,7 @@ export async function AppsSection({ page }: { readonly page: LedgerPage }) {
             </AppCard>
           ))}
         </ul>
+        {manage ? <ParkedDeliveries app="Ledger" parked={parked} portalUrl={appUrls().portal} /> : null}
       </section>
       <section className="flex flex-col gap-6" data-testid="source-mappings" aria-labelledby="mappings-title">
         <div>
