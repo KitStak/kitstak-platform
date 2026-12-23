@@ -122,8 +122,11 @@ describe('handheld screen routes are gated on the server (DYN-25)', () => {
     }
     // An admin passes every gate. Made-up ids then miss in the handler, which is not a refusal.
     const admin = await signInCookieForUser(current.db, current.ids.admin);
-    for (const route of routes(admin))
-      expect([401, 402, 403], route.screen).not.toContain((await route.run()).status);
+    for (const route of routes(admin)) {
+      const status = (await route.run()).status;
+      expect([401, 402, 403], route.screen).not.toContain(status);
+      expect(status, route.screen).toBeLessThan(500);
+    }
   });
 
   it('refuses every route when the organization does not have the WMS', async () => {
@@ -156,7 +159,10 @@ describe('handheld screen routes are gated on the server (DYN-25)', () => {
       if (route.change) {
         expect(response.status, route.screen).toBe(402);
         expect(await code(response), route.screen).toBe('PLAN_READ_ONLY');
-      } else expect([401, 402, 403], route.screen).not.toContain(response.status);
+      } else {
+        expect([401, 402, 403], route.screen).not.toContain(response.status);
+        expect(response.status, route.screen).toBeLessThan(500);
+      }
     }
   });
 });
