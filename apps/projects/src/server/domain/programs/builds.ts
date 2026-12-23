@@ -18,7 +18,6 @@ import {
   ZERO,
 } from '@kitstak/programs-engine/money';
 import { nextWorkDay } from '@kitstak/programs-engine/schedule';
-import { linkRecords } from '@kitstak/db/record-links';
 import { db, type Executor } from '@/server/db';
 import { isIsoDate } from '@/lib/dates';
 import { ranksBetween } from '@/lib/rank';
@@ -61,6 +60,7 @@ import { refreshLedgerFor } from './ledger';
 import { assertOpen, containerLocks, isLocked, type ProgramLocks } from './locks';
 import { jobPricesFor, resolvePostings } from './postings';
 import { restampOutput, versionsFor } from './pricing';
+import { storeRecordLink } from './record-link-store';
 
 const MAX_ROWS = 500;
 const QTY = /^\d{1,8}(\.\d{1,3})?$/;
@@ -1539,12 +1539,10 @@ export async function splitBuildIn(
   const doneOrCancel = completed > ZERO ? 'done' : 'cancelled';
   await setStatus(tx, ctx, container, taskId, await statusOf(tx, container.project.id, doneOrCancel));
   try {
-    await linkRecords(shared(tx), {
-      orgId: ctx.orgId,
+    await storeRecordLink(tx, ctx, {
       from: { type: 'pm_build', id: created.taskId },
       to: { type: 'pm_build', id: taskId },
       relation: 'created_from',
-      createdBy: ctx.userId,
     });
   } catch {
     // The split_from_id column already records where it came from.
