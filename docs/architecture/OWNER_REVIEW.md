@@ -250,3 +250,66 @@ Everything still waiting on the owner, in three kinds. Nothing here is done from
 | Log service   | Axiom (or an equal) for logs and alerts, Vercel log drains and the Supabase log drain add-on, about $60 a month per drain (ADR-024) | After the first paying customer; needs the owner's approval |
 | Error tracker | A hosted error tracker after the log service (RD-8, OR-39)                                                                          | After the log service                                       |
 | Stripe live   | Live payment processing and its fees (`docs/billing/GO-LIVE.md`)                                                                    | With the live billing approval                              |
+
+## Open for the owner after the fan-out, 2026-12-23
+
+Fifty fan-out PRs merged on December 22 and 23 ([`EXECUTION_LOG.md`](EXECUTION_LOG.md)). Every merge skipped the
+deploy, so production has none of it. This section lists what those PRs left for a person: the release steps, the
+choices no session made, and the gaps they named and did not fix. PRs still open then (#451, #522, #483 and the
+rest) add theirs when they merge.
+
+**Release steps (a person runs them, after a Supabase backup)**
+
+| Step | What                                                                                                                                                                                              | From                         |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| 1    | Run the pending migrations in the documented order before the deploy. On `main` and applied nowhere: Core 0064, Projects 0017 and 0018, Pulse 0036, Ledger 0032. No build applies these by itself | #440, #441, #447, #450, #469 |
+| 2    | Apply `deploy/tenant-guards/runtime.sql` to production. LIFE-06 is not complete without it                                                                                                        | #462                         |
+| 3    | Run the read only catalog audit in `deploy/data-fixes/` on production, then the service code bindings file                                                                                        | #454                         |
+| 4    | Run the hosted lost worker check, D9 in [`INTEGRATION_MATRIX.md`](INTEGRATION_MATRIX.md). DATA-07 waits on it                                                                                     | #515                         |
+| 5    | After the release, download "Export everything" once as an admin on the hosted WMS, CRM and Crew                                                                                                  | #478, #480, #506             |
+
+**Decisions**
+
+| Id     | What needs a choice                                                                                                                                                                        | From       |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
+| OR-105 | What a WMS bill, a CRM quote and a Crew approval print after a customer is renamed. Only the Ledger invoice keeps its issued header today. `READINESS.md` 9.3 lists the documents          | #450       |
+| OR-106 | Codes for the Pulse services, Crew departments and Projects documents that have none. The audit lists them                                                                                 | #454       |
+| OR-107 | Whether the `rate` column of the WMS billing charges workbook is hidden from a reader who may not see rates                                                                                | #458       |
+| OR-108 | What a confirmed shipment does in the CRM and in Ledger. It reaches Pulse only                                                                                                             | #469       |
+| OR-109 | The 74 WMS permission keys that no check reads: build each check or remove the key (OR-70). Handheld picking is part of this                                                               | #475, #477 |
+| OR-110 | Seven differences between apps in how plan and module access is read, among them the answer when the read fails. Each is kept as an option in `@kitstak/entitlements/plan-gate`            | #495       |
+| OR-111 | Whether a one site Crew supervisor may add a punch for a person from another site. Today the add is allowed                                                                                | #508       |
+| OR-112 | Six origin rule choices, first among them that the shared default accepts `Origin: null` when the trusted list holds `null`. The Portal session POST routes have no origin check           | #509       |
+| OR-113 | A list of parked deliveries inside each app, and a 30 day limit on parked rows (OR-31)                                                                                                     | #515       |
+| OR-114 | A real HTTP 403 status on a refused page. It needs the experimental `authInterrupts` setting of Next.js. Only the WMS sends one today                                                      | #455       |
+| OR-115 | What a large workspace gets when its export passes the limit: the WMS stops at 240 seconds or 3.5 GB with no way to continue, and the Crew people file stops at 5000 people with no notice | #480, #506 |
+| OR-116 | Whether to keep six rows at IMPLEMENTED or accept them as verified: FB-02 and FB-06 (nightly matrix only), FB-03 (browser pass on a local build) and DYN-18, DYN-21, DYN-23 (WMS only)     | #460, #475 |
+
+**Gaps the PRs named and did not fix**
+
+Each becomes an F-n item in `docs/MASTER_FIX_LIST.md` when it is picked up.
+
+| Area     | Gap                                                                                                                                                                               | From       |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| CRM      | Five reads in `apps/crm/src/server/services/item-reads.ts` filter by ids taken from rows of the org and carry no `org_id` condition of their own                                  | #478       |
+| CRM      | Mirror columns read linked items with no board visibility check                                                                                                                   | #458       |
+| CRM      | The CRM still writes `core.organization` and `core.member` directly (AF-40)                                                                                                       | #445       |
+| CRM      | Two links made in opposite directions at once can deadlock. Import update, import undo and column delete or convert take no lock                                                  | #461       |
+| CRM      | "New board" is enabled for a member where only admins create workspaces. The server refuses                                                                                       | #493       |
+| CRM      | The CRM and Crew exports send one buffered ZIP, which Vercel refuses above 4.5 MB (F-138, open)                                                                                   | #478, #480 |
+| WMS      | A label can be paid for with no row when the transaction fails after the carrier call. Only Stamps sends an idempotency key. The order page void routes do not clear a linked RMA | #474       |
+| WMS      | The print and label routes were not fully read for DYN-27                                                                                                                         | #458       |
+| WMS      | `round9-demo-feed.test.ts` fails when it runs between 06:00 and 06:06 UTC. It failed two unrelated PRs                                                                            | #503, #517 |
+| MCP      | The WMS orders tool returns `total_shipping_cost` through the shared read only role                                                                                               | #458       |
+| Billing  | A gateway webhook that lands before the retry leaves no audit line naming the person for undo cancel, pause and undo pause                                                        | #457       |
+| Portal   | A customer made in Portal has no WMS client row until the WMS gives it one                                                                                                        | #468       |
+| Portal   | Projects and Portal send no page content security policy. The WMS and Web policies were out of scope                                                                              | #514       |
+| Crew     | The agent endpoint path does not make the default site                                                                                                                            | #487       |
+| Crew     | The home hours widget, and the Ledger "You owe" tile, are not gated by plan yet                                                                                                   | #481       |
+| Crew     | `everythingAccess` has no explicit check that the actor is a person                                                                                                               | #480       |
+| Ledger   | A member with no Ledger role who opens a page still makes the defaults. The QuickBooks OAuth routes gate on their own                                                             | #488       |
+| Shared   | The `db.ts` guard copies behave differently: Pulse rechecks every 30 seconds and refuses in production, Crew and Ledger go ahead guarded                                          | #482       |
+| Shared   | 260 role name comparisons are frozen in place, not moved to registry ids                                                                                                          | #456       |
+| Shared   | The WMS and Portal keep their own auth wrappers                                                                                                                                   | #489       |
+| UX       | Open UX-08 items: two Ledger hints, the Projects automations tab and the "Coming soon" labels                                                                                     | #497       |
+| Projects | `createProgram` links a CRM account id with no check that it exists or that the person may see it                                                                                 | #522       |

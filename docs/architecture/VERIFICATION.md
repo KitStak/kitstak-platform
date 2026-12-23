@@ -4,6 +4,187 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-038 Fan-out implementation evidence
+
+December 23, 2026. Rows that the fan-out merges moved without reaching VERIFIED COMPLETE, and rows whose note
+changed while the status word stayed. No row is verified complete on this entry. Each PR is named with its merge
+commit on `main`.
+
+Every PR here had all 15 CI checks green on its head before the merge: typecheck, lint, unit tests, DB tests and
+the production build of the apps it touched, plus the format check and the Claude review. CI ran on each PR head,
+not on the merged result. The browser screens, the role HTTP comparison and the configuration matrix are nightly
+suites and did not run per PR. The last nightly run was on `4d9fb3f7`, before the first of these merges. The
+`main` run on `e2955970` had not finished when this was written.
+
+- **T-03 · MOD-06, DATA-01, DB-07.** #447 `188a011c`, with Core 0064. `packages/db/src/customer-delete-guard.db.test.ts`
+  covers a referenced customer that cannot be deleted, kept links, archive and the organization cascade.
+  `packages/db/src/master-writers.test.ts` pins one Core writer set per master table. WMS `core-sync.test.ts` has
+  "a deleted client keeps its core customer, archived, and its code stays taken". MOD-06 is claimed for the client
+  delete part only. Its subscription lifecycle part stays with T-26, so the row stays partial.
+- **T-04 · EVT-04, DATA-07.** #515 `25612373`. `packages/db/src/delivery-operations.db.test.ts` and Portal
+  `inbox-recovery.db.test.ts` cover Dismiss and Retry for the outbox and the Projects, Ledger and Pulse inboxes,
+  with the audit row. `packages/platform/events/test/lost-worker.test.ts` ends a worker's database session while
+  its handler runs. DATA-07 stays partial until the hosted lost worker check under D9 of
+  [`INTEGRATION_MATRIX.md`](INTEGRATION_MATRIX.md) is run. Open for the owner under OR-31: a list inside each
+  app and a 30 day limit on parked rows.
+- **T-10 · ME-10, ME-11, ME-12.** #454 `9fc225a3`. Status unchanged. Two data fix files under
+  `deploy/data-fixes/`, a read only audit and the service code bindings, rehearsed on a local database. Neither
+  was run on Preview or production. The services, departments and documents with no code need a person's choice.
+- **T-13 · CORE-14, MAINT-03, MAINT-06, MAINT-07.** #453 `80bbc29d`, #463 `6ae6bd9c`, #482 `aeb3bc4e`, #489
+  `b3c1452b`, #495 `cd8127ab`, #509 `c440d839` and #514 `3b004dbe`. One API error schema with
+  `packages/contracts/src/api-error.test.ts`, `api-error-contract.test.ts` in Crew, Ledger, Projects, Pulse and
+  CRM, and Portal `api-error.test.ts`. One copy each of the database scope (`packages/db/src/db-scope.test.ts`),
+  the auth wrapper of five apps (`packages/billing/src/app-auth.test.ts`), the plan gate and readers
+  (`packages/entitlements/src/plan-gate.test.ts`), the origin rule (`packages/auth/src/request-guards.test.ts`)
+  and the CSP builder (`packages/auth/src/content-security-policy.test.ts`). Each move has characterization tests
+  in the apps that passed before and after it: `db/scope.test.ts`, `auth.test.ts`,
+  `plan-gate.characterization.test.ts`, the CRM and WMS `origin-decision-table.test.ts` and `csp.pinned.test.ts`.
+  The WMS still sends a plain string error, and only the Portal launcher reads refusals through `readApiError`.
+  `db.ts`, the access readers and the WMS and Portal wrappers are still copied, so MAINT-03 stays INCONSISTENT.
+  Every difference between copies was kept as an explicit option, not unified.
+- **T-14 · DYN-13, DYN-14, DYN-16, DYN-19, UX-02 to UX-06, UX-08.** #448 `6eca05d1`, #455 `d11c5552`, #464
+  `a7bc2ded`, #471 `8d7b957a`, #481 `6d4a5ac5`, #486 `bbe8ace4`, #496 `b28d462a`, #497 `d431ebfd` and #502
+  `df67594b`. Tests named: `packages/ui/src/label-primitives.test.tsx`, Projects `page.test.ts` and
+  `forbidden-page.test.tsx`, Projects `create-menu.test.ts`, `write-paths.test.ts` in five apps, WMS
+  `dashboard-permissions.test.ts` and `dashboard-access.test.ts`, Crew and Pulse `nav.test.ts`, WMS
+  `sentence-case.test.ts`, Pulse `rule-kinds.test.ts`, Projects `record-trigger-types.test.ts`, Ledger
+  `agency-hours.test.ts` and the `mobile-nav` tests of Crew, Pulse, Ledger and the WMS. #525 `4abdd8ec` adds the place check to New task
+  and New build (`create-menu.test.ts`, `programs.db.test.ts`), so DYN-16 is implemented. Only the WMS sends a real 403 status. Layout at phone widths and the view only guard in
+  Crew, Ledger and Projects still need a browser pass. The open items of each row are in the matrix.
+- **T-17 · EVT-06.** #469 `3943c5ab`, with Pulse 0036. `packages/platform/events/test/workflows.test.ts`, Pulse
+  `shipment-events.db.test.ts` and WMS `shipment-confirmed.test.ts`. `shipment.confirmed.v1` runs from the WMS
+  ship transaction to Pulse. Two of seven types are delivered. CRM and Ledger are not live destinations for it.
+- **T-19 · CFG-10.** #508 `473f7cf1`. `packages/config-matrix/src/roles/contract.test.ts` and `runner.test.ts`,
+  `role-contract.test.ts` in all seven apps and the `scoped-users` tests of WMS, Crew and Projects. Not covered:
+  S-6 and several negative cases, as [`CONFIGURATION_MATRIX.md`](CONFIGURATION_MATRIX.md) section 4.4 lists. The
+  four large WMS roles are sampled, with the total pinned.
+- **T-20 · AZ-21.** #456 `462b98e8`. `registry.test.ts`, `wrappers.test.ts`, `golden.test.ts` and
+  `inline-role-checks.test.ts` in `packages/permissions/test`. The 260 role name comparisons are frozen, not
+  moved. The scan test timed out on `main` under load and #523 `67eb58ab` (F-139) fixed it.
+- **T-21 · DB-05, DB-08.** #457 `fcca7c3e`, #461 `a35e1080`, #465 `24d6ecbc`, #466 `791d4129`, #467 `d0ac1a2f`,
+  #474 `a9ba9ff3` and the audit #476 `487d066a`. `packages/billing/src/server/atomic-writes.db.test.ts`, the
+  "DB-05:" tests in Ledger `sync.db.test.ts` and `projects-tasks.db.test.ts`, Pulse and Projects
+  `atomic-writes.db.test.ts`, WMS `return-label-atomic.test.ts` and CRM `item-concurrency.integration.test.ts`.
+  Limits kept: a gateway or carrier call that succeeds before a failed transaction, same field edits in the CRM
+  as last write wins, and the CRM import and column rewrite paths. [`READINESS.md`](READINESS.md) section 9 holds
+  the audit and what it did not settle.
+- **T-24 · DB-09.** #450 `af489e90`, with Ledger 0032. `invoice-bill-to.db.test.ts` "refuses any other rewrite of
+  the header of an issued invoice, and a void keeps it", beside the six V-032 tests. Invoices issued before the
+  copy existed cannot be recovered. Ledger estimates and statements, WMS bills and CRM quotes still read live
+  data, and a Crew approval stamps no wage.
+- **T-25 · UX-09.** #446 `0a0f5cf5`. `packages/platform/capabilities/test/entity-panel.test.ts`, 31 tests. The
+  section contract and the server resolver only. No panel component and no host uses them yet.
+- **T-26 · LIFE-01, LIFE-04, LIFE-06.** #462 `9ac85833`, #478 `e2955970`, #479 `000e9b8e`, #480 `cc277738`, #487
+  `75170942`, #488 `8981a01f`, #493 `8abd6ed3` and #506 `4804ae4c`. CRM `admin.integration.test.ts` (the SL-5
+  test) and `packages/db/src/org-delete-paths.test.ts`. CRM `export-everything.integration.test.ts`, Crew
+  `export-everything.db.test.ts` and WMS `export-everything.test.ts`. Portal `setup-model.test.ts`, Crew
+  `setup.db.test.ts`, Ledger `first-activation.db.test.ts` and CRM `default-workspace.integration.test.ts`. The
+  three export PRs and the Crew, Ledger and CRM first activation PRs also record a browser pass on a local
+  production build. The CRM and Crew
+  exports send one buffered ZIP, which Vercel refuses above 4.5 MB (F-138). The Projects export is open (#494).
+  LIFE-01 is claimed for the Portal guide, Crew, Ledger and CRM only. LIFE-06 needs
+  `deploy/tenant-guards/runtime.sql` applied to production, an owner step.
+- **Rows with no task · DYN-25, DYN-27, AZ-10, CAP-05, MAINT-10.** #458 `afe6dcf2`, #475 `e2682397`, #477
+  `2f2915f1` and #505 `60851934`. CRM `export-rules.integration.test.ts` and Crew `approvals.db.test.ts`
+  "DYN-27 a payroll file drops pay_type for a reader who may not see pay". WMS `scanner-gates.test.ts`.
+  `packages/permissions/test/unenforced.test.ts` pins the 74 WMS keys with no check, so AZ-10 moves down to
+  partial. `packages/platform/capabilities/test/lifecycle.test.ts` has the two "CAP-05" suites. DYN-27 stays
+  partial on the WMS billing charges `rate` column and the WMS print and label routes.
+
+AZ-03 returns from VERIFIED COMPLETE to PARTIALLY IMPLEMENTED. Its remaining part is F-137, CRM reads from
+Projects following the CRM board rule, in #522, which is open. The V-018 evidence stands for what it tested.
+
+## V-037 Plan, role and state gates
+
+December 23, 2026. DYN-12, DYN-18, DYN-21 and DYN-23. No task owns these rows.
+This entry verifies DYN-12 only. DYN-18, DYN-21 and DYN-23 are held at IMPLEMENTED: each requirement covers
+every app, and the new tests cover the WMS.
+[PR 475](https://github.com/KitStak/kitstak-platform/pull/475) at `cff45673` merged as `e2682397`. Tests only,
+against behavior already on `main`. All 15 CI checks passed on the head.
+
+- DYN-12. `apps/portal/src/features/launcher/launcher-page.test.tsx`, "the plan note on a tile". A view only app
+  keeps its tile and reads "View only". An app in full has no note. A view only app the person has no role in
+  shows no tile.
+- DYN-18. `apps/wms/tests/unit/orders-outbound/order-table-gates.test.ts`, "shows no rows without the view
+  permission and only the assigned customer rows with it". Columns rest on the existing
+  `foundation-f3/core-field-api.test.ts` and `define-route.test.ts`.
+- DYN-21. `apps/wms/tests/unit/orders-outbound/workflow-gates.test.ts` over all 12 shipment order steps: "refuses
+  each step to a person who holds every other step", "runs hold, release and cancel only from a state that allows
+  them" and "refuses every step on a view only plan and opens again when the plan is paid".
+- DYN-23. `apps/wms/tests/unit/reports-analytics/report-gates.test.ts` over all 18 report list routes: "refuses
+  each report without its permission and serves it with that permission alone", "holds export and scheduled
+  delivery to the report permission" and the view only and no WMS cases. A new report route must join the table.
+
+Limits. The new tests cover the Portal launcher and the WMS. For the other apps the PR points at tests that were
+already on `main`: Projects `scoped-project.db.test.ts`, Pulse `reports.db.test.ts`, Crew `approvals.db.test.ts`,
+Ledger `close.db.test.ts`, WMS `work-orders-api.test.ts` and the nightly list reads. It names no file for the
+Pulse, Ledger and Projects report tests. The new tests ran in CI on the PR. No browser run is part of this entry,
+and the nightly suites have not run on `main` since the merge. AZ-10 was in the same PR and is not
+verified. See V-038.
+
+## V-036 Standalone fallbacks
+
+December 23, 2026. FB-02 to FB-06, FB-08 and FB-09. FB-07 was verified in V-024. FB-01 is not covered and stays
+partial.
+This entry verifies FB-04, FB-05, FB-08 and FB-09. FB-02 and FB-06 are held at IMPLEMENTED until the nightly
+matrix has run on `main`, and FB-03 until its browser step is run on a Vercel preview. The limits below say why.
+[PR 460](https://github.com/KitStak/kitstak-platform/pull/460) at `2c9b61de` merged as `18101a0b`.
+[PR 468](https://github.com/KitStak/kitstak-platform/pull/468) at `f43710ee` merged as `82332c32`.
+All 15 CI checks passed on each head.
+
+- FB-04, FB-05, FB-08. `apps/wms/tests/unit/fallbacks/standalone-fallbacks.test.ts` runs the WMS with every
+  partner app locked, through the real route pipeline: "FB-04: exports the charges of a bill to a workbook and
+  sends nothing to Ledger", "FB-05: the assignee picker is the WMS user list and Crew is never read" and "FB-08:
+  an order is taken by hand with no CRM or Projects record".
+- FB-02, FB-06. The configuration matrix surfaces `fallback:FB-02 manual hours` in Projects and
+  `fallback:FB-06 own report` in Projects and Ledger, in `config-matrix.matrix.test.ts` of each app. Hours typed
+  by hand are saved wherever Projects is in full, whatever Crew's state. Each report answers wherever its app is
+  in the plan, whatever Pulse's state.
+- FB-09. `packages/config/fallbacks.test.mjs`, "FB-09: no app defines the tables of another app engine", reads
+  every app schema. `packages/platform/capabilities/test/fallbacks.test.ts` checks that every cross app
+  capability names a documented fallback and that no fallback text sends the person to the missing app.
+- FB-03. `packages/db/src/shared-directory.db.test.ts`, "adds a Core customer for an owner or admin and for
+  nobody else". Portal, Settings, Organization, Shared directory has an "Add a customer" form that writes through
+  the Core customer writer.
+
+Limits. The FB-02 and FB-06 matrix checks are in the nightly suite. They passed on the PR author's local database
+and did not run in PR CI, and no nightly run has covered `main` since the merge. The other tests ran in CI on the
+PR. FB-02 is claimed for manual hours only. The Crew side, `projects.labor.track`, stays planned. FB-09 scans
+table definitions. Pulse's own punches beside Crew are the owner's decision OR-92, named in the test. The PR
+claimed FB-03 once its browser step was ticked. That step ran on a local production build with the plan gate on,
+not on a Vercel preview. The form only creates. Editing and archiving stay with the apps and T-25, and a customer
+made here has no WMS client row until the WMS gives it one.
+
+## V-035 Structural architecture tests
+
+December 23, 2026. CORE-01, DYN-07, MAINT-02, ME-01, DOM-01, DOM-06, EVT-07, DB-11 and UX-07. No task owns these
+rows.
+[PR 445](https://github.com/KitStak/kitstak-platform/pull/445) at `c4f00be3` merged as `56318d63`.
+[PR 526](https://github.com/KitStak/kitstak-platform/pull/526) at `dea3031f` merged as `7be7e8cc`.
+All 15 CI checks passed on each head. Test code only, plus one CI step.
+
+- `packages/config/architecture.test.mjs` runs uncached in the `packages` job. Each rule also runs against a made
+  up breach, so a scan that stops matching fails. Its tests: "MAINT-02: workspace dependencies have no cycle",
+  "MAINT-02: every @kitstak import is a declared dependency, so the manifest graph is the real one", "CORE-01:
+  every app uses the one shared sign-in and the one session cookie", "DYN-07: no app source branches on a named
+  organization or customer", "DB-11: each app declares only its own schema and no app opens a second database",
+  "DOM-01, DOM-06: WMS and Ledger records are defined once and written only by their owner", "EVT-07: bridges
+  take the caller database handle and open no connection of their own" and "UX-07: every app uses the shared
+  tokens, and the product apps the shared marks and switcher".
+- `packages/db/src/architecture.db.test.ts` runs on the migrated database in its own uncached step: "DB-11: every
+  domain is a schema of the one database", "ME-01: the organization and its membership exist once, in core" and
+  "ME-01: every app table that names an organization points at core.organization".
+- CORE-01. #489 moved five apps onto `createAppAuth` after the test was written, and the test failed on `main` at
+  `25612373` (F-140). PR 526 teaches it the wrapper: one `createAuth` or `createAppAuth` per app, and the wrapper
+  is one `createAuth` call. The evidence for CORE-01 is the test as PR 526 left it.
+
+Limits. These are source scans and one database shape test. They exercise no screen. MAINT-02 does not check
+import cycles between files inside one package. DYN-07 pins one exception, the WMS platform slug
+`PLATFORM_ORG_SLUG`. ME-01 finds a foreign key to `core.organization` on 296 of 307 organization columns and pins
+the other 11 by name. CRM still writes `core.organization` and `core.member` directly (AF-40), which is single
+writer work and not this row. DOM-06 excepts the Ledger bridge's own event table. The PR also cites tests that
+were already on `main`, such as WMS `shared-auth-invariants.test.ts` and Ledger `posting-writer.test.ts`.
+
 ## V-034 Production reconciliation and worker tests
 
 December 21, 2026 UTC. This supersedes V-033's initial inventory. An external

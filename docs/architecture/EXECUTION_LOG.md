@@ -5,6 +5,88 @@ exact state and the next step here before it ends, so the next session can resum
 
 ## Current state
 
+### December 22 to 23, 2026. Fan-out merges
+
+Fifty fan-out PRs and two test fixes were squash merged to `main` after #444, from `ce228c1d` (#459) to
+`4abdd8ec` (#525). Each PR took one row, one fix or one slice of a task. None edited the matrix, the verification
+record, this log or the roadmap. This entry and four verification entries bring those up to date.
+[V-035](VERIFICATION.md#v-035-structural-architecture-tests) records the structural rows,
+[V-036](VERIFICATION.md#v-036-standalone-fallbacks) the standalone fallbacks and
+[V-037](VERIFICATION.md#v-037-plan-role-and-state-gates) the plan, role and state gates.
+[V-038](VERIFICATION.md#v-038-fan-out-implementation-evidence) holds every row that moved without reaching
+VERIFIED COMPLETE. The matrix counts 122 of 182 rows verified complete, up from 109. Six rows that a PR claimed as verified are held at IMPLEMENTED: FB-02 and FB-06 until the nightly matrix runs on `main`, FB-03 until a preview pass, and DYN-18, DYN-21 and DYN-23 because the new tests cover the WMS only.
+
+- **Two breakages on `main`, both fixed.** F-139: a permissions scan test in `inline-role-checks.test.ts` timed
+  out under load in the `packages` job after #458. #523 lists each app's files once and gives the suite a 30
+  second limit. F-140: the CORE-01 architecture test of #445 counted direct `createAuth` calls and did not know
+  the shared wrapper that #489 moved five apps onto, so `packages` failed at `25612373`. #526 teaches it
+  `createAppAuth`. Both PRs were green alone; the failure came from the two together.
+- **CI fixes merged on the way.** F-133 (#459), F-134 and F-135 (#485) and F-136 (#491).
+- **Migrations on `main`, applied nowhere by this work.** Core 0064 (#447), Ledger 0032 (#450) and Pulse 0036
+  (#469). #462 changed `deploy/tenant-guards/runtime.sql` and #454 added two data fix files; none was run.
+  Projects 0017 and 0018 came with #440 and #441, merged the same day outside the fan-out.
+- **No deployment.** Every merge used `[skip deploy]`, so nothing was deployed to production.
+- **Held back.** AZ-03 returns to PARTIALLY IMPLEMENTED until F-137 (#522) merges. AZ-23 waits
+  for #470, the Projects export for #494 and LIFE-05 for #451. The CRM and Crew exports need F-138 before a
+  large workspace can download on Vercel.
+- **Not yet run.** The nightly suites last ran on `4d9fb3f7`, before these merges, and the `main` run on
+  `e2955970` had not finished when this was written.
+
+| PR   | Title                                                                                                                          | Merge      | Rows                                                                   | Migration   |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------ | ---------- | ---------------------------------------------------------------------- | ----------- |
+| #445 | Architecture tests for the structural compliance rows (CORE-01, DYN-07, MAINT-02, ME-01, DOM-01, DOM-06, EVT-07, DB-11, UX-07) | `56318d63` | CORE-01, DYN-07, MAINT-02, ME-01, DOM-01, DOM-06, EVT-07, DB-11, UX-07 | None        |
+| #446 | T-25: entity panel section contract and server resolver (UX-09)                                                                | `0a0f5cf5` | UX-09                                                                  | None        |
+| #447 | T-03: Refuse deleting a customer other apps still use                                                                          | `188a011c` | MOD-06, DATA-01, DB-07                                                 | Core 0064   |
+| #448 | T-14: share label colors, badges and the color picker in @kitstak/ui                                                           | `6eca05d1` | UX-02                                                                  | None        |
+| #450 | T-24: Lock the customer header of an issued invoice in the database                                                            | `af489e90` | DB-09                                                                  | Ledger 0032 |
+| #453 | T-13: One API error contract in @kitstak/contracts                                                                             | `80bbc29d` | MAINT-06, MAINT-07, MAINT-03, CORE-14                                  | None        |
+| #454 | T-10: Data fix files for catalog codes (ME-10, ME-11, ME-12)                                                                   | `9fc225a3` | ME-10, ME-11, ME-12                                                    | None        |
+| #455 | T-14: one 403 screen for a page the role does not include                                                                      | `d11c5552` | DYN-19, UX-05                                                          | None        |
+| #456 | AZ-21: Route inline checks through the permission registry and freeze role name comparisons                                    | `462b98e8` | AZ-21                                                                  | None        |
+| #457 | T-21: Billing cancel, pause, checkout and manager writes are atomic (DB-05)                                                    | `fcca7c3e` | DB-05                                                                  | None        |
+| #458 | DYN-27: Exports apply the field and scope rules of the API                                                                     | `afe6dcf2` | DYN-27                                                                 | None        |
+| #459 | F-133: Read the four new Projects program routes in the role checks                                                            | `ce228c1d` | None (F-133)                                                           | None        |
+| #460 | Tests for the standalone fallbacks (FB-02, FB-04, FB-05, FB-06, FB-08, FB-09)                                                  | `18101a0b` | FB-02, FB-04, FB-05, FB-06, FB-08, FB-09                               | None        |
+| #461 | T-21: Lock the item row before every CRM item write (DB-08)                                                                    | `a35e1080` | DB-08                                                                  | None        |
+| #462 | T-26: no data destroyed on a lapsed plan (CRM trash hold, org delete guard)                                                    | `9ac85833` | LIFE-06                                                                | None        |
+| #463 | T-13: Portal answers API errors in the one contract                                                                            | `6ae6bd9c` | MAINT-06, MAINT-07                                                     | None        |
+| #464 | T-14: Projects create menu as one list filtered by role and plan (DYN-16)                                                      | `a7bc2ded` | DYN-16                                                                 | None        |
+| #465 | T-21: Ledger bring in and Projects tasks are one transaction each (DB-05)                                                      | `24d6ecbc` | DB-05                                                                  | None        |
+| #466 | T-21: Pulse bulk adds, scenario to job and usage moves are atomic (DB-05)                                                      | `791d4129` | DB-05                                                                  | None        |
+| #467 | T-21: Projects linked task, Triage accept and build form answers are atomic (DB-05)                                            | `d0ac1a2f` | DB-05                                                                  | None        |
+| #468 | Add Core customer creation in Portal (FB-03)                                                                                   | `82332c32` | FB-03                                                                  | None        |
+| #469 | T-17 EVT-06: shipment.confirmed.v1 from WMS to Pulse                                                                           | `3943c5ab` | EVT-06                                                                 | Pulse 0036  |
+| #471 | T-14: every create screen is on its app's view only list (UX-05)                                                               | `8d7b957a` | UX-05                                                                  | None        |
+| #474 | T-21: RMA return label create and void are one transaction each (DB-05)                                                        | `a9ba9ff3` | DB-05                                                                  | None        |
+| #475 | Tests for plan, role and state gates: DYN-12, DYN-18, DYN-21, DYN-23, AZ-10                                                    | `e2682397` | DYN-12, DYN-18, DYN-21, DYN-23, AZ-10                                  | None        |
+| #476 | T-21: write integrity audit in READINESS.md (DB-05, DB-08, DB-09)                                                              | `487d066a` | DB-05, DB-08, DB-09                                                    | None        |
+| #477 | Test the handheld screen route gates (DYN-25)                                                                                  | `2f2915f1` | DYN-25                                                                 | None        |
+| #478 | T-26: export everything for the CRM (LIFE-04)                                                                                  | `e2955970` | LIFE-04                                                                | None        |
+| #479 | T-26: Setup guide shows the steps of an app added later (LIFE-01)                                                              | `000e9b8e` | LIFE-01                                                                | None        |
+| #480 | T-26: export everything for Crew (LIFE-04)                                                                                     | `cc277738` | LIFE-04                                                                | None        |
+| #481 | T-14: WMS dashboard cards need their grid's view permission (DYN-14)                                                           | `6d4a5ac5` | DYN-14                                                                 | None        |
+| #482 | T-13: Share the org scope and owner handle of the database guard (Crew, Ledger, Pulse)                                         | `aeb3bc4e` | MAINT-03, CORE-14                                                      | None        |
+| #485 | F-134, F-135: Let one app PRs merge and pull the Postgres image from Docker Hub                                                | `66e1e4d0` | None (F-134, F-135)                                                    | None        |
+| #486 | T-14: palette and shortcuts filter pages like the menu in Crew and Pulse (UX-04, DYN-13)                                       | `bbe8ace4` | UX-04, DYN-13                                                          | None        |
+| #487 | T-26: make the default site on first activation of Crew (LIFE-01)                                                              | `75170942` | LIFE-01                                                                | None        |
+| #488 | T-26: make the defaults at every entry point on first activation of Ledger (LIFE-01)                                           | `8981a01f` | LIFE-01                                                                | None        |
+| #489 | T-13: One wrapper for the product apps' Better Auth instance                                                                   | `b3c1452b` | MAINT-03, CORE-14                                                      | None        |
+| #491 | F-136: Pick a live build in the Projects plan test                                                                             | `2885115b` | None (F-136)                                                           | None        |
+| #493 | T-26: set up the default workspace on first activation of CRM (LIFE-01)                                                        | `8abd6ed3` | LIFE-01                                                                | None        |
+| #495 | T-13: One plan gate and entitlement reader factory in @kitstak/entitlements                                                    | `cd8127ab` | MAINT-03, CORE-14                                                      | None        |
+| #496 | T-14: WMS navigation and search groups held in sentence case (UX-03)                                                           | `b28d462a` | UX-03                                                                  | None        |
+| #497 | T-14: working screens stop offering apps the workspace does not have (UX-08)                                                   | `d431ebfd` | UX-08                                                                  | None        |
+| #502 | T-14: phone menu tests for Crew, Pulse, Ledger and the WMS (UX-06)                                                             | `df67594b` | UX-06, UX-04                                                           | None        |
+| #505 | CAP-05: lifecycle rules on every application manifest, with tests                                                              | `60851934` | CAP-05, MAINT-10                                                       | None        |
+| #506 | T-26: export everything for WMS (LIFE-04)                                                                                      | `4804ae4c` | LIFE-04                                                                | None        |
+| #508 | CFG-10: permission contract tests for every app role                                                                           | `473f7cf1` | CFG-10                                                                 | None        |
+| #509 | T-13: CRM and WMS take their origin decision from @kitstak/auth/request-guards (TD-52)                                         | `c440d839` | MAINT-03, CORE-14                                                      | None        |
+| #514 | T-13: Share the Content-Security-Policy builder of CRM, Crew, Ledger and Pulse                                                 | `3b004dbe` | CORE-14, MAINT-03                                                      | None        |
+| #515 | EVT-04, DATA-07: dismiss in every inbox and lost worker recovery proof                                                         | `25612373` | EVT-04, DATA-07                                                        | None        |
+| #523 | F-139: List each app's files once in the permissions scan test                                                                 | `67eb58ab` | None (F-139)                                                           | None        |
+| #526 | F-140: Teach the one identity architecture test the shared auth wrapper                                                        | `7be7e8cc` | None (F-140, the CORE-01 test)                                         | None        |
+| #525 | T-14 DYN-16: New task and New build need a project the person can add to                                                       | `4abdd8ec` | DYN-16                                                                 | None        |
+
 ### December 21, 2026 UTC. Production reconciliation
 
 [V-034](VERIFICATION.md#v-034-production-reconciliation-and-worker-tests) supersedes the initial

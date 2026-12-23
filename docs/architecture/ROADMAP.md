@@ -1,5 +1,55 @@
 # Roadmap
 
+## December 23 implementation checkpoint
+
+The fan-out merges of December 22 to 23 landed slices of the tasks below. No task closes on them. Each still owns
+a row short of IMPLEMENTED, or its PRs name a part that remains. The PR list is in
+[`EXECUTION_LOG.md`](EXECUTION_LOG.md).
+
+- [ ] T-03. Core 0064 refuses deleting a customer that is still in use, and the master writers are pinned
+      (#447). DATA-01 and DB-07 are implemented. Remaining: the subscription lifecycle part of MOD-06, which T-26
+      carries.
+- [ ] T-04. Retry and Dismiss with an audit row work in every inbox, and a lost worker test runs in CI (#515).
+      EVT-04 is implemented. Remaining: the hosted lost worker check for DATA-07 and the owner's OR-31 choices.
+- [ ] T-10 owner steps. The catalog coverage audit and the service code bindings exist as data fix files (#454).
+      Remaining: run the audit on production and choose codes for the services, people and documents that have none.
+      T-10 stays verified complete with these as its accepted limitation.
+- [ ] T-13. One API error contract in six of seven apps, and one copy each of the database scope, auth wrapper,
+      plan gate, origin rule and CSP builder (#453, #463, #482, #489, #495, #509, #514). Remaining: the WMS error
+      body, clients that read the handling table, `db.ts`, the access readers and the WMS and Portal wrappers.
+- [ ] T-14. Shared label primitives, one 403 screen, the Projects create menu as data, the view only lists, WMS
+      dashboard permissions, palette and phone menu filtering, WMS sentence case and fewer offers of missing apps
+      (#448, #455, #464, #471, #481, #486, #496, #497, #502). DYN-16 (with #525), DYN-19 and UX-03 are implemented. Remaining: the open items of DYN-13, DYN-14, UX-01, UX-02, UX-04 to UX-06 and UX-08.
+- [ ] T-16. Every application manifest carries typed lifecycle rules with tests (#505). CAP-05 is implemented.
+      Remaining: CORE-15 and CORE-17, not started.
+- [ ] T-17. `shipment.confirmed.v1` runs from the WMS to Pulse (#469). Remaining: five of the six proposed event
+      types, and the owner's choice of CRM and Ledger effects for a shipment.
+- [ ] T-18. FB-04, FB-05, FB-08 and FB-09 are verified complete; FB-02, FB-03 and FB-06 are implemented and wait for a nightly matrix run and a preview pass (#460, #468). Remaining: FB-01, and LIFE-01
+      for the WMS, Projects and Pulse. The Portal, Crew, Ledger and CRM parts of LIFE-01 landed under T-26.
+- [ ] T-19. A role contract runs through every app's central check, with scoped user tests (#508). Remaining:
+      the cases that `CONFIGURATION_MATRIX.md` section 4.4 lists as not covered.
+- [ ] T-20. Checks resolve through the permission registry (#456). AZ-21 is implemented. Remaining: the 260
+      frozen role name comparisons, AZ-22 and AZ-23 (#470, open).
+- [ ] T-21. The write integrity audit is `READINESS.md` section 9, and its gaps in billing, Ledger, Pulse,
+      Projects, the WMS and CRM item writes are fixed (#457, #461, #465, #466, #467, #474, #476). Remaining: the
+      limits and unsettled paths of DB-05, and the import and column rewrite paths of DB-08.
+- [ ] T-24. The database locks the header of an issued Ledger invoice (#450). Remaining for DB-09: the documents
+      that still read live data, listed for the owner in `READINESS.md` 9.3.
+- [ ] T-25. The entity panel section contract and server resolver exist (#446). Remaining: the panel component,
+      its hosts and the six entity types.
+- [ ] T-26. Export everything is on `main` for CRM, Crew and the WMS, a lapsed plan destroys no data, and first
+      activation makes the defaults in Crew, Ledger and CRM (#462, #478, #479, #480, #487, #488, #493, #506).
+      LIFE-06 is implemented. Remaining: F-138 for the size of the CRM and Crew ZIP, the Projects export (#494), the
+      export offer before removal (#507) and the retention policy (#451).
+
+Rows with no task also moved. The nine structural rows and DYN-12, DYN-18, DYN-21 and DYN-23 are verified complete
+(#445, #475). DYN-25, DYN-27 and AZ-10 are partial with the owner decisions named in the matrix (#458, #475, #477).
+AZ-03 returns to partial until F-137 (#522) merges.
+
+See [V-035](VERIFICATION.md#v-035-structural-architecture-tests),
+[V-036](VERIFICATION.md#v-036-standalone-fallbacks), [V-037](VERIFICATION.md#v-037-plan-role-and-state-gates)
+and [V-038](VERIFICATION.md#v-038-fan-out-implementation-evidence) for the evidence and its limits.
+
 ## December 20 implementation checkpoint
 
 - [x] T-24. Verify invoice header snapshots on issue, reissue and import. Historical backfills can only use details still available.
@@ -147,7 +197,9 @@ These change contracts many apps share. Each starts from its Phase A deliverable
 ## Next
 
 Monitor the identity job and the Pulse job to WMS work order link.
-Keep production on hold.
+The production hold ended on December 21, 2026 ([`DIRECTIVE.md`](DIRECTIVE.md) section 7). Every fan-out merge
+skipped the deploy, so production is behind `main` until the owner runs a release: a Supabase backup, the pending
+migrations, then the deploy ([`docs/DEPLOYMENT.md`](../DEPLOYMENT.md), "Releasing to production").
 
 ## Prior plan and owner decisions
 
