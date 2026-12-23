@@ -135,6 +135,43 @@ describe.skipIf(!available)('AZ-23 revocation takes effect on the next request (
     expect(await call()).toBe(200);
   });
 
+  describe('R3: the IP allow list (F-157)', () => {
+    const KEPT = '203.0.113.9';
+    const REMOVED = '198.51.100.7';
+    /** Writes the settings the way another server process would: this one is not told. */
+    const saveElsewhere = async (settings: { ipAllowListEnabled: boolean; ipAllowList: string[] }) => {
+      const owner = await ctxFor(org, 'owner');
+      await owner.db
+        .update(schema.organization)
+        .set({ metadata: JSON.stringify({ kitstak: { settings, profiles: {} } }) })
+        .where(eq(schema.organization.id, org.orgId));
+    };
+    const boardsFrom = async (ip: string) =>
+      (await boards(request('/api/v1/boards', { 'x-forwarded-for': ip }), context)).status;
+
+    afterEach(async () => {
+      await saveElsewhere({ ipAllowListEnabled: false, ipAllowList: [] });
+    });
+
+    it('refuses an address on the next request after another process takes it off the list', async () => {
+      signIn(org.users.owner!.id);
+      await saveElsewhere({ ipAllowListEnabled: true, ipAllowList: [KEPT, REMOVED] });
+      expect(await boardsFrom(REMOVED)).toBe(200);
+      await saveElsewhere({ ipAllowListEnabled: true, ipAllowList: [KEPT] });
+      expect(await boardsFrom(REMOVED)).toBe(403);
+      expect(await boardsFrom(KEPT)).toBe(200);
+    });
+
+    it('enforces the list on the next request after another process switches it on or off', async () => {
+      signIn(org.users.owner!.id);
+      expect(await boardsFrom(REMOVED)).toBe(200);
+      await saveElsewhere({ ipAllowListEnabled: true, ipAllowList: [KEPT] });
+      expect(await boardsFrom(REMOVED)).toBe(403);
+      await saveElsewhere({ ipAllowListEnabled: false, ipAllowList: [KEPT] });
+      expect(await boardsFrom(REMOVED)).toBe(200);
+    });
+  });
+
   describe('R1: an open event stream (GET /api/v1/stream)', () => {
     /** Opens the real stream route and reads it; `closed` settles when the server ends it. */
     const openStream = async (userKey: string, path: string) => {
