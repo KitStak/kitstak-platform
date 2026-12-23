@@ -955,6 +955,22 @@ invoice), `purgeRecordDocuments` (the files of the sample data) and `removeAppDo
 workspace that is purged). `ledger.attachments` stays for one release with a trigger that copies forward what the
 earlier release writes, changes and deletes.
 
+Projects is on the service too (Projects migration `0020_core_documents`), in a different shape from the plan above.
+The file (bytes, checksum, detected type) is in the service as app `projects`, owned by its task or its project.
+`pm.attachments` stays as the Projects record of what the file is attached to, under the same id. The reason is who
+reads it: Portal counts the documents of an organization from that table through the shared login
+(`packages/db/src/native-catalog.ts`), and the shared login must never reach `core.document_files`. Task moves,
+comment files, the export and the catalog link read the record and did not change. What did change:
+
+- Bytes are never written to `pm.attachments` or to the public Blob store again. A file already in the public store
+  is read from there by the server, after the access check, until the owner step brings it in (F-217).
+- The type is read from the bytes. Projects keeps every kind of file, so the service gained `UNKNOWN_TYPE`: a policy
+  that lists it also keeps bytes the service does not know, always as a download. It also learned AVIF, MP4,
+  QuickTime, WebM, MP3, M4A and WAV.
+- The guard role `pm_app` is made after the Projects migrations, so the guard runner makes its grant and policy as
+  well as the migration (OR-139).
+- A row deleted for good takes its file with it by trigger, because a `core` table cannot cascade from `pm`.
+
 ### 8.3 Workflow engine (CORE-15)
 
 **The problem.** Four engines run rules today and no two agree on what a rule is, when it runs or what a failure

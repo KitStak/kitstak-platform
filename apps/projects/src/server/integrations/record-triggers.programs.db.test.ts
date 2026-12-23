@@ -76,6 +76,93 @@ describe.skipIf(!ready)('record triggers: start a program from a won deal', () =
     expect(after).toHaveLength(1);
   });
 
+  it('keeps the money role of the template or the copied program (F-194)', async () => {
+    const { fixturePayload } = await import('@/server/domain/programs/fixture');
+    const base = fixturePayload({
+      key: 'MROL',
+      name: 'Money role',
+      ownerId: owner.userId,
+      startDate: '2026-11-25',
+      withSchedule: false,
+    });
+    await programs.createProgram(owner, { ...base, priceCard: { ...base.priceCard, rules: [] } });
+    await org.query(
+      `update pm.program_settings set money_min_role = 'owner'
+        where program_id = (select id from pm.projects where org_id = $1 and key = 'MROL')`,
+      [org.orgId],
+    );
+    const { templateId } = await programs.saveProgramTemplate(owner, 'MROL', { name: 'Money role' });
+    for (const from of [{ programTemplateId: templateId }, { copyProgramKey: 'MROL' }]) {
+      const deal = { id: await crmRecord(org), title: 'Won deal' };
+      const config = { action: 'create_program' as const, ownerId: owner.userId, ...from };
+      expect(await triggers.fireDealWonForTest(actor(), config, deal, randomUUID())).toBe(true);
+      const [made] = await org.query<{ role: string }>(
+        `select s.money_min_role as role from pm.program_settings s
+           join pm.projects p on p.id = s.program_id where p.org_id = $1 and p.crm_item_id = $2`,
+        [org.orgId, deal.id],
+      );
+      expect(made?.role).toBe('owner');
+    }
+  });
+
+  it('fills in prices only when the person the recipe runs for may see them (F-193)', async () => {
+    const { fixturePayload } = await import('@/server/domain/programs/fixture');
+    const { addProjectMembers } = await import('@/server/domain/projects');
+    const plain = await org.member('member', 'Pat Plain');
+    const editor = await org.member('member', 'Edie Editor');
+    const base = fixturePayload({
+      key: 'HIDE',
+      name: 'Hidden prices',
+      ownerId: owner.userId,
+      startDate: '2026-11-25',
+      withSchedule: false,
+    });
+    await programs.createProgram(owner, { ...base, priceCard: { ...base.priceCard, rules: [] } });
+    const [source] = await org.query<{ id: string }>(
+      `select id from pm.projects where org_id = $1 and key = 'HIDE'`,
+      [org.orgId],
+    );
+    await addProjectMembers(owner, source!.id, [{ userId: editor.userId, role: 'editor' }]);
+    const { templateId } = await programs.saveProgramTemplate(owner, 'HIDE', { name: 'Hidden prices' });
+    const priceLines = async (who: DomainContext, from: object) => {
+      const deal = { id: await crmRecord(org), title: 'Won deal' };
+      const config = { action: 'create_program' as const, ...from };
+      const runner = { ...who, actorKind: 'automation' as const, automationDepth: 1 };
+      expect(await triggers.fireDealWonForTest(runner, config, deal, randomUUID())).toBe(true);
+      const [row] = await org.query<{ n: number }>(
+        `select ((select count(*) from pm.price_card_lines l join pm.price_card_versions v on v.id = l.version_id
+                   where v.program_id = p.id)
+               + (select count(*) from pm.program_one_time_charges c where c.program_id = p.id))::int as n
+           from pm.projects p where p.org_id = $1 and p.crm_item_id = $2`,
+        [org.orgId, deal.id],
+      );
+      return row!.n;
+    };
+    for (const from of [{ programTemplateId: templateId }, { copyProgramKey: 'HIDE' }]) {
+      expect(await priceLines(plain, from)).toBe(0);
+      expect(await priceLines(editor, from)).toBeGreaterThan(0);
+    }
+
+    // Another person's recipe runs with that person's rights, so an edit needs the editor's own.
+    const [recipe] = await org.query<{ id: string }>(
+      `insert into pm.record_triggers (org_id, kind, name, config, created_by)
+         values ($1, 'crm_deal_won', 'Owner recipe', '{"action":"create_program"}', $2) returning id`,
+      [org.orgId, owner.userId],
+    );
+    for (const from of [{ programTemplateId: templateId }, { copyProgramKey: 'HIDE' }]) {
+      const config = { ...from, ownerId: plain.userId };
+      await expect(triggers.updateRecordTrigger(plain, recipe!.id, { config })).rejects.toThrow(
+        'Money is hidden for your role.',
+      );
+    }
+    await triggers.updateRecordTrigger(owner, recipe!.id, { config: { programTemplateId: templateId } });
+    await expect(
+      triggers.updateRecordTrigger(plain, recipe!.id, { config: { ownerId: plain.userId } }),
+    ).rejects.toThrow('Money is hidden for your role.');
+    await triggers.updateRecordTrigger(plain, recipe!.id, { enabled: false });
+    await triggers.updateRecordTrigger(editor, recipe!.id, { config: { ownerId: editor.userId } });
+  });
+
   it('reads the action from the stored config, defaulting to a project', () => {
     expect(triggers.dealWonAction({})).toBe('create_project');
     expect(triggers.dealWonAction({ action: 'create_project' })).toBe('create_project');

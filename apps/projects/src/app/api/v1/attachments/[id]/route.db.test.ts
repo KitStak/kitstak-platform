@@ -1,30 +1,25 @@
 /**
- * F-199: a file kept in Vercel Blob is stored private and is sent by the route itself, after the
- * access check and with the same headers as a file kept in the database. The browser never gets a
- * storage address. The real domain layer and database run; only the session and the Blob store are
- * set here.
+ * F-217: a file an earlier release kept in the public Blob store is sent by the route itself, after
+ * the access check and with the same headers as every other file. The browser never gets its address.
+ * The real domain layer and database run; only the session and the answer of the store are set here.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DomainContext } from '@/server/domain/_shared';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 
-const { getApiContext, auditDenied, put, get } = vi.hoisted(() => {
-  process.env.BLOB_READ_WRITE_TOKEN = 'test-blob-token';
-  return { getApiContext: vi.fn(), auditDenied: vi.fn(), put: vi.fn(), get: vi.fn() };
-});
+const { getApiContext, auditDenied } = vi.hoisted(() => ({ getApiContext: vi.fn(), auditDenied: vi.fn() }));
 vi.mock('@/server/session', () => ({ getApiContext, auditDenied }));
-vi.mock('@vercel/blob', () => ({ put, get }));
 
-const ready = await databaseReady(['pm.attachments']);
-const PRIVATE_HOST = 'https://store.private.blob.vercel-storage.com';
-const PUBLIC_HOST = 'https://store.public.blob.vercel-storage.com';
-const TEXT = 'Quote for the spring order';
+const ready = await databaseReady(['pm.attachments', 'core.document_files']);
+const ADDRESS = 'https://store.public.blob.vercel-storage.com/projects/proof.png';
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 
-describe.skipIf(!ready)('Files kept in Vercel Blob (F-199)', () => {
+describe.skipIf(!ready)('Files an earlier release kept in the public Blob store (F-217)', () => {
+  const store = vi.fn<typeof fetch>();
   let org: TestOrg;
   let other: TestOrg;
   let owner: DomainContext;
-  let outsider: DomainContext;
+  let guest: DomainContext;
   let stranger: DomainContext;
   let projectId: string;
 
@@ -43,17 +38,12 @@ describe.skipIf(!ready)('Files kept in Vercel Blob (F-199)', () => {
       params: Promise.resolve({ id }),
     });
   };
-  const upload = async (name = 'quote.txt', contentType = 'text/plain') => {
-    const { uploadAttachment } = await import('@/server/domain');
-    return uploadAttachment(owner, { projectId, name, contentType, bytes: new TextEncoder().encode(TEXT) });
-  };
-  /** A row written without the app: a file in the database, or one an earlier release made public. */
-  const insertFile = async (storage: 'db' | 'blob', key: string | null, data: Buffer | null) => {
+  const oldFile = async (address = ADDRESS, contentType = 'image/png') => {
     const id = crypto.randomUUID();
     await org.query(
-      `insert into pm.attachments (id, org_id, project_id, name, content_type, size_bytes, storage, storage_key, data)
-       values ($1, $2, $3, 'quote.txt', 'text/plain', $4, $5, $6, $7)`,
-      [id, org.orgId, projectId, TEXT.length, storage, key, data],
+      `insert into pm.attachments (id, org_id, project_id, name, content_type, size_bytes, storage, storage_key)
+       values ($1, $2, $3, 'proof.png', $4, $5, 'blob', $6)`,
+      [id, org.orgId, projectId, contentType, PNG.byteLength, address],
     );
     return id;
   };
@@ -63,94 +53,88 @@ describe.skipIf(!ready)('Files kept in Vercel Blob (F-199)', () => {
     org = await createTestOrg('blob-files');
     other = await createTestOrg('blob-files-other');
     owner = await org.member('owner');
-    outsider = await org.member('guest');
+    guest = await org.member('guest');
     stranger = await other.member('owner');
-    projectId = (await createProject(owner, { key: 'BLOB', name: 'Blob files' })).id;
+    projectId = (await createProject(owner, { key: 'BLOB', name: 'Blob files', visibility: 'private' })).id;
   });
 
   beforeEach(() => {
-    put.mockReset().mockImplementation(async (path: string) => ({ url: `${PRIVATE_HOST}/${path}` }));
-    get.mockReset().mockImplementation(async () => ({
-      statusCode: 200,
-      stream: new Response(TEXT).body,
-      blob: { contentType: 'text/html' },
-    }));
+    store.mockReset().mockImplementation(async () => new Response(PNG, { headers: { 'X-Store': '1' } }));
+    vi.stubGlobal('fetch', store);
     as(owner);
   });
 
   afterAll(async () => {
+    vi.unstubAllGlobals();
     await org?.destroy();
     await other?.destroy();
   });
 
-  it('stores a new file with private access and keeps no copy in the database', async () => {
-    const file = await upload();
-    expect(put).toHaveBeenCalledOnce();
-    expect(put.mock.calls[0]?.[2]).toMatchObject({ access: 'private', token: 'test-blob-token' });
-    const [row] = await org.query('select storage, storage_key, data from pm.attachments where id = $1', [
-      file.id,
-    ]);
-    expect(row).toMatchObject({ storage: 'blob', data: null });
-    expect(row?.storage_key).toContain(PRIVATE_HOST);
-    expect(JSON.stringify(file)).not.toContain('blob.vercel-storage.com');
-  });
+  it('sends the file with the headers every other file gets, and no address', async () => {
+    const { uploadAttachment } = await import('@/server/domain');
+    const file = { projectId, name: 'proof.png', contentType: 'image/png', bytes: PNG };
+    const current = await open((await uploadAttachment(owner, file)).id);
+    expect(new Uint8Array(await current.arrayBuffer())).toEqual(PNG);
+    expect(store).not.toHaveBeenCalled();
 
-  it('sends the bytes with the headers a file in the database gets, and no address', async () => {
-    const stored = await open(await insertFile('db', null, Buffer.from(TEXT)));
-    expect(get).not.toHaveBeenCalled();
-    const answer = await open((await upload()).id);
-    expect(answer.status).toBe(200);
-    expect(await answer.text()).toBe(TEXT);
-    expect(get.mock.calls[0]).toEqual([
-      expect.stringContaining(PRIVATE_HOST),
-      { access: 'private', token: 'test-blob-token' },
-    ]);
-    const headers = Object.fromEntries(answer.headers);
-    expect(headers).toEqual(Object.fromEntries(stored.headers));
-    expect(headers).toMatchObject({
-      'content-type': 'text/plain',
-      'content-length': String(TEXT.length),
-      'content-disposition': "inline; filename*=UTF-8''quote.txt",
-      'x-content-type-options': 'nosniff',
-    });
+    const old = await open(await oldFile());
+    expect(old.status).toBe(200);
+    expect(new Uint8Array(await old.arrayBuffer())).toEqual(PNG);
+    expect(String(store.mock.calls[0]?.[0])).toBe(ADDRESS);
+    const headers = Object.fromEntries(old.headers);
+    expect(headers).toEqual(Object.fromEntries(current.headers));
+    expect(headers).toMatchObject({ 'content-type': 'image/png', 'x-content-type-options': 'nosniff' });
+    expect(headers['content-disposition']).toMatch(/^inline/);
     expect(headers['cache-control']).toMatch(/^private/);
     expect(headers['content-security-policy']).toMatch(/default-src 'none'.*sandbox/);
     expect(headers).not.toHaveProperty('location');
   });
 
   it('downloads a file on request, and always one that could run in the browser', async () => {
-    const text = await open((await upload()).id, '?download=1');
-    expect(text.headers.get('content-disposition')).toMatch(/^attachment/);
-    const page = await open((await upload('page.html', 'text/html')).id);
+    const asked = await open(await oldFile(), '?download=1');
+    expect(asked.headers.get('content-disposition')).toMatch(/^attachment/);
+    const page = await open(await oldFile(ADDRESS, 'text/html'));
     expect(page.headers.get('content-type')).toBe('application/octet-stream');
     expect(page.headers.get('content-disposition')).toMatch(/^attachment/);
   });
 
-  it('never sends the browser to a file an earlier release made public', async () => {
-    const answer = await open(await insertFile('blob', `${PUBLIC_HOST}/projects/quote.txt`, null));
-    expect(answer.status).toBe(200);
-    expect(answer.headers.has('location')).toBe(false);
-    expect(await answer.text()).toBe(TEXT);
-  });
-
   it('refuses a person without access before the store is asked', async () => {
-    const { id } = await upload();
+    const id = await oldFile();
     for (const [ctx, status] of [
       [null, 401],
       [stranger, 404],
-      [outsider, 404],
+      [guest, 404],
     ] as const) {
       as(ctx);
       const answer = await open(id);
       expect(answer.status).toBe(status);
       expect(await answer.text()).not.toContain('blob.vercel-storage.com');
     }
-    expect(get).not.toHaveBeenCalled();
+    expect(store).not.toHaveBeenCalled();
   });
 
-  it('answers not found when the store no longer has the file', async () => {
-    const { id } = await upload();
-    get.mockResolvedValue(null);
-    expect((await open(id)).status).toBe(404);
+  it('asks no other host', async () => {
+    for (const address of [
+      'https://files.example.test/proof.png',
+      'http://store.public.blob.vercel-storage.com/proof.png',
+      'https://store.public.blob.vercel-storage.com.example.test/proof.png',
+      'proof.png',
+    ])
+      expect((await open(await oldFile(address))).status, address).toBe(404);
+    expect(store).not.toHaveBeenCalled();
+  });
+
+  it('says so when the store has lost the file or fails, without its address', async () => {
+    const id = await oldFile();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    for (const [answer, status] of [
+      [404, 404],
+      [503, 500],
+    ] as const) {
+      store.mockResolvedValue(new Response('no', { status: answer }));
+      const sent = await open(id);
+      expect(sent.status).toBe(status);
+      expect(await sent.text()).not.toContain('blob.vercel-storage.com');
+    }
   });
 });

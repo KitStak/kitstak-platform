@@ -756,7 +756,7 @@ export function ClientWizardDrawer({
   const fromAccount =
     crmAvailable &&
     (selectedAccount?.id !== startAccountId ||
-      (initialAccount?.id === startAccountId && !initialAccount?.linkedClientId))
+      (initialAccount?.id === startAccountId && !initialAccount?.linked))
       ? (selectedAccount ?? null)
       : null;
   // Detach permanently on denial. Restored access must not silently relink a draft.
@@ -770,7 +770,7 @@ export function ClientWizardDrawer({
     if (!startAccountId || dirty || startAccount.isFetching || crmSearch.isFetching) return;
     const account = initialAccount;
     // Once per account; an account already linked to a client is not moved to a new one.
-    if (!account || account.linkedClientId || startedFrom.current === account.id) return;
+    if (!account || account.linked || startedFrom.current === account.id) return;
     startedFrom.current = account.id;
     setFromAccount(account);
   }, [initialAccount, startAccountId, dirty, startAccount.isFetching, crmSearch.isFetching, setFromAccount]);

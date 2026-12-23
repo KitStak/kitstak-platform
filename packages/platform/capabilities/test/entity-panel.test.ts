@@ -485,7 +485,7 @@ describe('panel viewer inputs', () => {
     const role = (warehouse: 'all' | string[]): RoleAssignment => ({
       app: 'wms',
       role: 'custom',
-      permissions: ['wms.customers.view'],
+      permissions: ['wms.clients.view'],
       denies: ['wms.carrier_cost'],
       scopes: { warehouse, client: ['c-1'] },
     });

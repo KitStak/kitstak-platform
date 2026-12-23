@@ -33,7 +33,7 @@ import {
   writeCallLog,
   type ShippingOptions,
 } from './common';
-import { mapSeq, withWriteTx } from '@/server/db/sql';
+import { bestEffort, mapSeq, withWriteTx } from '@/server/db/sql';
 import { isCustomerPickup, pickupLabelMessage } from '@/lib/customer-pickup';
 
 export type ShipmentRow = typeof schema.shipments.$inferSelect;
@@ -276,7 +276,28 @@ async function callCarrier(db: AppDb, ctx: DomainCtx, call: LabelCall, opts?: Sh
             ...label,
             totalAmount: Math.round(label.totalAmount * 100) / 100,
           };
-    return { connection, service, result, startedAt, request };
+    // Logged on its own, before the rows of the label: if those fail, the log still names a label the
+    // carrier has issued, so it can be found and voided (DB-05).
+    const logIds = await mapSeq(result.packages, async (pkg, i) => {
+      const logged = await bestEffort(db, (tx) =>
+        writeCallLog(tx, ctx, {
+          step: 'LabelGeneration',
+          connection,
+          order: call.order,
+          trackingNumber: pkg.trackingNumber,
+          ok: true,
+          httpCode: 200,
+          startedAt,
+          serviceName: service.name,
+          source: call.source,
+          labelType: call.labelType,
+          request: { service: service.serviceCode, package: call.packages[i] },
+          response: { trackingNumber: pkg.trackingNumber, amount: pkg.amount, zone: result.zone },
+        }),
+      );
+      return logged.ok ? logged.value : null;
+    });
+    return { connection, service, result, logIds, startedAt, request };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Label generation failed';
     await writeCallLog(db, ctx, {
@@ -382,21 +403,12 @@ async function insertShipments(
         expiryDate: line.expiryDate,
       });
     }
-    await writeCallLog(tx, ctx, {
-      step: 'LabelGeneration',
-      connection,
-      order: call.order,
-      shipmentId: row.id,
-      trackingNumber: pkg.trackingNumber,
-      ok: true,
-      httpCode: 200,
-      startedAt: carrier.startedAt,
-      serviceName: service.name,
-      source: call.source,
-      labelType: call.labelType,
-      request: { service: service.serviceCode, package: spec },
-      response: { trackingNumber: pkg.trackingNumber, amount: pkg.amount, zone: result.zone },
-    });
+    const logId = carrier.logIds[i];
+    if (logId)
+      await tx
+        .update(schema.carrierCallLogs)
+        .set({ shipmentId: row.id })
+        .where(eq(schema.carrierCallLogs.id, logId));
     return row;
   });
   // End-of-day manifests are maintained as labels are created (docs/requests/shipping.md REQ-1).
@@ -566,14 +578,9 @@ export async function voidLabel(
     });
     throw new DomainError('VALIDATION', `Carrier error: ${message}`);
   }
-  return await withWriteTx(db, async (tx) => {
-    const ids = group.map((g) => g.id);
-    await tx
-      .update(schema.shipments)
-      .set({ labelStatus: 'Voided', voidedAt: new Date().toISOString() })
-      .where(inArray(schema.shipments.id, ids));
-    await detachVoidedFromManifest(tx, ctx, group);
-    await writeCallLog(tx, ctx, {
+  // On its own, so the log still says the carrier voided the label if the rows below fail (DB-05).
+  await bestEffort(db, (tx) =>
+    writeCallLog(tx, ctx, {
       step: 'VoidLabel',
       connection,
       order,
@@ -585,11 +592,34 @@ export async function voidLabel(
       serviceName: shipment.serviceName,
       labelType: shipment.labelType,
       request: { trackingNumber: shipment.trackingNumber },
-      response: { voided: ids.length },
-    });
-    const voidedNumbers = new Set(group.map((g) => g.trackingNumber));
+      response: { voided: group.length },
+    }),
+  );
+  return await withWriteTx(db, async (tx) => {
+    // The carrier call took time: read the labels and the order again under the write lock.
+    const current = await tx
+      .select()
+      .from(schema.shipments)
+      .where(
+        and(
+          inArray(
+            schema.shipments.id,
+            group.map((g) => g.id),
+          ),
+          eq(schema.shipments.labelStatus, 'Active'),
+        ),
+      );
+    if (current.length === 0) throw new DomainError('INVALID_STATE', 'This label is already voided.');
+    const now = await loadOrder(tx, ctx, order.id);
+    const ids = current.map((g) => g.id);
+    await tx
+      .update(schema.shipments)
+      .set({ labelStatus: 'Voided', voidedAt: new Date().toISOString() })
+      .where(inArray(schema.shipments.id, ids));
+    await detachVoidedFromManifest(tx, ctx, current);
+    const voidedNumbers = new Set(current.map((g) => g.trackingNumber));
     if (shipment.labelType === 'Shipping Label') {
-      const remaining = (order.trackingNumbers ?? []).filter((t) => !voidedNumbers.has(t));
+      const remaining = (now.trackingNumbers ?? []).filter((t) => !voidedNumbers.has(t));
       await tx
         .update(schema.shipmentOrders)
         .set({
@@ -604,11 +634,11 @@ export async function voidLabel(
         entityType: 'shipment_order',
         entityId: order.id,
         entityCode: order.code,
-        before: { trackingNumber: order.trackingNumber },
+        before: { trackingNumber: now.trackingNumber },
         after: { trackingNumber: remaining[0] ?? null },
       });
     } else {
-      const remaining = (order.returnTrackingNumbers ?? []).filter((t) => !voidedNumbers.has(t));
+      const remaining = (now.returnTrackingNumbers ?? []).filter((t) => !voidedNumbers.has(t));
       await tx
         .update(schema.shipmentOrders)
         .set({ returnTrackingNumbers: remaining, updatedBy: ctx.userId })
@@ -666,10 +696,12 @@ export async function createReturnLabel(
   return await withWriteTx(db, async (tx) => {
     const [row] = await insertShipments(tx, ctx, call, carrier, opts);
     const tracking = row.trackingNumber;
+    // Read again: another return label may have been added during the carrier call.
+    const now = await loadOrder(tx, ctx, order.id);
     await tx
       .update(schema.shipmentOrders)
       .set({
-        returnTrackingNumbers: [...(order.returnTrackingNumbers ?? []), tracking],
+        returnTrackingNumbers: [...(now.returnTrackingNumbers ?? []), tracking],
         returnShippingCost: row.shippingCost,
         returnCarrierServiceId: carrier.service.id,
         updatedBy: ctx.userId,

@@ -63,8 +63,8 @@ export const PANEL_SECTIONS = {
     entity: 'customer',
     app: 'wms',
     title: 'Warehouse',
-    permission: 'wms.customers.view',
-    actions: [{ id: 'edit', label: 'Edit in WMS', permission: 'wms.customers.edit' }],
+    permission: 'wms.clients.view',
+    actions: [{ id: 'edit', label: 'Edit in WMS', permission: 'wms.clients.edit' }],
     integrations: { crm: 'crm.wms.client_link', projects: 'projects.inventory.availability' },
   },
   'projects.customer.projects': {

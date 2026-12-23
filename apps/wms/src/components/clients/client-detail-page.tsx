@@ -35,6 +35,7 @@ import {
 import { normalizeDefaults, type OrgAddressInput } from '@/lib/grid-defs/organization/common';
 import { AutoBreadcrumbs } from '@/components/layout/page-header';
 import { DetailHeader } from '@/components/shared/detail-header';
+import { RECORD_PANEL_LABEL, useRecordPanel } from '@/components/shared/record-panel';
 import { ActivityTimeline } from '@/components/shared/activity-timeline';
 import { KvList } from '@/components/shared/kv-list';
 import { NotesPanel } from '@/components/shared/notes-panel';
@@ -357,6 +358,7 @@ export function ClientDetailPage({ id }: { readonly id: string }) {
   const [url, setUrl] = useUrlState({ tab: urlParam.enum(TABS, 'overview') });
   const q = useApiQuery<ClientDetail>(['client', id], `/api/clients/${id}`, { staleTime: 0 });
   const [edit, setEdit] = React.useState(false);
+  const recordPanel = useRecordPanel();
   const [log, setLog] = React.useState(false);
   const [confirm, setConfirm] = React.useState<'delete' | 'Active' | 'Inactive' | null>(null);
   const action = useAction([['client', id], ['me']]);
@@ -434,6 +436,13 @@ export function ClientDetailPage({ id }: { readonly id: string }) {
             badges={c.taxId ? <Badge tone="outline">Tax ID {c.taxId}</Badge> : undefined}
             actions={
               <div className="flex items-center gap-2">
+                <Button
+                  aria-haspopup="dialog"
+                  data-testid="record-panel-open"
+                  onClick={() => recordPanel.show({ type: 'customer', id: c.id, name: c.name, code: c.code })}
+                >
+                  {RECORD_PANEL_LABEL}
+                </Button>
                 <DisabledReason reason={perms.edit ? null : NO_PERMISSION}>
                   <Button variant="primary" disabled={!perms.edit} onClick={() => setEdit(true)}>
                     <Pencil className="h-4 w-4" />
@@ -659,6 +668,7 @@ export function ClientDetailPage({ id }: { readonly id: string }) {
           </div>
         ) : null}
       </div>
+      {recordPanel.panel}
       <ClientWizardDrawer open={edit} editId={c.id} onOpenChange={setEdit} onSaved={refetch} />
       <EntityChangeLogDrawer
         open={log}

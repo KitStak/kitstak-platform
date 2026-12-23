@@ -10,6 +10,8 @@ import {
   useQueryClient,
   type QueryKey,
 } from '@tanstack/react-query';
+import { saveExport } from '@kitstak/export-archive/download';
+import { toast } from '@/components/ui';
 import {
   apiFailure,
   apiRequest,
@@ -361,6 +363,11 @@ export async function downloadCsv(
   link.click();
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+}
+
+/** "Export everything": saved only when it arrived whole, and the person is told how it went. */
+export function downloadEverything(orgId: string): Promise<void> {
+  return saveExport(buildApiUrl('/export/everything.zip'), toast, { [ORG_HEADER]: orgId });
 }
 
 export function useApiTokens(scope: 'mine' | 'org') {

@@ -44,6 +44,7 @@ import { useAdminOptions } from '../admin-shared';
 import { CheckboxField, NumberField, SelectField, TextInput, YesNoField } from '../form-controls';
 import { DesignerStep } from './designer';
 import { LayoutThumbnail } from './layout-thumbnail';
+import { NOT_YOUR_CLIENTS } from './printout-list-page';
 
 type F = PrintoutFormValues;
 const opts = (values: readonly string[]) => values.map((v) => ({ value: v, label: v }));
@@ -220,6 +221,11 @@ function OptionsStep({ typeKey }: { readonly typeKey: string }) {
 function ClientsStep({ form, isDefault }: { readonly form: UseFormReturn<F>; readonly isDefault: boolean }) {
   const options = useAdminOptions();
   const allClients = useWatch({ control: form.control, name: 'allClients' });
+  // Someone who works with some of the clients can only pick from those (F-172).
+  const mustPick = !options.everyClient && !isDefault;
+  React.useEffect(() => {
+    if (mustPick && allClients) form.setValue('allClients', false, { shouldDirty: true });
+  }, [mustPick, allClients, form]);
   return (
     <div className="flex flex-col gap-4">
       {isDefault ? (
@@ -240,6 +246,7 @@ function ClientsStep({ form, isDefault }: { readonly form: UseFormReturn<F>; rea
                 title: 'All clients',
                 description: 'Every existing and future client can print with this template.',
                 icon: Building2,
+                disabled: mustPick,
               },
               {
                 value: 'manual',
@@ -467,6 +474,16 @@ export function PrintoutWizardPage({
           action={
             <Link href={`/settings/printouts/${d.typeKey}/${d.id}`} className="text-primary hover:underline">
               Open it there
+            </Link>
+          }
+        />
+      ) : d && !d.editable ? (
+        <EmptyState
+          title="You can't change this template"
+          description={`${NOT_YOUR_CLIENTS}.`}
+          action={
+            <Link href={`/settings/printouts/${typeKey}`} className="text-primary hover:underline">
+              Back to the list
             </Link>
           }
         />

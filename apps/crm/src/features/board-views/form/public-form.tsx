@@ -393,7 +393,7 @@ export function PublicForm({ form, token, preview, decorate, header }: PublicFor
         setErrors(mapped);
         if (issues.length) focusFirstError(Object.keys(mapped));
         else setFormError(error.message);
-      } else if (error instanceof ApiClientError && error.status === 429) {
+      } else if (error instanceof ApiClientError && error.kind === 'rate_limited') {
         setFormError('Too many submissions from this network. Wait a minute and try again.');
       } else {
         setFormError(
