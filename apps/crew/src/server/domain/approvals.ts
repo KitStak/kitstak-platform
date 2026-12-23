@@ -36,6 +36,7 @@ import { inTx, isUuid, todayInZone, type DomainContext } from './_shared';
 import { clockStatuses } from './kiosk-public';
 import { addNotices, noticeSubject } from './notices';
 import { personName } from './schedule-dto';
+import { publishWeekApproved } from './week-events';
 import { ensureTimeOffTypes, paidTypeCodes } from './time-off-core';
 import {
   approvalRow,
@@ -635,6 +636,13 @@ export const approveWeek = scoped(async function approveWeek(
         })),
       );
     }
+    // The versioned event for the other apps (EVT-06), last in this transaction.
+    await publishWeekApproved(tx, ctx, {
+      siteId: site.id,
+      weekStart: input.weekStart,
+      version: row!.version,
+      days,
+    });
     return { approvalId: row!.id, people: peopleCount, hours100, approveCount: row!.approveCount };
   });
 });

@@ -3,13 +3,13 @@
  * rows at once, and pulling the parts a warehouse work order really used into material usage,
  * dated the day the warehouse used them.
  *
- * Bulk adds are all or nothing from the person's point of view: rows are saved one by one through
- * the normal save (so every check, stamp and activity line is the same as a single add), and if
- * one row fails the rows saved before it in the same call are taken back out.
+ * Bulk adds are all or nothing: rows are saved one by one through the normal save (so every
+ * check, stamp and activity line is the same as a single add) inside one transaction, and if one
+ * row fails nothing from the call is kept.
  */
 import 'server-only';
 import { sql, type SQL } from 'drizzle-orm';
-import { db } from '@/server/db';
+import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { DomainError, invalid, isDomainError } from '@/server/errors';
 import { siblingDb, wmsSchemaFor, wmsTableExists } from '@/server/integrations';
@@ -23,13 +23,10 @@ import {
   quantityToScaled,
 } from '@/lib/money';
 import type { CostEntryDTO, MaterialUsageDTO, RevenueEntryDTO, VasEntryDTO } from '@/lib/types';
-import { centsOut, monthStart, rows, todayInZone, type DomainContext } from './_shared';
+import { centsOut, inTx, monthStart, rows, toDomainError, todayInZone, type DomainContext } from './_shared';
 import { requirePulse } from './access';
 import {
-  deleteCost,
   deleteMaterialUsage,
-  deleteRevenue,
-  deleteVasEntry,
   saveCost,
   saveMaterialUsage,
   saveRevenue,
@@ -49,36 +46,32 @@ const MAX_BULK = 200;
 async function bulk<I, T extends { id: string }>(
   ctx: DomainContext,
   inputs: readonly I[],
-  save: (ctx: DomainContext, input: I) => Promise<T>,
-  undo: (ctx: DomainContext, id: string) => Promise<unknown>,
+  save: (ctx: DomainContext, input: I, executor?: Executor) => Promise<T>,
 ): Promise<T[]> {
   if (inputs.length === 0) throw invalid('Add at least one row.');
   if (inputs.length > MAX_BULK)
     throw invalid(`Add ${MAX_BULK} rows or fewer at a time. For more, use Import.`);
-  const saved: T[] = [];
-  for (let index = 0; index < inputs.length; index += 1) {
-    try {
-      saved.push(await save(ctx, inputs[index]!));
-    } catch (error) {
-      for (const row of saved.reverse()) {
-        try {
-          await undo(ctx, row.id);
-        } catch {
-          // The row stays; the message below tells the person which rows to look at.
-        }
+  // One transaction for the whole call: a row that fails takes the rows before it back out with it.
+  return inTx(async (tx) => {
+    const saved: T[] = [];
+    for (let index = 0; index < inputs.length; index += 1) {
+      try {
+        saved.push(await save(ctx, inputs[index]!, tx));
+      } catch (thrown) {
+        const error = toDomainError(thrown);
+        const message = isDomainError(error) ? error.message : 'Something went wrong on our side.';
+        const fields: Record<string, string> = { [`rows.${index}`]: message };
+        if (isDomainError(error) && error.fields)
+          for (const [key, value] of Object.entries(error.fields)) fields[`rows.${index}.${key}`] = value;
+        throw new DomainError(
+          isDomainError(error) ? error.code : 'INTERNAL',
+          `Row ${index + 1}: ${message} Nothing was added.`,
+          fields,
+        );
       }
-      const message = isDomainError(error) ? error.message : 'Something went wrong on our side.';
-      const fields: Record<string, string> = { [`rows.${index}`]: message };
-      if (isDomainError(error) && error.fields)
-        for (const [key, value] of Object.entries(error.fields)) fields[`rows.${index}.${key}`] = value;
-      throw new DomainError(
-        isDomainError(error) ? error.code : 'INTERNAL',
-        `Row ${index + 1}: ${message} Nothing was added.`,
-        fields,
-      );
     }
-  }
-  return saved;
+    return saved;
+  });
 }
 
 export const saveCostsBulk = scoped(
@@ -87,7 +80,6 @@ export const saveCostsBulk = scoped(
       ctx,
       inputs.map((input) => ({ ...input, id: null })),
       saveCost,
-      deleteCost,
     ),
 );
 export const saveMaterialUsageBulk = scoped(
@@ -96,7 +88,6 @@ export const saveMaterialUsageBulk = scoped(
       ctx,
       inputs.map((input) => ({ ...input, id: null })),
       saveMaterialUsage,
-      deleteMaterialUsage,
     ),
 );
 export const saveRevenueBulk = scoped(
@@ -105,7 +96,6 @@ export const saveRevenueBulk = scoped(
       ctx,
       inputs.map((input) => ({ ...input, id: null })),
       saveRevenue,
-      deleteRevenue,
     ),
 );
 export const saveVasEntriesBulk = scoped(
@@ -114,7 +104,6 @@ export const saveVasEntriesBulk = scoped(
       ctx,
       inputs.map((input) => ({ ...input, id: null })),
       saveVasEntry,
-      deleteVasEntry,
     ),
 );
 
@@ -440,16 +429,23 @@ export const pullWmsUsage = scoped(async function pullWmsUsage(
         removed += 1;
       }
       for (const step of steps.update) {
-        await saveMaterialUsage(system, {
-          ...base,
-          id: step.id,
-          usageDate: step.date,
-          quantityUsed: fromScaled(step.qty, QUANTITY_SCALE),
+        // The move and its ref are one write: a row never sits on its new day under the ref of the old one.
+        await inTx(async (tx) => {
+          await saveMaterialUsage(
+            system,
+            {
+              ...base,
+              id: step.id,
+              usageDate: step.date,
+              quantityUsed: fromScaled(step.qty, QUANTITY_SCALE),
+            },
+            tx,
+          );
+          // The normal save keeps a row's ref; a moved row takes the ref of its new day.
+          await tx.execute(
+            sql`UPDATE pulse.material_usage SET source_ref = ${step.ref} WHERE org_id = ${ctx.orgId} AND id = ${step.id} AND source = 'wms' AND source_ref IS DISTINCT FROM ${step.ref}`,
+          );
         });
-        // The normal save keeps a row's ref; a moved row takes the ref of its new day.
-        await db.execute(
-          sql`UPDATE pulse.material_usage SET source_ref = ${step.ref} WHERE org_id = ${ctx.orgId} AND id = ${step.id} AND source = 'wms' AND source_ref IS DISTINCT FROM ${step.ref}`,
-        );
         updated += 1;
       }
       for (const step of steps.create)

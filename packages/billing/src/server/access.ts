@@ -382,20 +382,22 @@ export async function addBillingManager(
   if (!person || !isActiveRole(person.role)) {
     return billingError('not_found', 'That person is not on your team. Invite them first.');
   }
-  const inserted = await rt.db
-    .insert(billingManagers)
-    .values({ orgId: input.orgId, userId: input.userId, addedBy: input.actor.userId })
-    .onConflictDoNothing()
-    .returning({ userId: billingManagers.userId });
-  if (inserted.length > 0) {
-    await recordAudit(rt.db, {
-      orgId: input.orgId,
-      actor: input.actor,
-      action: 'manager.added',
-      summary: `${input.actor.label} made ${person.name} a billing manager.`,
-      data: { userId: input.userId },
-    });
-  }
+  await rt.db.transaction(async (tx) => {
+    const inserted = await tx
+      .insert(billingManagers)
+      .values({ orgId: input.orgId, userId: input.userId, addedBy: input.actor.userId })
+      .onConflictDoNothing()
+      .returning({ userId: billingManagers.userId });
+    if (inserted.length > 0) {
+      await recordAudit(tx, {
+        orgId: input.orgId,
+        actor: input.actor,
+        action: 'manager.added',
+        summary: `${input.actor.label} made ${person.name} a billing manager.`,
+        data: { userId: input.userId },
+      });
+    }
+  });
   clearPlanCache(input.orgId);
   return billingOk(null);
 }
@@ -429,18 +431,23 @@ export async function removeBillingManager(
     clearPlanCache(input.orgId);
     return billingOk(null);
   }
-  const removed = await rt.db
-    .delete(billingManagers)
-    .where(and(eq(billingManagers.orgId, input.orgId), eq(billingManagers.userId, input.userId)))
-    .returning({ userId: billingManagers.userId });
-  if (removed.length === 0) return billingError('not_found', 'That person is not a billing manager.');
-  await recordAudit(rt.db, {
-    orgId: input.orgId,
-    actor: input.actor,
-    action: 'manager.removed',
-    summary: `${input.actor.label} removed ${person?.name ?? 'a person'} as a billing manager.`,
-    data: { userId: input.userId },
+  const removed = await rt.db.transaction(async (tx) => {
+    const gone = await tx
+      .delete(billingManagers)
+      .where(and(eq(billingManagers.orgId, input.orgId), eq(billingManagers.userId, input.userId)))
+      .returning({ userId: billingManagers.userId });
+    if (gone.length > 0) {
+      await recordAudit(tx, {
+        orgId: input.orgId,
+        actor: input.actor,
+        action: 'manager.removed',
+        summary: `${input.actor.label} removed ${person?.name ?? 'a person'} as a billing manager.`,
+        data: { userId: input.userId },
+      });
+    }
+    return gone;
   });
+  if (removed.length === 0) return billingError('not_found', 'That person is not a billing manager.');
   clearPlanCache(input.orgId);
   return billingOk(null);
 }

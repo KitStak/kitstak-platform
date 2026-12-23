@@ -463,6 +463,20 @@
       "when": 1797609600000,
       "tag": "0063_role_enabled_privileges",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1798000000000,
+      "tag": "0064_customer_delete_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798041600000,
+      "tag": "0065_core_retention_policies",
+      "breakpoints": true
     }
   ]
 }

@@ -17,7 +17,7 @@ const roles = ['owner', 'admin', 'member1', 'member2', 'member3', 'member4', 'vi
 
 it.each(roles)('checks all Projects record routes for %s', (role) => {
   const cases = projectsRecordChecks(role);
-  expect(cases).toHaveLength(54);
+  expect(cases).toHaveLength(59);
   expect(cases.filter(([route]) => route.startsWith('projects.record-links'))).toEqual([
     ['projects.record-links', role === 'guest' ? 404 : 200, 'projectKey'],
     ['projects.record-links-uuid', 404, 'projectId'],
@@ -45,6 +45,13 @@ it.each(roles)('checks all Projects record routes for %s', (role) => {
                     ? 'missingRecordId'
                     : undefined;
     expect(key).toBe(fixture);
+    if (route === 'projects.export-zip') {
+      // The export is a ZIP for owners and admins only. It has no JSON body to validate.
+      expect(status, route).toBe(role === 'owner' || role === 'admin' ? 200 : 403);
+      expect(projectsRecordReads[route]).toMatchObject({ permission: 'workspace:manage', format: 'zip' });
+      expect(validProjectsRecordRead(route, {}, role)).toBe(false);
+      continue;
+    }
     const absent =
       route === 'projects.record-links-uuid' ||
       (fixture === 'missingRecordId' && route !== 'projects.time-off' && route !== 'projects.linked-work');
@@ -74,14 +81,14 @@ it.each(roles)('checks all Projects record routes for %s', (role) => {
     )
       expect(validProjectsRecordRead(route, data, role, 'different'), route).toBe(false);
   }
-  expect(paths.size).toBe(53);
+  expect(paths.size).toBe(58);
   expect(cases.slice(-3).map(([route]) => route)).toEqual([
     'projects.programs',
     'projects.today',
     'projects.program',
   ]);
   expect(cases.filter(([, status]) => status === 200)).toHaveLength(
-    role === 'guest' ? 10 : role === 'viewer' ? 20 : 21,
+    role === 'guest' ? 10 : role === 'viewer' ? 20 : role === 'owner' || role === 'admin' ? 22 : 21,
   );
 });
 

@@ -479,6 +479,8 @@ export function describeProgramActivity(event: ActivityDTO, lookups: ActivityLoo
       return 'removed the Pulse job link';
     case 'calendar.updated':
       return 'updated the work calendar';
+    case 'export.run':
+      return 'downloaded an export of everything';
     default:
       return null;
   }

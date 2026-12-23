@@ -2,7 +2,7 @@
  * @kitstak/entitlements: per-module entitlements for KitStak orgs (BLUEPRINT.md §3,
  * docs/billing/CONTRACTS.md section 8): cached reads of core.entitlements, the one access rule
  * (`moduleAccess`), the background job rule (`jobMayRun`), manual grants, the full-row writer the
- * billing sync uses, and the dev allow-all switch. No gateway code lives here; `@kitstak/billing`
+ * billing sync uses, the retention policy (`retention.ts`, ADR-022) and the dev allow-all switch. No gateway code lives here; `@kitstak/billing`
  * owns checkout, webhooks and sync.
  */
 export { MODULES, isModule, type Module } from './modules';
@@ -29,3 +29,33 @@ export { siblingLevel, siblingShows, siblingsLevel, type SiblingLevel, type Sibl
 export { jobAccess, jobMayRun, type JobAccess, type JobLog, type JobMayRunInput } from './jobs';
 export { grantModule, releaseModule, revokeModule } from './grant';
 export { setEntitlement, type EntitlementWrite } from './write';
+export {
+  DEFAULT_RECOVERY_DAYS,
+  OPEN_PLAN_STATUSES,
+  accessEndedAt,
+  appRetention,
+  getOrgRetention,
+  resolveRetentionTerms,
+  retentionReport,
+  type AppRetention,
+  type OrgRetention,
+  type RetentionClockInput,
+  type RetentionPolicyInput,
+  type RetentionReportRow,
+  type RetentionTerms,
+} from './retention';
+export {
+  PLAN_READ_ONLY_CODE,
+  PLAN_READ_ONLY_MESSAGE,
+  createPlanGate,
+  planLockedMessage,
+  type PlanGate,
+  type PlanGateOptions,
+} from './plan-gate';
+export {
+  createModuleFlagsReader,
+  createSiblingLevelReader,
+  type ModuleFlags,
+  type ModuleFlagsReaderOptions,
+  type SiblingLevelReaderOptions,
+} from './app-readers';

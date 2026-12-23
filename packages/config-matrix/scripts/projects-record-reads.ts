@@ -28,11 +28,13 @@ const missing = {
   'projects.program-attributes': program('attributes'),
   'projects.program-builds': program('builds'),
   'projects.program-close': program('close' + month),
+  'projects.program-lines': program('lines'),
   'projects.program-linked-work': program('linked-work' + month),
   'projects.program-links': program('links'),
   'projects.program-one-time': program('one-time' + month),
   'projects.program-other-prices': program('other-prices'),
   'projects.program-output': program('output?date=2026-01-05'),
+  'projects.program-plan': program('plan' + range),
   'projects.program-capacity': program('planner-capacity' + range),
   'projects.program-price-card': program('price-card'),
   'projects.program-pulse': program('pulse'),
@@ -42,6 +44,8 @@ const missing = {
   'projects.program-statement': program('statement' + month),
   'projects.program-summary': program('summary' + month),
   'projects.program-variants': program('variants'),
+  'projects.program-work-orders': program('work-orders'),
+  'projects.program-work-order': read('programs/:id/work-orders/:id', 'project:read'),
 } as const;
 
 const taskReads = {
@@ -76,6 +80,13 @@ export const projectsRecordReads = {
   // Bridge scope: projects.pulse.profit.
   'projects.pulse-profit': read('projects/:id/pulse-profit', 'project:read'),
   'projects.production': program('production'),
+  // Owners and admins only. The paired check reads the ZIP signature, never the records.
+  'projects.export-zip': {
+    app: 'projects',
+    path: '/api/v1/export/everything.zip',
+    permission: 'workspace:manage',
+    format: 'zip',
+  },
   ...missing,
   'projects.programs': read('programs'),
   'projects.today': read('programs/today?date=2026-01-05'),
@@ -105,6 +116,7 @@ export function projectsRecordChecks(role: string): Read[] {
     ['projects.program-pulse-jobs', 200],
     ['projects.customer-360', visible, 'projectId'],
     ['projects.pulse-profit', visible, 'projectId'],
+    ['projects.export-zip', role === 'owner' || role === 'admin' ? 200 : 403],
     ...(Object.keys(missing) as (keyof typeof missing)[]).map((route): Read => [
       route,
       404,

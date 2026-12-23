@@ -1,51 +1,19 @@
 /**
- * Content-Security-Policy builder (nonce-based, `strict-dynamic`). Pure; used by `src/proxy.ts`.
- * `style-src 'unsafe-inline'` is required for inline `style` attributes emitted by Radix,
- * dnd-kit, TanStack Virtual and motion; scripts remain nonce-locked.
+ * Content-Security-Policy for every CRM page (nonce based, `strict-dynamic`). The builder is
+ * shared: `@kitstak/auth/csp` holds the policy and the nonce, the same for CRM, Crew, Ledger and
+ * Pulse. This file is CRM's binding. It stays pure, so `src/proxy.ts` can use it.
+ *
+ * What CRM adds is the Portal address it was built with (NEXT_PUBLIC_PORTAL_URL), read here so the
+ * shared code never reads the environment. CRM has no print page policy, and its proxy writes the
+ * `x-nonce` header by name, so neither is exported here.
  */
+import { portalConnectSources as portalOriginSources } from '@kitstak/auth/csp';
 
-export function createNonce(): string {
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  return btoa(String.fromCharCode(...bytes));
-}
+export { buildContentSecurityPolicy, createNonce } from '@kitstak/auth/csp';
 
-/**
- * The Portal origin, for `connect-src`: the shared app switcher (`@kitstak/ui/app-switcher`) asks
- * the Portal search from this page. Same default as NEXT_PUBLIC_PORTAL_URL in the env schema.
- */
+/** The Portal origin, for `connect-src` (the app switcher asks the Portal search from this page). */
 export function portalConnectSources(
   url: string | undefined = process.env.NEXT_PUBLIC_PORTAL_URL,
 ): readonly string[] {
-  try {
-    return [new URL(url ?? 'http://localhost:3300').origin];
-  } catch {
-    return [];
-  }
-}
-
-export function buildContentSecurityPolicy(
-  nonce: string,
-  isDev: boolean,
-  connectSources: readonly string[] = [],
-): string {
-  const directives: Record<string, string[]> = {
-    'default-src': ["'self'"],
-    'script-src': ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...(isDev ? ["'unsafe-eval'"] : [])],
-    'style-src': ["'self'", "'unsafe-inline'"],
-    'img-src': ["'self'", 'blob:', 'data:', 'https:'],
-    'font-src': ["'self'", 'data:'],
-    'connect-src': ["'self'", ...connectSources, ...(isDev ? ['ws:', 'wss:'] : [])],
-    'media-src': ["'self'", 'blob:'],
-    'worker-src': ["'self'", 'blob:'],
-    'frame-src': ["'none'"],
-    'frame-ancestors': ["'none'"],
-    'form-action': ["'self'"],
-    'base-uri': ["'self'"],
-    'object-src': ["'none'"],
-    'manifest-src': ["'self'"],
-  };
-  const parts = Object.entries(directives).map(([name, values]) => `${name} ${values.join(' ')}`);
-  if (!isDev) parts.push('upgrade-insecure-requests');
-  return parts.join('; ');
+  return portalOriginSources(url);
 }
