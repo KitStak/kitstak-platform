@@ -930,6 +930,67 @@ release.
 | 4     | CRM      | Needs `storage = 'object'` reads through CRM's store, or a copy of the objects into the table. `crm.assets` (logos and photos, some with no organization) stays outside: it is identity data, not a record's file.                                         |
 | 5     | WMS      | One table pair per warehouse schema, text ids, and generated files (labels, exports) in the same table. Generated files run to 50 MB, over the table's 25 MB. A data fix per schema, and a decision on whether generated files are documents (owner step). |
 
+### 8.3 Workflow engine (CORE-15)
+
+**The problem.** Four engines run rules today and no two agree on what a rule is, when it runs or what a failure
+means. The figures below are from reading the code at `1439cf5`, not from running it.
+
+| Engine                   | Rules in                                   | Triggers | Conditions                 | Runs                                  | When an action fails        | Loop guard                      |
+| ------------------------ | ------------------------------------------ | -------- | -------------------------- | ------------------------------------- | --------------------------- | ------------------------------- |
+| WMS workflows            | `workflows`, one copy per warehouse schema | 5        | All or Any, one group deep | inside the write                      | the others still run        | none                            |
+| CRM automations          | `crm.automations`                          | 7        | all must hold, 6 kinds     | inside the write, one savepoint a run | the whole run is undone     | depth 3, 25 runs for one change |
+| Projects automations     | `pm.automations`                           | 19       | all must hold              | after the commit, and on a sweep      | earlier actions stay, stops | depth 3 and a chain             |
+| Projects record triggers | `pm.record_triggers`                       | 3        | settings per kind          | polls CRM and WMS records             | claim and work together     | one run per record              |
+
+The per app copies cannot fix this where they are. A rule that reaches across apps (a won CRM deal starts a project)
+has to live in one of them and reach into the other. Each engine keeps its own answer to "did this rule already run
+for this record": only the record triggers make it a fact of the table, the Projects automations select and then
+insert. Only two of the four stop rules from setting each other off. And every new app that wants rules starts a
+fifth engine.
+
+**The service.** `@kitstak/workflow` (`packages/platform/workflow`) on `core.workflow_definitions` and
+`core.workflow_runs` (Core migration `0068_workflow`). It owns what must be the same everywhere:
+
+- **A rule.** One row of one app in one organization: the trigger kind (the app's own name for it), the record it
+  belongs to or none for the whole organization, All or Any, a condition list, an action list, settings only the
+  app's actions read, on or off, order, "stop after this rule", a version that rises with every change.
+- **Conditions.** One evaluator, lifted from the WMS (16 comparators, one level of groups, relative dates), so the
+  WMS rules move as they are and the narrower CRM and Projects conditions map onto it. A stored list the engine
+  cannot read turns the rule off; it never throws on a read.
+- **Once per record.** `workflow_runs` has a unique key on the rule and a key the app chooses. `claimRun` is the one
+  statement that decides which of two workers runs a record.
+- **No endless chains.** A rule never runs twice in one chain, events deeper than 3 run nothing, and one event runs
+  at most 25 rules (the CRM numbers; each caller may lower them).
+- **Failure is a stated choice.** `continue`, `stop` or `rollback`: the three behaviors above, so each app keeps its
+  own when it moves.
+- **Both ways of running.** `runWorkflows` runs on the handle it is given. Inside the change it gives each action a
+  savepoint, so a WMS rule that blocks an order lands with the order. After the commit it runs on its own.
+- **A dry run** that does everything and then undoes all of it, the log included.
+
+**What stays in the app.** Noticing that something happened, building the facts, the actions themselves (handlers
+the app passes in), who may make or change a rule, what a rule may reach, the plan check (`allow`), and every word
+on the screen. The engine checks no permission.
+
+**Tenancy.** Every statement names the organization and the app. Both tables have row level security on, nothing
+for PUBLIC, and a restrictive organization lock like 8.1 and 8.2; a run can only name a rule of its own
+organization (a foreign key on both columns). No role is granted anything: each app's move grants its own role its
+own rows. The guard registry (`deploy/tenant-guards/runtime.sql`) takes back any grant to the three shared roles.
+
+**The moves.** One app per PR, characterization tests first, ids kept, the old tables kept one release.
+
+1. **Projects record triggers** (the proof). Two organization scoped tables, already driven by a claim, no coupling
+   to a write. The claim rows must move with their ids, or an old deal fires again.
+2. **Projects automations.** Needs the time sweep to carry a key per due date (today it lives in JSON).
+3. **CRM automations.** `rollback`, runs inside the write. The webhook outbox is a separate subject and stays.
+4. **WMS workflows.** Last: one table per warehouse schema with text ids and no organization column, so the move
+   needs a new id for every rule and an owner decision on how a WMS role is scoped (the lock reads no `wms`
+   setting, see 8.2). Rules run inside the order write; allocation, putaway, jobs and waves use the same
+   evaluator and are not workflows, so they keep it until they are looked at on their own.
+
+**Not built.** A rule builder screen in common, cross app actions through `@kitstak/events` (a rule in one app
+acting in another needs a consumer in `@kitstak/contracts`), and retry of a failed run beyond "forget the run and
+let it fire again" (`releaseRuns`).
+
 ## 9. Unverified
 
 - Whether every bridge read filters by org; this file traced which edges exist, not each query's scoping.
