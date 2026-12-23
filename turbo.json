@@ -9,6 +9,19 @@
     },
     "@kitstak/config#test": { "cache": false },
     "@kitstak/config#lint": { "cache": false },
+    "@kitstak/config-matrix#test": {
+      "cache": false,
+      "dependsOn": [],
+      "env": ["CI", "REQUIRE_DB"],
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "DIRECT_URL",
+        "BETTER_AUTH_SECRET",
+        "BETTER_AUTH_URL",
+        "TZ",
+        "PERF_BUDGET_SCALE"
+      ]
+    },
     "lint": {
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/eslint.config.mjs"],
       "dependsOn": []
