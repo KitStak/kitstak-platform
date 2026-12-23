@@ -369,7 +369,8 @@ export function StepReview({ state, set, data, problems, showErrors, env, goTo }
             description: project.key,
             icon: <FolderKanban aria-hidden />,
           }))}
-          value={[...links.projectIds]}
+          // A project that is gone, or no longer open to this person, drops out on the next change.
+          value={links.projectIds.filter((id) => (projects.data ?? []).some((project) => project.id === id))}
           onValueChange={(ids) => patch({ projectIds: ids })}
           placeholder="No related projects"
           searchPlaceholder="Search projects"

@@ -7,7 +7,7 @@
  */
 import 'server-only';
 import { pulseReportLevel } from './pulse-report';
-import { and, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { COUNTED_OUTPUT } from '@kitstak/db/programs';
 import {
   listRecordLinks,
@@ -20,7 +20,7 @@ import { canLinkJob, LINK_JOB_MESSAGES } from '@kitstak/programs-engine/accrual'
 import { firstDayOfMonth, lastDayOfMonth } from '@kitstak/programs-engine/calendar';
 import { getJobFacts, getJobsSummary } from '@kitstak/pulse-bridge/programs';
 import { db, type Executor } from '@/server/db';
-import { builds, integrationLinks, projects, tasks } from '@/server/db/schema';
+import { builds, integrationLinks, programVariants, projects, tasks } from '@/server/db/schema';
 import { appUrls } from '@/server/env';
 import { conflict, invalid, notFound } from '@/server/errors';
 import { linkHref } from '@/server/integrations/link-url';
@@ -31,11 +31,13 @@ import type {
   LinkedWorkDTO,
   LinkRelation,
 } from '@/lib/program-types';
+import type { ProjectAction } from '@/lib/permissions';
 import { routes } from '@/lib/routes';
 import { taskKey } from '@/lib/task-key';
 import type { DomainContext } from '../_shared';
-import { requireProject, requireTask } from '../access';
+import { requireProject, requireTask, rolesForProjects, visibleProjectIds } from '../access';
 import { logActivity } from '../activity';
+import { projectAllows } from '../authz';
 import { bridge, centsOut, lockSettings, shared, todayInZone } from './_program';
 import { requireProgram } from './access';
 import { emitProgramChanged } from './events';
@@ -43,6 +45,8 @@ import { monthsFrom, refreshLedgerFor } from './ledger';
 import { containerLocks } from './locks';
 import { restampOutput } from './pricing';
 import { storeRecordLink } from './record-link-store';
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export type LinkRef = { readonly type: 'pm_program' | 'pm_build' | 'pm_project'; readonly id: string };
 
@@ -81,31 +85,35 @@ interface PmTitle {
   live: boolean;
 }
 
-/** Titles and urls of pm records (programs, projects, builds, tasks) for the union. */
+const refKey = (ref: { type: string; id: string }) => `${ref.type}:${ref.id.toLowerCase()}`;
+
+/**
+ * Titles and urls of pm records (programs, projects, builds, tasks) for the union, and the refs this
+ * person cannot open (F-167). A deleted record goes by the same rule, so its owner still sees
+ * that a link was there.
+ */
 async function pmTitles(
   executor: Executor,
   ctx: DomainContext,
   refs: readonly { type: string; id: string }[],
-): Promise<Map<string, PmTitle>> {
+): Promise<{ titles: Map<string, PmTitle>; hidden: Set<string> }> {
   const out = new Map<string, PmTitle>();
+  const hidden = new Set<string>();
+  const readable = async (rows: readonly (typeof projects.$inferSelect)[]) => {
+    const roles = await rolesForProjects(ctx, rows, executor);
+    return rows.map((row, index) => projectAllows(ctx, row.id, roles[index] ?? null, 'project:read'));
+  };
   const projectIds = refs
     .filter((r) => r.type === 'pm_project' || r.type === 'pm_program')
     .map((r) => r.id)
-    .filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+    .filter((id) => UUID.test(id));
   const taskIds = refs
     .filter((r) => r.type === 'pm_build' || r.type === 'pm_task')
     .map((r) => r.id)
-    .filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+    .filter((id) => UUID.test(id));
   if (projectIds.length) {
     const rows = await executor
-      .select({
-        id: projects.id,
-        key: projects.key,
-        name: projects.name,
-        kind: projects.kind,
-        status: projects.status,
-        deletedAt: projects.deletedAt,
-      })
+      .select()
       .from(projects)
       .where(
         and(
@@ -116,8 +124,13 @@ async function pmTitles(
           )})`,
         ),
       );
-    for (const row of rows) {
+    const open = await readable(rows);
+    for (const [index, row] of rows.entries()) {
       const type = row.kind === 'program' ? 'pm_program' : 'pm_project';
+      if (!open[index]) {
+        hidden.add(`pm_program:${row.id}`).add(`pm_project:${row.id}`);
+        continue;
+      }
       out.set(`${type}:${row.id}`, {
         title: `${row.name} (${row.key})`,
         status: row.status,
@@ -134,8 +147,7 @@ async function pmTitles(
         title: tasks.title,
         kind: tasks.kind,
         deletedAt: tasks.deletedAt,
-        key: projects.key,
-        projectKind: projects.kind,
+        project: projects,
       })
       .from(tasks)
       .innerJoin(projects, eq(projects.id, tasks.projectId))
@@ -148,17 +160,35 @@ async function pmTitles(
           )})`,
         ),
       );
-    for (const row of rows) {
+    const open = await readable(rows.map((row) => row.project));
+    for (const [index, row] of rows.entries()) {
       const type = row.kind === 'build' ? 'pm_build' : 'pm_task';
+      if (!open[index]) {
+        hidden.add(`pm_build:${row.id}`).add(`pm_task:${row.id}`);
+        continue;
+      }
       out.set(`${type}:${row.id}`, {
-        title: `${taskKey(row.key, row.number)} ${row.title}`,
+        title: `${taskKey(row.project.key, row.number)} ${row.title}`,
         status: null,
-        url: routes.taskAny(row.projectKind, row.key, row.number),
+        url: routes.taskAny(row.project.kind, row.project.key, row.number),
         live: !row.deletedAt,
       });
     }
   }
-  return out;
+  const variantIds = refs
+    .filter((r) => r.type === 'pm_variant')
+    .map((r) => r.id)
+    .filter((id) => UUID.test(id));
+  if (variantIds.length) {
+    const rows = await executor
+      .select({ id: programVariants.id, project: projects })
+      .from(programVariants)
+      .innerJoin(projects, eq(projects.id, programVariants.programId))
+      .where(and(eq(programVariants.orgId, ctx.orgId), inArray(programVariants.id, variantIds)));
+    const open = await readable(rows.map((row) => row.project));
+    for (const [index, row] of rows.entries()) if (!open[index]) hidden.add(`pm_variant:${row.id}`);
+  }
+  return { titles: out, hidden };
 }
 
 async function pulseJobTitles(
@@ -220,7 +250,9 @@ export async function listRecordLinksFor(
       kind: ref.type === 'pm_program' ? 'program' : 'project',
     });
   const edges = await listRecordLinks(shared(executor), ctx.orgId, ref);
-  const items = edges.map((edge) => fromEdge(edge, ref));
+  const linked = edges.map((edge) => fromEdge(edge, ref));
+  const { titles: pm, hidden } = await pmTitles(executor, ctx, linked);
+  const items = linked.filter((item) => !hidden.has(refKey(item)));
   // Legacy project and task links.
   const legacy = await executor
     .select()
@@ -244,7 +276,6 @@ export async function listRecordLinksFor(
   } catch {
     mirrors = [];
   }
-  const pm = await pmTitles(executor, ctx, items);
   const jobs = await pulseJobTitles(executor, ctx, [
     ...items.filter((i) => i.type === 'pulse_job').map((i) => i.id),
     ...mirrors.map((m) => m.job_id),
@@ -342,11 +373,30 @@ export async function listRecordLinksFor(
   return out;
 }
 
-async function assertCanLink(ctx: DomainContext, ref: RecordRef): Promise<void> {
-  if (ref.type === 'pm_program') await requireProgram(ctx, { id: ref.id }, 'project:update');
-  else if (ref.type === 'pm_build' || ref.type === 'pm_task') await requireTask(ctx, ref.id, 'task:update');
-  else if (ref.type === 'pm_project') await requireProject(ctx, { id: ref.id }, 'project:update');
+/** `action` on the Projects record behind a ref. A task or build answers to `taskAction`. */
+async function assertPmAccess(
+  ctx: DomainContext,
+  ref: RecordRef,
+  action: ProjectAction,
+  taskAction: ProjectAction = action,
+): Promise<void> {
+  if (!ref.type.startsWith('pm_')) return;
+  if (!UUID.test(ref.id)) throw notFound('That record');
+  if (ref.type === 'pm_program') await requireProgram(ctx, { id: ref.id }, action);
+  else if (ref.type === 'pm_build' || ref.type === 'pm_task') await requireTask(ctx, ref.id, taskAction);
+  else if (ref.type === 'pm_project') await requireProject(ctx, { id: ref.id }, action);
+  else if (ref.type === 'pm_variant') {
+    const [variant] = await db
+      .select({ programId: programVariants.programId })
+      .from(programVariants)
+      .where(and(eq(programVariants.id, ref.id), eq(programVariants.orgId, ctx.orgId)));
+    if (!variant) throw notFound('That variant');
+    await requireProgram(ctx, { id: variant.programId }, action);
+  } else throw notFound('That record');
 }
+
+const assertCanLink = (ctx: DomainContext, ref: RecordRef) =>
+  assertPmAccess(ctx, ref, 'project:update', 'task:update');
 
 /** Adds a non money link. `bills_to` goes through `linkPulseJob`. */
 export async function linkRecord(
@@ -360,6 +410,8 @@ export async function linkRecord(
   const pmSide = [from, to].find((ref) => ref.type.startsWith('pm_'));
   if (!pmSide) throw invalid('One side of a link has to be a program, project or build.');
   await assertCanLink(ctx, pmSide);
+  // The answer names the other side, and its own Linked panel shows this one (F-167).
+  await assertPmAccess(ctx, pmSide === from ? to : from, 'project:read');
   try {
     const row = await storeRecordLink(db, ctx, {
       from,
@@ -684,4 +736,13 @@ export async function projectProgramChips(
     });
   }
   return out;
+}
+
+/** The program made from or linked to each CRM deal, for the programs this person can open. */
+export async function programKeysByDeal(ctx: DomainContext): Promise<Map<string, string>> {
+  const result = await db.execute<{ deal_id: string; key: string }>(sql`
+    select l.to_id as deal_id, p.key from core.record_links l join pm.projects p on p.id::text = l.from_id
+    where l.org_id = ${ctx.orgId}::uuid and l.from_type = 'pm_program' and l.to_type = 'crm_deal'
+      and p.id in ${visibleProjectIds(ctx)}`);
+  return new Map(result.rows.map((row) => [row.deal_id, row.key]));
 }

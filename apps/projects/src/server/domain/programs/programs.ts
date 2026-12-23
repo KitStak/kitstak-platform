@@ -474,6 +474,18 @@ export async function createProgram(
     throw invalid('The end date has to be on or after the start date.', {
       'basics.endDate': 'End is before the start.',
     });
+  // A related project is one this person can open (F-167).
+  const related = [...new Set((payload.links.projectIds ?? []).map((id) => id.toLowerCase()))];
+  const open = related.length
+    ? await db
+        .select({ id: projects.id })
+        .from(projects)
+        .where(and(visibleProjectsWhere(ctx), inArray(sql`${projects.id}::text`, related)))
+    : [];
+  if (open.length !== related.length)
+    throw invalid('One of the related projects is not available. Choose the related projects again.', {
+      'links.projectIds': 'Choose the related projects again.',
+    });
   // A CRM account is linked only when the CRM would show this person its board (AZ-03). The deal
   // is checked by `insertProject`.
   const linkedAccountId =
