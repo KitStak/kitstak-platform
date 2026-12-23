@@ -3,6 +3,7 @@
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { X } from 'lucide-react';
 import { forwardRef, type ComponentPropsWithoutRef, type ElementRef, type ReactNode } from 'react';
+import { useReturnFocus } from '@kitstak/ui/primitives/return-focus';
 import { cn } from './cn';
 
 export const Dialog = DialogPrimitive.Root;
@@ -22,7 +23,11 @@ const SIZE: Readonly<Record<NonNullable<DialogContentProps['size']>, string>> = 
 };
 
 export const DialogContent = forwardRef<ElementRef<typeof DialogPrimitive.Content>, DialogContentProps>(
-  function DialogContent({ className, children, hideClose = false, size = 'md', ...props }, ref) {
+  function DialogContent(
+    { className, children, hideClose = false, size = 'md', onOpenAutoFocus, onCloseAutoFocus, ...props },
+    ref,
+  ) {
+    const { probe, ...focus } = useReturnFocus({ onOpenAutoFocus, onCloseAutoFocus });
     return (
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-overlay data-[state=open]:animate-fade-in motion-reduce:animate-none" />
@@ -37,7 +42,9 @@ export const DialogContent = forwardRef<ElementRef<typeof DialogPrimitive.Conten
             className,
           )}
           {...props}
+          {...focus}
         >
+          {probe}
           {children}
           {hideClose ? null : (
             <DialogPrimitive.Close
