@@ -9,6 +9,7 @@ import {
   NOTIFICATION_APPS,
   NotificationInputError,
   addNotifications,
+  changeNotificationsRead,
   settledNotifications,
   restoreNotifications,
   markNotificationsUnread,
@@ -228,6 +229,13 @@ describe.skipIf(!withDb)('core.notification_items', () => {
       expect(await listed({ unreadOnly: true })).toEqual([ids.b]);
       expect(await markNotificationsUnread(tx, me, every, { within })).toBe(2);
       expect(await listed({ unreadOnly: true })).toEqual([ids.a, ids.b, ids.c]);
+      // The ids that changed, for an Undo: only those whose state was the other one.
+      expect(await changeNotificationsRead(tx, me, true, { ids: [ids.a], within })).toEqual([ids.a]);
+      expect((await changeNotificationsRead(tx, me, true, { within })).toSorted()).toEqual(
+        [ids.b, ids.c].toSorted(),
+      );
+      expect(await changeNotificationsRead(tx, me, true, { ids: [], within })).toEqual([]);
+      expect(await changeNotificationsRead(tx, me, false, { ids: every, within })).toHaveLength(3);
 
       // Nothing of another reader, app or organization changed.
       const untouched = await tx.execute(sql`select count(*)::int as n from core.notification_items

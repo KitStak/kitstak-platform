@@ -150,6 +150,11 @@ export const activityLog = crmSchema.table(
   ],
 );
 
+/**
+ * What a notification is about and how far its email got. What a person sees, its words and read
+ * state, is the row with the same id in the shared service (`@kitstak/notifications`, CORE-17):
+ * `payload` and `readAt` here are only kept for the release before drizzle/0014.
+ */
 export const notifications = crmSchema.table(
   'notifications',
   {

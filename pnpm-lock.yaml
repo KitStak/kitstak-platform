@@ -279,6 +279,9 @@ importers:
       '@kitstak/mail':
         specifier: workspace:*
         version: link:../../packages/mail
+      '@kitstak/notifications':
+        specifier: workspace:*
+        version: link:../../packages/platform/notifications
       '@kitstak/permissions':
         specifier: workspace:*
         version: link:../../packages/permissions
