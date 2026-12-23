@@ -49,6 +49,7 @@ const { bankAccountView, bankOverview, lineOptions, reconcileView } = await impo
 const { saveBankRule } = await import('./bank-settings');
 const { importStatement } = await import('./bank-import');
 const { confirmMatch } = await import('./bank-match');
+const { accountingPage } = await import('./sync-reads');
 
 const ready = (await databaseReady()) && (await dbGuardStatus()).ready;
 const B = (n: number) => BigInt(n);
@@ -92,7 +93,11 @@ describe.skipIf(!ready)('the books without the payables right (F-212)', () => {
         {
           app: 'ledger',
           role: 'custom:money',
-          permissions: [LEDGER_PERMISSION['money:read'], LEDGER_PERMISSION['export:run']],
+          permissions: [
+            LEDGER_PERMISSION['money:read'],
+            LEDGER_PERMISSION['export:run'],
+            LEDGER_PERMISSION['bank:reconcile'],
+          ],
         },
       ]),
     };
@@ -308,6 +313,67 @@ describe.skipIf(!ready)('the books without the payables right (F-212)', () => {
     clean(await lineOptions(reader, lineId));
     const typed = { endDate: END, endBalanceCents: B(0) };
     clean(await reconcileView(reader, bankId, typed));
+  });
+
+  it('does not name a payment that is already matched', async () => {
+    const view = await bankAccountView(owner, bankId, { view: 'all' });
+    const lineId = view.lines.find((line) => line.description === 'CARD FEE')!.id;
+    const [used] = await org.query<{ id: string }>(
+      `select entity_id as id from ledger.bank_matches where org_id = $1 and removed_at is null`,
+      [org.orgId],
+    );
+    const choice = { kind: 'records' as const, items: [{ type: 'bill_payment' as const, id: used!.id }] };
+    await expect(confirmMatch(owner, lineId, choice)).rejects.toThrow(VENDOR);
+    await expect(confirmMatch(reader, lineId, choice)).rejects.toThrow(
+      /^Bill payment is already matched to another bank line\.$/,
+    );
+  });
+
+  it('keeps the accounting tool counts and leaves out its payables rows', async () => {
+    const [bill] = await org.query<{ id: string }>(
+      `select id from ledger.bills where org_id = $1 and number is not null limit 1`,
+      [org.orgId],
+    );
+    const other = crypto.randomUUID();
+    for (const [type, id, label] of [
+      ['bill', bill!.id, numbers[0]!],
+      ['invoice', other, 'INV-SHOWN'],
+    ] as const) {
+      await org.query(
+        `insert into ledger.sync_objects (org_id, provider, local_type, local_id, label, doc_date, status, last_pushed_at, stopped_at, stop_note)
+         values ($1, 'qbo', $2, $3, $4, $5::date, 'synced', now(), now(), 'Kept')`,
+        [org.orgId, type, id, label, DAY],
+      );
+      await org.query(
+        `insert into ledger.sync_queue (org_id, provider, local_type, local_id, op, doc_date, attempts, parked_at, last_error)
+         values ($1, 'qbo', $2, $3, 'upsert', $4::date, 5, now(), $5)`,
+        [org.orgId, type, id, DAY, `${label} was refused`],
+      );
+    }
+    for (const [type, label] of [
+      ['Bill', `77 ${VENDOR}`],
+      ['Purchase', STORE],
+      ['Invoice', 'INV-MADE'],
+    ])
+      await org.query(
+        `insert into ledger.remote_changes (org_id, provider, remote_type, remote_id, kind, payload, label)
+         values ($1, 'qbo', $2, $3, 'made_in_remote', '{}'::jsonb, $4)`,
+        [org.orgId, type, crypto.randomUUID(), label],
+      );
+    await org.query(
+      `insert into ledger.remote_changes (org_id, provider, remote_type, remote_id, kind, payload, label, local_type, local_id)
+       values ($1, 'qbo', 'Bill', '78', 'changed_in_remote', '{}'::jsonb, $2, 'bill', $3)`,
+      [org.orgId, numbers[0], bill!.id],
+    );
+    const [all, seen] = [await accountingPage(owner), await accountingPage(reader)];
+    names(all, VENDOR, STORE, numbers[0]!);
+    expect(all.conflicts).toHaveLength(1);
+    clean(seen);
+    expect(seen.counts).toEqual(all.counts);
+    expect(seen.conflicts).toEqual([]);
+    expect(seen.made.map((row) => row.label)).toEqual(['INV-MADE']);
+    for (const rows of [seen.problems, seen.sent, seen.stopped])
+      expect(rows.map((row) => row.label)).toEqual(['INV-SHOWN']);
   });
 
   it('keeps the overhead figures and drops the recurring bills', async () => {

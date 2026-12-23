@@ -5,7 +5,7 @@
  * has the other, so only a custom role is read this way.
  */
 import 'server-only';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { scoped } from '@/server/db/scope';
 import type { LedgerAccess } from '@kitstak/ledger-bridge/types';
 import { ledgerAccessFor, mayLedger } from './access';
@@ -42,6 +42,10 @@ export const isPayable = (type: string): boolean => Object.hasOwn(PLAIN_WORDS, t
 /** `label`, or the plain word for the record when this reader does not see payables. */
 export const payableLabel = (sees: boolean, type: string, label: string): string =>
   sees ? label : (PLAIN_WORDS[type] ?? label);
+
+/** Accounting tool records about vendors, bills, expenses and payments out, by their type in Ledger. */
+export const isPayableSync = (localType: SQL): SQL =>
+  sql`${localType} in ('vendor', 'bill', 'vendor_credit', 'vendor_credit_application', 'bill_payment', 'expense', 'reimbursement', 'reimbursement_payment')`;
 
 /** The activity rows about bills, vendors, expenses and payments out, in and from the accounting tool. */
 export const PAYABLE_ACTIVITY = sql`(a.entity_type in ('bill', 'vendor_credit', 'vendor_credit_application', 'bill_payment', 'recurring_bill', 'vendor', 'expense', 'reimbursement', 'reimbursement_payment')
