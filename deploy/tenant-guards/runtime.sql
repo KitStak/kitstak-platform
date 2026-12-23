@@ -376,8 +376,8 @@ GRANT SELECT ON pulse.alerts, pulse.bridge_events, pulse.clients, pulse.cost_ent
 GRANT SELECT, UPDATE(sent_to_pulse_at,updated_at) ON crew.person_wages TO kitstak_pulse;
 GRANT INSERT, UPDATE ON pulse.bridge_events, ledger.bridge_events TO kitstak_scoped;
 GRANT INSERT ON pm.notifications, pm.integration_events, pm.watchers, pm.tasks, pm.activity TO kitstak_scoped;
--- Portal can only reset the retry metadata of a scoped Projects inbox row.
-GRANT UPDATE(attempts,claimed_until,error) ON pm.integration_events TO kitstak_portal;
+-- Portal can only reset the retry metadata of a scoped Projects inbox row, or close it (Dismiss, F-155).
+GRANT UPDATE(attempts,claimed_until,error,processed_at) ON pm.integration_events TO kitstak_portal;
 GRANT INSERT, UPDATE, DELETE ON pm.integration_links TO kitstak_scoped;
 GRANT UPDATE(task_seq,updated_at,crm_customer_id,crm_item_id) ON pm.projects TO kitstak_scoped;
 

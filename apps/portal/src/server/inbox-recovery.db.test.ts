@@ -1,5 +1,7 @@
 import { retryDelivery } from './delivery-retry';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import { expect, it } from 'vitest';
 import { projectsRecovery } from '@kitstak/pm-bridge/recovery';
 import { ledgerRecovery } from '@kitstak/ledger-bridge/recovery';
@@ -240,6 +242,75 @@ it.skipIf(!ready)(
           a.orgId,
         ]),
       ).toEqual([{ consumer: 'ledger' }, { consumer: 'projects' }, { consumer: 'pulse' }]);
+    } finally {
+      await a.destroy();
+    }
+  },
+);
+
+// F-155: the hosted guards give Portal's login single columns, so a column the recovery writes and
+// the guard file leaves out fails only there. The nightly service isolation rehearsal runs the whole
+// file as Portal's own login. This runs both actions with exactly the inbox UPDATE grants the file gives
+// Portal: its own for Projects, and for Ledger and Pulse those of kitstak_scoped, which every app login
+// is a member of.
+it.skipIf(!ready)(
+  'retries and dismisses with only the inbox columns the guard file grants Portal',
+  async () => {
+    const guards = readFileSync(
+      new URL('../../../../deploy/tenant-guards/runtime.sql', import.meta.url),
+      'utf8',
+    );
+    const a = await createTestOrg('grants');
+    const role = 'probe_' + randomUUID().replaceAll('-', '');
+    try {
+      for (const [inbox, seed, table] of [
+        [
+          projectsRecovery,
+          "insert into pm.integration_events(org_id,id,source,kind,attempts,claimed_until) values($1,$2,'crm','record_status_changed',5,now()-interval '1 minute')",
+          'pm.integration_events',
+        ],
+        [
+          ledgerRecovery,
+          "insert into ledger.bridge_events(org_id,id,kind,target_id,attempts,parked_at,last_error) values($1,$2::uuid,'wms_bill_sent',$2::text,5,now(),'private')",
+          'ledger.bridge_events',
+        ],
+        [
+          pulseRecovery,
+          "insert into pulse.bridge_events(org_id,id,kind,target_id,attempts,processed_at,last_error) values($1,$2::uuid,'pm_program_changed',$2::text,5,now(),'private')",
+          'pulse.bridge_events',
+        ],
+      ] as const) {
+        const grants = [
+          ...guards.matchAll(
+            /^GRANT (?:[A-Z]+, ?)*UPDATE(\([a-z_,]+\))? ON ([a-z_., ]+) TO kitstak_(?:portal|scoped);$/gm,
+          ),
+        ].filter((grant) => grant[2]!.split(/, */).includes(table));
+        expect(grants, table).not.toEqual([]);
+        const [retried, dismissed] = [randomUUID(), randomUUID()];
+        for (const id of [retried, dismissed]) await a.query(seed, [a.orgId, id]);
+        const rows = await inbox.list(a.db, a);
+        const generation = (id: string) => rows.find((row) => row.id === id)!.generation;
+        await a.tx(async (c) => {
+          const handle = drizzle(c);
+          const db: Parameters<typeof inbox.list>[0] = {
+            execute: (query) => handle.execute(query),
+            transaction: (fn) => fn(db),
+          };
+          // Everything around the inbox is open to the probe. Only the inbox columns are in question.
+          await c.query(`create role ${role} bypassrls`);
+          await c.query(`grant pg_read_all_data to ${role}`);
+          await c.query(`grant update(role) on core.member to ${role}`);
+          await c.query(`grant insert on core.event_recoveries to ${role}`);
+          for (const grant of grants) await c.query(`grant update${grant[1] ?? ''} on ${table} to ${role}`);
+          await c.query(`set local role ${role}`);
+          expect(await inbox.retry(db, a, retried, generation(retried)), table).toBe(true);
+          expect(await inbox.dismiss(db, a, dismissed, generation(dismissed)), table).toBe(true);
+          await c.query('reset role');
+          await c.query(`drop owned by ${role}`);
+          await c.query(`drop role ${role}`);
+        });
+        expect(await inbox.list(a.db, a)).toEqual([]);
+      }
     } finally {
       await a.destroy();
     }
