@@ -1,11 +1,14 @@
 'use client';
-/** Planner edits for one work order: its number, the customer date and the hold with its reason. */
+/** Planner edits for one work order: its number, the customer date, the line and the hold with its reason. */
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Checkbox, Field, Input, IsoDatePicker, Textarea, toast } from '@/components/ui';
+import { Button, Checkbox, Field, Input, IsoDatePicker, Select, Textarea, toast } from '@/components/ui';
 import { qk } from '@/lib/query-keys';
 import { updateWorkOrderAction } from '@/server/actions/work-orders';
 import type { WorkOrderDetailDTO } from '@/server/domain/programs/work-orders';
+
+const NONE = 'none';
+const MIXED = 'mixed';
 
 type Result<T> =
   | { readonly ok: true; readonly data: T }
@@ -24,6 +27,8 @@ export function WorkOrderEditor({
   const [due, setDue] = useState<string | null>(row.hasCustomerDate ? row.dueDate : null);
   const [held, setHeld] = useState(data.heldFlag);
   const [reason, setReason] = useState(row.holdReason ?? '');
+  const startLine = data.mixedLines ? MIXED : (data.line?.id ?? NONE);
+  const [lineId, setLineId] = useState(startLine);
   const [busy, setBusy] = useState(false);
   const open = row.status === 'planned' || row.status === 'building' || row.status === 'hold';
 
@@ -31,6 +36,7 @@ export function WorkOrderEditor({
     ...(ref.trim() !== (row.ref ?? '') ? { workOrderRef: ref.trim() || null } : {}),
     ...(due !== (row.hasCustomerDate ? row.dueDate : null) ? { customerDueOn: due } : {}),
     ...(open && held !== data.heldFlag ? { held } : {}),
+    ...(open && lineId !== startLine && lineId !== MIXED ? { lineId: lineId === NONE ? null : lineId } : {}),
     ...(open && held && reason.trim() !== (row.holdReason ?? '')
       ? { held, holdReason: reason.trim() || null }
       : {}),
@@ -71,6 +77,26 @@ export function WorkOrderEditor({
       <Field label="Customer deadline">
         {({ inputId }) => <IsoDatePicker id={inputId} value={due} onChange={setDue} clearable />}
       </Field>
+      {open && (data.lines.length > 0 || data.line) && (
+        <Field label="Production line">
+          {({ inputId }) => (
+            <Select
+              id={inputId}
+              value={lineId}
+              onValueChange={setLineId}
+              options={[
+                ...(data.mixedLines ? [{ value: MIXED, label: 'Several lines', disabled: true }] : []),
+                { value: NONE, label: 'Not assigned' },
+                ...data.lines.map((l) => ({
+                  value: l.id,
+                  label: l.canBuild ? l.name : `${l.name} · cannot build this`,
+                  disabled: !l.canBuild,
+                })),
+              ]}
+            />
+          )}
+        </Field>
+      )}
       {open && (
         <div className="space-y-2">
           <Checkbox label="On hold" checked={held} onCheckedChange={(value) => setHeld(value === true)} />

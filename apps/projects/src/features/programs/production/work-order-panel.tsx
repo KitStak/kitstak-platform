@@ -128,8 +128,12 @@ function Detail({
           <Fact label="Remaining" value={number(row.remaining)} />
         </dl>
       </Section>
-      <Section title="Dates">
+      <Section title="Line and dates">
         <dl>
+          <Fact
+            label="Production line"
+            value={data.mixedLines ? 'Several lines' : (data.line?.name ?? 'Not assigned')}
+          />
           <Fact label="Customer deadline" value={row.hasCustomerDate ? day(row.dueDate) : 'Not set'} />
           <Fact
             label="Projected completion"

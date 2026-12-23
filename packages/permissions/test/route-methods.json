@@ -305,6 +305,7 @@
     "GET /api/v1/programs/[key]/attributes direct apiRoute 'project:read' => projects.projects.read",
     "GET /api/v1/programs/[key]/builds direct apiRoute 'project:read' => projects.projects.read",
     "GET /api/v1/programs/[key]/close direct apiRoute 'project:read' => projects.projects.read",
+    "GET /api/v1/programs/[key]/lines direct apiRoute 'project:read' => projects.projects.read",
     "GET /api/v1/programs/[key]/linked-work direct apiRoute 'project:read' => projects.projects.read",
     "GET /api/v1/programs/[key]/links direct apiRoute 'project:read' => projects.projects.read",
     "GET /api/v1/programs/[key]/one-time direct apiRoute 'project:read' => projects.projects.read",
