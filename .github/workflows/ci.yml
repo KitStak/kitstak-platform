@@ -208,14 +208,30 @@ jobs:
 
   # The MCP server is outside the pnpm workspace, with its own npm lockfile, so turbo does not see it.
   # Its tests also check what it sends against the Projects app's own schemas, so that app is installed
-  # too; with CI=true a missing schema fails instead of skipping. The tests that need a database with
-  # the read only role skip here (tools/kitstak-mcp/README.md, "Tests").
+  # too; with CI=true a missing schema fails instead of skipping. The read tools run against a database
+  # with every migration, the two organizations of test/fixture.sql and the read only role.
   mcp:
     name: mcp
     needs: scope
     if: ${{ needs.scope.outputs.mcp == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: kitstak
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Test-only database and values. Not secrets: nothing here reaches a real service.
+      MCP_ADMIN_URL: postgres://postgres:postgres@127.0.0.1:5432/kitstak
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -223,17 +239,28 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - name: Install the Projects workspace
-        run: pnpm install --frozen-lockfile --filter kitstak-projects...
+      # Every app: each one owns a part of the migrations.
+      - name: Install the workspace
+        run: pnpm install --frozen-lockfile
       - name: Install
         working-directory: tools/kitstak-mcp
         run: npm ci
+      - name: Database
+        env:
+          DATABASE_URL: ${{ env.MCP_ADMIN_URL }}
+          CI_DB_SEED: '0'
+        run: |
+          deploy/ci/db-setup.sh
+          tools/kitstak-mcp/test/db-setup.sh "$MCP_ADMIN_URL" ci-only
       - name: Typecheck
         working-directory: tools/kitstak-mcp
         run: npm run typecheck
       - name: Unit tests
         if: ${{ !cancelled() }}
         working-directory: tools/kitstak-mcp
+        env:
+          KITSTAK_MCP_TEST_DATABASE_URL: postgres://kitstak_mcp_ro:ci-only@127.0.0.1:5432/kitstak
+          KITSTAK_MCP_TEST_ADMIN_URL: ${{ env.MCP_ADMIN_URL }}
         run: npm test
 
   # Prettier over the whole repo (.prettierrc.json, .prettierignore). Fix with `pnpm format`.
