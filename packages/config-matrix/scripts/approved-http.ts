@@ -131,7 +131,7 @@ export const absentAtBaseline = [
     path: '/api/v1/people/:id/panel',
     permission: 'crew:read',
     fixture: undefined,
-    added: '#561',
+    added: '#562',
   },
   {
     app: 'crew',
@@ -139,7 +139,7 @@ export const absentAtBaseline = [
     path: '/api/v1/agencies/:id/panel',
     permission: 'person:manage',
     fixture: undefined,
-    added: '#561',
+    added: '#562',
   },
 ] as const;
 
