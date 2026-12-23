@@ -133,7 +133,7 @@ describe.skipIf(!available)('the account panel in the CRM (integration)', async 
           ['user_warehouses', 'user_id text, warehouse_id text'],
           ['warehouses', 'id text'],
           ['clients', 'id text, code text'],
-          ['shipment_orders', 'client_id text, warehouse_id text, status text'],
+          ['shipment_orders', 'client_id text, warehouse_id text, status text, deleted_at timestamptz'],
           ['inventory', 'client_id text, warehouse_id text, on_hand int'],
         ] as const)
           await tx.execute(sql`create table ${t(name)} (${sql.raw(columns)})`);
@@ -144,6 +144,10 @@ describe.skipIf(!available)('the account panel in the CRM (integration)', async 
         await tx.execute(sql`insert into ${t('clients')} values (${customer}, 'PANEL')`);
         await tx.execute(
           sql`insert into ${t('shipment_orders')} values (${customer}, 'EAST', 'Open'), (${customer}, 'WEST', 'Open'), (${customer}, 'WEST', 'Shipped'), ('someone-else', 'EAST', 'Open')`,
+        );
+        // A deleted order keeps its status and never counts.
+        await tx.execute(
+          sql`insert into ${t('shipment_orders')} values (${customer}, 'EAST', 'Open', now())`,
         );
         await tx.execute(
           sql`insert into ${t('inventory')} values (${customer}, 'EAST', 1200), (${customer}, 'WEST', 300), ('someone-else', 'EAST', 9)`,

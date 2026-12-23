@@ -153,7 +153,7 @@ function projects(shown: LinkedProjects, allowsRow: (place: { project: string })
   };
 }
 
-/** Terminal shipment order statuses, as `loadOpsPeek` in `../wms-link` counts them. */
+/** Terminal shipment order statuses, as in `../wms-link`. A deleted order keeps its status, so it is left out by date. */
 const CLOSED_ORDERS = ['Shipped', 'Delivered', 'Cancelled'];
 const listed = (values: readonly string[]) =>
   sql.join(
@@ -193,7 +193,7 @@ async function warehouse(
     count(
       'Open orders',
       where('wms.shipment_orders.view'),
-      sql`select count(*) as n from ${wmsTable(wms.schema, 'shipment_orders')} where status not in (${listed(CLOSED_ORDERS)})`,
+      sql`select count(*) as n from ${wmsTable(wms.schema, 'shipment_orders')} where deleted_at is null and status not in (${listed(CLOSED_ORDERS)})`,
     ),
     count(
       'Units on hand',
