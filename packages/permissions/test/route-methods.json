@@ -651,6 +651,7 @@
     "GET /api/end-of-day direct defineRoute 'fulfillment.end_of_day.view' => wms.end_of_day.view",
     "GET /api/end-of-day/auto-close direct defineRoute 'fulfillment.end_of_day.view' => wms.end_of_day.view",
     "GET /api/end-of-day/overdue direct defineRoute 'fulfillment.end_of_day.view' => wms.end_of_day.view",
+    "GET /api/exports/everything.zip direct defineRoute EXPORT_EVERYTHING_PERMISSION => wms.company_settings.update",
     "GET /api/files/[id] direct defineRoute 'session' => -",
     "GET /api/grid-prefs/[gridKey] direct defineRoute 'session' => -",
     "GET /api/health direct defineRoute 'public' => -",

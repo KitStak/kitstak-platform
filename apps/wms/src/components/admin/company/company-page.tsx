@@ -7,7 +7,7 @@
  */
 import * as React from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Building2, History, ImageUp, Lock, Mail, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { Building2, Download, History, ImageUp, Lock, Mail, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useWatch } from 'react-hook-form';
 import { useQueryClient } from '@tanstack/react-query';
 import { apiRequest, isApiError } from '@/lib/api-client';
@@ -31,7 +31,7 @@ import {
   type CompanySecurityValues,
 } from '@/lib/grid-defs/admin/company';
 import { PageHeader } from '@/components/layout/page-header';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -561,7 +561,7 @@ function SecuritySection({
   );
 }
 
-export function CompanyPage() {
+export function CompanyPage({ canExportEverything = false }: { readonly canExportEverything?: boolean }) {
   const perms = usePagePerms('settings.company_settings', ['view', 'update'] as const);
   const router = useRouter();
   const params = useSearchParams();
@@ -579,10 +579,25 @@ export function CompanyPage() {
         breadcrumbs={[{ label: 'Settings' }, { label: 'Company settings' }]}
         title="Company settings"
         actions={
-          <Button variant="secondary" onClick={() => setLog(true)}>
-            <History className="h-4 w-4" aria-hidden />
-            Change log
-          </Button>
+          <>
+            {/* A plain link to a GET: it also works while the plan is view only (T-26). The page
+                asks the route's own rule (`mayExportEverything`), and the route checks it again. */}
+            {canExportEverything ? (
+              <a
+                href="/api/exports/everything.zip"
+                download
+                className={buttonVariants({ variant: 'secondary' })}
+                title="Download every record of this warehouse as CSV files in one ZIP"
+              >
+                <Download className="h-4 w-4" aria-hidden />
+                Export everything
+              </a>
+            ) : null}
+            <Button variant="secondary" onClick={() => setLog(true)}>
+              <History className="h-4 w-4" aria-hidden />
+              Change log
+            </Button>
+          </>
         }
       />
       <div className="grid max-w-[1280px] gap-6 px-6 py-5 md:grid-cols-[220px_minmax(0,1fr)]">
