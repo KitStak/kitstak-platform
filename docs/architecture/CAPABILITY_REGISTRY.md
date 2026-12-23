@@ -816,15 +816,19 @@ What the copies cannot do, and one table can:
 screens and API first. Each move adds an app migration that grants the app role, then copies the app's rows into
 `core.notification_items` keeping their ids (`ON CONFLICT (id) DO NOTHING`, so it is safe to run twice), and switches
 the code. The app table stays, unwritten, for one release and is dropped in a later one (RD-4, READINESS section 5).
+Migrations run before the merge deploys the code (`docs/DEPLOYMENT.md`), so for a while the earlier release still
+writes the app table: the same migration adds a trigger on it that copies each insert and update forward, and the
+trigger goes when the table is dropped. If the code is rolled back, notices made by the new code are not in the old
+table and do not show until the code is forward again; nothing is lost.
 
-| Order | App      | What is particular                                                                                                                                          |
-| ----- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | Crew     | `params->>'subject'` becomes `subject`. The tidy step for decided requests stays in Crew and uses the service to list and put away                          |
-| 2     | Ledger   | No archive today; rows arrive unarchived. The 90 day sweep becomes `purgeReadNotifications`. The org purge list drops the table                             |
-| 3     | Pulse    | `alert_id` and `job_id` move into `params`; the mute switch stays in `pulse.user_prefs`                                                                     |
-| 4     | Projects | Stored `title` and `body` go into `params` under a `stored` kind family so old rows read the same; record ids go into `params`                              |
-| 5     | CRM      | Backfill cannot run in the CRM runner (RD-4): it goes in a core migration after the CRM code writes both. Realtime and the email digest read the core table |
-| 6     | WMS      | One table per warehouse schema, text ids and no `org_id`: needs the tenant registry to map schema to organization, and a data fix, not a migration (RD-4)   |
+| Order | App      | What is particular                                                                                                                                                                                                                                                          |
+| ----- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Crew     | `params->>'subject'` becomes `subject`. The tidy step for decided requests stays in Crew and uses the service to list and put away                                                                                                                                          |
+| 2     | Ledger   | No archive today; rows arrive unarchived. The 90 day sweep becomes `purgeReadNotifications`. The org purge list drops the table                                                                                                                                             |
+| 3     | Pulse    | `alert_id` and `job_id` move into `params` as `_alertId` and `_jobId`; the mute switch stays in `pulse.user_prefs`. Deleting sample jobs and their alerts removes the notifications about them with `removeLinkedNotifications`, which replaces the old foreign key cascade |
+| 4     | Projects | Stored `title` and `body` go into `params` under a `stored` kind family so old rows read the same; record ids go into `params`                                                                                                                                              |
+| 5     | CRM      | Backfill cannot run in the CRM runner (RD-4): it goes in a core migration after the CRM code writes both. Realtime and the email digest read the core table                                                                                                                 |
+| 6     | WMS      | One table per warehouse schema, text ids and no `org_id`: needs the tenant registry to map schema to organization, and a data fix, not a migration (RD-4)                                                                                                                   |
 
 **Where the moves stand.** Crew, Ledger and Pulse are on the service (one PR each, stacked on the service PR). Their
 old tables stay for one release with a copy forward trigger, and are dropped in a later one (RD-4). Three apps are

@@ -1,5 +1,5 @@
 /**
- * The warehouse numbers on the Client 360 card. Orders go out and receipts come in, so each has its own
+ * The warehouse numbers in the client panel. Orders go out and receipts come in, so each has its own
  * fact and its own words; a fact at zero is not drawn (docs/design/UI-NOISE.md rule 4).
  */
 import { formatRelative } from '@/lib/dates';

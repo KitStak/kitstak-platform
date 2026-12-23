@@ -34,6 +34,7 @@
     "@kitstak/mail": "workspace:*",
     "@kitstak/pm-bridge": "workspace:*",
     "@kitstak/programs-engine": "workspace:*",
+    "@kitstak/notifications": "workspace:*",
     "@kitstak/pulse-bridge": "workspace:*",
     "@kitstak/ui": "workspace:*",
     "@radix-ui/react-avatar": "^1.3.4",
