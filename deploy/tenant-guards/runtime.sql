@@ -26,11 +26,11 @@ DECLARE
     'account session user verification password_change_required password_policy_state rate_limit sign_in_blocks',' ');
   registry constant jsonb := $tables$
 {
-    "core": "account addresses api_token_events api_tokens ask_log audit_events billing_accounts billing_audit_log billing_cancel_feedback billing_emails billing_events billing_invoices billing_locks billing_managers billing_stamps billing_subscriptions billing_test_objects billing_trial_uses capability_settings catalog_bindings catalog_entries catalog_history contact_channels contact_owners contacts customers directory_history entitlements entity_sources event_deliveries event_outbox event_recoveries facilities identity_sync_runs invitation items link_owners member member_roles onboarding_progress order_requests organization organization_defaults password_change_required password_policy_state people rate_limit record_links role_bootstrap role_change_log role_cutover role_permissions roles search_log search_pick search_shortcut session sign_in_blocks signup_intents stripe_customers tax_thresholds team team_member user user_last_org vendors verification wms_tenants",
+    "core": "account addresses api_token_events api_tokens ask_log audit_events billing_accounts billing_audit_log billing_cancel_feedback billing_emails billing_events billing_invoices billing_locks billing_managers billing_stamps billing_subscriptions billing_test_objects billing_trial_uses capability_settings catalog_bindings catalog_entries catalog_history contact_channels contact_owners contacts customers directory_history document_files entitlements entity_sources event_deliveries event_outbox event_recoveries facilities identity_sync_runs invitation items link_owners member member_roles notification_items onboarding_progress order_requests organization organization_defaults password_change_required password_policy_state people rate_limit record_links retention_policies role_bootstrap role_change_log role_cutover role_permissions roles search_log search_pick search_shortcut session sign_in_blocks signup_intents stripe_customers tax_thresholds team team_member user user_last_org vendors verification wms_tenants",
     "crew": "activity agency_links agency_submissions areas attachments attendance_events break_rules certification_types dismissals import_batches import_presets import_rows kiosk_devices labor_classes member_roles notifications outbox_email payroll_exports people person_availability person_certifications person_pay person_private person_skills person_wages plan_days plan_inputs plan_paces plan_signals plan_snapshots published_assignments published_shifts punch_edits punches requirements schedule_weeks settings shift_assignments shift_requests shift_templates shifts site_rules sites skills sync_runs sync_state time_days time_off_ledger time_off_requests time_off_types time_segments user_prefs week_approvals",
     "crm": "activity_log api_tokens assets audit_log automation_runs automations board_members boards columns commercial_quotes core_item_links customer_links dashboard_widgets dashboards favorites files folders groups item_links items notifications recent_visits saved_filters update_reactions update_reads updates views webhooks workspace_members workspaces",
     "ledger": "account_month_totals accounts accruals activity attachments bank_accounts bank_imports bank_lines bank_matches bank_rules bill_lines bill_payment_applications bill_payments bills bridge_events close_task_templates close_tasks customer_profiles deposits disputes emails estimate_lines estimate_links estimates expense_lines expenses import_batches import_presets import_rows invoice_lines invoice_sources invoices items journal_entries journal_lines member_roles notifications number_sequences payment_applications payments periods program_billing promises public_links reconciliations recurring_bill_lines recurring_bills recurring_invoice_lines recurring_invoices reimbursement_payments reminder_rules reminder_sends remote_changes settings source_mappings sync_connections sync_objects sync_parity sync_queue sync_remote_events sync_runs tax_rates terms transfers user_prefs vendor_profiles write_offs",
-    "pm": "activity attachments automation_runs automations build_output build_schedule_lines build_schedules builds comments custom_fields cycle_tasks cycles dashboards favorites form_submissions forms goal_key_results goal_projects goals integration_events integration_links labels milestones notifications org_calendar plan_days plan_revisions price_card_lines price_card_rules price_card_versions production_lines program_attributes program_closes program_ledger program_one_time_charges program_settings program_variants project_members projects recents record_trigger_runs record_triggers saved_views sections spaces statuses task_dependencies task_labels tasks templates time_entries triage_items user_prefs watchers wizard_drafts",
+    "pm": "activity attachments automation_runs automations build_output build_schedule_lines build_schedules builds comments custom_fields cycle_tasks cycles dashboards favorites form_submissions forms goal_key_results goal_projects goals integration_events integration_links labels material_requirements milestones notifications org_calendar plan_days plan_revisions price_card_lines price_card_rules price_card_versions production_lines program_attributes program_closes program_ledger program_one_time_charges program_settings program_variants project_members projects recents record_trigger_runs record_triggers saved_views sections spaces statuses task_dependencies task_labels tasks templates time_entries triage_items user_prefs watchers wizard_drafts",
     "pulse": "activity alert_rules alerts bridge_events clients company_days cost_entries day_reviews device_links dismissals fact_days import_batches import_presets import_rows indirect_entries items job_links job_plan_lines job_plans job_prices job_stats job_types jobs labor_classes labor_rates material_usage member_roles notifications paid_hours periods production_entries quote_scenarios recurring_costs report_runs report_schedules revenue_entries saved_views settings sites standards sync_runs sync_state targets time_punches user_prefs vas_entries vas_services"
 }
   $tables$;
@@ -205,6 +205,20 @@ BEGIN
       CONTINUE;
     END IF;
     IF tbl.ns='core' THEN
+      IF tbl.t='document_files' THEN
+        -- No shared grant or policy: file bytes are reached only by the app that owns them, through
+        -- the policy its own migration gives its guard role (CORE-16). A grant left by a rehearsal
+        -- goes, so the result is the same on every database.
+        REVOKE ALL ON core.document_files FROM kitstak_auth, kitstak_scoped, kitstak_portal;
+        CONTINUE;
+      END IF;
+      IF tbl.t='notification_items' THEN
+        -- No shared grant or policy: each app reaches only its own rows, through the policy its
+        -- own migration gives its guard role (CORE-17). A grant left by a rehearsal goes, so the
+        -- result is the same on every database.
+        REVOKE ALL ON core.notification_items FROM kitstak_auth, kitstak_scoped, kitstak_portal;
+        CONTINUE;
+      END IF;
       IF tbl.t IN ('member','organization','team','team_member','invitation','user_last_org') THEN
         -- Rehearsals may already have granted global identity bootstrap permissions.
         EXECUTE format('REVOKE ALL ON core.%I FROM kitstak_auth',tbl.t);
@@ -216,6 +230,8 @@ BEGIN
         EXECUTE format('CREATE POLICY runtime_auth ON core.%I TO kitstak_auth USING(true) WITH CHECK(true)',tbl.t);
       END IF;
       rule := CASE
+        -- The platform default row has no organization. Read only for every runtime (below).
+        WHEN tbl.t='retention_policies' THEN '(org_id IS NULL OR org_id='||org||')'
         WHEN tbl.direct THEN 'org_id='||org
         WHEN tbl.t='organization' THEN 'id='||org
         WHEN tbl.t IN ('member','invitation','team') THEN 'organization_id='||org
@@ -234,8 +250,14 @@ BEGIN
          'search_shortcut','ask_log','role_change_log','audit_events','user_last_org','wms_tenants') THEN
         EXECUTE format('GRANT SELECT ON core.%I TO kitstak_scoped',tbl.t);
       END IF;
-      IF tbl.t NOT IN ('role_bootstrap','tax_thresholds','user','role_cutover','role_change_log','audit_events') THEN
+      IF tbl.t NOT IN ('role_bootstrap','tax_thresholds','user','role_cutover','role_change_log','audit_events',
+                       'retention_policies') THEN
         EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON core.%I TO kitstak_portal',tbl.t);
+      END IF;
+      IF tbl.t='organization' THEN
+        -- LIFE-06, SL-6: deleting an organization cascades through every app. No runtime may do it;
+        -- closing one is a reviewed data fix on the owner connection (docs/DEPLOYMENT.md).
+        REVOKE DELETE, TRUNCATE ON core.organization FROM kitstak_portal, kitstak_scoped, kitstak_auth;
       END IF;
     ELSE
       IF NOT tbl.direct THEN RAISE EXCEPTION 'Missing UUID scope %.%',tbl.ns,tbl.t USING ERRCODE = 'K6' || lpad(table_no::text,3,'0'); END IF;
@@ -268,6 +290,13 @@ BEGIN
     IF NOT EXISTS (SELECT FROM pg_class c JOIN pg_namespace n ON c.relnamespace=n.oid
                    WHERE n.nspname=expected.ns AND c.relname=expected.t AND c.relkind IN ('r','p')) THEN
       RAISE EXCEPTION 'Missing registered table %.%',expected.ns,expected.t USING ERRCODE='K9001';
+    END IF;
+  END LOOP;
+  -- No service login may delete or truncate an organization, directly or through a group.
+  FOREACH app IN ARRAY services LOOP
+    IF has_table_privilege('kitstak_'||app,'core.organization','DELETE')
+       OR has_table_privilege('kitstak_'||app,'core.organization','TRUNCATE') THEN
+      RAISE EXCEPTION 'Service % may delete organizations','kitstak_'||app USING ERRCODE='K9002';
     END IF;
   END LOOP;
 END

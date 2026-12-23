@@ -5,31 +5,35 @@
  *     return runAction(z.object({}), {}, (_data, ctx) => claimLedger(ctx), { permission: 'claim' });
  *   }
  *
- * runAction: zod validates the input, resolves the signed in context and the plan gate,
- * calls the domain function (which checks rights), turns DomainErrors into a typed failure and
- * revalidates the app layout so server components refresh. Actions never throw to the client.
+ * runAction validates the input with zod, reads the signed in context, checks the plan gate and the
+ * permission, calls the domain function, turns a DomainError into a typed failure and revalidates
+ * the app layout so server components refresh. Actions never throw to the client.
+ *
+ * The order and the words live in `@kitstak/auth/action-runner`. This file passes in what is
+ * Ledger's own: its session, plan gate, permission check, org scope, first setup, sync and error class.
  */
 import 'server-only';
-import { requirePermission, type Permission } from '@/server/request-permission';
+import {
+  createActionRunner,
+  createToActionError,
+  type ActionError as SharedActionError,
+  type ActionResult as SharedActionResult,
+} from '@kitstak/auth/action-runner';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import { z } from 'zod';
 import { withOrg } from '@/server/db/scope';
 import { asDomainError } from '@/server/domain/posting';
+import { ensureLedgerSetup } from '@/server/domain/setup';
 import { kickSync } from '@/server/domain/sync-worker';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { isDomainError, type ErrorCode } from '@/server/errors';
 import { assertPlanAllows } from '@/server/plan-gate';
-import { auditDenied, requireActionContext } from '@/server/session';
+import { requirePermission as checkPermission, type Permission } from '@/server/request-permission';
+import { auditDenied, requireActionContext, type LedgerContext } from '@/server/session';
 
-export interface ActionError {
-  readonly code: ErrorCode;
-  readonly message: string;
-  readonly fields?: Readonly<Record<string, string>>;
-}
-
-export type ActionResult<T> =
-  { readonly ok: true; readonly data: T } | { readonly ok: false; readonly error: ActionError };
+export type ActionError = SharedActionError<ErrorCode>;
+export type ActionResult<T> = SharedActionResult<T, ErrorCode>;
 
 export interface RunActionOptions {
   readonly permission: Permission;
@@ -42,23 +46,37 @@ export interface RunActionOptions {
   readonly read?: boolean;
 }
 
-function zodFields(error: z.ZodError): Record<string, string> {
-  const fields: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = issue.path.join('.') || 'form';
-    if (!fields[key]) fields[key] = issue.message;
-  }
-  return fields;
+export const toActionError: (error: unknown) => ActionError = createToActionError<ErrorCode>({
+  app: 'ledger',
+  isDomainError,
+  isValidationError: (error): error is z.ZodError => error instanceof z.ZodError,
+  // A database refusal (a closed month) becomes its plain sentence before it is classified.
+  mapError: asDomainError,
+});
+
+/**
+ * The permission check, then the org's defaults when this action is the first thing the org does
+ * in Ledger (SPEC 4). After the plan gate and the check, so a refused caller makes nothing.
+ */
+async function requirePermission(ctx: DomainContext, permission: Permission): Promise<void> {
+  await checkPermission(ctx, permission);
+  await ensureLedgerSetup(ctx.orgId);
 }
 
-export function toActionError(error: unknown): ActionError {
-  const mapped = asDomainError(error);
-  if (isDomainError(mapped)) return { code: mapped.code, message: mapped.message, fields: mapped.fields };
-  if (mapped instanceof z.ZodError)
-    return { code: 'VALIDATION', message: 'Some fields need another look.', fields: zodFields(mapped) };
-  console.error('[ledger] action failed', error);
-  return { code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.' };
-}
+const runner = createActionRunner<LedgerContext, DomainContext, Permission, ErrorCode, RunActionOptions>({
+  toActionError,
+  requireContext: () => requireActionContext(),
+  assertPlanAllows: (context, kind) => assertPlanAllows(context.org, kind),
+  toDomainContext: (context) => toDomainContext(context),
+  scope: (context, work) => withOrg(context.org.id, work),
+  requirePermission: (ctx, permission) => requirePermission(ctx, permission),
+  auditDenied: (context) => auditDenied(context),
+  revalidate: () => revalidatePath('/', 'layout'),
+  // Anything this posted goes to QuickBooks right away when it is connected (SPEC 8.5). A lookup posts nothing.
+  afterSuccess: (context, ctx, options) => {
+    if (options.read !== true) after(() => withOrg(context.org.id, () => kickSync(ctx)));
+  },
+});
 
 export async function runAction<S extends z.ZodType, T>(
   schema: S,
@@ -66,34 +84,5 @@ export async function runAction<S extends z.ZodType, T>(
   handler: (data: z.output<S>, ctx: DomainContext) => Promise<T>,
   options: RunActionOptions,
 ): Promise<ActionResult<T>> {
-  let verified: Parameters<typeof auditDenied>[0] | null = null;
-  try {
-    const parsed = schema.safeParse(input);
-    if (!parsed.success) {
-      return {
-        ok: false,
-        error: {
-          code: 'VALIDATION',
-          message: 'Some fields need another look.',
-          fields: zodFields(parsed.error),
-        },
-      };
-    }
-    const context = await requireActionContext();
-    verified = context;
-    await assertPlanAllows(context.org, { write: options.read !== true });
-    const ctx = toDomainContext(context);
-    const data = await withOrg(context.org.id, async () => {
-      await requirePermission(ctx, options.permission);
-      return handler(parsed.data, ctx);
-    });
-    if (options.revalidate !== false) revalidatePath('/', 'layout');
-    // Anything this posted goes to QuickBooks right away when it is connected (SPEC 8.5). A lookup posts nothing.
-    if (options.read !== true) after(() => withOrg(context.org.id, () => kickSync(ctx)));
-    return { ok: true, data };
-  } catch (error) {
-    const denial = toActionError(error);
-    if (verified && denial.code === 'FORBIDDEN') await auditDenied(verified);
-    return { ok: false, error: denial };
-  }
+  return runner.run<z.output<S>, T>(schema, input, handler, options);
 }

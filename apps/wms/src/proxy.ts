@@ -92,8 +92,10 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     return NextResponse.next();
   }
   if (pathname.startsWith('/api/')) {
+    // The API error contract, written out: this file runs before every request and stays small.
+    const code = 'UNAUTHENTICATED';
     return NextResponse.json(
-      { success: false, error: 'Authentication required', code: 'UNAUTHENTICATED' },
+      { success: false, error: { code, message: 'Authentication required' }, code },
       { status: 401 },
     );
   }

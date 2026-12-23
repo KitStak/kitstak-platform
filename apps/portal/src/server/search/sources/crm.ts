@@ -1,9 +1,9 @@
-import { crmRead } from '@kitstak/db/crm-read';
+import { crmBoardViewer, crmRead, crmVisibleBoards } from '@kitstak/db/crm-read';
 import { membershipRoles } from '@/lib/org-permissions';
 /**
  * CRM rows for the home page search: boards, items and pages. A person finds an item when they can
- * see its board, by the CRM's own rule (`visibleBoardsPredicate` in
- * apps/crm/src/server/services/access.ts, written out again here in SQL):
+ * see its board, by the CRM's own rule (`crmVisibleBoards` in `@kitstak/db/crm-read`, the copy every
+ * sibling server shares):
  *   - owners and admins: every board of the organization;
  *   - guests: only boards they are a member of;
  *   - everyone else: boards they are a member of, or main boards in a workspace that is open or
@@ -12,8 +12,8 @@ import { membershipRoles } from '@/lib/org-permissions';
  */
 import { sourceAccess, searchRoles } from '../permissions';
 import 'server-only';
-import { sql, type SQL } from 'drizzle-orm';
-import { parseOrgRole, type OrgRole } from '@kitstak/pm-bridge/permissions';
+import { sql } from 'drizzle-orm';
+import { parseOrgRole } from '@kitstak/pm-bridge/permissions';
 import { pagesFor } from '@/lib/search/pages';
 import type { SearchKind, SearchResult } from '@/lib/search/types';
 import {
@@ -27,19 +27,6 @@ import {
 } from '../context';
 
 type Row = Record<string, unknown> & { readonly id: string };
-
-/** WHERE fragment for boards (alias `b`) the person can see. */
-function visibleBoards(role: OrgRole, orgId: string, userId: string, readAll: boolean): SQL {
-  const base = sql`b.org_id = ${orgId}::uuid and b.deleted_at is null`;
-  if (readAll) return base;
-  const boardMember = sql`exists (select 1 from ${crmRead.board_members(orgId)} bm where bm.board_id = b.id and bm.org_id = b.org_id and bm.user_id = ${userId}::uuid)`;
-  if (role === 'guest') return sql`${base} and ${boardMember}`;
-  const workspaceVisible = sql`exists (
-    select 1 from ${crmRead.workspaces(orgId)} w
-     where w.id = b.workspace_id and w.org_id = b.org_id
-       and (w.kind = 'open' or exists (select 1 from ${crmRead.workspace_members(orgId)} wm where wm.workspace_id = w.id and wm.org_id = w.org_id and wm.user_id = ${userId}::uuid)))`;
-  return sql`${base} and (${boardMember} or (b.privacy = 'main' and ${workspaceVisible}))`;
-}
 
 /** An account reads as a customer and a contact as a person; anything else is an item of its board. */
 function itemKind(boardKind: unknown): SearchKind {
@@ -58,20 +45,18 @@ export const searchCrm: SearchSource = async (ctx) => {
   } = await sourceAccess(ctx, 'crm', searchRoles(membershipRoles(ctx.orgRoleRaw).map((r) => 'crm.' + r)));
   // CRM derives workspace membership from actual templates. A custom-only user
   // needs an explicit board relationship, even with an old admin session.
-  const role = active
-    ? (parseOrgRole(
-        assignments
-          .filter((a) => a.permissions.length && Object.values(a.scopes ?? {}).every((v) => v === 'all'))
-          .map((a) => a.role.replace(/^crm\./, ''))
-          .join(','),
-      ) ?? 'guest')
-    : membership;
-  const readAll = (role === 'owner' || role === 'admin') && can('crm.boards.read_all');
-  const canBoards = can('crm.boards.read');
-  const canItems = can('crm.items.read');
+  const viewer = crmBoardViewer({
+    orgId: ctx.orgId,
+    userId: ctx.userId,
+    membership,
+    coreRoles: active,
+    assignments,
+    can,
+  });
+  const { role, readAll, boards: canBoards, items: canItems } = viewer;
   if (!canBoards && !canItems) return [];
   const root = `${ctx.appUrl.crm}/${encodeURIComponent(ctx.orgSlug)}`;
-  const visible = visibleBoards(role, ctx.orgId, ctx.userId, readAll);
+  const visible = crmVisibleBoards(viewer);
 
   const [boards, items, deals] = await Promise.all([
     ctx.db.execute<Row>(sql`

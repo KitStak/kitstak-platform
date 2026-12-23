@@ -1,6 +1,12 @@
 import { expect, it } from 'vitest';
 import { createTestOrg, databaseReady } from './programs/test-support';
-import { sharedDirectory, saveSharedEntry, type DirectoryChange } from './shared-directory';
+import {
+  addSharedCustomer,
+  sharedDirectory,
+  saveSharedEntry,
+  type CustomerDatabase,
+  type DirectoryChange,
+} from './shared-directory';
 
 it.skipIf(!(await databaseReady(['core.contacts', 'core.addresses'])))(
   'keeps shared business records scoped, versioned, explicit and separate from private contacts',
@@ -110,6 +116,85 @@ it.skipIf(!(await databaseReady(['core.contacts', 'core.addresses'])))(
       expect((await sharedDirectory(a.db, a)).entries).toHaveLength(1);
     } finally {
       await a.destroy();
+    }
+  },
+);
+
+// FB-03: with no app that keeps customers, the organization still adds one in Core.
+it.skipIf(!(await databaseReady(['core.customers'])))(
+  'adds a Core customer for an owner or admin and for nobody else',
+  async () => {
+    const a = await createTestOrg('core-customer'),
+      b = await createTestOrg('core-customer-other');
+    // The test handle is a full Drizzle database typed as the narrower Executor.
+    const handle = a.db as unknown as CustomerDatabase;
+    try {
+      const made = await addSharedCustomer(handle, a, {
+        name: '  Acme   Freight ',
+        contactName: 'Pat',
+        email: 'pat@example.test',
+        phone: '555 0100',
+      });
+      expect(
+        await a.query(
+          'select org_id,code,name,contact_name,contact_email,phone,created_by from core.customers where id=$1',
+          [made.id],
+        ),
+      ).toEqual([
+        {
+          org_id: a.orgId,
+          code: made.code,
+          name: 'Acme Freight',
+          contact_name: 'Pat',
+          contact_email: 'pat@example.test',
+          phone: '555 0100',
+          created_by: a.userId,
+        },
+      ]);
+      expect(made.code).toMatch(/^[A-Z0-9-]+$/);
+      // The new customer can own shared contacts and addresses at once, and only in its own org.
+      expect((await sharedDirectory(a.db, a)).owners).toEqual([
+        expect.objectContaining({ kind: 'customer', id: made.id }),
+      ]);
+      expect((await sharedDirectory(b.db, b)).owners).toEqual([]);
+
+      await expect(addSharedCustomer(handle, a, { name: 'acme freight' })).rejects.toThrow('name in use');
+      const [first, second] = await Promise.allSettled([
+        addSharedCustomer(handle, a, { name: 'Twice' }),
+        addSharedCustomer(handle, a, { name: 'Twice' }),
+      ]);
+      expect([first.status, second.status].sort()).toEqual(['fulfilled', 'rejected']);
+      const other = await addSharedCustomer(handle, a, { name: 'Acme Freight North' });
+      expect(other.code).not.toBe(made.code);
+      // An archived customer keeps its code, and its name is free again.
+      await a.query('update core.customers set deleted_at=now() where id=$1', [made.id]);
+      const again = await addSharedCustomer(handle, a, { name: 'Acme Freight' });
+      expect([made.code, other.code]).not.toContain(again.code);
+
+      for (const bad of [{ name: '   ' }, { name: 'x'.repeat(201) }, { name: 'Ok', email: 'not an email' }])
+        await expect(addSharedCustomer(handle, a, bad)).rejects.toThrow('Invalid customer');
+
+      // Another organization's user, a plain member and a deactivated owner are all refused.
+      await expect(
+        addSharedCustomer(handle, { orgId: a.orgId, userId: b.userId }, { name: 'Intruder' }),
+      ).rejects.toThrow('denied');
+      const member = await a.addUser('member');
+      await expect(
+        addSharedCustomer(handle, { orgId: a.orgId, userId: member }, { name: 'Member' }),
+      ).rejects.toThrow('denied');
+      await a.query("update core.member set role='deactivated:owner' where organization_id=$1", [a.orgId]);
+      await expect(addSharedCustomer(handle, a, { name: 'Late' })).rejects.toThrow('denied');
+      expect(
+        await a.query(
+          "select count(*)::int n from core.customers where org_id=$1 and name in ('Intruder','Member','Late','Ok')",
+          [a.orgId],
+        ),
+      ).toEqual([{ n: 0 }]);
+      expect(await b.query('select count(*)::int n from core.customers where org_id=$1', [b.orgId])).toEqual([
+        { n: 0 },
+      ]);
+    } finally {
+      await Promise.all([a.destroy(), b.destroy()]);
     }
   },
 );

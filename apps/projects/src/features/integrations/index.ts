@@ -8,7 +8,8 @@
  *   LinkPulseJobDialog                           bill a program or build to a Pulse job
  *   LinkedRecordChip                             a link graph record with its relation (Bills to, Related)
  *   LinkedRecordsList                            list/chips of a task's or project's links, auto-refreshes stale statuses
- *   Customer360Strip                             live CRM + WMS picture of a project's customer (Overview)
+ *   ClientCard                                   a project's customer, its deal and cross app risks (Overview)
+ *   CustomerPanelLink                            a customer's name that opens their entity panel
  *   statusTone / TONE_COLOR / targetApp          pure helpers (status meaning → colour, type → app)
  *
  * Server reads live in src/server/integrations; data hooks in src/lib/hooks/use-data.ts
@@ -38,4 +39,5 @@ export {
 } from './link-pulse-job-dialog';
 export { LinkedRecordsList } from './linked-records-list';
 export { statusTone, TONE_COLOR, targetApp, type StatusTone } from './status-tone';
-export { Customer360Strip, useCustomer360, customer360Key } from './customer-360-strip';
+export { ClientCard, CustomerPanelLink } from './client-card';
+export { useCustomer360, customer360Key } from './use-customer-360';

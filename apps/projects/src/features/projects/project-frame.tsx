@@ -41,7 +41,7 @@ import { routes } from '@/lib/routes';
 import { starProjectAction } from '@/server/actions/projects';
 import { useHydrated } from '@/features/task/local-time';
 import { ProjectHealthBadge } from './health';
-import { useCustomer360 } from '@/features/integrations/customer-360-strip';
+import { useCustomer360 } from '@/features/integrations/use-customer-360';
 import { headerShowsMembers } from './frame-chrome';
 import { useCurrentProject } from './project-context';
 import { VIEW_LABELS, frameLocation, frameTabs, type FrameTab } from './project-tabs-model';

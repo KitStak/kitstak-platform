@@ -17,9 +17,10 @@ import { after } from 'next/server';
 import { and, asc, count, eq, gt, isNull, notLike, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { onboardingProgress } from '@kitstak/db/schema';
-import { boards, dashboards, invitation, items, member } from '@/server/db/schema';
+import { boards, dashboards, invitation, items, member, workspaces } from '@/server/db/schema';
 import { logger } from '@/server/logger';
 import { concurrently, type ServiceContext } from './context';
+import { canSetUpDefaultWorkspace } from './default-workspace';
 import {
   buildSetupGuide,
   SETUP_GUIDE_ROW_KEY,
@@ -49,9 +50,14 @@ const liveBoards = (ctx: ServiceContext) =>
   and(eq(boards.orgId, ctx.orgId), isNull(boards.deletedAt), isNull(boards.archivedAt));
 
 async function loadSignals(ctx: ServiceContext): Promise<SetupGuideSignals> {
-  const [boardRows, dealsBoardRows, dealRows, memberRows, inviteRows, dashboardRows] = await concurrently(
-    ctx,
-    [
+  const [workspaceRows, boardRows, dealsBoardRows, dealRows, memberRows, inviteRows, dashboardRows] =
+    await concurrently(ctx, [
+      () =>
+        ctx.db
+          .select({ id: workspaces.id })
+          .from(workspaces)
+          .where(and(eq(workspaces.orgId, ctx.orgId), isNull(workspaces.deletedAt)))
+          .limit(1),
       () => ctx.db.select({ id: boards.id }).from(boards).where(liveBoards(ctx)).limit(1),
       () =>
         ctx.db
@@ -105,10 +111,10 @@ async function loadSignals(ctx: ServiceContext): Promise<SetupGuideSignals> {
           .from(dashboards)
           .where(and(eq(dashboards.orgId, ctx.orgId), isNull(dashboards.deletedAt)))
           .limit(1),
-    ],
-  );
+    ]);
 
   return {
+    hasWorkspace: workspaceRows.length > 0,
     hasBoard: boardRows.length > 0,
     hasDeal: dealRows.length > 0,
     hasTeam: Number(memberRows[0]?.total ?? 0) > 1 || inviteRows.length > 0,
@@ -149,7 +155,9 @@ export async function getSetupGuide(
   options: GetSetupGuideOptions = {},
 ): Promise<SetupGuideDto> {
   const [signals, rows] = await concurrently(ctx, [() => loadSignals(ctx), () => loadProgressRows(ctx)]);
-  const guide = buildSetupGuide(signals, rows);
+  // Asked only while the org has no workspace: that is the one state the answer is shown in.
+  const canSetUpWorkspace = signals.hasWorkspace ? false : await canSetUpDefaultWorkspace(ctx);
+  const guide = buildSetupGuide(signals, rows, { canSetUpWorkspace });
   if (options.recordSeen && guide.visible && !guide.allDone && !guide.seen) {
     try {
       after(async () => {

@@ -470,6 +470,27 @@
       "when": 1798000000000,
       "tag": "0064_customer_delete_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798041600000,
+      "tag": "0065_core_retention_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1798156800000,
+      "tag": "0066_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798243200000,
+      "tag": "0067_documents",
+      "breakpoints": true
     }
   ]
 }

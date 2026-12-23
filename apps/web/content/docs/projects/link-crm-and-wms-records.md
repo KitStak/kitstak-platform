@@ -54,17 +54,21 @@ You can also link a client and a CRM deal or account on the last step of the **N
 | ----------- | --------------------------------------------------------------------------------- |
 | Board       | **Swimlanes** by **Client or deal** or **WMS status** when tasks are linked       |
 | Table       | The **Linked to** and **Client** columns                                          |
-| Overview    | **Client 360** and **Linked records**                                             |
+| Overview    | The **Client** card and **Linked records**                                        |
 | Automations | Triggers for **a linked CRM deal changes stage** and **a linked WMS order ships** |
 
-## Client 360
+## The client card and panel
 
-When a project is linked to a client or CRM deal, the top of its **Overview** shows what the other apps know:
+When a project is linked to a client or CRM deal, the top of its **Overview** shows the **Client** card: the client, the linked deal with its **Stage** and value, and notes from the other apps.
 
-- From CRM: the deal **Stage**, **Value**, **Close date**, **Owner**, **Next step**, **Contacts** and **Other deals**, with **Open in CRM**.
-- From the warehouse: **Open orders**, **Open receipts**, **Shipped, 7 days**, the **Latest receipt**, **SKUs received** and **Exceptions** such as shortages and holds, with **Open in WMS**.
+Select the client's name to open the client panel. It has one tab for each app that knows the client:
 
-A field that is empty, or a count of 0, is not shown.
+- **Overview**: the client's code, status and contact.
+- **Relationship**, from CRM: the **Account**, **Open deals**, **Open pipeline**, **Won** and the newest deals.
+- **Warehouse**, from WMS: **Open orders**, **Open receipts**, **Shipped, 7 days**, **SKUs received**, **Exceptions** and the newest orders with carrier and tracking.
+- **Projects**: the client's projects that you can see.
+
+You see a tab only when your workspace has the app and your role in that app lets you see the client there. An app on a view only plan shows its tab without actions. A count of 0 is not shown.
 
 Late receipts and inventory exceptions are listed as client notes on the health chip. They never change the project's health.
 

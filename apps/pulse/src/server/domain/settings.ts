@@ -8,7 +8,9 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { alertRules, jobTypes, settings, sites } from '@/server/db/schema';
-import { invalid } from '@/server/errors';
+import { defaultRoleRefusal, grantorStanding, refusalMessage } from '@kitstak/db/member-roles';
+import { pulseAssignments } from '@kitstak/pulse-bridge/permissions';
+import { forbidden, invalid } from '@/server/errors';
 import type { AlertKind, AlertSeverity } from '@/lib/constants';
 import { isPulseRole, type PulseRole } from '@/lib/permissions';
 import type { SettingsDTO } from '@/lib/types';
@@ -341,6 +343,26 @@ export const updateSettings = scoped(async function updateSettings(
     throw invalid('Keep the job number prefix to 12 characters or fewer.');
   return inTx(async (tx) => {
     const before = await loadSettings(ctx.orgId, tx);
+    // The common rule for sensitive permissions (AZ-22, PR-8): a new default role is granted to every member
+    // at once, so it is checked like a grant and may hold no sensitive permission. The saved value stays.
+    if (patch.defaultMemberRole !== undefined && patch.defaultMemberRole !== before.defaultMemberRole) {
+      if (ctx.actorKind !== 'user') throw forbidden(refusalMessage({ code: 'token' }));
+      const assignments = access.assignments ?? pulseAssignments(access.role, access.seesMoneySwitch);
+      const refusal = defaultRoleRefusal(
+        {
+          principal: { kind: 'session', orgId: ctx.orgId, userId: ctx.userId, assignments },
+          ...grantorStanding('pulse', assignments, ctx.orgRole),
+          signedInAt: ctx.signedInAt ?? null,
+        },
+        {
+          app: 'pulse',
+          permissions: pulseAssignments(patch.defaultMemberRole).flatMap((grant) => grant.permissions),
+        },
+      );
+      if (refusal?.code === 'sensitive_default')
+        throw invalid(refusalMessage(refusal), { defaultMemberRole: refusalMessage(refusal) });
+      if (refusal) throw forbidden(refusalMessage(refusal));
+    }
     const { unbilledAlertCents, workingDays, ...rest } = patch;
     const values = defined({
       ...rest,

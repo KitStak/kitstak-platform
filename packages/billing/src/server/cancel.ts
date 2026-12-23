@@ -23,7 +23,7 @@ import { type BillingResult, billingError, billingOk } from '../errors';
 import { type BillingGateway, GatewayCardError, type GatewaySubscription } from '../gateway/types';
 import { isLiveSubscriptionStatus, type PlanState } from '../plan-state';
 import { recordAudit } from './audit';
-import { type BillingActor, type BillingRuntime, errorText, logBilling } from './db';
+import { type BillingActor, type BillingDb, type BillingRuntime, errorText, logBilling } from './db';
 import { enqueueForBillingRecipients } from './outbox';
 import { getPlanState } from './state';
 import {
@@ -81,14 +81,16 @@ async function apply(
   orgId: string,
   subscription: GatewaySubscription,
   actor: BillingActor,
+  /** The rows that belong to this change (feedback, audit, email). Same transaction as the plan row. */
+  extra?: (tx: BillingDb) => Promise<void>,
 ): Promise<void> {
   const gateway = rt.gateway;
   if (!gateway) return;
   const latestInvoice = subscription.latestInvoiceId
     ? await gateway.getInvoice(subscription.latestInvoiceId)
     : null;
-  await rt.db.transaction(async (tx) =>
-    applySubscriptionSnapshot(tx, {
+  await rt.db.transaction(async (tx) => {
+    await applySubscriptionSnapshot(tx, {
       orgId,
       gateway: gateway.kind,
       subscription,
@@ -96,8 +98,9 @@ async function apply(
       now: rt.now(),
       portalUrl: rt.portalUrl,
       actor,
-    }),
-  );
+    });
+    if (extra) await extra(tx);
+  });
 }
 
 /**
@@ -150,23 +153,23 @@ async function endNowWithOpenBill(
         portalUrl: rt.portalUrl,
         actor: input.actor,
       });
-    });
-    await rt.db.insert(billingCancelFeedback).values({
-      orgId: input.orgId,
-      userId: input.actor.userId,
-      reason: cleanReason(input.reason),
-      detail: cleanDetail(input.detail),
-      outcome: 'canceled',
-    });
-    await recordAudit(rt.db, {
-      orgId: input.orgId,
-      actor: input.actor,
-      action: 'cancel.ended_now',
-      summary:
-        dropped > 0
-          ? `${input.actor.label} canceled the plan with a bill of ${formatMoney(dropped)} open. The plan ended and the bill was dropped. It will not be charged.`
-          : `${input.actor.label} canceled the plan while a payment was late. The plan ended. Nothing more will be charged.`,
-      data: { droppedCents: dropped, reason: cleanReason(input.reason), subscriptionId: subscription.id },
+      await tx.insert(billingCancelFeedback).values({
+        orgId: input.orgId,
+        userId: input.actor.userId,
+        reason: cleanReason(input.reason),
+        detail: cleanDetail(input.detail),
+        outcome: 'canceled',
+      });
+      await recordAudit(tx, {
+        orgId: input.orgId,
+        actor: input.actor,
+        action: 'cancel.ended_now',
+        summary:
+          dropped > 0
+            ? `${input.actor.label} canceled the plan with a bill of ${formatMoney(dropped)} open. The plan ended and the bill was dropped. It will not be charged.`
+            : `${input.actor.label} canceled the plan while a payment was late. The plan ended. Nothing more will be charged.`,
+        data: { droppedCents: dropped, reason: cleanReason(input.reason), subscriptionId: subscription.id },
+      });
     });
   } catch (error) {
     logBilling('error', 'cancel with an open bill failed', { orgId: input.orgId, error: errorText(error) });
@@ -198,32 +201,35 @@ export async function scheduleCancel(
   // A bill is open: the plan ends today and the bill is dropped (see the top of this file).
   if (row.status === 'past_due' || row.status === 'unpaid') return endNowWithOpenBill(rt, found, input);
   try {
+    const name = await orgName(rt, input.orgId);
     const subscription = await gateway.setCancelAtPeriodEnd(row.gatewaySubscriptionId, true);
-    await apply(rt, input.orgId, subscription, input.actor);
     const endsAt = subscription.cancelAt ?? subscription.currentPeriodEnd;
-    await rt.db.insert(billingCancelFeedback).values({
-      orgId: input.orgId,
-      userId: input.actor.userId,
-      reason: cleanReason(input.reason),
-      detail: cleanDetail(input.detail),
-      outcome: 'canceled',
-    });
-    await recordAudit(rt.db, {
-      orgId: input.orgId,
-      actor: input.actor,
-      action: 'cancel.scheduled',
-      summary: `${input.actor.label} canceled the plan. It ends on ${formatDay(endsAt)}.`,
-      data: { endsAt: endsAt.toISOString(), reason: cleanReason(input.reason) },
-    });
-    await enqueueForBillingRecipients(rt.db, {
-      orgId: input.orgId,
-      template: 'cancel_scheduled',
-      payload: {
-        orgName: await orgName(rt, input.orgId),
-        portalUrl: rt.portalUrl,
-        endsAt: endsAt.toISOString(),
-      },
-      dedupeKey: `cancel_scheduled:${subscription.id}:${endsAt.toISOString()}`,
+    // One transaction: the plan row, the feedback, the audit line and the email, or none of them.
+    await apply(rt, input.orgId, subscription, input.actor, async (tx) => {
+      await tx.insert(billingCancelFeedback).values({
+        orgId: input.orgId,
+        userId: input.actor.userId,
+        reason: cleanReason(input.reason),
+        detail: cleanDetail(input.detail),
+        outcome: 'canceled',
+      });
+      await recordAudit(tx, {
+        orgId: input.orgId,
+        actor: input.actor,
+        action: 'cancel.scheduled',
+        summary: `${input.actor.label} canceled the plan. It ends on ${formatDay(endsAt)}.`,
+        data: { endsAt: endsAt.toISOString(), reason: cleanReason(input.reason) },
+      });
+      await enqueueForBillingRecipients(tx, {
+        orgId: input.orgId,
+        template: 'cancel_scheduled',
+        payload: {
+          orgName: name,
+          portalUrl: rt.portalUrl,
+          endsAt: endsAt.toISOString(),
+        },
+        dedupeKey: `cancel_scheduled:${subscription.id}:${endsAt.toISOString()}`,
+      });
     });
   } catch (error) {
     logBilling('error', 'schedule cancel failed', { orgId: input.orgId, error: errorText(error) });
@@ -244,19 +250,20 @@ export async function undoCancel(
   if (!row.cancelAtPeriodEnd && !row.cancelAt) return billingOk(await getPlanState(rt, input.orgId));
   try {
     const subscription = await gateway.setCancelAtPeriodEnd(row.gatewaySubscriptionId, false);
-    await apply(rt, input.orgId, subscription, input.actor);
-    await rt.db.insert(billingCancelFeedback).values({
-      orgId: input.orgId,
-      userId: input.actor.userId,
-      reason: null,
-      detail: null,
-      outcome: 'kept',
-    });
-    await recordAudit(rt.db, {
-      orgId: input.orgId,
-      actor: input.actor,
-      action: 'cancel.undone',
-      summary: `${input.actor.label} kept the plan. It will renew as usual.`,
+    await apply(rt, input.orgId, subscription, input.actor, async (tx) => {
+      await tx.insert(billingCancelFeedback).values({
+        orgId: input.orgId,
+        userId: input.actor.userId,
+        reason: null,
+        detail: null,
+        outcome: 'kept',
+      });
+      await recordAudit(tx, {
+        orgId: input.orgId,
+        actor: input.actor,
+        action: 'cancel.undone',
+        summary: `${input.actor.label} kept the plan. It will renew as usual.`,
+      });
     });
   } catch (error) {
     logBilling('error', 'undo cancel failed', { orgId: input.orgId, error: errorText(error) });
@@ -295,35 +302,38 @@ export async function pausePlan(
   const startsAt = row.currentPeriodEnd;
   const resumesAt = new Date(addMonths(startsAt, input.months).getTime() - HOUR_MS);
   try {
+    const name = await orgName(rt, input.orgId);
     // A pause replaces a cancel that was scheduled: the plan comes back by itself.
     if (row.cancelAtPeriodEnd || row.cancelAt)
       await gateway.setCancelAtPeriodEnd(row.gatewaySubscriptionId, false);
     const subscription = await gateway.pause(row.gatewaySubscriptionId, resumesAt);
-    await apply(rt, input.orgId, subscription, input.actor);
-    await rt.db.insert(billingCancelFeedback).values({
-      orgId: input.orgId,
-      userId: input.actor.userId,
-      reason: cleanReason(input.reason),
-      detail: null,
-      outcome: 'paused',
-    });
-    await recordAudit(rt.db, {
-      orgId: input.orgId,
-      actor: input.actor,
-      action: 'pause.scheduled',
-      summary: `${input.actor.label} paused the plan from ${formatDay(startsAt)}. It starts again on ${formatDay(resumesAt)}.`,
-      data: { startsAt: startsAt.toISOString(), resumesAt: resumesAt.toISOString(), months: input.months },
-    });
-    await enqueueForBillingRecipients(rt.db, {
-      orgId: input.orgId,
-      template: 'paused',
-      payload: {
-        orgName: await orgName(rt, input.orgId),
-        portalUrl: rt.portalUrl,
-        startsAt: startsAt.toISOString(),
-        resumesAt: resumesAt.toISOString(),
-      },
-      dedupeKey: `paused:${subscription.id}:${startsAt.toISOString()}`,
+    // One transaction: the plan row, the feedback, the audit line and the email, or none of them.
+    await apply(rt, input.orgId, subscription, input.actor, async (tx) => {
+      await tx.insert(billingCancelFeedback).values({
+        orgId: input.orgId,
+        userId: input.actor.userId,
+        reason: cleanReason(input.reason),
+        detail: null,
+        outcome: 'paused',
+      });
+      await recordAudit(tx, {
+        orgId: input.orgId,
+        actor: input.actor,
+        action: 'pause.scheduled',
+        summary: `${input.actor.label} paused the plan from ${formatDay(startsAt)}. It starts again on ${formatDay(resumesAt)}.`,
+        data: { startsAt: startsAt.toISOString(), resumesAt: resumesAt.toISOString(), months: input.months },
+      });
+      await enqueueForBillingRecipients(tx, {
+        orgId: input.orgId,
+        template: 'paused',
+        payload: {
+          orgName: name,
+          portalUrl: rt.portalUrl,
+          startsAt: startsAt.toISOString(),
+          resumesAt: resumesAt.toISOString(),
+        },
+        dedupeKey: `paused:${subscription.id}:${startsAt.toISOString()}`,
+      });
     });
   } catch (error) {
     logBilling('error', 'pause plan failed', { orgId: input.orgId, error: errorText(error) });
@@ -346,15 +356,16 @@ export async function undoPause(
   const began = row.pauseStartsAt !== null && row.pauseStartsAt.getTime() <= rt.now().getTime();
   try {
     const subscription = await gateway.resume(row.gatewaySubscriptionId, { billNow: began });
-    await apply(rt, input.orgId, subscription, input.actor);
-    await recordAudit(rt.db, {
-      orgId: input.orgId,
-      actor: input.actor,
-      action: 'pause.undone',
-      summary: began
-        ? `${input.actor.label} started the plan again.`
-        : `${input.actor.label} took back the pause. The plan will renew as usual.`,
-    });
+    await apply(rt, input.orgId, subscription, input.actor, (tx) =>
+      recordAudit(tx, {
+        orgId: input.orgId,
+        actor: input.actor,
+        action: 'pause.undone',
+        summary: began
+          ? `${input.actor.label} started the plan again.`
+          : `${input.actor.label} took back the pause. The plan will renew as usual.`,
+      }),
+    );
   } catch (error) {
     // Starting again in the middle of a pause bills a new period first. The card said no: the plan
     // stays paused and nothing was charged.
