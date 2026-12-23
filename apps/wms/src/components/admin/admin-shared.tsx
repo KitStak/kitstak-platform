@@ -80,11 +80,19 @@ const optionsSchema = z.object({
   ),
   warehouses: z.array(z.object({ id: z.string(), code: z.string(), name: z.string() })),
   clients: z.array(z.object({ id: z.string(), code: z.string(), name: z.string() })),
+  /** The person works for every client, not only the ones listed. */
+  everyClient: z.boolean().default(true),
   users: z.array(z.object({ id: z.string(), name: z.string(), email: z.string() })).default([]),
 });
 export type AdminOptions = z.infer<typeof optionsSchema>;
 
-const EMPTY_OPTIONS: AdminOptions = { roles: [], warehouses: [], clients: [], users: [] };
+const EMPTY_OPTIONS: AdminOptions = {
+  roles: [],
+  warehouses: [],
+  clients: [],
+  everyClient: true,
+  users: [],
+};
 
 /** Roles, warehouses (caller scope) and clients for wizards and filters. */
 export function useAdminOptions(): AdminOptions & { readonly loading: boolean } {

@@ -11,6 +11,8 @@ export const pulseRecordReads = {
   'pulse.activity': get('activity'),
   'pulse.alert-counts': get('alerts/counts'),
   'pulse.client': get('clients/:id'),
+  // Bridge scope: ledger.customer.balance + projects.linked, each checked per person on the server.
+  'pulse.client-panel': get('clients/:id/panel', 'money:read'),
   'pulse.code-suggestion': get('clients/code-suggestion?name=Northwind', 'job:manage'),
   'pulse.shared-customers': get('clients/shared-customers', 'job:manage'),
   'pulse.goals': get('goals/board'),
@@ -96,6 +98,7 @@ const fixtures = {
   'pulse.job-tasks': ['jobId', 'missingJobId'],
   'pulse.job-task-costs': ['jobId', 'missingJobId'],
   'pulse.client': ['missingRecordId'],
+  'pulse.client-panel': ['missingRecordId'],
   'pulse.service': ['missingRecordId'],
   'pulse.quote': ['missingRecordId'],
   'pulse.quote-similar': ['missingRecordId'],

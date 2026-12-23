@@ -45,15 +45,17 @@ export async function crewRecords(c: PoolClient, maya: string, demoLogin: DemoLo
       [supervisor, viewer, payroll, String(visible)],
     );
   // Each clone must prove that these fixed IDs are absent before probing any
-  // attachment, payroll export or import report. Never load a file's contents.
+  // attachment, payroll export, import report or agency. Never load a file's contents.
   const missingFileId = 'ce000000-0000-4000-8000-000000000001';
   const missingPayrollId = 'ce000000-0000-4000-8000-000000000002';
   const missingBatchId = 'ce000000-0000-4000-8000-000000000003';
+  const missingAgencyId = 'ce000000-0000-4000-8000-000000000004';
   const absent = await c.query(
     `select 1 where not exists(select from core.document_files where id=$1)
        and not exists(select from crew.payroll_exports where id=$2)
-       and not exists(select from crew.import_batches where id=$3)`,
-    [missingFileId, missingPayrollId, missingBatchId],
+       and not exists(select from crew.import_batches where id=$3)
+       and not exists(select from core.vendors where id=$4)`,
+    [missingFileId, missingPayrollId, missingBatchId, missingAgencyId],
   );
   ok(absent.rowCount === 1, 'Unexpected Crew download fixture collision');
   return {
@@ -63,5 +65,6 @@ export async function crewRecords(c: PoolClient, maya: string, demoLogin: DemoLo
     missingFileId,
     missingPayrollId,
     missingBatchId,
+    missingAgencyId,
   };
 }

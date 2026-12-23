@@ -7,6 +7,7 @@
  *  - `isAllowedOrigin(request, trusted)`      the request comes from this app or a trusted origin
  *  - `isAllowedWriteOrigin(request, trusted)` the same, with GET, HEAD and OPTIONS always allowed
  *  - `corsHeaders(request, trusted)`          credentialed CORS headers for a trusted origin only
+ *  - `sendsJson(request)`                     the body is declared as `application/json` (Crew, Ledger)
  *
  * Each app keeps its own error: it calls these and throws its `DomainError('FORBIDDEN', ...)`, for
  * which `CROSS_SITE_WRITE_MESSAGE` is the shared copy.
@@ -34,6 +35,11 @@ export function jsonReader(invalid: (message: string) => Error) {
       throw invalid('The request body must be valid JSON.');
     }
   };
+}
+
+/** The content type is `application/json`, with or without parameters. `application/jsonp` is not. */
+export function sendsJson(request: Request): boolean {
+  return /^application\/json\b/i.test(request.headers.get('content-type') ?? '');
 }
 
 export function boolParam(value: string | null, fallback: boolean): boolean {

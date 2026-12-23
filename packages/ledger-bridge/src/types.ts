@@ -271,3 +271,18 @@ export const LEDGER_EVENT_KINDS = [
   'pm_program_changed',
 ] as const;
 export type LedgerEventKind = (typeof LEDGER_EVENT_KINDS)[number];
+
+/** What one sent invoice collected so far. Cents are decimal strings. */
+export interface PulseCollectionRow {
+  readonly invoiceId: string;
+  readonly customerId: string;
+  readonly number: string | null;
+  readonly issueDate: string;
+  readonly currency: string;
+  readonly totalCents: string;
+  /** False once the invoice was voided or deleted: it no longer counts anywhere. */
+  readonly live: boolean;
+  /** Payments applied. Credits and write offs lower the balance and are not in here. */
+  readonly collectedCents: string;
+  readonly balanceCents: string;
+}

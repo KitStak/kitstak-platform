@@ -123,13 +123,17 @@ it('requires meaningful T-10 payloads and rejects malformed and duplicated strea
 describe('routes absent on the pinned baseline', () => {
   it('lists each route once, with the pull request that added it', () => {
     expect(absentAtBaseline.map((r) => r.route)).toEqual([
+      'crm.account-panel',
       'projects.production',
       'crew.everything',
+      'crew.person-panel',
+      'crew.agency-panel',
       'projects.program-work-orders',
       'projects.program-work-order',
       'projects.program-lines',
       'projects.program-plan',
       'projects.export-zip',
+      'pulse.client-panel',
       'projects.customer-panel',
       'ledger.customer-panel',
       'ledger.vendor-panel',

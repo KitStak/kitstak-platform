@@ -16,6 +16,8 @@ import { shared } from './_program';
 import { getDraft, saveDraft } from './drafts';
 import { createFixtureProgram, fixturePayload } from './fixture';
 import { listRecordLinksFor, programKeysByDeal } from './links';
+import { copyProgram, takenKeysWithNames } from './programs';
+import { listMyActivity, listProjectActivity } from '../activity';
 
 const ready = await databaseReady(['pm.projects', 'pm.program_variants', 'core.record_links']);
 
@@ -171,5 +173,37 @@ describe.skipIf(!ready)('links between Projects records', () => {
       );
     expect([...(await programKeysByDeal(editor)).values()]).toEqual(['MINE']);
     expect([...(await programKeysByDeal(owner)).values()].sort()).toEqual(['HUSH', 'MINE']);
+  });
+
+  it('lists every key in use, with a name only for what the person can open (F-184)', async () => {
+    const taken = async (ctx: DomainContext) =>
+      new Map((await takenKeysWithNames(ctx)).map((row) => [row.key, row.usedBy]));
+    // The editor joined the project QUIET in an earlier test, so a fresh member asks here.
+    const mine = await taken(await org.member('member'));
+    expect(mine.get('OPEN')).toEqual({ name: 'Open work', kind: 'project' });
+    expect(mine.get('QUIET')).toBeNull();
+    expect(mine.get('HUSH')).toBeNull();
+    const all = await taken(owner);
+    expect(all.get('QUIET')).toEqual({ name: 'Quiet acquisition', kind: 'project' });
+    expect(all.get('HUSH')).toMatchObject({ kind: 'program' });
+    expect([...mine.keys()].sort()).toEqual([...all.keys()].sort());
+  });
+
+  it('names the source of a copy only to people who can open it (F-185)', async () => {
+    const copy = await copyProgram(owner, 'HUSH', {
+      key: 'COPY',
+      name: 'Shared copy',
+      startDate: '2026-02-02',
+      include: { priceCard: false, links: false, members: false },
+    });
+    const id = await idOf(copy.key);
+    await org.query("update pm.projects set visibility = 'org' where id = $1", [id]);
+    const source = async (ctx: DomainContext) =>
+      (await listProjectActivity(ctx, id)).items.find((item) => item.verb === 'program.copied')?.after;
+    expect(await source(owner)).toEqual({ from: 'HUSH' });
+    expect(await source(await org.member('member'))).toEqual({});
+    expect((await listMyActivity(owner)).find((item) => item.verb === 'program.copied')?.after).toEqual({
+      from: 'HUSH',
+    });
   });
 });
