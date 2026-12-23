@@ -2,7 +2,7 @@
  * Client for `/api/v1/imports/*` and `/api/v1/exports`. Uploads use XHR so the wizard can show
  * real upload progress; everything else goes through the shared typed fetcher.
  */
-import { ApiClientError, apiRequest, buildApiUrl } from '@/lib/api';
+import { ApiClientError, apiFailure, apiRequest, buildApiUrl } from '@/lib/api';
 import { ORG_HEADER, type ApiEnvelope } from '@/server/http/envelope';
 import type {
   ExportInput,
@@ -52,10 +52,7 @@ export function uploadForParse(
         return;
       }
       if (envelope.ok) resolve(envelope.data);
-      else
-        reject(
-          new ApiClientError(envelope.error.code, envelope.error.message, xhr.status, envelope.error.details),
-        );
+      else reject(apiFailure(xhr.status, envelope));
     };
     signal?.addEventListener('abort', () => xhr.abort(), { once: true });
     const form = new FormData();
@@ -116,8 +113,9 @@ export async function requestExport(
     try {
       const envelope = (await response.json()) as ApiEnvelope<unknown>;
       if (!envelope.ok) {
-        message = envelope.error.message;
-        code = envelope.error.code;
+        const failure = apiFailure(response.status, envelope);
+        message = failure.message;
+        code = failure.code;
       }
     } catch {
       // keep the generic message
