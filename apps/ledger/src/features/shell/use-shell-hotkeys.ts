@@ -10,6 +10,7 @@ import { chordTargets } from '@/lib/nav';
 import { routes } from '@/lib/routes';
 import { PALETTE_INPUT, catchTypeAhead } from '@/features/command/type-ahead';
 import { useShell } from './shell-context';
+import { newInvoiceKeyFor } from './shortcuts';
 import { useShellStore } from './store';
 
 /** True while a dialog, menu or the palette is open: single letter shortcuts stay quiet. */
@@ -65,7 +66,7 @@ export function useShellHotkeys(): void {
         return;
       }
       // A capital letter (Caps Lock, Shift) is text, not a shortcut.
-      if (event.key === 'n' && rights.includes('invoice:write')) {
+      if (event.key === 'n' && newInvoiceKeyFor(rights)) {
         event.preventDefault();
         router.push(routes.newInvoice());
       }

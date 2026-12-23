@@ -6,9 +6,30 @@
  */
 import { apiErrorKind, apiErrorRecovery, type ApiErrorKind, type ApiErrorRecovery } from './api-error';
 
-export class ApiClientError extends Error {
-  readonly code: string;
+/**
+ * The base of every client's error class: this file's `ApiClientError`, the CRM's and the WMS
+ * `ApiError`. Each keeps its own codes and extra keys; what a status means is answered here once.
+ */
+export abstract class ApiStatusError extends Error {
   /** The HTTP status, or 0 when the request never reached the server. */
+  abstract readonly status: number;
+
+  /**
+   * What kind of failure this is, the same way for every app. A request that never arrived counts
+   * as unavailable. A getter, so a spread or a log of the error does not change.
+   */
+  get kind(): ApiErrorKind {
+    return this.status === 0 ? 'unavailable' : apiErrorKind(this.status);
+  }
+
+  /** What the person or the client can do next. */
+  get recovery(): ApiErrorRecovery {
+    return apiErrorRecovery(this.kind);
+  }
+}
+
+export class ApiClientError extends ApiStatusError {
+  readonly code: string;
   readonly status: number;
   readonly fields?: Readonly<Record<string, string>>;
 
@@ -18,16 +39,6 @@ export class ApiClientError extends Error {
     this.code = code;
     this.status = status;
     this.fields = fields;
-  }
-
-  /** What kind of failure this is, the same way for every app. A request that never arrived counts as unavailable. */
-  get kind(): ApiErrorKind {
-    return this.status === 0 ? 'unavailable' : apiErrorKind(this.status);
-  }
-
-  /** What the person or the client can do next. */
-  get recovery(): ApiErrorRecovery {
-    return apiErrorRecovery(this.kind);
   }
 }
 

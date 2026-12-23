@@ -7,7 +7,7 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { COUNTED_OUTPUT } from '@kitstak/db/programs';
-import { linkRecords, listRecordLinks, unlinkRecords } from '@kitstak/db/record-links';
+import { listRecordLinks, unlinkRecords } from '@kitstak/db/record-links';
 import { findConflicts, conflictMessage, VARIANT_KEY_RULE } from '@kitstak/programs-engine/variants';
 import { resolveUnitPrice, describeRateRule } from '@kitstak/programs-engine/price';
 import { firstDayOfMonth, lastDayOfMonth, monthOf } from '@kitstak/programs-engine/calendar';
@@ -30,6 +30,7 @@ import { requireProgram, type ProgramAccess } from './access';
 import { programClientKit } from './kits';
 import { resolveKitProduct } from '@/server/integrations/wms-kits';
 import { versionsFor } from './pricing';
+import { storeRecordLink } from './record-link-store';
 
 const QTY = /^\d{1,8}(\.\d{1,3})?$/;
 
@@ -272,12 +273,10 @@ export async function insertVariants(
   const inserted = await tx.insert(programVariants).values(values).returning();
   for (const variant of inserted) {
     if (variant.coreItemId) {
-      await linkRecords(shared(tx), {
-        orgId: ctx.orgId,
+      await storeRecordLink(tx, ctx, {
         from: { type: 'pm_variant', id: variant.id },
         to: { type: 'core_item', id: variant.coreItemId },
         relation: 'uses_kit',
-        createdBy: ctx.userId,
       }).catch(() => undefined);
     }
   }
@@ -537,14 +536,12 @@ export async function linkVariantKit(
       for (const edge of edges.filter((e) => e.to.type === type))
         await unlinkRecords(shared(tx), ctx.orgId, edge.id);
       if (value) {
-        await linkRecords(shared(tx), {
-          orgId: ctx.orgId,
+        await storeRecordLink(tx, ctx, {
           from: { type: 'pm_variant', id },
           to: { type, id: value },
           relation: 'uses_kit',
           cache: { title: kit?.name },
           meta: kit?.sku ? { sku: kit.sku } : {},
-          createdBy: ctx.userId,
         });
       }
     }

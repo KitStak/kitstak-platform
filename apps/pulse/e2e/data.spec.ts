@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { localUrl } from '@kitstak/config/playwright/local-hosts';
 
 /**
  * Data team screens: the import flow (paste, match, check, fix a cell, leave a row out, save,
@@ -10,7 +11,11 @@ import { expect, test, type Page } from '@playwright/test';
  * The suite starts five imports. One person may start 20 an hour, so three runs in an hour fit.
  */
 
-const ORIGIN = () => process.env.E2E_AUTH_ORIGIN ?? process.env.E2E_BASE_URL ?? 'http://localhost:3500';
+const ORIGIN = () =>
+  localUrl(
+    process.env.E2E_AUTH_ORIGIN ?? process.env.E2E_BASE_URL ?? 'http://localhost:3500',
+    'E2E_AUTH_ORIGIN or E2E_BASE_URL',
+  );
 type Cookie = Awaited<ReturnType<import('@playwright/test').BrowserContext['cookies']>>[number];
 let session: Cookie[] | null = null;
 

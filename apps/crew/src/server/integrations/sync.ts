@@ -593,12 +593,12 @@ export const runAppSync = scoped(async function runAppSync(
       status: 'skipped',
       message: `${APP_NAMES[app]} is not connected to this workspace.`,
     };
-  const [lease] = await rows<{ org_id: string }>(
+  const [lease] = await rows<{ until: string }>(
     db,
-    sql`insert into crew.sync_state (org_id, source, locked_until) values (${ctx.orgId}, ${app}, now() + make_interval(mins => ${LEASE_MINUTES}))
+    sql`insert into crew.sync_state (org_id, source, locked_until) values (${ctx.orgId}, ${app}, clock_timestamp() + make_interval(mins => ${LEASE_MINUTES}))
         on conflict (org_id, source) do update set locked_until = excluded.locked_until, updated_at = now()
           where crew.sync_state.locked_until is null or crew.sync_state.locked_until < now()
-        returning org_id`,
+        returning locked_until::text as until`,
   );
   if (!lease)
     return {
@@ -635,11 +635,13 @@ export const runAppSync = scoped(async function runAppSync(
       await db.execute(
         sql`update crew.sync_runs set finished_at = now(), status = ${status}, created = ${tally.created}, updated = ${tally.updated + tally.removed}, skipped = ${tally.skipped}, error = ${failure}, updated_at = now() where org_id = ${ctx.orgId} and id = ${run.id}`,
       );
+    // Only the worker that still holds the lease gives it back (F-152). One that ran past its five
+    // minutes leaves the lease and the result of the worker that took over alone.
     await db.execute(
       sql`update crew.sync_state set locked_until = null, last_run_at = now(), last_status = ${status}, last_error = ${failure},
                  last_ok_at = case when ${status} = 'ok' then now() else last_ok_at end,
                  counts = case when ${status} = 'ok' then ${JSON.stringify(counts)}::jsonb else counts end, updated_at = now()
-           where org_id = ${ctx.orgId} and source = ${app}`,
+           where org_id = ${ctx.orgId} and source = ${app} and locked_until = ${lease.until}::timestamptz`,
     );
   } catch (error) {
     console.error('[crew] sync state not saved', {

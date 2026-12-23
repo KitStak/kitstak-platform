@@ -7,6 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { isDomainError } from '@/server/errors';
+import { crmRecord } from '@/test/crm-record';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from '../_shared';
 import type { ProgramWizardPayload } from '@/lib/program-types';
@@ -67,7 +68,7 @@ describe.skipIf(!ready)('Link kit picker', () => {
   let programs: typeof import('./index');
   const dudeId = randomUUID();
   const fridaId = randomUUID();
-  const dudeAccountId = randomUUID();
+  let dudeAccountId = '';
   const dudeKitId = randomUUID();
   const partId = randomUUID();
   const fridaKitId = randomUUID();
@@ -76,6 +77,7 @@ describe.skipIf(!ready)('Link kit picker', () => {
     programs = await import('./index');
     org = await createTestOrg('kit-picker');
     owner = await org.member('owner', 'Michael');
+    dudeAccountId = await crmRecord(org, 'accounts');
     await org.query(
       `insert into core.customers (id, org_id, code, name) values ($1, $3, 'DUDE', 'DUDE Wipes'), ($2, $3, 'FRIDA', 'Frida')`,
       [dudeId, fridaId, org.orgId],

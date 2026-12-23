@@ -11,6 +11,7 @@
 import { mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { request } from '@playwright/test';
+import { LOCAL_ONLY_PROXY } from '@kitstak/config/playwright/local-hosts';
 import { contentKey } from '../../ledger/e2e/support/content-key';
 import {
   ensureE2eDatabase,
@@ -71,7 +72,11 @@ async function readyDatabase(): Promise<void> {
 
 async function signIn(email: string, statePath: string): Promise<void> {
   // Mutating requests must carry a trusted Origin (the proxy and Better Auth both check it).
-  const context = await request.newContext({ baseURL: BASE_URL, extraHTTPHeaders: { origin: BASE_URL } });
+  const context = await request.newContext({
+    proxy: LOCAL_ONLY_PROXY,
+    baseURL: BASE_URL,
+    extraHTTPHeaders: { origin: BASE_URL },
+  });
   try {
     const response = await context.post('/api/auth/sign-in/email', {
       data: { email, password: seedPassword(), rememberMe: true },

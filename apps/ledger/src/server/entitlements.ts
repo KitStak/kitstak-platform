@@ -11,11 +11,15 @@
  * Also exposes sibling module flags for the app switcher, and `orgSiblingLevel` for what Ledger may do
  * with a sibling app's data (CR-4).
  */
-import { createModuleFlagsReader, createSiblingLevelReader } from '@kitstak/entitlements/app-readers';
+import {
+  createModuleAccessReader,
+  createModuleFlagsReader,
+  createSiblingLevelReader,
+} from '@kitstak/entitlements/app-readers';
 import 'server-only';
 import {
+  entitlementsAllowAll,
   getModuleAccess,
-  isDevAllowAll,
   moduleFlags,
   type EntitlementsDb,
   type Module,
@@ -26,12 +30,32 @@ import {
 import { db } from '@/server/db';
 import { asSystem } from '@/server/db/scope';
 
-/** True when the gate is bypassed: only when the flag is `1` or `true`, never by default. */
-export function entitlementsAllowAll(env: NodeJS.ProcessEnv = process.env): boolean {
-  return isDevAllowAll(env);
-}
+/**
+ * True when the gate is bypassed: only when the flag is `1` or `true`, never by default. The one
+ * copy in `@kitstak/entitlements` (dev.ts), which the local copy matched for every input.
+ */
+export { entitlementsAllowAll };
 
 const entitlementsDb = (): EntitlementsDb => db as unknown as EntitlementsDb;
+
+type LedgerOrg = { readonly id: string | null | undefined };
+
+// The shared reader (T-13). The bypass stays Ledger's own: the flag comes from the `env` argument,
+// production and Vercel from `process.env`, which `offlineEntitlements(env)` would not do. The org
+// with no id is asked inside the read, so it comes after the bypass, as it always did.
+const readLedgerAccess = createModuleAccessReader<[org: LedgerOrg, env: NodeJS.ProcessEnv]>({
+  bypass: (_org, env) =>
+    entitlementsAllowAll(env) && !process.env.VERCEL_ENV && process.env.NODE_ENV !== 'production',
+  read: async (org) => {
+    if (!org.id) return 'locked';
+    const orgId = org.id;
+    return asSystem(
+      'entitlement check (core.entitlements)',
+      () => getModuleAccess(entitlementsDb(), orgId, 'ledger', 'ledger.app'),
+      orgId,
+    );
+  },
+});
 
 /**
  * The org's access level to Ledger (docs/billing/SPEC.md P14): `full`, `read_only` (view only:
@@ -43,15 +67,7 @@ export async function orgLedgerAccess(
   org: { readonly id: string | null | undefined },
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<ModuleAccess> {
-  if (entitlementsAllowAll(env) && !process.env.VERCEL_ENV && process.env.NODE_ENV !== 'production')
-    return 'full';
-  if (!org.id) return 'locked';
-  const orgId = org.id;
-  return asSystem(
-    'entitlement check (core.entitlements)',
-    () => getModuleAccess(entitlementsDb(), orgId, 'ledger', 'ledger.app'),
-    orgId,
-  );
+  return readLedgerAccess(org, env);
 }
 
 export type ModuleFlags = Readonly<Record<Module, boolean>>;

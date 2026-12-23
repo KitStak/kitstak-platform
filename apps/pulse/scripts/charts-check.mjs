@@ -11,6 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { LOCAL_ONLY_PROXY, localUrl } from '@kitstak/config/playwright/local-hosts';
 
 const require = createRequire(import.meta.url);
 function loadPlaywright() {
@@ -26,7 +27,7 @@ function loadPlaywright() {
 
 const args = process.argv.slice(2);
 const arg = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
-const base = arg('--base', 'http://localhost:3500').replace(/\/+$/, '');
+const base = localUrl(arg('--base', 'http://localhost:3500'), '--base').replace(/\/+$/, '');
 const out = arg('--out', '/tmp/claude-0/shots/charts');
 const sessionFile = path.join(out, '.session.json');
 
@@ -75,7 +76,7 @@ const figure = (page, title) =>
 
 async function main() {
   const { chromium } = loadPlaywright();
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ proxy: LOCAL_ONLY_PROXY });
   try {
     // --- layout at three widths, both themes ---
     for (const width of [390, 768, 1440]) {
