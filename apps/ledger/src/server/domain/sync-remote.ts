@@ -39,6 +39,7 @@ import { approveExpenseInTx } from './expense-approval';
 import { insertVendor } from './vendors';
 import { asDomainError } from './posting';
 import {
+  ASKED,
   findByRemote,
   loadConnection,
   notifySyncManagers,
@@ -179,6 +180,8 @@ export const classifyChange = scoped(async function classifyChange(
       );
       return 'conflict';
     }
+    // Our own send, whose answer was lost. The retry settles it, and finds a change made there too.
+    if (known.pushedHash?.startsWith(ASKED)) return 'ignored';
     const entity = change.entity ?? (await provider.read(conn, change.remoteType, change.remoteId));
     if (!entity) return 'ignored';
     const token = entity.SyncToken === undefined ? null : String(entity.SyncToken);
