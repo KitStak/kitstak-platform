@@ -89,6 +89,17 @@ test.describe('F8.2 every registered route resolves', () => {
   }
 });
 
+test('a missing order answers 404 and shows the not found screen in the app (F-191)', async ({
+  adminPage: page,
+}) => {
+  const res = await page.goto('/orders/does-not-exist');
+  expect(res?.status()).toBe(404);
+  await expect(page.getByRole('heading', { name: "We couldn't find that record" })).toBeVisible();
+  await expect(page).toHaveURL(`${baseUrl}/orders/does-not-exist`);
+  await page.getByRole('link', { name: 'Back to Shipment orders' }).click();
+  await expect(page).toHaveURL(/\/orders(\?|$)/);
+});
+
 test.describe('F8.2 legacy ?tab= URLs redirect', () => {
   for (const entry of LEGACY_TAB_REDIRECTS) {
     test(`${entry.source}?tab=${entry.tab} -> ${entry.destination}`, async ({ adminPage }) => {
