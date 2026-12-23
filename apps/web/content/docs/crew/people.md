@@ -41,6 +41,10 @@ Temps come and go fast, so adding them takes minutes, not an afternoon.
 
 Each week, Crew totals the approved hours per agency. If you also use Ledger, it checks the agency's bill against those hours. See [How Crew connects to the other apps](/docs/crew/connected-apps).
 
+## See a person or agency across apps
+
+Open a person or an agency and press **See across apps**. A panel opens on the right with what each app you can use knows about them: for a person, their details, coming shifts, attendance and pay. You see only the parts your role lets you see on the full page, and each part links to it.
+
 ## Who sees pay and personal details
 
 Wages, attendance points and personal details are sensitive. Who sees what:

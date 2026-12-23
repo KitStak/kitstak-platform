@@ -358,7 +358,7 @@ export const useIntegrationSearch = (
         return await apiGet<ResolvedTargetDTO[]>(apiPath('integrations/search', { type, q }));
       } catch (error) {
         // The provider can be removed while the picker is open. Discard stale choices.
-        if (error instanceof ApiClientError && error.status === 402 && error.code === 'NOT_ENTITLED') {
+        if (error instanceof ApiClientError && error.kind === 'plan' && error.code === 'NOT_ENTITLED') {
           // A different query or tab may still have a selected CRM record. Retire the old
           // capability immediately and let the next status lookup recheck the provider.
           if (type === 'crm_item' || type === 'crm_account') {

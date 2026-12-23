@@ -3,6 +3,7 @@
  * Settings → Integrations: how Projects works with the Portal, CRM and WMS. Each app shows
  * whether it's in the plan and connected, what that unlocks, and how much is linked already.
  */
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { billingLink } from '@kitstak/billing/links';
 import { ArrowUpRight, CheckCircle2, CircleDashed, Lock } from 'lucide-react';
@@ -124,7 +125,13 @@ function AppCard({
   );
 }
 
-export function IntegrationsSection({ summary }: { readonly summary: IntegrationLinkSummary }) {
+export function IntegrationsSection({
+  summary,
+  parked = null,
+}: {
+  readonly summary: IntegrationLinkSummary;
+  readonly parked?: ReactNode;
+}) {
   const { modules, integrations, appUrls, org, can } = useShell();
   const canManage = can('workspace:manage');
   const crmState: State = integrations.crm ? 'connected' : modules.crm ? 'licensed' : 'locked';
@@ -132,6 +139,7 @@ export function IntegrationsSection({ summary }: { readonly summary: Integration
   const n = (type: keyof IntegrationLinkSummary['links']) => summary.links[type] ?? 0;
   return (
     <div className="flex flex-col gap-4">
+      {parked}
       <AppCard
         testId="integration-portal"
         icon="/brand/kitstak-icon-portal.svg"

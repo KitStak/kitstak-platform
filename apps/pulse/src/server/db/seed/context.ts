@@ -167,6 +167,7 @@ const WIPE_ORDER = [
   'import_presets',
   'report_runs',
   'report_schedules',
+  'invoice_collections',
   'sync_runs',
   'sync_state',
   'dismissals',

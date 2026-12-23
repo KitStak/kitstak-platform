@@ -208,7 +208,8 @@ export function BoardOverview({ boardId }: { readonly boardId: string }) {
   }
   if (board.isError) {
     const notFound =
-      board.error instanceof ApiClientError && (board.error.status === 404 || board.error.status === 403);
+      board.error instanceof ApiClientError &&
+      (board.error.kind === 'not_found' || board.error.kind === 'forbidden');
     return (
       <EmptyState
         illustration={notFound ? 'search' : 'error'}

@@ -139,7 +139,7 @@ export function describeError(cause: unknown): DescribedError {
   if (cause instanceof ApiClientError) {
     if (cause.code === 'NETWORK_ERROR')
       return { message: 'We couldn’t reach KitStak. Check your connection.', retryable: true };
-    return { message: cause.message, retryable: cause.status >= 500 || cause.status === 429 };
+    return { message: cause.message, retryable: cause.temporary };
   }
   return { message: 'Something went wrong. Please try again.', retryable: true };
 }

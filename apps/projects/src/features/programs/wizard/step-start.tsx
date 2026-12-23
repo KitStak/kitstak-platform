@@ -335,7 +335,9 @@ export function StepStart({ state, set, data, onPickDeal, onPickTemplate, onPick
                     {payload.variants.length} {payload.variants.length === 1 ? 'variant' : 'variants'} ·{' '}
                     {payload.card
                       ? `${payload.card.lines.length} price ${payload.card.lines.length === 1 ? 'line' : 'lines'}`
-                      : 'No price card'}{' '}
+                      : template.moneyHidden
+                        ? 'Prices hidden'
+                        : 'No price card'}{' '}
                     · {payload.schedules.length ? 'Has a schedule' : 'No schedule'}
                   </span>
                 </button>

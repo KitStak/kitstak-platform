@@ -14,6 +14,7 @@ export {
   deleteProgram,
   copyProgram,
   takenKeys,
+  takenKeysWithNames,
   type CreateProgramResult,
 } from './programs';
 export { getProgramSettings, updateProgramSettings } from './settings';

@@ -191,6 +191,8 @@ const nextConfig: NextConfig = {
     '/api/health': ['./drizzle/**/*'],
   },
   cacheComponents: true,
+  // `forbidden()`, for the one page the build stores with a 403: `(status)/access-denied`.
+  experimental: { authInterrupts: true },
   partialPrefetching: true,
   turbopack: {
     rules: {
