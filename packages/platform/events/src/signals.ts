@@ -75,7 +75,9 @@ function held(consumer: Consumer) {
       ([kind]) =>
         sql`(e.kind=${kind} and e.source=${workflowContracts[kind as keyof typeof workflowContracts].source})`,
     );
-  return sql.join([route(consumer), ...live], sql` or `);
+  const signals = Object.values(contracts).some((c) => c.consumers[0] === consumer);
+  // A consumer with neither kind of route matches nothing.
+  return sql.join([sql`false`, ...(signals ? [route(consumer)] : []), ...live], sql` or `);
 }
 
 // D5. For a held delivery available_at records when the hold began.
