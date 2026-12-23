@@ -122,12 +122,15 @@ async function entitlementIds(orgId: string) {
   return Object.fromEntries(rows.map((row) => [row.module, row.id]));
 }
 
-/** The gate every app builds from: a read passes in view only, a change needs full access. */
-async function gate(access: Access, write: boolean): Promise<string> {
+/**
+ * The gate every app builds from, reading the access billing stored for the app:
+ * a read passes in view only, a change needs full access.
+ */
+async function gate(rt: BillingRuntime, orgId: string, id: ProductId, write: boolean): Promise<string> {
   const planGate = createPlanGate<null, 'locked'>({
     appName: 'App',
     lockedCode: 'locked',
-    access: async () => access,
+    access: async () => (await getPlanState(rt, orgId)).modules[id].access,
     refuse: (code) => new Error(code),
   });
   return planGate.assertPlanAllows(null, { write }).then(
@@ -157,10 +160,10 @@ async function setUp() {
     expect(now, step).toEqual(ids);
     for (const id of PRODUCT_IDS) {
       const access = expected[id];
-      expect(await gate(access, false), `${step}: read ${id}`).toBe(
+      expect(await gate(rt, org.orgId, id, false), `${step}: read ${id}`).toBe(
         access === 'locked' ? 'locked' : 'allowed',
       );
-      expect(await gate(access, true), `${step}: change ${id}`).toBe(
+      expect(await gate(rt, org.orgId, id, true), `${step}: change ${id}`).toBe(
         access === 'full' ? 'allowed' : access === 'locked' ? 'locked' : 'plan.read_only',
       );
     }
