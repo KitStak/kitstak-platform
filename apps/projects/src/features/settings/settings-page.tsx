@@ -1,5 +1,8 @@
+import { ParkedDeliveries } from '@kitstak/ui/parked-deliveries';
 import { PlanSummaryCard } from '@kitstak/ui/plan-summary';
-import { getUserPrefs, integrationLinkSummary, listSpaces } from '@/server/domain';
+import { getUserPrefs, integrationLinkSummary, listSpaces, parkedForProjects } from '@/server/domain';
+import { orgAllows } from '@/server/domain/authz';
+import { appUrls } from '@/server/env';
 import { mayExportEverything } from '@/server/domain/export-everything';
 import { pageContext } from '@/server/page';
 import { getPlanSummary } from '@/server/plan';
@@ -7,7 +10,7 @@ import { SettingsView } from './settings-view';
 
 export async function SettingsPage() {
   const { ctx, context } = await pageContext('/settings');
-  const [spaces, prefs, summary, canExport, plan] = await Promise.all([
+  const [spaces, prefs, summary, canExport, plan, parked] = await Promise.all([
     listSpaces(ctx),
     getUserPrefs(ctx),
     integrationLinkSummary(ctx),
@@ -18,6 +21,7 @@ export async function SettingsPage() {
     getPlanSummary({ orgId: context.org.id, userId: context.user.id, role: context.org.roleString }).catch(
       () => null,
     ),
+    orgAllows(ctx, ctx.orgRole, 'workspace:manage') ? parkedForProjects(ctx) : undefined,
   ]);
   return (
     <SettingsView
@@ -27,6 +31,11 @@ export async function SettingsPage() {
       integrationSummary={summary}
       canExportEverything={canExport}
       planCard={plan ? <PlanSummaryCard summary={plan} headingLevel={3} /> : null}
+      parked={
+        parked === undefined ? null : (
+          <ParkedDeliveries app="Projects" parked={parked} portalUrl={appUrls().portal} />
+        )
+      }
     />
   );
 }

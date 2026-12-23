@@ -394,6 +394,7 @@
     "GET /api/v1/badges direct apiRoute 'pulse:read' => pulse.workspace.read",
     "GET /api/v1/clients direct apiRoute 'pulse:read' => pulse.workspace.read",
     "GET /api/v1/clients/[id] direct apiRoute 'pulse:read' => pulse.workspace.read",
+    "GET /api/v1/clients/[id]/panel direct apiRoute 'money:read' => pulse.money.read",
     "GET /api/v1/clients/by-ref direct apiRoute 'pulse:read' => pulse.workspace.read",
     "GET /api/v1/clients/code-suggestion direct apiRoute 'job:manage' => pulse.jobs.manage",
     "GET /api/v1/clients/shared-customers direct apiRoute 'job:manage' => pulse.jobs.manage",

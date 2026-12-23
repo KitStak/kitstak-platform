@@ -48,6 +48,7 @@ const nextConfig: NextConfig = {
     '@kitstak/mail',
     '@kitstak/contracts',
     '@kitstak/db',
+    '@kitstak/documents',
     '@kitstak/entitlements',
     '@kitstak/log',
     '@kitstak/permissions',

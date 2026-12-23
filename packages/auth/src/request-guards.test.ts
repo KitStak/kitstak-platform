@@ -7,6 +7,7 @@ import {
   isAllowedWriteOrigin,
   isSafeMethod,
   originDecision,
+  sendsJson,
   writeOriginDecision,
   type OriginRequest,
 } from './request-guards';
@@ -349,6 +350,27 @@ describe('originDecision', () => {
         ).toBe(false);
       }
     });
+  });
+});
+
+describe('sendsJson', () => {
+  const typed = (type?: string) =>
+    new Request('https://app.test', { method: 'POST', headers: type ? { 'content-type': type } : {} });
+
+  it('takes application/json in any case, with or without parameters', () => {
+    for (const type of ['application/json', 'Application/JSON; charset=utf-8', 'application/json;v=1'])
+      expect(sendsJson(typed(type)), type).toBe(true);
+  });
+
+  it('refuses a type that only starts the same, any other type and none', () => {
+    for (const type of [
+      'application/jsonp',
+      'application/json5',
+      'text/plain',
+      'multipart/form-data',
+      undefined,
+    ])
+      expect(sendsJson(typed(type)), String(type)).toBe(false);
   });
 });
 

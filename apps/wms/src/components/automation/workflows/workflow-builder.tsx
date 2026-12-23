@@ -222,9 +222,9 @@ export function WorkflowBuilder({ id }: { readonly id: string | null }) {
     return (
       <div className="flex flex-1 items-center justify-center p-8">
         <EmptyState
-          title={detail.error?.status === 404 ? 'Workflow not found' : "Couldn't load this workflow"}
+          title={detail.error?.kind === 'not_found' ? 'Workflow not found' : "Couldn't load this workflow"}
           description={
-            detail.error?.status === 404
+            detail.error?.kind === 'not_found'
               ? "It may have been deleted, or it is scoped to a warehouse or client you can't access."
               : detail.error?.message
           }

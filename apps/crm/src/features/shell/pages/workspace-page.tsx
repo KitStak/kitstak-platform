@@ -284,7 +284,7 @@ function HeaderSkeleton() {
 }
 
 function isNotFound(error: unknown): boolean {
-  return error instanceof ApiClientError && (error.status === 404 || error.status === 403);
+  return error instanceof ApiClientError && (error.kind === 'not_found' || error.kind === 'forbidden');
 }
 
 export function WorkspacePage({ workspaceId }: { readonly workspaceId: string }) {

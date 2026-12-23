@@ -496,7 +496,7 @@ it.each([
   ['portal', 16, 8],
   ['crm', 601, 8],
   ['projects', 784, 8],
-  ['pulse', 684, 6],
+  ['pulse', 690, 6],
   ['crew', 200, 11],
   ['ledger', 144, 8],
 ] as const)('uses isolated demo sessions for %s', async (app, pairs, count) => {
@@ -971,6 +971,23 @@ it('marks the Crew archive as absent on the pinned baseline and holds the candid
   ]);
   // The archive and the two panels for eleven accounts, and the person outside the supervisor's sites.
   expect(report.results.filter((r) => 'baselineRouteAbsent' in r)).toHaveLength(34);
+});
+
+it('marks the Pulse client panel as absent on the pinned baseline and holds the candidate to each role', async () => {
+  mockServers('pulse');
+  const report = await run('pulse');
+  const panel = report.results.filter((r) => r.route === '/api/v1/clients/:id/panel');
+  expect(panel).toHaveLength(6);
+  for (const r of panel)
+    expect(r).toMatchObject({
+      pass: true,
+      baselineRouteAbsent: true,
+      baseline: { status: 404, code: null },
+      candidate: { status: r.expected, code: r.expectedCode },
+    });
+  // A person who sees money is told the client is not there; a supervisor and a person with no role are refused.
+  expect(panel.map((r) => r.expected).sort()).toEqual([403, 403, 404, 404, 404, 404]);
+  expect(report.results.filter((r) => 'baselineRouteAbsent' in r)).toHaveLength(6);
 });
 
 it.each([

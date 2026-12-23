@@ -4,6 +4,7 @@ import { Page, Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/pulse/button-link';
 import { Teach } from '@/components/pulse/teach';
 import { PageBlocked } from '@/features/access/page-blocked';
+import { RecordPanelButton } from '@/features/entity-panel/record-panel-button';
 import { routes } from '@/lib/routes';
 import type { ClientDTO } from '@/lib/types';
 import {
@@ -74,6 +75,15 @@ export async function ClientPage({ params }: { readonly params: Promise<{ id: st
       breadcrumbs={[...crumbs, { label: client.name }]}
       actions={
         <>
+          <RecordPanelButton
+            target={{
+              id: client.id,
+              name: client.name,
+              code: client.code,
+              status: client.status === 'inactive' ? 'Not active' : 'Active',
+              coreCustomerId: client.coreCustomerId,
+            }}
+          />
           {links.map((link) => (
             <a
               key={link.app}

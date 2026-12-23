@@ -21,6 +21,8 @@ import { createPerson } from './people';
 import { recordPunch } from './punches';
 import { setMemberRole } from './roles';
 import { ensureSetup } from './settings';
+import { publishWeekApproved } from './week-events';
+import { siteWeekDays } from './week-hours';
 
 const ready = (await databaseReady()) && (await dbGuardStatus()).ready;
 const TZ = 'America/New_York';
@@ -156,6 +158,28 @@ describe.skipIf(!ready)('Crew publishes time_entry.approved.v1', { timeout: 120_
     const result = await approve(alone);
     expect(result.people).toBe(1);
     expect(await events(alone)).toEqual([]);
+  });
+
+  it('lists the entries by day, then person, whatever order the days were read in (F-205)', async () => {
+    const { org, owner, site, person } = withPulse;
+    const second = (
+      await createPerson(owner, { number: '7002', firstName: 'Bo', lastName: 'Tester', homeSiteId: site })
+    ).id;
+    await withOrg(org.orgId, () =>
+      db.transaction(async (tx) => {
+        const read = await siteWeekDays(tx, org.orgId, site, week);
+        const days = [...read, ...read.map((day) => ({ ...day, personId: second }))].sort(
+          (a, b) => b.workDate.localeCompare(a.workDate) || b.personId.localeCompare(a.personId),
+        );
+        await publishWeekApproved(tx, owner, { siteId: site, weekStart: week, version: 1000, days });
+      }),
+    );
+    const event = workflowContracts[KIND].schema.parse((await events(withPulse)).at(-1)!.body);
+    expect(event.entityVersion).toBe(1000);
+    const people = [person, second].sort();
+    expect(event.payload.entries.map((entry) => [entry.workDate, entry.personId])).toEqual(
+      [1, 2].flatMap((day) => people.map((id) => [addDays(week, day), id])),
+    );
   });
 
   it('refuses every other kind, source, consumer and workspace from the Crew login', async () => {

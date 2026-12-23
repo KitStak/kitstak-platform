@@ -31,7 +31,7 @@ DECLARE
     "crm": "activity_log api_tokens assets audit_log automation_runs automations board_members boards columns commercial_quotes core_item_links customer_links dashboard_widgets dashboards favorites files folders groups item_links items notifications recent_visits saved_filters update_reactions update_reads updates views webhooks workspace_members workspaces",
     "ledger": "account_month_totals accounts accruals activity attachments bank_accounts bank_imports bank_lines bank_matches bank_rules bill_lines bill_payment_applications bill_payments bills bridge_events close_task_templates close_tasks customer_profiles deposits disputes emails estimate_lines estimate_links estimates expense_lines expenses import_batches import_presets import_rows invoice_lines invoice_sources invoices items journal_entries journal_lines member_roles notifications number_sequences payment_applications payments periods program_billing promises public_links reconciliations recurring_bill_lines recurring_bills recurring_invoice_lines recurring_invoices reimbursement_payments reminder_rules reminder_sends remote_changes settings source_mappings sync_connections sync_objects sync_parity sync_queue sync_remote_events sync_runs tax_rates terms transfers user_prefs vendor_profiles write_offs",
     "pm": "activity attachments automation_runs automations build_output build_schedule_lines build_schedules builds comments custom_fields cycle_tasks cycles dashboards favorites form_submissions forms goal_key_results goal_projects goals integration_events integration_links labels material_requirements milestones notifications org_calendar plan_days plan_revisions price_card_lines price_card_rules price_card_versions production_lines program_attributes program_closes program_ledger program_one_time_charges program_settings program_variants project_members projects recents record_trigger_runs record_triggers saved_views sections spaces statuses task_dependencies task_labels tasks templates time_entries triage_items user_prefs watchers wizard_drafts",
-    "pulse": "activity alert_rules alerts bridge_events clients company_days cost_entries day_reviews device_links dismissals fact_days import_batches import_presets import_rows indirect_entries items job_links job_plan_lines job_plans job_prices job_stats job_types jobs labor_classes labor_rates material_usage member_roles notifications paid_hours periods production_entries quote_scenarios recurring_costs report_runs report_schedules revenue_entries saved_views settings sites standards sync_runs sync_state targets time_punches user_prefs vas_entries vas_services"
+    "pulse": "activity alert_rules alerts bridge_events clients company_days cost_entries day_reviews device_links dismissals fact_days import_batches import_presets import_rows indirect_entries invoice_collections items job_links job_plan_lines job_plans job_prices job_stats job_types jobs labor_classes labor_rates material_usage member_roles notifications paid_hours periods production_entries quote_scenarios recurring_costs report_runs report_schedules revenue_entries saved_views settings sites standards sync_runs sync_state targets time_punches user_prefs vas_entries vas_services"
 }
   $tables$;
 BEGIN
@@ -217,6 +217,13 @@ BEGIN
         -- the policy its own migration gives its guard role (CORE-16). A grant left by a rehearsal
         -- goes, so the result is the same on every database.
         REVOKE ALL ON core.document_files FROM kitstak_auth, kitstak_scoped, kitstak_portal;
+        -- pm_app is made by stage.sql, after the Projects migrations, so its grant and policy are made
+        -- here too. The same as apps/projects/drizzle/0020_core_documents.sql.
+        GRANT SELECT, INSERT, UPDATE, DELETE ON core.document_files TO pm_app;
+        DROP POLICY IF EXISTS projects_documents ON core.document_files;
+        CREATE POLICY projects_documents ON core.document_files FOR ALL TO pm_app
+          USING (app='projects' AND org_id=nullif(current_setting('pm.org_id',true),'')::uuid)
+          WITH CHECK (app='projects' AND org_id=nullif(current_setting('pm.org_id',true),'')::uuid);
         CONTINUE;
       END IF;
       IF tbl.t='notification_items' THEN
