@@ -3,7 +3,7 @@ import { forwardRef, type ComponentPropsWithoutRef, type ElementRef, type ReactN
 import * as Menu from '@radix-ui/react-context-menu';
 import { Check, ChevronRight } from 'lucide-react';
 import { cn } from './cn';
-import { MenuItemBody, type MenuItemExtras } from './dropdown-menu';
+import { MenuItemBody, menuItemChildren, type MenuItemExtras } from './dropdown-menu';
 
 export const ContextMenu = Menu.Root;
 export const ContextMenuTrigger = Menu.Trigger;
@@ -33,9 +33,7 @@ export const ContextMenuItem = forwardRef<
 ) {
   return (
     <Menu.Item ref={ref} data-variant={variant} className={cn('ks-menu-item', className)} {...props}>
-      <MenuItemBody icon={icon} shortcut={shortcut} description={description}>
-        {children}
-      </MenuItemBody>
+      {menuItemChildren(props.asChild, children, { icon, shortcut, description })}
     </Menu.Item>
   );
 });

@@ -1,5 +1,12 @@
 'use client';
-import { forwardRef, type ComponentPropsWithoutRef, type ElementRef, type ReactNode } from 'react';
+import {
+  cloneElement,
+  forwardRef,
+  isValidElement,
+  type ComponentPropsWithoutRef,
+  type ElementRef,
+  type ReactNode,
+} from 'react';
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import { Check, ChevronRight } from 'lucide-react';
 import { cn } from './cn';
@@ -72,6 +79,26 @@ export function MenuItemBody({
   );
 }
 
+/**
+ * What goes inside a menu item. With `asChild` the one child element is the item itself (a link, for
+ * example), so the body goes inside that element. Wrapped around it, the item would lose its role and
+ * its place in keyboard focus.
+ */
+export function menuItemChildren(
+  asChild: boolean | undefined,
+  children: ReactNode,
+  extras: Omit<MenuItemExtras, 'variant'>,
+): ReactNode {
+  if (asChild && isValidElement<{ readonly children?: ReactNode }>(children)) {
+    return cloneElement(
+      children,
+      undefined,
+      <MenuItemBody {...extras}>{children.props.children}</MenuItemBody>,
+    );
+  }
+  return <MenuItemBody {...extras}>{children}</MenuItemBody>;
+}
+
 export const DropdownMenuItem = forwardRef<
   ElementRef<typeof Menu.Item>,
   ComponentPropsWithoutRef<typeof Menu.Item> & MenuItemExtras
@@ -81,9 +108,7 @@ export const DropdownMenuItem = forwardRef<
 ) {
   return (
     <Menu.Item ref={ref} data-variant={variant} className={cn('ks-menu-item', className)} {...props}>
-      <MenuItemBody icon={icon} shortcut={shortcut} description={description}>
-        {children}
-      </MenuItemBody>
+      {menuItemChildren(props.asChild, children, { icon, shortcut, description })}
     </Menu.Item>
   );
 });
