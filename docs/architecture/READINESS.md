@@ -640,6 +640,11 @@ An issued Ledger invoice keeps its own customer header, and the database refuses
 `KL011`, PR #450). Invoices issued before Ledger 0018 hold the customer as it was when 0018 ran, not as it
 was at issue. The earlier values cannot be recovered, and later customer edits no longer change them.
 
+An approved Ledger bill or vendor credit keeps the vendor's name the same way, and the database refuses a
+change of its vendor or of that name (Ledger 0037, `KL012`). Bills approved before 0037 hold the name as it
+was when 0037 ran. The pay run, payables aging, the 1099 report, the bill CSV exports (read back in by the
+vendor's name) and a Pulse cost line with no description use the name of today on purpose.
+
 An approved CRM quote keeps the customer's name, and the database refuses any later change of the quote (CRM
 0012, `KR001`). A wrong quote is corrected on a new deal. Quotes approved before 0012 hold the name as it was
 when 0012 ran.
@@ -649,7 +654,6 @@ a day on an approved week (Crew 0025, `KC006`), so the wage behind approved hour
 correct one is a later start date, or to reopen the week. What still reads live data:
 
 - Ledger estimates, statements, aging and the CSV exports read the customer as it is today.
-- Ledger bills show the vendor name as it is today.
 - CRM quotes store the total only, not the lines' item names and prices at the time.
 
 Each of these needs a decision on whether the document is a record (store the values) or a view (read live).

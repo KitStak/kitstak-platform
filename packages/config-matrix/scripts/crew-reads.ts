@@ -15,6 +15,9 @@ export const crewReads = {
   'crew.schedule': { app: 'crew', path: '/api/v1/schedule', permission: 'schedule:read' },
   'crew.week': { app: 'crew', path: '/api/v1/time/week', permission: 'crew:read' },
   'crew.time': { app: 'crew', path: '/api/v1/time/person?person=:id', permission: 'crew:read | self:read' },
+  // Bridge scope: crew.people + crew.schedule + crew.attendance + crew.pay, each checked per person on the server.
+  'crew.person-panel': { app: 'crew', path: '/api/v1/people/:id/panel', permission: 'crew:read' },
+  'crew.agency-panel': { app: 'crew', path: '/api/v1/agencies/:id/panel', permission: 'person:manage' },
   'crew.file': { app: 'crew', path: '/api/v1/files/:id', permission: 'crew:read | self:read' },
   'crew.payroll': {
     app: 'crew',
@@ -62,6 +65,9 @@ function scenario(alias: string, label: string, role: CrewRole, kitstak = false)
     ['crew.schedule', role === 'none' ? 403 : 200],
     ['crew.week', time],
     ['crew.time', time, kitstak ? 'visiblePersonId' : 'personId'],
+    // A viewer reads people but not time cards, so the panel opens for one where the time card does not.
+    ['crew.person-panel', role === 'none' ? 403 : 200, kitstak ? 'visiblePersonId' : 'personId'],
+    ['crew.agency-panel', download === 200 ? 404 : 403, 'missingAgencyId'],
     // The baseline conceals missing files from every role. Payroll and
     // import check the role before looking for the missing record.
     ['crew.file', 404, 'missingFileId'],
@@ -81,7 +87,12 @@ function scenario(alias: string, label: string, role: CrewRole, kitstak = false)
     // Without the export right the file route answers 404. With it, anyone but an owner or admin is refused.
     ['crew.everything', role === 'owner' || role === 'admin' ? 200 : download === 200 ? 403 : 404],
   ];
-  if (kitstak && role === 'supervisor') checks.push(['crew.time', 403, 'hiddenPersonId']);
+  if (kitstak && role === 'supervisor')
+    checks.push(
+      ['crew.time', 403, 'hiddenPersonId'],
+      // A person at a site the supervisor does not have is not found, so the panel shows nothing of them.
+      ['crew.person-panel', 404, 'hiddenPersonId'],
+    );
   return [fixture, label, ...checks];
 }
 

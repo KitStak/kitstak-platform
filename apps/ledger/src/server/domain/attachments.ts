@@ -9,6 +9,7 @@
  * their own receipts.
  */
 import 'server-only';
+import { cutText } from '@kitstak/contracts/cut-text';
 import {
   attachDocument,
   copyDocuments,
@@ -84,8 +85,7 @@ export function sniffType(bytes: Uint8Array, claimed: string): AttachmentType | 
   return null;
 }
 
-const safeName = (name: string): string =>
-  (name.replace(/[\\/\0\r\n"]/g, '_').trim() || 'file').slice(0, 200);
+const safeName = (name: string): string => cutText(name.replace(/[\\/\0\r\n"]/g, '_').trim() || 'file', 200);
 const urlOf = (id: string) => `/api/v1/attachments/${id}`;
 
 const NOT_A_PHOTO_OR_PDF =

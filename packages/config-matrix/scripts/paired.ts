@@ -202,6 +202,10 @@ function validData(route: CiProbe['route'], value: unknown, fixture: RequestFixt
         data.weekDates.length === 7 &&
         typeof data.readOnly === 'boolean'
       );
+    case 'crew.person-panel':
+      return record(data.subject).kind === 'employee' && Array.isArray(data.sections);
+    case 'crew.agency-panel':
+      return record(data.subject).kind === 'vendor' && Array.isArray(data.sections);
     case 'crew.notifications':
       return rows(data.items) && count(data.unread);
 
@@ -336,7 +340,13 @@ async function probe(
         json.data.every(
           (row) => !Object.hasOwn(record(row), 'boardId') || record(row).boardId === f.fixtureId,
         )
-      : detail.id === f.fixtureId);
+      : c.route === 'crew.person-panel'
+        ? // A panel answers no id: its Crew sections link to the page of the person that was asked for.
+          Array.isArray(data.sections) &&
+          data.sections.some((section) =>
+            String(record(record(section).content).href).startsWith(`/people/${f.fixtureId}?`),
+          )
+        : detail.id === f.fixtureId);
   let projectOk = true;
   if (checks && status === 200 && c.route === 'projects.me') {
     projectOk = data.orgRole === (/^member[1-4]$/.test(c.role) ? 'member' : c.role);

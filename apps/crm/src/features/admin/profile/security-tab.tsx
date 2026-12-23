@@ -28,7 +28,7 @@ const DEVICE_ICON = {
   bot: Bot,
   unknown: Monitor,
 } as const;
-const STRENGTH_TONE = { 0: 'danger', 1: 'danger', 2: 'warning', 3: 'data', 4: 'success' } as const;
+const STRENGTH_TONE = { 0: 'danger', 1: 'danger', 2: 'warning', 3: 'primary', 4: 'success' } as const;
 const MY_SESSIONS_KEY = ['me', 'sessions'] as const;
 
 interface SessionRow {

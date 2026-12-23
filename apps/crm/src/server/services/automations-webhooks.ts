@@ -9,6 +9,7 @@
  * SSRF: only http(s) URLs; in production, hosts resolving to loopback / private / link-local
  * addresses are refused and https is required. Redirects are never followed; 5s timeout.
  */
+import { cutText } from '@kitstak/contracts/cut-text';
 import {
   createCipheriv,
   createDecipheriv,
@@ -349,7 +350,7 @@ function firstIssue(error: ValidationError): string {
 }
 
 function truncate(value: string, max: number): string {
-  return value.length > max ? `${value.slice(0, max)}…` : value;
+  return value.length > max ? `${cutText(value, max)}…` : value;
 }
 
 /** Perform one HTTP delivery and record it. Never throws; the outcome is returned. */
