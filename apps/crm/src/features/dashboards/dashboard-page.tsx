@@ -51,23 +51,11 @@ import {
   writeFilterParams,
   type DashboardFilterState,
 } from './lib/filters';
+import { focusWidget } from './lib/focus-widget';
 import { changedItems, firstFreeSlot, tidyLayout, type GridItem } from './lib/layout';
 import { DashboardFilterContext, type DashboardFilterHint } from './widgets/filter-context';
 import { useDashboardRealtime } from './use-dashboard-realtime';
 import './dashboards.css';
-
-/** Focus a widget's settings button (or its card) after a panel/dialog closes. */
-function focusWidget(widgetId: string | null): boolean {
-  if (!widgetId) return false;
-  const card = document.querySelector<HTMLElement>(`[data-widget-id="${widgetId}"]`);
-  const target =
-    card?.querySelector<HTMLElement>('[aria-label="Widget settings"]') ??
-    card?.querySelector<HTMLElement>('header[tabindex]') ??
-    card;
-  if (!target) return false;
-  target.focus({ preventScroll: true });
-  return true;
-}
 
 function isTypingTarget(target: EventTarget | null): boolean {
   return (
