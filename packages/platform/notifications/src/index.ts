@@ -303,6 +303,30 @@ export async function archiveNotifications(
 }
 
 /**
+ * Puts away the reader's older copies of a listed notification with the very same kind, params,
+ * link and subject, so a list never shows the same words twice. Returns how many were put away.
+ */
+export async function archiveRepeatedNotifications(
+  db: NotificationExecutor,
+  scope: NotificationReader,
+): Promise<number> {
+  const { orgId, app, userId } = reader(scope);
+  const changed = await db.execute(sql`
+    update core.notification_items n set archived_at = now(), updated_at = now()
+     where n.org_id = ${orgId}::uuid and n.user_id = ${userId}::uuid and n.app = ${app}
+       and n.archived_at is null
+       and exists (
+         select 1 from core.notification_items m
+          where m.org_id = n.org_id and m.user_id = n.user_id and m.app = n.app
+            and m.archived_at is null and m.kind = n.kind and m.params = n.params
+            and coalesce(m.url, '') = coalesce(n.url, '') and m.subject is not distinct from n.subject
+            and (m.created_at, m.id) > (n.created_at, n.id)
+       )
+    returning n.id`);
+  return rows(changed).length;
+}
+
+/**
  * Deletes an app's notifications in one organization that were read before `readBefore`: the
  * retention sweep an app runs from its own cron (90 days in Pulse and Ledger). Unread ones stay.
  * Returns how many were deleted.

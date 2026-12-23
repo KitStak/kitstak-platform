@@ -17,7 +17,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./operation": "./src/operation.ts",
-    "./api-error": "./src/api-error.ts"
+    "./api-error": "./src/api-error.ts",
+    "./api-client": "./src/api-client.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

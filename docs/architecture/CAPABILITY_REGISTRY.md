@@ -816,6 +816,10 @@ What the copies cannot do, and one table can:
 screens and API first. Each move adds an app migration that grants the app role, then copies the app's rows into
 `core.notification_items` keeping their ids (`ON CONFLICT (id) DO NOTHING`, so it is safe to run twice), and switches
 the code. The app table stays, unwritten, for one release and is dropped in a later one (RD-4, READINESS section 5).
+Migrations run before the merge deploys the code (`docs/DEPLOYMENT.md`), so for a while the earlier release still
+writes the app table: the same migration adds a trigger on it that copies each insert and update forward, and the
+trigger goes when the table is dropped. If the code is rolled back, notices made by the new code are not in the old
+table and do not show until the code is forward again; nothing is lost.
 
 | Order | App      | What is particular                                                                                                                                                                                                                                                          |
 | ----- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
