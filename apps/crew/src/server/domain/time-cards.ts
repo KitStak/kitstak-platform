@@ -36,6 +36,7 @@ import { secondsToMinutes } from '@/lib/time/round';
 import { weekStartOf } from '@/lib/time/zone';
 import { publishedPersonShifts } from './schedule-core';
 import { timeOffMinutesByDate } from './time-off-days';
+import { lockWeekHours } from './week-hours';
 
 export type SiteRuleRecord = typeof siteRules.$inferSelect;
 export type PunchRecord = typeof punches.$inferSelect;
@@ -229,6 +230,7 @@ export async function rebuildTimeCards(
 ): Promise<WeekCard | null> {
   const basis = await personWeekBasis(tx, orgId, personId, date);
   if (!basis) return null;
+  await lockWeekHours(tx, orgId, [basis.weekStart]);
   const { card, rulesId } = await computeWeekCard(tx, orgId, basis);
   const end = addDays(basis.weekStart, 7);
   const frozenSites = await approvedSitesForWeek(tx, orgId, basis.weekStart);
