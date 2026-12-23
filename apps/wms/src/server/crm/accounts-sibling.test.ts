@@ -32,7 +32,7 @@ const BOARD = '44444444-4444-4444-8444-444444444444';
 const dialect = new PgDialect();
 const account = { id: ITEM, board_id: BOARD, name: 'Glow Co.', linked_client_id: CLIENT };
 
-function fakeDb(pairExists = true): AppDb {
+function fakeDb(pairExists = true, role: string | null = 'owner'): AppDb {
   const execute = async (statement: SQL) => {
     const { sql } = dialect.sqlToQuery(statement);
     if (/^\s*(delete|insert)/i.test(sql)) {
@@ -42,10 +42,11 @@ function fakeDb(pairExists = true): AppDb {
     if (sql.includes('for update of i for share of b,c')) return { rows: pairExists ? [{ id: ITEM }] : [] };
     if (/to_regclass\('crm\.customer_links'\)/.test(sql)) return { rows: [{ ok: true }] };
     if (/from core\.organization o/.test(sql)) return { rows: [{ slug: 'acme', member: true }] };
+    if (/^select role from core\.member/.test(sql)) return { rows: role ? [{ role }] : [] };
     if (/from core\.customers/.test(sql)) return { rows: [{ id: CLIENT }] };
     if (/select i\.id::text as id, i\.board_id::text as board_id from \(select .*?from crm\.items/.test(sql))
       return { rows: [{ id: ITEM, board_id: BOARD }] };
-    if (/from crm\.items where org_id=.*?\) i join \(select .*?from crm\.boards where org_id=/.test(sql))
+    if (/from crm\.items where org_id=.*?\) i join \(select .*?from crm\.boards where org_id ?=/.test(sql))
       return { rows: [account] };
     throw new Error(`unexpected statement: ${sql}`);
   };
@@ -97,6 +98,14 @@ describe('CRM accounts by CRM access', () => {
     await expect(linkCrmAccount(fakeDb(), auth, CLIENT, ITEM)).rejects.toMatchObject({
       message: CRM_VIEW_ONLY_MESSAGE,
     });
+    expect(mocks.writes).toEqual([]);
+  });
+
+  it('a person with no CRM membership gets no accounts and cannot link', async () => {
+    const db = () => fakeDb(true, 'deactivated:owner');
+    expect(await getClientCrm(db(), auth, CLIENT)).toMatchObject({ available: false, accounts: [] });
+    expect(await searchCrmAccounts(db(), auth, 'glow')).toMatchObject({ available: false, accounts: [] });
+    await expect(linkCrmAccount(db(), auth, CLIENT, ITEM)).rejects.toThrow('not available');
     expect(mocks.writes).toEqual([]);
   });
 

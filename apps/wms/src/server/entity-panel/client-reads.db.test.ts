@@ -8,9 +8,15 @@ import { randomUUID } from 'node:crypto';
 import { sql, type SQL } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { AppDb } from '@/server/api/db';
+import type { AuthContext } from '@/server/auth/context';
+import { getClientCrm, linkCrmAccount, searchCrmAccounts } from '@/server/crm/accounts';
 import { crmRoles, financials, ledgerRoles, relationship } from './client-reads';
+
+const warehouse = vi.hoisted(() => ({ org: '' }));
+vi.mock('@/server/auth/credentials', () => ({ warehouseOrgId: async () => warehouse.org }));
+vi.mock('@/server/auth/entitlements', () => ({ wmsSiblingLevel: async () => 'full' }));
 
 const url = process.env.DATABASE_URL ?? '';
 const run = url !== '' || process.env.CI === 'true';
@@ -117,6 +123,37 @@ describe.skipIf(!run)('the client panel reads on the real database', () => {
       expect(await seen(people.guest)).toEqual(['Private account']);
       await write(sql`update crm.boards set archived_at = now() where org_id = ${org}::uuid`);
       expect(await seen(people.owner)).toBeNull();
+    });
+  });
+
+  it('the CRM card and its pickers follow the same board rule (F-179)', async () => {
+    await inWorld(async ({ db, org, customer, people, write }) => {
+      warehouse.org = org;
+      await write(
+        sql`insert into wms.clients (id, code, name, contact_name, contact_email, phone, billing_plan, status, created_at, updated_at)
+            values (${customer}, 'PANEL', 'Panel Client', '', '', '', '', 'Active', '2026-01-01', '2026-01-01')`,
+      );
+      const as = (id: string) =>
+        ({ user: { id, orgId: org }, scope: { clientIds: 'all' } }) as unknown as AuthContext;
+      const card = async (id: string) =>
+        (await getClientCrm(db, as(id), customer)).accounts.map((a) => a.name);
+      const search = async (id: string) =>
+        (await searchCrmAccounts(db, as(id), 'account')).accounts.map((a) => a.name).sort();
+      for (const read of [card, search]) {
+        expect(await read(people.owner)).toEqual(['Open account', 'Private account']);
+        expect(await read(people.member)).toEqual(['Open account']);
+        expect(await read(people.guest)).toEqual([]);
+        expect(await read(people.stopped)).toEqual([]);
+        expect(await read(people.outsider)).toEqual([]);
+      }
+      const [hidden] = (await write(
+        sql`select id::text as id from crm.items where org_id = ${org}::uuid and name = 'Private account'`,
+      )) as { id: string }[];
+      expect((await searchCrmAccounts(db, as(people.member), '', hidden!.id)).accounts).toEqual([]);
+      await expect(linkCrmAccount(db, as(people.member), customer, hidden!.id)).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+      });
+      expect((await linkCrmAccount(db, as(people.owner), customer, hidden!.id)).accounts).toHaveLength(2);
     });
   });
 

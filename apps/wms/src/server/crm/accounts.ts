@@ -9,8 +9,9 @@
  * with the same rule: one WMS client per CRM account. Both apps share one Postgres.
  *
  * Fails soft: no CRM schema (PGlite tests, standalone installs), no `crm` entitlement, or a person
- * who is not a member of the organization all read as `available: false`, and the UI hides the CRM
- * parts. A link write in those cases is refused.
+ * who is not a member of the organization or may read no CRM records all read as `available: false`,
+ * and the UI hides the CRM parts. A link write in those cases is refused. Accounts are read, searched
+ * and linked only on boards the person can open in the CRM (F-179).
  *
  * The sibling rule (CR-4, F-127): the linked accounts are a read, so a view only CRM still shows
  * them, read only (`readOnly`, no "Link to CRM"). The pickers, the "start from" prefill and the link
@@ -19,7 +20,7 @@
 import { crmRead } from '@kitstak/db/crm-read';
 import { linkCrmCustomer } from '@kitstak/db/crm-customer-links';
 import { integration, WMS_PROVIDERS } from '@kitstak/capabilities/registry';
-import { eq, sql } from 'drizzle-orm';
+import { eq, sql, type SQL } from 'drizzle-orm';
 import type { SiblingUse } from '@kitstak/entitlements';
 import { buildAppOriginOptions, resolveAppOrigin } from '@kitstak/ui/app-urls';
 import type { AppDb } from '@/server/api/db';
@@ -28,6 +29,7 @@ import type { AuthContext } from '@/server/auth/context';
 import { warehouseOrgId } from '@/server/auth/credentials';
 import { wmsSiblingLevel } from '@/server/auth/entitlements';
 import { assertInScope } from '@/server/auth/scope';
+import { crmBoardsOf } from '@/server/crm/viewer';
 import { rowsOf } from '@/server/db/sql';
 import * as schema from '@/server/db/schema';
 
@@ -76,6 +78,8 @@ interface CrmAccess {
   readonly orgSlug: string;
   /** CRM is view only: reads only. Never true for the `write` use. */
   readonly readOnly: boolean;
+  /** The boards (alias `b`) this person can open in the CRM. */
+  readonly visible: SQL;
 }
 
 /**
@@ -104,7 +108,9 @@ async function crmAccess(db: AppDb, auth: AuthContext, use: SiblingUse = 'write'
       ),
     );
     if (!org?.slug || org.member !== true) return null;
-    return { orgId, orgSlug: org.slug, readOnly: level === 'read_only' };
+    const visible = await crmBoardsOf(db, { orgId, userId: auth.user.id });
+    if (!visible) return null;
+    return { orgId, orgSlug: org.slug, readOnly: level === 'read_only', visible };
   } catch (error) {
     console.warn('[crm] accounts unavailable', error);
     return null;
@@ -138,7 +144,7 @@ const ACCOUNT_SELECT = (orgId: string) => sql`
   select i.id::text as id, i.board_id::text as board_id, i.name,
          (select l.core_customer_id::text from ${crmRead.customer_links(orgId)} l
            where l.item_id = i.id and l.org_id = i.org_id limit 1) as linked_client_id
-  from ${crmRead.accountRows(orgId)} i join ${crmRead.accountBoards(orgId)} b on b.id = i.board_id`;
+  from ${crmRead.accountRows(orgId)} i join ${crmRead.boards(orgId)} b on b.id = i.board_id`;
 
 const LIVE_ACCOUNT = sql`b.kind::text = 'accounts' and i.deleted_at is null and i.archived_at is null
   and b.deleted_at is null and i.parent_item_id is null`;
@@ -153,7 +159,7 @@ export async function getClientCrm(db: AppDb, auth: AuthContext, clientId: strin
     const rows = rowsOf<AccountRow>(
       await db.execute(sql`${ACCOUNT_SELECT(access.orgId)}
         join ${crmRead.customer_links(access.orgId)} cl on cl.item_id = i.id and cl.org_id = i.org_id
-        where i.org_id = ${access.orgId}::uuid and cl.core_customer_id = ${clientId}::uuid and ${LIVE_ACCOUNT}
+        where i.org_id = ${access.orgId}::uuid and cl.core_customer_id = ${clientId}::uuid and ${LIVE_ACCOUNT} and ${access.visible}
         order by i.name limit 10`),
     );
     return {
@@ -190,7 +196,7 @@ export async function searchCrmAccounts(
     const match = itemId ? sql`i.id = ${itemId}::uuid` : sql`i.name ilike ${likeTerm(query)}`;
     const rows = rowsOf<AccountRow>(
       await db.execute(sql`${ACCOUNT_SELECT(access.orgId)}
-        where i.org_id = ${access.orgId}::uuid and ${LIVE_ACCOUNT} and ${match}
+        where i.org_id = ${access.orgId}::uuid and ${LIVE_ACCOUNT} and ${access.visible} and ${match}
         order by i.updated_at desc limit ${SEARCH_LIMIT}`),
     );
     return { available: true, crmUrl: base, accounts: rows.map((row) => toRef(base, access, row)) };
@@ -220,8 +226,8 @@ export async function linkCrmAccount(
         : 'KitStak CRM is not available for this organization.',
     );
   const [item] = rowsOf<{ id: string; board_id: string }>(
-    await db.execute(sql`select i.id::text as id, i.board_id::text as board_id from ${crmRead.accountRows(access.orgId)} i join ${crmRead.accountBoards(access.orgId)} b on b.id = i.board_id
-      where i.id = ${itemId}::uuid and i.org_id = ${access.orgId}::uuid and ${LIVE_ACCOUNT}`),
+    await db.execute(sql`select i.id::text as id, i.board_id::text as board_id from ${crmRead.accountRows(access.orgId)} i join ${crmRead.boards(access.orgId)} b on b.id = i.board_id
+      where i.id = ${itemId}::uuid and i.org_id = ${access.orgId}::uuid and ${LIVE_ACCOUNT} and ${access.visible}`),
   );
   if (!item) throw notFoundError('CRM account');
   const [customer] = rowsOf<{ id: string }>(

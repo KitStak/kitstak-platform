@@ -5,10 +5,9 @@
  * CRM's own board rule (`crmVisibleBoards`). A role that cannot be read grants nothing. Read only.
  */
 import { sql } from 'drizzle-orm';
-import { domainAccess } from '@kitstak/capabilities';
 import { panelSection, type SectionContent } from '@kitstak/capabilities/entity-panel';
-import { crmBoardViewer, crmRead, crmVisibleBoards } from '@kitstak/db/crm-read';
-import { resolveAppAssignments, templateAssignment, usesCoreRoles } from '@kitstak/db/member-roles';
+import { crmRead } from '@kitstak/db/crm-read';
+import { templateAssignment } from '@kitstak/db/member-roles';
 import {
   getCustomerBalance,
   ledgerUrls,
@@ -16,13 +15,12 @@ import {
   resolveLedgerAccess,
 } from '@kitstak/ledger-bridge';
 import type { RoleAssignment } from '@kitstak/permissions';
-import { isSuspendedMembership, unscopedAssignments } from '@kitstak/permissions/effective';
 import { projectViewer, type BridgeExecutor } from '@kitstak/pm-bridge';
-import { parseOrgRole } from '@kitstak/pm-bridge/permissions';
 import { resolvePulseAccess } from '@kitstak/pulse-bridge';
 import type { AppDb } from '@/server/api/db';
 import type { AuthContext } from '@/server/auth/context';
 import { crmAccountUrl, crmUrl } from '@/server/crm/accounts';
+import { crmBoardsOf, crmMember } from '@/server/crm/viewer';
 import { rowsOf } from '@/server/db/sql';
 import { ledgerUrl } from '@/server/ledger/bridge';
 import { getClientProjects, type ClientProjectsDto } from '@/server/projects/bridge';
@@ -70,25 +68,6 @@ const money = (name: string, cents: string | number | null) =>
 
 /* ---------------- CRM ---------------- */
 
-/**
- * The person's CRM roles: their Core role rows when CRM reads them, else the CRM template of their
- * organization membership, as CRM itself decides. A suspended or missing membership grants nothing.
- */
-async function crmMember(db: AppDb, who: Reader) {
-  const [member] = rowsOf<{ role: string }>(
-    await db.execute(
-      sql`select role from core.member where organization_id = ${who.orgId}::uuid and user_id = ${who.userId}::uuid limit 1`,
-    ),
-  );
-  const membership = parseOrgRole(member?.role);
-  if (!member?.role || isSuspendedMembership(member.role) || !membership) return null;
-  const legacy = member.role
-    .split(',')
-    .flatMap((role) => templateAssignment('crm', 'crm.' + role.trim()) ?? []);
-  const roles = await resolveAppAssignments(db as never, { app: 'crm', ...who }, legacy);
-  return { membership, roles };
-}
-
 export const crmRoles = (db: AppDb, who: Reader) =>
   orNothing('crm roles', NONE, async () => (await crmMember(db, who))?.roles ?? []);
 
@@ -102,21 +81,8 @@ export async function relationship(
     await db.execute(sql`select to_regclass('crm.customer_links') is not null as ok`),
   );
   if (installed?.ok !== true) return null;
-  const member = await crmMember(db, who);
-  if (!member) return null;
-  const session = {
-    kind: 'session',
-    ...who,
-    assignments: unscopedAssignments(member.roles.filter((grant) => grant.app === 'crm')),
-  } as const;
-  const viewer = crmBoardViewer({
-    ...who,
-    membership: member.membership,
-    coreRoles: usesCoreRoles('crm'),
-    assignments: member.roles,
-    can: (permission) => domainAccess('crm', session, permission, { orgId: who.orgId }).allow,
-  });
-  if (!viewer.items) return null;
+  const visible = await crmBoardsOf(db, who);
+  if (!visible) return null;
   const accounts = rowsOf<{ id: string; board_id: string; name: string; slug: string }>(
     await db.execute(sql`
       select i.id::text as id, i.board_id::text as board_id, i.name, o.slug
@@ -124,7 +90,7 @@ export async function relationship(
         join ${crmRead.items(who.orgId)} i on i.id = l.item_id and i.deleted_at is null and i.archived_at is null
         join ${crmRead.boards(who.orgId)} b on b.id = i.board_id and b.archived_at is null
         join core.organization o on o.id = l.org_id
-       where l.core_customer_id = ${clientId}::uuid and ${crmVisibleBoards(viewer)}
+       where l.core_customer_id = ${clientId}::uuid and ${visible}
        order by i.name, i.id
        limit 5`),
   );

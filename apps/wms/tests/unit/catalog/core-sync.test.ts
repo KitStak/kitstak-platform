@@ -526,17 +526,23 @@ it('replaces a WMS customer link and preserves it when another organization owns
   const pg = w.t.pg;
   await pg.exec(`
  create schema if not exists crm;
- create table crm.boards(id uuid primary key,org_id uuid,kind text,deleted_at timestamptz);
+ create table crm.boards(id uuid primary key,org_id uuid,kind text,deleted_at timestamptz,workspace_id uuid,name text,privacy text,settings jsonb,archived_at timestamptz,created_at timestamptz,updated_at timestamptz,created_by uuid);
  create table crm.items(id uuid primary key,org_id uuid,board_id uuid,name text,deleted_at timestamptz,archived_at timestamptz,parent_item_id uuid,updated_at timestamptz);
  create table crm.customer_links(org_id uuid,board_id uuid,item_id uuid,core_customer_id uuid);
  `);
   const item = crypto.randomUUID(),
     board = crypto.randomUUID();
-  await pg.query("insert into crm.boards values ($1,$2,'accounts',null)", [board, org]);
+  await pg.query("insert into crm.boards(id,org_id,kind) values ($1,$2,'accounts')", [board, org]);
   await pg.query("insert into crm.items(id,org_id,board_id,name) values ($1,$2,$3,'Example')", [
     item,
     org,
     board,
+  ]);
+  // A warehouse only member has no CRM, so they can link nothing (F-179).
+  await expect(linkCrmAccount(w.db, auth, a.id, item)).rejects.toThrow('not available');
+  await pg.query("update core.member set role='admin' where organization_id=$1 and user_id=$2", [
+    org,
+    w.userId,
   ]);
   await linkCrmAccount(w.db, auth, a.id, item);
   const result = await linkCrmAccount(w.db, auth, b.id, item);
