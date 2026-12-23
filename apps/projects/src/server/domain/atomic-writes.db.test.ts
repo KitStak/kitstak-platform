@@ -8,7 +8,7 @@ import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
 
 /** Activity verbs whose log line fails, to stop a write at its last step. */
-const failing = vi.hoisted(() => ({ verbs: new Set<string>(), lookup: false }));
+const failing = vi.hoisted(() => ({ verbs: new Set<string>(), lookup: false, automationComment: false }));
 
 vi.mock('@/server/domain/activity', async (original) => {
   const actual = await original<typeof import('@/server/domain/activity')>();
@@ -34,6 +34,21 @@ vi.mock('@/server/integrations', async (original) => {
       }
       return actual.resolveTarget(ctx, type, id);
     }) as typeof actual.resolveTarget,
+  };
+});
+
+// With `failing.automationComment` an automation's comment runs a statement the database refuses.
+vi.mock('@/server/domain/comments', async (original) => {
+  const actual = await original<typeof import('@/server/domain/comments')>();
+  return {
+    ...actual,
+    addComment: (async (ctx, input) => {
+      if (failing.automationComment && ctx.actorKind === 'automation') {
+        const { db } = await import('@/server/db');
+        await db.execute(sql`select 1 / 0`);
+      }
+      return actual.addComment(ctx, input);
+    }) as typeof actual.addComment,
   };
 });
 
@@ -72,6 +87,7 @@ describe.skipIf(!ready)('multi step writes are atomic', () => {
   beforeEach(() => {
     failing.verbs.clear();
     failing.lookup = false;
+    failing.automationComment = false;
   });
 
   afterAll(async () => {
@@ -152,6 +168,36 @@ describe.skipIf(!ready)('multi step writes are atomic', () => {
       }
       expect(await taskCount()).toBe(before + 2);
       expect(await linkCount()).toBe(0);
+    });
+  });
+
+  describe('an automation set off inside the write', () => {
+    it('does not undo the accept when one of its statements fails', async () => {
+      const automations = await import('./automations');
+      const rule = await automations.createAutomation(owner, {
+        projectId,
+        name: 'Say thanks',
+        trigger: { type: 'task_created' },
+        actions: [{ type: 'add_comment', body: 'Thanks, we are on it.' }],
+      });
+      const before = await taskCount();
+      const item = await triage.createTriageItem(owner, { projectId, title: 'Replace the scanner' });
+      try {
+        failing.automationComment = true;
+        const accepted = await triage.acceptTriageItem(owner, item.id);
+        expect(await taskCount()).toBe(before + 1);
+        expect(await itemRow(item.id)).toEqual({ state: 'accepted', task_id: accepted.task.id });
+        const runs = await org.query<{ status: string; summary: string }>(
+          'select status, summary from pm.automation_runs where automation_id = $1 and task_id = $2',
+          [rule.id, accepted.task.id],
+        );
+        expect(runs).toHaveLength(1);
+        expect(runs[0]?.status).toBe('failed');
+        expect(runs[0]?.summary).toContain('select 1 / 0');
+      } finally {
+        failing.automationComment = false;
+        await automations.updateAutomation(owner, rule.id, { enabled: false });
+      }
     });
   });
 
