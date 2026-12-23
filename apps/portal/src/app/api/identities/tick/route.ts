@@ -122,22 +122,30 @@ export async function GET(request: Request): Promise<Response> {
             }
           }
         }
-        // The 30 day limit on parked deliveries (D9). Off until the owner turns it on.
-        if (process.env.KITSTAK_PARKED_LIMIT === '1' && Date.now() < until) {
-          try {
-            await client.query('begin');
-            await client.query("set local statement_timeout='3s'");
-            await client.query("set local lock_timeout='1s'");
-            let closed = (await client.query(expireParkedSql, [id])).rowCount ?? 0;
-            for (const inbox of inboxes) closed += await inbox.expire(client, id);
-            await client.query('commit');
-            parkedClosed += closed;
-          } catch {
-            parkedFailures++;
+        // The 30 day limit on parked deliveries (D9). Off until the owner turns it on. Each table
+        // closes in its own transaction, so one that fails does not hold back the others.
+        if (process.env.KITSTAK_PARKED_LIMIT === '1') {
+          const tenant = client;
+          const closes = [
+            async () => (await tenant.query(expireParkedSql, [id])).rowCount ?? 0,
+            ...inboxes.map((inbox) => () => inbox.expire(tenant, id)),
+          ];
+          for (const close of closes) {
+            if (discard || Date.now() >= until) break;
             try {
-              await client.query('rollback');
+              await client.query('begin');
+              await client.query("set local statement_timeout='3s'");
+              await client.query("set local lock_timeout='1s'");
+              const closed = await close();
+              await client.query('commit');
+              parkedClosed += closed;
             } catch {
-              discard = true;
+              parkedFailures++;
+              try {
+                await client.query('rollback');
+              } catch {
+                discard = true;
+              }
             }
           }
         }

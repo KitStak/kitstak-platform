@@ -143,8 +143,10 @@ it('closes parked deliveries past 30 days only when the limit is switched on', a
     m.env.CRON_SECRET = 'test-only';
     const client = {
       query: vi.fn(async (statement: string) => {
-        if (statement.includes("'expired")) throw Error('limit failed');
-        return { rows: [{ n: 0, removed: 0 }], rowCount: 0 };
+        // Only the Projects inbox fails. The other three still close.
+        if (statement.includes("'expired") && statement.includes('pm.integration_events'))
+          throw Error('limit failed');
+        return { rows: [{ n: 0, removed: 0 }], rowCount: 2 };
       }),
       release: vi.fn(),
     };
@@ -154,8 +156,10 @@ it('closes parked deliveries past 30 days only when the limit is switched on', a
       new Request('https://example.invalid', { headers: { authorization: 'Bearer test-only' } }),
     );
     expect(res.status).toBe(500);
-    expect(await res.json()).toMatchObject({ processed: 1, failed: 0, parkedClosed: 0, parkedFailures: 1 });
-    expect(client.query).toHaveBeenCalledWith('rollback');
+    expect(await res.json()).toMatchObject({ processed: 1, failed: 0, parkedClosed: 6, parkedFailures: 1 });
+    const calls = client.query.mock.calls.map(([statement]) => statement);
+    expect(calls.filter((statement) => statement === 'rollback')).toHaveLength(1);
+    expect(calls.lastIndexOf('commit')).toBeGreaterThan(calls.indexOf('rollback'));
   } finally {
     vi.unstubAllEnvs();
   }
