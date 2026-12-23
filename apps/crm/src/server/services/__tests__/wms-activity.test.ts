@@ -42,7 +42,7 @@ const daysAgo = (days: number, hour = 15) => {
 };
 
 describe.skipIf(!available)('wms-activity service (integration)', async () => {
-  const { eq, inArray, sql } = await import('drizzle-orm');
+  const { eq, sql } = await import('drizzle-orm');
   const { customerLinks, customers: coreCustomers } = await import('@kitstak/db/schema');
   const { db } = await import('@/server/db');
   const { items } = await import('@/server/db/schema');
@@ -58,7 +58,6 @@ describe.skipIf(!available)('wms-activity service (integration)', async () => {
   let orgB: TestOrg;
   let orgC: TestOrg;
   const schemas: string[] = [];
-  const customerIds: string[] = [];
 
   // Org A: a linked account with a won deal, an unlinked account, a deal without an account, a contact,
   // and a linked account on a closed workspace (the rep cannot read it) with a deal the rep can read.
@@ -78,7 +77,6 @@ describe.skipIf(!available)('wms-activity service (integration)', async () => {
   async function seedCustomer(orgId: string, code: string, name: string) {
     const [row] = await db.insert(coreCustomers).values({ orgId, code, name, status: 'Active' }).returning();
     if (!row) throw new Error('customer insert failed');
-    customerIds.push(row.id);
     return row.id;
   }
 
@@ -446,8 +444,7 @@ describe.skipIf(!available)('wms-activity service (integration)', async () => {
   afterAll(async () => {
     for (const schema of schemas)
       await db.execute(sql.raw(`drop schema if exists "${schema}" cascade`)).catch(() => undefined);
-    if (customerIds.length) await db.delete(coreCustomers).where(inArray(coreCustomers.id, customerIds));
-    // Deleting the orgs cascades core.wms_tenants.
+    // Deleting the orgs cascades core.wms_tenants and the customers (a linked customer cannot be deleted alone).
     await fixture?.cleanup();
   });
 
