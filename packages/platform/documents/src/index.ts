@@ -384,6 +384,64 @@ export async function getDocument(
   return found[0] ? meta(found[0]) : null;
 }
 
+/**
+ * The details of several files by id, never their bytes, in no promised order. For a list that shows
+ * the file name beside each record. Ids that are not this app's in this organization, that were put
+ * away or that have expired are left out. The caller has already decided the reader may see the records.
+ */
+export async function getDocuments(
+  db: DocumentExecutor,
+  scope: DocumentOwner,
+  ids: readonly string[],
+): Promise<DocumentMeta[]> {
+  const o = owner(scope);
+  const list = idList(ids);
+  if (list.length === 0) return [];
+  const found = rows(
+    await db.execute(sql`
+      select ${META} from core.document_files
+       where org_id = ${o.orgId}::uuid and app = ${o.app} and ${inIds(list)} and deleted_at is null
+         and (expires_at is null or expires_at > now())`),
+  );
+  return found.map(meta);
+}
+
+export interface DocumentPageOptions {
+  /** The id of the last file of the page before; leave out for the first page. */
+  readonly afterId?: string | null;
+  /** 1 to 1000. */
+  readonly limit: number;
+  /** Purposes to leave out, such as the files a reader without pay sight may not list. */
+  readonly withoutPurposes?: readonly string[];
+}
+
+/**
+ * One page of every file of an app in an organization, by id, never the bytes. For an export of
+ * the organization's own data. Files that were put away are left out; expired ones are listed
+ * until the sweep deletes them, because the export lists what is stored.
+ */
+export async function pageDocuments(
+  db: DocumentExecutor,
+  scope: DocumentOwner,
+  options: DocumentPageOptions,
+): Promise<DocumentMeta[]> {
+  const o = owner(scope);
+  if (!Number.isInteger(options.limit) || options.limit < 1 || options.limit > 1000)
+    throw new DocumentInputError('limit must be 1 to 1000');
+  const after = options.afterId == null ? null : uuid(options.afterId, 'afterId');
+  const without = (options.withoutPurposes ?? []).map((purpose) => key(purpose, 'withoutPurposes'));
+  const found = rows(
+    await db.execute(sql`
+      select ${META} from core.document_files
+       where org_id = ${o.orgId}::uuid and app = ${o.app} and deleted_at is null
+         and (${after}::uuid is null or id > ${after}::uuid)
+         and purpose not in (select jsonb_array_elements_text(${JSON.stringify(without)}::jsonb))
+       order by id
+       limit ${options.limit}`),
+  );
+  return found.map(meta);
+}
+
 /** The files of one record, oldest first, never their bytes. Files that were put away or have expired are left out. */
 export async function listDocuments(
   db: DocumentExecutor,

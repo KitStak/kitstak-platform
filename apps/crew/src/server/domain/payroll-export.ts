@@ -3,7 +3,7 @@
  * layouts: by week (one row per person, site and week) and by day, and four payroll provider files
  * (ADP, Paychex, Gusto, QuickBooks Online Payroll) with the workspace's earning codes (`provider-files.ts`). No wage or pay columns: payroll
  * holds the pay **(choice)**. Every export writes a `crew.payroll_exports` row with the hours hash of
- * each site and week in it, and keeps the file (a `crew.attachments` row), so a past file downloads
+ * each site and week in it, and keeps the file (in the documents service), so a past file downloads
  * again byte for byte and the page can say "You exported this week on Nov 3" or "This week changed
  * after it was exported". Hours are converted once per person, day and bucket and then added, so the
  * file totals equal the timesheet to the cent of an hour (4.1).
@@ -15,11 +15,11 @@ import 'server-only';
 import { createHash, randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
 import { vendors } from '@kitstak/db/schema';
+import { readDocument, storeDocument } from '@kitstak/documents';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import {
   areas,
-  attachments,
   laborClasses,
   payrollExports,
   people,
@@ -57,6 +57,7 @@ import {
 import { roundPunch } from '@/lib/time/round';
 import { weekStartOf } from '@/lib/time/zone';
 import { logActivity } from './activity';
+import { crewFiles, fileOf, PAYROLL_FILE } from './files';
 import { requireCrew } from './access';
 import { inTx, isUuid, todayInZone, type DomainContext } from './_shared';
 import { siteInScope } from './people';
@@ -348,20 +349,15 @@ export const createPayrollExport = scoped(async function createPayrollExport(
     const data = Buffer.from(csv, 'utf8');
     if (data.length > 5_242_880) throw invalid('That file would be over 5 MB. Pick fewer weeks.');
     const exportId = randomUUID();
-    const [file_] = await tx
-      .insert(attachments)
-      .values({
-        orgId: ctx.orgId,
-        ownerType: 'payroll_export',
-        ownerId: exportId,
-        name: fileName,
-        contentType: 'text/csv; charset=utf-8',
-        sizeBytes: data.length,
-        storage: 'db',
-        data,
-        uploadedBy: ctx.actorKind === 'user' ? ctx.userId : null,
-      })
-      .returning({ id: attachments.id });
+    const file_ = await storeDocument(tx, crewFiles(ctx.orgId), {
+      purpose: PAYROLL_FILE,
+      record: fileOf(PAYROLL_FILE, exportId),
+      name: fileName,
+      bytes: data,
+      declaredType: 'text/csv',
+      uploadedBy: ctx.actorKind === 'user' ? ctx.userId : null,
+      policy: { maxBytes: 5_242_880, types: ['text/csv'] },
+    });
     await tx.insert(payrollExports).values({
       id: exportId,
       orgId: ctx.orgId,
@@ -375,7 +371,7 @@ export const createPayrollExport = scoped(async function createPayrollExport(
       totalHours100: file.totals.total,
       hoursHash: built.hash,
       fileName,
-      fileAttachmentId: file_!.id,
+      fileAttachmentId: file_.id,
       createdBy: ctx.actorKind === 'user' ? ctx.userId : null,
     });
     await logActivity(tx, ctx, {
@@ -412,16 +408,14 @@ export const downloadPayrollExport = scoped(async function downloadPayrollExport
       siteIds: payrollExports.siteIds,
       fileName: payrollExports.fileName,
       rows: payrollExports.rowCount,
-      data: attachments.data,
+      fileId: payrollExports.fileAttachmentId,
     })
     .from(payrollExports)
-    .innerJoin(
-      attachments,
-      and(eq(attachments.orgId, payrollExports.orgId), eq(attachments.id, payrollExports.fileAttachmentId)),
-    )
     .where(and(eq(payrollExports.orgId, ctx.orgId), eq(payrollExports.id, exportId)));
-  if (!row?.data || row.siteIds.some((id) => !siteInScope(access, id))) throw notFound('That export');
-  const csv = Buffer.from(row.data).toString('utf8');
+  if (!row?.fileId || row.siteIds.some((id) => !siteInScope(access, id))) throw notFound('That export');
+  const stored = await readDocument(db, crewFiles(ctx.orgId), row.fileId, fileOf(PAYROLL_FILE, exportId));
+  if (!stored) throw notFound('That export');
+  const csv = Buffer.from(stored.bytes).toString('utf8');
   return { fileName: row.fileName, csv: access.canSeePay ? csv : withoutPayType(csv), rows: row.rows };
 });
 
