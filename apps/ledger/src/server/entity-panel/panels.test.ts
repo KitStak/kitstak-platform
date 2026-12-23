@@ -417,6 +417,12 @@ describe('the customer panel in Ledger', () => {
       expect(ids(panel)).toContain('pulse.customer.profit');
     });
 
+    it('shows for a custom Pulse role, which has no built in name', async () => {
+      reads.resolvePulseAccess.mockResolvedValue({ ...pulseAccess('none', true), canRead: true });
+      const panel = await customerPanel(ctx, ledger('ledger.owner'), CUSTOMER);
+      expect(ids(panel)).toContain('pulse.customer.profit');
+    });
+
     it('is absent when the bridge hides money from the person, whatever the resolver said', async () => {
       reads.getClientProfit.mockResolvedValue({
         available: true,
@@ -636,7 +642,10 @@ describe('the vendor panel in Ledger', () => {
 
   it('asks no sibling bridge', async () => {
     await vendorPanel(ctx, ledger('ledger.owner'), VENDOR);
-    expect(state.systemReads).toEqual([]);
+    // Only the person's own organization roles are read outside the Ledger role.
+    expect(state.systemReads).toEqual([
+      expect.stringMatching(/^the organization roles of the signed in person/),
+    ]);
     expect(reads.resolvePulseAccess).not.toHaveBeenCalled();
     expect(reads.projectViewer).not.toHaveBeenCalled();
   });

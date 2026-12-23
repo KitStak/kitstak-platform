@@ -3,7 +3,7 @@
  * another organization is not found, a person without the right is refused before anything is read, and the
  * Projects section follows the visibility rule of Projects for each person. Skipped when no database answers.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { dbGuardStatus } from '@/server/db/system';
 import { ledgerAccessFor, setMemberRole } from '@/server/domain/access';
 import type { DomainContext } from '@/server/domain/_shared';
@@ -116,6 +116,56 @@ describe.skipIf(!ready)('entity panels in Ledger on the real database', () => {
     // No bridge read exists for the CRM or the warehouse.
     expect(ids(panel)).not.toContain('crm.customer.relationship');
     expect(ids(panel)).not.toContain('wms.customer.warehouse');
+  });
+
+  it('reads the Core role rows once the organization is on Core roles, not the membership', async () => {
+    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'core');
+    const grant = [mine.orgId, owner.userId];
+    try {
+      // The membership still says owner, but no Core role is left: no Core section.
+      expect(ids(await panelFor(owner, customer))).not.toContain('core.customer.overview');
+      await mine.query(
+        "insert into core.member_roles (org_id, user_id, app, template) values ($1, $2, 'core', 'core.admin')",
+        grant,
+      );
+      expect(ids(await panelFor(owner, customer))).toContain('core.customer.overview');
+    } finally {
+      vi.unstubAllEnvs();
+      await mine.query(
+        "delete from core.member_roles where org_id = $1 and user_id = $2 and app = 'core'",
+        grant,
+      );
+    }
+  });
+
+  it('shows Profit to a person whose custom Pulse role reads money, on Core roles', async (test) => {
+    if (!pulseHere) return test.skip();
+    const [role] = await mine.query<{ id: string }>(
+      "insert into core.roles (org_id, app, label) values ($1, 'pulse', 'Margin reader') returning id",
+      [mine.orgId],
+    );
+    try {
+      vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'pulse');
+      expect(ids(await panelFor(viewer, customer))).not.toContain('pulse.customer.profit');
+      await mine.query(
+        "insert into core.role_permissions (role_id, permission) values ($1, 'pulse.workspace.read'), ($1, 'pulse.money.read')",
+        [role!.id],
+      );
+      await mine.query(
+        "insert into core.member_roles (org_id, user_id, app, role_id) values ($1, $2, 'pulse', $3)",
+        [mine.orgId, viewer.userId, role!.id],
+      );
+      expect(ids(await panelFor(viewer, customer))).toContain('pulse.customer.profit');
+      // A money deny on the same role wins.
+      await mine.query(
+        "insert into core.role_permissions (role_id, permission, effect) values ($1, 'pulse.money', 'deny')",
+        [role!.id],
+      );
+      expect(ids(await panelFor(viewer, customer))).not.toContain('pulse.customer.profit');
+    } finally {
+      vi.unstubAllEnvs();
+      await mine.query('delete from core.roles where id = $1', [role!.id]);
+    }
   });
 
   it('does not find a customer of another organization, either way round', async () => {

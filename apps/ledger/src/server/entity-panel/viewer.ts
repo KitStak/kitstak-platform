@@ -8,12 +8,12 @@ import 'server-only';
 import { sql } from 'drizzle-orm';
 import { panelActor, panelTenant } from '@kitstak/capabilities/entity-panel';
 import type { Actor, Tenant } from '@kitstak/capabilities';
-import { templateAssignment } from '@kitstak/db/member-roles';
+import { coreAccess } from '@kitstak/db/member-roles';
 import { MODULES, type Module, type ModuleAccess } from '@kitstak/entitlements';
 import type { RoleAssignment } from '@kitstak/db/member-roles';
 import { isSuspendedMembership } from '@kitstak/ledger-bridge/rights';
 import { db } from '@/server/db';
-import { scoped } from '@/server/db/scope';
+import { asSystem, scoped } from '@/server/db/scope';
 import type { DomainContext } from '@/server/domain/_shared';
 import { orgLedgerAccess, orgSiblingLevel } from '@/server/entitlements';
 
@@ -43,7 +43,10 @@ export const panelOrg = scoped(async function panelOrg(orgId: string): Promise<T
   );
 });
 
-/** The Core role of the person's membership. A suspended or missing membership grants nothing. */
+/**
+ * The person's organization roles, through the shared `coreAccess`: their Core role rows once the organization
+ * is on Core roles, else the template of their membership. A suspended or missing membership grants nothing.
+ */
 export const coreAssignments = scoped(async function coreAssignments(
   who: Who,
 ): Promise<readonly RoleAssignment[]> {
@@ -52,7 +55,12 @@ export const coreAssignments = scoped(async function coreAssignments(
   );
   const raw = member.rows[0]?.role;
   if (!raw || isSuspendedMembership(raw)) return [];
-  return raw.split(',').flatMap((role) => templateAssignment('core', 'core.' + role.trim()) ?? []);
+  const roles = raw.split(',').map((role) => role.trim());
+  const access = await asSystem(
+    'the organization roles of the signed in person for the entity panel (the Ledger role reads only its own app rows)',
+    () => coreAccess(db, who.orgId, who.userId, roles),
+  );
+  return access.assignments;
 });
 
 /** The apps whose roles this server reads through a bridge for a record. */

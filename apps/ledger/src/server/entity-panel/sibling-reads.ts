@@ -23,7 +23,6 @@ import {
   type BridgeExecutor as PulseExecutor,
 } from '@kitstak/pulse-bridge';
 import { formatCents, formatMarginBp } from '@kitstak/pulse-bridge/format';
-import { pulseAssignments } from '@kitstak/pulse-bridge/permissions';
 import { formatIsoDate } from '@/lib/dates';
 import { db } from '@/server/db';
 import { asSystem, scoped } from '@/server/db/scope';
@@ -34,14 +33,24 @@ type Who = Pick<DomainContext, 'orgId' | 'userId'>;
 
 const reader = (who: Who) => ({ orgId: who.orgId, userId: who.userId });
 
-/** The person's Pulse roles, as Pulse itself decides them. A failed read or no access grants nothing. */
+/**
+ * The person's Pulse read for the resolver, from what Pulse itself decided for them. The bridge answers rights,
+ * not roles: a custom role has no built in name, so nothing is rebuilt from the role name. A failed read, no
+ * access or no money right grants nothing.
+ */
 export const pulseRoles = scoped(async function pulseRoles(who: Who): Promise<readonly RoleAssignment[]> {
   const access = await asSystem(
     'sibling read: the Pulse role of the signed in person for the entity panel (the Pulse schema has no Ledger policy)',
     () => resolvePulseAccess(db as unknown as PulseExecutor, reader(who)),
   );
-  if (access.canRead === false) return [];
-  return pulseAssignments(access.role, access.seesMoney);
+  if (access.canRead === false || !access.seesMoney) return [];
+  return [
+    {
+      app: 'pulse',
+      role: 'pulse.viewer',
+      permissions: ['pulse.workspace.read', panelSection('pulse.customer.profit').permission],
+    },
+  ];
 });
 
 /**
