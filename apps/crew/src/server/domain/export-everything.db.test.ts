@@ -555,4 +555,43 @@ describe.skipIf(!ready)('Crew export everything', { timeout: 180_000 }, () => {
       spy.mockRestore();
     }
   });
+
+  it('streams the files list from the documents service in pages, cut at the limit like the others', async () => {
+    // The other workspace is small, so its files list is the first file with more than one page.
+    await other.query(
+      `insert into core.document_files
+         (org_id, app, purpose, owner_type, owner_id, name, content_type, size_bytes, sha256, storage, data)
+       select $1, 'crew', kind, kind, gen_random_uuid()::text, kind || '-' || n, 'image/png', 9,
+              encode(sha256('FILE-BODY'::bytea), 'hex'), 'db', 'FILE-BODY'::bytea
+         from generate_series(1, $2::int) as n, unnest(array['punch_photo', 'payroll_export']) as kind`,
+      [other.orgId, EXPORT_PAGE_SIZE + 3],
+    );
+    const listOf = async (options?: { maxBytes: number }) => {
+      const files = unzip(await bytesOf((await exportEverything(otherOwner, options)).body));
+      return { rows: table(files.get('attachments.csv')), readme: files.get('README.txt')! };
+    };
+
+    const whole = await listOf();
+    expect(whole.rows).toHaveLength(2 * (EXPORT_PAGE_SIZE + 3));
+    expect(new Set(whole.rows.map((row) => row.id)).size).toBe(2 * (EXPORT_PAGE_SIZE + 3));
+
+    const cut = await listOf({ maxBytes: 60_000 });
+    expect(cut.rows).toHaveLength(EXPORT_PAGE_SIZE);
+    expect(cut.readme).toMatch(
+      new RegExp(`^  attachments\\.csv +CUT SHORT after ${EXPORT_PAGE_SIZE} rows`, 'm'),
+    );
+
+    // Without pay sight no payroll file is on any page.
+    const access = await import('./access');
+    const real = await withOrg(other.orgId, () => crewAccessFor(otherOwner));
+    const spy = vi.spyOn(access, 'requireCrew').mockResolvedValue({ ...real, canSeePay: false });
+    try {
+      const { rows, readme } = await listOf();
+      expect(rows).toHaveLength(EXPORT_PAGE_SIZE + 3);
+      expect(new Set(rows.map((row) => row.owner_type))).toEqual(new Set(['punch_photo']));
+      expect(readme).toContain('attachments.csv: rows about pay or private details left out');
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });

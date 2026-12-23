@@ -17,11 +17,12 @@
  * over, payment late, paused, plan ended) and `locked` (WMS is not in the plan). View only is
  * never a wall: pages open and read, exports work, and every change is refused here.
  */
+import { createModuleAccessReader } from '@kitstak/entitlements/app-readers';
 import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import { providerFor, WMS_APP, WMS_PROVIDERS } from '@kitstak/capabilities/registry';
 import {
+  entitlementsAllowAll,
   getModuleAccess,
-  isDevAllowAll,
   siblingLevel,
   type EntitlementsDb,
   type Module,
@@ -38,10 +39,16 @@ import { AppError } from '@/server/api/errors';
  */
 const EXEMPT_PATHS: ReadonlySet<string> = new Set(['/api/health', '/api/cron/tick', '/api/admin/bootstrap']);
 
-/** True when billing is bypassed: only when the flag is `1` or `true`, never by default. */
-export function entitlementsAllowAll(env: NodeJS.ProcessEnv = process.env): boolean {
-  return isDevAllowAll(env);
-}
+/**
+ * True when billing is bypassed: only when the flag is `1` or `true`, never by default. The one
+ * copy in `@kitstak/entitlements` (dev.ts), which the local copy matched for every input.
+ */
+export { entitlementsAllowAll };
+
+// The shared reader (T-13): offline allow all answers full without a read; a failed read throws.
+const readWmsAccess = createModuleAccessReader({
+  read: (db: AppDb, orgId: string) => getModuleAccess(db as unknown as EntitlementsDb, orgId, 'wms', WMS_APP),
+});
 
 /** Whether an organization has FULL access to the WMS module (offline allow-all short-circuits to true). */
 export async function wmsModuleEntitledForOrg(db: AppDb, orgId: string): Promise<boolean> {
@@ -53,8 +60,7 @@ export async function wmsModuleEntitledForOrg(db: AppDb, orgId: string): Promise
  * `full` is read again, so a payment or a new trial shows on the next request.
  */
 export async function wmsAccessForOrg(db: AppDb, orgId: string): Promise<ModuleAccess> {
-  if (offlineEntitlements()) return 'full';
-  return getModuleAccess(db as unknown as EntitlementsDb, orgId, 'wms', WMS_APP);
+  return readWmsAccess(db, orgId);
 }
 
 /**

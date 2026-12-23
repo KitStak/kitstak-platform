@@ -22,6 +22,7 @@ import 'server-only';
 import { seesEverySite } from '@kitstak/crew-bridge';
 import { assignmentsByMember, usesCoreRoles } from '@kitstak/db/member-roles';
 import { member, user, vendors } from '@kitstak/db/schema';
+import { pageDocuments } from '@kitstak/documents';
 import { and, asc, eq, gt, inArray, isNull, not, or, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { streamFromSink, ZipStream, type ZipSink } from '@kitstak/export-archive/zip-stream';
@@ -40,7 +41,6 @@ import {
   agencyLinks,
   agencySubmissions,
   areas,
-  attachments,
   attendanceEvents,
   breakRules,
   certificationTypes,
@@ -85,6 +85,7 @@ import {
 import { forbidden, isDomainError } from '@/server/errors';
 import { requireCrew, type CrewAccess } from './access';
 import { todayInZone, type DomainContext } from './_shared';
+import { crewFiles, PAYROLL_FILE } from './files';
 import { logActivity } from './activity';
 import { planSources } from './plan-sources';
 import { listMemberAccess } from './roles';
@@ -206,6 +207,9 @@ function file<T extends OrgTable>(
 }
 
 const ROLES_FILE = 'roles.csv';
+const FILES_FILE = 'attachments.csv';
+const FILES_ABOUT =
+  'The files Crew stores (card copies, punch photos, payroll files): name, size and what each belongs to.';
 
 /**
  * Every file of the ZIP. A table that is not here is left out on purpose: notifications, the email
@@ -976,24 +980,9 @@ export const EVERYTHING_FILES: readonly FileSpec[] = [
     ],
     { refs: { siteId: 'site' }, sibling: 'signals' },
   ),
-  file(
-    'attachments.csv',
-    'The files Crew stores (card copies, punch photos, payroll files): name, size and what each belongs to.',
-    attachments,
-    [
-      'id',
-      'ownerType',
-      'ownerId',
-      'name',
-      'contentType',
-      'sizeBytes',
-      'expiresAt',
-      'uploadedBy',
-      'createdAt',
-    ],
-    // A payroll file is listed for the people who may see payroll_exports.csv.
-    { refs: { uploadedBy: 'user' }, payRows: eq(attachments.ownerType, 'payroll_export') },
-  ),
+  // Built from the documents service (`writeFilesList`), not from the table named here: this entry only
+  // keeps the file's place in the ZIP and the README.
+  file(FILES_FILE, FILES_ABOUT, payrollExports, ['id']),
   file(
     'imports.csv',
     'The files that were imported, with their row counts.',
@@ -1182,17 +1171,22 @@ interface Limits {
 /**
  * Writes one file into the archive, a page of rows at a time: the header first, then each page as
  * it is read. Stops with rows left (`cut`) when the time or size limit is reached after a full page.
+ * `walk` reads the pages: it hands each to `onLines` and asks `goOn` after a full one, and answers
+ * whether it reached the end.
  */
-async function writeFile(
+async function writeCsv(
   zip: ZipStream,
-  orgId: string,
-  plan: FilePlan,
-  labels: Labels,
+  name: string,
+  headers: readonly string[],
   limits: Limits,
+  walk: (
+    onLines: (lines: readonly (readonly CsvCell[])[]) => Promise<void>,
+    goOn: () => boolean,
+  ) => Promise<boolean>,
 ): Promise<{ readonly rows: number; readonly cut: boolean }> {
   let rows = 0;
   let cut = false;
-  await zip.file(plan.spec.name, async (push) => {
+  await zip.file(name, async (push) => {
     let fileBytes = 0;
     const write = async (text: string): Promise<void> => {
       const bytes = encoder.encode(text);
@@ -1200,26 +1194,13 @@ async function writeFile(
       await push(bytes);
     };
     // The byte order mark and the header row, exactly as `toCsv` starts a file.
-    await write(toCsv(plan.headers, []));
-    const whole = await eachPage(
-      orgId,
-      plan.spec.table,
-      plan.keys,
-      plan.spec.key,
-      plan.where,
-      async (page) => {
-        let text = '';
-        for (const row of page) {
-          const cells: CsvCell[] = plan.cols.flatMap((col) => {
-            const value = row[col.key];
-            if (!col.ref) return [exportCell(value, col.numeric)];
-            const found = typeof value === 'string' ? labels.get(col.ref)?.get(value) : undefined;
-            return [exportCell(value), ...col.labelHeaders.map((_, at) => found?.[at] ?? '')];
-          });
-          text += `${cells.map((cell) => escapeCell(cell)).join(',')}${CRLF}`;
-        }
-        await write(text);
-        rows += page.length;
+    await write(toCsv(headers, []));
+    const whole = await walk(
+      async (lines) => {
+        await write(
+          lines.map((cells) => `${cells.map((cell) => escapeCell(cell)).join(',')}${CRLF}`).join(''),
+        );
+        rows += lines.length;
       },
       () =>
         Date.now() <= limits.deadline && fileBytes <= limits.maxBytes && zip.bytesWritten <= limits.maxBytes,
@@ -1227,6 +1208,83 @@ async function writeFile(
     cut = !whole;
   });
   return { rows, cut };
+}
+
+/** A file read from its own table. */
+function writeTable(zip: ZipStream, orgId: string, plan: FilePlan, labels: Labels, limits: Limits) {
+  return writeCsv(zip, plan.spec.name, plan.headers, limits, (onLines, goOn) =>
+    eachPage(
+      orgId,
+      plan.spec.table,
+      plan.keys,
+      plan.spec.key,
+      plan.where,
+      (page) =>
+        onLines(
+          page.map((row) =>
+            plan.cols.flatMap((col): CsvCell[] => {
+              const value = row[col.key];
+              if (!col.ref) return [exportCell(value, col.numeric)];
+              const found = typeof value === 'string' ? labels.get(col.ref)?.get(value) : undefined;
+              return [exportCell(value), ...col.labelHeaders.map((_, at) => found?.[at] ?? '')];
+            }),
+          ),
+        ),
+      goOn,
+    ),
+  );
+}
+
+/**
+ * `attachments.csv`: the files Crew keeps in the shared documents service, never their bytes. The
+ * columns are the ones the file always had.
+ */
+function writeFilesList(zip: ZipStream, orgId: string, sight: Sight, labels: Labels, limits: Limits) {
+  const userLabels = REF_LABELS.user.map((suffix) => labelHeader('uploaded_by', suffix));
+  const headers = [
+    'id',
+    'owner_type',
+    'owner_id',
+    'name',
+    'content_type',
+    'size_bytes',
+    'expires_at',
+    'uploaded_by',
+    ...userLabels,
+    'created_at',
+  ];
+  return writeCsv(zip, FILES_FILE, headers, limits, async (onLines, goOn) => {
+    let afterId: string | null = null;
+    for (;;) {
+      const page = await pageDocuments(db, crewFiles(orgId), {
+        afterId,
+        limit: EXPORT_PAGE_SIZE,
+        // A payroll file is listed for the people who may see payroll_exports.csv.
+        withoutPurposes: sight.pay ? [] : [PAYROLL_FILE],
+      });
+      if (page.length > 0)
+        await onLines(
+          page.map((item) => {
+            const who = item.uploadedBy ? labels.get('user')?.get(item.uploadedBy) : undefined;
+            return [
+              exportCell(item.id),
+              exportCell(item.record?.ownerType ?? item.purpose),
+              exportCell(item.record?.ownerId ?? null),
+              exportCell(item.name),
+              exportCell(item.contentType),
+              exportCell(item.sizeBytes),
+              exportCell(item.expiresAt),
+              exportCell(item.uploadedBy),
+              ...userLabels.map((_, at) => who?.[at] ?? ''),
+              exportCell(item.createdAt),
+            ];
+          }),
+        );
+      if (page.length < EXPORT_PAGE_SIZE) return true;
+      if (!goOn()) return false;
+      afterId = page[page.length - 1]!.id;
+    }
+  });
 }
 
 /**
@@ -1319,7 +1377,9 @@ export const exportEverything = scoped(async function exportEverything(
   const sources = await planSources(ctx.orgId, 'read');
   const labels = await loadLabels(ctx.orgId);
   const plans: ({ readonly name: string; readonly about: string } & (
-    { readonly kind: 'table'; readonly plan: FilePlan } | { readonly kind: 'coreRoles' }
+    | { readonly kind: 'table'; readonly plan: FilePlan }
+    | { readonly kind: 'coreRoles' }
+    | { readonly kind: 'files' }
   ))[] = [];
   const leftOut: string[] = [];
   for (const spec of EVERYTHING_FILES) {
@@ -1333,6 +1393,14 @@ export const exportEverything = scoped(async function exportEverything(
     }
     if (spec.name === ROLES_FILE && usesCoreRoles('crew')) {
       plans.push({ kind: 'coreRoles', name: ROLES_FILE, about: CORE_ROLES_ABOUT });
+      continue;
+    }
+    if (spec.name === FILES_FILE) {
+      plans.push({ kind: 'files', name: FILES_FILE, about: FILES_ABOUT });
+      if (!sight.pay)
+        leftOut.push(
+          `${spec.name}: rows about pay or private details left out, because your role does not show them.`,
+        );
       continue;
     }
     const plan = planFile(spec, sight, sources);
@@ -1369,8 +1437,10 @@ export const exportEverything = scoped(async function exportEverything(
         const roles = await coreRolesFile(ctx);
         await zip.text(item.name, roles.csv);
         rows = roles.rows;
+      } else if (item.kind === 'files') {
+        ({ rows, cut } = await writeFilesList(zip, ctx.orgId, sight, labels, limits));
       } else {
-        ({ rows, cut } = await writeFile(zip, ctx.orgId, item.plan, labels, limits));
+        ({ rows, cut } = await writeTable(zip, ctx.orgId, item.plan, labels, limits));
       }
       done.push({ name: item.name, about: item.about, rows, state: cut ? 'cut' : 'complete' });
       if (cut || Date.now() > limits.deadline || zip.bytesWritten > limits.maxBytes) exhausted = true;

@@ -29,6 +29,7 @@ import { countOf } from '@/lib/noise';
 import { routes } from '@/lib/routes';
 import type { GoalDTO, ProjectSummary, TaskSummary } from '@/lib/types';
 import { useShell } from '@/features/shell/shell-context';
+import { useQuickAddPlaces } from '@/features/shell/quick-add-doors';
 import { useShellStore } from '@/features/shell/store';
 import { CustomersCard } from './customers-card';
 import { ProgramsTodayCard } from './programs-today-card';
@@ -74,6 +75,7 @@ export function HomeView({
   const router = useRouter();
   const { user, org, can } = useShell();
   const openQuickAdd = useShellStore((state) => state.openQuickAdd);
+  const canAddTask = useQuickAddPlaces().task;
   const tasks = useMyTasks('assigned', undefined, { initialData: initialTasks });
   const projects = useProjects({}, { initialData: initialProjects });
   const inbox = useNotifications('unread', { initialData: initialInbox });
@@ -222,8 +224,12 @@ export function HomeView({
                 }
               >
                 {list.length === 0 ? (
-                  <EmptyNote action={{ label: 'New task', onClick: () => openQuickAdd() }}>
-                    Nothing is assigned to you yet. Add a task, or find work in a project.
+                  <EmptyNote
+                    action={canAddTask ? { label: 'New task', onClick: () => openQuickAdd() } : null}
+                  >
+                    {canAddTask
+                      ? 'Nothing is assigned to you yet. Add a task, or find work in a project.'
+                      : 'Nothing is assigned to you yet. Work a teammate gives you shows up here.'}
                   </EmptyNote>
                 ) : shown.length === 0 ? (
                   <BucketEmpty bucket={bucket} />
