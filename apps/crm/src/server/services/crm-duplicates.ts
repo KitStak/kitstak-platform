@@ -233,17 +233,22 @@ export async function mergeDuplicates(
   const { board } = await boardFor(ctx, input.kind);
   if (!board) throw new NotFoundError('Board');
   await requireBoard(ctx, board.row.id, 'write');
-  const records = await loadItemsByIds(ctx, [input.primaryId, ...duplicateIds], [board.row.id]);
-  const primary = records.find((row) => row.id === input.primaryId);
-  const duplicates = records.filter((row) => row.id !== input.primaryId);
-  if (!primary || duplicates.length !== duplicateIds.length) throw new NotFoundError('Item');
   const choices = Object.fromEntries(
     Object.entries(input.fieldChoices ?? {}).filter(
-      ([, id]) => id === primary.id || duplicateIds.includes(id),
+      ([, id]) => id === input.primaryId || duplicateIds.includes(id),
     ),
   );
 
   const result = await inTransaction(ctx, async (tx) => {
+    // The records are read under a row lock (in id order), so the merged values are built from
+    // what is committed, not from a read a concurrent edit has since overtaken.
+    const records = await loadItemsByIds(tx, [input.primaryId, ...duplicateIds], [board.row.id], {
+      forUpdate: true,
+    });
+    const primary = records.find((row) => row.id === input.primaryId);
+    const duplicates = records.filter((row) => row.id !== input.primaryId);
+    if (!primary || duplicates.length !== duplicateIds.length) throw new NotFoundError('Item');
+
     // 1. Field winners / fill empty / relation union on the primary.
     const { patch, filled } = buildPrimaryPatch(board.columns, primary, duplicates, choices);
     const primaryBefore = Object.fromEntries(
@@ -259,6 +264,8 @@ export async function mergeDuplicates(
     const sources = await loadItemsByIds(
       tx,
       incoming.map((link) => link.from).filter((id) => id !== primary.id && !duplicateIds.includes(id)),
+      undefined,
+      { forUpdate: true },
     );
     let movedLinks = 0;
     const sourceDiffs: MergeDiff['sources'] = [];
