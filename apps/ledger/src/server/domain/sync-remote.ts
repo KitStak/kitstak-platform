@@ -13,6 +13,7 @@
  *     QuickBooks, not in Ledger" with "Bring into Ledger" or "Ignore".
  */
 import 'server-only';
+import { cutText } from '@kitstak/contracts/cut-text';
 import { sql } from 'drizzle-orm';
 import { scheduledScopes } from '@kitstak/db/tenant-settings';
 import { db, type Executor, type Transaction } from '@/server/db';
@@ -544,7 +545,7 @@ async function partyFor(
   if (!remoteId) throw invalid(`It has no ${kind} in QuickBooks.`);
   const known = await findByRemote(tx, ctx, kind === 'customer' ? 'Customer' : 'Vendor', remoteId);
   if (known) return known.localId;
-  const label = (name ?? `QuickBooks ${kind} ${remoteId}`).slice(0, 120);
+  const label = cutText(name ?? `QuickBooks ${kind} ${remoteId}`, 120);
   assertRight(ctx, access, kind === 'customer' ? 'invoice:write' : 'bill:enter');
   const local =
     kind === 'customer'
@@ -677,7 +678,7 @@ async function bringInTx(
         );
         invoiceLines.push({
           itemId: null,
-          description: String(line.Description ?? refName(detail.ItemRef) ?? 'From QuickBooks').slice(0, 500),
+          description: cutText(String(line.Description ?? refName(detail.ItemRef) ?? 'From QuickBooks'), 500),
           quantity: '1',
           unitPrice: money(amountToCents(line.Amount)),
           accountId,
@@ -714,7 +715,7 @@ async function bringInTx(
           throw invalid('This bill has item lines. Make it in Ledger by hand.');
         const detail = (line.AccountBasedExpenseLineDetail ?? {}) as Record<string, unknown>;
         billLines.push({
-          description: String(line.Description ?? 'From QuickBooks').slice(0, 500),
+          description: cutText(String(line.Description ?? 'From QuickBooks'), 500),
           accountId: await ledgerAccountFor(tx, ctx, ref(detail.AccountRef), null),
           quantity: null,
           unitPrice: null,

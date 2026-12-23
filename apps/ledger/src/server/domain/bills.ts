@@ -17,6 +17,7 @@
  *
  * Approval, sending back, voiding, scheduling and vendor credits are in bill-approval.ts.
  */
+import { cutText } from '@kitstak/contracts/cut-text';
 import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
 import { sql } from 'drizzle-orm';
@@ -305,7 +306,7 @@ async function prepare(
     vendorName: vendorRow.name,
     vendorAutoApprove: Boolean(vendorRow.auto),
     defaultApproverId: vendorRow.approver,
-    vendorRef: textOrNull(input.vendorRef)?.slice(0, 80) ?? null,
+    vendorRef: cutText(textOrNull(input.vendorRef), 80),
     billDate: input.billDate,
     dueDate: dueDateFor(terms, input.billDate, input.dueDate),
     termsId: terms?.id ?? null,

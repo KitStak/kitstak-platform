@@ -1,4 +1,5 @@
 /** Item updates (comments): threads, replies, edit, delete, pin, reactions, read receipts. */
+import { cutText } from '@kitstak/contracts/cut-text';
 import { and, asc, count, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { columns, files, member, updateReactions, updateReads, updates, user } from '@/server/db/schema';
 import { BadRequestError, ForbiddenError, NotFoundError } from '@/server/http/errors';
@@ -186,7 +187,7 @@ export async function createUpdate(
       })
       .returning();
     if (!row) throw new Error('Update insert returned no row');
-    const preview = sanitized.text.slice(0, 280);
+    const preview = cutText(sanitized.text, 280);
     const payload = { itemName: item.name, boardName: board.name, preview };
     const notified = new Set(
       await notify(tx, {
@@ -233,7 +234,7 @@ export async function createUpdate(
       boardId: board.id,
       itemId,
       action: parent ? 'update.replied' : 'update.created',
-      after: { updateId: row.id, preview: preview.slice(0, 120) },
+      after: { updateId: row.id, preview: cutText(preview, 120) },
     });
     await publish(tx.db, {
       type: 'updates.changed',
@@ -288,7 +289,7 @@ export async function editUpdate(
       boardId: row.boardId,
       itemId: row.itemId,
       updateId: row.id,
-      payload: { preview: sanitized.text.slice(0, 280) },
+      payload: { preview: cutText(sanitized.text, 280) },
     });
     await publish(tx.db, {
       type: 'updates.changed',

@@ -3,6 +3,7 @@
  * allow-list of node types, attributes and marks so nothing unexpected (scripts, event
  * handlers, javascript: URLs, arbitrary HTML) can be stored or rendered.
  */
+import { cutText } from '@kitstak/contracts/cut-text';
 import type { RichTextDoc } from '@/server/db/schema';
 import { ValidationError } from '@/server/http/errors';
 
@@ -88,7 +89,7 @@ function sanitizeAttrs(
       const id = typeof attrs.id === 'string' && UUID.test(attrs.id) ? attrs.id : null;
       if (!id) return undefined;
       state.mentions.add(id);
-      const label = typeof attrs.label === 'string' ? attrs.label.slice(0, 120) : null;
+      const label = typeof attrs.label === 'string' ? cutText(attrs.label, 120) : null;
       return { id, label };
     }
     default:

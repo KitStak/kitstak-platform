@@ -3,6 +3,7 @@
  * Intake form builder: questions (each mapped to a task field), where new tasks land, who can
  * fill it in, the share link and every response. A live preview shows exactly what people see.
  */
+import { cutText } from '@kitstak/contracts/cut-text';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
@@ -825,7 +826,7 @@ export function FormBuilder({
                     list.splice(index + 1, 0, {
                       ...field,
                       id: newFieldId(),
-                      label: `${field.label} (copy)`.slice(0, 200),
+                      label: cutText(`${field.label} (copy)`, 200),
                       mapTo: field.mapTo === 'title' ? null : field.mapTo,
                       options: field.options?.map((o) => ({ ...o, id: newFieldId() })),
                     });

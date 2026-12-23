@@ -8,6 +8,7 @@
  * their own receipts.
  */
 import 'server-only';
+import { cutText } from '@kitstak/contracts/cut-text';
 import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -67,8 +68,7 @@ export function sniffType(bytes: Uint8Array, claimed: string): AttachmentType | 
   return null;
 }
 
-const safeName = (name: string): string =>
-  (name.replace(/[\\/\0\r\n"]/g, '_').trim() || 'file').slice(0, 200);
+const safeName = (name: string): string => cutText(name.replace(/[\\/\0\r\n"]/g, '_').trim() || 'file', 200);
 const urlOf = (id: string) => `/api/v1/attachments/${id}`;
 
 /** May this reader see a bill's files? `ap:read`, or the bill is in their own approval queue. */
