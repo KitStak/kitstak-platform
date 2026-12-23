@@ -905,6 +905,12 @@ runner (`deploy/tenant-guards/runtime.sql`) revokes the table from the shared lo
 policy, because file bytes must never be reachable through the scoped or Portal login. Every statement in the
 service names the organization and the app.
 
+**Two notes for the moves.** `sweepDocuments` deletes for good and checks no plan, so its first caller (Crew punch
+photos) must hold it back like every other purge (ADR-022): no sweep while the organization's access to the app is
+below full or inside its recovery period. And the organization lock reads six settings (`core`, `crew`, `crm`,
+`ledger`, `pm`, `pulse`); there is no `wms` setting, so a WMS role would be scoped through `core.org_id`. That is an
+owner decision for the WMS move.
+
 **Bytes.** This version keeps bytes in the row (`storage = 'db'`), which is what Projects (without a Blob token),
 Crew and Ledger do today and what lets a file and its record commit together. `storage = 'object'` and
 `storage_key` are in the table for CRM and WMS, whose files are in an object store; the service does not read

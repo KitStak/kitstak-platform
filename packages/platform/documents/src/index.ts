@@ -553,6 +553,10 @@ export interface SweepOptions {
 /**
  * The retention sweep of one app in one organization: files past `expires_at`, files put away long
  * enough ago, and uploads nobody attached. Returns how many were deleted.
+ *
+ * It deletes for good and checks no plan. The caller must hold it back the way every other purge is
+ * held (ADR-022): no sweep for an organization whose access to the app is below full, or that is
+ * still inside its recovery period, so a lapsed plan never costs anyone their files.
  */
 export async function sweepDocuments(
   db: DocumentExecutor,
