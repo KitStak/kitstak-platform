@@ -5,8 +5,8 @@
  * gate Projects owns, compared with the oracle of `@kitstak/config-matrix`.
  *
  * The standalone fallbacks (`SUBSCRIPTION_LIFECYCLE.md` section 4.2) run in every configuration that
- * has Projects, whatever the partner's state: hours logged by hand without Crew (FB-02) and the
- * Projects report without Pulse (FB-06).
+ * has Projects, whatever the partner's state: the material list kept by hand without the WMS
+ * (FB-01), hours logged by hand without Crew (FB-02) and the Projects report without Pulse (FB-06).
  *
  * Runs with `pnpm --filter kitstak-projects test:matrix` against DATABASE_URL.
  */
@@ -48,6 +48,7 @@ const { readCrewTimeOff } = await import('@/server/integrations/crew-time-off');
 const { createProject } = await import('@/server/domain/projects');
 const { createTask } = await import('@/server/domain/tasks');
 const time = await import('@/server/domain/time');
+const materials = await import('@/server/domain/materials');
 const { getPortfolioReport } = await import('@/server/domain/portfolio');
 type DomainContext = import('@/server/domain/_shared').DomainContext;
 
@@ -156,6 +157,27 @@ const checks: MatrixCheck[] = [
         userIds: [org.userId],
       });
       return answer.available ? 'on' : 'off';
+    },
+  },
+  {
+    // FB-01: project materials without the WMS are a list typed by hand. The same answer whether
+    // the WMS is full, view only or locked: Projects never asks the WMS before it takes a line.
+    surface: 'fallback:FB-01 manual materials',
+    expected: (s) => (expectedGate(s, 'projects') === 'full' ? 'listed 12 box by hand' : NOT_APPLICABLE),
+    actual: async (org) => {
+      const ctx = domainContext(org);
+      const line = await materials.createMaterial(ctx, fixture.projectId, {
+        name: 'Corner brackets',
+        quantity: 12,
+        unit: 'box',
+      });
+      try {
+        const listed = await materials.listMaterials(ctx, fixture.projectId);
+        const row = listed.find((material) => material.id === line.id);
+        return row ? `listed ${row.quantity} ${row.unit} by hand` : 'not saved';
+      } finally {
+        await materials.deleteMaterial(ctx, line.id);
+      }
     },
   },
   {

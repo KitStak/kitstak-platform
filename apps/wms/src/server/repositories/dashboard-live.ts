@@ -216,6 +216,11 @@ export interface SnapshotGap {
 /** Nights looked back over for the dashboard's snapshot alert. */
 export const SNAPSHOT_ALERT_DAYS = 7;
 
+/** Whether this person may see snapshot gaps. Part of the dashboard cache key, next to `dashboardAccess`. */
+function canSeeSnapshotGaps(auth: AuthContext): boolean {
+  return can(auth, SNAPSHOT_DEF.permission as Parameters<typeof can>[1]);
+}
+
 /** Recent snapshot gaps (business days within SNAPSHOT_ALERT_DAYS of the latest run) per warehouse in scope. */
 export async function snapshotGaps(
   db: AppDb,
@@ -223,7 +228,7 @@ export async function snapshotGaps(
   scope: Scope,
   days: DashboardDays = dashboardDays('UTC'),
 ): Promise<SnapshotGap[]> {
-  if (!can(auth, SNAPSHOT_DEF.permission as Parameters<typeof can>[1])) return [];
+  if (!canSeeSnapshotGaps(auth)) return [];
   const cutoff = days.day(-SNAPSHOT_ALERT_DAYS);
   return (await snapshotCoverage(db, auth))
     .filter((c) => scope.warehouseIds.includes(c.warehouseId))
@@ -884,6 +889,12 @@ async function shiftInfos(db: AppDb, scope: Scope): Promise<ShiftInfo[]> {
  * stamp and auto-refreshes every 60 s, so 30 s of staleness is semantically free). Keyed by
  * viewer + effective scope + selection; concurrent identical requests (SSR + the client's
  * first fetch) share one in-flight computation instead of running the ~20 queries twice.
+ *
+ * Permissions are never 30 s stale: every permission decision that shapes the payload is in the
+ * key (`dashboardAccess` for orders, tasks and jobs, and the snapshot gaps decision), so a
+ * payload computed for one access is never served to another. The snapshot gaps decision is
+ * also applied again to whatever the cache answers, so a permission taken away is honoured on
+ * the very next request while the aggregates stay cached.
  */
 const DASHBOARD_CACHE_TTL_MS = 30_000;
 const DASHBOARD_CACHE_MAX_ENTRIES = 200;
@@ -894,6 +905,7 @@ function dashboardCacheKey(auth: AuthContext, sel: DashboardSelection): string {
     auth.user.id,
     auth.user.sessionVersion,
     dashboardAccess(auth),
+    canSeeSnapshotGaps(auth),
     auth.viewScope.warehouseIds,
     auth.viewScope.clientIds,
     auth.scope.warehouseIds,
@@ -914,7 +926,7 @@ export async function getLiveDashboard(
   const key = dashboardCacheKey(auth, sel);
   const hit = dashboardCache.get(key);
   const at = Date.now();
-  if (hit && at - hit.at < DASHBOARD_CACHE_TTL_MS) return hit.value;
+  if (hit && at - hit.at < DASHBOARD_CACHE_TTL_MS) return withoutRevokedParts(auth, hit.value);
   const value = computeLiveDashboard(db, auth, sel, new Date(at));
   dashboardCache.set(key, { at, value });
   // A failed computation must not be served for 30 s.
@@ -924,7 +936,14 @@ export async function getLiveDashboard(
       if (at - v.at >= DASHBOARD_CACHE_TTL_MS) dashboardCache.delete(k);
     }
   }
-  return value;
+  return withoutRevokedParts(auth, value);
+}
+
+/** Applies this request's permissions to a payload that may have been computed for an earlier one. */
+async function withoutRevokedParts(auth: AuthContext, value: Promise<LiveDashboard>): Promise<LiveDashboard> {
+  const dashboard = await value;
+  if (canSeeSnapshotGaps(auth) || dashboard.snapshotGaps.length === 0) return dashboard;
+  return { ...dashboard, snapshotGaps: [] };
 }
 
 async function computeLiveDashboard(

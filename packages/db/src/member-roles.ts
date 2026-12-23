@@ -30,6 +30,7 @@ import {
   getTemplate,
   grantRefusal,
   grantsHere,
+  isFresh,
   homeApp,
   isPermission,
   type App,
@@ -967,6 +968,15 @@ export async function resolveAppAssignments(
 }
 
 export { unscopedAssignments, holds, fieldDenies } from '@kitstak/permissions/effective';
+/** The common rule for sensitive permissions (AZ-22), for apps that reach the registry through this module. */
+export {
+  defaultRoleRefusal,
+  grantorStanding,
+  isFresh,
+  refusalMessage,
+  sensitiveGrantRefusal,
+  type SensitiveGrantor,
+} from '@kitstak/permissions/sensitive';
 export type { RoleAssignment } from '@kitstak/permissions/types';
 
 /** Resolve the app-independent organization grants once for a single server request. */
@@ -990,12 +1000,11 @@ export async function coreAccess(
     canDelegate: (role: string, signedInAt: Date | string | null) => {
       const template = templateFor('core', 'core.' + role);
       if (!template) return false;
-      const age = Date.now() - new Date(signedInAt ?? '').getTime();
       const grantor = {
         principal,
         appOwner: hasTemplate('owner'),
         orgOwnerOrAdmin: hasTemplate('owner') || hasTemplate('admin'),
-        freshSession: age >= 0 && age <= 15 * 60_000,
+        freshSession: isFresh(signedInAt),
       };
       return !grantRefusal(grantor, {
         app: 'core',
@@ -1058,8 +1067,7 @@ export async function replaceAppTemplate(
 ): Promise<void> {
   if (!usesCoreRoles(app)) return;
   const { orgId } = actor;
-  const age = Date.now() - new Date(actor.signedInAt ?? '').getTime();
-  if (actor.actorKind !== 'user' || !Number.isFinite(age) || age < 0 || age > 15 * 60_000) {
+  if (actor.actorKind !== 'user' || !isFresh(actor.signedInAt)) {
     refuse({ code: 'sensitive_needs_fresh_session', permissions: [app + '.roles.manage'] });
   }
   if (![orgId, userId, actor.userId].every(isUuid)) throw new RoleStoreError('INVALID', 'Invalid member.');
@@ -1085,7 +1093,7 @@ export async function replaceAppTemplate(
   const owner = app + '.owner';
   const grantor: Grantor = {
     principal,
-    freshSession: true,
+    freshSession: isFresh(actor.signedInAt),
     appOwner: assignments.some((a) => a.role === owner && a.permissions.length),
     orgOwnerOrAdmin: usesCoreRoles('core')
       ? (
@@ -1181,8 +1189,7 @@ export async function canDelegateInheritedRoles(
   db: Pick<Executor, 'execute'>,
   input: InheritedRoleInput,
 ): Promise<boolean> {
-  const age = Date.now() - new Date(input.signedInAt ?? '').getTime();
-  return checkInheritedRoles(db, input, age >= 0 && age <= 15 * 60_000);
+  return checkInheritedRoles(db, input, isFresh(input.signedInAt));
 }
 
 interface InheritedRoleInput {
@@ -1276,7 +1283,7 @@ export async function canChangeMembership(
     if (!other) return false;
   }
   if (leaving) return true;
-  const age = Date.now() - new Date(input.signedInAt ?? '').getTime();
+  const freshSession = isFresh(input.signedInAt);
   const grants = await loadAssignments(db, { orgId, userId: actorId });
   // Reactivation restores the entire retained set at once, including the
   // deny-only rows created alongside scoped grants by the WMS backfill.
@@ -1302,7 +1309,7 @@ export async function canChangeMembership(
       principal: { kind: 'session', orgId, userId: actorId, assignments },
       orgOwnerOrAdmin: owner || access.hasTemplate('admin'),
       appOwner: assignments.some((a) => a.role === app + '.owner' && a.permissions.length > 0),
-      freshSession: age >= 0 && age <= 15 * 60_000,
+      freshSession,
     };
     if (owns && !grantor.appOwner) return false;
     if (
