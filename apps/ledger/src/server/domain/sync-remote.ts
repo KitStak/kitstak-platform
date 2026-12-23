@@ -15,7 +15,7 @@
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { scheduledScopes } from '@kitstak/db/tenant-settings';
-import { db } from '@/server/db';
+import { db, type Executor, type Transaction } from '@/server/db';
 import { asSystem, scoped } from '@/server/db/scope';
 import { conflict, invalid, notFound } from '@/server/errors';
 import { buildSyncDoc } from '@/server/sync/docs';
@@ -27,15 +27,15 @@ import { changeWindow, hashOf, parseInstant } from '@/server/sync/rules';
 import { isDocType, type Connection, type RemoteChange } from '@/server/sync/types';
 import { requireRight } from './access';
 import { logActivity } from './activity';
-import { createCustomer } from './customers';
-import { createInvoiceDraft } from './invoices';
-import { sendInvoice } from './invoice-posting';
-import { createBill } from './bills';
+import { insertCustomer } from './customers';
+import { createInvoiceDraftInTx } from './invoices';
+import { sendInTx } from './invoice-posting';
+import { createBillInTx, friendly as billError } from './bills';
 import { approveInTx } from './bill-approval';
-import { recordPayment } from './payments';
-import { createExpense } from './expenses';
+import { recordPaymentInTx } from './payments';
+import { createExpenseInTx } from './expenses';
 import { approveExpenseInTx } from './expense-approval';
-import { createVendor } from './vendors';
+import { insertVendor } from './vendors';
 import { asDomainError } from './posting';
 import {
   findByRemote,
@@ -506,18 +506,19 @@ const money = (cents: bigint): string => {
 };
 
 async function ledgerAccountFor(
+  ex: Executor,
   ctx: DomainContext,
   remoteAccountId: string | null,
   fallbackKey: string | null,
 ): Promise<string> {
   if (remoteAccountId) {
-    const found = await db.execute<{ local_id: string }>(
+    const found = await ex.execute<{ local_id: string }>(
       sql`select local_id from ledger.sync_objects where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER} and local_type = 'account' and remote_id = ${remoteAccountId} order by updated_at desc limit 1`,
     );
     if (found.rows[0]) return found.rows[0].local_id;
   }
   if (fallbackKey) {
-    const found = await db.execute<{ id: string }>(
+    const found = await ex.execute<{ id: string }>(
       sql`select id from ledger.accounts where org_id = ${ctx.orgId}::uuid and system_key = ${fallbackKey}`,
     );
     if (found.rows[0]) return found.rows[0].id;
@@ -527,19 +528,25 @@ async function ledgerAccountFor(
   );
 }
 
+/**
+ * The Ledger customer or vendor of a QuickBooks one, made when it is new. It runs on the bring in
+ * transaction, so a bring in that fails leaves no customer or vendor behind.
+ */
 async function partyFor(
+  tx: Transaction,
   ctx: DomainContext,
   kind: 'customer' | 'vendor',
   remoteId: string | null,
   name: string | null,
 ): Promise<string> {
   if (!remoteId) throw invalid(`It has no ${kind} in QuickBooks.`);
-  const known = await findByRemote(db, ctx, kind === 'customer' ? 'Customer' : 'Vendor', remoteId);
+  const known = await findByRemote(tx, ctx, kind === 'customer' ? 'Customer' : 'Vendor', remoteId);
   if (known) return known.localId;
   const label = (name ?? `QuickBooks ${kind} ${remoteId}`).slice(0, 120);
+  await requireRight(ctx, kind === 'customer' ? 'invoice:write' : 'bill:enter');
   const local =
     kind === 'customer'
-      ? await createCustomer(ctx, {
+      ? await insertCustomer(tx, ctx, {
           code: `QB${remoteId}`.slice(0, 20),
           name: label,
           phone: null,
@@ -553,7 +560,7 @@ async function partyFor(
           remindersEnabled: true,
           notes: 'Brought in from QuickBooks.',
         })
-      : await createVendor(ctx, {
+      : await insertVendor(tx, ctx, {
           name: label,
           kinds: ['supplier'],
           email: null,
@@ -565,7 +572,7 @@ async function partyFor(
           tracks1099: false,
           w9OnFile: false,
         });
-  await saveObject(db, ctx, {
+  await saveObject(tx, ctx, {
     localType: kind,
     localId: local,
     remoteType: kind === 'customer' ? 'Customer' : 'Vendor',
@@ -586,7 +593,14 @@ async function itemAccount(
   return ref(item?.IncomeAccountRef) ?? ref(item?.ExpenseAccountRef);
 }
 
-/** Makes the Ledger record, posts it and links the remote id. Nothing is sent back. */
+/**
+ * Makes the Ledger record, posts it and links the remote id. Nothing is sent back.
+ *
+ * QuickBooks is read first. Then ONE transaction holds the change row (`for update`, so a second
+ * click waits and then reads "already decided"), makes and posts the record, links it, takes its
+ * outbox row back out and marks the change brought in. A failure anywhere leaves nothing: no
+ * posted record without its link, and nothing queued to go to QuickBooks as new.
+ */
 export const bringIntoLedger = scoped(async function bringIntoLedger(
   ctx: DomainContext,
   id: string,
@@ -599,6 +613,38 @@ export const bringIntoLedger = scoped(async function bringIntoLedger(
   const entity = (await provider.read(conn, change.remote_type, change.remote_id)) ?? change.payload;
   const date = String(entity.TxnDate ?? '');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw invalid('It has no date in QuickBooks.');
+  // Every QuickBooks read happens before the transaction opens: the account of each item on an invoice.
+  const itemAccounts = new Map<string, string | null>();
+  if (change.remote_type === 'Invoice') {
+    for (const line of lines(entity).filter((row) => row.DetailType === 'SalesItemLineDetail')) {
+      const itemId = ref(((line.SalesItemLineDetail ?? {}) as Record<string, unknown>).ItemRef);
+      if (itemId && !itemAccounts.has(itemId))
+        itemAccounts.set(itemId, await itemAccount(provider, conn, itemId));
+    }
+  }
+  return db.transaction((tx) => bringInTx(tx, ctx, change, entity, date, itemAccounts, provider, access));
+});
+
+/** The bring in on one transaction, with what QuickBooks said already read. */
+async function bringInTx(
+  tx: Transaction,
+  ctx: DomainContext,
+  change: Awaited<ReturnType<typeof openChange>>,
+  entity: Record<string, unknown>,
+  date: string,
+  itemAccounts: ReadonlyMap<string, string | null>,
+  provider: AccountingProvider,
+  access: Awaited<ReturnType<typeof requireRight>>,
+): Promise<{ readonly localType: string; readonly localId: string }> {
+  const id = change.id;
+  // The change is held until this commits: a second bring in waits here, then finds it decided.
+  const held = await tx.execute<{ kind: string; status: string }>(
+    sql`select kind, status from ledger.remote_changes where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid for update`,
+  );
+  if (!held.rows[0]) throw notFound('That change');
+  if (held.rows[0].status !== 'open') throw conflict('Someone already decided this one.');
+  if (held.rows[0].kind !== 'made_in_remote')
+    throw invalid('Only something made in QuickBooks can be brought in.');
   let localType: 'invoice' | 'bill' | 'payment' | 'expense';
   let localId: string;
   try {
@@ -611,6 +657,7 @@ export const bringIntoLedger = scoped(async function bringIntoLedger(
           'This invoice has QuickBooks sales tax on it. Make it in Ledger by hand with the tax rate, then keep the QuickBooks one or void it there.',
         );
       const customerId = await partyFor(
+        tx,
         ctx,
         'customer',
         ref(entity.CustomerRef),
@@ -620,8 +667,9 @@ export const bringIntoLedger = scoped(async function bringIntoLedger(
       for (const line of lines(entity).filter((row) => row.DetailType === 'SalesItemLineDetail')) {
         const detail = (line.SalesItemLineDetail ?? {}) as Record<string, unknown>;
         const accountId = await ledgerAccountFor(
+          tx,
           ctx,
-          await itemAccount(provider, conn, ref(detail.ItemRef)),
+          itemAccounts.get(ref(detail.ItemRef) ?? '') ?? null,
           'default_revenue',
         );
         invoiceLines.push({
@@ -635,7 +683,8 @@ export const bringIntoLedger = scoped(async function bringIntoLedger(
         });
       }
       if (invoiceLines.length === 0) throw invalid('This invoice has no lines Ledger can read.');
-      localId = await createInvoiceDraft(ctx, 'invoice', {
+      await requireRight(ctx, 'invoice:write');
+      localId = await createInvoiceDraftInTx(tx, ctx, 'invoice', {
         customerId,
         issueDate: date,
         termsId: null,
@@ -645,10 +694,10 @@ export const bringIntoLedger = scoped(async function bringIntoLedger(
         internalNote: 'Brought in from QuickBooks.',
         lines: invoiceLines,
       });
-      await sendInvoice(ctx, localId, { email: false });
+      await sendInTx(tx, ctx, localId, { email: false });
       localType = 'invoice';
     } else if (change.remote_type === 'Bill') {
-      const vendorId = await partyFor(ctx, 'vendor', ref(entity.VendorRef), refName(entity.VendorRef));
+      const vendorId = await partyFor(tx, ctx, 'vendor', ref(entity.VendorRef), refName(entity.VendorRef));
       const billLines = [];
       for (const line of lines(entity)) {
         if (line.DetailType !== 'AccountBasedExpenseLineDetail')
@@ -656,13 +705,14 @@ export const bringIntoLedger = scoped(async function bringIntoLedger(
         const detail = (line.AccountBasedExpenseLineDetail ?? {}) as Record<string, unknown>;
         billLines.push({
           description: String(line.Description ?? 'From QuickBooks').slice(0, 500),
-          accountId: await ledgerAccountFor(ctx, ref(detail.AccountRef), null),
+          accountId: await ledgerAccountFor(tx, ctx, ref(detail.AccountRef), null),
           quantity: null,
           unitPrice: null,
           amountCents: amountToCents(line.Amount),
         });
       }
-      const saved = await createBill(ctx, {
+      await requireRight(ctx, 'bill:enter');
+      const saved = await createBillInTx(tx, ctx, {
         kind: 'bill',
         vendorId,
         vendorRef: typeof entity.DocNumber === 'string' ? entity.DocNumber : null,
@@ -671,12 +721,15 @@ export const bringIntoLedger = scoped(async function bringIntoLedger(
         termsId: null,
         memo: 'Brought in from QuickBooks.',
         lines: billLines,
+      }).catch((error: unknown) => {
+        throw billError(error);
       });
-      await db.transaction((tx) => approveInTx(tx, ctx, saved.id, { auto: true }));
+      await approveInTx(tx, ctx, saved.id, { auto: true });
       localId = saved.id;
       localType = 'bill';
     } else if (change.remote_type === 'Payment') {
       const customerId = await partyFor(
+        tx,
         ctx,
         'customer',
         ref(entity.CustomerRef),
@@ -689,7 +742,7 @@ export const bringIntoLedger = scoped(async function bringIntoLedger(
           TxnType?: string;
         }[]) {
           if (txn.TxnType !== 'Invoice' || !txn.TxnId) continue;
-          const invoice = await findByRemote(db, ctx, 'Invoice', String(txn.TxnId));
+          const invoice = await findByRemote(tx, ctx, 'Invoice', String(txn.TxnId));
           if (!invoice)
             throw invalid(
               'This payment pays a QuickBooks invoice that is not in Ledger. Bring that invoice in first.',
@@ -699,16 +752,17 @@ export const bringIntoLedger = scoped(async function bringIntoLedger(
       }
       const depositRemote = ref(entity.DepositToAccountRef);
       const deposit = depositRemote
-        ? await ledgerAccountFor(ctx, depositRemote, null).catch(() => null)
+        ? await ledgerAccountFor(tx, ctx, depositRemote, null).catch(() => null)
         : null;
       const depositKind = deposit
         ? (
-            await db.execute<{ subtype: string }>(
+            await tx.execute<{ subtype: string }>(
               sql`select subtype from ledger.accounts where org_id = ${ctx.orgId}::uuid and id = ${deposit}::uuid`,
             )
           ).rows[0]?.subtype
         : null;
-      const made = await recordPayment(ctx, {
+      await requireRight(ctx, 'payment:record');
+      const made = await recordPaymentInTx(tx, ctx, {
         customerId,
         receivedOn: date,
         method: 'other',
@@ -721,18 +775,20 @@ export const bringIntoLedger = scoped(async function bringIntoLedger(
       localId = made.id;
       localType = 'payment';
     } else if (change.remote_type === 'Purchase') {
-      const paidFrom = await ledgerAccountFor(ctx, ref(entity.AccountRef), null);
+      const paidFrom = await ledgerAccountFor(tx, ctx, ref(entity.AccountRef), null);
       const expenseLines = [];
       for (const line of lines(entity)) {
         if (line.DetailType !== 'AccountBasedExpenseLineDetail')
           throw invalid('This expense has item lines. Make it in Ledger by hand.');
         const detail = (line.AccountBasedExpenseLineDetail ?? {}) as Record<string, unknown>;
         expenseLines.push({
-          accountId: await ledgerAccountFor(ctx, ref(detail.AccountRef), null),
+          accountId: await ledgerAccountFor(tx, ctx, ref(detail.AccountRef), null),
           amountCents: amountToCents(line.Amount),
         });
       }
-      const saved = await createExpense(
+      await requireRight(ctx, 'expense:submit');
+      const saved = await createExpenseInTx(
+        tx,
         ctx,
         {
           kind: 'card',
@@ -745,8 +801,10 @@ export const bringIntoLedger = scoped(async function bringIntoLedger(
         },
         { submit: { approverId: ctx.userId } },
       );
+      // As before, an approval that is refused leaves the expense waiting for approval. It runs in a
+      // savepoint, so the refusal does not undo the rest of the bring in.
       if (access.rights.includes('expense:approve'))
-        await db.transaction((tx) => approveExpenseInTx(tx, ctx, saved.id)).catch(() => undefined);
+        await tx.transaction((step) => approveExpenseInTx(step, ctx, saved.id)).catch(() => undefined);
       localId = saved.id;
       localType = 'expense';
     } else {
@@ -755,35 +813,33 @@ export const bringIntoLedger = scoped(async function bringIntoLedger(
   } catch (error) {
     throw asDomainError(error);
   }
-  const doc = await buildSyncDoc(db, ctx, localType, localId);
-  await db.transaction(async (tx) => {
-    await saveObject(tx, ctx, {
-      localType,
-      localId,
-      remoteType: change.remote_type,
-      remoteId: change.remote_id,
-      syncToken: entity.SyncToken === undefined ? null : String(entity.SyncToken),
-      localVersion: 1,
-      pushedHash: doc ? hashOf(doc) : null,
-      remoteHash: provider.ownedHashOf(change.remote_type, entity),
-      status: 'synced',
-      label: doc?.label ?? change.label,
-      docDate: date,
-      lastError: null,
-    });
-    // It is the same record in both places: nothing goes back to QuickBooks.
-    await tx.execute(
-      sql`delete from ledger.sync_queue where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER} and local_type = ${localType} and local_id = ${localId}::uuid`,
-    );
-    await tx.execute(
-      sql`update ledger.remote_changes set status = 'brought_in', brought_in_type = ${localType}, brought_in_id = ${localId}::uuid, decided_by = ${ctx.userId}::uuid, decided_at = now(), updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`,
-    );
-    await logActivity(tx, ctx, {
-      verb: 'sync.brought_in',
-      entityType: localType,
-      entityId: localId,
-      after: { label: change.label, remoteType: change.remote_type, remoteId: change.remote_id },
-    });
+  const doc = await buildSyncDoc(tx, ctx, localType, localId);
+  await saveObject(tx, ctx, {
+    localType,
+    localId,
+    remoteType: change.remote_type,
+    remoteId: change.remote_id,
+    syncToken: entity.SyncToken === undefined ? null : String(entity.SyncToken),
+    localVersion: 1,
+    pushedHash: doc ? hashOf(doc) : null,
+    remoteHash: provider.ownedHashOf(change.remote_type, entity),
+    status: 'synced',
+    label: doc?.label ?? change.label,
+    docDate: date,
+    lastError: null,
+  });
+  // It is the same record in both places: nothing goes back to QuickBooks.
+  await tx.execute(
+    sql`delete from ledger.sync_queue where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER} and local_type = ${localType} and local_id = ${localId}::uuid`,
+  );
+  await tx.execute(
+    sql`update ledger.remote_changes set status = 'brought_in', brought_in_type = ${localType}, brought_in_id = ${localId}::uuid, decided_by = ${ctx.userId}::uuid, decided_at = now(), updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`,
+  );
+  await logActivity(tx, ctx, {
+    verb: 'sync.brought_in',
+    entityType: localType,
+    entityId: localId,
+    after: { label: change.label, remoteType: change.remote_type, remoteId: change.remote_id },
   });
   return { localType, localId };
-});
+}

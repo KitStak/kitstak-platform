@@ -210,16 +210,19 @@ class Session {
         throw new SyncError('duplicate', outcome.message, { remoteCode: error.remoteCode });
       return outcome.remoteId;
     });
-    await saveObject(db, this.ctx, {
-      localType: kind,
-      localId: id,
-      remoteType: kind === 'customer' ? 'Customer' : 'Vendor',
-      remoteId,
-      status: 'synced',
-      label: displayName,
-      pushed: true,
+    // The mapping and the id the rest of KitStak reads are saved together.
+    await db.transaction(async (tx) => {
+      await saveObject(tx, this.ctx, {
+        localType: kind,
+        localId: id,
+        remoteType: kind === 'customer' ? 'Customer' : 'Vendor',
+        remoteId,
+        status: 'synced',
+        label: displayName,
+        pushed: true,
+      });
+      await writeExternalRef(tx, this.ctx, kind, id, remoteId);
     });
-    await writeExternalRef(db, this.ctx, kind, id, remoteId);
     this.ids.set(`${kind}:${id}`, remoteId);
   }
 
@@ -232,16 +235,18 @@ class Session {
     const remoteId = await this.call((conn) =>
       this.provider.createTerm(conn, { name: term.name, days: term.days ?? 0 }, this.rid('term', id)),
     );
-    await saveObject(db, this.ctx, {
-      localType: 'term',
-      localId: id,
-      remoteType: 'Term',
-      remoteId,
-      status: 'synced',
-      label: term.name,
-      pushed: true,
+    await db.transaction(async (tx) => {
+      await saveObject(tx, this.ctx, {
+        localType: 'term',
+        localId: id,
+        remoteType: 'Term',
+        remoteId,
+        status: 'synced',
+        label: term.name,
+        pushed: true,
+      });
+      await writeExternalRef(tx, this.ctx, 'term', id, remoteId);
     });
-    await writeExternalRef(db, this.ctx, 'term', id, remoteId);
     this.ids.set(`term:${id}`, remoteId);
   }
 
@@ -271,16 +276,18 @@ class Session {
     const remoteId = await this.call((conn) =>
       this.provider.ensureItem(conn, { name, accountId: account }, this.rid(kind, localId)),
     );
-    await saveObject(db, this.ctx, {
-      localType: kind,
-      localId,
-      remoteType: 'Item',
-      remoteId,
-      status: 'synced',
-      label: name,
-      pushed: true,
+    await db.transaction(async (tx) => {
+      await saveObject(tx, this.ctx, {
+        localType: kind,
+        localId,
+        remoteType: 'Item',
+        remoteId,
+        status: 'synced',
+        label: name,
+        pushed: true,
+      });
+      if (kind === 'item') await writeExternalRef(tx, this.ctx, 'item', localId, remoteId);
     });
-    if (kind === 'item') await writeExternalRef(db, this.ctx, 'item', localId, remoteId);
     this.ids.set(`${kind}:${localId}`, remoteId);
   }
 

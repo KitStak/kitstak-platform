@@ -735,7 +735,8 @@ export const recheckBill = scoped(async function recheckBill(ctx: DomainContext,
   });
 });
 
-function friendly(error: unknown): unknown {
+/** A save's database error in plain words (also used when a QuickBooks bill is brought in). */
+export function friendly(error: unknown): unknown {
   const { code, constraint } = pgError(error);
   if (code === '23505' && constraint === 'bills_vendor_ref_key')
     return conflict(
