@@ -7,6 +7,9 @@
 --
 -- Let through: a change that leaves the person, the start date and both amounts as they are (the note, the "sent to
 -- Pulse" stamp), the purge (`SET LOCAL crew.allow_purge = 'on'`), and a person or an organization being deleted.
+--
+-- A wage and an approval saved at the same moment would not see each other. So a wage takes the organization's wage
+-- lock shared, and an approval takes it alone (`crew.week_approval_wage_lock()`): the second one waits for the first.
 -- No row changes here and no table changes. Safe to run again.
 CREATE OR REPLACE FUNCTION "crew"."wage_touches_approved"(p_org uuid, p_person uuid, p_from date) RETURNS date LANGUAGE sql STABLE AS $$
   SELECT min(a."week_start")
@@ -40,6 +43,7 @@ BEGIN
     AND NEW."annual_salary_cents" IS NOT DISTINCT FROM OLD."annual_salary_cents" THEN
     RETURN NEW;
   END IF;
+  PERFORM pg_advisory_xact_lock_shared(hashtext('crew-wages:' || COALESCE(NEW."org_id", OLD."org_id")::text));
   IF TG_OP IN ('UPDATE', 'DELETE') THEN
     hit := "crew"."wage_touches_approved"(OLD."org_id", OLD."person_id", OLD."effective_from");
   END IF;
@@ -56,3 +60,16 @@ DROP TRIGGER IF EXISTS "person_wages_week_lock" ON "crew"."person_wages";
 --> statement-breakpoint
 CREATE TRIGGER "person_wages_week_lock" BEFORE INSERT OR UPDATE OR DELETE ON "crew"."person_wages"
   FOR EACH ROW EXECUTE FUNCTION "crew"."wage_lock_guard"();
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION "crew"."week_approval_wage_lock"() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW."status" = 'approved' THEN
+    PERFORM pg_advisory_xact_lock(hashtext('crew-wages:' || NEW."org_id"::text));
+  END IF;
+  RETURN NEW;
+END $$;
+--> statement-breakpoint
+DROP TRIGGER IF EXISTS "week_approvals_wage_lock" ON "crew"."week_approvals";
+--> statement-breakpoint
+CREATE TRIGGER "week_approvals_wage_lock" BEFORE INSERT OR UPDATE OF "status" ON "crew"."week_approvals"
+  FOR EACH ROW EXECUTE FUNCTION "crew"."week_approval_wage_lock"();
