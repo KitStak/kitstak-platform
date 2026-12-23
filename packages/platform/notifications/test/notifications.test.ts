@@ -264,6 +264,7 @@ describe.skipIf(!withDb)('core.notification_items', () => {
       await expect(insert('url', `'//evil.example'`)).rejects.toThrow();
       await expect(insert('url', `'/\\evil.example'`)).rejects.toThrow();
       await expect(insert('url', `'https://evil.example'`)).rejects.toThrow();
+      await expect(insert('url', `E'/\\t/evil.example'`)).rejects.toThrow();
       await expect(insert('params', `'[]'::jsonb`)).rejects.toThrow();
       await expect(insert('subject', `''`)).rejects.toThrow();
       await expect(insert('url', `'/'`)).resolves.toBeDefined();

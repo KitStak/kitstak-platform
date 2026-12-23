@@ -11,7 +11,7 @@ CREATE TABLE core.notification_items (
   kind text NOT NULL CHECK (char_length(kind) BETWEEN 1 AND 120),
   params jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(params) = 'object'),
   -- A path inside the app: one leading slash, never a host.
-  url text CHECK (url IS NULL OR (char_length(url) <= 2000 AND url ~ '^/([^/\\]|$)')),
+  url text CHECK (url IS NULL OR (char_length(url) <= 2000 AND url ~ '^/([^/\\]|$)' AND url !~ '[[:cntrl:]]')),
   -- What the notification is about. A newer one about the same thing replaces the older one.
   subject text CHECK (subject IS NULL OR char_length(subject) BETWEEN 1 AND 300),
   actor_id uuid REFERENCES core."user"(id) ON DELETE SET NULL,
