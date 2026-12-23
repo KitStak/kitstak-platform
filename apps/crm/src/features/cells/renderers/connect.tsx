@@ -4,13 +4,11 @@ import { useQuery } from '@tanstack/react-query';
 import { Cable, Check, X } from 'lucide-react';
 import { SearchInput, Skeleton, Tooltip, cn } from '@/components/ui';
 import type { CellRenderContext, CellRenderer } from '../cell-context';
-import { readIds } from '../lib/values';
+import { LINKED_ITEM_UNAVAILABLE as UNAVAILABLE, readIds } from '../lib/values';
 import { EmptyGhost, EmptyListMessage } from '../parts/common';
 import { useDebounced } from '../parts/use-debounced';
 import type { ConnectCandidate } from '../types';
 import { pluralOf } from '@/lib/plural';
-
-const UNAVAILABLE = 'Item unavailable';
 
 type Resolved =
   | { readonly state: 'ready'; readonly name: string }

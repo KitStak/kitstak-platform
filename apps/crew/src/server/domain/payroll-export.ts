@@ -31,6 +31,7 @@ import {
   type ExportedWeek,
 } from '@/server/db/schema';
 import { forbidden, invalid, notFound } from '@/server/errors';
+import { parseCsv } from '@/lib/csv/parse';
 import { exportFileName, toCsv } from '@/lib/csv/write';
 import { addDays, formatDate, isRealDate } from '@/lib/dates';
 import { paidTypeCodes } from './time-off-core';
@@ -290,7 +291,8 @@ export const previewPayrollExport = scoped(async function previewPayrollExport(
   const access = await requireCrew(ctx, 'export:payroll');
   if (input.weeks.some((week) => !siteInScope(access, week.siteId)))
     throw forbidden('You can export only weeks at your sites.');
-  const built = await buildFile(db, ctx.orgId, input.weeks, input.layout, true);
+  // DYN-27: the same field rule as hours.csv. A reader who may not see pay gets no `pay_type`.
+  const built = await buildFile(db, ctx.orgId, input.weeks, input.layout, access.canSeePay);
   const siteRows = await db
     .select({ id: sites.id, name: sites.name, timezone: sites.timezone })
     .from(sites)
@@ -335,7 +337,7 @@ export const createPayrollExport = scoped(async function createPayrollExport(
   if (input.weeks.some((week) => !siteInScope(access, week.siteId)))
     throw forbidden('You can export only weeks at your sites.');
   return inTx(async (tx) => {
-    const built = await buildFile(tx, ctx.orgId, input.weeks, input.layout, true);
+    const built = await buildFile(tx, ctx.orgId, input.weeks, input.layout, access.canSeePay);
     const { file } = built;
     const csv = toCsv(
       file.columns,
@@ -419,8 +421,24 @@ export const downloadPayrollExport = scoped(async function downloadPayrollExport
     )
     .where(and(eq(payrollExports.orgId, ctx.orgId), eq(payrollExports.id, exportId)));
   if (!row?.data || row.siteIds.some((id) => !siteInScope(access, id))) throw notFound('That export');
-  return { fileName: row.fileName, csv: Buffer.from(row.data).toString('utf8'), rows: row.rows };
+  const csv = Buffer.from(row.data).toString('utf8');
+  return { fileName: row.fileName, csv: access.canSeePay ? csv : withoutPayType(csv), rows: row.rows };
 });
+
+/**
+ * A stored file may have been made by someone who sees pay. A reader who may not see pay gets it
+ * with the `pay_type` column dropped (DYN-27), the same as a file they make themselves.
+ */
+function withoutPayType(csv: string): string {
+  const limit = Number.MAX_SAFE_INTEGER;
+  const parsed = parseCsv(csv, { delimiter: ',', maxRows: limit, maxBytes: limit, maxCellLength: limit });
+  const at = parsed.headers.indexOf('pay_type');
+  if (at < 0) return csv;
+  if (parsed.problems.some((problem) => problem.level === 'error')) throw notFound('That export');
+  const drop = (cells: readonly string[]) => cells.filter((_, index) => index !== at);
+  // Cells are written back as stored: the formula guard was applied when the file was made.
+  return toCsv(drop(parsed.headers), parsed.rows.map(drop), { guard: false });
+}
 
 export interface ExportableWeek {
   readonly siteId: string;

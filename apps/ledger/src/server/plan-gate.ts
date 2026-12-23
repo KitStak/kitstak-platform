@@ -1,17 +1,25 @@
 /**
- * The plan gate (docs/billing/CONTRACTS.md section 18), the Pulse file with Ledger's sentences:
- * one check for route handlers, server actions, cron, public links and API tokens. Not in the plan:
- * everything is refused. View only: reads pass, every change is refused with one plain sentence.
+ * Ledger's plan gate (docs/billing/CONTRACTS.md section 18): a binding of `createPlanGate` from
+ * `@kitstak/entitlements/plan-gate`, where the rule and the words live. This file only says what is
+ * Ledger's own: its name, its access check, its error class and the `NOT_ENTITLED` code.
+ * An org with no id is locked (`orgLedgerAccess`).
  */
 import 'server-only';
+import { createPlanGate } from '@kitstak/entitlements/plan-gate';
 import { orgLedgerAccess } from '@/server/entitlements';
 import { DomainError } from '@/server/errors';
 
+const gate = createPlanGate({
+  appName: 'Ledger',
+  lockedCode: 'NOT_ENTITLED',
+  access: (org: { readonly id: string | null | undefined }) => orgLedgerAccess(org),
+  refuse: (code, message) => new DomainError(code, message),
+});
+
 /** The one sentence every refused write shows in view only (billing SPEC 9.4). */
-export const PLAN_READ_ONLY_MESSAGE =
-  'Your plan is view only right now. Pick a plan in the Portal to make changes.';
+export const PLAN_READ_ONLY_MESSAGE = gate.PLAN_READ_ONLY_MESSAGE;
 /** The sentence for a call to Ledger from a workspace that does not have it in its plan. */
-export const PLAN_LOCKED_MESSAGE = 'Ledger is not in your plan yet. Add it in the Portal to use it.';
+export const PLAN_LOCKED_MESSAGE = gate.PLAN_LOCKED_MESSAGE;
 
 /** Methods that never change data. Everything else is a write. */
 export { isSafeMethod as isPlanSafeMethod } from '@kitstak/auth/request-guards';
@@ -24,7 +32,5 @@ export async function assertPlanAllows(
   org: { readonly id: string | null | undefined },
   kind: { readonly write: boolean },
 ): Promise<void> {
-  const access = await orgLedgerAccess(org);
-  if (access === 'locked') throw new DomainError('NOT_ENTITLED', PLAN_LOCKED_MESSAGE);
-  if (access === 'read_only' && kind.write) throw new DomainError('plan.read_only', PLAN_READ_ONLY_MESSAGE);
+  return gate.assertPlanAllows(org, kind);
 }

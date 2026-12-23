@@ -291,8 +291,10 @@ describe.skipIf(!ready)('programs: schedules, jobs, projects and moves', () => {
       title: 'Order more glove bags',
     });
     expect(task.kind).toBe('task');
+    // A live build: an earlier case deletes one, and its pm.builds row stays.
     const [build] = await org.query<{ id: string }>(
-      `select task_id::text as id from pm.builds where program_id = $1 limit 1`,
+      `select b.task_id::text as id from pm.builds b join pm.tasks t on t.id = b.task_id
+        where b.program_id = $1 and t.deleted_at is null order by b.build_date, b.task_id limit 1`,
       [programId],
     );
     await expect(tasksDomain.moveTaskToProject(owner, build!.id, projectId)).rejects.toThrow(
