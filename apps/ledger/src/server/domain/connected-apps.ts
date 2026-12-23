@@ -10,11 +10,14 @@
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
+import { parkedDeliveries } from '@kitstak/db/delivery-operations';
 import type { SiblingUse } from '@kitstak/entitlements';
+import { ledgerRecovery } from '@kitstak/ledger-bridge/recovery';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { orgModuleFlags } from '@/server/entitlements';
 import type { DomainContext } from './_shared';
+import { requireRight } from './access';
 import { crewAvailability, readLastAgencyApprovalDay } from './crew-hours';
 import { crmIsReady } from './crm-accounts';
 import { projectsAvailable } from './projects-tasks';
@@ -187,6 +190,12 @@ async function usableAs(ctx: DomainContext, key: SiblingKey): Promise<'on' | 'vi
   if (await safely(key, () => USABLE[key](ctx, 'write'), false)) return 'on';
   return (await safely(key, () => USABLE[key](ctx, 'read'), false)) ? 'view_only' : false;
 }
+
+/** Updates for Ledger that stopped after their tries (OR-31). Null when the list cannot be read. */
+export const parkedForLedger = scoped(async function parkedForLedger(ctx: DomainContext) {
+  await requireRight(ctx, 'settings:manage');
+  return safely('parked', () => parkedDeliveries(db, ctx.orgId, 'ledger', ledgerRecovery), null);
+});
 
 /** Every sibling app, in the order of the spec, with its status, flows and last activity. Never throws. */
 export const connectedApps = scoped(async function connectedApps(

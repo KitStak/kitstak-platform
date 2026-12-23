@@ -7,7 +7,8 @@ import { and, desc, eq, ilike, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { boards, groups, items, updates, workspaces } from '@/server/db/schema';
 import { visibleBoardsPredicate } from './access';
-import { isOrgAdmin, type ServiceContext } from './context';
+import { type ServiceContext } from './context';
+import { adminMay } from '../rbac/authorize';
 import type { SearchResultDto, SearchResultType } from './contracts/dto';
 
 export const searchQuerySchema = z.object({
@@ -204,7 +205,7 @@ export async function search(ctx: ServiceContext, query: SearchQuery): Promise<S
       .where(and(eq(workspaces.orgId, ctx.orgId), isNull(workspaces.deletedAt), ilike(workspaces.name, like)))
       .limit(query.limit);
     for (const row of rows) {
-      if (row.kind === 'closed' && !isOrgAdmin(ctx)) continue; // closed workspaces are listed via the sidebar only
+      if (row.kind === 'closed' && !adminMay(ctx, 'crm.boards.read_all')) continue; // closed workspaces are listed via the sidebar only
       results.push({
         type: 'workspace',
         id: row.id,

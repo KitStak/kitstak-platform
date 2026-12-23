@@ -10,11 +10,7 @@ import type { AuthContext } from '@/server/auth/context';
 import { AppError } from '@/server/api/errors';
 import * as schema from '@/server/db/schema';
 import { userSaveSchemaWithPolicy } from '@/lib/grid-defs/admin/users';
-import {
-  isMergeCriterionComingSoon,
-  isSoTypeFlagEnforced,
-  SO_TYPE_FLAGS,
-} from '@/lib/grid-defs/admin/lookups';
+import { MERGE_CRITERIA, isSoTypeFlagEnforced, SO_TYPE_FLAGS } from '@/lib/grid-defs/admin/lookups';
 import { receivingPlan, type ScreenStep } from '@/lib/grid-defs/admin/screen-configs';
 import { deepRedactFor, restrictedExportColumns } from '@/server/repositories/roles-redaction';
 import { parseUserSave, getUser, findUserByEmail } from '@/server/repositories/users';
@@ -216,8 +212,8 @@ describe('no silent no-op settings', () => {
     ]);
   });
   it('every merge condition is live (order tag included)', () => {
-    expect(isMergeCriterionComingSoon('orderTag')).toBe(false);
-    expect(isMergeCriterionComingSoon('client')).toBe(false);
+    expect(MERGE_CRITERIA.map((c) => c.key)).toEqual(expect.arrayContaining(['orderTag', 'client']));
+    expect(MERGE_CRITERIA.some((c) => 'comingSoon' in c || 'disabled' in c)).toBe(false);
   });
 });
 

@@ -4,6 +4,7 @@
  * watchers and notifications as the Projects domain layer. Automations for the new task run
  * in Projects when it drains the `task_created` event this writes (core.event_outbox).
  */
+import { cutText } from '@kitstak/contracts/cut-text';
 import { publishSignal } from '@kitstak/events';
 import { sql } from 'drizzle-orm';
 import { rankAfter } from '@kitstak/db/rank';
@@ -277,7 +278,7 @@ export async function createTaskFromExternal(
         source: input.source,
         targetType: input.link.type,
         targetId: input.link.id,
-        title: input.link.title.slice(0, 300),
+        title: cutText(input.link.title, 300),
         after: input.link.status ?? null,
         url: input.link.url ?? null,
       },

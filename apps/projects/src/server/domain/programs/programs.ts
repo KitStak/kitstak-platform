@@ -35,7 +35,7 @@ import {
 } from '@/lib/program-types';
 import { routes } from '@/lib/routes';
 import { toStatusDTO, type DomainContext } from '../_shared';
-import { requireOrg, rolesForProjects, visibleProjectsWhere } from '../access';
+import { requireOrg, roleForProject, rolesForProjects, visibleProjectsWhere } from '../access';
 import { projectAllows } from '../authz';
 import { logActivity } from '../activity';
 import { assertOwnerGrant } from '../owner-grant';
@@ -52,7 +52,7 @@ import {
   todayInZone,
   uniq,
 } from './_program';
-import { requireProgram, seesMoneyFor, type ProgramAccess } from './access';
+import { openProjectIds, requireProgram, seesMoneyFor, type ProgramAccess } from './access';
 import { emitProgramChanged } from './events';
 import { monthsFrom, refreshLedgerFor } from './ledger';
 import { assertOpen, programLocks } from './locks';
@@ -285,6 +285,7 @@ async function listItems(
       updatedAt: row.updatedAt.toISOString(),
       moneyHidden: hidden,
       canPlan: projectAllows(ctx, row.id, role, 'build:plan'),
+      canLog: projectAllows(ctx, row.id, role, 'output:log'),
     });
   }
   // Fill job numbers from the cached edge titles.
@@ -473,6 +474,13 @@ export async function createProgram(
   if (basics.endDate && basics.endDate < basics.startDate)
     throw invalid('The end date has to be on or after the start date.', {
       'basics.endDate': 'End is before the start.',
+    });
+  // A related project is one this person can open (F-167).
+  const related = [...new Set((payload.links.projectIds ?? []).map((id) => id.toLowerCase()))];
+  const open = await openProjectIds(ctx, related);
+  if (open.size !== related.length)
+    throw invalid('One of the related projects is not available. Choose the related projects again.', {
+      'links.projectIds': 'Choose the related projects again.',
     });
   // A CRM account is linked only when the CRM would show this person its board (AZ-03). The deal
   // is checked by `insertProject`.
@@ -927,6 +935,9 @@ export async function restoreProgram(ctx: DomainContext, key: string): Promise<v
     );
   if (!row) throw notFound('That program');
   if (row.deletedAt) {
+    // Whoever may delete a program may bring it back. Checked before anything is written.
+    const role = await roleForProject(ctx, { ...row, deletedAt: null });
+    if (!projectAllows(ctx, row.id, role, 'project:delete')) throw notFound('That program');
     const taken = await takenProjectKeys(ctx);
     if (taken.has(row.key))
       throw conflict(`Another project now uses the key ${row.key}. Change that project's key first.`);
@@ -942,7 +953,6 @@ export async function restoreProgram(ctx: DomainContext, key: string): Promise<v
         projectId: row.id,
       });
     });
-    await requireProgram(ctx, { id: row.id }, 'project:delete');
     return;
   }
   await requireProgram(ctx, { id: row.id }, 'project:manage_members');

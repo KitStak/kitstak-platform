@@ -25,6 +25,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { useRecordPanel } from '@/components/shared/record-panel';
 import { DataGrid, GridToolbar, useGrid, type RowAction } from '@/components/grid';
 import { PageHeader } from '@/components/layout/page-header';
 import { ChangeLogDrawer, PrintOptionsModal } from '@/components/shared';
@@ -222,6 +223,7 @@ function ProductsGrid() {
   const skuOf = (id: string) => seen.current.get(id)?.sku ?? 'Product';
 
   const [createOpen, setCreateOpen] = React.useState(params.get('create') === '1');
+  const recordPanel = useRecordPanel();
   const [duplicate, setDuplicate] = React.useState<ProductFormValues | null>(null);
   const [editId, setEditId] = React.useState<string | null>(null);
   const [logFor, setLogFor] = React.useState<ProductListRow | null>(null);
@@ -298,6 +300,7 @@ function ProductsGrid() {
 
   const rowActions = (row: ProductListRow): readonly RowAction[] => [
     { key: 'details', label: 'Show details', icon: Eye, href: `/products/${row.id}` },
+    ...recordPanel.action({ type: 'product', id: row.id, name: row.name, code: row.sku }),
     ...(can.edit ? [{ key: 'edit', label: 'Edit', icon: Pencil, onSelect: () => setEditId(row.id) }] : []),
     ...(can.log ? [{ key: 'log', label: 'Change log', icon: History, onSelect: () => setLogFor(row) }] : []),
     ...(can.create
@@ -576,6 +579,7 @@ function ProductsGrid() {
           </Callout>
         ) : null}
       </ConfirmDialog>
+      {recordPanel.panel}
     </div>
   );
 }

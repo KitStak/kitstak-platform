@@ -4,6 +4,7 @@
  * over to the client view. KitStak Crew and KitStak Ledger each get their own card when open to this workspace.
  */
 import { after } from 'next/server';
+import { ParkedDeliveries } from '@kitstak/ui/parked-deliveries';
 import { canPulse } from '@/lib/permissions';
 import { appUrls } from '@/server/env';
 import {
@@ -11,6 +12,7 @@ import {
   getCrewConnection,
   getLedgerConnection,
   listLinkedJobs,
+  parkedForPulse,
   requirePulse,
   syncIfStale,
   type DomainContext,
@@ -27,16 +29,19 @@ export async function ConnectedAppsBody({ ctx }: { readonly ctx: DomainContext }
     getLedgerConnection(ctx).catch(() => null),
     requirePulse(ctx, 'pulse:read'),
   ]);
+  const manages = canPulse(access, 'settings:manage');
+  const parked = manages ? await parkedForPulse(ctx) : null;
   after(() => syncIfStale(ctx));
   return (
     <div className="flex flex-col gap-5">
       <ConnectedAppsView initial={initial} initialLinks={links} portalUrl={appUrls().portal} />
+      {manages ? <ParkedDeliveries app="Pulse" parked={parked} portalUrl={appUrls().portal} /> : null}
       {crew?.state === 'connected' ? (
         <CrewCard
           initial={crew}
           canManage={canPulse(access, 'job:manage')}
           canManageRates={canPulse(access, 'rate:manage')}
-          canChangeSettings={canPulse(access, 'settings:manage')}
+          canChangeSettings={manages}
         />
       ) : null}
       {ledger?.state === 'connected' || ledger?.state === 'view_only' ? (

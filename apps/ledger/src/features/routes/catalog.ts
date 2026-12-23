@@ -298,6 +298,18 @@ export const REPORTS: readonly {
   { slug: 'audit-log', title: 'Audit log', description: 'Who changed what, and when.' },
 ];
 
+/**
+ * The reports this workspace is offered on the Reports page. Vendor totals for 1099 need the right to
+ * them; "Earned vs billed" compares with the work Pulse counted, so it is listed only where Pulse can be
+ * read (UX-08). Each page still answers for itself when it is opened by its address.
+ */
+export function reportsFor(has: { readonly vendor1099: boolean; readonly pulse: boolean }) {
+  return REPORTS.filter(
+    (report) =>
+      (report.slug !== 'vendor-1099' || has.vendor1099) && (report.slug !== 'earned-vs-billed' || has.pulse),
+  );
+}
+
 /** The sections of Settings (SPEC 6), by slug. */
 export const SETTINGS_SECTIONS: readonly {
   readonly slug: string;

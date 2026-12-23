@@ -174,6 +174,18 @@ describe.skipIf(!withDb)('core.notification_items', () => {
       expect(await markNotificationsRead(tx, me)).toBe(0);
     }));
 
+  it('stores text with half an emoji, as a cut can leave it, the way a text column does', () =>
+    world(async (tx, { orgA, ann }) => {
+      const me = { orgId: orgA, userId: ann, app: 'pulse' } as const;
+      const half = 'Done \u{1F600}'.slice(0, 6);
+      await addNotifications(tx, me, [
+        { userId: ann, kind: 'comment', subject: half, params: { title: half, deep: { list: [half, 1] } } },
+      ]);
+      const [row] = await listNotifications(tx, me);
+      expect(row?.params).toEqual({ title: 'Done \uFFFD', deep: { list: ['Done \uFFFD', 1] } });
+      expect(row?.subject).toBe('Done \uFFFD');
+    }));
+
   it('replaces the older notification about the same subject, for that reader only', () =>
     world(async (tx, { orgA, ann, bob }) => {
       const owner = { orgId: orgA, app: 'crew' } as const;
