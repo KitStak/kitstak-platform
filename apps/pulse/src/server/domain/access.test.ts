@@ -177,7 +177,7 @@ describe('singular unit word', () => {
 // AZ-21: the server asked `canPulse` in some places, `requirePulse` in others and compared a role name in a few.
 // They read the same grants, so asking `mayPulse` changes nothing, for every shape of access the server holds.
 describe('mayPulse', () => {
-  const who = { orgId: 'org', userId: 'user' };
+  const who = { orgId: '0b000000-0000-4000-8000-000000000001', userId: 'user' };
   const roles = ['owner', 'admin', 'manager', 'supervisor', 'viewer', 'none'] as const;
   const actions = Object.keys(PULSE_ACTION_MIN) as PulseAction[];
 

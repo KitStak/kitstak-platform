@@ -134,13 +134,13 @@ export function accessDenied(role: PulseRole): Error {
  * The server half of `canPulse`: a flag for the screen, a filter on rows and a second rule after
  * `requirePulse` all ask here, never a role name.
  */
-export function mayPulse(
-  who: { readonly orgId: string; readonly userId: string },
+export const mayPulse = scoped(function mayPulse(
+  who: Pick<DomainContext, 'orgId' | 'userId'>,
   access: Pick<PulseAccess, 'role'> & Partial<Pick<PulseAccess, 'seesMoneySwitch' | 'assignments'>>,
   action: PulseAction,
 ): boolean {
   return pulseAllows(who, access.role, Boolean(access.seesMoneySwitch), action, access.assignments);
-}
+});
 
 /** Throws FORBIDDEN unless the actor may perform `action`. Returns the resolved access. */
 export const requirePulse = scoped(async function requirePulse(

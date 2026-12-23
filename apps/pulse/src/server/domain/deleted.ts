@@ -20,7 +20,10 @@ import { isUuid, type DomainContext } from './_shared';
 import { mayPulse, requirePulse, type PulseAccess } from './access';
 
 /** True for a person who may manage jobs: they see deleted jobs, deleted clients and their rows. */
-export const seesDeleted = scoped(function seesDeleted(ctx: DomainContext, access: Pick<PulseAccess, 'role'>): boolean {
+export const seesDeleted = scoped(function seesDeleted(
+  ctx: DomainContext,
+  access: Pick<PulseAccess, 'role'>,
+): boolean {
   return mayPulse(ctx, access, 'job:manage');
 });
 
