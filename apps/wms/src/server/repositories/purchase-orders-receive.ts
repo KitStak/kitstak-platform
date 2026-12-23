@@ -26,6 +26,7 @@ import { productInfo, receiveAllBlockers, receivingRequirements } from './purcha
 import { logSnapshot, warehouseTimeZone } from './purchase-orders-log';
 import { forEachSeq, mapSeq } from '@/server/db/sql';
 import { keepCaseWeight } from './receiving-weight';
+import { publishInventoryReceived } from '@/server/events/workflow';
 
 const po = schema.purchaseOrders;
 const line = schema.purchaseOrderLines;
@@ -405,6 +406,22 @@ export async function receivePurchaseOrder(
     units += receipt.uomQuantity;
   });
   const settled = await settleStatus(tx, ctx, id, p.status);
+  // The versioned event for the other apps (EVT-06), last in this transaction.
+  const touched = new Set(body.lines.map((l) => l.lineId));
+  await publishInventoryReceived(tx, ctx, {
+    id,
+    clientId: p.clientId,
+    version: settled.version,
+    receiptIds,
+    lines: (await tx.select().from(line).where(eq(line.purchaseOrderId, id)))
+      .filter((l) => touched.has(l.id))
+      .map((l) => ({
+        productId: l.productId,
+        ordered: l.orderedQuantity,
+        received: l.receivedQuantity,
+        damaged: l.damagedQuantity,
+      })),
+  });
   return {
     purchaseOrderId: id,
     code: settled.code,
