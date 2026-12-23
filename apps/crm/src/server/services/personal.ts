@@ -12,6 +12,7 @@ import {
   workspaces,
 } from '@/server/db/schema';
 import { ForbiddenError, NotFoundError } from '@/server/http/errors';
+import { contextHasPermission } from '@/server/rbac/permissions';
 import { requireBoard, requireItem, requireWorkspace, visibleBoardsPredicate } from './access';
 import type { ServiceContext } from './context';
 import type { BoardKind, EntityType, FavoriteDto, RecentVisitDto } from './contracts/dto';
@@ -27,6 +28,14 @@ function requireUser(ctx: ServiceContext): string {
   if (!ctx.userId) throw new ForbiddenError();
   return ctx.userId;
 }
+
+/**
+ * Whether this person's role opens dashboards and workspaces at all (DYN-14). Boards, items and views
+ * are checked one by one with `visibleBoardsPredicate`; a dashboard and a workspace have no such rule,
+ * so without this a person moved to guest kept the names of the ones they had visited or starred.
+ */
+const opensDashboards = (ctx: ServiceContext) => contextHasPermission(ctx, 'dashboard:read');
+const opensWorkspaces = (ctx: ServiceContext) => contextHasPermission(ctx, 'workspace:read');
 
 /** Verify the entity exists in the org and is visible to the caller. */
 async function assertEntityVisible(ctx: ServiceContext, ref: EntityRef): Promise<void> {
@@ -51,6 +60,7 @@ async function assertEntityVisible(ctx: ServiceContext, ref: EntityRef): Promise
       return;
     }
     case 'dashboard': {
+      if (!opensDashboards(ctx)) throw new NotFoundError('Dashboard');
       const [row] = await ctx.db
         .select({ id: dashboards.id })
         .from(dashboards)
@@ -109,7 +119,7 @@ async function describeEntities(
       });
   }
   const workspaceIds = byType('workspace');
-  if (workspaceIds.length) {
+  if (workspaceIds.length && opensWorkspaces(ctx)) {
     const rows = await ctx.db
       .select({ id: workspaces.id, name: workspaces.name, icon: workspaces.icon })
       .from(workspaces)
@@ -129,7 +139,7 @@ async function describeEntities(
       });
   }
   const dashboardIds = byType('dashboard');
-  if (dashboardIds.length) {
+  if (dashboardIds.length && opensDashboards(ctx)) {
     const rows = await ctx.db
       .select({ id: dashboards.id, name: dashboards.name, workspaceId: dashboards.workspaceId })
       .from(dashboards)
@@ -171,7 +181,7 @@ async function describeEntities(
       });
   }
   const folderIds = byType('folder');
-  if (folderIds.length) {
+  if (folderIds.length && opensWorkspaces(ctx)) {
     const rows = await ctx.db
       .select({ id: folders.id, name: folders.name, workspaceId: folders.workspaceId })
       .from(folders)
