@@ -123,6 +123,33 @@ describe.skipIf(!ready)('project panel reads', () => {
     expect(await reads.pulseRoles({ orgId: org.orgId, userId: outsider.userId })).toEqual([]);
   });
 
+  it('counts a custom Pulse role by what it grants, not by its name', async () => {
+    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'pulse');
+    const custom = async (name: string, permissions: string[]) => {
+      const role = await one("insert into core.roles (org_id, app, label) values ($1, 'pulse', $2)", [
+        org.orgId,
+        name,
+      ]);
+      for (const permission of permissions)
+        await org.query('insert into core.role_permissions (role_id, permission) values ($1, $2)', [
+          role,
+          permission,
+        ]);
+      await org.query("delete from core.member_roles where org_id = $1 and user_id = $2 and app = 'pulse'", [
+        org.orgId,
+        member.userId,
+      ]);
+      await org.query(
+        "insert into core.member_roles (org_id, user_id, app, role_id) values ($1, $2, 'pulse', $3)",
+        [org.orgId, member.userId, role],
+      );
+    };
+    await custom('Reads profit', ['pulse.workspace.read', 'pulse.money.read']);
+    expect(holds({ assignments: await reads.pulseRoles(member) }, 'pulse.money.read')).toBe(true);
+    await custom('No money', ['pulse.workspace.read']);
+    expect(holds({ assignments: await reads.pulseRoles(member) }, 'pulse.money.read')).toBe(false);
+  });
+
   it('opens for a person who can see the project and is not found for anyone else', async () => {
     const full = await panel.projectPanel(owner, 'ORN');
     expect(full.subject).toMatchObject({ kind: 'project', name: 'Orion launch', code: 'ORN' });

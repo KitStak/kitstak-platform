@@ -8,7 +8,6 @@ import type { SectionContent } from '@kitstak/capabilities/entity-panel';
 import { crmRead } from '@kitstak/db/crm-read';
 import { resolvePulseAccess, type BridgeExecutor } from '@kitstak/pulse-bridge';
 import { formatCents, formatMarginBp } from '@kitstak/pulse-bridge/format';
-import { pulseAssignments } from '@kitstak/pulse-bridge/permissions';
 import type { RoleAssignment } from '@kitstak/permissions';
 import { formatMoney } from '@/lib/money';
 import { db } from '@/server/db';
@@ -20,14 +19,17 @@ import { crmItemsVisible } from '../crm-viewer';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The person's Pulse roles, as Pulse itself decides them. A failed read or no access grants nothing. */
+/**
+ * The person's right to read profit in Pulse. The bridge answers rights, not roles, so a custom Pulse role counts
+ * like a template: one grant with exactly what the bridge allows. A failed read or no access grants nothing.
+ */
 export async function pulseRoles(who: {
   readonly orgId: string;
   readonly userId: string;
 }): Promise<readonly RoleAssignment[]> {
   const access = await resolvePulseAccess(db as unknown as BridgeExecutor, who);
-  if (access.canRead === false) return [];
-  return pulseAssignments(access.role, access.seesMoney);
+  if (access.canRead === false || !access.seesMoney) return [];
+  return [{ app: 'pulse', role: 'pulse.viewer', permissions: ['pulse.workspace.read', 'pulse.money.read'] }];
 }
 
 /** The deal or account this project is linked to, when it is on a CRM board this person reaches. */

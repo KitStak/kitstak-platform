@@ -10,6 +10,7 @@ import type { ModuleAccess } from '@kitstak/entitlements';
 import type { RoleAssignment } from '@kitstak/permissions';
 import type { AppDb } from '@/server/api/db';
 import type { AuthContext } from '@/server/auth/context';
+import { recordPanelAction } from '@/components/shared/record-panel';
 
 const ORG = '11111111-1111-4111-8111-111111111111';
 type Access = Record<'crm' | 'wms' | 'projects' | 'pulse' | 'crew' | 'ledger', ModuleAccess>;
@@ -45,7 +46,7 @@ vi.mock('./viewer', async (original) => ({
   coreAssignments: async () => state.core,
 }));
 
-const { facilityPanel, productPanel, vendorPanel } = await import('./panels');
+const { facilityPanel, productPanel, recordPanelTypes, vendorPanel } = await import('./panels');
 const { wmsRecordAssignments } = await import('./viewer');
 
 const db = {} as AppDb;
@@ -216,5 +217,33 @@ describe('warehouse roles for one record', () => {
   it('drops roles of other apps', () => {
     const crm = templateAssignment('crm', 'crm.owner')!;
     expect(wmsRecordAssignments(auth([crm]), { client: 'client-1' })).toEqual([]);
+  });
+});
+
+describe('the record types a page offers the panel for', () => {
+  it('offers every type to a member, and none to a person without a section', async () => {
+    expect(await recordPanelTypes(db, auth([]))).toEqual(['product', 'vendor', 'facility']);
+    state.core = [];
+    expect(await recordPanelTypes(db, auth([]))).toEqual([]);
+  });
+
+  it('offers what the warehouse role opens when Core opens nothing', async () => {
+    state.core = [];
+    const role = (permissions: readonly string[], scopes?: RoleAssignment['scopes']): RoleAssignment =>
+      ({ app: 'wms', role: 'wms.custom', permissions, ...(scopes ? { scopes } : {}) }) as RoleAssignment;
+    expect(await recordPanelTypes(db, auth([role(['wms.products.view'])]))).toEqual(['product']);
+    const place = { client: ['client-1'], warehouse: ['wh-1'] };
+    expect(await recordPanelTypes(db, auth([role(['wms.vendors.view'], place)]))).toEqual(['vendor']);
+    expect(await recordPanelTypes(db, auth([role(['wms.reports.view'])]))).toEqual([]);
+  });
+
+  it('puts the action in the row menu only for an offered type', () => {
+    const show = vi.fn();
+    const target = { type: 'product', id: 'p-1', name: 'Tripod' } as const;
+    expect(recordPanelAction([], target, show)).toEqual([]);
+    expect(recordPanelAction(undefined, target, show)).toEqual([]);
+    const [action] = recordPanelAction(['product'], target, show);
+    action!.onSelect();
+    expect(show).toHaveBeenCalledWith(target);
   });
 });
