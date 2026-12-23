@@ -24,8 +24,9 @@ import { programTemplatePayloadSchema, type ProgramWizardPayload } from '@/lib/p
 import type { DomainContext } from '../_shared';
 import { takenProjectKeys } from '../projects';
 import { loadOrgCalendar, todayInZone } from './_program';
-import { requireProgram } from './access';
-import { versionsFor } from './pricing';
+import { requireProgram, templateMoneyFor } from './access';
+import { linesToCopy, versionsFor } from './pricing';
+import { withoutPrices } from './templates';
 
 export function emptyPayload(input: {
   readonly ownerId: string;
@@ -176,21 +177,7 @@ export async function wizardPrefill(
         ? {
             later: false,
             effectiveFrom: today,
-            lines: card.lines
-              .filter((l) => !l.ruleId)
-              .map((l) => ({
-                kind: l.kind,
-                variantKey: l.variantId ? (keyOf.get(l.variantId) ?? null) : null,
-                unitPrice: l.unitPrice,
-                rateCents: l.rateCents,
-                amountCents: l.amountCents,
-                prorate: l.prorate,
-                chargeWhilePaused: l.chargeWhilePaused,
-                label: l.label,
-              }))
-              .filter(
-                (l) => l.variantKey !== null || !card.lines.find((x) => x.kind === l.kind && x.variantId),
-              ),
+            lines: linesToCopy(card, keyOf),
             rules: card.rules.map((r) => ({
               attributeId: r.attributeId,
               valueId: r.valueId,
@@ -243,7 +230,8 @@ export async function wizardPrefill(
     if (!row) throw notFound('That template');
     const parsed = programTemplatePayloadSchema.safeParse(row.payload);
     if (!parsed.success) throw notFound('That template');
-    const t = parsed.data;
+    const moneyHidden = !(await templateMoneyFor(ctx, [row.sourceProjectId]))(row.sourceProjectId);
+    const t = moneyHidden ? withoutPrices(parsed.data) : parsed.data;
     return {
       ...base,
       start: { mode: 'template', templateId: row.id },
@@ -301,7 +289,7 @@ export async function wizardPrefill(
               chargeOn: addDays(today, o.offsetDays),
             })),
           }
-        : base.priceCard,
+        : { ...base.priceCard, later: moneyHidden },
       schedule: t.schedules[0]
         ? {
             enabled: true,

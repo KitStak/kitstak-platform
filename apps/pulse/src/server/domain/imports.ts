@@ -17,6 +17,7 @@
  * "no change" for every row.
  */
 import 'server-only';
+import { cutText } from '@kitstak/contracts/cut-text';
 import { unitCode } from '@kitstak/db/units';
 import { and, desc, eq, getTableColumns, getTableName, inArray, sql, type SQL } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
@@ -82,7 +83,7 @@ import {
 import { formatCell } from '@/lib/csv/template';
 import { toCsv } from '@/lib/csv/write';
 import { mulQuantityPrice } from '@/lib/money';
-import { canImportStream, canPulse } from '@/lib/permissions';
+import { canImportStream } from '@/lib/permissions';
 import { loadedRate } from '@/lib/profit/rates';
 import { shortDate } from '@/lib/profit/calendar';
 import { routes } from '@/lib/routes';
@@ -101,9 +102,11 @@ import {
   type DomainContext,
 } from './_shared';
 import { entryDateProblem, type EntryDateKind } from '@/lib/entry-dates';
-import { pulseAccessFor, type PulseAccess } from './access';
+import { mayPulse, pulseAccessFor, type PulseAccess } from './access';
 import { logActivity } from './activity';
 import { insertClient, insertItem, insertJobType } from './catalog';
+import { linkableCrmRecords } from '@/server/integrations/crm-viewer';
+import { CRM_RECORD_UNAVAILABLE } from '@kitstak/db/crm-viewer';
 import { sharedCustomerCodes, type SharedCodeHolder } from '@/server/integrations/customers';
 import { countStreamRows, loadStreamRows, type StreamRow } from './exports';
 import { insertJob, insertLinks, linkWriteRefusal, requireLinkWrite, type JobInput } from './jobs';
@@ -414,7 +417,7 @@ function taskRef(env: Env, job: Ent | null, rec: Rec, issues: RowIssue[]): void 
  * whose rows carry the rate. Either way it takes `rate:manage`, the same as adding one by hand.
  */
 function mayAddLaborClass(env: Env): boolean {
-  if (!canPulse(env.access, 'rate:manage')) return false;
+  if (!mayPulse(env.ctx, env.access, 'rate:manage')) return false;
   return env.stream === 'labor_rates' ? env.options.createMissing : env.options.createLaborClasses;
 }
 
@@ -1561,7 +1564,7 @@ async function planBatch(
     executor,
     ctx,
     access,
-    { ...options, createMissing: options.createMissing && canPulse(access, 'job:manage') },
+    { ...options, createMissing: options.createMissing && mayPulse(ctx, access, 'job:manage') },
     batch.id,
     stream,
   );
@@ -1905,7 +1908,7 @@ async function planBatch(
     }
     if (
       handler.floor &&
-      !canPulse(access, 'production:edit_any') &&
+      !mayPulse(ctx, access, 'production:edit_any') &&
       dateField &&
       typeof rec[dateField] === 'string'
     ) {
@@ -2060,12 +2063,28 @@ async function planLinkWrites(ctx: DomainContext, plans: RowPlan[]): Promise<voi
   const used = new Set([...wanted.values()].flatMap((writes) => writes.map(([, , type]) => type)));
   const refusals = new Map<LinkTargetType, string | null>();
   for (const type of used) refusals.set(type, await linkWriteRefusal(ctx, [type]));
+  const dealOf = (plan: RowPlan) => String(plan.planned?.rec.crmDealId ?? '').trim();
+  const deals = [...wanted].filter(([, writes]) => writes.some(([, , type]) => type === 'crm_deal'));
+  const linkable =
+    deals.length > 0 && !refusals.get('crm_deal')
+      ? await linkableCrmRecords(
+          ctx,
+          'crm_deal',
+          deals.map(([plan]) => dealOf(plan)),
+        )
+      : null;
   for (const [plan, writes] of wanted) {
-    const refused = writes.filter(([, , type]) => refusals.get(type));
+    // The save refuses a deal that is not there or is on a board this person may not see.
+    const refusalOf = (type: LinkTargetType): string | null =>
+      refusals.get(type) ??
+      (type === 'crm_deal' && linkable && dealOf(plan) && !linkable.has(dealOf(plan).toLowerCase())
+        ? CRM_RECORD_UNAVAILABLE
+        : null);
+    const refused = writes.filter(([, , type]) => refusalOf(type));
     if (refused.length === 0) continue;
     plan.action = 'error';
     for (const [column, , type] of refused)
-      plan.messages.push({ level: 'error', column, text: refusals.get(type) as string });
+      plan.messages.push({ level: 'error', column, text: refusalOf(type) as string });
   }
 }
 
@@ -2262,10 +2281,10 @@ async function toBatchDTO(
   };
 }
 
-function allowedStreams(access: PulseAccess) {
+function allowedStreams(ctx: DomainContext, access: PulseAccess) {
   return STREAM_IDS.filter(
     (stream) =>
-      canImportStream(access, stream) && (stream !== 'labor_rates' || canPulse(access, 'rate:manage')),
+      canImportStream(access, stream) && (stream !== 'labor_rates' || mayPulse(ctx, access, 'rate:manage')),
   );
 }
 
@@ -2275,7 +2294,7 @@ async function accessFor(ctx: DomainContext, stream: string): Promise<PulseAcces
     throw invalid(`There is no kind of data called ${stream}. Pick one of: ${STREAM_IDS.join(', ')}.`);
   if (!canImportStream(access, stream))
     throw forbidden('Your Pulse role cannot import this kind of file. Ask a manager to do it.');
-  if (stream === 'labor_rates' && !canPulse(access, 'rate:manage'))
+  if (stream === 'labor_rates' && !mayPulse(ctx, access, 'rate:manage'))
     throw forbidden('Only an admin can import labor rates, because they hold wages.');
   return access;
 }
@@ -2331,7 +2350,7 @@ export const createImportBatch = scoped(async function createImportBatch(
   const access = await accessFor(ctx, input.stream);
   void access;
   const stream = input.stream as StreamId;
-  const headers = input.headers.map((header) => String(header ?? '').slice(0, 200));
+  const headers = input.headers.map((header) => cutText(String(header ?? ''), 200));
   if (headers.length === 0 || headers.every((header) => header.trim() === ''))
     throw invalid('This file has no header row. The first row must name the columns.');
   if (headers.length > IMPORT_LIMITS.maxColumns)
@@ -2697,7 +2716,7 @@ export const importBatchExists = scoped(async function importBatchExists(
   batchId: string,
 ): Promise<boolean> {
   if (!isUuid(batchId)) return false;
-  const allowed = allowedStreams(await pulseAccessFor(ctx));
+  const allowed = allowedStreams(ctx, await pulseAccessFor(ctx));
   const [row] = await db
     .select({ id: importBatches.id })
     .from(importBatches)
@@ -3497,7 +3516,7 @@ export const listImportBatches = scoped(async function listImportBatches(
   filters: { limit?: number; stream?: string | null } = {},
 ): Promise<ImportBatchDTO[]> {
   const access = await pulseAccessFor(ctx);
-  const allowed = allowedStreams(access);
+  const allowed = allowedStreams(ctx, access);
   if (allowed.length === 0) throw forbidden('Your Pulse role cannot see imports.');
   const visible = await db
     .select()
@@ -3523,7 +3542,7 @@ export const listImportBatches = scoped(async function listImportBatches(
 export const listImportStreams = scoped(async function listImportStreams(
   ctx: DomainContext,
 ): Promise<ImportStreamSummaryDTO[]> {
-  const allowed = allowedStreams(await pulseAccessFor(ctx));
+  const allowed = allowedStreams(ctx, await pulseAccessFor(ctx));
   const counts = (await countStreamRows(ctx)).filter((row) => allowed.includes(row.stream));
   const last = await rows<{ stream: string; id: string; at: Date; n: number }>(
     db,

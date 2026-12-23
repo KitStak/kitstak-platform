@@ -69,6 +69,8 @@ interface Lookups {
   >;
   readonly customers: Map<string, string>;
   readonly vendors: Map<string, string>;
+  /** Vendor names as written, by id. An imported bill keeps the name. */
+  readonly vendorNames: Map<string, string>;
   readonly items: Map<string, string>;
   readonly taxRates: Map<string, string>;
   readonly terms: Map<string, string>;
@@ -114,6 +116,7 @@ async function loadLookups(tx: Transaction, ctx: DomainContext): Promise<Lookups
     ),
     customers: customerMap,
     vendors: new Map(vendors.rows.map((row) => [row.name.toLowerCase(), row.id])),
+    vendorNames: new Map(vendors.rows.map((row) => [row.id, row.name])),
     items: new Map(items.rows.map((row) => [row.code.toLowerCase(), row.id])),
     taxRates: new Map(rates.rows.map((row) => [row.name.toLowerCase(), row.id])),
     terms: new Map(terms.rows.map((row) => [row.name.toLowerCase(), row.id])),
@@ -493,7 +496,14 @@ const openBillsPlanner: Planner = async (tx, ctx, groups, lookups, options) => {
       issues: [],
       entityId: null,
       apply: (inner, batchId) =>
-        insertOpenBill(inner, ctx, { vendorId, values: v, openingDate, batchId, sourceRef }),
+        insertOpenBill(inner, ctx, {
+          vendorId,
+          vendorName: lookups.vendorNames.get(vendorId)!,
+          values: v,
+          openingDate,
+          batchId,
+          sourceRef,
+        }),
     };
   });
   return { groups: planned, refusal: totalRefusal(planned, options, 'bills to pay') };
@@ -504,6 +514,7 @@ async function insertOpenBill(
   ctx: DomainContext,
   input: {
     readonly vendorId: string;
+    readonly vendorName: string;
     readonly values: Readonly<Record<string, string>>;
     readonly openingDate: string;
     readonly batchId: string;
@@ -516,9 +527,9 @@ async function insertOpenBill(
   const equity = await systemAccount(tx, ctx, 'opening_equity');
   const number = await nextNumber(tx, ctx, 'bill');
   const inserted = await tx.execute<{ id: string }>(
-    sql`insert into ledger.bills (org_id, kind, number, vendor_id, vendor_ref, bill_date, due_date, status, total_cents, paid_cents, credited_cents, balance_cents, memo,
+    sql`insert into ledger.bills (org_id, kind, number, vendor_id, vendor_name, vendor_ref, bill_date, due_date, status, total_cents, paid_cents, credited_cents, balance_cents, memo,
                                   approved_at, approved_by, source, source_ref, import_batch_id, created_by, updated_by)
-        values (${ctx.orgId}::uuid, 'bill', ${number}, ${input.vendorId}::uuid, ${v.vendor_ref || null}, ${v.bill_date}::date, ${v.due_date}::date, 'approved',
+        values (${ctx.orgId}::uuid, 'bill', ${number}, ${input.vendorId}::uuid, ${input.vendorName}, ${v.vendor_ref || null}, ${v.bill_date}::date, ${v.due_date}::date, 'approved',
                 ${balance.toString()}::bigint, 0, 0, ${balance.toString()}::bigint, ${memoOf(v.memo, v.total, v.balance)},
                 now(), ${by}::uuid, 'csv', ${input.sourceRef}, ${input.batchId}::uuid, ${by}::uuid, ${by}::uuid)
         returning id`,

@@ -14,6 +14,7 @@ export {
   deleteProgram,
   copyProgram,
   takenKeys,
+  takenKeysWithNames,
   type CreateProgramResult,
 } from './programs';
 export { getProgramSettings, updateProgramSettings } from './settings';
@@ -98,6 +99,7 @@ export {
   unlinkPulseJob,
   allLinkedWork,
   projectProgramChips,
+  programKeysByDeal,
 } from './links';
 export {
   variantKit,

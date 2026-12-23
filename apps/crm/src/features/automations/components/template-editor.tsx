@@ -5,6 +5,7 @@
  * Paste is plain text; Backspace removes a chip as one unit (the browser handles
  * contenteditable=false nodes atomically).
  */
+import { cutText } from '@kitstak/contracts/cut-text';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react';
 import { cn } from '@/components/ui';
 import { templateSegments, templateVarLabel, type TemplateVar } from '../model/template';
@@ -178,7 +179,7 @@ export const TemplateEditor = forwardRef<TemplateEditorHandle, TemplateEditorPro
         const room = maxLength - (root ? serializeTemplate(root).length : 0);
         if (room <= 0 || !text) return;
         rememberSelection();
-        insertNode(document.createTextNode(text.slice(0, room)));
+        insertNode(document.createTextNode(cutText(text, room)));
       }}
       className={cn(
         'min-h-[96px] w-full overflow-y-auto rounded-md border border-border-default bg-panel px-3 py-2 text-sm leading-6 whitespace-pre-wrap text-fg',

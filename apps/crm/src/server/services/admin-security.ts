@@ -42,7 +42,8 @@ import {
 } from '@/server/db/schema';
 import { BadRequestError, ForbiddenError, NotFoundError } from '@/server/http/errors';
 import { canManageRole, ORG_ROLES, primaryRole, type OrgRole } from '@/server/rbac';
-import { isOrgAdmin, type ServiceContext } from './context';
+import { type ServiceContext } from './context';
+import { adminMay } from '../rbac/authorize';
 import { decodeCursor, encodeCursor, timeIdCursorSchema, toPage, type Page } from './pagination';
 import type {
   AdminAuditEntryDto,
@@ -443,7 +444,8 @@ function toTokenDto(row: TokenRow, userName: string | null): ApiTokenDto {
 
 export async function listApiTokens(ctx: ServiceContext, scope: 'mine' | 'org'): Promise<ApiTokenDto[]> {
   if (!ctx.userId) throw new ForbiddenError();
-  if (scope === 'org' && !isOrgAdmin(ctx)) throw new ForbiddenError('Only admins can see every token');
+  if (scope === 'org' && !adminMay(ctx, 'crm.api_tokens.read_all'))
+    throw new ForbiddenError('Only admins can see every token');
   const conditions: SQL[] = [eq(apiTokens.orgId, ctx.orgId)];
   if (scope === 'mine') conditions.push(eq(apiTokens.userId, ctx.userId));
   const rows = await ctx.db
@@ -465,7 +467,7 @@ export async function createApiToken(
 ): Promise<CreatedApiTokenDto> {
   const userId = ctx.userId;
   if (!userId) throw new ForbiddenError();
-  if (input.scopes.includes('audit:read') && !isOrgAdmin(ctx)) {
+  if (input.scopes.includes('audit:read') && !adminMay(ctx, 'crm.audit.read')) {
     throw new ForbiddenError('Only admins can grant the audit log scope');
   }
   const [active] = await ctx.db
@@ -500,7 +502,8 @@ export async function revokeApiToken(ctx: ServiceContext, tokenId: string): Prom
     .where(and(eq(apiTokens.id, tokenId), eq(apiTokens.orgId, ctx.orgId)))
     .limit(1);
   if (!row) throw new NotFoundError('Token');
-  if (row.userId !== ctx.userId && !isOrgAdmin(ctx)) throw new NotFoundError('Token');
+  if (row.userId !== ctx.userId && !adminMay(ctx, 'crm.api_tokens.read_all'))
+    throw new NotFoundError('Token');
   const [updated] = row.revokedAt
     ? [row]
     : await ctx.db.transaction(async (tx) => {

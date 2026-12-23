@@ -9,7 +9,8 @@
  *      deleted where QuickBooks cannot void that type); a record dated before the start date is
  *      skipped because it is already in QuickBooks.
  *   3. Sends with a request id of sha256(org, type, id, version): a retry after a timeout asks for
- *      the same thing and QuickBooks answers with the first result, so it never makes two.
+ *      the same thing and QuickBooks answers with the first result, so it never makes two. A record
+ *      changed before that retry takes the first answer, then goes out again under the next version.
  *   4. A stale SyncToken refetches; it only becomes a conflict when the fields Ledger owns differ.
  *   5. Failures retry at 1, 5, 15 and 60 minutes, then every 6 hours; the 8th parks the row with its
  *      error in plain words. A setup record whose number or name QuickBooks already has is matched
@@ -18,10 +19,10 @@
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
-import { db } from '@/server/db';
+import { db, type Transaction } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { buildSyncDoc, itemAccounts } from '@/server/sync/docs';
-import { isSyncError, SyncError } from '@/server/sync/errors';
+import { isSyncError, SyncError, type SyncErrorKind } from '@/server/sync/errors';
 import { accountClash, partyClash, vendorDisplayName } from '@/server/sync/matching';
 import { needsOf, type AccountingProvider, type DocNeeds, type RemoteIds } from '@/server/sync/provider';
 import { getProvider } from '@/server/sync/registry';
@@ -37,6 +38,8 @@ import {
 } from '@/server/sync/types';
 import { logActivity } from './activity';
 import {
+  ASKED,
+  ASKED_SEVERAL,
   findObject,
   loadConnection,
   notifySyncManagers,
@@ -47,6 +50,7 @@ import {
   saveObject,
   writeExternalRef,
   type ConnectionRow,
+  type SyncObjectRow,
 } from './sync-core';
 import type { DomainContext } from './_shared';
 
@@ -80,10 +84,24 @@ type QueueRow = {
   readonly local_id: string;
   readonly attempts: number;
   readonly doc_date: string | null;
+  /** The lease this claim took. A settle names it, so a worker that ran past it changes nothing (F-153). */
+  readonly lease: string;
+  /** The row as claimed. A post that queues the record again meanwhile changes it. */
+  readonly seen: string;
 };
 
 /** What one claimed row came to. */
 type Outcome = 'pushed' | 'voided' | 'unchanged' | 'skipped' | 'conflict';
+
+/** The answers that mean QuickBooks did not take the write. */
+const SAID_NO: ReadonlySet<SyncErrorKind> = new Set(['refused', 'duplicate', 'not_found', 'stale']);
+
+/**
+ * Whether the answer means nothing was taken. After a lost answer, "that document number is used"
+ * (6140) may be about our own first send, so it proves nothing then and stays a visible failure.
+ */
+const saidNo = (error: SyncError, asked: boolean): boolean =>
+  SAID_NO.has(error.kind) && !(asked && error.remoteCode === '6140');
 
 class Session {
   private readonly ids = new Map<string, string>();
@@ -103,9 +121,15 @@ class Session {
       return await fn(this.conn);
     } catch (error) {
       if (!(isSyncError(error) && error.kind === 'auth')) throw error;
-      const tokens = await refreshTokens(this.ctx, this.provider, this.conn);
-      this.conn = { ...this.conn, tokens };
-      return fn(this.conn);
+      try {
+        const tokens = await refreshTokens(this.ctx, this.provider, this.conn);
+        this.conn = { ...this.conn, tokens };
+        return await fn(this.conn);
+      } catch (later) {
+        // What the first try saved there stays known, whatever stopped the second.
+        if (isSyncError(later)) later.landed ??= error.landed;
+        throw later;
+      }
     }
   }
 
@@ -449,7 +473,7 @@ class Session {
       });
       return 'skipped';
     }
-    const remote: RemoteRef | null =
+    let remote: RemoteRef | null =
       existing?.remoteId && existing.remoteType
         ? {
             remoteType: existing.remoteType,
@@ -459,41 +483,11 @@ class Session {
             ownedHash: existing.remoteHash ?? '',
           }
         : null;
-    const version = (existing?.localVersion ?? 0) + 1;
-    const requestId = (part: string) => requestIdFor(this.ctx.orgId, localType, localId, version, part);
-    if (doc.voided) {
-      if (!remote) {
-        await saveObject(db, this.ctx, {
-          localType,
-          localId,
-          status: 'skipped',
-          label: doc.label,
-          docDate: doc.date,
-          lastError: 'Void before it was sent, so nothing went to QuickBooks.',
-        });
-        return 'skipped';
-      }
-      if (existing?.pushedHash === 'void') return 'unchanged';
-      const done = await this.call((conn) => this.provider.voidDoc(conn, localType, remote, requestId));
-      await saveObject(db, this.ctx, {
-        localType,
-        localId,
-        remoteType: done.remoteType,
-        remoteId: done.remoteId,
-        syncToken: done.syncToken,
-        remoteExtra: done.extra,
-        localVersion: version,
-        pushedHash: 'void',
-        remoteHash: 'void',
-        status: 'synced',
-        label: doc.label,
-        docDate: doc.date,
-        lastError: null,
-        pushed: true,
-      });
-      return 'voided';
-    }
+    let version = (existing?.localVersion ?? 0) + 1;
     const hash = hashOf(doc);
+    // F-176: an earlier send under this version has no answer yet, so QuickBooks may hold what it said.
+    const unanswered = existing?.pushedHash?.startsWith(ASKED) ? existing.pushedHash : null;
+    if (doc.voided && !unanswered) return this.sendVoid(doc, remote, version, existing);
     if (existing?.status === 'synced' && existing.pushedHash === hash && remote) return 'unchanged';
     if (existing?.status === 'skipped' && existing.remoteId && existing.pushedHash === null) {
       // Already in QuickBooks from the old books (matched in the wizard): only its remote id is used.
@@ -504,50 +498,187 @@ class Session {
     await this.resolve(needs);
     for (const link of needs.links)
       this.links.set(`${link.localType}:${link.localId}`, await this.linkOf(link, depth));
-    let ref: RemoteRef;
+    let remoteHash = existing?.remoteHash ?? null;
+    if (unanswered && (doc.voided || unanswered !== ASKED + hash)) {
+      // The record changed since. Asking again gives the first answer, whatever is sent now, so take the
+      // id and token from it and send the record as it is under the next version.
+      let first: RemoteRef | null;
+      try {
+        first = await this.push(doc, remote, remoteHash, version, ASKED_SEVERAL, unanswered);
+      } catch (error) {
+        if (!doc.voided || !isSyncError(error) || !saidNo(error, true)) throw error;
+        // A repeated request id is answered, not refused, so the first send never landed: only the void is left.
+        if (!error.landed) return this.sendVoid(doc, remote, version, null);
+        await this.savePush(doc, error.landed, version, { status: 'pending', pushedHash: null });
+        return this.sendVoid(doc, error.landed, version + 1, null);
+      }
+      if (!first) return 'conflict';
+      await this.savePush(doc, first, version, { status: 'pending', pushedHash: null });
+      remote = first;
+      remoteHash = first.ownedHash;
+      version += 1;
+    }
+    if (doc.voided) return this.sendVoid(doc, remote, version, null);
+    const before = unanswered === ASKED + hash ? unanswered : null;
+    const sent = await this.push(doc, remote, remoteHash, version, ASKED + hash, before);
+    if (!sent) return 'conflict';
+    let ref: RemoteRef = sent;
+    if (before) {
+      // This may be the first answer again, so look whether someone changed the record there since.
+      const current = await this.call((conn) => this.provider.read(conn, sent.remoteType, sent.remoteId));
+      if (!current || this.provider.ownedHashOf(ref.remoteType, current) !== ref.ownedHash) {
+        await this.savePush(doc, ref, version, { status: 'pending', pushedHash: null });
+        await this.markConflict(doc, ref, current, current ? 'changed_in_remote' : 'deleted_in_remote');
+        return 'conflict';
+      }
+      // Something Ledger does not own may have changed there, which moves the token.
+      if (current.SyncToken !== undefined) ref = { ...ref, syncToken: String(current.SyncToken) };
+    }
+    await this.savePush(doc, ref, version, { status: 'synced', pushedHash: hash });
+    return 'pushed';
+  }
+
+  private async sendVoid(
+    doc: SyncDoc,
+    remote: RemoteRef | null,
+    version: number,
+    existing: SyncObjectRow | null,
+    retoken = true,
+  ): Promise<Outcome> {
+    const { localType, localId } = doc;
+    if (!remote) {
+      await saveObject(db, this.ctx, {
+        localType,
+        localId,
+        status: 'skipped',
+        label: doc.label,
+        docDate: doc.date,
+        lastError: 'Void before it was sent, so nothing went to QuickBooks.',
+      });
+      return 'skipped';
+    }
+    if (existing?.pushedHash === 'void') return 'unchanged';
+    let done: RemoteRef;
     try {
-      ref = await this.call((conn) =>
-        this.provider.push(conn, { doc, ids: this.remoteIds(), existing: remote, requestId }),
+      done = await this.call((conn) =>
+        this.provider.voidDoc(conn, localType, remote, (part) =>
+          requestIdFor(this.ctx.orgId, localType, localId, version, part),
+        ),
       );
+    } catch (error) {
+      if (!(isSyncError(error) && error.kind === 'stale' && retoken)) throw error;
+      const current = await this.call((conn) => this.provider.read(conn, remote.remoteType, remote.remoteId));
+      if (current && this.provider.ownedHashOf(remote.remoteType, current) !== remote.ownedHash) {
+        await this.markConflict(doc, remote, current, 'changed_in_remote');
+        return 'conflict';
+      }
+      // Only fields Ledger does not own changed there: void on the new token, saved first so a retry asks the same.
+      const fresh: RemoteRef = {
+        ...remote,
+        syncToken: current?.SyncToken === undefined ? remote.syncToken : String(current.SyncToken),
+      };
+      await this.savePush(doc, fresh, version, { status: 'pending', pushedHash: null });
+      return this.sendVoid(doc, fresh, version + 1, null, false);
+    }
+    await this.savePush(doc, { ...done, ownedHash: 'void' }, version, {
+      status: 'synced',
+      pushedHash: 'void',
+    });
+    return 'voided';
+  }
+
+  /**
+   * One write under one version. `asked` is saved first, so a lost answer, or a lost worker, leaves a
+   * mark that QuickBooks may have taken it. A clear no takes the mark off again; an answer that says
+   * nothing about it (sign in, slow down) puts back `before`. Null when it turned into a conflict.
+   */
+  private async push(
+    doc: SyncDoc,
+    remote: RemoteRef | null,
+    remoteHash: string | null,
+    version: number,
+    asked: string,
+    before: string | null,
+  ): Promise<RemoteRef | null> {
+    const { localType, localId } = doc;
+    const ids = this.remoteIds();
+    await saveObject(db, this.ctx, {
+      localType,
+      localId,
+      status: 'pending',
+      pushedHash: asked,
+      label: doc.label,
+      docDate: doc.date,
+    });
+    try {
+      return await this.write(doc, ids, remote, remoteHash, version);
+    } catch (error) {
+      if (isSyncError(error) && error.kind !== 'network' && !error.landed)
+        await saveObject(db, this.ctx, {
+          localType,
+          localId,
+          status: 'pending',
+          pushedHash: saidNo(error, before !== null) ? null : before,
+        });
+      throw error;
+    }
+  }
+
+  private async write(
+    doc: SyncDoc,
+    ids: RemoteIds,
+    remote: RemoteRef | null,
+    remoteHash: string | null,
+    version: number,
+  ): Promise<RemoteRef | null> {
+    const requestId = (part: string) =>
+      requestIdFor(this.ctx.orgId, doc.localType, doc.localId, version, part);
+    try {
+      return await this.call((conn) => this.provider.push(conn, { doc, ids, existing: remote, requestId }));
     } catch (error) {
       if (!(isSyncError(error) && error.kind === 'stale' && remote)) throw error;
       const current = await this.call((conn) => this.provider.read(conn, remote.remoteType, remote.remoteId));
-      if (current && this.provider.ownedHashOf(remote.remoteType, current) === existing?.remoteHash) {
+      if (current && this.provider.ownedHashOf(remote.remoteType, current) === remoteHash) {
         // Only fields Ledger does not own changed there (an email sent, a memo): send again on the new token.
         const fresh: RemoteRef = {
           ...remote,
           syncToken: current.SyncToken === undefined ? remote.syncToken : String(current.SyncToken),
         };
-        ref = await this.call((conn) =>
+        return await this.call((conn) =>
           this.provider.push(conn, {
             doc,
-            ids: this.remoteIds(),
+            ids,
             existing: fresh,
-            requestId: (part) => requestIdFor(this.ctx.orgId, localType, localId, version, `${part}:retoken`),
+            requestId: (part) => requestId(`${part}:retoken`),
           }),
         );
-      } else {
-        await this.markConflict(doc, remote, current, current ? 'changed_in_remote' : 'deleted_in_remote');
-        return 'conflict';
       }
+      await this.markConflict(doc, remote, current, current ? 'changed_in_remote' : 'deleted_in_remote');
+      return null;
     }
+  }
+
+  private async savePush(
+    doc: SyncDoc,
+    ref: RemoteRef,
+    version: number,
+    now: { readonly status: 'synced' | 'pending'; readonly pushedHash: string | null },
+  ): Promise<void> {
     await saveObject(db, this.ctx, {
-      localType,
-      localId,
+      localType: doc.localType,
+      localId: doc.localId,
       remoteType: ref.remoteType,
       remoteId: ref.remoteId,
       syncToken: ref.syncToken,
       remoteExtra: ref.extra,
       localVersion: version,
-      pushedHash: hash,
       remoteHash: ref.ownedHash,
-      status: 'synced',
       label: doc.label,
       docDate: doc.date,
       lastError: null,
       pushed: true,
+      ...now,
     });
-    return 'pushed';
   }
 
   async markConflict(
@@ -625,7 +756,7 @@ export const claimRows = scoped(async function claimRows(
             order by ${RANK}, doc_date nulls last, created_at
             for update skip locked
             limit ${limit})
-        returning q.id, q.local_type, q.local_id, q.attempts, q.doc_date::text`,
+        returning q.id, q.local_type, q.local_id, q.attempts, q.doc_date::text, q.claimed_until::text as lease, q.updated_at::text as seen`,
   );
   return [...claimed.rows].sort((a, b) => {
     const rank = (row: QueueRow) => (isDocType(row.local_type) ? docRank(row.local_type) : 9);
@@ -633,14 +764,35 @@ export const claimRows = scoped(async function claimRows(
   });
 });
 
-async function done(ctx: DomainContext, row: QueueRow): Promise<void> {
-  // Only the claimed row goes: a post that queued the record again meanwhile made a new one.
-  await db.execute(
-    sql`delete from ledger.sync_queue where org_id = ${ctx.orgId}::uuid and id = ${row.id}::uuid`,
+/** The claimed row, while this worker still holds its lease. */
+const held = (ctx: DomainContext, row: QueueRow) =>
+  sql`org_id = ${ctx.orgId}::uuid and id = ${row.id}::uuid and parked_at is null and claimed_until = ${row.lease}::timestamptz`;
+
+/** Still the version it claimed: no post queued the record again while it was being sent. */
+const asClaimed = (ctx: DomainContext, row: QueueRow) =>
+  sql`${held(ctx, row)} and updated_at = ${row.seen}::timestamptz`;
+
+/** Lets go of a record queued again during the send, so the newer change goes out from a fresh start. */
+async function letGo(tx: Pick<Transaction, 'execute'>, ctx: DomainContext, row: QueueRow): Promise<void> {
+  await tx.execute(
+    sql`update ledger.sync_queue set claimed_until = null, updated_at = now() where ${held(ctx, row)}`,
   );
 }
 
-async function failed(ctx: DomainContext, row: QueueRow, error: unknown): Promise<'parked' | 'failed'> {
+async function done(ctx: DomainContext, row: QueueRow): Promise<void> {
+  const gone = await db.execute(sql`delete from ledger.sync_queue where ${asClaimed(ctx, row)}`);
+  if (!gone.rowCount) await letGo(db, ctx, row);
+}
+
+/**
+ * `lost`: this failure says nothing about the row any more. The lease ran out and another worker has
+ * it, or a post queued the record again and the newer change has not been tried.
+ */
+async function failed(
+  ctx: DomainContext,
+  row: QueueRow,
+  error: unknown,
+): Promise<'parked' | 'failed' | 'lost'> {
   const message = isSyncError(error)
     ? error.message
     : 'Something went wrong on our side while sending. Ledger tries again on its own.';
@@ -652,11 +804,18 @@ async function failed(ctx: DomainContext, row: QueueRow, error: unknown): Promis
   const doc = isDocType(row.local_type)
     ? await buildSyncDoc(db, ctx, row.local_type, row.local_id).catch(() => null)
     : null;
-  await db.transaction(async (tx) => {
+  const settled = await db.transaction(async (tx) => {
+    const set = step.park
+      ? sql`parked_at = now()`
+      : sql`next_try_at = now() + make_interval(mins => ${step.delayMinutes})`;
+    const kept = await tx.execute(
+      sql`update ledger.sync_queue set attempts = ${attempts}, ${set}, claimed_until = null, last_error = ${message.slice(0, 1000)}, updated_at = now() where ${asClaimed(ctx, row)}`,
+    );
+    if (!kept.rowCount) {
+      await letGo(tx, ctx, row);
+      return false;
+    }
     if (step.park) {
-      await tx.execute(
-        sql`update ledger.sync_queue set attempts = ${attempts}, parked_at = now(), claimed_until = null, last_error = ${message.slice(0, 1000)}, updated_at = now() where org_id = ${ctx.orgId}::uuid and id = ${row.id}::uuid`,
-      );
       await logActivity(tx, ctx, {
         verb: 'sync.failed',
         entityType: row.local_type,
@@ -664,11 +823,6 @@ async function failed(ctx: DomainContext, row: QueueRow, error: unknown): Promis
         after: { error: message, attempts, label: doc?.label ?? null },
       });
       await notifySyncManagers(tx, ctx, 'sync.parked', { label: doc?.label ?? 'A record', error: message });
-    } else {
-      await tx.execute(
-        sql`update ledger.sync_queue set attempts = ${attempts}, next_try_at = now() + make_interval(mins => ${step.delayMinutes}), claimed_until = null, last_error = ${message.slice(0, 1000)}, updated_at = now()
-             where org_id = ${ctx.orgId}::uuid and id = ${row.id}::uuid`,
-      );
     }
     await saveObject(tx, ctx, {
       localType: row.local_type,
@@ -678,7 +832,9 @@ async function failed(ctx: DomainContext, row: QueueRow, error: unknown): Promis
       docDate: doc?.date ?? row.doc_date,
       lastError: message,
     });
+    return true;
   });
+  if (!settled) return 'lost';
   return step.park ? 'parked' : 'failed';
 }
 
@@ -686,8 +842,8 @@ async function release(ctx: DomainContext, rows: readonly QueueRow[], delaySecon
   if (rows.length === 0) return;
   await db.execute(
     sql`update ledger.sync_queue set claimed_until = null, next_try_at = now() + make_interval(secs => ${delaySeconds}), updated_at = now()
-         where org_id = ${ctx.orgId}::uuid and id in (${sql.join(
-           rows.map((row) => sql`${row.id}::uuid`),
+         where org_id = ${ctx.orgId}::uuid and parked_at is null and (id, claimed_until) in (${sql.join(
+           rows.map((row) => sql`(${row.id}::uuid, ${row.lease}::timestamptz)`),
            sql`, `,
          )})`,
   );
@@ -735,6 +891,7 @@ export const runSyncWorker = scoped(async function runSyncWorker(
         break;
       }
       const outcome = await failed(ctx, row, error);
+      if (outcome === 'lost') continue;
       if (outcome === 'parked') counts.parked += 1;
       else counts.failed += 1;
       errors.push({

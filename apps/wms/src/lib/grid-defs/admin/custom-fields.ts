@@ -15,13 +15,13 @@ export interface CustomFieldEntityInfo {
 
 const INFO: Readonly<Record<CustomFieldEntity, Omit<CustomFieldEntityInfo, 'key'>>> = {
   shipment_order: {
-    label: 'Shipment Orders',
+    label: 'Shipment orders',
     noun: 'Shipment order',
     href: '/orders',
     permission: 'fulfillment.shipment_orders.custom_field_management',
   },
   purchase_order: {
-    label: 'Purchase Orders',
+    label: 'Purchase orders',
     noun: 'Purchase order',
     href: '/receiving',
     permission: 'inventory.purchase_orders.custom_field_management',
@@ -39,19 +39,19 @@ const INFO: Readonly<Record<CustomFieldEntity, Omit<CustomFieldEntityInfo, 'key'
     permission: 'settings.locations.custom_field_management',
   },
   work_order: {
-    label: 'Work Orders',
+    label: 'Work orders',
     noun: 'Work order',
     href: '/work-orders',
     permission: 'inventory.work_orders.custom_field_management',
   },
   lp_type: {
-    label: 'LP Types',
+    label: 'LP types',
     noun: 'LP type',
     href: '/settings/lp-types',
     permission: 'settings.lp_types.custom_field_management',
   },
   shipment_package: {
-    label: 'Shipment Packages',
+    label: 'Shipment packages',
     noun: 'Shipment package',
     href: '/settings/shipment-packages',
     permission: 'settings.shipment_packages.custom_field_management',
@@ -63,7 +63,7 @@ const INFO: Readonly<Record<CustomFieldEntity, Omit<CustomFieldEntityInfo, 'key'
     permission: 'settings.retailers.custom_field_management',
   },
   shipment_plan: {
-    label: 'Shipment Plans',
+    label: 'Shipment plans',
     noun: 'Shipment plan',
     href: '/shipment-plans',
     permission: 'fulfillment.shipment_plan.custom_field_management',

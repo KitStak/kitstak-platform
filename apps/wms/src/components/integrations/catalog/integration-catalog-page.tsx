@@ -3,12 +3,12 @@
 /**
  * Channel and carrier integrations (`/integrations/channels`, `/integrations/carriers`; spec 06 §7):
  * left category menu and logo cards in groups: connected first, then ready, beta (said once, on the
- * group) and coming soon. Cards never carry a primary button (docs/design/UI-NOISE.md rule 3).
+ * group). One that cannot be connected yet is not listed (UX-08). Cards never carry a primary button (docs/design/UI-NOISE.md rule 3).
  */
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, Clock, Plug, Search } from 'lucide-react';
+import { CheckCircle2, Plug, Search } from 'lucide-react';
 import { useApiQuery } from '@/lib/query-client';
 import { BrandLogo } from '@/components/integrations/shared/logos';
 import { cn } from '@/lib/utils';
@@ -44,7 +44,6 @@ function Card({ card, canCreate }: { readonly card: CatalogCard; readonly canCre
   const router = useRouter();
   const sandboxOnly = !card.hasLiveApi && card.availability !== 'coming-soon';
   const href = `/integrations/${card.kind === 'channel' ? 'channels' : 'carriers'}/${card.key}`;
-  const soon = card.availability === 'coming-soon';
   const noun =
     card.kind === 'channel'
       ? card.connected === 1
@@ -67,7 +66,7 @@ function Card({ card, canCreate }: { readonly card: CatalogCard; readonly canCre
             Beta
           </Badge>
         ) : null}
-        {!card.hasLiveApi && !soon ? (
+        {sandboxOnly ? (
           <Badge tone="neutral" title={SANDBOX_ONLY[card.kind]}>
             Sandbox only
           </Badge>
@@ -136,13 +135,6 @@ function Card({ card, canCreate }: { readonly card: CatalogCard; readonly canCre
               ) : null}
             </span>
           </div>
-        ) : soon ? (
-          <DisabledReason reason="This integration is on the roadmap and can't be connected yet">
-            <Button size="sm" variant="secondary" disabled>
-              <Clock className="h-3.5 w-3.5" />
-              Coming soon
-            </Button>
-          </DisabledReason>
         ) : !canCreate ? (
           <DisabledReason reason={NO_PERMISSION}>
             <Button size="sm" variant="secondary" disabled>

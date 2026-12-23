@@ -25,6 +25,7 @@ vi.mock('@/server/plan-gate', async (original) => ({
 
 import { GET as sharedCustomersRoute } from '@/app/api/v1/clients/shared-customers/route';
 import { siblingDb } from '@/server/integrations/detect';
+import { createCrmBoard } from '@/test/crm-records';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
 import { createClient, listLinkableCustomers } from './catalog';
@@ -93,7 +94,7 @@ describe.skipIf(!ready)('a client linked to a shared customer', () => {
   };
 
   it('serializes two submissions of the same won job', async () => {
-    const targetId = crypto.randomUUID();
+    const targetId = await (await createCrmBoard(org, 'deals')).item('Cypress');
     const input = {
       name: 'Cypress handoff',
       clientName: 'Cypress',

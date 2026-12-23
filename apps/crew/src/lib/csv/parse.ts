@@ -4,6 +4,7 @@
  * semicolon or tab separated files (auto detected). Blank lines are skipped. Pure TypeScript: the
  * same code runs in the browser (a web worker) and on the server.
  */
+import { cutText } from '@kitstak/contracts/cut-text';
 
 export type Delimiter = ',' | ';' | '\t';
 
@@ -294,7 +295,7 @@ export function parseCsv(input: string, options: ParseOptions = {}): ParsedCsv {
       if (value.length > maxCellLength) {
         longCells += 1;
         firstLong = firstLong ?? record.row;
-        value = value.slice(0, maxCellLength);
+        value = cutText(value, maxCellLength);
       }
       row.push(value);
     }

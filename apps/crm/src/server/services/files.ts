@@ -11,7 +11,8 @@ import { publish } from '@/server/realtime/publisher';
 import { localObjectPath, objectStore, uploadRoot } from '@/server/storage';
 import { requireBoard, requireItem } from './access';
 import { logActivity } from './activity';
-import { inTransaction, isOrgAdmin, type ServiceContext } from './context';
+import { inTransaction, type ServiceContext } from './context';
+import { adminMay } from '../rbac/authorize';
 import type { FileDto } from './contracts/dto';
 
 type FileRow = typeof files.$inferSelect;
@@ -122,7 +123,7 @@ export interface UploadInput {
 }
 
 export async function uploadFile(ctx: ServiceContext, input: UploadInput): Promise<FileDto> {
-  const { item, board } = await requireItem(ctx, input.itemId, 'write');
+  const { item } = await requireItem(ctx, input.itemId, 'write');
   if (input.updateId) {
     const [update] = await ctx.db
       .select({ itemId: updates.itemId })
@@ -144,6 +145,8 @@ export async function uploadFile(ctx: ServiceContext, input: UploadInput): Promi
   await objectStore().put(storageKey, bytes, mime);
   try {
     return await inTransaction(ctx, async (tx) => {
+      // Read again and locked: the item may have moved to another board while the content was stored.
+      const { board } = await requireItem(tx, item.id, 'write', { forUpdate: true });
       const [row] = await tx.db
         .insert(files)
         .values({
@@ -254,7 +257,12 @@ export async function deleteFile(ctx: ServiceContext, fileId: string): Promise<{
   return inTransaction(ctx, async (tx) => {
     const row = await requireFile(tx, fileId);
     if (row.boardId) await requireBoard(tx, row.boardId, 'write');
-    if (tx.userId && row.uploadedBy !== tx.userId && !isOrgAdmin(tx) && row.boardId === null) {
+    if (
+      tx.userId &&
+      row.uploadedBy !== tx.userId &&
+      !adminMay(tx, 'crm.boards.read_all') &&
+      row.boardId === null
+    ) {
       throw new NotFoundError('File');
     }
     await tx.db.update(files).set({ deletedAt: new Date() }).where(eq(files.id, fileId));

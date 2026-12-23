@@ -13,6 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { LOCAL_ONLY_PROXY, localUrl } from '@kitstak/config/playwright/local-hosts';
 
 const require = createRequire(import.meta.url);
 
@@ -50,6 +51,7 @@ function parseArgs(argv) {
     else if (arg === '--sections') options.sections = next().split(',');
     else if (arg === '--hover') options.hover = true;
   }
+  localUrl(options.base, '--base');
   return options;
 }
 
@@ -59,7 +61,7 @@ async function main() {
   fs.mkdirSync(options.out, { recursive: true });
   const sessionFile = path.join(options.out, '.session.json');
   const host = new URL(options.base).hostname;
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ proxy: LOCAL_ONLY_PROXY });
   const problems = [];
   try {
     for (const theme of options.themes) {

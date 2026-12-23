@@ -11,6 +11,7 @@ import {
   quantityToScaled,
   unitLabel,
 } from '@kitstak/programs-engine';
+import { csvLine } from '@/lib/csv';
 import type { Health, ProgramListItemDTO } from '@/lib/program-types';
 import type { ProjectStatus } from '@/lib/constants';
 
@@ -387,10 +388,6 @@ export function minimumRiskTitle(program: ProgramListItemDTO): string | null {
   return `May miss the minimum by ${formatCents(gap, { cents: true })} this month`;
 }
 
-function csvCell(value: string): string {
-  return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
-}
-
 /** The selected rows as CSV (Export CSV in the bulk bar). Money columns only with money access. */
 export function programsCsv(list: readonly ProgramListItemDTO[]): string {
   const money = !list.some((program) => program.moneyHidden);
@@ -443,7 +440,7 @@ export function programsCsv(list: readonly ProgramListItemDTO[]): string {
     program.pulseJob?.number ?? '',
     program.owner?.name ?? '',
   ]);
-  return [header, ...rows].map((row) => row.map(csvCell).join(',')).join('\n');
+  return [header, ...rows].map(csvLine).join('\n');
 }
 
 /** Distinct customers of the list, for the Customer filter. */
