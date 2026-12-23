@@ -188,11 +188,18 @@ from core.event_deliveries where org_id=$1 and event_id=$2::uuid and consumer='p
         `update core.event_deliveries set available_at=now()-interval '1 second' where org_id=$1 and event_id=$2::uuid`,
         [a.orgId, eventId],
       );
-      expect(await runFeedPull(a.db, a.orgId, 'pulse', 'wms', work)).toBe(true);
+      // The lost worker's settle arrives while the next worker holds the delivery: it names a
+      // lease that is gone, so it closes nothing.
+      const takeover = async () => {
+        await late!();
+        expect(await receipt()).toEqual({ attempts: 0, done: false, parked: false, leased: true });
+        return work();
+      };
+      expect(await runFeedPull(a.db, a.orgId, 'pulse', 'wms', takeover)).toBe(true);
       expect(effects).toBe(2);
       const settled = await receipt();
       expect(settled).toMatchObject({ attempts: 0, done: true, parked: false });
-      // The lost worker's settle arrives after all: it names a lease that is gone.
+      // And it changes nothing once the delivery is closed.
       await late!();
       expect(await receipt()).toEqual(settled);
       expect(await runFeedPull(a.db, a.orgId, 'pulse', 'wms', work)).toBe(false);
