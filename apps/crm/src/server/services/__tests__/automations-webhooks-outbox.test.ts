@@ -181,7 +181,7 @@ describe.skipIf(!available)('outbox delivery below full access (integration)', a
   const outbox = await import('../automations-webhooks-outbox');
   const { db } = await import('@/server/db');
   const { auditLog } = await import('@/server/db/schema');
-  const { and, eq } = await import('drizzle-orm');
+  const { and, eq, sql } = await import('drizzle-orm');
 
   let fixture: Awaited<ReturnType<typeof createTestOrgs>>;
   let server: Server;
@@ -354,5 +354,77 @@ describe.skipIf(!available)('outbox delivery below full access (integration)', a
     vi.useRealTimers();
     expect(delivered(item.id)).toBe(false);
     expect(await droppedNote()).toBe(true);
+  });
+
+  // F-153: the lock is one minute and a batch can take longer, so a second app instance may take a row
+  // over while the first is still waiting for the endpoint.
+  it('a worker that ran past its lock does not change a delivery another worker took over', async () => {
+    const { org, boardId } = setups.full;
+    const owner = await ctxFor(org, 'owner');
+    setAccess(org.orgId, 'full');
+    vi.resetModules();
+    const second = await import('../automations-webhooks-outbox');
+    expect(second.drainWebhookOutbox).not.toBe(outbox.drainWebhookOutbox);
+    let onCall: (call: number) => Promise<number> = async () => 200;
+    let calls = 0;
+    const slow = createServer((request, response) => {
+      request.resume();
+      request.on('end', () => {
+        void onCall((calls += 1)).then((status) => {
+          response.statusCode = status;
+          response.end();
+        });
+      });
+    });
+    await new Promise<void>((resolve) => slow.listen(0, '127.0.0.1', resolve));
+    const url = `http://127.0.0.1:${(slow.address() as AddressInfo).port}/slow`;
+    const { webhook } = await hooks.createWebhook(owner, boardId, { url, events: ['item.created'] });
+    const waitFor = async (check: () => Promise<void>) =>
+      vi.waitFor(
+        async () => {
+          await outbox.drainWebhookOutbox();
+          await check();
+        },
+        { timeout: 10_000 },
+      );
+    const meta = async () => (await outboxRows(webhook.id))[0]?.metadata as { attempts: number } | undefined;
+    try {
+      let taken: unknown;
+      // The first worker's try fails late. By then the second worker has tried and failed too.
+      onCall = async (call) => {
+        if (call > 1) return 500;
+        vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 61_000 });
+        await second.drainWebhookOutbox();
+        taken = await meta();
+        expect(taken).toMatchObject({ state: 'pending', attempts: 1 });
+        // The second worker claims it once more and holds it now.
+        await db.execute(
+          sql`update ${auditLog} set metadata = ${auditLog.metadata} || '{"state":"sending","attempts":2,"lockedUntil":"2999-01-01T00:00:00.000Z"}'::jsonb where ${auditLog.targetId} = ${webhook.id} and ${auditLog.action} = ${outbox.OUTBOX_ACTION}`,
+        );
+        taken = await meta();
+        return 500;
+      };
+      await createItem(owner, boardId, { name: 'Taken over' });
+      await waitFor(async () => expect(calls).toBe(2));
+      expect(await meta()).toEqual(taken);
+      vi.useRealTimers();
+
+      // A late success is a fact: the event was delivered, so nobody sends it again.
+      onCall = async () => {
+        await db.execute(
+          sql`update ${auditLog} set metadata = ${auditLog.metadata} || '{"lockedUntil":"2999-01-01T00:00:00.000Z"}'::jsonb where ${auditLog.targetId} = ${webhook.id} and ${auditLog.action} = ${outbox.OUTBOX_ACTION}`,
+        );
+        return 200;
+      };
+      await db.execute(
+        sql`update ${auditLog} set metadata = ${auditLog.metadata} || '{"lockedUntil":"2000-01-01T00:00:00.000Z"}'::jsonb where ${auditLog.targetId} = ${webhook.id} and ${auditLog.action} = ${outbox.OUTBOX_ACTION}`,
+      );
+      await waitFor(async () => expect(await outboxRows(webhook.id)).toHaveLength(0));
+      expect(calls).toBe(3);
+    } finally {
+      vi.useRealTimers();
+      await hooks.deleteWebhook(owner, webhook.id);
+      await new Promise<void>((resolve) => slow.close(() => resolve()));
+    }
   });
 });

@@ -53,7 +53,7 @@ test('program production follows the app theme and prints only the meeting repor
   await page.emulateMedia({ media: 'print' });
   await expect(monthly).toHaveCount(0);
   await expect(page.getByTestId('program-tabs')).toBeHidden();
-  await expect(report.getByText('Next 14 days', { exact: true })).toBeVisible();
+  await expect(report.getByRole('heading', { name: 'Next 14 days', exact: true })).toBeVisible();
   await page.pdf({ path: testInfo.outputPath('production.pdf'), format: 'Letter' });
   await page.emulateMedia({ media: 'screen' });
   await page.keyboard.press('Escape');

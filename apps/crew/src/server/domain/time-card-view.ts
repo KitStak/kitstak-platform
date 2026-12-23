@@ -6,6 +6,7 @@
  * Viewers do not see punches (3.2). No pay field is ever here.
  */
 import 'server-only';
+import { crewAllows } from '@kitstak/crew-bridge/authorize';
 import { crewAtSite, crewForAction } from '@kitstak/crew-bridge';
 import { and, asc, eq, gte, inArray, isNull, lt } from 'drizzle-orm';
 import { db } from '@/server/db';
@@ -17,7 +18,6 @@ import { EXCEPTION_LABELS, isBlocking, type TimeException } from '@/lib/time/car
 import { PUNCH_LABELS } from '@/lib/time/edits';
 import { describeRules } from '@/lib/time/presets';
 import { formatClock, wallClock, weekDates } from '@/lib/time/zone';
-import { canCrew } from '@/lib/permissions';
 import { sumDayHours100 } from '@/lib/time/hours';
 import { canManageOwnRecord, crewAccessFor } from './access';
 import { approvalForDay } from './approvals';
@@ -142,7 +142,7 @@ async function canReadPerson(
   if (access.siteIds && !access.siteIds.includes(person.homeSiteId)) return false;
   if (access.role === 'lead')
     return Boolean(access.linkedPersonId) && person.leadPersonId === access.linkedPersonId;
-  return canCrew(access, 'hours:approve') || canCrew(access, 'punch:edit');
+  return crewAllows(ctx, access, 'hours:approve') || crewAllows(ctx, access, 'punch:edit');
 }
 
 export const readTimeCard = scoped(async function readTimeCard(
@@ -313,7 +313,7 @@ export const readTimeCard = scoped(async function readTimeCard(
     locked: locked ? { approvedBy: locked.approvedBy, approvedAt: locked.approvedAt } : null,
     canFix:
       !locked &&
-      canCrew(access, 'punch:edit') &&
+      crewAllows(ctx, access, 'punch:edit') &&
       siteInScope(access, person.homeSiteId) &&
       (reader.linkedPersonId !== person.id || canManageOwnRecord(reader, 'punch:edit', person.homeSiteId)),
     history,

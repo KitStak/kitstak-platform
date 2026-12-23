@@ -11,7 +11,8 @@ import { and, asc, eq, isNull, ne } from 'drizzle-orm';
 import type { Executor } from '@/server/db';
 import { member, organization, team, user, workspaces } from '@/server/db/schema';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@/server/http/errors';
-import { isOrgAdmin, type ServiceContext } from './context';
+import { type ServiceContext } from './context';
+import { adminMay } from '../rbac/authorize';
 import type {
   OrgAdminDto,
   OrgSettings,
@@ -85,7 +86,8 @@ export async function updateOrgMetadata(
 // ---------------------------------------------------------------------------------------------
 
 function requireAdmin(ctx: ServiceContext): void {
-  if (!isOrgAdmin(ctx)) throw new ForbiddenError('Only owners and admins can change organization settings');
+  if (!adminMay(ctx, 'core.org.update'))
+    throw new ForbiddenError('Only owners and admins can change organization settings');
 }
 
 export async function getOrgAdmin(ctx: ServiceContext, requesterIp: string | null): Promise<OrgAdminDto> {
@@ -203,7 +205,7 @@ export async function setTeamOwners(
   teamId: string,
   userIds: readonly string[],
 ): Promise<OrgSettings> {
-  if (!isOrgAdmin(ctx)) {
+  if (!adminMay(ctx, 'core.teams.update')) {
     const meta = await readOrgMetadata(ctx.db, ctx.orgId);
     if (!ctx.userId || !(meta.settings.teamOwners[teamId] ?? []).includes(ctx.userId)) {
       throw new ForbiddenError('Only admins and team owners can change team owners');
@@ -239,7 +241,7 @@ export async function setTeamOwners(
 
 /** Workspace / board creation restriction ("admins only"). */
 export async function assertCreationAllowed(ctx: ServiceContext, kind: 'workspace' | 'board'): Promise<void> {
-  if (ctx.userId === null || isOrgAdmin(ctx)) return;
+  if (ctx.userId === null || adminMay(ctx, 'core.org.update')) return;
   const { settings } = await readOrgMetadata(ctx.db, ctx.orgId);
   const policy = kind === 'workspace' ? settings.workspaceCreation : settings.boardCreation;
   if (policy === 'admins') {

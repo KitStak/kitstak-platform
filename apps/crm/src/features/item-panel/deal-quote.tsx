@@ -5,7 +5,7 @@ import { useOrgId } from '@/lib/hooks/org-context';
 
 type Quote = { title: string; currency: string; totalCents: string } & (
   | { customerId: string; ledger: boolean }
-  | { id: string; approvedAt: string; priced: boolean; projectUrl: string | null }
+  | { id: string; customer: string | null; approvedAt: string; priced: boolean; projectUrl: string | null }
 );
 export function DealQuote({ itemId }: { itemId: string }) {
   const orgId = useOrgId();
@@ -43,7 +43,9 @@ export function DealQuote({ itemId }: { itemId: string }) {
       {quote && cents ? (
         <>
           <strong>
-            {quote.title} · {quote.currency} {cents.slice(0, -2)}.{cents.slice(-2)}
+            {quote.title}
+            {'id' in quote && quote.customer ? ` · ${quote.customer}` : ''} · {quote.currency}{' '}
+            {cents.slice(0, -2)}.{cents.slice(-2)}
           </strong>
           {'id' in quote ? (
             <>

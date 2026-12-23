@@ -18,6 +18,7 @@ import { formatCents } from '@kitstak/programs-engine/format';
 import { parseRunId } from '@kitstak/programs-engine/runs';
 import { db } from '@/server/db';
 import { forbidden, invalid } from '@/server/errors';
+import { csvLine } from '@/lib/csv';
 import type { DashboardProgramsDTO, IsoMonth, TrendsDTO } from '@/lib/program-types';
 import type { DomainContext } from '../_shared';
 import { centsOut, todayInZone } from './_program';
@@ -137,11 +138,6 @@ export async function programTrends(
   };
 }
 
-function cell(value: string | null): string {
-  const text = value ?? '';
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
 export async function trendsCsv(
   ctx: DomainContext,
   input: { readonly from: IsoMonth; readonly to: IsoMonth; readonly groupBy: 'program' | 'customer' },
@@ -154,10 +150,10 @@ export async function trendsCsv(
     'Total units',
     'Total revenue',
   ];
-  const lines = [header.map(cell).join(',')];
+  const lines = [csvLine(header)];
   for (const row of trends.rows) {
     lines.push(
-      [
+      csvLine([
         row.name,
         row.unit,
         ...row.cells.flatMap((c) => [
@@ -166,9 +162,7 @@ export async function trendsCsv(
         ]),
         row.totalUnits,
         row.totalCents === null ? '' : fromScaled(BigInt(row.totalCents), 2),
-      ]
-        .map((v) => cell(v))
-        .join(','),
+      ]),
     );
   }
   return { filename: `programs-trends-${input.from}-to-${input.to}.csv`, body: `${lines.join('\n')}\n` };
@@ -234,7 +228,7 @@ export async function shareReport(
   if (input.format === 'csv')
     return {
       filename: `${name}.csv`,
-      body: `${body.map((r) => r.map((v) => cell(v)).join(',')).join('\n')}\n`,
+      body: `${body.map(csvLine).join('\n')}\n`,
       contentType: 'text/csv; charset=utf-8',
     };
   const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');

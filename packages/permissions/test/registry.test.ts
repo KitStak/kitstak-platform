@@ -22,10 +22,10 @@ const CAPABILITY_IDS = [
 ];
 
 describe('permission registry', () => {
-  it('has the 544 permissions of section 3.10, 142 of them sensitive and 80 unchecked', () => {
+  it('has the 544 permissions of section 3.10, 142 of them sensitive and 79 unchecked', () => {
     expect(PERMISSIONS).toHaveLength(544);
     expect(PERMISSIONS.filter((p) => isSensitive(p.id))).toHaveLength(142);
-    expect(PERMISSIONS.filter((p) => p.unchecked)).toHaveLength(80);
+    expect(PERMISSIONS.filter((p) => p.unchecked)).toHaveLength(79);
   });
 
   it('names every permission app.resource.action, once, with a known app, risk and capability', () => {

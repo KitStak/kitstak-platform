@@ -122,11 +122,6 @@ export function parseRoles(raw: string | null | undefined): OrgRole[] {
     .filter(isOrgRole);
 }
 
-export function hasPermission(roles: OrgRole | readonly OrgRole[], permission: Permission): boolean {
-  const list: readonly OrgRole[] = typeof roles === 'string' ? [roles] : roles;
-  return list.some((role) => ROLE_PERMISSIONS[role].has(permission));
-}
-
 export function permissionsFor(roles: readonly OrgRole[]): Permission[] {
   const granted = new Set<Permission>();
   for (const role of roles) for (const permission of ROLE_PERMISSIONS[role]) granted.add(permission);
@@ -158,5 +153,5 @@ export function contextHasPermission(ctx: PermissionContext, permission: Permiss
   const assignments = ctx.assignments;
   return assignments
     ? permissionIds(permission).every((id) => holds({ assignments }, id))
-    : hasPermission(ctx.roles, permission);
+    : permissionsFor(ctx.roles).includes(permission);
 }
