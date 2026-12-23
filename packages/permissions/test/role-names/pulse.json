@@ -1,0 +1,79 @@
+[
+  {
+    "file": "apps/pulse/src/server/domain/access.ts",
+    "compares": "role === 'none'",
+    "count": 1,
+    "kind": "screen",
+    "why": "Picks the wording of the refusal. The refusal itself is already decided by mayPulse."
+  },
+  {
+    "file": "apps/pulse/src/server/domain/programs.ts",
+    "compares": ".role === 'owner'",
+    "count": 1,
+    "kind": "screen",
+    "why": "Who is shown the Pulse against Projects comparison and its Sync now button. Its money follows the money right, and the sync itself asks job:manage."
+  },
+  {
+    "file": "apps/pulse/src/server/domain/programs.ts",
+    "compares": ".role === 'admin'",
+    "count": 1,
+    "kind": "screen",
+    "why": "The same comparison card, which managers see only once a sync has been late for a while."
+  },
+  {
+    "file": "apps/pulse/src/server/domain/roles.ts",
+    "compares": "roles.includes(",
+    "count": 1,
+    "kind": "recipient",
+    "why": "Picks who is told about an alert, by the roles the alert rule names. Nothing is allowed or refused by it."
+  },
+  {
+    "file": "apps/pulse/src/server/domain/roles.ts",
+    "compares": ".role === 'owner'",
+    "count": 7,
+    "kind": "member",
+    "why": "Facts about the member being changed: is this one an owner, how many owners are left. The right to change roles asks roles:manage."
+  },
+  {
+    "file": "apps/pulse/src/server/domain/roles.ts",
+    "compares": ".role !== 'owner'",
+    "count": 3,
+    "kind": "rule",
+    "why": "Only an owner makes or removes an owner, a rule on top of roles:manage that names the owner role itself, and whether the member is still an owner afterwards."
+  },
+  {
+    "file": "apps/pulse/src/server/domain/roles.ts",
+    "compares": ".role === 'admin'",
+    "count": 2,
+    "kind": "rule",
+    "why": "The first claim of Pulse: with no owner yet, an admin may take it, and whether there is an admin at all."
+  },
+  {
+    "file": "apps/pulse/src/server/domain/roles.ts",
+    "compares": "orgRole === 'member'",
+    "count": 1,
+    "kind": "rule",
+    "why": "The same first claim rule: with no Pulse role given yet there is no grant to check, so the workspace role decides."
+  },
+  {
+    "file": "apps/pulse/src/server/domain/roles.ts",
+    "compares": "nextRole === 'owner'",
+    "count": 1,
+    "kind": "rule",
+    "why": "The same owner rule: it covers making an owner as well as removing one."
+  },
+  {
+    "file": "apps/pulse/src/server/domain/roles.ts",
+    "compares": "nextRole !== 'owner'",
+    "count": 1,
+    "kind": "member",
+    "why": "The new role of the member being changed, so the last owner cannot be moved to another role."
+  },
+  {
+    "file": "apps/pulse/src/server/page.ts",
+    "compares": ".includes(access.role)",
+    "count": 1,
+    "kind": "screen",
+    "why": "Pages the menu leaves out for a role. The data on them asks the central check when it is read."
+  }
+]

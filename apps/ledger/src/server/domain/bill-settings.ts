@@ -15,7 +15,7 @@ import { conflict, forbidden, invalid, notFound } from '@/server/errors';
 import { approvalRuleWords } from '@/lib/calc/bills';
 import { inCentsBounds, ZERO, type Cents } from '@/lib/money';
 import { parseMileRate } from '@/lib/calc/mileage';
-import { ledgerAccessFor, requireRight } from './access';
+import { mayLedger, ledgerAccessFor, requireRight } from './access';
 import { logActivity } from './activity';
 import { approverCount, approverOptions, billSettings } from './bill-core';
 import { actorUserId, isUuid, type DomainContext } from './_shared';
@@ -40,7 +40,7 @@ export const approvalSettings = scoped(async function approvalSettings(
   ctx: DomainContext,
 ): Promise<ApprovalSettings> {
   const access = await ledgerAccessFor(ctx);
-  if (!access.rights.includes('ap:read') && !access.rights.includes('settings:manage'))
+  if (!mayLedger(ctx, access, 'ap:read') && !mayLedger(ctx, access, 'settings:manage'))
     throw forbidden("Your Ledger role doesn't include this.");
   const [settings, limit, count, approvers, vendors] = await Promise.all([
     billSettings(db, ctx),
@@ -194,7 +194,7 @@ export const saveVendorBillSettings = scoped(async function saveVendorBillSettin
     );
     const row = vendor.rows[0];
     if (!row) throw notFound('That vendor');
-    if (input.autoApprove !== Boolean(row.auto) && !access.rights.includes('settings:manage'))
+    if (input.autoApprove !== Boolean(row.auto) && !mayLedger(ctx, access, 'settings:manage'))
       throw forbidden('Only an owner or admin decides which vendors are trusted for auto approval.');
     if (input.defaultApproverId) {
       const approvers = await approverOptions(ctx);
