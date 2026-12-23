@@ -6,6 +6,7 @@ import { sql } from 'drizzle-orm';
 import { loadAssignments } from '@kitstak/db/member-roles';
 import {
   effectivePermissions,
+  getPermission,
   isSensitive,
   getTemplate,
   sodConflicts,
@@ -227,6 +228,7 @@ export default async function Roles({
                         <label key={id} className="flex gap-2 break-all text-sm">
                           <input type="checkbox" name="permission" value={id} />
                           {id}
+                          {getPermission(id)?.unchecked && ' · not enforced yet'}
                         </label>
                       ))}
                     </fieldset>
