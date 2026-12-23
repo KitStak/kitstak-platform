@@ -10,36 +10,19 @@
  * (migrations, seed) can use it; it must still never be imported from client code.
  */
 import { z } from 'zod';
-import { withVercelPreviewOrigins } from '@kitstak/auth/vercel-preview';
-import { defaultAppOrigin } from '@kitstak/ui/app-urls';
+import { createServerEnv, envFields, postgresUrl } from '@kitstak/auth/server-env';
 
 const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const;
 
-const commaList = z
-  .string()
-  .optional()
-  .transform((value) =>
-    (value ?? '')
-      .split(',')
-      .map((entry) => entry.trim())
-      .filter((entry) => entry.length > 0),
-  );
-
 const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  DATABASE_URL: z
-    .string()
-    .min(1, 'DATABASE_URL is required')
-    .refine((value) => /^postgres(ql)?:\/\//.test(value), 'DATABASE_URL must be a postgres:// URL'),
+  NODE_ENV: envFields.nodeEnv,
+  DATABASE_URL: envFields.databaseUrl,
   /**
    * Optional session-capable connection for LISTEN/NOTIFY and migrations, for hosts where
    * `DATABASE_URL` goes through a transaction-mode pooler. Falls back to `DATABASE_URL`.
    */
-  DATABASE_URL_UNPOOLED: z
-    .string()
-    .refine((value) => /^postgres(ql)?:\/\//.test(value), 'DATABASE_URL_UNPOOLED must be a postgres:// URL')
-    .optional(),
-  BETTER_AUTH_SECRET: z.string().min(32, 'BETTER_AUTH_SECRET must be at least 32 characters'),
+  DATABASE_URL_UNPOOLED: postgresUrl('DATABASE_URL_UNPOOLED').optional(),
+  BETTER_AUTH_SECRET: envFields.betterAuthSecret,
   /**
    * Dedicated KDF input for webhook-secret encryption (auth review 2026-11-11, M6).
    * BETTER_AUTH_SECRET is shared across every KitStak app, so deriving the webhook key
@@ -58,41 +41,35 @@ const envSchema = z.object({
     .string()
     .min(32, 'WEBHOOK_KDF_SECRET_PREVIOUS must be at least 32 characters')
     .optional(),
-  BETTER_AUTH_URL: z.url('BETTER_AUTH_URL must be an absolute URL'),
-  NEXT_PUBLIC_APP_URL: z.url().optional(),
+  BETTER_AUTH_URL: envFields.betterAuthUrl,
+  NEXT_PUBLIC_APP_URL: envFields.appUrl,
   /** KitStak Projects origin (deep links, app switcher). */
-  NEXT_PUBLIC_PROJECTS_URL: z.url().default(defaultAppOrigin('projects')),
+  NEXT_PUBLIC_PROJECTS_URL: envFields.siblingUrl('projects'),
   /** KitStak Pulse origin (app switcher, Profit tab deep links). */
-  NEXT_PUBLIC_PULSE_URL: z.url().default(defaultAppOrigin('pulse')),
+  NEXT_PUBLIC_PULSE_URL: envFields.siblingUrl('pulse'),
   /** KitStak Crew origin (app switcher). */
-  NEXT_PUBLIC_CREW_URL: z.url().default(defaultAppOrigin('crew')),
+  NEXT_PUBLIC_CREW_URL: envFields.siblingUrl('crew'),
   /** KitStak Ledger origin (app switcher, Money tab and balance links; docs/ledger/SPEC.md 9.6). */
-  NEXT_PUBLIC_LEDGER_URL: z.url().default(defaultAppOrigin('ledger')),
-  TRUSTED_ORIGINS: commaList,
+  NEXT_PUBLIC_LEDGER_URL: envFields.siblingUrl('ledger'),
+  TRUSTED_ORIGINS: envFields.trustedOrigins,
   /**
    * Cookie Domain for cross-subdomain SSO (`.kitstak.io` in prod). Leave unset in dev —
    * localhost ports already share host-only `kitstak.*` cookies (BLUEPRINT.md §1.2).
    */
-  AUTH_COOKIE_DOMAIN: z
-    .string()
-    .regex(
-      /^\.?[a-z0-9-]+(\.[a-z0-9-]+)+$/i,
-      'AUTH_COOKIE_DOMAIN must be a bare cookie domain like .kitstak.io (no scheme, no port)',
-    )
-    .optional(),
+  AUTH_COOKIE_DOMAIN: envFields.authCookieDomain('.kitstak.io'),
   /**
    * Client-IP trust for Better Auth's shared DB rate limiter (round-2 NEW-3; same
    * contract as WMS): unset/'0' → Better Auth defaults (Vercel-safe), '1' → the fronting
    * proxy overwrites x-forwarded-for / x-real-ip, anything else → comma list of trusted
    * proxy IPs/CIDRs walked right-to-left (nginx / Cloudflare).
    */
-  TRUST_PROXY: z.string().optional(),
+  TRUST_PROXY: envFields.trustProxy,
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
   /** Bearer token for scheduled routes (Vercel Cron sends `Authorization: Bearer $CRON_SECRET`). */
-  CRON_SECRET: z.string().min(16).optional(),
+  CRON_SECRET: envFields.cronSecret,
   /** Optional token that unlocks the detailed /api/v1/health payload in production. */
-  HEALTH_TOKEN: z.string().min(24, 'HEALTH_TOKEN must be at least 24 characters').optional(),
-  DB_POOL_MAX: z.coerce.number().int().min(1).max(200).default(10),
+  HEALTH_TOKEN: envFields.healthToken,
+  DB_POOL_MAX: envFields.dbPoolMax(10),
   UPLOAD_DIR: z.string().default('.data/uploads'),
   /** Vercel Blob credentials. When either is set, uploads go to Blob instead of local disk. */
   BLOB_READ_WRITE_TOKEN: z.string().min(1).optional(),
@@ -135,67 +112,22 @@ function withIntegrationFallbacks(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv 
   };
 }
 
-let cached: ServerEnv | undefined;
+/** CRM trusts no sibling origin and no extra local ports; `Object.keys(env)` lists the set variables. */
+const server = createServerEnv(envSchema, { prepare: withIntegrationFallbacks, enumerable: true });
 
 /**
  * Parse and validate `process.env`. Throws a single readable error on failure. On a Vercel preview the
  * sign in addresses are this preview's own (`withVercelPreviewOrigins`, docs/DEPLOYMENT.md).
  */
-export function loadEnv(source: NodeJS.ProcessEnv = process.env): ServerEnv {
-  const result = envSchema.safeParse(withVercelPreviewOrigins(withIntegrationFallbacks(source)));
-  if (!result.success) {
-    const issues = result.error.issues
-      .map((issue) => `  - ${issue.path.join('.') || '(root)'}: ${issue.message}`)
-      .join('\n');
-    throw new Error(`Invalid server environment configuration:\n${issues}`);
-  }
-  return result.data;
-}
-
-function getEnv(): ServerEnv {
-  cached ??= loadEnv();
-  return cached;
-}
+export const loadEnv: (source?: NodeJS.ProcessEnv) => ServerEnv = server.loadEnv;
 
 /** Lazily validated, read-only view of the server environment. */
-export const env: Readonly<ServerEnv> = new Proxy({} as ServerEnv, {
-  get(_target, property: string | symbol) {
-    return getEnv()[property as keyof ServerEnv];
-  },
-  has(_target, property: string | symbol) {
-    return property in getEnv();
-  },
-  ownKeys() {
-    return Reflect.ownKeys(getEnv());
-  },
-  getOwnPropertyDescriptor(_target, property: string | symbol) {
-    const value = getEnv()[property as keyof ServerEnv];
-    return value === undefined ? undefined : { value, enumerable: true, configurable: true };
-  },
-  set() {
-    throw new Error('env is read-only');
-  },
-});
+export const env: Readonly<ServerEnv> = server.env;
 
-export const isProduction = (): boolean => getEnv().NODE_ENV === 'production';
+export const isProduction: () => boolean = server.isProduction;
 
 /** This app's public origin (links in emails). */
-export function appUrl(): string {
-  const current = getEnv();
-  return (current.NEXT_PUBLIC_APP_URL ?? current.BETTER_AUTH_URL).replace(/\/+$/, '');
-}
+export const appUrl: () => string = server.appUrl;
 
 /** All origins allowed to perform mutating requests (app URL + configured extras). */
-export function trustedOrigins(): string[] {
-  const current = getEnv();
-  const origins = new Set<string>([new URL(current.BETTER_AUTH_URL).origin]);
-  if (current.NEXT_PUBLIC_APP_URL) origins.add(new URL(current.NEXT_PUBLIC_APP_URL).origin);
-  for (const origin of current.TRUSTED_ORIGINS) {
-    try {
-      origins.add(new URL(origin).origin);
-    } catch {
-      throw new Error(`TRUSTED_ORIGINS contains an invalid URL: ${origin}`);
-    }
-  }
-  return [...origins];
-}
+export const trustedOrigins: () => string[] = server.trustedOrigins;

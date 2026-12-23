@@ -4,18 +4,7 @@
  * graph does not crash; real use fails fast listing every invalid variable.
  */
 import { z } from 'zod';
-import { withVercelPreviewOrigins } from '@kitstak/auth/vercel-preview';
-import { defaultAppOrigin } from '@kitstak/ui/app-urls';
-
-const commaList = z
-  .string()
-  .optional()
-  .transform((value) =>
-    (value ?? '')
-      .split(',')
-      .map((entry) => entry.trim())
-      .filter((entry) => entry.length > 0),
-  );
+import { createServerEnv, envFields } from '@kitstak/auth/server-env';
 
 /** An optional string where an empty value (a blank line in an env file) means "not set". */
 const optionalText = z
@@ -27,44 +16,35 @@ const optionalText = z
   });
 
 const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  DATABASE_URL: z
-    .string()
-    .min(1, 'DATABASE_URL is required')
-    .refine((value) => /^postgres(ql)?:\/\//.test(value), 'DATABASE_URL must be a postgres:// URL'),
-  BETTER_AUTH_SECRET: z.string().min(32, 'BETTER_AUTH_SECRET must be at least 32 characters'),
-  BETTER_AUTH_URL: z.url('BETTER_AUTH_URL must be an absolute URL'),
-  NEXT_PUBLIC_APP_URL: z.url().optional(),
-  TRUSTED_ORIGINS: commaList,
+  NODE_ENV: envFields.nodeEnv,
+  DATABASE_URL: envFields.databaseUrl,
+  BETTER_AUTH_SECRET: envFields.betterAuthSecret,
+  BETTER_AUTH_URL: envFields.betterAuthUrl,
+  NEXT_PUBLIC_APP_URL: envFields.appUrl,
+  TRUSTED_ORIGINS: envFields.trustedOrigins,
   /** Launcher tile targets (BLUEPRINT.md §6). Absolute origins of the sibling apps. */
-  NEXT_PUBLIC_CRM_URL: z.url().default(defaultAppOrigin('crm')),
-  NEXT_PUBLIC_WMS_URL: z.url().default(defaultAppOrigin('wms')),
-  NEXT_PUBLIC_PROJECTS_URL: z.url().default(defaultAppOrigin('projects')),
-  NEXT_PUBLIC_PULSE_URL: z.url().default(defaultAppOrigin('pulse')),
+  NEXT_PUBLIC_CRM_URL: envFields.siblingUrl('crm'),
+  NEXT_PUBLIC_WMS_URL: envFields.siblingUrl('wms'),
+  NEXT_PUBLIC_PROJECTS_URL: envFields.siblingUrl('projects'),
+  NEXT_PUBLIC_PULSE_URL: envFields.siblingUrl('pulse'),
   /** KitStak Crew origin (launcher tile, palette entry and guide steps; docs/crew/SPEC.md 8.7). */
-  NEXT_PUBLIC_CREW_URL: z.url().default(defaultAppOrigin('crew')),
+  NEXT_PUBLIC_CREW_URL: envFields.siblingUrl('crew'),
   /** KitStak Ledger origin (launcher tile, money tiles and guide steps; docs/ledger/SPEC.md 9.7). */
-  NEXT_PUBLIC_LEDGER_URL: z.url().default(defaultAppOrigin('ledger')),
+  NEXT_PUBLIC_LEDGER_URL: envFields.siblingUrl('ledger'),
   /**
    * Cookie domain for cross-subdomain SSO (`.kitstak.io` in prod). Leave unset in dev:
    * localhost ports already share host-only `kitstak.*` cookies (BLUEPRINT.md §1.2).
    */
-  AUTH_COOKIE_DOMAIN: z
-    .string()
-    .regex(
-      /^\.?[a-z0-9-]+(\.[a-z0-9-]+)+$/i,
-      'AUTH_COOKIE_DOMAIN must be a bare cookie domain like .kitstak.io (no scheme, no port)',
-    )
-    .optional(),
+  AUTH_COOKIE_DOMAIN: envFields.authCookieDomain('.kitstak.io'),
   /** Client-IP trust for Better Auth's shared DB rate limiter (same contract as CRM/WMS). */
-  TRUST_PROXY: z.string().optional(),
+  TRUST_PROXY: envFields.trustProxy,
   /**
    * Slug of the org that owns the (single-tenant) WMS install. The launcher's setup
    * guide shows WMS steps only for this org: WMS tables are not org-scoped, so reading
    * them for any other org would leak the install's state (docs/integration/ONBOARDING.md).
    */
   WMS_PLATFORM_ORG_SLUG: z.string().min(1).default('kitstak'),
-  DB_POOL_MAX: z.coerce.number().int().min(1).max(200).default(5),
+  DB_POOL_MAX: envFields.dbPoolMax(5),
 
   // Signup and billing (docs/billing/CONTRACTS.md section 16.1). All optional. Secrets are read
   // here and from nowhere else; none of them ever belongs in the repo.
@@ -125,42 +105,20 @@ const envSchema = z.object({
 
 export type ServerEnv = z.infer<typeof envSchema>;
 
-let cached: ServerEnv | undefined;
+/** The Portal trusts no sibling origin and no extra local ports. */
+const server = createServerEnv(envSchema);
+const { getEnv } = server;
 
 /**
  * Parse and validate `process.env`. Throws a single readable error on failure. On a Vercel preview the
  * sign in addresses are this preview's own (`withVercelPreviewOrigins`, docs/DEPLOYMENT.md).
  */
-export function loadEnv(source: NodeJS.ProcessEnv = process.env): ServerEnv {
-  const result = envSchema.safeParse(withVercelPreviewOrigins(source));
-  if (!result.success) {
-    const issues = result.error.issues
-      .map((issue) => `  - ${issue.path.join('.') || '(root)'}: ${issue.message}`)
-      .join('\n');
-    throw new Error(`Invalid server environment configuration:\n${issues}`);
-  }
-  return result.data;
-}
-
-function getEnv(): ServerEnv {
-  cached ??= loadEnv();
-  return cached;
-}
+export const loadEnv: (source?: NodeJS.ProcessEnv) => ServerEnv = server.loadEnv;
 
 /** Lazily validated, read-only view of the server environment. */
-export const env: Readonly<ServerEnv> = new Proxy({} as ServerEnv, {
-  get(_target, property: string | symbol) {
-    return getEnv()[property as keyof ServerEnv];
-  },
-  has(_target, property: string | symbol) {
-    return property in getEnv();
-  },
-  set() {
-    throw new Error('env is read-only');
-  },
-});
+export const env: Readonly<ServerEnv> = server.env;
 
-export const isProduction = (): boolean => getEnv().NODE_ENV === 'production';
+export const isProduction: () => boolean = server.isProduction;
 
 /**
  * Terms and Privacy links. Default: the pages on the marketing site, which carry the billing rules
@@ -175,17 +133,5 @@ export function legalUrls(): { terms: string; privacy: string } {
   };
 }
 
-/** All origins allowed to perform mutating requests (own URL + sibling apps + extras). */
-export function trustedOrigins(): string[] {
-  const current = getEnv();
-  const origins = new Set<string>([new URL(current.BETTER_AUTH_URL).origin]);
-  if (current.NEXT_PUBLIC_APP_URL) origins.add(new URL(current.NEXT_PUBLIC_APP_URL).origin);
-  for (const origin of current.TRUSTED_ORIGINS) {
-    try {
-      origins.add(new URL(origin).origin);
-    } catch {
-      throw new Error(`TRUSTED_ORIGINS contains an invalid URL: ${origin}`);
-    }
-  }
-  return [...origins];
-}
+/** All origins allowed to perform mutating requests (own URL + extras). */
+export const trustedOrigins: () => string[] = server.trustedOrigins;
