@@ -129,7 +129,8 @@ export function apiRoute<P = Record<string, never>, T = unknown>(
 export interface FileAnswer {
   readonly fileName: string;
   readonly contentType: string;
-  readonly body: Uint8Array | string;
+  /** A stream is sent as it is produced ("Export everything"); bytes and text are sent whole. */
+  readonly body: Uint8Array | string | ReadableStream<Uint8Array>;
 }
 
 /**
@@ -142,7 +143,7 @@ export function apiFileRoute<P = Record<string, never>>(
 ) {
   return guardedRoute(handler, options, (file, cors) => {
     const body =
-      typeof file.body === 'string'
+      typeof file.body === 'string' || file.body instanceof ReadableStream
         ? file.body
         : new Blob([new Uint8Array(file.body)], { type: file.contentType });
     const safeName = file.fileName.replace(/[^A-Za-z0-9._-]+/g, '-');
