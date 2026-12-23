@@ -1,0 +1,316 @@
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { MODULES } from '@kitstak/entitlements/modules';
+import { sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { Pool } from 'pg';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import {
+  NOTIFICATION_APPS,
+  NotificationInputError,
+  addNotifications,
+  archiveNotifications,
+  countUnreadNotifications,
+  isInternalPath,
+  listNotifications,
+  markNotificationsRead,
+  purgeReadNotifications,
+  type NotificationExecutor,
+} from '../src';
+
+vi.setConfig({ testTimeout: 60_000 });
+
+const migration = readFileSync(
+  new URL('../../../db/drizzle/0064_notifications.sql', import.meta.url),
+  'utf8',
+);
+
+describe('the notification contract', () => {
+  it('names exactly the licensable apps, in code and in the table', () => {
+    expect([...NOTIFICATION_APPS]).toEqual([...MODULES]);
+    const list = /app text NOT NULL CHECK \(app IN \(([^)]+)\)\)/.exec(migration)?.[1];
+    expect(list?.split(',').map((name) => name.trim().replaceAll("'", ''))).toEqual([...MODULES]);
+  });
+
+  it('keeps the table closed: row level security on, nothing for PUBLIC, no policy of its own', () => {
+    expect(migration).toContain('ALTER TABLE core.notification_items ENABLE ROW LEVEL SECURITY');
+    expect(migration).toContain('REVOKE ALL ON core.notification_items FROM PUBLIC');
+    expect(migration).not.toMatch(/CREATE POLICY|GRANT /);
+  });
+
+  it('accepts only a path inside the app as a link', () => {
+    for (const path of ['/', '/me', '/time-off?id=1#top']) expect(isInternalPath(path)).toBe(true);
+    for (const path of [
+      '',
+      'me',
+      '//evil.example',
+      '/\\evil.example',
+      'https://evil.example',
+      '/a\nb',
+      `/${'a'.repeat(2000)}`,
+    ])
+      expect(isInternalPath(path)).toBe(false);
+  });
+
+  it('refuses a scope or an input it would never store, before any statement runs', async () => {
+    const never: NotificationExecutor = {
+      execute: () => {
+        throw new Error('a statement ran');
+      },
+    };
+    const org = randomUUID();
+    const user = randomUUID();
+    const bad = (run: () => Promise<unknown>) => expect(run()).rejects.toBeInstanceOf(NotificationInputError);
+    await bad(() => listNotifications(never, { orgId: "x' or 1=1", userId: user, app: 'crew' }));
+    await bad(() => listNotifications(never, { orgId: org, userId: 'me', app: 'crew' }));
+    await bad(() => countUnreadNotifications(never, { orgId: org, userId: user, app: 'portal' as 'crew' }));
+    await bad(() => markNotificationsRead(never, { orgId: org, userId: '', app: 'crew' }));
+    await bad(() => archiveNotifications(never, { orgId: '', userId: user, app: 'crew' }, [randomUUID()]));
+    await bad(() => purgeReadNotifications(never, { orgId: org, app: 'crew' }, new Date('nope')));
+    const add = (input: Record<string, unknown>) =>
+      bad(() =>
+        addNotifications(never, { orgId: org, app: 'crew' }, [{ userId: user, kind: 'k', ...input }]),
+      );
+    await add({ userId: 'someone' });
+    await add({ kind: '' });
+    await add({ kind: 'k'.repeat(121) });
+    await add({ url: 'https://evil.example/' });
+    await add({ url: '//evil.example' });
+    await add({ params: [] });
+    await add({ subject: '' });
+    await add({ actorId: 'nobody' });
+    await bad(() =>
+      addNotifications(
+        never,
+        { orgId: org, app: 'crew' },
+        Array.from({ length: 501 }, () => ({ userId: user, kind: 'k' })),
+      ),
+    );
+    // Nothing to do is not a statement either.
+    expect(await addNotifications(never, { orgId: org, app: 'crew' }, [])).toBe(0);
+    expect(await markNotificationsRead(never, { orgId: org, userId: user, app: 'crew' }, ['not-an-id'])).toBe(
+      0,
+    );
+    expect(await archiveNotifications(never, { orgId: org, userId: user, app: 'crew' }, [])).toBe(0);
+    expect(await listNotifications(never, { orgId: org, userId: user, app: 'crew' }, { kinds: [] })).toEqual(
+      [],
+    );
+  });
+});
+
+const withDb = !!process.env.DATABASE_URL || !!process.env.REQUIRE_DB || !!process.env.CI;
+
+describe.skipIf(!withDb)('core.notification_items', () => {
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+  const db = drizzle(pool);
+  afterAll(() => pool.end());
+
+  /** Two organizations and two people, rolled back when the test ends. */
+  async function world<T>(
+    run: (
+      tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+      ids: { orgA: string; orgB: string; ann: string; bob: string },
+    ) => Promise<T>,
+  ): Promise<void> {
+    const ids = { orgA: randomUUID(), orgB: randomUUID(), ann: randomUUID(), bob: randomUUID() };
+    await db
+      .transaction(async (tx) => {
+        for (const org of [ids.orgA, ids.orgB])
+          await tx.execute(
+            sql`insert into core.organization(id,name,slug,created_at) values(${org},'Notices',${org},now())`,
+          );
+        for (const user of [ids.ann, ids.bob])
+          await tx.execute(
+            sql`insert into core."user"(id,name,email,email_verified,created_at,updated_at) values(${user},'Reader',${user + '@example.test'},true,now(),now())`,
+          );
+        await run(tx, ids);
+        throw new Rollback();
+      })
+      .catch((error: unknown) => {
+        if (!(error instanceof Rollback)) throw error;
+      });
+  }
+  class Rollback extends Error {}
+
+  it('adds, lists newest first, counts, marks read and puts away for one reader', () =>
+    world(async (tx, { orgA, ann }) => {
+      const me = { orgId: orgA, userId: ann, app: 'crew' } as const;
+      expect(
+        await addNotifications(tx, me, [
+          { userId: ann, kind: 'time_off_asked', params: { name: 'Sam' }, url: '/time-off' },
+        ]),
+      ).toBe(1);
+      await tx.execute(
+        sql`update core.notification_items set created_at = now() - interval '1 hour' where org_id = ${orgA}`,
+      );
+      await addNotifications(tx, me, [{ userId: ann, kind: 'schedule_published', actorId: ann }]);
+      const list = await listNotifications(tx, me);
+      expect(list.map((row) => row.kind)).toEqual(['schedule_published', 'time_off_asked']);
+      expect(list[1]).toMatchObject({
+        params: { name: 'Sam' },
+        url: '/time-off',
+        subject: null,
+        readAt: null,
+      });
+      expect(list[0]).toMatchObject({ params: {}, url: null, actorId: ann });
+      expect(list[0]!.createdAt).toBeInstanceOf(Date);
+      expect(await listNotifications(tx, me, { limit: 1 })).toHaveLength(1);
+      expect(await listNotifications(tx, me, { kinds: ['time_off_asked'] })).toHaveLength(1);
+      expect(await countUnreadNotifications(tx, me)).toBe(2);
+
+      expect(await markNotificationsRead(tx, me, [list[1]!.id, 'not-an-id'])).toBe(1);
+      expect(await markNotificationsRead(tx, me, [list[1]!.id])).toBe(0);
+      expect(await countUnreadNotifications(tx, me)).toBe(1);
+      expect((await listNotifications(tx, me, { unreadOnly: true })).map((row) => row.id)).toEqual([
+        list[0]!.id,
+      ]);
+
+      expect(await archiveNotifications(tx, me, [list[0]!.id])).toBe(1);
+      expect(await archiveNotifications(tx, me, [list[0]!.id])).toBe(0);
+      expect(await countUnreadNotifications(tx, me)).toBe(0);
+      expect((await listNotifications(tx, me)).map((row) => row.id)).toEqual([list[1]!.id]);
+      expect(await markNotificationsRead(tx, me)).toBe(0);
+    }));
+
+  it('replaces the older notification about the same subject, for that reader only', () =>
+    world(async (tx, { orgA, ann, bob }) => {
+      const owner = { orgId: orgA, app: 'crew' } as const;
+      await addNotifications(tx, owner, [
+        { userId: ann, kind: 'time_off_asked', subject: 'time_off:1' },
+        { userId: bob, kind: 'time_off_asked', subject: 'time_off:1' },
+        { userId: ann, kind: 'time_off_asked', subject: 'time_off:2' },
+      ]);
+      await addNotifications(tx, owner, [{ userId: ann, kind: 'time_off_approved', subject: 'time_off:1' }]);
+      const mine = await listNotifications(tx, { ...owner, userId: ann });
+      expect(mine.map((row) => `${row.kind} ${row.subject}`).sort()).toEqual([
+        'time_off_approved time_off:1',
+        'time_off_asked time_off:2',
+      ]);
+      expect(await listNotifications(tx, { ...owner, userId: bob })).toHaveLength(1);
+      // The same subject in another app is another thing.
+      await addNotifications(tx, { orgId: orgA, app: 'ledger' }, [
+        { userId: ann, kind: 'bill.approved', subject: 'time_off:2' },
+      ]);
+      expect(await listNotifications(tx, { ...owner, userId: ann })).toHaveLength(2);
+    }));
+
+  it('never crosses an organization, a reader or an app', () =>
+    world(async (tx, { orgA, orgB, ann, bob }) => {
+      await addNotifications(tx, { orgId: orgA, app: 'crew' }, [{ userId: ann, kind: 'a_crew_ann' }]);
+      await addNotifications(tx, { orgId: orgA, app: 'crew' }, [{ userId: bob, kind: 'a_crew_bob' }]);
+      await addNotifications(tx, { orgId: orgA, app: 'ledger' }, [{ userId: ann, kind: 'a_ledger_ann' }]);
+      await addNotifications(tx, { orgId: orgB, app: 'crew' }, [{ userId: ann, kind: 'b_crew_ann' }]);
+      const mine = { orgId: orgA, userId: ann, app: 'crew' } as const;
+      const [own] = await listNotifications(tx, mine);
+      expect((await listNotifications(tx, mine)).map((row) => row.kind)).toEqual(['a_crew_ann']);
+      expect(await countUnreadNotifications(tx, mine)).toBe(1);
+
+      const others = [
+        { orgId: orgA, userId: bob, app: 'crew' },
+        { orgId: orgA, userId: ann, app: 'ledger' },
+        { orgId: orgB, userId: ann, app: 'crew' },
+      ] as const;
+      for (const other of others) {
+        // Knowing the id of someone else's row changes nothing.
+        expect(await markNotificationsRead(tx, other, [own!.id])).toBe(0);
+        expect(await archiveNotifications(tx, other, [own!.id])).toBe(0);
+        expect((await listNotifications(tx, other)).map((row) => row.id)).not.toContain(own!.id);
+      }
+      // Marking everything read in one scope leaves the three others unread.
+      expect(await markNotificationsRead(tx, mine)).toBe(1);
+      for (const other of others) expect(await countUnreadNotifications(tx, other)).toBe(1);
+      // A purge takes one app in one organization.
+      await tx.execute(
+        sql`update core.notification_items set read_at = now() - interval '1 day' where user_id in (${ann}, ${bob})`,
+      );
+      expect(await purgeReadNotifications(tx, { orgId: orgA, app: 'crew' }, new Date())).toBe(2);
+      const left = await tx.execute(
+        sql`select org_id, app from core.notification_items where user_id in (${ann}, ${bob}) order by app`,
+      );
+      expect(left.rows).toEqual([
+        { org_id: orgB, app: 'crew' },
+        { org_id: orgA, app: 'ledger' },
+      ]);
+    }));
+
+  it('purges what was read long ago and keeps the unread and the recently read', () =>
+    world(async (tx, { orgA, ann }) => {
+      const me = { orgId: orgA, userId: ann, app: 'pulse' } as const;
+      await addNotifications(tx, me, [
+        { userId: ann, kind: 'read_long_ago' },
+        { userId: ann, kind: 'read_today' },
+        { userId: ann, kind: 'old_unread' },
+      ]);
+      await tx.execute(
+        sql`update core.notification_items set created_at = now() - interval '200 days',
+              read_at = case kind when 'read_long_ago' then now() - interval '100 days' when 'read_today' then now() end
+            where org_id = ${orgA}`,
+      );
+      expect(await purgeReadNotifications(tx, me, new Date(Date.now() - 90 * 86_400_000))).toBe(1);
+      expect((await listNotifications(tx, me)).map((row) => row.kind).sort()).toEqual([
+        'old_unread',
+        'read_today',
+      ]);
+    }));
+
+  it('holds the same rules in the table as in code', () =>
+    world(async (tx, { orgA, ann }) => {
+      const insert = (column: string, value: string) =>
+        tx.transaction((inner) =>
+          inner.execute(
+            sql`insert into core.notification_items(org_id,user_id,app,kind,${sql.raw(column)}) values(${orgA},${ann},'crew','k',${sql.raw(value)})`,
+          ),
+        );
+      await expect(insert('url', `'//evil.example'`)).rejects.toThrow();
+      await expect(insert('url', `'/\\evil.example'`)).rejects.toThrow();
+      await expect(insert('url', `'https://evil.example'`)).rejects.toThrow();
+      await expect(insert('params', `'[]'::jsonb`)).rejects.toThrow();
+      await expect(insert('subject', `''`)).rejects.toThrow();
+      await expect(insert('url', `'/'`)).resolves.toBeDefined();
+      await expect(insert('url', `'/me'`)).resolves.toBeDefined();
+      await expect(
+        tx.transaction((inner) =>
+          inner.execute(
+            sql`insert into core.notification_items(org_id,user_id,app,kind) values(${orgA},${ann},'portal','k')`,
+          ),
+        ),
+      ).rejects.toThrow();
+    }));
+
+  it('goes with its organization and its reader', () =>
+    world(async (tx, { orgA, orgB, ann, bob }) => {
+      await addNotifications(tx, { orgId: orgA, app: 'crew' }, [{ userId: ann, kind: 'k', actorId: bob }]);
+      await addNotifications(tx, { orgId: orgB, app: 'crew' }, [{ userId: ann, kind: 'k' }]);
+      await addNotifications(tx, { orgId: orgB, app: 'crew' }, [{ userId: bob, kind: 'k' }]);
+      await tx.execute(sql`delete from core."user" where id = ${bob}`);
+      expect((await listNotifications(tx, { orgId: orgA, userId: ann, app: 'crew' }))[0]).toMatchObject({
+        actorId: null,
+      });
+      await tx.execute(sql`delete from core.organization where id = ${orgB}`);
+      const left = await tx.execute(
+        sql`select org_id from core.notification_items where user_id in (${ann}, ${bob})`,
+      );
+      expect(left.rows).toEqual([{ org_id: orgA }]);
+    }));
+
+  it('gives a guarded app role nothing until its own runner grants it', () =>
+    world(async (tx, { orgA, ann }) => {
+      await addNotifications(tx, { orgId: orgA, app: 'pulse' }, [{ userId: ann, kind: 'k' }]);
+      const [role] = (await tx.execute(sql`select 1 from pg_roles where rolname = 'pulse_app'`)).rows;
+      expect(role).toBeDefined();
+      const granted = (
+        await tx.execute(
+          sql`select has_table_privilege('pulse_app', 'core.notification_items', 'select') as yes`,
+        )
+      ).rows[0] as { yes: boolean };
+      if (granted.yes) return; // Pulse has moved onto the service; its own tests cover the policy.
+      await tx.execute(
+        sql`select set_config('pulse.org_id', ${orgA}, true), set_config('core.org_id', ${orgA}, true)`,
+      );
+      await tx.execute(sql`set local role pulse_app`);
+      await expect(
+        tx.transaction((inner) => listNotifications(inner, { orgId: orgA, userId: ann, app: 'pulse' })),
+      ).rejects.toThrow();
+      await tx.execute(sql`reset role`);
+    }));
+});
