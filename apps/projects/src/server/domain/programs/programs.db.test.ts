@@ -276,6 +276,21 @@ describe.skipIf(!ready)('programs: create, isolation and guards', () => {
     await expect(programs.requireProgram(member, programId, 'build:plan')).resolves.toBeDefined();
   });
 
+  it('reads the roles for a list of programs in one go and agrees with the one at a time check', async () => {
+    const viewer = await org.member('viewer', 'Vic Viewer');
+    const { db } = await import('@/server/db');
+    const { projects } = await import('@/server/db/schema');
+    const { eq } = await import('drizzle-orm');
+    const { roleForProject, rolesForProjects } = await import('../access');
+    const rows = await db.select().from(projects).where(eq(projects.orgId, owner.orgId));
+    expect(rows.length).toBeGreaterThan(0);
+    for (const ctx of [owner, member, viewer]) {
+      const single = await Promise.all(rows.map((row) => roleForProject(ctx, row)));
+      expect(await rolesForProjects(ctx, rows)).toEqual(single);
+    }
+    expect(await rolesForProjects(owner, [])).toEqual([]);
+  });
+
   it('makes builds in a project too, which are not billed without a job', async () => {
     const build = await programs.createBuild(owner, 'FRA', {
       buildDate: '2026-11-25',

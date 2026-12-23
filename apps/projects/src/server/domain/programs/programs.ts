@@ -35,7 +35,7 @@ import {
 } from '@/lib/program-types';
 import { routes } from '@/lib/routes';
 import { toStatusDTO, type DomainContext } from '../_shared';
-import { requireOrg, roleForProject, visibleProjectsWhere } from '../access';
+import { requireOrg, rolesForProjects, visibleProjectsWhere } from '../access';
 import { projectAllows } from '../authz';
 import { logActivity } from '../activity';
 import { getPeople } from '../people';
@@ -108,8 +108,8 @@ async function listItems(
   const [settings, money, roles, starred, owners] = await Promise.all([
     settingsFor(executor, ids),
     seesMoneyFor(ctx, ids, executor),
-    // The same role the server checks a new build against (requireProject), one program at a time.
-    Promise.all(rows.map((row) => roleForProject(ctx, row, executor))),
+    // The same role the server checks a new build against (requireProject), in one member query.
+    rolesForProjects(ctx, rows, executor),
     executor
       .select({ id: favorites.entityId })
       .from(favorites)
