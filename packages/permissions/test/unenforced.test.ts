@@ -8,7 +8,7 @@
  *  - a key on the list that code now names fails here until it is taken off the list.
  *
  * "Names" means the key appears as a whole string literal in WMS source (server, routes, screens),
- * outside tests. The catalog and the generated role tables live in packages and are not read. The
+ * outside tests and outside the tenant migrations, which only grant keys to seeded roles. The catalog and the generated role tables live in packages and are not read. The
  * pinned keys are the mobile RF screens that do not exist yet, the barcode template keys and a few
  * single actions. Whether to build or remove each one is an owner decision (OR-70).
  */
@@ -19,7 +19,9 @@ import { PERMISSION_KEYS } from '../../db/src/wms-permission-catalog';
 import pinned from './unenforced-wms.json';
 
 const root = join(import.meta.dirname, '../../..');
-const SKIP = /(\.test\.tsx?|\.d\.ts)$|\/(node_modules|\.next|tests|drizzle|golden)\//;
+// `server/tenancy/migrations.ts` grants keys to seeded roles in SQL. A grant is not a check.
+const SKIP =
+  /(\.test\.tsx?|\.d\.ts)$|\/(node_modules|\.next|tests|drizzle|golden)\/|\/server\/tenancy\/migrations\.ts$/;
 
 function sources(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
