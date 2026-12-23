@@ -38,21 +38,16 @@ export function uploadForParse(
       reject(new ApiClientError('NETWORK_ERROR', 'Network error. Check your connection and try again.', 0));
     xhr.onabort = () => reject(new DOMException('Aborted', 'AbortError'));
     xhr.onload = () => {
-      let envelope: ApiEnvelope<ParseFileResult>;
+      const unexpected = 'The server sent back something unexpected. Try uploading the file again.';
+      let envelope: ApiEnvelope<ParseFileResult> | null;
       try {
-        envelope = JSON.parse(xhr.responseText) as ApiEnvelope<ParseFileResult>;
+        envelope = JSON.parse(xhr.responseText) as ApiEnvelope<ParseFileResult> | null;
       } catch {
-        reject(
-          new ApiClientError(
-            'INVALID_RESPONSE',
-            'The server sent back something unexpected. Try uploading the file again.',
-            xhr.status,
-          ),
-        );
+        reject(new ApiClientError('INVALID_RESPONSE', unexpected, xhr.status));
         return;
       }
-      if (envelope.ok) resolve(envelope.data);
-      else reject(apiFailure(xhr.status, envelope));
+      if (envelope?.ok) resolve(envelope.data);
+      else reject(apiFailure(xhr.status, envelope, unexpected));
     };
     signal?.addEventListener('abort', () => xhr.abort(), { once: true });
     const form = new FormData();
@@ -112,7 +107,8 @@ export async function requestExport(
     let code: ApiClientError['code'] = 'INTERNAL';
     try {
       const envelope = (await response.json()) as ApiEnvelope<unknown>;
-      if (!envelope.ok) {
+      // A body with no `error` keeps our own message.
+      if (!envelope.ok && envelope.error) {
         const failure = apiFailure(response.status, envelope);
         message = failure.message;
         code = failure.code;

@@ -92,21 +92,27 @@ export async function authenticateApiToken(headers: Headers): Promise<TokenPrinc
     );
     const orgId = result.rows[0]?.org_id;
     if (!orgId) throw new UnauthenticatedError('Invalid, revoked or expired API token');
-    const principal = await runForOrg(orgId, () => authenticateInWorkspace(headers, digest, false));
+    const row = await runForOrg(orgId, () => findLiveToken(digest));
     // The workspace role cannot read `core.sign_in_blocks`. The sign in role this request still
-    // runs as (no organization bound yet) can, so the block is checked here, before any use.
-    if (await isSignInBlocked(db, principal.session.user.id))
+    // runs as (no organization bound yet) can, so the block is checked here, before any use:
+    // a switched off owner's token is refused and is not marked as used.
+    if (await isSignInBlocked(db, row.token.userId))
       throw new UnauthenticatedError('Invalid, revoked or expired API token');
-    return principal;
+    await runForOrg(orgId, () => touchLastUsed(row.token));
+    return principalFor(headers, row);
   }
-  return authenticateInWorkspace(headers, digest, true);
+  const row = await findLiveToken(digest);
+  // A switched off owner has no working token. Checked before the token is marked as used.
+  if (await isSignInBlocked(db, row.token.userId))
+    throw new UnauthenticatedError('Invalid, revoked or expired API token');
+  await touchLastUsed(row.token);
+  return principalFor(headers, row);
 }
 
-async function authenticateInWorkspace(
-  headers: Headers,
-  digest: string,
-  checkBlock: boolean,
-): Promise<TokenPrincipal> {
+type LiveToken = { readonly token: typeof apiTokens.$inferSelect; readonly owner: typeof user.$inferSelect };
+
+/** The token row and its owner, or a refusal: unknown, revoked and expired tokens all look alike. */
+async function findLiveToken(digest: string): Promise<LiveToken> {
   const now = new Date();
   const [row] = await db
     .select({ token: apiTokens, owner: user })
@@ -121,12 +127,14 @@ async function authenticateInWorkspace(
     )
     .limit(1);
   if (!row) throw new UnauthenticatedError('Invalid, revoked or expired API token');
-  // A switched off owner has no working token. Checked before the token is marked as used.
-  if (checkBlock && (await isSignInBlocked(db, row.token.userId)))
-    throw new UnauthenticatedError('Invalid, revoked or expired API token');
+  return row;
+}
 
+/** Marks the token as used, at most once a minute. Only after every refusal has had its turn. */
+async function touchLastUsed(token: LiveToken['token']): Promise<void> {
+  const now = new Date();
   // Core records authentication in the winning last-used update, once per token per minute.
-  if (shouldTouchLastUsed(row.token.lastUsedAt, now.getTime())) {
+  if (shouldTouchLastUsed(token.lastUsedAt, now.getTime())) {
     const cutoff = new Date(now.getTime() - TOKEN_LAST_USED_THROTTLE_MS);
     // AWAITED (best effort): the fire-and-forget UPDATE could still be in flight when the
     // response ended; a serverless suspend then freezes it mid-query and wedges the pooled
@@ -137,16 +145,16 @@ async function authenticateInWorkspace(
         .update(apiTokens)
         .set({ lastUsedAt: now })
         .where(
-          and(
-            eq(apiTokens.id, row.token.id),
-            or(isNull(apiTokens.lastUsedAt), lt(apiTokens.lastUsedAt, cutoff)),
-          ),
+          and(eq(apiTokens.id, token.id), or(isNull(apiTokens.lastUsedAt), lt(apiTokens.lastUsedAt, cutoff))),
         );
     } catch (error: unknown) {
-      logger.warn('api_token.touch_failed', { tokenId: row.token.id, error });
+      logger.warn('api_token.touch_failed', { tokenId: token.id, error });
     }
   }
+}
 
+function principalFor(headers: Headers, row: LiveToken): TokenPrincipal {
+  const now = new Date();
   const session = tokenSession(row.owner, {
     tokenId: row.token.id,
     orgId: row.token.orgId,

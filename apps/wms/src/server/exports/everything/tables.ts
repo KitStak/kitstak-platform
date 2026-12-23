@@ -8,10 +8,37 @@
  *
  * Left out on purpose (`EXCLUDED_TABLES` names each with the reason): sign-in data, integration
  * and carrier credentials, printer tokens, logs, run history, internal job tables and personal
- * screen preferences. `everything-tables.test.ts` fails when a table of the schema is in neither list.
+ * screen preferences. `everything-tables.test.ts` fails when a table of the schema file is in neither
+ * list, and `tests/unit/export-everything/export-everything.test.ts` when a table of the migrated
+ * database is.
  */
-import { getTableConfig, type PgColumn, type PgTable } from 'drizzle-orm/pg-core';
+import { getTableConfig, integer, text, type PgColumn, type PgTable } from 'drizzle-orm/pg-core';
 import * as s from '@/server/db/schema';
+
+/**
+ * Two tables that a migration makes with plain SQL (`drizzle/0004_runtime_tables_rls.sql`) and the
+ * app reads with plain SQL, so the schema file does not define them. Described here for the export
+ * only. The export test compares the columns with the database.
+ */
+const eodAutoCloseRules = s.wmsSchema.table('eod_auto_close_rules', {
+  id: text('id').primaryKey(),
+  warehouseId: text('warehouse_id').notNull(),
+  carrierConnectionId: text('carrier_connection_id').notNull(),
+  cutoffTime: text('cutoff_time').notNull(),
+  isActive: integer('is_active').notNull(),
+  lastRunDate: text('last_run_date'),
+  lastRunAt: text('last_run_at'),
+  lastResult: text('last_result'),
+  updatedAt: text('updated_at').notNull(),
+  updatedBy: text('updated_by'),
+});
+const packDrafts = s.wmsSchema.table('pack_drafts', {
+  orderId: text('order_id').primaryKey(),
+  stationId: text('station_id'),
+  state: text('state').notNull(),
+  updatedBy: text('updated_by'),
+  updatedAt: text('updated_at').notNull(),
+});
 
 export interface ExportTable {
   /** The file in the ZIP. */
@@ -133,6 +160,11 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
     about: 'Printout templates per client',
     table: s.printoutTemplateClients,
   },
+  {
+    file: 'end_of_day_auto_close_rules.csv',
+    about: 'Daily time each carrier setup closes its end of day',
+    table: eodAutoCloseRules,
+  },
   { file: 'vas_operations.csv', about: 'Value added service operations', table: s.vasOperations },
   { file: 'billing_contracts.csv', about: 'Client billing contracts', table: s.billingContracts },
   { file: 'billing_fees.csv', about: 'Fees of each billing contract', table: s.billingFees },
@@ -156,6 +188,11 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   { file: 'orders.csv', about: 'Orders', table: s.shipmentOrders },
   { file: 'order_lines.csv', about: 'Order lines', table: s.orderLines },
   { file: 'order_line_shortages.csv', about: 'Shortages on order lines', table: s.orderLineShortages },
+  {
+    file: 'packing_in_progress.csv',
+    about: 'Packing started and not finished: the packages and units saved so far, one row per order',
+    table: packDrafts,
+  },
   { file: 'shipments.csv', about: 'Shipments: one row per shipped package', table: s.shipments },
   { file: 'shipment_items.csv', about: 'Items in each shipped package', table: s.shipmentItems },
   { file: 'end_of_day_manifests.csv', about: 'End of day manifests', table: s.endOfDayManifests },
@@ -235,7 +272,21 @@ export const EXCLUDED_TABLES: Readonly<Record<string, string>> = {
   background_tasks: 'internal job table',
   import_batches: 'internal job table',
   import_rows: 'internal job table',
+  scheduler_lease: 'internal job table',
+  scheduler_task_runs: 'internal job table',
+  user_profiles: 'sign-in link of each person (their role is in users.csv)',
+  __tenant_migrations: 'internal record of database changes',
 };
+
+/** Listed tables that the schema file does not define: made by plain SQL, or defined in `@kitstak/db`. */
+export const TABLES_OUTSIDE_SCHEMA_FILE: readonly string[] = [
+  '__tenant_migrations',
+  'eod_auto_close_rules',
+  'pack_drafts',
+  'scheduler_lease',
+  'scheduler_task_runs',
+  'user_profiles',
+];
 
 /** A column name that must never be exported, whatever table it is on. */
 export const SECRET_COLUMN = /secret|token|password|credential|api_?key|_enc$|hash$/i;
