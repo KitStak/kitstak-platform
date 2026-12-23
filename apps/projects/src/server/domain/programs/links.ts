@@ -10,6 +10,7 @@ import { pulseReportLevel } from './pulse-report';
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { COUNTED_OUTPUT } from '@kitstak/db/programs';
 import {
+  listLinkedIds,
   listRecordLinks,
   RecordLinkError,
   unlinkRecords,
@@ -740,9 +741,18 @@ export async function projectProgramChips(
 
 /** The program made from or linked to each CRM deal, for the programs this person can open. */
 export async function programKeysByDeal(ctx: DomainContext): Promise<Map<string, string>> {
-  const result = await db.execute<{ deal_id: string; key: string }>(sql`
-    select l.to_id as deal_id, p.key from core.record_links l join pm.projects p on p.id::text = l.from_id
-    where l.org_id = ${ctx.orgId}::uuid and l.from_type = 'pm_program' and l.to_type = 'crm_deal'
-      and p.id in ${visibleProjectIds(ctx)}`);
-  return new Map(result.rows.map((row) => [row.deal_id, row.key]));
+  const [edges, open] = await Promise.all([
+    listLinkedIds(shared(db), ctx.orgId, 'pm_program', 'crm_deal'),
+    db
+      .select({ id: projects.id, key: projects.key })
+      .from(projects)
+      .where(sql`${projects.id} in ${visibleProjectIds(ctx)}`),
+  ]);
+  const keys = new Map(open.map((row) => [row.id, row.key]));
+  return new Map(
+    edges.flatMap((edge) => {
+      const key = keys.get(edge.fromId.toLowerCase());
+      return key ? [[edge.toId, key] as const] : [];
+    }),
+  );
 }
