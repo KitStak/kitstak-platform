@@ -49,7 +49,10 @@ vi.mock('@kitstak/entitlements/dev', async (original) => ({
 }));
 vi.mock('@kitstak/entitlements', async (original) => ({
   ...(await original<typeof import('@kitstak/entitlements')>()),
-  getModuleAccess: async (_db: unknown, _org: string, app: string) => state.access[app] ?? 'locked',
+  getModuleAccess: async (_db: unknown, _org: string, app: string, capability?: string) =>
+    state.switches.some((row) => row.capability === capability && !row.enabled)
+      ? 'locked'
+      : (state.access[app] ?? 'locked'),
 }));
 vi.mock('@kitstak/ledger-bridge', async (original) => ({
   ...(await original<typeof import('@kitstak/ledger-bridge')>()),
@@ -293,6 +296,14 @@ describe('the client panel in the WMS', () => {
     state.switches = [{ capability: 'wms.pulse.profit', enabled: false }];
     expect(ids(await clientPanel(db, admin(), CLIENT))).not.toContain('pulse.customer.profit');
     expect(reads.getClientPulse).not.toHaveBeenCalled();
+  });
+
+  it('leaves out the CRM accounts when the organization turned them off for the WMS', async () => {
+    state.switches = [{ capability: 'wms.crm.accounts', enabled: false }];
+    const panel = await clientPanel(db, admin(), CLIENT);
+    expect(ids(panel)).not.toContain('crm.customer.relationship');
+    expect(panel.actionLinks).not.toHaveProperty('crm.customer.relationship/edit');
+    expect(state.asked).toEqual([]);
   });
 
   it('leaves out a section whose app has nothing for the client or hides money', async () => {

@@ -6,6 +6,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { panelSection, type SectionContent } from '@kitstak/capabilities/entity-panel';
+import { integration, WMS_PROVIDERS } from '@kitstak/capabilities/registry';
 import { crmRead } from '@kitstak/db/crm-read';
 import { templateAssignment } from '@kitstak/db/member-roles';
 import {
@@ -19,6 +20,7 @@ import { projectViewer, type BridgeExecutor } from '@kitstak/pm-bridge';
 import { resolvePulseAccess } from '@kitstak/pulse-bridge';
 import type { AppDb } from '@/server/api/db';
 import type { AuthContext } from '@/server/auth/context';
+import { wmsSiblingLevel } from '@/server/auth/entitlements';
 import { crmAccountUrl, crmUrl } from '@/server/crm/accounts';
 import { crmMember, crmViewOf } from '@/server/crm/viewer';
 import { rowsOf } from '@/server/db/sql';
@@ -71,7 +73,10 @@ const money = (name: string, cents: string | number | null) =>
 export const crmRoles = (db: AppDb, who: Reader) =>
   orNothing('crm roles', NONE, async () => (await crmMember(db, who))?.roles ?? []);
 
-/** The CRM accounts linked to the client, on boards this person can open in the CRM. Null when there is none. */
+/**
+ * The CRM accounts linked to the client, on boards this person can open in the CRM. Null when there is none, or
+ * when the organization turned CRM accounts off for the WMS, as on the CRM card of the client page.
+ */
 export async function relationship(
   db: AppDb,
   who: Reader,
@@ -81,6 +86,8 @@ export async function relationship(
     await db.execute(sql`select to_regclass('crm.customer_links') is not null as ok`),
   );
   if (installed?.ok !== true) return null;
+  const level = await wmsSiblingLevel(db, who.orgId, ...integration(WMS_PROVIDERS.accounts, 'read'));
+  if (level === 'off') return null;
   const view = await crmViewOf(db, who);
   if (!view) return null;
   const accounts = rowsOf<{ id: string; board_id: string; name: string; slug: string }>(
