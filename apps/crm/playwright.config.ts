@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { LOCAL_ONLY_PROXY } from '@kitstak/config/playwright/local-hosts';
 import { chromiumLaunchOptions } from './e2e/support/browser';
 import { ADMIN_STORAGE_STATE, baseUrl } from './e2e/support/paths';
 
@@ -26,6 +27,8 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
   use: {
     baseURL: baseUrl(),
+    // Only this machine: a redirect or a link to any other host fails (F-147).
+    proxy: LOCAL_ONLY_PROXY,
     storageState: ADMIN_STORAGE_STATE,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
