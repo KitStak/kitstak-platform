@@ -122,3 +122,6 @@ default privileges of 0000). `src/server/domain/rls.db.test.ts` fails otherwise.
   `crew.notifications` across once, keeping ids, `params->>'subject'` becoming `subject`; safe to run again. A trigger
   on `crew.notifications` copies forward what the earlier release still writes until the new code is live. The old
   table is no longer read or written by the code and is dropped in a later release. Run the core runner first.
+- **0023_work_order_events** (EVT-06). Lets `crew_app` read `work_order.released.v1` events from the warehouse in the
+  workspace of `crew.org_id` (policy `crew_workflow_inbox` on `core.event_outbox`). Read only; its receipts stay under
+  `crew_receipts_read` and `crew_receipts_update` of 0021. Skipped when the role is missing. Safe to run again.

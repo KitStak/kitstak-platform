@@ -16,9 +16,9 @@ import type { PoolClient } from 'pg';
 export async function reconcileWorkspaceSignals(client: PoolClient, orgId: string) {
   const db = drizzle(client);
   const entitlements = db as unknown as EntitlementsDb;
-  const features = { pulse: 'pulse.app', projects: 'projects.app' };
+  const features = { pulse: 'pulse.app', projects: 'projects.app', crew: 'crew.app' };
   const snapshot = isDevAllowAll() ? null : await getEntitlementsFresh(entitlements, orgId, features);
-  for (const consumer of ['pulse', 'projects'] as const) {
+  for (const consumer of ['pulse', 'projects', 'crew'] as const) {
     const access = snapshot
       ? moduleAccess(snapshot[consumer])
       : offlineEntitlements()
