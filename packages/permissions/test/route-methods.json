@@ -100,6 +100,7 @@
     "GET /api/v1/dashboard-stream/[orgId]/[dashboardId] direct withApi 'dashboard:read' => crm.dashboards.read",
     "GET /api/v1/dashboards direct withApi 'dashboard:read' => crm.dashboards.read",
     "GET /api/v1/dashboards/[dashboardId] direct withApi 'dashboard:read' => crm.dashboards.read",
+    "GET /api/v1/export/everything.zip direct withApi 'data:export' => crm.data.export",
     "GET /api/v1/favorites direct withApi 'org:read' => core.org.read",
     "GET /api/v1/files/[fileId] direct withApi 'file:read' => crm.files.read",
     "GET /api/v1/health direct withApi 'public' => -",
