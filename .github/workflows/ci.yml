@@ -39,6 +39,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       check: ${{ steps.pick.outputs.check }}
+      skip: ${{ steps.pick.outputs.skip }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -69,8 +70,12 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.scope.outputs.check) }}
     services:
+      # The official image from Docker Hub, which does not rate limit public pulls from GitHub's
+      # own runners. The copy on public.ecr.aws allows 500 GB a month per source address without
+      # a sign in, and the runners share addresses, so pulls failed with "Data limit exceeded"
+      # (fix list F-135).
       postgres:
-        image: public.ecr.aws/docker/library/postgres:16
+        image: postgres:16
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -155,6 +160,22 @@ jobs:
           DIRECT_URL: postgres://postgres:postgres@127.0.0.1:5432/kitstak
           ENTITLEMENTS_DEV_ALLOW_ALL: '0'
         run: pnpm --filter ${{ matrix.filter }} build
+
+  # A job this change does not need still reports under its own name and runs nothing. The ruleset
+  # on main requires every app check before a merge, so without this a pull request that touches
+  # one app, or only docs, could never merge (fix list F-134).
+  skip:
+    name: ${{ matrix.name }}
+    needs: scope
+    if: ${{ needs.scope.outputs.skip != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    strategy:
+      matrix:
+        name: ${{ fromJSON(needs.scope.outputs.skip) }}
+    steps:
+      - name: Not needed for this change
+        run: echo "deploy/ci-scope.mjs found no change that this job checks."
 
   # Prettier over the whole repo (.prettierrc.json, .prettierignore). Fix with `pnpm format`.
   format:
