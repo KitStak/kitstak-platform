@@ -14,6 +14,7 @@
  * These follow each provider's published import columns; payroll should run one test import first.
  * Pure module: no database, no clock.
  */
+import { cutText } from '@kitstak/contracts/cut-text';
 import {
   addHours,
   dayHours,
@@ -80,12 +81,7 @@ const MAX_CODE = 40;
 
 /** Trims a typed code, keeps it short and on one line. Blank means "use the default". */
 export function cleanCode(value: unknown): string {
-  return typeof value === 'string'
-    ? value
-        .replace(/[\r\n,"]+/g, ' ')
-        .trim()
-        .slice(0, MAX_CODE)
-    : '';
+  return typeof value === 'string' ? cutText(value.replace(/[\r\n,"]+/g, ' ').trim(), MAX_CODE) : '';
 }
 
 /** Reads what is stored (any shape) into saved codes. */

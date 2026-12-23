@@ -2063,6 +2063,9 @@ importers:
 
   packages/pm-bridge:
     dependencies:
+      '@kitstak/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@kitstak/db':
         specifier: workspace:*
         version: link:../db
