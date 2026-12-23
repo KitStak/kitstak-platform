@@ -47,7 +47,10 @@ function iso(value: Date | string): string {
 export function SecurityTab() {
   return (
     <div className="flex flex-col gap-6" data-testid="profile-security">
-      <ChangePasswordCard />
+      {/* A person's own password: it changes in view only too. */}
+      <div data-plan-read="">
+        <ChangePasswordCard />
+      </div>
       <MySessionsCard />
       <SettingsCard title="Two-factor authentication">
         <SettingRow

@@ -125,3 +125,21 @@ default privileges of 0000). `src/server/domain/rls.db.test.ts` fails otherwise.
 - **0023_work_order_events** (EVT-06). Lets `crew_app` read `work_order.released.v1` events from the warehouse in the
   workspace of `crew.org_id` (policy `crew_workflow_inbox` on `core.event_outbox`). Read only; its receipts stay under
   `crew_receipts_read` and `crew_receipts_update` of 0021. Skipped when the role is missing. Safe to run again.
+- **0024_core_documents** (CORE-16). Crew files (card copies, punch photos, payroll files) move to the shared
+  documents service, `core.document_files` (core 0067, `@kitstak/documents`). Grants crew_app SELECT, INSERT, UPDATE
+  and DELETE there with the policy `crew_documents` (Crew files of the active organization only). Drops the two
+  foreign keys into `crew.attachments` (`punches_photo_id_fkey`, `payroll_exports_file_attachment_id_fkey`); Crew
+  keeps both links in code. Copies every file across once, keeping ids, with the checksum taken from the bytes; safe
+  to run again. A trigger on `crew.attachments` copies forward what the earlier release still writes and deletes what
+  it deletes, until the new code is live. The old table is no longer read or written by the code and is dropped in a
+  later release: drop the table, never empty it row by row, because the trigger deletes the Core copy of a deleted
+  row. Run the core runner first.
+- **0025_wage_week_lock** (DB-09). `crew.wage_lock_guard()` refuses (KC006) adding, changing or removing a wage in
+  `crew.person_wages` that applies to a day the person has on an approved week. A later start date, or reopening the
+  week, stays open. The note and the "sent to Pulse" stamp still change; the purge and deleting a person or an
+  organization pass. A wage save and an approval take the organization's wage lock (`crew.week_approval_wage_lock()`),
+  so the second one waits for the first. No rows and no tables change. Safe to run again.
+- **0026_approval_race** (F-183). A labor rule or a punch, and the approval of its week, wait for each other. The guards of
+  0006 take a lock shared and an approval takes it alone, always in this order: rules (one per organization), hours (one
+  per organization and week, `crew.week_hours_key()`), wages (0025). `lockApproval` and `lockWeekHours` in
+  `week-hours.ts` take the same locks before the hours are read. Clearing sample data takes the rules lock first (`lockAllApprovals`). No rows and no tables change. Safe to run again.

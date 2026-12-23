@@ -227,7 +227,6 @@ async function counts(orgId: string): Promise<Record<string, number>> {
     'expenses',
     'expense_lines',
     'reimbursement_payments',
-    'attachments',
     'bank_accounts',
     'bank_imports',
     'bank_lines',
@@ -248,6 +247,10 @@ async function counts(orgId: string): Promise<Record<string, number>> {
       );
       out[table] = result.rows[0]?.n ?? 0;
     }
+    const files = await db.execute<{ n: number }>(
+      sql`select count(*)::int as n from core.document_files where org_id = ${orgId}::uuid and app = 'ledger'`,
+    );
+    out.files = files.rows[0]?.n ?? 0;
     const check = await db
       .select({ id: accounts.id })
       .from(accounts)

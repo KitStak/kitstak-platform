@@ -1,7 +1,9 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { G_CHORDS } from './nav-registry';
+import { useCrmBoards } from '@/features/crm/api';
+import { buildNavCommands, gChordTargets, type NavCommand } from './nav-registry';
+import { useOrg } from './org-context';
 import { startRouteProgress } from './route-progress';
 import { useShellStore } from './store';
 
@@ -15,12 +17,25 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return Boolean(target.closest('[role="grid"] [data-editing="true"], [contenteditable="true"]'));
 }
 
+/** The pages this person has a G key for: what the key handler answers and the shortcut sheet lists. */
+export function useNavKeys(): readonly NavCommand[] {
+  const { org, permissions } = useOrg();
+  const crmBoards = useCrmBoards().data?.primary;
+  return useMemo(
+    () => buildNavCommands({ orgSlug: org.slug, crmBoards, permissions }).filter((command) => command.hint),
+    [org.slug, crmBoards, permissions],
+  );
+}
+
 /**
  * Global shortcuts: ⌘/Ctrl+K palette, ⌘/Ctrl+\ Workspaces menu (formerly the sidebar), "?" cheat sheet, and g-chords
- * (g h home, g m my work, g i inbox, g d dashboards, g p pipeline). Ignored while typing.
+ * (g h home, g m my work, g i inbox, g d dashboards, g p pipeline). Ignored while typing. A person
+ * has the g-chords of the pages they are offered and no other (nav-registry.ts).
  */
-export function useShellHotkeys(orgSlug: string): void {
+export function useShellHotkeys(): void {
   const router = useRouter();
+  const pages = useNavKeys();
+  const targets = useMemo(() => gChordTargets(pages), [pages]);
   const pendingG = useRef<number | null>(null);
 
   useEffect(() => {
@@ -52,8 +67,7 @@ export function useShellHotkeys(orgSlug: string): void {
       if (pendingG.current !== null) {
         window.clearTimeout(pendingG.current);
         pendingG.current = null;
-        const chord = Object.hasOwn(G_CHORDS, key) ? G_CHORDS[key] : undefined;
-        const target = chord ? chord(orgSlug) : null;
+        const target = Object.hasOwn(targets, key) ? targets[key] : undefined;
         if (target) {
           event.preventDefault();
           if (window.location.pathname !== target) {
@@ -75,5 +89,5 @@ export function useShellHotkeys(orgSlug: string): void {
       window.removeEventListener('keydown', onKeyDown, true);
       if (pendingG.current !== null) window.clearTimeout(pendingG.current);
     };
-  }, [orgSlug, router]);
+  }, [targets, router]);
 }

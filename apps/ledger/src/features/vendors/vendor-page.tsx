@@ -5,6 +5,7 @@ import { ButtonLink } from '@/components/ledger/button-link';
 import { Badge } from '@/components/ui';
 import { VendorBills } from '@/features/bills/vendor-bills';
 import { PageBlocked } from '@/features/access/page-blocked';
+import { RecordPanelButton } from '@/features/entity-panel/record-panel-button';
 import { Fact, addressText } from '@/features/setup/parts';
 import { listPaymentTerms } from '@/server/domain/terms';
 import { getVendor } from '@/server/domain/vendors';
@@ -39,6 +40,7 @@ export async function VendorPage({ id }: { readonly id: string }) {
           <ButtonLink href={routes.vendors(Boolean(vendor.archivedAt))} variant="secondary">
             All vendors
           </ButtonLink>
+          <RecordPanelButton target={{ type: 'vendor', id: vendor.id, name: vendor.name }} />
           {canWrite ? (
             <>
               <VendorArchiveButton

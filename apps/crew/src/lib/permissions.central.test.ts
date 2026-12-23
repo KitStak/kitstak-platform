@@ -42,4 +42,31 @@ describe('Crew roles through the central model', () => {
     });
     expect(crewAssignments({ role: 'none', siteIds: null, linkedPersonId: null })).toEqual([]);
   });
+
+  // AZ-21: the server asked `canCrew` in some places and `crewAllows` in others. They read the same grants, so
+  // moving a check from one to the other changes nothing, for every shape of access the server can hold.
+  it.each(CREW_ROLES)('answers the same through canCrew and the server check for %s', (role) => {
+    const custom: ReturnType<typeof crewAssignments>[number] = {
+      app: 'crew',
+      role: 'custom',
+      permissions: ['crew.punches.edit', 'crew.workspace.read'],
+      scopes: { site: ['a'] },
+    };
+    for (const siteIds of [null, [], ['a'], ['a', 'b']])
+      for (const linkedPersonId of [null, 'p1']) {
+        const plain = { role, siteIds, linkedPersonId };
+        const granted = crewAssignments(plain);
+        for (const access of [
+          plain,
+          { ...plain, assignments: granted },
+          { ...plain, assignments: [] },
+          { ...plain, assignments: [custom] },
+          { ...plain, assignments: [...granted, custom] },
+        ])
+          for (const action of actions)
+            expect(crewAllows(reader, access, action), JSON.stringify([access, action])).toBe(
+              canCrew(access, action),
+            );
+      }
+  });
 });

@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { signIn } from './support';
 
 /**
  * Money ops screens: goals, alert rules, the alert inbox, month close with company costs, and the
@@ -7,26 +7,6 @@ import { expect, test, type Page } from '@playwright/test';
  * puts the data back, so the suite can run next to a seeded demo.
  *   E2E_BASE_URL=http://localhost:3500 npx playwright test e2e/money-ops.spec.ts
  */
-
-const ORIGIN = () => process.env.E2E_AUTH_ORIGIN ?? process.env.E2E_BASE_URL ?? 'http://localhost:3500';
-type Cookie = Awaited<ReturnType<import('@playwright/test').BrowserContext['cookies']>>[number];
-let session: Cookie[] | null = null;
-
-/** Signs in once per worker and reuses the cookie: the auth server rate limits sign-ins. */
-async function signIn(page: Page) {
-  if (!session && process.env.E2E_COOKIES)
-    session = JSON.parse(readFileSync(process.env.E2E_COOKIES, 'utf8')) as Cookie[];
-  if (!session) {
-    const response = await page.request.post('/api/auth/sign-in/email', {
-      data: { email: 'admin@kitstak.io', password: 'KitStak-Demo-2026!' },
-      headers: { origin: ORIGIN() },
-    });
-    expect(response.ok(), `sign in answered ${response.status()}`).toBeTruthy();
-    session = await page.context().cookies();
-    return;
-  }
-  await page.context().addCookies(session);
-}
 
 const undo = (page: Page, text: string | RegExp) =>
   page.locator('[data-sonner-toast]', { hasText: text }).getByRole('button', { name: 'Undo' });

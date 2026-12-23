@@ -14,7 +14,7 @@ import { db, type Transaction } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { notFound } from '@/server/errors';
 import type { ExpenseKind, ExpenseStatus } from '@/lib/ledger-enums';
-import { ledgerAccessFor } from './access';
+import { mayLedger, ledgerAccessFor } from './access';
 import { isUuid, type DomainContext } from './_shared';
 
 export interface ExpenseHead {
@@ -120,7 +120,9 @@ export const expenseApproverOptions = scoped(async function expenseApproverOptio
 ): Promise<readonly { readonly userId: string; readonly name: string }[]> {
   const members = await listLedgerAccess(db as unknown as BridgeExecutor, ctx.orgId);
   const ids = members
-    .filter((member) => member.access.rights.includes('expense:approve'))
+    .filter((member) =>
+      mayLedger({ orgId: ctx.orgId, userId: member.userId }, member.access, 'expense:approve'),
+    )
     .map((member) => member.userId);
   if (ids.length === 0) return [];
   const result = await db.execute<{ id: string; name: string }>(
@@ -137,18 +139,23 @@ export const expenseApproverCount = scoped(async function expenseApproverCount(
   ctx: DomainContext,
 ): Promise<number> {
   const members = await listLedgerAccess(db as unknown as BridgeExecutor, ctx.orgId);
-  return members.filter((member) => member.access.rights.includes('expense:approve')).length;
+  return members.filter((member) =>
+    mayLedger({ orgId: ctx.orgId, userId: member.userId }, member.access, 'expense:approve'),
+  ).length;
 });
 
 export type ExpenseReach = 'all' | 'queue' | 'own';
 
 /** How far a reader sees: everything (`ap:read`), their own plus the ones sent to them, or only their own. Null: no expense right at all. */
-export function expenseReachOf(access: LedgerAccess): ExpenseReach | null {
-  if (access.rights.includes('ap:read')) return 'all';
-  if (access.rights.includes('expense:approve')) return 'queue';
-  if (access.rights.includes('expense:submit')) return 'own';
+export const expenseReachOf = scoped(function expenseReachOf(
+  ctx: DomainContext,
+  access: LedgerAccess,
+): ExpenseReach | null {
+  if (mayLedger(ctx, access, 'ap:read')) return 'all';
+  if (mayLedger(ctx, access, 'expense:approve')) return 'queue';
+  if (mayLedger(ctx, access, 'expense:submit')) return 'own';
   return null;
-}
+});
 
 /** The SQL filter (on alias `x`) for the expenses this reader may see. */
 export function reachWhere(reach: ExpenseReach, me: string | null): SQL {
@@ -164,7 +171,7 @@ export const expenseReach = scoped(async function expenseReach(
   ctx: DomainContext,
 ): Promise<{ readonly reach: ExpenseReach | null; readonly access: LedgerAccess }> {
   const access = await ledgerAccessFor(ctx);
-  return { reach: expenseReachOf(access), access };
+  return { reach: expenseReachOf(ctx, access), access };
 });
 
 /** May this reader see this one expense? Used by the files and every action that names an expense. */

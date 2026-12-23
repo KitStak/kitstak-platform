@@ -26,18 +26,18 @@ import {
   Wallet,
   CalendarCheck2,
   Link2,
+  type LucideIcon,
 } from 'lucide-react';
 import { withThemeParam } from '@kitstak/ui/theme-handoff';
 import { DARK_QUERY, persistTheme } from '@kitstak/ui/theme';
 import { Kbd, cn } from '@/components/ui';
 import { organization, signOut } from '@/lib/auth-client';
 import { navFor } from '@/lib/nav';
-import { routes } from '@/lib/routes';
-import type { LedgerRight } from '@/lib/permissions';
 import { NAV_ICONS } from '@/features/shell/nav-icons';
 import { useShell } from '@/features/shell/shell-context';
 import { orgInitials } from '@/features/shell/org-switcher';
 import { useShellStore } from '@/features/shell/store';
+import { paletteActionsFor, type PaletteActionId } from './palette-actions';
 
 const groupClass =
   '[&_[cmdk-group-heading]]:px-4 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:pb-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-fg-muted';
@@ -87,113 +87,20 @@ function Item({
   );
 }
 
-interface ActionRow {
-  readonly id: string;
-  readonly label: string;
-  readonly href: string;
-  readonly needs: readonly LedgerRight[];
-  readonly icon: ReactNode;
-  readonly keywords: readonly string[];
-}
-
-const ACTIONS: readonly ActionRow[] = [
-  {
-    id: 'new-invoice',
-    label: 'New invoice',
-    href: routes.newInvoice(),
-    needs: ['invoice:write'],
-    icon: <FilePlus2 aria-hidden className="size-4" />,
-    keywords: ['invoice', 'bill a customer'],
-  },
-  {
-    id: 'record-payment',
-    label: 'Record payment',
-    href: routes.newPayment(),
-    needs: ['payment:record'],
-    icon: <Wallet aria-hidden className="size-4" />,
-    keywords: ['payment received', 'check'],
-  },
-  {
-    id: 'new-bill',
-    label: 'New bill',
-    href: routes.newBill(),
-    needs: ['bill:enter'],
-    icon: <ReceiptText aria-hidden className="size-4" />,
-    keywords: ['vendor bill', 'enter a bill'],
-  },
-  {
-    id: 'pay-bills',
-    label: 'Pay bills',
-    href: routes.payBills(),
-    needs: ['bill:pay'],
-    icon: <Wallet aria-hidden className="size-4" />,
-    keywords: ['pay run', 'bills to pay', 'checks'],
-  },
-  {
-    id: 'approve-bills',
-    label: 'Bills waiting for approval',
-    href: '/bills?tab=waiting',
-    needs: ['bill:approve'],
-    icon: <ReceiptText aria-hidden className="size-4" />,
-    keywords: ['approve', 'approval queue'],
-  },
-  {
-    id: 'new-expense',
-    label: 'New expense',
-    href: routes.newExpense(),
-    needs: ['expense:submit'],
-    icon: <Receipt aria-hidden className="size-4" />,
-    keywords: ['receipt', 'card', 'pay me back'],
-  },
-  {
-    id: 'approve-expenses',
-    label: 'Expenses waiting for approval',
-    href: routes.expenses('waiting'),
-    needs: ['expense:approve'],
-    icon: <Receipt aria-hidden className="size-4" />,
-    keywords: ['approve', 'receipts', 'approval queue'],
-  },
-  {
-    id: 'pay-people-back',
-    label: 'Pay people back',
-    href: routes.payExpenses(),
-    needs: ['bill:pay'],
-    icon: <Wallet aria-hidden className="size-4" />,
-    keywords: ['reimbursement', 'owed to people', 'pay me back'],
-  },
-  {
-    id: 'import-statement',
-    label: 'Import a statement',
-    href: routes.bank(),
-    needs: ['bank:reconcile'],
-    icon: <Landmark aria-hidden className="size-4" />,
-    keywords: ['bank statement', 'ofx', 'csv'],
-  },
-  {
-    id: 'close-month',
-    label: 'Close a month',
-    href: routes.close(),
-    needs: ['period:close'],
-    icon: <CalendarCheck2 aria-hidden className="size-4" />,
-    keywords: ['month end', 'lock'],
-  },
-  {
-    id: 'accounting-tool',
-    label: 'QuickBooks sync',
-    href: routes.settings('accounting'),
-    needs: ['sync:manage'],
-    icon: <Link2 aria-hidden className="size-4" />,
-    keywords: ['quickbooks', 'qbo', 'connect', 'accounting tool', 'send again', 'totals check'],
-  },
-  {
-    id: 'import-file',
-    label: 'Import a file',
-    href: routes.newImport(),
-    needs: ['import:run'],
-    icon: <Upload aria-hidden className="size-4" />,
-    keywords: ['csv', 'spreadsheet', 'quickbooks'],
-  },
-];
+const ACTION_ICONS: Readonly<Record<PaletteActionId, LucideIcon>> = {
+  'new-invoice': FilePlus2,
+  'record-payment': Wallet,
+  'new-bill': ReceiptText,
+  'pay-bills': Wallet,
+  'approve-bills': ReceiptText,
+  'new-expense': Receipt,
+  'approve-expenses': Receipt,
+  'pay-people-back': Wallet,
+  'import-statement': Landmark,
+  'close-month': CalendarCheck2,
+  'accounting-tool': Link2,
+  'import-file': Upload,
+};
 
 export function CommandPalette() {
   const router = useRouter();
@@ -203,7 +110,7 @@ export function CommandPalette() {
   const openShortcuts = useShellStore((state) => state.openShortcuts);
   const { rights, org, orgs, appUrls } = useShell();
   const pages = navFor(rights);
-  const actions = ACTIONS.filter((action) => action.needs.some((right) => rights.includes(right)));
+  const actions = paletteActionsFor(rights);
 
   const go = (href: string) => {
     setOpen(false);
@@ -269,17 +176,20 @@ export function CommandPalette() {
         </Command.Empty>
         {actions.length > 0 ? (
           <Command.Group heading="Do something" className={groupClass}>
-            {actions.map((action) => (
-              <Item
-                key={action.id}
-                value={`action-${action.id}`}
-                keywords={[action.label, ...action.keywords]}
-                onSelect={() => go(action.href)}
-                icon={action.icon}
-              >
-                {action.label}
-              </Item>
-            ))}
+            {actions.map((action) => {
+              const Icon = ACTION_ICONS[action.id];
+              return (
+                <Item
+                  key={action.id}
+                  value={`action-${action.id}`}
+                  keywords={[action.label, ...action.keywords]}
+                  onSelect={() => go(action.href)}
+                  icon={<Icon aria-hidden className="size-4" />}
+                >
+                  {action.label}
+                </Item>
+              );
+            })}
           </Command.Group>
         ) : null}
         {pages.length > 0 ? (
