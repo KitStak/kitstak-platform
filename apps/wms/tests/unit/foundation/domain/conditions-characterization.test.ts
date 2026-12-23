@@ -4,7 +4,7 @@
  * grid filters and relative dates. A change in any answer is a change in which orders a saved
  * rule blocks, which bins putaway picks and which jobs a wave takes.
  */
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   evaluateCondition,
   evaluateConditionNode,
@@ -75,6 +75,15 @@ const VALUES = [
 const bits = (answers: boolean[]): string => answers.map((answer) => (answer ? '1' : '0')).join('');
 
 describe('rule conditions as recorded', () => {
+  // Relative dates ("last 7 days") read the clock, so the recorded answers hold only at one moment.
+  beforeAll(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+  });
+  afterAll(() => {
+    vi.useRealTimers();
+  });
+
   it('answers every comparator, fact and value the same as before', () => {
     const table: Record<string, string> = {};
     for (const comparator of RULE_COMPARATORS)
