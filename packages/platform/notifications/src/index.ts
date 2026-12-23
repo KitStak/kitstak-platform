@@ -1,6 +1,6 @@
 /**
  * The shared in app notification service (CORE-17), on `core.notification_items`
- * (packages/db/drizzle/0064_notifications.sql).
+ * (packages/db/drizzle/0066_notifications.sql).
  *
  * A notification is `{ app, kind, params }` for one reader in one organization. This package
  * stores and reads rows; the app that owns a kind turns it into words at read time, for the
@@ -135,7 +135,8 @@ const inIds = (ids: readonly string[]): SQL =>
  * Adds notifications for an app's readers in one organization. Call it with the transaction of the
  * change it reports. An older, still listed notification with the same reader and subject is put
  * away first; of several inputs with the same reader and subject, the last one is added. Inside a
- * transaction, concurrent calls about the same subject take turns. Returns how many were added.
+ * transaction, concurrent calls about the same subject take turns. A call may carry any number of
+ * inputs; they are written 500 to a statement. Returns how many were added.
  *
  * The caller decides who is told: this service does not check that a reader belongs to the
  * organization, and a row is only ever read back through that reader's own session there.
@@ -147,8 +148,6 @@ export async function addNotifications(
 ): Promise<number> {
   const { orgId, app } = owner(scope);
   if (inputs.length === 0) return 0;
-  if (inputs.length > MAX_BATCH)
-    throw new NotificationInputError(`at most ${MAX_BATCH} notifications in one call`);
   const values = inputs.map((input) => {
     const kind = typeof input.kind === 'string' ? input.kind : '';
     if (kind.length < 1 || kind.length > 120)
@@ -183,9 +182,14 @@ export async function addNotifications(
       return true;
     })
     .reverse();
-  const body = JSON.stringify(kept);
   // Postgres refuses a NUL character in text and jsonb; say so here, not as a database error.
-  if (NUL_ESCAPE.test(body)) throw new NotificationInputError('a NUL character cannot be stored');
+  // Every input is checked before the first statement, so a bad one adds nothing.
+  const bodies: string[] = [];
+  for (let at = 0; at < kept.length; at += MAX_BATCH) {
+    const body = JSON.stringify(kept.slice(at, at + MAX_BATCH));
+    if (NUL_ESCAPE.test(body)) throw new NotificationInputError('a NUL character cannot be stored');
+    bodies.push(body);
+  }
   const subjects = [...seen].sort();
   if (subjects.length > 0) {
     // Two transactions adding the same subject for the same reader take turns, so the later one
@@ -194,7 +198,11 @@ export async function addNotifications(
       select pg_advisory_xact_lock(hashtextextended(${`notification:${orgId}:${app}:`} || key, 0))
         from (select value as key from jsonb_array_elements_text(${JSON.stringify(subjects)}::jsonb) order by 1) keys`);
   }
-  const made = await tx.execute(sql`
+  // A large call goes in statements of at most 500 rows. No reader and subject pair is in
+  // two of them, so each statement puts away only rows from before this call.
+  let added = 0;
+  for (const body of bodies) {
+    const made = await tx.execute(sql`
     with input as (
       select * from jsonb_to_recordset(${body}::jsonb)
         as x(user_id uuid, kind text, params jsonb, url text, subject text, actor_id uuid)
@@ -207,7 +215,9 @@ export async function addNotifications(
     insert into core.notification_items(org_id, user_id, app, kind, params, url, subject, actor_id)
     select ${orgId}::uuid, user_id, ${app}, kind, params, url, subject, actor_id from input
     returning id`);
-  return rows(made).length;
+    added += rows(made).length;
+  }
+  return added;
 }
 
 /** The reader's listed (not put away) notifications from one app, newest first. */
@@ -333,5 +343,19 @@ export async function purgeReadNotifications(
     delete from core.notification_items
      where org_id = ${orgId}::uuid and app = ${app} and read_at < ${readBefore.toISOString()}::timestamptz
     returning id`);
+  return rows(gone).length;
+}
+
+/**
+ * Deletes every notification of one app in one organization, read or not: for an app that removes
+ * all of its data for an organization. Another app's notifications stay. Returns how many were deleted.
+ */
+export async function removeAppNotifications(
+  db: NotificationExecutor,
+  scope: NotificationOwner,
+): Promise<number> {
+  const { orgId, app } = owner(scope);
+  const gone = await db.execute(sql`
+    delete from core.notification_items where org_id = ${orgId}::uuid and app = ${app} returning id`);
   return rows(gone).length;
 }
