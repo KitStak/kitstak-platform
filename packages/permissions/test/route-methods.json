@@ -2,6 +2,7 @@
   "crew": [
     "GET /api/v1/export/attendance.csv direct csvRoute 'export:run' => crew.exports.run",
     "GET /api/v1/export/certifications.csv direct csvRoute 'export:run' => crew.exports.run",
+    "GET /api/v1/export/everything.zip direct apiFileRoute 'export:run' => crew.exports.run",
     "GET /api/v1/export/hours.csv direct csvRoute 'export:run' => crew.exports.run",
     "GET /api/v1/export/people.csv direct csvRoute 'export:run' => crew.exports.run",
     "GET /api/v1/export/plan_inputs.csv direct csvRoute 'export:run' => crew.exports.run",
