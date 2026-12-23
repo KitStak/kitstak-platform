@@ -41,7 +41,7 @@ import {
 } from '@/components/ui';
 import { DueDate, EntityIcon, PersonAvatar } from '@/components/pm';
 import { Panel } from '@/components/layout/page';
-import { Customer360Strip } from '@/features/integrations/customer-360-strip';
+import { ClientCard } from '@/features/integrations/client-card';
 import { PulseProfitStrip } from '@/features/integrations/pulse-profit-strip';
 import {
   GOAL_HEALTH_LABELS,
@@ -72,7 +72,7 @@ import type { GoalDTO, IntegrationLinkDTO, MilestoneDTO, ProjectDetail, ProjectU
 import type { ActivityPage } from '@/lib/hooks/use-data';
 import type { Customer360 } from '@/server/integrations/customer360';
 import { apiGet, apiPath } from '@/lib/api-client';
-import { customer360Key } from '@/features/integrations/customer-360-strip';
+import { customer360Key } from '@/features/integrations/use-customer-360';
 import { addLinkAction, refreshLinksAction, removeLinkAction } from '@/server/actions/links';
 import { updateProjectAction } from '@/server/actions/projects';
 import {
@@ -965,7 +965,7 @@ export function ProjectOverview({ initial }: { readonly initial?: OverviewInitia
           ) : null}
         </div>
       ) : null}
-      <Customer360Strip projectKey={project.key} projectId={project.id} canEdit={canEdit} />
+      <ClientCard projectKey={project.key} projectId={project.id} canEdit={canEdit} />
       <PulseProfitStrip projectKey={project.key} canEdit={canEdit} />
       <div className="flex min-w-0 flex-col gap-5">
         <StatusUpdatesPanel key={`${project.health}-${project.status}`} project={project} canEdit={canEdit} />
