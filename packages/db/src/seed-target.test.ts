@@ -119,7 +119,10 @@ describe('every seed that writes a password asks resolveSeedPassword (F-144)', (
     const constants = seedFiles.flatMap((file) =>
       [...readFileSync(file, 'utf8').matchAll(/const \w*PASSWORD\w* = '([^']+)'/g)].map((match) => match[1]!),
     );
-    expect([...new Set(constants)].sort()).toEqual([...REPOSITORY_SEED_PASSWORDS].sort());
+    // The Projects and Pulse READMEs and browser tests hold a third one that no seed writes.
+    const elsewhere = 'KitStak-Demo-2026!';
+    expect(readFileSync(path.join(REPO_ROOT, 'apps/pulse/README.md'), 'utf8')).toContain(elsewhere);
+    expect([...new Set([...constants, elsewhere])].sort()).toEqual([...REPOSITORY_SEED_PASSWORDS].sort());
   });
 
   it('finds the seeds', () => {

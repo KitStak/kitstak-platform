@@ -23,10 +23,15 @@ export const PRODUCTION_SUPABASE_REF = 'uvrcwgyzbtcujcbdwjom';
 export const MIN_PRODUCTION_SEED_PASSWORD_LENGTH = 12;
 
 /**
- * Every demo password the seeds hold as a constant. Anyone who can read the repository knows them,
- * so production never gets one, whichever seed it came from. A test keeps this equal to the seeds.
+ * Every demo password this repository holds: the constants of the seeds, and the one the Projects
+ * and Pulse READMEs, scripts and browser tests sign in with. Anyone who can read the repository
+ * knows them, so production never gets one. A test checks that every seed constant is here.
  */
-export const REPOSITORY_SEED_PASSWORDS: readonly string[] = ['KitStak!demo2026', 'Northwind-Demo-2026!'];
+export const REPOSITORY_SEED_PASSWORDS: readonly string[] = [
+  'KitStak!demo2026',
+  'Northwind-Demo-2026!',
+  'KitStak-Demo-2026!',
+];
 
 /** Every variable an app or a script reads a database address from. */
 const DATABASE_URL_KEYS = [
