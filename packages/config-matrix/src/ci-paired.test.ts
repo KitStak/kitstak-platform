@@ -492,7 +492,7 @@ function mockServers(
 it.each([
   ['wms', 1206, 6],
   ['portal', 16, 8],
-  ['crm', 593, 8],
+  ['crm', 601, 8],
   ['projects', 776, 8],
   ['pulse', 684, 6],
   ['crew', 177, 11],

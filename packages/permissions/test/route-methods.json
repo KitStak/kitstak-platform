@@ -79,6 +79,7 @@
     "GET /api/v1/cells/boards/[boardId]/columns/[columnId]/labels direct withApi 'item:read' => crm.items.read",
     "GET /api/v1/crm/accounts direct withApi 'item:read' => crm.items.read",
     "GET /api/v1/crm/accounts/[itemId] direct withApi 'item:read' => crm.items.read",
+    "GET /api/v1/crm/accounts/[itemId]/panel direct withApi 'item:read' => crm.items.read",
     "GET /api/v1/crm/accounts/[itemId]/wms-link direct withApi 'item:read' => crm.items.read",
     "GET /api/v1/crm/activity-options/[itemId] direct withApi 'item:read' => crm.items.read",
     "GET /api/v1/crm/boards direct withApi 'board:read' => crm.boards.read",

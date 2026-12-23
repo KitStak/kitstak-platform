@@ -8,6 +8,7 @@ import { routes } from '@/features/shell/routes';
 import type { Record360Dto } from '@/server/services/crm-contracts';
 import { SoftLabel } from '../components/crm-ui';
 import { initials, relativeDay } from '../lib/format';
+import { RecordPanelButton } from './record-panel-button';
 
 async function copy(value: string, what: string) {
   try {
@@ -160,6 +161,7 @@ export function RecordHeader({
               <ExternalLink aria-hidden />
               Open in board
             </Link>
+            {record.kind === 'accounts' ? <RecordPanelButton id={record.id} name={record.name} /> : null}
             {canLog ? (
               <Button
                 leadingIcon={<NotebookPen aria-hidden />}
