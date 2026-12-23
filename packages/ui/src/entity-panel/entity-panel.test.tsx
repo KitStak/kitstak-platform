@@ -246,11 +246,42 @@ describe('EntityPanel', () => {
     act(() => el.querySelector<HTMLButtonElement>('.ks-entity-close')!.click());
     act(() => dialog.click());
     act(() => {
-      dialog.dispatchEvent(new Event('cancel'));
+      dialog.dispatchEvent(new Event('close'));
     });
     expect(onClose).toHaveBeenCalledTimes(3);
     act(() => el.querySelector<HTMLElement>('.ks-entity-sheet')!.click());
     expect(onClose).toHaveBeenCalledTimes(3);
+  });
+
+  it('draws an unsafe address as plain text', () => {
+    const bad = 'javascript:alert(1)';
+    const el = render(
+      panel({
+        sections: [
+          {
+            ...WAREHOUSE,
+            content: {
+              facts: [{ label: 'Open orders', value: '3', href: bad }],
+              rows: [{ id: 'o-1', title: 'SO-1042', href: 'data:text/html,x' }],
+              href: '//evil.test',
+            },
+          },
+        ],
+        actionHref: () => bad,
+      }),
+    );
+    expect(el.querySelectorAll('a')).toHaveLength(0);
+    expect(text(el)).toContain('SO-1042');
+    expect(text(el)).toContain('3');
+  });
+
+  it('does not report a close the host asked for', () => {
+    const onClose = vi.fn();
+    const el = render(panel({ onClose, open: false }));
+    act(() => {
+      el.querySelector('dialog')!.dispatchEvent(new Event('close'));
+    });
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
 
