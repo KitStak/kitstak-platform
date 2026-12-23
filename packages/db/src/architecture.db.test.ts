@@ -67,13 +67,15 @@ describe.skipIf(!ready)('platform database shape', () => {
               (select count(*)::int from pg_foreign_table) as tables`,
     );
     expect(foreign.rows[0]).toEqual({ servers: 0, tables: 0 });
-    // One statement joins a row source from every domain, which separate databases could not do.
-    const joined = await client.query<{ streams: number }>(
-      `select count(*)::int as streams from (
-         ${STREAM_TABLES.map((table) => `select '${table}' as name from (select 1 from ${table} limit 1) x`).join(' union all ')}
-       ) seen right join (values ${STREAM_TABLES.map((table) => `('${table}')`).join(', ')}) as wanted(name) using (name)`,
+    // One statement counts the rows of a table from every stream. Postgres cannot reference
+    // another database in a statement, so this only runs when all seven live in this one.
+    const counted = await client.query<{ name: string; rows: string }>(
+      STREAM_TABLES.map((table) => `select '${table}' as name, (select count(*) from ${table}) as rows`).join(
+        ' union all ',
+      ),
     );
-    expect(joined.rows[0]?.streams).toBe(STREAM_TABLES.length);
+    expect(counted.rows.map((row) => row.name)).toEqual([...STREAM_TABLES]);
+    for (const row of counted.rows) expect(Number(row.rows), row.name).toBeGreaterThanOrEqual(0);
   });
 
   it('ME-01: the organization and its membership exist once, in core', async () => {

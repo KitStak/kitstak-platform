@@ -318,8 +318,11 @@ const FORBIDDEN_ELSEWHERE = {
   wms: ['inventory', 'inventory_transactions', 'receipts', 'shipments'],
   ledger: ['invoices', 'payments', 'journal_entries', 'journal_lines'],
 };
-/** The only runtime writer outside the Ledger: its own bridge records the events it receives. */
-const OUTSIDE_WRITERS = { ledger: ['packages/ledger-bridge/src/'] };
+/**
+ * The only runtime write outside the Ledger: its own bridge records the events it receives, in
+ * that one table. A bridge that wrote an invoice or a payment would fail here.
+ */
+const OUTSIDE_WRITERS = { ledger: [{ prefix: 'packages/ledger-bridge/src/', tables: ['bridge_events'] }] };
 
 function tablesIn(dir) {
   return runtimeSource(dir).flatMap(({ file, source }) =>
@@ -333,7 +336,10 @@ function foreignWrites(file, source) {
   for (const match of source.matchAll(dml)) {
     const schema = match[2].toLowerCase();
     const owner = file.startsWith(`apps/${schema}/`);
-    const bridge = (OUTSIDE_WRITERS[schema] ?? []).some((prefix) => file.startsWith(prefix));
+    const table = match[3].toLowerCase();
+    const bridge = (OUTSIDE_WRITERS[schema] ?? []).some(
+      (allowed) => file.startsWith(allowed.prefix) && allowed.tables.includes(table),
+    );
     if (!owner && !bridge) errors.push(`${file} writes ${schema}.${match[3]}`);
   }
   return errors;
