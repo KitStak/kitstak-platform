@@ -623,8 +623,8 @@ An issued Ledger invoice keeps its own customer header, and the database refuses
 was at issue. The earlier values cannot be recovered, and later customer edits no longer change them.
 
 An approved Ledger bill or vendor credit keeps the vendor's name the same way, and the database refuses a
-change of its vendor or of that name (Ledger 0035, `KL012`). Bills approved before 0035 hold the name as it
-was when 0035 ran. The pay run, payables aging, the 1099 report, the bill CSV exports (read back in by the
+change of its vendor or of that name (Ledger 0037, `KL012`). Bills approved before 0037 hold the name as it
+was when 0037 ran. The pay run, payables aging, the 1099 report, the bill CSV exports (read back in by the
 vendor's name) and a Pulse cost line with no description use the name of today on purpose. What still reads
 live data:
 

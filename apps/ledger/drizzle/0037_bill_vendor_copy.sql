@@ -1,5 +1,5 @@
 /*
- * 0035_bill_vendor_copy: an approved bill keeps the vendor name it was approved with (DB-09).
+ * 0037_bill_vendor_copy: an approved bill keeps the vendor name it was approved with (DB-09).
  *
  * The vendor's name lived only on `core.vendors`, so renaming a vendor changed every bill already
  * posted. Same rule as invoices (0018 and 0032), for bills and vendor credits:

@@ -1,7 +1,7 @@
 /**
  * DB-09: an approved bill keeps the vendor it was approved with. Renaming the vendor later changes
  * drafts and new bills only. The database refuses a change of the vendor or of the stored name
- * (Ledger 0035, KL012); a wrong bill is voided and entered again.
+ * (Ledger 0037, KL012); a wrong bill is voided and entered again.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,7 +25,7 @@ import { createTestOrg, databaseReady, TEST_DATABASE_URL, type TestOrg } from '@
 
 const ready = (await databaseReady()) && (await dbGuardStatus()).ready;
 const today = todayInZone('UTC');
-const MIGRATION = path.join(__dirname, '../../../drizzle/0035_bill_vendor_copy.sql');
+const MIGRATION = path.join(__dirname, '../../../drizzle/0037_bill_vendor_copy.sql');
 
 describe.skipIf(!ready)('an approved bill keeps its vendor (DB-09)', () => {
   let org: TestOrg;
