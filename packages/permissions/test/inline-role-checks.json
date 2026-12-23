@@ -56,7 +56,7 @@
   "apps/pulse/src/server/domain/sync.ts": 3,
   "apps/pulse/src/server/domain/views.ts": 3,
   "apps/crew/src/server/domain/access.ts": 1,
-  "apps/crew/src/server/domain/approvals.ts": 13,
+  "apps/crew/src/server/domain/approvals.ts": 10,
   "apps/crew/src/server/domain/attendance.ts": 2,
   "apps/crew/src/server/domain/availability.ts": 1,
   "apps/crew/src/server/domain/deciders.ts": 2,
