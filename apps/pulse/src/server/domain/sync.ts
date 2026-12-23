@@ -22,7 +22,7 @@ import { LEASE_MINUTES, withSyncHeartbeat } from './sync-heartbeat';
 import 'server-only';
 import { runUnitOfWork } from '@/server/db/unit-of-work';
 import { runFeedPull } from '@kitstak/db/feed-pulls';
-import { deliverSignal } from '@kitstak/events';
+import { deliverSignal, deliverWorkflow } from '@kitstak/events';
 import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -1411,6 +1411,46 @@ async function drainSignals(ctx: DomainContext, trigger: 'page' | 'cron') {
         ),
     );
     if (result !== 'delivered') break;
+  }
+  await drainWorkflows(ctx);
+}
+
+// The brief's workflow events (EVT-06) that reach Pulse. Each maps to the app whose pull already
+// stores the fact by its `source_ref`, so the event and the timed or feed pull converge on one row
+// and never count a thing twice. The payload is not applied: money and units are reread from the
+// owner. One reread answers every event of the kind that was waiting before it began.
+const WORKFLOW_SOURCES = { 'shipment.confirmed.v1': 'wms' } as const satisfies {
+  readonly [kind: string]: SiblingApp;
+};
+
+async function drainWorkflows(ctx: DomainContext) {
+  for (const [kind, source] of Object.entries(WORKFLOW_SOURCES) as [
+    keyof typeof WORKFLOW_SOURCES,
+    SiblingApp,
+  ][]) {
+    for (let i = 0; i < 10; i++) {
+      const result = await deliverWorkflow(
+        db,
+        ctx.orgId,
+        kind,
+        'pulse',
+        async () => (await orgPulseAccess(ctx.orgId)) === 'full',
+        (tx, event) =>
+          runUnitOfWork(
+            tx as typeof db,
+            async () => {
+              if (event.tenantId !== ctx.orgId) throw new Error('Wrong workspace');
+              const ready = await signalReadiness(ctx, source);
+              if (ready === null) throw new Error('Source availability unknown');
+              if (ready && (await runOne(ctx, source, 'event')).status !== 'ok')
+                throw new Error('Source refresh incomplete');
+            },
+            { dryRun: false, beforeCommit: async () => undefined },
+          ),
+        { fold: true },
+      );
+      if (result !== 'delivered') break;
+    }
   }
 }
 

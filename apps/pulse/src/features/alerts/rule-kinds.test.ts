@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ALERT_KINDS } from '@/lib/constants';
 import {
   RULE_KINDS,
+  kindsOffered,
   hideLinesInText,
   readThreshold,
   ruleHasLine,
@@ -122,5 +123,29 @@ describe('rule lines and readers without money', () => {
     expect(ruleNameWithoutMoney('made_up_kind', 'Over $90')).toBe('Over a set amount');
     expect(ruleHasLine('margin_below')).toBe(true);
     expect(ruleHasLine('job_losing')).toBe(false);
+  });
+});
+
+describe('the rule kinds a workspace is offered (UX-08)', () => {
+  it('offers a standalone workspace no rule that reads another app', () => {
+    const kinds = kindsOffered({ wms: false, crm: false });
+    expect(kinds).not.toContain('wms_shortage');
+    expect(kinds).not.toContain('deal_won_no_job');
+    expect(kinds).toContain('margin_below');
+    expect(kinds.every((kind) => RULE_KINDS[kind].needsApp === undefined)).toBe(true);
+  });
+
+  it('offers each connected app its rule, and all of them to a full workspace', () => {
+    expect(kindsOffered({ wms: true, crm: false })).toContain('wms_shortage');
+    expect(kindsOffered({ wms: true, crm: false })).not.toContain('deal_won_no_job');
+    expect([...kindsOffered({ wms: true, crm: true })].sort()).toEqual([...ALERT_KINDS].sort());
+  });
+
+  it('keeps the kind of the rule being edited, whatever the workspace has', () => {
+    expect(kindsOffered({ wms: false, crm: false }, 'wms_shortage')).toContain('wms_shortage');
+  });
+
+  it('tells no one to buy an app', () => {
+    for (const kind of ALERT_KINDS) expect(RULE_KINDS[kind].help).not.toMatch(/^Needs KitStak/);
   });
 });

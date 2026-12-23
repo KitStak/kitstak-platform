@@ -27,10 +27,21 @@ async function retryScoped(form: FormData) {
   revalidatePath(path);
   redirect(path + (ok ? '?queued=1' : '?error=1'));
 }
+async function dismiss(form: FormData) {
+  'use server';
+  return runRequest(dismissScoped)(form);
+}
+async function dismissScoped(form: FormData) {
+  const who = await actor();
+  const ok = await retryDelivery(db, who, form, 'dismiss');
+  if (ok === null) notFound();
+  revalidatePath(path);
+  redirect(path + (ok ? '?dismissed=1' : '?error=1'));
+}
 export default async function Deliveries({
   searchParams,
 }: {
-  searchParams: Promise<{ queued?: string; error?: string }>;
+  searchParams: Promise<{ queued?: string; dismissed?: string; error?: string }>;
 }) {
   const who = await actor(),
     params = await searchParams;
@@ -51,7 +62,9 @@ export default async function Deliveries({
       <h1 className="text-2xl font-semibold">App deliveries</h1>
       <p>
         Resolve the cause before retrying. A retry queues the event for the named app only. For a CRM
-        approval, open the linked estimate in Ledger and select Record CRM approval.
+        approval, open the linked estimate in Ledger and select Record CRM approval. Dismiss closes a delivery
+        without running it: use it when the work was done another way or is no longer wanted. Each retry and
+        dismissal is recorded with your name.
       </p>
       <section className="rounded-lg border p-4 space-y-2">
         <h2 className="font-semibold">Pending deliveries</h2>
@@ -83,7 +96,10 @@ export default async function Deliveries({
       )}
       <h2 className="font-semibold">Parked deliveries</h2>
       {params.queued && <p role="status">Delivery queued for retry.</p>}
-      {params.error && <p role="alert">Could not retry. Refresh and check the current status.</p>}
+      {params.dismissed && <p role="status">Delivery dismissed.</p>}
+      {params.error && (
+        <p role="alert">Could not change the delivery. Refresh and check the current status.</p>
+      )}
       {!failed ? (
         <p role="alert">Could not load deliveries.</p>
       ) : failed.length === 0 && legacy.every(({ rows }) => rows?.length === 0) ? (
@@ -109,8 +125,17 @@ export default async function Deliveries({
                 </button>
               </form>
             ) : (
-              <p>Invalid event. Contact support with the event ID.</p>
+              <p>This event cannot be retried. Contact support with the event ID, or dismiss it.</p>
             )}
+            <form action={dismiss}>
+              <input type="hidden" name="org" value={who.orgId} />
+              <input type="hidden" name="id" value={row.id} />
+              <input type="hidden" name="consumer" value={row.consumer} />
+              <input type="hidden" name="parked" value={row.parked} />
+              <button className="rounded-lg border px-3 py-2" type="submit">
+                Dismiss delivery to {row.consumer}
+              </button>
+            </form>
           </article>
         ))
       )}
@@ -143,6 +168,16 @@ export default async function Deliveries({
                   </button>
                 </form>
               )}
+              <form action={dismiss}>
+                <input type="hidden" name="inbox" value="legacy" />
+                <input type="hidden" name="org" value={who.orgId} />
+                <input type="hidden" name="id" value={row.id} />
+                <input type="hidden" name="consumer" value={consumer} />
+                <input type="hidden" name="parked" value={row.generation} />
+                <button className="rounded-lg border px-3 py-2" type="submit">
+                  Dismiss delivery to {consumer}
+                </button>
+              </form>
             </article>
           ))
         ),

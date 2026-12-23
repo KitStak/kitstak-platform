@@ -32,6 +32,16 @@ export type SetupStepKey = (typeof SETUP_STEP_KEYS)[number];
 export type SetupStepAction = 'templates' | 'pipeline' | 'invite' | 'dashboards';
 export type SetupStepStatus = 'ready' | 'done' | 'skipped' | 'locked';
 
+/**
+ * Whether the org has a CRM workspace yet (T-26, LIFE-01). An org made in the Portal opens the
+ * CRM with none: `can_set_up` means this viewer may set up the default one, `ask_admin` means
+ * they may not and are told to ask an owner or admin.
+ */
+export type WorkspaceSetupState = 'exists' | 'can_set_up' | 'ask_admin';
+
+/** What a ready step's row offers: its usual action, the workspace setup, or the ask an admin line. */
+export type StepCallToAction = 'action' | 'set_up' | 'ask_admin';
+
 export interface SetupGuideStepDto {
   readonly key: SetupStepKey;
   readonly title: string;
@@ -69,6 +79,14 @@ export interface SetupGuideDto {
   readonly dismissed: boolean;
   /** Rollout guard: `!dismissed && (!allDone || seen)`. The card renders only this. */
   readonly visible: boolean;
+  /** No workspace yet: who sets the default one up (see WorkspaceSetupState). */
+  readonly workspaceSetup: WorkspaceSetupState;
+}
+
+/** What the guide needs to know about the person reading it. */
+export interface SetupGuideViewer {
+  /** May create the default workspace and its boards (permissions and the org's creation rule). */
+  readonly canSetUpWorkspace: boolean;
 }
 
 interface StepDefinition {
@@ -122,6 +140,8 @@ export type SetupGuideActionInput =
 
 /** Live facts read from the org's real data (see setup-guide.ts for the queries). */
 export interface SetupGuideSignals {
+  /** Org has at least one non-deleted workspace. */
+  readonly hasWorkspace: boolean;
   /** Org has at least one non-deleted, non-archived board. */
   readonly hasBoard: boolean;
   /** At least one top-level item on a live (non-deleted, non-archived) deals board. */
@@ -161,6 +181,8 @@ export function isSetupStepKey(value: string): value is SetupStepKey {
 export function buildSetupGuide(
   signals: SetupGuideSignals,
   rows: readonly SetupProgressRow[],
+  // Fails closed: with no viewer given, nobody is offered the workspace setup.
+  viewer: SetupGuideViewer = { canSetUpWorkspace: false },
 ): SetupGuideDto {
   const skipped = new Set(
     rows.filter((row) => row.status === 'skipped' && isSetupStepKey(row.stepKey)).map((row) => row.stepKey),
@@ -213,6 +235,11 @@ export function buildSetupGuide(
     .filter((step) => step.status === 'ready' || step.status === 'locked')
     .reduce((sum, step) => sum + step.minutes, 0);
   const visible = !dismissed && (!allDone || seen);
+  const workspaceSetup: WorkspaceSetupState = signals.hasWorkspace
+    ? 'exists'
+    : viewer.canSetUpWorkspace
+      ? 'can_set_up'
+      : 'ask_admin';
   return {
     steps,
     doneCount,
@@ -225,5 +252,19 @@ export function buildSetupGuide(
     seen,
     dismissed,
     visible,
+    workspaceSetup,
   };
+}
+
+/**
+ * What a ready step offers. Every step but the invite needs a workspace, so with none the row
+ * shows the setup button to a person who may use it and the ask an admin line to everyone else,
+ * never a button that cannot work.
+ */
+export function stepCallToAction(
+  step: Pick<SetupGuideStepDto, 'action'>,
+  workspaceSetup: WorkspaceSetupState,
+): StepCallToAction {
+  if (workspaceSetup === 'exists' || step.action === 'invite') return 'action';
+  return workspaceSetup === 'can_set_up' ? 'set_up' : 'ask_admin';
 }
