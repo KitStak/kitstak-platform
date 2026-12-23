@@ -41,7 +41,6 @@ describe.skipIf(!available)('admin services (integration)', async () => {
 
   afterAll(async () => {
     vi.unstubAllEnvs();
-    org.__test.policyCache.clear();
     await fixture?.cleanup();
   });
 
@@ -129,10 +128,12 @@ describe.skipIf(!available)('admin services (integration)', async () => {
       '203.0.113.9',
     );
     expect(ok.settings.ipAllowListEnabled).toBe(true);
-    await expect(org.enforceNetworkPolicy(orgA.orgId, '198.51.100.1')).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(org.enforceNetworkPolicy(orgA.orgId, '203.0.113.50')).resolves.toBeUndefined();
+    const enforce = async (ip: string) =>
+      org.enforceNetworkPolicy((await findOrgMembership(owner.userId as string, orgA.orgId))!.network, ip);
+    await expect(enforce('198.51.100.1')).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(enforce('203.0.113.50')).resolves.toBeUndefined();
     await org.updateOrgPolicy(owner, { ipAllowListEnabled: false }, null);
-    await expect(org.enforceNetworkPolicy(orgA.orgId, '198.51.100.1')).resolves.toBeUndefined();
+    await expect(enforce('198.51.100.1')).resolves.toBeUndefined();
   });
 
   it('deactivates members (locking them out) and reactivates them with their role', async () => {

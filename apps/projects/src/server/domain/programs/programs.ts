@@ -40,7 +40,7 @@ import { projectAllows } from '../authz';
 import { logActivity } from '../activity';
 import { assertOwnerGrant } from '../owner-grant';
 import { getPeople } from '../people';
-import { crmRecordPrefill } from '@/server/integrations/crm';
+import { assertCrmRecordVisible, crmRecordPrefill } from '@/server/integrations/crm';
 import { insertProject, listProjectMembers, takenProjectKeys } from '../projects';
 import {
   calendarFor,
@@ -465,6 +465,11 @@ export async function createProgram(
     throw invalid('The end date has to be on or after the start date.', {
       'basics.endDate': 'End is before the start.',
     });
+  // A CRM account is linked only when the CRM would show this person its board (AZ-03). The deal
+  // is checked by `insertProject`.
+  const linkedAccountId =
+    basics.customer?.kind === 'crm_account' ? basics.customer.id : payload.links.crmAccountId;
+  if (linkedAccountId) await assertCrmRecordVisible(db, ctx, linkedAccountId, 'crm_account');
   // WMS may have linked the account while this wizard was open. Never infer ownership by name.
   const selected = basics.customer;
   let customerId = selected?.kind === 'core' ? selected.id : null;

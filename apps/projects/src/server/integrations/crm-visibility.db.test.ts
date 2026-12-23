@@ -7,6 +7,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from '@/server/domain/_shared';
 import { addLink } from '@/server/domain/links';
+import { fixturePayload } from '@/server/domain/programs/fixture';
+import { createProgram } from '@/server/domain/programs/programs';
 import { createProjectOperation } from '@/server/operations/projects';
 import { crmRecordPrefill, dealFactsFor, getCrmItems, searchCrmItems } from './crm';
 import { customer360 } from './customer360';
@@ -192,6 +194,49 @@ describe.skipIf(!ready)('CRM board rule on Projects reads', () => {
         [project.id],
       ),
     ).toContainEqual({ target_id: ids.lead });
+  });
+
+  it('does not let a person make a program for a CRM account on a board they cannot see', async () => {
+    const payload = (ctx: DomainContext, key: string) =>
+      fixturePayload({
+        key,
+        name: 'Northwind kits',
+        ownerId: ctx.userId,
+        startDate: '2026-01-05',
+        withSchedule: false,
+      });
+    const programLinks = () =>
+      org.query("select to_id as id from core.record_links where org_id=$1 and to_type='crm_account'", [
+        org.orgId,
+      ]);
+    const programs = () =>
+      org.query('select key from pm.projects where org_id=$1 and key like $2', [org.orgId, 'NW%']);
+    // As the client of the program.
+    const asClient = payload(member, 'NWA');
+    await expect(
+      createProgram(member, {
+        ...asClient,
+        basics: { ...asClient.basics, customer: { kind: 'crm_account', id: ids.account } },
+      }),
+    ).rejects.toThrow(/CRM record/);
+    // As a bare link, with no client chosen.
+    const asLink = payload(member, 'NWB');
+    await expect(
+      createProgram(member, { ...asLink, links: { ...asLink.links, crmAccountId: ids.account } }),
+    ).rejects.toThrow(/CRM record/);
+    // A deal is not taken as an account, and an id from nowhere reads the same.
+    await expect(
+      createProgram(owner, { ...asLink, links: { ...asLink.links, crmAccountId: ids.bigDeal } }),
+    ).rejects.toThrow(/CRM record/);
+    await expect(
+      createProgram(owner, { ...asLink, links: { ...asLink.links, crmAccountId: randomUUID() } }),
+    ).rejects.toThrow(/CRM record/);
+    expect(await programs()).toEqual([]);
+    expect(await programLinks()).toEqual([]);
+    // The owner sees the board, so the link is made.
+    const allowed = payload(owner, 'NWC');
+    await createProgram(owner, { ...allowed, links: { ...allowed.links, crmAccountId: ids.account } });
+    expect(await programLinks()).toEqual([{ id: ids.account }]);
   });
 
   it('goes by the organization membership, not the role the Projects context carries', async () => {
