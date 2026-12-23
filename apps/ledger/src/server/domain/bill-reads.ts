@@ -27,7 +27,7 @@ import { monthLabel } from '@/features/close/months';
 import type { BillStatus, TermsKind } from '@/lib/ledger-enums';
 import { orgSiblingLevel } from '@/server/entitlements';
 import { ledgerAccessFor } from './access';
-import { listBillFiles, type AttachmentRow } from './attachments';
+import { fileCounts, listBillFiles, type AttachmentRow } from './attachments';
 import { approverCount, approverOptions, billSettings } from './bill-core';
 import { crewAvailability, readAgencyHours } from './crew-hours';
 import { orgToday } from './invoices';
@@ -112,7 +112,6 @@ type ListDbRow = {
   sent_back: boolean;
   receipt_flag: boolean | null;
   agency_flag: boolean | null;
-  files: number;
 };
 
 export const listBills = scoped(async function listBills(
@@ -141,8 +140,7 @@ export const listBills = scoped(async function listBills(
       sql`select b.id, b.kind, b.number, b.status, b.vendor_id, v.name as vendor_name, b.vendor_ref, b.bill_date::text, b.due_date::text, b.pay_on::text,
                  b.total_cents::text as total, b.balance_cents::text as balance, b.paid_cents::text as paid, b.approver_id, u.name as approver_name,
                  b.approval_requested_at is not null as requested, b.sent_back_note is not null as sent_back,
-                 (b.checks -> 'receipt' ->> 'flagged')::boolean as receipt_flag, (b.checks -> 'agency' ->> 'flagged')::boolean as agency_flag,
-                 (select count(*)::int from ledger.attachments a where a.org_id = b.org_id and a.entity_type = 'bill' and a.entity_id = b.id) as files
+                 (b.checks -> 'receipt' ->> 'flagged')::boolean as receipt_flag, (b.checks -> 'agency' ->> 'flagged')::boolean as agency_flag
             from ledger.bills b join core.vendors v on v.id = b.vendor_id left join core."user" u on u.id = b.approver_id
            where b.org_id = ${ctx.orgId}::uuid and b.deleted_at is null and ${scope.where} and ${TAB_WHERE[filter.tab]} ${search} ${vendor}
            order by ${order} limit 300`,
@@ -154,6 +152,12 @@ export const listBills = scoped(async function listBills(
             from ledger.bills b where b.org_id = ${ctx.orgId}::uuid and b.deleted_at is null and ${scope.where}`,
     ),
   ]);
+  const files = await fileCounts(
+    db,
+    ctx.orgId,
+    'bill',
+    rows.rows.map((row) => row.id),
+  );
   const me = actorUserId(ctx);
   return {
     rows: rows.rows.map((row) => ({
@@ -180,7 +184,7 @@ export const listBills = scoped(async function listBills(
       sentBack: row.status === 'draft' && row.sent_back,
       receiptFlag: row.receipt_flag === true,
       agencyFlag: row.agency_flag === true,
-      files: row.files,
+      files: files.get(row.id) ?? 0,
     })),
     counts: counts.rows[0]!,
     seesAll: scope.all,

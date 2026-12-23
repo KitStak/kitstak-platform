@@ -51,7 +51,7 @@ export async function ledgerRecords(c: PoolClient, maya: string, demoLogin: Demo
     where i.kind='invoice' and i.status='sent' and i.deleted_at is null
       and not exists(select from ledger.invoices where id=$1)
       and not exists(select from ledger.expenses where id=$2)
-      and not exists(select from ledger.attachments where id=$3)
+      and not exists(select from core.document_files where id=$3)
       and not exists(select from ledger.import_batches where id=$4)
       and not exists(select from core.customers where id=$5)
       and not exists(select from ledger.estimates where id=$6)

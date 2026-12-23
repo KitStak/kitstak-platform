@@ -22,7 +22,7 @@ import {
   receiptNeeded,
 } from '@/lib/calc/expenses';
 import type { ExpenseKind, ExpenseStatus } from '@/lib/ledger-enums';
-import { listExpenseFiles, type AttachmentRow } from './attachments';
+import { fileCounts, listExpenseFiles, type AttachmentRow } from './attachments';
 import { accountBalanceAsOf } from './bill-core';
 import {
   expenseApproverCount,
@@ -94,7 +94,6 @@ type ListDbRow = {
   first_account: string | null;
   line_count: number;
   customer_name: string | null;
-  files: number;
 };
 
 async function reachOrRefuse(ctx: DomainContext): Promise<ExpenseReach> {
@@ -137,8 +136,7 @@ export const listExpenses = scoped(async function listExpenses(
                    where l.org_id = x.org_id and l.expense_id = x.id order by l.position limit 1) as first_account,
                  (select count(*)::int from ledger.expense_lines l where l.org_id = x.org_id and l.expense_id = x.id) as line_count,
                  (select c.name from ledger.expense_lines l join core.customers c on c.id = l.customer_id
-                   where l.org_id = x.org_id and l.expense_id = x.id and l.customer_id is not null order by l.position limit 1) as customer_name,
-                 (select count(*)::int from ledger.attachments f where f.org_id = x.org_id and f.entity_type = 'expense' and f.entity_id = x.id) as files
+                   where l.org_id = x.org_id and l.expense_id = x.id and l.customer_id is not null order by l.position limit 1) as customer_name
             from ledger.expenses x left join core."user" u on u.id = x.submitted_by left join core."user" ua on ua.id = x.approver_id
            where x.org_id = ${ctx.orgId}::uuid and x.deleted_at is null and ${scope} and ${tabWhere(tab, me)} ${search}
            order by ${order} limit 300`,
@@ -149,6 +147,12 @@ export const listExpenses = scoped(async function listExpenses(
             from ledger.expenses x where x.org_id = ${ctx.orgId}::uuid and x.deleted_at is null and ${scope}`,
     ),
   ]);
+  const files = await fileCounts(
+    db,
+    ctx.orgId,
+    'expense',
+    rows.rows.map((row) => row.id),
+  );
   const counted = counts.rows[0] ?? { mine: 0, waiting: 0, to_pay_back: 0, all: 0 };
   return {
     reach,
@@ -172,11 +176,11 @@ export const listExpenses = scoped(async function listExpenses(
           : row.first_account
         : 'No category yet',
       tag: row.customer_name,
-      files: row.files,
+      files: files.get(row.id) ?? 0,
       needsReceipt:
         !row.is_mileage &&
         (row.status === 'draft' || row.status === 'rejected') &&
-        row.files === 0 &&
+        !files.get(row.id) &&
         receiptNeeded(BigInt(row.amount), settings.receiptLimitCents),
     })),
   };

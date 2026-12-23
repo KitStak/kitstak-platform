@@ -6,6 +6,7 @@
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
+import { removeAppDocuments } from '@kitstak/documents';
 import { removeAppNotifications } from '@kitstak/notifications';
 import type { Transaction } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -93,7 +94,8 @@ export const purgeLedgerRows = scoped(async function purgeLedgerRows(
     );
     removed += result.rowCount ?? 0;
   }
-  // Ledger's rows in the shared notification table go with the workspace's books.
+  // Ledger's files and notifications in the shared Core tables go with the workspace's books.
+  removed += await removeAppDocuments(tx, { orgId, app: 'ledger' });
   removed += await removeAppNotifications(tx, { orgId, app: 'ledger' });
   await tx.execute(sql`select set_config('ledger.allow_purge', 'off', true)`);
   return removed;
