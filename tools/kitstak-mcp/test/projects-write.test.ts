@@ -309,9 +309,16 @@ describe('Projects and program tools', () => {
     assert.equal((writes[1]!.body.priceCard as { later: boolean }).later, true);
   });
 
+  /** The schemas the app parses with, or null when the workspace is not installed. In CI it must be. */
+  const projectsSchemas = () =>
+    import('../../../apps/projects/src/lib/program-types.ts').catch((error: unknown) => {
+      if (process.env.CI) throw error;
+      return null;
+    });
+
   it('builds a program the Projects app accepts', async (t) => {
-    // The schema the app parses with. Needs the workspace installed (pnpm install at the root).
-    const schemas = await import('../../../apps/projects/src/lib/program-types.ts').catch(() => null);
+    // Needs the workspace installed (pnpm install at the root).
+    const schemas = await projectsSchemas();
     if (!schemas) return t.skip('apps/projects is not installed');
     await call('programs_create', {
       ...PROGRAM,
@@ -360,7 +367,7 @@ describe('Projects and program tools', () => {
       sent.map((entry) => entry.expectedVersion),
       [3, null, 7, undefined],
     );
-    const schemas = await import('../../../apps/projects/src/lib/program-types.ts').catch(() => null);
+    const schemas = await projectsSchemas();
     schemas?.logOutputInputSchema.parse(writes[0]!.body);
   });
 

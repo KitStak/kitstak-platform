@@ -5,6 +5,7 @@
  * imports it outside its `*.matrix.test.ts` files.
  */
 export * from './configurations';
+export * from './cut';
 export * from './capabilities';
 export * from './oracle';
 export * from './known-failures';
