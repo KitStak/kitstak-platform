@@ -198,28 +198,38 @@ function plainObject(value: unknown, name: string): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+const NUL = String.fromCharCode(0);
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
+/** Text the database takes: no NUL character and no half of a surrogate pair. */
+function storable(text: string): string {
+  return text.split(NUL).join('').replace(LONE_SURROGATE, '\uFFFD');
+}
+
 /**
  * What a run writes to its log. The actions have already run by the time this is written, so it
- * never fails on what a handler handed back: a result that is too large, or that is not JSON (a
- * bigint, a cycle), is left out and the log says so.
+ * never fails on what a handler handed back. Text loses what the database refuses (a NUL, half a
+ * surrogate pair). A result that is too large, or that is not JSON (a bigint, a cycle), is left
+ * out and the log says so.
  */
 function loggable(actions: readonly ActionReport[], version: number): Record<string, unknown> {
-  const fits = (value: unknown): boolean => {
+  const kept = (value: Record<string, unknown>): Record<string, unknown> | null => {
     try {
-      const out = JSON.stringify(value);
-      return out !== undefined && Buffer.byteLength(out) <= MAX_JSON_BYTES;
+      const out = JSON.stringify(value, (key, held: unknown) => {
+        if (storable(key) !== key) throw new Error('a key the log cannot hold');
+        return typeof held === 'string' ? storable(held) : held;
+      });
+      if (out === undefined || Buffer.byteLength(out) > MAX_JSON_BYTES) return null;
+      return JSON.parse(out) as Record<string, unknown>;
     } catch {
-      return false;
+      return null;
     }
   };
-  const full = { actions: actions.map((a) => ({ ...a })), version };
-  if (fits(full)) return full;
-  const bare = {
-    actions: actions.map(({ result: _dropped, ...rest }) => rest),
-    version,
-    truncated: true,
-  };
-  return fits(bare) ? bare : { version, truncated: true };
+  const bare = actions.map(({ result: _dropped, ...rest }) => rest);
+  return (
+    kept({ actions: actions.map((a) => ({ ...a })), version }) ??
+    kept({ actions: bare, version, truncated: true }) ?? { version, truncated: true }
+  );
 }
 
 function json(value: unknown, name: string): string {
@@ -786,7 +796,7 @@ function failureText(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   const database = (error instanceof Error && error.cause != null) || /^Failed query/i.test(message);
   if (database) return 'A database statement failed.';
-  return message.split('\n')[0]!.slice(0, 500) || 'The action failed.';
+  return storable(message.split('\n')[0]!).slice(0, 500) || 'The action failed.';
 }
 
 async function runActions<Db extends WorkflowDb>(
@@ -804,7 +814,7 @@ async function runActions<Db extends WorkflowDb>(
       type: action.type,
       applied: done.applied,
       failed: false,
-      message: (done.message ?? '').slice(0, 500),
+      message: storable(String(done.message ?? '')).slice(0, 500),
       ...(done.result && typeof done.result === 'object' && !Array.isArray(done.result)
         ? { result: done.result }
         : {}),

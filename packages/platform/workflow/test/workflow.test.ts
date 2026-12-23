@@ -630,13 +630,30 @@ describe.skipIf(!withDb)('core.workflow_definitions and core.workflow_runs', () 
       ]);
     }));
 
-  it('ends the run when an action hands back more than the log holds, or something that is not JSON', () =>
+  it('ends the run when an action hands back more than the log holds, or something the database refuses', () =>
     world(async (tx, { orgA }) => {
       const crm = { orgId: orgA, app: 'crm' } as const;
       const big: ActionHandler<Tx> = async () => ({ applied: true, result: { blob: 'x'.repeat(100_000) } });
       const odd: ActionHandler<Tx> = async () => ({ applied: true, result: { count: BigInt(10) } });
+      // A NUL and half a surrogate pair: the database takes neither, in text or in JSON.
+      const raw: ActionHandler<Tx> = async () => ({
+        applied: true,
+        message: 'Sent\u0000 it\uD83D',
+        result: { note: 'a\u0000b\uDC00' },
+      });
       await createDefinition(tx, crm, { kind: 'big', name: 'Big', actions: [{ type: 'big' }] });
       await createDefinition(tx, crm, { kind: 'odd', name: 'Odd', actions: [{ type: 'odd' }] });
+      await createDefinition(tx, crm, { kind: 'raw', name: 'Raw', actions: [{ type: 'raw' }] });
+      const text = await runWorkflows(
+        tx,
+        crm,
+        { kind: 'raw', subject: item, facts: {}, dedupeKey: 'raw:i-1' },
+        { handlers: { raw }, failure: 'stop' },
+      );
+      expect(text.rules[0]).toMatchObject({ status: 'done', message: 'Sent it\uFFFD' });
+      expect(await listRuns(tx, crm)).toMatchObject([
+        { status: 'done', message: 'Sent it\uFFFD', result: { actions: [{ result: { note: 'ab\uFFFD' } }] } },
+      ]);
       for (const kind of ['big', 'odd']) {
         const ran = await runWorkflows(
           tx,
@@ -646,8 +663,9 @@ describe.skipIf(!withDb)('core.workflow_definitions and core.workflow_runs', () 
         );
         expect(ran.rules[0]!.status).toBe('done');
       }
-      const runs = await listRuns(tx, crm);
-      expect(runs.map((r) => r.status)).toEqual(['done', 'done']);
+      const all = await listRuns(tx, crm);
+      expect(all.map((r) => r.status)).toEqual(['done', 'done', 'done']);
+      const runs = all.filter((r) => r.dedupeKey !== 'raw:i-1');
       for (const run of runs)
         expect(run.result).toMatchObject({ truncated: true, actions: [{ applied: true, failed: false }] });
       expect(JSON.stringify(runs)).not.toContain('xxxx');
