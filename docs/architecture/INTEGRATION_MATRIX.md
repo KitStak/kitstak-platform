@@ -392,6 +392,41 @@ under autonomous execution, pending owner review (OR-30).
 lists parked rows, so the pattern exists (`apps/ledger/src/server/domain/sync-reads.ts:305-308`). Decided 2026-12-10
 under autonomous execution, pending owner review (OR-31).
 
+**How every inbox recovers (EVT-04, T-04).** The outbox receipts and the three older inboxes follow one rule each
+for lease, park, retry, dismiss and audit. Retry and Dismiss are on Portal, Organization, App deliveries, for a person
+who may change the organization, and act on one observed failure: a form that is stale, from another workspace or sent
+twice changes nothing.
+
+| Step    | `core.event_deliveries` (events, signals, bills, quotes, feeds)                            | `pm.integration_events`                       | `ledger.bridge_events`                        | `pulse.bridge_events`                                   |
+| ------- | ------------------------------------------------------------------------------------------ | --------------------------------------------- | --------------------------------------------- | ------------------------------------------------------- |
+| Lease   | The row lock of the delivery transaction; other workers skip it                            | `claimed_until`; taken again when it runs out | `claimed_until`; taken again when it runs out | `claimed_at`; one pull per source at a time             |
+| Park    | The fifth failed try (`handler_failed`), or at once when the event is not valid            | Five tries                                    | `parked_at` when its tries run out            | Five tries: marked done with its error                  |
+| Retry   | Tries from zero, due now. Only a `handler_failed` park                                     | Tries from zero, lease cleared                | Tries from zero, park and lease cleared       | Pending again, unless a newer note for the record waits |
+| Dismiss | Done, reason `dismissed`, never run. Any park reason                                       | Done (`processed_at`)                         | Done (`processed_at`)                         | Error cleared; the note was already done                |
+| Audit   | `core.event_recoveries`: who, which app, tries, and the park reason (`dismissed:<reason>`) | The same table (`legacy_handler_failed`)      | The same table                                | The same table                                          |
+
+A retry never runs a handler as the operator: it queues the row for the app's own worker. A dismissed row is done, so
+no retry can queue it. Records of recovery are kept for 365 days. Still open for the owner (OR-31): a list inside each
+app's Connected apps screen, and a 30 day limit on parked rows. Today parked rows stay until someone retries or
+dismisses them.
+
+**Recovery after a lost worker (DATA-07).** `packages/platform/events/test/lost-worker.test.ts` ends a worker's
+database session while its handler runs, in CI and locally. The lease is the row lock, so the database drops it with
+the session: the half done effect is gone, the receipt has no try counted, the next worker delivers at once and the
+effect is stored once. The older inboxes hold a timed lease; V-032 covers their takeover after it runs out.
+
+The hosted check that remains is an owner step, on the Preview project against the Preview database, never production:
+
+1. In Preview, in a test workspace with the warehouse and Ledger, send one warehouse bill so one delivery for Ledger
+   is pending (Portal, Organization, App deliveries shows 1 waiting for wms to ledger).
+2. Open Ledger so its sync starts, and within a few seconds redeploy or cancel the Ledger Preview deployment in Vercel
+   so the running function is stopped.
+3. In the Supabase SQL editor for Preview run
+   `select attempts, processed_at, parked_at from core.event_deliveries where consumer = 'ledger' order by available_at desc limit 5;`
+   The row is either done, or not done with `attempts` unchanged and not parked. Never done twice, never parked.
+4. Open Ledger again. Within one sync the row has `processed_at` set and Ledger shows the warehouse bill once.
+5. Record the deployment id, the two query results and the time in `VERIFICATION.md`.
+
 **Synchronous commands stay** (EVT-07, not a decision): Ledger close and Pulse month lock (I-31), task creation from a
 sibling (I-17), record link writes (I-04), Crew wages to Pulse (I-28), and the RC-01 work order request from Projects to
 WMS. Each needs the caller to see the result at once.

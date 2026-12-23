@@ -6,6 +6,7 @@ import {
   expireQuotesSql,
   expireBillsSql,
   expireRecoveriesSql,
+  dismissDelivery,
   failedDeliveries,
   recoverDelivery,
 } from './delivery-operations';
@@ -113,6 +114,72 @@ case when entity_id in ('parked','bad') then now() end,case when entity_id='park
       expect(await a.query('select id from core.event_recoveries where org_id=$1', [a.orgId])).toHaveLength(
         0,
       );
+    } finally {
+      await a.destroy();
+      await b.destroy();
+    }
+  },
+);
+it.skipIf(!(await databaseReady(['core.event_recoveries'])))(
+  'dismisses one parked delivery of any reason once, for its workspace only, and records who did it',
+  async () => {
+    const a = await createTestOrg('dismiss'),
+      b = await createTestOrg('dismiss2');
+    try {
+      await a.query(
+        `with inserted as (
+insert into core.event_outbox(id,org_id,kind,source,entity_id,body) select gen_random_uuid(),$1,'warehouse_bill.approved.v1','wms',label,'{}'::jsonb from unnest(array['failed','bad','open']) as label returning *)
+insert into core.event_deliveries(org_id,event_id,consumer,parked_at,attempts,reason)
+select org_id,id,'ledger',case when entity_id<>'open' then now() end,case when entity_id='failed' then 5 else 0 end,
+case entity_id when 'failed' then 'handler_failed' when 'bad' then 'invalid_contract' end from inserted`,
+        [a.orgId],
+      );
+      const rows = await failedDeliveries(a.db, a);
+      const failed = rows.find((x) => x.reason === 'handler_failed')!,
+        bad = rows.find((x) => x.reason === 'invalid_contract')!;
+      const [open] = await a.query<{ id: string }>(
+        "select id from core.event_outbox where org_id=$1 and entity_id='open'",
+        [a.orgId],
+      );
+      await expect(
+        dismissDelivery(a.db, { ...a, userId: b.userId }, failed.id, failed.parked, 'ledger'),
+      ).rejects.toThrow('denied');
+      expect(await dismissDelivery(b.db, b, failed.id, failed.parked, 'ledger')).toBe(false);
+      expect(await dismissDelivery(a.db, a, failed.id, '2000-01-01', 'ledger')).toBe(false);
+      expect(await dismissDelivery(a.db, a, failed.id, failed.parked, 'projects')).toBe(false);
+      // A delivery that is not parked is still the consumer's to run.
+      expect(await dismissDelivery(a.db, a, open!.id, failed.parked, 'ledger')).toBe(false);
+      expect(
+        (
+          await Promise.all([1, 2].map(() => dismissDelivery(a.db, a, failed.id, failed.parked, 'ledger')))
+        ).sort(),
+      ).toEqual([false, true]);
+      // An event that cannot be retried can still be dismissed.
+      expect(await recoverDelivery(a.db, a, bad.id, bad.parked, 'ledger')).toBe(false);
+      expect(await dismissDelivery(a.db, a, bad.id, bad.parked, 'ledger')).toBe(true);
+      expect(await failedDeliveries(a.db, a)).toEqual([]);
+      // Dismissed is done: nothing can queue it again.
+      expect(await recoverDelivery(a.db, a, failed.id, failed.parked, 'ledger')).toBe(false);
+      expect(
+        await a.query(
+          `select e.entity_id,d.processed_at is not null closed,d.parked_at is not null parked,d.reason
+             from core.event_deliveries d join core.event_outbox e on e.id=d.event_id where d.org_id=$1 order by e.entity_id`,
+          [a.orgId],
+        ),
+      ).toEqual([
+        { entity_id: 'bad', closed: true, parked: false, reason: 'dismissed' },
+        { entity_id: 'failed', closed: true, parked: false, reason: 'dismissed' },
+        { entity_id: 'open', closed: false, parked: false, reason: null },
+      ]);
+      expect(
+        await a.query(
+          'select actor_id,consumer,attempts,reason from core.event_recoveries where org_id=$1 order by reason',
+          [a.orgId],
+        ),
+      ).toEqual([
+        { actor_id: a.userId, consumer: 'ledger', attempts: 5, reason: 'dismissed:handler_failed' },
+        { actor_id: a.userId, consumer: 'ledger', attempts: 0, reason: 'dismissed:invalid_contract' },
+      ]);
     } finally {
       await a.destroy();
       await b.destroy();

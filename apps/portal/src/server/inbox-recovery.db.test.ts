@@ -59,6 +59,49 @@ for (const [inbox, seed] of [
       }
     },
   );
+  it.skipIf(!ready)(
+    inbox.consumer + ' dismisses a specific parked generation once and records the operator',
+    async () => {
+      const a = await createTestOrg('dismissal'),
+        b = await createTestOrg('neighbor');
+      const id = randomUUID();
+      try {
+        await a.query(seed, [a.orgId, id]);
+        const generation = (await inbox.list(a.db, a))[0]!.generation;
+        const denied = { orgId: a.orgId, userId: await a.addUser('member') };
+        await expect(inbox.dismiss(a.db, denied, id, generation)).rejects.toThrow('Directory access denied');
+        expect(await inbox.dismiss(b.db, b, id, generation)).toBe(false);
+        expect(await inbox.dismiss(a.db, a, id, '0')).toBe(false);
+        const form = new FormData();
+        form.set('org', a.orgId);
+        form.set('id', id);
+        form.set('parked', generation);
+        form.set('inbox', 'legacy');
+        form.set('consumer', inbox.consumer);
+        const submit = () => retryDelivery(a.db, a, form, 'dismiss');
+        expect((await Promise.all([submit(), submit()])).sort()).toEqual([false, true]);
+        expect(await inbox.list(a.db, a)).toEqual([]);
+        // Dismissed is done: the old form cannot queue it again.
+        expect(await inbox.retry(a.db, a, id, generation)).toBe(false);
+        expect(
+          await a.query(
+            'select actor_id,consumer,attempts,reason from core.event_recoveries where org_id=$1 and event_id=$2',
+            [a.orgId, id],
+          ),
+        ).toEqual([
+          {
+            actor_id: a.userId,
+            consumer: inbox.consumer,
+            attempts: 5,
+            reason: 'dismissed:legacy_handler_failed',
+          },
+        ]);
+      } finally {
+        await a.destroy();
+        await b.destroy();
+      }
+    },
+  );
 }
 it.skipIf(!ready)(
   'leaves active and completed Projects events alone and rejects stale forms after re-parking',
@@ -144,6 +187,59 @@ it.skipIf(!ready)(
         { attempts: 0, pending: true },
         { attempts: 1, pending: false },
       ]);
+    } finally {
+      await a.destroy();
+    }
+  },
+);
+
+it.skipIf(!ready)(
+  'a dismissed row is not taken by its app again, and a Pulse row a newer note replaced may be dismissed',
+  async () => {
+    const a = await createTestOrg('dismissed-rows');
+    try {
+      await a.query(
+        "insert into pm.integration_events(org_id,source,kind,attempts,claimed_until) values($1,'crm','record_status_changed',5,null)",
+        [a.orgId],
+      );
+      await a.query(
+        "insert into ledger.bridge_events(org_id,kind,target_id,attempts,parked_at,last_error) values($1,'wms_bill_sent','t',5,now(),'private')",
+        [a.orgId],
+      );
+      await a.query(
+        "insert into pulse.bridge_events(org_id,kind,target_id,attempts,last_error,processed_at) values($1,'pm_program_changed','x',5,'private',now()),($1,'pm_program_changed','x',1,null,null)",
+        [a.orgId],
+      );
+      for (const inbox of [projectsRecovery, ledgerRecovery, pulseRecovery]) {
+        const [row] = await inbox.list(a.db, a);
+        expect(await inbox.dismiss(a.db, a, row!.id, row!.generation)).toBe(true);
+      }
+      expect(
+        await a.query('select processed_at is not null done from pm.integration_events where org_id=$1', [
+          a.orgId,
+        ]),
+      ).toEqual([{ done: true }]);
+      expect(
+        await a.query(
+          'select processed_at is not null done,parked_at is not null parked from ledger.bridge_events where org_id=$1',
+          [a.orgId],
+        ),
+      ).toEqual([{ done: true, parked: true }]);
+      // The pending Pulse note is untouched; the parked one keeps its attempts and loses its error.
+      expect(
+        await a.query(
+          'select attempts,processed_at is null pending,last_error from pulse.bridge_events where org_id=$1 order by attempts',
+          [a.orgId],
+        ),
+      ).toEqual([
+        { attempts: 1, pending: true, last_error: null },
+        { attempts: 5, pending: false, last_error: null },
+      ]);
+      expect(
+        await a.query('select consumer from core.event_recoveries where org_id=$1 order by consumer', [
+          a.orgId,
+        ]),
+      ).toEqual([{ consumer: 'ledger' }, { consumer: 'projects' }, { consumer: 'pulse' }]);
     } finally {
       await a.destroy();
     }
