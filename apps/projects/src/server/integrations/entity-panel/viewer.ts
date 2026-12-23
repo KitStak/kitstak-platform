@@ -14,7 +14,7 @@ import { assertWmsSchemaName, wmsTable } from '@kitstak/db/wms-tenants';
 import { getModuleAccess, MODULES, type EntitlementsDb, type ModuleAccess } from '@kitstak/entitlements';
 import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import type { RoleAssignment } from '@kitstak/permissions';
-import { holds, isSuspendedMembership } from '@kitstak/permissions/effective';
+import { isSuspendedMembership } from '@kitstak/permissions/effective';
 import { db } from '@/server/db';
 import type { DomainContext } from '@/server/domain/_shared';
 
@@ -56,22 +56,6 @@ export async function crmAssignments(who: Who): Promise<readonly RoleAssignment[
   if (!raw || isSuspendedMembership(raw)) return [];
   const fallback = raw.split(',').flatMap((role) => templateAssignment('crm', 'crm.' + role.trim()) ?? []);
   return resolveAppAssignments(db, { orgId: who.orgId, userId: who.userId, app: 'crm' }, fallback);
-}
-
-/** Which CRM boards the person reaches: all of them, those open to members, or only boards they are on. */
-export type CrmReach = 'all' | 'member' | 'guest';
-
-/**
- * The same rule as the CRM board list, read from registry ids: a person who may read every board does; one who
- * may read workspaces sees the boards open to members; anyone else (a guest) sees only boards they are on.
- * Only roles that cover the whole organization count.
- */
-export function crmReach(assignments: readonly RoleAssignment[]): CrmReach {
-  const wide = assignments
-    .filter((a) => a.app === 'crm' && a.permissions.length > 0)
-    .filter((a) => Object.values(a.scopes ?? {}).every((value) => value === 'all'));
-  if (holds({ assignments: wide }, 'crm.boards.read_all')) return 'all';
-  return holds({ assignments: wide }, 'crm.workspaces.read') ? 'member' : 'guest';
 }
 
 const WMS_IDENTITY_TABLES = [

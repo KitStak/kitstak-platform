@@ -114,29 +114,64 @@ describe.skipIf(!ready)('customer panel reads', () => {
   });
 
   it('reads CRM roles from the membership, and none for a person outside the organization', async () => {
-    expect(viewer.crmReach(await viewer.crmAssignments(owner))).toBe('all');
-    expect(viewer.crmReach(await viewer.crmAssignments(member))).toBe('member');
-    expect(viewer.crmReach(await viewer.crmAssignments(guest))).toBe('guest');
+    const { crmViewer } = await import('../crm-viewer');
+    expect(await crmViewer(owner)).toMatchObject({ role: 'owner', readAll: true });
+    expect(await crmViewer(member)).toMatchObject({ role: 'member', readAll: false });
+    expect(await crmViewer(guest)).toMatchObject({ role: 'guest', readAll: false });
     expect(await viewer.crmAssignments({ orgId: org.orgId, userId: outsider.userId })).toEqual([]);
   });
 
   it('shows CRM rows by the CRM board visibility rule', async () => {
-    const deals = async (ctx: DomainContext, reach: 'all' | 'member' | 'guest') =>
-      (await reads.crmSection(ctx, customer, reach))?.rows?.map((row) => row.title);
-    expect(await deals(owner, 'all')).toEqual(['Spring kitting deal']);
+    const deals = async (ctx: DomainContext) =>
+      (await reads.crmSection(ctx, customer))?.rows?.map((row) => row.title);
+    expect(await deals(owner)).toEqual(['Spring kitting deal']);
     // The account is on a main board of an open workspace; the deal is on a private board.
-    const mine = await reads.crmSection(member, customer, 'member');
+    const mine = await reads.crmSection(member, customer);
     expect(mine?.facts[0]).toMatchObject({ label: 'Account', value: 'Panel Co account' });
     expect(mine?.rows).toEqual([]);
-    expect(await reads.crmSection(guest, customer, 'guest')).toBeNull();
+    expect(await reads.crmSection(guest, customer)).toBeNull();
+    // Another organization never reaches the link.
+    expect(await reads.crmSection(outsider, customer)).toBeNull();
+  });
+
+  it('shows no private board to a person who is not an admin, whatever a custom role holds', async () => {
+    // A custom CRM role with `crm.boards.read_all` for a member. The CRM shows every board to an owner or
+    // admin only, so the panel does too.
+    const reader = await org.member('member', 'Panel Custom Reader');
+    const [role] = await org.query<{ id: string }>(
+      "insert into core.roles(org_id,app,label) values ($1,'crm','Board reader') returning id",
+      [org.orgId],
+    );
+    for (const permission of ['crm.boards.read_all', 'crm.boards.read', 'crm.items.read'])
+      await org.query('insert into core.role_permissions(role_id,permission) values ($1,$2)', [
+        role!.id,
+        permission,
+      ]);
+    await org.query(
+      "insert into core.member_roles(org_id,user_id,app,role_id,scopes) values ($1,$2,'crm',$3,$4)",
+      [org.orgId, reader.userId, role!.id, {}],
+    );
+    await org.query("insert into core.role_cutover(org_id,app) values ($1,'core'),($1,'crm')", [org.orgId]);
+    for (const apps of ['', 'crm']) {
+      vi.stubEnv('KITSTAK_CORE_ROLE_APPS', apps);
+      const ctx = { ...reader };
+      expect((await reads.crmSection(ctx, customer))?.rows ?? []).toEqual([]);
+      const built = await panel.customerPanel(ctx, customer);
+      const crm = built.sections.find((section) => section.id === 'crm.customer.relationship');
+      expect(JSON.stringify(crm ?? {})).not.toContain('Spring kitting deal');
+    }
+    await org.query('delete from core.role_cutover where org_id = $1', [org.orgId]);
+  });
+
+  it('shows a private board to a person who is on it', async () => {
     await org.query('insert into crm.board_members (org_id, board_id, user_id) values ($1, $2, $3)', [
       org.orgId,
       dealBoard,
       member.userId,
     ]);
-    expect(await deals(member, 'member')).toEqual(['Spring kitting deal']);
-    // Another organization never reaches the link, whatever reach it claims.
-    expect(await reads.crmSection(outsider, customer, 'all')).toBeNull();
+    expect((await reads.crmSection({ ...member }, customer))?.rows?.map((row) => row.title)).toEqual([
+      'Spring kitting deal',
+    ]);
   });
 
   it('lists the customer projects the person can see, with their role on each', async () => {
