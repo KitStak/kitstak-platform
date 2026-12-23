@@ -138,6 +138,13 @@ jobs:
           REQUIRE_DB: '1'
         run: pnpm --filter @kitstak/db exec vitest run src/architecture.db.test.ts
 
+      # ME-10 to ME-12. The catalog tests read Pulse, Crew and Projects tables, outside the Core package cache key.
+      - name: Check the Core catalog of services, departments and documents (ME-10, ME-11, ME-12)
+        if: matrix.name == 'packages'
+        env:
+          REQUIRE_DB: '1'
+        run: pnpm --filter @kitstak/db exec vitest run src/catalog.db.test.ts src/native-catalog.db.test.ts
+
       # MOD-06. The plan changes are run against records of all six apps, outside the billing cache key.
       - name: Check records and access through subscription changes (MOD-06)
         if: matrix.name == 'packages'
