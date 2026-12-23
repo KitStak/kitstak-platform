@@ -1,18 +1,13 @@
 'use client';
 
-import { readApiError } from '@kitstak/contracts/api-error';
+import { apiErrorSentence } from '@kitstak/contracts/api-error';
 
 /** POSTs JSON and returns the PDF as an object URL (designer preview, template preview). */
 export class PdfError extends Error {}
 
 async function readError(res: Response): Promise<string> {
-  try {
-    const body: unknown = await res.json();
-    const hasError = typeof body === 'object' && body !== null && 'error' in body;
-    return hasError ? readApiError(res.status, body).message : `Preview failed (${res.status})`;
-  } catch {
-    return `Preview failed (${res.status})`;
-  }
+  const body: unknown = await res.json().catch(() => null);
+  return apiErrorSentence(res.status, body, `Preview failed (${res.status})`);
 }
 
 async function postJson(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {

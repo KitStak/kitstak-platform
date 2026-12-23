@@ -16,11 +16,12 @@
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { LOCAL_ONLY_PROXY, localUrl } from '@kitstak/config/playwright/local-hosts';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
-const BASE = process.env.PULSE_URL ?? 'http://localhost:3507';
+const BASE = localUrl(process.env.PULSE_URL ?? 'http://localhost:3507', 'PULSE_URL');
 const EMAIL = process.env.PULSE_EMAIL ?? 'admin@kitstak.io';
 const PASSWORD = process.env.PULSE_PASSWORD ?? 'KitStak-Demo-2026!';
 const JOB = process.env.PULSE_JOB ?? 'J-1012';
@@ -401,7 +402,7 @@ async function settle(page) {
 }
 
 mkdirSync(rawDir, { recursive: true });
-const browser = await chromium.launch();
+const browser = await chromium.launch({ proxy: LOCAL_ONLY_PROXY });
 const session = await signIn(browser);
 for (const theme of ['light', 'dark']) {
   for (const viewName of VIEW_NAMES) {

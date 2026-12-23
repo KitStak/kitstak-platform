@@ -21,7 +21,7 @@ import { conflict, invalid, notFound } from '@/server/errors';
 import { formatIsoDate } from '@/lib/dates';
 import { lineTax, formatCents, ZERO, type Cents } from '@/lib/money';
 import { promiseOutcome } from '@/lib/calc/reminders';
-import { requireRight } from './access';
+import { mayLedger, requireRight } from './access';
 import { logActivity } from './activity';
 import { applyCreditInTx, sendInTx } from './invoice-posting';
 import {
@@ -131,7 +131,7 @@ export const writeOffInvoice = scoped(async function writeOffInvoice(
         sql`select write_off_limit_cents::text as limit from ledger.settings where org_id = ${ctx.orgId}::uuid`,
       );
       const limit = BigInt(settings.rows[0]?.limit ?? '50000');
-      const waiting = input.amountCents > limit && !access.rights.includes('writeoff:approve');
+      const waiting = input.amountCents > limit && !mayLedger(ctx, access, 'writeoff:approve');
       const inserted = await tx.execute<{ id: string }>(
         sql`insert into ledger.write_offs (org_id, invoice_id, write_off_date, amount_cents, account_id, reason, status, approved_by, is_sample, created_by)
             values (${ctx.orgId}::uuid, ${invoice.id}::uuid, ${date}::date, ${input.amountCents.toString()}::bigint, ${accountId}::uuid, ${reason.slice(0, 500)},

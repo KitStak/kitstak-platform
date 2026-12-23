@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { membershipRoles } from '@/lib/org-permissions';
+import { ForbiddenPage } from '@/features/access/forbidden-page';
 import { db } from '@/server/db';
 import { portalAllows } from '@/server/portal-permissions';
 import { resolveActiveOrg } from '@/server/orgs';
@@ -15,7 +16,8 @@ const labels = {
   'crm.quotes.projects': 'Approved CRM quote to Projects',
   'crm.wms.order_request': 'Won CRM deal to WMS shipment order',
 };
-async function actor() {
+/** The owner and their organization, or null when the role does not include this page. */
+async function reader() {
   const session = await requirePageSession(path);
   const org = await resolveActiveOrg(session);
   if (
@@ -23,8 +25,12 @@ async function actor() {
     !membershipRoles(org.roleString).includes('owner') ||
     !(await portalAllows(org, session.user.id, 'core.org.update'))
   )
-    notFound();
+    return null;
   return { org, user: session.user.id };
+}
+/** For a save: refused outright, there is no page to explain it on. */
+async function actor() {
+  return (await reader()) ?? notFound();
 }
 async function update(form: FormData) {
   'use server';
@@ -40,7 +46,9 @@ async function update(form: FormData) {
 }
 
 export default async function SalesWorkflows() {
-  const { org } = await actor();
+  const who = await reader();
+  if (!who) return <ForbiddenPage />;
+  const { org } = who;
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <Link href="/settings/organization" className="text-sm underline">

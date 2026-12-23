@@ -11,6 +11,7 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { hashPassword } from 'better-auth/crypto';
+import { isProductionSeedTarget, resolveSeedPassword } from '@kitstak/db/seed-target';
 import { grantModule, type EntitlementsDb } from '@kitstak/entitlements';
 import { db } from '@/server/db';
 import { asSystem } from '@/server/db/scope';
@@ -44,8 +45,10 @@ async function ensureUser(email: string, name: string, passwordHash: string): Pr
 
 /** Makes (or finds) the crew-only workspace and its two people. Returns the org id. */
 export async function ensureCrewOnlyOrg(): Promise<{ readonly orgId: string; readonly made: boolean }> {
-  if (process.env.NODE_ENV === 'production') throw new Error('The Crew seed never runs in production.');
-  const passwordHash = await hashPassword(process.env.SEED_PASSWORD || DEV_PASSWORD_FALLBACK);
+  if (isProductionSeedTarget()) throw new Error('The Crew seed never runs in production.');
+  const passwordHash = await hashPassword(
+    resolveSeedPassword({ given: process.env.SEED_PASSWORD, devDefault: DEV_PASSWORD_FALLBACK }),
+  );
   return asSystem('seed: make the crew-only workspace and its people', async () => {
     const existing = await db.execute<{ id: string }>(
       sql`select id from core.organization where slug = ${CREW_ONLY_SLUG} limit 1`,
@@ -72,7 +75,7 @@ export async function ensureCrewOnlyOrg(): Promise<{ readonly orgId: string; rea
 
 /** A manual Crew grant for a seeded org (never billed, never changed by trials or webhooks). */
 export async function grantSeedCrew(orgId: string): Promise<void> {
-  if (process.env.NODE_ENV === 'production') throw new Error('The Crew seed never runs in production.');
+  if (isProductionSeedTarget()) throw new Error('The Crew seed never runs in production.');
   await asSystem('seed: grant Crew to a demo workspace', () =>
     grantModule(db as unknown as EntitlementsDb, orgId, 'crew'),
   );
