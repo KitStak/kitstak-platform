@@ -221,7 +221,9 @@ describe('defineRoute', () => {
     for (const orgId of [platform!.organizationId, empty!.id]) {
       const response = await refused(orgId);
       expect(response).toMatchObject({ code: 'FORBIDDEN' });
-      expect(response.error).toContain(orgId === empty!.id ? 'does not have' : 'add your WMS profile');
+      expect(response.error).toMatchObject({
+        message: expect.stringContaining(orgId === empty!.id ? 'does not have' : 'add your WMS profile'),
+      });
       expect(auditForbidden).toHaveBeenCalledTimes(1);
       expect(auditForbidden).toHaveBeenCalledWith('wms', userId, orgId, expect.any(Function));
     }
@@ -295,7 +297,10 @@ describe('defineRoute', () => {
       request('POST', '/api/wh', { cookie, body: { code: 'W8', name: 'boom' } }),
     );
     expect(failed.status).toBe(422);
-    expect(await json(failed)).toMatchObject({ code: 'RULE_VIOLATION', error: 'Not allowed' });
+    expect(await json(failed)).toMatchObject({
+      code: 'RULE_VIOLATION',
+      error: { code: 'RULE_VIOLATION', message: 'Not allowed' },
+    });
     const codes = (await current.db.select({ code: warehouses.code }).from(warehouses)).map((r) => r.code);
     expect(codes).toContain('W9');
     expect(codes).not.toContain('W8');
