@@ -49,6 +49,7 @@ export function quote(ctx: ServiceContext, dealId: string, approval?: Approval) 
       return {
         projectUrl: projects ? projectsUrl() + '/projects/from-quote/' + row.id : null,
         id: row.id,
+        customer: row.customerName,
         title: row.title,
         totalCents: String(row.totalCents),
         currency: row.currency,
@@ -74,8 +75,8 @@ export function quote(ctx: ServiceContext, dealId: string, approval?: Approval) 
       approval.totalCents !== proposal.totalCents
     )
       throw unavailable();
-    if (!(await lockQuoteCustomer(db, orgId, dealId, facts.accountItemId, proposal.customerId)))
-      throw unavailable();
+    const customerName = await lockQuoteCustomer(db, orgId, dealId, facts.accountItemId, proposal.customerId);
+    if (customerName === null) throw unavailable();
     let estimateId: string | null = null;
     if (approval.estimateNumber) {
       if (!ledger) throw unavailable();
@@ -88,7 +89,15 @@ export function quote(ctx: ServiceContext, dealId: string, approval?: Approval) 
     }
     const [saved] = await db
       .insert(quotes)
-      .values({ ...proposal, orgId, dealId, totalCents: facts.valueCents, approvedBy: userId, estimateId })
+      .values({
+        ...proposal,
+        customerName,
+        orgId,
+        dealId,
+        totalCents: facts.valueCents,
+        approvedBy: userId,
+        estimateId,
+      })
       .onConflictDoNothing()
       .returning();
     if (!saved) throw unavailable();

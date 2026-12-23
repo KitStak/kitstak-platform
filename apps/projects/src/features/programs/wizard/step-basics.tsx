@@ -4,7 +4,9 @@
  * check), customer, description, owner, dates, time zone, what builds count, work days and the
  * monthly target. Fields fall back to the prefill until they are edited.
  */
+import { cutText } from '@kitstak/contracts/cut-text';
 import Link from 'next/link';
+import type { TakenKeyDTO } from '@/lib/program-types';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ArrowLeft, Building2, CalendarDays, Handshake, LayoutTemplate, Copy, X } from 'lucide-react';
 import { formatCents, shortDate } from '@kitstak/programs-engine';
@@ -50,11 +52,8 @@ export function timeZoneOptions(current: string): { value: string; label: string
   });
 }
 
-/** "GLOVE is taken by the project Glove research. Try GLOVK." */
-export function takenMessages(
-  taken: readonly { readonly key: string; readonly name: string; readonly kind: 'project' | 'program' }[],
-  name: string,
-): Map<string, string> {
+/** "GLOVE is taken by the project Glove research. Try GLOVK.", or "GLOVE is taken. Try GLOVK." */
+export function takenMessages(taken: readonly TakenKeyDTO[], name: string): Map<string, string> {
   const keys = new Set(taken.map((row) => row.key));
   const out = new Map<string, string>();
   for (const row of taken) {
@@ -62,7 +61,7 @@ export function takenMessages(
     const next = suggestProjectKey(name || row.key, others);
     out.set(
       row.key,
-      `${row.key} is taken by the ${row.kind} ${row.name}.${next && !keys.has(next) ? ` Try ${next}.` : ''}`,
+      `${row.key} is taken${row.usedBy ? ` by the ${row.usedBy.kind} ${row.usedBy.name}` : ''}.${next && !keys.has(next) ? ` Try ${next}.` : ''}`,
     );
   }
   return out;
@@ -390,13 +389,13 @@ export function StepBasics({
                   <Input
                     aria-label="One"
                     value={b.customOne}
-                    onChange={(event) => patch({ customOne: event.target.value.slice(0, 24) })}
+                    onChange={(event) => patch({ customOne: cutText(event.target.value, 24) })}
                     placeholder="case"
                   />
                   <Input
                     aria-label="Many"
                     value={b.customMany}
-                    onChange={(event) => patch({ customMany: event.target.value.slice(0, 24) })}
+                    onChange={(event) => patch({ customMany: cutText(event.target.value, 24) })}
                     placeholder="cases"
                   />
                 </div>

@@ -32,10 +32,11 @@ import {
   type ProgramDetailDTO,
   type ProgramListItemDTO,
   type ProgramWizardPayload,
+  type TakenKeyDTO,
 } from '@/lib/program-types';
 import { routes } from '@/lib/routes';
 import { toStatusDTO, type DomainContext } from '../_shared';
-import { requireOrg, rolesForProjects, visibleProjectsWhere } from '../access';
+import { requireOrg, roleForProject, rolesForProjects, visibleProjectsWhere } from '../access';
 import { projectAllows } from '../authz';
 import { logActivity } from '../activity';
 import { assertOwnerGrant } from '../owner-grant';
@@ -59,6 +60,7 @@ import { assertOpen, programLocks } from './locks';
 import { programJobId } from './postings';
 import { cardOverview, insertVersion, pendingRateChanges, type ResolvedLine } from './price-cards';
 import { generateForSchedule, insertSchedule } from './schedules';
+import { moneyRoleOfSource } from './templates';
 import { programMonthStats } from './stats';
 import { insertAttributes, insertVariants, type VariantRowInput } from './variants';
 import { storeRecordLink } from './record-link-store';
@@ -431,6 +433,22 @@ export async function takenKeys(ctx: DomainContext): Promise<string[]> {
   return [...(await takenProjectKeys(ctx))].sort();
 }
 
+/**
+ * Every key in use, for the new program form. A key is unique in the whole workspace, so all of
+ * them are here; the name comes along only when this person can open the record (F-184).
+ */
+export async function takenKeysWithNames(ctx: DomainContext): Promise<TakenKeyDTO[]> {
+  const rows = await db
+    .select({ key: projects.key, name: projects.name, kind: projects.kind })
+    .from(projects)
+    .where(visibleProjectsWhere(ctx, { kind: 'any' }));
+  const open = new Map(rows.map((row) => [row.key, row]));
+  return (await takenKeys(ctx)).map((key) => {
+    const row = open.get(key);
+    return { key, usedBy: row ? { name: row.name, kind: row.kind as 'project' | 'program' } : null };
+  });
+}
+
 // --- Create ----------------------------------------------------------------------------------------
 
 function parseCombo(comboKey: string): [string, string][] {
@@ -500,6 +518,7 @@ export async function createProgram(
       throw invalid('The CRM account could not be checked. Refresh before saving.');
     customerId = account.customer?.id ?? null;
   }
+  const moneyMinRole = await moneyRoleOfSource(ctx, payload.start);
   const created = await db.transaction(async (tx) => {
     const project = await insertProject(tx, ctx, {
       kind: 'program',
@@ -523,6 +542,7 @@ export async function createProgram(
         extraDaysOff: basics.calendar.extraDaysOff,
         extraWorkDays: basics.calendar.extraWorkDays,
         monthlyTargetCents: basics.monthlyTargetCents ? BigInt(basics.monthlyTargetCents) : null,
+        ...(moneyMinRole ? { moneyMinRole } : {}),
       },
     }).catch((error) => {
       if (
@@ -935,6 +955,9 @@ export async function restoreProgram(ctx: DomainContext, key: string): Promise<v
     );
   if (!row) throw notFound('That program');
   if (row.deletedAt) {
+    // Whoever may delete a program may bring it back. Checked before anything is written.
+    const role = await roleForProject(ctx, { ...row, deletedAt: null });
+    if (!projectAllows(ctx, row.id, role, 'project:delete')) throw notFound('That program');
     const taken = await takenProjectKeys(ctx);
     if (taken.has(row.key))
       throw conflict(`Another project now uses the key ${row.key}. Change that project's key first.`);
@@ -950,7 +973,6 @@ export async function restoreProgram(ctx: DomainContext, key: string): Promise<v
         projectId: row.id,
       });
     });
-    await requireProgram(ctx, { id: row.id }, 'project:delete');
     return;
   }
   await requireProgram(ctx, { id: row.id }, 'project:manage_members');

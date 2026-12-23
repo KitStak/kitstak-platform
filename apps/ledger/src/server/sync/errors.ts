@@ -3,6 +3,7 @@
  * (docs/ledger/SPEC.md 8.5). Every message is plain words a shop owner can act on; the remote
  * code is kept for the log.
  */
+import { cutText } from '@kitstak/contracts/cut-text';
 import type { RemoteRef } from './types';
 
 export type SyncErrorKind =
@@ -97,5 +98,5 @@ export function plainQboFault(
   if (text.includes('account type') || text.includes('income account'))
     return 'QuickBooks refused the account picked for an item. Pick another account on the Accounting tool page, or switch how sales tax is sent there.';
   const shown = (detail || message || 'QuickBooks refused it.').replace(/\s+/g, ' ').trim();
-  return `QuickBooks refused it: ${shown.slice(0, 300)}`;
+  return `QuickBooks refused it: ${cutText(shown, 300)}`;
 }

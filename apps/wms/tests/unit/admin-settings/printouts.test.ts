@@ -104,13 +104,15 @@ describe('printout repository', () => {
       columns: base.columns.map((c) => (c.key === 'price' ? { ...c, enabled: false } : c)),
     };
     const { id } = await createPrintout(w.db, auth, actor(), save({ layout }));
-    const d = await getPrintout(w.db, id);
+    const d = await getPrintout(w.db, auth.scope, id);
     expect(d.layout.logoPosition).toBe('right');
     expect(d.layout.columns.find((c) => c.key === 'price')?.enabled).toBe(false);
-    expect((await listPrintouts(w.db, EMPTY_GRID_QUERY, 'packing-slip')).rows.some((r) => r.id === id)).toBe(
-      true,
-    );
-    expect((await printoutTypes(w.db)).find((t) => t.key === 'packing-slip')?.count).toBeGreaterThan(0);
+    expect(
+      (await listPrintouts(w.db, auth.scope, EMPTY_GRID_QUERY, 'packing-slip')).rows.some((r) => r.id === id),
+    ).toBe(true);
+    expect(
+      (await printoutTypes(w.db, auth.scope)).find((t) => t.key === 'packing-slip')?.count,
+    ).toBeGreaterThan(0);
 
     await updatePrintout(
       w.db,
@@ -139,7 +141,7 @@ describe('printout repository', () => {
     ).toBe(true);
     const copy = await duplicatePrintout(w.db, auth, actor(), id);
     expect(copy.name).toBe('KS-TEST Retail slip (copy)');
-    expect((await getPrintout(w.db, copy.id)).clientIds).toEqual([w.clientId]);
+    expect((await getPrintout(w.db, auth.scope, copy.id)).clientIds).toEqual([w.clientId]);
     await expect(
       async () =>
         await createPrintout(w.db, auth, actor(), save({ allClients: false, clientIds: [w.clientId] })),
