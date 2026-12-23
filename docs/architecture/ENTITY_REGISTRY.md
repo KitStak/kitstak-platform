@@ -38,6 +38,14 @@ at the customer (`customer_still_referenced`); Ledger tables and `core.items` al
 their foreign keys. Removing a whole organization still removes its customers.
 `packages/db/src/customer-delete-guard.db.test.ts` covers each reference and the organization case.
 
+Core 0071 does the same for the two other masters whose delete still cascaded. A `DELETE` on
+`core.items` is refused while a CRM record is linked to it (`item_still_referenced`), and on
+`core.catalog_entries` while a service, department or document uses the code
+(`catalog_entry_still_referenced`). `packages/db/src/master-delete-guard.db.test.ts` reads every foreign
+key into a Core master and fails when a new one would remove or blank the pointing row without a guard.
+Four columns hold a Core item id with no foreign key, so no guard sees them: `wms.products`,
+`pm.program_variants`, `pulse.items` and `crew.skills` (`core_item_id`). No application deletes an item.
+
 WMS creates a supplier and its source link in the warehouse transaction. A duplicate company name
 requires review. A linked vendor displays the current Core company name. The warehouse keeps its
 client-specific display name. Only a single-purpose supplier created by that warehouse can be

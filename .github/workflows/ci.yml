@@ -137,6 +137,13 @@ jobs:
           REQUIRE_DB: '1'
         run: pnpm --filter @kitstak/db exec vitest run src/architecture.db.test.ts
 
+      # DB-07. Every foreign key into a Core master, from every app's migrations.
+      - name: Check that a Core record in use cannot be deleted (DB-07)
+        if: matrix.name == 'packages'
+        env:
+          REQUIRE_DB: '1'
+        run: pnpm --filter @kitstak/db exec vitest run src/customer-delete-guard.db.test.ts src/master-delete-guard.db.test.ts
+
       # MOD-06. The plan changes are run against records of all six apps, outside the billing cache key.
       - name: Check records and access through subscription changes (MOD-06)
         if: matrix.name == 'packages'
