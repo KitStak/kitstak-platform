@@ -125,6 +125,14 @@ export const absentAtBaseline = [
     fixture: undefined,
     added: '#492',
   },
+  {
+    app: 'projects',
+    route: 'projects.project-panel',
+    path: '/api/v1/projects/:id/panel',
+    permission: 'project:read',
+    fixture: undefined,
+    added: '#499',
+  },
 ] as const;
 
 export function routeAbsentAtBaseline(

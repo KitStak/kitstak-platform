@@ -94,6 +94,29 @@ describe.skipIf(!ready)('project panel reads', () => {
     expect(await reads.linkedDeal(owner, null)).toBeNull();
   });
 
+  it('names an account an account when the project is linked to one', async () => {
+    const workspace = (
+      await org.query<{ workspace_id: string }>('select workspace_id from crm.boards where id = $1', [
+        dealBoard,
+      ])
+    )[0]!.workspace_id;
+    const board = await one(
+      "insert into crm.boards (org_id, workspace_id, name, kind, privacy, position) values ($1, $2, 'Accounts', 'accounts', 'main', 'a1')",
+      [org.orgId, workspace],
+    );
+    const group = await one(
+      "insert into crm.groups (org_id, board_id, title, position) values ($1, $2, 'All', 'a0')",
+      [org.orgId, board],
+    );
+    const account = await one(
+      "insert into crm.items (org_id, board_id, group_id, name, position, values) values ($1, $2, $3, 'Orion Inc', 'a0', '{}'::jsonb)",
+      [org.orgId, board, group],
+    );
+    expect((await reads.linkedDeal(owner, account))?.facts).toEqual([
+      expect.objectContaining({ label: 'Account', value: 'Orion Inc' }),
+    ]);
+  });
+
   it('reads Pulse roles from Pulse, and none for a person outside the organization', async () => {
     const mine = await reads.pulseRoles(owner);
     expect(holds({ assignments: mine }, 'pulse.money.read')).toBe(true);

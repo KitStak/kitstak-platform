@@ -38,12 +38,13 @@ export async function linkedDeal(ctx: DomainContext, itemId: string | null): Pro
   const found = await db.execute<{
     id: string;
     board_id: string;
+    board_kind: string;
     name: string;
     amount: string | null;
     currency: string | null;
     stage: string | null;
   }>(sql`
-    select i.id::text as id, i.board_id::text as board_id, i.name,
+    select i.id::text as id, i.board_id::text as board_id, b.kind::text as board_kind, i.name,
            i.values #>> '{deal_value,amount}' as amount, i.values #>> '{deal_value,currency}' as currency,
            (select l ->> 'name' from ${crmRead.columns(ctx.orgId)} c,
               jsonb_array_elements(case when jsonb_typeof(c.settings -> 'labels') = 'array'
@@ -62,7 +63,8 @@ export async function linkedDeal(ctx: DomainContext, itemId: string | null): Pro
   return {
     href,
     facts: [
-      { label: 'Deal', value: deal.name, href },
+      // A project can be linked to an account in place of a deal.
+      { label: deal.board_kind === 'accounts' ? 'Account' : 'Deal', value: deal.name, href },
       ...(deal.stage ? [{ label: 'Stage', value: deal.stage }] : []),
       ...(amount === null ? [] : [{ label: 'Value', value: formatMoney(amount, deal.currency ?? 'USD') }]),
     ],
