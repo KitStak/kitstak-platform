@@ -4,10 +4,11 @@
  * access admin may download it, and a view only org can still export while a locked one cannot.
  */
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
 import { NextRequest } from 'next/server';
-import { member, organization, user } from '@kitstak/db/schema';
+import { member, organization, user, userProfiles } from '@kitstak/db/schema';
 import {
   clearEntitlementsCache,
   revokeModule,
@@ -40,9 +41,20 @@ const SEALED = `v1.${'A'.repeat(16)}.${'B'.repeat(22)}.${'C'.repeat(48)}`;
 const BASE = 'http://localhost:3000';
 const PATH = '/api/exports/everything.zip';
 
-function request(cookie?: string): NextRequest {
+/** The header "Working context" selection, as the cookies the browser sends. */
+interface Selection {
+  readonly warehouseId?: string;
+  readonly clientId?: string;
+}
+
+function request(cookie?: string, selection: Selection = {}): NextRequest {
   const headers = new Headers({ host: 'localhost:3000', origin: BASE });
-  if (cookie) headers.set('cookie', cookie);
+  const cookies = [
+    cookie,
+    selection.warehouseId && `ks_ctx_wh=${selection.warehouseId}`,
+    selection.clientId && `ks_ctx_client=${selection.clientId}`,
+  ].filter(Boolean);
+  if (cookies.length) headers.set('cookie', cookies.join('; '));
   return new NextRequest(`${BASE}${PATH}`, { method: 'GET', headers });
 }
 
@@ -329,4 +341,97 @@ describe('GET /api/exports/everything.zip', () => {
     expect(locked.status).toBe(402);
     expect(await locked.json()).toMatchObject({ success: false, code: 'ENTITLEMENT_MISSING' });
   }, 60_000);
+
+  /**
+   * The archive is the whole warehouse, so the rule reads what the person is granted. What they
+   * have selected in the header neither refuses a full access admin nor lets anyone else in.
+   */
+  describe.each(['local', 'core'] as const)('with a working context selected (%s roles)', (mode) => {
+    const selections = (): readonly Selection[] => [
+      {},
+      { warehouseId: current.ids.wh1 },
+      { clientId: current.ids.c1 },
+      { warehouseId: current.ids.wh1, clientId: current.ids.c1 },
+    ];
+
+    /** Gives the seeded admin the Core admin role over `scopes`, replacing any earlier grant. */
+    async function grantCoreAdmin(scopes: Record<'warehouse' | 'client', 'all' | readonly string[]>) {
+      await current.pg.query("DELETE FROM core.member_roles WHERE user_id=$1 AND app='wms'", [
+        current.ids.admin,
+      ]);
+      await current.pg.query(
+        `INSERT INTO core.member_roles(org_id,user_id,app,template,scopes)
+         SELECT organization_id,user_id,'wms','wms.admin',$2 FROM core.member WHERE user_id=$1`,
+        [current.ids.admin, scopes],
+      );
+    }
+
+    async function signInAdmin(): Promise<string> {
+      const cookie = await signInCookieForUser(current.db, current.ids.admin);
+      if (mode === 'core') {
+        await current.pg.exec(readFileSync('../../packages/db/drizzle/0022_core_roles.sql', 'utf8'));
+        await grantCoreAdmin({ warehouse: 'all', client: 'all' });
+        vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'wms');
+      }
+      return cookie;
+    }
+
+    async function statuses(cookie: string): Promise<number[]> {
+      const seen: number[] = [];
+      for (const selection of selections()) {
+        const response = await route.GET(request(cookie, selection));
+        await response.arrayBuffer();
+        seen.push(response.status);
+      }
+      return seen;
+    }
+
+    it('lets a full access admin export whatever is selected, and the archive is still whole', async () => {
+      await addCustomer(current.db, current.ids.c1, 'Rivera');
+      await addCustomer(current.db, current.ids.c2, 'Okafor');
+      const cookie = await signInAdmin();
+      expect(await statuses(cookie)).toEqual([200, 200, 200, 200]);
+
+      const narrowed = { warehouseId: current.ids.wh1, clientId: current.ids.c1 };
+      const response = await route.GET(request(cookie, narrowed));
+      const files = readZip(new Uint8Array(await response.arrayBuffer()));
+      expect(files.get('customers.csv')).toContain('Rivera');
+      expect(files.get('customers.csv')).toContain('Okafor');
+      expect(files.get('warehouses.csv')).toContain('Dallas');
+      expect(files.get('warehouses.csv')).toContain('Reno');
+    }, 120_000);
+
+    it('still refuses an admin limited to some clients, selected or not', async () => {
+      const cookie = await signInAdmin();
+      if (mode === 'core') await grantCoreAdmin({ warehouse: 'all', client: [current.ids.c1] });
+      else
+        await current.db
+          .update(userProfiles)
+          .set({ allClients: false })
+          .where(eq(userProfiles.userId, current.ids.admin));
+      expect(await statuses(cookie)).toEqual([403, 403, 403, 403]);
+    }, 120_000);
+
+    // Without Core roles the admin role reaches every warehouse by rule, so this is a Core case.
+    it.runIf(mode === 'core')(
+      'still refuses an admin limited to some warehouses, selected or not',
+      async () => {
+        const cookie = await signInAdmin();
+        // Selecting the one warehouse they hold makes them admin of all that is selected.
+        await grantCoreAdmin({ warehouse: [current.ids.wh1], client: 'all' });
+        expect(await statuses(cookie)).toEqual([403, 403, 403, 403]);
+        const outside = await route.GET(request(cookie, { warehouseId: current.ids.wh2 }));
+        expect(outside.status).toBe(403);
+      },
+      120_000,
+    );
+
+    it('still refuses people who are not admins when a working context is selected', async () => {
+      await signInAdmin();
+      for (const id of [current.ids.viewer, current.ids.operator]) {
+        const cookie = await signInCookieForUser(current.db, id);
+        expect(await statuses(cookie)).toEqual([403, 403, 403, 403]);
+      }
+    }, 120_000);
+  });
 });

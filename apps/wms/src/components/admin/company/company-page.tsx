@@ -561,7 +561,7 @@ function SecuritySection({
   );
 }
 
-export function CompanyPage() {
+export function CompanyPage({ canExportEverything = false }: { readonly canExportEverything?: boolean }) {
   const perms = usePagePerms('settings.company_settings', ['view', 'update'] as const);
   const router = useRouter();
   const params = useSearchParams();
@@ -580,9 +580,9 @@ export function CompanyPage() {
         title="Company settings"
         actions={
           <>
-            {/* A plain link to a GET: it also works while the plan is view only (T-26). The server
-                checks the right again; this only hides the link from people it would refuse. */}
-            {perms.update && user?.role === 'admin' ? (
+            {/* A plain link to a GET: it also works while the plan is view only (T-26). The page
+                asks the route's own rule (`mayExportEverything`), and the route checks it again. */}
+            {canExportEverything ? (
               <a
                 href="/api/exports/everything.zip"
                 download
