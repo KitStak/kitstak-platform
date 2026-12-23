@@ -15,9 +15,12 @@
 -- organization, membership or business row is changed or deleted, and no password is set.
 --
 -- Options, after psql:
---   -v keep=admin@kitstak.io   leaves that ONE account out, untouched. Change its password in the
---                              app right away.
---   -v keep_passwords=1        does not delete the password rows.
+--   -v keep=admin@kitstak.io   leaves that ONE account out, untouched. Right away, change its
+--                              password in the app, sign out its other sessions and revoke its
+--                              platform and CRM tokens: a password change alone leaves tokens live.
+--   -v keep_passwords=1        does not delete the password rows. The seeded password then works
+--                              again as soon as the block is gone, through an undo or a save in the
+--                              WMS (step 7). Do not use it on production.
 --   -v driftwood=1             also acts on the ".example" members of driftwood-provisions-co.
 -- The default keeps nobody and leaves Driftwood alone.
 --
@@ -36,11 +39,15 @@
 --   2. Take a Supabase backup.
 --   3. Run the audit file. Read every MISMATCH, "left alone" and NO ADMINISTRATOR LEFT line.
 --   4. Run this file.
---   5. Run the audit again.
---   6. By hand: check pending invitations, Pulse device links and Crew kiosk devices made by a listed
---      account. This file does not change them.
---   7. After the next deploy of the WMS, run this file once more. Before that deploy, saving an active
---      person in the WMS removes their block (the password row stays deleted). This puts it back.
+--   5. Run the audit again, with the same options. If it still lists a live session or token for a
+--      target, run this file again.
+--   6. By hand: check what a listed account set up and this file does not change. Pending
+--      invitations, CRM webhooks (the audit counts them), Pulse device links and kiosk PINs, Crew
+--      kiosk devices and agency links, and the Ledger's QuickBooks connection.
+--   7. After the next deploy of the WMS, run this file once more WITH THE SAME OPTIONS as in step 4:
+--      without keep, the kept account is switched off too. Before that deploy, saving an active person
+--      in the WMS removes their block (the password row stays deleted, unless keep_passwords=1 was
+--      used). This puts it back.
 --
 -- Run: node deploy/with-prod-db.mjs sh -c 'psql "$DATABASE_URL" -f deploy/data-fixes/2026-12-23-f144-seeded-accounts-block.sql'
 \set ON_ERROR_STOP on
@@ -115,7 +122,7 @@ begin
 
   for t in select x.email from pg_temp.f144_accounts x where x.kept
   loop
-    raise notice 'KEPT · % · not changed · change its password in the app now', t.email;
+    raise notice 'KEPT · % · not changed · change its password, sign out its other sessions and revoke its tokens now', t.email;
   end loop;
   for t in select x.email from pg_temp.f144_accounts x where x.status = 'mismatch' order by x.email
   loop

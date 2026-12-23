@@ -8,6 +8,7 @@
 --   - whether it is switched off (a row in core.sign_in_blocks) and what the fix would do with it,
 --   - how many password rows it has (the fix deletes those of its targets), its live sessions and when the newest one was made,
 --   - its live API tokens: platform tokens (core.api_tokens) and CRM tokens (crm.api_tokens),
+--   - the enabled CRM webhooks it made (crm.webhooks). The fix does not change them: check them by hand,
 --   - every organization it is a member of, with its role. A membership outside the demo
 --     organizations is marked, because that account can read a real organization.
 -- After the fix the totals read: every target blocked, 0 live sessions, 0 live tokens and
@@ -32,6 +33,9 @@ declare
   r record;
   has_crm_tokens boolean := to_regclass('crm.api_tokens') is not null;
   crm_live integer;
+  has_crm_webhooks boolean := to_regclass('crm.webhooks') is not null;
+  webhooks integer;
+  webhook_total integer := 0;
   total integer := 0;
   acting integer := 0;
   blocked_total integer := 0;
@@ -69,7 +73,12 @@ begin
                   and (k.expires_at is null or k.expires_at > now())'
         into crm_live using t.user_id;
     end if;
-    raise notice '% · % · % · password rows % · live sessions % · live tokens: platform %, CRM % · member of: %',
+    webhooks := 0;
+    if has_crm_webhooks then
+      execute 'select count(*) from crm.webhooks w where w.created_by = $1 and w.enabled'
+        into webhooks using t.user_id;
+    end if;
+    raise notice '% · % · % · password rows % · live sessions % · live tokens: platform %, CRM % · CRM webhooks % · member of: %',
       t.email,
       case when t.blocked then 'blocked' else 'CAN SIGN IN' end,
       case when t.acts then 'target of the fix'
@@ -79,8 +88,9 @@ begin
       t.passwords,
       t.sessions::text || case when t.newest_session is null then ''
         else ' (newest ' || to_char(t.newest_session at time zone 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC)' end,
-      t.core_tokens, crm_live, t.memberships;
+      t.core_tokens, crm_live, webhooks, t.memberships;
     total := total + 1;
+    webhook_total := webhook_total + webhooks;
     if t.acts then
       acting := acting + 1;
       blocked_total := blocked_total + t.blocked::int;
@@ -104,9 +114,9 @@ begin
     raise notice 'left alone · % · % (%) is not a seeded account', r.email, r.slug, r.role;
   end loop;
 
-  raise notice 'F-144 audit: % account(s) listed, % the fix acts on. Of those: % blocked, % can sign in · % live session(s) · live tokens: % platform, % CRM · % password row(s) · % with a membership outside the demo organizations',
+  raise notice 'F-144 audit: % account(s) listed, % the fix acts on. Of those: % blocked, % can sign in · % live session(s) · live tokens: % platform, % CRM · % password row(s) · % with a membership outside the demo organizations · % enabled CRM webhook(s) made by a listed account',
     total, acting, blocked_total, acting - blocked_total, session_total,
-    core_token_total, crm_token_total, password_total, outside_total;
+    core_token_total, crm_token_total, password_total, outside_total, webhook_total;
 end $$;
 
 rollback;
