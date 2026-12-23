@@ -63,11 +63,79 @@ describe('buildSetupSteps', () => {
     expect(steps.every((step) => step.key === 'profile' || step.auto)).toBe(true);
   });
 
-  it('filters app steps by wizard focus', () => {
-    const wmsOnly = buildSetupSteps(freshSignals, { ...bothProfile, focus: 'wms' }, {});
+  it('filters app steps by wizard focus only for an app the org does not have', () => {
+    const wmsOnly = buildSetupSteps(
+      { ...freshSignals, crmEntitled: false },
+      { ...bothProfile, focus: 'wms' },
+      {},
+    );
     expect(wmsOnly.some((step) => step.scope === 'crm')).toBe(false);
-    const crmOnly = buildSetupSteps(freshSignals, { ...bothProfile, focus: 'crm' }, {});
+    expect(wmsOnly.some((step) => step.scope === 'wms')).toBe(true);
+    const crmOnly = buildSetupSteps(
+      { ...freshSignals, wmsEntitled: false },
+      { ...bothProfile, focus: 'crm' },
+      {},
+    );
     expect(crmOnly.some((step) => step.scope === 'wms')).toBe(false);
+    expect(crmOnly.some((step) => step.scope === 'crm')).toBe(true);
+  });
+
+  it('an org with focus wms that now has CRM sees the CRM steps', () => {
+    // The wizard saved focus 'wms' when the plan had no CRM. CRM was added to the plan later.
+    const steps = buildSetupSteps(freshSignals, { ...bothProfile, focus: 'wms', products: ['wms'] }, {});
+    const keys = steps.map((step) => step.key);
+    expect(keys).toContain('crm_workspace');
+    expect(keys).toContain('crm_first_deal');
+    expect(keys).toContain('wms_warehouse');
+    expect(steps.find((step) => step.key === 'crm_workspace')?.status).toBe('todo');
+  });
+
+  it('an org with focus crm that now has WMS sees the WMS steps', () => {
+    const steps = buildSetupSteps(freshSignals, { ...bothProfile, focus: 'crm', products: ['crm'] }, {});
+    const keys = steps.map((step) => step.key);
+    expect(keys).toContain('wms_warehouse');
+    expect(keys).toContain('wms_catalog');
+    expect(keys).toContain('wms_first_order');
+    expect(keys).toContain('crm_workspace');
+    expect(steps.find((step) => step.key === 'wms_warehouse')?.status).toBe('todo');
+  });
+
+  it('the saved focus never brings back the steps of an app the org does not have', () => {
+    const noWms = buildSetupSteps(
+      { ...freshSignals, wmsEntitled: false },
+      { ...bothProfile, focus: 'wms' },
+      {},
+    );
+    expect(noWms.some((step) => step.scope === 'wms')).toBe(false);
+    const noCrm = buildSetupSteps(
+      { ...freshSignals, crmEntitled: false },
+      { ...bothProfile, focus: 'crm' },
+      {},
+    );
+    expect(noCrm.some((step) => step.scope === 'crm')).toBe(false);
+    const neither = buildSetupSteps(
+      { ...freshSignals, crmEntitled: false, wmsEntitled: false },
+      { ...bothProfile, focus: 'both' },
+      {},
+    );
+    expect(neither.some((step) => step.scope === 'crm' || step.scope === 'wms')).toBe(false);
+  });
+
+  it('a cross-app step follows the apps the org has, not the saved focus', () => {
+    // Projects with CRM added later: the link step has a CRM to link to.
+    const steps = buildSetupSteps(
+      {
+        ...freshSignals,
+        wmsEntitled: false,
+        projectsEntitled: true,
+        pmProjects: 0,
+        pmAssignedTasks: 0,
+        pmLinks: 0,
+      },
+      { ...bothProfile, focus: 'wms' },
+      {},
+    );
+    expect(steps.map((step) => step.key)).toContain('projects_connect');
   });
 
   it('filters app steps by entitlement', () => {
@@ -169,7 +237,7 @@ describe('summarizeSetup', () => {
 
   it('skips settle the plan but never earn the celebration', () => {
     const skippedOnly = buildSetupSteps(
-      { ...freshSignals, crmBoards: 1, crmDeals: 1 },
+      { ...freshSignals, wmsEntitled: false, crmBoards: 1, crmDeals: 1 },
       { ...bothProfile, focus: 'crm' },
       { invite_team: 'skipped' },
     );
