@@ -127,7 +127,18 @@ describe('every gate goes through orgCrewAccess', () => {
       expect(fs.readFileSync(file, 'utf8'), file).toMatch(
         /\b(apiRoute|csvRoute|apiUploadRoute|apiFileRoute)(<[^>]*>)?\(/,
       );
-    expect(read('server/http/api.ts').match(/assertPlanAllows\(context\.org/g)?.length).toBe(4);
+    // Each of the four wrappers hands its call to the shared runner (`@kitstak/auth/route-runner`),
+    // and the runner asks the gate the binding names before the permission check and the handler.
+    const api = read('server/http/api.ts');
+    expect(api.match(/\broutes\.handle\(\{/g)?.length).toBe(4);
+    expect(api.match(/assertPlanAllows\(context\.org/g)?.length).toBe(1);
+    expect(api).toContain('assertPlanAllows: (context, kind) => assertPlanAllows(context.org, kind),');
+    const runner = read('../../../packages/auth/src/route-runner.ts');
+    expect(
+      runner.match(/await runner\.assertPlanAllows\(context, \{ write: call\.write\(\) \}\);/g),
+    ).toHaveLength(1);
+    expect(runner.indexOf('await runner.assertPlanAllows(')).toBeLessThan(runner.indexOf('call.authorize('));
+    expect(runner.indexOf('await runner.assertPlanAllows(')).toBeLessThan(runner.indexOf('call.handler('));
   });
 
   it('the agent endpoint (API tokens) asks the gate about the org of the token', () => {
