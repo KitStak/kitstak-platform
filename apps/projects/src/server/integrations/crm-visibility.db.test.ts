@@ -8,7 +8,7 @@ import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from '@/server/domain/_shared';
 import { addLink } from '@/server/domain/links';
 import { createProjectOperation } from '@/server/operations/projects';
-import { dealFactsFor, getCrmItems, searchCrmItems } from './crm';
+import { crmRecordPrefill, dealFactsFor, getCrmItems, searchCrmItems } from './crm';
 import { customer360 } from './customer360';
 import { getRecordDetail } from './record-detail';
 
@@ -155,6 +155,20 @@ describe.skipIf(!ready)('CRM board rule on Projects reads', () => {
       ids.lead,
     ]);
     expect(await dealFactsFor(leadsGuest, ids.bigDeal)).toBeNull();
+    // A visible deal does not carry its account from a board the person cannot see.
+    expect(await dealFactsFor(owner, ids.lead)).toMatchObject({
+      accountItemId: ids.account,
+      accountName: 'Northwind',
+    });
+    const guestFacts = await dealFactsFor(leadsGuest, ids.lead);
+    expect(guestFacts).toMatchObject({
+      itemId: ids.lead,
+      accountItemId: null,
+      accountName: null,
+      coreCustomerId: null,
+    });
+    expect(JSON.stringify(guestFacts)).not.toContain(ids.account);
+    expect((await crmRecordPrefill(leadsGuest, ids.lead))?.customer).toBeNull();
     expect((await searchCrmItems(outsider, { query: 'Northwind' })).length).toBe(0);
     // A member reaches main boards of an open workspace, not these private ones.
     expect((await searchCrmItems(member, { query: 'Northwind' })).length).toBe(0);

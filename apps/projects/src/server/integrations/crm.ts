@@ -152,7 +152,8 @@ export async function getCrmItems(
  * Deal facts for the program wizard (docs/programs/SPEC.md 6.2): value, currency, won flag,
  * account and the rates read from the deal's columns, through the shared reader in
  * `@kitstak/db/crm-deal-facts`. Null when CRM is not installed, the deal is not in this org, or
- * the reader may not see its board.
+ * the reader may not see its board. A deal whose account is on a board the reader may not see comes
+ * back without the account and its client.
  */
 export async function dealFactsFor(
   ctx: DomainContext,
@@ -161,7 +162,16 @@ export async function dealFactsFor(
   const { dealFacts } = await import('@kitstak/db/crm-deal-facts');
   try {
     if (!(await visibleCrmItemIds(ctx, [itemId])).has(itemId)) return null;
-    return await dealFacts(db as unknown as import('@kitstak/db/crm-deal-facts').Executor, ctx.orgId, itemId);
+    const facts = await dealFacts(
+      db as unknown as import('@kitstak/db/crm-deal-facts').Executor,
+      ctx.orgId,
+      itemId,
+    );
+    // A deal's account sits on another board. Its name and client are part of that board.
+    const account = facts?.accountItemId;
+    if (!facts || !account || account === itemId || (await visibleCrmItemIds(ctx, [account])).has(account))
+      return facts;
+    return { ...facts, accountItemId: null, accountName: null, coreCustomerId: null };
   } catch {
     return null;
   }
