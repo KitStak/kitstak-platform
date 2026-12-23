@@ -10,6 +10,7 @@
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { automationRuns, automations, boards, items } from '@/server/db/schema';
 import { isAppError } from '@/server/http/errors';
+import { ITEM_WRITE_LOCK } from '@/server/services/access';
 import { logger } from '@/server/logger';
 import type { ServiceContext } from '@/server/services/context';
 import type { ItemEvent } from '@/server/services/item-events';
@@ -99,7 +100,13 @@ export async function runAutomation(
     await ctx.db.transaction(async (savepoint) => {
       const runCtx: ServiceContext = { ...actionCtx, db: savepoint };
       for (const action of automation.actions) {
-        const [fresh] = await savepoint.select().from(items).where(eq(items.id, itemId)).limit(1);
+        // Locked: actions read the item's values (people to add to, values to copy) and write it.
+        const [fresh] = await savepoint
+          .select()
+          .from(items)
+          .where(and(eq(items.id, itemId), eq(items.orgId, ctx.orgId)))
+          .limit(1)
+          .for(ITEM_WRITE_LOCK);
         if (!fresh || fresh.deletedAt || fresh.archivedAt) break;
         outcomes.push(
           await executeAction(action, { ctx: runCtx, item: fresh, board, triggeredBy: ctx.userId }),

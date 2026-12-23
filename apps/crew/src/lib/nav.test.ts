@@ -61,3 +61,49 @@ describe('Crew navigation (SPEC 6)', () => {
     expect(chordTargets('lead').p).toBeUndefined();
   });
 });
+
+describe('Crew navigation with grants (UX-04)', () => {
+  // The top bar, the mobile menu, the command palette, the shortcuts sheet and the go to keys all
+  // call navFor(role, can), so one rule decides what each of them offers.
+  const granted =
+    (...actions: string[]) =>
+    (action: string) =>
+      actions.includes(action);
+
+  it('a person with no Crew role and a read grant sees pages, and the go to keys follow', () => {
+    expect(navFor('none')).toEqual([]);
+    const entries = navFor('none', granted('crew:read'));
+    expect(entries.length).toBeGreaterThan(0);
+    expect(entries.every((entry) => entry.needs === 'crew:read')).toBe(true);
+    const chords = chordTargets('none', granted('crew:read'));
+    expect(Object.values(chords).sort()).toEqual(
+      entries
+        .filter((entry) => entry.chord)
+        .map((entry) => entry.href)
+        .sort(),
+    );
+  });
+
+  it('a grant narrower than the role hides the page and its go to key', () => {
+    const settings = NAV.find((entry) => entry.id === 'settings')!;
+    expect(navFor('owner').map((entry) => entry.id)).toContain('settings');
+    const narrowed = (action: string) => action !== settings.needs;
+    expect(navFor('owner', narrowed).map((entry) => entry.id)).not.toContain('settings');
+    expect(Object.values(chordTargets('owner', narrowed))).not.toContain(settings.href);
+  });
+
+  it('no shell surface asks for the entries by role alone', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { fileURLToPath } = await import('node:url');
+    for (const file of [
+      '../features/command/command-palette.tsx',
+      '../features/shell/use-shell-hotkeys.ts',
+      '../features/shell/shortcuts-dialog.tsx',
+      '../features/shell/nav-model.ts',
+    ]) {
+      const source = readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8');
+      expect(source, file).not.toMatch(/(navFor|chordTargets)\(crewRole\)/);
+      expect(source, file).toMatch(/(navFor|chordTargets)\(crewRole, can\)/);
+    }
+  });
+});

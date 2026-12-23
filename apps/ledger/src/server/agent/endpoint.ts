@@ -14,6 +14,7 @@ import { asSystem, DB_GUARD_ROLE, withOrg } from '@/server/db/scope';
 import { runUnitOfWork } from '@/server/db/unit-of-work';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { asDomainError } from '@/server/domain/posting';
+import { ensureLedgerSetup } from '@/server/domain/setup';
 import { assertPlanAllows } from '@/server/plan-gate';
 import { isDomainError } from '@/server/errors';
 import { tokenContext } from '@/server/session';
@@ -37,14 +38,21 @@ const endpoint = createAgentEndpoint<DomainContext>({
   },
   // The plan gate asks about the org of the token: Ledger must be in its plan.
   assertPlan: (orgId, kind) => assertPlanAllows({ id: orgId }, kind),
-  read: (caller, work) => withOrg(caller.org.id, work),
+  // Both run after the plan gate. A token may be the first thing an org uses Ledger through, so
+  // its defaults are made here (SPEC 4), outside the unit of work: a dry run keeps them.
+  read: (caller, work) =>
+    withOrg(caller.org.id, async () => {
+      await ensureLedgerSetup(caller.org.id);
+      return work();
+    }),
   write: (caller, work, { beforeCommit, ...options }) =>
-    withOrg(caller.org.id, () =>
-      runUnitOfWork(getDb(), work, {
+    withOrg(caller.org.id, async () => {
+      await ensureLedgerSetup(caller.org.id);
+      return runUnitOfWork(getDb(), work, {
         ...options,
         beforeCommit: (tx, output) => asLoginRole(tx, DB_GUARD_ROLE, () => beforeCommit(tx, output)),
-      }),
-    ),
+      });
+    }),
   describeError: (found) => {
     const error = asDomainError(found);
     const { code, message, fields } = toActionError(error);

@@ -9,6 +9,7 @@
 import 'server-only';
 import { and, asc, desc, eq, inArray, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
+import { inOneTransaction } from '@/server/db/unit-of-work';
 import {
   integrationLinks,
   labels,
@@ -28,12 +29,18 @@ import {
 } from '@/server/db/schema';
 import { invalid, notFound } from '@/server/errors';
 import { sanitizeRichText } from '@/server/sanitize';
-import type { DependencyKind, Priority, StatusCategory, TaskKind } from '@/lib/constants';
+import type {
+  DependencyKind,
+  IntegrationTargetType,
+  Priority,
+  StatusCategory,
+  TaskKind,
+} from '@/lib/constants';
 import { addDaysIso, isIsoDate, todayIso } from '@/lib/dates';
 import { compareRank, rankAfter, rankBefore, rankBetween } from '@/lib/rank';
 import { routes } from '@/lib/routes';
 import { taskKey } from '@/lib/task-key';
-import type { TaskDetail, TaskSummary } from '@/lib/types';
+import type { IntegrationLinkDTO, TaskDetail, TaskSummary } from '@/lib/types';
 import type { TaskEvent } from '@/server/automations/engine';
 import { cleanText, toIntegrationLinkDTO, toTimeEntryDTO, type DomainContext } from './_shared';
 import { requireProject, requireTask, visibleProjectsWhere } from './access';
@@ -557,6 +564,23 @@ export async function createTask(ctx: DomainContext, input: CreateTaskInput): Pr
   const summary = await selectTaskSummary(task.id);
   if (!summary) throw notFound('That task');
   return summary;
+}
+
+/**
+ * Create a task and link it to a CRM/WMS record in one transaction: when the link is refused
+ * (unknown record, no access) no task is left behind, so the caller can try again safely.
+ */
+export async function createLinkedTask(
+  ctx: DomainContext,
+  input: CreateTaskInput,
+  target: { readonly targetType: IntegrationTargetType; readonly targetId: string },
+): Promise<{ task: TaskSummary; link: IntegrationLinkDTO }> {
+  const { addLink } = await import('./links');
+  return inOneTransaction(db, async () => {
+    const task = await createTask(ctx, input);
+    const link = await addLink(ctx, { taskId: task.id, ...target });
+    return { task, link };
+  });
 }
 
 /** Quick subtask creation under a parent. */

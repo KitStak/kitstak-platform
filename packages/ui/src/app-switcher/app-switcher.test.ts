@@ -150,6 +150,14 @@ describe('readSearchAnswer', () => {
       ok: false,
       error: 'Sign in to search.',
     });
+    expect(
+      readSearchAnswer({
+        ok: false,
+        results: [],
+        error: { code: 'UNAUTHENTICATED', message: 'Sign in to search.' },
+      }),
+    ).toMatchObject({ ok: false, error: 'Sign in to search.' });
+    expect(readSearchAnswer({ ok: false, results: [], error: { code: 'X' } })?.error).toBeNull();
     expect(readSearchAnswer({ results: 'no' })).toBeNull();
     expect(readSearchAnswer(null)).toBeNull();
   });

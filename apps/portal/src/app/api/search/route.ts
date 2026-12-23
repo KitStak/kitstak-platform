@@ -17,6 +17,7 @@ import { enforceRateLimit } from '@kitstak/billing/server';
 import { recordQuery } from '@/lib/search/query';
 import type { SearchResponse } from '@/lib/search/types';
 import { getBillingContext } from '@/server/billing/context';
+import { portalError } from '@/server/api-error';
 import { db } from '@/server/db';
 import { getOrgPlan } from '@/server/entitlements';
 import { listUserOrgs, resolveActiveOrg } from '@/server/orgs';
@@ -77,7 +78,7 @@ async function POSTScoped(request: Request): Promise<Response> {
 
 async function search(request: Request): Promise<Response> {
   const session = await getSessionFromHeaders(request.headers);
-  if (!session) return answer({ ok: false, results: [], error: 'Sign in to search.' }, 401);
+  if (!session) return answer({ ok: false, results: [], error: portalError(401, 'Sign in to search.') }, 401);
 
   const query = await readQuery(request);
   // Too short or not text: an empty answer, not an error. The box simply shows nothing yet.
@@ -94,7 +95,11 @@ async function search(request: Request): Promise<Response> {
     });
     if (!allowed)
       return answer(
-        { ok: false, results: [], error: 'Too many searches. Wait a minute and try again.' },
+        {
+          ok: false,
+          results: [],
+          error: portalError(429, 'Too many searches. Wait a minute and try again.'),
+        },
         429,
       );
 
@@ -161,7 +166,11 @@ async function search(request: Request): Promise<Response> {
   } catch (error: unknown) {
     console.error(`[portal] search failed: ${errorTag(error)}`);
     return answer(
-      { ok: false, results: [], error: 'Search is not working right now. Try again in a moment.' },
+      {
+        ok: false,
+        results: [],
+        error: portalError(500, 'Search is not working right now. Try again in a moment.'),
+      },
       500,
     );
   }
