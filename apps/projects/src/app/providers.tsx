@@ -5,16 +5,7 @@ import { ThemeHandoff } from '@kitstak/ui/theme-handoff';
 import { DashboardLinkProvider } from '@kitstak/ui/dashboard';
 import { DashNextLink } from '@/components/layout/dash-link';
 import { Toaster, TooltipProvider, toast } from '@/components/ui';
-import { ApiClientError } from '@/lib/api-client';
-
-const MAX_RETRIES = 2;
-
-function shouldRetry(failureCount: number, error: unknown): boolean {
-  if (failureCount >= MAX_RETRIES) return false;
-  if (error instanceof ApiClientError)
-    return error.code === 'NETWORK_ERROR' || error.status >= 500 || error.status === 429;
-  return true;
-}
+import { shouldRetryQuery } from '@kitstak/contracts/api-client';
 
 function createQueryClient(): QueryClient {
   return new QueryClient({
@@ -22,7 +13,7 @@ function createQueryClient(): QueryClient {
       queries: {
         staleTime: 15_000,
         gcTime: 5 * 60_000,
-        retry: shouldRetry,
+        retry: shouldRetryQuery,
         retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 8000),
         refetchOnWindowFocus: true,
       },

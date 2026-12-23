@@ -25,6 +25,7 @@ import { formatCents, inCentsBounds, ZERO, type Cents } from '@/lib/money';
 import { requireRight } from './access';
 import { logActivity } from './activity';
 import { assertMonthOpen, customerFacts, lockInvoice } from './invoice-core';
+import { publishInvoicePaid } from './invoice-events';
 import { orgToday } from './invoices';
 import { nextNumber } from './numbering';
 import {
@@ -207,6 +208,7 @@ export const recordPaymentInTx = scoped(async function recordPaymentInTx(
   );
   for (const app of applications) {
     await refreshInvoice(tx, ctx, app.invoiceId);
+    await publishInvoicePaid(tx, ctx, { invoiceId: app.invoiceId, paymentId: id, on: receivedOn });
     await logActivity(tx, ctx, {
       verb: 'invoice.paid',
       entityType: 'invoice',
@@ -278,6 +280,7 @@ export const applyPaymentCredit = scoped(async function applyPaymentCredit(
           { activityId, isSample: payment.isSample },
         );
         await refreshInvoice(tx, ctx, app.invoiceId);
+        await publishInvoicePaid(tx, ctx, { invoiceId: app.invoiceId, paymentId, on: appliedOn });
         await logActivity(tx, ctx, {
           verb: 'invoice.paid',
           entityType: 'invoice',

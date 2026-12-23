@@ -30,7 +30,7 @@ export const GET = defineRoute({
     if (!auth.permissions.has('settings.printouts_labels.view'))
       throw forbiddenError("You don't have permission to view printout templates");
     const gq = grid();
-    const { rows, total } = await listPrintouts(db, gq, q.typeKey);
+    const { rows, total } = await listPrintouts(db, auth.scope, gq, q.typeKey);
     return listResult(rows, { total, page: gq.page, pageSize: gq.pageSize });
   },
 });

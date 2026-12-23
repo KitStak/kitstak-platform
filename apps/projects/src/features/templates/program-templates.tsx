@@ -69,7 +69,9 @@ export function ProgramTemplates({
                 {payload.variants.length} {payload.variants.length === 1 ? 'kit' : 'kits'} ·{' '}
                 {payload.card
                   ? `${payload.card.lines.length} price ${payload.card.lines.length === 1 ? 'line' : 'lines'}`
-                  : 'No price card'}{' '}
+                  : template.moneyHidden
+                    ? 'Prices hidden'
+                    : 'No price card'}{' '}
                 ·{' '}
                 {payload.schedules.length
                   ? `${payload.schedules.length} ${payload.schedules.length === 1 ? 'schedule' : 'schedules'}`

@@ -216,7 +216,7 @@ describe('Ledger apiRoute', () => {
       body: { error: { code: 'VALIDATION', message: 'Send the request as JSON.' } },
       headers: JSON_ONLY,
     });
-    for (const type of [undefined, 'text/plain', 'multipart/form-data']) {
+    for (const type of [undefined, 'text/plain', 'application/jsonp', 'multipart/form-data']) {
       const other = await route(call('POST', type ? { 'content-type': type } : {}), NO_ROUTE);
       expect(other.status, String(type)).toBe(422);
     }
@@ -240,10 +240,6 @@ describe('Ledger apiRoute', () => {
     expect((await route(write(), NO_ROUTE)).status).toBe(200);
     const charset = call('POST', { 'content-type': 'Application/JSON; charset=utf-8' }, '{}');
     expect((await route(charset, NO_ROUTE)).status).toBe(200);
-    // The content type is matched by its start only.
-    expect((await route(call('POST', { 'content-type': 'application/jsonp' }, '{}'), NO_ROUTE)).status).toBe(
-      200,
-    );
     expect((await route(call('GET', { origin: 'https://evil.example' }), NO_ROUTE)).status).toBe(200);
   });
 
@@ -507,7 +503,7 @@ describe('Ledger apiFileRoute', () => {
 });
 
 describe('Ledger apiUploadRoute', () => {
-  it('checks the form upload and the origin, then session, plan gate as a write, the form, then role, right, setup and handler in scope', async () => {
+  it('checks the form upload and the origin, then session, plan gate as a write, role, right and setup, then the form and the handler in scope', async () => {
     const handler = vi.fn(async () => (steps.push('handler'), { saved: true }));
     const request = upload({ origin: APP });
     const response = await apiUploadRoute(handler, { permission: ['bill:enter'] })(request, {
@@ -560,7 +556,7 @@ describe('Ledger apiUploadRoute', () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
-  it('reads the form after the plan gate and before the org scope and the role check', async () => {
+  it('reads the form after the role check, so the body of a refused person is never read', async () => {
     const handler = vi.fn();
     const route = apiUploadRoute(handler, { permission: 'role' });
     const broken = call('POST', { 'content-type': 'multipart/form-data; boundary=x' }, 'not a form');
@@ -569,19 +565,26 @@ describe('Ledger apiUploadRoute', () => {
       body: { error: { code: 'VALIDATION', message: 'The file did not arrive. Try again.' } },
       headers: JSON_ONLY,
     });
-    expect(steps).toEqual(['context', 'plan']);
-    expect(ledgerAccessFor).not.toHaveBeenCalled();
+    expect(steps).toEqual(['context', 'plan', SCOPE, 'access', 'setup']);
     expect(handler).not.toHaveBeenCalled();
 
-    // A person with no role is refused after the body was read.
+    // A person with no role is refused before the body is read.
     steps.length = 0;
     ledgerAccessFor.mockImplementationOnce(async () => (steps.push('access'), { ...ACCESS, rights: [] }));
     const request = upload();
     const refused = await route(request, NO_ROUTE);
     expect(await answer(refused)).toEqual({ status: 403, body: NO_ACCESS, headers: JSON_ONLY });
-    expect(request.bodyUsed).toBe(true);
+    expect(request.bodyUsed).toBe(false);
     expect(steps).toEqual(['context', 'plan', SCOPE, 'access', 'audit']);
     expect(auditDenied).toHaveBeenCalledWith(CONTEXT);
+
+    // A role without the right is refused the same way.
+    ledgerAllows.mockReturnValueOnce(false);
+    const other = upload();
+    const denied = await apiUploadRoute(handler, { permission: ['bill:enter'] })(other, NO_ROUTE);
+    expect(denied.status).toBe(403);
+    expect(other.bodyUsed).toBe(false);
+    expect(handler).not.toHaveBeenCalled();
   });
 
   it('answers 401 and 402 without an audit row or reading the body, and logs an unknown error', async () => {

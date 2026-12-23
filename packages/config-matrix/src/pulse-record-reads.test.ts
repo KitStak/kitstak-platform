@@ -26,10 +26,10 @@ describe('Pulse record exchanges', () => {
             expect(validPulseRecordRead(route, bad, role, id)).toBe(false);
         }
       }
-      expect(paths.size).toBe(81);
-      expect(new Set(pulseRecordChecks(role).map(([name]) => name)).size).toBe(72);
+      expect(paths.size).toBe(82);
+      expect(new Set(pulseRecordChecks(role).map(([name]) => name)).size).toBe(73);
     }
-    expect(counts).toEqual({ 200: 320, 403: 108, 404: 58 });
+    expect(counts).toEqual({ 200: 320, 403: 110, 404: 62 });
   });
   it('restricts both supervisor import summaries and batch details to floor streams', () => {
     const valid = (stream: string, batch: string) =>

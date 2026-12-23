@@ -3,6 +3,7 @@
  * One dialog and one side panel for every app (UX-01, UX-02): a dialog opened from state hands
  * keyboard focus back to the control that opened it, and a confirm question can carry a field.
  */
+import { readFileSync } from 'node:fs';
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -90,6 +91,15 @@ it('starts a side panel with a form in its first field', async () => {
   await act(async () => byTest('opener')!.click());
   expect(document.activeElement).toBe(byTest('field'));
 });
+
+it.each(['crew', 'crm', 'ledger', 'projects', 'pulse'])(
+  '%s uses this side panel and keeps no copy',
+  (app) => {
+    const source = readFileSync(`../../apps/${app}/src/components/ui/drawer.tsx`, 'utf8');
+    expect(source).toContain("from '@kitstak/ui/primitives/drawer'");
+    expect(source).not.toContain('@radix-ui');
+  },
+);
 
 it('shows a field between a confirm question and its buttons', async () => {
   const confirm = vi.fn();

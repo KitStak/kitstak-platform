@@ -10,6 +10,8 @@ it('pairs each direct Crew GET with its real permission and response format', ()
     'time/week',
     'time/person?person=:id',
     'files/:id',
+    'people/:id/panel',
+    'agencies/:id/panel',
     'payroll/:id.csv',
     'import/:id/errors.csv',
     'export/attendance.csv',
@@ -32,6 +34,8 @@ it('pairs each direct Crew GET with its real permission and response format', ()
     const path = spec.path
       .split('?')[0]!
       .replace('/files/:id', '/files/[id]')
+      .replace('/people/:id/', '/people/[id]/')
+      .replace('/agencies/:id/', '/agencies/[vendorId]/')
       .replace('/payroll/:id.csv', '/payroll/[file]')
       .replace('/import/:id/', '/import/[batchId]/');
     const source = readFileSync(
@@ -53,15 +57,15 @@ it('pairs each direct Crew GET with its real permission and response format', ()
 it('covers the seeded Crew roles, distinguishing workspace and product viewers and both supervisor scopes', () => {
   expect(new Set(crewScenarios.map(([fixture]) => fixture.email)).size).toBe(11);
   expect(new Set(crewScenarios.map(([, role]) => role)).size).toBe(11);
-  expect(crewScenarios.flatMap(([, , ...checks]) => checks)).toHaveLength(177);
+  expect(crewScenarios.flatMap(([, , ...checks]) => checks)).toHaveLength(200);
   const allowed: Record<string, number> = {
-    owner: 13,
-    'synthetic-admin': 13,
-    supervisor: 12,
-    'northwind-supervisor': 12,
-    payroll: 12,
-    lead: 5,
-    viewer: 3,
+    owner: 14,
+    'synthetic-admin': 14,
+    supervisor: 13,
+    'northwind-supervisor': 13,
+    payroll: 13,
+    lead: 6,
+    viewer: 4,
     'org-viewer': 2,
     member1: 2,
     member2: 2,
@@ -78,6 +82,7 @@ it('covers the seeded Crew roles, distinguishing workspace and product viewers a
     const payroll = ['owner', 'synthetic-admin', 'payroll'].includes(label);
     const imports = payroll || label === 'supervisor' || label === 'northwind-supervisor';
     expect(checks.filter(([, , key]) => key?.startsWith('missing'))).toEqual([
+      ['crew.agency-panel', imports ? 404 : 403, 'missingAgencyId'],
       ['crew.file', 404, 'missingFileId'],
       ['crew.payroll', payroll ? 404 : 403, 'missingPayrollId'],
       ['crew.import-errors', imports ? 404 : 403, 'missingBatchId'],
@@ -86,6 +91,10 @@ it('covers the seeded Crew roles, distinguishing workspace and product viewers a
     expect(time).toEqual([
       ['crew.time', role === 'viewer' || role === 'none' ? 403 : 200, person],
       ...(label === 'supervisor' ? [['crew.time', 403, 'hiddenPersonId']] : []),
+    ]);
+    expect(checks.filter(([route]) => route === 'crew.person-panel')).toEqual([
+      ['crew.person-panel', role === 'none' ? 403 : 200, person],
+      ...(label === 'supervisor' ? [['crew.person-panel', 404, 'hiddenPersonId']] : []),
     ]);
   }
 });
