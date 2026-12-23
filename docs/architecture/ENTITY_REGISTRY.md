@@ -31,6 +31,13 @@ The TypeScript adapters live under `packages/db/src`. The SQL adapters live unde
 WMS restores a deleted client through an explicit confirmation that checks the archived ID, version,
 original code, organization and warehouse deletion history. Ordinary saves never restore it.
 
+No application deletes a customer row: WMS client delete and the sample data cleanup archive it
+(`archiveCustomer`, `archiveSampleCustomer`). Core 0064 enforces the same in the database. A `DELETE`
+on `core.customers` is refused while a CRM account link, a Projects project or a Pulse client points
+at the customer (`customer_still_referenced`); Ledger tables and `core.items` already refuse through
+their foreign keys. Removing a whole organization still removes its customers.
+`packages/db/src/customer-delete-guard.db.test.ts` covers each reference and the organization case.
+
 WMS creates a supplier and its source link in the warehouse transaction. A duplicate company name
 requires review. A linked vendor displays the current Core company name. The warehouse keeps its
 client-specific display name. Only a single-purpose supplier created by that warehouse can be
