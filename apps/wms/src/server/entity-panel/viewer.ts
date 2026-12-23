@@ -13,8 +13,7 @@ import type { RoleAssignment } from '@kitstak/permissions';
 import { isSuspendedMembership } from '@kitstak/permissions/effective';
 import type { AppDb } from '@/server/api/db';
 import type { AuthContext } from '@/server/auth/context';
-
-type Rows<T> = { rows: T[] };
+import { rowsOf } from '@/server/db/sql';
 
 /** The organization's plan level in every app and its capability switches. */
 export async function panelOrg(db: AppDb, orgId: string): Promise<Tenant> {
@@ -24,13 +23,15 @@ export async function panelOrg(db: AppDb, orgId: string): Promise<Tenant> {
       offlineEntitlements() ? 'full' : await getModuleAccess(db as unknown as EntitlementsDb, orgId, app),
     ]),
   );
-  const switches = (await db.execute(
-    sql`select capability, enabled from core.capability_settings where org_id = ${orgId}::uuid`,
-  )) as unknown as Rows<{ capability: string; enabled: boolean }>;
+  const switches = rowsOf<{ capability: string; enabled: boolean }>(
+    await db.execute(
+      sql`select capability, enabled from core.capability_settings where org_id = ${orgId}::uuid`,
+    ),
+  );
   return panelTenant(
     orgId,
     Object.fromEntries(levels),
-    switches.rows.map((row) => [row.capability, row.enabled === true] as const),
+    switches.map((row) => [row.capability, row.enabled === true] as const),
   );
 }
 
@@ -39,10 +40,12 @@ export async function coreAssignments(
   db: AppDb,
   who: { readonly orgId: string; readonly userId: string },
 ): Promise<readonly RoleAssignment[]> {
-  const member = (await db.execute(
-    sql`select role from core.member where organization_id = ${who.orgId}::uuid and user_id = ${who.userId}::uuid limit 1`,
-  )) as unknown as Rows<{ role: string }>;
-  const raw = member.rows[0]?.role;
+  const member = rowsOf<{ role: string }>(
+    await db.execute(
+      sql`select role from core.member where organization_id = ${who.orgId}::uuid and user_id = ${who.userId}::uuid limit 1`,
+    ),
+  );
+  const raw = member[0]?.role;
   if (!raw || isSuspendedMembership(raw)) return [];
   return raw.split(',').flatMap((role) => templateAssignment('core', 'core.' + role.trim()) ?? []);
 }
