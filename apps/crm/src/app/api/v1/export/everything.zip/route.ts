@@ -20,12 +20,18 @@ export const GET = withApi({ permission: 'data:export', rateLimit: 'heavy' }, as
   const zip = await exportEverything(svc(ctx));
   // Before the stream is answered, so an export is on record even when the download is cancelled.
   // The file and row counts are not known yet: they are in README.txt and in the server log.
-  await ctx.audit({
-    action: 'data.exported',
-    targetType: 'organization',
-    targetId: ctx.org.organization.id,
-    metadata: { scope: 'everything', format: 'zip', boards: zip.boardCount },
-  });
+  try {
+    await ctx.audit({
+      action: 'data.exported',
+      targetType: 'organization',
+      targetId: ctx.org.organization.id,
+      metadata: { scope: 'everything', format: 'zip', boards: zip.boardCount },
+    });
+  } catch (error) {
+    // No record, no export: stop the reading that has already begun.
+    await zip.body.cancel().catch(() => undefined);
+    throw error;
+  }
   // Streamed (F-138): a serverless function may not answer with a buffer of more than 4.5 MB.
   return new Response(zip.body, {
     status: 200,
