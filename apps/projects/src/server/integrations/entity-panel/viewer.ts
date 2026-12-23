@@ -61,17 +61,17 @@ export async function crmAssignments(who: Who): Promise<readonly RoleAssignment[
 /** Which CRM boards the person reaches: all of them, those open to members, or only boards they are on. */
 export type CrmReach = 'all' | 'member' | 'guest';
 
-/** The same rule as the CRM board list: owners and admins who may read every board do; a guest sees only their boards. */
+/**
+ * The same rule as the CRM board list, read from registry ids: a person who may read every board does; one who
+ * may read workspaces sees the boards open to members; anyone else (a guest) sees only boards they are on.
+ * Only roles that cover the whole organization count.
+ */
 export function crmReach(assignments: readonly RoleAssignment[]): CrmReach {
-  const roles = assignments
+  const wide = assignments
     .filter((a) => a.app === 'crm' && a.permissions.length > 0)
-    .filter((a) => Object.values(a.scopes ?? {}).every((value) => value === 'all'))
-    .map((a) => a.role);
-  const top = roles.includes('crm.owner') || roles.includes('crm.admin');
-  if (top && holds({ assignments }, 'crm.boards.read_all')) return 'all';
-  return roles.some((role) => ['crm.owner', 'crm.admin', 'crm.member', 'crm.viewer'].includes(role))
-    ? 'member'
-    : 'guest';
+    .filter((a) => Object.values(a.scopes ?? {}).every((value) => value === 'all'));
+  if (holds({ assignments: wide }, 'crm.boards.read_all')) return 'all';
+  return holds({ assignments: wide }, 'crm.workspaces.read') ? 'member' : 'guest';
 }
 
 const WMS_IDENTITY_TABLES = [
