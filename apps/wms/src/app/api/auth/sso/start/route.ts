@@ -12,6 +12,7 @@
  */
 import { NextResponse } from 'next/server';
 import { defineRoute } from '@/server/api/define-route';
+import { failure } from '@/server/api/envelope';
 
 export const GET = defineRoute({
   permission: 'public',
@@ -22,7 +23,7 @@ export const GET = defineRoute({
     const message = 'Single sign-on is being upgraded and is temporarily unavailable. Use your password.';
     const wantsJson = request.headers.get('accept')?.includes('application/json');
     if (wantsJson) {
-      return NextResponse.json({ success: false, error: message, code: 'NOT_IMPLEMENTED' }, { status: 501 });
+      return NextResponse.json(failure('NOT_IMPLEMENTED', message), { status: 501 });
     }
     return NextResponse.redirect(new URL(`/login?sso_error=${encodeURIComponent(message)}`, url.origin), 302);
   },

@@ -83,6 +83,13 @@ export const projectsRecordReads = {
   // Bridge scope: projects.crm.deals + projects.pulse.profit, each checked per person on the server.
   'projects.project-panel': read('projects/:id/panel', 'project:read'),
   'projects.production': program('production'),
+  // Owners and admins only. The paired check reads the ZIP signature, never the records.
+  'projects.export-zip': {
+    app: 'projects',
+    path: '/api/v1/export/everything.zip',
+    permission: 'workspace:manage',
+    format: 'zip',
+  },
   ...missing,
   'projects.programs': read('programs'),
   'projects.today': read('programs/today?date=2026-01-05'),
@@ -113,6 +120,7 @@ export function projectsRecordChecks(role: string): Read[] {
     ['projects.customer-360', visible, 'projectId'],
     ['projects.pulse-profit', visible, 'projectId'],
     ['projects.project-panel', visible, 'projectId'],
+    ['projects.export-zip', role === 'owner' || role === 'admin' ? 200 : 403],
     ...(Object.keys(missing) as (keyof typeof missing)[]).map((route): Read => [
       route,
       404,

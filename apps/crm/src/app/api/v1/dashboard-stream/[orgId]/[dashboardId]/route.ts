@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { withApi } from '@/server/api';
+import { streamRevalidator } from '@/server/realtime/revalidate';
 import { createBoardEventStream } from '@/server/realtime/sse';
 import { filterVisibleBoardIds } from '@/server/services/access';
 import { getDashboard } from '@/server/services/dashboards';
@@ -41,6 +42,19 @@ export const GET = withApi(
       boardId: null,
       signal: ctx.request.signal,
       deliver: dashboardStreamFilter(service.orgId, ctx.params.dashboardId, boardIds),
+      revalidate: streamRevalidator({
+        headers: ctx.request.headers,
+        orgId: service.orgId,
+        userId: ctx.user.id,
+        permission: 'dashboard:read',
+        // The dashboard must still be there and every source board still visible. One that
+        // went out of sight ends the stream; the client reconnects and gets the smaller list.
+        stillVisible: async (fresh) => {
+          await getDashboard(fresh, ctx.params.dashboardId);
+          if (!boardIds.length) return true;
+          return (await filterVisibleBoardIds(fresh, boardIds)).length === boardIds.length;
+        },
+      }),
     });
   },
 );

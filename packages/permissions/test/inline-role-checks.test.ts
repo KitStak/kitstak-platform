@@ -24,13 +24,23 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 const TEST_FILE = /\.test\.|\/tests?\/|\/seed\/|__tests__|\/e2e\//;
-/** Server code: domain, repositories, services, route handlers and server actions. */
-const serverFiles = (app: string): string[] =>
-  walk(root + 'apps/' + app + '/src')
-    .filter((file) => !TEST_FILE.test(file))
-    .filter((file) => /\/src\/(server|app\/api)\//.test(file) || /\/actions(\/|\.ts)/.test(file))
-    .map((file) => file.slice(root.length))
-    .sort();
+const listed = new Map<string, string[]>();
+/**
+ * Server code: domain, repositories, services, route handlers and server actions. Each app's tree
+ * is walked once: the PR-11 test asks for the same app once per unchecked permission (F-139).
+ */
+const serverFiles = (app: string): string[] => {
+  let files = listed.get(app);
+  if (!files) {
+    files = walk(root + 'apps/' + app + '/src')
+      .filter((file) => !TEST_FILE.test(file))
+      .filter((file) => /\/src\/(server|app\/api)\//.test(file) || /\/actions(\/|\.ts)/.test(file))
+      .map((file) => file.slice(root.length))
+      .sort();
+    listed.set(app, files);
+  }
+  return files;
+};
 
 /** A role name compared in code, or an app's old role function called directly. */
 const ROLE_CHECK = new RegExp(

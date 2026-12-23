@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { readApiError } from '@kitstak/contracts/api-error';
 import { recordQuery } from '@/lib/search/query';
 import type { SearchApp, SearchResponse, SearchResult } from '@/lib/search/types';
 
@@ -67,6 +68,8 @@ export function useRecordSearch(rawQuery: string): RecordSearch {
         .then(async (response) => {
           const body: unknown = await response.json();
           if (!isSearchResponse(body)) throw new Error('The search answer was not in the expected shape.');
+          // The server's sentence, whether it came as the error object or as the older plain string.
+          const refused = body.ok || body.error === undefined ? null : readApiError(response.status, body);
           setAnswer(
             body.ok
               ? {
@@ -76,7 +79,13 @@ export function useRecordSearch(rawQuery: string): RecordSearch {
                   failed: body.failed ?? [],
                   completion: typeof body.completion === 'string' ? body.completion : null,
                 }
-              : { query, results: [], error: body.error ?? SEARCH_FAILED, failed: [], completion: null },
+              : {
+                  query,
+                  results: [],
+                  error: refused?.message ?? SEARCH_FAILED,
+                  failed: [],
+                  completion: null,
+                },
           );
         })
         .catch((error: unknown) => {

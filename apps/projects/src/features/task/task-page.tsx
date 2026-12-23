@@ -1,4 +1,3 @@
-import { notFound } from 'next/navigation';
 import {
   getTaskDetail,
   listComments,
@@ -8,8 +7,8 @@ import {
   recordVisit,
   resolveTaskKey,
 } from '@/server/domain';
-import { isDomainError } from '@/server/errors';
-import { pageContext } from '@/server/page';
+import { ForbiddenPage } from '@/features/access/forbidden-page';
+import { deniedOrNotFound, pageContext } from '@/server/page';
 import { TaskDetailView, type TaskFeedInitial } from './task-detail';
 
 /** Resolves to undefined when a read fails or takes longer than `ms` (the client then loads it). */
@@ -51,10 +50,8 @@ export async function TaskPage({
   const { ctx } = await pageContext(`/p/${projectKey}/${number}`);
   const detail = await resolveTaskKey(ctx, projectKey, number)
     .then((taskId) => getTaskDetail(ctx, taskId))
-    .catch((error: unknown) => {
-      if (isDomainError(error) && (error.code === 'NOT_FOUND' || error.code === 'FORBIDDEN')) notFound();
-      throw error;
-    });
+    .catch(deniedOrNotFound);
+  if (!detail) return <ForbiddenPage what="task" />;
   const [feed] = await Promise.all([loadFeed(ctx, detail), recordVisit(ctx, 'task', detail.id)]);
   return (
     <div className="mx-auto w-full max-w-[1280px] px-0 py-0 sm:px-6 sm:py-6">

@@ -298,7 +298,7 @@ async function loadLookups(executor: Executor, orgId: string): Promise<Lookups> 
     .where(and(eq(vendors.orgId, orgId), isNull(vendors.archivedAt), isNull(vendors.deletedAt)));
   const file = await loadPeopleFile(executor, orgId);
   const defaultSite = siteRows.find((site) => site.isDefault) ?? siteRows[0];
-  if (!defaultSite) throw invalid('Crew has no site yet. Open Getting started first.');
+  if (!defaultSite) throw invalid('Crew has no site yet. Add a site under Settings, Sites and areas first.');
   const classes = new Map<string, string>();
   for (const row of classRows) {
     classes.set(lc(row.code), row.id);

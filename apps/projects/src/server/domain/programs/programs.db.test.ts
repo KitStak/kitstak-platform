@@ -260,6 +260,37 @@ describe.skipIf(!ready)('programs: create, isolation and guards', () => {
     expect(ownerSummary.result.totalCents).not.toBeNull();
   });
 
+  it('says in the list who may plan builds, by the role the server checks a new build against', async () => {
+    const viewer = await org.member('viewer', 'Vera Viewer');
+    const forOwner = (await programs.listPrograms(owner)).find((p) => p.id === programId);
+    const forMember = (await programs.listPrograms(member)).find((p) => p.id === programId);
+    const forViewer = (await programs.listPrograms(viewer)).find((p) => p.id === programId);
+    expect(forOwner?.canPlan).toBe(true);
+    expect(forMember?.canPlan).toBe(true);
+    // An org viewer sees the program and comments on it; planning a build is refused.
+    expect(forViewer).toBeDefined();
+    expect(forViewer?.canPlan).toBe(false);
+    await expect(programs.requireProgram(viewer, programId, 'build:plan')).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    await expect(programs.requireProgram(member, programId, 'build:plan')).resolves.toBeDefined();
+  });
+
+  it('reads the roles for a list of programs in one go and agrees with the one at a time check', async () => {
+    const viewer = await org.member('viewer', 'Vic Viewer');
+    const { db } = await import('@/server/db');
+    const { projects } = await import('@/server/db/schema');
+    const { eq } = await import('drizzle-orm');
+    const { roleForProject, rolesForProjects } = await import('../access');
+    const rows = await db.select().from(projects).where(eq(projects.orgId, owner.orgId));
+    expect(rows.length).toBeGreaterThan(0);
+    for (const ctx of [owner, member, viewer]) {
+      const single = await Promise.all(rows.map((row) => roleForProject(ctx, row)));
+      expect(await rolesForProjects(ctx, rows)).toEqual(single);
+    }
+    expect(await rolesForProjects(owner, [])).toEqual([]);
+  });
+
   it('makes builds in a project too, which are not billed without a job', async () => {
     const build = await programs.createBuild(owner, 'FRA', {
       buildDate: '2026-11-25',

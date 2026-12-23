@@ -3,6 +3,11 @@
  * notification events addressed to the user), sends a heartbeat comment every 25s so
  * proxies keep the connection open, and cleans up on client disconnect.
  *
+ * Access is checked again on every heartbeat (`revalidate`): a subscriber whose session ended,
+ * who left the organization, was switched off, lost the permission or can no longer see the
+ * board or dashboard is disconnected within one heartbeat. The check fails closed, so an error
+ * while checking also ends the stream; the browser reconnects and gets the real answer.
+ *
  * Wire format:
  *   event: ready    data: {"boardId": ...}
  *   event: change   data: <RealtimeEvent>
@@ -23,6 +28,11 @@ export interface StreamOptions {
   readonly signal: AbortSignal;
   /** Custom delivery filter (replaces the board filter), e.g. a dashboard's source boards. */
   readonly deliver?: (event: RealtimeEvent) => boolean;
+  /**
+   * Whether the subscriber may still receive this stream. Runs on every heartbeat with the same
+   * resolution the connect used (`streamRevalidator`). False or a throw closes the stream.
+   */
+  readonly revalidate?: () => Promise<boolean>;
 }
 
 /** Whether a subscriber for `options` should receive `event`. */
@@ -82,7 +92,26 @@ export function createBoardEventStream(options: StreamOptions): Response {
         onResync: () => send(frame('resync', {})),
       });
 
-      const heartbeat = setInterval(() => send(': heartbeat\n\n'), HEARTBEAT_MS);
+      // One check at a time: a slow database must not stack checks on one connection.
+      let checking = false;
+      const recheck = async (check: () => Promise<boolean>) => {
+        if (checking || closed) return;
+        checking = true;
+        let allowed = false;
+        try {
+          allowed = await check();
+        } catch {
+          allowed = false;
+        } finally {
+          checking = false;
+        }
+        if (!allowed) close();
+      };
+
+      const heartbeat = setInterval(() => {
+        send(': heartbeat\n\n');
+        if (options.revalidate) void recheck(options.revalidate);
+      }, HEARTBEAT_MS);
 
       function close() {
         if (closed) return;

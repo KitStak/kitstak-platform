@@ -24,7 +24,7 @@ import {
   warehouseClient,
   wmsSection,
 } from './customer-reads';
-import { crmAssignments, crmReach, panelOrg, panelUser, wmsClientAssignments } from './viewer';
+import { crmAssignments, panelOrg, panelUser, wmsClientAssignments } from './viewer';
 
 export interface CustomerPanel {
   readonly subject: {
@@ -63,7 +63,6 @@ export async function customerPanel(ctx: DomainContext, customerId: string): Pro
     record: { orgId: customer.org_id, scopes: warehouse ? { wms: { client: warehouse.client } } : {} },
   });
 
-  const reach = crmReach(crm);
   const loaders: Partial<Record<PanelSectionId, SectionLoader>> = {
     'core.customer.overview': async () => ({
       facts: [
@@ -73,7 +72,7 @@ export async function customerPanel(ctx: DomainContext, customerId: string): Pro
         ...(customer.contact_email ? [{ label: 'Email', value: customer.contact_email }] : []),
       ],
     }),
-    'crm.customer.relationship': () => crmSection(ctx, customer.id, reach),
+    'crm.customer.relationship': () => crmSection(ctx, customer.id),
     'wms.customer.warehouse': async () => {
       if (!warehouse || !wms) return null;
       // The section needs the client. Orders and receipts each need their own warehouse permission, and

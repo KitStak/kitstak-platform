@@ -141,7 +141,7 @@ describe('project panel in Projects', () => {
         { label: 'Overdue', value: '2' },
       ],
     });
-    expect(reads.linkedDeal).toHaveBeenCalledWith(expect.anything(), DEAL, 'all');
+    expect(reads.linkedDeal).toHaveBeenCalledWith(expect.anything(), DEAL);
   });
 
   it('a locked app adds nothing and is never read', async () => {

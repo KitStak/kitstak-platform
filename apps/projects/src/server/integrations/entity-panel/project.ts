@@ -19,7 +19,7 @@ import { requireProject } from '@/server/domain/access';
 import { listProjects } from '@/server/domain/projects';
 import { projectAssignments } from './customer-reads';
 import { linkedDeal, profitSection, pulseRoles } from './project-reads';
-import { crmAssignments, crmReach, panelOrg, panelUser } from './viewer';
+import { crmAssignments, panelOrg, panelUser } from './viewer';
 
 export interface ProjectPanel {
   readonly subject: {
@@ -57,7 +57,6 @@ export async function projectPanel(ctx: DomainContext, ref: string): Promise<Pro
     record: { orgId: project.orgId, scopes: { projects: { project: project.id } } },
   });
 
-  const reach = crmReach(crm);
   const progress = summaries[0]?.progress;
   const loaders: Partial<Record<PanelSectionId, SectionLoader>> = {
     'projects.project.overview': async () => ({
@@ -74,7 +73,7 @@ export async function projectPanel(ctx: DomainContext, ref: string): Promise<Pro
         ...(progress && progress.overdue > 0 ? [{ label: 'Overdue', value: String(progress.overdue) }] : []),
       ],
     }),
-    'crm.project.deal': () => linkedDeal(ctx, project.crmItemId, reach),
+    'crm.project.deal': () => linkedDeal(ctx, project.crmItemId),
     'pulse.project.profit': () => profitSection(ctx, project),
   };
   return {

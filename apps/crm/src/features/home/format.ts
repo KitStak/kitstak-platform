@@ -157,3 +157,23 @@ export function columnsThatFit(width: number, minWidth: number, gap: number): nu
   if (!Number.isFinite(width) || width <= 0 || minWidth <= 0) return 1;
   return Math.max(1, Math.floor((width + gap) / (minWidth + gap)));
 }
+
+/**
+ * What Home's "New board" does. A board lives in a workspace, so with none the button must not
+ * wait for one forever (T-26): a person who may create a workspace gets that dialog, everyone
+ * else is told who to ask. `wait` is only the short moment while the workspace list loads.
+ */
+export type NewBoardMode = 'open' | 'wait' | 'create_workspace' | 'ask_admin';
+
+export function newBoardMode(input: {
+  readonly workspaceId: string | null;
+  readonly workspacesLoaded: boolean;
+  readonly canCreateWorkspace: boolean;
+}): NewBoardMode {
+  if (input.workspaceId) return 'open';
+  if (!input.workspacesLoaded) return 'wait';
+  return input.canCreateWorkspace ? 'create_workspace' : 'ask_admin';
+}
+
+/** Shown wherever a person needs a workspace they may not create. */
+export const ASK_ADMIN_FOR_WORKSPACE = 'Ask an owner or admin to set up the workspace.';
