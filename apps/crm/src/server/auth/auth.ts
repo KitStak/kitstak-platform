@@ -1,67 +1,43 @@
 /**
- * Runtime Better Auth instance (email + password, organizations, DB sessions).
- * Thin wrapper over the shared `@kitstak/auth` factory (blueprint §1.3): CRM supplies its
- * Drizzle db/schema, env-derived secrets/origins; the org-metadata guard, cookie
- * names, session TTLs, rate-limit rules and the organization plugin are package behaviour
- * shared with every KitStak app (`nextCookies()` stays the last plugin inside the factory).
+ * Runtime Better Auth instance for the CRM (email + password, organizations, DB sessions):
+ * this app's binding of the shared wrapper (`createAppAuth` in `@kitstak/billing/app-auth`,
+ * over the `@kitstak/auth` factory, blueprint §1.3). Cookie names, session TTLs, rate-limit rules and the organization
+ * plugin are package behaviour, so the session cookie minted here works on every origin.
+ *
+ * CRM supplies its own Drizzle schema and the Portal origin its invite links use.
+ * Better Auth's client IP rule follows TRUST_PROXY (NEW-3, the same contract as WMS clientIp):
+ * on Vercel the defaults are safe; behind nginx or Cloudflare set the trusted proxies, or the
+ * shared core.rate_limit bucket answers 429 to everyone.
  * Server-only. Route handler: `src/app/api/auth/[...all]/route.ts`.
  */
 import 'server-only';
 import { inviteOrigin } from './invite-origin';
-import { createAuth, ipAddressFromTrustProxy, type KitstakAuth } from '@kitstak/auth';
-import { billingOrganizationOptions } from '@kitstak/billing/server';
+import type { KitstakAuth } from '@kitstak/auth';
+import { createAppAuth } from '@kitstak/billing/app-auth';
 import { db } from '@/server/db';
 import * as schema from '@/server/db/schema';
 import { entitlementsAllowAll } from '@/server/entitlements';
 import { env, isProduction, trustedOrigins } from '@/server/env';
 
-function buildAuth(): KitstakAuth {
-  // NEW-3: Better Auth's rate-limit/session IP resolution follows TRUST_PROXY (same
-  // contract as WMS clientIp). On Vercel the defaults are safe; behind nginx/CF set
-  // trusted proxies or the shared core.rate_limit bucket 429s everyone.
-  const ipAddress = ipAddressFromTrustProxy(env.TRUST_PROXY);
-  return createAuth({
-    auditSource: 'crm',
-    db,
-    schema,
+export type Auth = KitstakAuth;
+
+/** Built on first use, once per process: a build imports this module and has no secrets. */
+export const auth: Auth = createAppAuth({
+  auditSource: 'crm',
+  db,
+  schema,
+  // CRM keeps sign up for invites and onboarding.
+  disableSignUp: false,
+  allowAll: entitlementsAllowAll,
+  settings: () => ({
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_URL,
     trustedOrigins: trustedOrigins(),
     useSecureCookies: isProduction(),
-    ...(env.AUTH_COOKIE_DOMAIN ? { cookieDomain: env.AUTH_COOKIE_DOMAIN } : {}),
-    ...(ipAddress ? { ipAddress } : {}),
-    // Billing rules for the shared organization endpoints (docs/billing/CONTRACTS.md section
-    // 15.2): the seat limit on invites and joins, and no deleting an org with a running plan.
-    organization: billingOrganizationOptions({
-      db,
-      portalUrl: inviteOrigin(),
-      allowAll: entitlementsAllowAll,
-      // Lets the invite link prove the mailbox, so an invited person is not asked for a code.
-      inviteSecret: env.BETTER_AUTH_SECRET,
-    }),
-  });
-}
-
-export type Auth = KitstakAuth;
-
-let instance: Auth | undefined;
-
-function getAuth(): Auth {
-  instance ??= buildAuth();
-  return instance;
-}
-
-/**
- * Lazily-initialised auth handle. Construction reads the server environment, so it must not
- * happen at import time: `next build` imports every route module, and a build has no secrets.
- */
-export const auth: Auth = new Proxy({} as Auth, {
-  get(_target, property) {
-    return Reflect.get(getAuth(), property);
-  },
-  has(_target, property) {
-    return property in getAuth();
-  },
+    cookieDomain: env.AUTH_COOKIE_DOMAIN,
+    trustProxy: env.TRUST_PROXY,
+    portalUrl: inviteOrigin(),
+  }),
 });
 
 export type AuthSession = typeof auth.$Infer.Session;

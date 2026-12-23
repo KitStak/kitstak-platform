@@ -54,12 +54,15 @@ export function SettingsView({
   notificationPrefs,
   emailDigest,
   integrationSummary,
+  canExportEverything = false,
   planCard = null,
 }: {
   readonly spaces: SpaceDTO[];
   readonly notificationPrefs: Partial<Record<NotificationKind, boolean>>;
   readonly emailDigest: EmailDigest;
   readonly integrationSummary: IntegrationLinkSummary;
+  /** Decided on the server: an owner or admin who sees every project. */
+  readonly canExportEverything?: boolean;
   /** The "Plan and payment" row, rendered on the server from `@kitstak/billing`. */
   readonly planCard?: ReactNode;
 }) {
@@ -127,7 +130,7 @@ export function SettingsView({
           {section === 'workspace' ? (
             <div className="flex flex-col gap-5">
               {planCard}
-              <WorkspaceSection spaces={spaces} />
+              <WorkspaceSection spaces={spaces} canExportEverything={canExportEverything} />
             </div>
           ) : null}
           {section === 'integrations' ? <IntegrationsSection summary={integrationSummary} /> : null}

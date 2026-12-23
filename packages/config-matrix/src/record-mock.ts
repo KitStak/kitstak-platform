@@ -57,7 +57,8 @@ export function recordMock(app: MatrixApp, ids: Record<string, string>) {
     for (const [alias, role] of Object.entries(accounts[app])) {
       for (const [cases, fixture] of groups[app]) {
         for (const [name, status, key] of cases(role)) {
-          const route: { app: MatrixApp; path: string } = recordReads[name as keyof typeof recordReads];
+          const route: { app: MatrixApp; path: string; format?: string } =
+            recordReads[name as keyof typeof recordReads];
           const id = key ? ids[key] : undefined;
           if (route.app !== app || route.path.includes(':id') !== Boolean(id))
             throw Error('Unexpected record fixture');
@@ -65,7 +66,12 @@ export function recordMock(app: MatrixApp, ids: Record<string, string>) {
           if (responses.has(lookup)) throw Error('Repeated record comparison ' + lookup.split(' ')[1]);
           responses.set(lookup, () =>
             status === 200
-              ? Response.json({ data: fixture(name, role, id) })
+              ? route.format === 'zip'
+                ? // Only the ZIP signature: the paired check never reads exported records.
+                  new Response(new Uint8Array([0x50, 0x4b, 0x03, 0x04]), {
+                    headers: { 'content-type': 'application/zip' },
+                  })
+                : Response.json({ data: fixture(name, role, id) })
               : Response.json({ error: { code: status === 403 ? 'FORBIDDEN' : 'NOT_FOUND' } }, { status }),
           );
         }

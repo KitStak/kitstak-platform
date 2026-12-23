@@ -5,6 +5,7 @@
  */
 import { NextResponse } from 'next/server';
 import { defineRoute } from '@/server/api/define-route';
+import { failure } from '@/server/api/envelope';
 import { unauthenticatedError } from '@/server/api/errors';
 import { runSchedulerTick, verifyCronAuthorization } from '@/server/scheduler';
 
@@ -18,12 +19,7 @@ const tickRoute = defineRoute({
     const check = verifyCronAuthorization(request.headers.get('authorization'));
     if (check === 'not_configured') {
       return NextResponse.json(
-        {
-          success: false,
-          error: 'The cron endpoint is not configured (set CRON_SECRET).',
-          code: 'INVALID_STATE',
-          requestId,
-        },
+        failure('INVALID_STATE', 'The cron endpoint is not configured (set CRON_SECRET).', { requestId }),
         { status: 503, headers: { 'x-request-id': requestId } },
       );
     }

@@ -60,7 +60,7 @@ test('builds every app and none of the package jobs', () => {
   for (const job of JOBS) {
     assert.equal(
       job.build,
-      !['packages', 'events', 'contracts', 'capabilities'].includes(job.name),
+      !['packages', 'events', 'contracts', 'capabilities', 'notifications', 'documents'].includes(job.name),
       job.name,
     );
   }

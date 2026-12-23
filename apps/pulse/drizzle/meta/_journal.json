@@ -220,6 +220,13 @@
       "breakpoints": true
     },
     {
+      "idx": 38,
+      "version": "7",
+      "when": 1798160000000,
+      "tag": "0038_core_notifications",
+      "breakpoints": true
+    },
+    {
       "idx": 39,
       "version": "7",
       "when": 1798250000000,

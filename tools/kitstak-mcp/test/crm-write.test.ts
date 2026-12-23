@@ -230,9 +230,18 @@ describe('CrmApi', () => {
       refuse(422, {
         code: 'VALIDATION_FAILED',
         message: 'Some fields are invalid',
+        fields: { 'body.name': 'Too long' },
         details: { issues: [{ path: 'body.name', message: 'Too long' }] },
       }).members(),
-      /Some fields are invalid\nbody\.name: Too long/,
+      /Some fields are invalid\nbody\.name: Too long$/,
+    );
+    await assert.rejects(
+      refuse(422, {
+        code: 'VALIDATION',
+        message: 'Check the form.',
+        fields: { name: 'Give it a name.' },
+      }).members(),
+      /Check the form\.\nname: Give it a name\.$/,
     );
     await assert.rejects(
       refuse(429, { message: 'Too many requests.' }, { 'retry-after': '12' }).members(),

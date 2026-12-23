@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { isUuid, queryRows, sqlUuidList, type Executor } from './programs/executor';
 
 /**
@@ -30,6 +30,90 @@ export const crmRead = {
   updates: (orgId: string) =>
     sql`(select id,org_id,item_id,board_id,author_id,body_text,created_at,deleted_at,parent_update_id from crm.updates where org_id = ${orgId}::uuid)`,
 };
+
+export type CrmBoardRole = 'owner' | 'admin' | 'member' | 'viewer' | 'guest';
+
+const BOARD_ROLE_RANK: Readonly<Record<CrmBoardRole, number>> = {
+  owner: 5,
+  admin: 4,
+  member: 3,
+  viewer: 2,
+  guest: 1,
+};
+
+/** Who is reading CRM rows from a sibling server, for the board rule (AZ-03, F-137). */
+export interface CrmBoardViewer {
+  readonly orgId: string;
+  readonly userId: string;
+  readonly role: CrmBoardRole;
+  /** Every board of the organization: an owner or admin who holds `crm.boards.read_all`. */
+  readonly readAll: boolean;
+  /** Holds `crm.boards.read`: may be shown a board's name. */
+  readonly boards: boolean;
+  /** Holds `crm.items.read`: may be shown an item. */
+  readonly items: boolean;
+}
+
+/**
+ * The inputs of the board rule for one person. With Core roles the role comes from the CRM templates
+ * the person holds across the whole app; a person with custom roles only reads as a guest and needs
+ * an explicit board relationship. Without Core roles it is the organization role.
+ */
+export function crmBoardViewer(input: {
+  readonly orgId: string;
+  readonly userId: string;
+  readonly membership: CrmBoardRole;
+  readonly coreRoles: boolean;
+  readonly assignments: readonly {
+    readonly role: string;
+    readonly permissions: readonly unknown[];
+    readonly scopes?: Readonly<Record<string, unknown>>;
+  }[];
+  readonly can: (permission: string) => boolean;
+}): CrmBoardViewer {
+  let role: CrmBoardRole = input.membership;
+  if (input.coreRoles) {
+    let best: CrmBoardRole | null = null;
+    for (const grant of input.assignments) {
+      if (!grant.permissions.length) continue;
+      if (!Object.values(grant.scopes ?? {}).every((scope) => scope === 'all')) continue;
+      const name = grant.role.replace(/^crm\./, '') as CrmBoardRole;
+      if (!Object.hasOwn(BOARD_ROLE_RANK, name)) continue;
+      if (!best || BOARD_ROLE_RANK[name] > BOARD_ROLE_RANK[best]) best = name;
+    }
+    role = best ?? 'guest';
+  }
+  return {
+    orgId: input.orgId,
+    userId: input.userId,
+    role,
+    readAll: (role === 'owner' || role === 'admin') && input.can('crm.boards.read_all'),
+    boards: input.can('crm.boards.read'),
+    items: input.can('crm.items.read'),
+  };
+}
+
+/**
+ * WHERE fragment for the boards (alias `b`) a person can see. It is the CRM's own rule
+ * (`visibleBoardsPredicate` in apps/crm/src/server/services/access.ts) written in SQL for sibling
+ * servers, and the one copy they share:
+ *   - read all: every board of the organization;
+ *   - guests: only boards they are a member of;
+ *   - everyone else: boards they are a member of, or main boards in a workspace that is open or
+ *     that they belong to.
+ */
+export function crmVisibleBoards(viewer: Pick<CrmBoardViewer, 'orgId' | 'userId' | 'role' | 'readAll'>): SQL {
+  const { orgId, userId } = viewer;
+  const base = sql`b.org_id = ${orgId}::uuid and b.deleted_at is null`;
+  if (viewer.readAll) return base;
+  const boardMember = sql`exists (select 1 from ${crmRead.board_members(orgId)} bm where bm.board_id = b.id and bm.org_id = b.org_id and bm.user_id = ${userId}::uuid)`;
+  if (viewer.role === 'guest') return sql`${base} and ${boardMember}`;
+  const workspaceVisible = sql`exists (
+    select 1 from ${crmRead.workspaces(orgId)} w
+     where w.id = b.workspace_id and w.org_id = b.org_id
+       and (w.kind = 'open' or exists (select 1 from ${crmRead.workspace_members(orgId)} wm where wm.workspace_id = w.id and wm.org_id = w.org_id and wm.user_id = ${userId}::uuid)))`;
+  return sql`${base} and (${boardMember} or (b.privacy = 'main' and ${workspaceVisible}))`;
+}
 
 /** No positional guesses when a deal has multiple or malformed account references. */
 export function singleAccountId(values: ReturnType<typeof sql>) {

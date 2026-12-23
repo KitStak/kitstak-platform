@@ -337,7 +337,7 @@ describe.skipIf(!ready)('reports, pivot, drill down and explain add up to the Pr
     expect((await listReportRuns(viewer)).length).toBe(0);
     // Only the recipient who may see money is told; the builder is not told about their own build.
     const told = await org.query<{ user_id: string }>(
-      `select user_id from pulse.notifications where org_id = $1 and kind = 'report_ready'`,
+      `select user_id from core.notification_items where org_id = $1 and app = 'pulse' and kind = 'report_ready'`,
       [org.orgId],
     );
     expect(told.map((row) => row.user_id)).toEqual([]);

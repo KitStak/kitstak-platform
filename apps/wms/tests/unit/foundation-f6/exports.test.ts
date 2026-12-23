@@ -125,6 +125,12 @@ describe('generic provider', () => {
     expect(() =>
       parseListResponse({ success: false, error: 'Forbidden', code: 'FORBIDDEN' }, '/api/x'),
     ).toThrow(/Forbidden/);
+    expect(() =>
+      parseListResponse(
+        { success: false, error: { code: 'FORBIDDEN', message: 'Forbidden' }, code: 'FORBIDDEN' },
+        '/api/x',
+      ),
+    ).toThrow(/failed: Forbidden/);
     expect(() => parseListResponse({ hello: 1 }, '/api/x')).toThrow(/did not return a list/);
   });
 
