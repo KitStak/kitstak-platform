@@ -1,20 +1,19 @@
--- F-144 audit: the seeded demo accounts in this database and what they hold.
+-- F-144 audit: the accounts made by the demo seeds in this database and what they hold.
 --
 -- READ ONLY. It makes temporary tables, then reads in a read only transaction and ends with
 -- ROLLBACK. Run it before and after 2026-12-23-f144-seeded-accounts-block.sql to see the effect.
 --
--- The demo seeds give every demo login a password that is a constant in the repository. On
--- 2026-12-23 production held such accounts and accepted that password. Which accounts are listed,
--- and why, is in 2026-12-23-f144-seeded-accounts-list.sql. This prints one notice per account:
+-- Which accounts are listed, and why, is in 2026-12-23-f144-seeded-accounts-list.sql. This prints
+-- one notice per account:
 --   - whether it is switched off (a row in core.sign_in_blocks) and what the fix would do with it,
 --   - how many password rows it has (the fix deletes those of its targets), its live sessions and when the newest one was made,
 --   - its live API tokens: platform tokens (core.api_tokens) and CRM tokens (crm.api_tokens),
 --   - every organization it is a member of, with its role. A membership outside the demo
 --     organizations is marked, because that account can read a real organization.
--- After the fix the totals read: every target blocked, 0 live sessions, 0 live platform tokens and
+-- After the fix the totals read: every target blocked, 0 live sessions, 0 live tokens and
 -- 0 password rows. Then it lists the other members of the demo organizations ("left alone"), and the totals.
--- Read every "left alone" and "MISMATCH" line: a seeded login was open to anyone, so an address you
--- do not know in a demo organization may be someone who used one.
+-- Read every "left alone" and "MISMATCH" line: an address you do not know in a demo
+-- organization needs a check by hand.
 --
 -- Pass the same -v keep=... and -v driftwood=1 as the fix to see what the fix would do with them.
 --

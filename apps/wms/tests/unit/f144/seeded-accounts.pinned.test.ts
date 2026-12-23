@@ -1,6 +1,6 @@
 /**
- * F-144: deploy/data-fixes/2026-12-23-f144-seeded-accounts-list.sql switches off the demo sign ins
- * in production. Its list must be exactly what the WMS seed creates (`seedAccess`: one user per
+ * F-144: deploy/data-fixes/2026-12-23-f144-seeded-accounts-list.sql switches off the demo sign
+ * ins. Its list must be exactly what the WMS seed creates (`seedAccess`: one user per
  * USER_SPECS entry, members of the platform organization `kitstak`). Add or remove a demo user and
  * this fails until the data fix list follows.
  */

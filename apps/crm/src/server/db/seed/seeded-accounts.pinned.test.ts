@@ -3,8 +3,8 @@ import { seededAccountsInFix } from '@kitstak/db/seeded-accounts';
 import { DEMO_EMAIL_DOMAIN, DEMO_ORG, DEMO_USERS } from './fixtures';
 
 /**
- * F-144: deploy/data-fixes/2026-12-23-f144-seeded-accounts-list.sql switches off the demo sign ins
- * in production. Its list must be exactly what this seed creates (index.ts: one user per
+ * F-144: deploy/data-fixes/2026-12-23-f144-seeded-accounts-list.sql switches off the demo sign
+ * ins. Its list must be exactly what this seed creates (index.ts: one user per
  * DEMO_USERS entry, `<key>@DEMO_EMAIL_DOMAIN`, members of DEMO_ORG). Add or remove a demo user and
  * this fails until the data fix list follows.
  */

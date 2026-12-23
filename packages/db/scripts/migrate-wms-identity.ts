@@ -31,9 +31,9 @@
  * Connection: first positional arg, else DIRECT_URL, else DATABASE_URL. Idempotent:
  * re-running updates in place and never duplicates accounts/members/profiles.
  *
- * Never on production (fix list F-144): its people are already in core. A run would copy the old
+ * Never on production (fix list F-144): its people are already in core. A run would copy
  * `wms.users.password_hash` over newer passwords and remove the `core.sign_in_blocks` rows of
- * active users, so every seeded demo login would work again with its repository password.
+ * active users.
  *
  * Escape hatch (default OFF): `--include-inactive-credentials` migrates credential rows
  * for inactive users too, restoring the pre-review behaviour. Use it ONLY when a

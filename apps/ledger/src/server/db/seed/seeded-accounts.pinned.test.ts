@@ -5,8 +5,8 @@ vi.mock('@/server/db', () => ({ db: {} }));
 vi.mock('@/server/db/scope', () => ({ asSystem: vi.fn() }));
 
 /**
- * F-144: deploy/data-fixes/2026-12-23-f144-seeded-accounts-list.sql switches off the demo sign ins
- * in production. Its list must be exactly the sign ins this seed creates (`ensureLedgerOnlyOrg`: one
+ * F-144: deploy/data-fixes/2026-12-23-f144-seeded-accounts-list.sql switches off the demo sign
+ * ins. Its list must be exactly the sign ins this seed creates (`ensureLedgerOnlyOrg`: one
  * user per LEDGER_ONLY_PEOPLE entry, members of LEDGER_ONLY_SLUG). The other Ledger seeds create no
  * sign in: they read the members the WMS and CRM seeds made.
  */

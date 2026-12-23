@@ -1,7 +1,7 @@
 /**
- * The bundled demo snapshot (`seed-snapshot/`) is built from a local seed, so every user row in it
- * carries the hash of a demo password that was in the repository. A hosted restore must never load
- * such a hash (fix list F-144): this gives every user the hash of the operator's own password instead.
+ * The bundled demo snapshot (`seed-snapshot/`) is built from a local seed, so its user rows carry the
+ * hash of the local seed password. A hosted restore gives every user the hash of the operator's own
+ * password instead (fix list F-144).
  */
 import { hashPassword } from '@/server/auth/password';
 import type { DataSnapshot } from '@/server/db/restore-snapshot';

@@ -1,12 +1,10 @@
 /**
  * Where a demo seed is pointed, and which password it may use (fix list F-144).
  *
- * The demo seeds give every demo login one password that is a constant in this repository. That is
- * right for a local or CI database and wrong for production: on 2026-12-23 production held seeded
- * accounts that signed in with it. The seeds used to ask only `NODE_ENV === 'production'`, which is
- * unset when a seed is run from a workstation through `deploy/with-prod-db.mjs`, and two paths
- * (the WMS `ALLOW_PROD_SEED` override and the CRM `ALLOW_DEMO_SEED` build step) seeded production
- * with the constant by design.
+ * The demo seeds give every demo login one default password, for a local or CI database. A seed that
+ * targets production needs the operator's own password. `NODE_ENV === 'production'` alone does not
+ * tell the two apart: it is unset when a seed is run from a workstation through
+ * `deploy/with-prod-db.mjs`.
  *
  * Every seed that writes a password now asks here:
  *  - `isProductionSeedTarget` is true for a production process (`NODE_ENV` or `VERCEL_ENV`) and
