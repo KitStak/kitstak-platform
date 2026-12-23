@@ -15,6 +15,7 @@
  */
 import 'server-only';
 import { seesEverySite } from '@kitstak/crew-bridge';
+import { usesCoreRoles } from '@kitstak/db/member-roles';
 import { member, user, vendors } from '@kitstak/db/schema';
 import { and, asc, eq, gt, inArray, isNull, not, or, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
@@ -81,6 +82,7 @@ import { requireCrew, type CrewAccess } from './access';
 import { todayInZone, type DomainContext } from './_shared';
 import { logActivity } from './activity';
 import { planSources } from './plan-sources';
+import { listMemberAccess } from './roles';
 
 /** Rows read per query. */
 export const EXPORT_PAGE_SIZE = 1000;
@@ -191,6 +193,8 @@ function file<T extends OrgTable>(
   };
 }
 
+const ROLES_FILE = 'roles.csv';
+
 /**
  * Every file of the ZIP. A table that is not here is left out on purpose: notifications, the email
  * outbox, import working rows and presets, sync state and runs, dismissals and per user view
@@ -222,7 +226,7 @@ export const EVERYTHING_FILES: readonly FileSpec[] = [
     { key: ['orgId'], refs: { planTempClassId: 'laborClass' }, payColumns: ['payrollCodes'] },
   ),
   file(
-    'roles.csv',
+    ROLES_FILE,
     'The Crew role each login was given.',
     memberRoles,
     ['id', 'userId', 'role', 'siteIds', 'createdAt', 'updatedAt'],
@@ -1161,6 +1165,28 @@ async function buildFile(
   };
 }
 
+/**
+ * `roles.csv` when Crew roles are managed in Core: `crew.member_roles` is no longer written there,
+ * so the file lists the role each member holds now, as Crew resolves it for them.
+ */
+async function coreRolesFile(ctx: DomainContext): Promise<BuiltFile> {
+  const lines: CsvCell[][] = (await listMemberAccess(ctx))
+    .filter((entry) => entry.access.role !== 'none')
+    .map((entry) => [
+      entry.userId,
+      entry.name,
+      entry.email,
+      entry.access.role,
+      exportCell(entry.access.siteIds),
+    ]);
+  return {
+    name: ROLES_FILE,
+    about: 'The Crew role each login holds.',
+    rows: lines.length,
+    csv: toCsv(['user_id', 'user_name', 'user_email', 'role', 'site_ids'], lines),
+  };
+}
+
 /* Access ----------------------------------------------------------------------------------------- */
 
 const NOT_FOR_YOU =
@@ -1219,6 +1245,10 @@ export const exportEverything = scoped(async function exportEverything(
           ? `${spec.name} is for people who may see pay, so it is left out.`
           : `${spec.name} is for people who may see private details, so it is left out.`,
       );
+      continue;
+    }
+    if (spec.name === ROLES_FILE && usesCoreRoles('crew')) {
+      built.push(await coreRolesFile(ctx));
       continue;
     }
     const result = await buildFile(ctx.orgId, spec, sight, labels, sources);

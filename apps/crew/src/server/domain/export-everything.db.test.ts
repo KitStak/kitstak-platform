@@ -321,6 +321,29 @@ describe.skipIf(!ready)('Crew export everything', { timeout: 180_000 }, () => {
     expect(readme).not.toMatch(/[\u2013\u2014]|--/);
   });
 
+  it('lists the roles held in Core when Crew roles are managed there', async () => {
+    const grant = (ctx: DomainContext, template: string) =>
+      org.query(
+        "insert into core.member_roles(org_id,user_id,app,template,scopes) values($1,$2,'crew',$3,$4)",
+        [ctx.orgId, ctx.userId, template, { site: 'all' }],
+      );
+    await grant(owner, 'crew.owner');
+    await grant(payroll, 'crew.payroll');
+    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'crew');
+    try {
+      const files = unzip((await exportEverything(owner)).body);
+      // Sue and Vic still have their old `crew.member_roles` rows, and no role in Core.
+      expect(
+        table(files.get('roles.csv'))
+          .map((row) => `${row.user_name}:${row.role}:${row.site_ids}`)
+          .sort(),
+      ).toEqual(['Olive Owner:owner:', 'Pia Payroll:payroll:']);
+    } finally {
+      vi.unstubAllEnvs();
+      await org.query("delete from core.member_roles where org_id=$1 and app='crew'", [owner.orgId]);
+    }
+  });
+
   it('writes the export to the activity log', async () => {
     const before = await exportsLogged(org.orgId);
     const zip = await exportEverything(admin);
