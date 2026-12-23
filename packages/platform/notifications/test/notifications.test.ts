@@ -9,6 +9,11 @@ import {
   NOTIFICATION_APPS,
   NotificationInputError,
   addNotifications,
+  settledNotifications,
+  restoreNotifications,
+  markNotificationsUnread,
+  hasReadNotifications,
+  countNotificationsByKind,
   archiveNotifications,
   archiveRepeatedNotifications,
   countUnreadNotifications,
@@ -172,6 +177,66 @@ describe.skipIf(!withDb)('core.notification_items', () => {
       expect(await countUnreadNotifications(tx, me)).toBe(0);
       expect((await listNotifications(tx, me)).map((row) => row.id)).toEqual([list[1]!.id]);
       expect(await markNotificationsRead(tx, me)).toBe(0);
+    }));
+
+  it('serves an app that keeps its own record of each notification', () =>
+    world(async (tx, { orgA, orgB, ann, bob }) => {
+      const me = { orgId: orgA, userId: ann, app: 'projects' } as const;
+      const ids = { a: randomUUID(), b: randomUUID(), c: randomUUID(), hidden: randomUUID() };
+      const others = { bob: randomUUID(), crew: randomUUID(), orgB: randomUUID() };
+      await addNotifications(tx, me, [
+        { id: ids.a, userId: ann, kind: 'mention' },
+        { id: ids.b, userId: ann, kind: 'mention' },
+        { id: ids.c, userId: ann, kind: 'assigned' },
+        { id: ids.hidden, userId: ann, kind: 'assigned' },
+        { id: others.bob, userId: bob, kind: 'mention' },
+      ]);
+      await addNotifications(tx, { orgId: orgA, app: 'crew' }, [{ id: others.crew, userId: ann, kind: 'x' }]);
+      await addNotifications(tx, { ...me, orgId: orgB }, [{ id: others.orgB, userId: ann, kind: 'mention' }]);
+      const ago = (id: string, minutes: number) =>
+        tx.execute(sql`update core.notification_items
+          set created_at = now() - make_interval(mins => ${minutes}) where id = ${id}::uuid`);
+      await ago(ids.b, 1);
+      await ago(ids.c, 2);
+      // The app's own rule about what this reader may open. It also names rows of others on purpose.
+      const allowed = [ids.a, ids.b, ids.c, ...Object.values(others)];
+      const within = sql`(select value::uuid from jsonb_array_elements_text(${JSON.stringify(allowed)}::jsonb))`;
+      const listed = async (options = {}) =>
+        (await listNotifications(tx, me, { within, ...options })).map((row) => row.id);
+
+      expect(await listed()).toEqual([ids.a, ids.b, ids.c]);
+      const [first] = await listNotifications(tx, me, { within, limit: 1 });
+      expect(await listed({ before: first!.createdAt })).toEqual([ids.b, ids.c]);
+      expect(await countUnreadNotifications(tx, me, { within })).toBe(3);
+      expect(await hasReadNotifications(tx, me)).toBe(false);
+
+      const every = [...allowed, ids.hidden];
+      expect(
+        await markNotificationsRead(tx, me, [ids.a, ids.hidden, ...Object.values(others)], { within }),
+      ).toBe(1);
+      expect(await hasReadNotifications(tx, me)).toBe(true);
+      expect(await archiveNotifications(tx, me, [ids.b, ids.hidden], { within, keepUnread: true })).toBe(1);
+      expect(await settledNotifications(tx, me, every)).toEqual(new Set([ids.a, ids.b]));
+      expect(await listed({ archived: true })).toEqual([ids.b]);
+      expect(await countNotificationsByKind(tx, me, { within })).toEqual([
+        { kind: 'assigned', listed: 1, unread: 1, archived: 0 },
+        { kind: 'mention', listed: 1, unread: 0, archived: 1 },
+      ]);
+      // Reading all of the list leaves what is put away as it was.
+      expect(await markNotificationsRead(tx, me, undefined, { within, listedOnly: true })).toBe(1);
+      expect(await restoreNotifications(tx, me, every, { within })).toBe(1);
+      expect(await listed({ unreadOnly: true })).toEqual([ids.b]);
+      expect(await markNotificationsUnread(tx, me, every, { within })).toBe(2);
+      expect(await listed({ unreadOnly: true })).toEqual([ids.a, ids.b, ids.c]);
+
+      // Nothing of another reader, app or organization changed.
+      const untouched = await tx.execute(sql`select count(*)::int as n from core.notification_items
+        where read_at is null and archived_at is null and updated_at = created_at
+          and id in ${sql`(select value::uuid from jsonb_array_elements_text(${JSON.stringify(Object.values(others))}::jsonb))`}`);
+      expect(untouched.rows[0]?.n).toBe(3);
+      await expect(addNotifications(tx, me, [{ id: 'x', userId: ann, kind: 'k' }])).rejects.toBeInstanceOf(
+        NotificationInputError,
+      );
     }));
 
   it('replaces the older notification about the same subject, for that reader only', () =>

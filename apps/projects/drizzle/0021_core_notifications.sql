@@ -42,15 +42,12 @@ BEGIN
   END IF;
   INSERT INTO core.notification_items
     (id, org_id, user_id, app, kind, params, url, actor_id, read_at, archived_at, created_at, updated_at)
-  SELECT
+  VALUES (
     NEW.id, NEW.org_id, NEW.user_id, 'projects', NEW.kind,
     jsonb_build_object('title', NEW.title, 'body', NEW.body, 'projectId', NEW.project_id,
                        'taskId', NEW.task_id, 'commentId', NEW.comment_id),
     CASE WHEN char_length(NEW.url) <= 2000 AND NEW.url ~ '^/([^/\\]|$)' AND NEW.url !~ '[[:cntrl:]]' THEN NEW.url END,
-    (SELECT a.id FROM core."user" a WHERE a.id = NEW.actor_id),
-    NEW.read_at, NEW.archived_at, NEW.created_at, NEW.created_at
-  WHERE EXISTS (SELECT FROM core."user" u WHERE u.id = NEW.user_id)
-    AND EXISTS (SELECT FROM core.organization o WHERE o.id = NEW.org_id)
+    NEW.actor_id, NEW.read_at, NEW.archived_at, NEW.created_at, NEW.created_at)
   ON CONFLICT (id) DO NOTHING;
   RETURN NULL;
 END $$;
@@ -90,13 +87,10 @@ BEGIN
     jsonb_build_object('title', n.title, 'body', n.body, 'projectId', n.project_id,
                        'taskId', n.task_id, 'commentId', n.comment_id),
     CASE WHEN char_length(n.url) <= 2000 AND n.url ~ '^/([^/\\]|$)' AND n.url !~ '[[:cntrl:]]' THEN n.url END,
-    a.id, n.read_at, n.archived_at, n.created_at, n.created_at
+    n.actor_id, n.read_at, n.archived_at, n.created_at, n.created_at
   FROM pm.notifications n
-  JOIN core."user" u ON u.id = n.user_id
-  JOIN core.organization o ON o.id = n.org_id
-  LEFT JOIN core."user" a ON a.id = n.actor_id
   ON CONFLICT (id) DO NOTHING;
   GET DIAGNOSTICS copied = ROW_COUNT;
-  RAISE NOTICE 'projects 0021: % notifications in pm.notifications, % copied to core.notification_items. The rest were there already or belong to a person or organization that is gone.',
+  RAISE NOTICE 'projects 0021: % notifications in pm.notifications, % copied to core.notification_items. The rest were there already.',
     found, copied;
 END $$;
