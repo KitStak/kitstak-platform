@@ -1,9 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
-import { DEFAULT_BASE_URL, e2eBaseUrl, storageStatePath } from './tests/e2e/fixtures/roles';
+import { e2eBaseUrl, storageStatePath } from './tests/e2e/fixtures/roles';
 
 /**
- * E2E runner. Targets an already-running app (default http://localhost:3000)
- * and reuses it; only starts `next dev` when nothing is listening locally.
+ * E2E runner. A WMS already answering on E2E_BASE_URL (default http://localhost:3000) is used as it
+ * is (a dev server, say). Otherwise Playwright makes a production build, only when the source changed,
+ * and serves it on DATABASE_URL (apps/ledger/e2e/support/serve.ts, `.next/prod`).
  *
  * Projects:
  *   auth-setup        logs in once per role -> .data/e2e-auth/<role>.json
@@ -11,7 +12,7 @@ import { DEFAULT_BASE_URL, e2eBaseUrl, storageStatePath } from './tests/e2e/fixt
  *   dead-click-audit  the crawler (`npm run audit:dead-clicks`)
  */
 const baseURL = e2eBaseUrl();
-const isLocalDefault = baseURL === DEFAULT_BASE_URL;
+const port = Number(new URL(baseURL).port || 80);
 const OUTPUT_ROOT = '.data/playwright';
 
 export default defineConfig({
@@ -58,12 +59,13 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
   ],
-  webServer: isLocalDefault
-    ? {
-        command: 'npx next dev -p 3000',
-        url: `${DEFAULT_BASE_URL}/login`,
-        reuseExistingServer: true,
-        timeout: 180_000,
-      }
-    : undefined,
+  webServer: {
+    command: `pnpm exec tsx ../ledger/e2e/support/serve.ts wms ${port} .next-prod`,
+    port,
+    reuseExistingServer: true,
+    stdout: 'ignore',
+    stderr: 'pipe',
+    // A cold production build takes 1 to 3 minutes.
+    timeout: 600_000,
+  },
 });
