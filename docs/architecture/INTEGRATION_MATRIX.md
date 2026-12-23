@@ -416,6 +416,9 @@ database session while its handler runs, in CI and locally. The lease is the row
 the session: the half done effect is gone, the receipt has no try counted, the next worker delivers at once and the
 effect is stored once. The older inboxes hold a timed lease; V-032 covers their takeover after it runs out.
 
+A feed pull (`runFeedPull`) also holds a timed lease, and its claim counts the try. A pull whose worker always dies is
+parked after five tries like any other failure, and shows on App deliveries with Retry and Dismiss (F-154).
+
 The hosted check that remains is an owner step, on the Preview project against the Preview database, never production:
 
 1. In Preview, in a test workspace with the warehouse and Ledger, send one warehouse bill so one delivery for Ledger
