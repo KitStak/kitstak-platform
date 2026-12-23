@@ -8,7 +8,8 @@ import { member, user, workspaceMembers } from '@/server/db/schema';
 import { BadRequestError, ForbiddenError, NotFoundError } from '@/server/http/errors';
 import { publish } from '@/server/realtime/publisher';
 import { requireWorkspace } from './access';
-import { inTransaction, isOrgAdmin, type ServiceContext } from './context';
+import { inTransaction, type ServiceContext } from './context';
+import { adminMay } from '../rbac/authorize';
 
 export interface WorkspaceMemberDto {
   readonly userId: string;
@@ -51,7 +52,7 @@ export const updateWorkspaceMemberSchema = z.object({ role: workspaceRoleSchema 
 
 /** True when the caller may manage this workspace's members: an org admin/owner or a workspace owner. */
 export async function canManageWorkspaceMembers(ctx: ServiceContext, workspaceId: string): Promise<boolean> {
-  if (ctx.userId === null || isOrgAdmin(ctx)) return true;
+  if (ctx.userId === null || adminMay(ctx, 'crm.boards.read_all')) return true;
   const [row] = await ctx.db
     .select({ role: workspaceMembers.role })
     .from(workspaceMembers)

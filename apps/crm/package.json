@@ -95,6 +95,7 @@
     "zustand": "^5.0.16"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@kitstak/config": "workspace:*",
     "@kitstak/config-matrix": "workspace:*",
     "@playwright/test": "^1.65.2",

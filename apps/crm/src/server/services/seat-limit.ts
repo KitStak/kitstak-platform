@@ -15,6 +15,7 @@ import {
 } from '@kitstak/billing/server';
 import { AppError, ForbiddenError } from '@/server/http/errors';
 import type { ServiceContext } from './context';
+import { adminMay } from '../rbac/authorize';
 
 /** Error detail the client reads to show the "Add a seat" link. */
 export const SEAT_LIMIT_REASON = 'seat_limit';
@@ -88,7 +89,7 @@ export async function assertMayChangeBillingManager(
   ctx: ServiceContext,
   target: { readonly userId: string; readonly role: string },
 ): Promise<void> {
-  if (ctx.roles.includes('owner')) return;
+  if (adminMay(ctx, 'core.billing.assign_managers')) return;
   let manager = hasBillingRole(target.role);
   if (!manager && (await hasBillingTables(ctx))) {
     const found = await ctx.db.execute(

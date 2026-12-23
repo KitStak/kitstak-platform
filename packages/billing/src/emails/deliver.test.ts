@@ -336,6 +336,59 @@ describe.skipIf(!available)('sending with Resend', () => {
     });
   });
 
+  // F-153: a claim holds a row for five minutes. A slow worker can run past it.
+  it.each([
+    ['the second worker sent it and the first fails', 200, 500, { status: 'sent', attempts: 2 }, 1],
+    [
+      'the second worker sent it and the first has a setup problem',
+      200,
+      403,
+      { status: 'sent', attempts: 2 },
+      1,
+    ],
+    ['both sent it', 200, 200, { status: 'sent', attempts: 2 }, 1],
+    ['the second worker failed and the first fails for good', 500, 422, { status: 'queued', attempts: 2 }, 0],
+    [
+      'the second worker failed and the first has a setup problem',
+      500,
+      403,
+      { status: 'queued', attempts: 2 },
+      0,
+    ],
+    ['the second worker failed and the first sent it', 500, 200, { status: 'sent', attempts: 2 }, 1],
+  ] as const)('a claim taken over: %s', async (_name, secondStatus, firstStatus, expected, audits) => {
+    const { key, deliver } = scope();
+    const org = await newOrg();
+    const dedupeKey = key('takeover');
+    await enqueueEmail(db, {
+      orgId: org.orgId,
+      to: address(),
+      template: 'receipt',
+      payload: { ...SAMPLE_EMAIL_PAYLOADS.receipt, orgName: org.name },
+      dedupeKey,
+    });
+    const start = new Date();
+    const first = resendFetch([firstStatus]);
+    const second = resendFetch([secondStatus]);
+    const slow: FetchLike = async (url, init) => {
+      // The first worker waits on the provider past its claim, and another run takes the row.
+      await deliver({ env: RESEND, fetch: second.fetch, now: new Date(start.getTime() + 6 * MINUTE) });
+      return first.fetch(url, init);
+    };
+    await deliver({ env: RESEND, fetch: slow, now: start });
+    expect(first.calls).toHaveLength(1);
+    expect(second.calls).toHaveLength(1);
+    const row = await rowOf(dedupeKey);
+    expect(row).toMatchObject(expected);
+    if (expected.status === 'queued') expect(row.error).toContain('answered 500');
+    else expect(row.error).toBeNull();
+    const audit = await pool.query(
+      `select 1 from core.billing_audit_log where org_id = $1 and action = 'email.sent'`,
+      [org.orgId],
+    );
+    expect(audit.rowCount).toBe(audits);
+  });
+
   it('a wrong key or sender stops the run and costs no email a try', async () => {
     const { key, deliver } = scope();
     const org = await newOrg();

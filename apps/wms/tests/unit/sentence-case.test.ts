@@ -6,17 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { DASHBOARD_ITEM, HEADER_ITEMS, NAV_MENUS, USER_MENU_ITEMS, type NavItem } from '@/config/nav-config';
 import { SEARCH_PROVIDERS } from '@/server/search/registry';
-
-/** Words that keep their capitals anywhere in a label: short forms and product names. */
-const KEEPS_CAPITALS = new Set(['3PL', 'ATP', 'SKU', 'LP', 'PO', 'VAS', 'Excel', '(ATP)']);
-
-/** The words of a label that break sentence case: a capital after the first word. */
-function titleCaseWords(label: string): string[] {
-  return label
-    .split(/\s+/)
-    .slice(1)
-    .filter((word) => /^[^a-z]*[A-Z]/.test(word) && !KEEPS_CAPITALS.has(word));
-}
+import { titleCaseWords } from './sentence-case-rule';
 
 const items = (list: readonly NavItem[]) => list.map((item) => item.label);
 const navLabels = [

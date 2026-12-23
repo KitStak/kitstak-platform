@@ -9,6 +9,7 @@
  * and the person or the supervisors get a notice.
  */
 import 'server-only';
+import { crewAllows } from '@kitstak/crew-bridge/authorize';
 import { crewForAction } from '@kitstak/crew-bridge';
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
@@ -19,7 +20,6 @@ import { addDays, formatDate, isRealDate } from '@/lib/dates';
 import { MAX_REQUEST_DAYS, totalMinutes, usedRows, type PlannedDay } from '@/lib/time-off';
 import { hoursText } from '@/lib/time/round';
 import { formatClock } from '@/lib/time/zone';
-import { canCrew } from '@/lib/permissions';
 import { logActivity } from './activity';
 import { canManageOwnRecord, crewAccessFor, type CrewAccess } from './access';
 import { decidersFor } from './deciders';
@@ -28,6 +28,7 @@ import { markChanged } from './schedule-core';
 import {
   afterTimeOffChange,
   approvedWeeksIn,
+  lockTimeOffWeeks,
   balanceOne,
   ensureTimeOffTypes,
   personBasis,
@@ -89,7 +90,7 @@ async function resolveTarget(
   const person = await personBasis(db, ctx.orgId, id);
   if (!person) throw notFound('That person');
   const own = person.id === access.linkedPersonId;
-  const mayDecide = canCrew(access, 'timeoff:decide') && siteAllowed(access, person.homeSiteId);
+  const mayDecide = crewAllows(ctx, access, 'timeoff:decide') && siteAllowed(access, person.homeSiteId);
   if (!own && !mayDecide) throw forbidden('You can enter time off only for people at your own sites.');
   return { person, access, deciding: mayDecide && !own };
 }
@@ -222,6 +223,7 @@ async function approveInTx(
   type: TimeOffTypeRecord,
   options: { readonly clearShifts: boolean; readonly note: string | null },
 ): Promise<{ readonly clearedShifts: number; readonly days: number; readonly totalMinutes: number }> {
+  await lockTimeOffWeeks(tx, ctx.orgId, person, row.startDate, row.endDate);
   const locked = await approvedWeeksIn(tx, ctx.orgId, person, row.startDate, row.endDate);
   if (locked.length > 0)
     throw conflict(
@@ -347,6 +349,9 @@ export const requestTimeOff = scoped(async function requestTimeOff(
   const minutesPerDay = checkMinutes(input.minutesPerDay);
   const reason = cleanText(input.reason)?.slice(0, 500) ?? null;
   return inTx(async (tx) => {
+    // Before the first write, so it cannot deadlock with an approval.
+    if (input.approveNow && forSomeone)
+      await lockTimeOffWeeks(tx, ctx.orgId, person, input.startDate, input.endDate);
     const type = await loadType(tx, ctx.orgId, input.typeId);
     if ((await overlapping(tx, ctx.orgId, person.id, input.startDate, input.endDate)).length > 0)
       throw conflict(
@@ -435,7 +440,7 @@ export const decideTimeOff = scoped(async function decideTimeOff(
   },
 ): Promise<{ readonly status: 'approved' | 'declined'; readonly clearedShifts: number }> {
   const access = crewForAction(await crewAccessFor(ctx), 'timeoff:decide');
-  if (!canCrew(access, 'timeoff:decide'))
+  if (!crewAllows(ctx, access, 'timeoff:decide'))
     throw forbidden('Your Crew role cannot decide time off. Ask a supervisor.');
   const row = await loadRequest(db, ctx.orgId, input.requestId);
   assertVersion(row.version, input.version);
@@ -527,7 +532,7 @@ export const cancelTimeOff = scoped(async function cancelTimeOff(
   const person = await personBasis(db, ctx.orgId, row.personId);
   if (!person) throw notFound('That person');
   const own = access.linkedPersonId === person.id;
-  const mayDecide = canCrew(access, 'timeoff:decide') && siteAllowed(access, person.homeSiteId);
+  const mayDecide = crewAllows(ctx, access, 'timeoff:decide') && siteAllowed(access, person.homeSiteId);
   const today = todayInZone(person.timezone);
   if (!mayDecide) {
     if (!own) throw forbidden('You can cancel only your own time off.');
@@ -545,6 +550,7 @@ export const cancelTimeOff = scoped(async function cancelTimeOff(
       .from(timeOffTypes)
       .where(and(eq(timeOffTypes.orgId, ctx.orgId), eq(timeOffTypes.id, row.typeId)));
     if (row.status === 'approved') {
+      await lockTimeOffWeeks(tx, ctx.orgId, person, row.startDate, row.endDate);
       const locked = await approvedWeeksIn(tx, ctx.orgId, person, row.startDate, row.endDate);
       if (locked.length > 0)
         throw conflict(

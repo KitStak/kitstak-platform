@@ -111,6 +111,14 @@ export const Cell = forwardRef<HTMLDivElement, CellProps>(function Cell(props, f
   const [editingState, setEditingState] = useState(false);
   const [seed, setSeed] = useState<string | null>(null);
   const editing = !readOnly && (editingProp ?? editingState);
+  // Each edit gets a picker of its own. One opened while the last is still animating out would
+  // otherwise reuse that one, which has already given up focus and never takes it back.
+  const [wasEditing, setWasEditing] = useState(editing);
+  const [editCount, setEditCount] = useState(0);
+  if (editing !== wasEditing) {
+    setWasEditing(editing);
+    if (editing) setEditCount((count) => count + 1);
+  }
 
   const setEditing = useCallback(
     (next: boolean) => {
@@ -441,6 +449,7 @@ export const Cell = forwardRef<HTMLDivElement, CellProps>(function Cell(props, f
     >
       <PopoverAnchor asChild>{root}</PopoverAnchor>
       <PopoverContent
+        key={editCount}
         ref={contentRef}
         align={behavior.align ?? 'center'}
         side="bottom"

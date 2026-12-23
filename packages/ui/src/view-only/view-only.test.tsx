@@ -7,6 +7,7 @@ import {
   VIEW_ONLY_MESSAGE,
   ViewOnlyGuard,
   ViewOnlyPage,
+  WRITE_COMMAND,
   WRITE_LABEL,
   controlLabel,
   isWayOut,
@@ -38,6 +39,52 @@ describe('isWritePath', () => {
     expect(isWritePath('/projects/new', [/^\/projects\/new(\/|$)/])).toBe(true);
     expect(isWritePath('/projects', [])).toBe(false);
     expect(isWritePath('/projects')).toBe(false);
+  });
+});
+
+describe('WRITE_COMMAND, for an app where a record name is itself a control', () => {
+  const write = (label: string) => isWriteLabel(label, WRITE_COMMAND);
+
+  it('knows the fixed write labels of the CRM and Projects', () => {
+    for (const label of [
+      'Add task',
+      '+ Add a task here',
+      'New deal',
+      'New task in Projects',
+      'Add member',
+      'Invite / 7',
+      'Import from CSV or Excel',
+      'Create Pulse job',
+      'Delete board…',
+      'Archive',
+      'Save changes',
+      'Save as template',
+      'Approve quote',
+      'Assign to me',
+      'Log work',
+    ])
+      expect(write(label), label).toBe(true);
+  });
+
+  it('never takes the name of a task, a deal or a board for a write control', () => {
+    for (const label of [
+      'Approve the budget for second-supplier samples',
+      'Update the pricing page',
+      'New York warehouse',
+      'Add barcode scanner to line 3',
+      'Import duties Q4',
+      'Transfer Logistics Inc',
+      'New task board for Acme',
+      'Edit-a-thon',
+    ]) {
+      expect(isWriteLabel(label, WRITE_LABEL), label).toBe(true);
+      expect(write(label), label).toBe(false);
+    }
+  });
+
+  it("still leaves a person's own view alone", () => {
+    for (const label of ['Add filter', 'Save view', 'Remove sort', 'Export'])
+      expect(write(label), label).toBe(false);
   });
 });
 

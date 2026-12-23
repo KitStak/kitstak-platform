@@ -8,6 +8,7 @@ import type {
   ProgramTemplateDTO,
   ProgramWizardPayload,
   WizardDraftDTO,
+  TakenKeyDTO,
 } from '@/lib/program-types';
 import type { StartMode, WizardState } from './wizard-model';
 
@@ -26,11 +27,7 @@ export interface WizardData {
     readonly variantsCount: number;
     readonly scheduleText: string | null;
   }[];
-  readonly taken: readonly {
-    readonly key: string;
-    readonly name: string;
-    readonly kind: 'project' | 'program';
-  }[];
+  readonly taken: readonly TakenKeyDTO[];
   readonly customers: readonly {
     readonly kind: 'core' | 'crm_account';
     readonly id: string;

@@ -26,6 +26,18 @@ Next compiles them along with the app.
 | `@kitstak/notifications`   | The shared in app notification service on `core.notification_items` (`packages/platform/notifications`). Apps add, list, mark read and put away through it with their own database handle.                                                    |
 | `@kitstak/documents`       | The shared documents service on `core.document_files` (`packages/platform/documents`). Apps store, list, read and remove the files attached to their records through it with their own database handle.                                       |
 | `@kitstak/workflow`        | The shared workflow engine on `core.workflow_definitions` and `core.workflow_runs` (`packages/platform/workflow`). Apps store their rules, evaluate conditions, run their own actions and log runs through it with their own database handle. |
+| `@kitstak/permissions`     | Every app had its own role check. One registry of permissions, role templates and the resolver that every server check goes through. No database.                                                                                             |
+| `@kitstak/contracts`       | Apps read each other's events and errors with their own guesses at the shape. Versioned event contracts, the one API error body and its browser helper.                                                                                       |
+| `@kitstak/capabilities`    | Apps tested for each other by name (`packages/platform/capabilities`). The registry of what each app offers, and the one check of plan, app and permission.                                                                                   |
+| `@kitstak/events`          | A change saved in one app could be lost on the way to another (`packages/platform/events`). The outbox: publish in the same transaction, deliver with retries.                                                                                |
+| `@kitstak/config-matrix`   | Nobody could test every set of bought apps by hand. The harness that runs the 64 app sets against each app. Test code only.                                                                                                                   |
+
+### Packages with fewer than two users
+
+A shared package earns its place when two apps or packages use it. These do not yet, and each has a reason to stay:
+
+- `@kitstak/config-matrix`: test code. Every app's matrix tests use it.
+- `@kitstak/workflow`: the shared service of CORE-15. The WMS uses it first.
 
 ## Rules
 
@@ -33,3 +45,6 @@ Next compiles them along with the app.
 - The bridges take a database handle from the app calling them. They don't open connections of
   their own.
 - If two apps need the same thing, it belongs here, not copied into both.
+- A new package or shared service starts with the problem it solves. Say it in the table above and name the two places
+  that have the problem. `deploy/records.test.mjs` fails on a package that is missing from the table, and on one with
+  fewer than two users that is not in the list of reasons.

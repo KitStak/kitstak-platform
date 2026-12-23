@@ -114,6 +114,20 @@ export function parseFormSettings(
   return { ...settings, title: settings.title || fallbackTitle, questions };
 }
 
+/**
+ * The settings the builder edits. The fallback title is only for a form that never had one: a title
+ * someone cleared stays empty, or the old text would come back under the cursor as they type.
+ */
+export function parseBuilderSettings(
+  raw: unknown,
+  columns: readonly FormColumn[],
+  fallbackTitle: string,
+): FormSettings {
+  const settings = parseFormSettings(raw, columns, fallbackTitle);
+  const cleared = typeof raw === 'object' && raw !== null && 'title' in raw && raw.title === '';
+  return cleared ? { ...settings, title: '' } : settings;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

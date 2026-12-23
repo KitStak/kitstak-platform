@@ -945,6 +945,16 @@ punch photo expiry is still not swept, because a sweep deletes data and waits fo
 leaves an expired file out of every read), and the type check is now the service's, which is stricter than Crew's
 was for a file that only starts like an image.
 
+Ledger is on the service too (Ledger migration `0036_core_documents`): bill files, expense receipts, files on
+invoices and estimates and the invoice logo are stored and read as app `ledger`, all through
+`apps/ledger/src/server/domain/attachments.ts`. The record a file belongs to decides who reads it, and the bytes are
+asked for with the record that was checked. "Send with the email" is the label `send` on the file, and the logo
+belongs to the organization's settings. The move added five calls to the service: `countDocuments` (how many files
+each record of a list has), `labelDocument` (one label on one file), `copyDocuments` (an estimate's files onto its
+invoice), `purgeRecordDocuments` (the files of the sample data) and `removeAppDocuments` (one app's files of a
+workspace that is purged). `ledger.attachments` stays for one release with a trigger that copies forward what the
+earlier release writes, changes and deletes.
+
 ### 8.3 Workflow engine (CORE-15)
 
 **The problem.** Four engines run rules today and no two agree on what a rule is, when it runs or what a failure

@@ -22,7 +22,7 @@ import { everythingReadme, type ReadmeFile } from '@/lib/export-readme';
 import type { LedgerRight } from '@/lib/permissions';
 import { DOC_STREAM_DEFS, type DocStream } from '@/server/csv/doc-streams';
 import { SETUP_STREAMS, STREAMS } from '@/server/csv/streams';
-import { ledgerAccessFor, requireRight } from './access';
+import { mayLedger, ledgerAccessFor, requireRight } from './access';
 import { logActivity } from './activity';
 import { auditLogCsv } from './report-reads';
 import { exportSetupStream, STREAM_READ_RIGHT } from './setup-csv';
@@ -479,7 +479,7 @@ export const exportEverything = scoped(async function exportEverything(
   const deadline = Date.now() + (options.maxMs ?? EXPORT_MAX_MS);
   await requireRight(ctx, 'export:run');
   const access = await ledgerAccessFor(ctx);
-  const may = (right: LedgerRight): boolean => access.rights.includes(right);
+  const may = (right: LedgerRight): boolean => mayLedger(ctx, access, right);
   const plan: { readonly name: string; readonly read: () => Promise<string> }[] = [];
   for (const stream of SETUP_STREAMS) {
     if (!may(STREAM_READ_RIGHT[stream])) continue;

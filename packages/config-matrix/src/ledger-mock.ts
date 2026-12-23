@@ -51,6 +51,8 @@ export function ledgerMock({ url, email, org, init, records }: MockRequest): Res
     case '/api/v1/import/' + records.missingImportBatchId + '/errors.csv':
       return fail(['owner', 'admin', 'bookkeeper'].includes(role) ? 404 : 403);
     case '/api/v1/customers/' + records.missingCustomerId + '/statement':
+    case '/api/v1/customers/' + records.missingCustomerId + '/panel':
+    case '/api/v1/vendors/' + records.missingVendorId + '/panel':
     case '/api/v1/invoices/' + records.missingInvoiceId + '/pdf':
     case '/api/v1/estimates/' + records.missingEstimateId + '/pdf':
       return fail(money ? 404 : 403);

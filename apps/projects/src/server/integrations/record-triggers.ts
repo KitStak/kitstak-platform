@@ -11,6 +11,7 @@
  * unique (trigger, record) row committed with its work and result. Only records changed after
  * the trigger's `since` moment are considered. Never throws from the sweep.
  */
+import { cutText } from '@kitstak/contracts/cut-text';
 import { crmRead } from '@kitstak/db/crm-read';
 import 'server-only';
 import { recipeActor } from './recipe-actor';
@@ -322,6 +323,31 @@ async function checkTargets(
     throw invalid('Pick a teammate from this workspace.', { assigneeId: 'Not in this workspace.' });
 }
 
+/**
+ * A recipe runs with the rights of the person who made it. Someone else who changes what it starts from,
+ * or who owns the result, must see the money of that source themselves (F-193).
+ */
+async function checkSourceMoney(
+  ctx: DomainContext,
+  row: Pick<TriggerRow, 'kind' | 'config' | 'createdBy'>,
+  config: RecordTriggerConfig,
+): Promise<void> {
+  if (row.kind !== 'crm_deal_won' || row.createdBy === ctx.userId) return;
+  const next = config as DealWonConfig;
+  if (dealWonAction(next) !== 'create_program') return;
+  const before = row.config as DealWonConfig;
+  const same = (['programTemplateId', 'copyProgramKey', 'ownerId'] as const).every(
+    (field) => (before[field] ?? null) === (next[field] ?? null),
+  );
+  if (same && dealWonAction(before) === 'create_program') return;
+  const { seesSourceMoney } = await import('@/server/domain/programs/templates');
+  const seen = await seesSourceMoney(ctx, {
+    templateId: next.programTemplateId ?? undefined,
+    copyKey: next.copyProgramKey ?? undefined,
+  });
+  if (!seen) throw forbidden('Money is hidden for your role.');
+}
+
 export async function createRecordTrigger(
   ctx: DomainContext,
   input: CreateRecordTriggerInput,
@@ -380,6 +406,7 @@ export async function updateRecordTrigger(
   if (patch.config) {
     config = cleanConfig(row.kind, { ...(row.config as Record<string, unknown>), ...patch.config });
     await checkTargets(ctx, row.kind, config);
+    await checkSourceMoney(ctx, row, config);
   }
   await db
     .update(recordTriggers)
@@ -606,7 +633,7 @@ async function fireDealWon(
     return finish(runId, 'skipped', `This deal already has project ${already}`, routes.project(already));
   const { instantiateTemplate, addLink } = await domain();
   const project = await instantiateTemplate(ctx, config.templateId, {
-    name: candidate.title.replace(/\s*[\u2014\u2013]\s*/g, ': ').slice(0, 120),
+    name: cutText(candidate.title.replace(/\s*[\u2014\u2013]\s*/g, ': '), 120),
     spaceId: config.spaceId ?? null,
     ownerId: config.ownerId ?? null,
     crmItemId: candidate.id,
@@ -656,21 +683,25 @@ async function programPayloadFor(
 ): Promise<ProgramWizardPayload> {
   const { wizardPrefill } = await import('@/server/domain/programs/prefill');
   const deal = await wizardPrefill(ctx, { crmItemId: candidate.id });
-  const name = candidate.title.replace(/\s*[\u2014\u2013]\s*/g, ': ').slice(0, 120);
+  const name = cutText(candidate.title.replace(/\s*[\u2014\u2013]\s*/g, ': '), 120);
   const owner = config.ownerId ?? ctx.userId;
   const base: ProgramWizardPayload = {
     ...deal,
     basics: { ...deal.basics, name: deal.basics.name || name, ownerId: owner },
   };
+  // Automation sees all money. The prices of the source follow the rights of the person it runs for (F-193).
+  const person: DomainContext = { ...ctx, actorKind: 'user' };
   const source = config.programTemplateId
-    ? await wizardPrefill(ctx, { templateId: config.programTemplateId })
+    ? await wizardPrefill(person, { templateId: config.programTemplateId })
     : config.copyProgramKey
-      ? await wizardPrefill(ctx, { copyKey: config.copyProgramKey })
+      ? await wizardPrefill(person, { copyKey: config.copyProgramKey })
       : null;
   if (!source) return base;
   const dealHasRates = base.priceCard.lines.length > 0;
   return {
     ...base,
+    // The new program takes over the money role of its template or copied program (F-194).
+    start: { ...base.start, templateId: source.start.templateId, copyKey: source.start.copyKey },
     basics: {
       ...base.basics,
       unit: source.basics.unit,
@@ -833,7 +864,7 @@ async function fireWmsTask(
       : `<p>${escapeHtml(candidate.detail)}.</p><p>Recount the lines that are off, look for mispicks or misplaced stock, then approve or adjust the count in WMS.</p>`;
   const task = await createTask(ctx, {
     projectId: project.id,
-    title: title.slice(0, 250),
+    title: cutText(title, 250),
     description,
     priority: config.priority ?? (kind === 'wms_receipt_discrepancy' ? 'urgent' : 'high'),
     assigneeId: config.assigneeId ?? null,

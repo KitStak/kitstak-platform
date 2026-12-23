@@ -5,7 +5,8 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { boardMembers, boards, columns, groups, items } from '@/server/db/schema';
 import { visibleBoardsPredicate } from './access';
-import { isOrgAdmin, type ServiceContext } from './context';
+import { type ServiceContext } from './context';
+import { adminMay } from '../rbac/authorize';
 import {
   MY_WORK_MAX_ITEMS,
   type MyWorkBoardDto,
@@ -230,7 +231,7 @@ export async function listMyWork(ctx: ServiceContext, query: MyWorkQuery): Promi
         name: row.boardName,
         kind: row.boardKind,
         itemTerminology: row.itemTerminology,
-        canEdit: isOrgAdmin(ctx) || roleByBoard.get(row.boardId) !== 'viewer',
+        canEdit: adminMay(ctx, 'crm.boards.read_all') || roleByBoard.get(row.boardId) !== 'viewer',
         recordList: RECORD_LIST_KINDS.has(row.boardKind),
         status: statusCol.get(row.boardId) ?? null,
         date: dateCol.get(row.boardId) ?? null,
