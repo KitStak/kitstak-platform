@@ -997,8 +997,16 @@ export async function moveTask(
   taskId: string,
   input: MoveTaskInput,
 ): Promise<MoveResult> {
-  const { task, project } = await requireTask(ctx, taskId, 'task:update');
+  const { task: loaded, project } = await requireTask(ctx, taskId, 'task:update');
   const outcome = await db.transaction(async (tx) => {
+    // F-161. The spot, the parent and the history line are built from this row, so lock it and read it
+    // again: another person may have moved the task since it was loaded.
+    const [task] = await tx
+      .select()
+      .from(tasks)
+      .where(and(eq(tasks.id, loaded.id), eq(tasks.orgId, ctx.orgId), isNull(tasks.deletedAt)))
+      .for('no key update');
+    if (!task) throw notFound('That task');
     let parentTaskId = task.parentTaskId;
     if (input.parentTaskId !== undefined && input.parentTaskId !== task.parentTaskId) {
       if (input.parentTaskId) {

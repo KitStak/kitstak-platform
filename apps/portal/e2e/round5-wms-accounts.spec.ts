@@ -6,6 +6,7 @@ import {
   type Browser,
   type BrowserContext,
 } from '@playwright/test';
+import { LOCAL_ONLY_PROXY } from '@kitstak/config/playwright/local-hosts';
 import {
   APP_URLS,
   BASE_URL,
@@ -161,7 +162,7 @@ test.describe("round 5: an account made in the WMS is nobody's proof of a mailbo
 
       // The admin signs in as that account with the password they typed, and tries to take the invite.
       await resetRateLimits();
-      const fake = await playwrightRequest.newContext();
+      const fake = await playwrightRequest.newContext({ proxy: LOCAL_ONLY_PROXY });
       const signIn = await fake.post(`${BASE_URL}/api/auth/sign-in/email`, {
         headers: JSON_HEADERS,
         data: { email: bookkeeper.email, password: bookkeeper.password },
@@ -250,7 +251,7 @@ test.describe("round 5: an account made in the WMS is nobody's proof of a mailbo
 
       // The password the admin typed no longer signs anyone in.
       await resetRateLimits();
-      const attacker = await playwrightRequest.newContext();
+      const attacker = await playwrightRequest.newContext({ proxy: LOCAL_ONLY_PROXY });
       const again = await attacker.post(`${BASE_URL}/api/auth/sign-in/email`, {
         headers: JSON_HEADERS,
         data: { email: victim.email, password: victim.password },

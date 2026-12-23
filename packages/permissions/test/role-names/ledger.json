@@ -1,0 +1,37 @@
+[
+  {
+    "file": "apps/ledger/src/server/domain/access.ts",
+    "compares": "role === 'bookkeeper'",
+    "count": 1,
+    "kind": "data",
+    "why": "The new role of the member being changed: only a bookkeeper row carries the switch to approve bills."
+  },
+  {
+    "file": "apps/ledger/src/server/domain/access.ts",
+    "compares": ".role === 'owner'",
+    "count": 2,
+    "kind": "rule",
+    "why": "Only the owner may make someone an owner or change the owner, on top of roles:manage. No permission says that."
+  },
+  {
+    "file": "apps/ledger/src/server/domain/access.ts",
+    "compares": ".role !== 'owner'",
+    "count": 1,
+    "kind": "rule",
+    "why": "The same owner rule, for a change to the person who is the owner."
+  },
+  {
+    "file": "apps/ledger/src/server/domain/access.ts",
+    "compares": ".includes(role)",
+    "count": 1,
+    "kind": "rule",
+    "why": "The same owner rule: the new role has to be one this person may give."
+  },
+  {
+    "file": "apps/ledger/src/server/domain/sync-connection.ts",
+    "compares": ".role !== 'owner'",
+    "count": 1,
+    "kind": "rule",
+    "why": "Only the owner may clear the QuickBooks ids and start over with another company, on top of sync:manage. No permission says that."
+  }
+]
