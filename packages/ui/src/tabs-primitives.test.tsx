@@ -28,6 +28,9 @@ beforeEach(async () => {
             Late
           </TabsTrigger>
           <TabsTrigger value="mine">Mine</TabsTrigger>
+          <TabsTrigger value="done" count={120}>
+            Done
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="all">All tasks</TabsContent>
         <TabsContent value="late">Late tasks</TabsContent>
@@ -45,8 +48,8 @@ afterEach(async () => {
 
 const tabs = () => [...host.querySelectorAll<HTMLElement>('[role="tab"]')];
 
-it('shows a count, and leaves out a count of 0', () => {
-  expect(tabs().map((tab) => tab.textContent)).toEqual(['All7', 'Late', 'Mine']);
+it('shows a count, leaves out a count of 0 and stops counting at 99', () => {
+  expect(tabs().map((tab) => tab.textContent)).toEqual(['All7', 'Late', 'Mine', 'Done99+']);
 });
 
 it('moves with the arrow keys and shows the panel of the tab', async () => {
