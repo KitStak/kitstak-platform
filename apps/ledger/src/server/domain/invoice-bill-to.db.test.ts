@@ -18,7 +18,7 @@ import { addMonths } from '@/lib/calc/close';
 import { monthEnd } from '@/lib/calc/accrual';
 import { factsOf } from '@/server/domain/invoice-email';
 import { readInvoiceDocument } from '@/server/domain/invoice-document';
-import { editSentInvoice, resendInvoice, sendInvoice } from '@/server/domain/invoice-posting';
+import { editSentInvoice, resendInvoice, sendInvoice, voidInvoice } from '@/server/domain/invoice-posting';
 import { getInvoiceDetail, listInvoices } from '@/server/domain/invoice-reads';
 import { openPublicInvoice } from '@/server/domain/public-links';
 import { ensureLedgerSetup } from '@/server/domain/setup';
@@ -91,6 +91,24 @@ describe.skipIf(!ready)('an issued invoice keeps its customer header (AF-32)', (
   async function editCustomer(to: CustomerInput) {
     const now = await getCustomer(owner, customerId);
     await updateCustomer(owner, customerId, to, now.version);
+  }
+
+  /** Makes a sent row look like one from before 0018: no copy. Needs the switch of takeBillTo (0032). */
+  async function forgetCopy(id: string) {
+    const client = new pg.Client({ connectionString: TEST_DATABASE_URL });
+    await client.connect();
+    try {
+      await client.query('begin');
+      await client.query(`select set_config('ledger.retake_bill_to', 'on', true)`);
+      await client.query(
+        `update ledger.invoices set bill_to_code = null, bill_to_name = null, bill_to_contact = null, bill_to_emails = null, bill_to_address = null
+          where org_id = $1 and id = $2`,
+        [org.orgId, id],
+      );
+      await client.query('commit');
+    } finally {
+      await client.end();
+    }
   }
 
   beforeAll(async () => {
@@ -269,15 +287,65 @@ describe.skipIf(!ready)('an issued invoice keeps its customer header (AF-32)', (
     expect(listed.rows.find((row) => row.id === id)!.customerName).toBe('Shared Only');
   });
 
+  it('refuses any other rewrite of the header of an issued invoice, and a void keeps it (DB-09, 0032)', async () => {
+    customerId = await createCustomer(owner, { ...OLD, code: 'LCK', name: 'Lock Goods' });
+    const id = await createInvoiceDraft(owner, 'invoice', input('35.00'));
+    const draftId = await createInvoiceDraft(owner, 'invoice', input('36.00'));
+    await sendInvoice(owner, id, { email: false });
+    const header = () =>
+      org.query(
+        `select bill_to_code as code, bill_to_name as name, bill_to_contact as contact, bill_to_emails as emails, bill_to_address as address
+           from ledger.invoices where org_id = $1 and id = $2`,
+        [org.orgId, id],
+      );
+    const issued = await header();
+    expect(issued).toEqual([
+      {
+        code: 'LCK',
+        name: 'Lock Goods',
+        contact: 'Ana Ruiz',
+        emails: ['ap@bluebird.example'],
+        address: OLD.billingAddress,
+      },
+    ]);
+
+    // The month is open, so the closed month guard (KL003) is not what refuses these.
+    for (const change of [
+      `bill_to_name = 'Someone Else'`,
+      `bill_to_address = '{"line1":"2 Other St"}'::jsonb`,
+      `bill_to_emails = '{other@example.com}'`,
+      `bill_to_contact = null`,
+      `bill_to_code = null, bill_to_name = null`,
+    ])
+      await expect(
+        org.query(`update ledger.invoices set ${change} where org_id = $1 and id = $2`, [org.orgId, id]),
+      ).rejects.toMatchObject({ code: 'KL011', message: 'bill_to_locked' });
+    expect(await header()).toEqual(issued);
+
+    // Other columns of the row still move, and a draft has no copy to protect.
+    await org.query(`update ledger.invoices set memo = 'Thanks' where org_id = $1 and id = $2`, [
+      org.orgId,
+      id,
+    ]);
+    await org.query(`update ledger.invoices set bill_to_name = null where org_id = $1 and id = $2`, [
+      org.orgId,
+      draftId,
+    ]);
+
+    await editCustomer({ ...NEW, code: 'LCK', name: 'Lock Holdings' });
+    await voidInvoice(owner, id, 'Sent by mistake');
+    expect(await header()).toEqual(issued);
+    expect((await readInvoiceDocument(owner, id)).customer).toMatchObject({
+      name: 'Lock Goods',
+      billingAddress: OLD.billingAddress,
+    });
+  });
+
   it('reads the customer live for an invoice sent before the copy existed', async () => {
     customerId = await createCustomer(owner, { ...OLD, code: 'PRE', name: 'Before Goods' });
     const id = await createInvoiceDraft(owner, 'invoice', input('30.00'));
     await sendInvoice(owner, id, { email: false });
-    await org.query(
-      `update ledger.invoices set bill_to_code = null, bill_to_name = null, bill_to_contact = null, bill_to_emails = null, bill_to_address = null
-        where org_id = $1 and id = $2`,
-      [org.orgId, id],
-    );
+    await forgetCopy(id);
     await editCustomer({ ...NEW, code: 'PRE', name: 'Before Holdings' });
     const doc = await readInvoiceDocument(owner, id);
     expect(doc.customer).toMatchObject({
@@ -321,11 +389,14 @@ describe.skipIf(!ready)('an issued invoice keeps its customer header (AF-32)', (
     await client.connect();
     try {
       await client.query('begin');
+      // A row from before 0018: only the switch of takeBillTo lets the copy be taken away (0032).
+      await client.query(`select set_config('ledger.retake_bill_to', 'on', true)`);
       await client.query(
         `update ledger.invoices set bill_to_code = null, bill_to_name = null, bill_to_contact = null, bill_to_emails = null, bill_to_address = null
           where org_id = $1 and id = $2`,
         [org.orgId, sentId],
       );
+      await client.query(`select set_config('ledger.retake_bill_to', 'off', true)`);
       await client.query(`update core.customers set name = 'Backfill Today' where org_id = $1 and id = $2`, [
         org.orgId,
         customerId,

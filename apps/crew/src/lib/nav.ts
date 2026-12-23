@@ -200,8 +200,11 @@ export function landingPath(role: CrewRole): string {
 }
 
 /** Go to shortcuts (`g` then the letter) as a map of lowercase letter to path. */
-export function chordTargets(role: CrewRole): Readonly<Record<string, string>> {
+export function chordTargets(
+  role: CrewRole,
+  grants?: (action: CrewAction) => boolean,
+): Readonly<Record<string, string>> {
   const out: Record<string, string> = {};
-  for (const entry of navFor(role)) if (entry.chord) out[entry.chord.toLowerCase()] = entry.href;
+  for (const entry of navFor(role, grants)) if (entry.chord) out[entry.chord.toLowerCase()] = entry.href;
   return out;
 }
