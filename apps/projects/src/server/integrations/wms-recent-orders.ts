@@ -244,12 +244,17 @@ export async function readRecentOrders(
   clientId: string,
   includeCost: boolean,
   now = new Date(),
+  /** Only orders of these warehouses. Left out, every warehouse of the client. */
+  warehouses?: readonly string[],
 ): Promise<RecentOrderRow[]> {
   const orders = wmsTable(schema, 'shipment_orders');
   const labels = wmsTable(schema, 'shipments');
   const since = new Date(now.getTime() - RECENT_ORDER_DAYS * 86_400_000).toISOString();
   const costField = includeCost ? sql`'cost', s.rate,` : sql``;
   const warehousePays = includeCost ? WAREHOUSE_PAYS : sql`null::boolean`;
+  const inWarehouses = warehouses
+    ? sql`and so.warehouse_id::text = any(${sql.param([...warehouses])}::text[])`
+    : sql``;
   const result = await db.execute<RecentOrderRow & Record<string, unknown>>(sql`
     select o.id, o.code, o.status, o.at, o.carrier, o.tracking_number, o.tracking_numbers,
            ${warehousePays} as warehouse_pays,
@@ -263,7 +268,7 @@ export async function readRecentOrders(
         select so.*, greatest(so.created_at, coalesce(so.shipped_at, ''), coalesce(so.delivered_at, ''),
                               coalesce(so.cancelled_at, '')) as at
           from ${orders} so
-         where so.client_id = ${clientId} and so.deleted_at is null
+         where so.client_id = ${clientId} and so.deleted_at is null ${inWarehouses}
       ) o
      where o.at >= ${since}
      order by o.at desc, o.code desc

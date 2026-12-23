@@ -60,6 +60,14 @@ vi.mock('./viewer', async (original) => ({
 
 const { customerPanel } = await import('./customer');
 
+const WAREHOUSES = ['w1', 'w2'];
+/** What the warehouse read returns: the roles, and the same roles placed in the person's warehouses. */
+const reachOf = (roles: readonly RoleAssignment[], placedIn: readonly string[] = WAREHOUSES) => ({
+  roles,
+  placed: roles.map((a) => ({ ...a, scopes: { client: [CLIENT], ...a.scopes, warehouse: placedIn } })),
+  warehouses: WAREHOUSES,
+});
+
 const ctx = (over: Partial<DomainContext> = {}): DomainContext => ({
   orgId: ORG,
   orgSlug: 'acme',
@@ -95,7 +103,7 @@ beforeEach(() => {
     { id: 'p1', key: 'ORN', name: 'Orion launch', status: 'active', role: 'owner' },
     { id: 'p2', key: 'KIT', name: 'Kitting line', status: 'active', role: 'viewer' },
   ];
-  reads.wmsClientAssignments.mockImplementation(async () => state.wms);
+  reads.wmsClientAssignments.mockImplementation(async () => reachOf(state.wms as RoleAssignment[]));
   reads.crmSection.mockResolvedValue({
     facts: [{ label: 'Account', value: 'Acme' }],
     href: 'https://crm.test/a',
@@ -134,7 +142,7 @@ describe('customer panel in Projects', () => {
     }
     state.access = { ...FULL, crm: 'locked', wms: 'locked' };
     vi.clearAllMocks();
-    reads.wmsClientAssignments.mockImplementation(async () => state.wms);
+    reads.wmsClientAssignments.mockImplementation(async () => reachOf(state.wms as RoleAssignment[]));
     expect(await idsOf()).toEqual(['core.customer.overview', 'projects.customer.projects']);
     expect(reads.crmSection).not.toHaveBeenCalled();
     expect(reads.wmsSection).not.toHaveBeenCalled();
@@ -183,20 +191,37 @@ describe('customer panel in Projects', () => {
     });
     await section('wms.customer.warehouse');
     expect(reads.wmsSection).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), {
-      orders: true,
-      receipts: true,
+      orders: ['w1', 'w2'],
+      receipts: ['w1', 'w2'],
     });
     state.wms = [custom(['wms.customers.view'])];
     await section('wms.customer.warehouse');
     expect(reads.wmsSection).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), {
-      orders: false,
-      receipts: false,
+      orders: [],
+      receipts: [],
     });
     state.wms = [custom(['wms.customers.view', 'wms.purchase_orders.view'])];
     await section('wms.customer.warehouse');
     expect(reads.wmsSection).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), {
-      orders: false,
-      receipts: true,
+      orders: [],
+      receipts: ['w1', 'w2'],
+    });
+  });
+
+  it('counts orders only in the warehouses where the role is placed', async () => {
+    const roles: RoleAssignment[] = [
+      {
+        app: 'wms',
+        role: 'custom',
+        permissions: ['wms.customers.view', 'wms.shipment_orders.view'],
+        scopes: { client: [CLIENT] },
+      },
+    ];
+    reads.wmsClientAssignments.mockImplementation(async () => reachOf(roles, ['w2']));
+    await section('wms.customer.warehouse');
+    expect(reads.wmsSection).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), {
+      orders: ['w2'],
+      receipts: [],
     });
   });
 

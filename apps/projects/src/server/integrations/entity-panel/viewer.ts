@@ -9,7 +9,7 @@ import { sql } from 'drizzle-orm';
 import { anyPlace, panelActor, panelTenant } from '@kitstak/capabilities/entity-panel';
 import type { Actor, Tenant } from '@kitstak/capabilities';
 import { resolveAppAssignments, templateAssignment, usesCoreRoles } from '@kitstak/db/member-roles';
-import { wmsAssignments, wmsWarehouseAccess } from '@kitstak/db/wms-access';
+import { wmsAssignments, wmsWarehouseAccess, wmsWarehouseReach } from '@kitstak/db/wms-access';
 import { assertWmsSchemaName, wmsTable } from '@kitstak/db/wms-tenants';
 import { getModuleAccess, MODULES, type EntitlementsDb, type ModuleAccess } from '@kitstak/entitlements';
 import { offlineEntitlements } from '@kitstak/entitlements/dev';
@@ -81,6 +81,8 @@ const WMS_IDENTITY_TABLES = [
   'roles',
   'role_permissions',
   'user_clients',
+  'user_warehouses',
+  'warehouses',
 ];
 
 interface WmsIdentityRow extends Record<string, unknown> {
@@ -92,7 +94,21 @@ interface WmsIdentityRow extends Record<string, unknown> {
   granted: unknown;
   restrictions: unknown;
   client: boolean;
+  linked: unknown;
+  every: unknown;
 }
+
+/** A person's warehouse roles for one client of the warehouse. */
+export interface WmsClientReach {
+  /** For the resolver: the roles for this client, in any warehouse the person reaches. */
+  readonly roles: readonly RoleAssignment[];
+  /** The same roles, each with the warehouses it covers, for a check on one warehouse. */
+  readonly placed: readonly RoleAssignment[];
+  /** The warehouses the person reaches in the warehouse app itself (`getScope` there). */
+  readonly warehouses: readonly string[];
+}
+
+const NO_REACH: WmsClientReach = { roles: [], placed: [], warehouses: [] };
 
 const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.flat().filter((item): item is string => typeof item === 'string') : [];
@@ -109,7 +125,7 @@ export async function wmsClientAssignments(
   who: Who,
   schema: string,
   clientId: string,
-): Promise<readonly RoleAssignment[]> {
+): Promise<WmsClientReach> {
   try {
     const present = await db.execute<{ ok: boolean }>(
       sql`select (${sql.join(
@@ -119,7 +135,7 @@ export async function wmsClientAssignments(
         sql` and `,
       )}) as ok`,
     );
-    if (present.rows[0]?.ok !== true) return [];
+    if (present.rows[0]?.ok !== true) return NO_REACH;
     const t = (table: string) => wmsTable(schema, table);
     const mine = sql`ur.user_id::text = ${who.userId}`;
     const found = await db.execute<WmsIdentityRow>(sql`
@@ -132,35 +148,59 @@ export async function wmsClientAssignments(
              (select coalesce(jsonb_agg(coalesce(r.restrictions::jsonb, '[]'::jsonb)), '[]'::jsonb)
                 from ${t('user_roles')} ur join ${t('roles')} r on r.id = ur.role_id where ${mine}) as restrictions,
              exists (select 1 from ${t('user_clients')} uc
-                      where uc.user_id::text = ${who.userId} and uc.client_id::text = ${clientId}) as client
+                      where uc.user_id::text = ${who.userId} and uc.client_id::text = ${clientId}) as client,
+             (select coalesce(jsonb_agg(uw.warehouse_id::text), '[]'::jsonb) from ${t('user_warehouses')} uw
+               where uw.user_id::text = ${who.userId}) as linked,
+             (select coalesce(jsonb_agg(w.id::text), '[]'::jsonb) from ${t('warehouses')} w) as every
         from (select 1) one left join ${t('user_profiles')} p on p.user_id::text = ${who.userId}`);
     const row = found.rows[0];
-    if (!row) return [];
+    if (!row) return NO_REACH;
     const access = wmsWarehouseAccess(
       row.has_profile ? row : null,
       row.inactive ? { isActive: false } : null,
     );
-    if (!access.ok) return [];
-    if (row.all_clients !== true && row.client !== true) return [];
+    if (!access.ok) return NO_REACH;
+    if (row.all_clients !== true && row.client !== true) return NO_REACH;
+    // The warehouse rule of the warehouse app: an admin reaches every warehouse, anyone else only their links.
+    const linked = strings(row.linked);
+    const reach = wmsWarehouseReach({ legacyRole: row.legacy_role ?? '', linkedCount: linked.length });
+    const warehouses = reach === 'all' ? strings(row.every) : reach === 'linked' ? linked : [];
+    if (warehouses.length === 0) return NO_REACH;
     if (usesCoreRoles('wms')) {
-      const rows = await resolveAppAssignments(db, { orgId: who.orgId, userId: who.userId, app: 'wms' }, []);
-      return anyPlace(
-        rows.map((a) => (a.scopes?.warehouse && a.scopes.client ? a : { ...a, permissions: [] })),
-        'wms',
-        ['warehouse'],
-      );
+      const rows = (
+        await resolveAppAssignments(db, { orgId: who.orgId, userId: who.userId, app: 'wms' }, [])
+      ).map((a) => (a.scopes?.warehouse && a.scopes.client ? a : { ...a, permissions: [] }));
+      return {
+        roles: anyPlace(rows, 'wms', ['warehouse']),
+        // A Core role can only narrow the warehouses the profile reaches.
+        placed: rows.map((a) => {
+          const named = a.scopes?.warehouse;
+          if (!named) return a;
+          const covered = named === 'all' ? warehouses : warehouses.filter((id) => named.includes(id));
+          return { ...a, scopes: { ...a.scopes, warehouse: covered } };
+        }),
+        warehouses,
+      };
     }
-    // The warehouse keeps no scope on a role: the client list is the scope, and this client passed it.
-    return wmsAssignments({
+    // The warehouse keeps no scope on a role: the client list and the warehouse links are the scope.
+    const roles = wmsAssignments({
       legacyRole: row.legacy_role ?? '',
       hasProfile: true,
       roleCount: Number(row.role_count) || 0,
       granted: strings(row.granted),
       restrictions: [...new Set(strings(row.restrictions))],
-    }).map((assignment) => ({ ...assignment, scopes: { client: [clientId] } }));
+    });
+    return {
+      roles: roles.map((assignment) => ({ ...assignment, scopes: { client: [clientId] } })),
+      placed: roles.map((assignment) => ({
+        ...assignment,
+        scopes: { client: [clientId], warehouse: warehouses },
+      })),
+      warehouses,
+    };
   } catch (error) {
     console.error('[projects] entity panel warehouse roles read failed', error);
-    return [];
+    return NO_REACH;
   }
 }
 
