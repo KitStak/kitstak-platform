@@ -6,6 +6,7 @@
  * with Phase 6; the labor plan gap for the next 3 days with Phase 7.
  */
 import 'server-only';
+import { crewAllows } from '@kitstak/crew-bridge/authorize';
 import { and, eq, gte, inArray, lt } from 'drizzle-orm';
 import { crewForAction } from '@kitstak/crew-bridge';
 import { crewSetupSignals } from '@/server/integrations/setup';
@@ -24,7 +25,6 @@ import { readAttendance } from './attendance';
 import { countTimeOffWaiting } from './time-off-reads';
 import { countCertsEnding } from './skills-reads';
 import { readHomePlan, type HomePlanDay } from './plan';
-import { canCrew } from '@/lib/permissions';
 import { seesSiteHours } from '@/lib/home-access';
 
 /** "Hours this week" of one site: worked against scheduled. */
@@ -146,7 +146,7 @@ export const readHome = scoped(async function readHome(ctx: DomainContext): Prom
     readWeeksToApprove(ctx),
     countTimeOffWaiting(ctx),
   ]);
-  const attendanceWeek = canCrew(access, 'attendance:read')
+  const attendanceWeek = crewAllows(ctx, access, 'attendance:read')
     ? await readAttendance(ctx, {})
         .then((dto) => ({
           late: dto.totals.late,
@@ -180,7 +180,7 @@ export const readHome = scoped(async function readHome(ctx: DomainContext): Prom
     const weekStartDay = siteRows.find((row) => row.id === board.siteId)?.weekStart ?? 0;
     const weekStart = weekStartOf(board.today, weekStartDay);
     // A viewer gets no time cards (SPEC 3.2), so the week's hours are not read for them (DYN-14).
-    const seesHours = seesSiteHours(reader, board.siteId);
+    const seesHours = seesSiteHours(ctx, reader, board.siteId);
     out.push({
       board,
       weekStart,

@@ -127,6 +127,14 @@ jobs:
           - app: crew
             url: http://localhost:3800
             timeout: 40
+          - app: projects
+            url: http://localhost:3400
+            timeout: 30
+            grant: projects
+          - app: pulse
+            url: http://localhost:3500
+            timeout: 30
+            grant: pulse
     services:
       postgres:
         image: postgres:16
@@ -176,6 +184,11 @@ jobs:
           pnpm --silent --filter kitstak-crew db:seed --org=all >/dev/null 2>&1
           echo 'Adding Ledger roles'
           pnpm --silent --filter kitstak-ledger db:seed >/dev/null 2>&1
+      # The suite signs in as the demo workspace's admin, and the seeds give that workspace only Crew.
+      # A real grant keeps the plan gate on, the way it runs in production.
+      - name: Give the demo workspace the app
+        if: matrix.grant
+        run: pnpm --silent --filter @kitstak/entitlements grant grant kitstak ${{ matrix.grant }}
       - name: Install Playwright Chromium
         run: pnpm --filter kitstak-${{ matrix.app }} exec playwright install --only-shell chromium
       # The suite's config makes the production build, then serves it with `next start`. No traces:

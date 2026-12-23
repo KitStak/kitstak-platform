@@ -17,6 +17,11 @@ import { HOME_SITE_TILES, homeSiteTiles, seesSiteHours } from './home-access';
 const NORTH = '11111111-1111-4111-8111-111111111111';
 const SOUTH = '22222222-2222-4222-8222-222222222222';
 
+const READER = {
+  orgId: '33333333-3333-4333-8333-333333333333',
+  userId: '44444444-4444-4444-8444-444444444444',
+};
+
 const withRole = (role: CrewRole, siteIds: readonly string[] | null = null): CrewAccess =>
   resolveRole({ explicit: { role, siteIds }, orgRole: 'member', defaultMemberRole: 'none' });
 
@@ -46,20 +51,20 @@ const granted = (
 
 describe('seesSiteHours', () => {
   it('gives the hours to every role that gets time cards, and to no other', () => {
-    const seen = CREW_ROLES.filter((role) => seesSiteHours(withRole(role), NORTH));
+    const seen = CREW_ROLES.filter((role) => seesSiteHours(READER, withRole(role), NORTH));
     expect(seen).toEqual(['owner', 'admin', 'payroll', 'supervisor', 'lead']);
   });
 
   it('keeps the hours from a viewer and from a person with no role', () => {
-    expect(seesSiteHours(withRole('viewer'), NORTH)).toBe(false);
-    expect(seesSiteHours(withRole('none'), NORTH)).toBe(false);
-    expect(seesSiteHours(NO_CREW_ACCESS, NORTH)).toBe(false);
+    expect(seesSiteHours(READER, withRole('viewer'), NORTH)).toBe(false);
+    expect(seesSiteHours(READER, withRole('none'), NORTH)).toBe(false);
+    expect(seesSiteHours(READER, NO_CREW_ACCESS, NORTH)).toBe(false);
   });
 
   it('gives a supervisor tied to sites the hours of those sites only', () => {
     const access = withRole('supervisor', [NORTH]);
-    expect(seesSiteHours(access, NORTH)).toBe(true);
-    expect(seesSiteHours(access, SOUTH)).toBe(false);
+    expect(seesSiteHours(READER, access, NORTH)).toBe(true);
+    expect(seesSiteHours(READER, access, SOUTH)).toBe(false);
   });
 
   it('reads a Core grant site by site: a viewer everywhere who supervises one site', () => {
@@ -67,8 +72,8 @@ describe('seesSiteHours', () => {
       { role: 'crew.viewer', permissions: template('crew.viewer').permissions, sites: 'all' },
       { role: 'crew.supervisor', permissions: template('crew.supervisor').permissions, sites: [NORTH] },
     );
-    expect(seesSiteHours(access, NORTH)).toBe(true);
-    expect(seesSiteHours(access, SOUTH)).toBe(false);
+    expect(seesSiteHours(READER, access, NORTH)).toBe(true);
+    expect(seesSiteHours(READER, access, SOUTH)).toBe(false);
   });
 
   it('gives no hours to a custom role that reads the workspace and holds neither time card right', () => {
@@ -77,13 +82,13 @@ describe('seesSiteHours', () => {
       permissions: ['crew.workspace.read', 'crew.schedule.read', 'crew.attendance.read'],
       sites: 'all',
     });
-    expect(seesSiteHours(reads, NORTH)).toBe(false);
+    expect(seesSiteHours(READER, reads, NORTH)).toBe(false);
     const approves = granted({
       role: 'custom:approves',
       permissions: ['crew.workspace.read', 'crew.hours.approve'],
       sites: 'all',
     });
-    expect(seesSiteHours(approves, NORTH)).toBe(true);
+    expect(seesSiteHours(READER, approves, NORTH)).toBe(true);
   });
 });
 

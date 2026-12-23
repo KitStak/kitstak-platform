@@ -12,7 +12,7 @@ import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { conflict, invalid, notFound } from '@/server/errors';
-import { ledgerAccessFor, requireRight } from './access';
+import { mayLedger, ledgerAccessFor, requireRight } from './access';
 import { logActivity } from './activity';
 import type { ExpenseStatus } from '@/lib/ledger-enums';
 import { canSeeExpense, expenseReach } from './expense-core';
@@ -74,8 +74,8 @@ const urlOf = (id: string) => `/api/v1/attachments/${id}`;
 /** May this reader see a bill's files? `ap:read`, or the bill is in their own approval queue. */
 async function canReadBill(ctx: DomainContext, billId: string | null): Promise<boolean> {
   const access = await ledgerAccessFor(ctx);
-  if (access.rights.includes('ap:read')) return true;
-  if (!billId || !access.rights.includes('ap:queue')) return false;
+  if (mayLedger(ctx, access, 'ap:read')) return true;
+  if (!billId || !mayLedger(ctx, access, 'ap:queue')) return false;
   const found = await db.execute(
     sql`select 1 from ledger.bills where org_id = ${ctx.orgId}::uuid and id = ${billId}::uuid and approver_id = ${ctx.userId}::uuid`,
   );
@@ -191,7 +191,7 @@ export const readAttachment = scoped(async function readAttachment(
   const allowed =
     row.entity_type === 'settings' ||
     ((row.entity_type === 'invoice' || row.entity_type === 'estimate') && row.entity_id !== null)
-      ? (await ledgerAccessFor(ctx)).rights.includes('money:read')
+      ? mayLedger(ctx, await ledgerAccessFor(ctx), 'money:read')
       : row.entity_id === null
         ? mine
         : row.entity_type === 'bill'
@@ -516,7 +516,7 @@ async function listDocumentFiles(
   kind: DocumentKind,
   invoiceId: string,
 ): Promise<readonly InvoiceFileRow[]> {
-  if (!isUuid(invoiceId) || !(await ledgerAccessFor(ctx)).rights.includes('money:read')) return [];
+  if (!isUuid(invoiceId) || !mayLedger(ctx, await ledgerAccessFor(ctx), 'money:read')) return [];
   const result = await db.execute<{
     id: string;
     name: string;

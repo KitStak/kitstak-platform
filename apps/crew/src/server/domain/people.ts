@@ -6,6 +6,7 @@
  * `pay:manage`. Pay and private details leave the server only through `people-dto.ts`.
  */
 import 'server-only';
+import { crewAllows } from '@kitstak/crew-bridge/authorize';
 import { crewAtSite, crewForAction, seesSite } from '@kitstak/crew-bridge';
 import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
@@ -28,7 +29,7 @@ import {
 import { nativeCodes, setNativeCode } from '@kitstak/db/native-catalog';
 import { conflict, invalid, notFound } from '@/server/errors';
 import { assertPeopleAvailable } from '@/server/plan';
-import { canCrew, type CrewAction } from '@/lib/permissions';
+import { type CrewAction } from '@/lib/permissions';
 import { isRealDate } from '@/lib/dates';
 import { MAX_ANNUAL_SALARY_CENTS, salaryToHourlyCents } from '@/lib/money';
 import {
@@ -89,7 +90,7 @@ export function siteInScope(access: CrewAccess, siteId: string): boolean {
 
 async function requireAction(ctx: DomainContext, action: CrewAction): Promise<CrewAccess> {
   const access = crewForAction(await crewAccessFor(ctx), action);
-  if (!canCrew(access, action)) throw accessDenied(access.role);
+  if (!crewAllows(ctx, access, action)) throw accessDenied(access.role);
   return access;
 }
 
@@ -340,7 +341,7 @@ export const getPerson = scoped(async function getPerson(
     .where(and(eq(activity.orgId, ctx.orgId), eq(activity.entityId, personId)))
     .orderBy(desc(activity.createdAt))
     .limit(100);
-  const seesDepartment = canCrew(atSite, 'person:manage');
+  const seesDepartment = crewAllows(ctx, atSite, 'person:manage');
   const entries: ActivityDto[] = [];
   for (const entry of log) {
     // The department code is shown only to a person manager, and so is its history.
@@ -444,7 +445,7 @@ export const personFormOptions = scoped(async function personFormOptions(
         ),
       )
       .orderBy(asc(people.lastName), asc(people.firstName)),
-    canCrew(access, 'person:manage')
+    crewAllows(ctx, access, 'person:manage')
       ? db
           .select({ id: user.id, name: user.name, email: user.email })
           .from(member)
@@ -1030,11 +1031,12 @@ export async function writePerson(
 }
 
 function checkRights(
+  ctx: DomainContext,
   access: CrewAccess,
   extra: { readonly private?: PrivateInput; readonly pay?: PayInput },
 ): void {
-  if (extra.pay && !canCrew(access, 'pay:manage')) throw accessDenied(access.role);
-  if (extra.private && !canCrew(access, 'person:private_read')) throw accessDenied(access.role);
+  if (extra.pay && !crewAllows(ctx, access, 'pay:manage')) throw accessDenied(access.role);
+  if (extra.private && !crewAllows(ctx, access, 'person:private_read')) throw accessDenied(access.role);
 }
 
 export const createPerson = scoped(async function createPerson(
@@ -1043,7 +1045,7 @@ export const createPerson = scoped(async function createPerson(
   extra: { readonly private?: PrivateInput; readonly pay?: PayInput } = {},
 ): Promise<WriteResult> {
   const access = await requireAction(ctx, 'person:manage');
-  checkRights(access, extra);
+  checkRights(ctx, access, extra);
   // Crew is priced per person: one more active person must fit the people the plan pays for.
   if ((input.status ?? 'active') === 'active') await assertPeopleAvailable(ctx.orgId, 1);
   return inTx(async (tx) => {
@@ -1077,7 +1079,7 @@ export const updatePerson = scoped(async function updatePerson(
   extra: { readonly private?: PrivateInput; readonly pay?: PayInput } = {},
 ): Promise<WriteResult> {
   const access = await requireAction(ctx, 'person:manage');
-  checkRights(access, extra);
+  checkRights(ctx, access, extra);
   return inTx(async (tx) => {
     const current = await managed(tx, ctx, access, personId);
     const siteId = cleanText(input.homeSiteId) ?? current.homeSiteId;
@@ -1104,7 +1106,7 @@ export const setPersonPrivate = scoped(async function setPersonPrivate(
   input: PrivateInput,
 ): Promise<void> {
   const access = await requireAction(ctx, 'person:manage');
-  if (!canCrew(access, 'person:private_read')) throw accessDenied(access.role);
+  if (!crewAllows(ctx, access, 'person:private_read')) throw accessDenied(access.role);
   await inTx(async (tx) => {
     await managed(tx, ctx, access, personId);
     await writePrivate(tx, ctx, personId, input);
