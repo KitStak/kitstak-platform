@@ -123,6 +123,24 @@ describe.skipIf(!available)('the client of a program on a deal (integration)', a
     expect(await names(owner)).toEqual([ACCOUNT]);
     expect(await names(onBoard)).toEqual([ACCOUNT]);
     expect(JSON.stringify(await getItemPrograms(rep, dealId))).not.toContain(ACCOUNT);
+    // The deal facts leave these out, and the name stays hidden all the same.
+    const second = (await createItem(owner, accountsBoard, { name: 'Second' })).id;
+    const states = [
+      ['two accounts', { itemIds: [accountId, second] }, null, null],
+      ['an archived deal', { itemIds: [accountId] }, dealId, null],
+      ['an archived account', { itemIds: [accountId] }, null, accountId],
+    ] as const;
+    for (const [state, account, archivedDeal, archivedAccount] of states) {
+      await db.execute(
+        sql`update crm.items set values = jsonb_set(values, '{account}', ${JSON.stringify(account)}::jsonb) where id = ${dealId}`,
+      );
+      await db.execute(
+        sql`update crm.items set archived_at = case when id in (${archivedDeal}::uuid, ${archivedAccount}::uuid) then now() end where id in (${dealId}, ${accountId})`,
+      );
+      expect(await names(rep), state).toEqual([null]);
+      expect(await names(owner), state).toEqual([ACCOUNT]);
+    }
+    await db.execute(sql`update crm.items set archived_at = null where id in (${dealId}, ${accountId})`);
     // Another customer says nothing about the account of this deal, and stays.
     await db.execute(sql`update pm.projects set crm_customer_id = ${other} where id = ${programId}`);
     expect(await names(rep)).toEqual(['Open Trading']);

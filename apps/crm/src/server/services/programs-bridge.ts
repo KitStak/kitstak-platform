@@ -12,7 +12,7 @@
 import { handoffOrigin } from './handoff-origin';
 import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import {
   isBridgeError,
   listLinkedPrograms,
@@ -72,6 +72,7 @@ function portalBillingUrl(): string {
   return `${handoffOrigin('portal', process.env.NEXT_PUBLIC_PORTAL_URL ?? 'http://localhost:3300').replace(/\/+$/, '')}/billing`;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const bridgeDb = (ctx: ServiceContext) => ctx.db as unknown as BridgeExecutor;
 
 /** Maps bridge errors onto the CRM error envelope (plain language messages pass through). */
@@ -163,6 +164,32 @@ async function readableAccounts(
   return open;
 }
 
+/**
+ * The shared customers of the accounts a deal lists that this person cannot open: naming one would
+ * say who the deal is for. Read from the deal itself, since `dealFacts` leaves out an archived deal,
+ * an archived account and a deal with two accounts.
+ */
+async function hiddenCustomers(ctx: ServiceContext, values: unknown): Promise<ReadonlySet<string>> {
+  const account = (values as { account?: { itemIds?: unknown } | null } | null | undefined)?.account;
+  const ids = Array.isArray(account?.itemIds) ? (account.itemIds as unknown[]) : [];
+  const hidden: string[] = [];
+  for (const id of new Set(ids)) {
+    if (typeof id !== 'string' || !UUID.test(id)) continue;
+    try {
+      await requireItem(ctx, id, 'read', { includeDeleted: true });
+    } catch (error) {
+      if (!(error instanceof NotFoundError)) throw error;
+      hidden.push(id);
+    }
+  }
+  if (hidden.length === 0) return new Set();
+  const rows = await ctx.db
+    .select({ id: customerLinks.coreCustomerId })
+    .from(customerLinks)
+    .where(and(eq(customerLinks.orgId, ctx.orgId), inArray(customerLinks.itemId, hidden)));
+  return new Set(rows.map((row) => row.id));
+}
+
 /** Programs for one deal or account (other boards and subitems have none). */
 export async function getItemPrograms(ctx: ServiceContext, itemId: string): Promise<ItemProgramsDto> {
   const { item, kind, targets, customerId } = await targetsFor(ctx, itemId);
@@ -187,12 +214,11 @@ export async function getItemPrograms(ctx: ServiceContext, itemId: string): Prom
     facts?.accountItemId,
     ...result.programs.map((program) => program.customerAccountId),
   ]);
-  // The shared customer of an account they cannot open would say which account the deal belongs to.
-  const hiddenCustomerId =
-    facts?.accountItemId && !readable.has(facts.accountItemId) ? facts.coreCustomerId : null;
+  const hidden: ReadonlySet<string> =
+    kind === 'deal' ? await hiddenCustomers(ctx, item.values) : new Set<string>();
   const programs = result.programs.map((program) =>
     (program.customerAccountId && !readable.has(program.customerAccountId)) ||
-    (program.customerId && program.customerId === hiddenCustomerId)
+    (program.customerId && hidden.has(program.customerId))
       ? { ...program, customerName: null, customerAccountId: null, customerId: null }
       : program,
   );
