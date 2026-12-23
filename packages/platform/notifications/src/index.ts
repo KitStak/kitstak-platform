@@ -303,6 +303,30 @@ export async function archiveNotifications(
 }
 
 /**
+ * Puts away the reader's older copies of a listed notification with the very same kind, params,
+ * link and subject, so a list never shows the same words twice. Returns how many were put away.
+ */
+export async function archiveRepeatedNotifications(
+  db: NotificationExecutor,
+  scope: NotificationReader,
+): Promise<number> {
+  const { orgId, app, userId } = reader(scope);
+  const changed = await db.execute(sql`
+    update core.notification_items n set archived_at = now(), updated_at = now()
+     where n.org_id = ${orgId}::uuid and n.user_id = ${userId}::uuid and n.app = ${app}
+       and n.archived_at is null
+       and exists (
+         select 1 from core.notification_items m
+          where m.org_id = n.org_id and m.user_id = n.user_id and m.app = n.app
+            and m.archived_at is null and m.kind = n.kind and m.params = n.params
+            and coalesce(m.url, '') = coalesce(n.url, '') and m.subject is not distinct from n.subject
+            and (m.created_at, m.id) > (n.created_at, n.id)
+       )
+    returning n.id`);
+  return rows(changed).length;
+}
+
+/**
  * Deletes an app's notifications in one organization that were read before `readBefore`: the
  * retention sweep an app runs from its own cron (90 days in Pulse and Ledger). Unread ones stay.
  * Returns how many were deleted.
@@ -336,4 +360,31 @@ export async function removeAppNotifications(
   const gone = await db.execute(sql`
     delete from core.notification_items where org_id = ${orgId}::uuid and app = ${app} returning id`);
   return rows(gone).length;
+}
+
+/**
+ * Removes an app's notifications in one organization whose params name one of `ids` under `key`,
+ * for every reader. For the app's own cleanup when the records a notification is about are
+ * deleted. Returns how many were removed.
+ */
+export async function removeLinkedNotifications(
+  db: NotificationExecutor,
+  scope: NotificationOwner,
+  key: string,
+  ids: readonly string[],
+): Promise<number> {
+  const { orgId, app } = owner(scope);
+  if (!/^[A-Za-z_][A-Za-z0-9_]{0,59}$/.test(key))
+    throw new NotificationInputError('key must be a plain name');
+  let removed = 0;
+  const all = [...new Set(ids.filter((id) => typeof id === 'string' && UUID_RE.test(id)))];
+  for (let at = 0; at < all.length; at += MAX_IDS) {
+    const gone = await db.execute(sql`
+      delete from core.notification_items
+       where org_id = ${orgId}::uuid and app = ${app}
+         and params->>${key} in (select jsonb_array_elements_text(${uuidArray(all.slice(at, at + MAX_IDS))}))
+      returning id`);
+    removed += rows(gone).length;
+  }
+  return removed;
 }

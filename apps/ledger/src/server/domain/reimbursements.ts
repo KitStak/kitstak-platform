@@ -8,6 +8,7 @@
  * paid go back to "to pay back".
  */
 import 'server-only';
+import { notifyPeople } from './notifications';
 import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -118,9 +119,13 @@ export const payReimbursements = scoped(async function payReimbursements(
           after: { payment: number, paidOn: input.paidOn },
         });
         if (head.submittedBy && head.submittedBy !== actorUserId(ctx)) {
-          await tx.execute(
-            sql`insert into ledger.notifications (org_id, user_id, kind, params, url)
-                values (${ctx.orgId}::uuid, ${head.submittedBy}::uuid, 'expense.paid', ${JSON.stringify({ number: head.number, paidOn: input.paidOn, amountCents: head.amountCents.toString() })}::jsonb, ${`/expenses/${encodeURIComponent(head.number ?? head.id)}`})`,
+          await notifyPeople(
+            tx,
+            ctx.orgId,
+            [head.submittedBy],
+            'expense.paid',
+            { number: head.number, paidOn: input.paidOn, amountCents: head.amountCents.toString() },
+            `/expenses/${encodeURIComponent(head.number ?? head.id)}`,
           );
         }
       }

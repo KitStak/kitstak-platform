@@ -218,6 +218,13 @@
       "when": 1797465690036,
       "tag": "0037_time_entry_events",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798160000000,
+      "tag": "0038_core_notifications",
+      "breakpoints": true
     }
   ]
 }

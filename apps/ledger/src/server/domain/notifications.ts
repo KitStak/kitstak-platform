@@ -1,10 +1,17 @@
 /**
- * In app notifications (docs/ledger/SPEC.md 5.7 `ledger.notifications`): a promise to pay missed,
- * a write off waiting for approval. Stored as `{ kind, params }` and worded per reader here, so a
- * reader without `money:read` never sees an amount (3.3).
+ * In app notifications (docs/ledger/SPEC.md 5.7): a promise to pay missed, a write off waiting for
+ * approval. Kept by the shared notification service (`@kitstak/notifications`,
+ * `core.notification_items`, Ledger's rows only) as `{ kind, params }` and worded per reader here,
+ * so a reader without `money:read` never sees an amount (3.3).
  */
 import 'server-only';
-import { sql } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
+import {
+  addNotifications,
+  countUnreadNotifications,
+  listNotifications as listItems,
+  markNotificationsRead as markItemsRead,
+} from '@kitstak/notifications';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { formatIsoDate } from '@/lib/dates';
@@ -56,6 +63,27 @@ function words(kind: string, params: Record<string, unknown>, seesMoney: boolean
   return 'Something in Ledger needs you.';
 }
 
+/**
+ * One notification of a kind to each of these people, inside the caller's transaction. Runs as
+ * whoever the caller runs as, so a guarded caller reaches only its own workspace.
+ */
+export const notifyPeople = scoped(async function notifyPeople(
+  ex: { execute(query: SQL): Promise<unknown> },
+  orgId: string,
+  userIds: readonly (string | null | undefined)[],
+  kind: string,
+  params: Record<string, unknown>,
+  url: string,
+): Promise<void> {
+  const people = [...new Set(userIds.filter((id): id is string => Boolean(id)))];
+  if (people.length === 0) return;
+  await addNotifications(
+    ex,
+    { orgId, app: 'ledger' },
+    people.map((userId) => ({ userId, kind, params, url })),
+  );
+}, 1);
+
 /** The reader's latest notifications, newest first. */
 export const listNotifications = scoped(async function listNotifications(
   ctx: DomainContext,
@@ -64,28 +92,18 @@ export const listNotifications = scoped(async function listNotifications(
 ): Promise<{ readonly rows: readonly NotificationRow[]; readonly unread: number }> {
   const userId = actorUserId(ctx);
   if (!userId) return { rows: [], unread: 0 };
-  const result = await db.execute<{
-    id: string;
-    kind: string;
-    params: Record<string, unknown>;
-    url: string | null;
-    read_at: string | null;
-    created_at: string;
-  }>(
-    sql`select id, kind, params, url, read_at::text, created_at::text from ledger.notifications where org_id = ${ctx.orgId}::uuid and user_id = ${userId}::uuid order by created_at desc limit ${limit}`,
-  );
-  const count = await db.execute<{ n: number }>(
-    sql`select count(*)::int as n from ledger.notifications where org_id = ${ctx.orgId}::uuid and user_id = ${userId}::uuid and read_at is null`,
-  );
+  const reader = { orgId: ctx.orgId, userId, app: 'ledger' } as const;
+  const items = await listItems(db, reader, { limit });
+  const unread = await countUnreadNotifications(db, reader);
   return {
-    rows: result.rows.map((row) => ({
-      id: row.id,
-      text: words(row.kind, row.params ?? {}, seesMoney),
-      url: row.url,
-      unread: row.read_at === null,
-      at: row.created_at,
+    rows: items.map((item) => ({
+      id: item.id,
+      text: words(item.kind, item.params, seesMoney),
+      url: item.url,
+      unread: item.readAt === null,
+      at: item.createdAt.toISOString(),
     })),
-    unread: count.rows[0]?.n ?? 0,
+    unread,
   };
 });
 
@@ -95,7 +113,5 @@ export const markNotificationsRead = scoped(async function markNotificationsRead
 ): Promise<void> {
   const userId = actorUserId(ctx);
   if (!userId) return;
-  await db.execute(
-    sql`update ledger.notifications set read_at = now(), updated_at = now() where org_id = ${ctx.orgId}::uuid and user_id = ${userId}::uuid and read_at is null`,
-  );
+  await markItemsRead(db, { orgId: ctx.orgId, userId, app: 'ledger' });
 });

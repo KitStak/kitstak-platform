@@ -14,6 +14,7 @@
  * Approval, rejection and void are in expense-approval.ts; paying people back in reimbursements.ts.
  */
 import 'server-only';
+import { notifyPeople } from './notifications';
 import { sql } from 'drizzle-orm';
 import { db, type Transaction } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -445,9 +446,18 @@ export const submitInTx = scoped(async function submitInTx(
     after: { approverId: wanted, approver: name, amountCents: head.amountCents.toString() },
   });
   if (wanted !== actorUserId(ctx)) {
-    await tx.execute(
-      sql`insert into ledger.notifications (org_id, user_id, kind, params, url)
-          values (${ctx.orgId}::uuid, ${wanted}::uuid, 'expense.approval_requested', ${JSON.stringify({ number: head.number, by: ctx.userName, merchant: head.merchant, amountCents: head.amountCents.toString() })}::jsonb, ${`/expenses/${encodeURIComponent(head.number ?? id)}`})`,
+    await notifyPeople(
+      tx,
+      ctx.orgId,
+      [wanted],
+      'expense.approval_requested',
+      {
+        number: head.number,
+        by: ctx.userName,
+        merchant: head.merchant,
+        amountCents: head.amountCents.toString(),
+      },
+      `/expenses/${encodeURIComponent(head.number ?? id)}`,
     );
   }
 }, 1);

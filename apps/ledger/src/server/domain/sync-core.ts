@@ -7,6 +7,7 @@
  */
 import { setVendorAccountingRef } from '@kitstak/db/master-data';
 import 'server-only';
+import { notifyPeople } from './notifications';
 import { sql } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -357,9 +358,5 @@ export const notifySyncManagers = scoped(async function notifySyncManagers(
   url = '/settings/accounting',
 ): Promise<void> {
   const people = await syncManagers(ex, ctx);
-  for (const userId of people) {
-    await ex.execute(
-      sql`insert into ledger.notifications (org_id, user_id, kind, params, url) values (${ctx.orgId}::uuid, ${userId}::uuid, ${kind}, ${JSON.stringify(params)}::jsonb, ${url})`,
-    );
-  }
+  await notifyPeople(ex, ctx.orgId, people, kind, params, url);
 }, 1);

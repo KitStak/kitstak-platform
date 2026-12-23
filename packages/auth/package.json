@@ -18,6 +18,7 @@
     "./front-door": "./src/front-door.ts",
     "./domain-errors": "./src/domain-errors.ts",
     "./route-runner": "./src/route-runner.ts",
+    "./route-responses": "./src/route-responses.ts",
     "./action-runner": "./src/action-runner.ts",
     "./org-metadata": "./src/org-metadata.ts",
     "./org-delete-guard": "./src/org-delete-guard.ts",
