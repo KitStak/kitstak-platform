@@ -16,7 +16,11 @@ export function targets(project, app) {
     !project.ssoProtection
   )
     throw Error('Wrong project');
-  const entries = project.env.filter((e) => keys.includes(e.key) && e.target?.includes('preview'));
+  // A variable set for one git branch belongs to that branch's preview alone. It is never changed
+  // here, and it doesn't stand in for the shared one, which must exist exactly once (F-166).
+  const entries = project.env.filter(
+    (e) => keys.includes(e.key) && e.target?.includes('preview') && !e.gitBranch,
+  );
   if (
     new Set(entries.map((e) => e.key)).size !== entries.length ||
     !entries.some((e) => e.key === 'DATABASE_URL') ||
@@ -24,7 +28,6 @@ export function targets(project, app) {
       (e) =>
         e.target.length !== 1 ||
         e.type !== 'sensitive' ||
-        e.gitBranch ||
         e.customEnvironmentIds?.length ||
         !Number.isSafeInteger(e.updatedAt) ||
         !e.id,
@@ -202,6 +205,7 @@ async function run() {
   };
   const plan = [];
   for (const app of apps) {
+    console.log('Checking Preview settings', app);
     const project = await api('v9/projects/' + app);
     const entries = targets(project, app);
     const password = randomBytes(36).toString('hex');

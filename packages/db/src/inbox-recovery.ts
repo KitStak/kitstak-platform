@@ -1,9 +1,11 @@
 import { sql, type SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { authorizeDirectory, type DirectoryActor } from './shared-directory';
 import { queryRows, type Executor } from './programs/executor';
 
 /** The most parked rows an app shows. Portal lists them all. */
 export const PARKED_LIMIT = 50;
+const dialect = new PgDialect();
 
 /** Only provider bridges supply these static fragments. Never construct them from form data. */
 export function inboxRecovery(
@@ -14,6 +16,8 @@ export function inboxRecovery(
   /** What marks a row done in this inbox, so a dismissed row is never taken or listed again. */
   close: SQL,
   blocked: SQL = sql`false`,
+  /** When the row parked, for the 30 day limit. An inbox with no such time counts from the note. */
+  parkedSince: SQL = sql`created_at`,
 ) {
   return {
     consumer,
@@ -85,6 +89,27 @@ export function inboxRecovery(
         );
         return audit.length === 1;
       });
+    },
+    /**
+     * The 30 day limit (D9): closes what parked longer, as Dismiss does, with no person on the
+     * record. Runs for the system on one workspace, inside the caller's transaction.
+     */
+    async expire(
+      client: { query(text: string, values: unknown[]): Promise<{ rowCount: number | null }> },
+      org: string,
+    ) {
+      const { sql: text, params } = dialect.sqlToQuery(sql`
+        with old as (
+          select id,org_id,attempts from ${table} parked
+          where org_id=${org}::uuid and (${eligible}) and ${parkedSince}<now()-interval '30 days'
+          order by ${parkedSince} limit 100 for update skip locked
+        ), closed as (
+          update ${table} e set ${close} from old o
+          where e.id=o.id and e.org_id=o.org_id returning o.id,o.org_id,o.attempts
+        )
+        insert into core.event_recoveries(org_id,event_id,consumer,actor_id,attempts,reason)
+        select org_id,id,${consumer},null,attempts,'expired:legacy_handler_failed' from closed`);
+      return (await client.query(text, params)).rowCount ?? 0;
     },
   };
 }

@@ -4,11 +4,11 @@
  * written with a row lock so concurrent saves never drop each other's changes.
  *
  * Also exports the enforcement hooks other services call: `assertCreationAllowed`,
- * `assertInviteEmailAllowed` and `enforceNetworkPolicy` (IP allow-list, cached per org).
+ * `assertInviteEmailAllowed` and `enforceNetworkPolicy` (IP allow-list).
  */
 import 'server-only';
 import { and, asc, eq, isNull, ne } from 'drizzle-orm';
-import { db as defaultDb, type Executor } from '@/server/db';
+import type { Executor } from '@/server/db';
 import { member, organization, team, user, workspaces } from '@/server/db/schema';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@/server/http/errors';
 import { isOrgAdmin, type ServiceContext } from './context';
@@ -28,6 +28,7 @@ import {
   invalidIpRules,
   ipAllowed,
   mergeSettings,
+  type NetworkPolicy,
   profileFor,
   readKitstakMetadata,
   writeKitstakMetadata,
@@ -68,7 +69,7 @@ export async function updateOrgMetadata(
   ctx: Pick<ServiceContext, 'db' | 'orgId'>,
   update: (meta: KitstakMetadata) => KitstakMetadata,
 ): Promise<KitstakMetadata> {
-  const next = await ctx.db.transaction(async (tx) => {
+  return ctx.db.transaction(async (tx) => {
     const row = await loadOrgRow(tx, ctx.orgId, true);
     const updated = update(readKitstakMetadata(row.metadata));
     await tx
@@ -77,8 +78,6 @@ export async function updateOrgMetadata(
       .where(eq(organization.id, ctx.orgId));
     return updated;
   });
-  policyCache.delete(ctx.orgId);
-  return next;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -265,26 +264,14 @@ export async function assertInviteEmailAllowed(
   }
 }
 
-interface CachedPolicy {
-  readonly enabled: boolean;
-  readonly rules: readonly string[];
-  readonly at: number;
-}
-
-const POLICY_TTL_MS = 15_000;
-const policyCache = new Map<string, CachedPolicy>();
-
 /**
- * IP allow-list for org-scoped API requests. Unknown client IPs (no proxy headers, local dev)
- * are allowed outside production so the dev server stays usable; in production they are denied.
+ * IP allow-list for org-scoped API requests and pages. The policy comes with the membership
+ * (`findOrgMembership` reads it from the organization row it loads for every request), so a saved
+ * change is enforced at the next request in every process, and nothing is cached (F-157).
+ * Unknown client IPs (no proxy headers, local dev) are allowed outside production so the dev server
+ * stays usable; in production they are denied.
  */
-export async function enforceNetworkPolicy(orgId: string, ip: string | null): Promise<void> {
-  let policy = policyCache.get(orgId);
-  if (!policy || Date.now() - policy.at > POLICY_TTL_MS) {
-    const { settings } = await readOrgMetadata(defaultDb, orgId);
-    policy = { enabled: settings.ipAllowListEnabled, rules: settings.ipAllowList, at: Date.now() };
-    policyCache.set(orgId, policy);
-  }
+export function enforceNetworkPolicy(policy: NetworkPolicy, ip: string | null): void {
   if (!policy.enabled) return;
   if (!ip && process.env.NODE_ENV !== 'production') return;
   if (!ipAllowed(ip, policy.rules)) {
@@ -402,5 +389,3 @@ export async function memberRoleRows(executor: Executor, orgId: string) {
     .from(member)
     .where(eq(member.organizationId, orgId));
 }
-
-export const __test = { policyCache };

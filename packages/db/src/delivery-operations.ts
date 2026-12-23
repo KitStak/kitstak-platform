@@ -138,6 +138,20 @@ select org_id,event_id,consumer,${actor.userId},attempts,'dismissed:'||coalesce(
     );
   });
 }
+/**
+ * The 30 day limit on parked deliveries (D9). A delivery parked longer is closed, never deleted:
+ * the receipt reads `expired`, and the recovery record keeps why it parked and names no person.
+ */
+export const expireParkedSql = `with old as (
+select d.org_id,d.event_id,d.consumer,d.attempts,d.reason from core.event_deliveries d
+where d.org_id=$1 and d.parked_at<now()-interval '30 days' and d.processed_at is null
+order by d.parked_at limit 100 for update skip locked),
+closed as (
+update core.event_deliveries d set processed_at=now(),parked_at=null,reason='expired' from old o
+where d.org_id=o.org_id and d.event_id=o.event_id and d.consumer=o.consumer
+returning o.org_id,o.event_id,o.consumer,o.attempts,o.reason)
+insert into core.event_recoveries(org_id,event_id,consumer,actor_id,attempts,reason)
+select org_id,event_id,consumer,null,attempts,'expired:'||coalesce(reason,'unknown') from closed`;
 // Closed transport records only. Business documents have independent retention rules.
 export const expireBillsSql = `with eligible as (
 select e.id from core.event_outbox e where e.org_id=$1 and e.source='wms'
