@@ -22,7 +22,7 @@ import { sql } from 'drizzle-orm';
 import { db, type Transaction } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { buildSyncDoc, itemAccounts } from '@/server/sync/docs';
-import { isSyncError, SyncError } from '@/server/sync/errors';
+import { isSyncError, SyncError, type SyncErrorKind } from '@/server/sync/errors';
 import { accountClash, partyClash, vendorDisplayName } from '@/server/sync/matching';
 import { needsOf, type AccountingProvider, type DocNeeds, type RemoteIds } from '@/server/sync/provider';
 import { getProvider } from '@/server/sync/registry';
@@ -92,6 +92,9 @@ type QueueRow = {
 
 /** What one claimed row came to. */
 type Outcome = 'pushed' | 'voided' | 'unchanged' | 'skipped' | 'conflict';
+
+/** The answers that mean QuickBooks did not take the write. */
+const SAID_NO: ReadonlySet<SyncErrorKind> = new Set(['refused', 'duplicate', 'not_found', 'stale']);
 
 class Session {
   private readonly ids = new Map<string, string>();
@@ -486,7 +489,14 @@ class Session {
     if (unanswered && (doc.voided || unanswered !== ASKED + hash)) {
       // The record changed since. Asking again gives the first answer, whatever is sent now, so take the
       // id and token from it and send the record as it is under the next version.
-      const first = await this.push(doc, remote, remoteHash, version, ASKED_SEVERAL);
+      let first: RemoteRef | null;
+      try {
+        first = await this.push(doc, remote, remoteHash, version, ASKED_SEVERAL, unanswered);
+      } catch (error) {
+        if (!doc.voided || !isSyncError(error) || !SAID_NO.has(error.kind)) throw error;
+        // A repeated request id is answered, not refused, so the first send never landed: only the void is left.
+        return this.sendVoid(doc, error.landed ?? remote, version, null);
+      }
       if (!first) return 'conflict';
       await this.savePush(doc, first, version, { status: 'pending', pushedHash: null });
       remote = first;
@@ -494,8 +504,18 @@ class Session {
       version += 1;
     }
     if (doc.voided) return this.sendVoid(doc, remote, version, null);
-    const ref = await this.push(doc, remote, remoteHash, version, ASKED + hash);
+    const before = unanswered === ASKED + hash ? unanswered : null;
+    const ref = await this.push(doc, remote, remoteHash, version, ASKED + hash, before);
     if (!ref) return 'conflict';
+    if (before) {
+      // This may be the first answer again, so look whether someone changed the record there since.
+      const current = await this.call((conn) => this.provider.read(conn, ref.remoteType, ref.remoteId));
+      if (!current || this.provider.ownedHashOf(ref.remoteType, current) !== ref.ownedHash) {
+        await this.savePush(doc, ref, version, { status: 'pending', pushedHash: null });
+        await this.markConflict(doc, ref, current, current ? 'changed_in_remote' : 'deleted_in_remote');
+        return 'conflict';
+      }
+    }
     await this.savePush(doc, ref, version, { status: 'synced', pushedHash: hash });
     return 'pushed';
   }
@@ -533,7 +553,8 @@ class Session {
 
   /**
    * One write under one version. `asked` is saved first, so a lost answer, or a lost worker, leaves a
-   * mark that QuickBooks may have taken it. Null when it turned into a conflict.
+   * mark that QuickBooks may have taken it. A clear no takes the mark off again; an answer that says
+   * nothing about it (sign in, slow down) puts back `before`. Null when it turned into a conflict.
    */
   private async push(
     doc: SyncDoc,
@@ -541,6 +562,7 @@ class Session {
     remoteHash: string | null,
     version: number,
     asked: string,
+    before: string | null,
   ): Promise<RemoteRef | null> {
     const { localType, localId } = doc;
     const ids = this.remoteIds();
@@ -552,7 +574,29 @@ class Session {
       label: doc.label,
       docDate: doc.date,
     });
-    const requestId = (part: string) => requestIdFor(this.ctx.orgId, localType, localId, version, part);
+    try {
+      return await this.write(doc, ids, remote, remoteHash, version);
+    } catch (error) {
+      if (isSyncError(error) && error.kind !== 'network' && !error.landed)
+        await saveObject(db, this.ctx, {
+          localType,
+          localId,
+          status: 'pending',
+          pushedHash: SAID_NO.has(error.kind) ? null : before,
+        });
+      throw error;
+    }
+  }
+
+  private async write(
+    doc: SyncDoc,
+    ids: RemoteIds,
+    remote: RemoteRef | null,
+    remoteHash: string | null,
+    version: number,
+  ): Promise<RemoteRef | null> {
+    const requestId = (part: string) =>
+      requestIdFor(this.ctx.orgId, doc.localType, doc.localId, version, part);
     try {
       return await this.call((conn) => this.provider.push(conn, { doc, ids, existing: remote, requestId }));
     } catch (error) {

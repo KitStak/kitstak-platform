@@ -24,7 +24,7 @@ import { createInvoiceDraft, type InvoiceInput } from '@/server/domain/invoices'
 import { applyCreditNote, editSentInvoice, sendInvoice, voidInvoice } from '@/server/domain/invoice-posting';
 import { readInvoiceDocument } from '@/server/domain/invoice-document';
 import { recordPayment, refundCredit, removeApplication } from '@/server/domain/payments';
-import { makeDeposit } from '@/server/domain/deposits';
+import { makeDeposit, voidDeposit } from '@/server/domain/deposits';
 import { reverseWriteOff, writeOffInvoice } from '@/server/domain/collections';
 import { createVendor } from '@/server/domain/vendors';
 import { createBill, type BillInput } from '@/server/domain/bills';
@@ -857,6 +857,112 @@ describe.skipIf(!ready)('QuickBooks Online sync on the database', () => {
       // Voided ones are not counted, so nothing stays open there.
       expect(sandbox.count('Invoice')).toBe(invoices);
       expect((await inQuickBooks(id)).remote).toMatchObject({ Voided: true, TotalAmt: 0 });
+    },
+    WIDE.timeout,
+  );
+
+  it(
+    'voids after a refusal without sending the refused version again',
+    async () => {
+      const refuse = () =>
+        sandbox.fail({ kind: 'fault', match: 'invoice', code: '6210', message: 'Account Period Closed' });
+      // Never in QuickBooks: nothing is made there.
+      const fresh = await sendNewInvoice(w, inM(20), '731.00');
+      refuse();
+      expect((await run()).failed).toBe(1);
+      const made = creates('Invoice');
+      await voidInvoice(w.roles.bookkeeper, fresh, 'Not needed');
+      await due();
+      expect(await run()).toMatchObject({ failed: 0, conflicts: 0 });
+      expect(creates('Invoice')).toBe(made);
+      expect((await inQuickBooks(fresh)).row).toMatchObject({ status: 'skipped', remote_id: null });
+      // Already there: the void goes, though the edit before it was refused.
+      const sent = await sendNewInvoice(w, inM(20), '732.00');
+      await run();
+      await edit(sent, '733.00');
+      refuse();
+      expect((await run()).failed).toBe(1);
+      await voidInvoice(w.roles.bookkeeper, sent, 'Not needed');
+      await due();
+      refuse();
+      // One more refusal is waiting: only the void itself may meet it.
+      expect((await run()).failed).toBe(1);
+      expect(sandbox.requests.at(-1)!.path).toBe('invoice?void');
+      await due();
+      expect(await run()).toMatchObject({ failed: 0, conflicts: 0 });
+      expect((await inQuickBooks(sent)).remote).toMatchObject({ Voided: true });
+    },
+    WIDE.timeout,
+  );
+
+  it(
+    'finishes a deposit that never landed and was voided before the retry',
+    async () => {
+      const paid = await recordPayment(w.roles.bookkeeper, {
+        customerId: w.customer,
+        receivedOn: inM(20),
+        method: 'check',
+        reference: '7400',
+        amountCents: B(74000),
+        depositToAccountId: null,
+        memo: null,
+        applications: [],
+      });
+      await run();
+      const deposits = sandbox.count('Deposit');
+      const id = await makeDeposit(w.roles.bookkeeper, {
+        bankAccountId: w.account['1000']!,
+        depositedOn: inM(20),
+        paymentIds: [paid.id],
+        feeCents: B(0),
+        feeAccountId: null,
+        memo: null,
+      });
+      sandbox.fail({ kind: 'timeout', match: 'deposit' });
+      expect((await run()).failed).toBe(1);
+      await voidDeposit(w.roles.bookkeeper, id, 'Wrong day');
+      await due();
+      expect(await run()).toMatchObject({ failed: 0, parked: 0 });
+      expect(sandbox.count('Deposit')).toBe(deposits);
+      expect((await objects('deposit')).find((row) => row.local_id === id)).toMatchObject({
+        status: 'skipped',
+        remote_id: null,
+      });
+    },
+    WIDE.timeout,
+  );
+
+  it(
+    'finds a change or a delete made in QuickBooks while the answer to our edit was lost',
+    async () => {
+      const id = await sendNewInvoice(w, inM(20), '751.00');
+      await run();
+      await edit(id, '752.00');
+      await loseAnswer();
+      const { remote } = await inQuickBooks(id);
+      const lines = remote.Line as { Amount: number; DetailType: string }[];
+      sandbox.editInQuickBooks('Invoice', remote.Id, {
+        Line: [{ ...lines[0]!, Amount: 759 }, ...lines.slice(1)],
+      });
+      await readRemoteChanges(w.owner, { force: true, settleSeconds: 0 });
+      await due();
+      expect(await run()).toMatchObject({ failed: 0, conflicts: 1 });
+      const conflict = async () =>
+        (await accountingPage(w.owner)).conflicts.find((row) => row.ledger?.totalCents?.startsWith('75'))!;
+      await resolveConflict(w.owner, (await conflict()).id, 'send_ledger');
+      await run();
+      expect((await inQuickBooks(id)).remote.TotalAmt).toBe(752);
+
+      await edit(id, '753.00');
+      await loseAnswer();
+      sandbox.deleteInQuickBooks('Invoice', remote.Id);
+      await readRemoteChanges(w.owner, { force: true, settleSeconds: 0 });
+      await resolveConflict(w.owner, (await conflict()).id, 'send_ledger');
+      await due();
+      await run();
+      const again = await inQuickBooks(id);
+      expect(again.row.remote_id).not.toBe(remote.Id);
+      expect(again.remote).toMatchObject({ TotalAmt: 753 });
     },
     WIDE.timeout,
   );

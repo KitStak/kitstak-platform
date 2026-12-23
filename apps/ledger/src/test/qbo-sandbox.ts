@@ -383,6 +383,9 @@ export class QboSandbox {
       table.set(current.Id, updated);
       return { [entity]: updated, time: now };
     }
+    // A deposit or journal entry with nothing on it is refused.
+    if ((entity === 'Deposit' || entity === 'JournalEntry') && !(body.Line as unknown[] | undefined)?.length)
+      return this.required('Line');
     if (entity === 'Item' || entity === 'Account' || entity === 'Customer' || entity === 'Vendor') {
       const nameKey = entity === 'Customer' || entity === 'Vendor' ? 'DisplayName' : 'Name';
       const taken = ['Customer', 'Vendor'].includes(entity)
