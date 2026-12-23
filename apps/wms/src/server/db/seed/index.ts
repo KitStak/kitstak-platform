@@ -46,6 +46,7 @@ import { syncAllClientsToCore, syncAllProductsToCore } from '@/server/repositori
 import { repairPoStatusDrift } from '@/server/repositories/purchase-orders-integrity';
 import { recalcKitInventory } from '@/server/repositories/kits';
 import { dbGet, mapSeq } from '@/server/db/sql';
+import { resolveSeedPassword } from '@kitstak/db/seed-target';
 
 export const DEFAULT_SEED = 20261105;
 
@@ -125,6 +126,8 @@ export async function countRows(db: AppDb): Promise<Record<string, number>> {
 export async function runSeed(db: AppDb, opts: SeedOptions): Promise<SeedReport> {
   if (isRuntimeInstalled()) throw new Error('A seed is already running in this process');
   const seed = opts.seed ?? DEFAULT_SEED;
+  // Before anything is wiped: production never gets the demo password from the repository (F-144).
+  const password = resolveSeedPassword({ given: opts.password, devDefault: DEFAULT_SEED_PASSWORD });
   installRuntime(seed, utcAt(60, 14));
   try {
     resetSerials();
@@ -133,7 +136,7 @@ export async function runSeed(db: AppDb, opts: SeedOptions): Promise<SeedReport>
     resetReturnState();
     await wipeAllRows(db);
     const env: SeedEnv = { db, rng: new Rng(seed), files: opts.files };
-    const refs = await setup(env, opts.password ?? DEFAULT_SEED_PASSWORD);
+    const refs = await setup(env, password);
     const w: World = {
       env,
       queue: createEventQueue(ANCHOR_MS),
