@@ -207,7 +207,9 @@ BEGIN
     IF tbl.ns='core' THEN
       IF tbl.t='notification_items' THEN
         -- No shared grant or policy: each app reaches only its own rows, through the policy its
-        -- own migration gives its guard role (CORE-17).
+        -- own migration gives its guard role (CORE-17). A grant left by a rehearsal goes, so the
+        -- result is the same on every database.
+        REVOKE ALL ON core.notification_items FROM kitstak_auth, kitstak_scoped, kitstak_portal;
         CONTINUE;
       END IF;
       IF tbl.t IN ('member','organization','team','team_member','invitation','user_last_org') THEN
