@@ -968,6 +968,90 @@ describe.skipIf(!ready)('QuickBooks Online sync on the database', () => {
   );
 
   it(
+    'voids an invoice emailed from QuickBooks while the answer to our edit was lost',
+    async () => {
+      for (const edited of [true, false]) {
+        const id = await sendNewInvoice(w, inM(20), '761.00');
+        await run();
+        await edit(id, '762.00');
+        await loseAnswer();
+        const { remote } = await inQuickBooks(id);
+        sandbox.editInQuickBooks('Invoice', remote.Id, { EmailStatus: 'EmailSent' });
+        await readRemoteChanges(w.owner, { force: true, settleSeconds: 0 });
+        if (!edited) {
+          await due();
+          expect(await run()).toMatchObject({ failed: 0, conflicts: 0 });
+          expect((await inQuickBooks(id)).row.remote_sync_token).toBe(
+            (await inQuickBooks(id)).remote.SyncToken,
+          );
+        }
+        await voidInvoice(w.roles.bookkeeper, id, 'Not needed');
+        await due();
+        if (edited) {
+          // The answer to the void is lost too, after the token was read again.
+          sandbox.fail({ kind: 'timeout_after_write', match: 'invoice' });
+          await run();
+          await due();
+        }
+        expect(await run()).toMatchObject({ failed: 0, conflicts: 0 });
+        expect((await inQuickBooks(id)).remote).toMatchObject({ Voided: true });
+        expect((await queue()).filter((item) => item.local_id === id)).toEqual([]);
+      }
+    },
+    WIDE.timeout,
+  );
+
+  it(
+    'does not take "that number is used" as proof that a send whose answer was lost never landed',
+    async () => {
+      const id = await sendNewInvoice(w, inM(20), '771.00');
+      await loseAnswer();
+      await voidInvoice(w.roles.bookkeeper, id, 'Not needed');
+      await due();
+      sandbox.fail({
+        kind: 'fault',
+        match: 'invoice',
+        code: '6140',
+        message: 'Duplicate Document Number Error',
+      });
+      expect((await run()).failed).toBe(1);
+      expect((await inQuickBooks(id)).row.status).toBe('failed');
+      await due();
+      expect(await run()).toMatchObject({ failed: 0, conflicts: 0 });
+      expect((await inQuickBooks(id)).remote).toMatchObject({ Voided: true });
+    },
+    WIDE.timeout,
+  );
+
+  it(
+    'remembers what landed when the sign in is refused before the rest of the send',
+    async () => {
+      const invoiceId = await sendNewInvoice(w, inM(20), '781.00');
+      await run();
+      const memos = sandbox.count('CreditMemo');
+      const writeOff = await writeOffInvoice(w.roles.bookkeeper, {
+        invoiceId,
+        amountCents: B(1500),
+        date: inM(21),
+        accountId: null,
+        reason: 'Rounding',
+      });
+      // The credit memo lands. The payment that applies it meets a 401, and the refresh is refused.
+      sandbox.fail({ kind: 'unauthorized', match: 'payment' });
+      sandbox.refuseRefresh = true;
+      await run();
+      expect(sandbox.count('CreditMemo')).toBe(memos + 1);
+      sandbox.refuseRefresh = false;
+      await connect(w.owner);
+      await reverseWriteOff(w.owner, writeOff.id);
+      await due();
+      expect(await run()).toMatchObject({ ran: true, failed: 0, conflicts: 0 });
+      expect(sandbox.count('CreditMemo')).toBe(memos);
+    },
+    WIDE.timeout,
+  );
+
+  it(
     'turns a change made in QuickBooks into a conflict through the signed webhook, and settles both ways',
     async () => {
       const [invoice] = (await objects('invoice')).filter((row) => row.local_id === docs.invoiceId);

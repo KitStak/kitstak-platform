@@ -96,6 +96,13 @@ type Outcome = 'pushed' | 'voided' | 'unchanged' | 'skipped' | 'conflict';
 /** The answers that mean QuickBooks did not take the write. */
 const SAID_NO: ReadonlySet<SyncErrorKind> = new Set(['refused', 'duplicate', 'not_found', 'stale']);
 
+/**
+ * Whether the answer means nothing was taken. After a lost answer, "that document number is used"
+ * (6140) may be about our own first send, so it proves nothing then and stays a visible failure.
+ */
+const saidNo = (error: SyncError, asked: boolean): boolean =>
+  SAID_NO.has(error.kind) && !(asked && error.remoteCode === '6140');
+
 class Session {
   private readonly ids = new Map<string, string>();
   private readonly links = new Map<string, { id: string; type: string }>();
@@ -114,9 +121,15 @@ class Session {
       return await fn(this.conn);
     } catch (error) {
       if (!(isSyncError(error) && error.kind === 'auth')) throw error;
-      const tokens = await refreshTokens(this.ctx, this.provider, this.conn);
-      this.conn = { ...this.conn, tokens };
-      return fn(this.conn);
+      try {
+        const tokens = await refreshTokens(this.ctx, this.provider, this.conn);
+        this.conn = { ...this.conn, tokens };
+        return await fn(this.conn);
+      } catch (later) {
+        // What the first try saved there stays known, whatever stopped the second.
+        if (isSyncError(later)) later.landed ??= error.landed;
+        throw later;
+      }
     }
   }
 
@@ -493,9 +506,11 @@ class Session {
       try {
         first = await this.push(doc, remote, remoteHash, version, ASKED_SEVERAL, unanswered);
       } catch (error) {
-        if (!doc.voided || !isSyncError(error) || !SAID_NO.has(error.kind)) throw error;
+        if (!doc.voided || !isSyncError(error) || !saidNo(error, true)) throw error;
         // A repeated request id is answered, not refused, so the first send never landed: only the void is left.
-        return this.sendVoid(doc, error.landed ?? remote, version, null);
+        if (!error.landed) return this.sendVoid(doc, remote, version, null);
+        await this.savePush(doc, error.landed, version, { status: 'pending', pushedHash: null });
+        return this.sendVoid(doc, error.landed, version + 1, null);
       }
       if (!first) return 'conflict';
       await this.savePush(doc, first, version, { status: 'pending', pushedHash: null });
@@ -505,16 +520,19 @@ class Session {
     }
     if (doc.voided) return this.sendVoid(doc, remote, version, null);
     const before = unanswered === ASKED + hash ? unanswered : null;
-    const ref = await this.push(doc, remote, remoteHash, version, ASKED + hash, before);
-    if (!ref) return 'conflict';
+    const sent = await this.push(doc, remote, remoteHash, version, ASKED + hash, before);
+    if (!sent) return 'conflict';
+    let ref: RemoteRef = sent;
     if (before) {
       // This may be the first answer again, so look whether someone changed the record there since.
-      const current = await this.call((conn) => this.provider.read(conn, ref.remoteType, ref.remoteId));
+      const current = await this.call((conn) => this.provider.read(conn, sent.remoteType, sent.remoteId));
       if (!current || this.provider.ownedHashOf(ref.remoteType, current) !== ref.ownedHash) {
         await this.savePush(doc, ref, version, { status: 'pending', pushedHash: null });
         await this.markConflict(doc, ref, current, current ? 'changed_in_remote' : 'deleted_in_remote');
         return 'conflict';
       }
+      // Something Ledger does not own may have changed there, which moves the token.
+      if (current.SyncToken !== undefined) ref = { ...ref, syncToken: String(current.SyncToken) };
     }
     await this.savePush(doc, ref, version, { status: 'synced', pushedHash: hash });
     return 'pushed';
@@ -525,6 +543,7 @@ class Session {
     remote: RemoteRef | null,
     version: number,
     existing: SyncObjectRow | null,
+    retoken = true,
   ): Promise<Outcome> {
     const { localType, localId } = doc;
     if (!remote) {
@@ -539,11 +558,28 @@ class Session {
       return 'skipped';
     }
     if (existing?.pushedHash === 'void') return 'unchanged';
-    const done = await this.call((conn) =>
-      this.provider.voidDoc(conn, localType, remote, (part) =>
-        requestIdFor(this.ctx.orgId, localType, localId, version, part),
-      ),
-    );
+    let done: RemoteRef;
+    try {
+      done = await this.call((conn) =>
+        this.provider.voidDoc(conn, localType, remote, (part) =>
+          requestIdFor(this.ctx.orgId, localType, localId, version, part),
+        ),
+      );
+    } catch (error) {
+      if (!(isSyncError(error) && error.kind === 'stale' && retoken)) throw error;
+      const current = await this.call((conn) => this.provider.read(conn, remote.remoteType, remote.remoteId));
+      if (current && this.provider.ownedHashOf(remote.remoteType, current) !== remote.ownedHash) {
+        await this.markConflict(doc, remote, current, 'changed_in_remote');
+        return 'conflict';
+      }
+      // Only fields Ledger does not own changed there: void on the new token, saved first so a retry asks the same.
+      const fresh: RemoteRef = {
+        ...remote,
+        syncToken: current?.SyncToken === undefined ? remote.syncToken : String(current.SyncToken),
+      };
+      await this.savePush(doc, fresh, version, { status: 'pending', pushedHash: null });
+      return this.sendVoid(doc, fresh, version + 1, null, false);
+    }
     await this.savePush(doc, { ...done, ownedHash: 'void' }, version, {
       status: 'synced',
       pushedHash: 'void',
@@ -582,7 +618,7 @@ class Session {
           localType,
           localId,
           status: 'pending',
-          pushedHash: SAID_NO.has(error.kind) ? null : before,
+          pushedHash: saidNo(error, before !== null) ? null : before,
         });
       throw error;
     }
