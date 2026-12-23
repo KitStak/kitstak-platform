@@ -1,0 +1,187 @@
+/**
+ * The CRM board rule on every CRM read in Projects (AZ-03, F-137): a person sees a deal, account,
+ * contact or update here only when the CRM would show them its board. Runs against the database.
+ */
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
+import type { DomainContext } from '@/server/domain/_shared';
+import { addLink } from '@/server/domain/links';
+import { createProjectOperation } from '@/server/operations/projects';
+import { dealFactsFor, getCrmItems, searchCrmItems } from './crm';
+import { customer360 } from './customer360';
+import { getRecordDetail } from './record-detail';
+
+const ready = await databaseReady([
+  'pm.projects',
+  'crm.items',
+  'crm.board_members',
+  'crm.updates',
+  'core.entitlements',
+]);
+
+describe.skipIf(!ready)('CRM board rule on Projects reads', () => {
+  let org: TestOrg;
+  let owner: DomainContext, member: DomainContext, leadsGuest: DomainContext, outsider: DomainContext;
+  let project: { id: string; crmItemId: string | null; crmCustomerId: string | null };
+  const ids = {
+    workspace: randomUUID(),
+    deals: randomUUID(),
+    leads: randomUUID(),
+    accounts: randomUUID(),
+    contacts: randomUUID(),
+    bigDeal: randomUUID(),
+    lead: randomUUID(),
+    account: randomUUID(),
+    contact: randomUUID(),
+  };
+
+  const board = async (id: string, name: string, kind: string) => {
+    await org.query(
+      "insert into crm.boards(id,org_id,workspace_id,name,kind,position,privacy) values($1,$2,$3,$4,$5,'a0','private')",
+      [id, org.orgId, ids.workspace, name, kind],
+    );
+    const group = randomUUID();
+    await org.query(
+      "insert into crm.groups(id,org_id,board_id,title,position) values($1,$2,$3,'Open','a0')",
+      [group, org.orgId, id],
+    );
+    return group;
+  };
+  const item = (id: string, boardId: string, group: string, name: string, values: unknown) =>
+    org.query(
+      `insert into crm.items(id,org_id,board_id,group_id,name,position,"values") values($1,$2,$3,$4,$5,'a0',$6::jsonb)`,
+      [id, org.orgId, boardId, group, name, JSON.stringify(values)],
+    );
+  const strip = (ctx: DomainContext) => customer360(ctx, project, { recentOrders: false });
+
+  beforeAll(async () => {
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+    org = await createTestOrg('crm-visibility');
+    owner = await org.member('owner');
+    member = await org.member('member');
+    leadsGuest = await org.member('guest', 'Leads guest');
+    outsider = await org.member('guest', 'Outside guest');
+    await org.query(
+      "insert into core.entitlements(org_id,module,status,source) values($1,'projects','active','manual'),($1,'crm','active','manual')",
+      [org.orgId],
+    );
+    await org.query("insert into crm.workspaces(id,org_id,name,position) values($1,$2,'Sales','a0')", [
+      ids.workspace,
+      org.orgId,
+    ]);
+    const dealsGroup = await board(ids.deals, 'Deals', 'deals');
+    const leadsGroup = await board(ids.leads, 'Leads', 'deals');
+    const accountsGroup = await board(ids.accounts, 'Accounts', 'accounts');
+    const contactsGroup = await board(ids.contacts, 'Contacts', 'contacts');
+    await item(ids.contact, ids.contacts, contactsGroup, 'Dana Buyer', {
+      email: { email: 'dana@buyer.example' },
+    });
+    await item(ids.account, ids.accounts, accountsGroup, 'Northwind', {
+      contacts: { itemIds: [ids.contact] },
+    });
+    await item(ids.bigDeal, ids.deals, dealsGroup, 'Northwind master agreement', {
+      deal_value: { amount: 420000, currency: 'USD' },
+      account: { itemIds: [ids.account] },
+      contacts: { itemIds: [ids.contact] },
+    });
+    await item(ids.lead, ids.leads, leadsGroup, 'Northwind pilot lead', {
+      deal_value: { amount: 500, currency: 'USD' },
+      account: { itemIds: [ids.account] },
+    });
+    await org.query(
+      `insert into crm.updates(org_id,board_id,item_id,author_id,body,body_text) values($1,$2,$3,$4,'{}'::jsonb,'Board price floor agreed')`,
+      [org.orgId, ids.deals, ids.bigDeal, owner.userId],
+    );
+    await org.query('insert into crm.board_members(org_id,board_id,user_id) values($1,$2,$3)', [
+      org.orgId,
+      ids.leads,
+      leadsGuest.userId,
+    ]);
+    project = await createProjectOperation.run({ name: 'Northwind launch', crmItemId: ids.bigDeal }, owner);
+    // Record detail is only read for a record some project or task links to.
+    await addLink(owner, { projectId: project.id, targetType: 'crm_item', targetId: ids.bigDeal });
+  });
+  afterAll(async () => {
+    vi.unstubAllEnvs();
+    await org?.destroy();
+  });
+
+  it('shows an owner the whole CRM picture, as before', async () => {
+    const data = await strip(owner);
+    expect(data.crm?.headline).toMatchObject({ id: ids.bigDeal, amount: 420000, linked: true });
+    expect(data.crm?.deals.map((deal) => deal.id).sort()).toEqual([ids.bigDeal, ids.lead].sort());
+    expect(data.crm?.openPipeline).toBe(420500);
+    expect(data.crm?.contacts).toMatchObject([{ id: ids.contact, email: 'dana@buyer.example' }]);
+    expect(data.crm?.lastTouch?.text).toBe('Board price floor agreed');
+    expect(data.account).toMatchObject({ id: ids.account, name: 'Northwind' });
+    expect((await getRecordDetail(owner, 'crm_item', ids.bigDeal))?.title).toBe('Northwind master agreement');
+    expect((await dealFactsFor(owner, ids.bigDeal))?.itemId).toBe(ids.bigDeal);
+  });
+
+  it('shows a guest on one board only that board: no deal, value, contact, update or total from another', async () => {
+    const data = await strip(leadsGuest);
+    expect(data.crm?.deals.map((deal) => deal.id)).toEqual([ids.lead]);
+    expect(data.crm?.headline).toMatchObject({ id: ids.lead, amount: 500, linked: false });
+    expect(data.crm?.openPipeline).toBe(500);
+    expect(data.crm?.wonValue).toBe(0);
+    expect(data.crm?.contacts).toEqual([]);
+    expect(data.crm?.lastTouch).toBeNull();
+    expect(data.account).toBeNull();
+    const text = JSON.stringify(data);
+    for (const hidden of [
+      ids.bigDeal,
+      'master agreement',
+      '420000',
+      '420500',
+      'dana@buyer.example',
+      'Dana Buyer',
+      'price floor',
+    ])
+      expect(text).not.toContain(hidden);
+  });
+
+  it('shows a guest with no CRM board no CRM part at all', async () => {
+    const data = await strip(outsider);
+    expect(data.crm).toBeNull();
+    expect(data.account).toBeNull();
+    expect(data.risks.filter((risk) => risk.app === 'crm')).toEqual([]);
+  });
+
+  it('applies the rule to record detail, lookups, the picker and deal facts', async () => {
+    expect(await getRecordDetail(leadsGuest, 'crm_item', ids.bigDeal)).toBeNull();
+    expect([...(await getCrmItems(leadsGuest, [ids.bigDeal, ids.lead], 'read')).keys()]).toEqual([ids.lead]);
+    expect((await searchCrmItems(leadsGuest, { query: 'Northwind' })).map((row) => row.id)).toEqual([
+      ids.lead,
+    ]);
+    expect(await dealFactsFor(leadsGuest, ids.bigDeal)).toBeNull();
+    expect((await searchCrmItems(outsider, { query: 'Northwind' })).length).toBe(0);
+    // A member reaches main boards of an open workspace, not these private ones.
+    expect((await searchCrmItems(member, { query: 'Northwind' })).length).toBe(0);
+    expect((await getCrmItems(member, [ids.bigDeal], 'read')).size).toBe(0);
+  });
+
+  it('does not let a person link a record on a board they cannot see', async () => {
+    await expect(
+      addLink(member, { projectId: project.id, targetType: 'crm_item', targetId: ids.lead }),
+    ).rejects.toThrow(/CRM record/);
+    await org.query('insert into crm.board_members(org_id,board_id,user_id) values($1,$2,$3)', [
+      org.orgId,
+      ids.leads,
+      member.userId,
+    ]);
+    const viaBoard: DomainContext = { ...member };
+    await addLink(viaBoard, { projectId: project.id, targetType: 'crm_item', targetId: ids.lead });
+    expect(
+      await org.query(
+        "select target_id from pm.integration_links where project_id=$1 and target_type='crm_item'",
+        [project.id],
+      ),
+    ).toContainEqual({ target_id: ids.lead });
+  });
+
+  it('keeps jobs and automations reading for the organization', async () => {
+    const job: DomainContext = { ...outsider, actorKind: 'automation' };
+    expect([...(await getCrmItems(job, [ids.bigDeal])).keys()]).toEqual([ids.bigDeal]);
+  });
+});

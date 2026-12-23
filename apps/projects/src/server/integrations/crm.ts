@@ -2,6 +2,9 @@
  * Read-only access to KitStak CRM records (crm.boards / crm.items / crm.columns) through the
  * shared database. Deals live on `kind='deals'` boards, accounts on `kind='accounts'` boards;
  * the deal stage label comes from the board's `stage` status column settings.
+ *
+ * Every read here follows the CRM board rule for the reader (AZ-03, F-137, `crm-viewer.ts`): a
+ * record on a board the CRM would not show this person is not found, searched or linked.
  */
 import { crmRead } from '@kitstak/db/crm-read';
 import 'server-only';
@@ -20,6 +23,7 @@ import {
   type EntitlementsDb,
   type SiblingUse,
 } from '@kitstak/entitlements';
+import { crmItemsVisible, visibleCrmItemIds } from './crm-viewer';
 import { integrationAvailability } from './detect';
 
 export type CrmItemKind = 'deals' | 'accounts';
@@ -81,9 +85,11 @@ export async function searchCrmItems(
   const kinds = options.kinds?.length ? [...options.kinds] : ['deals', 'accounts'];
   const term = `%${(options.query ?? '').trim().replace(/[%_]/g, (m) => `\\${m}`)}%`;
   try {
+    const visible = await crmItemsVisible(ctx);
     const result = await db.execute<Row>(sql`${SELECT(ctx.orgId)}
       where i.org_id = ${ctx.orgId} and b.kind::text = any(${sql.param(kinds)}::text[]) and i.deleted_at is null and i.archived_at is null
         and b.deleted_at is null and i.parent_item_id is null and i.name ilike ${term}
+        and ${visible}
       order by i.updated_at desc limit ${Math.min(options.limit ?? 20, 50)}`);
     return result.rows.map((row) => toRef(ctx, row));
   } catch (error) {
@@ -113,6 +119,9 @@ export async function assertCrmReference(
   const facts = await dealFacts(tx, ctx.orgId, itemId);
   if (!facts || (type && facts.boardKind !== (type === 'crm_item' ? 'deal' : 'account')))
     throw invalid('That CRM record is not available in this workspace.');
+  // The same answer as a record that does not exist: a hidden board is not confirmed.
+  if (!(await visibleCrmItemIds(ctx, [itemId], tx as unknown as Pick<typeof db, 'execute'>)).has(itemId))
+    throw invalid('That CRM record is not available in this workspace.');
 }
 
 /** Resolve CRM items by id (chips, link refresh). Missing/foreign ids are omitted. */
@@ -128,8 +137,10 @@ export async function getCrmItems(
   const valid = ids.filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   if (valid.length === 0 || !(await integrationAvailability(ctx, use)).crm) return new Map();
   try {
+    const visible = await crmItemsVisible(ctx);
     const result = await db.execute<Row>(sql`${SELECT(ctx.orgId)}
-      where i.org_id = ${ctx.orgId} and i.id = any(${sql.param(valid)}::uuid[]) and i.deleted_at is null`);
+      where i.org_id = ${ctx.orgId} and i.id = any(${sql.param(valid)}::uuid[]) and i.deleted_at is null
+        and ${visible}`);
     return new Map(result.rows.map((row) => [row.id, toRef(ctx, row)]));
   } catch (error) {
     console.error('[projects] CRM lookup failed', error);
@@ -140,7 +151,8 @@ export async function getCrmItems(
 /**
  * Deal facts for the program wizard (docs/programs/SPEC.md 6.2): value, currency, won flag,
  * account and the rates read from the deal's columns, through the shared reader in
- * `@kitstak/db/crm-deal-facts`. Null when CRM is not installed or the deal is not in this org.
+ * `@kitstak/db/crm-deal-facts`. Null when CRM is not installed, the deal is not in this org, or
+ * the reader may not see its board.
  */
 export async function dealFactsFor(
   ctx: DomainContext,
@@ -148,6 +160,7 @@ export async function dealFactsFor(
 ): Promise<import('@kitstak/db/crm-deal-facts').CrmDealFacts | null> {
   const { dealFacts } = await import('@kitstak/db/crm-deal-facts');
   try {
+    if (!(await visibleCrmItemIds(ctx, [itemId])).has(itemId)) return null;
     return await dealFacts(db as unknown as import('@kitstak/db/crm-deal-facts').Executor, ctx.orgId, itemId);
   } catch {
     return null;
