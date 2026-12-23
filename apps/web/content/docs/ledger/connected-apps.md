@@ -26,6 +26,10 @@ Ledger works on its own, and fills in more of itself with each KitStak app you a
 | [Projects](/docs/projects) | Collections follow ups and close checklist items, as tasks with an owner and a due date.                                                          |
 | The Portal                 | A money owed to you tile and a bills due tile on the launcher home.                                                                               |
 
+## See a customer or vendor across apps
+
+Open a customer or a vendor and press **See across apps**. A panel opens on the right with what each app you can use knows about them: for a customer, their details, projects, what they owe and their profit in Pulse; for a vendor, their details and what you owe. You see only the parts your role in each app lets you see, and each part links to the full page.
+
 ## Pulse earned and Ledger billed
 
 Pulse's rule stays the same: profit uses what the work earned, and invoices never change it. Ledger holds what was billed and what was collected. You see both side by side.

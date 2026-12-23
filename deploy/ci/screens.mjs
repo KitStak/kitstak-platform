@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { LOCAL_ONLY_PROXY } from '../../packages/config/playwright/local-hosts.mjs';
 import { demoPassword } from '../dev/demo-password.mjs';
 import { routes } from '../dev/shot-routes.mjs';
 import { checkFlows } from './screen-flows.mjs';
@@ -246,7 +247,10 @@ async function main() {
   mkdirSync('test-results', { recursive: true });
   mkdirSync(out);
   phase = 'launching Chromium';
-  const browser = await chromium.launch({ executablePath: env.CHROMIUM_EXECUTABLE_PATH });
+  const browser = await chromium.launch({
+    proxy: LOCAL_ONLY_PROXY,
+    executablePath: env.CHROMIUM_EXECUTABLE_PATH,
+  });
   try {
     const people = await Promise.all(['owner', 'viewer', 'custom'].map((role) => profile(browser, role)));
     // The DB-backed IP limit of 120 session checks resets after a minute

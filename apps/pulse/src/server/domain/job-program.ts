@@ -23,7 +23,7 @@ import {
 } from '@/server/integrations/programs';
 import type { JobProgramDTO, JobProgramBlockDTO, JobProgramVariantDTO } from '@/lib/types';
 import { moneyOut, rows, todayInZone, type DomainContext } from './_shared';
-import { requirePulse } from './access';
+import { mayPulse, requirePulse } from './access';
 import { getJobRowForReader } from './jobs';
 import { jobProgramMirrors } from './program-feed';
 import { pendingProgramEvents } from './sync-programs';
@@ -154,7 +154,7 @@ export const getJobProgram = scoped(async function getJobProgram(
     pendingSync: false,
     pendingSince: null,
     lastSyncAt: null,
-    canSync: access.role === 'owner' || access.role === 'admin' || access.role === 'manager',
+    canSync: mayPulse(ctx, access, 'job:manage'),
     readOnly: false,
   };
   const mirrors = await jobProgramMirrors(db, ctx, job.id);

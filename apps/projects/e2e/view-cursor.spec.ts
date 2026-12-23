@@ -1,8 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
+import { localUrl } from '@kitstak/config/playwright/local-hosts';
 
 /** Sign in through the auth API (the trusted origin is the app's configured URL). */
 async function signIn(page: Page) {
-  const origin = process.env.E2E_AUTH_ORIGIN ?? 'http://localhost:3400';
+  const origin = localUrl(
+    process.env.E2E_AUTH_ORIGIN ?? 'http://localhost:3400',
+    'E2E_AUTH_ORIGIN or E2E_BASE_URL',
+  );
   const response = await page.request.post('/api/auth/sign-in/email', {
     data: { email: 'admin@kitstak.io', password: 'KitStak-Demo-2026!' },
     headers: { origin },

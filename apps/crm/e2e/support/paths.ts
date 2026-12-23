@@ -4,6 +4,7 @@
  * global setup and `tsx` scripts alike.
  */
 import path from 'node:path';
+import { localUrl } from '@kitstak/config/playwright/local-hosts';
 
 /** Repository root (this file lives in `<root>/e2e/support`). */
 export const REPO_ROOT = path.resolve(__dirname, '..', '..');
@@ -11,10 +12,10 @@ export const REPO_ROOT = path.resolve(__dirname, '..', '..');
 export const DEV_PORT = 3100;
 export const DEFAULT_BASE_URL = `http://localhost:${DEV_PORT}`;
 
-/** Base URL used by every harness tool. Override with `E2E_BASE_URL`. */
+/** Base URL used by every harness tool. Override with `E2E_BASE_URL`, on this machine only (F-147). */
 export function baseUrl(): string {
   const raw = process.env.E2E_BASE_URL?.trim();
-  return (raw && raw.length > 0 ? raw : DEFAULT_BASE_URL).replace(/\/+$/, '');
+  return localUrl((raw && raw.length > 0 ? raw : DEFAULT_BASE_URL).replace(/\/+$/, ''), 'E2E_BASE_URL');
 }
 
 export const QA_DIR = path.join(REPO_ROOT, '.qa');
