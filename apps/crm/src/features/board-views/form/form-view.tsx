@@ -64,7 +64,7 @@ import type { BoardPayloadDto, ColumnDto, ViewDto } from '@/server/services/cont
 import {
   isFormColumn,
   NAME_QUESTION_KEY,
-  parseFormSettings,
+  parseBuilderSettings,
   SERVER_FORM_KEYS,
   toPublicForm,
   type FormQuestion,
@@ -76,6 +76,7 @@ import { todayIso } from '../lib/dates';
 import type { BoardViewProps } from '../types';
 import { DesignPanel, QuestionPanel, SettingsPanel } from './form-panels';
 import { PublicForm } from './public-form';
+import { useInstantConfig } from './use-instant-config';
 
 type Tab = 'build' | 'design' | 'settings';
 
@@ -326,9 +327,9 @@ export function FormView({ boardId, view, className }: BoardViewProps) {
     [columns],
   );
   const boardName = board?.name;
-  const formConfig = view.config.form;
+  const [formConfig, showConfig] = useInstantConfig(view.config.form);
   const settings = useMemo(
-    () => parseFormSettings(formConfig, formColumns, boardName ? `${boardName} intake` : ''),
+    () => parseBuilderSettings(formConfig, formColumns, boardName ? `${boardName} intake` : ''),
     [formConfig, formColumns, boardName],
   );
   const publicForm = useMemo(
@@ -351,7 +352,11 @@ export function FormView({ boardId, view, className }: BoardViewProps) {
   const selectedColumn = selectedQuestion ? columnByKey.get(selectedQuestion.columnKey) : undefined;
 
   // Only send what the builder owns; token / published / responseCount stay server-owned.
-  const update = (patch: Partial<FormSettings>) => save(builderFields({ ...settings, ...patch }));
+  const update = (patch: Partial<FormSettings>) => {
+    const next = { ...settings, ...patch };
+    showConfig(next);
+    save(builderFields(next));
+  };
   const updateQuestion = (columnKey: string, patch: Partial<FormQuestion>) =>
     update({
       questions: settings.questions.map((question) =>

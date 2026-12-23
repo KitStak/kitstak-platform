@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { resolveAccess } from './access';
 import { ledgerAllows } from './authorize';
-import { ledgerAssignments, rightsFor } from './rights';
+import { ledgerAssignments, rightsFor, rightsOf } from './rights';
 import { LEDGER_RIGHTS, LEDGER_ROLES } from './types';
 
 const reader = { orgId: 'org', userId: 'user' };
@@ -20,6 +20,21 @@ describe('Ledger rights through the central model', () => {
         );
     },
   );
+
+  // AZ-21: the server read `access.rights` in some places and asked `ledgerAllows` in others. Both read the
+  // same grants, so asking the central check changes nothing, for built in and custom roles.
+  it.each(LEDGER_ROLES)('answers the same as the listed rights for %s with a custom role added', (role) => {
+    const custom: ReturnType<typeof ledgerAssignments>[number] = {
+      app: 'ledger',
+      role: 'custom',
+      permissions: ['ledger.bills.approve', 'ledger.money.read'],
+      scopes: {},
+    };
+    const granted = ledgerAssignments({ role, canApproveBills: true, seesBalances: true });
+    for (const assignments of [[], granted, [custom], [...granted, custom]])
+      for (const right of LEDGER_RIGHTS)
+        expect(ledgerAllows(reader, assignments, right), right).toBe(rightsOf(assignments).includes(right));
+  });
 
   it('gives no access without a role or a switch, and no bill approval from the switch outside bookkeepers', () => {
     expect(ledgerAssignments({ role: 'none' })).toEqual([]);
