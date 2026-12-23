@@ -4,6 +4,7 @@
  */
 import 'server-only';
 import { eq } from 'drizzle-orm';
+import { FRESH_SESSION_MS, isFresh } from '@kitstak/permissions/sensitive';
 import { account, user } from '@kitstak/db/schema';
 import { db } from '@/server/db';
 
@@ -44,12 +45,9 @@ export async function getAccountFacts(userId: string): Promise<AccountFacts | nu
  * How long after signing in a person may set their first password without signing in again. The
  * same 15 minutes the shared sign in layer calls a fresh session.
  */
-export const FRESH_SESSION_MINUTES = 15;
+export const FRESH_SESSION_MINUTES = FRESH_SESSION_MS / 60_000;
 
-/** True when the session was made in the last `FRESH_SESSION_MINUTES`. */
+/** True when the session was made in the last `FRESH_SESSION_MINUTES` (the common rule's `isFresh`). */
 export function isFreshSession(createdAt: Date | string | null | undefined, now: Date = new Date()): boolean {
-  if (!createdAt) return false;
-  const made = createdAt instanceof Date ? createdAt.getTime() : Date.parse(createdAt);
-  if (Number.isNaN(made)) return false;
-  return now.getTime() - made <= FRESH_SESSION_MINUTES * 60_000;
+  return isFresh(createdAt, now);
 }

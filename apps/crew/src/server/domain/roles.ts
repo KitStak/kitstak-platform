@@ -5,6 +5,7 @@
  */
 import 'server-only';
 import {
+  refusalMessage,
   replaceAppTemplate,
   roleEditorFailure,
   usesCoreRoles,
@@ -153,8 +154,11 @@ export const setMemberRole = scoped(async function setMemberRole(
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`crew-owner:${ctx.orgId}`}))`);
     const members = await listMemberAccess(ctx, tx);
     const me = members.find((entry) => entry.userId === ctx.userId);
-    const actorRole = ctx.actorKind === 'user' ? (me?.access.role ?? 'none') : 'owner';
-    if (ctx.actorKind === 'user' && (!me || !crewAllows(ctx, me.access, 'roles:manage')))
+    // The common rule for sensitive permissions (AZ-22): a device, integration or job never grants a role, in
+    // either role mode. It acts as the owner for its own work only.
+    if (ctx.actorKind !== 'user') throw forbidden(refusalMessage({ code: 'token' }));
+    const actorRole = me?.access.role ?? 'none';
+    if (!me || !crewAllows(ctx, me.access, 'roles:manage'))
       throw forbidden('Your Crew role cannot change roles.');
     if (!isCrewRole(input.role)) throw invalid('Pick a role.', { role: 'Pick a role.' });
     if (!assignableRoles(actorRole === 'owner' ? 'owner' : 'admin').includes(input.role))

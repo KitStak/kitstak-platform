@@ -4,7 +4,13 @@ import { notFound, redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { sql } from 'drizzle-orm';
 import { loadAssignments } from '@kitstak/db/member-roles';
-import { effectivePermissions, isSensitive, getTemplate, templatesOf } from '@kitstak/permissions';
+import {
+  effectivePermissions,
+  isSensitive,
+  getTemplate,
+  sodConflicts,
+  templatesOf,
+} from '@kitstak/permissions';
 import { changeRole, editorContext, rolePath } from '@/server/role-editor';
 import { db } from '@/server/db';
 
@@ -199,12 +205,11 @@ export default async function Roles({
                 Role name
                 <input name="label" required maxLength={80} className={input} />
               </label>
-              {held.has('ledger.bills.approve') && held.has('ledger.bills.pay') && (
-                <p className="text-sm text-fg-secondary">
-                  Assign bill approval and payment to different people. Selecting both permissions lets a
-                  person perform both duties when separate approval is off.
+              {sodConflicts(held).map((pair) => (
+                <p key={pair.id} className="text-sm text-fg-secondary">
+                  {pair.warning}
                 </p>
-              )}
+              ))}
               {[false, true].map((sensitive) => {
                 const ids = [...held].filter((id) => isSensitive(id) === sensitive).sort();
                 return (

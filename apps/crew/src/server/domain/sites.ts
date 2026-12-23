@@ -8,7 +8,9 @@ import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { areas, people, settings, sites } from '@/server/db/schema';
-import { conflict, invalid, notFound } from '@/server/errors';
+import { conflict, forbidden, invalid, notFound } from '@/server/errors';
+import { defaultRoleRefusal, refusalMessage } from '@kitstak/db/member-roles';
+import { crewAssignments } from '@kitstak/crew-bridge/permissions';
 import { isDefaultMemberRole } from '@kitstak/crew-bridge';
 import { requireCrew } from './access';
 import { assertVersion, cleanText, inTx, isValidTimezone, type DomainContext } from './_shared';
@@ -30,7 +32,7 @@ export const updateGeneralSettings = scoped(async function updateGeneralSettings
   ctx: DomainContext,
   input: GeneralSettingsInput,
 ): Promise<CrewSettings> {
-  await requireCrew(ctx, 'settings:manage');
+  const access = await requireCrew(ctx, 'settings:manage');
   const fields: Record<string, string> = {};
   if (!Number.isInteger(input.weekStart) || input.weekStart < 0 || input.weekStart > 6)
     fields.weekStart = 'Pick a day.';
@@ -44,6 +46,36 @@ export const updateGeneralSettings = scoped(async function updateGeneralSettings
   if (Object.keys(fields).length > 0) throw invalid('Some fields need another look.', fields);
   return inTx(async (tx) => {
     const before = await loadSettings(ctx.orgId, tx);
+    // The common rule for sensitive permissions (AZ-22, PR-8): a new default role is granted to every member
+    // at once, so it is checked like a grant and may hold no sensitive permission. The saved value stays.
+    const nextDefault = isDefaultMemberRole(input.defaultMemberRole) ? input.defaultMemberRole : 'none';
+    if (nextDefault !== before.defaultMemberRole) {
+      if (ctx.actorKind !== 'user') throw forbidden(refusalMessage({ code: 'token' }));
+      const refusal = defaultRoleRefusal(
+        {
+          principal: {
+            kind: 'session',
+            orgId: ctx.orgId,
+            userId: ctx.userId,
+            assignments: access.assignments ?? crewAssignments(access),
+          },
+          appOwner: access.role === 'owner',
+          orgOwnerOrAdmin: ctx.orgRole === 'owner' || ctx.orgRole === 'admin',
+          signedInAt: ctx.signedInAt ?? null,
+        },
+        {
+          app: 'crew',
+          permissions: crewAssignments({
+            role: nextDefault,
+            siteIds: null,
+            linkedPersonId: null,
+          }).flatMap((grant) => grant.permissions),
+        },
+      );
+      if (refusal?.code === 'sensitive_default')
+        throw invalid(refusalMessage(refusal), { defaultMemberRole: refusalMessage(refusal) });
+      if (refusal) throw forbidden(refusalMessage(refusal));
+    }
     const [after] = await tx
       .update(settings)
       .set({
