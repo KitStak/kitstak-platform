@@ -28,9 +28,9 @@
 -- With the default run every seeded owner is switched off, admin@kitstak.io included. If the audit
 -- prints NO ADMINISTRATOR LEFT for an organization you use, add another owner there first, or use keep.
 --
--- Idempotent: a second run changes nothing and prints zeros. To undo one account, switch the
--- person on in the app, or delete its row in core.sign_in_blocks. The person then sets a new
--- password with "Forgot password".
+-- Idempotent: a second run changes nothing and prints zeros. To undo one account, delete its row in
+-- core.sign_in_blocks, or, for a person who still shows as active in the WMS, deactivate and then
+-- activate them there. The person then sets a new password with "Forgot password".
 --
 -- Before: deploy the F-144 code (an older CRM build with ALLOW_DEMO_SEED=1 makes the Northwind users
 -- again, without their block), take a Supabase backup and run the audit file. Run the audit again
