@@ -10,6 +10,7 @@ const range = '?from=2026-01-05&to=2026-01-06';
 // downloads, cycle rollover or triage wake-ups are scheduled by these reads.
 const missing = {
   'projects.cycle': read('cycles/:id'),
+  'projects.customer-panel': read('customers/:id/panel'),
   'projects.cycles': read('projects/:id/cycles', 'project:read'),
   'projects.triage': read('projects/:id/triage', 'project:read'),
   // Bridge scope: projects.crm.deals.

@@ -1,5 +1,5 @@
 /**
- * Recent warehouse orders on the Client 360 card (fix list F-67): the client's newest outbound
+ * Recent warehouse orders in the client panel (fix list F-67): the client's newest outbound
  * orders with their status, carrier, tracking and label cost, read only, each linking into WMS.
  *
  * Same approach as the CRM record page (apps/crm/src/server/services/wms-activity.ts, PR #134):

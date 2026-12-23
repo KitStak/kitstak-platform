@@ -751,3 +751,14 @@ export async function customer360(
     checkedAt,
   };
 }
+
+/**
+ * The warehouse part for one customer, for the customer panel. The caller has already resolved that this
+ * person may see the customer's warehouse section.
+ */
+export function customerWarehouse(
+  ctx: DomainContext,
+  customer: { readonly id: string; readonly code: string },
+): Promise<Customer360['wms']> {
+  return wmsPart(ctx, customer, { recentOrders: true });
+}

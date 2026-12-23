@@ -1,0 +1,242 @@
+/**
+ * The customer panel against the database (UX-09, T-25): the reads stay inside the organization, CRM rows follow
+ * the CRM board visibility rule for the person, warehouse roles come from the warehouse's own identity tables,
+ * and a locked plan leaves the app's section out.
+ */
+import pg from 'pg';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { templateAssignment } from '@kitstak/db/member-roles';
+import { clearEntitlementsCache } from '@kitstak/entitlements';
+import { createTestOrg, databaseReady, TEST_DATABASE_URL, type TestOrg } from '@/test/db';
+import type { DomainContext } from '@/server/domain/_shared';
+
+vi.mock('server-only', () => ({}));
+
+const ready = await databaseReady([
+  'pm.projects',
+  'core.customers',
+  'core.capability_settings',
+  'crm.customer_links',
+  'crm.board_members',
+]);
+
+describe.skipIf(!ready)('customer panel reads', () => {
+  let org: TestOrg;
+  let other: TestOrg;
+  let owner: DomainContext;
+  let member: DomainContext;
+  let guest: DomainContext;
+  let outsider: DomainContext;
+  let customer = '';
+  let dealBoard = '';
+  let reads: typeof import('./customer-reads');
+  let viewer: typeof import('./viewer');
+  let panel: typeof import('./customer');
+
+  const one = async (target: TestOrg, text: string, values: unknown[]) =>
+    (await target.query<{ id: string }>(text + ' returning id', values))[0]!.id;
+
+  beforeAll(async () => {
+    reads = await import('./customer-reads');
+    viewer = await import('./viewer');
+    panel = await import('./customer');
+    org = await createTestOrg('customer-panel');
+    other = await createTestOrg('customer-panel-other');
+    // The session adds the Core role of the membership to every request (`server/session.ts`).
+    const signedIn = async (target: TestOrg, role: 'owner' | 'member' | 'guest', name: string) => {
+      const ctx = await target.member(role, name);
+      const core = templateAssignment('core', 'core.' + role);
+      return { ...ctx, coreAssignments: core ? [core] : [] };
+    };
+    owner = await signedIn(org, 'owner', 'Panel Owner');
+    member = await signedIn(org, 'member', 'Panel Member');
+    guest = await signedIn(org, 'guest', 'Panel Guest');
+    outsider = await signedIn(other, 'owner', 'Other Owner');
+    customer = await one(org, 'insert into core.customers (org_id, code, name) values ($1, $2, $3)', [
+      org.orgId,
+      'PANEL1',
+      'Panel Co',
+    ]);
+
+    const workspace = await one(
+      org,
+      "insert into crm.workspaces (org_id, name, kind, position) values ($1, 'Sales', 'open', 'a0')",
+      [org.orgId],
+    );
+    const board = (kind: string, privacy: string) =>
+      one(
+        org,
+        'insert into crm.boards (org_id, workspace_id, name, kind, privacy, position) values ($1, $2, $3, $4, $5, $6)',
+        [org.orgId, workspace, kind, kind, privacy, 'a0'],
+      );
+    const accounts = await board('accounts', 'main');
+    dealBoard = await board('deals', 'private');
+    const group = (boardId: string) =>
+      one(org, "insert into crm.groups (org_id, board_id, title, position) values ($1, $2, 'All', 'a0')", [
+        org.orgId,
+        boardId,
+      ]);
+    const item = async (boardId: string, name: string, values: object) =>
+      one(
+        org,
+        "insert into crm.items (org_id, board_id, group_id, name, position, values) values ($1, $2, $3, $4, 'a0', $5::jsonb)",
+        [org.orgId, boardId, await group(boardId), name, JSON.stringify(values)],
+      );
+    const account = await item(accounts, 'Panel Co account', {});
+    await org.query(
+      'insert into crm.customer_links (core_customer_id, org_id, board_id, item_id) values ($1, $2, $3, $4)',
+      [customer, org.orgId, accounts, account],
+    );
+    await item(dealBoard, 'Spring kitting deal', {
+      account: { itemIds: [account] },
+      deal_value: { amount: '1200', currency: 'USD' },
+    });
+  });
+
+  afterAll(async () => {
+    await org?.destroy();
+    await other?.destroy();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    clearEntitlementsCache(org.orgId);
+  });
+
+  it('finds a live customer of the organization only', async () => {
+    expect((await reads.readCustomer(owner, customer))?.name).toBe('Panel Co');
+    expect(await reads.readCustomer(outsider, customer)).toBeNull();
+    expect(await reads.readCustomer(owner, 'not-a-uuid')).toBeNull();
+    await org.query('update core.customers set deleted_at = now() where id = $1', [customer]);
+    expect(await reads.readCustomer(owner, customer)).toBeNull();
+    await org.query('update core.customers set deleted_at = null where id = $1', [customer]);
+    await expect(panel.customerPanel(outsider, customer)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('reads CRM roles from the membership, and none for a person outside the organization', async () => {
+    expect(viewer.crmReach(await viewer.crmAssignments(owner))).toBe('all');
+    expect(viewer.crmReach(await viewer.crmAssignments(member))).toBe('member');
+    expect(viewer.crmReach(await viewer.crmAssignments(guest))).toBe('guest');
+    expect(await viewer.crmAssignments({ orgId: org.orgId, userId: outsider.userId })).toEqual([]);
+  });
+
+  it('shows CRM rows by the CRM board visibility rule', async () => {
+    const deals = async (ctx: DomainContext, reach: 'all' | 'member' | 'guest') =>
+      (await reads.crmSection(ctx, customer, reach))?.rows?.map((row) => row.title);
+    expect(await deals(owner, 'all')).toEqual(['Spring kitting deal']);
+    // The account is on a main board of an open workspace; the deal is on a private board.
+    const mine = await reads.crmSection(member, customer, 'member');
+    expect(mine?.facts[0]).toMatchObject({ label: 'Account', value: 'Panel Co account' });
+    expect(mine?.rows).toEqual([]);
+    expect(await reads.crmSection(guest, customer, 'guest')).toBeNull();
+    await org.query('insert into crm.board_members (org_id, board_id, user_id) values ($1, $2, $3)', [
+      org.orgId,
+      dealBoard,
+      member.userId,
+    ]);
+    expect(await deals(member, 'member')).toEqual(['Spring kitting deal']);
+    // Another organization never reaches the link, whatever reach it claims.
+    expect(await reads.crmSection(outsider, customer, 'all')).toBeNull();
+  });
+
+  it('lists the customer projects the person can see, with their role on each', async () => {
+    const { createProject } = await import('@/server/domain/projects');
+    const open = await createProject(owner, { name: 'Panel launch', key: 'PNL', crmCustomerId: customer });
+    const closed = await createProject(owner, {
+      name: 'Panel private',
+      key: 'PNP',
+      crmCustomerId: customer,
+      visibility: 'private',
+    });
+    const mine = await reads.customerProjects(owner, customer);
+    expect(mine.map((project) => project.id).sort()).toEqual([open.id, closed.id].sort());
+    expect(reads.projectAssignments(mine)).toEqual([
+      expect.objectContaining({ role: 'projects.project_owner', scopes: { project: expect.any(Array) } }),
+    ]);
+    expect((await reads.customerProjects(member, customer)).map((project) => project.id)).toEqual([open.id]);
+    expect(await reads.customerProjects(outsider, customer)).toEqual([]);
+  });
+
+  it('builds the panel for a full plan and leaves locked apps out', async () => {
+    const full = await panel.customerPanel(owner, customer);
+    expect(full.sections.map((section) => section.id)).toEqual([
+      'core.customer.overview',
+      'crm.customer.relationship',
+      'projects.customer.projects',
+    ]);
+    const forMember = await panel.customerPanel(member, customer);
+    expect(forMember.sections.find((s) => s.id === 'projects.customer.projects')?.content?.rows).toHaveLength(
+      1,
+    );
+
+    // No plan rows and no allow all switch: every app is locked, so only the Core section is left.
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+    clearEntitlementsCache(org.orgId);
+    const locked = await panel.customerPanel(owner, customer);
+    expect(locked.sections.map((section) => section.id)).toEqual(['core.customer.overview']);
+  });
+});
+
+describe.skipIf(!ready)('warehouse roles for a client', () => {
+  let pool: pg.Pool;
+  let viewer: typeof import('./viewer');
+  let seeded: { org: string; user: string; client: string; other: string } | null = null;
+
+  beforeAll(async () => {
+    viewer = await import('./viewer');
+    pool = new pg.Pool({ connectionString: TEST_DATABASE_URL, max: 2 });
+    const ok = await pool.query("select to_regclass('wms.user_clients') is not null as ok");
+    if (ok.rows[0]?.ok !== true) return;
+    const found = await pool.query(`
+      select t.org_id::text as org, p.user_id::text as "user", uc.client_id::text as client,
+             (select c.id::text from wms.clients c where c.id::text <> uc.client_id::text limit 1) as other
+        from wms.user_profiles p
+        join wms.user_clients uc on uc.user_id::text = p.user_id::text
+        join core.wms_tenants t on t.schema_name = 'wms' and t.status = 'active'
+       where p.all_clients = false
+       limit 1`);
+    seeded = found.rows[0] ?? null;
+  });
+
+  afterAll(async () => {
+    await pool?.end();
+  });
+
+  it('grants the role for a client in the person list and nothing for another client', async (test) => {
+    if (!seeded?.other) return test.skip();
+    const who = { orgId: seeded.org, userId: seeded.user };
+    const mine = await viewer.wmsClientAssignments(who, 'wms', seeded.client);
+    expect(mine.length).toBeGreaterThan(0);
+    for (const assignment of mine)
+      expect(assignment).toMatchObject({ app: 'wms', scopes: { client: [seeded.client] } });
+    expect(await viewer.wmsClientAssignments(who, 'wms', seeded.other)).toEqual([]);
+  });
+
+  it('gives a warehouse admin the customer section for a client, through the resolver', async (test) => {
+    const admin = await pool.query(
+      "select p.user_id::text as id from wms.user_profiles p where p.legacy_role = 'admin' and p.all_clients limit 1",
+    );
+    if (!seeded || !admin.rows[0]) return test.skip();
+    const { panelActor, panelTenant, resolvePanel } = await import('@kitstak/capabilities/entity-panel');
+    const who = { orgId: seeded.org, userId: admin.rows[0].id as string };
+    const sections = (client: string) =>
+      viewer.wmsClientAssignments(who, 'wms', seeded!.client).then((roles) =>
+        resolvePanel({
+          tenant: panelTenant(seeded!.org, { projects: 'full', wms: 'full' }, []),
+          user: panelActor(who, [templateAssignment('projects', 'projects.member')!, ...roles]),
+          host: 'projects',
+          entity: 'customer',
+          record: { orgId: seeded!.org, scopes: { wms: { client } } },
+        }).map((section) => section.id),
+      );
+    expect(await sections(seeded.client)).toEqual(['wms.customer.warehouse']);
+    // The role was read for one client and does not carry to another.
+    expect(await sections(seeded.other)).toEqual([]);
+  });
+
+  it('grants nothing to a person with no warehouse profile', async (test) => {
+    if (!seeded) return test.skip();
+    const who = { orgId: seeded.org, userId: '00000000-0000-4000-8000-000000000000' };
+    expect(await viewer.wmsClientAssignments(who, 'wms', seeded.client)).toEqual([]);
+  });
+});
