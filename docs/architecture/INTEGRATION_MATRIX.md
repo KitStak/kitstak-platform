@@ -606,7 +606,7 @@ transitions to Crew's deliveries as it does for Pulse and Projects.
 The warehouse has no receipt header, so the first receipt row of a receive names its event. Each
 line is the purchase order line as it stands after that receive. Returns and kit builds also write
 receipt rows and are not purchase order receives, so they publish nothing. The Projects cron finds a
-workspace by this kind through `core.pending_signal_orgs` (Core migration 0064).
+workspace by this kind through `core.pending_signal_orgs` (Core migration 0065).
 
 A week reopened in Crew publishes nothing. Pulse learns of it through its Crew pull, which takes the
 hours back out, so the second approval is the next version of the same site week. `crew_app` may add
