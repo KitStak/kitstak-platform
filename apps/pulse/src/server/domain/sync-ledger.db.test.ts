@@ -223,6 +223,26 @@ describe.skipIf(!ready)('Ledger invoices as billed in Pulse (SPEC 9.4)', () => {
     expect(state!.last_status).toBe('ok');
   }, 60_000);
 
+  // DATA-07: a worker that died holding the lease never clears it. Time does.
+  it('a Ledger sync whose worker was lost is taken over once its five minute lease runs out', async () => {
+    const { runLedgerSync } = await import('./sync-ledger');
+    await org.query(
+      "update pulse.sync_state set locked_until = now() + interval '5 minutes' where org_id = $1 and source = 'ledger'",
+      [org.orgId],
+    );
+    expect((await runLedgerSync(owner, 'manual')).status).toBe('skipped');
+    await org.query(
+      "update pulse.sync_state set locked_until = now() - interval '1 second' where org_id = $1 and source = 'ledger'",
+      [org.orgId],
+    );
+    expect((await runLedgerSync(owner, 'manual')).status).toBe('ok');
+    const state = await org.query<{ free: boolean; last_status: string }>(
+      "select locked_until is null as free, last_status from pulse.sync_state where org_id = $1 and source = 'ledger'",
+      [org.orgId],
+    );
+    expect(state).toEqual([{ free: true, last_status: 'ok' }]);
+  }, 60_000);
+
   it('a Ledger row cannot be changed by hand', async () => {
     const [row] = await org.query<{ id: string }>(
       "select id from pulse.revenue_entries where org_id = $1 and source = 'ledger' and deleted_at is null limit 1",

@@ -343,6 +343,41 @@ describe('KitStak Pulse steps', () => {
     expect(steps.some((step) => step.scope === 'pulse')).toBe(false);
   });
 
+  it('an org that finished its CRM setup and added Pulse later sees the Pulse steps to do', () => {
+    // The wizard saved the CRM as the only app. Pulse was added to the plan months later.
+    const crmOnly: SetupProfile = { ...bothProfile, focus: 'crm', products: ['crm'] };
+    const settled: SetupSignals = {
+      ...freshSignals,
+      wmsEntitled: false,
+      memberCount: 4,
+      crmBoards: 2,
+      crmDeals: 9,
+    };
+    const before = buildSetupSteps(settled, crmOnly, {});
+    expect(before.some((step) => step.scope === 'pulse')).toBe(false);
+    const after = buildSetupSteps(
+      { ...settled, pulseEntitled: true, pulseLaborRates: 0, pulseJobs: 0, pulseEntries: 0, pulseLinks: 0 },
+      crmOnly,
+      {},
+    );
+    const pulse = after.filter((step) => step.scope === 'pulse');
+    expect(pulse.map((step) => step.key)).toEqual([
+      'pulse_labor_rate',
+      'pulse_first_job',
+      'pulse_first_entry',
+      'pulse_connect',
+    ]);
+    expect(pulse.every((step) => step.status === 'todo')).toBe(true);
+    // The steps they had are still there, in the same order, with the same answers.
+    const kept = after.filter((step) => step.scope !== 'pulse');
+    expect(kept.map((step) => [step.key, step.status])).toEqual(
+      before.map((step) => [step.key, step.status]),
+    );
+    // The guide is open again, and it points at Pulse.
+    expect(summarizeSetup(before).nextKey).toBeNull();
+    expect(summarizeSetup(after).nextKey).toBe('pulse_labor_rate');
+  });
+
   it('locks logging and linking until the first job exists, then detects every step', () => {
     const before = buildSetupSteps(withPulse, null, {});
     expect(before.find((step) => step.key === 'pulse_first_entry')?.lockedBy).toBe('Add your first job');
