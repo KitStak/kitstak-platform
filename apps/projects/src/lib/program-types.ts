@@ -711,6 +711,12 @@ export type LinkedRecordType =
   | 'wms_shipment_order'
   | 'wms_client'
   | 'wms_product';
+/** A project or program key in use. `usedBy` is null when the reader cannot open the record. */
+export interface TakenKeyDTO {
+  readonly key: string;
+  readonly usedBy: { readonly name: string; readonly kind: 'project' | 'program' } | null;
+}
+
 export type LinkRelation = 'related' | 'belongs_to' | 'bills_to' | 'uses_kit' | 'created_from';
 
 export interface LinkedRecordDTO {
