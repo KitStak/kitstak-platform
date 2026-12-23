@@ -11,7 +11,7 @@ import { forbiddenError } from '@/server/api/errors';
 import { RATE_LIMITS } from '@/server/auth/rate-limit';
 import { EXPORT_EVERYTHING_PERMISSION, mayExportEverything } from '@/server/exports/everything/access';
 import { everythingFileName, writeEverything } from '@/server/exports/everything/export-everything';
-import { streamFromSink } from '@/server/exports/everything/zip-stream';
+import { streamFromSink } from '@kitstak/export-archive/zip-stream';
 import { log } from '@/server/log';
 
 export const maxDuration = 300;

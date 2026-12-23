@@ -44,6 +44,12 @@ it.skipIf(!ready)(
           getCustomerBalance(db as unknown as BridgeExecutor, owner, { coreCustomerId: customer!.id }),
         );
       const csv = () => exportBookFile(owner, 'invoices.csv');
+      // The ZIP is a stream: read it to its end, so no read is left running behind the next step.
+      const zipFiles = async () => {
+        const zip = await exportEverything(owner);
+        await new Response(zip.body).arrayBuffer();
+        return zip.files;
+      };
       const [role] = await org.query<{ id: string }>(
         "insert into core.roles(org_id,app,label) values($1,'ledger','Book export') returning id",
         [org.orgId],
@@ -72,7 +78,7 @@ it.skipIf(!ready)(
       expect(granted.status).toBe(200);
       expect(granted.headers.get('content-type')).toContain('text/csv');
       expect((await csv()).fileName).toBe(`ledger-invoices-${owner.orgSlug}.csv`);
-      expect((await exportEverything(owner)).files).toContain('invoices.csv');
+      expect(await zipFiles()).toContain('invoices.csv');
       await org.query(
         "insert into core.role_permissions(role_id,permission,effect) values ($1,'ledger.balances','deny')",
         [id],
@@ -94,7 +100,7 @@ it.skipIf(!ready)(
       expect((await invoices()).status).toBe(403);
       expect((await request()).status).toBe(403);
       await expect(csv()).rejects.toMatchObject({ code: 'FORBIDDEN' });
-      expect((await exportEverything(owner)).files).not.toContain('invoices.csv');
+      expect(await zipFiles()).not.toContain('invoices.csv');
       await org.query("delete from core.member_roles where org_id=$1 and app='ledger'", [org.orgId]);
       expect((await request()).status).toBe(403);
       expect(auditDenied).toHaveBeenCalledTimes(5);

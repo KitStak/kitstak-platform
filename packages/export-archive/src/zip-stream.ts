@@ -1,10 +1,16 @@
 /**
- * A streaming ZIP writer for "Export everything" (T-26, LIFE-04).
+ * A streaming ZIP writer for "Export everything" (T-26, LIFE-04; shared by the apps since F-138).
  *
- * Follows the small ZIP writer of Ledger (`apps/ledger/src/lib/zip.ts`: same record layout, UTF-8
- * names), with two changes a warehouse needs: entries are deflated, and each entry is written as
- * it is produced (sizes and CRC follow the data in a data descriptor), so a table of any length
- * never sits in memory. Every unzip tool reads this form. No ZIP64: the caller stops before 4 GB.
+ * Entries are deflated, and each entry is written as it is produced (sizes and CRC follow the
+ * data in a data descriptor), so a table of any length never sits in memory and the archive
+ * leaves the server as a stream: a serverless function may not answer with a buffer of more than
+ * 4.5 MB. Names are UTF-8. Every unzip tool reads this form. No ZIP64: the caller stops before
+ * 4 GB.
+ *
+ * Server code only. The guard is the imports below: `node:zlib` and `node:events` do not exist
+ * in a browser bundle, so a client component that imports this file fails the build. The package
+ * does not depend on `server-only` (no shared package does, and it throws under plain Node, where
+ * the tests of this package run); the app modules that call the writer carry that import.
  */
 import { once } from 'node:events';
 import { crc32, createDeflateRaw } from 'node:zlib';

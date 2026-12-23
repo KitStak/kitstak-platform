@@ -49,6 +49,7 @@ const nextConfig: NextConfig = {
     '@kitstak/contracts',
     '@kitstak/db',
     '@kitstak/entitlements',
+    '@kitstak/export-archive',
     '@kitstak/ledger-bridge',
     '@kitstak/permissions',
     '@kitstak/pulse-bridge',

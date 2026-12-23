@@ -48,6 +48,11 @@ export interface ReadmeFile {
   readonly name: string;
   readonly about: string;
   readonly rows: number;
+  /**
+   * `cut`: the time or size limit was reached inside this file. `skipped`: it was reached before
+   * this file. Default `complete`.
+   */
+  readonly state?: 'complete' | 'cut' | 'skipped';
 }
 
 export interface ReadmeInput {
@@ -58,19 +63,35 @@ export interface ReadmeInput {
   readonly leftOut: readonly string[];
 }
 
-/** README.txt: what is in the ZIP, how to read it and what is never in it. */
+/** README.txt: what is in the ZIP, whether it is complete, how to read it and what is never in it. */
 export function buildReadme(input: ReadmeInput): string {
   const width = Math.max(...input.files.map((file) => file.name.length), 0);
+  const rows = (n: number): string => `${n} ${n === 1 ? 'row' : 'rows'}`;
+  const unfinished = input.files.some((file) => (file.state ?? 'complete') !== 'complete');
   const lines = [
     'KitStak Crew: export of everything',
     `Workspace: ${input.orgName}`,
     `Made: ${input.madeAt.toISOString()} (UTC)`,
     '',
+    ...(unfinished
+      ? [
+          'THIS EXPORT IS NOT COMPLETE.',
+          'One download holds at most 3.5 GB and reads for at most 4 minutes. This workspace is larger',
+          'than that, so the files listed below as "CUT SHORT" or "NOT EXPORTED" are missing rows.',
+          'Every other file is complete. Ask KitStak support for a full export of the missing files.',
+        ]
+      : ['This export is complete: every file holds all of its rows.']),
+    '',
     'Files',
-    ...input.files.map(
-      (file) =>
-        `  ${file.name.padEnd(width)}  ${file.rows} ${file.rows === 1 ? 'row' : 'rows'}. ${file.about}`,
-    ),
+    ...input.files.map((file) => {
+      const state =
+        file.state === 'cut'
+          ? `CUT SHORT after ${rows(file.rows)}`
+          : file.state === 'skipped'
+            ? 'NOT EXPORTED'
+            : rows(file.rows);
+      return `  ${file.name.padEnd(width)}  ${state}. ${file.about}`;
+    }),
     '',
     'How to read the files',
     '  Each file is CSV in UTF-8 with a byte order mark, so it opens in Excel.',

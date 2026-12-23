@@ -1,0 +1,21 @@
+{
+  "name": "@kitstak/export-archive",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The streaming ZIP writer behind every app's \"Export everything\" (F-138): deflated entries written as they are produced, so an archive of any size leaves the server as a stream. Node only (node:zlib, node:events), server code only. TypeScript source-shipped (consumers transpile via Next transpilePackages).",
+  "exports": {
+    "./zip-stream": "./src/zip-stream.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@kitstak/config": "workspace:*",
+    "@types/node": "^22.20.7",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  }
+}

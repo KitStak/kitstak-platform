@@ -203,14 +203,15 @@ export { boolParam } from '@kitstak/auth/request-guards';
 export interface FileAnswer {
   readonly fileName: string;
   readonly contentType: string;
-  readonly body: Uint8Array;
+  /** A stream is sent as it is produced ("Download everything"); bytes are sent whole. */
+  readonly body: Uint8Array | ReadableStream<Uint8Array>;
   /** Show in the browser (a PDF preview) instead of saving. */
   readonly inline?: boolean;
 }
 
 /** A file answer (a PDF), never cached, with a safe file name. */
 export function fileResponse(file: FileAnswer, headers: Record<string, string> = {}): NextResponse {
-  return new NextResponse(Buffer.from(file.body), {
+  return new NextResponse(file.body instanceof ReadableStream ? file.body : Buffer.from(file.body), {
     status: 200,
     headers: {
       'Content-Type': file.contentType,

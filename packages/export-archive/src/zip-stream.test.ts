@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collector, readZip } from '../../../../tests/setup/read-zip';
+import { collector, readZip } from './read-zip.test-helper';
 import { streamFromSink, ZipStream } from './zip-stream';
 
 const encoder = new TextEncoder();

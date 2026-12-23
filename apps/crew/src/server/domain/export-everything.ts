@@ -12,6 +12,11 @@
  * How: every read is tied to the workspace by the database guard (`scoped`) and by its own org
  * filter, selects only the columns listed here (never a hash, key or file body), and walks the
  * table in pages by its key, so no query is unbounded.
+ *
+ * Size (F-138): the ZIP is a stream. Each page is written to the archive as it is read, so no file
+ * and no archive sits in memory, and the answer is not held to the 4.5 MB a serverless function
+ * may send as one buffer. Reading stops at a time and a size limit; README.txt, the last entry,
+ * says which files are complete.
  */
 import 'server-only';
 import { seesEverySite } from '@kitstak/crew-bridge';
@@ -19,7 +24,8 @@ import { assignmentsByMember, usesCoreRoles } from '@kitstak/db/member-roles';
 import { member, user, vendors } from '@kitstak/db/schema';
 import { and, asc, eq, gt, inArray, isNull, not, or, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
-import { toCsv, type CsvCell } from '@/lib/csv/write';
+import { streamFromSink, ZipStream, type ZipSink } from '@kitstak/export-archive/zip-stream';
+import { escapeCell, toCsv, type CsvCell } from '@/lib/csv/write';
 import {
   buildReadme,
   everythingFileName,
@@ -27,7 +33,6 @@ import {
   labelHeader,
   type ReadmeFile,
 } from '@/lib/export-everything';
-import { buildZip } from '@/lib/zip';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import {
@@ -86,6 +91,13 @@ import { listMemberAccess } from './roles';
 
 /** Rows read per query. */
 export const EXPORT_PAGE_SIZE = 1000;
+/** Plain ZIP holds 4 GB per file and per archive: stop well before, for one file and for the whole. */
+export const EXPORT_MAX_BYTES = 3_500_000_000;
+/** The route may run for 300 seconds: stop reading at 240 so the archive always closes properly. */
+export const EXPORT_MAX_MS = 240_000;
+
+const encoder = new TextEncoder();
+const CRLF = String.fromCharCode(13, 10);
 
 type OrgTable = PgTable & { readonly orgId: AnyPgColumn };
 type ColumnKey<T extends PgTable> = keyof T['_']['columns'] & string;
@@ -1050,8 +1062,10 @@ async function eachPage(
   keys: readonly string[],
   key: readonly string[],
   where: SQL | undefined,
-  onPage: (rows: readonly Row[]) => void,
-): Promise<void> {
+  onPage: (rows: readonly Row[]) => void | Promise<void>,
+  /** Asked after a full page, before the next is read. False stops the walk with rows left. */
+  goOn: () => boolean = () => true,
+): Promise<boolean> {
   const select = Object.fromEntries(
     [...new Set([...keys, ...key])].map((name) => [name, column(table, name)]),
   );
@@ -1064,8 +1078,9 @@ async function eachPage(
       .where(and(eq(table.orgId, orgId), where, last ? afterKey(keyColumns, last) : undefined))
       .orderBy(...keyColumns.map((keyColumn) => asc(keyColumn)))
       .limit(EXPORT_PAGE_SIZE);
-    if (page.length > 0) onPage(page);
-    if (page.length < EXPORT_PAGE_SIZE) return;
+    if (page.length > 0) await onPage(page);
+    if (page.length < EXPORT_PAGE_SIZE) return true;
+    if (!goOn()) return false;
     const tail = page[page.length - 1]!;
     last = key.map((name) => tail[name]);
   }
@@ -1113,17 +1128,27 @@ interface Sight {
   readonly private: boolean;
 }
 
-interface BuiltFile extends ReadmeFile {
-  readonly csv: string;
+/** What one file holds for this reader: its columns, its header row and its row filter. */
+interface FilePlan {
+  readonly spec: FileSpec;
+  readonly keys: readonly string[];
+  readonly cols: readonly {
+    readonly key: string;
+    readonly numeric: boolean;
+    readonly ref: RefKind | undefined;
+    readonly labelHeaders: readonly string[];
+  }[];
+  readonly headers: readonly string[];
+  readonly where: SQL | undefined;
+  /** Column names left out because the reader's role does not show them. */
+  readonly hidden: readonly string[];
 }
 
-async function buildFile(
-  orgId: string,
+function planFile(
   spec: FileSpec,
   sight: Sight,
-  labels: Labels,
   siblingWhere: Readonly<Record<'inputs' | 'signals', SQL | undefined>>,
-): Promise<{ readonly built: BuiltFile; readonly hidden: readonly string[] }> {
+): FilePlan {
   const hidden = [...(sight.pay ? [] : spec.payColumns), ...(sight.private ? [] : spec.privateColumns)];
   const keys = spec.columns.filter((key) => !hidden.includes(key));
   const cols = keys.map((key) => {
@@ -1146,30 +1171,69 @@ async function buildFile(
     live ? isNull(live) : undefined,
     spec.sibling ? siblingWhere[spec.sibling] : undefined,
   );
-  const lines: CsvCell[][] = [];
-  await eachPage(orgId, spec.table, keys, spec.key, where, (rows) => {
-    for (const row of rows) {
-      lines.push(
-        cols.flatMap((col) => {
-          const value = row[col.key];
-          if (!col.ref) return [exportCell(value, col.numeric)];
-          const found = typeof value === 'string' ? labels.get(col.ref)?.get(value) : undefined;
-          return [exportCell(value), ...col.labelHeaders.map((_, at) => found?.[at] ?? '')];
-        }),
-      );
-    }
+  return { spec, keys, cols, headers, where, hidden: hidden.map((key) => column(spec.table, key).name) };
+}
+
+interface Limits {
+  readonly deadline: number;
+  readonly maxBytes: number;
+}
+
+/**
+ * Writes one file into the archive, a page of rows at a time: the header first, then each page as
+ * it is read. Stops with rows left (`cut`) when the time or size limit is reached after a full page.
+ */
+async function writeFile(
+  zip: ZipStream,
+  orgId: string,
+  plan: FilePlan,
+  labels: Labels,
+  limits: Limits,
+): Promise<{ readonly rows: number; readonly cut: boolean }> {
+  let rows = 0;
+  let cut = false;
+  await zip.file(plan.spec.name, async (push) => {
+    let fileBytes = 0;
+    const write = async (text: string): Promise<void> => {
+      const bytes = encoder.encode(text);
+      fileBytes += bytes.length;
+      await push(bytes);
+    };
+    // The byte order mark and the header row, exactly as `toCsv` starts a file.
+    await write(toCsv(plan.headers, []));
+    const whole = await eachPage(
+      orgId,
+      plan.spec.table,
+      plan.keys,
+      plan.spec.key,
+      plan.where,
+      async (page) => {
+        let text = '';
+        for (const row of page) {
+          const cells: CsvCell[] = plan.cols.flatMap((col) => {
+            const value = row[col.key];
+            if (!col.ref) return [exportCell(value, col.numeric)];
+            const found = typeof value === 'string' ? labels.get(col.ref)?.get(value) : undefined;
+            return [exportCell(value), ...col.labelHeaders.map((_, at) => found?.[at] ?? '')];
+          });
+          text += `${cells.map((cell) => escapeCell(cell)).join(',')}${CRLF}`;
+        }
+        await write(text);
+        rows += page.length;
+      },
+      () =>
+        Date.now() <= limits.deadline && fileBytes <= limits.maxBytes && zip.bytesWritten <= limits.maxBytes,
+    );
+    cut = !whole;
   });
-  return {
-    built: { name: spec.name, about: spec.about, rows: lines.length, csv: toCsv(headers, lines) },
-    hidden: hidden.map((key) => column(spec.table, key).name),
-  };
+  return { rows, cut };
 }
 
 /**
  * `roles.csv` when Crew roles are managed in Core: `crew.member_roles` is no longer written there,
  * so the file lists the role each member holds now, as Crew resolves it for them.
  */
-async function coreRolesFile(ctx: DomainContext): Promise<BuiltFile> {
+async function coreRolesFile(ctx: DomainContext): Promise<{ readonly rows: number; readonly csv: string }> {
   // Only the members who hold a Crew role in Core.
   const held = await assignmentsByMember(db, ctx.orgId, 'crew');
   const lines: CsvCell[][] = (await listMemberAccess(ctx))
@@ -1182,12 +1246,12 @@ async function coreRolesFile(ctx: DomainContext): Promise<BuiltFile> {
       exportCell(entry.access.siteIds),
     ]);
   return {
-    name: ROLES_FILE,
-    about: 'The Crew role each login holds.',
     rows: lines.length,
     csv: toCsv(['user_id', 'user_name', 'user_email', 'role', 'site_ids'], lines),
   };
 }
+
+const CORE_ROLES_ABOUT = 'The Crew role each login holds.';
 
 /* Access ----------------------------------------------------------------------------------------- */
 
@@ -1220,13 +1284,27 @@ export const mayExportEverything = scoped(async function mayExportEverything(
 
 export interface EverythingZip {
   readonly fileName: string;
-  readonly body: Uint8Array;
-  readonly files: readonly ReadmeFile[];
+  /** The archive, produced while it is read. */
+  readonly body: ReadableStream<Uint8Array>;
+  /** The files this reader's archive holds, in order. README.txt follows them. */
+  readonly files: readonly { readonly name: string; readonly about: string }[];
 }
 
-/** `GET /api/v1/export/everything.zip`: every Crew record of the workspace this person may see. */
+export interface ExportEverythingOptions {
+  /** Tests pass short limits. */
+  readonly maxMs?: number;
+  readonly maxBytes?: number;
+}
+
+/**
+ * `GET /api/v1/export/everything.zip`: every Crew record of the workspace this person may see.
+ *
+ * The access check, the list of files and the activity row all happen before the first byte, so a
+ * refusal is still a plain 403 and an export is on record even when the download is cancelled.
+ */
 export const exportEverything = scoped(async function exportEverything(
   ctx: DomainContext,
+  options: ExportEverythingOptions = {},
 ): Promise<EverythingZip> {
   const access = await everythingAccess(ctx);
   if (!access) {
@@ -1234,11 +1312,15 @@ export const exportEverything = scoped(async function exportEverything(
     await requireCrew(ctx, 'export:run');
     throw forbidden(NOT_FOR_YOU);
   }
+  // The limit counts from here: what is read before the first byte takes time too.
+  const deadline = Date.now() + (options.maxMs ?? EXPORT_MAX_MS);
   // Pay and private sight as the single file exports read them: from the access of `export:run`.
   const sight: Sight = { pay: access.canSeePay, private: access.canSeePrivate };
   const sources = await planSources(ctx.orgId, 'read');
   const labels = await loadLabels(ctx.orgId);
-  const built: BuiltFile[] = [];
+  const plans: ({ readonly name: string; readonly about: string } & (
+    { readonly kind: 'table'; readonly plan: FilePlan } | { readonly kind: 'coreRoles' }
+  ))[] = [];
   const leftOut: string[] = [];
   for (const spec of EVERYTHING_FILES) {
     if (spec.need && !sight[spec.need]) {
@@ -1250,36 +1332,62 @@ export const exportEverything = scoped(async function exportEverything(
       continue;
     }
     if (spec.name === ROLES_FILE && usesCoreRoles('crew')) {
-      built.push(await coreRolesFile(ctx));
+      plans.push({ kind: 'coreRoles', name: ROLES_FILE, about: CORE_ROLES_ABOUT });
       continue;
     }
-    const result = await buildFile(ctx.orgId, spec, sight, labels, sources);
-    built.push(result.built);
-    if (result.hidden.length > 0)
-      leftOut.push(`${spec.name}: ${result.hidden.join(', ')} left out, because your role does not show it.`);
+    const plan = planFile(spec, sight, sources);
+    plans.push({ kind: 'table', name: spec.name, about: spec.about, plan });
+    if (plan.hidden.length > 0)
+      leftOut.push(`${spec.name}: ${plan.hidden.join(', ')} left out, because your role does not show it.`);
     if ((!sight.pay && spec.payRows) || (!sight.private && spec.privateRows))
       leftOut.push(
         `${spec.name}: rows about pay or private details left out, because your role does not show them.`,
       );
   }
   const madeAt = new Date();
-  const files: ReadmeFile[] = built.map(({ name, about, rows }) => ({ name, about, rows }));
-  const readme = buildReadme({ orgName: ctx.orgSlug, madeAt, files, leftOut });
+  const files = plans.map(({ name, about }) => ({ name, about }));
+  // Before the stream starts: the row count is not known yet, and it is in README.txt.
   await logActivity(db, ctx, {
     verb: 'export.everything',
     entityType: 'export',
-    meta: {
-      files: files.map((item) => item.name),
-      rows: files.reduce((sum, item) => sum + item.rows, 0),
-      leftOut: leftOut.length,
-    },
+    meta: { files: files.map((item) => item.name), leftOut: leftOut.length },
   });
-  return {
-    fileName: everythingFileName(ctx.orgSlug, todayInZone('UTC', madeAt)),
-    body: buildZip(
-      [{ name: 'README.txt', data: readme }, ...built.map((item) => ({ name: item.name, data: item.csv }))],
-      madeAt,
-    ),
-    files,
+  const limits: Limits = { deadline, maxBytes: options.maxBytes ?? EXPORT_MAX_BYTES };
+
+  const writeArchive = async (sink: ZipSink): Promise<void> => {
+    const zip = new ZipStream(sink, madeAt);
+    const done: ReadmeFile[] = [];
+    let exhausted = false;
+    for (const item of plans) {
+      if (exhausted) {
+        done.push({ name: item.name, about: item.about, rows: 0, state: 'skipped' });
+        continue;
+      }
+      let rows: number;
+      let cut = false;
+      if (item.kind === 'coreRoles') {
+        const roles = await coreRolesFile(ctx);
+        await zip.text(item.name, roles.csv);
+        rows = roles.rows;
+      } else {
+        ({ rows, cut } = await writeFile(zip, ctx.orgId, item.plan, labels, limits));
+      }
+      done.push({ name: item.name, about: item.about, rows, state: cut ? 'cut' : 'complete' });
+      if (cut || Date.now() > limits.deadline || zip.bytesWritten > limits.maxBytes) exhausted = true;
+    }
+    // The last entry, because it reports how the reading went.
+    await zip.text('README.txt', buildReadme({ orgName: ctx.orgSlug, madeAt, files: done, leftOut }));
+    await zip.end();
   };
+
+  // Started here, inside the workspace scope: every later read of the stream keeps that scope.
+  const body = streamFromSink(async (sink) => {
+    try {
+      await writeArchive(sink);
+    } catch (error) {
+      console.error('[crew] export everything stopped', { orgId: ctx.orgId, error });
+      throw error;
+    }
+  });
+  return { fileName: everythingFileName(ctx.orgSlug, todayInZone('UTC', madeAt)), body, files };
 });

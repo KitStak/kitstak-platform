@@ -12,7 +12,7 @@ import { asc, gt, sql, type SQL } from 'drizzle-orm';
 import type { AppDb } from '@/server/api/db';
 import { companySettings } from '@/server/db/schema';
 import { EXPORT_TABLES, exportColumnsOf, type ExportTable } from './tables';
-import { ZipStream, type ZipSink } from './zip-stream';
+import { ZipStream, type ZipSink } from '@kitstak/export-archive/zip-stream';
 
 /** Rows read per statement. */
 export const EXPORT_PAGE_ROWS = 2000;
