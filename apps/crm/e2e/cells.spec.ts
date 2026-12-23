@@ -41,7 +41,7 @@ test.describe('cells gallery', () => {
   });
 
   test('status pill: picker selects a label, focus returns to the cell', async ({ page, diagnostics }) => {
-    const status = row(page, 'Initech — renewal').getByTestId('status-cell').first();
+    const status = row(page, 'Initech · renewal').getByTestId('status-cell').first();
     await expect(status).toContainText('Stuck');
     await status.click();
     const picker = page.getByTestId('cell-editor-status').getByRole('listbox', { name: /Stage labels/ });
@@ -51,7 +51,8 @@ test.describe('cells gallery', () => {
     await expect(status).toContainText('Done');
     await expect(status).toBeFocused();
 
-    // Keyboard: Enter opens, arrows move, Enter picks.
+    // Keyboard: Enter opens, arrows move, Enter picks. The first picker has finished closing.
+    await expect(page.getByTestId('cell-editor-status')).toHaveCount(0);
     await status.press('Enter');
     await expect(picker).toBeVisible();
     await page.keyboard.press('ArrowUp');
@@ -64,7 +65,7 @@ test.describe('cells gallery', () => {
     page,
     diagnostics,
   }) => {
-    const text = cell(page, 'Initech — renewal', 'text');
+    const text = cell(page, 'Initech · renewal', 'text');
     await text.focus();
     await page.keyboard.type('Call CFO');
     await page.keyboard.press('Enter');
@@ -75,7 +76,7 @@ test.describe('cells gallery', () => {
     await page.keyboard.press('Escape');
     await expect(text).toContainText('Call CFO');
 
-    const seats = cell(page, 'Initech — renewal', 'number');
+    const seats = cell(page, 'Initech · renewal', 'number');
     await seats.click();
     const input = seats.getByRole('textbox');
     await input.fill('lots');
@@ -89,11 +90,11 @@ test.describe('cells gallery', () => {
   });
 
   test('checkbox toggles; Delete clears with Undo', async ({ page }) => {
-    const check = cell(page, 'Initech — renewal', 'checkbox');
+    const check = cell(page, 'Initech · renewal', 'checkbox');
     await check.click();
     await expect(check).toContainText('Checked');
 
-    const currency = cell(page, 'Initech — renewal', 'currency');
+    const currency = cell(page, 'Initech · renewal', 'currency');
     await expect(currency).toContainText('$18,900');
     await currency.focus();
     await page.keyboard.press('Delete');
@@ -128,36 +129,36 @@ test.describe('cells gallery', () => {
   test('battery segment quick-filters the board', async ({ page }) => {
     const battery = page.getByTestId('battery').first();
     await battery.getByRole('button', { name: /^Stuck/ }).click();
-    await expect(row(page, 'Initech — renewal')).toBeVisible();
-    await expect(table(page).getByRole('row').filter({ hasText: 'Acme Robotics — platform' })).toHaveCount(0);
+    await expect(row(page, 'Initech · renewal')).toBeVisible();
+    await expect(table(page).getByRole('row').filter({ hasText: 'Acme Robotics · platform' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Clear filter' }).click();
-    await expect(row(page, 'Acme Robotics — platform')).toBeVisible();
+    await expect(row(page, 'Acme Robotics · platform')).toBeVisible();
   });
 
   test('gridcells are named by their value, not the column title', async ({ page }) => {
-    const initech = row(page, 'Initech — renewal');
+    const initech = row(page, 'Initech · renewal');
     await expect(initech.getByRole('gridcell', { name: 'Stuck', exact: true })).toBeVisible();
     await expect(initech.getByRole('gridcell', { name: 'Stage', exact: true })).toHaveCount(0);
-    const acme = row(page, 'Acme Robotics — platform expansion');
+    const acme = row(page, 'Acme Robotics · platform expansion');
     await expect(acme.getByRole('gridcell', { name: /Maya Chen, Priya Natarajan/ })).toBeVisible();
     await expect(acme.locator('[data-ks-cell][data-column-type="phone"] svg[data-flag="US"]')).toBeVisible();
   });
 
   test('Tab in a popover picker closes it and moves to the next cell', async ({ page }) => {
-    const status = row(page, 'Initech — renewal').getByTestId('status-cell').first();
+    const status = row(page, 'Initech · renewal').getByTestId('status-cell').first();
     await status.focus();
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('cell-editor-status')).toBeVisible();
     await page.keyboard.press('Tab');
     await expect(page.getByTestId('cell-editor-status')).toBeHidden();
     await expect(
-      row(page, 'Initech — renewal').locator('[data-ks-cell][data-column-key="priority"]'),
+      row(page, 'Initech · renewal').locator('[data-ks-cell][data-column-key="priority"]'),
     ).toBeFocused();
   });
 
   test('failed save: error toast, no Undo toast, value rolled back', async ({ page }) => {
     await page.getByTestId('simulate-errors').click();
-    const currency = cell(page, 'Initech — renewal', 'currency');
+    const currency = cell(page, 'Initech · renewal', 'currency');
     await currency.focus();
     await page.keyboard.press('Delete');
     await expect(page.getByText(/Couldn.t update Deal value/)).toBeVisible();
@@ -166,7 +167,7 @@ test.describe('cells gallery', () => {
   });
 
   test('label editor: Esc on unsaved edits asks first, a second Esc discards', async ({ page }) => {
-    const status = row(page, 'Initech — renewal').getByTestId('status-cell').first();
+    const status = row(page, 'Initech · renewal').getByTestId('status-cell').first();
     await status.click();
     const popover = page.getByTestId('cell-editor-status');
     await popover.getByTestId('edit-labels').click();
@@ -189,7 +190,7 @@ test.describe('cells gallery', () => {
   });
 
   test('status picker: typing filters with an empty state; Ctrl+A stays inside', async ({ page }) => {
-    const status = row(page, 'Acme Robotics — platform').getByTestId('status-cell').first();
+    const status = row(page, 'Acme Robotics · platform').getByTestId('status-cell').first();
     await status.click();
     const popover = page.getByTestId('cell-editor-status');
     await expect(popover.getByRole('listbox')).toBeFocused();
@@ -206,8 +207,8 @@ test.describe('cells gallery', () => {
   });
 
   test('copy / paste between cells, Ctrl+Z undo, Home / End', async ({ page }) => {
-    const source = row(page, 'Initech — renewal').getByTestId('status-cell').first();
-    const target = row(page, 'Acme Robotics — platform').getByTestId('status-cell').first();
+    const source = row(page, 'Initech · renewal').getByTestId('status-cell').first();
+    const target = row(page, 'Acme Robotics · platform').getByTestId('status-cell').first();
     await expect(source).toContainText('Stuck');
     const before = (await target.innerText()).trim();
     expect(before).not.toBe('Stuck');
@@ -235,7 +236,7 @@ test.describe('cells gallery', () => {
     await expect(target).toContainText(before);
 
     // Text edit, then Ctrl+Z on the focused cell.
-    const text = cell(page, 'Initech — renewal', 'text');
+    const text = cell(page, 'Initech · renewal', 'text');
     await text.focus();
     await page.keyboard.type('QA note');
     await page.keyboard.press('Enter');
@@ -245,7 +246,7 @@ test.describe('cells gallery', () => {
     await expect(text).not.toContainText('QA note');
 
     // Home / End move to the row's first / last cell.
-    const rowKeys = await row(page, 'Initech — renewal')
+    const rowKeys = await row(page, 'Initech · renewal')
       .locator('[data-ks-cell]')
       .evaluateAll((cells) => cells.map((entry) => (entry as HTMLElement).dataset.columnKey));
     const activeKey = () =>
@@ -259,7 +260,7 @@ test.describe('cells gallery', () => {
 
   test('narrow screens: editors open as a bottom sheet; timeline shows one month', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    const timeline = cell(page, 'Acme Robotics — platform', 'timeline');
+    const timeline = cell(page, 'Acme Robotics · platform', 'timeline');
     await timeline.scrollIntoViewIfNeeded();
     await timeline.click();
     const sheet = page.getByTestId('cell-editor-timeline');
@@ -277,7 +278,7 @@ test.describe('cells gallery', () => {
   });
 
   test('location: place search suggests, picks and stores coordinates', async ({ page }) => {
-    const location = cell(page, 'Initech — renewal', 'location');
+    const location = cell(page, 'Initech · renewal', 'location');
     await location.click();
     const editor = page.getByTestId('cell-editor-location');
     await editor.getByRole('combobox', { name: 'Address' }).fill('Austin');

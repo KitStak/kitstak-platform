@@ -140,10 +140,10 @@ test.describe('admin center', () => {
     await page.goto(`${base}/admin/audit-log`);
     await page.getByTestId('audit-search').fill('api_token');
     await expect(
-      page.getByTestId('audit-row').filter({ hasText: 'api_token.revoked' }).first(),
+      page.getByTestId('audit-row').and(page.locator('[data-action="api_token.revoked"]')).first(),
     ).toBeVisible();
     await expect(
-      page.getByTestId('audit-row').filter({ hasText: 'api_token.created' }).first(),
+      page.getByTestId('audit-row').and(page.locator('[data-action="api_token.created"]')).first(),
     ).toBeVisible();
   });
 

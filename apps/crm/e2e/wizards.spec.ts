@@ -422,7 +422,15 @@ publicTest.describe('wizards', () => {
           expect(link).not.toContain('?');
           const invitationId = link.split('/').pop() ?? '';
           // An older copied link (the CRM's own page) still opens.
-          await page.goto(`/welcome/invite/${invitationId}`, { timeout: 90_000 });
+          const older = `/welcome/invite/${invitationId}`;
+          if (new URL(link).pathname !== older) {
+            // With a Portal address set it forwards to the Portal's page, which is not running here.
+            const forward = await page.request.get(older, { maxRedirects: 0, timeout: 90_000 });
+            expect(forward.status()).toBe(307);
+            expect(forward.headers().location).toBe(link);
+            return;
+          }
+          await page.goto(older, { timeout: 90_000 });
           // Signed in as the owner, not Cara: the page explains instead of 404-ing.
           await expect(page.getByTestId('invite-accept')).toHaveAttribute('data-state', 'mismatch', SLOW);
           await page.screenshot({ path: '.qa/screens/wizr3-invite-accept-mismatch.png' });
