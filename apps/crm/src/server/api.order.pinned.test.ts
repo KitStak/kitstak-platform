@@ -44,7 +44,7 @@ vi.mock('@/server/auth/password-change', () => ({
 vi.mock('@/server/services/admin-org', async () => {
   const { ForbiddenError } = await import('./http/errors');
   return {
-    enforceNetworkPolicy: async () => {
+    enforceNetworkPolicy: () => {
       if (check('network')) throw new ForbiddenError('network');
     },
   };
