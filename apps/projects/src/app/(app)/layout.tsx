@@ -34,17 +34,22 @@ export default async function AppLayout({ children }: { readonly children: React
   const match = /^\/p\/([^/?#]+)(?:\/(\d+))?(?:[/?#]|$)/.exec(path);
   if (match) {
     const key = decodeURIComponent(match[1] ?? '').toUpperCase();
-    /** `false` for "no such project or task" (or no access), rethrows anything else. */
+    /** `false` for "no such project or task" (or one this person cannot see), rethrows anything else. */
     const found = (error: unknown) => {
-      if (isDomainError(error) && (error.code === 'NOT_FOUND' || error.code === 'FORBIDDEN')) return false;
+      if (isDomainError(error) && error.code === 'NOT_FOUND') return false;
+      // The person can see the record but their role does not include this page: it exists, and
+      // the page below shows the 403 screen.
+      if (isDomainError(error) && error.code === 'FORBIDDEN') return true;
       throw error;
     };
     let exists = projects.some((project) => project.key.toUpperCase() === key);
     let programKey: string | null = null;
     if (!exists) {
-      const detail = await getProjectDetail(ctx, { key }).catch((error: unknown) => (found(error), null));
+      const detail = await getProjectDetail(ctx, { key }).catch((error: unknown) =>
+        found(error) ? ('denied' as const) : null,
+      );
       exists = detail !== null;
-      if (detail?.kind === 'program') programKey = detail.key;
+      if (detail !== null && detail !== 'denied' && detail.kind === 'program') programKey = detail.key;
     }
     if (!exists) notFound();
     // A program under /p/KEY goes to /programs/KEY before anything streams (docs/programs/SPEC.md 4.1).
@@ -63,7 +68,10 @@ export default async function AppLayout({ children }: { readonly children: React
   if (programMatch && programKey !== 'new' && programKey !== 'today') {
     const key = programKey.toUpperCase();
     const found = (error: unknown) => {
-      if (isDomainError(error) && (error.code === 'NOT_FOUND' || error.code === 'FORBIDDEN')) return false;
+      if (isDomainError(error) && error.code === 'NOT_FOUND') return false;
+      // The person can see the record but their role does not include this page: it exists, and
+      // the page below shows the 403 screen.
+      if (isDomainError(error) && error.code === 'FORBIDDEN') return true;
       throw error;
     };
     const exists = await requireProgram(ctx, key).then(() => true, found);
