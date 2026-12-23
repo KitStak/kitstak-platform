@@ -63,7 +63,10 @@ async function loadAllItems(ctx: ServiceContext, boardId: string, groupId?: stri
  * DYN-27): a linked item that was deleted, or that sits on a board the exporter cannot see,
  * exports as the text the cell shows for it, never as its name.
  */
-async function loadLinkedNames(ctx: ServiceContext, list: readonly ItemDto[]): Promise<Map<string, string>> {
+export async function loadLinkedNames(
+  ctx: ServiceContext,
+  list: readonly ItemDto[],
+): Promise<Map<string, string>> {
   const ids = new Set<string>();
   for (const item of list) {
     for (const value of Object.values(item.values) as unknown[]) {

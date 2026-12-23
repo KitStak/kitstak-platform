@@ -25,6 +25,8 @@ export interface ExportContext {
   readonly users: ReadonlyMap<string, UserSummaryDto>;
   /** Item id → name (connect_boards targets loaded with the export). */
   readonly linkedNames?: ReadonlyMap<string, string>;
+  /** Team id → name. When given, a people cell also lists the teams assigned to it. */
+  readonly teams?: ReadonlyMap<string, string>;
 }
 
 function computedValue(value: unknown): XlsxCell {
@@ -60,8 +62,10 @@ export function exportCell(column: ColumnDto, item: ItemDto, ctx: ExportContext)
         : null;
     case 'people':
       return isRecord(value)
-        ? strings(value.ids)
-            .map((id) => ctx.users.get(id)?.name ?? '')
+        ? [
+            ...strings(value.ids).map((id) => ctx.users.get(id)?.name ?? ''),
+            ...strings(value.teamIds).map((id) => ctx.teams?.get(id) ?? ''),
+          ]
             .filter(Boolean)
             .join(', ')
         : null;
