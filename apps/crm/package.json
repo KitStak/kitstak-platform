@@ -36,6 +36,7 @@
     "@kitstak/capabilities": "workspace:*",
     "@kitstak/contracts": "workspace:*",
     "@kitstak/db": "workspace:*",
+    "@kitstak/documents": "workspace:*",
     "@kitstak/entitlements": "workspace:*",
     "@kitstak/events": "workspace:*",
     "@kitstak/ledger-bridge": "workspace:*",

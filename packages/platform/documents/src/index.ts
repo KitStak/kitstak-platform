@@ -255,6 +255,9 @@ export function detectContentType(bytes: Uint8Array, declaredType?: string | nul
     for (let at = 4; at < 60; at += 1) if (ascii(bytes, at, 'webm')) return 'video/webm';
   if (ascii(bytes, 0, 'RIFF') && ascii(bytes, 8, 'WAVE')) return 'audio/wav';
   if (ascii(bytes, 0, 'ID3')) return 'audio/mpeg';
+  // An MP3 with no tag starts with a frame header. Two bytes prove little, so the sender must say so too.
+  if (declared === 'audio/mpeg' && bytes[0] === 0xff && [0xfb, 0xfa, 0xf3, 0xf2].includes(bytes[1]!))
+    return 'audio/mpeg';
   if (ascii(bytes, 0, '%PDF-')) return 'application/pdf';
   if (starts(bytes, [0x50, 0x4b, 0x03, 0x04]))
     return ZIP_TYPES.includes(declared) ? declared : 'application/zip';

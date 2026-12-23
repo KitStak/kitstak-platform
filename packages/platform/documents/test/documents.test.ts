@@ -101,6 +101,9 @@ describe('the document contract', () => {
       'audio/wav',
     );
     expect(detectContentType(new Uint8Array([...text('ID3'), 4, 0]))).toBe('audio/mpeg');
+    // An MP3 with no tag needs the sender's word as well as its first bytes.
+    expect(detectContentType(new Uint8Array([0xff, 0xfb, 0x90, 0]), 'audio/mpeg')).toBe('audio/mpeg');
+    expect(detectContentType(new Uint8Array([0xff, 0xfb, 0x90, 0]))).toBeNull();
     // Unknown bytes are nothing, whatever they are called.
     expect(detectContentType(new Uint8Array([0, 1, 2, 3, 0xff]), 'image/png')).toBeNull();
     expect(detectContentType(new Uint8Array([0x4d, 0x5a, 0x90, 0x00]), 'application/pdf')).toBeNull();
