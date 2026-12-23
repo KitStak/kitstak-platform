@@ -63,6 +63,7 @@ import { clipProgramKey, suggestProjectKey } from '@/lib/task-key';
 import { describeTemplateTaskCounts, startingStatusKey, templateDayText } from '@/lib/template-math';
 import type { TemplatePayload } from '@/lib/template-types';
 import type { TemplateDTO } from '@/lib/types';
+import { newProjectDraft } from '@/lib/new-project-draft';
 import { addLinkAction, crmRecordPrefillAction } from '@/server/actions/links';
 import { createProjectAction } from '@/server/actions/projects';
 import { useShell } from '@/features/shell/shell-context';
@@ -422,13 +423,24 @@ export function NewProjectWizard({ prefill }: { readonly prefill: NewProjectPref
   };
   const [customerChoice, setCustomer] = useState<ResolvedTargetDTO | null | undefined>(undefined);
   const [creating, setCreating] = useState(false);
-  const typed =
-    (nameInput !== null && nameInput.trim() !== (prefill.name ?? '').trim()) ||
-    keyInput !== null ||
-    description.trim() !== '' ||
-    members.length > 0 ||
-    Boolean(dueChoice);
-  const { guard } = useUnsavedChanges(typed, router.push);
+  const draft = newProjectDraft({
+    name: nameInput,
+    key: keyInput,
+    description,
+    spaceId: spaceChoice,
+    ownerId,
+    startDate,
+    dueDate: dueChoice,
+    visibility,
+    color: colorChoice,
+    icon: iconChoice,
+    includeTasks,
+    members,
+    crmRecord: crmChoice,
+    customer: customerChoice,
+  });
+  const [opened] = useState(draft);
+  const { guard } = useUnsavedChanges(draft !== opened, router.push);
 
   const crmAvailable = integrations.data?.crm === true && !integrations.isError;
   // A blank search is limited to the first 20 records. Its title is a convenience,
