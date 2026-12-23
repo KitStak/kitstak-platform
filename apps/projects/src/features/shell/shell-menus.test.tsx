@@ -103,8 +103,11 @@ const render = async (
       </QueryClientProvider>,
     ),
   );
-  await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0));
-  await act(async () => undefined);
+  // The lists reach the screen one timer after the last fetch ends, so wait for that one too.
+  await act(async () => {
+    await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    await new Promise((done) => setTimeout(done, 0));
+  });
 };
 
 const byTestId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
