@@ -2,6 +2,9 @@
   "$schema": "https://turborepo.com/schema.json",
   "ui": "tui",
   "tasks": {
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
     "build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
@@ -24,13 +27,13 @@
     },
     "lint": {
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/eslint.config.mjs"],
-      "dependsOn": []
+      "dependsOn": ["transit"]
     },
     "typecheck": {
-      "dependsOn": []
+      "dependsOn": ["transit"]
     },
     "test": {
-      "dependsOn": [],
+      "dependsOn": ["transit"],
       "env": ["CI", "REQUIRE_DB"],
       "passThroughEnv": [
         "DATABASE_URL",

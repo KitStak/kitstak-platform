@@ -1,0 +1,65 @@
+[
+  {
+    "file": "apps/portal/src/server/ask/pulse-profit.ts",
+    "compares": ".role === 'none'",
+    "count": 1,
+    "kind": "screen",
+    "why": "Picks the answer for a person with no Pulse role. Money is refused by the next rule."
+  },
+  {
+    "file": "apps/portal/src/server/ask/pulse-profit.ts",
+    "compares": ".role === 'supervisor'",
+    "count": 1,
+    "kind": "rule",
+    "why": "The rule of the Profit page in Pulse: a supervisor does not get it, even with the money switch on. No permission says that."
+  },
+  {
+    "file": "apps/portal/src/server/audit-history.ts",
+    "compares": "role === 'owner'",
+    "count": 1,
+    "kind": "rule",
+    "why": "The audit page is for the workspace owner and admins, on top of the central checks that follow it."
+  },
+  {
+    "file": "apps/portal/src/server/audit-history.ts",
+    "compares": "role === 'admin'",
+    "count": 1,
+    "kind": "rule",
+    "why": "The same rule for a workspace admin, on top of the central checks."
+  },
+  {
+    "file": "apps/portal/src/server/search/sources/crew.ts",
+    "compares": ".role === 'none'",
+    "count": 1,
+    "kind": "screen",
+    "why": "Skips the search for a person with no Crew role and no grant. The central check decides for everyone else."
+  },
+  {
+    "file": "apps/portal/src/server/search/sources/crew.ts",
+    "compares": ".role !== 'lead'",
+    "count": 1,
+    "kind": "screen",
+    "why": "Leaves out links to pages a lead does not have. Crew checks again when the page opens."
+  },
+  {
+    "file": "apps/portal/src/server/search/sources/crew.ts",
+    "compares": ".role === 'lead'",
+    "count": 1,
+    "kind": "rows",
+    "why": "A lead finds the people of their own crew only, the same as the people list in Crew."
+  },
+  {
+    "file": "apps/portal/src/server/search/sources/crm.ts",
+    "compares": "role !== 'guest'",
+    "count": 2,
+    "kind": "screen",
+    "why": "Leaves out links to pages a guest does not have. The records found follow the board rule and the central check."
+  },
+  {
+    "file": "apps/portal/src/server/search/sources/pulse.ts",
+    "compares": ".role !== 'supervisor'",
+    "count": 1,
+    "kind": "rule",
+    "why": "A supervisor gets no office pages and no money columns, the rule Pulse search has. The central money check is asked as well."
+  }
+]

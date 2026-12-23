@@ -1,0 +1,58 @@
+[
+  {
+    "file": "apps/projects/src/server/domain/programs/access.ts",
+    "compares": "orgRole === 'owner'",
+    "count": 1,
+    "kind": "rule",
+    "why": "Who sees money on a program is its own rule (canReadMoney): the workspace owner and admin always do. No permission says that. A field rule can still hide it."
+  },
+  {
+    "file": "apps/projects/src/server/domain/programs/access.ts",
+    "compares": "orgRole === 'admin'",
+    "count": 1,
+    "kind": "rule",
+    "why": "The same money rule, for many programs at once."
+  },
+  {
+    "file": "apps/projects/src/server/domain/programs/builds.ts",
+    "compares": "orgRole === 'owner'",
+    "count": 1,
+    "kind": "rule",
+    "why": "Who sees the build rate and job price in a project: the workspace owner, an admin or the owner of the project. The same money rule as a program."
+  },
+  {
+    "file": "apps/projects/src/server/domain/programs/builds.ts",
+    "compares": "orgRole === 'admin'",
+    "count": 1,
+    "kind": "rule",
+    "why": "The same money rule for a build in a project."
+  },
+  {
+    "file": "apps/projects/src/server/domain/programs/settings.ts",
+    "compares": ".includes(patch.moneyMinRole)",
+    "count": 1,
+    "kind": "data",
+    "why": "Checks that the value sent is a known role before it is saved. The save asks the central check first."
+  },
+  {
+    "file": "apps/projects/src/server/domain/owner-grant.ts",
+    "compares": "heldRole === 'owner'",
+    "count": 1,
+    "kind": "rule",
+    "why": "Only a project owner may make someone a project owner. It is handed to the shared rule for sensitive grants."
+  },
+  {
+    "file": "apps/projects/src/server/domain/projects.ts",
+    "compares": "role !== 'owner'",
+    "count": 1,
+    "kind": "member",
+    "why": "The new role of the member being changed, so the last owner cannot be moved to another role."
+  },
+  {
+    "file": "apps/projects/src/server/integrations/pulse-profit.ts",
+    "compares": ".role === 'none'",
+    "count": 1,
+    "kind": "screen",
+    "why": "Picks the reason shown when the person has no Pulse role. The jobs are read through Pulse's own check."
+  }
+]

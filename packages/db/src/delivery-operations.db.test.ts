@@ -6,6 +6,7 @@ import {
   expireQuotesSql,
   expireBillsSql,
   expireRecoveriesSql,
+  expireParkedSql,
   dismissDelivery,
   failedDeliveries,
   recoverDelivery,
@@ -180,6 +181,80 @@ case entity_id when 'failed' then 'handler_failed' when 'bad' then 'invalid_cont
         { actor_id: a.userId, consumer: 'ledger', attempts: 5, reason: 'dismissed:handler_failed' },
         { actor_id: a.userId, consumer: 'ledger', attempts: 0, reason: 'dismissed:invalid_contract' },
       ]);
+    } finally {
+      await a.destroy();
+      await b.destroy();
+    }
+  },
+);
+it.skipIf(!(await databaseReady(['core.event_recoveries'])))(
+  'the 30 day limit closes a long parked delivery once, keeps the event and records that no person did it',
+  async () => {
+    const a = await createTestOrg('limit'),
+      b = await createTestOrg('limit2');
+    try {
+      for (const org of [a, b])
+        await org.query(
+          `with inserted as (
+insert into core.event_outbox(id,org_id,kind,source,entity_id,body) select gen_random_uuid(),$1,'warehouse_bill.approved.v1','wms',label,'{}'::jsonb from unnest(array['old','older','recent','open','done']) as label returning *)
+insert into core.event_deliveries(org_id,event_id,consumer,parked_at,processed_at,attempts,reason)
+select org_id,id,'ledger',
+case entity_id when 'old' then now()-interval '31 days' when 'older' then now()-interval '90 days' when 'recent' then now()-interval '29 days' end,
+case when entity_id='done' then now()-interval '60 days' end,
+case when entity_id in ('old','recent') then 5 else 0 end,
+case entity_id when 'old' then 'handler_failed' when 'recent' then 'handler_failed' when 'older' then 'invalid_contract' end from inserted`,
+          [org.orgId],
+        );
+      const state = (org: typeof a) =>
+        org.query(
+          `select e.entity_id,d.processed_at is not null closed,d.parked_at is not null parked,d.reason
+             from core.event_deliveries d join core.event_outbox e on e.id=d.event_id where d.org_id=$1 order by e.entity_id`,
+          [org.orgId],
+        );
+      const before = await state(b);
+      expect((await a.tx((c) => c.query(expireParkedSql, [a.orgId]))).rowCount).toBe(2);
+      // Running again finds nothing.
+      expect((await a.tx((c) => c.query(expireParkedSql, [a.orgId]))).rowCount).toBe(0);
+      expect(await state(a)).toEqual([
+        { entity_id: 'done', closed: true, parked: false, reason: null },
+        { entity_id: 'old', closed: true, parked: false, reason: 'expired' },
+        { entity_id: 'older', closed: true, parked: false, reason: 'expired' },
+        { entity_id: 'open', closed: false, parked: false, reason: null },
+        { entity_id: 'recent', closed: false, parked: true, reason: 'handler_failed' },
+      ]);
+      // The neighbour is untouched.
+      expect(await state(b)).toEqual(before);
+      expect(await a.query('select 1 from core.event_recoveries where org_id=$1', [b.orgId])).toEqual([]);
+      expect(
+        await a.query(
+          `select e.entity_id,r.actor_id,r.consumer,r.attempts,r.reason from core.event_recoveries r
+             join core.event_outbox e on e.id=r.event_id where r.org_id=$1 order by e.entity_id`,
+          [a.orgId],
+        ),
+      ).toEqual([
+        {
+          entity_id: 'old',
+          actor_id: null,
+          consumer: 'ledger',
+          attempts: 5,
+          reason: 'expired:handler_failed',
+        },
+        {
+          entity_id: 'older',
+          actor_id: null,
+          consumer: 'ledger',
+          attempts: 0,
+          reason: 'expired:invalid_contract',
+        },
+      ]);
+      // Closed by the limit is done: the list is shorter and nothing can queue it again.
+      const left = await failedDeliveries(a.db, a);
+      expect(left.map((x) => x.reason)).toEqual(['handler_failed']);
+      const [old] = await a.query<{ id: string }>(
+        "select id from core.event_outbox where org_id=$1 and entity_id='old'",
+        [a.orgId],
+      );
+      expect(await recoverDelivery(a.db, a, old!.id, left[0]!.parked, 'ledger')).toBe(false);
     } finally {
       await a.destroy();
       await b.destroy();

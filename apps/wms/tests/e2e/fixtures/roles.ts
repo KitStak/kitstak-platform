@@ -4,6 +4,7 @@
  * seed password (local test value), overridable via E2E_PASSWORD / SEED_PASSWORD.
  */
 import path from 'node:path';
+import { localUrl } from '@kitstak/config/playwright/local-hosts';
 
 export const ROLES = ['admin', 'manager', 'operator', 'viewer'] as const;
 export type Role = (typeof ROLES)[number];
@@ -24,7 +25,7 @@ export function e2ePassword(env: Readonly<Record<string, string | undefined>> = 
 export const DEFAULT_BASE_URL = 'http://localhost:3000';
 
 export function e2eBaseUrl(env: Readonly<Record<string, string | undefined>> = process.env): string {
-  return env.E2E_BASE_URL || DEFAULT_BASE_URL;
+  return localUrl(env.E2E_BASE_URL || DEFAULT_BASE_URL, 'E2E_BASE_URL');
 }
 
 /** Saved browser state per role (gitignored under .data/). */

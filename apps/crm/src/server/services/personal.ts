@@ -12,7 +12,15 @@ import {
   workspaces,
 } from '@/server/db/schema';
 import { ForbiddenError, NotFoundError } from '@/server/http/errors';
-import { requireBoard, requireItem, requireWorkspace, visibleBoardsPredicate } from './access';
+import { contextHasPermission } from '@/server/rbac/permissions';
+import {
+  requireBoard,
+  requireItem,
+  requireWorkspace,
+  visibleBoardsPredicate,
+  visibleDashboardsPredicate,
+  visibleWorkspacesPredicate,
+} from './access';
 import type { ServiceContext } from './context';
 import type { BoardKind, EntityType, FavoriteDto, RecentVisitDto } from './contracts/dto';
 import { positionAfter, resolveMovePosition } from './positions';
@@ -28,6 +36,14 @@ function requireUser(ctx: ServiceContext): string {
   return ctx.userId;
 }
 
+/**
+ * Whether this person's role opens dashboards and workspaces at all (DYN-14). The rows are then held to
+ * the rule of the entity itself (access.ts), so a visit or a star from before a role change, a dashboard
+ * made private or a workspace closed since names nothing the person can no longer open.
+ */
+const opensDashboards = (ctx: ServiceContext) => contextHasPermission(ctx, 'dashboard:read');
+const opensWorkspaces = (ctx: ServiceContext) => contextHasPermission(ctx, 'workspace:read');
+
 /** Verify the entity exists in the org and is visible to the caller. */
 async function assertEntityVisible(ctx: ServiceContext, ref: EntityRef): Promise<void> {
   switch (ref.entityType) {
@@ -38,9 +54,11 @@ async function assertEntityVisible(ctx: ServiceContext, ref: EntityRef): Promise
       await requireItem(ctx, ref.entityId, 'read');
       return;
     case 'workspace':
+      if (!opensWorkspaces(ctx)) throw new NotFoundError('Workspace');
       await requireWorkspace(ctx, ref.entityId);
       return;
     case 'folder': {
+      if (!opensWorkspaces(ctx)) throw new NotFoundError('Folder');
       const [row] = await ctx.db
         .select({ workspaceId: folders.workspaceId })
         .from(folders)
@@ -51,12 +69,11 @@ async function assertEntityVisible(ctx: ServiceContext, ref: EntityRef): Promise
       return;
     }
     case 'dashboard': {
+      if (!opensDashboards(ctx)) throw new NotFoundError('Dashboard');
       const [row] = await ctx.db
         .select({ id: dashboards.id })
         .from(dashboards)
-        .where(
-          and(eq(dashboards.id, ref.entityId), eq(dashboards.orgId, ctx.orgId), isNull(dashboards.deletedAt)),
-        )
+        .where(and(eq(dashboards.id, ref.entityId), visibleDashboardsPredicate(ctx)))
         .limit(1);
       if (!row) throw new NotFoundError('Dashboard');
       return;
@@ -109,17 +126,11 @@ async function describeEntities(
       });
   }
   const workspaceIds = byType('workspace');
-  if (workspaceIds.length) {
+  if (workspaceIds.length && opensWorkspaces(ctx)) {
     const rows = await ctx.db
       .select({ id: workspaces.id, name: workspaces.name, icon: workspaces.icon })
       .from(workspaces)
-      .where(
-        and(
-          inArray(workspaces.id, workspaceIds),
-          eq(workspaces.orgId, ctx.orgId),
-          isNull(workspaces.deletedAt),
-        ),
-      );
+      .where(and(inArray(workspaces.id, workspaceIds), visibleWorkspacesPredicate(ctx)));
     for (const row of rows)
       out.set(`workspace:${row.id}`, {
         name: row.name,
@@ -129,17 +140,11 @@ async function describeEntities(
       });
   }
   const dashboardIds = byType('dashboard');
-  if (dashboardIds.length) {
+  if (dashboardIds.length && opensDashboards(ctx)) {
     const rows = await ctx.db
       .select({ id: dashboards.id, name: dashboards.name, workspaceId: dashboards.workspaceId })
       .from(dashboards)
-      .where(
-        and(
-          inArray(dashboards.id, dashboardIds),
-          eq(dashboards.orgId, ctx.orgId),
-          isNull(dashboards.deletedAt),
-        ),
-      );
+      .where(and(inArray(dashboards.id, dashboardIds), visibleDashboardsPredicate(ctx)));
     for (const row of rows)
       out.set(`dashboard:${row.id}`, {
         name: row.name,
@@ -171,11 +176,19 @@ async function describeEntities(
       });
   }
   const folderIds = byType('folder');
-  if (folderIds.length) {
+  if (folderIds.length && opensWorkspaces(ctx)) {
     const rows = await ctx.db
       .select({ id: folders.id, name: folders.name, workspaceId: folders.workspaceId })
       .from(folders)
-      .where(and(inArray(folders.id, folderIds), eq(folders.orgId, ctx.orgId), isNull(folders.deletedAt)));
+      .innerJoin(workspaces, eq(workspaces.id, folders.workspaceId))
+      .where(
+        and(
+          inArray(folders.id, folderIds),
+          eq(folders.orgId, ctx.orgId),
+          isNull(folders.deletedAt),
+          visibleWorkspacesPredicate(ctx),
+        ),
+      );
     for (const row of rows)
       out.set(`folder:${row.id}`, {
         name: row.name,

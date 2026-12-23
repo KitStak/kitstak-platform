@@ -154,6 +154,29 @@ describe('deactivating a person in the WMS switches their account off for every 
     expect(await isSignInBlocked(raw(current.db), viewer)).toBe(false);
   });
 
+  it('an edit of a person who is active here keeps a block written elsewhere (F-144)', async () => {
+    current = await seededDb();
+    const auth = await adminAuth(current.db, current.ids.admin);
+    const viewer = current.ids.viewer;
+    await assignRole(current, viewer, 'viewer-r4', []);
+    // As the F-144 data fix leaves a seeded account: blocked in core, still active in the warehouse.
+    await switchOffSignIn(current.db, viewer);
+    const save = (isActive: boolean) =>
+      updateUser(
+        current.db,
+        auth,
+        ACTOR,
+        viewer,
+        saveInput('viewer@kitstak.io', isActive, 'role-viewer-r4', current.ids.wh1),
+      );
+    await save(true);
+    expect(await isSignInBlocked(raw(current.db), viewer)).toBe(true);
+    // Deactivating and activating the person is the way to let them back in.
+    await save(false);
+    await save(true);
+    expect(await isSignInBlocked(raw(current.db), viewer)).toBe(false);
+  });
+
   it("an account shared with another organization is not this warehouse's to switch off", async () => {
     current = await seededDb();
     const auth = await adminAuth(current.db, current.ids.admin);
