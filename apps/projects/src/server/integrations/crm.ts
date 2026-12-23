@@ -115,6 +115,19 @@ export async function assertCrmReference(
     : moduleAccess((await getEntitlementsFresh(reader, ctx.orgId, { [provider]: capability }))[provider]);
   if (siblingLevel(access, use) !== 'full')
     throw new DomainError('NOT_ENTITLED', 'Full CRM access is needed to link a CRM record.');
+  await assertCrmRecordVisible(tx, ctx, itemId, type);
+}
+
+/**
+ * The record is a live deal or account of this workspace on a board this person may be shown.
+ * For a link that needs no CRM write access of its own, such as the client of a new program.
+ */
+export async function assertCrmRecordVisible(
+  tx: Executor,
+  ctx: DomainContext,
+  itemId: string,
+  type?: 'crm_item' | 'crm_account',
+): Promise<void> {
   const { dealFacts } = await import('@kitstak/db/crm-deal-facts');
   const facts = await dealFacts(tx, ctx.orgId, itemId);
   if (!facts || (type && facts.boardKind !== (type === 'crm_item' ? 'deal' : 'account')))
