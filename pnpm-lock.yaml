@@ -1648,6 +1648,9 @@ importers:
       '@kitstak/config':
         specifier: workspace:*
         version: link:../config
+      '@kitstak/permissions':
+        specifier: workspace:*
+        version: link:../permissions
       '@types/node':
         specifier: ^22.20.7
         version: 22.20.7
