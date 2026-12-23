@@ -115,6 +115,10 @@ export const accruals = ledgerSchema.table('accruals', {
   replacedBy: uuid('replaced_by'),
 });
 
+/**
+ * Where files were kept before the shared documents service (`@kitstak/documents`, migration 0036).
+ * Left in place for one release and not read or written by Ledger any more.
+ */
 export const attachments = ledgerSchema.table('attachments', {
   ...base(),
   entityType: text('entity_type')

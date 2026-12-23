@@ -1,6 +1,7 @@
 /**
- * CSV writer for server side exports ("Export everything", LIFE-04). Files start with a byte order
- * mark and use CRLF line ends so Excel opens them cleanly. Cells are quoted when they need it, and
+ * CSV writer: "Export everything" (LIFE-04), whose files start with a byte order
+ * mark and use CRLF line ends so Excel opens them cleanly, and the cells of every other CSV of the
+ * app (`csvLine`, F-170). Cells are quoted when they need it, and
  * text cells are guarded against spreadsheet formula injection the way the table export does it
  * (`toCsv` in src/features/table/table-columns.tsx): one leading apostrophe.
  */

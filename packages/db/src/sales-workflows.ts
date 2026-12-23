@@ -79,7 +79,7 @@ export async function approvedProjectSource(db: Executor, org: string, user: str
     revision: string;
   }>(
     db,
-    sql`select q.title,q.deal_id,q.customer_id,c.name as customer,
+    sql`select q.title,q.deal_id,q.customer_id,coalesce(q.customer_name,c.name) as customer,
       encode(sha256(convert_to(jsonb_build_array(q.title,extract(epoch from q.approved_at),q.deal_id,q.customer_id,c.version,d.values,extract(epoch from d.updated_at),a.id,extract(epoch from a.updated_at))::text,'UTF8')),'hex') as revision
     from crm.commercial_quotes q
     join crm.items d on d.org_id=q.org_id and d.id=q.deal_id
@@ -92,19 +92,21 @@ export async function approvedProjectSource(db: Executor, org: string, user: str
 }
 
 /** Approval is serialized on the deal by CRM. Reject a moved account or a retired
- * board, link or customer and keep those rows stable through the insert. */
+ * board, link or customer and keep those rows stable through the insert. Answers the
+ * customer's name, which the quote keeps, or null when the approval is refused. */
 export async function lockQuoteCustomer(
   db: Executor,
   org: string,
   deal: string,
   account: string,
   customer: string,
-) {
-  return !!(await queryFirst(
+): Promise<string | null> {
+  const row = await queryFirst<{ name: string }>(
     db,
-    sql`select d.id from crm.items d
+    sql`select c.name from crm.items d
     ${accountJoins}
     where d.org_id=${org} and d.id=${deal} and a.id=${account} and c.id=${customer} and ${activeCustomer}
     for share of d,a,l,c,b,ab`,
-  ));
+  );
+  return row?.name ?? null;
 }

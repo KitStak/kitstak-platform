@@ -17,6 +17,7 @@ import { DISCOUNT_REF_PREFIX, discountFromRef, type DiscountInput } from '@/lib/
 import type { EstimateStatus } from '@/lib/calc/estimate-status';
 import { requireRight } from './access';
 import { logActivity } from './activity';
+import { copyEstimateFiles } from './attachments';
 import { insertDraft, prepareDocument, type InvoiceLineInput, type PreparedLine } from './invoice-core';
 import { textArray } from './invoice-email';
 import { estimateEmailTextTemplate, estimateSubject } from '@/server/mail/estimate-email';
@@ -429,11 +430,7 @@ export const turnEstimateIntoInvoice = scoped(async function turnEstimateIntoInv
       );
       const invoiceId = await insertDraft(tx, ctx, 'invoice', doc, { source: 'manual' });
       // The estimate's files (a drawing, a site photo) go on the invoice too, ticked as they were.
-      await tx.execute(
-        sql`insert into ledger.attachments (org_id, entity_type, entity_id, name, content_type, size_bytes, storage, storage_key, data, uploaded_by, send_with_email)
-            select org_id, 'invoice', ${invoiceId}::uuid, name, content_type, size_bytes, storage, storage_key, data, uploaded_by, send_with_email
-              from ledger.attachments where org_id = ${ctx.orgId}::uuid and entity_type = 'estimate' and entity_id = ${id}::uuid order by created_at`,
-      );
+      if (invoiceId) await copyEstimateFiles(tx, ctx.orgId, id, invoiceId);
       await tx.execute(
         sql`update ledger.estimates set number = ${number}, status = 'invoiced', invoice_id = ${invoiceId}::uuid, invoiced_at = now(), version = version + 1, updated_at = now()
              where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`,

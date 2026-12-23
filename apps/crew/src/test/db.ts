@@ -96,3 +96,32 @@ export async function createTestOrg(label = 'crew-test'): Promise<TestOrg> {
     },
   };
 }
+
+/** Resolves once something waits for a lock of a week approval (Crew 0026); fails when `statement` went through. */
+export async function waitsForApprovalLock(
+  org: TestOrg,
+  statement: Promise<unknown>,
+  week?: string,
+): Promise<void> {
+  let done = false;
+  void statement.then(
+    () => (done = true),
+    () => (done = true),
+  );
+  const keys = [
+    `crew-rules:${org.orgId}`,
+    `crew-wages:${org.orgId}`,
+    `crew-hours:${org.orgId}:${week ?? ''}`,
+  ];
+  for (let tries = 0; tries < 200; tries += 1) {
+    const [row] = await org.query<{ waiting: boolean }>(
+      `select exists (select 1 from pg_locks where locktype = 'advisory' and not granted and objid::bigint in
+         (select hashtext(key)::bigint & 4294967295 from unnest($1::text[]) as key)) as waiting`,
+      [keys],
+    );
+    if (row!.waiting) return;
+    if (done) break;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error('The second save did not wait for the first one.');
+}
