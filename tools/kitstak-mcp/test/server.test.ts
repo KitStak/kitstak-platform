@@ -1,14 +1,18 @@
 /**
  * End-to-end: starts the real server over stdio and calls every tool through an MCP client.
  *
- * Needs a Postgres with the migrations applied in journal order (apps/crm, packages/db,
- * apps/wms, apps/projects), then test/fixture.sql and sql/readonly-role.sql
- * (tenant_schema=wms_11111111222243338444555555555555). Then:
+ * Needs an empty, disposable Postgres, prepared the way the `mcp` job in CI does it, from the
+ * repo root:
+ *
+ *   DATABASE_URL=<admin url> CI_DB_SEED=0 deploy/ci/db-setup.sh
+ *   tools/kitstak-mcp/test/db-setup.sh <admin url> <pw>
+ *
+ * Then:
  *
  *   KITSTAK_MCP_TEST_DATABASE_URL=postgres://kitstak_mcp_ro:<pw>@localhost:5432/<db> \
  *   KITSTAK_MCP_TEST_ADMIN_URL=postgres://postgres@localhost:5432/<db> npm test
  *
- * Skipped when KITSTAK_MCP_TEST_DATABASE_URL is unset.
+ * Skipped when KITSTAK_MCP_TEST_DATABASE_URL is unset, except in CI (CI=true), where it fails.
  */
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,6 +23,8 @@ import postgres from 'postgres';
 
 const roleUrl = process.env.KITSTAK_MCP_TEST_DATABASE_URL;
 const adminUrl = process.env.KITSTAK_MCP_TEST_ADMIN_URL;
+if (process.env.CI === 'true' && !(roleUrl && adminUrl))
+  throw new Error('CI must set KITSTAK_MCP_TEST_DATABASE_URL and KITSTAK_MCP_TEST_ADMIN_URL.');
 const entry = fileURLToPath(new URL('../src/index.ts', import.meta.url));
 
 async function start(env: Record<string, string>): Promise<Client> {

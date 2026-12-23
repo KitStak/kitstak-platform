@@ -55,7 +55,9 @@ export const REPORT_ENTITY = 'billing_report';
 
 const contractNameSql = sql<string>`(SELECT bc.name FROM billing_contracts bc WHERE bc.id = billing_reports.contract_id)`;
 const frequencySql = sql<string>`(SELECT bc.frequency FROM billing_contracts bc WHERE bc.id = billing_reports.contract_id)`;
-const clientNameSql = sql<string>`(SELECT cl.name FROM clients cl WHERE cl.id = billing_reports.client_id)`;
+const liveClientNameSql = sql<string>`(SELECT cl.name FROM clients cl WHERE cl.id = billing_reports.client_id)`;
+/** The name the bill was approved with (DB-09); a draft reads the client as it is now. */
+const clientNameSql = sql<string>`coalesce(billing_reports.client_name, ${liveClientNameSql})`;
 const warehouseCodeSql = sql<string>`(SELECT w.code FROM warehouses w WHERE w.id = billing_reports.warehouse_id)`;
 const createdByNameSql = sql<
   string | null
@@ -329,6 +331,7 @@ export async function updateReportInfo(
       .set({
         billNumber: input.billNumber.trim(),
         billStatus: input.billStatus,
+        ...clientCopy(before.billStatus, input.billStatus),
         updatedBy: actor.userId,
         version: sql`${r.version} + 1`,
       })
@@ -354,6 +357,12 @@ export async function updateReportInfo(
     changes.map((one) => ({ id, billNumber: after.billNumber, change: one })),
   );
   return { id, billNumber: after.billNumber, billStatus: after.billStatus, version: after.version };
+}
+
+/** An approved bill keeps the client's name of that day; a bill back in Draft follows the client again. */
+function clientCopy(from: ReportRow['billStatus'], to: ReportRow['billStatus']) {
+  if (from === to || to === 'Canceled') return {};
+  return { clientName: to === 'Approved' ? liveClientNameSql : null };
 }
 
 /** What Ledger is told when a bill moves to this status. */
@@ -387,7 +396,12 @@ async function setStatus(
     }
     await inner
       .update(r)
-      .set({ billStatus: to, updatedBy: actor.userId, version: sql`${r.version} + 1` })
+      .set({
+        billStatus: to,
+        ...clientCopy(row.billStatus, to),
+        updatedBy: actor.userId,
+        version: sql`${r.version} + 1`,
+      })
       .where(eq(r.id, id));
     await logUpdate(
       inner,

@@ -414,8 +414,13 @@ no retry can queue it. Records of recovery are kept for 365 days.
 `core.event_recoveries` has no person and keeps why the row parked (`expired:<reason>`). At most 100 rows per table,
 workspace and tick. The count starts at `parked_at` for the outbox and Ledger, at the last write for Pulse, and at the
 note's creation for Projects, which stores no park time. The switch is off until the owner turns it on; while it is off
-parked rows stay until someone retries or dismisses them. Still open (OR-31): a list inside each app's Connected apps
-screen.
+parked rows stay until someone retries or dismisses them.
+
+**The list inside each app (OR-31).** Connected apps in Crew, Pulse and Ledger lists the app's own parked rows, oldest
+first and at most 50, with the reason and the date, for a person who manages that app's settings
+(`parkedDeliveries` in `packages/db/src/delivery-operations.ts`). It is read only and links to App deliveries in Portal:
+Retry and Dismiss stay there, where the organization permission is checked and the action is recorded. No app role
+may write a recovery record. Projects and CRM follow. The WMS has none, because Portal takes in its feeds for it.
 
 **Recovery after a lost worker (DATA-07).** `packages/platform/events/test/lost-worker.test.ts` ends a worker's
 database session while its handler runs, in CI and locally. The lease is the row lock, so the database drops it with

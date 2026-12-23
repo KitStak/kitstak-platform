@@ -22,10 +22,19 @@ describe('imports hub helpers', () => {
     const g = groupImports([
       { key: 'products', title: 'P', area: 'products', href: '/products', configured: true, columns: 3 },
       { key: 'locations', title: 'L', area: 'locations', href: '/locations', configured: true, columns: 2 },
-      { key: 'pack-types', title: 'PT', area: 'products', href: '/products', configured: false, columns: 4 },
+      { key: 'pack-types', title: 'PT', area: 'products', href: '/products', configured: true, columns: 4 },
     ]);
     expect(g.map((x) => x.area)).toEqual(['products', 'locations']);
     expect(g[0]?.items.map((i) => i.key)).toEqual(['products', 'pack-types']);
+  });
+  it('offers only the imports that work, and no area without one (UX-08)', () => {
+    const row = { title: 'X', href: '/x', columns: 1 };
+    const g = groupImports([
+      { ...row, key: 'products', area: 'products', configured: true },
+      { ...row, key: 'pack-types', area: 'products', configured: false },
+      { ...row, key: 'users', area: 'users', configured: false },
+    ]);
+    expect(g.map((x) => [x.area, x.items.map((i) => i.key)])).toEqual([['products', ['products']]]);
   });
   it('formats batch timestamps compactly', () => {
     expect(formatBatchWhen(new Date(2026, 10, 9, 23, 46).toISOString())).toBe('11/09/2026 11:46 PM');

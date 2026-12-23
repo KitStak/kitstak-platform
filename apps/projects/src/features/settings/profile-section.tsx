@@ -177,7 +177,8 @@ export function ProfileSection({
             </p>
           </div>
         </div>
-        <div className="mt-4 flex justify-end">
+        {/* A person's own name: it changes in view only too. */}
+        <div className="mt-4 flex justify-end" data-plan-read="">
           <Button
             onClick={() => void saveName()}
             loading={savingName}

@@ -57,7 +57,7 @@ describe('audit', () => {
   });
   it('shows the lookup type and printout type as names, not keys', () => {
     expect(summarizeDetail(JSON.stringify({ type: 'so_type', name: 'Retail' }))).toBe(
-      'type: Shipment Order Type',
+      'type: Shipment order type',
     );
     expect(summarizeDetail(JSON.stringify({ type: 'packing-list' }))).toBe('type: Packing List');
   });

@@ -20,6 +20,7 @@ import { COMPANY_BRANDING_PATH, COMPANY_BRANDING_QUERY_KEY } from '@/lib/grid-de
 import type { InitialShellContext } from '@/lib/context-label';
 import { ContextSwitcher } from './context-switcher';
 import { GlobalSearch } from './global-search';
+import { gotoShortcutsFor } from './goto-shortcuts';
 import { HelpMenu } from './help-menu';
 import { IdleSignOut } from './idle-sign-out';
 import { MegaMenuBar } from './mega-menu';
@@ -169,6 +170,7 @@ function TopBar({
       [DASHBOARD_ITEM, ...USER_MENU_ITEMS, ...HEADER_ITEMS].filter((navItem) => allows(navItem.permission)),
     [allows],
   );
+  const gotoShortcuts = React.useMemo(() => gotoShortcutsFor(menus, extraPages), [menus, extraPages]);
   return (
     <header data-testid="top-bar" className="sticky top-0 z-40 border-b border-border-subtle bg-panel">
       <div className="flex h-[var(--topbar-height)] items-center gap-1 px-3 lg:px-4">
@@ -187,7 +189,7 @@ function TopBar({
               <TransactionsTray />
               <PrintersPopover />
             </span>
-            <HelpMenu />
+            <HelpMenu goto={gotoShortcuts} />
             <NotificationsBell />
           </div>
           <AppSwitcher

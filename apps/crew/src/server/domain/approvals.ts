@@ -11,6 +11,7 @@
  * only; viewers no time cards. No pay field is ever here.
  */
 import 'server-only';
+import { crewAllows } from '@kitstak/crew-bridge/authorize';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { vendors } from '@kitstak/db/schema';
 import { crewAtSite, crewForAction, seesSite } from '@kitstak/crew-bridge';
@@ -27,7 +28,6 @@ import {
 import { conflict, forbidden, invalid, notFound } from '@/server/errors';
 import { addDays, formatDate, isRealDate } from '@/lib/dates';
 import { seesSiteHours } from '@/lib/home-access';
-import { canCrew } from '@/lib/permissions';
 import { EXCEPTION_LABELS, isBlocking, type TimeException } from '@/lib/time/card';
 import { dayHours, hours100Text, sumDayHours100 } from '@/lib/time/hours';
 import { weekDates, weekStartOf } from '@/lib/time/zone';
@@ -42,6 +42,7 @@ import { ensureTimeOffTypes, paidTypeCodes } from './time-off-core';
 import {
   approvalRow,
   hoursHash,
+  lockApproval,
   nameOr,
   siteWeekDays,
   userNames,
@@ -251,7 +252,7 @@ export const readTimesheet = scoped(async function readTimesheet(
   filters: SheetFilters = {},
 ): Promise<TimesheetDto> {
   const reader = await requireCrew(ctx, 'crew:read');
-  const siteList = (await sheetSites(ctx, reader)).filter((site) => seesSiteHours(reader, site.id));
+  const siteList = (await sheetSites(ctx, reader)).filter((site) => seesSiteHours(ctx, reader, site.id));
   if (!siteList.length && reader.role !== 'lead')
     throw forbidden(
       'Your Crew role does not show time cards. Ask an admin of your workspace if you need them.',
@@ -265,10 +266,10 @@ export const readTimesheet = scoped(async function readTimesheet(
     .where(and(eq(vendors.orgId, ctx.orgId), sql`'temp_agency' = any(${vendors.kinds})`))
     .orderBy(asc(vendors.name));
   const can = {
-    approve: canCrew(access, 'hours:approve') && Boolean(chosen && seesSite(access, chosen.id)),
-    reopen: canCrew(access, 'week:reopen'),
-    fix: canCrew(access, 'punch:edit') && Boolean(chosen && seesSite(access, chosen.id)),
-    export: canCrew(access, 'export:payroll'),
+    approve: crewAllows(ctx, access, 'hours:approve') && Boolean(chosen && seesSite(access, chosen.id)),
+    reopen: crewAllows(ctx, access, 'week:reopen'),
+    fix: crewAllows(ctx, access, 'punch:edit') && Boolean(chosen && seesSite(access, chosen.id)),
+    export: crewAllows(ctx, access, 'export:payroll'),
   };
   if (!chosen) {
     const today = todayInZone('UTC');
@@ -537,6 +538,7 @@ export const approveWeek = scoped(async function approveWeek(
     await tx.execute(
       sql`SELECT pg_advisory_xact_lock(hashtext(${`crew-week:${site.id}:${input.weekStart}`}))`,
     );
+    await lockApproval(tx, ctx.orgId, input.weekStart);
     const existing = await approvalRow(tx, ctx.orgId, site.id, input.weekStart);
     if (existing?.status === 'approved') throw conflict('This week is already approved.');
     const days = await siteWeekDays(tx, ctx.orgId, site.id, input.weekStart);
@@ -724,7 +726,7 @@ export const readWeeksToApprove = scoped(async function readWeeksToApprove(ctx: 
   }[]
 > {
   const access = crewForAction(await crewAccessFor(ctx), 'hours:approve');
-  if (!canCrew(access, 'hours:approve')) return [];
+  if (!crewAllows(ctx, access, 'hours:approve')) return [];
   const siteList = await sheetSites(ctx, access);
   const out: {
     siteId: string;

@@ -25,7 +25,6 @@ import {
   packingTriggerLabel,
   SO_TYPE_FLAGS,
   soTypeFlagLabel,
-  ZONE_PUTAWAY_SETTINGS_ENFORCED,
   type LookupDef,
   type LookupFormValues,
 } from '@/lib/grid-defs/admin/lookups';
@@ -67,7 +66,6 @@ import {
 import { NumberField, SelectField, TextInput, YesNoField } from '../form-controls';
 import { DataSetupShell } from './data-setup-shell';
 import {
-  ComingSoonBadge,
   CUSTOM_CARRIER_STEPS,
   CustomCarrierStep,
   LookupTypeFields,
@@ -982,20 +980,10 @@ export function LookupPage({
         crumbLabel={def.title}
         actions={
           def.type === 'location_zone' ? (
-            ZONE_PUTAWAY_SETTINGS_ENFORCED ? (
-              <Button variant="secondary" onClick={() => setMatchGroups(true)}>
-                <Link2 className="h-4 w-4" aria-hidden />
-                Match with product groups
-              </Button>
-            ) : (
-              <DisabledReason reason="Coming soon: put-away doesn't suggest zones by product group yet. Matches saved earlier are kept and shown in the Product groups column.">
-                <Button variant="secondary" disabled>
-                  <Link2 className="h-4 w-4" aria-hidden />
-                  Match with product groups
-                  <ComingSoonBadge />
-                </Button>
-              </DisabledReason>
-            )
+            <Button variant="secondary" onClick={() => setMatchGroups(true)}>
+              <Link2 className="h-4 w-4" aria-hidden />
+              Match with product groups
+            </Button>
           ) : null
         }
         primary={createButton(`New ${def.noun.toLowerCase()}`)}

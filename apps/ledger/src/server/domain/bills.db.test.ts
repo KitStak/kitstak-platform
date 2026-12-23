@@ -38,7 +38,8 @@ import {
   billsWaitingCount,
   payRunData,
 } from '@/server/domain/payables-reads';
-import { readAttachment, uploadBillFile } from '@/server/domain/attachments';
+import { listBillFiles, readAttachment, removeBillFile, uploadBillFile } from '@/server/domain/attachments';
+import { getGeneralSettings, removeLogo, uploadLogo } from '@/server/domain/general-settings';
 import {
   saveApprovalSettings,
   saveVendorBillSettings,
@@ -416,6 +417,87 @@ describe.skipIf(!ready)('bills on the database', () => {
     expect(
       (await failure(voidBillPayment(w.roles.bookkeeper, supplierPayment.id, 'again')))?.message,
     ).toContain('already void');
+  });
+
+  it('keeps a file that waits for its bill with its sender, attaches it on save, counts it, and removes it from a draft only', async () => {
+    const pdf = new TextEncoder().encode('%PDF-1.4\n% waiting bill\n');
+    const waiting = await uploadBillFile(w.roles.bookkeeper, {
+      billId: null,
+      name: 'wait/ing.pdf',
+      contentType: 'application/pdf',
+      bytes: pdf,
+    });
+    expect(waiting.name).toBe('wait_ing.pdf');
+    // Only the person who sent it reads it while it waits.
+    expect(Buffer.from((await readAttachment(w.roles.bookkeeper, waiting.id)).bytes)).toEqual(
+      Buffer.from(pdf),
+    );
+    expect((await failure(readAttachment(w.roles.admin, waiting.id)))?.code).toBe('NOT_FOUND');
+    expect((await failure(removeBillFile(w.roles.admin, waiting.id)))?.code).toBe('NOT_FOUND');
+    // Somebody else's save does not take it.
+    const theirs = await createBill(
+      w.roles.admin,
+      bill(w, supplier, 6100, today, { attachmentIds: [waiting.id] }),
+    );
+    expect(await listBillFiles(w.roles.admin, theirs.id)).toEqual([]);
+    const mine = await createBill(
+      w.roles.bookkeeper,
+      bill(w, supplier, 6200, today, { attachmentIds: [waiting.id] }),
+    );
+    expect((await listBillFiles(w.roles.bookkeeper, mine.id)).map((file) => file.id)).toEqual([waiting.id]);
+    expect((await readAttachment(w.roles.admin, waiting.id)).contentType).toBe('application/pdf');
+    const second = await uploadBillFile(w.roles.bookkeeper, {
+      billId: mine.id,
+      name: 'second.pdf',
+      contentType: 'application/pdf',
+      bytes: pdf,
+    });
+    // Newest first on the bill, and the list shows how many.
+    expect((await listBillFiles(w.roles.bookkeeper, mine.id)).map((file) => file.name)).toEqual([
+      'second.pdf',
+      'wait_ing.pdf',
+    ]);
+    const listed = await listBills(w.roles.bookkeeper, { tab: 'all' });
+    expect(listed.rows.find((row) => row.id === mine.id)?.files).toBe(2);
+    expect(listed.rows.find((row) => row.id === theirs.id)?.files).toBe(0);
+    await removeBillFile(w.roles.bookkeeper, second.id);
+    expect((await failure(readAttachment(w.roles.bookkeeper, second.id)))?.code).toBe('NOT_FOUND');
+    expect(
+      (await listBills(w.roles.bookkeeper, { tab: 'all' })).rows.find((row) => row.id === mine.id)?.files,
+    ).toBe(1);
+    // Once the bill is approved its files stay.
+    await requestApproval(w.roles.bookkeeper, mine.id, w.roles.approver.userId);
+    await approveBill(w.roles.approver, mine.id);
+    expect((await failure(removeBillFile(w.roles.bookkeeper, waiting.id)))?.code).toBe('CONFLICT');
+  });
+
+  it('keeps one invoice logo: a PNG or JPG, replaced and removed for good', async () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9, 9, 9]);
+    const first = await uploadLogo(w.roles.admin, { name: 'logo.png', contentType: 'image/png', bytes: png });
+    const firstId = first.url.split('/').at(-1)!;
+    expect((await getGeneralSettings(w.roles.admin)).logoUrl).toBe(first.url);
+    // Anyone who reads money reads the logo.
+    expect((await readAttachment(w.roles.viewer, firstId)).contentType).toBe('image/png');
+    expect((await failure(readAttachment(w.roles.submitter, firstId)))?.code).toBe('NOT_FOUND');
+    expect(
+      (
+        await failure(
+          uploadLogo(w.roles.admin, {
+            name: 'logo.pdf',
+            contentType: 'application/pdf',
+            bytes: new TextEncoder().encode('%PDF-1.4\n'),
+          }),
+        )
+      )?.code,
+    ).toBe('VALIDATION');
+    const second = await uploadLogo(w.roles.admin, { name: 'new.png', contentType: 'image/png', bytes: png });
+    expect(second.url).not.toBe(first.url);
+    expect((await failure(readAttachment(w.roles.admin, firstId)))?.code).toBe('NOT_FOUND');
+    await removeLogo(w.roles.admin);
+    expect((await getGeneralSettings(w.roles.admin)).logoUrl).toBeNull();
+    expect((await failure(readAttachment(w.roles.admin, second.url.split('/').at(-1)!)))?.code).toBe(
+      'NOT_FOUND',
+    );
   });
 
   it('keeps the files of a bill behind access: the approver sees them only for bills in their queue', async () => {

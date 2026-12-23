@@ -58,6 +58,7 @@ function program(over: Partial<ProgramListItemDTO> & { key: string }): ProgramLi
     updatedAt: '2026-11-25T10:00:00.000Z',
     moneyHidden: false,
     canPlan: true,
+    canLog: true,
     ...rest,
     key: over.key,
   };
@@ -193,6 +194,11 @@ describe('totals and text', () => {
     expect(csv[0]).toContain('Revenue this month');
     expect(csv[1]).toContain('29970.40');
     expect(csv[1]).toContain('105%');
+  });
+  it('writes a name that looks like a formula as text (F-170)', () => {
+    const csv = programsCsv([{ ...GLOVE, name: '=1+1', owner: { id: 'u1', name: '@SUM(A1)' } }]).split('\n');
+    expect(csv[1]).toContain(",'=1+1,");
+    expect(csv[1]?.endsWith(",'@SUM(A1)")).toBe(true);
   });
 });
 
