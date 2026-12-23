@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { localUrl } from '@kitstak/config/playwright/local-hosts';
 import { holdDevReloads } from './support';
 
 /**
@@ -8,7 +9,11 @@ import { holdDevReloads } from './support';
  * `E2E_BASE_URL=http://localhost:3500 npx playwright test e2e/production.spec.ts`.
  */
 
-const ORIGIN = () => process.env.E2E_AUTH_ORIGIN ?? process.env.E2E_BASE_URL ?? 'http://localhost:3500';
+const ORIGIN = () =>
+  localUrl(
+    process.env.E2E_AUTH_ORIGIN ?? process.env.E2E_BASE_URL ?? 'http://localhost:3500',
+    'E2E_AUTH_ORIGIN or E2E_BASE_URL',
+  );
 
 type Cookie = Awaited<ReturnType<import('@playwright/test').BrowserContext['cookies']>>[number];
 let session: Cookie[] | null = null;

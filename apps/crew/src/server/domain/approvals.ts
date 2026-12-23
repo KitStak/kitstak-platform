@@ -27,6 +27,7 @@ import {
 } from '@/server/db/schema';
 import { conflict, forbidden, invalid, notFound } from '@/server/errors';
 import { addDays, formatDate, isRealDate } from '@/lib/dates';
+import { seesSiteHours } from '@/lib/home-access';
 import { EXCEPTION_LABELS, isBlocking, type TimeException } from '@/lib/time/card';
 import { dayHours, hours100Text, sumDayHours100 } from '@/lib/time/hours';
 import { weekDates, weekStartOf } from '@/lib/time/zone';
@@ -250,14 +251,7 @@ export const readTimesheet = scoped(async function readTimesheet(
   filters: SheetFilters = {},
 ): Promise<TimesheetDto> {
   const reader = await requireCrew(ctx, 'crew:read');
-  const siteList = (await sheetSites(ctx, reader)).filter((site) => {
-    const atSite = crewAtSite(reader, site.id);
-    return (
-      atSite.role === 'lead' ||
-      crewAllows(ctx, atSite, 'hours:approve') ||
-      crewAllows(ctx, atSite, 'punch:edit')
-    );
-  });
+  const siteList = (await sheetSites(ctx, reader)).filter((site) => seesSiteHours(ctx, reader, site.id));
   if (!siteList.length && reader.role !== 'lead')
     throw forbidden(
       'Your Crew role does not show time cards. Ask an admin of your workspace if you need them.',

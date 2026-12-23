@@ -16,7 +16,7 @@
   {
     "file": "apps/crew/src/server/domain/approvals.ts",
     "compares": ".role === 'lead'",
-    "count": 4,
+    "count": 3,
     "kind": "rows",
     "why": "A lead sees the time cards of their own crew only, with no time off reason and no pay code, read only. Approve, reopen, fix and export each ask crewAllows. No permission says 'own crew', so the role name grants this read."
   },

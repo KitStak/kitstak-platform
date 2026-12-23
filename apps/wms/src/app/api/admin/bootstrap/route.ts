@@ -11,6 +11,10 @@
  *   (`seed-snapshot/`, built from a fresh local seed) in one transaction, uploads its file blobs to
  *   Supabase Storage, then runs the ledger verification. Requires `"confirm": "replace-all-data"`.
  *
+ * Both actions write demo users, so both need BOOTSTRAP_SEED_PASSWORD (12+ characters, never the
+ * demo password from the repository). The snapshot's users were hashed with a demo password;
+ * the restore gives them the hash of BOOTSTRAP_SEED_PASSWORD instead (F-144).
+ *
  * Guarded three ways: disabled unless BOOTSTRAP_ENABLED=1, requires `Authorization: Bearer
  * <CRON_SECRET>`, and destructive steps need explicit confirmation. Turn BOOTSTRAP_ENABLED off
  * again right after use.
@@ -21,11 +25,13 @@ import { gunzipSync } from 'node:zlib';
 import { NextResponse } from 'next/server';
 import { sql } from 'drizzle-orm';
 import { openPostgres } from '@/server/db';
+import { REPOSITORY_SEED_PASSWORDS } from '@kitstak/db/seed-target';
 import { applyMigrations, migrationUrl } from '@/server/db/migrate';
 import { dbGet } from '@/server/db/sql';
 import { restoreSnapshot, type DataSnapshot } from '@/server/db/restore-snapshot';
 import { failure } from '@/server/api/envelope';
 import { runSeed } from '@/server/db/seed/index';
+import { withSnapshotPassword } from '@/server/db/seed/snapshot-password';
 import { verifyDatabase } from '@/server/db/seed/verify';
 import { createFileStore, defaultBlobStorage } from '@/server/files';
 import { verifyCronAuthorization } from '@/server/scheduler/cron-auth';
@@ -82,6 +88,13 @@ export async function POST(request: Request): Promise<NextResponse> {
   const handle = await openPostgres(url, { max: 1, statementTimeoutMs: null });
   try {
     const migrations = await applyMigrations(handle.db);
+    const password = process.env.BOOTSTRAP_SEED_PASSWORD;
+    const passwordProblem =
+      !password || password.length < 12
+        ? 'Set BOOTSTRAP_SEED_PASSWORD (12+ characters) before seeding'
+        : REPOSITORY_SEED_PASSWORDS.includes(password)
+          ? 'BOOTSTRAP_SEED_PASSWORD must not be a demo password from the repository'
+          : null;
 
     if (body.action === 'restore-snapshot') {
       if (body.confirm !== 'replace-all-data') {
@@ -90,7 +103,13 @@ export async function POST(request: Request): Promise<NextResponse> {
           migrations,
         });
       }
-      const restored = await restoreSnapshot(handle.db, readGz<DataSnapshot>('snapshot.json.gz'));
+      if (passwordProblem || !password) {
+        return json(400, { ...failure('VALIDATION', passwordProblem ?? 'No password'), migrations });
+      }
+      const restored = await restoreSnapshot(
+        handle.db,
+        withSnapshotPassword(readGz<DataSnapshot>('snapshot.json.gz'), password),
+      );
       const files = await uploadBlobs();
       const { issues, stats } = await verifyDatabase(handle.db);
       return json(200, {
@@ -113,12 +132,8 @@ export async function POST(request: Request): Promise<NextResponse> {
         ms: Date.now() - started,
       });
     }
-    const password = process.env.BOOTSTRAP_SEED_PASSWORD;
-    if (!password || password.length < 12) {
-      return json(400, {
-        ...failure('VALIDATION', 'Set BOOTSTRAP_SEED_PASSWORD (12+ characters) before seeding'),
-        migrations,
-      });
+    if (passwordProblem || !password) {
+      return json(400, { ...failure('VALIDATION', passwordProblem ?? 'No password'), migrations });
     }
     const report = await runSeed(handle.db, { files: createFileStore(), password });
     return json(200, {

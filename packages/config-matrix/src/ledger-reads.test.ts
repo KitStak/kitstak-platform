@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { ledgerReads, ledgerScenarios, validLedgerRead } from '../scripts/ledger-reads';
 
-it('pins all sixteen Ledger reads for six Kitstak roles and two Northwind identities', () => {
+it('pins all eighteen Ledger reads for six Kitstak roles and two Northwind identities', () => {
   expect(ledgerScenarios.map(([, role]) => role)).toEqual([
     'owner',
     'submitter',
@@ -29,6 +29,8 @@ it('pins all sixteen Ledger reads for six Kitstak roles and two Northwind identi
     ['ledger.attachment', 'missingAttachmentId', [404, 404, 404, 404, 404, 404, 404, 404]],
     ['ledger.import-errors', 'missingImportBatchId', [404, 403, 404, 404, 404, 403, 403, 403]],
     ['ledger.statement', 'missingCustomerId', [404, 403, 404, 404, 404, 404, 403, 403]],
+    ['ledger.customer-panel', 'missingCustomerId', [404, 403, 404, 404, 404, 404, 403, 403]],
+    ['ledger.vendor-panel', 'missingVendorId', [404, 403, 404, 404, 404, 404, 403, 403]],
     ['ledger.invoice-pdf', 'missingInvoiceId', [404, 403, 404, 404, 404, 404, 403, 403]],
     ['ledger.estimate-pdf', 'missingEstimateId', [404, 403, 404, 404, 404, 404, 403, 403]],
   ] as const;

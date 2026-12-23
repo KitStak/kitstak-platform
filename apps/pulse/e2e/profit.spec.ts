@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { localUrl } from '@kitstak/config/playwright/local-hosts';
 
 /**
  * Profit team suite: Home, the Profit explorer (drill down, compare, saved views, export), the
@@ -8,7 +9,11 @@ import { expect, test, type Page } from '@playwright/test';
  *   E2E_BASE_URL=http://localhost:3500 E2E_CHROMIUM=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome pnpm exec playwright test e2e/profit.spec.ts
  */
 
-const ORIGIN = () => process.env.E2E_AUTH_ORIGIN ?? process.env.E2E_BASE_URL ?? 'http://localhost:3500';
+const ORIGIN = () =>
+  localUrl(
+    process.env.E2E_AUTH_ORIGIN ?? process.env.E2E_BASE_URL ?? 'http://localhost:3500',
+    'E2E_AUTH_ORIGIN or E2E_BASE_URL',
+  );
 
 type Cookie = Awaited<ReturnType<import('@playwright/test').BrowserContext['cookies']>>[number];
 let session: Cookie[] | null = null;
