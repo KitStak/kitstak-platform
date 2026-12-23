@@ -15,6 +15,11 @@ export interface AuthContext extends PermissionGrant {
   readonly scope: Scope;
   /** Scope narrowed by the header context switcher. Use for default list filtering. */
   readonly viewScope: Scope;
+  /**
+   * The person's profile reach with no header selection applied (before role grants bound it).
+   * For a rule about what a person may reach at all, whatever they have selected.
+   */
+  readonly profileScope?: Scope;
   readonly context: { readonly warehouseId: string | null; readonly clientId: string | null };
 }
 
@@ -58,6 +63,7 @@ export async function buildAuthContext(
     user: sessionForGrant(user, grant),
     scope,
     viewScope,
+    profileScope,
     context: { warehouseId: warehouseId ?? null, clientId },
   };
 }
