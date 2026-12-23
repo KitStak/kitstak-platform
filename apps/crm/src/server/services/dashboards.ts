@@ -6,7 +6,8 @@ import type { Label } from '@/server/db/schema/cell-values';
 import { NotFoundError } from '@/server/http/errors';
 import { filterVisibleBoardIds, requireWorkspace } from './access';
 import { cellToScalar } from './computed';
-import { inTransaction, isOrgAdmin, type ServiceContext, concurrently } from './context';
+import { inTransaction, type ServiceContext, concurrently } from './context';
+import { adminMay } from '../rbac/authorize';
 import type {
   DashboardDto,
   DashboardWidgetDto,
@@ -113,7 +114,12 @@ async function requireDashboard(ctx: ServiceContext, dashboardId: string): Promi
   // Private dashboards (config.privacy, set by the dashboards feature) are visible to their
   // creator and org admins only.
   const privacy = (row.config as { privacy?: unknown } | null)?.privacy;
-  if (privacy === 'private' && row.createdBy !== ctx.userId && ctx.userId !== null && !isOrgAdmin(ctx)) {
+  if (
+    privacy === 'private' &&
+    row.createdBy !== ctx.userId &&
+    ctx.userId !== null &&
+    !adminMay(ctx, 'crm.boards.read_all')
+  ) {
     throw new NotFoundError('Dashboard');
   }
   if (row.workspaceId) {

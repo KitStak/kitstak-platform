@@ -13,7 +13,8 @@
 import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { boardMembers, boards, items, workspaceMembers, workspaces } from '@/server/db/schema';
 import { ForbiddenError, NotFoundError } from '@/server/http/errors';
-import { isGuest, isOrgAdmin, type ServiceContext } from './context';
+import { isGuest, type ServiceContext } from './context';
+import { adminMay } from '../rbac/authorize';
 
 export type AccessMode = 'read' | 'write';
 
@@ -54,7 +55,7 @@ async function loadBoardAccessRow(
 
 function canSee(ctx: ServiceContext, row: BoardAccessRow): boolean {
   if (ctx.userId === null) return true; // system context (seed, scheduled jobs)
-  if (isOrgAdmin(ctx)) return true;
+  if (adminMay(ctx, 'crm.boards.read_all')) return true;
   if (isGuest(ctx)) return row.boardRole !== null;
   if (row.workspaceKind === 'closed' && !row.workspaceMember && row.boardRole === null) return false;
   if (row.board.privacy !== 'main') return row.boardRole !== null;
@@ -62,7 +63,7 @@ function canSee(ctx: ServiceContext, row: BoardAccessRow): boolean {
 }
 
 function canWrite(ctx: ServiceContext, row: BoardAccessRow): boolean {
-  if (ctx.userId === null || isOrgAdmin(ctx)) return true;
+  if (ctx.userId === null || adminMay(ctx, 'crm.boards.read_all')) return true;
   return row.boardRole !== 'viewer';
 }
 
@@ -88,7 +89,8 @@ export async function requireBoard(
 export async function requireBoardOwner(ctx: ServiceContext, boardId: string): Promise<BoardRow> {
   const row = await loadBoardAccessRow(ctx, boardId, { includeArchived: true, includeDeleted: true });
   if (!row || !canSee(ctx, row)) throw new NotFoundError('Board');
-  if (ctx.userId === null || isOrgAdmin(ctx) || row.boardRole === 'owner') return row.board;
+  if (ctx.userId === null || adminMay(ctx, 'crm.boards.read_all') || row.boardRole === 'owner')
+    return row.board;
   if (row.board.createdBy === ctx.userId) return row.board;
   throw new ForbiddenError('Only board owners can do that');
 }
@@ -140,7 +142,7 @@ export async function requireItem(
  */
 export function visibleBoardsPredicate(ctx: ServiceContext): SQL {
   const base = and(eq(boards.orgId, ctx.orgId), isNull(boards.deletedAt)) as SQL;
-  if (ctx.userId === null || isOrgAdmin(ctx)) return base;
+  if (ctx.userId === null || adminMay(ctx, 'crm.boards.read_all')) return base;
   const userId = ctx.userId;
   const isBoardMember = sql`exists (select 1 from ${boardMembers} bm where bm.board_id = ${boards.id} and bm.user_id = ${userId})`;
   if (isGuest(ctx)) return and(base, isBoardMember) as SQL;
@@ -172,7 +174,7 @@ export async function requireWorkspace(
     .where(and(eq(workspaces.id, workspaceId), eq(workspaces.orgId, ctx.orgId), isNull(workspaces.deletedAt)))
     .limit(1);
   if (!row) throw new NotFoundError('Workspace');
-  if (row.kind === 'closed' && ctx.userId !== null && !isOrgAdmin(ctx)) {
+  if (row.kind === 'closed' && ctx.userId !== null && !adminMay(ctx, 'crm.boards.read_all')) {
     const [membership] = await ctx.db
       .select({ id: workspaceMembers.id })
       .from(workspaceMembers)

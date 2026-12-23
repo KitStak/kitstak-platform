@@ -10,7 +10,7 @@ import { orgSiblingLevel } from '@/server/entitlements';
 import { commercialQuotes as quotes } from '@/server/db/schema';
 import { BadRequestError } from '@/server/http/errors';
 import { requireItem } from './access';
-import { inTransaction, isOrgAdmin, type ServiceContext } from './context';
+import { inTransaction, type ServiceContext } from './context';
 
 type Approval = {
   customerId: string;
@@ -24,7 +24,7 @@ export function quote(ctx: ServiceContext, dealId: string, approval?: Approval) 
     const { db, orgId, userId } = scope;
     const unavailable = () =>
       new BadRequestError('Check the linked account, amount, currency and any accepted estimate.');
-    if (!userId || !isOrgAdmin(scope)) throw unavailable();
+    if (!userId || !(scope.roles.includes('owner') || scope.roles.includes('admin'))) throw unavailable();
     const { item, board } = await requireItem(scope, dealId, 'write');
     if (board.kind !== 'deals' || item.parentItemId || item.archivedAt || board.archivedAt)
       throw unavailable();

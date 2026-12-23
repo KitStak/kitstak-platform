@@ -46,7 +46,8 @@ import { ForbiddenError } from '@/server/http/errors';
 import { contextHasPermission, type Permission } from '@/server/rbac/permissions';
 import { visibleBoardsPredicate } from './access';
 import { listOrgUsers } from './boards';
-import { isOrgAdmin, type ServiceContext } from './context';
+import { type ServiceContext } from './context';
+import { adminMay } from '../rbac/authorize';
 import type { ItemDto, UserSummaryDto } from './contracts/dto';
 import { loadLinkedNames } from './import-export-export';
 import { hydrateItems, loadBoardColumns } from './item-reads';
@@ -76,9 +77,9 @@ const NEEDED: readonly Permission[] = [
 export function mayExportEverything(ctx: ServiceContext): boolean {
   if (ctx.userId === null || ctx.viaToken) return false;
   // The app shows closed workspaces, private dashboards and approved quotes to owners and admins
-  // by role (`isOrgAdmin`), not by a permission. Under Core roles a custom role can hold every
+  // by CRM role (`adminMay`), never by a custom grant. Under Core roles a custom role can hold every
   // permission below without being one, so the role is asked for as well.
-  if (!isOrgAdmin(ctx)) return false;
+  if (!adminMay(ctx, 'crm.boards.read_all')) return false;
   return NEEDED.every((permission) => contextHasPermission(ctx, permission));
 }
 

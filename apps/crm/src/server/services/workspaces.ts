@@ -5,7 +5,8 @@ import { BadRequestError, NotFoundError } from '@/server/http/errors';
 import { publish } from '@/server/realtime/publisher';
 import { requireWorkspace, visibleBoardsPredicate } from './access';
 import { assertCreationAllowed } from './admin-org';
-import { inTransaction, isOrgAdmin, type ServiceContext, concurrently } from './context';
+import { inTransaction, type ServiceContext, concurrently } from './context';
+import { adminMay } from '../rbac/authorize';
 import type { FolderDto, WorkspaceDto, WorkspaceTreeDto } from './contracts/dto';
 import type {
   CreateFolderInput,
@@ -18,7 +19,7 @@ import { positionAfter, resolveMovePosition } from './positions';
 
 function visibleWorkspacesWhere(ctx: ServiceContext) {
   const base = and(eq(workspaces.orgId, ctx.orgId), isNull(workspaces.deletedAt));
-  if (ctx.userId === null || isOrgAdmin(ctx)) return base;
+  if (ctx.userId === null || adminMay(ctx, 'crm.boards.read_all')) return base;
   return and(
     base,
     or(
