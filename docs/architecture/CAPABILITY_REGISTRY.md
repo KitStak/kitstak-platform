@@ -792,7 +792,7 @@ What the copies cannot do, and one table can:
   (`ENTITY_REGISTRY.md`, tasks). With one table an app reports to a reader without knowing a sibling's schema.
 
 **The service.** `@kitstak/notifications` (`packages/platform/notifications`) on `core.notification_items`
-(core migration `0064_notifications`):
+(core migration `0066_notifications`):
 
 - A row is `{ org_id, user_id, app, kind, params, url, subject, actor_id, read_at, archived_at }`. Rows hold ids and
   numbers, never a sentence. The app that owns the kind makes the words at read time for the reader, so a reader

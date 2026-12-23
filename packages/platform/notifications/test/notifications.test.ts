@@ -22,7 +22,7 @@ import {
 vi.setConfig({ testTimeout: 60_000 });
 
 const migration = readFileSync(
-  new URL('../../../db/drizzle/0064_notifications.sql', import.meta.url),
+  new URL('../../../db/drizzle/0066_notifications.sql', import.meta.url),
   'utf8',
 );
 
@@ -82,13 +82,6 @@ describe('the notification contract', () => {
     await add({ actorId: 'nobody' });
     await add({ params: { note: 'a\u0000b' } });
     await add({ subject: 'a\u0000b' });
-    await bad(() =>
-      addNotifications(
-        never,
-        { orgId: org, app: 'crew' },
-        Array.from({ length: 501 }, () => ({ userId: user, kind: 'k' })),
-      ),
-    );
     // Nothing to do is not a statement either.
     expect(await addNotifications(never, { orgId: org, app: 'crew' }, [])).toBe(0);
     expect(await markNotificationsRead(never, { orgId: org, userId: user, app: 'crew' }, ['not-an-id'])).toBe(
@@ -220,6 +213,30 @@ describe.skipIf(!withDb)('core.notification_items', () => {
       expect((await listNotifications(tx, { ...owner, userId: bob })).map((row) => row.kind)).toEqual([
         'time_off_asked',
       ]);
+    }));
+
+  it('adds a call of any size, and keeps one per subject across its statements', () =>
+    world(async (tx, { orgA, ann, bob }) => {
+      const owner = { orgId: orgA, app: 'crew' } as const;
+      await addNotifications(tx, owner, [{ userId: ann, kind: 'old', subject: 'shift:1' }]);
+      const many = Array.from({ length: 1201 }, (_, at) => ({
+        userId: at % 2 === 0 ? ann : bob,
+        kind: 'shift_changed',
+        params: { at },
+        // The first and the last input are about the same subject, 1,200 inputs apart.
+        subject: at === 0 || at === 1200 ? 'shift:1' : null,
+      }));
+      expect(await addNotifications(tx, owner, many)).toBe(1200);
+      const listed = await tx.execute(sql`
+        select user_id, params from core.notification_items
+         where org_id = ${orgA}::uuid and app = 'crew' and subject = 'shift:1' and archived_at is null`);
+      expect(listed.rows.map((row) => (row.params as { at?: number }).at)).toEqual([1200]);
+      expect(await countUnreadNotifications(tx, { ...owner, userId: bob })).toBe(600);
+      // One bad input anywhere refuses the whole call before a statement runs.
+      await expect(
+        addNotifications(tx, owner, [...many, { userId: ann, kind: 'text', params: { note: 'a\u0000b' } }]),
+      ).rejects.toBeInstanceOf(NotificationInputError);
+      expect(await countUnreadNotifications(tx, { ...owner, userId: bob })).toBe(600);
     }));
 
   it('makes two transactions adding the same subject take turns, so one stays listed', async () => {
