@@ -2262,6 +2262,17 @@ Every open item, F-01 through F-137 and F-139 through F-143, with priority, app,
 - **Source / status notes:** Found by the coordinator on the nightly run of Dec 23, pairs listed by the authorization session. Reproduced locally on `main` (`f428f976`) with `deploy/ci/role-http.sh projects` on a disposable loopback database: 776 pairs, 48 failed on the full plan, all on these six routes, none a regression. No pair on a route both revisions have differs. Fixed in the PR for F-142 and F-143, with unit tests for a baseline or candidate that answers the wrong way. `baseline-routes.test.ts` now fails a pull request that adds a read for a route the baseline lacks without listing it. Closed Dec 23, 2026: the nightly run on `main` (`5b3f68c5`, run 51326609063) passed the `role-http (projects)` job.
 - **Still to do:** none.
 
+### F-199: A Projects file in Vercel Blob could be opened by anyone with its address
+
+- [ ] **F-199** · **P1** · Projects · Bug · status: needs retest
+
+- **Screen:** Projects > files on a task or project
+- **What's wrong / repro:** With `BLOB_READ_WRITE_TOKEN` set, an upload was stored in Vercel Blob with public access, and `/api/v1/attachments/[id]` checked access once and then sent the browser to the public address. That address opened for anyone who had it, with no sign in, and kept working after the person lost access. The redirect also skipped the safe headers that files stored in the database get.
+- **Why it matters:** A forwarded link, the browser history or a proxy log was enough to open a customer's file, for good.
+- **Suggested fix:** Store new files with private access and send the bytes from the route, after the access check, with the same headers for both kinds of storage.
+- **Source / status notes:** Found while moving files to the shared documents service (PR #573). Fixed in the F-199 PR. No file was exposed in the databases in use: a read only count on Dec 23, 2026 found 16 files in production and 5 in Preview, all stored in the database and none in Blob, and the Projects project in Vercel has no `BLOB_READ_WRITE_TOKEN`. So there is nothing to move and no data fix file. Should a database with old public files turn up, they open through the route, but the public address also works until the object is deleted: copy the bytes into `pm.attachments.data` with `storage = 'db'`, then delete the object from the store.
+- **Still to do:** the owner checks in Vercel (Storage) that no old public Blob store with Projects files is left, and deletes it if there is one. If Blob is ever turned on for Projects, create the store as private, then upload and open one file.
+
 ## Fixed in PR #87, and excluded
 
 Removed from this list because they were verified fixed in the live sandbox on Dec 1, 2026, America/Chicago, after PR #87 merged.

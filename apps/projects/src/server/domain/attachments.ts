@@ -1,7 +1,8 @@
 /**
- * File attachments. Storage: Vercel Blob when BLOB_READ_WRITE_TOKEN is set, otherwise the bytes
- * go into pm.attachments.data (works everywhere, incl. serverless). Downloads always go through
- * GET /api/v1/attachments/[id] so access is checked on every read.
+ * File attachments. Storage: a private Vercel Blob store when BLOB_READ_WRITE_TOKEN is set, otherwise
+ * the bytes go into pm.attachments.data (works everywhere, incl. serverless). Downloads always go through
+ * GET /api/v1/attachments/[id], which sends the bytes itself: a storage address never reaches a browser,
+ * so access is checked on every read (F-199).
  */
 import 'server-only';
 import { and, desc, eq, isNull } from 'drizzle-orm';
@@ -81,7 +82,8 @@ export async function uploadAttachment(ctx: DomainContext, input: UploadInput): 
       `projects/${ctx.orgId}/${projectId}/${crypto.randomUUID()}-${name}`,
       Buffer.from(input.bytes),
       {
-        access: 'public',
+        // Vercel refuses this for a store that was created as public, so a file can never land in one.
+        access: 'private',
         contentType,
         token: env.BLOB_READ_WRITE_TOKEN,
         addRandomSuffix: false,
@@ -155,9 +157,17 @@ export interface AttachmentContent {
   readonly name: string;
   readonly contentType: string;
   readonly sizeBytes: number;
-  /** Bytes for db storage, or a redirect URL for blob storage. */
-  readonly bytes: Buffer | null;
-  readonly redirectUrl: string | null;
+  /** The file itself, from the database or streamed from Blob. Never an address to send a browser to. */
+  readonly body: Uint8Array<ArrayBuffer> | ReadableStream<Uint8Array>;
+}
+
+/** Reads a stored object on the server, with the store's token. */
+async function readBlob(storageKey: string | null): Promise<ReadableStream<Uint8Array>> {
+  if (!storageKey) throw notFound('That file');
+  const { get } = await import('@vercel/blob');
+  const blob = await get(storageKey, { access: 'private', token: env.BLOB_READ_WRITE_TOKEN });
+  if (blob?.statusCode !== 200) throw notFound('That file');
+  return blob.stream;
 }
 
 export async function readAttachment(ctx: DomainContext, attachmentId: string): Promise<AttachmentContent> {
@@ -173,8 +183,7 @@ export async function readAttachment(ctx: DomainContext, attachmentId: string): 
     name: row.name,
     contentType: row.contentType,
     sizeBytes: row.sizeBytes,
-    bytes: row.storage === 'db' ? (row.data ?? Buffer.alloc(0)) : null,
-    redirectUrl: row.storage === 'blob' ? row.storageKey : null,
+    body: row.storage === 'blob' ? await readBlob(row.storageKey) : new Uint8Array(row.data ?? []),
   };
 }
 

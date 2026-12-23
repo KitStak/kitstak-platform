@@ -41,5 +41,5 @@ reloading in a loop, restart it.
 ## Environment
 
 See `.env.example`. `BETTER_AUTH_SECRET` must match the other apps. `BLOB_READ_WRITE_TOKEN` (optional)
-stores attachments in Vercel Blob; otherwise they go into the database. `ENTITLEMENTS_DEV_ALLOW_ALL=1`
+stores attachments in Vercel Blob; otherwise they go into the database. The store must be created as private. `ENTITLEMENTS_DEV_ALLOW_ALL=1`
 unlocks the module locally; production needs `pnpm --filter @kitstak/entitlements grant grant <org> projects`.

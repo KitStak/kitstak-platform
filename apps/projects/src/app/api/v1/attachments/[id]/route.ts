@@ -1,5 +1,6 @@
 /**
- * Attachment download/preview. Access is checked on every read. Images/PDF/text render inline;
+ * Attachment download/preview. Access is checked on every read, and the bytes always come from here,
+ * with the headers below, wherever the file is stored. Images/PDF/text render inline;
  * everything else downloads. Responses are private and never cached by shared caches.
  */
 import { runRequest } from '@kitstak/db/request-pool';
@@ -19,11 +20,10 @@ export const GET = runRequest(async (request: Request, { params }: { params: Pro
     if (!context) throw new DomainError('UNAUTHENTICATED', 'Sign in to KitStak to open this file.');
     const { id } = await params;
     const file = await readAttachment(toDomainContext(context), id);
-    if (file.redirectUrl) return NextResponse.redirect(file.redirectUrl, 302);
     const download =
       new URL(request.url).searchParams.get('download') === '1' || !INLINE.test(file.contentType);
     const encoded = encodeURIComponent(file.name);
-    return new NextResponse(new Uint8Array(file.bytes ?? Buffer.alloc(0)), {
+    return new NextResponse(file.body, {
       headers: {
         'Content-Type': file.contentType,
         'Content-Length': String(file.sizeBytes),
