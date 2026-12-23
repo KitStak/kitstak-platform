@@ -387,7 +387,14 @@ export const EVERYTHING_FILES: readonly FileSpec[] = [
       'privateNotes',
       'updatedAt',
     ],
-    { key: ['personId'], refs: { personId: 'person' }, need: 'private' },
+    {
+      key: ['personId'],
+      refs: { personId: 'person' },
+      need: 'private',
+      // The table has no deleted mark of its own: the details of a removed person stay out, as
+      // their row stays out of people.csv.
+      where: sql`exists (select 1 from ${people} where ${people.id} = ${personPrivate.personId} and ${people.orgId} = ${personPrivate.orgId} and ${people.deletedAt} is null)`,
+    },
   ),
   file(
     'pay.csv',

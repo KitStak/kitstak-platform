@@ -176,6 +176,15 @@ describe.skipIf(!ready)('Crew export everything', { timeout: 180_000 }, () => {
       `insert into crew.person_private (org_id, person_id, emergency_name, emergency_phone) values ($1, $2, 'Eva Emergency', '555-0199')`,
       [org.orgId, ana],
     );
+    // A removed person: their private details stay out of the export with them.
+    const gone = (
+      await createPerson(owner, { number: '7002', firstName: 'Gus', lastName: 'Gone', homeSiteId: site })
+    ).id;
+    await org.query(
+      `insert into crew.person_private (org_id, person_id, emergency_name, home_address) values ($1, $2, 'Gone Emergency', '{"line1":"1 Removed Road"}')`,
+      [org.orgId, gone],
+    );
+    await org.query('update crew.people set deleted_at = now() where id = $1', [gone]);
     await org.query(
       `insert into crew.person_pay (org_id, person_id, pay_type) values ($1, $2, 'hourly') on conflict do nothing`,
       [org.orgId, ana],
@@ -251,11 +260,14 @@ describe.skipIf(!ready)('Crew export everything', { timeout: 180_000 }, () => {
       phone: '555-0101',
     });
     expect(people[0]!.home_site_code).not.toBe('');
-    expect(table(files.get('people_private.csv'))[0]).toMatchObject({
+    const privateRows = table(files.get('people_private.csv'));
+    expect(privateRows).toHaveLength(1);
+    expect(privateRows[0]).toMatchObject({
       person_id: ana,
       person_number: '7001',
       emergency_name: 'Eva Emergency',
     });
+    expect(files.get('people_private.csv')).not.toContain('Removed Road');
     expect(table(files.get('wages.csv'))).toEqual([
       expect.objectContaining({ person_number: '7001', effective_from: '2026-01-05', wage_cents: '2150' }),
     ]);
