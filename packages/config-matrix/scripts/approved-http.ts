@@ -131,7 +131,7 @@ export const absentAtBaseline = [
     path: '/api/v1/clients/:id/panel',
     permission: 'money:read',
     fixture: undefined,
-    added: '#575',
+    added: '#589',
   },
 ] as const;
 
