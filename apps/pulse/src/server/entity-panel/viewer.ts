@@ -8,7 +8,7 @@ import 'server-only';
 import { sql } from 'drizzle-orm';
 import type { Actor, Tenant } from '@kitstak/capabilities';
 import { panelActor, panelTenant } from '@kitstak/capabilities/entity-panel';
-import { templateAssignment, type RoleAssignment } from '@kitstak/db/member-roles';
+import { coreAccess, type RoleAssignment } from '@kitstak/db/member-roles';
 import { MODULES, type Module, type ModuleAccess } from '@kitstak/entitlements';
 import { isSuspendedMembership, pulseAssignments } from '@kitstak/pulse-bridge/permissions';
 import { scoped } from '@/server/db/scope';
@@ -48,7 +48,10 @@ export const panelOrg = scoped(async function panelOrg(orgId: string): Promise<T
   );
 });
 
-/** The Core role of the person's membership. A suspended or missing membership grants nothing. */
+/**
+ * The person's organization roles, through the shared `coreAccess`: their Core role rows once the organization
+ * is on Core roles, else the template of their membership. A suspended or missing membership grants nothing.
+ */
 export const coreAssignments = scoped(async function coreAssignments(
   ctx: DomainContext,
 ): Promise<readonly RoleAssignment[]> {
@@ -57,7 +60,8 @@ export const coreAssignments = scoped(async function coreAssignments(
     sql`select role from core.member where organization_id = ${ctx.orgId}::uuid and user_id = ${ctx.userId}::uuid limit 1`,
   );
   if (!member?.role || isSuspendedMembership(member.role)) return [];
-  return member.role.split(',').flatMap((role) => templateAssignment('core', 'core.' + role.trim()) ?? []);
+  const roles = member.role.split(',').map((role) => role.trim());
+  return (await coreAccess(siblingDb, ctx.orgId, ctx.userId, roles)).assignments;
 });
 
 /** The person's Pulse roles, as Pulse itself decides them for this request. */

@@ -3,7 +3,7 @@
  * organization is not found, a person who sees no money is refused, and the Ledger and Projects sections
  * follow each app's own rule for the person. Skipped when no database answers.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DomainContext } from '@/server/domain/_shared';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import { clientPanel } from './client';
@@ -79,6 +79,26 @@ describe.skipIf(!ready)('the client panel on the real database', () => {
     expect(ids(panel)).toEqual(expect.arrayContaining(['core.customer.overview', 'pulse.customer.profit']));
     const labels = section(panel, 'pulse.customer.profit')?.content?.facts.map((fact) => fact.label);
     expect(labels).toEqual(expect.arrayContaining(['Period', 'Revenue', 'Cost', 'Profit', 'Open jobs']));
+  });
+
+  it('reads the Core role rows once the organization is on Core roles, not the membership', async () => {
+    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'core');
+    const grant = [mine.orgId, owner.userId];
+    try {
+      // The membership still says owner, but no Core role is left: no Core section.
+      expect(ids(await clientPanel(owner, client))).not.toContain('core.customer.overview');
+      await mine.query(
+        "insert into core.member_roles (org_id, user_id, app, template) values ($1, $2, 'core', 'core.admin')",
+        grant,
+      );
+      expect(ids(await clientPanel(owner, client))).toContain('core.customer.overview');
+    } finally {
+      vi.unstubAllEnvs();
+      await mine.query(
+        "delete from core.member_roles where org_id = $1 and user_id = $2 and app = 'core'",
+        grant,
+      );
+    }
   });
 
   it('does not find a client of another organization, either way round', async () => {
