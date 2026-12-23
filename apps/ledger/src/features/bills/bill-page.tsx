@@ -22,6 +22,7 @@ import { approverOptions } from '@/server/domain/bill-core';
 import { isUuid } from '@/server/domain/_shared';
 import { ledgerPage, type LedgerPage } from '@/server/page';
 import { formatIsoDate } from '@/lib/dates';
+import { billedHoursLine } from './agency-hours';
 import { formatCents } from '@/lib/money';
 import { routes } from '@/lib/routes';
 import {
@@ -493,12 +494,12 @@ function AgencyCheckRow({ detail }: { readonly detail: BillDetail }) {
   const agency = detail.agency;
   if (!agency || !agency.crewConnected) {
     // Without Crew there is nothing to compare with, so the row states the billed hours and stops.
-    if (!detail.billedHours) return null;
-    return (
+    const line = billedHoursLine(detail);
+    return line ? (
       <p className="text-fg-secondary" data-testid="agency-check">
-        {`Billed ${detail.billedHours} hours${detail.agencyWeekStart ? ` for the week of ${formatIsoDate(detail.agencyWeekStart)}` : ''}.`}
+        {line}
       </p>
-    );
+    ) : null;
   }
   if (!agency.headline) {
     return (
