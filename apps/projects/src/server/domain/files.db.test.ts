@@ -144,6 +144,18 @@ describe.skipIf(!(await databaseReady()))('files', () => {
     ]);
   });
 
+  it('opens a file whose task or project id was sent in capitals', async () => {
+    for (const target of [{ taskId: taskId.toUpperCase() }, { projectId: project.id.toUpperCase() }]) {
+      const file = await uploadAttachment(owner, {
+        ...target,
+        name: 'capitals.txt',
+        contentType: 'text/plain',
+        bytes: text('capitals'),
+      });
+      expect(Buffer.from((await readAttachment(owner, file.id)).bytes!).toString()).toBe('capitals');
+    }
+  });
+
   it('carries over what the earlier release writes, puts away, brings back and deletes', async () => {
     const id = crypto.randomUUID();
     await org.query(

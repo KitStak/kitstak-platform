@@ -95,18 +95,20 @@ export interface UploadInput {
 }
 
 export async function uploadAttachment(ctx: DomainContext, input: UploadInput): Promise<AttachmentDTO> {
-  let projectId = input.projectId;
+  // The ids come from the rows that were checked, not from the request: a file is found by its owner's
+  // id as text, so there may be only one spelling of it.
+  let place: { projectId: string; taskId: string | null };
   if (input.taskId) {
     const { task } = await requireTask(ctx, input.taskId, 'file:upload');
-    projectId = task.projectId;
-  } else if (projectId) {
-    await requireProject(ctx, { id: projectId }, 'file:upload');
+    place = { projectId: task.projectId, taskId: task.id };
+  } else if (input.projectId) {
+    const { project } = await requireProject(ctx, { id: input.projectId }, 'file:upload');
+    place = { projectId: project.id, taskId: null };
   } else {
     throw invalid('Choose a task or project for this file.');
   }
   if (input.bytes.byteLength === 0) throw invalid('That file is empty.');
   if (input.bytes.byteLength > MAX_ATTACHMENT_BYTES) throw invalid('Files can be up to 25 MB.');
-  const place = { projectId, taskId: input.taskId ?? null };
   const [row] = await db.transaction(async (tx) => {
     const file = await storeDocument(tx, filesOf(ctx), {
       purpose: 'attachment',
