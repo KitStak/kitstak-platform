@@ -1,7 +1,8 @@
 /** Workspaces & folders (sidebar structure). */
-import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { boards, dashboards, folders, workspaceMembers, workspaces } from '@/server/db/schema';
 import { BadRequestError, NotFoundError } from '@/server/http/errors';
+import { contextHasPermission } from '@/server/rbac/permissions';
 import { publish } from '@/server/realtime/publisher';
 import {
   requireWorkspace,
@@ -10,7 +11,7 @@ import {
   visibleWorkspacesPredicate,
 } from './access';
 import { assertCreationAllowed } from './admin-org';
-import { inTransaction, isOrgAdmin, type ServiceContext, concurrently } from './context';
+import { inTransaction, type ServiceContext, concurrently } from './context';
 import type { FolderDto, WorkspaceDto, WorkspaceTreeDto } from './contracts/dto';
 import type {
   CreateFolderInput,
@@ -156,8 +157,10 @@ export async function getWorkspaceTree(ctx: ServiceContext, workspaceId: string)
           and(eq(boards.workspaceId, workspaceId), isNull(boards.archivedAt), visibleBoardsPredicate(ctx)),
         )
         .orderBy(asc(boards.position)),
-    () =>
-      ctx.db
+    async () => {
+      // A custom role can open workspaces without dashboards; a system caller has no role to check.
+      if (ctx.userId !== null && !contextHasPermission(ctx, 'dashboard:read')) return [];
+      return ctx.db
         .select({
           id: dashboards.id,
           workspaceId: dashboards.workspaceId,
@@ -166,7 +169,8 @@ export async function getWorkspaceTree(ctx: ServiceContext, workspaceId: string)
         })
         .from(dashboards)
         .where(and(eq(dashboards.workspaceId, workspaceId), visibleDashboardsPredicate(ctx)))
-        .orderBy(asc(dashboards.position)),
+        .orderBy(asc(dashboards.position));
+    },
   ]);
   return {
     workspace: toWorkspaceDto(workspace),

@@ -134,6 +134,17 @@ describe.skipIf(!available)('recents and favorites by role (DYN-14)', () => {
     expect(await named(await ctx('member'))).toEqual(EVERYTHING);
   });
 
+  it('leaves dashboards out of the sidebar for a role that opens workspaces but not dashboards', async () => {
+    const { getWorkspaceTree } = await import('../workspaces');
+    const { permissionsFor } = await import('@/server/rbac/permissions');
+    const member = await ctx('member');
+    expect((await getWorkspaceTree(member, ids.workspace)).dashboards).toHaveLength(1);
+    const permissions = permissionsFor(['member']).filter((permission) => permission !== 'dashboard:read');
+    const tree = await getWorkspaceTree({ ...member, permissions }, ids.workspace);
+    expect(tree.dashboards).toEqual([]);
+    expect(tree.folders).toHaveLength(1);
+  });
+
   it('stops naming a closed workspace, its folders and its dashboards for a person outside it', async () => {
     const { db } = await import('@/server/db');
     const { workspaceMembers, workspaces } = await import('@/server/db/schema');
