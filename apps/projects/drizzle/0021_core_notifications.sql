@@ -54,14 +54,17 @@ END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION pm.notifications_copy_forward() FROM PUBLIC;
 --> statement-breakpoint
--- Runs as whoever deletes the row (no SECURITY DEFINER).
+-- SECURITY DEFINER too: a person is also deleted by logins with no right to core.notification_items,
+-- and the rows of pm.notifications go with them. It removes only the row with the same id.
 CREATE OR REPLACE FUNCTION pm.notifications_delete_item() RETURNS trigger
-LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 BEGIN
   DELETE FROM core.notification_items i
    WHERE i.id = OLD.id AND i.app = 'projects' AND i.org_id = OLD.org_id;
   RETURN NULL;
 END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION pm.notifications_delete_item() FROM PUBLIC;
 --> statement-breakpoint
 DROP TRIGGER IF EXISTS notifications_copy_forward ON pm.notifications;
 --> statement-breakpoint

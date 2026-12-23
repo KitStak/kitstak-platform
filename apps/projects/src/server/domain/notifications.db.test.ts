@@ -225,6 +225,37 @@ describe.skipIf(!ready)('the Projects inbox', () => {
     }
   });
 
+  it('stores words that were cut in the middle of an emoji', async () => {
+    const reader = await org.member('member');
+    expect(await tell(reader, `${'a'.repeat(299)}\u{1F600}`)).toBe(1);
+    expect((await listNotifications(reader)).items[0]!.title).toBe(`${'a'.repeat(299)}\uFFFD`);
+  });
+
+  it('lets a login with no right to the service delete a person, with their notices', async () => {
+    const reader = await org.member('member');
+    await tell(reader, 'Leaving');
+    const [item] = await items(reader);
+    const { Client } = await import('pg');
+    const client = new Client({ connectionString: process.env.DATABASE_URL });
+    await client.connect();
+    try {
+      await client.query('begin');
+      // Everything here is rolled back.
+      await client.query('create role inbox_probe nologin bypassrls');
+      await client.query('grant usage on schema core to inbox_probe');
+      await client.query('grant select, update, delete on all tables in schema core to inbox_probe');
+      await client.query('revoke all on core.notification_items from inbox_probe');
+      await client.query('set local role inbox_probe');
+      await client.query('delete from core."user" where id = $1', [reader.userId]);
+      await client.query('reset role');
+      const left = await client.query('select id from core.notification_items where id = $1', [item!.id]);
+      expect(left.rowCount).toBe(0);
+    } finally {
+      await client.query('rollback');
+      await client.end();
+    }
+  });
+
   it('gives the guard role only the Projects rows of its own organization', async () => {
     const reader = await org.member('member');
     await tell(reader, 'Guarded');

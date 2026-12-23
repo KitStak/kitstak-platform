@@ -149,6 +149,13 @@ function idList(ids: readonly string[]): string[] {
   return list;
 }
 
+/**
+ * Half an emoji, which cutting a text to a length can leave, becomes the replacement character, as it
+ * does in a text column. Postgres refuses it in jsonb, and that would undo the caller's change.
+ */
+const wellFormed = (_key: string, value: unknown): unknown =>
+  typeof value === 'string' ? value.toWellFormed() : value;
+
 const uuidArray = (ids: readonly string[]): SQL => sql`${JSON.stringify(ids)}::jsonb`;
 const only = (within: NotificationsWithin | undefined): SQL => (within ? sql`and id in ${within}` : sql``);
 const inIds = (ids: readonly string[]): SQL =>
@@ -210,7 +217,7 @@ export async function addNotifications(
   // Every input is checked before the first statement, so a bad one adds nothing.
   const bodies: string[] = [];
   for (let at = 0; at < kept.length; at += MAX_BATCH) {
-    const body = JSON.stringify(kept.slice(at, at + MAX_BATCH));
+    const body = JSON.stringify(kept.slice(at, at + MAX_BATCH), wellFormed);
     if (NUL_ESCAPE.test(body)) throw new NotificationInputError('a NUL character cannot be stored');
     bodies.push(body);
   }
@@ -220,7 +227,7 @@ export async function addNotifications(
     // sees and puts away the earlier one. The locks are held to the end of the caller's transaction.
     await tx.execute(sql`
       select pg_advisory_xact_lock(hashtextextended(${`notification:${orgId}:${app}:`} || key, 0))
-        from (select value as key from jsonb_array_elements_text(${JSON.stringify(subjects)}::jsonb) order by 1) keys`);
+        from (select value as key from jsonb_array_elements_text(${JSON.stringify(subjects, wellFormed)}::jsonb) order by 1) keys`);
   }
   // A large call goes in statements of at most 500 rows. No reader and subject pair is in
   // two of them, so each statement puts away only rows from before this call.
