@@ -11,16 +11,17 @@ vi.mock('@/features/programs/kit/live-pages', () => ({
   newProgramHref: () => live.program,
 }));
 
-const { createMenu, createMenuFor, hasEditableProject } = await import('./create-menu');
+const { createMenu, createMenuFor, hasBuildPlace, hasTaskPlace } = await import('./create-menu');
 
 const viewer = (
   rights: readonly OrgAction[],
-  over: { readOnly?: boolean; automations?: boolean; editableProject?: boolean } = {},
+  over: { readOnly?: boolean; automations?: boolean; task?: boolean; build?: boolean } = {},
 ) => ({
   can: (action: OrgAction) => rights.includes(action),
   readOnly: over.readOnly ?? false,
   automationsEnabled: over.automations ?? true,
-  hasEditableProject: over.editableProject ?? true,
+  canAddTask: over.task ?? true,
+  canAddBuild: over.build ?? true,
 });
 const ids = (items: readonly { id: string }[]) => items.map((item) => item.id);
 
@@ -41,18 +42,29 @@ describe('createMenuFor', () => {
     expect(ids(createMenuFor(viewer([])))).toEqual(['task', 'build']);
   });
 
-  it('offers nothing to a person without org rights who can add to no project', () => {
-    expect(createMenuFor(viewer([], { editableProject: false }))).toEqual([]);
+  it('offers nothing to a person without org rights who has no place to add to', () => {
+    expect(createMenuFor(viewer([], { task: false, build: false }))).toEqual([]);
   });
 
-  it('leaves task and build out for an admin of a workspace with no project to add to', () => {
-    const items = createMenuFor(viewer(['project:create', 'workspace:manage'], { editableProject: false }));
+  it('offers New build alone to a person who can plan in a program but edits no project', () => {
+    expect(ids(createMenuFor(viewer([], { task: false })))).toEqual(['build']);
+  });
+
+  it('offers New task alone when the build form has no place to offer', () => {
+    expect(ids(createMenuFor(viewer([], { build: false })))).toEqual(['task']);
+  });
+
+  it('leaves task and build out for an admin of a workspace with no place to add to', () => {
+    const items = createMenuFor(
+      viewer(['project:create', 'workspace:manage'], { task: false, build: false }),
+    );
     expect(ids(items)).toEqual(['project', 'program', 'form', 'automation', 'invite']);
   });
 
-  it('asks for a project to add to on every entry that opens quick add, and on no other', () => {
+  it('asks for a place to add to on every entry that opens quick add, and on no other', () => {
     for (const item of createMenu()) {
-      expect(item.needsEditableProject === true, item.id).toBe(item.target.kind === 'quick-add');
+      const mode = item.target.kind === 'quick-add' ? (item.target.mode ?? 'task') : undefined;
+      expect(item.needsPlace, item.id).toBe(mode);
     }
   });
 
@@ -116,19 +128,49 @@ describe('createMenu', () => {
   });
 });
 
-describe('hasEditableProject', () => {
+describe('hasTaskPlace', () => {
   it('is true for an owner or an editor of a project that is not archived', () => {
-    expect(hasEditableProject([{ role: 'commenter' }, { role: 'editor' }])).toBe(true);
-    expect(hasEditableProject([{ role: 'owner', archivedAt: null }])).toBe(true);
+    expect(hasTaskPlace([{ role: 'commenter' }, { role: 'editor' }])).toBe(true);
+    expect(hasTaskPlace([{ role: 'owner', archivedAt: null }])).toBe(true);
   });
 
   it('is false for a person who only views or comments, or whose projects are archived', () => {
-    expect(hasEditableProject([])).toBe(false);
-    expect(hasEditableProject([{ role: 'viewer' }, { role: 'commenter' }, { role: null }])).toBe(false);
-    expect(hasEditableProject([{ role: 'editor', archivedAt: '2026-01-01T00:00:00.000Z' }])).toBe(false);
+    expect(hasTaskPlace([])).toBe(false);
+    expect(hasTaskPlace([{ role: 'viewer' }, { role: 'commenter' }, { role: null }])).toBe(false);
+    expect(hasTaskPlace([{ role: 'editor', archivedAt: '2026-01-01T00:00:00.000Z' }])).toBe(false);
   });
 
-  it('keeps the entries while the project list is still loading', () => {
-    expect(hasEditableProject(undefined)).toBe(true);
+  it('keeps the entry while the project list is still loading', () => {
+    expect(hasTaskPlace(undefined)).toBe(true);
+  });
+});
+
+describe('hasBuildPlace', () => {
+  it('is true with a program the person may plan builds in, whatever the projects', () => {
+    expect(hasBuildPlace([], [{ canPlan: true, archivedAt: null }])).toBe(true);
+    expect(hasBuildPlace([{ role: 'commenter' }], [{ canPlan: true }])).toBe(true);
+  });
+
+  it('is true with a plain project the person can add to', () => {
+    expect(hasBuildPlace([{ role: 'editor', kind: 'project', isTemplate: false }], [])).toBe(true);
+  });
+
+  it('is false when the only project to add to is a template or a program, as in the build form', () => {
+    expect(hasBuildPlace([{ role: 'owner', isTemplate: true }], [])).toBe(false);
+    expect(hasBuildPlace([{ role: 'owner', kind: 'program' }], [])).toBe(false);
+  });
+
+  it('is false for a person who sees programs but may not plan builds in any', () => {
+    expect(hasBuildPlace([{ role: 'commenter' }], [{ canPlan: false }, { canPlan: false }])).toBe(false);
+  });
+
+  it('is false with only archived programs and no project to add to', () => {
+    const archived = { canPlan: true, archivedAt: '2026-01-01T00:00:00.000Z' };
+    expect(hasBuildPlace([{ role: 'commenter' }], [archived])).toBe(false);
+  });
+
+  it('keeps the entry while either list is still loading', () => {
+    expect(hasBuildPlace(undefined, [])).toBe(true);
+    expect(hasBuildPlace([], undefined)).toBe(true);
   });
 });

@@ -260,6 +260,22 @@ describe.skipIf(!ready)('programs: create, isolation and guards', () => {
     expect(ownerSummary.result.totalCents).not.toBeNull();
   });
 
+  it('says in the list who may plan builds, by the role the server checks a new build against', async () => {
+    const viewer = await org.member('viewer', 'Vera Viewer');
+    const forOwner = (await programs.listPrograms(owner)).find((p) => p.id === programId);
+    const forMember = (await programs.listPrograms(member)).find((p) => p.id === programId);
+    const forViewer = (await programs.listPrograms(viewer)).find((p) => p.id === programId);
+    expect(forOwner?.canPlan).toBe(true);
+    expect(forMember?.canPlan).toBe(true);
+    // An org viewer sees the program and comments on it; planning a build is refused.
+    expect(forViewer).toBeDefined();
+    expect(forViewer?.canPlan).toBe(false);
+    await expect(programs.requireProgram(viewer, programId, 'build:plan')).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    await expect(programs.requireProgram(member, programId, 'build:plan')).resolves.toBeDefined();
+  });
+
   it('makes builds in a project too, which are not billed without a job', async () => {
     const build = await programs.createBuild(owner, 'FRA', {
       buildDate: '2026-11-25',
