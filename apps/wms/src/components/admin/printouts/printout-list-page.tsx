@@ -55,6 +55,9 @@ import { openPdf } from './pdf-fetch';
 
 const PERMS = ['view', 'create', 'edit', 'delete', 'change_log', 'duplicate'] as const;
 const hidden = { defaultVisible: false } as const;
+/** Why a template can't be changed by someone who does not work with all of its clients. */
+export const NOT_YOUR_CLIENTS =
+  'This template is also open to clients outside your current view. If you picked one client in the header, switch to All clients';
 
 function StatusBadge({ active }: { readonly active: boolean }) {
   return <Badge tone={active ? 'success' : 'neutral'}>{active ? 'Active' : 'Passive'}</Badge>;
@@ -173,6 +176,9 @@ function DetailDrawer({
     d && !d.allClients
       ? d.clientIds.map((cid) => options.clients.find((c) => c.id === cid)?.name ?? 'Unknown client')
       : [];
+  // The API names only the reader's own clients of a shared template.
+  if (d && !d.allClients && !d.editable) clientNames.push('other clients');
+  const editReason = !canEdit ? NO_PERMISSION : d && !d.editable ? NOT_YOUR_CLIENTS : null;
   return (
     <Drawer
       open={id !== null}
@@ -187,8 +193,8 @@ function DetailDrawer({
               <FileSearch className="h-4 w-4" aria-hidden />
               Preview PDF
             </Button>
-            <DisabledReason reason={canEdit ? null : NO_PERMISSION}>
-              <Button variant="primary" disabled={!canEdit} onClick={() => onEdit(d.id)}>
+            <DisabledReason reason={editReason}>
+              <Button variant="primary" disabled={editReason !== null} onClick={() => onEdit(d.id)}>
                 <Pencil className="h-4 w-4" aria-hidden />
                 Edit
               </Button>
@@ -318,7 +324,11 @@ export function PrintoutListPage({ typeKey }: { readonly typeKey: string }) {
       onSelect: (ids) => setToDelete(selected(ids)),
       disabledReason: perms.delete ? null : NO_PERMISSION,
       eligibility: (ids) =>
-        selected(ids).every((r) => r.isDefault) ? "Default templates can't be deleted" : null,
+        selected(ids).every((r) => r.isDefault)
+          ? "Default templates can't be deleted"
+          : selected(ids).every((r) => r.isDefault || !r.editable)
+            ? 'These templates are also open to clients outside your current view. If you picked one client in the header, switch to All clients'
+            : null,
     },
   ];
   const rowActions = (row: PrintoutRow): readonly RowAction[] => [
@@ -328,7 +338,7 @@ export function PrintoutListPage({ typeKey }: { readonly typeKey: string }) {
       label: 'Edit',
       icon: Pencil,
       onSelect: () => edit(row.id),
-      disabledReason: perms.edit ? null : NO_PERMISSION,
+      disabledReason: !perms.edit ? NO_PERMISSION : row.editable ? null : NOT_YOUR_CLIENTS,
     },
     { key: 'preview', label: 'Preview PDF', icon: FileSearch, onSelect: () => void preview(row.id) },
     {
@@ -336,7 +346,7 @@ export function PrintoutListPage({ typeKey }: { readonly typeKey: string }) {
       label: 'Duplicate',
       icon: Copy,
       onSelect: () => void duplicate(row),
-      disabledReason: perms.duplicate ? null : NO_PERMISSION,
+      disabledReason: !perms.duplicate ? NO_PERMISSION : row.editable ? null : NOT_YOUR_CLIENTS,
     },
     {
       key: 'log',
@@ -355,7 +365,9 @@ export function PrintoutListPage({ typeKey }: { readonly typeKey: string }) {
         ? NO_PERMISSION
         : row.isDefault
           ? "The default template can't be deleted"
-          : null,
+          : row.editable
+            ? null
+            : NOT_YOUR_CLIENTS,
     },
   ];
   const filtered = g.grid.query.filters.length > 0 || Boolean(g.grid.query.q);

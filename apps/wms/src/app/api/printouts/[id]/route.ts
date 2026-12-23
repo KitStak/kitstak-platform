@@ -8,7 +8,7 @@ import { deletePrintouts, getPrintout, updatePrintout } from '@/server/repositor
 export const GET = defineRoute({
   permission: 'settings.printouts_labels.view',
   params: idParamsSchema,
-  handler: async ({ db, params }) => await getPrintout(db, params.id),
+  handler: async ({ db, auth, params }) => await getPrintout(db, auth.scope, params.id),
 });
 
 export const PATCH = defineRoute({
@@ -26,7 +26,10 @@ export const DELETE = defineRoute({
     const result = await deletePrintouts(db, auth, actor, [params.id]);
     const failure = result.failed[0];
     if (failure)
-      throw new AppError(failure.code === 'NOT_FOUND' ? 'NOT_FOUND' : 'INVALID_STATE', failure.message);
+      throw new AppError(
+        failure.code === 'NOT_FOUND' || failure.code === 'FORBIDDEN' ? failure.code : 'INVALID_STATE',
+        failure.message,
+      );
     return result;
   },
 });
