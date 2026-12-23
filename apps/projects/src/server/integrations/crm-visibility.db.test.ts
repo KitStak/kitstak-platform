@@ -232,6 +232,10 @@ describe.skipIf(!ready)('CRM board rule on Projects reads', () => {
     await expect(
       createProgram(owner, { ...asLink, links: { ...asLink.links, crmAccountId: randomUUID() } }),
     ).rejects.toThrow(/CRM record/);
+    // An account sent as the deal is refused too, not dropped from the program without a word.
+    await expect(
+      createProgram(owner, { ...asLink, links: { ...asLink.links, crmDealId: ids.account } }),
+    ).rejects.toThrow(/CRM record/);
     expect(await programs()).toEqual([]);
     expect(await programLinks()).toEqual([]);
     // The owner sees the board, so the link is made.

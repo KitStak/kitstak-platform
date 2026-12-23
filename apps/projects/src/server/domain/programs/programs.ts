@@ -9,7 +9,7 @@ import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { workOrderRequestsEnabled } from '../../integrations/work-order-access';
 import { COUNTED_OUTPUT } from '@kitstak/db/programs';
 import { customers } from '@kitstak/db/schema';
-import { listRecordLinks, unlinkRecords } from '@kitstak/db/record-links';
+import { listRecordLinks, RecordLinkError, unlinkRecords } from '@kitstak/db/record-links';
 import { addDays, monthOf } from '@kitstak/programs-engine/calendar';
 import { describeRule, nextWorkDay } from '@kitstak/programs-engine/schedule';
 import { db, type Executor } from '@/server/db';
@@ -62,6 +62,14 @@ import { generateForSchedule, insertSchedule } from './schedules';
 import { programMonthStats } from './stats';
 import { insertAttributes, insertVariants, type VariantRowInput } from './variants';
 import { storeRecordLink } from './record-link-store';
+
+/**
+ * A link that cannot be written does not stop a new program, but a CRM record the person may not
+ * link does: nothing is saved and they are told.
+ */
+const keepRefusal = (error: unknown): void => {
+  if (!(error instanceof RecordLinkError)) throw error;
+};
 
 // --- List ------------------------------------------------------------------------------------------
 
@@ -655,7 +663,7 @@ export async function createProgram(
         from: ref,
         to: { type: 'crm_account', id: accountId },
         relation: 'belongs_to',
-      }).catch(() => undefined);
+      }).catch(keepRefusal);
     }
     if (customerId) {
       await storeRecordLink(tx, ctx, {
@@ -669,7 +677,7 @@ export async function createProgram(
         from: ref,
         to: { type: 'crm_deal', id: payload.links.crmDealId },
         relation: 'created_from',
-      }).catch(() => undefined);
+      }).catch(keepRefusal);
     }
     for (const projectId of payload.links.projectIds ?? []) {
       await storeRecordLink(tx, ctx, {
