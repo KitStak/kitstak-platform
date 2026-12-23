@@ -27,6 +27,7 @@
     "@kitstak/contracts": "workspace:*",
     "@kitstak/db": "workspace:*",
     "@kitstak/entitlements": "workspace:*",
+    "@kitstak/export-archive": "workspace:*",
     "@kitstak/events": "workspace:*",
     "@kitstak/mail": "workspace:*",
     "@kitstak/documents": "workspace:*",

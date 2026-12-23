@@ -15,6 +15,8 @@ const LOOKUPS = /\b(wmsSiblingLevel|siblingAccessForOrg|crmAccess|unavailable|cr
 const DISPLAY_ONLY = [
   'server/crew/crew-people.ts',
   'server/crm/accounts.ts',
+  // The client panel only shows the linked accounts; linking stays in `crm/accounts.ts`.
+  'server/entity-panel/client-reads.ts',
   // The bill's Ledger line (`ledgerLineReach`); Send to Ledger stays at `write` (`ledgerSendReach`).
   'server/ledger/bridge.ts',
   'server/projects/bridge.ts',

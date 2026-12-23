@@ -1,0 +1,26 @@
+{
+  "name": "@kitstak/export-archive",
+  "version": "0.1.0",
+  "private": true,
+  "description": "\"Export everything\" of every app (F-138): the streaming ZIP writer (`./zip-stream`: Node only, server code only), the words README.txt uses for a file that could not be read (`./readme`) and the browser side that saves the archive after checking that it is whole (`./download`). TypeScript source-shipped (consumers transpile via Next transpilePackages).",
+  "exports": {
+    "./zip-stream": "./src/zip-stream.ts",
+    "./readme": "./src/readme.ts",
+    "./download": "./src/download.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@kitstak/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@kitstak/config": "workspace:*",
+    "@types/node": "^22.20.7",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  }
+}

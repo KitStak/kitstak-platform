@@ -11,7 +11,7 @@ import { forbiddenError } from '@/server/api/errors';
 import { RATE_LIMITS } from '@/server/auth/rate-limit';
 import { EXPORT_EVERYTHING_PERMISSION, mayExportEverything } from '@/server/exports/everything/access';
 import { everythingFileName, writeEverything } from '@/server/exports/everything/export-everything';
-import { streamFromSink } from '@/server/exports/everything/zip-stream';
+import { streamFromSink } from '@kitstak/export-archive/zip-stream';
 import { log } from '@/server/log';
 
 export const maxDuration = 300;
@@ -34,7 +34,17 @@ export const GET = defineRoute({
     const now = new Date();
     const body = streamFromSink(async (sink) => {
       try {
-        const summary = await writeEverything(db, sink, { madeBy: auth.user.email, now });
+        const summary = await writeEverything(db, sink, {
+          madeBy: auth.user.email,
+          now,
+          onFileError: (file, error) =>
+            log.error('export everything: a file could not be read', {
+              requestId,
+              userId: auth.user.id,
+              file,
+              err: error,
+            }),
+        });
         log.info('export everything', {
           requestId,
           userId: auth.user.id,

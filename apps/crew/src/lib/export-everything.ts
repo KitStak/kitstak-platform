@@ -3,6 +3,7 @@
  * cell, the column a reference gets beside its id, the name of the ZIP and the text of README.txt.
  * The reads and the access check live in `src/server/domain/export-everything.ts`.
  */
+import { EXPORT_ERROR_LINES, failedFileText } from '@kitstak/export-archive/readme';
 import { rawCell, type CsvCell } from './csv/write';
 
 const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
@@ -48,6 +49,11 @@ export interface ReadmeFile {
   readonly name: string;
   readonly about: string;
   readonly rows: number;
+  /**
+   * `cut`: the time or size limit was reached inside this file. `skipped`: it was reached before
+   * this file. `failed`: reading it stopped with an error, so rows are missing. Default `complete`.
+   */
+  readonly state?: 'complete' | 'cut' | 'skipped' | 'failed';
 }
 
 export interface ReadmeInput {
@@ -58,19 +64,42 @@ export interface ReadmeInput {
   readonly leftOut: readonly string[];
 }
 
-/** README.txt: what is in the ZIP, how to read it and what is never in it. */
+/** README.txt: what is in the ZIP, whether it is complete, how to read it and what is never in it. */
 export function buildReadme(input: ReadmeInput): string {
   const width = Math.max(...input.files.map((file) => file.name.length), 0);
+  const rows = (n: number): string => `${n} ${n === 1 ? 'row' : 'rows'}`;
+  const failed = input.files.some((file) => file.state === 'failed');
+  const limited = input.files.some((file) => file.state === 'cut' || file.state === 'skipped');
   const lines = [
     'KitStak Crew: export of everything',
     `Workspace: ${input.orgName}`,
     `Made: ${input.madeAt.toISOString()} (UTC)`,
     '',
+    ...(failed || limited ? ['THIS EXPORT IS NOT COMPLETE.'] : []),
+    ...(failed ? EXPORT_ERROR_LINES : []),
+    ...(limited
+      ? [
+          'One download holds at most 3.5 GB and reads for at most 4 minutes. This workspace is larger',
+          'than that, so the files listed below as "CUT SHORT" or "NOT EXPORTED" are missing rows.',
+          'Ask KitStak support for a full export of the missing files.',
+        ]
+      : []),
+    failed || limited
+      ? 'Every other file is complete.'
+      : 'This export is complete: every file holds all of its rows.',
+    '',
     'Files',
-    ...input.files.map(
-      (file) =>
-        `  ${file.name.padEnd(width)}  ${file.rows} ${file.rows === 1 ? 'row' : 'rows'}. ${file.about}`,
-    ),
+    ...input.files.map((file) => {
+      const state =
+        file.state === 'cut'
+          ? `CUT SHORT after ${rows(file.rows)}`
+          : file.state === 'skipped'
+            ? 'NOT EXPORTED'
+            : file.state === 'failed'
+              ? failedFileText(file.rows)
+              : rows(file.rows);
+      return `  ${file.name.padEnd(width)}  ${state}. ${file.about}`;
+    }),
     '',
     'How to read the files',
     '  Each file is CSV in UTF-8 with a byte order mark, so it opens in Excel.',
