@@ -4,7 +4,12 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
-import { saveSharedEntry, sharedDirectory, type DirectoryChange } from '@kitstak/db/shared-directory';
+import {
+  addSharedCustomer,
+  saveSharedEntry,
+  sharedDirectory,
+  type DirectoryChange,
+} from '@kitstak/db/shared-directory';
 import { db } from '@/server/db';
 import { portalAllows } from '@/server/portal-permissions';
 import { listUserOrgs, resolveActiveOrg } from '@/server/orgs';
@@ -79,6 +84,36 @@ async function saveScoped(form: FormData) {
     )
       redirect(path + '?error=conflict');
     console.error('[portal] Directory save failed');
+    redirect(path + '?error=unavailable');
+  }
+  revalidatePath(path);
+  redirect(path + '?saved=1');
+}
+
+const newCustomer = z.object({
+  name: text.min(1),
+  contactName: text,
+  email: z.union([z.literal(''), z.email().max(320)]),
+  phone: z.string().trim().max(50),
+});
+async function addCustomer(form: FormData) {
+  'use server';
+  return runRequest(addCustomerScoped)(form);
+}
+async function addCustomerScoped(form: FormData) {
+  const who = await actor();
+  const input = newCustomer.safeParse(Object.fromEntries(form));
+  if (!input.success || form.get('org') !== who.orgId) redirect(path + '?error=invalid');
+  try {
+    await addSharedCustomer(db, who, input.data);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Directory access denied') notFound();
+    const cause = error instanceof Error ? error.cause : undefined;
+    const code = cause && typeof cause === 'object' && 'code' in cause ? cause.code : null;
+    if (code === '23505' || (error instanceof Error && error.message === 'Customer name in use'))
+      redirect(path + '?error=customer');
+    if (error instanceof Error && error.message === 'Invalid customer') redirect(path + '?error=invalid');
+    console.error('[portal] Customer add failed');
     redirect(path + '?error=unavailable');
   }
   revalidatePath(path);
@@ -207,18 +242,51 @@ export default async function Directory({
             ? 'The directory is unavailable. Try again later.'
             : params.error === 'invalid'
               ? 'Check the fields and current organization.'
-              : 'Unable to save. Check the linked record and purpose. Refresh before editing an existing entry.'}
+              : params.error === 'customer'
+                ? 'A customer with this name already exists.'
+                : 'Unable to save. Check the linked record and purpose. Refresh before editing an existing entry.'}
         </p>
       ) : params.saved ? (
         <p role="status">Saved.</p>
       ) : null}
+      <details className="rounded-xl border border-border p-4">
+        <summary className="cursor-pointer font-medium">Add a customer</summary>
+        <p className="mt-2">
+          Use this when no app that keeps customers is in your plan. The customer gets a code and is ready for
+          every app that reads the shared list.
+        </p>
+        <form action={addCustomer} className="mt-4 grid gap-4 sm:grid-cols-2">
+          <input type="hidden" name="org" value={who.orgId} />
+          <label>
+            Customer name
+            <input className={control} name="name" required maxLength={200} />
+          </label>
+          <label>
+            Contact name
+            <input className={control} name="contactName" maxLength={200} />
+          </label>
+          <label>
+            Business email
+            <input className={control} name="email" type="email" maxLength={320} />
+          </label>
+          <label>
+            Business phone
+            <input className={control} name="phone" maxLength={50} />
+          </label>
+          <div className="sm:col-span-2">
+            <button className="rounded-lg bg-fg px-4 py-2 text-bg" type="submit">
+              Add customer
+            </button>
+          </div>
+        </form>
+      </details>
       {owners.length ? (
         <>
           {owners.some((o) => o.kind !== 'facility') && editor('contact')}
           {editor('address')}
         </>
       ) : (
-        <p>Add a customer, vendor or facility first.</p>
+        <p>Add a customer first. Vendors and facilities come from the apps that keep them.</p>
       )}
       <h2 className="text-lg font-medium">Current entries · {entries.length}</h2>
       {entries.map((e) => editor(e.snapshot.kind, e))}
