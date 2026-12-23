@@ -1,5 +1,5 @@
 /**
- * Ledger notifications on the shared notification service (CORE-17, migration 0032), against the
+ * Ledger notifications on the shared notification service (CORE-17, migration 0033), against the
  * real database as the plain role with the guard on. Proves:
  *   - a notification is kept as a Ledger row of the workspace in core.notification_items, worded per
  *     reader, counted while unread and read once the reader opens the list;
@@ -169,7 +169,7 @@ describe.skipIf(!ready)('Ledger notifications in core.notification_items', { tim
 
   it('copies the rows that existed once, keeps their ids, and is safe to run again', async () => {
     const backfill = readFileSync(
-      new URL('../../../drizzle/0032_core_notifications.sql', import.meta.url),
+      new URL('../../../drizzle/0033_core_notifications.sql', import.meta.url),
       'utf8',
     )
       .split('--> statement-breakpoint')

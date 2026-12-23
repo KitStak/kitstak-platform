@@ -9,7 +9,7 @@
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'ledger_app') THEN
-    RAISE NOTICE 'ledger 0032: role ledger_app is missing, nothing to grant.';
+    RAISE NOTICE 'ledger 0033: role ledger_app is missing, nothing to grant.';
     RETURN;
   END IF;
   GRANT SELECT, INSERT, UPDATE, DELETE ON core.notification_items TO ledger_app;
@@ -74,6 +74,6 @@ BEGIN
   FROM ledger.notifications n
   ON CONFLICT (id) DO NOTHING;
   GET DIAGNOSTICS copied = ROW_COUNT;
-  RAISE NOTICE 'ledger 0032: % notifications in ledger.notifications, % copied to core.notification_items, % already there.',
+  RAISE NOTICE 'ledger 0033: % notifications in ledger.notifications, % copied to core.notification_items, % already there.',
     found, copied, found - copied;
 END $$;
