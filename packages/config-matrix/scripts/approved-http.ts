@@ -131,7 +131,7 @@ export const absentAtBaseline = [
     path: '/api/v1/customers/:id/panel',
     permission: 'money:read',
     fixture: undefined,
-    added: '#563',
+    added: '#574',
   },
   {
     app: 'ledger',
@@ -139,7 +139,7 @@ export const absentAtBaseline = [
     path: '/api/v1/vendors/:id/panel',
     permission: 'ap:read',
     fixture: undefined,
-    added: '#563',
+    added: '#574',
   },
 ] as const;
 
