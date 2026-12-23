@@ -66,7 +66,7 @@ RETURNS TABLE(org_id uuid) LANGUAGE sql STABLE SECURITY DEFINER SET search_path=
     ON (d.org_id,d.event_id)=(e.org_id,e.id)
     WHERE session_user='kitstak_projects' AND receiver='projects' AND d.consumer=receiver
       AND ((e.source='crm' AND e.kind IN ('crm_record.status_changed.v1','deal.won_wake.v1'))
-        OR (e.source='wms' AND e.kind='warehouse_record.status_changed.v1')
+        OR (e.source='wms' AND e.kind IN ('warehouse_record.status_changed.v1','inventory.received.v1'))
         OR (e.source='wms' AND e.kind='wms_feed.invalidated.v1' AND e.body#>>'{payload,table}' IN ('receipts','purchase_order_lines','purchase_orders','count_plans','count_plan_lines'))
         OR (e.source='projects' AND e.kind='task.created.v1'))
       AND d.processed_at IS NULL AND d.parked_at IS NULL AND d.available_at<=now()

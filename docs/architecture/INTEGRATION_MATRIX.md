@@ -624,13 +624,31 @@ cannot be published.
 
 ### 9.2 Live routes
 
-| Event                    | Source transaction                                               | Live destination and effect                                                                     | Duplicate rule                                                                         | Not live yet                                                                                                                                                         |
-| ------------------------ | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `shipment.confirmed.v1`  | WMS `shipOne` (Shipped and Partially Shipped)                    | Pulse: warehouse pull (`syncWms`), which stores shipped units and label cost per client and day | `wms:shipped:<clientId>:<date>` and `wms:label:<clientId>:<date>`; the feed pull stays | CRM: shipments are a live read on the deal, so a stored activity would show each one twice. Ledger: bills come from WMS bills, so a shipment charge would bill twice |
-| `time_entry.approved.v1` | Crew `approveWeek`, one event per site week and approval version | Pulse: Crew hours pull (`runCrewSync`), which stores approved hours as punches                  | `crew:<person>:<date>:<laborClass>`; the feed pull, the timer and Sync now stay        | Projects: no stored labor effect for Crew hours. Ledger: no stored effect; payroll cost reaches it through Pulse                                                     |
+| Event                     | Source transaction                                                                                         | Live destination and effect                                                                                                                           | Duplicate rule                                                                                                | Not live yet                                                                                                                                                                           |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `work_order.released.v1`  | WMS `allocateWorkOrderWith`, when a work order with picking moves to In Process                            | Crew: warehouse pull (`syncWms`), which stores the work order as a plan input. Pulse: warehouse pull (`syncWms`), which keeps its job and built units | Crew `wms_wo:<id>`; Pulse `wms:built:<wo>:<date>`; the feed pulls and timers stay                             | Projects: the build already holds its work order through the RC-01 command and the record link, so there is no second effect to store                                                  |
+| `inventory.received.v1`   | WMS `receivePurchaseOrder` (screen, API and Receive all), one event per receive                            | Projects: warehouse recipes (`runRecordTriggers`), which make one task for a short, over or damaged purchase order                                    | `pm.record_trigger_runs` claims a purchase order once per recipe; the warehouse feed and the timed sweep stay | Ledger: vendor bills are entered in Ledger and nothing there is stored per receipt, so there is no effect to make                                                                      |
+| `production.completed.v1` | Projects `logOutput`, one event per build written, only for a build with no warehouse work order link (D7) | Pulse: Projects pull (`syncPrograms`), which stores a build's day as one production line                                                              | `pmb:<buildId>:<date>` source ref on the line; the program signal and the timed pull stay                     | Ledger: a program is billed by period (`draftDueProgramInvoices`) and nothing is stored per output, so there is no effect to make. WMS: no finished goods receipt from Projects exists |
+| `shipment.confirmed.v1`   | WMS `shipOne` (Shipped and Partially Shipped)                                                              | Pulse: warehouse pull (`syncWms`), which stores shipped units and label cost per client and day                                                       | `wms:shipped:<clientId>:<date>` and `wms:label:<clientId>:<date>`; the feed pull stays                        | CRM: shipments are a live read on the deal, so a stored activity would show each one twice. Ledger: bills come from WMS bills, so a shipment charge would bill twice                   |
+| `time_entry.approved.v1`  | Crew `approveWeek`, one event per site week and approval version                                           | Pulse: Crew hours pull (`runCrewSync`), which stores approved hours as punches                                                                        | `crew:<person>:<date>:<laborClass>`; the feed pull, the timer and Sync now stay                               | Projects: no stored labor effect for Crew hours. Ledger: no stored effect; payroll cost reaches it through Pulse                                                                       |
 
 An order ships once, so there is one event per order. The payload carries the label cost. It is
 delivered only to Pulse, which already reads that cost from the warehouse.
+
+The warehouse has no Released status. Release is the allocation that reserves the components and
+makes the picking job. A work order without picking is built with Create Kit and is never released;
+Cancel Picking and a second allocation publish the next version. The Portal tick applies the D5
+transitions to Crew's deliveries as it does for Pulse and Projects.
+
+The warehouse has no receipt header, so the first receipt row of a receive names its event. Each
+line is the purchase order line as it stands after that receive. Returns and kit builds also write
+receipt rows and are not purchase order receives, so they publish nothing. The Projects cron finds a
+workspace by this kind through `core.pending_signal_orgs` (Core migration 0068).
+
+The production event carries whole units, the build's total for that day after the write. A day
+left with no units or with a part unit publishes nothing; the program signal written with every
+output change still wakes Pulse. `work_order.completed.v1` has no contract yet, so a build linked
+to a warehouse work order is announced by neither side and reaches Pulse by the pulls alone.
 
 A week reopened in Crew publishes nothing. Pulse learns of it through its Crew pull, which takes the
 hours back out, so the second approval is the next version of the same site week. `crew_app` may add
@@ -640,8 +658,18 @@ only this kind for its own workspace and address it only to Pulse (Crew migratio
 
 - Closed workflow deliveries have no retention job yet. Bills and quotes expire after 90 days
   (`expireBillsSql`, `expireQuotesSql`); signals, workflow events and feeds do not.
-- A Pulse pull that finds its lease taken counts as a failed try, as it does for signals. Five
-  busy tries in a row park the delivery.
+- A Pulse or Crew pull that finds its lease taken counts as a failed try, as it does for signals.
+  Five busy tries in a row park the delivery.
 - Pulse's Crew readiness check never throws and reads a failed check as "not connected", so an
   approved hours event that arrives during such a failure closes without a pull. The timed Crew
   pull still brings the hours in within its 10 minute window.
+- One warehouse recipe run closes every receipt event that was waiting, and a run makes a capped
+  number of tasks. A backlog of discrepant purchase orders past that cap is finished by the
+  warehouse feed or the timed sweep, not by another event.
+- `invoice.paid.v1` has a contract and no live route, so Ledger does not publish it. None of its three consumers
+  stores anything a payment would change. Pulse stores what Ledger billed, not what was collected (`sync-ledger.ts`).
+  CRM reads the balance from Ledger when the page loads, and its past due automations fire for an account that is
+  late, never for one that paid (`ledger-bridge.ts`). Projects has no program billing state. Owner decision: which
+  app should store payment state (for example cash collected per job in Pulse). Once one does, Ledger publishes from
+  `recordPaymentInTx` and that app pulls, as the other five types do; `ledger_app` then needs an insert policy for
+  this kind.

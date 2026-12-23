@@ -18,6 +18,7 @@
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { scheduledScopes } from '@kitstak/db/tenant-settings';
+import { purgeReadNotifications } from '@kitstak/notifications';
 import { db } from '@/server/db';
 import { runFeedPull } from '@kitstak/db/feed-pulls';
 import { asSystem } from '@/server/db/scope';
@@ -243,6 +244,15 @@ export async function runCleanup(): Promise<Record<string, number>> {
   }
   return totals;
 }
+/** Read more than 90 days ago: gone, one workspace at a time (the service never works across workspaces). */
+async function purgeOldNotifications(): Promise<number> {
+  const before = new Date(Date.now() - 90 * 86_400_000);
+  const orgs = await db.execute<{ org_id: string }>(sql`select org_id from ledger.settings`);
+  let removed = 0;
+  for (const { org_id: orgId } of orgs.rows)
+    removed += await purgeReadNotifications(db, { orgId, app: 'ledger' }, before);
+  return removed;
+}
 async function cleanupWorkspace(scope: string | undefined) {
   return asSystem(
     'cron cleanup: retention across every org',
@@ -250,9 +260,7 @@ async function cleanupWorkspace(scope: string | undefined) {
       const rows = await db.execute(
         sql`update ledger.import_rows r set raw = null from ledger.import_batches b where b.id = r.batch_id and r.raw is not null and b.created_at < now() - interval '7 days'`,
       );
-      const notes = await db.execute(
-        sql`delete from ledger.notifications where read_at is not null and read_at < now() - interval '90 days'`,
-      );
+      const notes = await purgeOldNotifications();
       const runs = await db.execute(
         sql`delete from ledger.sync_runs where started_at < now() - interval '30 days'`,
       );
@@ -262,7 +270,7 @@ async function cleanupWorkspace(scope: string | undefined) {
       const events = await db.execute(sql`delete from ledger.bridge_events where ${expiredBridgeEvent}`);
       return {
         importRowsCleared: count(rows),
-        notificationsRemoved: count(notes),
+        notificationsRemoved: notes,
         syncRunsRemoved: count(runs),
         bridgeEventsRemoved: count(events),
       };
