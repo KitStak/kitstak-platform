@@ -1,7 +1,14 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { ACCEPTED_DIFFS } from '../../permissions/test/accepted-diffs';
-import { decisions, approvedHttp, approvedBaselineData, supervisorHistory } from '../scripts/approved-http';
+import {
+  absentAtBaseline,
+  decisions,
+  approvedHttp,
+  approvedBaselineData,
+  routeAbsentAtBaseline,
+  supervisorHistory,
+} from '../scripts/approved-http';
 
 const baseline = 'b1093c0fbf4731b1dcad539c50e1f2ad026d983b';
 
@@ -111,4 +118,42 @@ it('requires meaningful T-10 payloads and rejects malformed and duplicated strea
       expect(supervisorHistory({ ...data, streams: change }, side)).toBe(false);
     }
   }
+});
+
+describe('routes absent on the pinned baseline', () => {
+  it('lists each route once, with the pull request that added it', () => {
+    expect(absentAtBaseline.map((r) => r.route)).toEqual([
+      'projects.production',
+      'crew.everything',
+      'projects.program-work-orders',
+      'projects.program-work-order',
+      'projects.program-lines',
+      'projects.program-plan',
+      'projects.export-zip',
+      'projects.customer-panel',
+    ]);
+    for (const r of absentAtBaseline) expect(r.added).toMatch(/^#\d+$/);
+  });
+
+  it.each(absentAtBaseline)('matches $route only on the pinned revision, exact route and fixture', (r) => {
+    const probe = { route: r.route };
+    const route = { app: r.app, path: r.path, permission: r.permission };
+    expect(routeAbsentAtBaseline(baseline, probe, route, r.fixture)).toBe(true);
+    expect(routeAbsentAtBaseline('abcdef0', probe, route, r.fixture)).toBe(false);
+    expect(routeAbsentAtBaseline(baseline, probe, { ...route, method: 'POST' }, r.fixture)).toBe(false);
+    expect(routeAbsentAtBaseline(baseline, { route: 'crew.people' }, route, r.fixture)).toBe(false);
+    for (const change of [{ app: 'ledger' }, { path: r.path + '/other' }, { permission: 'membership' }])
+      expect(routeAbsentAtBaseline(baseline, probe, { ...route, ...change }, r.fixture)).toBe(false);
+    if (r.fixture) expect(routeAbsentAtBaseline(baseline, probe, route, 'OTHER')).toBe(false);
+  });
+
+  it('does not cover the Ledger archive, which the baseline has', () => {
+    expect(
+      routeAbsentAtBaseline(
+        baseline,
+        { route: 'ledger.export-zip' },
+        { app: 'ledger', path: '/api/v1/export/everything.zip', permission: 'export:run' },
+      ),
+    ).toBe(false);
+  });
 });
