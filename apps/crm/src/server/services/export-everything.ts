@@ -4,12 +4,14 @@
  * the plan and while it is view only.
  *
  * Who: an org owner or admin in a browser session. They already see every board, private ones
- * included (`canSee` in `./access`), so the export shows them nothing they could not open.
+ * included (`canSee` in `./access`), so the export shows them nothing they could not open. A person
+ * who holds the permissions through a custom role but from whom the app hides a board is refused
+ * (`seesEveryBoard`).
  * Tenancy: every query here filters on `ctx.orgId`.
  * Size: items, updates and files are read in pages; the ZIP itself is built in memory.
  */
 import 'server-only';
-import { and, asc, eq, gt, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, not, sql, type SQL } from 'drizzle-orm';
 import {
   automations,
   boardMembers,
@@ -42,6 +44,7 @@ import { cellText, projectItems, projectSubitems } from '@/features/import-expor
 import { zipStore } from '@/features/import-export/lib/xlsx-writer';
 import { ForbiddenError } from '@/server/http/errors';
 import { contextHasPermission, type Permission } from '@/server/rbac/permissions';
+import { visibleBoardsPredicate } from './access';
 import { listOrgUsers } from './boards';
 import type { ServiceContext } from './context';
 import type { ItemDto, UserSummaryDto } from './contracts/dto';
@@ -225,8 +228,23 @@ async function exportBoardFiles(
   return { files: out, itemCount: rows.length, subitemCount: subRows.length };
 }
 
+/**
+ * True when no board of the organization is hidden from the caller by the rule the app itself uses
+ * (`visibleBoardsPredicate`). Under Core roles a custom role can hold every permission in `NEEDED`
+ * while the person is not a CRM owner or admin, so private boards and closed workspaces stay hidden
+ * from them in the app. The export must not show what the app hides.
+ */
+async function seesEveryBoard(ctx: ServiceContext): Promise<boolean> {
+  const hidden = await ctx.db
+    .select({ id: boards.id })
+    .from(boards)
+    .where(and(eq(boards.orgId, ctx.orgId), isNull(boards.deletedAt), not(visibleBoardsPredicate(ctx))))
+    .limit(1);
+  return hidden.length === 0;
+}
+
 export async function exportEverything(ctx: ServiceContext): Promise<EverythingZip> {
-  if (!mayExportEverything(ctx)) {
+  if (!mayExportEverything(ctx) || !(await seesEveryBoard(ctx))) {
     throw new ForbiddenError('Only an owner or an admin can export everything.');
   }
   const now = new Date();

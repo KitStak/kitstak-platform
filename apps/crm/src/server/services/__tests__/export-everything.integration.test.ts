@@ -473,6 +473,32 @@ describe.skipIf(!available)('GET /api/v1/export/everything.zip (integration)', a
     expect(mayExportEverything({ ...base, roles: ['owner'], permissions: ['data:export'] })).toBe(false);
   });
 
+  it('refuses a custom role that holds every permission but does not see every board (Core roles)', async () => {
+    const { exportEverything } = await import('../export-everything');
+    const { permissionIds, PERMISSIONS } = await import('@/server/rbac/permissions');
+    const { ForbiddenError } = await import('@/server/http/errors');
+    const ids = [...new Set(PERMISSIONS.flatMap((permission) => permissionIds(permission)))];
+    const assignments = [
+      {
+        app: 'crm' as const,
+        role: 'custom:compliance',
+        permissions: ids.filter((id) => id.startsWith('crm.')),
+      },
+      { app: 'core' as const, role: 'core.admin', permissions: ids.filter((id) => id.startsWith('core.')) },
+    ];
+    // The admin of org A is not on the member's private board. With a custom role the CRM treats
+    // them as a guest or a member, so the app hides that board and the export must refuse.
+    const person = { db, orgId: orgA, userId: fixture.orgs.a!.users.admin!.id, assignments };
+    for (const roles of [['guest'], ['member']] as const) {
+      const ctx = { ...person, roles: [...roles] };
+      expect(mayExportEverything(ctx)).toBe(true);
+      await expect(exportEverything(ctx)).rejects.toBeInstanceOf(ForbiddenError);
+    }
+    // The same grants on a real admin, who sees every board, still export.
+    const zip = await exportEverything({ ...person, roles: ['admin'] });
+    expect(zip.body.byteLength).toBeGreaterThan(0);
+  });
+
   it('keeps team assignments in people cells and leaves out the quotes of deals in the trash', async () => {
     const a = fixture.orgs.a!.users;
     const [alphaTeam] = await db
