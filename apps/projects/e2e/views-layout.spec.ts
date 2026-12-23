@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { localUrl } from '@kitstak/config/playwright/local-hosts';
+import { expect, test } from '@playwright/test';
+import { signIn } from './support';
 
 /**
  * Views layout checks (views round 3):
@@ -8,20 +8,6 @@ import { localUrl } from '@kitstak/config/playwright/local-hosts';
  * - Board, List and Table paint real task rows in the first HTML (server data seeds the cache).
  *   `E2E_BASE_URL=http://localhost:3420 npx playwright test e2e/views-layout.spec.ts`
  */
-
-const ORIGIN = () =>
-  localUrl(
-    process.env.E2E_AUTH_ORIGIN ?? process.env.E2E_BASE_URL ?? 'http://localhost:3400',
-    'E2E_AUTH_ORIGIN or E2E_BASE_URL',
-  );
-
-async function signIn(page: Page) {
-  const response = await page.request.post('/api/auth/sign-in/email', {
-    data: { email: 'admin@kitstak.io', password: 'KitStak-Demo-2026!' },
-    headers: { origin: ORIGIN() },
-  });
-  expect(response.ok(), `sign in answered ${response.status()}`).toBeTruthy();
-}
 
 for (const width of [1280, 1440]) {
   for (const key of ['OPS', 'PEAK']) {

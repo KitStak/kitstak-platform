@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { localUrl } from '@kitstak/config/playwright/local-hosts';
+import { signIn } from './support';
 
 /**
  * Data team screens: the import flow (paste, match, check, fix a cell, leave a row out, save,
@@ -10,30 +10,6 @@ import { localUrl } from '@kitstak/config/playwright/local-hosts';
  *   E2E_BASE_URL=http://localhost:3500 npx playwright test e2e/data.spec.ts
  * The suite starts five imports. One person may start 20 an hour, so three runs in an hour fit.
  */
-
-const ORIGIN = () =>
-  localUrl(
-    process.env.E2E_AUTH_ORIGIN ?? process.env.E2E_BASE_URL ?? 'http://localhost:3500',
-    'E2E_AUTH_ORIGIN or E2E_BASE_URL',
-  );
-type Cookie = Awaited<ReturnType<import('@playwright/test').BrowserContext['cookies']>>[number];
-let session: Cookie[] | null = null;
-
-/** Signs in once per worker and reuses the cookie: the auth server rate limits sign-ins. */
-async function signIn(page: Page) {
-  if (!session && process.env.E2E_COOKIES)
-    session = JSON.parse(readFileSync(process.env.E2E_COOKIES, 'utf8')) as Cookie[];
-  if (!session) {
-    const response = await page.request.post('/api/auth/sign-in/email', {
-      data: { email: 'admin@kitstak.io', password: 'KitStak-Demo-2026!' },
-      headers: { origin: ORIGIN() },
-    });
-    expect(response.ok(), `sign in answered ${response.status()}`).toBeTruthy();
-    session = await page.context().cookies();
-    return;
-  }
-  await page.context().addCookies(session);
-}
 
 const toast = (page: Page, text: string | RegExp) => page.locator('[data-sonner-toast]', { hasText: text });
 const undo = (page: Page, text: string | RegExp) => toast(page, text).getByRole('button', { name: 'Undo' });

@@ -31,12 +31,17 @@
  * Connection: first positional arg, else DIRECT_URL, else DATABASE_URL. Idempotent:
  * re-running updates in place and never duplicates accounts/members/profiles.
  *
+ * Never on production (fix list F-144): its people are already in core. A run would copy
+ * `wms.users.password_hash` over newer passwords and remove the `core.sign_in_blocks` rows of
+ * active users.
+ *
  * Escape hatch (default OFF): `--include-inactive-credentials` migrates credential rows
  * for inactive users too, restoring the pre-review behaviour. Use it ONLY when a
  * downstream system intentionally verifies inactive users' passwords and you accept
  * that a deactivated user can sign in on instances without an is_active gate.
  */
 import postgres from 'postgres';
+import { isProductionDatabaseUrl, isProductionSeedTarget } from '../src/seed-target';
 
 const ORG_SLUG = 'kitstak';
 
@@ -186,6 +191,11 @@ async function migrateUser(
 
 async function main(): Promise<void> {
   const options = cliOptions();
+  if (isProductionDatabaseUrl(options.connection) || isProductionSeedTarget()) {
+    throw new Error(
+      'this one time migration never runs on production again: it would bring back old passwords and remove sign in blocks (F-144).',
+    );
+  }
   const sql = postgres(options.connection, { prepare: false, max: 1, onnotice: () => {} });
   const out = (line: string): void => {
     process.stdout.write(`${line}\n`);

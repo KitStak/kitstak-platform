@@ -342,7 +342,7 @@ export const getClient = scoped(async function getClient(
 ): Promise<ClientDTO> {
   const access = await requirePulse(ctx, 'pulse:read');
   // A deleted client is found only for a person who may manage clients (deleted.ts).
-  const row = await getClientRow(ctx, clientId, db, seesDeleted(access));
+  const row = await getClientRow(ctx, clientId, db, seesDeleted(ctx, access));
   const [counts] = await rows<{ n: number; open: number }>(
     db,
     sql`SELECT count(*)::int AS n, count(*) FILTER (WHERE status IN ('active', 'on_hold'))::int AS open

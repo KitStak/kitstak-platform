@@ -51,7 +51,7 @@ import type {
   SyncRunDTO,
 } from '@/features/integrations/types';
 import { inTx, monthStart, rows, uuidArray, type DomainContext } from './_shared';
-import { requirePulse } from './access';
+import { mayPulse, requirePulse } from './access';
 import { logActivity } from './activity';
 import { deleteCost, deleteRevenue, saveCost, saveRevenue } from './entries';
 import { recomputeJobs } from './job-stats';
@@ -1683,7 +1683,7 @@ export const getConnectedApps = scoped(async function getConnectedApps(
   });
   return {
     apps,
-    canManage: access.role === 'owner' || access.role === 'admin' || access.role === 'manager',
+    canManage: mayPulse(ctx, access, 'job:manage'),
     switches: {
       wmsSyncMaterials: settings.wmsSyncMaterials,
       wmsSyncBilling: settings.wmsSyncBilling,

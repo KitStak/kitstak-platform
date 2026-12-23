@@ -9,6 +9,7 @@ import type { AppDb } from '@/server/api/db';
 import { withWriteTx } from '@/server/db/sql';
 import { AppError, notFoundError } from '@/server/api/errors';
 import type { AuthContext } from '@/server/auth/context';
+import { hasClient, scopedWhere, type Scope } from '@/server/auth/scope';
 import * as s from '@/server/db/schema';
 import { runBulk } from '@/server/domain/bulk';
 import type { BulkResult } from '@/server/domain/types';
@@ -535,8 +536,39 @@ export async function deletePrintouts(
   });
 }
 
-/** Templates for the print modal: active ones of the given types the client may use. */
-export async function printTemplatesFor(db: AppDb, typeKeys: readonly string[], clientId: string | null) {
+/**
+ * The customers of the caller's scope each limited template is open to. A template that is missing
+ * from the map is open to none of them, so it stays hidden from this person.
+ */
+async function templateClientsInScope(
+  db: AppDb,
+  scope: Scope,
+  templateIds: readonly string[],
+): Promise<ReadonlyMap<string, readonly string[]>> {
+  const c = s.printoutTemplateClients;
+  const rows = templateIds.length
+    ? await db
+        .select({ templateId: c.templateId, clientId: c.clientId })
+        .from(c)
+        .where(and(inArray(c.templateId, [...templateIds]), eq(c.hasAccess, true), scopedWhere(c, scope)))
+    : [];
+  const open = new Map<string, string[]>();
+  for (const row of rows) open.set(row.templateId, [...(open.get(row.templateId) ?? []), row.clientId]);
+  return open;
+}
+
+/**
+ * Templates for the print modal: active ones of the given types the client may use. A client the
+ * caller is not assigned to answers 404, and a template limited to clients outside the caller's
+ * scope is left out, so its name never shows (F-162). `clientIds` holds the caller's clients only.
+ */
+export async function printTemplatesFor(
+  db: AppDb,
+  scope: Scope,
+  typeKeys: readonly string[],
+  clientId: string | null,
+) {
+  if (clientId && !hasClient(scope, clientId)) throw notFoundError('Client');
   if (typeKeys.length === 0) return [];
   const rows = await db
     .select({
@@ -551,28 +583,34 @@ export async function printTemplatesFor(db: AppDb, typeKeys: readonly string[], 
     .from(p)
     .where(and(inArray(p.typeKey, [...typeKeys]), eq(p.isActive, true)))
     .orderBy(asc(p.typeKey), sql`${p.isDefault} DESC`, asc(p.name));
-  const access = rows.length
-    ? await db
-        .select()
-        .from(s.printoutTemplateClients)
-        .where(
-          and(
-            inArray(
-              s.printoutTemplateClients.templateId,
-              rows.map((r) => r.id),
-            ),
-            eq(s.printoutTemplateClients.hasAccess, true),
-          ),
-        )
-    : [];
+  const open = await templateClientsInScope(
+    db,
+    scope,
+    rows.map((r) => r.id),
+  );
   return rows
     .map((r) => ({
       ...r,
       isDefault: Boolean(r.isDefault),
       allClients: Boolean(r.allClients),
-      clientIds: access.filter((a) => a.templateId === r.id).map((a) => a.clientId),
+      clientIds: open.get(r.id) ?? [],
     }))
-    .filter((r) => r.allClients || !clientId || r.clientIds.includes(clientId));
+    .filter((r) => {
+      if (r.allClients) return true;
+      if (clientId) return r.clientIds.includes(clientId);
+      return scope.clientIds === 'all' || r.clientIds.length > 0;
+    });
+}
+
+/**
+ * 404 unless the template is open to every client or to one the caller is assigned to (F-162).
+ * For routes that take a template id from a person who is not a template designer.
+ */
+export async function assertTemplateInScope(db: AppDb, scope: Scope, id: string): Promise<void> {
+  const [row] = await db.select({ allClients: p.allClients }).from(p).where(eq(p.id, id)).limit(1);
+  if (!row) throw notFoundError('Printout');
+  if (row.allClients || scope.clientIds === 'all') return;
+  if (!(await templateClientsInScope(db, scope, [id])).has(id)) throw notFoundError('Printout');
 }
 
 /** Bindable fields for the designer: built-in record fields plus active custom fields of the type's entity. */

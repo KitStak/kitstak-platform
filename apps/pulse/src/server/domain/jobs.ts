@@ -71,8 +71,7 @@ import {
   type DomainContext,
 } from './_shared';
 import { restoreRow, softDeleteRow } from './_crud';
-import { canPulse } from '@/lib/permissions';
-import { requirePulse, type PulseAccess } from './access';
+import { mayPulse, requirePulse, type PulseAccess } from './access';
 import { logActivity } from './activity';
 import {
   assertClientNameNotLookAlike,
@@ -731,7 +730,12 @@ async function detail(
  * The one rule for deleted jobs: only a person who may manage jobs can list or read one. For
  * everyone else a deleted job is not there (NOT_FOUND), the same as a job that never was.
  */
-export const seesDeletedJobs = (access: Pick<PulseAccess, 'role'>): boolean => canPulse(access, 'job:manage');
+export const seesDeletedJobs = scoped(function seesDeletedJobs(
+  ctx: DomainContext,
+  access: Pick<PulseAccess, 'role'>,
+): boolean {
+  return mayPulse(ctx, access, 'job:manage');
+});
 
 /** A job row for a reader: a deleted job is found only for a person who may manage jobs. */
 export const getJobRowForReader = scoped(async function getJobRowForReader(
@@ -741,7 +745,7 @@ export const getJobRowForReader = scoped(async function getJobRowForReader(
   executor: Executor = db,
 ): Promise<JobRow> {
   const reader = access ?? (await requirePulse(ctx, 'pulse:read'));
-  return getJobRow(ctx, ref, executor, seesDeletedJobs(reader));
+  return getJobRow(ctx, ref, executor, seesDeletedJobs(ctx, reader));
 });
 
 export const getJob = scoped(async function getJob(ctx: DomainContext, ref: string): Promise<JobDetailDTO> {
