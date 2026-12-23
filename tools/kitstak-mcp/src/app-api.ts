@@ -98,10 +98,12 @@ export class AppApi {
 
   private explain(response: Response, reply: Reply | null): string {
     const message = reply?.error?.message ?? `${this.appName} answered with status ${response.status}.`;
-    const issues = [
-      ...(reply?.error?.details?.issues ?? []).map((issue) => `${issue.path}: ${issue.message}`),
-      ...Object.entries(reply?.error?.fields ?? {}).map(([field, problem]) => `${field}: ${problem}`),
-    ];
+    // CRM lists every issue in `details.issues` and repeats the first per field in `fields`: say each once.
+    const listed = (reply?.error?.details?.issues ?? []).map((issue) => `${issue.path}: ${issue.message}`);
+    const issues =
+      listed.length > 0
+        ? listed
+        : Object.entries(reply?.error?.fields ?? {}).map(([field, problem]) => `${field}: ${problem}`);
     const wait =
       response.status === 429 ? ` Try again in ${response.headers.get('retry-after') ?? '60'} seconds.` : '';
     return [message + wait, ...issues.slice(0, 20)].join('\n');
