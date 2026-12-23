@@ -7,7 +7,7 @@
  */
 import 'server-only';
 import { sql } from 'drizzle-orm';
-import { db } from '@/server/db';
+import { db, type Transaction } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { conflict, invalid } from '@/server/errors';
 import type { InvoiceKind } from '@/lib/ledger-enums';
@@ -62,26 +62,38 @@ export const createInvoiceDraft = scoped(async function createInvoiceDraft(
 ): Promise<string> {
   await requireRight(ctx, 'invoice:write');
   try {
-    return await db.transaction(async (tx) => {
-      const doc = await prepareDocument(tx, ctx, input, keepRateIds);
-      if (creditForInvoiceId) {
-        const original = await lockInvoice(tx, ctx, creditForInvoiceId);
-        if (original.kind !== 'invoice' || original.customerId !== doc.customerId)
-          throw invalid('A credit note credits an invoice of the same customer.');
-      }
-      const id = await insertDraft(tx, ctx, kind, doc, { creditForInvoiceId });
-      await logActivity(tx, ctx, {
-        verb: `${kind}.created`,
-        entityType: kind,
-        entityId: id,
-        after: snapshot(input),
-      });
-      return id!;
-    });
+    return await db.transaction((tx) =>
+      createInvoiceDraftInTx(tx, ctx, kind, input, creditForInvoiceId, keepRateIds),
+    );
   } catch (error) {
     throw asDomainError(error);
   }
 });
+
+/** The draft inside the caller's transaction (a QuickBooks invoice is brought in and sent in one). Rights are the caller's job. */
+export const createInvoiceDraftInTx = scoped(async function createInvoiceDraftInTx(
+  tx: Transaction,
+  ctx: DomainContext,
+  kind: InvoiceKind,
+  input: InvoiceInput,
+  creditForInvoiceId: string | null = null,
+  keepRateIds: readonly string[] = [],
+): Promise<string> {
+  const doc = await prepareDocument(tx, ctx, input, keepRateIds);
+  if (creditForInvoiceId) {
+    const original = await lockInvoice(tx, ctx, creditForInvoiceId);
+    if (original.kind !== 'invoice' || original.customerId !== doc.customerId)
+      throw invalid('A credit note credits an invoice of the same customer.');
+  }
+  const id = await insertDraft(tx, ctx, kind, doc, { creditForInvoiceId });
+  await logActivity(tx, ctx, {
+    verb: `${kind}.created`,
+    entityType: kind,
+    entityId: id,
+    after: snapshot(input),
+  });
+  return id!;
+}, 1);
 
 /** Saves a draft. `version` is the version the person saw. */
 export const updateInvoiceDraft = scoped(async function updateInvoiceDraft(
