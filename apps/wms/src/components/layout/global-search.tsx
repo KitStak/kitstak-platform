@@ -134,7 +134,7 @@ function TypeLabel({ children }: { readonly children: React.ReactNode }) {
  */
 const searchTriggerClass =
   'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-subtle bg-sunken text-xs text-fg-secondary outline-none transition-colors ' +
-  'hover:bg-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus min-[1600px]:w-44 min-[1600px]:px-3';
+  'hover:bg-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus min-[1680px]:w-44 min-[1680px]:px-3';
 
 export function GlobalSearch({
   menus,
@@ -225,7 +225,7 @@ export function GlobalSearch({
         side="bottom"
       >
         <DialogPrimitive.Trigger asChild>
-          {/* Below 1600px a 32px icon button keeps the header icons clear of each other (they overlapped at 1440px); the "/" hint moves to the tooltip.
+          {/* Below 1680px a 32px icon button keeps the header icons clear of each other (they overlapped at 1440px); the "/" hint moves to the tooltip.
               Content sits in one wrapper span so page-level `button:has(> kbd)` overrides cannot resize it. */}
           <button
             ref={triggerRef}
@@ -236,10 +236,10 @@ export function GlobalSearch({
           >
             <span className="flex min-w-0 flex-1 items-center gap-2">
               <Search className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              <span className="hidden min-w-0 flex-1 whitespace-nowrap text-left min-[1600px]:inline">
+              <span className="hidden min-w-0 flex-1 whitespace-nowrap text-left min-[1680px]:inline">
                 Search…
               </span>
-              <kbd className="hidden shrink-0 rounded border border-border-subtle bg-panel px-1.5 py-px text-2xs font-semibold text-fg-secondary min-[1600px]:inline">
+              <kbd className="hidden shrink-0 rounded border border-border-subtle bg-panel px-1.5 py-px text-2xs font-semibold text-fg-secondary min-[1680px]:inline">
                 /
               </kbd>
             </span>

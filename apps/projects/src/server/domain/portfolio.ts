@@ -4,6 +4,7 @@
  * (verbs `project.update_posted`, `goal.checked_in`) so their history can never be edited.
  */
 import 'server-only';
+import { cutText } from '@kitstak/contracts/cut-text';
 import { and, desc, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/server/db';
 import {
@@ -63,12 +64,12 @@ export async function postProjectUpdate(
   input: PostProjectUpdateInput,
 ): Promise<{ project: ProjectDetail; update: ProjectUpdateDTO }> {
   const { project } = await requireProject(ctx, { id: projectId }, 'project:update');
-  const note = cleanText(input.note)?.slice(0, 2000) ?? null;
+  const note = cutText(cleanText(input.note), 2000);
   const statusChanged = input.status !== undefined && input.status !== project.status;
   const healthChanged = input.health !== project.health;
   const detail = await updateProject(ctx, projectId, {
     health: input.health,
-    healthNote: note ? (note.split('\n')[0]?.slice(0, 280) ?? null) : null,
+    healthNote: note ? cutText(note.split('\n')[0], 280) : null,
     ...(statusChanged ? { status: input.status } : {}),
   });
   const [row] = await db.transaction(async (tx) => {
@@ -195,7 +196,7 @@ export async function checkInGoal(
   const all = await listGoals(ctx);
   const goal = all.find((g) => g.id === goalId);
   if (!goal) throw notFound('That goal');
-  const note = cleanText(input.note)?.slice(0, 2000) ?? null;
+  const note = cutText(cleanText(input.note), 2000);
   const values = new Map<string, number>();
   for (const change of input.keyResults ?? []) {
     const kr = goal.keyResults.find((k) => k.id === change.id);

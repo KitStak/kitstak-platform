@@ -5,6 +5,7 @@
  * back on its own), or merged into an existing task as a comment (duplicates).
  */
 import 'server-only';
+import { cutText } from '@kitstak/contracts/cut-text';
 import { and, asc, desc, eq, inArray, lte, or, sql, type SQL } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { inOneTransaction } from '@/server/db/unit-of-work';
@@ -84,9 +85,9 @@ function toDTO(row: TriageItem, refs: ReadonlyMap<string, TaskRef>): TriageItemD
   };
 }
 
-async function toDTOs(rows: readonly TriageItem[]): Promise<TriageItemDTO[]> {
+async function toDTOs(ctx: DomainContext, rows: readonly TriageItem[]): Promise<TriageItemDTO[]> {
   const taskIds = [...new Set(rows.map((row) => row.taskId).filter((id): id is string => Boolean(id)))];
-  const refs = await selectTaskRefs(taskIds);
+  const { refs } = await selectTaskRefs(ctx, taskIds);
   return rows.map((row) => toDTO(row, refs));
 }
 
@@ -150,7 +151,7 @@ export async function listTriage(
     .from(triageItems)
     .where(eq(triageItems.projectId, project.id));
   return {
-    items: await toDTOs(rows),
+    items: await toDTOs(ctx, rows),
     counts: {
       pending: Number(counts?.pending ?? 0),
       snoozed: Number(counts?.snoozed ?? 0),
@@ -197,7 +198,7 @@ export async function insertTriageItem(
   ctx: DomainContext,
   input: NewTriageItem,
 ): Promise<TriageItem> {
-  const title = cleanText(input.title)?.slice(0, 500);
+  const title = cutText(cleanText(input.title), 500);
   if (!title) throw invalid('Give the request a short title.', { title: 'Give the request a short title.' });
   const [row] = await tx
     .insert(triageItems)
@@ -249,7 +250,7 @@ export async function createTriageItem(ctx: DomainContext, input: NewTriageItem)
     });
     return created;
   });
-  const [dto] = await toDTOs([row]);
+  const [dto] = await toDTOs(ctx, [row]);
   return dto!;
 }
 
@@ -369,7 +370,7 @@ export async function acceptTriageItem(
       });
     }
   }
-  const [dto] = await toDTOs([row]);
+  const [dto] = await toDTOs(ctx, [row]);
   return { item: dto!, task };
 }
 
@@ -386,7 +387,7 @@ export async function declineTriageItem(
     { state: 'declined', declineReason: cleanText(reason)?.slice(0, 500) ?? null, snoozedUntil: null },
     'triage.declined',
   );
-  const [dto] = await toDTOs([row]);
+  const [dto] = await toDTOs(ctx, [row]);
   return dto!;
 }
 
@@ -406,7 +407,7 @@ export async function snoozeTriageItem(
     .set({ state: 'snoozed', snoozedUntil: until })
     .where(eq(triageItems.id, id))
     .returning();
-  const [dto] = await toDTOs([row!]);
+  const [dto] = await toDTOs(ctx, [row!]);
   return dto!;
 }
 
@@ -437,7 +438,7 @@ export async function mergeTriageItem(
     'triage.merged',
     { taskId: task.id },
   );
-  const [dto] = await toDTOs([row]);
+  const [dto] = await toDTOs(ctx, [row]);
   return dto!;
 }
 
@@ -452,6 +453,6 @@ export async function reopenTriageItem(ctx: DomainContext, id: string): Promise<
     .set({ state: 'pending', snoozedUntil: null, declineReason: null, decidedAt: null, decidedBy: null })
     .where(eq(triageItems.id, id))
     .returning();
-  const [dto] = await toDTOs([row!]);
+  const [dto] = await toDTOs(ctx, [row!]);
   return dto!;
 }

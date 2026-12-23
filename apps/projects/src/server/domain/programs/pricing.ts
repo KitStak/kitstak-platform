@@ -34,6 +34,30 @@ export async function versionsFor(
   return programId ? loadPublishedVersions(shared(executor), ctx.orgId, programId) : [];
 }
 
+/**
+ * The card lines a copy or a template starts from, with each SKU by its key: the card default and
+ * the rate typed for one SKU. A rate made by a rule is left out, because the rule is copied. So is
+ * the rate of a retired SKU, which has no key in `keyOf`: with no SKU it would read as the default (F-188).
+ */
+export function linesToCopy(card: CardVersion, keyOf: ReadonlyMap<string, string>) {
+  return card.lines.flatMap((line) => {
+    const variantKey = line.variantId ? keyOf.get(line.variantId) : null;
+    if (line.ruleId || variantKey === undefined) return [];
+    return [
+      {
+        kind: line.kind,
+        variantKey,
+        unitPrice: line.unitPrice,
+        rateCents: line.rateCents,
+        amountCents: line.amountCents,
+        prorate: line.prorate,
+        chargeWhilePaused: line.chargeWhilePaused,
+        label: line.label,
+      },
+    ];
+  });
+}
+
 /** The snapshot of one build day (M4). */
 export async function snapshotFor(
   executor: Executor,

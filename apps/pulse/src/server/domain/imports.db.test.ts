@@ -218,6 +218,18 @@ describe.skipIf(!ready)('imports and exports', () => {
     expect(profit.unitsGood).toBe('2120.000');
   });
 
+  it('checks a file with an emoji where a problem message or a header is cut (F-174)', async () => {
+    const long = `${'9'.repeat(36)}\u{1F600} not a date`;
+    const lines = templateCsv('jobs').split(/\r?\n/);
+    const headers = parseCsv(templateCsv('jobs')).headers;
+    const cells = headers.map((header) => (/date/i.test(header) ? long : 'x'));
+    const csv = `${lines[0]},${'h'.repeat(199)}\u{1F600}\n${cells.join(',')},x\n`;
+    const checked = await upload(owner, 'jobs', csv);
+    const page = await listImportRows(owner, checked.id, { action: 'error' });
+    expect(JSON.stringify(page.rows.map((row) => row.messages))).toContain(`${'9'.repeat(36)}...`);
+    await discardImportBatch(owner, checked.id);
+  });
+
   it('shows a field by field diff for a changed row and undoes the whole batch', async () => {
     const before = await getJobProfit(owner, jobId);
     const csv = [

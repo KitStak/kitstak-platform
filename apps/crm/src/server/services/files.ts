@@ -4,6 +4,7 @@
  * it is attached to, under the same id, written in the same transaction, and it decides who may read
  * the file. A file uploaded before CRM 0013 has a `storageKey` and is read from the object store.
  */
+import { cutText } from '@kitstak/contracts/cut-text';
 import {
   DocumentRefusedError,
   MAX_DOCUMENT_BYTES,
@@ -109,10 +110,7 @@ export function storagePath(storageKey: string): string {
 /** Strip path separators and control characters from a display file name. */
 export function sanitizeFileName(name: string): string {
   const base = name.split(/[\\/]/).pop() ?? 'file';
-  const cleaned = base
-    .replace(/[\u0000-\u001f\u007f<>:"|?*]/g, '')
-    .trim()
-    .slice(0, 200);
+  const cleaned = cutText(base.replace(/[\u0000-\u001f\u007f<>:"|?*]/g, '').trim(), 200);
   return cleaned.length > 0 ? cleaned : 'file';
 }
 

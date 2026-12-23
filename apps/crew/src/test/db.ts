@@ -97,22 +97,17 @@ export async function createTestOrg(label = 'crew-test'): Promise<TestOrg> {
   };
 }
 
-/** Resolves once something waits for a lock of a week approval (Crew 0026); fails when `statement` went through. */
-export async function waitsForApprovalLock(
+/** Resolves once something waits for one of these advisory locks; fails when `statement` went through instead. */
+export async function waitsForLock(
   org: TestOrg,
   statement: Promise<unknown>,
-  week?: string,
+  keys: readonly string[],
 ): Promise<void> {
   let done = false;
   void statement.then(
     () => (done = true),
     () => (done = true),
   );
-  const keys = [
-    `crew-rules:${org.orgId}`,
-    `crew-wages:${org.orgId}`,
-    `crew-hours:${org.orgId}:${week ?? ''}`,
-  ];
   for (let tries = 0; tries < 200; tries += 1) {
     const [row] = await org.query<{ waiting: boolean }>(
       `select exists (select 1 from pg_locks where locktype = 'advisory' and not granted and objid::bigint in
@@ -125,3 +120,15 @@ export async function waitsForApprovalLock(
   }
   throw new Error('The second save did not wait for the first one.');
 }
+
+/** `waitsForLock` for the locks of a week approval (Crew 0025 and 0026). */
+export const waitsForApprovalLock = (
+  org: TestOrg,
+  statement: Promise<unknown>,
+  week?: string,
+): Promise<void> =>
+  waitsForLock(org, statement, [
+    `crew-rules:${org.orgId}`,
+    `crew-wages:${org.orgId}`,
+    `crew-hours:${org.orgId}:${week ?? ''}`,
+  ]);

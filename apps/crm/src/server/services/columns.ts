@@ -1,4 +1,5 @@
 /** Board columns: add / rename / reorder / resize / hide / settings (labels) / type change / delete. */
+import { cutText } from '@kitstak/contracts/cut-text';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { customAlphabet } from 'nanoid';
 import { columns, itemLinks, items } from '@/server/db/schema';
@@ -206,7 +207,7 @@ export function convertValue(from: ColumnType, to: ColumnType, value: unknown): 
   let candidate: unknown = null;
   switch (to) {
     case 'text':
-      candidate = asText()?.slice(0, 2_000) ?? null;
+      candidate = cutText(asText(), 2_000);
       break;
     case 'long_text':
       candidate = asText();

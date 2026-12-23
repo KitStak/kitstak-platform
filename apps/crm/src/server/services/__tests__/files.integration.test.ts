@@ -124,6 +124,12 @@ describe.skipIf(!available)('files (integration)', async () => {
     expect((await listBoardFiles(ctx, boardId)).map((row) => row.id)).toContain(file.id);
   });
 
+  it('cuts a long name before an emoji, never through it', async () => {
+    const ctx = await ctxFor(org, 'owner');
+    const file = await uploadFile(ctx, { itemId, file: png(`${'a'.repeat(199)}\u{1F600}.png`) });
+    expect(file.name).toBe('a'.repeat(199));
+  });
+
   it('never shows text in place', async () => {
     const ctx = await ctxFor(org, 'owner');
     const file = await uploadFile(ctx, { itemId, file: note('<script>alert(1)</script>') });
