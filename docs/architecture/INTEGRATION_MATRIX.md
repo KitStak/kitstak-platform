@@ -405,7 +405,8 @@ twice changes nothing.
 | Dismiss | Done, reason `dismissed`, never run. Any park reason                                       | Done (`processed_at`)                         | Done (`processed_at`)                         | Error cleared; the note was already done                |
 | Audit   | `core.event_recoveries`: who, which app, tries, and the park reason (`dismissed:<reason>`) | The same table (`legacy_handler_failed`)      | The same table                                | The same table                                          |
 
-A retry never runs a handler as the operator: it queues the row for the app's own worker. A dismissed row is done, so
+Ledger's Connected apps screen dates its last warehouse sync from the newest done note, so a dismissal moves that
+date. A retry never runs a handler as the operator: it queues the row for the app's own worker. A dismissed row is done, so
 no retry can queue it. Records of recovery are kept for 365 days. Still open for the owner (OR-31): a list inside each
 app's Connected apps screen, and a 30 day limit on parked rows. Today parked rows stay until someone retries or
 dismisses them.

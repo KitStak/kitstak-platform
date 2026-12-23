@@ -221,10 +221,10 @@ it.skipIf(!ready)(
       ).toEqual([{ done: true }]);
       expect(
         await a.query(
-          'select processed_at is not null done,parked_at is not null parked from ledger.bridge_events where org_id=$1',
+          'select processed_at is not null done,parked_at is not null parked,last_error from ledger.bridge_events where org_id=$1',
           [a.orgId],
         ),
-      ).toEqual([{ done: true, parked: true }]);
+      ).toEqual([{ done: true, parked: false, last_error: null }]);
       // The pending Pulse note is untouched; the parked one keeps its attempts and loses its error.
       expect(
         await a.query(
