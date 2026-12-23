@@ -12,6 +12,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { localUrl } from '@kitstak/config/playwright/local-hosts';
 import { config as loadDotenv } from 'dotenv';
 
 export const CREW_DIR = path.resolve(__dirname, '..', '..');
@@ -20,7 +21,7 @@ const ROOT = path.resolve(CREW_DIR, '..', '..');
 loadDotenv({ path: path.join(CREW_DIR, '.env.local'), quiet: true });
 loadDotenv({ path: path.join(ROOT, '.env.local'), quiet: true });
 
-export const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:3800';
+export const BASE_URL = localUrl(process.env.E2E_BASE_URL ?? 'http://localhost:3800', 'E2E_BASE_URL');
 export const ORG_SLUG = 'kitstak';
 export const SITE_CODE = 'MLT1';
 /** Every seeded person, and every test person here, has this PIN (local dev only). */

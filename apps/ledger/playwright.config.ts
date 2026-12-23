@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+import { LOCAL_ONLY_PROXY } from '@kitstak/config/playwright/local-hosts';
 import {
   AUTH_STATE,
   BASE_URL,
@@ -143,6 +144,8 @@ export default defineConfig({
   webServer: servers.map(webServer),
   use: {
     baseURL: BASE_URL,
+    // Only this machine: a redirect or a link to any other host fails (F-147).
+    proxy: LOCAL_ONLY_PROXY,
     storageState: AUTH_STATE,
     navigationTimeout: 120_000,
     actionTimeout: 30_000,

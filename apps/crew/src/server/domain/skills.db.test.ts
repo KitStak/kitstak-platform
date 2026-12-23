@@ -36,6 +36,7 @@ import { createArea } from './sites';
 import {
   addRequirement,
   readCard,
+  removeCard,
   saveCertification,
   saveCertType,
   saveSkill,
@@ -324,6 +325,42 @@ describe.skipIf(!ready)('Crew Phase 6: certifications and skills', { timeout: 18
     expect((await refusal(readCard(lead, file.id))).code).toBe('NOT_FOUND');
     const mine = await readMyCerts(worker);
     expect(mine.certs[0]?.cardUrl).toBe(file.url);
+    expect(mine.certs[0]?.cardName).toBe('wes.png');
+    expect((await readCard(supervisor, file.id)).name).toBe('wes.png');
+
+    // A new copy replaces the old one: the old file is gone for good.
+    const pdf = new TextEncoder().encode('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n');
+    const next = await uploadCard(supervisor, {
+      certId: wesCard.id,
+      name: 'wes card.pdf',
+      contentType: 'application/pdf',
+      bytes: pdf,
+    });
+    expect(next).toMatchObject({
+      name: 'wes card.pdf',
+      contentType: 'application/pdf',
+      sizeBytes: pdf.byteLength,
+    });
+    expect((await refusal(readCard(supervisor, file.id))).code).toBe('NOT_FOUND');
+    const read = await readCard(worker, next.id);
+    expect(read.contentType).toBe('application/pdf');
+    expect(Buffer.from(read.bytes).equals(Buffer.from(pdf))).toBe(true);
+    expect((await readMyCerts(worker)).certs[0]).toMatchObject({
+      cardUrl: next.url,
+      cardName: 'wes card.pdf',
+    });
+
+    // Taking the copy off leaves the card and no file.
+    expect(await removeCard(supervisor, wesCard.id)).toEqual({ removed: true });
+    expect((await refusal(readCard(supervisor, next.id))).code).toBe('NOT_FOUND');
+    expect((await readMyCerts(worker)).certs[0]).toMatchObject({ cardUrl: null, cardName: null });
+    const again = await uploadCard(supervisor, {
+      certId: wesCard.id,
+      name: 'wes.png',
+      contentType: 'image/png',
+      bytes: PNG,
+    });
+    expect((await readMyCerts(worker)).certs[0]?.cardUrl).toBe(again.url);
   });
 
   it('a lead sees their crew and the card status, never a card copy', async () => {

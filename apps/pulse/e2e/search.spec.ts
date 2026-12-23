@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { localUrl } from '@kitstak/config/playwright/local-hosts';
 
 /**
  * Record search: the command palette finds jobs and clients as you type, and Enter opens the record.
@@ -7,7 +8,11 @@ import { expect, test, type Page } from '@playwright/test';
  *   E2E_BASE_URL=http://localhost:3500 npx playwright test e2e/search.spec.ts
  */
 
-const ORIGIN = () => process.env.E2E_AUTH_ORIGIN ?? process.env.E2E_BASE_URL ?? 'http://localhost:3500';
+const ORIGIN = () =>
+  localUrl(
+    process.env.E2E_AUTH_ORIGIN ?? process.env.E2E_BASE_URL ?? 'http://localhost:3500',
+    'E2E_AUTH_ORIGIN or E2E_BASE_URL',
+  );
 
 type Cookie = Awaited<ReturnType<import('@playwright/test').BrowserContext['cookies']>>[number];
 let session: Cookie[] | null = null;

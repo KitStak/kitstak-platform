@@ -7,7 +7,11 @@ import { disabledFeatures } from '@kitstak/entitlements/read';
  *   pnpm --filter @kitstak/entitlements grant grant <org-slug> pulse
  * Also exposes sibling-module flags for the app switcher and integration feature detection.
  */
-import { createModuleFlagsReader, createSiblingLevelReader } from '@kitstak/entitlements/app-readers';
+import {
+  createModuleAccessReader,
+  createModuleFlagsReader,
+  createSiblingLevelReader,
+} from '@kitstak/entitlements/app-readers';
 import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import 'server-only';
 import {
@@ -36,6 +40,17 @@ export { entitlementsAllowAll };
 
 const entitlementsDb = (): EntitlementsDb => db as unknown as EntitlementsDb;
 
+// The shared reader (T-13): offline allow all answers full without a read or a scope; a failed
+// read throws.
+const readModuleAccess = createModuleAccessReader({
+  read: (orgId: string, module: Module, capability?: string) =>
+    asSystem(
+      'entitlement check (core.entitlements)',
+      () => getModuleAccess(entitlementsDb(), orgId, module, capability),
+      orgId,
+    ),
+});
+
 /** Whether the org may use KitStak Pulse. */
 export async function orgHasPulseModule(orgId: string): Promise<boolean> {
   return (await orgPulseAccess(orgId)) === 'full';
@@ -56,12 +71,7 @@ export async function orgModuleAccess(
   module: Module,
   capability?: string,
 ): Promise<ModuleAccess> {
-  if (offlineEntitlements()) return 'full';
-  return asSystem(
-    'entitlement check (core.entitlements)',
-    () => getModuleAccess(entitlementsDb(), orgId, module, capability),
-    orgId,
-  );
+  return readModuleAccess(orgId, module, capability);
 }
 
 // A failed read throws here (Crew and Ledger answer locked instead): kept as it was.
