@@ -20,7 +20,7 @@ import { ShellProvider, type ShellContextValue } from './shell-context';
 import { ShortcutsDialog } from './shortcuts-dialog';
 import { Sidebar } from './sidebar';
 import { PlanBanner } from '@kitstak/ui/plan-banner';
-import { ViewOnlyGuard, ViewOnlyPage, isWritePath } from '@kitstak/ui/view-only';
+import { ViewOnlyGuard, ViewOnlyPage, WRITE_LABEL, isWritePath } from '@kitstak/ui/view-only';
 import { PROJECTS_WRITE_PATHS } from './write-paths';
 import { TopBar } from './top-bar';
 import { useShellHotkeys } from './use-shell-hotkeys';
@@ -71,9 +71,10 @@ function LockedQueries({ locked, children }: { readonly locked: boolean; readonl
 }
 
 /**
- * View only is told before a form opens (docs/billing/SPEC.md 9.4): "New project" and any control
- * marked `data-plan-write` open one small dialog with the banner's words and button, so nobody
- * fills in the three step wizard and hears "no" at the last click.
+ * View only is told before a form opens (docs/billing/SPEC.md 9.4): "New project", any control whose
+ * label starts a change and any control marked `data-plan-write` open one small dialog with the
+ * banner's words and button, so nobody fills in the three step wizard and hears "no" at the last
+ * click.
  */
 function PlanViewOnly({ plan }: { readonly plan: ShellContextValue['plan'] }) {
   const pathname = usePathname();
@@ -83,6 +84,7 @@ function PlanViewOnly({ plan }: { readonly plan: ShellContextValue['plan'] }) {
       notice={plan?.notice ?? null}
       pathname={pathname}
       writePaths={PROJECTS_WRITE_PATHS}
+      writeLabel={WRITE_LABEL}
       writePage="inline"
       homeHref="/"
     />

@@ -2,7 +2,7 @@
 import { Suspense, useEffect, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { PlanBanner } from '@kitstak/ui/plan-banner';
-import { ViewOnlyGuard, ViewOnlyPage, askViewOnly, isWritePath } from '@kitstak/ui/view-only';
+import { ViewOnlyGuard, ViewOnlyPage, WRITE_LABEL, askViewOnly, isWritePath } from '@kitstak/ui/view-only';
 import { CommandPalette } from './command-palette';
 import { CreateBoardDialog } from './dialogs/create-board-dialog';
 import { CreateSimpleDialog } from './dialogs/create-simple-dialog';
@@ -184,6 +184,7 @@ export function AppShell({ context, slots, children }: AppShellProps) {
         notice={context.plan?.notice ?? null}
         pathname={pathname}
         writePaths={CRM_WRITE_PATHS}
+        writeLabel={WRITE_LABEL}
         writePage="inline"
         homeHref={`/${context.org.slug}`}
       />
