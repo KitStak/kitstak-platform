@@ -225,6 +225,13 @@
       "when": 1797465690037,
       "tag": "0038_work_order_events",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797465690038,
+      "tag": "0039_production_events",
+      "breakpoints": true
     }
   ]
 }

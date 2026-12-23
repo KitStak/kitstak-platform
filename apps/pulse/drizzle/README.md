@@ -43,5 +43,6 @@ Hand-written SQL, applied by `pnpm --filter kitstak-pulse db:migrate` (`scripts/
 | `0036_shipment_events.sql` | Lets `pulse_app` read `shipment.confirmed.v1` events from the warehouse in the workspace of `pulse.org_id` (policy `pulse_workflow_read` on `core.event_outbox`). Read only. Skipped when the role is missing. Safe to run again. |
 | `0037_time_entry_events.sql` | Adds `time_entry.approved.v1` from Crew to what `pulse_app` may read under `pulse_workflow_read` on `core.event_outbox`. Read only. Skipped when the role is missing. Safe to run again. |
 | `0038_work_order_events.sql` | Adds `work_order.released.v1` from the warehouse to what `pulse_app` may read under `pulse_workflow_read` on `core.event_outbox`. Read only. Skipped when the role is missing. Safe to run again. |
+| `0039_production_events.sql` | Adds `production.completed.v1` from Projects to what `pulse_app` may read under `pulse_workflow_read` on `core.event_outbox`. Read only. Skipped when the role is missing. Safe to run again. |
 
 Add a row to the table above with each new file.

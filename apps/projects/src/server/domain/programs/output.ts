@@ -28,6 +28,7 @@ import { emitProgramChanged } from './events';
 import { refreshLedgerFor } from './ledger';
 import { assertOpen, containerLocks, lockMessage, lockReason, type ProgramLocks } from './locks';
 import { resolvePostings } from './postings';
+import { publishProductionCompleted } from './production-events';
 import { restampOutput, snapshotFor, versionsFor } from './pricing';
 
 const QTY = /^\d{1,8}(\.\d{1,3})?$/;
@@ -463,6 +464,7 @@ async function logOutputIn(
   const taskById = new Map(taskRows.map((row) => [row.id, row]));
   const undo: UndoToken['entries'][number][] = [];
   const activity: ActivityEntry[] = [];
+  const written = new Map<string, { variantId: string | null; version: number }>();
   for (const { buildId, entry } of resolved) {
     const build = byId.get(buildId)!;
     const task = taskById.get(buildId);
@@ -587,9 +589,12 @@ async function logOutputIn(
       sql`update pm.builds set built_qty = coalesce((select sum(qty) from pm.build_output where build_id = ${buildId}::uuid and deleted_at is null), 0),
                scrap_qty = coalesce((select sum(scrap_qty) from pm.build_output where build_id = ${buildId}::uuid and deleted_at is null), 0),
                version = version + 1, updated_at = now()
-           where task_id = ${buildId}::uuid returning (built_qty+prior_qty)::text as built_qty, planned_qty::text as planned_qty`,
+           where task_id = ${buildId}::uuid returning (built_qty+prior_qty)::text as built_qty, planned_qty::text as planned_qty, version`,
     );
-    const after = (totals as unknown as { rows: { built_qty: string; planned_qty: string }[] }).rows[0];
+    const after = (
+      totals as unknown as { rows: { built_qty: string; planned_qty: string; version: number }[] }
+    ).rows[0];
+    if (after) written.set(buildId, { variantId: build.variantId, version: Number(after.version) });
     // Status: auto start, then done when full or asked.
     const category = statuses.find((s) => s.id === task.statusId)?.category ?? 'todo';
     const built = quantityToScaled(after?.built_qty ?? '0');
@@ -616,6 +621,15 @@ async function logOutputIn(
       },
     });
   }
+  // One event per build written, with the day as it now stands (EVT-06).
+  for (const [buildId, build] of written)
+    await publishProductionCompleted(tx, ctx, {
+      programId: container.programId ?? null,
+      buildId,
+      variantId: build.variantId,
+      workDate: date,
+      version: build.version,
+    });
   // Close the day.
   for (const decision of input.endOfDay?.decisions ?? []) {
     if (decision.action === 'leave_open') continue;
