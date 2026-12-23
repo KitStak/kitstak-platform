@@ -4,6 +4,368 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-052 Final reports of four streams
+
+December 23, 2026. The final reports of the T-13, T-25, Core shared services and T-17 with T-04 streams, read
+against the matrix. No row is verified complete on this entry, and no status word changes on a report. A report is
+the claim of the stream that did the work. Each word in the matrix rests on the code on `main` and on the tests
+named in V-047 to V-051, and where a report and the matrix differ the lower word is kept. No test ran for this
+entry. The owner decisions and the gaps the reports name are in [`OWNER_REVIEW.md`](OWNER_REVIEW.md), OR-135 to
+OR-142 and the gap rows.
+
+- **T-13.** Fifteen PRs merged, #534 the last: #453, #463, #482, #489, #495, #503, #509, #514, #518, #527, #528,
+  #530, #532, #533 and #534. No migration. The report claims CORE-14, MAINT-03, MAINT-06 and MAINT-07 as partial,
+  the word the matrix holds. By the report these now live in a package with a thin binding per app: `errors.ts`,
+  `plan-gate.ts`, `log.ts`, `env.ts`, `http/csp.ts`, the action runner, the route runner, the agent endpoint,
+  `db/scope.ts`, `params.ts`, the Crew and Ledger `db.ts` guard, the Pulse and Ledger response helpers, the
+  browser API client, `session.ts` and the origin and CORS guards. That list is the report's. This pass checked
+  the #534 part of it on `main` and no other.
+- **T-13 · what stays local, with the report's reason.** The Pulse `server/db.ts`, whose guard is stricter
+  (OR-132). Crew `csvRoute` and `apiFileRoute` and Projects `apiFileRoute`, where sharing would change what people
+  download (OR-135). `page.ts`, `request-permission.ts`, the agent `guarded.ts`, `operation-checks.ts` and
+  `imports.ts`, which the report calls app logic and not copies. `corsPreflight` and `readJson`, a few binding
+  lines. The CRM and WMS origin checks, which behave differently (#509, OR-112). The client helpers of the WMS,
+  Portal and the CRM. `server/auth.ts`, which is configuration over `createAuth`.
+- **T-13 · not done.** No screen branches on the `kind` or `recovery` of an error. The report counts about 700
+  error reads that screens parse by hand, a number this pass did not check. The CRM client and the MCP server
+  (`tools/kitstak-mcp/src/app-api.ts`) do not use `readApiError`. The route wrapper bodies still differ per app.
+- **T-25.** #446, #449 and #492 merged. #499 and #517 are open and held for the owner's signed in pass on a Vercel
+  preview (OR-131). No migration. The report claims UX-09 as PARTIALLY IMPLEMENTED, the word the matrix holds. It
+  counts the customer, project, product, vendor and facility panels once the held two merge. On `main` one entity
+  type has a host, the customer panel in Projects. Remaining by the report: the employee panel, which needs Crew
+  as its host, panels in the other host apps, sibling sections whose bridge read does not exist (vendor payables
+  from Ledger, the CRM and WMS reads in Projects through a bridge, the TEES program in the customer panel) and
+  deep links into the WMS vendor and warehouse pages.
+- **Core shared services.** Eight PRs merged: #452, #505, #511, #500, #484, #472, #519 and #520. The report claims
+  CORE-17, CORE-16, CORE-15 and MAINT-10 as PARTIALLY IMPLEMENTED and CAP-05 as IMPLEMENTED. The matrix holds the
+  same five words after this pass. CORE-15 is the one that moved, on
+  [V-049](#v-049-workflow-engine-and-wms-conditions). Migrations of the stream: Core 0066, 0067 and 0069, Crew
+  0022, Ledger 0033 and Pulse 0038. None has run on production or on a preview database. Left undone by the
+  report: the remaining notification moves, every app's move to the documents service, the workflow rule tables
+  and runners, and the drop of the old Crew, Ledger and Pulse notification tables.
+- **Core shared services · one difference.** The report names the CRM and Projects as the notification moves that
+  are left. [`CAPABILITY_REGISTRY.md`](CAPABILITY_REGISTRY.md) section 8.1 on `main` lists three, the WMS with
+  them, whose notification tables sit in each warehouse schema. The matrix keeps all three.
+- **Core shared services · the trigger probe.** The stream ran the same probe as the coordinator in
+  [V-045](#v-045-notification-moves): the copy forward triggers pass under the restricted logins on a local
+  database. The production login check stays an owner step (`OWNER_REVIEW.md`, release step 8).
+- **T-17 and T-04.** Six PRs merged: #469, #483, #515, #498, #504 and #512. The report claims EVT-06 as PARTIALLY
+  IMPLEMENTED, EVT-04 as IMPLEMENTED and DATA-07 as PARTIALLY IMPLEMENTED, the words the matrix holds. It counts
+  five of six event types where the matrix counts six of seven, and
+  [V-050](#v-050-work-order-receiving-and-production-events) explains the difference. Migrations of the stream:
+  Pulse 0036, 0037, 0039 and 0040, Crew 0021 and 0023 and Core 0068. Not done: `invoice.paid.v1`, which waits for
+  an owner decision (OR-142), and a contract for `work_order.completed.v1`. Left for a person: the hosted lost
+  worker check under D9, the OR-31 choices (OR-113) and the release of the migrations.
+- **What the reports do not prove.** Each report lists findings outside its stream. They are recorded as gap rows
+  in `OWNER_REVIEW.md` on the word of the stream. This pass checked none of them unless the row says so, and the
+  Core shared services report itself marks most of its own as unverified.
+
+## V-051 Nightly comparison fixes
+
+December 23, 2026. F-141, F-142 and F-143, the three red jobs of the nightly run on `acfe457e` (Actions run
+51294728897, described in [V-043](#v-043-panel-and-dialog-rows)). No requirement row changes status. None of the
+three was a product regression. In each, the comparison did not know something a fan-out PR had added. All three
+items are closed in `docs/MASTER_FIX_LIST.md`. The retest is a nightly run on `main`: the run started by hand on
+`5b3f68c5` (Actions run 51326609063) passed all 16 jobs. The state of CI on `main` is in
+[V-047](#v-047-browser-api-client).
+
+- **Why the failures are new.** The nightly before it, a manual run on `4d9fb3f7` (Actions run 51224400311), was
+  green. The three failures therefore come from the fan-out merges between the two.
+- **F-141 · the reader comparison.** #535 `6ffa02f7`. #460 and #473 added fallback surfaces to the Projects and
+  Ledger matrix suites. The reviewed surface list in `packages/config-matrix/src/reader-comparison.ts` was not
+  updated, and the comparison runs only in the nightly, so both PRs were green. The Compliance stream reproduced
+  it on a fresh local Postgres 16 built with `deploy/ci/db-setup.sh` on `f428f976`: both matrix runs passed, then
+  `compare-readers.ts` failed with `14 !== 11`. The list, now exported as `SURFACES_BY_APP`, gains
+  `fallback:FB-01 manual materials`, `fallback:FB-02 manual hours` and `fallback:FB-06 own report` for Projects
+  and `fallback:FB-06 own report` for Ledger, which would have failed next. With the fix the stream's comparison
+  passes for all seven apps on the same results.
+- **F-141 · the new PR check.** `packages/config-matrix/src/matrix-surfaces.test.ts`, 2 tests, runs in the
+  `packages` job of PR CI: "lists every surface each matrix suite names, and nothing a suite does not report" and
+  "catches a surface added to a suite and a listed surface a suite dropped". It reads source and needs no
+  database. Its limit: a surface built from a `cap:` template is matched by pattern, so a new capability probe
+  added through an existing template is still caught only by the nightly.
+- **F-141 · the skipped step.** The nightly skipped "T-06 request isolation on recycled connections" after the
+  failure. The stream ran that step locally the same way: the seven tenant guard SQL files in one transaction,
+  exit 0, then `@kitstak/db` 29 tests, Projects `quote-project.db.test.ts` 2, `@kitstak/auth` 7 and
+  `@kitstak/billing` 2. That is a local run by the stream and not a nightly result.
+- **F-142 · Crew.** The Authorization stream reproduced the job on `f428f976` against the pinned baseline
+  `b1093c0` with `deploy/ci/role-http.sh` on a disposable loopback database: 531 pairs, 33 failed. That is 11
+  accounts in each of three plan states, the 11 of 177 the nightly reports per state. All 33 are one route,
+  `GET /api/v1/export/everything.zip`, added by #480. The baseline has no such route and answers the Next missing
+  page. The candidate answers by role, and each answer is the expected one: 200 for the owner and the admin, 403
+  for the two supervisors and payroll, 404 for the viewers, the lead, the members and the account with no role,
+  and 402 for every account when the plan is locked.
+- **F-143 · Projects.** The same reproduction: 2,328 pairs, 144 failed. That is six routes for eight accounts in
+  each of three plan states, the 48 of 776 the nightly reports per state. The routes are the work order list and
+  one work order of a program (#440, read added by #459), the production lines and the day plan (#441, read added
+  by #459), the workspace archive (#494) and the customer panel (#492). The baseline has none of them. The
+  candidate answers 404 `NOT_FOUND` for the absent record on five of the six, 200 for the owner and the admin and
+  403 for the other six accounts on the archive, and 402 for every account when the plan is locked. No pair on a
+  route that both revisions have differs.
+- **F-142, F-143 · the fix.** #536 `5b3f68c5`. `absentAtBaseline` in
+  `packages/config-matrix/scripts/approved-http.ts` is one fixed list of the routes the pinned baseline lacks,
+  eight entries on `main`: the Projects production dashboard, which the suite already handled inline in
+  `paired.ts`, the Crew archive and the six Projects routes, each with the PR that added it. The baseline revision
+  is not moved and no expected answer changes. For a listed route the baseline must answer the HTML 404 and the
+  candidate must meet the normal role and plan expectation.
+- **F-142, F-143 · the new PR check.** `packages/config-matrix/src/baseline-routes.test.ts`, 3 tests, with
+  `baseline-routes.txt`, the 1,057 route handlers of the pinned revision: "reads the handler list of the pinned
+  revision", "lists every compared route the baseline lacks as absent, and nothing else" and "keeps each absent
+  entry equal to its row in the route table". `approved-http.test.ts` gains "lists each route once, with the pull
+  request that added it" and "does not cover the Ledger archive, which the baseline has". Both run in the
+  `packages` job, so a read added for a route the baseline lacks now fails in the PR and not first in the nightly.
+- **F-142, F-143 · the stream's rerun.** With the fix as candidate (`c82960bc`, on `main` at `7454fd64`): Crew 531
+  pairs, 0 failed, 33 marked absent at the baseline. Projects 2,328 pairs, 0 failed, 168 marked, the six routes
+  and the production dashboard. The files of the change are the same on the merged head `02abad4e`.
+- **Coordinator checks.** #535 on `fdcad181`: `@kitstak/config-matrix`, 29 files and 254 tests. #536 on
+  `80be4899`: `@kitstak/config-matrix`, 30 files and 279 tests, with typecheck, lint and the Prettier check. On
+  #536 the Claude review found no issues, and the security review had no findings on `c82960bc`, with the PR's own
+  files unchanged since.
+- **The nightly retest.** The `config-matrix` and `role-http` jobs run only in the nightly on `main`, so neither
+  PR could run the job it fixes. A run was started by hand on `5b3f68c5` (Actions run 51326609063) after the
+  merges and finished green in all 16 jobs: `config-matrix`, the seven `role-http` jobs and the eight build and
+  screens jobs. In `config-matrix` both matrix steps, "Compare both reader modes for every app and plan" and "T-06
+  request isolation on recycled connections" passed, the last with the tenant guards over the new Core tables.
+  `role-http (crew)` and `role-http (projects)` passed. F-141, F-142 and F-143 are closed on that run.
+- **What this does not prove.** The reproductions and reruns above are local runs by the streams. The nightly
+  proves the suites on one commit of `main`, on seeded data, and nothing about a hosted database. The Crew
+  Playwright suite is not part of the nightly, so it has still not run since #472; the nightly ran the Crew
+  screens job only.
+- **FB-01, FB-02, FB-06.** They stay IMPLEMENTED. The body of #535 lists them as "No change (VERIFIED COMPLETE)".
+  The matrix never held that word for them: their per configuration check runs only in the nightly, which is the
+  reason for the hold. That check has now passed on `main` in run 51326609063. Whether a nightly pass is enough to
+  call the three verified is the owner's choice (OR-116), and the lower word stands until then.
+
+## V-050 Work order, receiving and production events
+
+December 23, 2026. EVT-06, from task T-17. No row is verified complete on this entry and no status word changes.
+EVT-06 stays PARTIALLY IMPLEMENTED, now with six of seven types delivered. The state of CI on `main` is in
+[V-047](#v-047-browser-api-client). Every test named here runs in PR CI.
+
+- **EVT-06 · work order released.** #498 `2701acaf`, with Crew 0023 and Pulse 0039. WMS `allocateWorkOrderWith`
+  publishes `work_order.released.v1` when a work order with picking moves to In Process, last in that transaction.
+  The warehouse has no Released status, so allocation is the release.
+  `apps/wms/tests/unit/events/work-order-released.test.ts`, 3 tests: "one event per release, for Crew and Pulse
+  only", "a shortage releases nothing" and "an organization without the consumers gets no event, and the work
+  order is still released". `apps/crew/src/server/integrations/work-order-events.db.test.ts`, 5 tests: "stores a
+  released work order once for the event, a repeat and a later pull", "closes the event without a pull when the
+  plan does not let Crew use the warehouse", "keeps the event when the warehouse check failed, and pulls once it
+  answers", "waits while Crew is view only and runs once access is back (D5)" and "a pull that cannot start is
+  tried again, not lost". `apps/pulse/src/server/domain/work-order-events.db.test.ts`, 2 tests: "one warehouse
+  pull answers a release and its repeat, and another workspace keeps its own" and the same view only wait. The
+  Portal tick test `signal-access.db.test.ts` gains "holds, frees and closes Crew's workflow deliveries with its
+  access (D5)". Crew and Pulse each answer with their warehouse pull, and one pull answers a burst. Crew 0023 lets
+  `crew_app` read this kind on `core.event_outbox` (policy `crew_workflow_inbox`), and Pulse 0039 adds the kind to
+  the Pulse read policy.
+- **EVT-06 · inventory received.** #504 `80be4899`, with Core 0068. WMS `receivePurchaseOrder` publishes
+  `inventory.received.v1` once per receive, last in that transaction, for the receive screen, the API and Receive
+  all. Returns and kit builds publish nothing. `apps/wms/tests/unit/events/inventory-received.test.ts`, 2 tests:
+  "one event per receive, for Projects only, with the touched lines as they stand" and "an organization without
+  Projects gets no event, and the receive still commits".
+  `apps/projects/src/server/integrations/received-events.db.test.ts`, 3 tests: "one recipe run answers a burst,
+  and a second drain runs nothing", "a recipe run that fails keeps the event for the next drain" and "the cron
+  lookup wakes Projects for this kind". Projects answers with its warehouse recipes, and a recipe claims a
+  purchase order once in `pm.record_trigger_runs`. Core 0068 replaces `core.pending_signal_orgs` so the Projects
+  cron also finds a workspace with a pending event of this kind, by organization id only.
+  `deploy/tenant-guards/lookups.sql` carries the same function body.
+- **EVT-06 · production completed.** #512 `58bb934e`, with Pulse 0040. Projects `logOutput` publishes
+  `production.completed.v1` once per build written, in that transaction, with the build's whole unit total for the
+  day. A build linked to a warehouse work order publishes nothing (D7).
+  `apps/projects/src/server/domain/programs/production-events.db.test.ts`, 3 tests: "publishes nothing while the
+  workspace has no destination, and the output still saves", "one event per write, for Pulse only, with the day as
+  it now stands" and "a build the warehouse feeds publishes nothing (D7)".
+  `apps/pulse/src/server/domain/production-events.db.test.ts`, 2 tests: "one Projects pull answers logged output
+  and its correction, and another workspace keeps its own" and the view only wait. Pulse answers with its Projects
+  pull and does not apply the payload. Pulse 0040 adds the kind to the Pulse read policy, which now lists four
+  kinds.
+- **EVT-06 · the route and the contract.** `packages/platform/events/test/workflows.test.ts` and
+  `packages/contracts/src/events/workflow.test.ts` run the same cases for each type: the source and workspace are
+  checked before publishing, a record that does not fit the contract publishes nothing, and delivery follows the
+  consumer's access (D5). For a type with no live route they assert that it cannot be published or delivered. On
+  `main` five types have a live destination list in `packages/contracts/src/events/registry.ts`: work order
+  released to Crew and Pulse, production completed to Pulse, inventory received to Projects, shipment confirmed to
+  Pulse and approved hours to Pulse.
+- **The count.** The PRs and the T-17 report count five of six types, the six that the event work added. The
+  matrix counts the seven events of EVT-06 in `TARGET.md`, quote approval among them (V-009), so it reads six of
+  seven. The one that is left is the same in both: `invoice.paid.v1` has a contract and no live route, and Ledger
+  does not publish it. No consumer stores anything a payment would change, so which app should store payment state
+  is an owner decision (OR-142, [`INTEGRATION_MATRIX.md`](INTEGRATION_MATRIX.md) section 9.3).
+- **Coordinator checks.** For each of the three, on the merge of the PR head with `main` at the time, all seven
+  migration sets in the documented order and the tenant guard scripts on a fresh database, each ending with
+  exit 0. #498 (`9c93cd08` with `7454fd64`): `@kitstak/events` 37, `@kitstak/contracts` 21, the Crew work order
+  events test 5, the Pulse one 2, Portal `signal-access.db.test.ts` 2, the WMS events tests 6,
+  `architecture.db.test.ts` 3, and typecheck and lint in 12 tasks, checked again on `6ffa02f7`. #504
+  (`7cd8b41d` with `2701acaf`): `core.pending_signal_orgs` names `inventory.received.v1`, keeps EXECUTE for
+  `kitstak_auth` and `kitstak_projects` only and differs from the Core 0058 function by that one kind,
+  `lookups.sql` carries the same line, `@kitstak/events` 42, `@kitstak/contracts` 21, the Projects received
+  events and events access tests 7, the WMS events tests 8, `architecture.db.test.ts` 3, and typecheck and lint
+  in 10 tasks. #512 (`91db02b7` with `80be4899`): the policy `pulse_workflow_read` lists all four kinds,
+  `@kitstak/events` 47, the Projects production events test 3, the Pulse production and work order events tests
+  4, `architecture.db.test.ts` 3, and typecheck and lint in 8 tasks. On each PR the Claude review found no
+  issues. The security reviews found no high or medium finding: #498 on `7454fd64..9c93cd08`, #504 on
+  `d0124e77` with the slice diff unchanged since, and #512 on the slice diff, whose tree is identical to the
+  merged head.
+- **CI notes.** No CI run started on the earlier #498 head `8ec521b9`, because the PR base was changed after that
+  push. The stream merged `main` to get a real run and did not push an empty commit. The T-17 report says CI
+  served the WMS unit test step from the Turbo cache in one second on two stacked heads, `497a333d` and
+  `56fa15a6`. The later heads, the merged ones among them, ran the WMS job in full.
+- **What it does not prove.** No migration has run anywhere and nothing was deployed, so no event of these three
+  kinds has crossed a hosted database. Until Crew 0023 and Pulse 0039 and 0040 run, a guarded role cannot read the
+  new kinds and the delivery waits, and the existing pulls keep the apps current. Until Core 0068 runs, only the
+  cron lookup waits, and an event is drained on a page load or the next sweep. Three destinations in the contracts
+  store no effect and are not live: Projects for a released work order, Ledger for a receipt and Ledger and the
+  WMS for completed production (`INTEGRATION_MATRIX.md` 9.2). `work_order.completed.v1` has no contract, so a
+  build linked to a warehouse work order is announced by neither side and reaches Pulse by the pulls alone. Closed
+  workflow deliveries have no retention job. The hosted lost worker check of DATA-07 is not part of this entry.
+
+## V-049 Workflow engine and WMS conditions
+
+December 23, 2026. CORE-15 and MAINT-10, from the Core shared services stream (T-16 in the matrix). No row is
+verified complete on this entry. CORE-15 moves from MISSING to PARTIALLY IMPLEMENTED: the shared engine exists
+with tests and one app reads its conditions through it. It goes no higher, because no rule is stored in the engine
+and no rule table has moved. The state of CI on `main` is in [V-047](#v-047-browser-api-client). Every test named
+here runs in PR CI.
+
+- **CORE-15 · the engine.** #519 `7454fd64`, with Core 0069. `packages/platform/workflow/test/workflow.test.ts`,
+  32 tests, runs in its own `workflow` CI job on the migrated database: "keeps both tables closed: row level
+  security on, nothing for PUBLIC, only the organization locks", "never shows or changes a rule of another
+  organization or another app", "lets a rule meet a record once: the second claim gets nothing until the run is
+  forgotten", "stops rules from setting each other off without end: never twice in a chain, never past the depth",
+  "shows what a rule would do and leaves nothing behind (dry run)" and "gives a role nothing until its app grants
+  it, and then only its organization". `@kitstak/workflow`, `core.workflow_definitions` and `core.workflow_runs`
+  exist. Row level security is on, nothing is granted, and a restrictive policy keeps any role inside the
+  organization its session is scoped to. `deploy/tenant-guards/runtime.sql` names both tables and takes back any
+  grant to the shared logins. The engine checks no permission: who may make a rule, what a rule may reach and the
+  plan check stay in the app.
+- **CORE-15 · the WMS conditions.** #520 `fdcad181`, no migration.
+  `apps/wms/tests/unit/foundation/domain/conditions-characterization.test.ts`, 5 tests, with four snapshots
+  recorded before the move: "answers every comparator, fact and value the same as before", "reads relative dates
+  against a given moment the same as before", "joins lists and groups the same as before", "answers every grid
+  filter the same as before" and "reads a stored condition with no value as the empty value".
+  `apps/wms/src/server/domain/conditions.ts` evaluates through `@kitstak/workflow/conditions`, and it is the only
+  WMS source file that imports the package. That covers every place the WMS reads a saved condition list:
+  workflows, allocation and putaway algorithms, job conditions, wave filters and billing fee rules. One difference
+  is intended: the shared evaluator reads only the facts the app gave it, so a condition on a field named like
+  something every object has, such as `constructor`, now reads as empty. The grid filter grammar and the date
+  presets stay in the WMS.
+- **Coordinator checks.** #519, on the merge of `11f69e37` with `f428f976`: `@kitstak/config` 10 tests,
+  permissions 127, config-matrix 252, the four `@kitstak/db` scan tests 13, `deploy/*.test.mjs` 136, typecheck and
+  lint in 14 tasks and the Prettier check. All seven migration sets and the tenant guard scripts ended with exit 0
+  on a fresh database. `@kitstak/workflow` 32, `@kitstak/documents` 15, `@kitstak/notifications` 18 and
+  `architecture.db.test.ts` 3. The Claude review found no issues. The security review was clean on `e2b61ea`, with
+  only a test line and merges of `main` since. #520, on `7454fd64`: the shared evaluator was read against the WMS
+  code it replaces. The logic is the same apart from the intended difference, and the date code is identical.
+  Typecheck and lint in 6 tasks. The characterization test and the WMS suites that use the evaluator, 25 files and
+  201 tests. The PR's own run of those suites counts 26 files and 205 tests. The Claude review found no issues,
+  and the security review was clean on `1c7ab71`, with the PR's own files unchanged since. The body of #520 leaves
+  its CI item unticked. The check runs on its merged head `3d08ee38` were read for this entry: 19 passed and 1 was
+  skipped.
+- **The tenant guards and `pm_app`.** On a database with the tenant guards applied, the workflow test "gives a
+  role nothing until its app grants it, and then only its organization" failed before the merge: `pm_app` has no
+  USAGE on schema `core` there, where `crew_app`, `ledger_app` and `pulse_app` hold it from their own migrations.
+  PR CI did not show it, because `deploy/ci/db-setup.sh` does not apply the guards. The test now grants USAGE
+  inside its own transaction, and the 32 tests pass with and without `stage.sql` and `runtime.sql` applied. The
+  first app that adopts a Core service under `pm_app` needs that grant in its own migration (OR-139).
+- **Journal order.** Core 0069 sits at journal idx 71 and merged before Core 0068 (#504), which sits at idx 70.
+  `packages/db/scripts/db-migrate.ts` sorts the journal by idx and applies every tag it has not recorded, so both
+  run, 0068 first, on a database that has neither. Neither has run anywhere.
+- **What it does not prove.** No screen or behavior changed with the engine. The WMS, CRM and Projects rule tables
+  are where they were, and the four engines still run the rules. Those tables sit behind the tenant guard runner,
+  the work queue function `core.workspaces_due` reads three of them by name and `@kitstak/pm-bridge` reads
+  `pm.record_triggers`, so a move changes the guard runner, the work queue and a bridge in one release (OR-140,
+  [`CAPABILITY_REGISTRY.md`](CAPABILITY_REGISTRY.md) section 8.3). Not built: a rule builder in common, cross app
+  actions, and retry of a failed run beyond forgetting the run. Three lower notes of the security review are open
+  (OR-141).
+- **MAINT-10.** Status unchanged. The new shared code is `packages/platform/workflow`, with its tables in `core`
+  under the `workflow_` prefix, and #520 replaces one app copy with it.
+
+## V-048 Crew notifications
+
+December 23, 2026. CORE-17 and MAINT-10, from the Core shared services stream (T-16 in the matrix). No row is
+verified complete on this entry and no status word changes. CORE-17 stays PARTIALLY IMPLEMENTED: three of six apps
+are on the shared service. The state of CI on `main` is in [V-047](#v-047-browser-api-client). Every test named
+here runs in PR CI. The Crew browser suite does not, and it was not run.
+
+- **CORE-17 · Crew.** #472 `f428f976`, with Crew 0022. `apps/crew/src/server/domain/notices.db.test.ts`, 7 tests.
+  Three pinned the behavior before the change and pass unchanged: "keeps one notice per subject for a reader",
+  "shows an older notice with the very same words once" and "takes a time off ask off every list once one
+  supervisor decides it". Four are new: "stores a notice as a Crew row of the organization, with its subject",
+  "lets crew_app reach only Crew rows of the active organization", "copies forward what an earlier release still
+  writes to crew.notifications" and "copies the rows that existed once, keeps their ids, and is safe to run
+  again". The Crew bell, the My work notices and every notice the domain adds go through `@kitstak/notifications`
+  with `app = 'crew'`. The screens, the `/api/v1/notifications` answer and the wording are the same. The tidy
+  step, which takes a decided time off or swap ask off every list, stays in Crew and asks the service to put the
+  stale notices away. The service gained `archiveRepeatedNotifications`, the general form of the Crew rule that a
+  list never shows the same words twice.
+- **Crew 0022.** It grants `crew_app` SELECT, INSERT and UPDATE on `core.notification_items`, with no DELETE,
+  under the policy `crew_notifications` for `app = 'crew'` and the active organization. It adds a copy forward
+  trigger on `crew.notifications` for what the earlier release still writes, and copies the existing rows once
+  with their ids, with a notice of how many it found and copied. `crew.notifications` is not dropped. Core 0066
+  runs before it.
+- **Coordinator checks**, on the merge of the PR head with `feaeb914`: the Crew files were byte identical to
+  `c378427`, the head the security review covered. All seven migration sets and the tenant guard scripts ended
+  with exit 0 on a fresh database. `@kitstak/notifications` 18. The Crew notices, approvals, attendance and
+  published DB tests with the `db.pinned.test.ts`, 75. `architecture.db.test.ts` 3.
+- **Two counts.** `packages/platform/notifications/test/notifications.test.ts` holds 18 tests on `main`. The PR
+  body says 14, from before the Pulse and Ledger moves added theirs. The PR's compliance row says one of six apps
+  is on the service, written when it was the first move. #500 and #484 merged before it, so on `main` Crew is the
+  third.
+- **Difference kept.** The tidy step looks at a reader's newest 200 waiting asks and no longer at all of them.
+- **What it does not prove.** The last item of the PR test plan is not ticked: the Crew Playwright suite. No
+  workflow runs it: PR CI does not, and the nightly runs the Crew screens job only. `apps/crew/e2e/support/db.ts`
+  now cleans up in the Core table, and the suite has not run with it. Projects, the CRM and the WMS still write
+  their own tables, and each needs a decision before its move (`CAPABILITY_REGISTRY.md` 8.1). `crew.notifications`
+  stays with its trigger, and a later release drops it. Rollback is a redeploy of the earlier release: a notice
+  made by the new code in between is in the Core table only and does not show in the old bell. Which login Crew
+  uses in production is the owner check of release step 8 in `OWNER_REVIEW.md`.
+- **MAINT-10.** Status unchanged. The notification storage of Crew joins that of Pulse and Ledger in
+  `packages/platform/notifications`.
+
+## V-047 Browser API client
+
+December 23, 2026. CORE-14, MAINT-03, MAINT-06 and MAINT-07, from task T-13. No row is verified complete on this
+entry and no status word changes. The PR claims the four rows as partial. Every test named here runs in PR CI.
+
+This entry and V-048 to V-052 cover the nine PRs merged after #533, from `feaeb914` (#534) to `5b3f68c5` (#536).
+On each merged head every check run ended in success or was skipped, read through the GitHub API for this entry:
+18 passed and 1 or 2 were skipped on the heads of #534 and #472, and 19 passed and 1 or 2 were skipped on the
+seven later heads, which also run the new `workflow` job. On `main`, the runs on `feaeb914` (Actions run
+51300795276), `f428f976` (51302929028), `7454fd64` (51307063771), `fdcad181` (51311679484) and `2701acaf`
+(51315632549) finished green. The runs on `6ffa02f7` (51311854762) and `58bb934e` (51326285158) were cancelled by
+the next push before any job started. Nothing failed in them, and the next run on `main` holds their commit. The
+runs on `80be4899` (51323724973) and on the tip, `5b3f68c5` (51326414014), finished green.
+
+The coordinator checked each PR before its merge on the merge of the PR head with `main` at the time. What ran for
+each is in its entry. The nightly run started by hand on `5b3f68c5`, which holds all nine, finished green in all
+16 jobs (Actions run 51326609063). The scheduled nightly before it, on `acfe457e`, was red and is classified in
+[V-051](#v-051-nightly-comparison-fixes).
+
+- **CORE-14, MAINT-03, MAINT-06 · one browser client.** #534 `feaeb914`, no migration.
+  `src/lib/api-client.pinned.test.ts` in Pulse, Crew and Ledger, 11 tests each, and in Projects, 10 tests: "sends
+  a same origin read that is never cached, and answers the data", "throws the error of the server, word for word",
+  "throws on an error body even with a 200, and on a failed status even with data", "throws a network error with
+  status 0 when the request never arrives" and "builds a path under /api/v1, skipping empty values". They were
+  written against the four old copies in the first commit and pass unchanged after the move.
+  `src/lib/api-client.ts` in the four apps is a binding over `@kitstak/contracts/api-client` that exports the same
+  names, and those four files are its only importers on `main`. The Projects binding leaves out `apiGetPage`, as
+  its copy did.
+- **MAINT-07.** `packages/contracts/src/api-client.test.ts`, 3 tests: "says what kind of failure a status is and
+  what to do next", "counts a request that never arrived as unavailable" and "adds nothing to what is copied or
+  logged from the error". `ApiClientError` gains `kind` and `recovery`, read from the one error contract. They are
+  getters on the prototype, so a spread or a log of the error holds what it held before.
+- **Coordinator checks**, on `a6877571` with the PR head: the three old copies in Pulse, Crew and Ledger were
+  identical, the Projects copy was the same without `apiGetPage`, and the four bindings match. Typecheck and lint
+  of the four apps and `@kitstak/contracts`. The pinned tests, 11 each in Pulse, Crew and Ledger and 10 in
+  Projects. `@kitstak/contracts` 21.
+- **What it does not prove.** No caller branches on `kind` or `recovery`, so no screen behaves differently and
+  MAINT-07 stays partial. The WMS, Portal and the CRM keep their own client helpers: they answer another success
+  body and add a session expiry redirect, plan links or a retry. The CRM client and the MCP server do not use
+  `readApiError`. No browser run covers the move. The PR records the full suites and the production builds of the
+  four apps, and notes that `zod` now reaches these four client bundles through `api-error.ts`, as it already does
+  in the WMS and Portal.
+- **T-13 final report.** The stream ended with this PR, its fifteenth. What it claims and what it leaves are in
+  [V-052](#v-052-final-reports-of-four-streams).
+
 ## V-046 Database guard and route answers
 
 December 23, 2026. CORE-14, MAINT-03 and MAINT-06, from task T-13. No row is verified complete on this entry and no
