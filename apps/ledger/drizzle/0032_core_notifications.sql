@@ -1,4 +1,4 @@
--- Ledger notifications move to the shared notification service (CORE-17, core 0064_notifications).
+-- Ledger notifications move to the shared notification service (CORE-17, core 0066_notifications).
 -- Needs core.notification_items: run the core runner first (docs/DEPLOYMENT.md).
 --   1. ledger_app may read, write and remove only Ledger's rows of the active organization.
 --   2. While the earlier release still runs, every row it writes to ledger.notifications is copied
