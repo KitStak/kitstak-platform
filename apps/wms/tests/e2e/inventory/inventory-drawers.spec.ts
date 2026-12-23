@@ -1,6 +1,7 @@
 /**
  * M06 inventory: every drawer opened in a real browser, with a screenshot of each
- * (blind-judge round 3). Read-only: drawers are opened, validated and closed without saving.
+ * (blind-judge round 3). Drawers are opened, validated and closed without saving. The one
+ * write is an import with a single bad row, which changes no stock.
  * Screenshots go to test-results/inventory-drawers/ (or E2E_SHOT_DIR).
  * Run on a warm server: npx playwright test tests/e2e/inventory/inventory-drawers.spec.ts --project=e2e
  */
@@ -100,6 +101,14 @@ test.describe('inventory drawers (screenshots)', () => {
   });
 
   test('Import Inventory: template, history grid and error details', async ({ adminPage: page }) => {
+    // The history starts empty. An unknown SKU is refused, so this run adds no stock.
+    const csv =
+      'Warehouse Code,Client Code,SKU,Location Code,Quantity\nMLT1,ACME,KS-TEST-NO-SUCH-SKU,A-01-01-01,1\n';
+    const run = await page.request.post(`${base}/api/imports/inventory`, {
+      headers: { Origin: base },
+      multipart: { file: { name: 'ks-test.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) } },
+    });
+    expect(run.status(), await run.text()).toBe(201);
     await page.goto('/imports/inventory', { timeout: 120_000 });
     await expect(page.getByText('Download our excel template')).toBeVisible({ timeout: 60_000 });
     const tpl = await page.request.get(`${base}/api/imports/inventory/template`, { timeout: 90_000 });
@@ -111,12 +120,10 @@ test.describe('inventory drawers (screenshots)', () => {
       .getByRole('row')
       .nth(1)
       .getByRole('button', { name: /actions|more/i });
-    if (await rowMenu.count()) {
-      await rowMenu.first().click();
-      await page.getByRole('menuitem', { name: 'Details' }).click();
-      const drawer = page.getByRole('dialog');
-      await expect(drawer.getByText('Show errors')).toBeVisible();
-      await shot(page, 'import-details');
-    }
+    await rowMenu.first().click();
+    await page.getByRole('menuitem', { name: 'Details' }).click();
+    const drawer = page.getByRole('dialog');
+    await expect(drawer.getByText('Show errors')).toBeVisible();
+    await shot(page, 'import-details');
   });
 });
