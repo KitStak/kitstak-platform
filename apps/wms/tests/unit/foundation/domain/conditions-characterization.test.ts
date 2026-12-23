@@ -14,6 +14,7 @@ import {
   matchesDateSpec,
   type Facts,
 } from '@/server/domain/conditions';
+import type { RuleConditionNode } from '@/lib/domain-types';
 import { GRID_FILTER_OPS, RULE_COMPARATORS } from '@/lib/enums';
 
 const NOW = new Date('2026-12-15T12:00:00Z');
@@ -93,9 +94,9 @@ describe('rule conditions as recorded', () => {
   it('joins lists and groups the same as before', () => {
     const a = { field: 'text', comparator: 'contains', value: 'apex' } as const;
     const b = { field: 'qty', comparator: 'gt', value: 100 } as const;
-    const c = { field: 'skus', comparator: 'in', value: ['B-2'] } as const;
+    const c: RuleConditionNode = { field: 'skus', comparator: 'in', value: ['B-2'] };
     const d = { field: 'none', comparator: 'isNotEmpty', value: null } as const;
-    const lists = [
+    const lists: RuleConditionNode[][] = [
       [],
       [a],
       [b],
@@ -115,7 +116,7 @@ describe('rule conditions as recorded', () => {
       byDefault: bits(lists.map((list) => evaluateConditions(list, FACTS))),
       nothing: bits([evaluateConditions(null, FACTS), evaluateConditions(undefined, FACTS, 'Any')]),
       node: bits(
-        [a, b, { group: 'Any' as const, conditions: [b, c] }].map((node) =>
+        ([a, b, { group: 'Any' as const, conditions: [b, c] }] as RuleConditionNode[]).map((node) =>
           evaluateConditionNode(node, FACTS),
         ),
       ),
@@ -142,18 +143,20 @@ describe('rule conditions as recorded', () => {
     const table: Record<string, string> = {};
     for (const op of GRID_FILTER_OPS)
       table[op] = FIELDS.map((field) =>
-        bits(values.map((value) => evaluateFilter({ field, op, value: value as never }, FACTS, NOW))),
+        bits(
+          values.map((value) => evaluateFilter({ field, op, value: value as never, label: '' }, FACTS, NOW)),
+        ),
       ).join(' ');
     expect(table).toMatchSnapshot();
     expect(
       bits([
         evaluateFilters(null, FACTS),
         evaluateFilters([], FACTS),
-        evaluateFilters([{ field: 'text', op: 'ct', value: 'apex' }], FACTS),
+        evaluateFilters([{ field: 'text', op: 'ct', value: 'apex', label: '' }], FACTS),
         evaluateFilters(
           [
-            { field: 'text', op: 'ct', value: 'apex' },
-            { field: 'qty', op: 'rng', value: '100..' },
+            { field: 'text', op: 'ct', value: 'apex', label: '' },
+            { field: 'qty', op: 'rng', value: '100..', label: '' },
           ],
           FACTS,
         ),
