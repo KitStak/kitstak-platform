@@ -2,7 +2,7 @@
   "apps/portal/src/server/ask/pulse-profit.ts": 2,
   "apps/portal/src/server/audit-history.ts": 2,
   "apps/portal/src/server/search/sources/crew.ts": 3,
-  "apps/portal/src/server/search/sources/crm.ts": 5,
+  "apps/portal/src/server/search/sources/crm.ts": 2,
   "apps/portal/src/server/search/sources/pulse.ts": 1,
   "apps/crm/src/server/rbac/permissions.ts": 2,
   "apps/crm/src/server/services/access.ts": 5,

@@ -13,6 +13,7 @@ export * from './comments';
 export * from './forms';
 export * from './goals';
 export * from './links';
+export * from './materials';
 export * from './integration-summary';
 export * from './notifications';
 export * from './onboarding';

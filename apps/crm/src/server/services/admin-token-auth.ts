@@ -1,12 +1,15 @@
 /**
  * Bearer authentication for personal API tokens (`Authorization: Bearer ks_live_…`).
  *
- * Looks the SHA-256 hash up in `api_tokens` (not revoked, not expired), loads the owner, and
- * returns a session-shaped principal plus the token's org and scopes. `withApi` then requires
- * the request's org to be the token's org and the route permission to be covered by both the
- * owner's role and the token's scopes. `last_used_at` is written at most once a minute.
+ * Looks the SHA-256 hash up in `api_tokens` (not revoked, not expired, owner not switched off:
+ * no row in `core.sign_in_blocks`, the same rule as platform tokens in @kitstak/db api-tokens.ts),
+ * loads the owner, and returns a session-shaped principal plus the token's org and scopes.
+ * `withApi` then requires the request's org to be the token's org and the route permission to be
+ * covered by both the owner's role and the token's scopes. `last_used_at` is written at most once
+ * a minute.
  */
 import 'server-only';
+import { isSignInBlocked } from '@kitstak/auth/sign-in-block';
 import { restrictedLogin, runForOrg } from '@kitstak/db/request-pool';
 import { env } from '@/server/env';
 import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
@@ -89,12 +92,21 @@ export async function authenticateApiToken(headers: Headers): Promise<TokenPrinc
     );
     const orgId = result.rows[0]?.org_id;
     if (!orgId) throw new UnauthenticatedError('Invalid, revoked or expired API token');
-    return runForOrg(orgId, () => authenticateInWorkspace(headers, digest));
+    const principal = await runForOrg(orgId, () => authenticateInWorkspace(headers, digest, false));
+    // The workspace role cannot read `core.sign_in_blocks`. The sign in role this request still
+    // runs as (no organization bound yet) can, so the block is checked here, before any use.
+    if (await isSignInBlocked(db, principal.session.user.id))
+      throw new UnauthenticatedError('Invalid, revoked or expired API token');
+    return principal;
   }
-  return authenticateInWorkspace(headers, digest);
+  return authenticateInWorkspace(headers, digest, true);
 }
 
-async function authenticateInWorkspace(headers: Headers, digest: string): Promise<TokenPrincipal> {
+async function authenticateInWorkspace(
+  headers: Headers,
+  digest: string,
+  checkBlock: boolean,
+): Promise<TokenPrincipal> {
   const now = new Date();
   const [row] = await db
     .select({ token: apiTokens, owner: user })
@@ -109,6 +121,9 @@ async function authenticateInWorkspace(headers: Headers, digest: string): Promis
     )
     .limit(1);
   if (!row) throw new UnauthenticatedError('Invalid, revoked or expired API token');
+  // A switched off owner has no working token. Checked before the token is marked as used.
+  if (checkBlock && (await isSignInBlocked(db, row.token.userId)))
+    throw new UnauthenticatedError('Invalid, revoked or expired API token');
 
   // Core records authentication in the winning last-used update, once per token per minute.
   if (shouldTouchLastUsed(row.token.lastUsedAt, now.getTime())) {
