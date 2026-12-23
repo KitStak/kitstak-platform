@@ -3,7 +3,6 @@ import { notFound } from 'next/navigation';
 import { recordAudit } from '@/server/audit';
 import { getPageOrgMembership } from '@/server/auth/session';
 import { clientIp } from '@/server/http/request';
-import { hasPermission } from '@/server/rbac';
 import { AdminShell } from '@/features/admin/admin-shell';
 import { AdminForbidden } from '@/features/admin/forbidden';
 import { ROLE_LABEL } from '@/features/admin/format';
@@ -22,7 +21,7 @@ export default async function AdminLayout({ children, params }: AdminLayoutProps
   const result = await getPageOrgMembership(orgSlug);
   if (!result) notFound();
   const { membership, session } = result;
-  if (!hasPermission(membership.roles, 'org:update')) {
+  if (!membership.permissions.includes('org:update')) {
     const requestHeaders = await headers();
     await recordAudit({
       orgId: membership.organization.id,

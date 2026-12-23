@@ -2,10 +2,10 @@
  * Persisting cell value changes: diffing, activity rows, connect_boards link sync (with
  * reciprocal columns), people-assignment notifications and automation events.
  */
-import { and, eq, inArray, isNull, notInArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, notInArray } from 'drizzle-orm';
 import { columns, itemLinks, items } from '@/server/db/schema';
 import type { StoredCellValue } from '@/server/db/schema/cell-values';
-import type { BoardRow, ItemRow } from './access';
+import { ITEM_WRITE_LOCK, type BoardRow, type ItemRow } from './access';
 import { logActivity, type ActivityInput } from './activity';
 import { applyPatch, sameValue, type ValidationColumn, type ValuesPatch } from './cell-validation';
 import type { ServiceContext } from './context';
@@ -34,7 +34,10 @@ async function updateReciprocal(
   const targets = await ctx.db
     .select({ id: items.id, boardId: items.boardId, values: items.values })
     .from(items)
-    .where(and(eq(items.orgId, ctx.orgId), inArray(items.id, [...targetIds]), isNull(items.deletedAt)));
+    .where(and(eq(items.orgId, ctx.orgId), inArray(items.id, [...targetIds]), isNull(items.deletedAt)))
+    // Locked, in id order: the whole `values` of each linked item is written back below.
+    .orderBy(asc(items.id))
+    .for(ITEM_WRITE_LOCK);
   if (targets.length === 0) return;
   const boardIds = [...new Set(targets.map((target) => target.boardId))];
   const reciprocalColumns = await ctx.db

@@ -44,3 +44,18 @@ export {
   type RetentionReportRow,
   type RetentionTerms,
 } from './retention';
+export {
+  PLAN_READ_ONLY_CODE,
+  PLAN_READ_ONLY_MESSAGE,
+  createPlanGate,
+  planLockedMessage,
+  type PlanGate,
+  type PlanGateOptions,
+} from './plan-gate';
+export {
+  createModuleFlagsReader,
+  createSiblingLevelReader,
+  type ModuleFlags,
+  type ModuleFlagsReaderOptions,
+  type SiblingLevelReaderOptions,
+} from './app-readers';

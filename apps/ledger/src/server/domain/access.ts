@@ -61,6 +61,19 @@ export const requireRight = scoped(async function requireRight(
   return access;
 });
 
+/**
+ * The same check against access already loaded, with no read. For code inside a transaction, which
+ * should not wait for a second pooled connection to look the rights up again.
+ */
+export const assertRight = scoped(function assertRight(
+  ctx: DomainContext,
+  access: LedgerAccess,
+  ...rights: LedgerRight[]
+): void {
+  if (!ledgerAllows(ctx, access.assignments, ...rights))
+    throw forbidden("Your Ledger role doesn't include this.");
+});
+
 async function upsertRole(
   ctx: DomainContext,
   userId: string,
