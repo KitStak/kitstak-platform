@@ -3,6 +3,8 @@
  * and none of another's, only an owner or admin who sees everything may call it, it works while
  * the plan is view only, and it stays locked when Projects is not in the plan.
  */
+import { crc32, inflateRawSync } from 'node:zlib';
+import { PgSelectBuilder } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { DomainContext } from './_shared';
@@ -24,25 +26,53 @@ const ready = await databaseReady(['pm.projects', 'pm.builds', 'pm.program_setti
 // `ignoreBOM` keeps the byte order mark in the text, so the tests can see it.
 const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
 
-/** Reads a stored (not compressed) ZIP through its central directory. */
+/** Reads a ZIP through its central directory, inflating each entry and checking its size and CRC. */
 function unzip(zip: Uint8Array): Map<string, string> {
   const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
-  const end = zip.length - 22;
-  expect(view.getUint32(end, true)).toBe(0x06054b50);
+  // An archive that is not complete ends with a comment, which must reach exactly to the end.
+  const end = Buffer.from(zip).lastIndexOf('PK\u0005\u0006', undefined, 'latin1');
+  expect(end).toBeGreaterThanOrEqual(0);
+  expect(end + 22 + view.getUint16(end + 20, true)).toBe(zip.length);
   const count = view.getUint16(end + 10, true);
   let at = view.getUint32(end + 16, true);
   const files = new Map<string, string>();
   for (let i = 0; i < count; i += 1) {
     expect(view.getUint32(at, true)).toBe(0x02014b50);
+    const method = view.getUint16(at + 10, true);
+    const crc = view.getUint32(at + 16, true);
+    const compressed = view.getUint32(at + 20, true);
     const size = view.getUint32(at + 24, true);
     const nameLength = view.getUint16(at + 28, true);
     const local = view.getUint32(at + 42, true);
     const name = decoder.decode(zip.subarray(at + 46, at + 46 + nameLength));
+    expect(view.getUint32(local, true), name).toBe(0x04034b50);
     const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
-    files.set(name, decoder.decode(zip.subarray(start, start + size)));
+    const raw = zip.subarray(start, start + compressed);
+    const data = method === 8 ? inflateRawSync(raw) : raw;
+    expect(data.length, name).toBe(size);
+    expect(crc32(data), name).toBe(crc);
+    files.set(name, decoder.decode(data));
     at += 46 + nameLength;
   }
   return files;
+}
+
+/** Makes the read number `nth` of a table fail, as a dropped connection or a missing column would. */
+function failReads(table: unknown, nth: number): () => void {
+  // On the query builder, because the app's `db` is a lazy proxy.
+  const builder = PgSelectBuilder.prototype as unknown as { from: (table: unknown) => unknown };
+  const real = builder.from;
+  let seen = 0;
+  const spy = vi.spyOn(builder, 'from').mockImplementation(function (this: unknown, source) {
+    if (source === table && (seen += 1) === nth) throw new Error('read failed in the test');
+    return real.call(this, source);
+  });
+  return () => spy.mockRestore();
+}
+
+/** Reads a stream to its end. */
+async function bytesOf(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {
+  return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
 /** Lines of a CSV file without the byte order mark (no cell in these tests holds a line break). */
@@ -181,9 +211,10 @@ describe.skipIf(!ready)('export everything', () => {
     expect(EXPORT_PAGE_SIZE).toBe(1000);
     const result = await exportEverything(owner);
     expect(result.fileName).toMatch(/^projects-export-all-[0-9a-f]{8}-\d{4}-\d{2}-\d{2}\.zip$/);
-    const files = unzip(result.body);
+    const files = unzip(await bytesOf(result.body));
     expect([...files.keys()]).toEqual(result.files);
-    expect(result.files[0]).toBe('README.txt');
+    // The last entry, because it reports how the reading went.
+    expect(result.files.at(-1)).toBe('README.txt');
     for (const name of [
       'people.csv',
       'spaces.csv',
@@ -209,7 +240,8 @@ describe.skipIf(!ready)('export everything', () => {
     ])
       expect(result.files, name).toContain(name);
     const readme = files.get('README.txt') ?? '';
-    for (const name of result.files.slice(1)) expect(readme, name).toContain(name);
+    for (const name of result.files.slice(0, -1)) expect(readme, name).toContain(name);
+    expect(readme).toContain('This export is complete: every file holds all of its rows.');
     expect(readme).not.toMatch(/[\u2013\u2014]|-{2}/);
 
     const everything = [...files.values()].join('\n');
@@ -286,7 +318,7 @@ describe.skipIf(!ready)('export everything', () => {
     expect((await listSpaces(admin)).map((space) => space.id)).toContain(secretSpaceId);
     expect((await requireProject(admin, { key: 'HIDE' })).project.id).toBe(secretProjectId);
     expect(await mayExportEverything(admin)).toBe(true);
-    const files = unzip((await exportEverything(admin)).body);
+    const files = unzip(await bytesOf((await exportEverything(admin)).body));
     expect(lines(files.get('projects.csv')).some((line) => line.includes('HIDE'))).toBe(true);
   });
 
@@ -339,7 +371,7 @@ describe.skipIf(!ready)('export everything', () => {
   it('answers the route with a ZIP for an owner, and 403 for a member', async () => {
     access.current = 'full';
     const { GET, maxDuration } = await import('@/app/api/v1/export/everything.zip/route');
-    expect(maxDuration).toBe(60);
+    expect(maxDuration).toBe(300);
     getApiContext.mockResolvedValue(session(owner));
     const ok = await GET(new Request(URL_ZIP), route);
     expect(ok.status).toBe(200);
@@ -389,5 +421,115 @@ describe.skipIf(!ready)('export everything', () => {
     } finally {
       access.current = 'full';
     }
+  });
+
+  it('streams a ZIP of more than 4.5 MB, whole and valid (F-138)', async () => {
+    // Text that does not compress well, in its own organization: about 16 MB of CSV.
+    const big = await createTestOrg('export-big');
+    try {
+      const bigOwner = await big.member('owner', 'Bea Bigorg');
+      const rows = 25_000;
+      await big.query(
+        `insert into pm.labels (org_id, project_id, name)
+         select $1, null, (select string_agg(md5(random()::text || n || i), '') from generate_series(1, 20) as i)
+         from generate_series(1, $2::int) as n`,
+        [big.orgId, rows],
+      );
+      access.current = 'full';
+      const { GET } = await import('@/app/api/v1/export/everything.zip/route');
+      getApiContext.mockResolvedValue(session(bigOwner));
+      const response = await GET(new Request(URL_ZIP), route);
+      expect(response.status).toBe(200);
+      // A stream, not a buffer of the whole archive with its length known up front.
+      expect(response.body).toBeInstanceOf(ReadableStream);
+      expect(response.headers.get('content-length')).toBeNull();
+      let chunks = 0;
+      const parts: Uint8Array[] = [];
+      const reader = response.body!.getReader();
+      for (;;) {
+        const next = await reader.read();
+        if (next.done) break;
+        chunks += 1;
+        parts.push(next.value);
+      }
+      const bytes = new Uint8Array(Buffer.concat(parts));
+      expect(chunks).toBeGreaterThan(10);
+      expect(bytes.length).toBeGreaterThan(4.5 * 1024 * 1024);
+      // `unzip` inflates every entry and checks its size and CRC against the directory.
+      const files = unzip(bytes);
+      expect([...files.keys()].at(-1)).toBe('README.txt');
+      const labels = lines(files.get('labels.csv'));
+      expect(labels).toHaveLength(rows + 1);
+      const names = labels[0]!.split(',');
+      const cells = labels.slice(1).map((line) => line.split(','));
+      expect(new Set(cells.map((row) => row[names.indexOf('id')])).size).toBe(rows);
+      expect(cells.every((row) => row[names.indexOf('name')]!.length === 640)).toBe(true);
+      const readme = files.get('README.txt')!;
+      expect(readme).toContain(`${rows} rows`);
+      expect(readme).toContain('This export is complete: every file holds all of its rows.');
+    } finally {
+      await big.destroy();
+    }
+  }, 180_000);
+
+  it('stops reading at the time limit, closes the archive and says so in README.txt', async () => {
+    const { exportEverything } = await import('./export-everything');
+    // The limit is already over: the first file is read to its end (it is shorter than a page),
+    // every file after it is not read.
+    const zip = await exportEverything(owner, { maxMs: -1 });
+    const files = unzip(await bytesOf(zip.body));
+    expect([...files.keys()]).toEqual(['people.csv', 'README.txt']);
+    expect(lines(files.get('people.csv')).length).toBeGreaterThan(3);
+    const readme = files.get('README.txt')!;
+    expect(readme).toContain('THIS EXPORT IS NOT COMPLETE.');
+    expect(readme).toMatch(/projects\.csv\s+NOT EXPORTED/);
+    expect(readme).not.toContain('This export is complete');
+    expect(readme).not.toMatch(/[\u2013\u2014]|-{2}/);
+  });
+
+  it('closes a file that cannot be read to its end, names it and goes on (F-138)', async () => {
+    const { exportEverything } = await import('./export-everything');
+    const { goalProjects } = await import('@/server/db/schema');
+    const zip = await exportEverything(owner);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    // Planning the files names this table in subqueries too, so count only from here.
+    const stop = failReads(goalProjects, 2);
+    try {
+      // `unzip` checks that the archive opens and that every entry is whole.
+      const files = unzip(await bytesOf(zip.body));
+      expect([...files.keys()]).toEqual([...zip.files]);
+      expect(lines(files.get('goal_projects.csv'))).toHaveLength(1 + 1000);
+      const readme = files.get('README.txt')!;
+      expect(readme).toContain('THIS EXPORT IS NOT COMPLETE.');
+      expect(readme).toMatch(/goal_projects\.csv +NOT COMPLETE because of an error, holds 1000 rows\./);
+      expect(readme.match(/because of an error[.,]/g)).toHaveLength(1);
+      expect(readme).not.toContain('This export is complete');
+      expect(readme).not.toMatch(/3\.5 GB|[\u2013\u2014]|-{2}/);
+      expect(logged).toHaveBeenCalledWith(
+        expect.stringContaining('could not be read'),
+        expect.objectContaining({ file: 'goal_projects.csv' }),
+      );
+    } finally {
+      stop();
+      logged.mockRestore();
+    }
+  });
+
+  it('cuts a file short at the size limit and marks it in README.txt', async () => {
+    const { exportEverything } = await import('./export-everything');
+    // 1005 labels are two pages: the size limit is over after the first, so the second is not read.
+    const zip = await exportEverything(owner, { maxBytes: 2_000 });
+    const files = unzip(await bytesOf(zip.body));
+    const readme = files.get('README.txt')!;
+    expect(readme).toContain('THIS EXPORT IS NOT COMPLETE.');
+    const cut = readme.split('\r\n').filter((line) => line.includes('CUT SHORT after'));
+    expect(cut).toHaveLength(1);
+    const name = cut[0]!.trim().split(/\s+/)[0]!;
+    expect(cut[0]).toContain('CUT SHORT after 1000 rows');
+    expect(lines(files.get(name))).toHaveLength(1001);
+    // Every file listed after the cut one is not in the archive.
+    const listed = readme.split('\r\n').filter((line) => line.includes('NOT EXPORTED.'));
+    expect(listed.length).toBeGreaterThan(0);
+    for (const line of listed) expect(files.has(line.trim().split(/\s+/)[0]!)).toBe(false);
   });
 });

@@ -8,10 +8,13 @@
  *     nothing is read;
  *   - a view only workspace can export, a locked one cannot (402);
  *   - a reader without pay or private rights gets the ZIP without those files and columns;
- *   - the export is written to the activity log.
+ *   - the export is written to the activity log;
+ *   - the ZIP is a stream: more than 4.5 MB arrives whole, and a time limit cuts it short in the open.
  * Runs with the database guard on when it is ready. Skipped with no database.
  */
 import { randomUUID } from 'node:crypto';
+import { crc32, inflateRawSync } from 'node:zlib';
+import { PgSelectBuilder } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ModuleAccess } from '@kitstak/entitlements';
 import { parseCsv } from '@/lib/csv/parse';
@@ -50,29 +53,54 @@ const { ensureSetup } = await import('./settings');
 const ready = (await databaseReady()) && (await dbGuardStatus()).ready;
 const TZ = 'America/Chicago';
 
-/** Reads a stored (not compressed) ZIP back into its files. */
+/** Reads a ZIP back into its files from the directory at its end: inflates each entry and checks its size and CRC. */
 function unzip(bytes: Uint8Array): Map<string, string> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const end = bytes.length - 22;
-  expect(view.getUint32(end, true)).toBe(0x06054b50);
+  // An archive that is not complete ends with a comment, which must reach exactly to the end.
+  const end = Buffer.from(bytes).lastIndexOf('PK\u0005\u0006', undefined, 'latin1');
+  expect(end).toBeGreaterThanOrEqual(0);
+  expect(end + 22 + view.getUint16(end + 20, true)).toBe(bytes.length);
   const count = view.getUint16(end + 10, true);
   let at = view.getUint32(end + 16, true);
   const files = new Map<string, string>();
   const decoder = new TextDecoder();
   for (let i = 0; i < count; i += 1) {
     expect(view.getUint32(at, true)).toBe(0x02014b50);
+    const method = view.getUint16(at + 10, true);
+    const crc = view.getUint32(at + 16, true);
+    const compressed = view.getUint32(at + 20, true);
     const size = view.getUint32(at + 24, true);
     const nameLength = view.getUint16(at + 28, true);
     const local = view.getUint32(at + 42, true);
     const name = decoder.decode(bytes.subarray(at + 46, at + 46 + nameLength));
+    expect(view.getUint32(local, true), name).toBe(0x04034b50);
     const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
-    files.set(
-      name,
-      new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes.subarray(start, start + size)),
-    );
+    const raw = bytes.subarray(start, start + compressed);
+    const data = method === 8 ? inflateRawSync(raw) : raw;
+    expect(data.length, name).toBe(size);
+    expect(crc32(data), name).toBe(crc);
+    files.set(name, new TextDecoder('utf-8', { ignoreBOM: true }).decode(data));
     at += 46 + nameLength;
   }
   return files;
+}
+
+/** Makes the read number `nth` of a table fail, as a dropped connection or a missing column would. */
+function failReads(table: unknown, nth: number): () => void {
+  // On the query builder, because the app's `db` is a lazy proxy.
+  const builder = PgSelectBuilder.prototype as unknown as { from: (table: unknown) => unknown };
+  const real = builder.from;
+  let seen = 0;
+  const spy = vi.spyOn(builder, 'from').mockImplementation(function (this: unknown, source) {
+    if (source === table && (seen += 1) === nth) throw new Error('read failed in the test');
+    return real.call(this, source);
+  });
+  return () => spy.mockRestore();
+}
+
+/** Reads a stream to its end. */
+async function bytesOf(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {
+  return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
 /** A CSV file as objects by header. */
@@ -248,7 +276,8 @@ describe.skipIf(!ready)('Crew export everything', { timeout: 180_000 }, () => {
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(response.headers.get('x-content-type-options')).toBe('nosniff');
     const files = await filesOf(response);
-    expect([...files.keys()]).toEqual(['README.txt', ...EVERYTHING_FILES.map((file) => file.name)]);
+    // README.txt is the last entry: it reports how the reading went.
+    expect([...files.keys()]).toEqual([...EVERYTHING_FILES.map((file) => file.name), 'README.txt']);
 
     const people = table(files.get('people.csv'));
     expect(people.map((row) => row.number)).toEqual(['7001']);
@@ -318,6 +347,8 @@ describe.skipIf(!ready)('Crew export everything', { timeout: 180_000 }, () => {
     expect(readme).toContain(`Workspace: ${org.slug}`);
     for (const file of EVERYTHING_FILES) expect(readme).toContain(file.name);
     expect(readme).toContain(`${EXPORT_PAGE_SIZE + 7} rows`);
+    expect(readme).toContain('This export is complete: every file holds all of its rows.');
+    expect(readme).not.toContain('NOT COMPLETE');
     expect(readme).not.toMatch(/[\u2013\u2014]|--/);
   });
 
@@ -331,7 +362,7 @@ describe.skipIf(!ready)('Crew export everything', { timeout: 180_000 }, () => {
     await grant(payroll, 'crew.payroll');
     vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'crew');
     try {
-      const files = unzip((await exportEverything(owner)).body);
+      const files = unzip(await bytesOf((await exportEverything(owner)).body));
       // Sue and Vic still have their old `crew.member_roles` rows, and no role in Core.
       expect(
         table(files.get('roles.csv'))
@@ -355,6 +386,129 @@ describe.skipIf(!ready)('Crew export everything', { timeout: 180_000 }, () => {
     expect(row!.actor_id).toBe(admin.userId);
     expect(row!.meta.files).toEqual(zip.files.map((file) => file.name));
     expect(await exportsLogged(other.orgId)).toBe(0);
+    await zip.body.cancel();
+  });
+
+  it('streams a ZIP of more than 4.5 MB, whole and valid (F-138)', async () => {
+    // Text that does not compress well, in its own workspace: about 17 MB of CSV.
+    const big = await createTestOrg('crew-everything-big');
+    try {
+      const bigOwner = register(await big.member('owner', 'Bea Bigorg'));
+      const bigSite = (await ensureSetup(bigOwner.orgId, { timezone: TZ })).defaultSite.id;
+      const rows = 20_000;
+      await big.query(
+        `insert into crew.plan_inputs (org_id, site_id, work_date, label, units, note, wms_ref)
+         select $1, $2, date '2026-01-01' + (n % 200), 'Big work ' || n, n,
+                (select string_agg(md5(random()::text || n || i), '') from generate_series(1, 15) as i),
+                (select string_agg(md5(random()::text || n || i), '') from generate_series(1, 8) as i)
+         from generate_series(1, $3::int) as n`,
+        [big.orgId, bigSite, rows],
+      );
+      const response = await download(bigOwner);
+      expect(response.status).toBe(200);
+      // A stream, not a buffer of the whole archive with its length known up front.
+      expect(response.body).toBeInstanceOf(ReadableStream);
+      expect(response.headers.get('content-length')).toBeNull();
+      let chunks = 0;
+      const parts: Uint8Array[] = [];
+      const reader = response.body!.getReader();
+      for (;;) {
+        const next = await reader.read();
+        if (next.done) break;
+        chunks += 1;
+        parts.push(next.value);
+      }
+      const bytes = new Uint8Array(Buffer.concat(parts));
+      expect(chunks).toBeGreaterThan(10);
+      expect(bytes.length).toBeGreaterThan(4.5 * 1024 * 1024);
+      // `unzip` inflates every entry and checks its size and CRC against the directory.
+      const files = unzip(bytes);
+      expect([...files.keys()]).toEqual([...EVERYTHING_FILES.map((file) => file.name), 'README.txt']);
+      // Too big for the import parser (10 MB): no cell here holds a line break, so lines are rows.
+      const csv = files.get('plan_inputs.csv')!;
+      expect(csv.length).toBeGreaterThan(15_000_000);
+      expect(csv.charCodeAt(0)).toBe(0xfeff);
+      const [header, ...lines] = csv.slice(1, -2).split('\r\n');
+      const names = header!.split(',');
+      expect(lines).toHaveLength(rows);
+      const cells = lines.map((line) => line.split(','));
+      expect(new Set(cells.map((row) => row[names.indexOf('id')])).size).toBe(rows);
+      expect(
+        cells.every(
+          (row) =>
+            row[names.indexOf('note')]!.length === 480 && row[names.indexOf('wms_ref')]!.length === 256,
+        ),
+      ).toBe(true);
+      const readme = files.get('README.txt')!;
+      expect(readme).toContain(`${rows} rows`);
+      expect(readme).toContain('This export is complete: every file holds all of its rows.');
+    } finally {
+      await big.destroy();
+    }
+  });
+
+  it('stops reading at the time limit, closes the archive and says so in README.txt', async () => {
+    // The limit is already over: the first file is read (one page), every file after it is not.
+    const zip = await exportEverything(owner, { maxMs: -1 });
+    const files = unzip(await bytesOf(zip.body));
+    expect([...files.keys()]).toEqual(['settings.csv', 'README.txt']);
+    expect(table(files.get('settings.csv'))).toHaveLength(1);
+    const readme = files.get('README.txt')!;
+    expect(readme).toContain('THIS EXPORT IS NOT COMPLETE.');
+    expect(readme).not.toContain('This export is complete');
+    expect(readme).toMatch(/ {2}settings\.csv +1 row\./);
+    expect(readme.match(/NOT EXPORTED\./g)).toHaveLength(EVERYTHING_FILES.length - 1);
+    for (const file of EVERYTHING_FILES) expect(readme).toContain(file.name);
+    expect(readme).not.toMatch(/[\u2013\u2014]|--/);
+  });
+
+  it('closes a file that cannot be read to its end, names it and goes on (F-138)', async () => {
+    const { planInputs } = await import('@/server/db/schema');
+    const stop = failReads(planInputs, 2);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const zip = await exportEverything(owner);
+      // `unzip` checks that the archive opens and that every entry is whole.
+      const files = unzip(await bytesOf(zip.body));
+      expect([...files.keys()]).toEqual([...EVERYTHING_FILES.map((file) => file.name), 'README.txt']);
+      expect(table(files.get('plan_inputs.csv'))).toHaveLength(EXPORT_PAGE_SIZE);
+      const readme = files.get('README.txt')!;
+      expect(readme).toContain('THIS EXPORT IS NOT COMPLETE.');
+      expect(readme).toMatch(/plan_inputs\.csv +NOT COMPLETE because of an error, holds 1000 rows\./);
+      expect(readme.match(/because of an error[.,]/g)).toHaveLength(1);
+      expect(readme).not.toContain('This export is complete');
+      expect(readme).not.toMatch(/3\.5 GB|[\u2013\u2014]|--/);
+      expect(logged).toHaveBeenCalledWith(
+        expect.stringContaining('could not be read'),
+        expect.objectContaining({ file: 'plan_inputs.csv' }),
+      );
+    } finally {
+      stop();
+      logged.mockRestore();
+    }
+  });
+
+  it('cuts a file of many pages short at the size limit and names it', async () => {
+    // The small files before the two paged ones fit; the first page of a paged file does not.
+    const zip = await exportEverything(owner, { maxBytes: 60_000 });
+    const files = unzip(await bytesOf(zip.body));
+    const readme = files.get('README.txt')!;
+    expect(readme).toContain('THIS EXPORT IS NOT COMPLETE.');
+    const cut = [...readme.matchAll(/^ {2}(\S+\.csv) +CUT SHORT after (\d+) rows\./gm)];
+    expect(cut).toHaveLength(1);
+    const [, name, rows] = cut[0]!;
+    expect(['plan_inputs.csv', 'plan_days.csv']).toContain(name);
+    expect(Number(rows)).toBe(EXPORT_PAGE_SIZE);
+    // The rows that were read are in the archive, whole.
+    expect(table(files.get(name!))).toHaveLength(EXPORT_PAGE_SIZE);
+    // Every file after the cut one is named as not exported, and is not in the archive.
+    const names = EVERYTHING_FILES.map((file) => file.name);
+    const after = names.slice(names.indexOf(name!) + 1);
+    expect(after.length).toBeGreaterThan(0);
+    for (const later of after) {
+      expect(files.has(later), later).toBe(false);
+      expect(readme).toMatch(new RegExp(`^  ${later.replace('.', '\\.')} +NOT EXPORTED\\.`, 'm'));
+    }
   });
 
   it('refuses everyone who does not run Crew for every site, and reads nothing', async () => {
@@ -417,7 +571,7 @@ describe.skipIf(!ready)('Crew export everything', { timeout: 180_000 }, () => {
       .spyOn(access, 'requireCrew')
       .mockResolvedValue({ ...real, canSeePay: false, canSeePrivate: false });
     try {
-      const files = unzip((await exportEverything(owner)).body);
+      const files = unzip(await bytesOf((await exportEverything(owner)).body));
       for (const name of ['pay.csv', 'wages.csv', 'payroll_exports.csv', 'people_private.csv'])
         expect(files.has(name), name).toBe(false);
       const person = table(files.get('people.csv'))[0]!;
@@ -439,6 +593,45 @@ describe.skipIf(!ready)('Crew export everything', { timeout: 180_000 }, () => {
       expect(readme).toContain('wages.csv is for people who may see pay, so it is left out.');
       expect(readme).toContain('people.csv: email, phone, notes left out');
       expect(readme).toContain('activity.csv: rows about pay or private details left out');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('streams the files list from the documents service in pages, cut at the limit like the others', async () => {
+    // The other workspace is small, so its files list is the first file with more than one page.
+    await other.query(
+      `insert into core.document_files
+         (org_id, app, purpose, owner_type, owner_id, name, content_type, size_bytes, sha256, storage, data)
+       select $1, 'crew', kind, kind, gen_random_uuid()::text, kind || '-' || n, 'image/png', 9,
+              encode(sha256('FILE-BODY'::bytea), 'hex'), 'db', 'FILE-BODY'::bytea
+         from generate_series(1, $2::int) as n, unnest(array['punch_photo', 'payroll_export']) as kind`,
+      [other.orgId, EXPORT_PAGE_SIZE + 3],
+    );
+    const listOf = async (options?: { maxBytes: number }) => {
+      const files = unzip(await bytesOf((await exportEverything(otherOwner, options)).body));
+      return { rows: table(files.get('attachments.csv')), readme: files.get('README.txt')! };
+    };
+
+    const whole = await listOf();
+    expect(whole.rows).toHaveLength(2 * (EXPORT_PAGE_SIZE + 3));
+    expect(new Set(whole.rows.map((row) => row.id)).size).toBe(2 * (EXPORT_PAGE_SIZE + 3));
+
+    const cut = await listOf({ maxBytes: 60_000 });
+    expect(cut.rows).toHaveLength(EXPORT_PAGE_SIZE);
+    expect(cut.readme).toMatch(
+      new RegExp(`^  attachments\\.csv +CUT SHORT after ${EXPORT_PAGE_SIZE} rows`, 'm'),
+    );
+
+    // Without pay sight no payroll file is on any page.
+    const access = await import('./access');
+    const real = await withOrg(other.orgId, () => crewAccessFor(otherOwner));
+    const spy = vi.spyOn(access, 'requireCrew').mockResolvedValue({ ...real, canSeePay: false });
+    try {
+      const { rows, readme } = await listOf();
+      expect(rows).toHaveLength(EXPORT_PAGE_SIZE + 3);
+      expect(new Set(rows.map((row) => row.owner_type))).toEqual(new Set(['punch_photo']));
+      expect(readme).toContain('attachments.csv: rows about pay or private details left out');
     } finally {
       spy.mockRestore();
     }
