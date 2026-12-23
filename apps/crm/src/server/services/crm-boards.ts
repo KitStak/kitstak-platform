@@ -10,7 +10,7 @@ import { cachedCrm } from './crm-cache';
 import { boards, groups, items, member, user } from '@/server/db/schema';
 import type { LabelColor } from '@/server/db/schema/cell-values';
 import { BadRequestError } from '@/server/http/errors';
-import { visibleBoardsPredicate, type BoardRow, type ItemRow } from './access';
+import { ITEM_WRITE_LOCK, visibleBoardsPredicate, type BoardRow, type ItemRow } from './access';
 import type { ServiceContext } from './context';
 import type {
   CrmBoardRefDto,
@@ -207,13 +207,17 @@ export async function loadItemsByIds(
   ctx: ServiceContext,
   ids: readonly string[],
   boardIds?: readonly string[],
+  options: {
+    /** Lock the rows (in id order) for a write in the caller's transaction. */ forUpdate?: boolean;
+  } = {},
 ): Promise<ItemRow[]> {
   const unique = [...new Set(ids)];
   if (unique.length === 0) return [];
-  const rows = await ctx.db
+  const query = ctx.db
     .select()
     .from(items)
     .where(and(eq(items.orgId, ctx.orgId), inArray(items.id, unique), isNull(items.deletedAt)));
+  const rows = await (options.forUpdate ? query.orderBy(asc(items.id)).for(ITEM_WRITE_LOCK) : query);
   return boardIds ? rows.filter((row) => boardIds.includes(row.boardId)) : rows;
 }
 
