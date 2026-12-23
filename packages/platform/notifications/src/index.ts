@@ -77,6 +77,8 @@ export class NotificationInputError extends Error {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_BATCH = 500;
 const MAX_IDS = 1000;
+/** `\u0000` in JSON text that is an escape, not the six characters after an escaped backslash. */
+const NUL_ESCAPE = /(?<!\\)(?:\\\\)*\\u0000/;
 
 export const isNotificationApp = (value: unknown): value is NotificationApp =>
   typeof value === 'string' && (NOTIFICATION_APPS as readonly string[]).includes(value);
@@ -130,9 +132,10 @@ const inIds = (ids: readonly string[]): SQL =>
   sql`id in (select value::uuid from jsonb_array_elements_text(${uuidArray(ids)}))`;
 
 /**
- * Adds notifications for an app's readers in one organization, in one statement. Call it with the
- * transaction of the change it reports. An older, still listed notification with the same reader
- * and subject is put away first. Returns how many were added.
+ * Adds notifications for an app's readers in one organization. Call it with the transaction of the
+ * change it reports. An older, still listed notification with the same reader and subject is put
+ * away first; of several inputs with the same reader and subject, the last one is added. Inside a
+ * transaction, concurrent calls about the same subject take turns. Returns how many were added.
  *
  * The caller decides who is told: this service does not check that a reader belongs to the
  * organization, and a row is only ever read back through that reader's own session there.
@@ -168,9 +171,32 @@ export async function addNotifications(
       actor_id: input.actorId ? uuid(input.actorId, 'actorId') : null,
     };
   });
+  // The last input about a subject wins inside one call too, as it does across calls.
+  const seen = new Set<string>();
+  const kept = values
+    .reverse()
+    .filter((value) => {
+      if (value.subject === null) return true;
+      const key = `${value.user_id}\n${value.subject}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .reverse();
+  const body = JSON.stringify(kept);
+  // Postgres refuses a NUL character in text and jsonb; say so here, not as a database error.
+  if (NUL_ESCAPE.test(body)) throw new NotificationInputError('a NUL character cannot be stored');
+  const subjects = [...seen].sort();
+  if (subjects.length > 0) {
+    // Two transactions adding the same subject for the same reader take turns, so the later one
+    // sees and puts away the earlier one. The locks are held to the end of the caller's transaction.
+    await tx.execute(sql`
+      select pg_advisory_xact_lock(hashtextextended(${`notification:${orgId}:${app}:`} || key, 0))
+        from (select value as key from jsonb_array_elements_text(${JSON.stringify(subjects)}::jsonb) order by 1) keys`);
+  }
   const made = await tx.execute(sql`
     with input as (
-      select * from jsonb_to_recordset(${JSON.stringify(values)}::jsonb)
+      select * from jsonb_to_recordset(${body}::jsonb)
         as x(user_id uuid, kind text, params jsonb, url text, subject text, actor_id uuid)
     ), put_away as (
       update core.notification_items n set archived_at = now(), updated_at = now()
