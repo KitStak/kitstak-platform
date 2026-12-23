@@ -27,7 +27,7 @@ import { getProvider } from '@/server/sync/registry';
 import { changeWindow, hashOf, parseInstant } from '@/server/sync/rules';
 import { isDocType, type Connection, type RemoteChange } from '@/server/sync/types';
 import type { LedgerAccess } from '@kitstak/ledger-bridge/types';
-import { assertRight, requireRight } from './access';
+import { mayLedger, assertRight, requireRight } from './access';
 import { logActivity } from './activity';
 import { insertCustomer } from './customers';
 import { createInvoiceDraftInTx } from './invoices';
@@ -815,7 +815,7 @@ async function bringInTx(
       );
       // As before, an approval that is refused leaves the expense waiting for approval. It runs in a
       // savepoint, so the refusal does not undo the rest of the bring in.
-      if (access.rights.includes('expense:approve'))
+      if (mayLedger(ctx, access, 'expense:approve'))
         await tx.transaction((step) => approveExpenseInTx(step, ctx, saved.id)).catch(() => undefined);
       localId = saved.id;
       localType = 'expense';

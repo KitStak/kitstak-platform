@@ -21,7 +21,10 @@ import { isoOf, utcAt } from './runtime';
 import type { Id, SeedUser } from './types';
 import { mapSeq } from '@/server/db/sql';
 
-/** Local demo credential (overridable). Never used in production: seeding refuses there. */
+/**
+ * Local demo credential (overridable). Never written to production: `runSeed` asks
+ * `resolveSeedPassword` (@kitstak/db/seed-target), which refuses it there (F-144).
+ */
 export const DEFAULT_SEED_PASSWORD = 'KitStak!demo2026';
 /** Lower bcrypt cost for seeding speed; hashes are upgraded on first login. */
 const SEED_BCRYPT_ROUNDS = 10;

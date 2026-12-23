@@ -6,6 +6,7 @@
  * a lead sees their crew only; a supervisor their sites. No pay or private field.
  */
 import 'server-only';
+import { crewAllows } from '@kitstak/crew-bridge/authorize';
 import { crewAtSite } from '@kitstak/crew-bridge';
 import { and, asc, desc, eq, gte, inArray, isNull, lt, or } from 'drizzle-orm';
 import { db } from '@/server/db';
@@ -32,7 +33,7 @@ import {
 import { requireCrew } from './access';
 import { calledOutOn } from './attendance';
 import { approvedTimeOffBetween } from './time-off-days';
-import { canCrew, type CrewRole } from '@/lib/permissions';
+import { type CrewRole } from '@/lib/permissions';
 import { todayInZone, type DomainContext } from './_shared';
 import { clockStatuses } from './kiosk-public';
 import { personName } from './schedule-dto';
@@ -400,8 +401,8 @@ export const readTodayBoard = scoped(async function readTodayBoard(
     wanted.map((site) => {
       const local = crewAtSite(access, site.id);
       const sight = {
-        reasons: canCrew(local, 'attendance:read'),
-        callOut: canCrew(local, 'attendance:edit'),
+        reasons: crewAllows(ctx, local, 'attendance:read'),
+        callOut: crewAllows(ctx, local, 'attendance:edit'),
         role: local.role,
         readerPersonId: local.linkedPersonId,
       };

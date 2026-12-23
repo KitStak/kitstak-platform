@@ -2,7 +2,7 @@
  * Vendor bills and vendor credits, entered (docs/ledger/SPEC.md 4.7.1, 5.4). A bill gets its number
  * when it is entered (BILL-1043, or VC-1001 for a credit), so everyone can name it while it waits for
  * approval. A draft posts nothing and counts for nothing; it saves with its version, deletes softly,
- * and keeps the photo or PDF of the paper bill (`ledger.attachments`, entity `bill`).
+ * and keeps the photo or PDF of the paper bill (`attachments.ts`, on the shared documents service).
  *
  * On every save:
  *   - duplicates: one live bill per vendor and vendor reference (database key, refused in words);
@@ -32,6 +32,7 @@ import type { TermsKind } from '@/lib/ledger-enums';
 import { inCentsBounds, ZERO, type Cents } from '@/lib/money';
 import { requireRight } from './access';
 import { logActivity } from './activity';
+import { attachWaitingFiles } from './attachments';
 import { billSettings, lockBill } from './bill-core';
 import { approveInTx, requestApprovalInTx } from './bill-approval';
 import { nextNumber } from './numbering';
@@ -490,26 +491,6 @@ async function writeLines(tx: Transaction, ctx: DomainContext, billId: string, d
   );
 }
 
-/** Links files uploaded on the new bill screen to the bill: only the uploader's, only unlinked ones. */
-async function linkAttachments(
-  tx: Transaction,
-  ctx: DomainContext,
-  billId: string,
-  ids: readonly string[],
-): Promise<void> {
-  const wanted = ids.filter(isUuid);
-  const by = actorUserId(ctx);
-  if (wanted.length === 0 || !by) return;
-  await tx.execute(
-    sql`update ledger.attachments set entity_id = ${billId}::uuid, updated_at = now()
-         where org_id = ${ctx.orgId}::uuid and entity_type = 'bill' and entity_id is null and uploaded_by = ${by}::uuid
-           and id in (${sql.join(
-             wanted.map((id) => sql`${id}::uuid`),
-             sql`, `,
-           )})`,
-  );
-}
-
 const snapshot = (doc: Prepared) => ({
   vendor: doc.vendorName,
   vendorRef: doc.vendorRef,
@@ -624,7 +605,7 @@ export const createBillInTx = scoped(async function createBillInTx(
   );
   const id = result.rows[0]!.id;
   await writeLines(tx, ctx, id, doc);
-  await linkAttachments(tx, ctx, id, input.attachmentIds ?? []);
+  await attachWaitingFiles(tx, ctx, 'bill', id, input.attachmentIds ?? []);
   await logActivity(tx, ctx, {
     verb: `${kind}.created`,
     entityType: 'bill',
@@ -666,7 +647,7 @@ export const updateBill = scoped(async function updateBill(
              where org_id = ${ctx.orgId}::uuid and id = ${id}::uuid`,
       );
       await writeLines(tx, ctx, id, doc);
-      await linkAttachments(tx, ctx, id, input.attachmentIds ?? []);
+      await attachWaitingFiles(tx, ctx, 'bill', id, input.attachmentIds ?? []);
       await logActivity(tx, ctx, {
         verb: 'bill.edited',
         entityType: 'bill',

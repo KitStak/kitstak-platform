@@ -848,7 +848,8 @@ equals the sum of `journal_lines`. Reports read it; drill downs read lines.
 `period_month`, `entry_id`, `reversal_entry_id`, `total_cents`, `lines jsonb` (`[{customerId, pulseJobId, earnedCents, billedCents, gapCents}]`),
 `source CHECK (IN ('pulse','manual'))`.
 
-**`ledger.attachments`**: copied from Projects (`apps/projects/src/server/domain/attachments.ts`): Vercel Blob when `BLOB_READ_WRITE_TOKEN` is set, else bytes
+**Files**: kept by the shared documents service (`@kitstak/documents`, `core.document_files`, app `ledger`) since migration 0036. The table below stays for
+one release and is no longer written. **`ledger.attachments`**: copied from Projects (`apps/projects/src/server/domain/attachments.ts`): Vercel Blob when `BLOB_READ_WRITE_TOKEN` is set, else bytes
 in `data bytea`; `entity_type CHECK (IN ('bill','expense','invoice','bank_import','settings'))`, `entity_id`, `name`, `content_type`, `size_bytes` (at most 10
 MB; images and PDF only), `storage`, `storage_key`, `uploaded_by`. Downloads always go through `GET /api/v1/attachments/[id]` so access is checked on every
 read; a submitter can read only their own expenses' receipts.

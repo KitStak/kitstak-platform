@@ -3,7 +3,7 @@ import { and, asc, eq, isNull } from 'drizzle-orm';
 import { groups, items } from '@/server/db/schema';
 import { BadRequestError, NotFoundError } from '@/server/http/errors';
 import { publish } from '@/server/realtime/publisher';
-import { requireBoard } from './access';
+import { ITEM_WRITE_LOCK, requireBoard } from './access';
 import { logActivity } from './activity';
 import { inTransaction, type ServiceContext } from './context';
 import type { GroupDto } from './contracts/dto';
@@ -221,7 +221,9 @@ export async function duplicateGroup(
           isNull(items.archivedAt),
         ),
       )
-      .orderBy(asc(items.position));
+      .orderBy(asc(items.position))
+      // Locked: an item that moves away meanwhile is not copied from a stale read.
+      .for(ITEM_WRITE_LOCK);
     for (const item of groupItems) {
       await duplicateItemRow(
         tx,
