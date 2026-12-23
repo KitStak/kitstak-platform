@@ -302,11 +302,23 @@ describe.skipIf(!ready)('export everything', () => {
         { app: 'projects', role: 'projects.admin', permissions: [], scopes: { project: [secretProjectId] } },
       ],
     };
+    const { TEMPLATES } = await import('@kitstak/permissions/apps/projects');
+    const { assignmentOf } = await import('@kitstak/permissions/effective');
+    const adminTemplate = TEMPLATES.find((template) => template.id === 'projects.admin')!;
+    // An admin of every project whose other role hides money: the app blanks build rates and
+    // revenue for them, in an organization with no program as well.
+    const moneyDenied: DomainContext = {
+      ...admin,
+      assignments: [
+        assignmentOf(adminTemplate, { project: 'all' }),
+        { app: 'projects', role: 'custom:no-money', permissions: [], denies: ['projects.money'] },
+      ],
+    };
     const automation: DomainContext = { ...owner, actorKind: 'automation' };
     const before = await org.query("select id from pm.activity where org_id = $1 and verb = 'export.run'", [
       org.orgId,
     ]);
-    for (const ctx of [memberCtx, viewer, guest, scopedAdmin, automation]) {
+    for (const ctx of [memberCtx, viewer, guest, scopedAdmin, moneyDenied, automation]) {
       expect(await mayExportEverything(ctx)).toBe(false);
       await expect(exportEverything(ctx)).rejects.toMatchObject({
         code: 'FORBIDDEN',
@@ -314,6 +326,9 @@ describe.skipIf(!ready)('export everything', () => {
         message: EXPORT_FORBIDDEN_MESSAGE,
       });
     }
+    // The same admin grant without the deny still exports.
+    const fullAdmin: DomainContext = { ...admin, assignments: [moneyDenied.assignments![0]!] };
+    expect(await mayExportEverything(fullAdmin)).toBe(true);
     expect(EXPORT_FORBIDDEN_MESSAGE).not.toMatch(/[\u2013\u2014]|-{2}/);
     const after = await org.query("select id from pm.activity where org_id = $1 and verb = 'export.run'", [
       org.orgId,

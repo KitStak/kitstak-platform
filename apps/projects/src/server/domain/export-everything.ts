@@ -15,7 +15,7 @@
 import 'server-only';
 import { and, asc, eq, getTableColumns, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
-import { implicitProjectReach } from '@kitstak/pm-bridge/permissions';
+import { implicitProjectReach, projectFieldVisible } from '@kitstak/pm-bridge/permissions';
 import { member, organization, user } from '@kitstak/db/schema';
 import { db } from '@/server/db';
 import * as pm from '@/server/db/schema';
@@ -109,10 +109,16 @@ async function programIds(ctx: DomainContext): Promise<string[]> {
 
 /**
  * May this person export everything? True only for a workspace owner or admin who sees every
- * project and money on every program, so the export holds nothing the app would hide from them.
+ * project, money on every project and money on every program, so the export holds nothing the app
+ * would hide from them.
  */
 export async function mayExportEverything(ctx: DomainContext): Promise<boolean> {
   if (!isWorkspaceAdmin(ctx)) return false;
+  // Money also sits on builds in ordinary projects (`builds.csv`, `build_output.csv`), where the
+  // app hides it with `projectFieldVisible`. A workspace admin reaches every project, so the answer
+  // does not depend on the project: it is false only when a role of theirs carries the money deny
+  // or their money right does not reach every project. Asked with no project, it fails closed.
+  if (!projectFieldVisible(ctx.assignments, '')) return false;
   const programs = await programIds(ctx);
   if (programs.length === 0) return true;
   return (await seesMoneyFor(ctx, programs)).size === programs.length;
