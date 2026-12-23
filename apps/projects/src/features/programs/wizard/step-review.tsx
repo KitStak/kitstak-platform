@@ -2,7 +2,7 @@
 /**
  * Step 4 Schedule and Step 5 Links and review (docs/programs/SPEC.md 5.4).
  */
-import { Activity, FolderKanban, Handshake, Pencil, UserPlus, X } from 'lucide-react';
+import { FolderKanban, Handshake, Pencil, UserPlus, X } from 'lucide-react';
 import { formatCents, formatUnitPrice, shortDate } from '@kitstak/programs-engine';
 import {
   Badge,
@@ -357,11 +357,6 @@ export function StepReview({ state, set, data, problems, showErrors, env, goTo }
             </div>
           ) : null}
         </Section>
-      ) : !data.pulseOn ? (
-        <section className="flex items-center gap-3 rounded-xl border border-dashed border-border-default bg-sunken/60 px-4 py-3 text-sm text-fg-secondary">
-          <Activity aria-hidden className="size-4 shrink-0 text-icon" />
-          Add Pulse to see labor, cost and margin for this program.
-        </section>
       ) : null}
 
       <Section title="Projects" text="Optional. Related projects show this program on their Linked panel.">

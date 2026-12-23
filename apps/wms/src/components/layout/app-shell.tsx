@@ -7,6 +7,7 @@ import { AppSwitcher, type AppSwitcherPlanBadge } from '@kitstak/ui/app-switcher
 import { appOriginsFromEnv } from '@kitstak/ui/app-urls';
 import { PlanBanner, type PlanBannerNotice } from '@kitstak/ui/plan-banner';
 import { ViewOnlyGuard, ViewOnlyPage, WRITE_LABEL, isWritePath } from '@kitstak/ui/view-only';
+import { WMS_WRITE_PATHS } from './write-paths';
 import { PRODUCT_NAME } from '@/config/brand';
 import { BrandLogo, BrandMark } from './brand-logo';
 import { DASHBOARD_ITEM, HEADER_ITEMS, NAV_MENUS, USER_MENU_ITEMS } from '@/config/nav-config';
@@ -104,16 +105,6 @@ const ShellPlanContext = React.createContext<ShellPlan | null>(null);
 export function useShellPlan(): ShellPlan | null {
   return React.useContext(ShellPlanContext);
 }
-
-/**
- * WMS screens that are a form from the first pixel: every "new" screen (orders, returns, receipts,
- * products, workflows, billing forms, printouts) and the file import screens.
- */
-const WMS_WRITE_PATHS: readonly (string | RegExp)[] = [
-  /\/new$/,
-  /^\/imports\/[^/]+$/,
-  /^\/receiving\/import$/,
-];
 
 /**
  * View only is told before a form opens (docs/billing/SPEC.md 9.4). The WMS has hundreds of create
