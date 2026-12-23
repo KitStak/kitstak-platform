@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { localUrl } from '@kitstak/config/playwright/local-hosts';
 
 /**
  * Smoke suite (SPEC quality bar): sign in, quick add, board drag, drawer edit, table inline edit,
@@ -8,7 +9,11 @@ import { expect, test, type Page } from '@playwright/test';
  * Every task it creates is deleted again at the end of its test.
  */
 
-const ORIGIN = () => process.env.E2E_AUTH_ORIGIN ?? process.env.E2E_BASE_URL ?? 'http://localhost:3400';
+const ORIGIN = () =>
+  localUrl(
+    process.env.E2E_AUTH_ORIGIN ?? process.env.E2E_BASE_URL ?? 'http://localhost:3400',
+    'E2E_AUTH_ORIGIN or E2E_BASE_URL',
+  );
 
 type Cookie = Awaited<ReturnType<import('@playwright/test').BrowserContext['cookies']>>[number];
 let session: Cookie[] | null = null;

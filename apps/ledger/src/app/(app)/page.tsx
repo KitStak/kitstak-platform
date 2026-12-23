@@ -6,6 +6,7 @@ import { Page, Panel } from '@/components/layout/page';
 import { ButtonLink } from '@/components/ledger/button-link';
 import { EmptyState } from '@/components/ui';
 import { ClaimButton } from '@/features/welcome/claim-button';
+import { MoneyHeadlineText, homeSubtitle } from '@/features/home/money-headline';
 import { AgingBar } from '@/features/collections/aging-bar';
 import { ATTENTION_ANCHORS, collectionsSection } from '@/features/collections/anchors';
 import { canClaimLedger } from '@/server/domain/access';
@@ -187,7 +188,7 @@ export default async function HomePage() {
     },
   ].filter((item): item is { href: string; text: string; tone: string } => Boolean(item));
   return (
-    <Page title="Home" subtitle="What customers owe you, what you owe, and what needs you.">
+    <Page title="Home" subtitle={homeSubtitle(headline.youOweCents !== null)}>
       <div className="flex flex-col gap-5">
         {claimable ? (
           <Panel title="Nobody runs Ledger here yet">
@@ -201,33 +202,11 @@ export default async function HomePage() {
           </Panel>
         ) : null}
         <Panel>
-          <p className="text-lg text-fg" data-testid="money-headline">
-            Customers owe you <strong className="tabular-nums">{formatCents(aging.openCents)}</strong> on open
-            invoices.{' '}
-            {BigInt(aging.creditsCents) > BigInt(0) ? (
-              <>
-                They also have <strong className="tabular-nums">{formatCents(aging.creditsCents)}</strong> in
-                credits not used yet, so after credits it is{' '}
-                <strong className="tabular-nums">{formatCents(aging.totalCents)}</strong>, the number
-                Collections shows.{' '}
-              </>
-            ) : null}
-            {BigInt(aging.pastDueCents) > BigInt(0) ? (
-              <>
-                <strong className="text-warning-text tabular-nums">{formatCents(aging.pastDueCents)}</strong>{' '}
-                of it is past due.{' '}
-              </>
-            ) : null}
-            You owe <strong className="tabular-nums">{formatCents(headline.youOweCents)}</strong> in bills
-            dated through today
-            {bills && BigInt(bills.dueSoonCents) > BigInt(0) ? (
-              <>
-                , <strong className="tabular-nums">{formatCents(bills.dueSoonCents)}</strong> due in the next
-                7 days
-              </>
-            ) : null}
-            .
-          </p>
+          <MoneyHeadlineText
+            aging={aging}
+            youOweCents={headline.youOweCents}
+            dueSoonCents={bills?.dueSoonCents ?? null}
+          />
           {aging.customers.length > 0 ? (
             <div className="mt-4">
               <AgingBar buckets={aging.totals} />

@@ -9,11 +9,13 @@
  * Run: npx playwright test tests/e2e/inbound-receiving/po-round8.spec.ts --project=e2e --no-deps
  */
 import { request as pwRequest, type APIRequestContext } from '@playwright/test';
+import { LOCAL_ONLY_PROXY } from '@kitstak/config/playwright/local-hosts';
 import { expect, test } from '../fixtures/auth';
 import { e2eBaseUrl, storageStatePath } from '../fixtures/roles';
 
 async function api(): Promise<{ c: APIRequestContext; h: Record<string, string> }> {
   const c = await pwRequest.newContext({
+    proxy: LOCAL_ONLY_PROXY,
     baseURL: e2eBaseUrl(),
     storageState: storageStatePath('admin'),
     timeout: 120_000,

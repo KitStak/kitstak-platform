@@ -10,7 +10,6 @@ import { pulseReportLevel } from './pulse-report';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import { COUNTED_OUTPUT } from '@kitstak/db/programs';
 import {
-  linkRecords,
   listRecordLinks,
   RecordLinkError,
   unlinkRecords,
@@ -43,6 +42,7 @@ import { emitProgramChanged } from './events';
 import { monthsFrom, refreshLedgerFor } from './ledger';
 import { containerLocks } from './locks';
 import { restampOutput } from './pricing';
+import { storeRecordLink } from './record-link-store';
 
 export type LinkRef = { readonly type: 'pm_program' | 'pm_build' | 'pm_project'; readonly id: string };
 
@@ -361,13 +361,11 @@ export async function linkRecord(
   if (!pmSide) throw invalid('One side of a link has to be a program, project or build.');
   await assertCanLink(ctx, pmSide);
   try {
-    const row = await linkRecords(shared(db), {
-      orgId: ctx.orgId,
+    const row = await storeRecordLink(db, ctx, {
       from,
       to,
       relation,
       cache,
-      createdBy: ctx.userId,
     });
     await db.transaction((tx) =>
       logActivity(tx, ctx, {
@@ -487,8 +485,7 @@ export async function linkPulseJob(
   const reposted = await db.transaction(async (tx) => {
     if (resolved.programId) await lockSettings(tx, [resolved.programId], 'update');
     try {
-      await linkRecords(shared(tx), {
-        orgId: ctx.orgId,
+      await storeRecordLink(tx, ctx, {
         from: resolved.ref,
         to: { type: 'pulse_job', id: jobId },
         relation: 'bills_to',
@@ -497,7 +494,6 @@ export async function linkPulseJob(
           status: facts.job!.status,
           url: `/jobs/${encodeURIComponent(facts.job!.number)}`,
         },
-        createdBy: ctx.userId,
       });
     } catch (error) {
       if (error instanceof RecordLinkError)

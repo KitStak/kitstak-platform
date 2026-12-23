@@ -6,17 +6,23 @@ import { notFound, redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { catalogKinds, listCatalog, writeCatalog } from '@kitstak/db/catalog';
+import { ForbiddenPage } from '@/features/access/forbidden-page';
 import { db } from '@/server/db';
 import { portalAllows } from '@/server/portal-permissions';
 import { listUserOrgs, resolveActiveOrg } from '@/server/orgs';
 import { requirePageSession } from '@/server/session';
 
 const path = '/settings/organization/directory/catalog';
-async function actor() {
+/** The person and their organization, or null when their role does not include this page. */
+async function reader() {
   const session = await requirePageSession(path);
   const org = await resolveActiveOrg(session, await listUserOrgs(session.user.id));
-  if (!org || !(await portalAllows(org, session.user.id, 'core.org.update'))) notFound();
+  if (!org || !(await portalAllows(org, session.user.id, 'core.org.update'))) return null;
   return { orgId: org.id, userId: session.user.id };
+}
+/** For a save: refused outright, there is no page to explain it on. */
+async function actor() {
+  return (await reader()) ?? notFound();
 }
 const fields = z.object({
   kind: z.enum(catalogKinds),
@@ -79,8 +85,9 @@ export default async function Catalog({
 }: {
   searchParams: Promise<{ error?: string; saved?: string }>;
 }) {
-  const who = await actor(),
-    params = await searchParams;
+  const who = await reader();
+  if (!who) return <ForbiddenPage />;
+  const params = await searchParams;
   const records = await listCatalog(db, who).catch(() => null);
   return (
     <section className="grid gap-5 text-fg">

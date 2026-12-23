@@ -122,7 +122,7 @@ export interface UploadInput {
 }
 
 export async function uploadFile(ctx: ServiceContext, input: UploadInput): Promise<FileDto> {
-  const { item, board } = await requireItem(ctx, input.itemId, 'write');
+  const { item } = await requireItem(ctx, input.itemId, 'write');
   if (input.updateId) {
     const [update] = await ctx.db
       .select({ itemId: updates.itemId })
@@ -144,6 +144,8 @@ export async function uploadFile(ctx: ServiceContext, input: UploadInput): Promi
   await objectStore().put(storageKey, bytes, mime);
   try {
     return await inTransaction(ctx, async (tx) => {
+      // Read again and locked: the item may have moved to another board while the content was stored.
+      const { board } = await requireItem(tx, item.id, 'write', { forUpdate: true });
       const [row] = await tx.db
         .insert(files)
         .values({

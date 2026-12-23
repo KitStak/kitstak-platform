@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { LOCAL_ONLY_PROXY, localUrl } from '@kitstak/config/playwright/local-hosts';
 
 /**
  * Browser checks against a running dev server (start one first, e.g. `pnpm dev`, or point
@@ -13,7 +14,9 @@ export default defineConfig({
   expect: { timeout: 20_000 },
   reporter: [['list']],
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:3400',
+    baseURL: localUrl(process.env.E2E_BASE_URL ?? 'http://localhost:3400', 'E2E_BASE_URL'),
+    // Only this machine: a redirect or a link to any other host fails (F-147).
+    proxy: LOCAL_ONLY_PROXY,
     navigationTimeout: 90_000,
     launchOptions: process.env.E2E_CHROMIUM ? { executablePath: process.env.E2E_CHROMIUM } : undefined,
   },
