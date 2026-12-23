@@ -53,13 +53,13 @@ export const canClaimLedger = scoped(async function canClaimLedger(ctx: DomainCo
  * Whether this person holds one of `rights`, asked of the central check with the access already
  * loaded. A flag for the screen, a filter on rows and a second rule after `requireRight` ask here.
  */
-export function mayLedger(
-  who: { readonly orgId: string; readonly userId: string },
+export const mayLedger = scoped(function mayLedger(
+  who: Pick<DomainContext, 'orgId' | 'userId'>,
   access: Pick<LedgerAccess, 'assignments'>,
   ...rights: readonly LedgerRight[]
 ): boolean {
   return ledgerAllows(who, access.assignments, ...rights);
-}
+});
 
 /** Throws FORBIDDEN unless the person holds one of `rights`. Returns their access. */
 export const requireRight = scoped(async function requireRight(
