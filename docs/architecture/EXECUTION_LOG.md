@@ -7,9 +7,9 @@ exact state and the next step here before it ends, so the next session can resum
 
 ### December 22 to 23, 2026. Fan-out merges
 
-Sixty-seven fan-out PRs and three test fixes were squash merged to `main` after #444, from `ce228c1d` (#459) to
-`98bc6a4c` (#528). Each PR took one row, one fix or one slice of a task. None edited the matrix, the verification
-record, this log or the roadmap. This entry and eight verification entries bring those up to date.
+Seventy-four fan-out PRs and three test fixes were squash merged to `main` after #444, from `ce228c1d` (#459) to
+`a6877571` (#533). Each PR took one row, one fix or one slice of a task. None edited the matrix, the verification
+record, this log or the roadmap. This entry and twelve verification entries bring those up to date.
 [V-035](VERIFICATION.md#v-035-structural-architecture-tests) records the structural rows,
 [V-036](VERIFICATION.md#v-036-standalone-fallbacks) the standalone fallbacks and
 [V-037](VERIFICATION.md#v-037-plan-role-and-state-gates) the plan, role and state gates.
@@ -18,10 +18,35 @@ VERIFIED COMPLETE through #525. The 18 PRs merged after it are in
 [V-039](VERIFICATION.md#v-039-authorization-rows),
 [V-040](VERIFICATION.md#v-040-lifecycle-retention-and-manual-materials),
 [V-041](VERIFICATION.md#v-041-shared-server-modules-and-services) and
-[V-042](VERIFICATION.md#v-042-interface-and-event-rows), and none of them verifies a row. The matrix counts 122
-of 182 rows verified complete, up from 109, and 22 implemented. Seven rows that a PR claimed as verified are held
-at IMPLEMENTED: FB-01, FB-02 and FB-06 until the nightly matrix runs on `main`, FB-03 until a preview pass, and
-DYN-18, DYN-21 and DYN-23 because the new tests cover the WMS only.
+[V-042](VERIFICATION.md#v-042-interface-and-event-rows), and none of them verifies a row. The seven PRs merged
+after #528 are in [V-043](VERIFICATION.md#v-043-panel-and-dialog-rows),
+[V-044](VERIFICATION.md#v-044-shared-documents-service), [V-045](VERIFICATION.md#v-045-notification-moves) and
+[V-046](VERIFICATION.md#v-046-database-guard-and-route-answers), and none of those verifies a row either. The
+matrix counts 122 of 182 rows verified complete, up from 109, with 21 implemented, 36 partial, 2 missing and 1
+not reviewed. Seven rows that a PR claimed as verified are held at IMPLEMENTED: FB-01, FB-02 and FB-06 until the
+nightly matrix runs on `main`, FB-03 until a preview pass, and DYN-18, DYN-21 and DYN-23 because the new tests
+cover the WMS only.
+
+- **Seven merges after #528.** The customer panel in Projects (#492), one dialog and side panel source in
+  `@kitstak/ui` (#513), the shared documents service (#511), Pulse and Ledger notifications on the shared
+  notification service (#500, #484), the Crew and Ledger database guard as one module (#532) and the CSV and
+  paged answers of Pulse and Ledger as one module (#533). One status word rose: CORE-16 from MISSING to PARTIALLY
+  IMPLEMENTED. One fell: ME-12 from IMPLEMENTED to PARTIALLY IMPLEMENTED, because #511 claims it as partial and
+  the lower word is kept. UX-01, UX-02, UX-09, CORE-14, CORE-17, MAINT-03, MAINT-06 and MAINT-10 keep their word
+  with a new note. The coordinator checks before each merge are in
+  [V-043](VERIFICATION.md#v-043-panel-and-dialog-rows).
+- **Open and held, not merged.** #531 (F-138, streaming exports) is green, reviewed and verified by the
+  coordinator. It waits for one export above 4.5 MB per app on the Vercel preview, an owner step, and LIFE-04
+  stays partial until it merges. #499 (project panel in Projects) and #517 (product, vendor and facility panels
+  in the WMS) are green and reviewed and wait for the owner's signed in pass on the Vercel preview. In CI when
+  this was written: #472 (Crew notifications, Crew 0022), #519 (workflow engine, Core 0069), #520 (stacked on
+  #519) and #534 (the browser API client for MAINT-07). #498 (Crew 0023, Pulse 0039), #504 (Core 0068) and #512
+  (Pulse 0040) wait for #472.
+- **Stream reports.** T-14 is final with 14 PRs merged, #513 the last. T-26 is final with ten merged and #531
+  open. T-13 and the Core shared services stream are not final. The T-26 report claims LIFE-01 as IMPLEMENTED.
+  The row stays PARTIALLY IMPLEMENTED: the matrix holds no claim for the WMS, Projects or Pulse part, and T-18
+  still lists it. What the reports leave for a person is in [`OWNER_REVIEW.md`](OWNER_REVIEW.md), OR-130 to OR-134
+  and the gap rows.
 
 - **Three breakages on `main`, all fixed.** F-139: a permissions scan test in `inline-role-checks.test.ts` timed
   out under load in the `packages` job after #458. #523 lists each app's files once and gives the suite a 30
@@ -32,20 +57,34 @@ DYN-18, DYN-21 and DYN-23 because the new tests cover the WMS only.
   `apps/projects/src/server/actions/_action.pinned.test.ts` failed from `126dab40` until #530 (`cb606fd1`) made
   the test expect the field.
 - **CI fixes merged on the way.** F-133 (#459), F-134 and F-135 (#485) and F-136 (#491).
-- **Migrations on `main`, applied nowhere by this work.** Core 0064 (#447), 0065 (#451) and 0066 (#452), Projects
-  0019 (#473), Pulse 0036 (#469) and 0037 (#483), Crew 0021 (#483) and Ledger 0032 (#450). #451, #452, #462 and
-  #473 changed `deploy/tenant-guards/runtime.sql` and #454 added two data fix files; none was run. Projects 0017
-  and 0018 came with #440 and #441, merged the same day outside the fan-out.
+- **Migrations on `main`, applied nowhere by this work.** Core 0064 (#447), 0065 (#451), 0066 (#452) and 0067
+  (#511), Projects 0019 (#473), Pulse 0036 (#469), 0037 (#483) and 0038 (#500), Crew 0021 (#483) and Ledger 0032
+  (#450) and 0033 (#484). Pulse 0038 and Ledger 0033 grant on `core.notification_items`, so Core 0066 runs before
+  them, as the documented order gives. #451, #452, #462, #473 and #511 changed
+  `deploy/tenant-guards/runtime.sql` and #454 added two data fix files; none was run. Projects 0017 and 0018 came
+  with #440 and #441, merged the same day outside the fan-out. `main` now holds Core through 0067, Pulse through
+  0038, Ledger through 0033, Crew through 0021 and Projects through 0019.
 - **No deployment.** Every merge used `[skip deploy]`, so nothing was deployed to production.
 - **Held back.** AZ-03 stays PARTIALLY IMPLEMENTED after F-137 (#522): Ledger and the WMS still read CRM accounts
   without the board rule. AZ-23 (#470), LIFE-05 (#451), DYN-13 (#516) and FB-01 (#473) are IMPLEMENTED and not
   verified. LIFE-04 stays partial: the CRM, Crew and Projects exports need F-138 before a large workspace can
-  download on Vercel.
+  download on Vercel, and the T-26 report counts the Ledger export as a fourth that is built in memory.
 - **CI on `main`.** The run on `e2955970` finished green. `main` was red on the one Projects unit test named
   above between `126dab40` and `cb606fd1`, and green again in every job on `5ec686cc` (Actions run 51281176466:
   the WMS job, the DB tests and the production builds included) and on `5c2f7618` (Actions run 51284642895).
-  The run on the tip, `98bc6a4c`, was still queued when this was written.
-- **Not yet run.** The nightly suites last ran on `4d9fb3f7`, before these merges.
+  The run on `98bc6a4c` finished green (Actions run 51285440530). After it, the runs on `691a3587`
+  (51290151003), `c9d6796b` (51292214105), `6612de9e` (51295206579) and `76803aa5` (51297747346) finished green.
+  The runs on `acfe457e` (51294658473) and `a15667b5` (51298458184) were cancelled in the queue by the next push
+  before any job started, so nothing failed in them. The run on the tip, `a6877571`, finished green (Actions
+  run 51298486158).
+- **Nightly.** The nightly suites last ran green on `4d9fb3f7`, before these merges. The scheduled run of
+  December 23 started on `acfe457e` (Actions run 51294728897), which holds every merge through #511. It ended
+  red in three of 16 jobs. `config-matrix` passed both matrix steps and the service isolation step, then failed
+  in the reader comparison: Projects reports 14 surfaces where the comparison lists 11, and the three fallback
+  surfaces of FB-01, FB-02 and FB-06 are not in that list. `role-http (crew)` failed on 11 of 177 pairs and
+  `role-http (projects)` on 48 of 776. The build and screens jobs of all eight apps passed. No F-n item exists
+  for these yet, and the failing pairs were not read.
+  [V-043](VERIFICATION.md#v-043-panel-and-dialog-rows) has the detail. FB-01, FB-02 and FB-06 keep their hold.
 
 | PR   | Title                                                                                                                          | Merge      | Rows                                                                   | Migration   |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------ | ---------- | ---------------------------------------------------------------------- | ----------- |
@@ -124,6 +163,18 @@ Merged after #525, in merge order:
 | #507 | T-26: offer the data export before removal and in the recovery period (LIFE-04)   | `5ec686cc` | LIFE-04                               | None                  |
 | #510 | T-14: Move avatar, checkbox, switch, empty state and user picker into @kitstak/ui | `5c2f7618` | UX-02                                 | None                  |
 | #528 | T-13: Move the API route plumbing into @kitstak/auth/route-runner                 | `98bc6a4c` | CORE-14, MAINT-03, MAINT-06, MAINT-07 | None                  |
+
+Merged after #528, in merge order:
+
+| PR   | Title                                                                                       | Merge      | Rows                        | Migration   |
+| ---- | ------------------------------------------------------------------------------------------- | ---------- | --------------------------- | ----------- |
+| #492 | T-25: customer panel in Projects, replacing the customer strip (UX-09)                      | `691a3587` | UX-09                       | None        |
+| #513 | T-14: one dialog and side panel source in @kitstak/ui (UX-01, UX-02)                        | `c9d6796b` | UX-01, UX-02                | None        |
+| #511 | Shared documents service in Core (CORE-16)                                                  | `acfe457e` | CORE-16, ME-12, MAINT-10    | Core 0067   |
+| #500 | Pulse notifications on the shared notification service (CORE-17)                            | `6612de9e` | CORE-17, MAINT-10           | Pulse 0038  |
+| #484 | Ledger notifications on the shared notification service (CORE-17)                           | `76803aa5` | CORE-17, MAINT-10           | Ledger 0033 |
+| #532 | T-13: Move the Crew and Ledger database guard into @kitstak/db/guarded-db                   | `a15667b5` | CORE-14, MAINT-03, MAINT-06 | None        |
+| #533 | T-13: Move the CSV and paged answers of Pulse and Ledger into @kitstak/auth/route-responses | `a6877571` | CORE-14, MAINT-03, MAINT-06 | None        |
 
 ### December 21, 2026 UTC. Production reconciliation
 

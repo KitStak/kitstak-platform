@@ -16,18 +16,25 @@ a row short of IMPLEMENTED, or its PRs name a part that remains. The PR list is 
       T-10 stays verified complete with these as its accepted limitation.
 - [ ] T-13. One API error contract in all seven apps, and one copy each of the database scope, auth wrapper,
       plan gate, origin rule, CSP builder, server action runner, API route runner and environment loader (#453,
-      #463, #482, #489, #495, #503, #509, #514, #518, #527, #528). CORE-14, MAINT-03, MAINT-06 and MAINT-07 are
-      partial. Remaining: clients that read the handling table in five apps, `db.ts`, the access readers, the
-      response helpers, the WMS and Portal wrappers, and the `guard` that the route runner leaves optional.
+      #463, #482, #489, #495, #503, #509, #514, #518, #527, #528). The Crew and Ledger database guard is one
+      module, and so are the CSV and paged answers of Pulse and Ledger (#532, #533). CORE-14, MAINT-03, MAINT-06
+      and MAINT-07 are partial. Remaining: clients that read the handling table in five apps (#534 is open), the
+      Pulse `db.ts`, which waits for the guard policy choice OR-132, the access readers, the Crew and Projects
+      file answers, the WMS and Portal wrappers, and the `guard` that the route runner leaves optional.
 - [ ] T-14. Shared label primitives, one 403 screen, the Projects create menu as data, the view only lists, WMS
       dashboard permissions, palette and phone menu filtering, WMS sentence case and fewer offers of missing apps
       (#448, #455, #464, #471, #481, #486, #496, #497, #502). Menus, ScrollX, avatar, checkbox, switch, empty state
       and user picker moved into `@kitstak/ui`, and the Crew and Pulse palette actions are data (#501, #510, #516).
-      DYN-13, DYN-16 (with #525), DYN-19 and UX-03 are implemented. Remaining: the open items of DYN-14, UX-01,
-      UX-04 to UX-06 and UX-08, and the twelve primitive families of UX-02 that are still copied.
+      The dialog of five apps and the side panel of three come from one source (#513). DYN-13, DYN-16 (with
+      #525), DYN-19 and UX-03 are implemented. The stream ended with 14 PRs merged. Remaining: the open items of
+      DYN-14, UX-01, UX-04 to UX-06 and UX-08, the ten primitive families of UX-02 that are still copied, and the
+      CRM and Projects side panels.
 - [ ] T-16. Every application manifest carries typed lifecycle rules with tests (#505). CAP-05 is implemented.
-      The shared notification service exists in Core with Core 0066, and no app reads or writes through it yet
-      (#452). CORE-17 is partial. Remaining: the six app moves of CORE-17, Crew first, and CORE-15, not started.
+      The shared notification service exists in Core with Core 0066 (#452), and Pulse and Ledger write and read
+      through it (#500, #484, Pulse 0038, Ledger 0033). CORE-17 is partial. The shared documents service exists
+      in Core with Core 0067, and no app is on it yet (#511). CORE-16 is partial. Remaining: the Crew move of
+      CORE-17, open in #472, then Projects, the CRM and the WMS, the app moves of CORE-16, and CORE-15, open in
+      #519 and not merged.
 - [ ] T-17. `shipment.confirmed.v1` runs from the WMS to Pulse (#469) and `time_entry.approved.v1` from a Crew
       approval to Pulse (#483). EVT-06 counts three of seven types with quote approval. Remaining: four event
       types, and the owner's choice of effects in the other apps for a shipment and for approved hours.
@@ -45,13 +52,17 @@ a row short of IMPLEMENTED, or its PRs name a part that remains. The PR list is 
       limits and unsettled paths of DB-05, and the import and column rewrite paths of DB-08.
 - [ ] T-24. The database locks the header of an issued Ledger invoice (#450). Remaining for DB-09: the documents
       that still read live data, listed for the owner in `READINESS.md` 9.3.
-- [ ] T-25. The entity panel section contract, server resolver and panel component exist (#446, #449).
-      Remaining: its hosts and the six entity types.
+- [ ] T-25. The entity panel section contract, server resolver and panel component exist (#446, #449), and
+      Projects hosts the customer panel (#492). Remaining: the project panel (#499) and the product, vendor and
+      facility panels in the WMS (#517), both held for the owner's pass on a Vercel preview, the employee panel
+      and the other host apps.
 - [ ] T-26. Export everything is on `main` for all six apps, Portal offers it before removal and in the recovery
       period, the retention policy is built with Core 0065, a lapsed plan destroys no data, and first activation
       makes the defaults in Crew, Ledger and CRM (#451, #462, #478, #479, #480, #487, #488, #493, #494, #506, #507).
-      LIFE-05 and LIFE-06 are implemented. Remaining: F-138 for the size of the CRM, Crew and Projects ZIP, the
-      owner's approval of the retention policy and terms text, and Core 0065 on production.
+      LIFE-05 and LIFE-06 are implemented. The stream ended with ten PRs merged and one open. Remaining: F-138
+      in #531, which streams the CRM, Crew, Projects and Ledger exports and is held for one export above 4.5 MB
+      per app on the Vercel preview, the owner's approval of the retention policy and terms text, and Core 0065
+      on production.
 
 Rows with no task also moved. The nine structural rows and DYN-12 are verified complete, and DYN-18, DYN-21 and
 DYN-23 are implemented (#445, #475). DYN-25, DYN-27 and AZ-10 are partial with the owner decisions named in the
@@ -62,8 +73,10 @@ See [V-035](VERIFICATION.md#v-035-structural-architecture-tests),
 [V-036](VERIFICATION.md#v-036-standalone-fallbacks), [V-037](VERIFICATION.md#v-037-plan-role-and-state-gates),
 [V-038](VERIFICATION.md#v-038-fan-out-implementation-evidence), [V-039](VERIFICATION.md#v-039-authorization-rows),
 [V-040](VERIFICATION.md#v-040-lifecycle-retention-and-manual-materials),
-[V-041](VERIFICATION.md#v-041-shared-server-modules-and-services) and
-[V-042](VERIFICATION.md#v-042-interface-and-event-rows) for the evidence and its limits.
+[V-041](VERIFICATION.md#v-041-shared-server-modules-and-services),
+[V-042](VERIFICATION.md#v-042-interface-and-event-rows), [V-043](VERIFICATION.md#v-043-panel-and-dialog-rows),
+[V-044](VERIFICATION.md#v-044-shared-documents-service), [V-045](VERIFICATION.md#v-045-notification-moves) and
+[V-046](VERIFICATION.md#v-046-database-guard-and-route-answers) for the evidence and its limits.
 
 ## December 20 implementation checkpoint
 

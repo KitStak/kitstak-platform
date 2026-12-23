@@ -4,6 +4,197 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-046 Database guard and route answers
+
+December 23, 2026. CORE-14, MAINT-03 and MAINT-06, from task T-13. No row is verified complete on this entry and no
+status word changes. Both PRs claim the three rows as partial and claim no change for MAINT-07. The state of CI on
+`main` and the coordinator checks are in [V-043](#v-043-panel-and-dialog-rows). Every test named here runs in PR CI.
+
+- **CORE-14, MAINT-03 · the database guard.** #532 `a15667b5`. `packages/db/src/guarded-db.test.ts`: "refuses a
+  schema or probe table name that is not a plain identifier", "refuses a role name that is not a plain identifier
+  on each check, without a query" and "makes nothing and reads no setting until it is used".
+  `src/server/db.pinned.test.ts` in Crew and Ledger, 17 tests each, were written against the old copies and pass
+  unchanged after the move. They pin the probe statement by statement, the opening statement of a guarded query
+  and transaction, how long a ready, failed or unsure answer is kept, the production refusal and every message.
+  `src/server/db.ts` in Crew and Ledger is now a binding over `@kitstak/db/guarded-db`, and those two files are
+  its only importers on `main`. The PR also ran the guard tests of both apps against a real Postgres 16, before
+  and after, on a local database.
+- **The Pulse guard stays.** `apps/pulse/src/server/db.ts` is still its own copy, and it differs in behavior, not
+  only in names. It checks that row security is active on every workspace table, treats a failed ROLLBACK in the
+  probe as inconclusive, checks a ready answer again after 30 seconds and refuses an inconclusive check in
+  production. Crew and Ledger keep a ready answer until a statement is refused and go ahead guarded on an
+  inconclusive check. Neither policy was changed. Which one all three share is OR-132.
+- **CORE-14, MAINT-03, MAINT-06 · the CSV and paged answers.** #533 `a6877571`.
+  `packages/auth/src/route-responses.test.ts`: "puts meta next to data, and only for a withMeta answer", "cannot
+  be faked by data that only looks like a withMeta answer", "keeps only letters, digits, dot, dash and underscore"
+  and "sends an attachment that is never cached or sniffed, with one byte order mark".
+  `src/server/http/api.pinned.test.ts` in Pulse, 19 tests, and Ledger, 30 tests, pin the CSV answer and the
+  `{ data, meta }` body against the old code and pass unchanged. `withMeta`, `successBody`, `safeFileName` and
+  `csvResponse` live once in `@kitstak/auth/route-responses`, imported by the Pulse and Ledger `http/api.ts`
+  only. The Ledger `fileResponse` stays in the app and uses the shared `safeFileName`.
+- **What stays copied.** The Pulse `db.ts`, the access readers and the WMS and Portal wrappers. Crew `csvRoute`
+  and `apiFileRoute` and Projects `apiFileRoute` clean file names by other rules and send other headers: Crew adds
+  no byte order mark and sends a sandbox policy on files. Sharing them would change what those apps send, so they
+  stay local. The browser API client move, `@kitstak/contracts/api-client` for MAINT-07, is #534 and is not
+  merged.
+
+## V-045 Notification moves
+
+December 23, 2026. CORE-17 and MAINT-10, from task T-16. No row is verified complete on this entry and no status
+word changes. CORE-17 stays PARTIALLY IMPLEMENTED: two of six apps are on the shared service. The state of CI on
+`main` and the coordinator checks are in [V-043](#v-043-panel-and-dialog-rows). Every test named here runs in PR
+CI.
+
+- **CORE-17 · Pulse.** #500 `6612de9e`, with Pulse 0038. `apps/pulse/src/server/domain/notifications.db.test.ts`,
+  9 tests: "tells the readers of an alert through the shared table, worded for the reader", "skips a reader who
+  turned that kind off", "lets pulse_app reach only Pulse rows of the active workspace", "copies forward what an
+  earlier release still writes to pulse.notifications", "copies the rows that existed once, keeps their ids, and
+  is safe to run again" and "sweeps only what was read more than 90 days ago, and no other app". Pulse writes,
+  lists, counts, marks read, puts away and sweeps through `@kitstak/notifications` with `app = 'pulse'`. The
+  screens and the wording are the same. The service gained one function, `removeLinkedNotifications`, because the
+  Core table has no foreign key to a Pulse alert or job: removing sample data and "Delete all Pulse data" now
+  remove those notifications by name, and two tests cover it. The `pulse_app` test is skipped when the database
+  guard is off. Pulse 0038 grants `pulse_app` its own rows of the active organization, adds a copy forward
+  trigger for inserts and updates and a delete forward trigger on `pulse.notifications`, and copies the existing
+  rows once with their ids.
+- **CORE-17 · Ledger.** #484 `76803aa5`, with Ledger 0033.
+  `apps/ledger/src/server/domain/notifications.db.test.ts`, 6 tests: "keeps a notification as a Ledger row, worded
+  per reader, unread until the list is read", "lets ledger_app reach only Ledger rows of the active workspace",
+  "copies forward what an earlier release still writes to ledger.notifications", "copies the rows that existed
+  once, keeps their ids, and is safe to run again", "sweeps only what was read more than 90 days ago" and "removes
+  the workspace's Ledger notifications with its books, and nobody else's". Seven write sites moved to one call,
+  `notifyPeople`. Ledger 0033 grants `ledger_app` its own rows, adds the copy forward trigger and copies the
+  existing rows once. It has no delete forward, so a row that the earlier release's sweep deletes from
+  `ledger.notifications` keeps its Core copy until the new sweep removes it.
+- **What the row still lacks.** Crew is open in #472 with Crew 0022. Projects, the CRM and the WMS still write
+  their own tables. `pulse.notifications` and `ledger.notifications` stay in place with their triggers and are no
+  longer read or written by the code. A later release drops them. Rollback is a redeploy of the earlier release,
+  which reads its own table. A notification made by the new code in between is in the Core table only.
+- **Differences kept.** Each sweep now runs once per workspace where the earlier one ran one statement over all
+  of them. From the Claude review of #484, not a bug: the Ledger `purgeOldNotifications` stops the cleanup run if
+  one workspace errors.
+- **Logins.** The coordinator ran a probe on a local throwaway database after `runtime.sql`. The restricted
+  logins `kitstak_ledger` and `kitstak_pulse` inherit `ledger_app` and `pulse_app`. So the Ledger cleanup delete
+  on `core.notification_items` and the old Pulse sweep, a delete on `pulse.notifications` that fires the delete
+  forward trigger, both ran with no permission error under a restricted login with a workspace set.
+  `kitstak_auth`, `kitstak_scoped` and `kitstak_portal` hold no grant on `core.notification_items`. On
+  production, a read only catalog query of 2026-12-23 shows every table in `core`, `pulse`, `crew` and `ledger`
+  owned by `postgres`. The triggers run with the writer's rights, so on the earlier single login path they pass
+  when the app login is the table owner. Which login each app uses in production cannot be read from the
+  repository. It is an owner check before the release (`OWNER_REVIEW.md`, release step 8).
+- **MAINT-10.** Status unchanged. The notification storage of Pulse and Ledger now lives in
+  `packages/platform/notifications`.
+
+## V-044 Shared documents service
+
+December 23, 2026. CORE-16, ME-12 and MAINT-10, from the Core shared services stream (T-15 in the matrix). No row is verified complete on this entry. CORE-16
+moves from MISSING to PARTIALLY IMPLEMENTED. ME-12 moves down from IMPLEMENTED to PARTIALLY IMPLEMENTED on the
+word of the PR. The state of CI on `main` and the coordinator checks are in
+[V-043](#v-043-panel-and-dialog-rows). The test named here runs in PR CI.
+
+- **CORE-16.** #511 `acfe457e`, with Core 0067. `packages/platform/documents/test/documents.test.ts`, 15 tests,
+  runs in its own `documents` CI job on the migrated database: "says what a file is from its bytes, whatever the
+  sender calls it", "never reaches another organization or another app, by id or by record", "returns the bytes
+  only for the record the caller checked", "refuses rows the service would never write, in the table itself",
+  "notices stored bytes that no longer match their checksum" and "gives a role nothing until its app grants it,
+  and then only its organization". `@kitstak/documents` and `core.document_files` exist. Row level security is
+  on and nothing is granted. Each app grants its own role its own rows in the migration that moves it.
+  `deploy/tenant-guards/runtime.sql` names the table and revokes it from `kitstak_auth`, `kitstak_scoped` and
+  `kitstak_portal`. No app imports `@kitstak/documents` on `main`, so no file is stored or read through it and no
+  screen changed. Bytes are kept in the row. `storage = 'object'` is in the table for the CRM and the WMS and is
+  not read yet. The moves are in [`CAPABILITY_REGISTRY.md`](CAPABILITY_REGISTRY.md) section 8.2.
+- **Notes on the service, none of them a bug today.** From the Claude review: an organization setting that is not
+  a uuid makes the policy cast fail, so the statement is refused, and `listDocuments` stops at 500 rows with no
+  sign that more exist. From the T-26 stream: `sweepDocuments` needs a plan hold before an app runs it. Each is
+  a check for the first app move.
+- **ME-12.** The PR claims PARTIALLY IMPLEMENTED: `core.document_files` is where a documents read model can
+  start, and it holds no rows until an app moves. The row was IMPLEMENTED on
+  [V-018](#v-018-integrated-preview), for document codes in the Core catalog with an accepted limitation. The two
+  disagree, and the more conservative word is kept. No evidence was withdrawn: V-018 stands for what it tested.
+  Which reading of ME-12 holds is OR-134.
+- **MAINT-10.** Status unchanged. The new shared code is under `packages/platform/`, and its table is in `core`
+  under the `document_` prefix.
+
+## V-043 Panel and dialog rows
+
+December 23, 2026. UX-09, UX-01 and UX-02, from tasks T-25 and T-14. No row is verified complete on this entry and
+no status word changes. Every test named here runs in PR CI.
+
+This entry and V-044 to V-046 cover the seven PRs merged after #528, from `691a3587` (#492) to `a6877571` (#533).
+Every one had all its CI checks green on its head before the merge: 17 or 18 passed on each head and 1 or 2 were
+skipped. On `main`, the runs on `691a3587` (Actions run 51290151003), `c9d6796b` (51292214105), `6612de9e`
+(51295206579) and `76803aa5` (51297747346) finished green. The runs on `acfe457e` (51294658473) and `a15667b5`
+(51298458184) were cancelled in the queue by the next push before any job started. Nothing failed in them, and
+the next run on `main` holds their commit. The run on the tip, `a6877571`, finished green (Actions run
+51298486158).
+
+The scheduled nightly run of December 23 started on `acfe457e` (Actions run 51294728897), the first since
+`4d9fb3f7`. It holds #492, #513 and #511 and none of the four later merges. It ended red: 13 of 16 jobs passed
+and three failed. All eight build and screens jobs passed, and so did the role HTTP jobs of the CRM, Ledger,
+Portal, Pulse and the WMS. In `config-matrix`, the worker rehearsal, the service isolation step across the seven
+logins and both configuration matrix steps passed, with legacy readers and with all Core readers. The step after
+them, "Compare both reader modes for every app and plan", stopped on Projects: 14 surfaces in configuration C-00
+against the 11 that `packages/config-matrix/src/reader-comparison.ts` lists. That matches the three fallback
+surfaces of #460 and #473 (FB-01, FB-02 and FB-06) in the Projects `config-matrix.matrix.test.ts`, which that
+list does not name. The step "T-06 request isolation on recycled connections" was skipped after it.
+`role-http (crew)` failed on 11 of 177 pairs and `role-http (projects)` on 48 of 776, the same count in each plan
+state. The failing pairs are in the report artifacts of the run and were not read for this entry. A nightly
+failure becomes an F-n item, and none is assigned yet. FB-01, FB-02 and FB-06 keep their hold at IMPLEMENTED:
+their matrix steps passed, and the job that runs them did not.
+
+Coordinator checks before each merge, on the merge of the PR head with `main` at the time: the head unchanged,
+every check green, no open review thread, the latest Claude review "No issues found", the diff read, and a local
+combined run. That run was `@kitstak/config` 10 tests, permissions 127, config-matrix 252, the four `@kitstak/db`
+scan tests 13 and `deploy/*.test.mjs` 136, with typecheck and lint of the touched packages and the Prettier check.
+For #511, #500, #484, #532 and #533 the coordinator also ran all seven migration sets in the documented order on
+a fresh Postgres 16, each ending with exit 0, and the tenant guard scripts `deploy/tenant-guards/*.sql`, exit 0.
+Tests on the merged trees: `@kitstak/notifications` 17, `@kitstak/documents` 15, Ledger `notifications.db.test.ts`
+6, Pulse `notifications.db.test.ts` with `reports.db.test.ts` 20, `packages/db/src/architecture.db.test.ts` 3, the
+Crew guard and http tests 103, the Ledger guard and http tests 108, the Pulse http tests 72, `@kitstak/auth` 146
+passed and 7 skipped, and `guarded-db.test.ts`. Security reviews: #492 on exactly its merged head. #511 on
+`1c41c7d` and #484 on `4163dda`, with each PR's own files byte identical on the merged head. #500 on `516804e`,
+with only merges of `main` since. #532 on `aa247c89a` and #533 on `5d2e8eca3`, their merged heads. One local
+failure is known and is not a regression: Ledger `bills.db.test.ts`, 4 tests about WMS purchase order matches,
+fails on `main` in a database without the WMS seed and is green in CI.
+
+- **UX-09.** #492 `691a3587`. `apps/projects/src/server/integrations/entity-panel/customer.test.ts`: "a locked
+  app adds nothing and is never read", "a view only app adds a read only section with no action", "a person
+  without the role in an app does not get its section, and it is never read", "never accepts a CRM or warehouse
+  role from the request context" and "counts orders only in the warehouses where the role is placed".
+  `customer-panel.db.test.ts` beside it: "shows CRM rows by the CRM board visibility rule", "shows no private
+  board to a person who is not an admin, whatever a custom role holds" and "bounds Core warehouse roles by the
+  warehouse profile and client list". `GET /api/v1/customers/[id]/panel` in Projects returns the customer and the
+  sections this person may see: Overview, Relationship, Warehouse and Projects. The Ledger and Pulse sections
+  have no loader and do not show. The client card on the project Overview replaces the customer strip, and
+  `apps/projects/src/features/integrations/client-card.tsx` is the one file on `main` that imports
+  `@kitstak/ui/entity-panel`. One behavior changed: the Overview no longer shows warehouse numbers, contacts and
+  other deals inline. They are in the panel and are checked per person, where the strip showed CRM and WMS data
+  to anyone who could read the project. CRM rows follow the shared board rule of F-137.
+- **UX-09 · limits.** The PR records a browser pass on a local production build with the plan gate on. Its last
+  test plan item is not ticked: the same pass signed in on a Vercel preview, an owner step (OR-131). The row
+  stays partial. One of six entity types has a host, in one app. The project panel (#499) and the product, vendor
+  and facility panels in the WMS (#517) are green, reviewed and held for that same pass. The PR names two gaps it
+  did not fix: the customer 360 route still has no per person CRM or WMS check, and `getCustomers` does not
+  filter `deleted_at`.
+- **UX-01, UX-02.** #513 `c9d6796b`. `packages/ui/src/dialog-primitives.test.tsx`: "gives focus back to the
+  button that opened a dialog from state", the same for a drawer, "starts a side panel with a form in its first
+  field" and "shows a field between a confirm question and its buttons". `packages/ui/src/return-focus.test.ts`
+  replaces three app copies. `components/ui/dialog.tsx` in CRM, Projects, Pulse, Crew and Ledger and
+  `components/ui/drawer.tsx` in Pulse, Crew and Ledger are re-exports of `packages/ui/src/primitives`. Behavior
+  changed: in CRM and Projects a dialog opened from state gives focus back to the control that opened it, Pulse
+  dialog footers wrap on narrow screens, and `ConfirmDialog` takes a field in four more apps. The PR records a
+  browser pass on a local production build of the five apps. UX-01 held a baseline note until now, and this is
+  its first test evidence.
+- **UX-01, UX-02 · what stays per app.** The CRM and Projects side panels focus the panel itself on open, where
+  the shared one starts in the first field. `apps/crm/e2e/item-panel.spec.ts` asserts the CRM behavior, so that
+  move needs a browser run first. The WMS has its own component set. On `main` the Portal also keeps its own
+  `components/ui/dialog.tsx`, which the PR does not name. The screen by screen sweep of wizards is not done. Ten
+  primitive families are still copied: breadcrumbs, combobox, date picker, feedback, input, select, table, tabs,
+  toast and page header. Feedback and tabs differ by app and wait for a choice (OR-128).
+- **T-14 final report.** The stream ended with #513, its fourteenth merged PR. Its report claims the status the
+  matrix already holds for DYN-13, DYN-14, DYN-16, DYN-19, UX-01 to UX-06 and UX-08, so no other row moves. What
+  it left for a person is in [`OWNER_REVIEW.md`](OWNER_REVIEW.md).
+
 ## V-042 Interface and event rows
 
 December 23, 2026. UX-02, UX-09, DYN-13 and EVT-06, from tasks T-14, T-25 and T-17. No row is verified complete on
@@ -138,8 +329,9 @@ Every one had all its CI checks green on its head before the merge. On `main`, t
 `apps/projects/src/server/actions/_action.pinned.test.ts`, from `126dab40` until `cb606fd1`: #490 and #527 were
 each green alone and crossed, and #530 fixed the test. The run on `5ec686cc` was green in every job, the WMS job,
 the DB tests and the production builds included (Actions run 51281176466), and so was the run on `5c2f7618`
-(Actions run 51284642895). The run on the tip, `98bc6a4c`, was still queued when this was written. The nightly
-suites last ran on `4d9fb3f7`, before any fan-out merge.
+(Actions run 51284642895). The run on `98bc6a4c` finished green (Actions run 51285440530). The nightly suites
+last ran on `4d9fb3f7`, before any fan-out merge, until the run that
+[V-043](#v-043-panel-and-dialog-rows) records.
 
 - **AZ-03.** #522 `b76d47dc`, fix F-137. `apps/projects/src/server/integrations/crm-visibility.db.test.ts`: "shows
   a guest on one board only that board: no deal, value, contact, update or total from another", "shows a guest with
