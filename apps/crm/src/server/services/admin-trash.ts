@@ -397,7 +397,7 @@ export async function restoreGroup(ctx: ServiceContext, groupId: string): Promis
 async function purgeOne(ctx: ServiceContext, type: TrashType, id: string): Promise<void> {
   await inTransaction(ctx, async (tx) => {
     if (type === 'board') {
-      const board = await requireBoardOwner(tx, id);
+      const board = await requireBoardOwner(tx, id, 'crm.trash.purge');
       if (!board.deletedAt) throw new BadRequestError('Move the board to the trash first');
       await tx.db.delete(boards).where(and(eq(boards.id, id), eq(boards.orgId, tx.orgId)));
       await publish(tx.db, {
@@ -410,7 +410,7 @@ async function purgeOne(ctx: ServiceContext, type: TrashType, id: string): Promi
     }
     if (type === 'group') {
       const group = await loadDeletedGroup(tx, id);
-      await requireBoardOwner(tx, group.boardId);
+      await requireBoardOwner(tx, group.boardId, 'crm.trash.purge');
       await tx.db.delete(groups).where(eq(groups.id, id));
       return;
     }
@@ -420,7 +420,7 @@ async function purgeOne(ctx: ServiceContext, type: TrashType, id: string): Promi
       .where(and(eq(items.id, id), eq(items.orgId, tx.orgId)))
       .limit(1);
     if (!item?.deletedAt) throw new NotFoundError('Item');
-    await requireBoardOwner(tx, item.boardId);
+    await requireBoardOwner(tx, item.boardId, 'crm.trash.purge');
     await tx.db.delete(items).where(eq(items.id, id));
   });
 }

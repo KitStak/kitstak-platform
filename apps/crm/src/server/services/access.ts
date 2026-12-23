@@ -14,7 +14,7 @@ import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { boardMembers, boards, items, workspaceMembers, workspaces } from '@/server/db/schema';
 import { ForbiddenError, NotFoundError } from '@/server/http/errors';
 import { isGuest, type ServiceContext } from './context';
-import { adminMay } from '../rbac/authorize';
+import { adminMay, type AdminRight } from '../rbac/authorize';
 
 export type AccessMode = 'read' | 'write';
 
@@ -85,12 +85,15 @@ export async function requireBoard(
   return row.board;
 }
 
-/** Whether the caller is the board owner (or an org admin) — required for destructive board ops. */
-export async function requireBoardOwner(ctx: ServiceContext, boardId: string): Promise<BoardRow> {
+/** Whether the caller is the board owner (or an org admin) — required for destructive board ops. `right` is what lets an admin in. */
+export async function requireBoardOwner(
+  ctx: ServiceContext,
+  boardId: string,
+  right: AdminRight = 'crm.boards.read_all',
+): Promise<BoardRow> {
   const row = await loadBoardAccessRow(ctx, boardId, { includeArchived: true, includeDeleted: true });
   if (!row || !canSee(ctx, row)) throw new NotFoundError('Board');
-  if (ctx.userId === null || adminMay(ctx, 'crm.boards.read_all') || row.boardRole === 'owner')
-    return row.board;
+  if (ctx.userId === null || adminMay(ctx, right) || row.boardRole === 'owner') return row.board;
   if (row.board.createdBy === ctx.userId) return row.board;
   throw new ForbiddenError('Only board owners can do that');
 }

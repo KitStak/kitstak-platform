@@ -20,7 +20,7 @@ export function crmAllows(
   return permissionIds(permission).every((id) => domainAccess('crm', who, id, { orgId: reader.orgId }).allow);
 }
 
-/** What only an organization owner or admin reaches in the CRM. The registry names each one. */
+/** What only an organization owner or admin reaches in the CRM (naming billing managers: the owner alone). */
 export type AdminRight =
   | 'crm.boards.read_all'
   | 'crm.trash.purge'
@@ -29,7 +29,8 @@ export type AdminRight =
   | 'crm.audit.read'
   | 'core.org.update'
   | 'core.teams.update'
-  | 'core.billing.start_trial';
+  | 'core.billing.start_trial'
+  | 'core.billing.assign_managers';
 
 /**
  * Asks the central check for an admin right, with the CRM roles the person holds. The grants of a custom role are

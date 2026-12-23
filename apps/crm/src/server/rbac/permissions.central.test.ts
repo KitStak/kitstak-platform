@@ -41,6 +41,13 @@ describe('CRM roles through the central model', () => {
     },
   );
 
+  it('only the owner names billing managers', () => {
+    for (const role of ORG_ROLES)
+      expect(adminMay({ orgId: 'org', userId: 'user', roles: [role] }, 'core.billing.assign_managers')).toBe(
+        role === 'owner',
+      );
+  });
+
   it('gives no admin right for the grants of a custom role', () => {
     const custom = { app: 'crm', role: 'custom:1', permissions: ['crm.boards.read_all'], scopes: {} };
     const ctx = { orgId: 'org', userId: 'user', roles: parseRoles('guest'), assignments: [custom] };

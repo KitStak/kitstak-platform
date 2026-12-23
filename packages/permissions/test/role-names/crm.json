@@ -105,13 +105,6 @@
     "why": "Only an owner or admin turns a deal into an approved quote. No permission says that, so the role names decide."
   },
   {
-    "file": "apps/crm/src/server/services/seat-limit.ts",
-    "compares": "roles.includes(",
-    "count": 1,
-    "kind": "rule",
-    "why": "Only an owner adds or removes a billing manager, on top of the permission to change members."
-  },
-  {
     "file": "apps/crm/src/server/services/shell-workspace.ts",
     "compares": ".role === 'owner'",
     "count": 3,
