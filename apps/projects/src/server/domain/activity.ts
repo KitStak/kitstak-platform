@@ -75,6 +75,14 @@ export async function logActivity(
   );
 }
 
+/**
+ * Older automation runs did not record destination projects. Their summaries and rule names
+ * cannot be checked against current access, so only the status is shown.
+ */
+export function readableActivityMeta(verb: string, meta: Record<string, unknown>): Record<string, unknown> {
+  return verb === 'automation.ran' && !Array.isArray(meta.targetProjectIds) ? { status: meta.status } : meta;
+}
+
 function toDTO(row: typeof activity.$inferSelect): ActivityDTO {
   return {
     id: row.id,
@@ -88,12 +96,7 @@ function toDTO(row: typeof activity.$inferSelect): ActivityDTO {
     field: row.field,
     before: row.before,
     after: row.after,
-    // Older runs did not record destination projects. Their summaries and rule
-    // names cannot be checked against current access.
-    meta:
-      row.verb === 'automation.ran' && !Array.isArray(row.meta.targetProjectIds)
-        ? { status: row.meta.status }
-        : row.meta,
+    meta: readableActivityMeta(row.verb, row.meta),
     createdAt: isoRequired(row.createdAt),
   };
 }
@@ -140,7 +143,7 @@ export async function stripActivityMoney(
 
 /** History stays in the original project when a task moves. Check both locations
  * before pagination, including the two project keys stored on each move event. */
-async function visibleActivity(ctx: DomainContext): Promise<SQL> {
+export async function visibleActivity(ctx: DomainContext): Promise<SQL> {
   // Check-ins can contain snapshots from several projects and have no projectId.
   const { visibleGoalsWhere } = await import('./goals');
   const readableGoals = db

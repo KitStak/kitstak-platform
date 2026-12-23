@@ -70,22 +70,59 @@ async function memberRole(
   return row?.role ?? null;
 }
 
+/** The role without the member lookup: `explicit` is the actor's own row in `project_members`, if any. */
+function roleWithMember(
+  ctx: DomainContext,
+  project: Project,
+  explicit: ProjectRole | null,
+): ProjectRole | null {
+  return effectiveProjectRole({
+    orgRole: projectOrgRole(ctx.assignments, ctx.orgRole, project.id),
+    memberRole: explicit,
+    visibility: project.visibility,
+    isProjectOwner: project.ownerId === ctx.userId,
+  });
+}
+
+/** Null when the row is outside the actor's org or reach, `'owner'` for a non-user actor, else undefined. */
+function fixedRole(ctx: DomainContext, project: Project): ProjectRole | null | undefined {
+  if (project.orgId !== ctx.orgId) return null;
+  if (ctx.actorKind !== 'user') return 'owner';
+  const reach = projectReach(ctx.assignments);
+  if (reach !== 'all' && !reach.includes(project.id)) return null;
+  return undefined;
+}
+
 /** Role of the actor on a loaded project row (null = no access). */
 export async function roleForProject(
   ctx: DomainContext,
   project: Project,
   executor: Executor = db,
 ): Promise<ProjectRole | null> {
-  if (project.orgId !== ctx.orgId) return null;
-  if (ctx.actorKind !== 'user') return 'owner';
-  const reach = projectReach(ctx.assignments);
-  if (reach !== 'all' && !reach.includes(project.id)) return null;
-  const explicit = await memberRole(executor, project.id, ctx.userId);
-  return effectiveProjectRole({
-    orgRole: projectOrgRole(ctx.assignments, ctx.orgRole, project.id),
-    memberRole: explicit,
-    visibility: project.visibility,
-    isProjectOwner: project.ownerId === ctx.userId,
+  const fixed = fixedRole(ctx, project);
+  if (fixed !== undefined) return fixed;
+  return roleWithMember(ctx, project, await memberRole(executor, project.id, ctx.userId));
+}
+
+/** `roleForProject` for many loaded rows with one member query, in the order of `rows`. */
+export async function rolesForProjects(
+  ctx: DomainContext,
+  rows: readonly Project[],
+  executor: Executor = db,
+): Promise<(ProjectRole | null)[]> {
+  const fixed = rows.map((row) => fixedRole(ctx, row));
+  const lookup = rows.filter((_, index) => fixed[index] === undefined).map((row) => row.id);
+  const members =
+    lookup.length === 0
+      ? []
+      : await executor
+          .select({ projectId: projectMembers.projectId, role: projectMembers.role })
+          .from(projectMembers)
+          .where(and(inArray(projectMembers.projectId, lookup), eq(projectMembers.userId, ctx.userId)));
+  const explicit = new Map(members.map((member) => [member.projectId, member.role]));
+  return rows.map((row, index) => {
+    const known = fixed[index];
+    return known !== undefined ? known : roleWithMember(ctx, row, explicit.get(row.id) ?? null);
   });
 }
 

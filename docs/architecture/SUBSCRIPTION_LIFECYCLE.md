@@ -455,7 +455,7 @@ through while the app is view only and refuses it (402) only when the app is loc
 
 | App      | Route                               | Who may download                                                                               |
 | -------- | ----------------------------------- | ---------------------------------------------------------------------------------------------- |
-| CRM      | `GET /api/v1/export/everything.zip` | `data:export`                                                                                  |
+| CRM      | `GET /api/v1/export/everything.zip` | Org owner or admin with `data:export` who sees every board                                     |
 | WMS      | `GET /api/exports/everything.zip`   | Admin with `settings.company_settings.update`, every warehouse and client, no data restriction |
 | Projects | `GET /api/v1/export/everything.zip` | Org owner or admin who reaches every project and sees money everywhere                         |
 | Pulse    | `GET /api/v1/export/everything.zip` | `export:run`; money columns follow the reader's sight                                          |

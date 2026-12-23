@@ -33,26 +33,36 @@ export async function publishWorkflow(
   const e = contract.schema.parse(event);
   if (e.tenantId !== org || source !== contract.source) throw new Error('Wrong workflow scope');
   const body = JSON.stringify(e);
-  const inserted = rows(
+  // Separate statements in the caller's transaction: a restricted publisher's delivery policy
+  // checks that the event it points at is its own, and it can only see that row once it is
+  // written. Nothing is read back from a delivery, which belongs to the consumer.
+  const targets = rows(
     await tx.execute(sql`with locked as materialized (
  select pg_advisory_xact_lock(hashtextextended(${'workflow:' + org + ':' + e.type + ':' + e.entityId},0))
- ), targets as materialized (
- select distinct n.module as consumer from locked, core.entitlements n
- where n.org_id=${org}::uuid and n.revoked_at is null
- and n.module in (${sql.join(
+ )
+ select distinct n.module from locked, core.entitlements n
+ where n.org_id=${org}::uuid and n.revoked_at is null and n.module in (${sql.join(
    live.map((c) => sql`${c}`),
    sql`,`,
- )})
- ), saved as (
- insert into core.event_outbox(id,org_id,kind,source,entity_id,body)
- select ${e.eventId}::uuid,${org}::uuid,${e.type},${source},${e.entityId},${body}::jsonb from locked
- where exists(select from targets)
- on conflict(id) do nothing returning id,org_id)
- insert into core.event_deliveries(org_id,event_id,consumer)
- select saved.org_id,saved.id,targets.consumer from saved cross join targets
- returning consumer`),
-  );
-  if (inserted.length) return 'published';
+ )})`),
+  )
+    .map((row) => String(row.module))
+    .filter((module) => live.includes(module));
+  const saved = targets.length
+    ? rows(
+        await tx.execute(sql`insert into core.event_outbox(id,org_id,kind,source,entity_id,body)
+ values(${e.eventId}::uuid,${org}::uuid,${e.type},${source},${e.entityId},${body}::jsonb)
+ on conflict(id) do nothing returning id`),
+      )
+    : [];
+  if (saved.length) {
+    await tx.execute(sql`insert into core.event_deliveries(org_id,event_id,consumer)
+ select ${org}::uuid,${e.eventId}::uuid,destinations.consumer from unnest(array[${sql.join(
+   targets.map((c) => sql`${c}`),
+   sql`,`,
+ )}]::text[]) as destinations(consumer)`);
+    return 'published';
+  }
   const [existing] = rows(
     await tx.execute(sql`select org_id=${org}::uuid and source=${source} and kind=${e.type}
  and entity_id=${e.entityId} and body=${body}::jsonb as same from core.event_outbox where id=${e.eventId}::uuid`),

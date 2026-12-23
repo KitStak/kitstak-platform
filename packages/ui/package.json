@@ -42,7 +42,8 @@
     "./primitives/spinner": "./src/primitives/spinner.tsx",
     "./primitives/label-color": "./src/primitives/label-color.ts",
     "./primitives/badge": "./src/primitives/badge.tsx",
-    "./primitives/color-picker": "./src/primitives/color-picker.tsx"
+    "./primitives/color-picker": "./src/primitives/color-picker.tsx",
+    "./entity-panel": "./src/entity-panel/index.ts"
   },
   "scripts": {
     "lint": "eslint .",

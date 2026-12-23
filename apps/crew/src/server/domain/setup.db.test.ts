@@ -1,12 +1,14 @@
 /** Settings, the default site, upsertVendorKind, the claim step and the Phase 0 seed, against the local database. */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { withOrg } from '@/server/db/scope';
 import { dbGuardStatus } from '@/server/db/system';
 import { KITSTAK_PLAN, seedPhase0 } from '@/server/db/seed/phase0';
 import { inTx, type DomainContext } from '@/server/domain/_shared';
 import { freshCrewAccess } from '@/server/domain/access';
-import { claimCrewOwnership, whoRunsCrew } from '@/server/domain/roles';
+import { createPerson, getPerson } from '@/server/domain/people';
+import { claimCrewOwnership, ensureSetupOnOpen, whoRunsCrew } from '@/server/domain/roles';
 import { ensureSetup, listSites } from '@/server/domain/settings';
+import { createSite } from '@/server/domain/sites';
 import { upsertVendorKind } from '@/server/domain/vendors';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 
@@ -105,5 +107,124 @@ describe.skipIf(!ready)('Crew setup rows', () => {
       [org.orgId],
     );
     expect(counts[0]).toEqual({ areas: 10, rules: 2 });
+  });
+});
+
+/**
+ * First activation (LIFE-01): an org made in the Portal has an owner from the first day, so the
+ * claim step never runs for it. The first open by someone who may manage Crew makes the default site.
+ */
+describe.skipIf(!ready)('Crew default site on first open', () => {
+  const orgs: TestOrg[] = [];
+  const makeOrg = async (label: string): Promise<TestOrg> => {
+    const made = await createTestOrg(label);
+    orgs.push(made);
+    return made;
+  };
+  const open = async (ctx: DomainContext) => ensureSetupOnOpen(ctx, await freshCrewAccess(ctx));
+  const settingsRows = async (org: TestOrg) =>
+    (await org.query('select 1 from crew.settings where org_id = $1', [org.orgId])).length;
+
+  afterAll(async () => {
+    for (const made of orgs) await made.destroy();
+  }, 120_000);
+
+  it('a new org with an owner gets one default site on first open', async () => {
+    const org = await makeOrg('crew-open-owner');
+    const owner = await org.member('owner', 'Open Owner');
+    // The claim is closed to this org, so nothing but the first open can make the site.
+    expect(await whoRunsCrew(owner)).toMatchObject({ hasOwner: true, canClaim: false });
+    await expect(claimCrewOwnership(owner)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(await listSites(owner.orgId)).toHaveLength(0);
+
+    await open(owner);
+    const sites = await listSites(owner.orgId);
+    expect(sites).toHaveLength(1);
+    expect(sites[0]).toMatchObject({
+      code: 'MAIN',
+      name: 'Main site',
+      timezone: 'America/Chicago',
+      isDefault: true,
+      weekStart: 0,
+    });
+    expect(await settingsRows(org)).toBe(1);
+
+    // Opening again changes nothing, and the first person lands on the default site.
+    await open(owner);
+    expect((await listSites(owner.orgId)).map((site) => site.id)).toEqual([sites[0]!.id]);
+    const added = await createPerson(owner, { firstName: 'Ana', lastName: 'Ruiz', number: 'A1' });
+    expect((await getPerson(owner, added.id)).person.homeSiteId).toBe(sites[0]!.id);
+  });
+
+  it('two first opens at once make one default site and one settings row', async () => {
+    const org = await makeOrg('crew-open-race');
+    const owner = await org.member('owner', 'Race Owner');
+    const admin = await org.member('admin', 'Race Admin');
+    await Promise.all([open(owner), open(admin), open(owner), open(admin)]);
+    const rows = await org.query<{ code: string; is_default: boolean }>(
+      'select code, is_default from crew.sites where org_id = $1',
+      [org.orgId],
+    );
+    expect(rows).toEqual([{ code: 'MAIN', is_default: true }]);
+    expect(await settingsRows(org)).toBe(1);
+  });
+
+  it('adds no second default to an org that already has a site', async () => {
+    const org = await makeOrg('crew-open-has-site');
+    const owner = await org.member('owner', 'Site Owner');
+    const north = await createSite(owner, {
+      code: 'N1',
+      name: 'North',
+      timezone: 'America/Denver',
+      weekStart: 1,
+    });
+    await open(owner);
+    expect((await listSites(owner.orgId)).map((site) => [site.id, site.isDefault])).toEqual([
+      [north.id, true],
+    ]);
+    // Also when the only site is not the default one (a legacy org): the open leaves it alone.
+    await org.query('update crew.sites set is_default = false where org_id = $1', [org.orgId]);
+    await open(owner);
+    expect((await listSites(owner.orgId)).map((site) => site.code)).toEqual(['N1']);
+  });
+
+  it('makes nothing for a person who may not manage Crew', async () => {
+    const org = await makeOrg('crew-open-member');
+    await org.member('owner', 'Away Owner');
+    const member = await org.member('member', 'Plain Member');
+    await open(member);
+    expect(await listSites(member.orgId)).toHaveLength(0);
+  });
+
+  it('leaves an org with no owner to the claim step, which uses the time zone of the browser', async () => {
+    const org = await makeOrg('crew-open-claim');
+    const admin = await org.member('admin', 'Claim Admin');
+    await open(admin);
+    expect(await listSites(admin.orgId)).toHaveLength(0);
+    await claimCrewOwnership(admin, { timezone: 'America/Denver' });
+    await open(admin);
+    expect((await listSites(admin.orgId)).map((site) => [site.code, site.timezone])).toEqual([
+      ['MAIN', 'America/Denver'],
+    ]);
+  });
+
+  it('makes the default site when roles are managed in Core, where the claim is always refused', async () => {
+    const org = await makeOrg('crew-open-core');
+    const admin = await org.member('admin', 'Core Admin');
+    await org.query(
+      "insert into core.member_roles(org_id,user_id,app,template,scopes) values($1,$2,'crew','crew.admin',$3)",
+      [org.orgId, admin.userId, { site: 'all' }],
+    );
+    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'crew');
+    try {
+      expect(await whoRunsCrew(admin)).toMatchObject({ canClaim: false });
+      await expect(claimCrewOwnership(admin)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+      await Promise.all([open(admin), open(admin)]);
+      expect((await listSites(admin.orgId)).map((site) => [site.code, site.isDefault])).toEqual([
+        ['MAIN', true],
+      ]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
