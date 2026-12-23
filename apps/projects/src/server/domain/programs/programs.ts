@@ -42,6 +42,7 @@ import { logActivity } from '../activity';
 import { assertOwnerGrant } from '../owner-grant';
 import { getPeople } from '../people';
 import { assertCrmRecordVisible, crmRecordPrefill } from '@/server/integrations/crm';
+import { readableCrmLinks } from '@/server/integrations/crm-viewer';
 import { insertProject, listProjectMembers, takenProjectKeys } from '../projects';
 import {
   calendarFor,
@@ -210,6 +211,12 @@ async function listItems(
           )
         ).find((e) => e.to.type === 'crm_account' || e.from.type === 'crm_account')
       : undefined;
+    const account = accountEdge?.to.type === 'crm_account' ? accountEdge.to : accountEdge?.from;
+    // The account's kept name goes only to people the CRM would show the account to (F-195).
+    const accountName =
+      account && accountEdge?.cachedTitle && (await readableCrmLinks(ctx, [account], (to) => to)).length > 0
+        ? accountEdge.cachedTitle
+        : 'CRM account';
     const day = dayBy.get(row.id);
     const override = (row.settings as { healthOverride?: boolean } | null)?.healthOverride === true;
     const owner = row.ownerId ? owners.get(row.ownerId) : undefined;
@@ -226,12 +233,8 @@ async function listItems(
       healthAuto: !override,
       customer: row.crmCustomerId
         ? { kind: 'core', id: row.crmCustomerId, name: customerBy.get(row.crmCustomerId) ?? 'Client' }
-        : accountEdge
-          ? {
-              kind: 'crm_account',
-              id: accountEdge.to.type === 'crm_account' ? accountEdge.to.id : accountEdge.from.id,
-              name: accountEdge.cachedTitle ?? 'CRM account',
-            }
+        : account
+          ? { kind: 'crm_account', id: account.id, name: accountName }
           : null,
       owner: owner ? { id: owner.id, name: owner.name } : null,
       unit: { singular: s.unitSingular, plural: s.unitPlural },

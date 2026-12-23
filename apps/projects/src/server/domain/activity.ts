@@ -207,14 +207,23 @@ async function readableLinkedTasks(
   });
 }
 
+/** The record a task was created from, as the CRM and Pulse store it on the event. */
+function createdFrom(item: ActivityDTO) {
+  if (item.verb !== 'task.created') return undefined;
+  return item.meta.createdFrom as
+    { readonly target?: { readonly type?: string; readonly id?: string } } | undefined;
+}
+
 /**
  * "Linked Northwind renewal" names a CRM record only to people the CRM would show it to (F-195).
- * Others read "linked a record".
+ * Others read "linked a record". The record a task was created from follows the same rule.
  */
 async function stripCrmLinkNames(ctx: DomainContext, items: readonly ActivityDTO[]): Promise<ActivityDTO[]> {
   type Linked = { readonly targetType?: string; readonly targetId?: string } | null;
   const shown = new Set(
     await readableCrmLinks(ctx, items, (item) => {
+      const source = createdFrom(item)?.target;
+      if (source) return source.type && source.id ? { type: source.type, id: source.id } : null;
       if (item.verb !== 'task.link_added' && item.verb !== 'task.link_removed') return null;
       const link = (item.after ?? item.before) as Linked;
       return link?.targetType && link.targetId ? { type: link.targetType, id: link.targetId } : null;
@@ -226,9 +235,14 @@ async function stripCrmLinkNames(ctx: DomainContext, items: readonly ActivityDTO
     void _title;
     return rest;
   };
-  return items.map((item) =>
-    shown.has(item) ? item : { ...item, before: unnamed(item.before), after: unnamed(item.after) },
-  );
+  return items.map((item) => {
+    if (shown.has(item)) return item;
+    const from = createdFrom(item);
+    // The title of the task itself is in `after` and stays.
+    if (from)
+      return { ...item, meta: { ...item.meta, createdFrom: { ...from, target: unnamed(from.target) } } };
+    return { ...item, before: unnamed(item.before), after: unnamed(item.after) };
+  });
 }
 
 /** What a reader may see of each event: no hidden money, and no name of a record they cannot open. */

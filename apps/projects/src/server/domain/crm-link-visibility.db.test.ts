@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { linkRecords } from '@kitstak/db/record-links';
+import { createTaskFromExternal } from '@kitstak/pm-bridge';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import { db } from '@/server/db';
 import type { DomainContext } from './_shared';
@@ -13,7 +14,7 @@ import { addLink, listLinks, listProjectTaskLinks, refreshLinks, removeLink } fr
 import { shared } from './programs/_program';
 import { createFixtureProgram } from './programs/fixture';
 import { listRecordLinksFor } from './programs/links';
-import { getProgramDetail } from './programs/programs';
+import { getProgramDetail, listPrograms } from './programs/programs';
 import { createProject } from './projects';
 import { createTask, getTaskDetail } from './tasks';
 
@@ -116,6 +117,31 @@ describe.skipIf(!ready)('stored CRM links in Projects', () => {
         relation: 'related',
         cache: { title, status: 'Won', url: `/item/${id}` },
       });
+    // A program whose client is the private account, and a task the CRM made from the private deal.
+    await createFixtureProgram(owner, { key: 'CLNT', startDate: '2026-01-05', withSchedule: false });
+    const [client] = await org.query<{ id: string }>(
+      "select id from pm.projects where org_id = $1 and key = 'CLNT'",
+      [org.orgId],
+    );
+    await linkRecords(shared(db), {
+      orgId: org.orgId,
+      createdBy: owner.userId,
+      from: { type: 'pm_program', id: client!.id },
+      to: { type: 'crm_account', id: crm.hiddenAccount },
+      relation: 'belongs_to',
+      cache: { title: `${SECRET} account` },
+    });
+    await createTaskFromExternal(
+      db,
+      { orgId: org.orgId, userId: owner.userId },
+      {
+        source: 'crm',
+        projectId,
+        title: 'Prepare the papers',
+        link: { type: 'crm_item', id: crm.hidden, title: `${SECRET} deal` },
+      },
+      { projectsUrl: 'http://localhost' },
+    );
   });
   afterAll(async () => {
     vi.unstubAllEnvs();
@@ -151,6 +177,32 @@ describe.skipIf(!ready)('stored CRM links in Projects', () => {
     const linked = seen.taskHistory.filter((event) => event.verb === 'task.link_added');
     expect(linked).toHaveLength(3);
     expect(JSON.stringify(linked)).toContain('Spring order');
+  });
+
+  it('names the client of a program, and the record a task came from, by the same rule', async () => {
+    const read = async (ctx: DomainContext) => ({
+      listed: (await listPrograms({ ...ctx })).find((row) => row.key === 'CLNT')?.customer,
+      opened: (await getProgramDetail({ ...ctx }, 'CLNT')).customer,
+      created: (await listProjectActivity({ ...ctx }, projectId)).items.find(
+        (event) => event.verb === 'task.created' && 'createdFrom' in event.meta,
+      ),
+    });
+    const named = { kind: 'crm_account', id: crm.hiddenAccount, name: `${SECRET} account` };
+    for (const ctx of [owner, onBoard]) {
+      const seen = await read(ctx);
+      expect(seen).toMatchObject({ listed: named, opened: named });
+      expect(seen.created?.meta).toMatchObject({ createdFrom: { target: { title: `${SECRET} deal` } } });
+    }
+    const seen = await read(member);
+    expect(seen).toMatchObject({
+      listed: { ...named, name: 'CRM account' },
+      opened: { ...named, name: 'CRM account' },
+      created: {
+        after: { title: 'Prepare the papers' },
+        meta: { createdFrom: { source: 'crm', target: { type: 'crm_item', id: crm.hidden } } },
+      },
+    });
+    expect(JSON.stringify(seen)).not.toContain(SECRET);
   });
 
   it('holds for a custom CRM role: read all alone opens no board, a board membership does', async () => {
