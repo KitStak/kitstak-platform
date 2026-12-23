@@ -18,6 +18,7 @@
  *    per day a supervisor typed are kept.
  */
 import { runFeedPull } from '@kitstak/db/feed-pulls';
+import { deliverWorkflow, type Executor as EventExecutor } from '@kitstak/events';
 import 'server-only';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { jobMayRun } from '@kitstak/entitlements';
@@ -663,6 +664,31 @@ export const syncNow = scoped(async function syncNow(
 });
 
 /**
+ * Workflow events addressed to Crew (EVT-06). `work_order.released.v1` is answered by the warehouse
+ * pull, which stores a work order as one plan input by `wms_wo:<id>`, so the event, the feed pull and
+ * the timed pull land on one row. The payload is not applied. One pull answers every release that
+ * was waiting before it began. With no warehouse here there is nothing to read and the event closes.
+ */
+async function drainWorkflows(ctx: DomainContext, wmsHere: boolean, trigger: 'page' | 'cron') {
+  for (let i = 0; i < 10; i += 1) {
+    const result = await deliverWorkflow(
+      db as unknown as EventExecutor,
+      ctx.orgId,
+      'work_order.released.v1',
+      'crew',
+      async () => (await orgCrewAccess({ id: ctx.orgId, slug: ctx.orgSlug })) === 'full',
+      async (_tx, event) => {
+        if (event.tenantId !== ctx.orgId) throw new Error('Wrong workspace');
+        if (wmsHere && (await runAppSync(ctx, 'wms', trigger)).status !== 'ok')
+          throw new Error('Source refresh incomplete');
+      },
+      { fold: true },
+    );
+    if (result !== 'delivered') break;
+  }
+}
+
+/**
  * Background refresh (page load or cron): every connected app whose last run is older than 10 minutes.
  * Never throws. It writes, so it runs only while Crew is at full access for the workspace (LC-2).
  */
@@ -679,6 +705,8 @@ export const syncIfStale = scoped(async function syncIfStale(
   if (!mayRun) return;
   try {
     const states = await siblingStates(ctx.orgId);
+    // Before the freshness read, so a pull an event just ran is not run again below.
+    await drainWorkflows(ctx, states.wms.state === 'connected', trigger);
     const fresh = new Set(
       (
         await rows<{ source: string }>(

@@ -42,5 +42,6 @@ Hand-written SQL, applied by `pnpm --filter kitstak-pulse db:migrate` (`scripts/
 | `0023_repeats_handover.sql` | Adds `settings.repeats_made_by` (`pulse` or `ledger`, who made repeating company costs at the last run, written only when it changes) and `settings.repeats_pulse_since` (the day Pulse made them again after KitStak Ledger made them). Pulse makes no repeating cost run dated before that day, so a month Ledger's recurring bills covered is never made by both apps (F-130). Both null on every row, so nothing changes until the next tick. Safe to run again. |
 | `0036_shipment_events.sql` | Lets `pulse_app` read `shipment.confirmed.v1` events from the warehouse in the workspace of `pulse.org_id` (policy `pulse_workflow_read` on `core.event_outbox`). Read only. Skipped when the role is missing. Safe to run again. |
 | `0037_time_entry_events.sql` | Adds `time_entry.approved.v1` from Crew to what `pulse_app` may read under `pulse_workflow_read` on `core.event_outbox`. Read only. Skipped when the role is missing. Safe to run again. |
+| `0038_work_order_events.sql` | Adds `work_order.released.v1` from the warehouse to what `pulse_app` may read under `pulse_workflow_read` on `core.event_outbox`. Read only. Skipped when the role is missing. Safe to run again. |
 
 Add a row to the table above with each new file.

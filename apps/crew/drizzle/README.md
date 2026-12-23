@@ -114,3 +114,6 @@ default privileges of 0000). `src/server/domain/rls.db.test.ts` fails otherwise.
   `org_id, module, revoked_at` of `core.entitlements`, with policies `crew_workflow_add` and `crew_workflow_read` (that
   kind from Crew only), `crew_workflow_delivery` (a delivery of its own event to Pulse only) and
   `crew_workflow_subscription` (whether its workspace has Pulse). Skipped when the role is missing. Safe to run again.
+- **0022_work_order_events** (EVT-06). Lets `crew_app` read `work_order.released.v1` events from the warehouse in the
+  workspace of `crew.org_id` (policy `crew_workflow_inbox` on `core.event_outbox`). Read only; its receipts stay under
+  `crew_receipts` of 0019. Skipped when the role is missing. Safe to run again.
