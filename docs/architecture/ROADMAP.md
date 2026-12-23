@@ -14,41 +14,56 @@ a row short of IMPLEMENTED, or its PRs name a part that remains. The PR list is 
 - [ ] T-10 owner steps. The catalog coverage audit and the service code bindings exist as data fix files (#454).
       Remaining: run the audit on production and choose codes for the services, people and documents that have none.
       T-10 stays verified complete with these as its accepted limitation.
-- [ ] T-13. One API error contract in six of seven apps, and one copy each of the database scope, auth wrapper,
-      plan gate, origin rule and CSP builder (#453, #463, #482, #489, #495, #509, #514). Remaining: the WMS error
-      body, clients that read the handling table, `db.ts`, the access readers and the WMS and Portal wrappers.
+- [ ] T-13. One API error contract in all seven apps, and one copy each of the database scope, auth wrapper,
+      plan gate, origin rule, CSP builder, server action runner, API route runner and environment loader (#453,
+      #463, #482, #489, #495, #503, #509, #514, #518, #527, #528). CORE-14, MAINT-03, MAINT-06 and MAINT-07 are
+      partial. Remaining: clients that read the handling table in five apps, `db.ts`, the access readers, the
+      response helpers, the WMS and Portal wrappers, and the `guard` that the route runner leaves optional.
 - [ ] T-14. Shared label primitives, one 403 screen, the Projects create menu as data, the view only lists, WMS
       dashboard permissions, palette and phone menu filtering, WMS sentence case and fewer offers of missing apps
-      (#448, #455, #464, #471, #481, #486, #496, #497, #502). DYN-16 (with #525), DYN-19 and UX-03 are implemented. Remaining: the open items of DYN-13, DYN-14, UX-01, UX-02, UX-04 to UX-06 and UX-08.
+      (#448, #455, #464, #471, #481, #486, #496, #497, #502). Menus, ScrollX, avatar, checkbox, switch, empty state
+      and user picker moved into `@kitstak/ui`, and the Crew and Pulse palette actions are data (#501, #510, #516).
+      DYN-13, DYN-16 (with #525), DYN-19 and UX-03 are implemented. Remaining: the open items of DYN-14, UX-01,
+      UX-04 to UX-06 and UX-08, and the twelve primitive families of UX-02 that are still copied.
 - [ ] T-16. Every application manifest carries typed lifecycle rules with tests (#505). CAP-05 is implemented.
-      Remaining: CORE-15 and CORE-17, not started.
-- [ ] T-17. `shipment.confirmed.v1` runs from the WMS to Pulse (#469). Remaining: five of the six proposed event
-      types, and the owner's choice of CRM and Ledger effects for a shipment.
-- [ ] T-18. FB-04, FB-05, FB-08 and FB-09 are verified complete; FB-02, FB-03 and FB-06 are implemented and wait for a nightly matrix run and a preview pass (#460, #468). Remaining: FB-01, and LIFE-01
+      The shared notification service exists in Core with Core 0066, and no app reads or writes through it yet
+      (#452). CORE-17 is partial. Remaining: the six app moves of CORE-17, Crew first, and CORE-15, not started.
+- [ ] T-17. `shipment.confirmed.v1` runs from the WMS to Pulse (#469) and `time_entry.approved.v1` from a Crew
+      approval to Pulse (#483). EVT-06 counts three of seven types with quote approval. Remaining: four event
+      types, and the owner's choice of effects in the other apps for a shipment and for approved hours.
+- [ ] T-18. FB-04, FB-05, FB-08 and FB-09 are verified complete; FB-02, FB-03 and FB-06 are implemented and wait for a nightly matrix run and a preview pass (#460, #468). FB-01 is implemented with a manual material list
+      in Projects and waits for the same nightly run (#473, Projects 0019). Remaining: LIFE-01
       for the WMS, Projects and Pulse. The Portal, Crew, Ledger and CRM parts of LIFE-01 landed under T-26.
 - [ ] T-19. A role contract runs through every app's central check, with scoped user tests (#508). Remaining:
       the cases that `CONFIGURATION_MATRIX.md` section 4.4 lists as not covered.
-- [ ] T-20. Checks resolve through the permission registry (#456). AZ-21 is implemented. Remaining: the 260
-      frozen role name comparisons, AZ-22 and AZ-23 (#470, open).
+- [ ] T-20. Checks resolve through the permission registry (#456), one rule covers sensitive permissions (#490)
+      and revocation takes effect on the next request in every app (#470). AZ-21 and AZ-23 are implemented and
+      AZ-22 is partial. Remaining: the 260 frozen role name comparisons, the earlier role model editors and the
+      other open items of AZ-22, and the limits of AZ-23 that V-039 names.
 - [ ] T-21. The write integrity audit is `READINESS.md` section 9, and its gaps in billing, Ledger, Pulse,
       Projects, the WMS and CRM item writes are fixed (#457, #461, #465, #466, #467, #474, #476). Remaining: the
       limits and unsettled paths of DB-05, and the import and column rewrite paths of DB-08.
 - [ ] T-24. The database locks the header of an issued Ledger invoice (#450). Remaining for DB-09: the documents
       that still read live data, listed for the owner in `READINESS.md` 9.3.
-- [ ] T-25. The entity panel section contract and server resolver exist (#446). Remaining: the panel component,
-      its hosts and the six entity types.
-- [ ] T-26. Export everything is on `main` for CRM, Crew and the WMS, a lapsed plan destroys no data, and first
-      activation makes the defaults in Crew, Ledger and CRM (#462, #478, #479, #480, #487, #488, #493, #506).
-      LIFE-06 is implemented. Remaining: F-138 for the size of the CRM and Crew ZIP, the Projects export (#494), the
-      export offer before removal (#507) and the retention policy (#451).
+- [ ] T-25. The entity panel section contract, server resolver and panel component exist (#446, #449).
+      Remaining: its hosts and the six entity types.
+- [ ] T-26. Export everything is on `main` for all six apps, Portal offers it before removal and in the recovery
+      period, the retention policy is built with Core 0065, a lapsed plan destroys no data, and first activation
+      makes the defaults in Crew, Ledger and CRM (#451, #462, #478, #479, #480, #487, #488, #493, #494, #506, #507).
+      LIFE-05 and LIFE-06 are implemented. Remaining: F-138 for the size of the CRM, Crew and Projects ZIP, the
+      owner's approval of the retention policy and terms text, and Core 0065 on production.
 
-Rows with no task also moved. The nine structural rows and DYN-12, DYN-18, DYN-21 and DYN-23 are verified complete
-(#445, #475). DYN-25, DYN-27 and AZ-10 are partial with the owner decisions named in the matrix (#458, #475, #477).
-AZ-03 returns to partial until F-137 (#522) merges.
+Rows with no task also moved. The nine structural rows and DYN-12 are verified complete, and DYN-18, DYN-21 and
+DYN-23 are implemented (#445, #475). DYN-25, DYN-27 and AZ-10 are partial with the owner decisions named in the
+matrix (#458, #475, #477). AZ-03 stays partial after F-137 (#522): Ledger and the WMS still read CRM accounts
+without the board rule.
 
 See [V-035](VERIFICATION.md#v-035-structural-architecture-tests),
-[V-036](VERIFICATION.md#v-036-standalone-fallbacks), [V-037](VERIFICATION.md#v-037-plan-role-and-state-gates)
-and [V-038](VERIFICATION.md#v-038-fan-out-implementation-evidence) for the evidence and its limits.
+[V-036](VERIFICATION.md#v-036-standalone-fallbacks), [V-037](VERIFICATION.md#v-037-plan-role-and-state-gates),
+[V-038](VERIFICATION.md#v-038-fan-out-implementation-evidence), [V-039](VERIFICATION.md#v-039-authorization-rows),
+[V-040](VERIFICATION.md#v-040-lifecycle-retention-and-manual-materials),
+[V-041](VERIFICATION.md#v-041-shared-server-modules-and-services) and
+[V-042](VERIFICATION.md#v-042-interface-and-event-rows) for the evidence and its limits.
 
 ## December 20 implementation checkpoint
 

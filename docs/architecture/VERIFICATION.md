@@ -4,6 +4,181 @@
 to; evidence for an older revision does not approve a changed implementation. Binary evidence lives on the PR or as a
 CI artifact (ADR-002); the per-task index is in [`evidence/`](evidence/).
 
+## V-042 Interface and event rows
+
+December 23, 2026. UX-02, UX-09, DYN-13 and EVT-06, from tasks T-14, T-25 and T-17. No row is verified complete on
+this entry. DYN-13 moves from PARTIALLY IMPLEMENTED to IMPLEMENTED. The other three stay partial with a new note.
+The state of CI on `main` is in [V-039](#v-039-authorization-rows). Every test named here runs in PR CI.
+
+- **UX-02.** #501 `7b756673` and #510 `5c2f7618`. `packages/ui/src/menu-primitives.test.tsx` covers the dropdown
+  menu, the context menu and the sideways scroll region, with "draws a menu row with its icon, description and
+  shortcut, and hides the shortcut on touch". `packages/ui/src/form-primitives.test.tsx` covers avatar, checkbox,
+  switch, empty state and user picker. The app files of CRM, Projects, Pulse, Crew and Ledger are re-exports. Both
+  PRs record a browser pass on a local production build. Still copied per app: breadcrumbs, combobox, date picker,
+  dialog, drawer, feedback, input, select, table, tabs, toast and page header. Feedback and tabs differ by app and
+  wait for a choice (OR-128). The squash commit of #510 names UX-01. Its row is UX-02.
+- **UX-09.** #449 `5bb7ca44`. `packages/ui/src/entity-panel/entity-panel.test.tsx`, with "shows one tab per section
+  the server sent, in order, and the first section", "marks a view only section and offers no action, even if one
+  was sent", "never shows a section the server did not send" and "says so when a section could not be read and
+  keeps the others". The component matches the resolver of #446 by structure. No app imports
+  `@kitstak/ui/entity-panel` on `main`, so no host and none of the six entity types shows it yet.
+- **DYN-13.** #516 `6aeafd8c`, on top of #464 and #486. `apps/crew/src/features/command/palette-actions.test.ts`
+  and `apps/pulse/src/features/command/palette-actions.test.ts`: "offers nobody an action their role does not
+  include" and "follows grants, not the role name". The earlier evidence stands: Projects `create-menu.test.ts` and
+  the Crew and Pulse `nav.test.ts`. Not verified: the tests are unit tests per menu, the claim that no other hand
+  built menu exists rests on the audit of #486, and no browser run covers it. One behavior changed: the Crew "Do
+  something" group now follows `crew:read` and the person's grants.
+- **EVT-06.** #483 `031d4437`, with Crew 0021 and Pulse 0037. `apps/crew/src/server/domain/week-events.db.test.ts`
+  runs under the `crew_app` login: "publishes the approved hours once, addressed to Pulse only", "publishes nothing
+  on reopen and the next version on the second approval", "publishes nothing for a workspace without Pulse, and the
+  approval still commits" and "refuses every other kind, source, consumer and workspace from the Crew login".
+  `apps/pulse/src/server/domain/time-entry-events.db.test.ts`: "one Crew pull answers a burst, and a later run
+  reads nothing for it" and "waits while Pulse is view only and runs once access is back (D5)".
+  `packages/platform/events/test/workflows.test.ts` and `packages/contracts/src/events/workflow.test.ts` cover the
+  route and the contract. Three of seven types are delivered: quote approval, `shipment.confirmed.v1` and
+  `time_entry.approved.v1`. Work order released, inventory received, production completed and invoice paid are not
+  built. Projects and Ledger store no effect for approved hours (OR-118). The open points are in
+  [`INTEGRATION_MATRIX.md`](INTEGRATION_MATRIX.md) section 9.3.
+
+## V-041 Shared server modules and services
+
+December 23, 2026. CORE-14, CORE-17, MAINT-03, MAINT-06, MAINT-07 and MAINT-10, from tasks T-13 and T-16. No row is
+verified complete on this entry. CORE-17 moves from MISSING to PARTIALLY IMPLEMENTED and MAINT-03 from INCONSISTENT
+to PARTIALLY IMPLEMENTED. The state of CI on `main` is in [V-039](#v-039-authorization-rows). Every test named here
+runs in PR CI.
+
+- **CORE-14, MAINT-06, MAINT-07 · the WMS error shape.** #503 `f8d29418`.
+  `apps/wms/tests/unit/foundation-f3/api-error-contract.test.ts`, "WMS answers API errors in the one contract",
+  parses every failure body with the shared schema and checks that the older sibling keys stay.
+  `apps/wms/tests/unit/foundation-f4a/api-client.test.ts` covers the WMS client reading through `readApiError`. All
+  seven apps now answer in the one error object. The WMS body keeps `success`, `code`, `fieldErrors`, `requestId`
+  and `planUrl` beside it. A reader outside the repository that took `error` as a string must change (OR-127). The
+  print agent reader and the generic export provider envelope were not changed. On `main` only the WMS client and
+  the Portal launcher call `readApiError`.
+- **CORE-14, MAINT-03, MAINT-06, MAINT-07 · the action runner.** #527 `126dab40`.
+  `packages/auth/src/action-runner.test.ts`, and `src/server/actions/_action.pinned.test.ts` in Crew, Ledger,
+  Projects and Pulse. The pinned tests were written against the old copies and pass unchanged after the move. #530
+  `cb606fd1` is a test only fix: #490 added `signedInAt` to the Projects context and the pinned test of #527 listed
+  every field, so the Projects unit job failed on `main` until the test expected the new field.
+- **CORE-14, MAINT-03, MAINT-07 · the environment loader.** #518 `b47894db`.
+  `packages/auth/src/server-env.test.ts`, and `src/server/env.characterization.test.ts` beside `env.test.ts` in
+  Crew, Ledger, Pulse, Projects, CRM and Portal. The PR found thirteen differences between the six copies. Twelve
+  are kept as options or local fields, not unified, and one could never apply (OR-129). `siblingAppUrls` reads
+  `NODE_ENV` when called, where the app copies had it fixed at build time.
+- **CORE-14, MAINT-03, MAINT-06, MAINT-07 · the route runner.** #528 `98bc6a4c`.
+  `packages/auth/src/route-runner.test.ts`, and `src/server/http/api.pinned.test.ts` in Crew, Ledger, Projects and
+  Pulse. The order of the origin guard, session, plan gate, permission check and org scope is one module. Crew
+  keeps its permission check before the org scope, Ledger and Pulse inside it. `guard` is optional in the runner's
+  call type (`RouteCall` in `packages/auth/src/route-runner.ts`), so a binding that passes none runs with no origin
+  or content type check and no test fails. Four differences between the Crew and Ledger routes are kept (OR-129).
+- **What stays copied.** `db.ts`, the access readers, the response helpers (`withMeta`, `csvResponse` and the file
+  responses) and the WMS and Portal wrappers. MAINT-03 moves to PARTIALLY IMPLEMENTED on the word of #527 and #528.
+  #518, merged between them, still called the row INCONSISTENT. The copies named here are the part that remains
+  under either word.
+- **CORE-17, MAINT-10.** #452 `ef30eaee`, with Core 0066.
+  `packages/platform/notifications/test/notifications.test.ts` runs in its own `notifications` CI job on the
+  migrated database: "never crosses an organization, a reader or an app", "replaces the older notification about
+  the same subject, for that reader only", "holds the same rules in the table as in code" and "gives a guarded app
+  role nothing until its own runner grants it". The service and `core.notification_items` exist. No app imports
+  `@kitstak/notifications` on `main`, and the six app tables are still the ones written. The moves, Crew first, are
+  in [`CAPABILITY_REGISTRY.md`](CAPABILITY_REGISTRY.md) section 8.1. MAINT-10 keeps its status.
+
+## V-040 Lifecycle, retention and manual materials
+
+December 23, 2026. LIFE-04, LIFE-05, LIFE-06 and FB-01, from tasks T-26 and T-18. No row is verified complete on
+this entry. LIFE-05 moves from MISSING to IMPLEMENTED and FB-01 from PARTIALLY IMPLEMENTED to IMPLEMENTED. The
+state of CI on `main` is in [V-039](#v-039-authorization-rows). The tests named here run in PR CI, except the
+configuration matrix check under FB-01.
+
+- **LIFE-04 · Projects export.** #494 `30234175`. `apps/projects/src/server/domain/export-everything.db.test.ts`:
+  "holds every record of this organization and none of another", "refuses everyone who cannot see all of the
+  organization", "answers the route with a ZIP for an owner, and 403 for a member" and "exports while the plan is
+  view only, and stays locked when Projects is not in the plan". `apps/projects/src/lib/csv.test.ts` and
+  `zip.test.ts` cover the formula guard and the archive. The PR records a browser pass on a local production build.
+  The ZIP is built in memory and sent as one body, so a workspace above 4.5 MB fails on Vercel until F-138. Not
+  run: an admin with money hidden on a program in the browser, attachments held in Blob storage, and the 60 second
+  limit on a large organization.
+- **LIFE-04 · the offer.** #507 `5ec686cc`. `apps/portal/src/features/billing/data-export.test.ts`: "has a path for
+  every app, under the address of the app", "is shown for every app of a plan that is set to end, pausing, paused,
+  unpaid or over" and "is shown for an app in its recovery period, also when the rest of the plan is fine".
+  `packages/billing/src/emails/render.test.ts` covers the note in the cancel scheduled and plan ended emails. The
+  browser pass checked the link addresses on a local build and followed none into another app. The CRM link opens
+  the CRM page that holds the button, because the CRM export route needs a request header. A locked app gets no
+  link. LIFE-04 stays partial on F-138: the CRM, Crew and Projects exports are buffered, and the streaming change
+  is not on `main`.
+- **LIFE-05, LIFE-06.** #451 `5b5ac491`, with Core 0065. `packages/entitlements/src/retention.test.ts` and
+  `retention.db.test.ts`: "removing an app starts a 90 day recovery period and the app is view only", "a contract
+  extends the period for that organization only", "a legal hold removes the end: never eligible, and listed last in
+  the report", "restoration: adding the app again after the retention end gives full access with the same data",
+  "expiry: from the retention end the app is eligible, still view only, and no row changed" and "the database
+  refuses to turn purge on, and refuses a hold that is not named one".
+  `packages/billing/src/retention-words.test.ts` covers the billing screen line. LIFE-05 is not verified: the owner
+  has not approved the written policy or the terms text of [`SUBSCRIPTION_LIFECYCLE.md`](SUBSCRIPTION_LIFECYCLE.md)
+  section 3.10 (OR-117), Core 0065 is applied nowhere, and the staff CLI was run by hand only. There is no purge
+  job, by decision. LIFE-06 keeps its status and gains the two expiry tests.
+- **FB-01.** #473 `46fc40fd`, with Projects 0019. `apps/projects/src/server/domain/materials.db.test.ts`, "keeps a
+  manual material list per project, scoped to the org and to project access", runs in PR CI in an organization with
+  no WMS entitlement. The `fallback:FB-01 manual materials` surface in
+  `apps/projects/src/server/config-matrix.matrix.test.ts` adds, reads and removes a line in every configuration
+  that has Projects. It is part of the nightly suite, and no nightly run has covered `main` since the merge. The
+  screen had a browser pass on a local production build. The PR claimed VERIFIED COMPLETE. The row is held at
+  IMPLEMENTED for the same reason as FB-02 and FB-06 in [V-036](#v-036-standalone-fallbacks): the check across
+  configurations is nightly only. One test plan item of the PR is not ticked: the nightly tenant guard run that
+  accepts the new table. The list is a plan and reserves no stock. Showing WMS availability beside a line stays
+  with `projects.inventory.availability`.
+
+## V-039 Authorization rows
+
+December 23, 2026. AZ-03, AZ-22 and AZ-23, from task T-20 and fix F-137. No row is verified complete on this entry.
+AZ-23 moves from NOT REVIEWED to IMPLEMENTED. AZ-03 and AZ-22 stay PARTIALLY IMPLEMENTED with a new note.
+
+This entry and V-040 to V-042 cover the 18 PRs merged after #525, from `5bb7ca44` (#449) to `98bc6a4c` (#528).
+Every one had all its CI checks green on its head before the merge. On `main`, the run on `e2955970` finished green
+(Actions run 51266523322). `main` was red on one Projects unit test,
+`apps/projects/src/server/actions/_action.pinned.test.ts`, from `126dab40` until `cb606fd1`: #490 and #527 were
+each green alone and crossed, and #530 fixed the test. The run on `5ec686cc` was green in every job, the WMS job,
+the DB tests and the production builds included (Actions run 51281176466), and so was the run on `5c2f7618`
+(Actions run 51284642895). The run on the tip, `98bc6a4c`, was still queued when this was written. The nightly
+suites last ran on `4d9fb3f7`, before any fan-out merge.
+
+- **AZ-03.** #522 `b76d47dc`, fix F-137. `apps/projects/src/server/integrations/crm-visibility.db.test.ts`: "shows
+  a guest on one board only that board: no deal, value, contact, update or total from another", "shows a guest with
+  no CRM board no CRM part at all", "does not let a person link a record on a board they cannot see", "goes by the
+  organization membership, not the role the Projects context carries" and "gives a member with a custom role that
+  holds read all no private board". `packages/db/src/crm-read-visibility.test.ts` covers the shared rule, and
+  `apps/portal/src/server/search/sources/visibility.db.test.ts` still passes on it. The PR claims IMPLEMENTED with
+  a live retest open. The row is held at PARTIALLY IMPLEMENTED because reads that the PR names still skip the rule
+  on `main`: `apps/ledger/src/server/domain/crm-accounts.ts` and `apps/wms/src/server/crm/accounts.ts` read CRM
+  accounts for the whole organization, `createProgram` links a CRM account id with no check, the deal won recipe
+  reads won deals from every board as an automation, and `pm.integration_links` shows the saved name and stage of a
+  linked record to every project reader. The owner decisions are OR-124 to OR-126. The V-018 evidence stands for
+  what it tested.
+- **AZ-22.** #490 `ee806ee6`. `packages/permissions/test/sensitive.test.ts` covers the rule.
+  `packages/permissions/test/sensitive-paths.test.ts` reads every source file: "has the rule, a gateway to it, or a
+  listed reason on every file that writes a grant" and "keeps no exception that is no longer needed".
+  `src/server/domain/sensitive-rule.db.test.ts` in Pulse and Crew: "refuses a new default role that holds sensitive
+  permissions, even from the owner". `apps/projects/src/server/domain/owner-grant.test.ts` and
+  `owner-grant.db.test.ts`, and `packages/billing/src/server/role-lifecycle.test.ts` for the billing manager grant.
+  The row stays partial: the editors of the earlier role model in Pulse, Crew, Ledger, the WMS, the CRM, Projects
+  and billing do not ask for an organization owner or admin or a recent sign in, separation of duties is a warning
+  only, and no test proves that every use of a sensitive permission is audited.
+  [`PERMISSION_REGISTRY.md`](PERMISSION_REGISTRY.md) section 5.7 lists the 11 open items. The choices are OR-119 to
+  OR-123.
+- **AZ-23.** #470 `452fc41a`. `src/server/revocation.db.test.ts` in Pulse, Crew, Ledger, Projects and Portal: with
+  one unchanged session, a lowered or removed role, a deactivated member and a deleted member row are each refused,
+  or given an empty list, on the next call.
+  `apps/crm/src/server/services/__tests__/revocation.integration.test.ts`: "R2: a ks_live token stops with 401 as
+  soon as its owner has a sign in block" and "stays open for a member in good standing, and closes at the next
+  heartbeat once they are deactivated". `apps/crm/src/server/realtime/sse.test.ts`: "closes when the check throws
+  (fails closed)". `apps/wms/tests/unit/revocation/revocation.test.ts`: "a removed role assignment is refused with
+  403 on the next call" and "R4: the cached dashboard drops the snapshot alert as soon as the permission is gone".
+  `apps/crew/src/server/domain/clock.db.test.ts`: "AZ-23: an ended person is refused at the very next punch, inside
+  the 2 minutes their person token lasts". The row is held at IMPLEMENTED, not verified: a revoked CRM stream
+  subscriber can receive change hints, ids only, for up to 25 seconds, the heartbeat check has no timeout of its
+  own and skips the next heartbeat while one check is still running, the restricted login branch of the CRM token
+  block check has no test, the CRM IP allow list is cached for 15 seconds, and the MCP server reads through a
+  shared role that is not tied to a member.
+
 ## V-038 Fan-out implementation evidence
 
 December 23, 2026. Rows that the fan-out merges moved without reaching VERIFIED COMPLETE, and rows whose note
@@ -14,7 +189,8 @@ Every PR here had all 15 CI checks green on its head before the merge: typecheck
 the production build of the apps it touched, plus the format check and the Claude review. CI ran on each PR head,
 not on the merged result. The browser screens, the role HTTP comparison and the configuration matrix are nightly
 suites and did not run per PR. The last nightly run was on `4d9fb3f7`, before the first of these merges. The
-`main` run on `e2955970` had not finished when this was written.
+`main` run on `e2955970` finished green (Actions run 51266523322). The later state of `main` is in
+[V-039](#v-039-authorization-rows).
 
 - **T-03 · MOD-06, DATA-01, DB-07.** #447 `188a011c`, with Core 0064. `packages/db/src/customer-delete-guard.db.test.ts`
   covers a referenced customer that cannot be deleted, kept links, archive and the organization cascade.
@@ -93,6 +269,7 @@ suites and did not run per PR. The last nightly run was on `4d9fb3f7`, before th
 
 AZ-03 returns from VERIFIED COMPLETE to PARTIALLY IMPLEMENTED. Its remaining part is F-137, CRM reads from
 Projects following the CRM board rule, in #522, which is open. The V-018 evidence stands for what it tested.
+#522 has since merged and [V-039](#v-039-authorization-rows) records what remains.
 
 ## V-037 Plan, role and state gates
 

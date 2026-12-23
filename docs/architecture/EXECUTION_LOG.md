@@ -7,30 +7,45 @@ exact state and the next step here before it ends, so the next session can resum
 
 ### December 22 to 23, 2026. Fan-out merges
 
-Fifty fan-out PRs and two test fixes were squash merged to `main` after #444, from `ce228c1d` (#459) to
-`4abdd8ec` (#525). Each PR took one row, one fix or one slice of a task. None edited the matrix, the verification
-record, this log or the roadmap. This entry and four verification entries bring those up to date.
+Sixty-seven fan-out PRs and three test fixes were squash merged to `main` after #444, from `ce228c1d` (#459) to
+`98bc6a4c` (#528). Each PR took one row, one fix or one slice of a task. None edited the matrix, the verification
+record, this log or the roadmap. This entry and eight verification entries bring those up to date.
 [V-035](VERIFICATION.md#v-035-structural-architecture-tests) records the structural rows,
 [V-036](VERIFICATION.md#v-036-standalone-fallbacks) the standalone fallbacks and
 [V-037](VERIFICATION.md#v-037-plan-role-and-state-gates) the plan, role and state gates.
 [V-038](VERIFICATION.md#v-038-fan-out-implementation-evidence) holds every row that moved without reaching
-VERIFIED COMPLETE. The matrix counts 122 of 182 rows verified complete, up from 109. Six rows that a PR claimed as verified are held at IMPLEMENTED: FB-02 and FB-06 until the nightly matrix runs on `main`, FB-03 until a preview pass, and DYN-18, DYN-21 and DYN-23 because the new tests cover the WMS only.
+VERIFIED COMPLETE through #525. The 18 PRs merged after it are in
+[V-039](VERIFICATION.md#v-039-authorization-rows),
+[V-040](VERIFICATION.md#v-040-lifecycle-retention-and-manual-materials),
+[V-041](VERIFICATION.md#v-041-shared-server-modules-and-services) and
+[V-042](VERIFICATION.md#v-042-interface-and-event-rows), and none of them verifies a row. The matrix counts 122
+of 182 rows verified complete, up from 109, and 22 implemented. Seven rows that a PR claimed as verified are held
+at IMPLEMENTED: FB-01, FB-02 and FB-06 until the nightly matrix runs on `main`, FB-03 until a preview pass, and
+DYN-18, DYN-21 and DYN-23 because the new tests cover the WMS only.
 
-- **Two breakages on `main`, both fixed.** F-139: a permissions scan test in `inline-role-checks.test.ts` timed
+- **Three breakages on `main`, all fixed.** F-139: a permissions scan test in `inline-role-checks.test.ts` timed
   out under load in the `packages` job after #458. #523 lists each app's files once and gives the suite a 30
   second limit. F-140: the CORE-01 architecture test of #445 counted direct `createAuth` calls and did not know
   the shared wrapper that #489 moved five apps onto, so `packages` failed at `25612373`. #526 teaches it
-  `createAppAuth`. Both PRs were green alone; the failure came from the two together.
+  `createAppAuth`. Both PRs were green alone; the failure came from the two together. The third has no F-n
+  item: #490 added `signedInAt` to the Projects context and #527 added a test that lists every field of it, so
+  `apps/projects/src/server/actions/_action.pinned.test.ts` failed from `126dab40` until #530 (`cb606fd1`) made
+  the test expect the field.
 - **CI fixes merged on the way.** F-133 (#459), F-134 and F-135 (#485) and F-136 (#491).
-- **Migrations on `main`, applied nowhere by this work.** Core 0064 (#447), Ledger 0032 (#450) and Pulse 0036
-  (#469). #462 changed `deploy/tenant-guards/runtime.sql` and #454 added two data fix files; none was run.
-  Projects 0017 and 0018 came with #440 and #441, merged the same day outside the fan-out.
+- **Migrations on `main`, applied nowhere by this work.** Core 0064 (#447), 0065 (#451) and 0066 (#452), Projects
+  0019 (#473), Pulse 0036 (#469) and 0037 (#483), Crew 0021 (#483) and Ledger 0032 (#450). #451, #452, #462 and
+  #473 changed `deploy/tenant-guards/runtime.sql` and #454 added two data fix files; none was run. Projects 0017
+  and 0018 came with #440 and #441, merged the same day outside the fan-out.
 - **No deployment.** Every merge used `[skip deploy]`, so nothing was deployed to production.
-- **Held back.** AZ-03 returns to PARTIALLY IMPLEMENTED until F-137 (#522) merges. AZ-23 waits
-  for #470, the Projects export for #494 and LIFE-05 for #451. The CRM and Crew exports need F-138 before a
-  large workspace can download on Vercel.
-- **Not yet run.** The nightly suites last ran on `4d9fb3f7`, before these merges, and the `main` run on
-  `e2955970` had not finished when this was written.
+- **Held back.** AZ-03 stays PARTIALLY IMPLEMENTED after F-137 (#522): Ledger and the WMS still read CRM accounts
+  without the board rule. AZ-23 (#470), LIFE-05 (#451), DYN-13 (#516) and FB-01 (#473) are IMPLEMENTED and not
+  verified. LIFE-04 stays partial: the CRM, Crew and Projects exports need F-138 before a large workspace can
+  download on Vercel.
+- **CI on `main`.** The run on `e2955970` finished green. `main` was red on the one Projects unit test named
+  above between `126dab40` and `cb606fd1`, and green again in every job on `5ec686cc` (Actions run 51281176466:
+  the WMS job, the DB tests and the production builds included) and on `5c2f7618` (Actions run 51284642895).
+  The run on the tip, `98bc6a4c`, was still queued when this was written.
+- **Not yet run.** The nightly suites last ran on `4d9fb3f7`, before these merges.
 
 | PR   | Title                                                                                                                          | Merge      | Rows                                                                   | Migration   |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------ | ---------- | ---------------------------------------------------------------------- | ----------- |
@@ -86,6 +101,29 @@ VERIFIED COMPLETE. The matrix counts 122 of 182 rows verified complete, up from 
 | #523 | F-139: List each app's files once in the permissions scan test                                                                 | `67eb58ab` | None (F-139)                                                           | None        |
 | #526 | F-140: Teach the one identity architecture test the shared auth wrapper                                                        | `7be7e8cc` | None (F-140, the CORE-01 test)                                         | None        |
 | #525 | T-14 DYN-16: New task and New build need a project the person can add to                                                       | `4abdd8ec` | DYN-16                                                                 | None        |
+
+Merged after #525, in merge order:
+
+| PR   | Title                                                                             | Merge      | Rows                                  | Migration             |
+| ---- | --------------------------------------------------------------------------------- | ---------- | ------------------------------------- | --------------------- |
+| #449 | T-25: universal entity panel component in @kitstak/ui (UX-09)                     | `5bb7ca44` | UX-09                                 | None                  |
+| #516 | T-14: Crew and Pulse palette actions as data (DYN-13)                             | `6aeafd8c` | DYN-13                                | None                  |
+| #494 | T-26: export everything for Projects (LIFE-04)                                    | `30234175` | LIFE-04                               | None                  |
+| #451 | T-26: data retention policy with a 90 day recovery period (LIFE-05, ADR-022)      | `5b5ac491` | LIFE-05, LIFE-06                      | Core 0065             |
+| #483 | EVT-06: time_entry.approved.v1 from Crew approval to Pulse                        | `031d4437` | EVT-06                                | Crew 0021, Pulse 0037 |
+| #501 | T-14: dropdown menu, context menu and ScrollX move into @kitstak/ui (UX-02)       | `7b756673` | UX-02                                 | None                  |
+| #503 | CORE-14 WMS answers API errors in the one contract shape                          | `f8d29418` | CORE-14, MAINT-06, MAINT-07           | None                  |
+| #522 | F-137: CRM reads from Projects follow the CRM board rule (AZ-03)                  | `b76d47dc` | AZ-03 (F-137)                         | None                  |
+| #470 | AZ-23: revocation takes effect on the next request, with tests                    | `452fc41a` | AZ-23                                 | None                  |
+| #490 | AZ-22: one common rule for sensitive permissions                                  | `ee806ee6` | AZ-22                                 | None                  |
+| #527 | T-13: Move the server action runner into @kitstak/auth/action-runner              | `126dab40` | CORE-14, MAINT-03, MAINT-06, MAINT-07 | None                  |
+| #473 | Add a manual material list to projects (FB-01)                                    | `46fc40fd` | FB-01                                 | Projects 0019         |
+| #452 | Shared notification service in Core (CORE-17)                                     | `ef30eaee` | CORE-17, MAINT-10                     | Core 0066             |
+| #530 | T-13: Projects action pinned test expects signedInAt                              | `cb606fd1` | None (test fix for #527)              | None                  |
+| #518 | T-13: Share the server environment loader and common variables                    | `b47894db` | CORE-14, MAINT-03, MAINT-07           | None                  |
+| #507 | T-26: offer the data export before removal and in the recovery period (LIFE-04)   | `5ec686cc` | LIFE-04                               | None                  |
+| #510 | T-14: Move avatar, checkbox, switch, empty state and user picker into @kitstak/ui | `5c2f7618` | UX-02                                 | None                  |
+| #528 | T-13: Move the API route plumbing into @kitstak/auth/route-runner                 | `98bc6a4c` | CORE-14, MAINT-03, MAINT-06, MAINT-07 | None                  |
 
 ### December 21, 2026 UTC. Production reconciliation
 

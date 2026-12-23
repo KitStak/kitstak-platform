@@ -253,20 +253,22 @@ Everything still waiting on the owner, in three kinds. Nothing here is done from
 
 ## Open for the owner after the fan-out, 2026-12-23
 
-Fifty fan-out PRs merged on December 22 and 23 ([`EXECUTION_LOG.md`](EXECUTION_LOG.md)). Every merge skipped the
-deploy, so production has none of it. This section lists what those PRs left for a person: the release steps, the
-choices no session made, and the gaps they named and did not fix. PRs still open then (#451, #522, #483 and the
-rest) add theirs when they merge.
+Sixty-seven fan-out PRs merged on December 22 and 23 ([`EXECUTION_LOG.md`](EXECUTION_LOG.md)). Every merge skipped
+the deploy, so production has none of it. This section lists what those PRs left for a person: the release steps,
+the choices no session made, and the gaps they named and did not fix. It covers `main` through `98bc6a4c` (#528).
+A PR that merges later adds its own.
 
 **Release steps (a person runs them, after a Supabase backup)**
 
-| Step | What                                                                                                                                                                                              | From                         |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| 1    | Run the pending migrations in the documented order before the deploy. On `main` and applied nowhere: Core 0064, Projects 0017 and 0018, Pulse 0036, Ledger 0032. No build applies these by itself | #440, #441, #447, #450, #469 |
-| 2    | Apply `deploy/tenant-guards/runtime.sql` to production. LIFE-06 is not complete without it                                                                                                        | #462                         |
-| 3    | Run the read only catalog audit in `deploy/data-fixes/` on production, then the service code bindings file                                                                                        | #454                         |
-| 4    | Run the hosted lost worker check, D9 in [`INTEGRATION_MATRIX.md`](INTEGRATION_MATRIX.md). DATA-07 waits on it                                                                                     | #515                         |
-| 5    | After the release, download "Export everything" once as an admin on the hosted WMS, CRM and Crew                                                                                                  | #478, #480, #506             |
+| Step | What                                                                                                                                                                                                                                                                                       | From                                                 |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| 1    | Run the pending migrations before the deploy, in the documented order: CRM, WMS, core, Projects, Pulse, Crew, Ledger. On `main` and applied nowhere: Core 0064, 0065 and 0066, Projects 0017, 0018 and 0019, Pulse 0036 and 0037, Crew 0021, Ledger 0032. No build applies these by itself | #440, #441, #447, #450, #451, #452, #469, #473, #483 |
+| 2    | Apply `deploy/tenant-guards/runtime.sql` to production after the migrations. LIFE-06 is not complete without it, and it classifies the new tables `core.retention_policies`, `core.notification_items` and `pm.material_requirements`                                                      | #451, #452, #462, #473                               |
+| 3    | Run the read only catalog audit in `deploy/data-fixes/` on production, then the service code bindings file                                                                                                                                                                                 | #454                                                 |
+| 4    | Run the hosted lost worker check, D9 in [`INTEGRATION_MATRIX.md`](INTEGRATION_MATRIX.md). DATA-07 waits on it                                                                                                                                                                              | #515                                                 |
+| 5    | After the release, download "Export everything" once as an admin on the hosted WMS, CRM, Crew and Projects, and open one export link per app from Portal Billing                                                                                                                           | #478, #480, #494, #506, #507                         |
+| 6    | Retest F-137 on the hosted apps as a guest who is a member of one CRM board. The project customer card shows nothing from another board                                                                                                                                                    | #522                                                 |
+| 7    | Read the next nightly run on `main`: the configuration matrix checks for FB-01, FB-02 and FB-06, and the tenant guard step with the three new tables                                                                                                                                       | #460, #473                                           |
 
 **Decisions**
 
@@ -284,6 +286,19 @@ rest) add theirs when they merge.
 | OR-114 | A real HTTP 403 status on a refused page. It needs the experimental `authInterrupts` setting of Next.js. Only the WMS sends one today                                                      | #455       |
 | OR-115 | What a large workspace gets when its export passes the limit: the WMS stops at 240 seconds or 3.5 GB with no way to continue, and the Crew people file stops at 5000 people with no notice | #480, #506 |
 | OR-116 | Whether to keep six rows at IMPLEMENTED or accept them as verified: FB-02 and FB-06 (nightly matrix only), FB-03 (browser pass on a local build) and DYN-18, DYN-21, DYN-23 (WMS only)     | #460, #475 |
+| OR-117 | The written retention and deletion policy (ADR-022) and the draft terms text in `SUBSCRIPTION_LIFECYCLE.md` 3.10: approve or replace them. Purge stays off until then                      | #451       |
+| OR-118 | Whether Projects and Ledger store an effect for approved Crew hours. The event reaches Pulse only (`INTEGRATION_MATRIX.md` 9.2)                                                            | #483       |
+| OR-119 | Under Core roles a won deal automation that sets a project owner other than the person it runs as is refused. Keep that, or check the owner once when the trigger is saved                 | #490       |
+| OR-120 | Separation of duties is a warning only, and the Ledger "Approves bills" switch gives a bookkeeper both approve and pay                                                                     | #490       |
+| OR-121 | `crm.member` holds two sensitive permissions, so the rule would stop a CRM admin who is not an organization admin from changing members                                                    | #490       |
+| OR-122 | Whether the role editors of the earlier role model (Pulse, Crew, Ledger, WMS, Projects, billing managers) come under the sensitive rule now or when each app moves to Core roles           | #490       |
+| OR-123 | Whether those role editors ask for a sign in within 15 minutes. It would stop admins who change roles today on an older session                                                            | #490       |
+| OR-124 | What a project reader with no CRM role sees of the CRM. On the earlier CRM roles a member sees main boards in open workspaces and a guest only the boards they belong to                   | #522       |
+| OR-125 | Whether the Ledger and WMS reads of CRM accounts follow the CRM board rule. Today they read every account of the organization                                                              | #522       |
+| OR-126 | Whether the saved name and stage of a linked CRM record on a task or project stay visible to every project reader                                                                          | #522       |
+| OR-127 | The WMS `error` field is now an object. A client outside the repository that read it as a string must read `error.message` or the top level `code`                                         | #503       |
+| OR-128 | One progress bar color for every app, and whether a tab shows a count of 0. `feedback.tsx` and `tabs.tsx` stay copied per app until this is chosen                                         | #510       |
+| OR-129 | Thirteen differences between the app environment loaders and four between the Crew and Ledger routes, each kept as it was. Unify them or keep them                                         | #518, #528 |
 
 **Gaps the PRs named and did not fix**
 
@@ -299,7 +314,7 @@ Each becomes an F-n item in `docs/MASTER_FIX_LIST.md` when it is picked up.
 | CRM      | The CRM and Crew exports send one buffered ZIP, which Vercel refuses above 4.5 MB (F-138, open)                                                                                   | #478, #480 |
 | WMS      | A label can be paid for with no row when the transaction fails after the carrier call. Only Stamps sends an idempotency key. The order page void routes do not clear a linked RMA | #474       |
 | WMS      | The print and label routes were not fully read for DYN-27                                                                                                                         | #458       |
-| WMS      | `round9-demo-feed.test.ts` fails when it runs between 06:00 and 06:06 UTC. It failed two unrelated PRs                                                                            | #503, #517 |
+| CI       | Flaky: WMS `round9-demo-feed.test.ts` (clock, 06:00 UTC), config-matrix `ci-paired.test.ts` (5 s limit), billing `round2.test.ts` (timing), Crew `people.db.test.ts` (random id)  | CI runs    |
 | MCP      | The WMS orders tool returns `total_shipping_cost` through the shared read only role                                                                                               | #458       |
 | Billing  | A gateway webhook that lands before the retry leaves no audit line naming the person for undo cancel, pause and undo pause                                                        | #457       |
 | Portal   | A customer made in Portal has no WMS client row until the WMS gives it one                                                                                                        | #468       |
@@ -313,3 +328,20 @@ Each becomes an F-n item in `docs/MASTER_FIX_LIST.md` when it is picked up.
 | Shared   | The WMS and Portal keep their own auth wrappers                                                                                                                                   | #489       |
 | UX       | Open UX-08 items: two Ledger hints, the Projects automations tab and the "Coming soon" labels                                                                                     | #497       |
 | Projects | `createProgram` links a CRM account id with no check that it exists or that the person may see it                                                                                 | #522       |
+| Projects | The deal won recipe reads won deals from every board as an automation                                                                                                             | #522       |
+| Projects | The export is one buffered ZIP until F-138. Not checked: the 60 second limit on a large organization and attachments held in Blob storage                                         | #494       |
+| Projects | A person who may manage project members can make themselves a project owner without the sensitive rule                                                                            | #490       |
+| Projects | The material list has had no nightly tenant guard run and no hosted browser pass                                                                                                  | #473       |
+| CRM      | The token block check has no test in restricted database mode, and the stream recheck has no timeout, so a check that hangs keeps the stream open                                 | #470       |
+| CRM      | A revoked stream subscriber can get change hints, ids only, for up to 25 seconds. The IP allow list is cached for 15 seconds                                                      | #470       |
+| CRM      | `core.crm_token_org` in `deploy/tenant-guards/lookups.sql` does not look at sign in blocks, so the restricted branch needs a second query                                         | #470       |
+| MCP      | The server reads through a shared role that is not tied to a member, so removing a member does not remove MCP reads                                                               | #470       |
+| WMS      | The live dashboard cache key has no organization id. It holds the user id and the warehouse ids, and no leak was found                                                            | #470       |
+| Pulse    | The role editor treats an automation, integration or job as the workspace owner under the earlier role model                                                                      | #490       |
+| Pulse    | A failed Crew readiness check reads as "not connected", so an approved hours event that arrives then closes without a pull. The timed pull follows within 10 minutes              | #483       |
+| Portal   | The export links were not followed into the apps in the browser pass. The CRM link opens the CRM page with the button, not the file                                               | #507       |
+| Shared   | `@kitstak/notifications` has no reader or writer in any app. The six app notification tables stay until their moves                                                               | #452       |
+| Shared   | `guard` is optional in the route runner call type, so a route bound without one runs with no origin or content type check                                                         | #528       |
+| Shared   | The Pulse and Crew settings screens still offer `manager` and `supervisor` as the default role. The server refuses them                                                           | #490       |
+| Shared   | No test proves that every use of a sensitive permission writes an audit line. `setRolePermissions` has no caller outside tests                                                    | #490       |
+| UX       | The entity panel has no host yet. The user picker and an empty state were not opened in the browser pass of the moved primitives                                                  | #449, #510 |
