@@ -35,7 +35,6 @@ Next compiles them along with the app.
 
 A shared package earns its place when two apps or packages use it. These do not yet, and each has a reason to stay:
 
-- `@kitstak/config`: used by the build and test configuration of every app, not by their source.
 - `@kitstak/config-matrix`: test code. Every app's matrix tests use it.
 - `@kitstak/documents`: the shared service of CORE-16, built before its first app so that no app makes its own table.
 - `@kitstak/workflow`: the shared service of CORE-15. The WMS uses it first.
