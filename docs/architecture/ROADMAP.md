@@ -1,5 +1,102 @@
 # Roadmap
 
+## December 23 implementation checkpoint
+
+The fan-out merges of December 22 to 23 landed slices of the tasks below. No task closes on them. Each still owns
+a row short of IMPLEMENTED, or its PRs name a part that remains. The PR list is in
+[`EXECUTION_LOG.md`](EXECUTION_LOG.md).
+
+- [ ] T-03. Core 0064 refuses deleting a customer that is still in use, and the master writers are pinned
+      (#447). DATA-01 and DB-07 are implemented. Remaining: the subscription lifecycle part of MOD-06, which T-26
+      carries.
+- [ ] T-04. Retry and Dismiss with an audit row work in every inbox, and a lost worker test runs in CI (#515).
+      EVT-04 is implemented. The stream's final report leaves the same two items open. Remaining: the hosted lost
+      worker check for DATA-07 and the owner's OR-31 choices.
+- [ ] T-10 owner steps. The catalog coverage audit and the service code bindings exist as data fix files (#454).
+      Remaining: run the audit on production and choose codes for the services, people and documents that have none.
+      T-10 stays verified complete with these as its accepted limitation.
+- [ ] T-13. One API error contract in all seven apps, and one copy each of the database scope, auth wrapper, plan
+      gate, origin rule, CSP builder, server action runner, API route runner and environment loader (#453, #463,
+      #482, #489, #495, #503, #509, #514, #518, #527, #528). The Crew and Ledger database guard is one module, and
+      so are the CSV and paged answers of Pulse and Ledger (#532, #533) and the browser API client of Pulse, Crew,
+      Ledger and Projects (#534). CORE-14, MAINT-03, MAINT-06 and MAINT-07 are partial. The stream ended with 15
+      PRs merged. Remaining: screens that act on the kind and recovery of an error, the CRM client and the MCP
+      server, which do not read the contract, the Pulse `db.ts`, which waits for the guard policy choice OR-132,
+      the access readers, the Crew and Projects file answers (OR-135), the WMS and Portal wrappers, and the
+      `guard` that the route runner leaves optional.
+- [ ] T-14. Shared label primitives, one 403 screen, the Projects create menu as data, the view only lists, WMS
+      dashboard permissions, palette and phone menu filtering, WMS sentence case and fewer offers of missing apps
+      (#448, #455, #464, #471, #481, #486, #496, #497, #502). Menus, ScrollX, avatar, checkbox, switch, empty state
+      and user picker moved into `@kitstak/ui`, and the Crew and Pulse palette actions are data (#501, #510, #516).
+      The dialog of five apps and the side panel of three come from one source (#513). DYN-13, DYN-16 (with
+      #525), DYN-19 and UX-03 are implemented. The stream ended with 14 PRs merged. Remaining: the open items of
+      DYN-14, UX-01, UX-04 to UX-06 and UX-08, the ten primitive families of UX-02 that are still copied, and the
+      CRM and Projects side panels.
+- [ ] T-16. Every application manifest carries typed lifecycle rules with tests (#505). CAP-05 is implemented. The
+      shared notification service exists in Core with Core 0066 (#452), and Crew, Pulse and Ledger write and read
+      through it (#472, #500, #484, Crew 0022, Pulse 0038, Ledger 0033). CORE-17 is partial. The shared documents
+      service exists in Core with Core 0067, and no app is on it yet (#511). CORE-16 is partial. The shared
+      workflow engine exists in Core with Core 0069 (#519), and the WMS reads its rule conditions through it
+      (#520). CORE-15 is partial. The Core shared services stream ended with eight PRs merged. Remaining: the
+      Projects, CRM and WMS moves of CORE-17, the app moves of CORE-16, and the rule tables and runners of
+      CORE-15, which need guard runner work first (OR-140).
+- [ ] T-17. Five event types run on the Core outbox: `shipment.confirmed.v1` from the WMS to Pulse (#469),
+      `time_entry.approved.v1` from a Crew approval to Pulse (#483), `work_order.released.v1` from the WMS to Crew
+      and Pulse (#498), `inventory.received.v1` from the WMS to Projects (#504) and `production.completed.v1` from
+      Projects to Pulse (#512). EVT-06 counts six of seven types with quote approval. The stream ended with six
+      PRs merged, #515 for T-04 among them. Remaining: `invoice.paid.v1`, which waits for the owner's choice of
+      the app that stores payment state (OR-142), a contract for `work_order.completed.v1`, and the owner's choice
+      of effects in the other apps for a shipment and for approved hours.
+- [ ] T-18. FB-04, FB-05, FB-08 and FB-09 are verified complete; FB-02, FB-03 and FB-06 are implemented and wait for a nightly matrix run and a preview pass (#460, #468). FB-01 is implemented with a manual material list
+      in Projects and waits for the same nightly run (#473, Projects 0019). The scheduled nightly of December 23
+      failed in the reader comparison after the matrix step, and #535 fixed the comparison (F-141). The nightly
+      run by hand on `5b3f68c5` passed the matrix steps and the comparison, so the four rows wait only for the
+      owner's choice in OR-116 and, for FB-03, the preview pass. Remaining:
+      LIFE-01 for the WMS, Projects and Pulse. The Portal, Crew, Ledger and CRM parts of LIFE-01 landed under
+      T-26.
+- [ ] T-19. A role contract runs through every app's central check, with scoped user tests (#508). Remaining:
+      the cases that `CONFIGURATION_MATRIX.md` section 4.4 lists as not covered.
+- [ ] T-20. Checks resolve through the permission registry (#456), one rule covers sensitive permissions (#490)
+      and revocation takes effect on the next request in every app (#470). AZ-21 and AZ-23 are implemented and
+      AZ-22 is partial. Remaining: the 260 frozen role name comparisons, the earlier role model editors and the
+      other open items of AZ-22, and the limits of AZ-23 that V-039 names.
+- [ ] T-21. The write integrity audit is `READINESS.md` section 9, and its gaps in billing, Ledger, Pulse,
+      Projects, the WMS and CRM item writes are fixed (#457, #461, #465, #466, #467, #474, #476). Remaining: the
+      limits and unsettled paths of DB-05, and the import and column rewrite paths of DB-08.
+- [ ] T-24. The database locks the header of an issued Ledger invoice (#450). Remaining for DB-09: the documents
+      that still read live data, listed for the owner in `READINESS.md` 9.3.
+- [ ] T-25. The entity panel section contract, server resolver and panel component exist (#446, #449), and
+      Projects hosts the customer panel (#492). The stream ended with three PRs merged and two held. Remaining:
+      the project panel (#499) and the product, vendor and facility panels in the WMS (#517), both held for the
+      owner's pass on a Vercel preview, the employee panel, the other host apps, the sibling sections that have no
+      bridge read, and the owner's choices OR-136 and OR-137.
+- [ ] T-26. Export everything is on `main` for all six apps, Portal offers it before removal and in the recovery
+      period, the retention policy is built with Core 0065, a lapsed plan destroys no data, and first activation
+      makes the defaults in Crew, Ledger and CRM (#451, #462, #478, #479, #480, #487, #488, #493, #494, #506, #507).
+      LIFE-05 and LIFE-06 are implemented. The stream ended with ten PRs merged and one open. Remaining: F-138
+      in #531, which streams the CRM, Crew, Projects and Ledger exports and is held for one export above 4.5 MB
+      per app on the Vercel preview, the owner's approval of the retention policy and terms text, and Core 0065
+      on production.
+
+Rows with no task also moved. The nine structural rows and DYN-12 are verified complete, and DYN-18, DYN-21 and
+DYN-23 are implemented (#445, #475). DYN-25, DYN-27 and AZ-10 are partial with the owner decisions named in the
+matrix (#458, #475, #477). AZ-03 stays partial after F-137 (#522): Ledger and the WMS still read CRM accounts
+without the board rule.
+
+See [V-035](VERIFICATION.md#v-035-structural-architecture-tests),
+[V-036](VERIFICATION.md#v-036-standalone-fallbacks), [V-037](VERIFICATION.md#v-037-plan-role-and-state-gates),
+[V-038](VERIFICATION.md#v-038-fan-out-implementation-evidence), [V-039](VERIFICATION.md#v-039-authorization-rows),
+[V-040](VERIFICATION.md#v-040-lifecycle-retention-and-manual-materials),
+[V-041](VERIFICATION.md#v-041-shared-server-modules-and-services),
+[V-042](VERIFICATION.md#v-042-interface-and-event-rows), [V-043](VERIFICATION.md#v-043-panel-and-dialog-rows),
+[V-044](VERIFICATION.md#v-044-shared-documents-service), [V-045](VERIFICATION.md#v-045-notification-moves),
+[V-046](VERIFICATION.md#v-046-database-guard-and-route-answers),
+[V-047](VERIFICATION.md#v-047-browser-api-client), [V-048](VERIFICATION.md#v-048-crew-notifications),
+[V-049](VERIFICATION.md#v-049-workflow-engine-and-wms-conditions),
+[V-050](VERIFICATION.md#v-050-work-order-receiving-and-production-events),
+[V-051](VERIFICATION.md#v-051-nightly-comparison-fixes) and
+[V-052](VERIFICATION.md#v-052-final-reports-of-four-streams) for the evidence and its limits.
+
 ## December 20 implementation checkpoint
 
 - [x] T-24. Verify invoice header snapshots on issue, reissue and import. Historical backfills can only use details still available.
@@ -147,7 +244,9 @@ These change contracts many apps share. Each starts from its Phase A deliverable
 ## Next
 
 Monitor the identity job and the Pulse job to WMS work order link.
-Keep production on hold.
+The production hold ended on December 21, 2026 ([`DIRECTIVE.md`](DIRECTIVE.md) section 7). Every fan-out merge
+skipped the deploy, so production is behind `main` until the owner runs a release: a Supabase backup, the pending
+migrations, then the deploy ([`docs/DEPLOYMENT.md`](../DEPLOYMENT.md), "Releasing to production").
 
 ## Prior plan and owner decisions
 

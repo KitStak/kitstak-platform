@@ -10,6 +10,7 @@
  *   void      an approved expense not paid back yet, in an open month: the reversing entry on its date.
  */
 import 'server-only';
+import { notifyPeople } from './notifications';
 import { sql } from 'drizzle-orm';
 import { db, type Transaction } from '@/server/db';
 import { scoped } from '@/server/db/scope';
@@ -44,9 +45,7 @@ async function notify(
   url: string,
 ): Promise<void> {
   if (!userId || userId === actorUserId(ctx)) return;
-  await tx.execute(
-    sql`insert into ledger.notifications (org_id, user_id, kind, params, url) values (${ctx.orgId}::uuid, ${userId}::uuid, ${kind}, ${JSON.stringify(params)}::jsonb, ${url})`,
-  );
+  await notifyPeople(tx, ctx.orgId, [userId], kind, params, url);
 }
 
 /** An approver without `ap:read` acts only on what was sent to them; anything else looks like it is not there. */

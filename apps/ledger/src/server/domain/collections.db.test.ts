@@ -660,7 +660,7 @@ describe.skipIf(!ready)('collections on the database', () => {
     );
     expect(status!.status).toBe('missed');
     const notes = await w.org.query(
-      `select 1 from ledger.notifications where org_id = $1 and kind = 'promise.missed'`,
+      `select 1 from core.notification_items where app = 'ledger' and org_id = $1 and kind = 'promise.missed'`,
       [w.org.orgId],
     );
     expect(notes.length).toBeGreaterThan(0);

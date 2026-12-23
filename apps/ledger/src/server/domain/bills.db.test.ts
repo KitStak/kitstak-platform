@@ -229,7 +229,7 @@ describe.skipIf(!ready)('bills on the database', () => {
     );
     expect(row).toEqual({ requested: null, note: 'The quantity is 70, not 77.' });
     const notes = await w.org.query<{ kind: string }>(
-      `select kind from ledger.notifications where org_id = $1 and user_id = $2`,
+      `select kind from core.notification_items where app = 'ledger' and org_id = $1 and user_id = $2`,
       [w.org.orgId, w.roles.bookkeeper.userId],
     );
     expect(notes.map((note) => note.kind)).toContain('bill.sent_back');

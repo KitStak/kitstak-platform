@@ -13,6 +13,7 @@ import { orgHasPulseModule } from '@/server/entitlements';
 import { rows, type DomainContext } from './_shared';
 import { evaluateAlerts } from './alerts';
 import { recomputeJobs } from './job-stats';
+import { purgeOldNotifications } from './notifications';
 import { runDueRecurringCosts, type RecurringRunTally } from './overhead';
 
 /** Acts for an org as "KitStak" (a system actor, treated as the workspace owner). */
@@ -123,6 +124,14 @@ export async function runTick(budgetMs = 240_000): Promise<{
   return { orgs, jobs, alertsCreated, repeatingCostsMade, failed };
 }
 
+/** Read more than 90 days ago: gone, one workspace at a time (the shared service never works across workspaces). */
+async function sweepNotifications(): Promise<number> {
+  const before = new Date(Date.now() - 90 * 86_400_000);
+  let removed = 0;
+  for (const orgId of await orgsUsingPulse()) removed += await purgeOldNotifications(db, orgId, before);
+  return removed;
+}
+
 /** Daily retention (SPEC 5.4): old import row bodies, report builds, read notifications, sync runs, bridge events, activity past 7 years. */
 export async function runCleanup(): Promise<Record<string, number>> {
   const scopes = await asSystem('cron: list scheduled workspace IDs', () => scheduledScopes(db));
@@ -137,9 +146,7 @@ export async function runCleanup(): Promise<Record<string, number>> {
     importRows: await count(sql`UPDATE pulse.import_rows r SET raw = NULL, parsed = NULL, "before" = NULL
                                  FROM pulse.import_batches b WHERE b.id = r.batch_id AND b.undo_until < now() AND (r.raw IS NOT NULL OR r.parsed IS NOT NULL OR r."before" IS NOT NULL)`),
     reportRuns: await count(sql`DELETE FROM pulse.report_runs WHERE created_at < now() - interval '90 days'`),
-    notifications: await count(
-      sql`DELETE FROM pulse.notifications WHERE read_at IS NOT NULL AND read_at < now() - interval '90 days'`,
-    ),
+    notifications: await sweepNotifications(),
     syncRuns: await count(sql`DELETE FROM pulse.sync_runs WHERE started_at < now() - interval '30 days'`),
     bridgeEvents: await count(
       sql`DELETE FROM pulse.bridge_events WHERE last_error IS NULL AND processed_at < now() - interval '90 days'`,

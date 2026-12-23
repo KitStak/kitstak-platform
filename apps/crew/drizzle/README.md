@@ -116,3 +116,12 @@ default privileges of 0000). `src/server/domain/rls.db.test.ts` fails otherwise.
   `crew_workflow_subscription` (whether its workspace has Pulse). The `crew_receipts` policy of 0019 covered every
   command, so it is replaced by `crew_receipts_read` and `crew_receipts_update`: the new insert grant cannot add a
   delivery addressed to Crew. Skipped when the role is missing. Safe to run again.
+- **0022_core_notifications** (CORE-17). Crew notices move to the shared notification service,
+  `core.notification_items` (core 0066, `@kitstak/notifications`). Grants crew_app SELECT, INSERT and UPDATE there
+  with the policy `crew_notifications` (Crew rows of the active organization only). Copies every row of
+  `crew.notifications` across once, keeping ids, `params->>'subject'` becoming `subject`; safe to run again. A trigger
+  on `crew.notifications` copies forward what the earlier release still writes until the new code is live. The old
+  table is no longer read or written by the code and is dropped in a later release. Run the core runner first.
+- **0023_work_order_events** (EVT-06). Lets `crew_app` read `work_order.released.v1` events from the warehouse in the
+  workspace of `crew.org_id` (policy `crew_workflow_inbox` on `core.event_outbox`). Read only; its receipts stay under
+  `crew_receipts_read` and `crew_receipts_update` of 0021. Skipped when the role is missing. Safe to run again.

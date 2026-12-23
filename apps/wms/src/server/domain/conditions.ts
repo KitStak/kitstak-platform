@@ -5,21 +5,27 @@
  * Facts are a flat record: `{ client: "c1", sku: ["A","B"], orderQuantity: 4, ... }`.
  * Array-valued facts match when ANY element matches (e.g. "SKU equals A").
  * The literal value "Empty" in `in` / `notIn` lists matches null / "".
+ *
+ * Rule conditions are evaluated by the shared workflow engine (`@kitstak/workflow/conditions`,
+ * CORE-15), which took its comparators from this file. The grid filter grammar below is the
+ * WMS's own and stays here.
  */
 import {
-  isConditionGroup,
   type ConditionValue,
   type FilterCondition,
   type RuleCondition,
   type RuleConditionNode,
 } from '@/lib/domain-types';
-import type { RuleComparator } from '@/lib/enums';
 import { parseDateSpec, resolveDateRange } from '@/server/query/date-presets';
 
-export type FactValue = string | number | boolean | null | undefined | readonly (string | number | null)[];
-export type Facts = Readonly<Record<string, FactValue>>;
+import {
+  evaluateCondition as evaluateOne,
+  evaluateConditions as evaluateList,
+  matchesDateSpec as matchesDate,
+  type Facts,
+} from '@kitstak/workflow/conditions';
 
-const EMPTY_TOKEN = 'empty';
+export type { FactValue, Facts } from '@kitstak/workflow/conditions';
 
 const isBlank = (v: unknown): boolean => v === null || v === undefined || v === '';
 const norm = (v: unknown): string => (isBlank(v) ? '' : String(v).toLowerCase());
@@ -38,98 +44,22 @@ function toNumber(v: unknown): number | null {
   return null;
 }
 
-function inList(fact: unknown, list: readonly (string | number)[]): boolean {
-  const wanted = list.map(norm);
-  if (isBlank(fact)) return wanted.includes(EMPTY_TOKEN) || wanted.includes('');
-  return wanted.includes(norm(fact));
-}
-
-function compareScalar(fact: unknown, comparator: RuleComparator, value: ConditionValue): boolean {
-  switch (comparator) {
-    case 'equals':
-      return norm(fact) === norm(Array.isArray(value) ? value[0] : value);
-    case 'notEquals':
-      return norm(fact) !== norm(Array.isArray(value) ? value[0] : value);
-    case 'contains':
-      return !isBlank(fact) && norm(fact).includes(norm(value));
-    case 'notContains':
-      return isBlank(fact) || !norm(fact).includes(norm(value));
-    case 'startsWith':
-      return !isBlank(fact) && norm(fact).startsWith(norm(value));
-    case 'endsWith':
-      return !isBlank(fact) && norm(fact).endsWith(norm(value));
-    case 'in':
-      return inList(fact, asList(value));
-    case 'notIn':
-      return !inList(fact, asList(value));
-    case 'isEmpty':
-      return isBlank(fact);
-    case 'isNotEmpty':
-      return !isBlank(fact);
-    case 'between': {
-      const [lo, hi] = asList(value).map(toNumber);
-      const n = toNumber(fact);
-      return n !== null && lo !== null && hi !== null && n >= lo && n <= hi;
-    }
-    case 'gt':
-    case 'gte':
-    case 'lt':
-    case 'lte': {
-      const n = toNumber(fact);
-      const v = toNumber(Array.isArray(value) ? value[0] : value);
-      if (n === null || v === null) return false;
-      if (comparator === 'gt') return n > v;
-      if (comparator === 'gte') return n >= v;
-      if (comparator === 'lt') return n < v;
-      return n <= v;
-    }
-    case 'dateIs':
-      return matchesDateSpec(fact, value);
-  }
-}
-
-const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
-
 /**
  * Relative date comparator ("Expiry Date is Within Next 30 Days"). The spec resolves against
  * the evaluation time, so a saved rule never goes stale. Date-only facts ("2026-12-01") compare
  * by calendar day; timestamps compare by instant.
  */
 export function matchesDateSpec(fact: unknown, value: ConditionValue, now: Date = new Date()): boolean {
-  const spec = parseDateSpec(String(Array.isArray(value) ? (value[0] ?? '') : (value ?? '')));
-  if (!spec || isBlank(fact)) return false;
-  const raw = String(fact).trim();
-  const range = resolveDateRange(spec, now);
-  if (DATE_ONLY.test(raw)) {
-    const fromDay = range.from ? range.from.slice(0, 10) : null;
-    const toDay = range.to ? range.to.slice(0, 10) : null;
-    return (!fromDay || raw >= fromDay) && (!toDay || raw <= toDay);
-  }
-  const t = Date.parse(raw.replace(' ', 'T'));
-  if (Number.isNaN(t)) return false;
-  return (!range.from || t >= Date.parse(range.from)) && (!range.to || t <= Date.parse(range.to));
+  return matchesDate(fact, value, now);
 }
 
-const NEGATIVE: ReadonlySet<RuleComparator> = new Set(['notEquals', 'notContains', 'notIn', 'isEmpty']);
-
 export function evaluateCondition(condition: RuleCondition, facts: Facts): boolean {
-  const fact = facts[condition.field];
-  if (Array.isArray(fact)) {
-    const items = fact as readonly (string | number | null)[];
-    if (items.length === 0) return compareScalar(null, condition.comparator, condition.value);
-    // Negative comparators must hold for every element; positive ones for any.
-    return NEGATIVE.has(condition.comparator)
-      ? items.every((item) => compareScalar(item, condition.comparator, condition.value))
-      : items.some((item) => compareScalar(item, condition.comparator, condition.value));
-  }
-  return compareScalar(fact, condition.comparator, condition.value);
+  return evaluateOne(condition, facts);
 }
 
 /** One condition, or a nested AND/OR group of conditions (workflows). */
 export function evaluateConditionNode(node: RuleConditionNode, facts: Facts): boolean {
-  return isConditionGroup(node)
-    ? evaluateConditions(node.conditions, facts, node.group)
-    : evaluateCondition(node, facts);
+  return evaluateList([node], facts);
 }
 
 /** `[]` means "Applied to all". Items may be nested groups (`{ group, conditions }`). */
@@ -138,10 +68,7 @@ export function evaluateConditions(
   facts: Facts,
   match: 'All' | 'Any' = 'All',
 ): boolean {
-  if (!conditions || conditions.length === 0) return true;
-  return match === 'All'
-    ? conditions.every((c) => evaluateConditionNode(c, facts))
-    : conditions.some((c) => evaluateConditionNode(c, facts));
+  return evaluateList(conditions, facts, match);
 }
 
 /** Evaluates a grid-grammar filter clause (job-type conditions, wave filters). */
