@@ -316,6 +316,8 @@ export interface PersonDetail {
   readonly activity: ActivityDto[];
 }
 
+const DEPARTMENT_CHANGED = 'person.department_changed';
+
 /** One person as the reader may see them, with their activity (redacted per reader). */
 export const getPerson = scoped(async function getPerson(
   ctx: DomainContext,
@@ -338,8 +340,11 @@ export const getPerson = scoped(async function getPerson(
     .where(and(eq(activity.orgId, ctx.orgId), eq(activity.entityId, personId)))
     .orderBy(desc(activity.createdAt))
     .limit(100);
+  const seesDepartment = canCrew(atSite, 'person:manage');
   const entries: ActivityDto[] = [];
   for (const entry of log) {
+    // The department code is shown only to a person manager, and so is its history.
+    if (entry.row.verb === DEPARTMENT_CHANGED && !seesDepartment) continue;
     const dto = toActivityDto(
       {
         id: entry.row.id,
@@ -356,7 +361,7 @@ export const getPerson = scoped(async function getPerson(
     );
     if (dto) entries.push(dto);
   }
-  const departmentCode = canCrew(atSite, 'person:manage')
+  const departmentCode = seesDepartment
     ? ((await nativeCodes(db, ctx.orgId, 'department', [record.id])).get(record.id) ?? null)
     : undefined;
   return {
@@ -1007,6 +1012,15 @@ export async function writePerson(
       id,
       input.departmentCode,
       input.previousDepartmentCode ?? null,
+      // F-150. The binding row keeps only the current code, so the change itself is logged here.
+      (before, after) =>
+        logActivity(tx, ctx, {
+          verb: DEPARTMENT_CHANGED,
+          entityType: 'person',
+          entityId: id,
+          before: { departmentCode: before },
+          after: { departmentCode: after },
+        }),
     ))
   )
     throw invalid('Check the department code or refresh this person.');
