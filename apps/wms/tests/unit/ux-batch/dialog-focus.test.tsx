@@ -19,6 +19,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dialog, DialogBody, DialogContent, DialogHeader } from '@/components/ui/dialog';
 import { Drawer } from '@/components/ui/drawer';
 import { Tooltip } from '@/components/ui/tooltip';
+import { VoidLabelsDialog } from '@/components/shipping/void-labels-dialog';
 
 type Kind = 'dialog' | 'drawer' | 'confirm';
 
@@ -85,4 +86,73 @@ it('starts a drawer in its first field and a confirm question on the safe answer
   render(<Harness kind="confirm" />);
   await user.click(screen.getByRole('button', { name: 'Edit' }));
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'No' })));
+});
+
+describe('the void labels question', () => {
+  const row = {
+    id: 'l1',
+    orderCode: 'SO-1',
+    trackingNumber: '1Z999',
+    carrier: 'UPS',
+    labelCreatedAt: '2026-12-01T10:00:00.000Z',
+    labelStatus: 'active',
+    packageSeq: 1,
+    selected: true,
+    voidBlockedReason: null,
+  };
+  const answer = (body: unknown) =>
+    new Response(JSON.stringify({ success: true, data: body }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+
+  function VoidHarness() {
+    const [ids, setIds] = React.useState<readonly string[] | null>(null);
+    return (
+      <>
+        <button type="button" onClick={() => setIds(['l1'])}>
+          Void
+        </button>
+        <VoidLabelsDialog ids={ids} onClose={() => setIds(null)} onVoided={() => {}} />
+      </>
+    );
+  }
+  const openIt = async (user: ReturnType<typeof userEvent.setup>) => {
+    render(<VoidHarness />);
+    const opener = screen.getByRole('button', { name: 'Void' });
+    opener.focus();
+    await user.keyboard('{Enter}');
+    await screen.findByText('1Z999');
+    return opener;
+  };
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('gives focus back to its opener on Escape', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => answer({ rows: [row], labelCount: 1, shipmentCount: 1 })),
+    );
+    const user = userEvent.setup();
+    const opener = await openIt(user);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(panel()).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it('stays open on Escape while the void is on its way', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        String(url).includes('/preview')
+          ? Promise.resolve(answer({ rows: [row], labelCount: 1, shipmentCount: 1 }))
+          : new Promise(() => {}),
+      ),
+    );
+    const user = userEvent.setup();
+    await openIt(user);
+    await user.click(screen.getByRole('button', { name: 'Yes, void' }));
+    await user.keyboard('{Escape}');
+    expect(panel()).not.toBeNull();
+  });
 });
