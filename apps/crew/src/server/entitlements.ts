@@ -10,6 +10,7 @@ import { disabledFeatures } from '@kitstak/entitlements/read';
  * `assertPlanAllows`, route handlers, actions, device and agency links) goes through it.
  * Also exposes sibling module flags for the app switcher and the sibling rule (`orgSiblingLevels`).
  */
+import { createModuleFlagsReader } from '@kitstak/entitlements/app-readers';
 import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import 'server-only';
 import {
@@ -60,35 +61,15 @@ export async function orgCrewAccess(
 
 export type SiblingFlags = Readonly<Record<Module, boolean>>;
 
-const ALL_OPEN: SiblingFlags = {
-  crm: true,
-  wms: true,
-  projects: true,
-  pulse: true,
-  crew: true,
-  ledger: true,
-};
-const ALL_LOCKED: SiblingFlags = {
-  crm: false,
-  wms: false,
-  projects: false,
-  pulse: false,
-  crew: false,
-  ledger: false,
-};
+const readSiblingFlags = createModuleFlagsReader({
+  onReadFailure: 'locked',
+  read: (orgId) =>
+    asSystem('entitlement check (core.entitlements)', () => moduleFlags(entitlementsDb(), orgId), orgId),
+});
 
 /** Every module's entitlement for the org (app switcher locks). Fails soft to all locked. */
 export async function orgSiblingFlags(orgId: string): Promise<SiblingFlags> {
-  if (offlineEntitlements()) return ALL_OPEN;
-  try {
-    return await asSystem(
-      'entitlement check (core.entitlements)',
-      () => moduleFlags(entitlementsDb(), orgId),
-      orgId,
-    );
-  } catch {
-    return ALL_LOCKED;
-  }
+  return readSiblingFlags(orgId);
 }
 
 export type SiblingLevels<M extends Module> = Readonly<Record<M, SiblingLevel>>;

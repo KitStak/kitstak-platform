@@ -54,7 +54,7 @@
     "GET /api/v1/admin/sessions direct withApi 'org:update' => core.org.update",
     "GET /api/v1/admin/usage direct withApi 'org:update' => core.org.update",
     "GET /api/v1/admin/users direct withApi 'member:update' => core.members.update",
-    "GET /api/v1/admin/users/export direct withApi 'data:export' => crm.data.export",
+    "GET /api/v1/admin/users/export direct withApi 'member:update' => core.members.update",
     "GET /api/v1/archive direct withApi 'board:read' => crm.boards.read",
     "GET /api/v1/assets/[assetId] direct withApi 'session' => -",
     "GET /api/v1/audit-log direct withApi 'audit:read' => crm.audit.read",

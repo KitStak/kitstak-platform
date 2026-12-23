@@ -11,12 +11,12 @@ import { crewForAction } from '@kitstak/crew-bridge';
 import { and, asc, desc, eq, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import { vendors, type Vendor } from '@kitstak/db/schema';
 import { getAgencyHours } from '@kitstak/crew-bridge';
+import { crewAllows } from '@kitstak/crew-bridge/authorize';
 import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { agencyLinks, agencySubmissions, people, sites } from '@/server/db/schema';
 import { conflict, forbidden, invalid, notFound } from '@/server/errors';
 import { assertPeopleAvailable } from '@/server/plan';
-import { canCrew } from '@/lib/permissions';
 import { accessDenied, crewAccessFor, type CrewAccess } from './access';
 import { cleanText, inTx, isUuid, rows, type DomainContext } from './_shared';
 import { logActivity } from './activity';
@@ -28,7 +28,7 @@ export const LINK_DAYS_DEFAULT = 14;
 
 async function requireManage(ctx: DomainContext) {
   const access = crewForAction(await crewAccessFor(ctx), 'person:manage');
-  if (!canCrew(access, 'person:manage')) throw accessDenied(access.role);
+  if (!crewAllows(ctx, access, 'person:manage')) throw accessDenied(access.role);
   return access;
 }
 
