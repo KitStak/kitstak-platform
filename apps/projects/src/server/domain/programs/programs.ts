@@ -35,7 +35,7 @@ import {
 } from '@/lib/program-types';
 import { routes } from '@/lib/routes';
 import { toStatusDTO, type DomainContext } from '../_shared';
-import { requireOrg, rolesForProjects, visibleProjectsWhere } from '../access';
+import { requireOrg, roleForProject, rolesForProjects, visibleProjectsWhere } from '../access';
 import { projectAllows } from '../authz';
 import { logActivity } from '../activity';
 import { assertOwnerGrant } from '../owner-grant';
@@ -935,6 +935,9 @@ export async function restoreProgram(ctx: DomainContext, key: string): Promise<v
     );
   if (!row) throw notFound('That program');
   if (row.deletedAt) {
+    // Whoever may delete a program may bring it back. Checked before anything is written.
+    const role = await roleForProject(ctx, { ...row, deletedAt: null });
+    if (!projectAllows(ctx, row.id, role, 'project:delete')) throw notFound('That program');
     const taken = await takenProjectKeys(ctx);
     if (taken.has(row.key))
       throw conflict(`Another project now uses the key ${row.key}. Change that project's key first.`);
@@ -950,7 +953,6 @@ export async function restoreProgram(ctx: DomainContext, key: string): Promise<v
         projectId: row.id,
       });
     });
-    await requireProgram(ctx, { id: row.id }, 'project:delete');
     return;
   }
   await requireProgram(ctx, { id: row.id }, 'project:manage_members');
