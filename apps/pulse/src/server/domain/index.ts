@@ -13,6 +13,7 @@ export { recomputeJobs } from './job-stats';
 export * from './labor';
 export * from './notifications';
 export * from './people';
+export { parkedForPulse } from './parked';
 export * from './periods';
 export * from './plans';
 export * from './production';

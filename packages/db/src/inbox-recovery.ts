@@ -2,6 +2,9 @@ import { sql, type SQL } from 'drizzle-orm';
 import { authorizeDirectory, type DirectoryActor } from './shared-directory';
 import { queryRows, type Executor } from './programs/executor';
 
+/** The most parked rows an app shows. Portal lists them all. */
+export const PARKED_LIMIT = 50;
+
 /** Only provider bridges supply these static fragments. Never construct them from form data. */
 export function inboxRecovery(
   consumer: 'projects' | 'pulse' | 'ledger',
@@ -33,6 +36,14 @@ export function inboxRecovery(
           where org_id=${actor.orgId} and (${eligible}) order by created_at,id`,
         );
       });
+    },
+    /** The same rows for the inbox's own app to show. That app checks the person and scopes the read. */
+    parked(db: Pick<Executor, 'execute'>, orgId: string) {
+      return queryRows<{ id: string; kind: string; attempts: number; since: string }>(
+        db,
+        sql`select id::text id,kind,attempts,created_at::text since from ${table} parked
+          where org_id=${orgId}::uuid and (${eligible}) order by created_at,id limit ${PARKED_LIMIT + 1}`,
+      );
     },
     retry(db: Executor, actor: DirectoryActor, id: string, generation: string) {
       return db.transaction(async (tx) => {

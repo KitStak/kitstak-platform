@@ -1,3 +1,4 @@
+import { PARKED_LIMIT, type inboxRecovery } from './inbox-recovery';
 export { inboxRecovery } from './inbox-recovery';
 import { feedRoute } from './feed-delivery';
 export { feedActivity, consumeFeeds } from './feed-delivery';
@@ -38,6 +39,41 @@ and d.parked_at is not null and d.processed_at is null
 order by d.parked_at,e.id,d.consumer`,
     );
   });
+}
+export interface ParkedDelivery {
+  readonly id: string;
+  readonly kind: string;
+  readonly attempts: number;
+  /** `handler_failed` can be retried. Anything else can only be dismissed. */
+  readonly reason: string;
+  /** When it parked. For a row of an older inbox, when its note was written. */
+  readonly since: string;
+}
+/**
+ * What waits for a person in one app: its own parked deliveries and, for an app with an older inbox,
+ * the parked rows of that inbox. The same rows Portal lists for the app, read only and with no
+ * payload. The app checks the person and scopes the connection. Retry and Dismiss stay in Portal.
+ */
+export async function parkedDeliveries(
+  db: Pick<Executor, 'execute'>,
+  orgId: string,
+  app: string,
+  inbox?: Pick<ReturnType<typeof inboxRecovery>, 'parked'>,
+): Promise<{ rows: ParkedDelivery[]; more: boolean }> {
+  const events = await queryRows<ParkedDelivery>(
+    db,
+    sql`
+select e.id::text id,e.kind,d.attempts,coalesce(d.reason,'unknown') reason,d.parked_at::text since from core.event_outbox e
+join core.event_deliveries d on (e.org_id,e.id)=(d.org_id,d.event_id)
+where e.org_id=${orgId}::uuid and d.consumer=${app} and ${recoverable}
+and d.parked_at is not null and d.processed_at is null
+order by d.parked_at,e.id limit ${PARKED_LIMIT + 1}`,
+  );
+  const older = inbox ? await inbox.parked(db, orgId) : [];
+  const rows = [...events, ...older.map((row) => ({ ...row, reason: 'handler_failed' }))].sort(
+    (a, b) => Date.parse(a.since) - Date.parse(b.since),
+  );
+  return { rows: rows.slice(0, PARKED_LIMIT), more: rows.length > PARKED_LIMIT };
 }
 /** Accept a specific failure generation once. Requeue only, never execute a handler as an operator. */
 export function recoverDelivery(
