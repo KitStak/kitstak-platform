@@ -24,6 +24,7 @@ describe.each([['tick', tick]])('%s without the scheduler secret', (_name, route
     ['no header', undefined],
     ['a wrong secret of the same length', `Bearer ${'x'.repeat(SECRET.length)}`],
     ['the start of the secret', `Bearer ${SECRET.slice(0, -1)}`],
+    ['the secret with more after it', `Bearer ${SECRET}x`],
     ['the secret without Bearer', SECRET],
   ])('refuses %s and does no work', async (_case, authorization) => {
     expect((await call(route, authorization)).status).toBe(401);
