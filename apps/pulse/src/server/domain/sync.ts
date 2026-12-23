@@ -1432,6 +1432,7 @@ const siblingPull =
   };
 
 const WORKFLOW_PULLS = {
+  'work_order.released.v1': siblingPull('wms'),
   'shipment.confirmed.v1': siblingPull('wms'),
   // Approved hours: the Crew pull rereads every approved week and keys punches by person, day and
   // labor class, so the event, the feed pull and "Sync now" land on one row.

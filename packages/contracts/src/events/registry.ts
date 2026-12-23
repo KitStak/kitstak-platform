@@ -89,6 +89,7 @@ type WorkflowKind = keyof typeof workflowContracts;
 export const workflowRoutes: {
   readonly [K in WorkflowKind]?: readonly (typeof workflowContracts)[K]['consumers'][number][];
 } = {
+  'work_order.released.v1': ['crew', 'pulse'],
   'shipment.confirmed.v1': ['pulse'],
   'time_entry.approved.v1': ['pulse'],
 };

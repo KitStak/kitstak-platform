@@ -9,6 +9,7 @@
  *   event tables, publishes nothing.
  * - A delivery is written only for the live destinations the organization has (D5).
  */
+import { listRecordLinks } from '@kitstak/db/record-links';
 import { publishFact } from '@kitstak/events';
 import { sql } from 'drizzle-orm';
 import { dbGet } from '@/server/db/sql';
@@ -70,4 +71,54 @@ export async function publishShipmentConfirmed(tx: Tx, ctx: DomainCtx, order: Sh
   });
   if (result === 'invalid')
     log.warn('workflow.event_skipped', { kind: 'shipment.confirmed.v1', entityId: order.id });
+}
+
+export interface ReleasedWorkOrder {
+  readonly id: string;
+  readonly code: string;
+  readonly clientId: string;
+  readonly kitProductId: string;
+  /** Kits still to build when it was released. */
+  readonly quantity: number;
+  readonly warehouseId: string;
+  /** The work order's row version after the status update. */
+  readonly version: number;
+  readonly dueOn: string | null;
+}
+
+/**
+ * `work_order.released.v1`: when allocation moves a work order with picking to In Process, the
+ * point its components are reserved and its picking job exists. A work order sent back to Open by
+ * Cancel Picking and allocated again publishes the next version.
+ */
+export async function publishWorkOrderReleased(tx: Tx, ctx: DomainCtx, wo: ReleasedWorkOrder): Promise<void> {
+  const orgId = await eventOrg(tx);
+  if (!orgId) return;
+  const links = await listRecordLinks(
+    bridgeDb(tx),
+    orgId,
+    { type: 'wms_work_order', id: wo.id },
+    { otherType: 'pm_build' },
+  );
+  const build = links
+    .map((link) => (link.from.type === 'pm_build' ? link.from.id : link.to.id))
+    .find((id) => UUID.test(id));
+  const due = wo.dueOn?.slice(0, 10) ?? null;
+  const result = await publishFact(bridgeDb(tx), orgId, 'work_order.released.v1', {
+    actorId: ctx.userId && UUID.test(ctx.userId) ? ctx.userId : null,
+    entityId: wo.id,
+    entityVersion: wo.version,
+    payload: {
+      workOrderId: wo.id,
+      code: wo.code,
+      buildId: build ?? null,
+      customerId: wo.clientId,
+      kitItemId: wo.kitProductId,
+      quantity: wo.quantity,
+      warehouseId: wo.warehouseId,
+      dueOn: due && /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null,
+    },
+  });
+  if (result === 'invalid')
+    log.warn('workflow.event_skipped', { kind: 'work_order.released.v1', entityId: wo.id });
 }
