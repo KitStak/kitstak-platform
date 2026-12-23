@@ -41,6 +41,8 @@ describe.skipIf(!ready)('AZ-23 revocation takes effect on the next request (Crew
       user: { id: person.userId, name: person.userName, email: `${person.userId}@crew-test.example` },
       session: { activeOrganizationId: person.orgId },
     };
+    // The first load of the route takes longer than one test may.
+    await import('@/app/api/v1/export/skills.csv/route');
   }, 60_000);
 
   afterAll(async () => {
@@ -53,6 +55,47 @@ describe.skipIf(!ready)('AZ-23 revocation takes effect on the next request (Crew
     expect(await call()).toBe(403);
     await setRole('admin');
     expect(await call()).toBe(200);
+  });
+
+  // CFG-10, N-9 of CONFIGURATION_MATRIX.md 4.3.
+  it('N-9: an app taken away while the person is signed in is refused with 402 on the next call', async () => {
+    vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '0');
+    try {
+      const give = () =>
+        org.query(
+          "insert into core.entitlements (org_id, module, status, source) values ($1, 'crew', 'active', 'manual')",
+          [person.orgId],
+        );
+      const take = () =>
+        org.query("delete from core.entitlements where org_id = $1 and module = 'crew'", [person.orgId]);
+      await take();
+      await give();
+      expect(await call()).toBe(200);
+      await take();
+      expect(await call()).toBe(402);
+      await give();
+      expect(await call()).toBe(200);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  // CFG-10, N-5: only the CRM takes platform API tokens on its own routes.
+  it('N-5: a platform API token is not a way in: 401 with no session', async () => {
+    const session = signedIn.session;
+    signedIn.session = null;
+    try {
+      const { GET } = await import('@/app/api/v1/export/skills.csv/route');
+      const response = await GET(
+        new Request('http://localhost:3600/api/v1/export/skills.csv', {
+          headers: { authorization: `Bearer ks_pat_${'a'.repeat(43)}`, 'x-org-id': person.orgId },
+        }),
+        { params: Promise.resolve({}) },
+      );
+      expect(response.status).toBe(401);
+    } finally {
+      signedIn.session = session;
+    }
   });
 
   it('a deactivated member is refused with 403 on the next call', async () => {

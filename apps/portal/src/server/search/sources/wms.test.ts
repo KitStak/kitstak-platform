@@ -21,6 +21,8 @@ const USER_ID = '0a000000-0000-4000-8000-000000000003';
 interface Person {
   readonly legacyRole: string;
   readonly warehouseLinks: number;
+  /** False for a client user: they see only the clients they are linked to. */
+  readonly allClients?: boolean;
 }
 
 /** A stand in for the search pool: answers the access reads and records every query. */
@@ -30,7 +32,11 @@ function fakeDb(person: Person) {
     const text = dialect.sqlToQuery(statement).sql;
     queries.push(text);
     if (text.includes('"user_profiles"'))
-      return { rows: [{ legacy_role: person.legacyRole, all_clients: true, is_api_user: false }] };
+      return {
+        rows: [
+          { legacy_role: person.legacyRole, all_clients: person.allClients ?? true, is_api_user: false },
+        ],
+      };
     if (text.includes('from "wms"."users"')) return { rows: [{ is_active: true }] };
     if (text.includes('"user_roles"')) return { rows: [] };
     if (text.includes('count(*)') && text.includes('"user_warehouses"'))
@@ -74,5 +80,30 @@ describe('searchWms warehouse scope (F-114)', () => {
   test('a legacy admin still sees every warehouse', async () => {
     const orders = await orderQueryFor({ legacyRole: 'admin', warehouseLinks: 0 });
     expect(orders).not.toContain('"user_warehouses"');
+  });
+});
+
+// CFG-10, S-6 (CONFIGURATION_MATRIX.md 4.2): the WMS client user (S-3) in Portal search.
+describe('S-6: a WMS client user in the home page search', () => {
+  const LINKS = /"wms"\."user_clients"/;
+
+  test('orders are narrowed to the clients the person is linked to', async () => {
+    expect(await orderQueryFor({ legacyRole: 'viewer', warehouseLinks: 1, allClients: false })).toMatch(
+      /o\.client_id in \(select uc\.client_id from "wms"\."user_clients" uc/,
+    );
+  });
+
+  test('no query that returns rows leaves the client rule out', async () => {
+    const { db, queries } = fakeDb({ legacyRole: 'viewer', warehouseLinks: 1, allClients: false });
+    await searchWms(contextFor(db));
+    const rows = queries.filter((q) =>
+      /from "wms"\."(shipment_orders|work_orders|products|clients)" \w/.test(q),
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    for (const query of rows) expect(query).toMatch(LINKS);
+  });
+
+  test('a person who works for every client is not narrowed', async () => {
+    expect(await orderQueryFor({ legacyRole: 'operator', warehouseLinks: 1 })).not.toMatch(LINKS);
   });
 });

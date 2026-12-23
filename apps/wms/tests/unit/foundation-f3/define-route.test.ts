@@ -198,6 +198,16 @@ describe('defineRoute', () => {
     expect(res.headers.get('x-request-id')).toBeTruthy();
   });
 
+  // CFG-10, N-6 (CONFIGURATION_MATRIX.md 4.3): the WMS has its own API users and no platform tokens.
+  it('N-6: a platform API token is not a way in, alone or in place of a session', async () => {
+    const call = async (headers: Record<string, string>) =>
+      (await listRoute(new NextRequest(`${BASE}/api/x`, { headers: { host: 'localhost:3000', ...headers } })))
+        .status;
+    const token = `Bearer ks_pat_${'a'.repeat(43)}`;
+    expect(await call({ authorization: token })).toBe(401);
+    expect(await call({ authorization: token, origin: BASE })).toBe(401);
+  });
+
   it('attributes missing profile and warehouse refusals only to the verified active membership', async () => {
     const { member, organization, session, userProfiles } = await import('@kitstak/db/schema');
     const userId = current.ids.viewer;
