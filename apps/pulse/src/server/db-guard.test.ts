@@ -292,8 +292,18 @@ describe('no query path around the database guard', () => {
 
   it('runs API handlers and server actions inside withOrg', () => {
     // The address check for deleted jobs and clients runs after authorization, inside the same scope.
-    expect(read(path.join(SRC, 'server/http/api.ts'))).toMatch(
-      /withOrg\(context\.org\.id, async \(\) => \{\s*await requirePermission\(ctx, options\.permission\);\s*(\/\/[^\n]*\s*)?await assertAddressRefsReadable\(ctx, searchParams\);\s*return handler\(/,
+    // API routes: the binding names the scope and says the permission check runs inside it, its
+    // handler step is the address check then the handler, and the shared runner
+    // (`@kitstak/auth/route-runner`) runs the permission check and that step inside the scope.
+    const api = read(path.join(SRC, 'server/http/api.ts'));
+    expect(api).toMatch(
+      /scope: \(context, work\) => withOrg\(context\.org\.id, work\),\s*permission: 'in-scope',/,
+    );
+    expect(api).toMatch(
+      /authorize: \(\{ ctx \}\) => requirePermission\(ctx, options\.permission\),\s*handler: async \(args\) => \{\s*(\/\/[^\n]*\s*)?await assertAddressRefsReadable\(args\.ctx, args\.searchParams\);\s*return handler\(args\);/,
+    );
+    expect(read(path.join(SRC, '../../../packages/auth/src/route-runner.ts'))).toMatch(
+      /runner\.scope\(context, async \(\) => \{\s*const granted = early \? early\.granted : await call\.authorize\(subject\);\s*return call\.handler\(/,
     );
     expect(read(path.join(SRC, 'server/actions/_action.ts'))).toMatch(
       /withOrg\(context\.org\.id, async \(\) => \{\s*const ctx = toDomainContext\(context\);\s*await requirePermission\(ctx, options\.permission\);\s*return handler\(/,
