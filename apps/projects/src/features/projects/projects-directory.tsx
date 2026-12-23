@@ -20,6 +20,7 @@ import {
   LayoutGrid,
   List,
   MoreHorizontal,
+  PanelRight,
   Plus,
   Search,
   Settings2,
@@ -47,6 +48,7 @@ import {
 } from '@/components/ui';
 import { DueDate, EntityIcon, PersonAvatar } from '@/components/pm';
 import { Page } from '@/components/layout/page';
+import { useProjectPanel } from '@/features/integrations/project-panel';
 import { SampleProjectButton } from '@/features/onboarding/sample-project-button';
 import {
   PROJECT_HEALTHS,
@@ -245,65 +247,76 @@ function ProjectMenu({
 }) {
   const router = useRouter();
   const canEdit = project.role === 'owner' || project.role === 'editor';
+  const details = useProjectPanel(project);
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <IconButton
-          label={`More actions for ${project.name}`}
-          icon={<MoreHorizontal aria-hidden />}
-          size="sm"
-          data-testid="project-menu"
-        />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuItem
-          icon={<ExternalLink aria-hidden />}
-          onSelect={() => router.push(routes.project(project.key))}
-        >
-          Open project
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          icon={<BarChart3 aria-hidden />}
-          onSelect={() => router.push(`${routes.dashboards()}?project=${project.key}`)}
-        >
-          See reports
-        </DropdownMenuItem>
-        <DropdownMenuItem icon={<Star aria-hidden />} onSelect={() => void ops.star(project)}>
-          {project.starred ? 'Remove star' : 'Star project'}
-        </DropdownMenuItem>
-        {canCreate && !project.archivedAt ? (
-          <DropdownMenuItem icon={<Copy aria-hidden />} onSelect={() => void ops.duplicate(project)}>
-            Make a copy
-          </DropdownMenuItem>
-        ) : null}
-        {canEdit ? (
-          <>
-            <DropdownMenuItem
-              icon={<Settings2 aria-hidden />}
-              onSelect={() => router.push(routes.projectTab(project.key, 'settings'))}
-            >
-              Project settings
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              icon={project.archivedAt ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />}
-              onSelect={() => void ops.archive(project, !project.archivedAt)}
-            >
-              {project.archivedAt ? 'Restore project' : 'Archive project'}
-            </DropdownMenuItem>
-          </>
-        ) : null}
-        {project.role === 'owner' ? (
+    <>
+      {details.panel}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <IconButton
+            label={`More actions for ${project.name}`}
+            icon={<MoreHorizontal aria-hidden />}
+            size="sm"
+            data-testid="project-menu"
+          />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-52">
           <DropdownMenuItem
-            icon={<Trash2 aria-hidden />}
-            variant="danger"
-            onSelect={() => void ops.remove(project)}
+            icon={<ExternalLink aria-hidden />}
+            onSelect={() => router.push(routes.project(project.key))}
           >
-            Delete project
+            Open project
           </DropdownMenuItem>
-        ) : null}
-      </DropdownMenuContent>
-    </DropdownMenu>
+          <DropdownMenuItem
+            icon={<PanelRight aria-hidden />}
+            onSelect={details.show}
+            data-testid="project-open-panel"
+          >
+            See details
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            icon={<BarChart3 aria-hidden />}
+            onSelect={() => router.push(`${routes.dashboards()}?project=${project.key}`)}
+          >
+            See reports
+          </DropdownMenuItem>
+          <DropdownMenuItem icon={<Star aria-hidden />} onSelect={() => void ops.star(project)}>
+            {project.starred ? 'Remove star' : 'Star project'}
+          </DropdownMenuItem>
+          {canCreate && !project.archivedAt ? (
+            <DropdownMenuItem icon={<Copy aria-hidden />} onSelect={() => void ops.duplicate(project)}>
+              Make a copy
+            </DropdownMenuItem>
+          ) : null}
+          {canEdit ? (
+            <>
+              <DropdownMenuItem
+                icon={<Settings2 aria-hidden />}
+                onSelect={() => router.push(routes.projectTab(project.key, 'settings'))}
+              >
+                Project settings
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                icon={project.archivedAt ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />}
+                onSelect={() => void ops.archive(project, !project.archivedAt)}
+              >
+                {project.archivedAt ? 'Restore project' : 'Archive project'}
+              </DropdownMenuItem>
+            </>
+          ) : null}
+          {project.role === 'owner' ? (
+            <DropdownMenuItem
+              icon={<Trash2 aria-hidden />}
+              variant="danger"
+              onSelect={() => void ops.remove(project)}
+            >
+              Delete project
+            </DropdownMenuItem>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
   );
 }
 

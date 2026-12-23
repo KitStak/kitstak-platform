@@ -23,7 +23,6 @@ import {
   type ProfitGroup,
 } from '@/lib/constants';
 import { marginBp, perUnitCents, subCents, toCents } from '@/lib/money';
-import { canPulse } from '@/lib/permissions';
 import {
   VARIANCE_ORDER,
   VARIANCE_LABELS,
@@ -85,7 +84,7 @@ import {
   todayInZone,
   type DomainContext,
 } from './_shared';
-import { requirePulse } from './access';
+import { mayPulse, requirePulse } from './access';
 import { listActivity, logActivity } from './activity';
 import { resolveSite } from './catalog';
 import { listJobs } from './jobs';
@@ -2405,7 +2404,7 @@ export const listReportSchedules = scoped(async function listReportSchedules(
     .from(reportSchedules)
     .where(and(eq(reportSchedules.orgId, ctx.orgId), isNull(reportSchedules.deletedAt)))
     .orderBy(reportSchedules.name);
-  const manage = canPulse(access, 'job:manage');
+  const manage = mayPulse(ctx, access, 'job:manage');
   return found
     .filter((row) => access.seesMoney || !row.includeMoney)
     .map((row) => toScheduleDTO(row, ctx, manage));
@@ -2459,7 +2458,7 @@ export const saveReportSchedule = scoped(async function saveReportSchedule(
     [...new Set((input.recipientUserIds ?? []).filter(isUuid))].slice(0, 50),
   );
   const finalRecipients = recipients.length > 0 ? recipients : [ctx.userId];
-  const manage = canPulse(access, 'job:manage');
+  const manage = mayPulse(ctx, access, 'job:manage');
   const zone = await siteZone(ctx, input.siteId);
   const enabled = input.enabled ?? true;
   const values = {
@@ -2536,7 +2535,7 @@ async function ownScheduleRow(
   deleted: boolean,
 ): Promise<{ row: ScheduleRow; manage: boolean }> {
   const access = await requirePulse(ctx, 'pulse:read');
-  const manage = canPulse(access, 'job:manage');
+  const manage = mayPulse(ctx, access, 'job:manage');
   const [row] = isUuid(scheduleId)
     ? await db
         .select()

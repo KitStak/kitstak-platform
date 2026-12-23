@@ -6,6 +6,7 @@
  * (their sites); a lead or a viewer never reads these (the today board shows them "Out" only).
  */
 import 'server-only';
+import { crewAllows } from '@kitstak/crew-bridge/authorize';
 import { crewForAction } from '@kitstak/crew-bridge';
 import { and, asc, desc, eq, gte, inArray, isNull, ne } from 'drizzle-orm';
 import { db } from '@/server/db';
@@ -13,7 +14,6 @@ import { scoped } from '@/server/db/scope';
 import { people, sites, timeOffRequests, timeOffTypes } from '@/server/db/schema';
 import { forbidden, notFound } from '@/server/errors';
 import { addDays, isRealDate } from '@/lib/dates';
-import { canCrew } from '@/lib/permissions';
 import { LEDGER_REASON_LABELS, type LedgerReason, type TimeOffStatus } from '@/lib/time-off';
 import { formatClock } from '@/lib/time/zone';
 import { crewAccessFor, requireCrew, requireSelf, type CrewAccess } from './access';
@@ -325,7 +325,7 @@ export const readTimeOffPage = scoped(async function readTimeOffPage(
     )
     .slice(0, 40)
     .map((row) => toRequestDto(row, names));
-  const canBalance = canCrew(access, 'timeoff:balance');
+  const canBalance = crewAllows(ctx, access, 'timeoff:balance');
   return {
     sites: siteList.map((site) => ({ id: site.id, name: site.name })),
     siteId,
@@ -350,7 +350,7 @@ export const readTimeOffPage = scoped(async function readTimeOffPage(
     recent,
     people: peopleRows.map((row) => ({ id: row.id, name: personName(row), number: row.number })),
     imports: canBalance ? await listBalanceImports(ctx) : [],
-    can: { decide: true, balance: canBalance, types: canCrew(access, 'settings:manage') },
+    can: { decide: true, balance: canBalance, types: crewAllows(ctx, access, 'settings:manage') },
   };
 });
 
@@ -441,12 +441,12 @@ export const readPersonTimeOff = scoped(async function readPersonTimeOff(
   if (!isUuid(personId)) throw notFound('That person');
   const person = await personBasis(db, ctx.orgId, personId);
   if (!person) throw notFound('That person');
-  const decide = canCrew(access, 'timeoff:decide') && siteAllowed(access, person.homeSiteId);
+  const decide = crewAllows(ctx, access, 'timeoff:decide') && siteAllowed(access, person.homeSiteId);
   if (!decide && access.linkedPersonId !== personId)
     throw forbidden('Time off details are for supervisors, payroll and the person.');
   return personTimeOff(ctx, personId, {
     decide,
-    balance: canCrew(access, 'timeoff:balance'),
+    balance: crewAllows(ctx, access, 'timeoff:balance'),
     ask: decide,
   });
 });
@@ -471,7 +471,7 @@ export const countTimeOffWaiting = scoped(async function countTimeOffWaiting(ctx
   }[];
 }> {
   const access = crewForAction(await crewAccessFor(ctx), 'timeoff:decide');
-  if (!canCrew(access, 'timeoff:decide')) return { count: 0, first: [] };
+  if (!crewAllows(ctx, access, 'timeoff:decide')) return { count: 0, first: [] };
   const rows = await joined()
     .where(
       and(

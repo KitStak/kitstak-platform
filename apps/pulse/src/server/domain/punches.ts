@@ -21,7 +21,6 @@ import { scoped } from '@/server/db/scope';
 import { indirectEntries, jobs, paidHours, productionEntries, timePunches } from '@/server/db/schema';
 import { invalid, notFound } from '@/server/errors';
 import { INDIRECT_REASONS, type IndirectReason, type StreamSource } from '@/lib/constants';
-import { canPulse } from '@/lib/permissions';
 import type { PunchDTO, PunchRollupDTO } from '@/lib/types';
 import {
   assertEntryDate,
@@ -36,7 +35,7 @@ import {
   rows,
   type DomainContext,
 } from './_shared';
-import { requirePulse, type PulseAccess } from './access';
+import { mayPulse, requirePulse, type PulseAccess } from './access';
 import { logActivity } from './activity';
 import { getSiteRow, resolveSite } from './catalog';
 import { getJobRow } from './jobs';
@@ -71,6 +70,7 @@ export const requireStandalonePunches = scoped(async function requireStandaloneP
 });
 
 function toPunchDTO(
+  ctx: DomainContext,
   row: PunchRow,
   job: { number: string; name: string } | null,
   access: Reader,
@@ -92,7 +92,7 @@ function toPunchDTO(
     moneyHidden: !access.seesWages,
     workDate: row.workDate,
     employeeCode: row.employeeCode,
-    employeeName: canPulse(access, 'production:edit_any') ? row.employeeName : null,
+    employeeName: mayPulse(ctx, access, 'production:edit_any') ? row.employeeName : null,
     jobId: row.jobId,
     jobNumber: job?.number ?? null,
     jobName: job?.name ?? null,
@@ -139,6 +139,7 @@ export const listPunches = scoped(async function listPunches(
     .limit(Math.min(filters.limit ?? 1000, 10_000));
   return found.map((item) =>
     toPunchDTO(
+      ctx,
       item.row,
       item.number && item.name ? { number: item.number, name: item.name } : null,
       access,
@@ -784,6 +785,7 @@ async function punchesByIds(
     .where(and(eq(timePunches.orgId, ctx.orgId), inArray(timePunches.id, [...new Set(ids)])));
   return found.map((item) =>
     toPunchDTO(
+      ctx,
       item.row,
       item.number && item.name ? { number: item.number, name: item.name } : null,
       access,

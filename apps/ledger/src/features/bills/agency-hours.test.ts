@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatIsoDate } from '@/lib/dates';
-import { billedHoursLine } from './agency-hours';
+import { agencyWeekHint, billedHoursLine } from './agency-hours';
 
 describe('a temp agency bill without Crew (UX-08)', () => {
   it('states the billed hours and their week', () => {
@@ -17,5 +17,12 @@ describe('a temp agency bill without Crew (UX-08)', () => {
 
   it('never asks the workspace to add Crew', () => {
     expect(billedHoursLine({ billedHours: '176.00', agencyWeekStart: '2026-11-09' })).not.toMatch(/crew/i);
+  });
+});
+
+describe('the week hint in the bill editor (UX-08)', () => {
+  it('speaks of Crew only where Crew is in the workspace', () => {
+    expect(agencyWeekHint(true)).toMatch(/against Crew/);
+    expect(agencyWeekHint(false)).not.toMatch(/crew/i);
   });
 });

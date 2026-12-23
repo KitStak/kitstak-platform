@@ -1,8 +1,10 @@
 /**
- * Navigation registry shared by the command palette's "Go to" group: every destination the
- * sidebar can reach (primary nav, CRM pages, dashboards, admin, trash, workspace overviews),
- * with search keywords and G-chord hints. Pure (no React) so it is unit-tested.
+ * Navigation registry shared by the command palette's "Go to" group, the G keys and the shortcut
+ * sheet: every destination the sidebar can reach (primary nav, CRM pages, dashboards, admin, trash,
+ * workspace overviews), with search keywords and G-chord hints. A page is listed only for a person
+ * with the right its screen needs (UX-04). Pure (no React) so it is unit-tested.
  */
+import type { Permission } from '@/server/rbac/permissions';
 import { routes } from './routes';
 
 export type NavIconKey =
@@ -49,17 +51,9 @@ export interface NavRegistryInput {
     readonly name: string;
     readonly color?: string | null;
   }[];
-  readonly canAdmin?: boolean;
+  /** What the person may do (`OrgContextValue.permissions`). */
+  readonly permissions: readonly Permission[];
 }
-
-/** G-chord second keys, shared with `useShellHotkeys`. */
-export const G_CHORDS: Readonly<Record<string, (orgSlug: string) => string>> = {
-  h: routes.home,
-  m: routes.myWork,
-  i: routes.inbox,
-  d: (orgSlug) => `/${orgSlug}/dashboards`,
-  p: (orgSlug) => `/${orgSlug}/crm/pipeline`,
-};
 
 const CRM_OBJECTS: readonly { key: CrmObjectKey; label: string; keywords: string }[] = [
   { key: 'deals', label: 'Deals', keywords: 'crm deals opportunities sales board' },
@@ -71,6 +65,7 @@ const CRM_OBJECTS: readonly { key: CrmObjectKey; label: string; keywords: string
 
 export function buildNavCommands(input: NavRegistryInput): NavCommand[] {
   const { orgSlug } = input;
+  const can = (permission: Permission) => input.permissions.includes(permission);
   const list: NavCommand[] = [
     {
       id: 'go-home',
@@ -131,45 +126,51 @@ export function buildNavCommands(input: NavRegistryInput): NavCommand[] {
       meta: 'CRM',
     });
   }
-  list.push(
-    {
+  if (can('dashboard:read')) {
+    list.push({
       id: 'go-dashboards',
       label: 'Dashboards',
       keywords: 'dashboards reports charts widgets analytics',
       href: `/${orgSlug}/dashboards`,
       icon: 'dashboards',
       hint: 'G D',
-    },
-    {
+    });
+  }
+  if (can('automation:read')) {
+    list.push({
       id: 'go-automations',
       label: 'Automations',
       keywords: 'automations rules recipes workflows',
       href: `/${orgSlug}/automations`,
       icon: 'automations',
-    },
-    {
+    });
+  }
+  if (can('data:import')) {
+    list.push({
       id: 'go-import',
       label: 'Import',
       keywords: 'import csv excel upload data',
       href: routes.importData(orgSlug),
       icon: 'import',
-    },
-    {
+    });
+  }
+  if (can('board:read')) {
+    list.push({
       id: 'go-trash',
       label: 'Trash',
       keywords: 'trash deleted archive restore recycle bin',
       href: routes.trash(orgSlug),
       icon: 'trash',
-    },
-    {
-      id: 'go-settings',
-      label: 'My profile',
-      keywords: 'settings profile preferences account',
-      href: routes.profile(orgSlug),
-      icon: 'settings',
-    },
-  );
-  if (input.canAdmin) {
+    });
+  }
+  list.push({
+    id: 'go-settings',
+    label: 'My profile',
+    keywords: 'settings profile preferences account',
+    href: routes.profile(orgSlug),
+    icon: 'settings',
+  });
+  if (can('org:update')) {
     list.push({
       id: 'go-admin',
       label: 'Settings',
@@ -178,7 +179,7 @@ export function buildNavCommands(input: NavRegistryInput): NavCommand[] {
       icon: 'admin',
     });
   }
-  for (const workspace of input.workspaces ?? []) {
+  for (const workspace of can('workspace:read') ? (input.workspaces ?? []) : []) {
     list.push({
       id: `go-ws-${workspace.id}`,
       label: workspace.name,
@@ -200,3 +201,12 @@ export const DEFAULT_NAV_IDS: ReadonlySet<string> = new Set([
   'go-pipeline',
   'go-dashboards',
 ]);
+
+/** This person's G keys, second key to page: the rows of `buildNavCommands` that carry a hint. */
+export function gChordTargets(commands: readonly NavCommand[]): Readonly<Record<string, string>> {
+  return Object.fromEntries(
+    commands.flatMap((command) =>
+      command.hint ? [[command.hint.slice(2).toLowerCase(), command.href]] : [],
+    ),
+  );
+}

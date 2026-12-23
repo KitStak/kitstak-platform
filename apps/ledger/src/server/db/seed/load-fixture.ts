@@ -392,8 +392,8 @@ async function loadBills(
     await withOrg(ctx.orgId, () =>
       db.transaction(async (tx) => {
         await tx.execute(
-          sql`insert into ledger.bills (id, org_id, kind, number, vendor_id, vendor_ref, bill_date, due_date, status, total_cents, balance_cents, approved_at, approved_by, source, created_by, updated_by)
-              select s.id, ${ctx.orgId}::uuid, 'bill', s.number, s.vendor_id, s.vendor_ref, s.bill_date, s.bill_date + 30, 'approved', s.amount, s.amount, s.bill_date::timestamptz,
+          sql`insert into ledger.bills (id, org_id, kind, number, vendor_id, vendor_name, vendor_ref, bill_date, due_date, status, total_cents, balance_cents, approved_at, approved_by, source, created_by, updated_by)
+              select s.id, ${ctx.orgId}::uuid, 'bill', s.number, s.vendor_id, (select v.name from core.vendors v where v.id = s.vendor_id), s.vendor_ref, s.bill_date, s.bill_date + 30, 'approved', s.amount, s.amount, s.bill_date::timestamptz,
                      ${ctx.userId}::uuid, 'system', ${ctx.userId}::uuid, ${ctx.userId}::uuid
                 from unnest(${ids(chunk.map((b) => b.id))}, ${texts(chunk.map((b) => b.number))}, ${ids(chunk.map((b) => b.vendorId))}, ${texts(chunk.map((b) => b.vendorRef))},
                             ${dates(chunk.map((b) => b.date))}, ${cents(chunk.map((b) => b.cents))}) as s(id, number, vendor_id, vendor_ref, bill_date, amount)`,

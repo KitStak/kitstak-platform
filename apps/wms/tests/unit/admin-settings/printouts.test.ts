@@ -131,10 +131,12 @@ describe('printout repository', () => {
       actor(),
       save({ allClients: false, clientIds: [w.clientId] }),
     );
-    expect((await printTemplatesFor(w.db, ['packing-slip'], w.otherClientId)).some((t) => t.id === id)).toBe(
-      false,
-    );
-    expect((await printTemplatesFor(w.db, ['packing-slip'], w.clientId)).some((t) => t.id === id)).toBe(true);
+    expect(
+      (await printTemplatesFor(w.db, auth.scope, ['packing-slip'], w.otherClientId)).some((t) => t.id === id),
+    ).toBe(false);
+    expect(
+      (await printTemplatesFor(w.db, auth.scope, ['packing-slip'], w.clientId)).some((t) => t.id === id),
+    ).toBe(true);
     const copy = await duplicatePrintout(w.db, auth, actor(), id);
     expect(copy.name).toBe('KS-TEST Retail slip (copy)');
     expect((await getPrintout(w.db, copy.id)).clientIds).toEqual([w.clientId]);

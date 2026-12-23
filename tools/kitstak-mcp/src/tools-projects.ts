@@ -164,7 +164,7 @@ export function registerProjectsTools(server: McpServer, ctx: ProjectsContext): 
         const subtasks = await tx`
           SELECT p.key || '-' || t.number AS task, t.title, s.name AS status, s.category, t.due_date::text
           FROM pm.tasks t JOIN pm.projects p ON p.id = t.project_id JOIN pm.statuses s ON s.id = t.status_id
-          WHERE t.parent_task_id = ${row.id}::uuid AND t.deleted_at IS NULL
+          WHERE ${visibleProjects(tx, ctx)} AND t.parent_task_id = ${row.id}::uuid AND t.deleted_at IS NULL
           ORDER BY t.position`;
         const comments = await tx`
           SELECT ${userName(tx, ctx, 'c.author_id')} AS author, left(c.body, 1500) AS text, c.created_at

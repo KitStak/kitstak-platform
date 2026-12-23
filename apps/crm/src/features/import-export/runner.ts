@@ -6,6 +6,7 @@
  * a transient failure can resume from the last completed batch (same batch id, so Undo still
  * covers everything).
  */
+import { cutText } from '@kitstak/contracts/cut-text';
 import type { QueryClient } from '@tanstack/react-query';
 import { toast as sonner } from 'sonner';
 import { ApiClientError } from '@/lib/api';
@@ -148,7 +149,7 @@ export function buildPrepare(args: StartImportArgs, batchId: string): PrepareImp
         name: destination.name.trim(),
         kind: destination.kind,
         privacy: 'main',
-        ...(nameHeader ? { nameColumnTitle: nameHeader.slice(0, 255) } : {}),
+        ...(nameHeader ? { nameColumnTitle: cutText(nameHeader, 255) } : {}),
         groupTitle: `Imported ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`,
       },
       newColumns,
@@ -160,7 +161,7 @@ export function buildPrepare(args: StartImportArgs, batchId: string): PrepareImp
         draft.mappings
           .filter((mapping) => mapping.target.kind === 'existing')
           .map((mapping) => [
-            (args.headers[mapping.sourceIndex] ?? '').toLowerCase().slice(0, 200),
+            cutText((args.headers[mapping.sourceIndex] ?? '').toLowerCase(), 200),
             (mapping.target as { columnKey: string }).columnKey,
           ]),
       )
@@ -444,7 +445,7 @@ async function execute(batchId: string): Promise<void> {
           batchId,
           boardId: prepared.board.id,
           groupId: prepared.groupId,
-          fileName: job.fileName.slice(0, 255),
+          fileName: cutText(job.fileName, 255),
           dedupe: job.dedupe,
           createMissingLinks: true,
           rows: [...chunk],

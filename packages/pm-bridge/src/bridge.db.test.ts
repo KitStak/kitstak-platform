@@ -121,6 +121,25 @@ describe.skipIf(!available)('pm-bridge (database)', () => {
           after_status: 'Won',
         });
 
+        // A long title with an emoji where the event cuts it (F-174).
+        const longDeal = '00000000-0000-4000-8000-00000000be0f';
+        await createTaskFromExternal(
+          exec,
+          actor,
+          {
+            projectId: project!.id,
+            title: 'Long deal',
+            link: { type: 'crm_item', id: longDeal, title: `${'a'.repeat(299)}\u{1F600} and more` },
+            source: 'crm',
+          },
+          urls,
+        );
+        const [cut] = rowsOf<{ title: string }>(
+          await tx.execute(sql`select body->'payload'->>'title' title from core.event_outbox
+                                where org_id = ${actor.orgId}::uuid and body->'payload'->>'targetId' = ${longDeal}`),
+        );
+        expect(cut?.title).toBe('a'.repeat(299));
+
         // Same status again: links refresh, no duplicate event.
         expect(
           (

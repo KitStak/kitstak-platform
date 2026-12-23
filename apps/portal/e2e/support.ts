@@ -8,20 +8,27 @@
  */
 import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import pg from 'pg';
+import { localUrl } from '@kitstak/config/playwright/local-hosts';
 import { formatMoney, type PlanSelection } from '@kitstak/billing/catalog';
 import { signupUrl, type HandoffIdentity, type SignupHandoff } from '@kitstak/billing/handoff';
 import { quote } from '@kitstak/billing/quote';
 
-export const BASE_URL = (process.env.E2E_BASE_URL ?? 'http://localhost:3300').replace(/\/+$/, '');
+export const BASE_URL = localUrl(process.env.E2E_BASE_URL ?? 'http://localhost:3300', 'E2E_BASE_URL').replace(
+  /\/+$/,
+  '',
+);
 export const DATABASE_URL =
   process.env.E2E_DATABASE_URL ?? 'postgres://postgres:postgres@127.0.0.1:5544/kitstak';
 
 /** The other apps, for the integration spec. Each is skipped when it does not answer. */
 export const APP_URLS = {
-  crm: (process.env.E2E_CRM_URL ?? 'http://localhost:3100').replace(/\/+$/, ''),
-  wms: (process.env.E2E_WMS_URL ?? 'http://localhost:3000').replace(/\/+$/, ''),
-  projects: (process.env.E2E_PROJECTS_URL ?? 'http://localhost:3400').replace(/\/+$/, ''),
-  pulse: (process.env.E2E_PULSE_URL ?? 'http://localhost:3500').replace(/\/+$/, ''),
+  crm: localUrl(process.env.E2E_CRM_URL ?? 'http://localhost:3100', 'E2E_CRM_URL').replace(/\/+$/, ''),
+  wms: localUrl(process.env.E2E_WMS_URL ?? 'http://localhost:3000', 'E2E_WMS_URL').replace(/\/+$/, ''),
+  projects: localUrl(process.env.E2E_PROJECTS_URL ?? 'http://localhost:3400', 'E2E_PROJECTS_URL').replace(
+    /\/+$/,
+    '',
+  ),
+  pulse: localUrl(process.env.E2E_PULSE_URL ?? 'http://localhost:3500', 'E2E_PULSE_URL').replace(/\/+$/, ''),
 } as const;
 
 /* ===== database (read only, plus the rate limit counters) ===== */

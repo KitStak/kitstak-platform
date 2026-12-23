@@ -9,14 +9,24 @@ import { restrictedWarehouse } from '../db/restricted';
  *     handler: async ({ db, auth, query, grid }) => listResult(await listOrders(db, ...), meta),
  *   });
  *
- * Pipeline: session (Better Auth `core.session`) → same-origin (non-GET) → permission → rate limit
- * (mutations) → zod params/query/body → handler → envelope. Mutations (and
+ * Pipeline: session (Better Auth `core.session`) → plan gate → same-origin (non-GET) → permission →
+ * rate limit (mutations) → zod params/query/body → handler → envelope. Mutations (and
  * `transaction: true`) run the handler inside `db.transaction(async (tx) => …)` after
  * `takeWriteLock(tx)`: one app-wide advisory lock, so writers are serialised exactly as with
  * SQLite and allocation / ledger / sequence logic needs no per-site locking. The handler gets
  * the transaction as `ctx.db` and MUST use only that handle (never the global db) for queries.
  * Domain errors map to `{ success:false, error, code, fieldErrors }`; a thrown error rolls the
  * transaction back. Stack traces never reach the client. Every request emits one log line.
+ *
+ * Not on `@kitstak/auth/route-runner` (T-13), because the runner's order cannot hold these without
+ * changing an answer; `define-route.order.pinned.test.ts` pins the order here:
+ * - the same-origin check comes after the session and the plan gate, because its refusal is
+ *   audited in the org's own warehouse schema. The runner checks it before the session, so a
+ *   signed out or unpaid cross-site write would answer 403 where it now answers 401 or 402;
+ * - the permissions are read with the warehouse handle, which only the session can name;
+ * - the rate limit comes after the permission and before the params, query and body are read;
+ * - the handler runs in the app's write transaction, inside the tenant and time zone scope;
+ * - a public route runs with no context, and every request, refused or not, writes one log line.
  */
 import { randomUUID } from 'node:crypto';
 import type { NextRequest } from 'next/server';

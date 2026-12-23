@@ -5,12 +5,12 @@
  * (Phase 6).
  */
 import 'server-only';
+import { crewAllows } from '@kitstak/crew-bridge/authorize';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { areas, shiftTemplates, sites } from '@/server/db/schema';
 import { conflict, invalid, notFound } from '@/server/errors';
-import { canCrew } from '@/lib/permissions';
 import { parseClock } from '@/lib/time/zone';
 import { MAX_SHIFT_MINUTES } from '@/lib/schedule';
 import { accessDenied, requireCrew, type CrewAccess } from './access';
@@ -337,7 +337,7 @@ export const archiveTemplate = scoped(async function archiveTemplate(
   templateId: string,
 ): Promise<void> {
   const access = await requireCrew(ctx, 'schedule:draft');
-  if (!canCrew(access, 'schedule:draft') || !isUuid(templateId)) throw notFound('That template');
+  if (!crewAllows(ctx, access, 'schedule:draft') || !isUuid(templateId)) throw notFound('That template');
   await inTx(async (tx) => {
     const [current] = await tx
       .select()

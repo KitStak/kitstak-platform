@@ -7,7 +7,7 @@ import { ORG_ROLES, PERMISSIONS, ROLE_PERMISSIONS, type OrgRole } from '@/server
 import type { CreationPolicy } from '@/server/services/admin-contracts';
 import { useOrgAdmin, useUpdateOrgPolicy } from '../api';
 import { ROLE_DESCRIPTION, ROLE_LABEL } from '../format';
-import { PERMISSION_LABEL, permissionGroups } from '../permission-labels';
+import { PERMISSION_LABEL, permissionGroups, UNCHECKED_PERMISSIONS } from '../permission-labels';
 import { ErrorPanel, SectionHeader, SettingRow, SettingsCard, SettingsSkeleton } from '../ui';
 
 const GROUPS = permissionGroups();
@@ -92,6 +92,9 @@ export function PermissionsSection() {
                         <code className="ml-2 hidden font-mono text-2xs text-fg-muted md:inline">
                           {permission}
                         </code>
+                        {UNCHECKED_PERMISSIONS.includes(permission) ? (
+                          <span className="ml-2 text-xs text-fg-muted">Not enforced yet</span>
+                        ) : null}
                       </th>
                       {ORG_ROLES.map((role) => {
                         const granted = ROLE_PERMISSIONS[role].has(permission);

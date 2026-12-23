@@ -1,4 +1,5 @@
 /** POST multipart/form-data `file` → parsed sheets (server-validated type & size). */
+import { cutText } from '@kitstak/contracts/cut-text';
 import { withApi } from '@/server/api';
 import { BadRequestError } from '@/server/http/errors';
 import { IMPORT_MAX_FILE_BYTES, parseImportFile } from '@/server/services/import-export-parse';
@@ -26,7 +27,7 @@ export const POST = withApi(
     }
     const file = form.get('file');
     if (!(file instanceof File)) throw new BadRequestError('Attach a file in the "file" field');
-    const name = (file.name || 'import.csv').slice(0, 255);
+    const name = cutText(file.name || 'import.csv', 255);
     const bytes = new Uint8Array(await file.arrayBuffer());
     return parseImportFile(name, bytes);
   },

@@ -14,6 +14,7 @@ import { conflict, invalid } from '@/server/errors';
 import { addDays } from '@/lib/dates';
 import { requireRight } from './access';
 import { logActivity } from './activity';
+import { purgeFilesOf } from './attachments';
 import { ensureBankAccounts } from './bank-core';
 import { importStatement } from './bank-import';
 import { createBill } from './bills';
@@ -374,7 +375,6 @@ async function clearSampleRows(
       sql`delete from ledger.emails where org_id = ${org}::uuid and entity_id in (select id from sample_ids)`,
       sql`delete from ledger.sync_queue where org_id = ${org}::uuid and local_id in (select id from sample_ids)`,
       sql`delete from ledger.sync_objects where org_id = ${org}::uuid and local_id in (select id from sample_ids)`,
-      sql`delete from ledger.attachments where org_id = ${org}::uuid and (is_sample or entity_id in (select id from sample_ids))`,
       sql`update ledger.expenses set reimbursement_payment_id = null where org_id = ${org}::uuid and reimbursement_payment_id in (select id from sample_ids)`,
       sql`update ledger.payments set deposit_id = null where org_id = ${org}::uuid and deposit_id in (select id from sample_ids)`,
       sql`delete from ledger.journal_lines where org_id = ${org}::uuid and entry_id in (select id from sample_entries)`,
@@ -392,7 +392,12 @@ async function clearSampleRows(
       sql`delete from ledger.bank_imports where org_id = ${org}::uuid and is_sample`,
       sql`delete from ledger.journal_entries where org_id = ${org}::uuid and id in (select id from sample_entries)`,
     ];
-    let removed = 0;
+    const sampleIds = await tx.execute<{ id: string }>(sql`select id from sample_ids`);
+    let removed = await purgeFilesOf(
+      tx,
+      org,
+      sampleIds.rows.map((row) => row.id),
+    );
     for (const statement of statements) removed += (await tx.execute(statement)).rowCount ?? 0;
     // The month totals follow the journal again.
     await tx.execute(sql`delete from ledger.account_month_totals where org_id = ${org}::uuid`);
