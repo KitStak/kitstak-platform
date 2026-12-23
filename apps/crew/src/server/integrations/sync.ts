@@ -29,7 +29,7 @@ import { addDays } from '@/lib/dates';
 import { inTx, rows, todayInZone, type DomainContext } from '@/server/domain/_shared';
 import { requireCrew } from '@/server/domain/access';
 import { logActivity } from '@/server/domain/activity';
-import { orgCrewAccess } from '@/server/entitlements';
+import { orgCrewAccess, orgSiblingLevels } from '@/server/entitlements';
 import { readPlannedBuilds, readPulseSetup, readWmsSetup, readWmsWork, readWonDeals } from './readers';
 import { siblingRows, siblingStates, SIBLING_APPS, type SiblingApp } from './sibling';
 import { pickSiteLink } from './site-link';
@@ -667,7 +667,7 @@ export const syncNow = scoped(async function syncNow(
  * Workflow events addressed to Crew (EVT-06). `work_order.released.v1` is answered by the warehouse
  * pull, which stores a work order as one plan input by `wms_wo:<id>`, so the event, the feed pull and
  * the timed pull land on one row. The payload is not applied. One pull answers every release that
- * was waiting before it began. With no warehouse here there is nothing to read and the event closes.
+ * was waiting before it began.
  */
 async function drainWorkflows(ctx: DomainContext, wmsHere: boolean, trigger: 'page' | 'cron') {
   for (let i = 0; i < 10; i += 1) {
@@ -679,7 +679,14 @@ async function drainWorkflows(ctx: DomainContext, wmsHere: boolean, trigger: 'pa
       async () => (await orgCrewAccess({ id: ctx.orgId, slug: ctx.orgSlug })) === 'full',
       async (_tx, event) => {
         if (event.tenantId !== ctx.orgId) throw new Error('Wrong workspace');
-        if (wmsHere && (await runAppSync(ctx, 'wms', trigger)).status !== 'ok')
+        if (!wmsHere) {
+          // The state reader never throws and reads a failed check as "not here". The warehouse
+          // published this, so it exists: only a workspace whose plan does not let Crew use the
+          // warehouse closes the event. Anything else was a failed read and is tried again.
+          if ((await orgSiblingLevels(ctx.orgId, ['wms'], 'write')).wms === 'off') return;
+          throw new Error('Source availability unknown');
+        }
+        if ((await runAppSync(ctx, 'wms', trigger)).status !== 'ok')
           throw new Error('Source refresh incomplete');
       },
       { fold: true },

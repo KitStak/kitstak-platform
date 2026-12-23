@@ -610,8 +610,8 @@ only this kind for its own workspace and address it only to Pulse (Crew migratio
 
 - Closed workflow deliveries have no retention job yet. Bills and quotes expire after 90 days
   (`expireBillsSql`, `expireQuotesSql`); signals, workflow events and feeds do not.
-- A Pulse pull that finds its lease taken counts as a failed try, as it does for signals. Five
-  busy tries in a row park the delivery.
+- A Pulse or Crew pull that finds its lease taken counts as a failed try, as it does for signals.
+  Five busy tries in a row park the delivery.
 - Pulse's Crew readiness check never throws and reads a failed check as "not connected", so an
   approved hours event that arrives during such a failure closes without a pull. The timed Crew
   pull still brings the hours in within its 10 minute window.
