@@ -6,6 +6,7 @@ import {
   type BrowserContext,
   type Page,
 } from '@playwright/test';
+import { LOCAL_ONLY_PROXY } from '@kitstak/config/playwright/local-hosts';
 import { BASE_URL, holdDevReloads, newPerson, resetRateLimits, sql, type Person } from './support';
 
 /**
@@ -68,7 +69,7 @@ async function askForCode(page: Page, email: string): Promise<void> {
 async function codeOnlyAccount(label: string): Promise<Person> {
   const person = newPerson(label);
   await resetRateLimits();
-  const api = await playwrightRequest.newContext();
+  const api = await playwrightRequest.newContext({ proxy: LOCAL_ONLY_PROXY });
   const made = await api.post(`${BASE_URL}/api/auth/sign-up/email`, {
     headers: JSON_HEADERS,
     data: { name: person.name, email: person.email, password: person.password },
@@ -123,7 +124,7 @@ test.describe('round 5: email codes can not be used to lock the owner out', () =
 
     // A stranger with no session asks for reset codes for the owner's address, 30 times, from 30 addresses.
     const attackStarted = new Date();
-    const stranger = await playwrightRequest.newContext();
+    const stranger = await playwrightRequest.newContext({ proxy: LOCAL_ONLY_PROXY });
     const answers: number[] = [];
     let longestWait = 0;
     let lastBody: { code?: string; message?: string; retryAfterSeconds?: number } = {};
