@@ -133,6 +133,16 @@ describe('readApiError', () => {
     });
   });
 
+  it('reads a bare message and takes the code from the status', () => {
+    expect(readApiError(429, { ok: false, results: [], error: 'Too many searches.' })).toEqual({
+      code: 'RATE_LIMITED',
+      message: 'Too many searches.',
+      status: 429,
+      kind: 'rate_limited',
+      recovery: 'retry_later',
+    });
+  });
+
   it('turns a body that is not the contract into a generic error for its status', () => {
     expect(readApiError(401, '<html>')).toMatchObject({ code: 'UNAUTHENTICATED', recovery: 'sign_in' });
     expect(readApiError(502, null)).toEqual({

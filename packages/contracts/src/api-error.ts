@@ -138,21 +138,33 @@ function firstMessages(value: unknown): Record<string, string> | undefined {
   return Object.keys(fields).length > 0 ? fields : undefined;
 }
 
+const CODE_BY_KIND: Readonly<Record<ApiErrorKind, string>> = {
+  unauthenticated: 'UNAUTHENTICATED',
+  forbidden: 'FORBIDDEN',
+  not_found: 'NOT_FOUND',
+  conflict: 'CONFLICT',
+  invalid: 'VALIDATION',
+  plan: 'NOT_ENTITLED',
+  rate_limited: 'RATE_LIMITED',
+  unavailable: 'UNAVAILABLE',
+  internal: 'INTERNAL',
+};
+
 /**
  * Reads a failed response body on the client, the same way for every app. A body that is not the
  * contract (a proxy's HTML page, an empty body) becomes a generic error for its status. The older
- * WMS body (`error` as a string, `code` and `fieldErrors` next to it) is still read, so a client
- * deployed ahead of its server keeps working.
+ * bodies with the message as a string in `error` (WMS with `code` and `fieldErrors` next to it,
+ * Portal with nothing else) are still read, so a client deployed ahead of its server keeps working.
  */
 export function readApiError(status: number, body: unknown): ReadApiError {
   const kind = apiErrorKind(status);
   const recovery = apiErrorRecovery(kind);
   const parsed = apiErrorEnvelopeSchema.safeParse(body);
   if (parsed.success) return { ...parsed.data.error, status, kind, recovery };
-  if (isRecord(body) && typeof body.error === 'string' && body.error && typeof body.code === 'string') {
+  if (isRecord(body) && typeof body.error === 'string' && body.error) {
     const fields = firstMessages(body.fieldErrors);
     return {
-      code: body.code,
+      code: typeof body.code === 'string' && body.code ? body.code : CODE_BY_KIND[kind],
       message: body.error,
       ...(fields ? { fields } : {}),
       ...(typeof body.requestId === 'string' && body.requestId ? { requestId: body.requestId } : {}),
