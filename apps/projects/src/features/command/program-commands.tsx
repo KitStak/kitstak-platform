@@ -199,7 +199,6 @@ export function ProgramWorkspaceGroup({
     'builds',
     'variants',
     'price-card',
-    'schedule',
     'linked',
     'activity',
     ...(caps.canEdit ? (['settings'] as const) : []),
@@ -228,6 +227,14 @@ export function ProgramWorkspaceGroup({
             {PROGRAM_TAB_META[tab].label}
           </Item>
         ))}
+      <Item
+        value="program-production-schedule"
+        keywords={['schedule', 'plan', 'calendar', 'production', program.key]}
+        onSelect={() => go(routes.production(program.key, 'schedule'))}
+        icon={icon}
+      >
+        Production schedule
+      </Item>
       {(buildsLive ? BUILD_VIEWS : []).map((view) => (
         <Item
           key={view}

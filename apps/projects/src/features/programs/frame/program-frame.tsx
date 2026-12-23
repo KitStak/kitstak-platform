@@ -240,7 +240,6 @@ export function ProgramFrame({ children }: { readonly children: React.ReactNode 
     'builds',
     'variants',
     'price-card',
-    'schedule',
     'linked',
     'activity',
     ...(capabilities.canEdit ? (['settings'] as const) : []),

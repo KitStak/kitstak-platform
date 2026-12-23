@@ -186,7 +186,7 @@ function SetupChecklist() {
       done: program.setup.hasSchedule,
       label: 'Add a schedule',
       action: 'Add',
-      href: `${routes.programTab(key, 'schedule')}?new=1`,
+      href: `${routes.production(key, 'schedule')}?new=1`,
       hidden: !capabilities.canPlan,
     },
     ...(program.setup.hasPulseJob === null

@@ -150,6 +150,21 @@ describe.skipIf(!ready)('programs: production lines and plan', () => {
       const secondPlan = await plan.loadCurrentPlan(db, owner, programId, { buildIds: [second!.id] });
       expect(sum(secondPlan.filter((r) => r.day >= later))).toBe(100);
 
+      // The Schedule read: open work left from today, the current and first plans, and output.
+      const view = await import('./plan-view');
+      const read = await view.getProductionPlan(owner, 'LINE', { from: start, to: '2026-12-06' });
+      expect(read.today).toBe(later);
+      expect(read.lines.map((l) => l.name)).toContain('Line A');
+      expect(read.builds.find((b) => b.id === build!.id)).toMatchObject({ lineId: lineA.id, open: 700 });
+      expect(sum(read.plan.filter((r) => r.buildId === build!.id && r.day >= later))).toBe(700);
+      expect(sum(read.original.filter((r) => r.buildId === build!.id))).toBe(1000);
+      expect(read.actual).toContainEqual({ buildId: build!.id, day: start, qty: 300 });
+      expect(read.revision?.number).toBeGreaterThanOrEqual(3);
+      expect(read.retiredLines).toEqual([]);
+      await expect(view.getProductionPlan(owner, 'LINE', { from: start, to: '2027-03-01' })).rejects.toThrow(
+        'days or fewer',
+      );
+
       const lineC = await lines.saveLine(owner, 'LINE', { ...base, name: 'Line C', variantIds: [] });
       await workOrders.updateWorkOrder(owner, 'LINE', order.id, { lineId: lineC.id });
       const lineOf = async () =>
@@ -168,6 +183,31 @@ describe.skipIf(!ready)('programs: production lines and plan', () => {
         await org.query('select line_id as "lineId" from pm.builds where task_id=$1', [build!.id]),
       ).toEqual([{ lineId: null }]);
       expect((await lineOf()).filter((r) => r.day >= later).every((r) => r.lineId === null)).toBe(true);
+
+      // A finished build with output in the range and no plan rows, on a line that is then retired.
+      const [third] = await org.query<{ id: string }>(
+        `select task_id as id from pm.builds where org_id=$1 and build_date=$2 and task_id not in ($3, $4)
+          order by task_id limit 1`,
+        [org.orgId, start, build!.id, second!.id],
+      );
+      programs.setProgramClock(() => new Date(start + 'T15:00:00Z'));
+      await org.query('update pm.builds set line_id=$1 where task_id=$2', [lineB.id, third!.id]);
+      await programs.logOutput(owner, 'LINE', {
+        date: start,
+        entries: [{ buildId: third!.id, mode: 'add', qty: '1' }],
+      });
+      await programs.finishBuild(owner, third!.id, { chargeOn: 'first_finished' });
+      programs.setProgramClock(() => new Date(later + 'T15:00:00Z'));
+      await lines.retireLine(owner, 'LINE', lineB.id, lineB.version);
+      const history = await view.getProductionPlan(owner, 'LINE', { from: start, to: '2026-12-06' });
+      expect(history.plan.some((r) => r.buildId === third!.id)).toBe(false);
+      expect(history.builds.find((b) => b.id === third!.id)).toMatchObject({
+        finished: true,
+        lineId: lineB.id,
+      });
+      expect(history.actual).toContainEqual({ buildId: third!.id, day: start, qty: 1 });
+      expect(history.lines.map((l) => l.id)).not.toContain(lineB.id);
+      expect(history.retiredLines).toEqual([{ id: lineB.id, name: 'Line B (retired)' }]);
     } finally {
       programs.resetProgramClock();
       await org.destroy();

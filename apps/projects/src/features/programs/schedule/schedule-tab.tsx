@@ -669,7 +669,14 @@ function MonthPreview({
 /* Tab                                                                                            */
 /* ---------------------------------------------------------------------------------------------- */
 
-export function ScheduleTab({ initialSchedules }: { readonly initialSchedules: readonly ScheduleDTO[] }) {
+/** The repeating build rules. On Production > Schedule they sit under the day plan. */
+export function ScheduleTab({
+  initialSchedules,
+  embedded = false,
+}: {
+  readonly initialSchedules: readonly ScheduleDTO[];
+  readonly embedded?: boolean;
+}) {
   const { key, capabilities, activeVariants } = useCurrentProgram();
   const params = useSearchParams();
   const schedules = useSchedules(key, { initialData: [...initialSchedules] });
@@ -685,13 +692,18 @@ export function ScheduleTab({ initialSchedules }: { readonly initialSchedules: r
   const ended = list.filter((schedule) => schedule.status === 'ended');
   const shown = list.filter((schedule) => showEnded || schedule.status !== 'ended');
   return (
-    <div
-      className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 px-4 py-4 sm:px-6 sm:py-5"
+    <section
+      className={cn(
+        'flex w-full flex-col gap-4',
+        !embedded && 'mx-auto max-w-[1240px] px-4 py-4 sm:px-6 sm:py-5',
+      )}
+      aria-labelledby="repeating-builds"
       data-testid="schedule-tab"
     >
       <header className="flex flex-wrap items-center gap-3">
-        {/* The Schedule tab is the visible heading. */}
-        <h2 className="sr-only">Schedules</h2>
+        <h2 id="repeating-builds" className={embedded ? 'text-base font-semibold text-fg' : 'sr-only'}>
+          Repeating builds
+        </h2>
         {ended.length ? (
           <Switch
             checked={showEnded}
@@ -747,6 +759,6 @@ export function ScheduleTab({ initialSchedules }: { readonly initialSchedules: r
         <MonthPreview schedules={list.filter((schedule) => schedule.status !== 'ended')} colors={colors} />
       ) : null}
       {creating ? <ScheduleDialog schedule={null} count={list.length} onOpenChange={setCreating} /> : null}
-    </div>
+    </section>
   );
 }

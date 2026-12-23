@@ -11,7 +11,7 @@ export default async function ProductionLayout({
   const key = decodeURIComponent((await params).key).toUpperCase();
   return (
     <>
-      <ProductionNav programKey={key} sections={['overview', 'work-orders', 'lines']} />
+      <ProductionNav programKey={key} sections={['overview', 'work-orders', 'schedule', 'lines']} />
       {children}
     </>
   );

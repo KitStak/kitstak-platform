@@ -1,16 +1,14 @@
-import type { Metadata } from 'next';
-import { ScheduleTab } from '@/features/programs/schedule/schedule-tab';
-import { listSchedules } from '@/server/domain/programs';
-import { pageContext } from '@/server/page';
+import { redirect } from 'next/navigation';
+import { routes } from '@/lib/routes';
 
-type Params = Promise<{ key: string }>;
+type Props = {
+  readonly params: Promise<{ key: string }>;
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
-export const metadata: Metadata = { title: 'Schedule' };
-
-/** Schedule tab (docs/programs/SPEC.md 5.13). `?new=1` opens the new schedule editor. */
-export default async function Page({ params }: { readonly params: Params }) {
-  const { key } = await params;
-  const programKey = decodeURIComponent(key).toUpperCase();
-  const { ctx } = await pageContext(`/programs/${programKey}/schedule`);
-  return <ScheduleTab initialSchedules={await listSchedules(ctx, programKey)} />;
+/** The old Schedule tab. Repeating builds now live on Production > Schedule. */
+export default async function Page({ params, searchParams }: Props) {
+  const key = decodeURIComponent((await params).key).toUpperCase();
+  const isNew = (await searchParams).new === '1';
+  redirect(`${routes.production(key, 'schedule')}${isNew ? '?new=1' : ''}`);
 }
