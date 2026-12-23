@@ -9,6 +9,7 @@ import { invalid, notFound } from '@/server/errors';
 import type { WizardDraftDTO } from '@/lib/program-types';
 import type { DomainContext } from '../_shared';
 import { versionConflict } from './_program';
+import { openProjectIds } from './access';
 
 const MAX_DRAFT_BYTES = 512 * 1024;
 
@@ -33,6 +34,21 @@ export async function listDrafts(ctx: DomainContext): Promise<WizardDraftDTO[]> 
   return rows.map(toDTO);
 }
 
+/**
+ * A related project may be deleted or closed to the person after they saved the draft. The picker
+ * could not show it, and a new program would be refused for it, so the draft opens without it.
+ */
+async function withOpenProjects(
+  ctx: DomainContext,
+  payload: WizardDraftDTO['payload'],
+): Promise<WizardDraftDTO['payload']> {
+  const links = payload.links as { readonly projectIds?: unknown } | null | undefined;
+  if (!Array.isArray(links?.projectIds)) return payload;
+  const ids = links.projectIds.filter((id): id is string => typeof id === 'string');
+  const open = await openProjectIds(ctx, ids);
+  return { ...payload, links: { ...links, projectIds: ids.filter((id) => open.has(id.toLowerCase())) } };
+}
+
 export async function getDraft(ctx: DomainContext, id: string): Promise<WizardDraftDTO> {
   const [row] = await db
     .select()
@@ -41,7 +57,8 @@ export async function getDraft(ctx: DomainContext, id: string): Promise<WizardDr
       and(eq(wizardDrafts.id, id), eq(wizardDrafts.orgId, ctx.orgId), eq(wizardDrafts.userId, ctx.userId)),
     );
   if (!row) throw notFound('That draft');
-  return toDTO(row);
+  const draft = toDTO(row);
+  return { ...draft, payload: await withOpenProjects(ctx, draft.payload) };
 }
 
 export async function saveDraft(

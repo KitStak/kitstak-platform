@@ -14,6 +14,7 @@
  * contact columns `person:private_read`, else those cells are refused. A file never sets a PIN.
  */
 import 'server-only';
+import { crewAllows } from '@kitstak/crew-bridge/authorize';
 import { crewForAction } from '@kitstak/crew-bridge';
 import { and, asc, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
@@ -36,7 +37,6 @@ import {
 } from '@/server/db/schema';
 import { conflict, forbidden, invalid, notFound } from '@/server/errors';
 import { assertPeopleAvailable } from '@/server/plan';
-import { canCrew } from '@/lib/permissions';
 import { centsToDecimal } from '@/lib/money';
 import { toCsv } from '@/lib/csv/write';
 import { shownBatchStatus } from '@/lib/import-status';
@@ -122,7 +122,7 @@ function readOptions(raw: unknown): ImportOptions {
 
 async function requireImport(ctx: DomainContext): Promise<CrewAccess> {
   const access = crewForAction(await crewAccessFor(ctx), 'import:run');
-  if (!canCrew(access, 'import:run')) throw accessDenied(access.role);
+  if (!crewAllows(ctx, access, 'import:run')) throw accessDenied(access.role);
   return access;
 }
 
@@ -367,6 +367,7 @@ export function planRow(
   raw: Readonly<Partial<Record<PeopleColumnKey, string>>>,
   lookups: Lookups,
   context: {
+    readonly ctx: DomainContext;
     readonly access: CrewAccess;
     readonly options: ImportOptions;
     readonly numbersInFile: ReadonlySet<string>;
@@ -374,10 +375,10 @@ export function planRow(
     readonly seenMatches: Set<string>;
   },
 ): RowPlan {
-  const { access, options } = context;
+  const { ctx, access, options } = context;
   const read = readPeopleRow(raw, {
-    canManagePay: canCrew(access, 'pay:manage'),
-    canSeePrivate: canCrew(access, 'person:private_read'),
+    canManagePay: crewAllows(ctx, access, 'pay:manage'),
+    canSeePrivate: crewAllows(ctx, access, 'person:private_read'),
   });
   const issues = [...read.issues];
   const values = read.values;
@@ -651,6 +652,7 @@ async function planBatch(
   const seenMatches = new Set<string>();
   const plans = rows.map((row) =>
     planRow((row.raw ?? {}) as Partial<Record<PeopleColumnKey, string>>, lookups, {
+      ctx,
       access,
       options,
       numbersInFile,
@@ -1123,9 +1125,9 @@ async function checkUndo(
   committedAt: Date,
   rows: readonly ImportRowRecord[],
 ): Promise<void> {
-  if (rows.some((row) => touched(row, PAY_CHANGES)) && !canCrew(access, 'pay:manage'))
+  if (rows.some((row) => touched(row, PAY_CHANGES)) && !crewAllows(ctx, access, 'pay:manage'))
     throw forbidden('This file changed pay. Ask someone with the Payroll role to undo it.');
-  if (rows.some((row) => touched(row, PRIVATE_CHANGES)) && !canCrew(access, 'person:private_read'))
+  if (rows.some((row) => touched(row, PRIVATE_CHANGES)) && !crewAllows(ctx, access, 'person:private_read'))
     throw forbidden('This file changed private details. Ask a supervisor to undo it.');
   const ids = rows.flatMap((row) => (row.entityId ? [row.entityId] : []));
   if (ids.length === 0) return;

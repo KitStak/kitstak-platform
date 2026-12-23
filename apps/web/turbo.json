@@ -4,6 +4,9 @@
   "tasks": {
     "build": {
       "env": ["GOOGLE_SITE_VERIFICATION", "BING_SITE_VERIFICATION"]
+    },
+    "test": {
+      "cache": false
     }
   }
 }

@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { signIn } from './support';
 
 /**
  * Smoke suite for the app frame: sign in, the navigation, every navigation page renders, the command
@@ -7,31 +7,6 @@ import { expect, test, type Page } from '@playwright/test';
  * `E2E_BASE_URL=http://localhost:3511 npx playwright test e2e/smoke.spec.ts`.
  * It reads only; nothing is created.
  */
-
-const ORIGIN = () => process.env.E2E_AUTH_ORIGIN ?? process.env.E2E_BASE_URL ?? 'http://localhost:3500';
-
-type Cookie = Awaited<ReturnType<import('@playwright/test').BrowserContext['cookies']>>[number];
-let session: Cookie[] | null = null;
-
-/**
- * Signs in once per worker through the auth API and reuses the session cookie: the auth server
- * rate limits sign-ins, and every team's suite shares it.
- */
-async function signIn(page: Page) {
-  // Optional: reuse a saved session (JSON cookie list) instead of signing in again.
-  if (!session && process.env.E2E_COOKIES)
-    session = JSON.parse(readFileSync(process.env.E2E_COOKIES, 'utf8')) as Cookie[];
-  if (!session) {
-    const response = await page.request.post('/api/auth/sign-in/email', {
-      data: { email: 'admin@kitstak.io', password: 'KitStak-Demo-2026!' },
-      headers: { origin: ORIGIN() },
-    });
-    expect(response.ok(), `sign in answered ${response.status()}`).toBeTruthy();
-    session = await page.context().cookies();
-    return;
-  }
-  await page.context().addCookies(session);
-}
 
 /** Pages that live in the More menu: it has to be opened before the link can be clicked. */
 const MORE_PAGES = new Set(['nav-target-pace', 'nav-calculator', 'nav-goals', 'nav-import', 'nav-settings']);
@@ -68,12 +43,13 @@ test.describe('smoke', () => {
     page,
     baseURL,
   }) => {
-    await page.goto('/profit?by=client');
     // One front door (docs/billing/CONTRACTS.md, review round 4). With a Portal address set, this is
     // the Portal sign in and `next` is the full Pulse address. Run alone, it is Pulse's own page and
-    // `next` is the path. Either way the person comes back to the page they wanted.
-    await expect(page).toHaveURL(/\/login\?/);
-    const landed = new URL(page.url());
+    // `next` is the path. Either way the person comes back to the page they wanted. The answer is
+    // read, not followed: the Portal is another app and does not run with this suite.
+    const response = await page.request.get('/profit?by=client', { maxRedirects: 0 });
+    expect(response.status()).toBe(307);
+    const landed = new URL(response.headers().location ?? '', baseURL);
     expect(landed.pathname).toBe('/login');
     const appOrigin = new URL(baseURL ?? 'http://localhost:3500').origin;
     expect(['/profit?by=client', `${appOrigin}/profit?by=client`]).toContain(landed.searchParams.get('next'));

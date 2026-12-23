@@ -6,6 +6,7 @@ import {
   guardViewConfigWrite,
   isQuestionVisible,
   looksAutomated,
+  parseBuilderSettings,
   parseFormSettings,
   pickUniqueForm,
   stripServerFormKeys,
@@ -430,6 +431,12 @@ describe('form model', () => {
       formColumns,
     );
     expect(kept.questions.map((question) => question.columnKey)).toEqual(['name', 'value']);
+  });
+  it('keeps a cleared title empty in the builder and falls back to the default for respondents', () => {
+    expect(parseBuilderSettings({}, formColumns, 'Deals intake').title).toBe('Deals intake');
+    expect(parseBuilderSettings({ title: '' }, formColumns, 'Deals intake').title).toBe('');
+    expect(parseBuilderSettings({ title: 'Leads' }, formColumns, 'Deals intake').title).toBe('Leads');
+    expect(parseFormSettings({ title: '' }, formColumns, 'Deals intake').title).toBe('Deals intake');
   });
   it('validates answers and only writes visible form columns', () => {
     const questions = [

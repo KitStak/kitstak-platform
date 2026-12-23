@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, type BrowserContext, type Page } from '@playwright/test';
+import { localUrl } from '@kitstak/config/playwright/local-hosts';
 
 /**
  * Shared helpers for the Pulse browser suite. Sign in happens once per login and the cookies are
@@ -8,11 +9,24 @@ import { expect, type BrowserContext, type Page } from '@playwright/test';
  * shares it. Delete that folder (or set E2E_FRESH_LOGIN=1) to sign in again.
  */
 export const ORIGIN = (): string =>
-  process.env.E2E_AUTH_ORIGIN ?? process.env.E2E_BASE_URL ?? 'http://localhost:3500';
+  localUrl(
+    process.env.E2E_AUTH_ORIGIN ?? process.env.E2E_BASE_URL ?? 'http://localhost:3500',
+    'E2E_AUTH_ORIGIN or E2E_BASE_URL',
+  );
+
+/** The `kitstak` demo password: the one the WMS seed sets, since that seed makes the org's people. */
+function kitstakPassword(): string {
+  const typed = process.env.E2E_PASSWORD ?? process.env.SEED_PASSWORD;
+  if (typed) return typed;
+  const seed = path.join(__dirname, '..', '..', 'wms', 'src', 'server', 'db', 'seed', 'access.ts');
+  const found = /DEFAULT_SEED_PASSWORD\s*=\s*'([^']+)'/.exec(readFileSync(seed, 'utf8'))?.[1];
+  if (!found) throw new Error('Set E2E_PASSWORD: the WMS seed password was not found.');
+  return found;
+}
 
 export const LOGINS = {
   /** Org `kitstak`: warehouse data and the rich 3PL demo. */
-  admin: { email: 'admin@kitstak.io', password: 'KitStak-Demo-2026!' },
+  admin: { email: 'admin@kitstak.io', password: kitstakPassword() },
   /** Org `northwind-robotics`: CRM and Projects data, no warehouse. */
   maya: { email: 'maya@northwind-robotics.example', password: 'Northwind-Demo-2026!' },
 } as const;

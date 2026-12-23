@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { pressFirstJ, shortcutsOn, signIn } from './support';
 
 /**
  * Smoke suite (SPEC quality bar): sign in, quick add, board drag, drawer edit, table inline edit,
@@ -8,39 +8,19 @@ import { expect, test, type Page } from '@playwright/test';
  * Every task it creates is deleted again at the end of its test.
  */
 
-const ORIGIN = () => process.env.E2E_AUTH_ORIGIN ?? process.env.E2E_BASE_URL ?? 'http://localhost:3400';
-
-type Cookie = Awaited<ReturnType<import('@playwright/test').BrowserContext['cookies']>>[number];
-let session: Cookie[] | null = null;
-
-/**
- * Signs in once per worker through the auth API and reuses the session cookie: the auth server
- * rate limits sign-ins, and every team's suite shares it.
- */
-async function signIn(page: Page) {
-  // Optional: reuse a saved session (JSON cookie list) instead of signing in again.
-  if (!session && process.env.E2E_COOKIES)
-    session = JSON.parse(readFileSync(process.env.E2E_COOKIES, 'utf8')) as Cookie[];
-  if (!session) {
-    const response = await page.request.post('/api/auth/sign-in/email', {
-      data: { email: 'admin@kitstak.io', password: 'KitStak-Demo-2026!' },
-      headers: { origin: ORIGIN() },
-    });
-    expect(response.ok(), `sign in answered ${response.status()}`).toBeTruthy();
-    session = await page.context().cookies();
-    return;
-  }
-  await page.context().addCookies(session);
-}
-
 /** Cleanup: focus the task's List row and press Delete (the row's own shortcut). */
 async function deleteTask(page: Page, key: string) {
   await page.goto('/p/OPS/list');
   const row = page.locator(`[data-testid="list-row"][data-task-key="${key}"]`);
   await expect(row).toBeVisible();
-  await row.focus();
-  await page.keyboard.press('Delete');
-  await expect(row).toHaveCount(0);
+  // The row's keys turn on just after it shows: press until it goes.
+  await expect(async () => {
+    if ((await row.count()) > 0) {
+      await row.focus();
+      await page.keyboard.press('Delete');
+    }
+    await expect(row).toHaveCount(0, { timeout: 2000 });
+  }).toPass();
 }
 
 const unique = (label: string) => `${label} ${Date.now().toString(36)}`;
@@ -65,6 +45,7 @@ test.describe('smoke', () => {
       await page.goto('/p/OPS/board');
       await expect(page.getByTestId('board-card').first()).toBeVisible();
       const title = unique('Smoke quick add');
+      await shortcutsOn(page);
       await page.keyboard.press('c');
       await page.keyboard.type(title);
       await page.keyboard.press('Enter');
@@ -79,6 +60,7 @@ test.describe('smoke', () => {
       const columns = page.getByTestId('board-column');
       await expect(page.getByTestId('board-card').first()).toBeVisible();
       const title = unique('Smoke drag');
+      await shortcutsOn(page);
       await page.keyboard.press('c');
       await page.keyboard.type(title);
       await page.keyboard.press('Enter');
@@ -86,6 +68,10 @@ test.describe('smoke', () => {
       await expect(card).toBeVisible();
       const key = (await card.getAttribute('data-task-key')) as string;
       const target = columns.nth(1);
+      // The "Added" message covers the new card at the bottom of the screen. Close it to reach the card.
+      const added = page.getByRole('listitem').filter({ hasText: `Added ${key}` });
+      await added.getByRole('button', { name: 'Close toast' }).click();
+      await expect(added).toHaveCount(0);
       // Pointer drag (dnd-kit needs a few px of movement before it starts dragging).
       await card.scrollIntoViewIfNeeded();
       const from = await card.boundingBox();
@@ -109,8 +95,9 @@ test.describe('smoke', () => {
 
     test('j, Enter opens the drawer and the title edits in place', async ({ page }) => {
       await page.goto('/p/OPS/list');
-      await expect(page.getByTestId('list-row').first()).toBeVisible();
-      await page.keyboard.press('j');
+      const first = page.getByTestId('list-row').first();
+      await expect(first).toBeVisible();
+      await pressFirstJ(page, await first.getAttribute('data-task-key'));
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL(/task=OPS-\d+/);
       const drawer = page.getByRole('dialog');
@@ -120,7 +107,9 @@ test.describe('smoke', () => {
 
     test('table: double-click on a title renames it instead of opening the task', async ({ page }) => {
       await page.goto('/p/OPS/board');
+      await expect(page.getByTestId('board-card').first()).toBeVisible();
       const title = unique('Smoke table');
+      await shortcutsOn(page);
       await page.keyboard.press('c');
       await page.keyboard.type(title);
       await page.keyboard.press('Enter');
