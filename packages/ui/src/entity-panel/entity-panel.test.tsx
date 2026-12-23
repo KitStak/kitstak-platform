@@ -253,6 +253,14 @@ describe('EntityPanel', () => {
     expect(onClose).toHaveBeenCalledTimes(3);
   });
 
+  it('refuses an address with a tab or a line break in it', async () => {
+    const { safeHref } = await import('./model');
+    for (const href of ['/\t/evil.test', '/\n/evil.test', 'https://ok.test/\rpath', '\u0000/orders'])
+      expect(safeHref(href)).toBeUndefined();
+    expect(safeHref('/orders/1')).toBe('/orders/1');
+    expect(safeHref('https://wms.test/c/1')).toBe('https://wms.test/c/1');
+  });
+
   it('draws an unsafe address as plain text', () => {
     const bad = 'javascript:alert(1)';
     const el = render(
