@@ -15,6 +15,7 @@ import { enforceRateLimit } from '@kitstak/billing/server';
 import { getOrgPlan } from '@/server/entitlements';
 import { canSearch } from '@/lib/org-permissions';
 import { parseSearchReport } from '@/lib/search/report';
+import { portalErrorResponse, type PortalErrorStatus } from '@/server/api-error';
 import { db } from '@/server/db';
 import { appUrls } from '@/server/search/app-urls';
 import { errorTag } from '@/server/search/context';
@@ -31,7 +32,10 @@ const RATE_WINDOW_SECONDS = 60;
 const RATE_MAX = 60;
 const MAX_BODY_BYTES = 2_000;
 
+function answer(ok: true, status: 200): Response;
+function answer(ok: false, status: PortalErrorStatus): Response;
 function answer(ok: boolean, status: number): Response {
+  if (!ok) return portalErrorResponse(status as PortalErrorStatus);
   return Response.json({ ok }, { status, headers: NO_STORE });
 }
 

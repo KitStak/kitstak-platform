@@ -17,7 +17,8 @@ export type SetupProduct = 'crm' | 'wms' | 'projects' | 'pulse' | 'crew' | 'ledg
 export interface SetupProfile {
   /**
    * Kept for stored profiles and for the CRM and WMS guides, which read it. New profiles derive it
-   * from `products` (see `focusFromProducts`).
+   * from `products` (see `focusFromProducts`). It never hides a step here: the steps follow the
+   * apps the org has (`SetupSignals`).
    */
   readonly focus: SetupFocus;
   readonly businessType: BusinessType;
@@ -245,18 +246,21 @@ interface StepBlueprint {
 
 const count = (value: number | null): number => value ?? 0;
 
-const wantsCrm = (signals: SetupSignals, profile: SetupProfile | null): boolean =>
-  signals.crmEntitled && (profile === null || profile.focus !== 'wms');
-const wantsWms = (signals: SetupSignals, profile: SetupProfile | null): boolean =>
-  signals.wmsEntitled && (profile === null || profile.focus !== 'crm');
+/**
+ * CRM and WMS steps follow what the org has now, never the wizard's saved `focus`. The focus is
+ * the answer of one day: a team that picked the WMS alone and added the CRM to its plan later must
+ * still get the CRM steps, and the other way round. An app the org does not have shows no steps.
+ */
+const wantsCrm = (signals: SetupSignals): boolean => signals.crmEntitled;
+const wantsWms = (signals: SetupSignals): boolean => signals.wmsEntitled;
 const wantsProjects = (signals: SetupSignals): boolean => signals.projectsEntitled === true;
 /** The cross-app step only makes sense when there is a CRM or WMS to connect to. */
-const wantsConnect = (signals: SetupSignals, profile: SetupProfile | null): boolean =>
-  wantsProjects(signals) && (wantsCrm(signals, profile) || wantsWms(signals, profile));
+const wantsConnect = (signals: SetupSignals): boolean =>
+  wantsProjects(signals) && (wantsCrm(signals) || wantsWms(signals));
 const wantsPulse = (signals: SetupSignals): boolean => signals.pulseEntitled === true;
 /** Linking a job only makes sense when there is a CRM or WMS record to link it to. */
-const wantsPulseConnect = (signals: SetupSignals, profile: SetupProfile | null): boolean =>
-  wantsPulse(signals) && (wantsCrm(signals, profile) || wantsWms(signals, profile));
+const wantsPulseConnect = (signals: SetupSignals): boolean =>
+  wantsPulse(signals) && (wantsCrm(signals) || wantsWms(signals));
 const wantsCrew = (signals: SetupSignals): boolean => signals.crewEntitled === true;
 /** Sending hours to Pulse only makes sense when Pulse is in the plan too. */
 const wantsCrewConnect = (signals: SetupSignals): boolean =>

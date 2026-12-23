@@ -1,21 +1,17 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { ProjectProvider } from '@/features/projects/project-context';
 import { ProgramProvider } from '@/features/programs/program-context';
 import { ProgramFrame } from '@/features/programs/frame/program-frame';
 import { getProjectDetail, listOrgPeople, recordVisit } from '@/server/domain';
 import { getProgramDetail, listBuilds, listVariants, scheduleProgramSweep } from '@/server/domain/programs';
-import { isDomainError } from '@/server/errors';
-import { pageContext } from '@/server/page';
+import { ForbiddenPage, FORBIDDEN_METADATA } from '@/features/access/forbidden-page';
+import { deniedOrNotFound, pageContext } from '@/server/page';
 
 /** One program load per request, shared by the layout and its metadata (docs/programs/SPEC.md 5.1). */
 const loadProgram = cache(async (key: string) => {
   const { ctx } = await pageContext(`/programs/${key}`);
-  const program = await getProgramDetail(ctx, key.toUpperCase()).catch((error: unknown) => {
-    if (isDomainError(error) && (error.code === 'NOT_FOUND' || error.code === 'FORBIDDEN')) notFound();
-    throw error;
-  });
+  const program = await getProgramDetail(ctx, key.toUpperCase()).catch(deniedOrNotFound);
   return { ctx, program };
 });
 
@@ -40,6 +36,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { key } = await params;
   const { program } = await loadProgram(decodeURIComponent(key));
+  if (!program) return FORBIDDEN_METADATA;
   // Tabs read "Builds · Glove kits · KitStak Projects"; the overview reads "Glove kits · Overview".
   return {
     title: { default: `${program.name} · Overview`, template: `%s · ${program.name} · KitStak Projects` },
@@ -60,6 +57,7 @@ export default async function ProgramLayout({
 }) {
   const { key } = await params;
   const { ctx, program } = await loadProgram(decodeURIComponent(key));
+  if (!program) return <ForbiddenPage what="program" />;
   const [{ project, variants, builds, people, loadedAt }] = await Promise.all([
     loadTabData(ctx, program),
     recordVisit(ctx, 'project', program.id),

@@ -33,7 +33,14 @@ beforeEach(async () => {
   auth = {
     scope,
     viewScope: scope,
-    permissions: new Set<string>(['settings.users.view', 'settings.billing.view']),
+    permissions: new Set<string>([
+      'settings.users.view',
+      'settings.billing.view',
+      // The live dashboard shows a card only with its grid's view permission (DYN-14).
+      'fulfillment.shipment_orders.view',
+      'fulfillment.task_details.view',
+      'fulfillment.job_management.view',
+    ]),
     restrictions: [],
     user: { id: w.userId },
     context: { warehouseId: null, clientId: null },

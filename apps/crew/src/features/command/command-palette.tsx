@@ -33,7 +33,6 @@ import { Kbd, cn, toast } from '@/components/ui';
 import { organization, signOut } from '@/lib/auth-client';
 import { navFor } from '@/lib/nav';
 import { CREW_PAGES } from '@/lib/pages';
-import { canCrew } from '@/lib/permissions';
 import { routes } from '@/lib/routes';
 import { NAV_ICONS } from '@/features/shell/nav-icons';
 import { orgInitials } from '@/features/shell/org-switcher';
@@ -98,7 +97,7 @@ export function CommandPalette() {
   const initial = useShellStore((state) => state.paletteQuery);
   const setOpen = useShellStore((state) => state.setPaletteOpen);
   const openShortcuts = useShellStore((state) => state.openShortcuts);
-  const { crewRole, org, orgs, appUrls } = useShell();
+  const { crewRole, can, org, orgs, appUrls } = useShell();
   const [query, setQuery] = useState(initial);
   const [lastOpen, setLastOpen] = useState(open);
   if (lastOpen !== open) {
@@ -111,7 +110,7 @@ export function CommandPalette() {
     people: [],
   });
   const term = query.trim();
-  const findsPeople = canCrew(crewRole, 'crew:read');
+  const findsPeople = can('crew:read');
   useEffect(() => {
     if (!open || !findsPeople || term.length < 2) return;
     let live = true;
@@ -131,7 +130,8 @@ export function CommandPalette() {
     setOpen(false);
     router.push(href);
   };
-  const nav = navFor(crewRole);
+  // The same entries the top bar and the mobile menu show (nav-model.ts): the role, then the grants.
+  const nav = navFor(crewRole, can);
   const navIds = new Set(nav.map((entry) => entry.id));
   // Second level pages under an entry the person sees, that their role may open.
   const subPages = CREW_PAGES.filter(
@@ -140,7 +140,7 @@ export function CommandPalette() {
       navIds.has(page.nav) &&
       !page.path.includes('[') &&
       page.needs !== 'self' &&
-      canCrew(crewRole, page.needs) &&
+      can(page.needs) &&
       !nav.some((entry) => entry.href === page.path),
   );
 
@@ -227,7 +227,7 @@ export function CommandPalette() {
             >
               Open today
             </Item>
-            {canCrew(crewRole, 'person:manage') ? (
+            {can('person:manage') ? (
               <Item
                 value="Add person"
                 keywords={['new person', 'employee', 'temp']}
@@ -237,7 +237,7 @@ export function CommandPalette() {
                 Add person
               </Item>
             ) : null}
-            {canCrew(crewRole, 'kiosk:manage') ? (
+            {can('kiosk:manage') ? (
               <Item
                 value="Make kiosk link"
                 keywords={['time clock', 'tablet', 'device']}
@@ -247,7 +247,7 @@ export function CommandPalette() {
                 Make kiosk link
               </Item>
             ) : null}
-            {canCrew(crewRole, 'hours:approve') ? (
+            {can('hours:approve') ? (
               <Item
                 value="Approve week"
                 keywords={['timesheet', 'hours', 'lock', 'payroll']}
@@ -257,7 +257,7 @@ export function CommandPalette() {
                 Approve week
               </Item>
             ) : null}
-            {canCrew(crewRole, 'punch:edit') ? (
+            {can('punch:edit') ? (
               <Item
                 value="Fix time cards"
                 keywords={['needs a fix', 'missing clock out', 'punch']}
@@ -267,7 +267,7 @@ export function CommandPalette() {
                 Fix time cards
               </Item>
             ) : null}
-            {canCrew(crewRole, 'plan:read') ? (
+            {can('plan:read') ? (
               <Item
                 value="Who is short this week"
                 keywords={['labor plan', 'people short', 'fill the gap', 'temps', 'pace']}
@@ -277,7 +277,7 @@ export function CommandPalette() {
                 Who is short this week
               </Item>
             ) : null}
-            {canCrew(crewRole, 'export:payroll') ? (
+            {can('export:payroll') ? (
               <Item
                 value="Payroll export"
                 keywords={['export hours', 'csv', 'payroll file']}

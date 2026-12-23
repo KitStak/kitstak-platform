@@ -18,6 +18,7 @@ import { runWorkflows } from '../workflows';
 import { orderTypeFlags } from '../so-type-flags';
 import { localDate } from './common';
 import { dbGet } from '@/server/db/sql';
+import { publishShipmentConfirmed } from '@/server/events/workflow';
 import { isCustomerPickup } from '@/lib/customer-pickup';
 
 type ShipmentRow = typeof schema.shipments.$inferSelect;
@@ -341,6 +342,18 @@ async function shipOne(tx: Tx, ctx: DomainCtx, orderId: string, input: ShipOrder
     // Labels are normally linked when they are created; this covers labels created before that.
     await attachLabelsToManifest(tx, ctx, labels, at);
   }
+  // The versioned event for the other apps (EVT-06), in this transaction.
+  await publishShipmentConfirmed(tx, ctx, {
+    id: order.id,
+    clientId: order.clientId,
+    version: order.version + 1,
+    shippedAt: at,
+    units: allocs.reduce((sum, a) => sum + a.qty, 0),
+    carrier: labels[0]?.carrierCode ?? order.carrier,
+    tracking: labels[0]?.trackingNumber ?? order.trackingNumber,
+    labelCosts: labels.map((l) => l.shippingCost + l.otherCost),
+    currency: labels[0]?.currency ?? null,
+  });
   // M12 "Order Shipped" workflows (Shipped and Partially Shipped; conditions can test Status).
   await runWorkflows(tx, ctx, 'Order Shipped', { type: 'shipment_order', id: order.id });
 }

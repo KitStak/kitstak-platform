@@ -50,7 +50,8 @@ export const registry = {
 } as const;
 export type WarehouseEvent = z.infer<(typeof registry)[keyof typeof registry]['schema']>;
 
-// Contract inventory only. Never feed proposed routes to the active bill dispatcher.
+// Contracts for the brief's workflow events. A contract alone delivers nothing: `workflowRoutes`
+// below lists the destinations that are live. Never feed these to the bill dispatcher.
 export const workflowContracts = {
   'work_order.released.v1': {
     source: 'wms',
@@ -80,3 +81,13 @@ export const workflowContracts = {
   'invoice.paid.v1': { source: 'ledger', consumers: ['crm', 'projects', 'pulse'], schema: invoicePaid },
   'deal.won.v1': { source: 'crm', consumers: ['projects', 'wms'], schema: dealWon },
 } as const;
+
+type WorkflowKind = keyof typeof workflowContracts;
+/** Live routes (INTEGRATION_MATRIX section 9). A destination is listed only once its handler has a
+ * stored, idempotent effect that the previous pull also converges on. A kind with no entry cannot
+ * be published; a listed destination must be one of the contract's consumers. */
+export const workflowRoutes: {
+  readonly [K in WorkflowKind]?: readonly (typeof workflowContracts)[K]['consumers'][number][];
+} = {
+  'shipment.confirmed.v1': ['pulse'],
+};
