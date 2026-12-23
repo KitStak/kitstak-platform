@@ -90,7 +90,8 @@ it('names a function or access field that exists for every check that has no key
   for (const def of PERMISSIONS) {
     const functions = def.today.filter((name) => name.startsWith('fn ')).map((name) => name.slice(3));
     // A check with no name today is marked (new) in the registry document, and the other way round.
-    if (functions.length) expect(def.unnamed ?? def.today.length > functions.length, def.id).toBeTruthy();
+    if (functions.length)
+      expect(def.unnamed === true || def.today.length > functions.length, def.id).toBe(true);
     for (const fn of functions) {
       // A function, or a field of an access object (`canAssignManagers` in the billing access).
       const declared = new RegExp(String.raw`\b(?:function|const)\s+${fn}\b|\breadonly ${fn}:`);
