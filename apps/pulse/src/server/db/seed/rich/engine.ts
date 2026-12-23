@@ -1252,8 +1252,8 @@ async function backdate(
                                                  ELSE now() - ((abs(hashtext(id::text)) % 9) + 1) * interval '19 hours' END AS seen
                                    FROM pulse.alerts WHERE org_id = ${orgId}) t
                           WHERE a.id = t.id`);
-    await tx.execute(sql`UPDATE pulse.notifications n SET created_at = COALESCE((SELECT a.first_seen_at + interval '1 minute' FROM pulse.alerts a WHERE a.id = n.alert_id), n.created_at),
-                                read_at = CASE WHEN n.read_at IS NULL THEN NULL ELSE now() - interval '2 hours' END WHERE n.org_id = ${orgId}`);
+    await tx.execute(sql`UPDATE core.notification_items n SET created_at = COALESCE((SELECT a.first_seen_at + interval '1 minute' FROM pulse.alerts a WHERE a.id::text = n.params->>'_alertId'), n.created_at),
+                                read_at = CASE WHEN n.read_at IS NULL THEN NULL ELSE now() - interval '2 hours' END WHERE n.org_id = ${orgId} AND n.app = 'pulse'`);
     // Activity: copy, clear, put back with the day each row is about. A few rows go to other people.
     await tx.execute(
       sql`CREATE TEMP TABLE seed_activity ON COMMIT DROP AS SELECT * FROM pulse.activity WHERE org_id = ${orgId}`,
@@ -1342,6 +1342,12 @@ async function summarize(
     );
     counts[table] = row?.n ?? 0;
   }
+  // Notifications live in the shared table since pulse 0036.
+  const [shared] = await rows<{ n: number }>(
+    db,
+    sql`SELECT count(*)::int AS n FROM core.notification_items WHERE org_id = ${ctx.orgId} AND app = 'pulse'`,
+  );
+  counts.notifications = shared?.n ?? 0;
   const jobs = await listJobs(ctx, { tab: 'all', limit: 500 });
   const statuses: Record<string, number> = {};
   for (const job of jobs) {
