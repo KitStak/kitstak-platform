@@ -23,6 +23,8 @@ interface Person {
   readonly warehouseLinks: number;
   /** False for a client user: they see only the clients they are linked to. */
   readonly allClients?: boolean;
+  /** What a custom WMS role grants. Without it the person has only the legacy role. */
+  readonly granted?: readonly string[];
 }
 
 /** A stand in for the search pool: answers the access reads and records every query. */
@@ -38,7 +40,11 @@ function fakeDb(person: Person) {
         ],
       };
     if (text.includes('from "wms"."users"')) return { rows: [{ is_active: true }] };
-    if (text.includes('"user_roles"')) return { rows: [] };
+    if (text.includes('"user_roles"')) {
+      const granted = person.granted ?? [];
+      if (text.includes('count(*)')) return { rows: [{ n: granted.length > 0 ? 1 : 0 }] };
+      return { rows: granted.map((permission) => ({ permission })) };
+    }
     if (text.includes('count(*)') && text.includes('"user_warehouses"'))
       return { rows: [{ n: person.warehouseLinks }] };
     return { rows: [] };
@@ -93,14 +99,29 @@ describe('S-6: a WMS client user in the home page search', () => {
     );
   });
 
-  test('no query that returns rows leaves the client rule out', async () => {
-    const { db, queries } = fakeDb({ legacyRole: 'viewer', warehouseLinks: 1, allClients: false });
+  // The whole condition on the listed record itself: the product a work order names has its own rule.
+  test.each([
+    ['shipment_orders', 'o', 'o.client_id'],
+    ['work_orders', 'w', 'w.client_id'],
+    ['products', 'p', 'p.client_id'],
+    ['clients', 'c', 'c.id'],
+  ])('%s are narrowed to those clients', async (table, alias, column) => {
+    const { db, queries } = fakeDb({
+      legacyRole: 'viewer',
+      warehouseLinks: 1,
+      allClients: false,
+      granted: [
+        'fulfillment.shipment_orders.view',
+        'inventory.work_orders.view',
+        'settings.products.view',
+        'settings.clients.view',
+      ],
+    });
     await searchWms(contextFor(db));
-    const rows = queries.filter((q) =>
-      /from "wms"\."(shipment_orders|work_orders|products|clients)" \w/.test(q),
-    );
-    expect(rows.length).toBeGreaterThan(0);
-    for (const query of rows) expect(query).toMatch(LINKS);
+    const listing = queries.filter((q) => q.includes(`from "wms"."${table}" ${alias}\n`));
+    expect(listing).toHaveLength(1);
+    const condition = listing[0]!.split(/\n\s+where /)[1]!;
+    expect(condition).toContain(`${column} in (select uc.client_id from "wms"."user_clients" uc`);
   });
 
   test('a person who works for every client is not narrowed', async () => {

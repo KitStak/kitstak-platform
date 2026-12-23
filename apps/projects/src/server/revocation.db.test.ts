@@ -5,6 +5,7 @@
  * is replaced (it answers with the same session every time); the membership and role lookup is
  * the real one, against the database.
  */
+import { createApiToken } from '@kitstak/db/api-tokens';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DomainContext } from '@/server/domain/_shared';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
@@ -83,15 +84,29 @@ describe.skipIf(!ready)('AZ-23 revocation takes effect on the next request (Proj
     }
   });
 
-  // CFG-10, N-5: only the CRM takes platform API tokens on its own routes.
-  it('N-5: a platform API token is not a way in: 401 with no session', async () => {
+  // CFG-10, N-5: only the CRM takes platform API tokens on its own routes. Plan, scope and role of a
+  // token are in `agent/agent.db.test.ts`.
+  it('N-5: a live platform API token opens the agent route and no other: 401 with no session', async () => {
+    const { db } = await import('@/server/db');
+    const { token } = await createApiToken(db, {
+      orgId: person.orgId,
+      userId: person.userId,
+      name: 'N-5',
+      scopes: ['projects:write'],
+      days: 7,
+    });
+    const headers = { authorization: `Bearer ${token}`, 'x-org-id': person.orgId };
     const session = signedIn.session;
     signedIn.session = null;
     try {
+      const agent = await import('@/app/api/v1/agent/route');
+      expect((await agent.GET(new Request('http://localhost:3400/api/v1/agent', { headers }))).status).toBe(
+        200,
+      );
       const { GET } = await import('@/app/api/v1/people/route');
       const response = await GET(
         new Request('http://localhost:3400/api/v1/people', {
-          headers: { authorization: `Bearer ks_pat_${'a'.repeat(43)}`, 'x-org-id': person.orgId },
+          headers,
         }),
         { params: Promise.resolve({}) },
       );
