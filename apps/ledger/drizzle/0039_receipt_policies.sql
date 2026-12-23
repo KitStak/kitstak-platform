@@ -1,4 +1,4 @@
--- F-200: what ledger_app may do with delivery receipts, one policy per action.
+-- F-218: what ledger_app may do with delivery receipts, one policy per action.
 -- 0021 gave it one FOR ALL policy on receipts addressed to Ledger. With the INSERT grant of 0028 that
 -- policy also let it add a receipt addressed to Ledger for any event of its own workspace. Ledger never
 -- does: the WMS, the CRM and core.capture_feed() address events to Ledger, and Ledger reads the receipt

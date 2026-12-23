@@ -1,5 +1,5 @@
 /**
- * F-200: what the plain ledger role may write in `core.event_deliveries`. It settles the receipts
+ * F-218: what the plain ledger role may write in `core.event_deliveries`. It settles the receipts
  * other apps address to Ledger and addresses its own two events to Pulse. It cannot add a
  * receipt addressed to Ledger, of any kind, or one for another app or workspace. The deliveries
  * themselves are proved in `bill-delivery`, `quote-delivery`, `program-invoices` and
