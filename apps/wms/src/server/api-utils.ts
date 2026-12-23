@@ -2,7 +2,7 @@
  * LEGACY SHIM — pre-foundation API helpers, kept so existing route handlers keep working.
  * New handlers must use `defineRoute()` from `@/server/api/define-route`.
  *
- * `requireSession` / `requireRole` now verify against `user_sessions` (revocation + sv),
+ * `requireSession` verifies against `user_sessions` (revocation + sv),
  * and error bodies carry the foundation `code` alongside the legacy `error` string.
  */
 import { NextResponse } from 'next/server';
@@ -45,13 +45,6 @@ export const forbidden = (error = 'Insufficient permissions'): NextResponse<ApiF
 export async function requireSession(): Promise<NextResponse<ApiFailure> | null> {
   const user = await getSessionUser();
   return user ? null : unauthorized();
-}
-
-/** Like requireSession, but also requires one of the legacy coarse roles. */
-export async function requireRole(roles: readonly string[]): Promise<NextResponse<ApiFailure> | null> {
-  const user = await getSessionUser();
-  if (!user) return unauthorized();
-  return roles.includes(user.role) ? null : forbidden();
 }
 
 export function serverError(context: string, error: unknown): NextResponse<ApiFailure> {
