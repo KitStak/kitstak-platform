@@ -39,6 +39,12 @@ export const PERMISSION_LABEL: Readonly<Record<Permission, string>> = {
   'webhook:manage': 'Manage webhooks',
 };
 
+/**
+ * Permissions that no server code checks yet (AF-76), shown as "Not enforced yet" so the matrix does
+ * not present them as protection. A test holds this list to the central permission registry.
+ */
+export const UNCHECKED_PERMISSIONS: readonly Permission[] = [];
+
 const GROUP_LABEL: Readonly<Record<string, string>> = {
   org: 'Organization',
   member: 'People',

@@ -15,8 +15,8 @@
 // the other workflows and the tenant guard SQL (run by the nightly configuration matrix) run none.
 // The format job always runs.
 // The MCP server (tools/kitstak-mcp) has its own npm lockfile and its own job in ci.yml, outside this
-// list. `mcp` in $GITHUB_OUTPUT is true when the server, the Projects schemas its tests parse with, or
-// anything that runs every job changes.
+// list. `mcp` in $GITHUB_OUTPUT is true when the server, the Projects schemas its tests parse with, a
+// migration of an app it reads, or anything that runs every job changes.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -86,7 +86,10 @@ export function needsMcp(paths) {
     .filter((path) => path && !path.endsWith('.md'));
   return (
     changed.some(
-      (path) => path.startsWith('tools/kitstak-mcp/') || path.startsWith('apps/projects/src/lib/'),
+      (path) =>
+        path.startsWith('tools/kitstak-mcp/') ||
+        path.startsWith('apps/projects/src/lib/') ||
+        /^apps\/(crm|wms|projects)\/drizzle\//.test(path),
     ) || selectJobs(changed) === JOBS
   );
 }

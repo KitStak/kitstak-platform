@@ -26,7 +26,7 @@ import { getProvider } from '@/server/sync/registry';
 import { changeWindow, hashOf, parseInstant } from '@/server/sync/rules';
 import { isDocType, type Connection, type RemoteChange } from '@/server/sync/types';
 import type { LedgerAccess } from '@kitstak/ledger-bridge/types';
-import { assertRight, requireRight } from './access';
+import { mayLedger, assertRight, requireRight } from './access';
 import { logActivity } from './activity';
 import { insertCustomer } from './customers';
 import { createInvoiceDraftInTx } from './invoices';
@@ -39,6 +39,7 @@ import { approveExpenseInTx } from './expense-approval';
 import { insertVendor } from './vendors';
 import { asDomainError } from './posting';
 import {
+  ASKED,
   findByRemote,
   loadConnection,
   notifySyncManagers,
@@ -179,6 +180,8 @@ export const classifyChange = scoped(async function classifyChange(
       );
       return 'conflict';
     }
+    // Our own send, whose answer was lost. The retry settles it, and looks for a change made there too.
+    if (known.pushedHash?.startsWith(ASKED)) return 'ignored';
     const entity = change.entity ?? (await provider.read(conn, change.remoteType, change.remoteId));
     if (!entity) return 'ignored';
     const token = entity.SyncToken === undefined ? null : String(entity.SyncToken);
@@ -438,7 +441,8 @@ export const resolveConflict = scoped(async function resolveConflict(
     if (choice === 'send_ledger') {
       if (change.kind === 'deleted_in_remote') {
         await tx.execute(
-          sql`update ledger.sync_objects set remote_id = null, remote_type = null, remote_sync_token = null, remote_extra = '{}'::jsonb, pushed_hash = null, remote_hash = null, status = 'pending', updated_at = now() where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER} and local_type = ${localType} and local_id = ${localId}::uuid`,
+          // The next version: the last send may have landed with its answer lost, and its request id would get that answer again.
+          sql`update ledger.sync_objects set local_version = coalesce(local_version, 0) + 1, remote_id = null, remote_type = null, remote_sync_token = null, remote_extra = '{}'::jsonb, pushed_hash = null, remote_hash = null, status = 'pending', updated_at = now() where org_id = ${ctx.orgId}::uuid and provider = ${PROVIDER} and local_type = ${localType} and local_id = ${localId}::uuid`,
         );
       } else {
         const remoteHash = getProvider(PROVIDER).ownedHashOf(change.remote_type, change.payload);
@@ -814,7 +818,7 @@ async function bringInTx(
       );
       // As before, an approval that is refused leaves the expense waiting for approval. It runs in a
       // savepoint, so the refusal does not undo the rest of the bring in.
-      if (access.rights.includes('expense:approve'))
+      if (mayLedger(ctx, access, 'expense:approve'))
         await tx.transaction((step) => approveExpenseInTx(step, ctx, saved.id)).catch(() => undefined);
       localId = saved.id;
       localType = 'expense';

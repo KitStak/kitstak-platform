@@ -10,7 +10,7 @@
   "apps/crm/src/server/services/projects-bridge.ts": { "core.organization": 1, "pm.integration_links": 1 },
   "apps/crm/src/server/services/seat-limit.ts": { "core.billing_managers": 1 },
   "apps/ledger/src/server/domain/aging-reads.ts": { "core.customers": 1, "core.user": 1 },
-  "apps/ledger/src/server/domain/attachments.ts": { "core.user": 3 },
+  "apps/ledger/src/server/domain/attachments.ts": { "core.user": 1 },
   "apps/ledger/src/server/domain/bank-core.ts": { "core.customers": 3, "core.user": 1, "core.vendors": 1 },
   "apps/ledger/src/server/domain/bank-reads.ts": { "core.customers": 2, "core.user": 3, "core.vendors": 3 },
   "apps/ledger/src/server/domain/bill-approval.ts": { "core.member": 1, "core.user": 1 },

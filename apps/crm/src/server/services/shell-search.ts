@@ -18,8 +18,9 @@ import {
   workspaceMembers,
   workspaces,
 } from '@/server/db/schema';
-import { visibleBoardsPredicate } from './access';
-import { isOrgAdmin, type ServiceContext } from './context';
+import { visibleBoardsPredicate, visibleDashboardsPredicate } from './access';
+import { type ServiceContext } from './context';
+import { adminMay } from '../rbac/authorize';
 import type { BoardKind } from './contracts/dto';
 import { search } from './search';
 import { pickStatusColumn } from './shell-home-model';
@@ -53,7 +54,7 @@ function escapeLike(value: string): string {
 
 /** Workspaces the caller can see: open ones, ones they belong to, or all for org admins. */
 function workspaceVisible(ctx: ServiceContext, workspaceIdColumn: SQL | typeof workspaces.id): SQL {
-  if (isOrgAdmin(ctx) || ctx.userId === null) return sql`true`;
+  if (adminMay(ctx, 'crm.boards.read_all') || ctx.userId === null) return sql`true`;
   return sql`exists (select 1 from ${workspaces} w where w.id = ${workspaceIdColumn} and w.deleted_at is null and (w.kind = 'open' or exists (select 1 from ${workspaceMembers} wm where wm.workspace_id = w.id and wm.user_id = ${ctx.userId})))`;
 }
 
@@ -203,14 +204,7 @@ async function searchDashboards(
     })
     .from(dashboards)
     .leftJoin(workspaces, eq(workspaces.id, dashboards.workspaceId))
-    .where(
-      and(
-        eq(dashboards.orgId, ctx.orgId),
-        isNull(dashboards.deletedAt),
-        ilike(dashboards.name, like),
-        or(isNull(dashboards.workspaceId), workspaceVisible(ctx, sql`${dashboards.workspaceId}`)),
-      ),
-    )
+    .where(and(visibleDashboardsPredicate(ctx), ilike(dashboards.name, like)))
     .limit(query.limit * 3);
   return rankByMatch(query.q, rows, (row) => row.name).slice(0, query.limit + 1);
 }

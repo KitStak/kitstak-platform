@@ -18,6 +18,8 @@
     "./schema/core/auth-policy": "./src/schema/core/auth-policy.ts",
     "./schema/core/rate-limit": "./src/schema/core/rate-limit.ts",
     "./password-change": "./src/password-change.ts",
+    "./seed-target": "./src/seed-target.ts",
+    "./seeded-accounts": "./src/seeded-accounts.ts",
     "./wms-tenants": "./src/wms-tenants.ts",
     "./sibling-readiness": "./src/sibling-readiness.ts",
     "./wms-free-stock": "./src/wms-free-stock.ts",
