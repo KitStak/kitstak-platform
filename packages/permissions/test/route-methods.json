@@ -258,6 +258,7 @@
   ],
   "ledger": [
     "GET /api/v1/attachments/[id] direct apiFileRoute 'role' => -",
+    "GET /api/v1/customers/[id]/panel direct apiRoute ['money:read'] => ledger.money.read",
     "GET /api/v1/customers/[id]/statement direct apiFileRoute ['money:read'] => ledger.money.read",
     "GET /api/v1/customers/code-suggestion direct apiRoute ['invoice:write'] => ledger.invoices.write",
     "GET /api/v1/estimates/[id]/pdf direct apiFileRoute ['money:read'] => ledger.money.read",
@@ -271,6 +272,7 @@
     "GET /api/v1/invoices/[ref]/pdf direct apiFileRoute ['money:read'] => ledger.money.read",
     "GET /api/v1/me direct apiRoute 'role' => -",
     "GET /api/v1/reports/[file] direct apiCsvRoute ['export:run'] => ledger.exports.run",
+    "GET /api/v1/vendors/[id]/panel direct apiRoute ['ap:read'] => ledger.payables.read",
     "POST /api/v1/attachments direct apiUploadRoute ['bill:enter', 'expense:submit', 'settings:manage', 'invoice:write'] => ledger.bills.enter,ledger.expenses.submit,ledger.settings.manage,ledger.invoices.write",
     "POST /api/v1/bank/statements direct apiUploadRoute ['bank:reconcile'] => ledger.bank.reconcile",
     "POST /api/v1/import direct apiRoute ['import:run'] => ledger.imports.run"

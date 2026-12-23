@@ -1,7 +1,7 @@
 /**
  * The database guard of an app with its own schema and row level security (CONTRACTS section 12,
- * rule 13), in one place. It was copied into `src/server/db.ts` of Crew and Ledger; each app now
- * binds it there with its schema, plain role, probe table, flags and words.
+ * rule 13), in one place. It was copied into `src/server/db.ts` of Crew, Ledger and Pulse; each app
+ * now binds it there with its schema, plain role, probe table, flags, words and policy.
  *
  * With the guard on, the handle never runs a workspace statement as the owner. Every statement and
  * every transaction opens with
@@ -21,6 +21,15 @@
  *   (`asSystem`, better auth) still runs.
  *   Outside production statements run as the login role, the same as with the flag off.
  * It checks again every 30 seconds, so a grant made by hand takes effect without a redeploy.
+ *
+ * TWO POLICIES (`policy`). The apps differed before they shared this file, and each keeps its own
+ * until one is chosen for all (OWNER_REVIEW OR-132).
+ *   `standard` (Crew, Ledger): a ready answer is kept until a statement is refused the role, an
+ *   unsure check (the database did not answer) goes ahead guarded, and a failed probe ROLLBACK does
+ *   not change the answer.
+ *   `strict` (Pulse): the probe also checks that row security is active on every workspace table, a
+ *   failed probe ROLLBACK makes the check unsure, a ready answer is checked again after 30 seconds,
+ *   and production refuses workspace statements on an unsure check.
  *
  * A restricted service login never opens an owner pool. Its unscoped bootstrap runs as kitstak_auth.
  * TWO LOGINS (legacy only). With an owner URL set, guarded statements use the app URL (a login that
@@ -91,6 +100,8 @@ export interface GuardedDbOptions<TSchema extends Record<string, unknown>> {
   readonly poolMax: () => number;
   /** Throws when a Preview deployment points at a database it must not use (`@kitstak/auth/vercel-preview`). */
   readonly assertPool: () => void;
+  /** Which of the two policies in the header this app runs. `standard` when left out. */
+  readonly policy?: 'standard' | 'strict';
   /** The app's scope (`createDbScope`). */
   readonly scope: {
     readonly guardSetup: () => string | null;
@@ -111,7 +122,7 @@ const ROLE_NAME_RE = /^[a-z_][a-z0-9_]*$/;
 const TABLE_NAME_RE = /^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$/;
 const NO_ORG = '00000000-0000-0000-0000-000000000000';
 
-/** How long a failed check is trusted before the next statement checks again. */
+/** How long a failed check (strict: any definite check) is trusted before the next statement checks again. */
 const GUARD_RECHECK_MS = 30_000;
 
 /**
@@ -239,7 +250,23 @@ export function createGuardedDb<TSchema extends Record<string, unknown>>(options
   const slots = globalThis as unknown as Record<string, unknown>;
   const slot = (name: string): string => `${options.globalPrefix}${name}`;
   /** Says what refused a workspace statement while the plain role cannot be used. */
-  const refusal = `The database guard is not in force, so ${label} refuses to read or write workspace data. GET /api/health with the health token shows the reason.`;
+  const strict = options.policy === 'strict';
+  const refusal = strict
+    ? `${label} cannot verify the workspace database role.`
+    : `The database guard is not in force, so ${label} refuses to read or write workspace data. GET /api/health with the health token shows the reason.`;
+  /** The last statement of the probe. The strict one also asks whether row security is active on every workspace table. */
+  const writesProbe = strict
+    ? [
+        `select has_table_privilege('${probeTable}', 'INSERT')`,
+        `            and has_table_privilege('${probeTable}', 'UPDATE')`,
+        `            and has_table_privilege('${probeTable}', 'DELETE') as ok,`,
+        `            row_security_active('${probeTable}') and not exists (`,
+        '              select from pg_class c join pg_namespace n on n.oid=c.relnamespace',
+        "              join pg_attribute a on a.attrelid=c.oid and a.attname='org_id' and not a.attisdropped",
+        `              where n.nspname='${app}' and c.relkind in ('r','p') and not row_security_active(c.oid)`,
+        '            ) as protected',
+      ].join('\n')
+    : `select has_table_privilege('${probeTable}', 'INSERT, UPDATE, DELETE') and has_schema_privilege('${app}', 'USAGE') as ok`;
 
   /* ---------------------------------------------------------- can the login use the plain role? */
 
@@ -324,17 +351,19 @@ export function createGuardedDb<TSchema extends Record<string, unknown>>(options
             );
           throw error;
         }
-        const writes = await client.query<{ ok: boolean }>(
-          `select has_table_privilege('${probeTable}', 'INSERT, UPDATE, DELETE') and has_schema_privilege('${app}', 'USAGE') as ok`,
-        );
+        const writes = await client.query<{ ok: boolean; protected?: boolean }>(writesProbe);
         if (!writes.rows[0]?.ok)
           return no(
             `The role ${role} cannot add, change or remove rows in the ${app} tables. Apply ${grantsFile} again as the owner of the tables.`,
           );
+        if (strict && !writes.rows[0].protected)
+          return no(`Row security is inactive on a ${label} workspace table for ${role}.`);
         return { ready: true, definite: true, reason: null, login, loginCanStepOut };
       } finally {
         await client.query('ROLLBACK').catch((error: unknown) => {
           broken = error instanceof Error ? error : new Error(String(error));
+          // Strict: a probe that could not be rolled back proves nothing, so the check is unsure.
+          if (strict) throw broken;
         });
       }
     } catch (error) {
@@ -365,6 +394,16 @@ export function createGuardedDb<TSchema extends Record<string, unknown>>(options
   }
 
   function logGuardNotInForce(check: GuardRoleCheck): void {
+    if (strict) {
+      console.error(
+        `[${app}] THE DATABASE GUARD IS NOT IN FORCE. ${check.reason ?? 'the plain role cannot be used.'} ` +
+          (scope.dbGuardRequired()
+            ? 'Workspace queries are blocked. '
+            : 'Local owner fallback is enabled. ') +
+          `${label} checks again every 30 seconds. GET /api/health with the health token shows the reason.`,
+      );
+      return;
+    }
     console.error(
       `[${app}] THE DATABASE GUARD IS NOT IN FORCE. The guard is on, but ${check.reason ?? 'the plain role cannot be used.'} ` +
         (scope.dbGuardRequired()
@@ -378,7 +417,11 @@ export function createGuardedDb<TSchema extends Record<string, unknown>>(options
   async function refreshGuardRole(pool: pg.Pool = getPool()): Promise<GuardRoleCheck> {
     const state = guardRoleState(pool);
     const found = await checkGuardRole(pool);
-    if (found.definite) {
+    if (strict) {
+      // Strict: an unsure check forgets the answer it had.
+      state.check = found.definite ? found : null;
+      state.at = Date.now();
+    } else if (found.definite) {
       state.check = found;
       state.at = Date.now();
     }
@@ -387,12 +430,22 @@ export function createGuardedDb<TSchema extends Record<string, unknown>>(options
   }
 
   /**
-   * True when guarded statements may use the plain role. A ready answer is kept until a statement
-   * is refused the role; a failed one for 30 seconds. An unsure answer (the database did not
-   * answer) is not kept, and the statement goes ahead guarded, where it fails the same way.
+   * True when guarded statements may use the plain role. Standard: a ready answer is kept until a
+   * statement is refused the role; a failed one for 30 seconds. An unsure answer (the database did
+   * not answer) is not kept, and the statement goes ahead guarded, where it fails the same way.
+   * Strict: any answer is kept for 30 seconds, concurrent statements share one check, and an
+   * unsure answer goes ahead guarded only where the guard is not required (never in production).
    */
   async function guardRoleUsable(pool: pg.Pool): Promise<boolean> {
     const state = guardRoleState(pool);
+    if (strict) {
+      if (state.check && Date.now() - state.at < GUARD_RECHECK_MS) return state.check.ready;
+      state.pending ??= refreshGuardRole(pool).finally(() => {
+        state.pending = null;
+      });
+      const found = await state.pending;
+      return found.ready || (!scope.dbGuardRequired() && !found.definite);
+    }
     if (state.check?.ready) return true;
     if (state.check && Date.now() - state.at < GUARD_RECHECK_MS) return false;
     state.pending ??= checkGuardRole(pool)

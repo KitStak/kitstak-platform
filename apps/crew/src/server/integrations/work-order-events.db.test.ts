@@ -27,6 +27,7 @@ const fake = vi.hoisted(() => ({
   wmsOnPlan: true,
   reads: 0,
   work: [] as unknown[],
+  during: null as null | (() => Promise<void>),
 }));
 vi.mock('@/server/entitlements', async (original) => ({
   ...(await original<typeof import('@/server/entitlements')>()),
@@ -51,6 +52,7 @@ vi.mock('./readers', async (original) => ({
   readWmsSetup: async () => ({ available: true, warehouses: [], users: [] }),
   readWmsWork: async () => {
     fake.reads += 1;
+    await fake.during?.();
     return { available: true, rows: fake.work };
   },
 }));
@@ -90,6 +92,7 @@ describe.skipIf(!ready)('work_order.released.v1 reaches Crew', { timeout: 60_000
     fake.wms = true;
     fake.wmsOnPlan = true;
     fake.work = [];
+    fake.during = null;
     await pool.query('delete from core.event_outbox where org_id = $1', [org.orgId]);
     await pool.query('update crew.sync_state set locked_until = null where org_id = $1', [org.orgId]);
   });
@@ -210,5 +213,57 @@ describe.skipIf(!ready)('work_order.released.v1 reaches Crew', { timeout: 60_000
     await pool.query(`update core.event_deliveries set available_at=now() where org_id=$1`, [org.orgId]);
     await syncIfStale(owner, 'cron');
     expect((await receipts())[0]).toMatchObject({ closed: true, reason: null });
+  });
+
+  // F-152: a worker that outlives its lease must not give back the lease of the worker after it.
+  it('a pull that ran past its lease leaves the next worker its lease and its result', async () => {
+    // The timer's pull, which runs outside a delivery: nothing waits in the outbox.
+    await pool.query(
+      `insert into crew.sync_state(org_id, source) values($1,'wms')
+       on conflict (org_id, source) do update set locked_until = null, last_run_at = null`,
+      [org.orgId],
+    );
+    const before = fake.reads;
+    // While the first pull reads the warehouse its lease runs out and a second worker takes it.
+    fake.during = async () => {
+      fake.during = null;
+      await pool.query(
+        `update crew.sync_state set locked_until = now() + interval '5 minutes', last_status = 'theirs'
+          where org_id = $1 and source = 'wms'`,
+        [org.orgId],
+      );
+    };
+    await syncIfStale(owner, 'cron');
+    expect(fake.reads).toBe(before + 1);
+    const state = await pool.query<{ held: boolean; last_status: string }>(
+      `select locked_until > now() as held, last_status from crew.sync_state where org_id = $1 and source = 'wms'`,
+      [org.orgId],
+    );
+    expect(state.rows).toEqual([{ held: true, last_status: 'theirs' }]);
+  });
+
+  // DATA-07: the worker that held the pull is gone and never gave its lease back.
+  it('a pull whose worker was lost is taken over once its five minute lease runs out', async () => {
+    await release(randomUUID(), 1);
+    await pool.query(
+      `insert into crew.sync_state(org_id, source, locked_until) values($1,'wms',now()+interval '5 minutes')
+       on conflict (org_id, source) do update set locked_until = excluded.locked_until`,
+      [org.orgId],
+    );
+    await syncIfStale(owner, 'cron');
+    expect(await receipts()).toEqual([{ closed: false, attempts: 1, reason: 'handler_failed' }]);
+    // Nobody clears the lease. Time passes it.
+    await pool.query(
+      `update crew.sync_state set locked_until = now() - interval '1 second' where org_id = $1 and source = 'wms'`,
+      [org.orgId],
+    );
+    await pool.query(`update core.event_deliveries set available_at=now() where org_id=$1`, [org.orgId]);
+    await syncIfStale(owner, 'cron');
+    expect((await receipts())[0]).toMatchObject({ closed: true, reason: null });
+    const state = await pool.query<{ free: boolean; last_status: string }>(
+      `select locked_until is null as free, last_status from crew.sync_state where org_id = $1 and source = 'wms'`,
+      [org.orgId],
+    );
+    expect(state.rows).toEqual([{ free: true, last_status: 'ok' }]);
   });
 });

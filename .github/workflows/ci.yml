@@ -40,6 +40,7 @@ jobs:
     outputs:
       check: ${{ steps.pick.outputs.check }}
       skip: ${{ steps.pick.outputs.skip }}
+      mcp: ${{ steps.pick.outputs.mcp }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -137,6 +138,20 @@ jobs:
           REQUIRE_DB: '1'
         run: pnpm --filter @kitstak/db exec vitest run src/architecture.db.test.ts
 
+      # ME-10 to ME-12. The catalog tests read Pulse, Crew and Projects tables, outside the Core package cache key.
+      - name: Check the Core catalog of services, departments and documents (ME-10, ME-11, ME-12)
+        if: matrix.name == 'packages'
+        env:
+          REQUIRE_DB: '1'
+        run: pnpm --filter @kitstak/db exec vitest run src/catalog.db.test.ts src/native-catalog.db.test.ts
+
+      # MOD-06. The plan changes are run against records of all six apps, outside the billing cache key.
+      - name: Check records and access through subscription changes (MOD-06)
+        if: matrix.name == 'packages'
+        env:
+          REQUIRE_DB: '1'
+        run: pnpm --filter @kitstak/billing exec vitest run src/server/subscription-history.db.test.ts
+
       # T-08. The role regression plan against the migrated database.
       - name: Role regression (Core, CRM, WMS, Projects, Pulse, Crew and Ledger)
         if: matrix.name == 'packages'
@@ -155,9 +170,16 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm exec turbo run lint --filter='${{ matrix.filter }}' --cache-dir=.turbo/cache --ui=stream --continue
 
+      # --force: tests read files outside their own package (another app's source, a deploy script),
+      # which the cache key does not cover, so a saved pass can be out of date (fix list F-163). Every
+      # job of a pull request runs its tests fresh, and so do the short package jobs on main.
+      # --concurrency=2: the packages job runs all packages fresh, and more at once starve each other
+      # of CPU until a test passes its time limit.
       - name: Unit tests
         if: ${{ !cancelled() }}
-        run: pnpm exec turbo run test --filter='${{ matrix.filter }}' --cache-dir=.turbo/cache --ui=stream --continue
+        run: >-
+          pnpm exec turbo run test --filter='${{ matrix.filter }}' --cache-dir=.turbo/cache --ui=stream --continue --concurrency=2
+          ${{ (github.event_name == 'pull_request' || !matrix.build) && '--force' || '' }}
 
       # The same production build Vercel runs, so a build break shows here even under [skip deploy].
       - name: Production build
@@ -183,6 +205,36 @@ jobs:
     steps:
       - name: Not needed for this change
         run: echo "deploy/ci-scope.mjs found no change that this job checks."
+
+  # The MCP server is outside the pnpm workspace, with its own npm lockfile, so turbo does not see it.
+  # Its tests also check what it sends against the Projects app's own schemas, so that app is installed
+  # too; with CI=true a missing schema fails instead of skipping. The tests that need a database with
+  # the read only role skip here (tools/kitstak-mcp/README.md, "Tests").
+  mcp:
+    name: mcp
+    needs: scope
+    if: ${{ needs.scope.outputs.mcp == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install the Projects workspace
+        run: pnpm install --frozen-lockfile --filter kitstak-projects...
+      - name: Install
+        working-directory: tools/kitstak-mcp
+        run: npm ci
+      - name: Typecheck
+        working-directory: tools/kitstak-mcp
+        run: npm run typecheck
+      - name: Unit tests
+        if: ${{ !cancelled() }}
+        working-directory: tools/kitstak-mcp
+        run: npm test
 
   # Prettier over the whole repo (.prettierrc.json, .prettierignore). Fix with `pnpm format`.
   format:

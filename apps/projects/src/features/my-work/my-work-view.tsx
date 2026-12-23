@@ -37,6 +37,7 @@ import { useTaskMutations } from '@/lib/hooks/use-task-mutations';
 import type { TaskSummary } from '@/lib/types';
 import { useHydrated } from '@/features/programs/kit/use-hydrated';
 import { useShell } from '@/features/shell/shell-context';
+import { useQuickAddPlaces } from '@/features/shell/quick-add-doors';
 import { useShellStore } from '@/features/shell/store';
 import { FocusMode } from './focus-mode';
 import {
@@ -78,6 +79,7 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
   const params = useSearchParams();
   const { user } = useShell();
   const openQuickAdd = useShellStore((state) => state.openQuickAdd);
+  const canAddTask = useQuickAddPlaces().task;
   const { openTask } = useTaskDrawer();
   const { updateTask } = useTaskMutations();
   const complete = useCompleteTask();
@@ -412,12 +414,19 @@ export function MyWorkView({ initialTasks }: { readonly initialTasks: TaskSummar
           description={
             scope === 'watching'
               ? 'Follow a task from its details panel to keep an eye on it here.'
-              : 'Add a task and it shows up here. Try typing “Call the supplier tomorrow !high”.'
+              : canAddTask
+                ? 'Add a task and it shows up here. Try typing “Call the supplier tomorrow !high”.'
+                : 'Work a teammate gives you shows up here.'
           }
           actions={
-            <Button leadingIcon={<Plus aria-hidden />} onClick={() => openQuickAdd({ assigneeId: user.id })}>
-              New task
-            </Button>
+            canAddTask ? (
+              <Button
+                leadingIcon={<Plus aria-hidden />}
+                onClick={() => openQuickAdd({ assigneeId: user.id })}
+              >
+                New task
+              </Button>
+            ) : undefined
           }
         />
       ) : groups.length === 0 ? (

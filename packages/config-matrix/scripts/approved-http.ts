@@ -126,6 +126,22 @@ export const absentAtBaseline = [
     added: '#492',
   },
   {
+    app: 'ledger',
+    route: 'ledger.customer-panel',
+    path: '/api/v1/customers/:id/panel',
+    permission: 'money:read',
+    fixture: undefined,
+    added: '#574',
+  },
+  {
+    app: 'ledger',
+    route: 'ledger.vendor-panel',
+    path: '/api/v1/vendors/:id/panel',
+    permission: 'ap:read',
+    fixture: undefined,
+    added: '#574',
+  },
+  {
     app: 'projects',
     route: 'projects.project-panel',
     path: '/api/v1/projects/:id/panel',
