@@ -3,6 +3,7 @@
  * viewer (server 403s, page shows the admins-only notice). Every mutation is reverted.
  */
 import { request as playwrightRequest, type Page } from '@playwright/test';
+import { LOCAL_ONLY_PROXY } from '@kitstak/config/playwright/local-hosts';
 import { loadCredentials } from './support/credentials';
 import { baseUrl } from './support/paths';
 import { authedTest as test, expect, publicTest, waitForSettled } from './support/fixtures';
@@ -159,7 +160,7 @@ test.describe('admin center', () => {
     test.skip(created.status() === 429, 'shared demo user is rate limited right now');
     expect(created.ok()).toBe(true);
     const token = ((await created.json()) as { data: { id: string; token: string } }).data;
-    const bearer = await playwrightRequest.newContext({ baseURL: baseUrl() });
+    const bearer = await playwrightRequest.newContext({ proxy: LOCAL_ONLY_PROXY, baseURL: baseUrl() });
     try {
       const auth = { authorization: `Bearer ${token.token}` };
       expect((await bearer.get('/api/v1/boards', { headers: auth })).status()).toBe(200);
@@ -318,6 +319,7 @@ publicTest('admin APIs require a session', async ({ request }) => {
 publicTest('a viewer gets 403 from admin APIs and the admins-only page', async ({ browser }) => {
   const credentials = loadCredentials();
   const api = await playwrightRequest.newContext({
+    proxy: LOCAL_ONLY_PROXY,
     baseURL: baseUrl(),
     extraHTTPHeaders: { origin: baseUrl() },
   });

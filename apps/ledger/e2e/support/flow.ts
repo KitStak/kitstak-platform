@@ -1,5 +1,6 @@
 /** Shared steps of the browser flows: screenshots per step, no sideways scroll, a person signed in, a small real photo. */
 import { existsSync, statSync } from 'node:fs';
+import { LOCAL_ONLY_PROXY } from '@kitstak/config/playwright/local-hosts';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { deflateSync } from 'node:zlib';
@@ -55,7 +56,11 @@ export async function signedIn(
   const fresh = existsSync(file) && Date.now() - statSync(file).mtimeMs < 30 * 60_000;
   if (!fresh) {
     const password = typed ?? credentials().password;
-    const api = await request.newContext({ baseURL: BASE_URL, extraHTTPHeaders: { origin: BASE_URL } });
+    const api = await request.newContext({
+      proxy: LOCAL_ONLY_PROXY,
+      baseURL: BASE_URL,
+      extraHTTPHeaders: { origin: BASE_URL },
+    });
     const response = await api.post('/api/auth/sign-in/email', {
       data: { email, password, rememberMe: true },
       timeout: 120_000,
