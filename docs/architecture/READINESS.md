@@ -634,12 +634,15 @@ was at issue. The earlier values cannot be recovered, and later customer edits n
 
 An approved CRM quote keeps the customer's name, and the database refuses any later change of the quote (CRM
 0012, `KR001`). A wrong quote is corrected on a new deal. Quotes approved before 0012 hold the name as it was
-when 0012 ran. What still reads live data:
+when 0012 ran.
+
+Crew approved time stores hours, not the wage. The database refuses to add, change or remove a wage that covers
+a day on an approved week (Crew 0025, `KC006`), so the wage behind approved hours stays as it was. The way to
+correct one is a later start date, or to reopen the week. What still reads live data:
 
 - Ledger estimates, statements, aging and the CSV exports read the customer as it is today.
 - Ledger bills show the vendor name as it is today.
 - The WMS billing report header reads the client as it is today.
 - CRM quotes store the total only, not the lines' item names and prices at the time.
-- Crew approved time stores hours, not the wage at approval.
 
 Each of these needs a decision on whether the document is a record (store the values) or a view (read live).
