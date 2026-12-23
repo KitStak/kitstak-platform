@@ -1,13 +1,16 @@
 /**
  * Response envelope (BUILD_PLAN 0.2):
  *   success: { success: true,  data, meta? }
- *   failure: { success: false, error: "<human message>", code: ErrorCode, fieldErrors?, requestId? }
+ *   failure: { success: false, error: { code, message, fields?, requestId? }, code, fieldErrors?, requestId? }
  *
- * `error` stays a plain string so pre-foundation clients that read `body.error` keep working;
- * `code` lets F4's `apiFetch` build `ApiError { code, message, fieldErrors, status }`.
+ * `error` is the one API error contract every KitStak app answers with
+ * (`@kitstak/contracts/api-error`). `code`, `fieldErrors` (every message of a field, where
+ * `error.fields` has the first), `requestId` and `planUrl` stay next to it for the clients that
+ * read them there.
  */
 import { NextResponse } from 'next/server';
 import { publicError } from '@kitstak/auth/domain-errors';
+import { apiError, type ApiError } from '@kitstak/contracts/api-error';
 import type { AppError, ErrorCode, FieldErrors } from './errors';
 
 export interface ApiMeta {
@@ -26,8 +29,8 @@ export interface ApiSuccess<T> {
 
 export interface ApiFailure {
   readonly success: false;
-  readonly error: string;
-  readonly code: ErrorCode;
+  readonly error: ApiError;
+  readonly code: ErrorCode | PlatformFailureCode;
   readonly fieldErrors?: FieldErrors;
   readonly requestId?: string;
   /**
@@ -51,14 +54,52 @@ export function successBody<T>(data: T, meta?: ApiMeta): ApiSuccess<T> {
   return meta ? { success: true, data, meta } : { success: true, data };
 }
 
+/** Codes of failures answered outside `AppError`: a route that is switched off on this server. */
+export type PlatformFailureCode = 'NOT_IMPLEMENTED';
+
+/** The first message of each field, for `error.fields`. */
+function firstMessages(fieldErrors: FieldErrors | undefined): Record<string, string> | undefined {
+  if (!fieldErrors) return undefined;
+  const fields: Record<string, string> = {};
+  for (const [key, messages] of Object.entries(fieldErrors)) {
+    if (messages[0]) fields[key] = messages[0];
+  }
+  return fields;
+}
+
+/** The failure body for a code and a sentence, for the few answers built without an `AppError`. */
+export function failure(
+  code: ErrorCode | PlatformFailureCode,
+  message: string,
+  extra: {
+    readonly fieldErrors?: FieldErrors;
+    readonly requestId?: string;
+    /** The app a missing entitlement is for (`error.module`). */
+    readonly module?: string;
+  } = {},
+): ApiFailure {
+  const { fieldErrors, requestId, module } = extra;
+  return {
+    success: false,
+    error: apiError({ code, message, fields: firstMessages(fieldErrors), requestId, module }),
+    code,
+    ...(fieldErrors ? { fieldErrors } : {}),
+    ...(requestId ? { requestId } : {}),
+  };
+}
+
 export function failureBody(error: AppError, requestId?: string): ApiFailure {
   const { code, message } = publicError(error);
   return {
-    success: false,
-    error: message,
-    code,
-    ...(error.fieldErrors ? { fieldErrors: error.fieldErrors } : {}),
-    ...(requestId ? { requestId } : {}),
+    ...failure(code, message, {
+      fieldErrors: error.fieldErrors,
+      requestId,
+      // As in CRM, only a missing entitlement names its app: WMS itself, or the sibling a picker reads.
+      module:
+        error.code === 'ENTITLEMENT_MISSING' && typeof error.details?.module === 'string'
+          ? error.details.module
+          : undefined,
+    }),
     ...((error.code === 'PLAN_WAREHOUSE_LIMIT' || error.code === 'PLAN_SEAT_LIMIT') &&
     typeof error.details?.planUrl === 'string'
       ? { planUrl: error.details.planUrl }

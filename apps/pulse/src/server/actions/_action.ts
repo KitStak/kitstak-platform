@@ -5,28 +5,31 @@
  *     return runAction(updateJobSchema, input, (data, ctx) => updateJob(ctx, data.jobId, data.patch), { permission: 'job:manage' });
  *   }
  *
- * runAction: zod-validates the input, resolves the signed-in context + entitlement, calls the
- * domain function (which checks permissions), converts DomainErrors into a typed failure and
- * revalidates the app layout so server components refresh. Actions never throw to the client.
+ * runAction validates the input with zod, reads the signed in context, checks the plan gate and the
+ * permission, calls the domain function, turns a DomainError into a typed failure and revalidates
+ * the app layout so server components refresh. Actions never throw to the client.
+ *
+ * The order and the words live in `@kitstak/auth/action-runner`. This file passes in what is
+ * Pulse's own: its session, plan gate, permission check, org scope and error class.
  */
 import 'server-only';
-import { requirePermission, type Permission } from '@/server/request-permission';
+import {
+  createActionRunner,
+  createToActionError,
+  type ActionError as SharedActionError,
+  type ActionResult as SharedActionResult,
+} from '@kitstak/auth/action-runner';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { withOrg } from '@/server/db/scope';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
-import { assertPlanAllows } from '@/server/plan-gate';
 import { isDomainError, type ErrorCode } from '@/server/errors';
-import { auditDenied, requireActionContext } from '@/server/session';
+import { assertPlanAllows } from '@/server/plan-gate';
+import { requirePermission, type Permission } from '@/server/request-permission';
+import { auditDenied, requireActionContext, type PulseContext } from '@/server/session';
 
-export interface ActionError {
-  readonly code: ErrorCode;
-  readonly message: string;
-  readonly fields?: Readonly<Record<string, string>>;
-}
-
-export type ActionResult<T> =
-  { readonly ok: true; readonly data: T } | { readonly ok: false; readonly error: ActionError };
+export type ActionError = SharedActionError<ErrorCode>;
+export type ActionResult<T> = SharedActionResult<T, ErrorCode>;
 
 export interface RunActionOptions {
   readonly permission: Permission;
@@ -40,23 +43,22 @@ export interface RunActionOptions {
   readonly read?: boolean;
 }
 
-function zodFields(error: z.ZodError): Record<string, string> {
-  const fields: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = issue.path.join('.') || 'form';
-    if (!fields[key]) fields[key] = issue.message;
-  }
-  return fields;
-}
+export const toActionError: (error: unknown) => ActionError = createToActionError<ErrorCode>({
+  app: 'pulse',
+  isDomainError,
+  isValidationError: (error): error is z.ZodError => error instanceof z.ZodError,
+});
 
-export function toActionError(error: unknown): ActionError {
-  if (isDomainError(error)) return { code: error.code, message: error.message, fields: error.fields };
-  if (error instanceof z.ZodError) {
-    return { code: 'VALIDATION', message: 'Some fields need another look.', fields: zodFields(error) };
-  }
-  console.error('[pulse] action failed', error);
-  return { code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.' };
-}
+const runner = createActionRunner<PulseContext, DomainContext, Permission, ErrorCode, RunActionOptions>({
+  toActionError,
+  requireContext: () => requireActionContext(),
+  assertPlanAllows: (context, kind) => assertPlanAllows(context.org.id, kind),
+  toDomainContext: (context) => toDomainContext(context),
+  scope: (context, work) => withOrg(context.org.id, work),
+  requirePermission: (ctx, permission) => requirePermission(ctx, permission),
+  auditDenied: (context) => auditDenied(context),
+  revalidate: () => revalidatePath('/', 'layout'),
+});
 
 export async function runAction<S extends z.ZodType, T>(
   schema: S,
@@ -64,34 +66,7 @@ export async function runAction<S extends z.ZodType, T>(
   handler: (data: z.output<S>, ctx: DomainContext) => Promise<T>,
   options: RunActionOptions,
 ): Promise<ActionResult<T>> {
-  let verified: Parameters<typeof auditDenied>[0] | null = null;
-  try {
-    const parsed = schema.safeParse(input);
-    if (!parsed.success) {
-      return {
-        ok: false,
-        error: {
-          code: 'VALIDATION',
-          message: 'Some fields need another look.',
-          fields: zodFields(parsed.error),
-        },
-      };
-    }
-    const context = await requireActionContext();
-    verified = context;
-    await assertPlanAllows(context.org.id, { write: options.read !== true });
-    const data = await withOrg(context.org.id, async () => {
-      const ctx = toDomainContext(context);
-      await requirePermission(ctx, options.permission);
-      return handler(parsed.data, ctx);
-    });
-    if (options.revalidate !== false) revalidatePath('/', 'layout');
-    return { ok: true, data };
-  } catch (error) {
-    const denial = toActionError(error);
-    if (verified && denial.code === 'FORBIDDEN') await auditDenied(verified);
-    return { ok: false, error: denial };
-  }
+  return runner.run<z.output<S>, T>(schema, input, handler, options);
 }
 
 /** Public (no sign-in) variant, for device link pages that carry their own token check. */
@@ -101,21 +76,5 @@ export async function runPublicAction<S extends z.ZodType, T>(
   handler: (data: z.output<S>) => Promise<T>,
   options: { permission: 'public-form' },
 ): Promise<ActionResult<T>> {
-  try {
-    if (options.permission !== 'public-form') throw new Error('Missing public permission');
-    const parsed = schema.safeParse(input);
-    if (!parsed.success) {
-      return {
-        ok: false,
-        error: {
-          code: 'VALIDATION',
-          message: 'Some answers need another look.',
-          fields: zodFields(parsed.error),
-        },
-      };
-    }
-    return { ok: true, data: await handler(parsed.data) };
-  } catch (error) {
-    return { ok: false, error: toActionError(error) };
-  }
+  return runner.runPublic<z.output<S>, T>(schema, input, handler, options);
 }
