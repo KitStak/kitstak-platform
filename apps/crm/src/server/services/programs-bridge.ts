@@ -12,7 +12,7 @@
 import { handoffOrigin } from './handoff-origin';
 import { integration } from '@kitstak/capabilities/registry';
 import 'server-only';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import {
   isBridgeError,
   listLinkedPrograms,
@@ -32,6 +32,7 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '@
 import { logger } from '@/server/logger';
 import { requireItem } from './access';
 import { type ServiceContext } from './context';
+import { canReadItem } from './wms-activity';
 import { adminMay } from '../rbac/authorize';
 
 export type ItemProgramsReason = 'not_licensed' | 'not_installed' | 'not_applicable' | 'no_access';
@@ -71,6 +72,7 @@ function portalBillingUrl(): string {
   return `${handoffOrigin('portal', process.env.NEXT_PUBLIC_PORTAL_URL ?? 'http://localhost:3300').replace(/\/+$/, '')}/billing`;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const bridgeDb = (ctx: ServiceContext) => ctx.db as unknown as BridgeExecutor;
 
 /** Maps bridge errors onto the CRM error envelope (plain language messages pass through). */
@@ -149,6 +151,55 @@ function empty(
   };
 }
 
+/**
+ * The account ids among `ids` this person can open. A program's client and a deal's account are named
+ * only for them, like the linked items of a connect column (`resolveLinkedItems`).
+ */
+async function readableAccounts(
+  ctx: ServiceContext,
+  ids: readonly (string | null | undefined)[],
+): Promise<ReadonlySet<string>> {
+  const open = new Set<string>();
+  for (const id of new Set(ids)) if (id && (await canReadItem(ctx, id))) open.add(id);
+  return open;
+}
+
+/**
+ * The accounts a deal lists that this person cannot open: naming one would say who the deal is for.
+ * Read from the deal itself, since `dealFacts` leaves out an archived deal, an archived account and a
+ * deal with two accounts.
+ */
+export async function hiddenAccounts(ctx: ServiceContext, values: unknown): Promise<string[]> {
+  const account = (values as { account?: { itemIds?: unknown } | null } | null | undefined)?.account;
+  return hiddenAmong(ctx, Array.isArray(account?.itemIds) ? (account.itemIds as unknown[]) : []);
+}
+
+/** The accounts among `ids` this person cannot open, archived and deleted ones by the same rule. */
+export async function hiddenAmong(ctx: ServiceContext, ids: readonly unknown[]): Promise<string[]> {
+  const hidden: string[] = [];
+  for (const id of new Set(ids)) {
+    if (typeof id !== 'string' || !UUID.test(id)) continue;
+    try {
+      await requireItem(ctx, id, 'read', { includeDeleted: true });
+    } catch (error) {
+      if (!(error instanceof NotFoundError)) throw error;
+      hidden.push(id);
+    }
+  }
+  return hidden;
+}
+
+/** The shared customers of those accounts. */
+async function hiddenCustomers(ctx: ServiceContext, values: unknown): Promise<ReadonlySet<string>> {
+  const hidden = await hiddenAccounts(ctx, values);
+  if (hidden.length === 0) return new Set();
+  const rows = await ctx.db
+    .select({ id: customerLinks.coreCustomerId })
+    .from(customerLinks)
+    .where(and(eq(customerLinks.orgId, ctx.orgId), inArray(customerLinks.itemId, hidden)));
+  return new Set(rows.map((row) => row.id));
+}
+
 /** Programs for one deal or account (other boards and subitems have none). */
 export async function getItemPrograms(ctx: ServiceContext, itemId: string): Promise<ItemProgramsDto> {
   const { item, kind, targets, customerId } = await targetsFor(ctx, itemId);
@@ -169,13 +220,26 @@ export async function getItemPrograms(ctx: ServiceContext, itemId: string): Prom
       : Promise.resolve(null),
   ]);
   if (!result.available) return empty(result.reason === 'no_access' ? 'no_access' : 'not_installed', kind);
+  const readable = await readableAccounts(ctx, [
+    facts?.accountItemId,
+    ...result.programs.map((program) => program.customerAccountId),
+  ]);
+  const hidden: ReadonlySet<string> =
+    kind === 'deal' ? await hiddenCustomers(ctx, item.values) : new Set<string>();
+  const programs = result.programs.map((program) =>
+    (program.customerAccountId && !readable.has(program.customerAccountId)) ||
+    (program.customerId && hidden.has(program.customerId))
+      ? { ...program, customerName: null, customerAccountId: null, customerId: null }
+      : program,
+  );
   const deal: ItemProgramsDeal | null =
     kind === 'deal'
       ? {
           valueCents: result.moneyHidden || facts?.valueCents == null ? null : facts.valueCents.toString(),
           currency: facts?.currency ?? null,
           won: facts?.won === true,
-          accountName: facts?.accountName ?? null,
+          accountName:
+            facts?.accountItemId && readable.has(facts.accountItemId) ? (facts.accountName ?? null) : null,
           termMonths: facts?.rates.termMonths ?? null,
         }
       : null;
@@ -185,7 +249,7 @@ export async function getItemPrograms(ctx: ServiceContext, itemId: string): Prom
     reason: null,
     readOnly: gate.readOnly,
     kind,
-    programs: result.programs,
+    programs,
     // Starting a program writes into Projects: never from an archived record or a view only Projects.
     createProgramUrl:
       archived || gate.readOnly

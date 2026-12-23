@@ -38,6 +38,7 @@
     "@kitstak/db": "workspace:*",
     "@kitstak/documents": "workspace:*",
     "@kitstak/entitlements": "workspace:*",
+    "@kitstak/export-archive": "workspace:*",
     "@kitstak/events": "workspace:*",
     "@kitstak/ledger-bridge": "workspace:*",
     "@kitstak/mail": "workspace:*",

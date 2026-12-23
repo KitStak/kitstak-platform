@@ -1,13 +1,6 @@
 [
   {
     "file": "apps/crm/src/server/services/access.ts",
-    "compares": "boardRole !== 'viewer'",
-    "count": 1,
-    "kind": "rows",
-    "why": "A role on one board, not a workspace role. A viewer of the board reads it and does not change it. The permission is asked first."
-  },
-  {
-    "file": "apps/crm/src/server/services/access.ts",
     "compares": "boardRole === 'owner'",
     "count": 1,
     "kind": "rows",
