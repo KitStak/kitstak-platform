@@ -14,11 +14,18 @@ import { toast } from '@/components/ui';
 import { takeEarlyKeys } from '@/features/command/early-keys';
 import { PALETTE_INPUT, QUICK_ADD_INPUT, catchTypeAhead } from '@/features/command/type-ahead';
 import { overlayIsOpen, startLetterKeyGuard } from '@/features/task/task-keys';
+import { requestTaskQuickAdd, useQuickAddPlaces } from './quick-add-doors';
 import { useShellStore } from './store';
 
 export function useShellHotkeys(): void {
   const router = useRouter();
   const store = useShellStore;
+  // Read through a ref so the shortcut sees the lists once they load.
+  const places = useQuickAddPlaces();
+  const canAddTask = useRef(places.task);
+  useEffect(() => {
+    canAddTask.current = places.task;
+  }, [places.task]);
   useHotkey(
     'mod+k',
     () => {
@@ -61,8 +68,15 @@ export function useShellHotkeys(): void {
       // letters of the name fall through to page shortcuts and lost the first letter).
       if (event.key !== 'c' || overlayIsOpen()) return;
       event.preventDefault();
-      catchTypeAhead(QUICK_ADD_INPUT);
-      store.getState().openQuickAdd();
+      // No project to add to: say so, and leave the next letters to the page.
+      requestTaskQuickAdd(
+        canAddTask.current,
+        () => {
+          catchTypeAhead(QUICK_ADD_INPUT);
+          store.getState().openQuickAdd();
+        },
+        toast.info,
+      );
     },
     { allowInDialogs: true, preventDefault: false },
   );
