@@ -7,6 +7,7 @@ import {
   assignTemplate,
   defaultRoleRefusal,
   getTemplate,
+  grantorStanding,
   isFresh,
   isPermission,
   isSensitive,
@@ -169,5 +170,12 @@ describe('refusalMessage', () => {
 
   it('counts the sensitive permissions of the registry through one predicate', () => {
     expect(sensitiveOf(PERMISSIONS.map((p) => p.id))).toHaveLength(142);
+  });
+
+  it('reads a grantor standing from role names in one place', () => {
+    expect(grantorStanding('owner', 'member')).toEqual({ appOwner: true, orgOwnerOrAdmin: false });
+    expect(grantorStanding('admin', 'admin')).toEqual({ appOwner: false, orgOwnerOrAdmin: true });
+    expect(grantorStanding('manager', 'owner')).toEqual({ appOwner: false, orgOwnerOrAdmin: true });
+    expect(grantorStanding(null, undefined)).toEqual({ appOwner: false, orgOwnerOrAdmin: false });
   });
 });

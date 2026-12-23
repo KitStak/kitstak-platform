@@ -971,6 +971,7 @@ export { unscopedAssignments, holds, fieldDenies } from '@kitstak/permissions/ef
 /** The common rule for sensitive permissions (AZ-22), for apps that reach the registry through this module. */
 export {
   defaultRoleRefusal,
+  grantorStanding,
   isFresh,
   refusalMessage,
   sensitiveGrantRefusal,

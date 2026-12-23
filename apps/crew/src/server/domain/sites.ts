@@ -9,7 +9,7 @@ import { db } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { areas, people, settings, sites } from '@/server/db/schema';
 import { conflict, forbidden, invalid, notFound } from '@/server/errors';
-import { defaultRoleRefusal, refusalMessage } from '@kitstak/db/member-roles';
+import { defaultRoleRefusal, grantorStanding, refusalMessage } from '@kitstak/db/member-roles';
 import { crewAssignments } from '@kitstak/crew-bridge/permissions';
 import { isDefaultMemberRole } from '@kitstak/crew-bridge';
 import { requireCrew } from './access';
@@ -59,8 +59,7 @@ export const updateGeneralSettings = scoped(async function updateGeneralSettings
             userId: ctx.userId,
             assignments: access.assignments ?? crewAssignments(access),
           },
-          appOwner: access.role === 'owner',
-          orgOwnerOrAdmin: ctx.orgRole === 'owner' || ctx.orgRole === 'admin',
+          ...grantorStanding(access.role, ctx.orgRole),
           signedInAt: ctx.signedInAt ?? null,
         },
         {

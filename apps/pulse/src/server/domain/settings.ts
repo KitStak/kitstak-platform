@@ -8,7 +8,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { alertRules, jobTypes, settings, sites } from '@/server/db/schema';
-import { defaultRoleRefusal, refusalMessage } from '@kitstak/db/member-roles';
+import { defaultRoleRefusal, grantorStanding, refusalMessage } from '@kitstak/db/member-roles';
 import { pulseAssignments } from '@kitstak/pulse-bridge/permissions';
 import { forbidden, invalid } from '@/server/errors';
 import type { AlertKind, AlertSeverity } from '@/lib/constants';
@@ -355,8 +355,7 @@ export const updateSettings = scoped(async function updateSettings(
             userId: ctx.userId,
             assignments: access.assignments ?? pulseAssignments(access.role, access.seesMoneySwitch),
           },
-          appOwner: access.role === 'owner',
-          orgOwnerOrAdmin: ctx.orgRole === 'owner' || ctx.orgRole === 'admin',
+          ...grantorStanding(access.role, ctx.orgRole),
           signedInAt: ctx.signedInAt ?? null,
         },
         {

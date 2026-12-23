@@ -32,9 +32,10 @@ export function assertOwnerGrant(
   grants: readonly { readonly userId: string; readonly role: ProjectRole }[],
 ): void {
   if (!usesCoreRoles('projects')) return;
-  if (!grants.some((grant) => grant.role === 'owner' && grant.userId !== ctx.userId)) return;
-  if (ctx.actorKind !== 'user') throw forbidden(refusalMessage({ code: 'token' }));
+  // The owner template is the registry's record of what a project owner holds. A role is matched to it, not named.
   const owner = template('owner');
+  if (!grants.some((grant) => template(grant.role) === owner && grant.userId !== ctx.userId)) return;
+  if (ctx.actorKind !== 'user') throw forbidden(refusalMessage({ code: 'token' }));
   const held = template(heldRole);
   if (!owner || !held) throw forbidden();
   const scopes = projectId ? { project: [projectId] } : undefined;

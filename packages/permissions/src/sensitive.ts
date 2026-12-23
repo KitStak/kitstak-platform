@@ -83,6 +83,17 @@ export interface SensitiveGrantor extends Omit<Grantor, 'freshSession'> {
   readonly signedInAt: SignedInAt | { readonly createdAt?: SignedInAt };
 }
 
+/**
+ * The grantor's standing for the rule, from the role names an app session carries under the earlier role model.
+ * Kept here so app code passes its roles in and does not compare role names beside the rule.
+ */
+export function grantorStanding(
+  appRole: string | null | undefined,
+  orgRole: string | null | undefined,
+): Pick<Grantor, 'appOwner' | 'orgOwnerOrAdmin'> {
+  return { appOwner: appRole === 'owner', orgOwnerOrAdmin: orgRole === 'owner' || orgRole === 'admin' };
+}
+
 /** Null when the grantor may make the change, else the first rule of the common rule that refuses it. */
 export function sensitiveGrantRefusal(
   grantor: SensitiveGrantor,
