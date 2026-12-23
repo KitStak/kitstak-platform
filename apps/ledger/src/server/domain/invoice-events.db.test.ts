@@ -1,7 +1,7 @@
 /**
  * `invoice.paid.v1` from Ledger (EVT-06): a payment publishes the invoice as it stands afterwards, in
  * the payment's own transaction, addressed to Pulse only. Runs as the plain role with the guard on,
- * so it also proves what Ledger 0034 allows and refuses. Skipped when no database answers.
+ * so it also proves what Ledger 0038 allows and refuses. Skipped when no database answers.
  */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';

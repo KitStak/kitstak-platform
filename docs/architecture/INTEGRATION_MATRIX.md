@@ -657,7 +657,7 @@ QuickBooks go through the same function. Credits and write offs lower the balanc
 A voided payment or a removed application publishes nothing, and the timed Ledger pull lowers the
 amount. The pull reads invoices issued in its 400 day window and older ones that changed in it. The
 stored amount is in no profit, rollup or closed month, and no Pulse screen shows it yet. `ledger_app`
-may add only this kind for its own workspace and address it only to Pulse (Ledger migration 0034).
+may add only this kind for its own workspace and address it only to Pulse (Ledger migration 0038).
 
 A week reopened in Crew publishes nothing. Pulse learns of it through its Crew pull, which takes the
 hours back out, so the second approval is the next version of the same site week. `crew_app` may add
