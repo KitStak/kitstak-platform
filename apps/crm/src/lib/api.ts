@@ -6,13 +6,8 @@
  * `createApi(orgId)` returns a typed endpoint catalog bound to an organization; TanStack
  * Query hooks in `src/lib/hooks` are built on it.
  */
-import {
-  apiErrorKind,
-  apiErrorRecovery,
-  readApiError,
-  type ApiErrorKind,
-  type ApiErrorRecovery,
-} from '@kitstak/contracts/api-error';
+import { ApiStatusError } from '@kitstak/contracts/api-client';
+import { readApiError } from '@kitstak/contracts/api-error';
 import type { ApiEnvelope, ApiFailure, ApiMeta } from '@/server/http/envelope';
 import { ORG_HEADER } from '@/server/http/envelope';
 import type { ErrorCode } from '@/server/http/errors';
@@ -81,7 +76,7 @@ import type {
 import type { CreateAutomationInput, UpdateAutomationInput } from '@/server/automations-engine/recipes';
 import type { OrgRole } from '@/server/rbac/permissions';
 
-export class ApiClientError extends Error {
+export class ApiClientError extends ApiStatusError {
   readonly code: ErrorCode | 'NETWORK_ERROR' | 'INVALID_RESPONSE';
   readonly status: number;
   readonly details?: unknown;
@@ -92,19 +87,6 @@ export class ApiClientError extends Error {
     this.code = code;
     this.status = status;
     this.details = details;
-  }
-
-  /**
-   * What kind of failure this is, from the status, the same way for every app. A getter, so a
-   * spread or a log of the error shows what it always did. No answer at all is `unavailable`.
-   */
-  get kind(): ApiErrorKind {
-    return this.status === 0 ? 'unavailable' : apiErrorKind(this.status);
-  }
-
-  /** What the person or the client can do next. */
-  get recovery(): ApiErrorRecovery {
-    return apiErrorRecovery(this.kind);
   }
 }
 
