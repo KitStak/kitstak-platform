@@ -147,12 +147,12 @@ export const expenseApproverCount = scoped(async function expenseApproverCount(
 export type ExpenseReach = 'all' | 'queue' | 'own';
 
 /** How far a reader sees: everything (`ap:read`), their own plus the ones sent to them, or only their own. Null: no expense right at all. */
-export function expenseReachOf(ctx: DomainContext, access: LedgerAccess): ExpenseReach | null {
+export const expenseReachOf = scoped(function expenseReachOf(ctx: DomainContext, access: LedgerAccess): ExpenseReach | null {
   if (mayLedger(ctx, access, 'ap:read')) return 'all';
   if (mayLedger(ctx, access, 'expense:approve')) return 'queue';
   if (mayLedger(ctx, access, 'expense:submit')) return 'own';
   return null;
-}
+});
 
 /** The SQL filter (on alias `x`) for the expenses this reader may see. */
 export function reachWhere(reach: ExpenseReach, me: string | null): SQL {
