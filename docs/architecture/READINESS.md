@@ -620,12 +620,14 @@ fields of one item both land (PR #461). What remains:
 
 An issued Ledger invoice keeps its own customer header, and the database refuses a change to it (Ledger 0032,
 `KL011`, PR #450). Invoices issued before Ledger 0018 hold the customer as it was when 0018 ran, not as it
-was at issue. The earlier values cannot be recovered, and later customer edits no longer change them. What
-still reads live data:
+was at issue. The earlier values cannot be recovered, and later customer edits no longer change them.
+
+An approved WMS bill keeps the client's name the same way (tenant migration 0026). A bill moved back to Draft
+follows the client again. Bills approved before 0026 hold the name as it was when 0026 ran. The database does
+not refuse a change to the name. What still reads live data:
 
 - Ledger estimates, statements, aging and the CSV exports read the customer as it is today.
 - Ledger bills show the vendor name as it is today.
-- The WMS billing report header reads the client as it is today.
 - CRM quotes store the total only, not the lines' item names and prices at the time.
 - Crew approved time stores hours, not the wage at approval.
 
