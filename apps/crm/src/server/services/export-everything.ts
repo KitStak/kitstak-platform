@@ -110,17 +110,22 @@ export interface ExportEverythingOptions {
 
 type Row = CsvCell[];
 
-/** Reads a table of the org in pages of `ROW_PAGE`, in id order. */
-async function eachPage<T extends { readonly id: string }>(
+/**
+ * Reads a table of the org in pages of `ROW_PAGE`, in id order. Stops between pages once `stop`
+ * says so and answers false: rows are then known to be missing. Exported for its test.
+ */
+export async function eachPage<T extends { readonly id: string }>(
   load: (afterId: string | null) => Promise<T[]>,
   visit: (rows: readonly T[]) => void,
-): Promise<void> {
+  stop: () => boolean = () => false,
+): Promise<boolean> {
   let afterId: string | null = null;
   for (;;) {
     const rows = await load(afterId);
-    if (rows.length === 0) return;
+    if (rows.length === 0) return true;
     visit(rows);
-    if (rows.length < ROW_PAGE) return;
+    if (rows.length < ROW_PAGE) return true;
+    if (stop()) return false;
     afterId = (rows[rows.length - 1] as T).id;
   }
 }
@@ -731,7 +736,7 @@ export async function exportEverything(
       ],
       async (write, over) => {
         const keys: { readonly id: string; readonly at: string }[] = [];
-        await eachPage(
+        const idsWhole = await eachPage(
           (afterId) =>
             ctx.db
               .select({ id: updates.id, itemId: updates.itemId, createdAt: updates.createdAt })
@@ -752,7 +757,10 @@ export async function exportEverything(
               keys.push({ id: row.id, at: isoCell(row.createdAt) });
             }
           },
+          over,
         );
+        // A limit was reached while the ids were read: the file says so, with no rows.
+        if (!idsWhole) return false;
         // Rows are read in id order; the file reads better in time order.
         keys.sort((a, b) => a.at.localeCompare(b.at));
         for (let at = 0; at < keys.length; at += ROW_PAGE) {
@@ -821,7 +829,7 @@ export async function exportEverything(
       ],
       async (write, over) => {
         const keys: { readonly id: string; readonly at: string }[] = [];
-        await eachPage(
+        const idsWhole = await eachPage(
           (afterId) =>
             ctx.db
               .select({
@@ -850,7 +858,9 @@ export async function exportEverything(
               keys.push({ id: row.id, at: isoCell(row.createdAt) });
             }
           },
+          over,
         );
+        if (!idsWhole) return false;
         keys.sort((a, b) => a.at.localeCompare(b.at));
         for (let at = 0; at < keys.length; at += ROW_PAGE) {
           const ids = keys.slice(at, at + ROW_PAGE).map((key) => key.id);

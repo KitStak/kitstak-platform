@@ -686,6 +686,37 @@ describe.skipIf(!available)('GET /api/v1/export/everything.zip (integration)', a
     expect(((await locked.json()) as { error: { code: string } }).error.code).toBe('entitlement.missing');
   });
 
+  it('stops an id scan between pages once a limit is reached (updates.csv and files.csv)', async () => {
+    const { eachPage } = await import('../export-everything');
+    const page = (from: number, size: number) =>
+      Array.from({ length: size }, (_, i) => ({ id: `r${from + i}` }));
+    const loads: (string | null)[] = [];
+    let seen = 0;
+    const load = async (afterId: string | null) => {
+      loads.push(afterId);
+      return page(loads.length * 1_000, 1_000);
+    };
+    // Stops after the second full page: no third read, and the answer says rows are missing.
+    const whole = await eachPage(
+      load,
+      (rows) => {
+        seen += rows.length;
+      },
+      () => loads.length >= 2,
+    );
+    expect(whole).toBe(false);
+    expect(loads).toHaveLength(2);
+    expect(seen).toBe(2_000);
+    // A last, short page is complete even when the limit is over.
+    expect(
+      await eachPage(
+        async () => page(0, 3),
+        () => undefined,
+        () => true,
+      ),
+    ).toBe(true);
+  });
+
   it('stops reading at the time limit, closes the archive and says so in README.txt', async () => {
     const { exportEverything } = await import('../export-everything');
     const owner = { db, orgId: orgB, userId: fixture.orgs.b!.users.owner!.id, roles: ['owner' as const] };
