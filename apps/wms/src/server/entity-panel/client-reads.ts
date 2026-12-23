@@ -20,7 +20,7 @@ import { resolvePulseAccess } from '@kitstak/pulse-bridge';
 import type { AppDb } from '@/server/api/db';
 import type { AuthContext } from '@/server/auth/context';
 import { crmAccountUrl, crmUrl } from '@/server/crm/accounts';
-import { crmBoardsOf, crmMember } from '@/server/crm/viewer';
+import { crmMember, crmViewOf } from '@/server/crm/viewer';
 import { rowsOf } from '@/server/db/sql';
 import { ledgerUrl } from '@/server/ledger/bridge';
 import { getClientProjects, type ClientProjectsDto } from '@/server/projects/bridge';
@@ -81,8 +81,8 @@ export async function relationship(
     await db.execute(sql`select to_regclass('crm.customer_links') is not null as ok`),
   );
   if (installed?.ok !== true) return null;
-  const visible = await crmBoardsOf(db, who);
-  if (!visible) return null;
+  const view = await crmViewOf(db, who);
+  if (!view) return null;
   const accounts = rowsOf<{ id: string; board_id: string; name: string; slug: string }>(
     await db.execute(sql`
       select i.id::text as id, i.board_id::text as board_id, i.name, o.slug
@@ -90,7 +90,7 @@ export async function relationship(
         join ${crmRead.items(who.orgId)} i on i.id = l.item_id and i.deleted_at is null and i.archived_at is null
         join ${crmRead.boards(who.orgId)} b on b.id = i.board_id and b.archived_at is null
         join core.organization o on o.id = l.org_id
-       where l.core_customer_id = ${clientId}::uuid and ${visible}
+       where l.core_customer_id = ${clientId}::uuid and ${view.visible}
        order by i.name, i.id
        limit 5`),
   );

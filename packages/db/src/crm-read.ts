@@ -113,6 +113,16 @@ export function crmVisibleBoards(viewer: Pick<CrmBoardViewer, 'orgId' | 'userId'
   return sql`${base} and (${boardMember} or (b.privacy = 'main' and ${workspaceVisible}))`;
 }
 
+/**
+ * May this person change items on a board they can see? The CRM's own rule, called by the CRM
+ * (`canWrite` in apps/crm/src/server/services/access.ts) and by sibling servers that write to an account.
+ * `boardRole` is the person's row in `crm.board_members`, null without one. It comes on top of
+ * the `crm.items.write` permission.
+ */
+export function crmBoardAllowsWrite(who: { readonly admin: boolean; readonly boardRole: string | null }) {
+  return who.admin || who.boardRole !== 'viewer';
+}
+
 /** No positional guesses when a deal has multiple or malformed account references. */
 export function singleAccountId(values: ReturnType<typeof sql>) {
   return sql`(case when jsonb_typeof(${values} #> '{account,itemIds}')='array' then

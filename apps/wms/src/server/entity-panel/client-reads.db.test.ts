@@ -157,6 +157,73 @@ describe.skipIf(!run)('the client panel reads on the real database', () => {
     });
   });
 
+  it('linking asks for the write access the CRM asks for (F-179)', async () => {
+    await inWorld(async ({ db, org, customer, people, write }) => {
+      warehouse.org = org;
+      await write(sql`insert into wms.clients (id, code, name, contact_name, contact_email, phone, billing_plan, status, created_at, updated_at)
+            values (${customer}, 'PANEL', 'Panel Client', '', '', '', '', 'Active', '2026-01-01', '2026-01-01')`);
+      const as = (id: string) =>
+        ({ user: { id, orgId: org }, scope: { clientIds: 'all' } }) as unknown as AuthContext;
+      const [open] = (await write(
+        sql`select id::text as id from crm.items where org_id = ${org}::uuid and name = 'Open account'`,
+      )) as { id: string }[];
+      const link = (id: string) => linkCrmAccount(db, as(id), customer, open!.id);
+      expect((await link(people.member)).accounts).toHaveLength(1);
+      // View only on the board: the account shows, and the link is refused.
+      await write(
+        sql`insert into crm.board_members (org_id, board_id, user_id, role)
+            select org_id, id, ${people.member}::uuid, 'viewer' from crm.boards where org_id = ${org}::uuid and name = 'Open account'`,
+      );
+      await expect(link(people.member)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+      // A CRM viewer may change nothing in the CRM: the card is read only and there is no picker.
+      await write(
+        sql`delete from crm.board_members where org_id = ${org}::uuid and user_id = ${people.member}::uuid`,
+      );
+      await write(
+        sql`update core.member set role = 'viewer' where organization_id = ${org}::uuid and user_id = ${people.member}::uuid`,
+      );
+      await expect(link(people.member)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+      expect(await getClientCrm(db, as(people.member), customer)).toMatchObject({
+        available: true,
+        readOnly: true,
+        accounts: [{ name: 'Open account' }],
+      });
+      expect((await searchCrmAccounts(db, as(people.member), 'account')).available).toBe(false);
+    });
+  });
+
+  it('never moves an account away from a client outside the scope of the person (F-179)', async () => {
+    await inWorld(async ({ db, org, customer, people, write }) => {
+      warehouse.org = org;
+      const [mine] = (await write(
+        sql`insert into core.customers (org_id, code, name) values (${org}::uuid, 'MINE', 'My Client') returning id::text as id`,
+      )) as { id: string }[];
+      await write(sql`insert into wms.clients (id, code, name, contact_name, contact_email, phone, billing_plan, status, created_at, updated_at)
+            values (${mine!.id}, 'MINE', 'My Client', '', '', '', '', 'Active', '2026-01-01', '2026-01-01')`);
+      const as = (clientIds: 'all' | string[]) =>
+        ({ user: { id: people.owner, orgId: org }, scope: { clientIds } }) as unknown as AuthContext;
+      const limited = as([mine!.id]);
+      const found = (await searchCrmAccounts(db, limited, 'Open account')).accounts[0]!;
+      expect(found).toMatchObject({ linked: true, linkedClientId: null });
+      await expect(linkCrmAccount(db, limited, mine!.id, found.id)).rejects.toMatchObject({
+        code: 'CONFLICT',
+      });
+      const linkedTo = async () =>
+        (
+          (await write(
+            sql`select core_customer_id::text as id from crm.customer_links where item_id = ${found.id}::uuid`,
+          )) as { id: string }[]
+        ).map((row) => row.id);
+      expect(await linkedTo()).toEqual([customer]);
+      expect((await searchCrmAccounts(db, as('all'), 'Open account')).accounts[0]).toMatchObject({
+        linked: true,
+        linkedClientId: customer,
+      });
+      await linkCrmAccount(db, as('all'), mine!.id, found.id);
+      expect(await linkedTo()).toEqual([mine!.id]);
+    });
+  });
+
   it('never answers for another organization', async () => {
     await inWorld(async ({ db, customer, people, write }) => {
       const mine = await write(

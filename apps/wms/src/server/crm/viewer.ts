@@ -4,7 +4,7 @@
  */
 import { sql, type SQL } from 'drizzle-orm';
 import { domainAccess } from '@kitstak/capabilities';
-import { crmBoardViewer, crmVisibleBoards } from '@kitstak/db/crm-read';
+import { crmBoardAllowsWrite, crmBoardViewer, crmVisibleBoards } from '@kitstak/db/crm-read';
 import { resolveAppAssignments, templateAssignment, usesCoreRoles } from '@kitstak/db/member-roles';
 import { isSuspendedMembership, unscopedAssignments } from '@kitstak/permissions/effective';
 import { parseOrgRole } from '@kitstak/pm-bridge/permissions';
@@ -35,8 +35,17 @@ export async function crmMember(db: AppDb, who: CrmReader) {
   return { membership, roles };
 }
 
-/** The boards (alias `b`, from `crmRead.boards`) this person can open in the CRM. Null when they may read no CRM records. */
-export async function crmBoardsOf(db: AppDb, who: CrmReader): Promise<SQL | null> {
+export interface CrmView {
+  /** The boards (alias `b`, from `crmRead.boards`) this person can open in the CRM. */
+  readonly visible: SQL;
+  /** Holds the CRM right to change items. A board can still be view only for them: ask `mayWrite`. */
+  readonly writes: boolean;
+  /** May they change an item on a visible board where their board role is `boardRole`? */
+  readonly mayWrite: (boardRole: string | null) => boolean;
+}
+
+/** What this person may see and change in the CRM. Null when they may read no CRM records. */
+export async function crmViewOf(db: AppDb, who: CrmReader): Promise<CrmView | null> {
   const member = await crmMember(db, who);
   if (!member) return null;
   const session = {
@@ -44,12 +53,19 @@ export async function crmBoardsOf(db: AppDb, who: CrmReader): Promise<SQL | null
     ...who,
     assignments: unscopedAssignments(member.roles.filter((grant) => grant.app === 'crm')),
   } as const;
+  const can = (permission: string) => domainAccess('crm', session, permission, { orgId: who.orgId }).allow;
   const viewer = crmBoardViewer({
     ...who,
     membership: member.membership,
     coreRoles: usesCoreRoles('crm'),
     assignments: member.roles,
-    can: (permission) => domainAccess('crm', session, permission, { orgId: who.orgId }).allow,
+    can,
   });
-  return viewer.items ? crmVisibleBoards(viewer) : null;
+  if (!viewer.items) return null;
+  const writes = can('crm.items.write');
+  return {
+    visible: crmVisibleBoards(viewer),
+    writes,
+    mayWrite: (boardRole) => writes && crmBoardAllowsWrite({ admin: viewer.readAll, boardRole }),
+  };
 }

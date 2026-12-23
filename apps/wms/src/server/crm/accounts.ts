@@ -20,7 +20,7 @@
 import { crmRead } from '@kitstak/db/crm-read';
 import { linkCrmCustomer } from '@kitstak/db/crm-customer-links';
 import { integration, WMS_PROVIDERS } from '@kitstak/capabilities/registry';
-import { eq, sql, type SQL } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { SiblingUse } from '@kitstak/entitlements';
 import { buildAppOriginOptions, resolveAppOrigin } from '@kitstak/ui/app-urls';
 import type { AppDb } from '@/server/api/db';
@@ -28,8 +28,8 @@ import { AppError, notFoundError } from '@/server/api/errors';
 import type { AuthContext } from '@/server/auth/context';
 import { warehouseOrgId } from '@/server/auth/credentials';
 import { wmsSiblingLevel } from '@/server/auth/entitlements';
-import { assertInScope } from '@/server/auth/scope';
-import { crmBoardsOf } from '@/server/crm/viewer';
+import { assertInScope, hasClient } from '@/server/auth/scope';
+import { crmViewOf, type CrmView } from '@/server/crm/viewer';
 import { rowsOf } from '@/server/db/sql';
 import * as schema from '@/server/db/schema';
 
@@ -38,14 +38,16 @@ export interface CrmAccountRef {
   readonly name: string;
   /** Opens the account in the CRM. */
   readonly url: string;
-  /** The WMS client this account is linked to, or null. */
+  /** The account is linked to a WMS client already. */
+  readonly linked: boolean;
+  /** That client when this person may open it, else null. */
   readonly linkedClientId: string | null;
 }
 
 export interface ClientCrmDto {
   /** CRM is installed, licensed and this person is in the organization. */
   readonly available: boolean;
-  /** True when CRM is view only: the linked accounts show, and nothing can be linked from here. */
+  /** True when CRM is view only, by plan or for this person: accounts show, nothing can be linked. */
   readonly readOnly: boolean;
   readonly crmUrl: string;
   /** CRM accounts linked to this client (usually one). */
@@ -73,13 +75,16 @@ export function crmAccountUrl(base: string, orgSlug: string, boardId: string, it
 export const CRM_VIEW_ONLY_MESSAGE =
   'KitStak CRM is view only right now, so accounts cannot be linked. Pick a plan in the Portal to link them.';
 
+/** The sentence for a link refused because this person may read the account in the CRM, not change it. */
+export const CRM_NO_WRITE_MESSAGE = 'You have view only access to this account in KitStak CRM.';
+
 interface CrmAccess {
   readonly orgId: string;
   readonly orgSlug: string;
-  /** CRM is view only: reads only. Never true for the `write` use. */
+  /** The plan makes CRM view only: reads only. Never true for the `write` use. */
   readonly readOnly: boolean;
-  /** The boards (alias `b`) this person can open in the CRM. */
-  readonly visible: SQL;
+  /** What this person may see and change in the CRM. */
+  readonly view: CrmView;
 }
 
 /**
@@ -108,9 +113,9 @@ async function crmAccess(db: AppDb, auth: AuthContext, use: SiblingUse = 'write'
       ),
     );
     if (!org?.slug || org.member !== true) return null;
-    const visible = await crmBoardsOf(db, { orgId, userId: auth.user.id });
-    if (!visible) return null;
-    return { orgId, orgSlug: org.slug, readOnly: level === 'read_only', visible };
+    const view = await crmViewOf(db, { orgId, userId: auth.user.id });
+    if (!view) return null;
+    return { orgId, orgSlug: org.slug, readOnly: level === 'read_only', view };
   } catch (error) {
     console.warn('[crm] accounts unavailable', error);
     return null;
@@ -131,12 +136,14 @@ async function requireClient(
 
 type AccountRow = { id: string; board_id: string; name: string; linked_client_id: string | null };
 
-function toRef(base: string, access: CrmAccess, row: AccountRow): CrmAccountRef {
+function toRef(base: string, access: CrmAccess, auth: AuthContext, row: AccountRow): CrmAccountRef {
   return {
     id: row.id,
     name: row.name,
     url: crmAccountUrl(base, access.orgSlug, row.board_id, row.id),
-    linkedClientId: row.linked_client_id,
+    linked: row.linked_client_id !== null,
+    linkedClientId:
+      row.linked_client_id && hasClient(auth.scope, row.linked_client_id) ? row.linked_client_id : null,
   };
 }
 
@@ -159,14 +166,14 @@ export async function getClientCrm(db: AppDb, auth: AuthContext, clientId: strin
     const rows = rowsOf<AccountRow>(
       await db.execute(sql`${ACCOUNT_SELECT(access.orgId)}
         join ${crmRead.customer_links(access.orgId)} cl on cl.item_id = i.id and cl.org_id = i.org_id
-        where i.org_id = ${access.orgId}::uuid and cl.core_customer_id = ${clientId}::uuid and ${LIVE_ACCOUNT} and ${access.visible}
+        where i.org_id = ${access.orgId}::uuid and cl.core_customer_id = ${clientId}::uuid and ${LIVE_ACCOUNT} and ${access.view.visible}
         order by i.name limit 10`),
     );
     return {
       available: true,
-      readOnly: access.readOnly,
+      readOnly: access.readOnly || !access.view.writes,
       crmUrl: base,
-      accounts: rows.map((row) => toRef(base, access, row)),
+      accounts: rows.map((row) => toRef(base, access, auth, row)),
     };
   } catch (error) {
     console.warn('[crm] client accounts skipped', error);
@@ -190,16 +197,16 @@ export async function searchCrmAccounts(
 ): Promise<CrmAccountSearchDto> {
   const base = crmUrl();
   const access = await crmAccess(db, auth);
-  if (!access) return { available: false, crmUrl: base, accounts: [] };
+  if (!access?.view.writes) return { available: false, crmUrl: base, accounts: [] };
   try {
     // `itemId`: the one account a CRM "Add client" link names (F-29), else a name search.
     const match = itemId ? sql`i.id = ${itemId}::uuid` : sql`i.name ilike ${likeTerm(query)}`;
     const rows = rowsOf<AccountRow>(
       await db.execute(sql`${ACCOUNT_SELECT(access.orgId)}
-        where i.org_id = ${access.orgId}::uuid and ${LIVE_ACCOUNT} and ${access.visible} and ${match}
+        where i.org_id = ${access.orgId}::uuid and ${LIVE_ACCOUNT} and ${access.view.visible} and ${match}
         order by i.updated_at desc limit ${SEARCH_LIMIT}`),
     );
-    return { available: true, crmUrl: base, accounts: rows.map((row) => toRef(base, access, row)) };
+    return { available: true, crmUrl: base, accounts: rows.map((row) => toRef(base, access, auth, row)) };
   } catch (error) {
     console.warn('[crm] account search skipped', error);
     return { available: false, crmUrl: base, accounts: [] };
@@ -208,7 +215,8 @@ export async function searchCrmAccounts(
 
 /**
  * Links a CRM account to this WMS client: the same row the CRM's "Linked WMS client" field writes.
- * An account links to one WMS client, so a link the account had to another client is replaced.
+ * An account links to one WMS client, so a link the account had to another client is replaced. It asks
+ * for the write access the CRM asks for, and never replaces a link to a client outside the person's scope.
  */
 export async function linkCrmAccount(
   db: AppDb,
@@ -225,11 +233,14 @@ export async function linkCrmAccount(
         ? CRM_VIEW_ONLY_MESSAGE
         : 'KitStak CRM is not available for this organization.',
     );
-  const [item] = rowsOf<{ id: string; board_id: string }>(
-    await db.execute(sql`select i.id::text as id, i.board_id::text as board_id from ${crmRead.accountRows(access.orgId)} i join ${crmRead.boards(access.orgId)} b on b.id = i.board_id
-      where i.id = ${itemId}::uuid and i.org_id = ${access.orgId}::uuid and ${LIVE_ACCOUNT} and ${access.visible}`),
+  const [item] = rowsOf<{ id: string; board_id: string; board_role: string | null }>(
+    await db.execute(sql`select i.id::text as id, i.board_id::text as board_id, m.role::text as board_role
+      from ${crmRead.accountRows(access.orgId)} i join ${crmRead.boards(access.orgId)} b on b.id = i.board_id
+      left join ${crmRead.board_members(access.orgId)} m on m.board_id = b.id and m.user_id = ${auth.user.id}::uuid
+      where i.id = ${itemId}::uuid and i.org_id = ${access.orgId}::uuid and ${LIVE_ACCOUNT} and ${access.view.visible}`),
   );
   if (!item) throw notFoundError('CRM account');
+  if (!access.view.mayWrite(item.board_role)) throw new AppError('FORBIDDEN', CRM_NO_WRITE_MESSAGE);
   const [customer] = rowsOf<{ id: string }>(
     await db.execute(
       sql`select id::text as id from core.customers where id = ${clientId}::uuid and org_id = ${access.orgId}::uuid and deleted_at is null`,
@@ -248,6 +259,10 @@ export async function linkCrmAccount(
         itemId: item.id,
         customerId: clientId,
         mode: 'replace',
+        beforeReplace: (current) => {
+          if (!hasClient(auth.scope, current))
+            throw new AppError('CONFLICT', 'This CRM account is already linked.');
+        },
       }))
     )
       throw notFoundError('CRM account');

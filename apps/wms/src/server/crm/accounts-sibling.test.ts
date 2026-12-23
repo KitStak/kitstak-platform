@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({ access: 'full' as Access, writes: [] as string
 vi.mock('@/server/auth/credentials', () => ({
   warehouseOrgId: async () => '11111111-1111-4111-8111-111111111111',
 }));
-vi.mock('@/server/auth/scope', () => ({ assertInScope: () => undefined }));
+vi.mock('@/server/auth/scope', () => ({ assertInScope: () => undefined, hasClient: () => true }));
 vi.mock('@/server/auth/entitlements', async () => {
   const { siblingLevel } = await import('@kitstak/entitlements/sibling');
   return {
@@ -42,6 +42,8 @@ function fakeDb(pairExists = true, role: string | null = 'owner'): AppDb {
     if (sql.includes('for update of i for share of b,c')) return { rows: pairExists ? [{ id: ITEM }] : [] };
     if (/to_regclass\('crm\.customer_links'\)/.test(sql)) return { rows: [{ ok: true }] };
     if (/from core\.organization o/.test(sql)) return { rows: [{ slug: 'acme', member: true }] };
+    if (/^select core_customer_id::text as id from crm\.customer_links/.test(sql))
+      return { rows: [{ id: CLIENT }] };
     if (/^select role from core\.member/.test(sql)) return { rows: role ? [{ role }] : [] };
     if (/from core\.customers/.test(sql)) return { rows: [{ id: CLIENT }] };
     if (/select i\.id::text as id, i\.board_id::text as board_id from \(select .*?from crm\.items/.test(sql))
