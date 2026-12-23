@@ -148,7 +148,9 @@ export async function seesMoneyFor(
     .from(projects)
     .innerJoin(programSettings, eq(programSettings.programId, projects.id))
     .where(and(eq(projects.orgId, ctx.orgId), inArray(projects.id, ids), eq(projects.kind, 'program')));
-  if (ctx.actorKind !== 'user' || ctx.orgRole === 'owner' || ctx.orgRole === 'admin') {
+  // The Projects role, not the raw organization role, which an actor built outside a session still has.
+  const orgRole = projectOrgRole(ctx.assignments, ctx.orgRole);
+  if (ctx.actorKind !== 'user' || orgRole === 'owner' || orgRole === 'admin') {
     for (const row of rows)
       if (ctx.actorKind !== 'user' || projectFieldVisible(ctx.assignments, row.id)) out.add(row.id);
     return out;

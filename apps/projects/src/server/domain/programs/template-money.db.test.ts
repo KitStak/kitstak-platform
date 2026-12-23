@@ -3,6 +3,7 @@
  * it came from. F-194: a program made from another one, or from a template, keeps its money role.
  */
 import { vi, afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { templateAssignment } from '@kitstak/db/member-roles';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
 import type { ProjectRole } from '@/lib/constants';
 import type { DomainContext } from '../_shared';
@@ -138,6 +139,22 @@ describe.skipIf(!ready)('money in program templates and copies (F-193, F-194)', 
     await org.query(`update pm.projects set deleted_at = now() where id = $1`, [await programId('DEL')]);
     await expectPrices(admin, deleted.templateId);
     await expectNoPrices(editor, deleted.templateId);
+  });
+
+  it('goes by the Projects role of an org admin who has a lower one there', async () => {
+    const admin = await org.member('admin', 'Lou Lower');
+    const lower: DomainContext = {
+      ...admin,
+      assignments: [templateAssignment('projects', 'projects.member', { project: 'all' })!],
+    };
+    const seen = await programs.seesMoneyFor(lower, [await programId('SRC')]);
+    expect(seen.size).toBe(0);
+    await expectNoPrices(lower);
+    const full: DomainContext = {
+      ...admin,
+      assignments: [templateAssignment('projects', 'projects.admin', { project: 'all' })!],
+    };
+    await expectPrices(full);
   });
 
   it('never answers with the saved setup when a program template is renamed or restored', async () => {
