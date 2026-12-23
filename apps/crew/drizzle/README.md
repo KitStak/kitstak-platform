@@ -109,7 +109,7 @@ default privileges of 0000). `src/server/domain/rls.db.test.ts` fails otherwise.
   0004 and the other launch migrations add back on a fresh database. The list of licensable apps now has one owner,
   `entitlements_module_known` in `@kitstak/db` 0021; never add a module check here again. Ledger 0019 does the same,
   whichever of the two runs last. Safe to run again. The next Crew migration is **0014**.
-- **0021_core_notifications** (CORE-17). Crew notices move to the shared notification service,
+- **0022_core_notifications** (CORE-17). Crew notices move to the shared notification service,
   `core.notification_items` (core 0066, `@kitstak/notifications`). Grants crew_app SELECT, INSERT and UPDATE there
   with the policy `crew_notifications` (Crew rows of the active organization only). Copies every row of
   `crew.notifications` across once, keeping ids, `params->>'subject'` becoming `subject`; safe to run again. A trigger

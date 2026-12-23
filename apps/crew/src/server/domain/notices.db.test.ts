@@ -109,7 +109,7 @@ describe.skipIf(!ready)('Crew notices: one per subject, gone once decided', { ti
 });
 
 /**
- * The move to the shared service (migration 0021): what crew_app may touch in core.notification_items,
+ * The move to the shared service (migration 0022): what crew_app may touch in core.notification_items,
  * the copy of the rows that existed, and the copy forward of what an earlier release still writes.
  */
 describe.skipIf(!ready)('Crew notices in core.notification_items', { timeout: 60_000 }, () => {
@@ -245,7 +245,7 @@ describe.skipIf(!ready)('Crew notices in core.notification_items', { timeout: 60
 
   it('copies the rows that existed once, keeps their ids, and is safe to run again', async () => {
     const backfill = readFileSync(
-      new URL('../../../drizzle/0021_core_notifications.sql', import.meta.url),
+      new URL('../../../drizzle/0022_core_notifications.sql', import.meta.url),
       'utf8',
     )
       .split('--> statement-breakpoint')

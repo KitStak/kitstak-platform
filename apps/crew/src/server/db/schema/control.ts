@@ -35,7 +35,7 @@ export const activity = crewSchema.table('activity', {
 
 /**
  * No longer read or written: notices live in `core.notification_items` through `@kitstak/notifications`
- * (migration 0021). The table stays for one release, with a trigger that copies forward what the
+ * (migration 0022). The table stays for one release, with a trigger that copies forward what the
  * earlier release still writes, and is dropped in a later one.
  */
 export const notifications = crewSchema.table('notifications', {

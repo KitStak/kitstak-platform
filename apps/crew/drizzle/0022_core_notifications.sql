@@ -9,7 +9,7 @@
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'crew_app') THEN
-    RAISE NOTICE 'crew 0021: role crew_app is missing, nothing to grant.';
+    RAISE NOTICE 'crew 0022: role crew_app is missing, nothing to grant.';
     RETURN;
   END IF;
   GRANT SELECT, INSERT, UPDATE ON core.notification_items TO crew_app;
@@ -75,6 +75,6 @@ BEGIN
   FROM crew.notifications n
   ON CONFLICT (id) DO NOTHING;
   GET DIAGNOSTICS copied = ROW_COUNT;
-  RAISE NOTICE 'crew 0021: % notices in crew.notifications, % copied to core.notification_items, % already there.',
+  RAISE NOTICE 'crew 0022: % notices in crew.notifications, % copied to core.notification_items, % already there.',
     found, copied, found - copied;
 END $$;
