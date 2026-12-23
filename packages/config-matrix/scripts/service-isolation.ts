@@ -224,6 +224,8 @@ const inboxes = [
   ],
 ] as const;
 const parked = new Map<string, { retry: string; dismiss: string }>();
+/** The generation of every parked row, read before the guards: the one a workspace's own screen would send. */
+const generations = new Map<string, string>();
 
 /**
  * EVT-04, F-155: Portal's own login can list, retry and dismiss a parked row of each older inbox
@@ -242,10 +244,12 @@ async function portalRecovery(own: string, other: string) {
     const theirs = parked.get(other + inbox.consumer)!;
     const rows = await inbox.list(db, actor);
     assert.deepEqual(rows.map((row) => row.id).sort(), [mine.retry, mine.dismiss].sort(), inbox.consumer);
-    const generation = (id: string) => rows.find((row) => row.id === id)!.generation;
+    const generation = (id: string) => generations.get(id)!;
+    for (const row of rows) assert.equal(row.generation, generation(row.id), inbox.consumer);
+    // Their real generation, so only the workspace scope can refuse.
     for (const id of [theirs.retry, theirs.dismiss]) {
-      assert.equal(await inbox.retry(db, actor, id, generation(mine.retry)), false);
-      assert.equal(await inbox.dismiss(db, actor, id, generation(mine.dismiss)), false);
+      assert.equal(await inbox.retry(db, actor, id, generation(id)), false, inbox.consumer);
+      assert.equal(await inbox.dismiss(db, actor, id, generation(id)), false, inbox.consumer);
     }
     assert.equal(await inbox.retry(db, actor, mine.retry, generation(mine.retry)), true, inbox.consumer);
     assert.equal(
@@ -255,6 +259,19 @@ async function portalRecovery(own: string, other: string) {
     );
     assert.deepEqual(await inbox.list(db, actor), [], inbox.consumer);
   }
+  // Read as the owner: the other workspace's rows are the very versions that were seeded.
+  await run('savepoint untouched');
+  await run('reset session authorization');
+  for (const [inbox] of inboxes) {
+    const theirs = parked.get(other + inbox.consumer)!;
+    const rows = await inbox.list(db, { orgId: other, userId: actors.get(other)! });
+    assert.deepEqual(
+      rows.map((row) => [row.id, row.generation]).sort(),
+      [theirs.retry, theirs.dismiss].map((id) => [id, generations.get(id)!]).sort(),
+      inbox.consumer,
+    );
+  }
+  await run('rollback to untouched');
   // A row's own facts stay out of reach: Portal closes it, it does not rewrite it.
   await denied('update pm.integration_events set kind=kind where org_id=$1', [own]);
   assert.equal((await run('select 1 from core.event_recoveries where org_id=$1', [own])).rowCount, 6);
@@ -318,7 +335,12 @@ async function main() {
       for (const [inbox, insert] of inboxes) {
         const rows = { retry: randomUUID(), dismiss: randomUUID() };
         parked.set(id + inbox.consumer, rows);
-        for (const row of Object.values(rows)) await run(insert, [id, row]);
+        for (const row of Object.values(rows)) {
+          await run(insert, [id, row]);
+          const table = insert.slice('insert into '.length, insert.indexOf('('));
+          const seeded = await run(`select xmin::text as generation from ${table} where id=$1`, [row]);
+          generations.set(row, seeded.rows[0].generation);
+        }
       }
       const schema = 'wms_' + id.replaceAll('-', '');
       schemas.set(id, schema);

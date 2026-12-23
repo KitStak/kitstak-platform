@@ -250,7 +250,9 @@ it.skipIf(!ready)(
 
 // F-155: the hosted guards give Portal's login single columns, so a column the recovery writes and
 // the guard file leaves out fails only there. The nightly service isolation rehearsal runs the whole
-// file. This runs both actions with exactly the inbox UPDATE grants the file gives Portal.
+// file as Portal's own login. This runs both actions with exactly the inbox UPDATE grants the file gives
+// Portal: its own for Projects, and for Ledger and Pulse those of kitstak_scoped, which every app login
+// is a member of.
 it.skipIf(!ready)(
   'retries and dismisses with only the inbox columns the guard file grants Portal',
   async () => {
