@@ -1,5 +1,6 @@
 {
   "crew": [
+    "GET /api/v1/agencies/[vendorId]/panel direct apiRoute 'person:manage' => crew.people.manage",
     "GET /api/v1/export/attendance.csv direct csvRoute 'export:run' => crew.exports.run",
     "GET /api/v1/export/certifications.csv direct csvRoute 'export:run' => crew.exports.run",
     "GET /api/v1/export/everything.zip direct apiFileRoute 'export:run' => crew.exports.run",
@@ -13,6 +14,7 @@
     "GET /api/v1/me direct apiRoute 'membership' => -",
     "GET /api/v1/notifications direct apiRoute 'membership' => -",
     "GET /api/v1/payroll/[file] direct csvRoute 'export:payroll' => crew.payroll.export",
+    "GET /api/v1/people/[id]/panel direct apiRoute 'crew:read' => crew.workspace.read",
     "GET /api/v1/schedule direct apiRoute 'schedule:read' => crew.schedule.read",
     "GET /api/v1/time/person direct apiRoute ['crew:read', 'self:read'] => crew.workspace.read,crew.self.read",
     "GET /api/v1/time/week direct apiRoute 'crew:read' => crew.workspace.read",
@@ -79,6 +81,7 @@
     "GET /api/v1/cells/boards/[boardId]/columns/[columnId]/labels direct withApi 'item:read' => crm.items.read",
     "GET /api/v1/crm/accounts direct withApi 'item:read' => crm.items.read",
     "GET /api/v1/crm/accounts/[itemId] direct withApi 'item:read' => crm.items.read",
+    "GET /api/v1/crm/accounts/[itemId]/panel direct withApi 'item:read' => crm.items.read",
     "GET /api/v1/crm/accounts/[itemId]/wms-link direct withApi 'item:read' => crm.items.read",
     "GET /api/v1/crm/activity-options/[itemId] direct withApi 'item:read' => crm.items.read",
     "GET /api/v1/crm/boards direct withApi 'board:read' => crm.boards.read",
@@ -886,7 +889,7 @@
     "GET /api/users/[id] direct defineRoute 'settings.users.view' => wms.users.view",
     "GET /api/users/[id]/change-log direct defineRoute ['settings.users.change_log', 'settings.users.view'] => wms.users.change_log,wms.users.view",
     "GET /api/users/[id]/sessions direct defineRoute 'settings.users.view' => wms.users.view",
-    "GET /api/users/options direct defineRoute [ 'settings.users.view', 'settings.roles.view', 'settings.printouts_labels.view', 'settings.screen_configuration.view', ] => wms.users.view,wms.roles.view,wms.printouts_labels.view,wms.screen_configuration.view",
+    "GET /api/users/options direct defineRoute [ 'settings.users.view', 'settings.roles.view', 'settings.printouts_labels.view', 'settings.printouts_labels.create', 'settings.screen_configuration.view', ] => wms.users.view,wms.roles.view,wms.printouts_labels.view,wms.printouts_labels.create,wms.screen_configuration.view",
     "GET /api/vas-operations direct defineRoute 'settings.vas_operations.view' => wms.vas_operations.view",
     "GET /api/vas-operations/[id] direct defineRoute 'settings.vas_operations.view' => wms.vas_operations.view",
     "GET /api/vas-operations/[id]/change-log direct defineRoute 'settings.vas_operations.view' => wms.vas_operations.view",

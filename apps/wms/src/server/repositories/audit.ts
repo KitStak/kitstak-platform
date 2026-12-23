@@ -5,6 +5,7 @@
  */
 import { sql, type SQL } from 'drizzle-orm';
 import type { AppDb } from '@/server/api/db';
+import type { AuthContext } from '@/server/auth/context';
 import * as s from '@/server/db/schema';
 import { paginate } from '@/server/query/paginate';
 import type { GridQuery } from '@/server/query/grid-query';
@@ -18,6 +19,7 @@ import {
 } from '@/lib/grid-defs/admin/audit';
 import { lookupByType } from '@/lib/grid-defs/admin/lookups';
 import { getPrintType } from '@/server/print/catalog';
+import { templateNamedTo } from './printouts';
 import { compileGrid, qc, type GridBinding } from './users-shared';
 import { dbGet } from '@/server/db/sql';
 
@@ -38,7 +40,12 @@ const userNameSql = sql<string | null>`(SELECT x.name FROM users x WHERE x.id = 
 const userEmailSql = sql<
   string | null
 >`COALESCE((SELECT x.email FROM users x WHERE x.id = ${qc(a.userId)}), ((${qc(a.detail)})::jsonb ->> 'email'))`;
-const entityLabelSql = sql<string | null>`CASE
+/** What a person reads for a template that is limited to customers they do not work for (F-171). */
+const HIDDEN_TEMPLATE = 'Printout template';
+const hiddenTemplateSql = (auth: AuthContext) =>
+  sql<boolean>`(${qc(a.entity)} = 'printout' AND NOT ${templateNamedTo(auth, sql`${qc(a.entityId)}`)})`;
+const entityLabelSql = (auth: AuthContext) => sql<string | null>`CASE
+  WHEN ${hiddenTemplateSql(auth)} THEN ${HIDDEN_TEMPLATE}::text
   WHEN ${qc(a.entity)} = 'user' THEN COALESCE((SELECT x.email FROM users x WHERE x.id = ${qc(a.entityId)}), ${qc(a.entityId)})
   WHEN ${qc(a.entity)} = 'role' THEN COALESCE((SELECT x.name FROM roles x WHERE x.id = ${qc(a.entityId)}), ((${qc(a.detail)})::jsonb ->> 'name'), 'Deleted role')
   WHEN ${qc(a.entity)} = 'app' THEN COALESCE((SELECT x.name FROM apps x WHERE x.key = ${qc(a.entityId)}), ${qc(a.entityId)})
@@ -46,7 +53,7 @@ const entityLabelSql = sql<string | null>`CASE
   WHEN ${qc(a.entity)} = 'printout' THEN COALESCE((SELECT x.name FROM printout_templates x WHERE x.id = ${qc(a.entityId)}), ((${qc(a.detail)})::jsonb ->> 'name'), 'Deleted printout')
   ELSE COALESCE(((${qc(a.detail)})::jsonb ->> 'name'), ${qc(a.entityId)}) END`;
 
-const AUDIT_SQL: Readonly<Record<string, SQL>> = {
+const auditSql = (auth: AuthContext): Readonly<Record<string, SQL>> => ({
   at: sql`${qc(a.at)}`,
   category: categorySql,
   action: sql`${qc(a.action)}`,
@@ -55,17 +62,18 @@ const AUDIT_SQL: Readonly<Record<string, SQL>> = {
   userName: userNameSql,
   userEmail: userEmailSql,
   ip: sql`${qc(a.ip)}`,
-  entityLabel: entityLabelSql,
-};
+  entityLabel: entityLabelSql(auth),
+});
 
-const BINDING: GridBinding = {
-  exprs: AUDIT_SQL,
+/** Search and filters read the label this person sees, so they never find a hidden name. */
+const bindingFor = (auth: AuthContext): GridBinding => ({
+  exprs: auditSql(auth),
   fields: AUDIT_FIELDS,
   sortable: AUDIT_SORT_FIELDS,
   search: AUDIT_SEARCH_FIELDS,
   defaultSort: [{ field: 'at', dir: 'desc' }],
   tiebreaker: a.id,
-};
+});
 
 export interface AuditRow {
   readonly id: string;
@@ -112,6 +120,17 @@ export function summarizeDetail(detail: string | null): string {
   }
 }
 
+/** The detail JSON without the name of the record. Text that is not a JSON object is dropped whole. */
+function withoutName(detail: string | null): string | null {
+  if (!detail) return null;
+  try {
+    const fields = Object.entries(JSON.parse(detail) as Record<string, unknown>);
+    return JSON.stringify(Object.fromEntries(fields.filter(([key]) => key !== 'name')));
+  } catch {
+    return null;
+  }
+}
+
 /** Repeat group: same action, user, IP, outcome and detail within one calendar day (UTC). */
 const REPEAT_PARTITION =
   "x.action, COALESCE(x.user_id, ''), COALESCE(x.ip, ''), x.outcome, COALESCE(x.detail, ''), substr(x.at, 1, 10)";
@@ -128,10 +147,11 @@ export interface AuditListOptions {
 
 export async function listAuditLog(
   db: AppDb,
+  auth: AuthContext,
   query: GridQuery,
   opts: AuditListOptions = {},
 ): Promise<{ rows: AuditRow[]; total: number }> {
-  const grid = compileGrid(BINDING, query, [
+  const grid = compileGrid(bindingFor(auth), query, [
     opts.groupRepeats ? latestOfGroupSql : undefined,
     opts.entityId ? sql`${a.entityId} = ${opts.entityId}` : undefined,
     opts.entity ? sql`${a.entity} = ${opts.entity}` : undefined,
@@ -150,7 +170,8 @@ export async function listAuditLog(
         category: categorySql,
         userName: userNameSql,
         userEmail: userEmailSql,
-        entityLabel: entityLabelSql,
+        entityLabel: entityLabelSql(auth),
+        hidden: hiddenTemplateSql(auth),
         repeatCount: opts.groupRepeats ? repeatCountSql : sql<number>`1`,
       })
       .from(a)
@@ -167,12 +188,16 @@ export async function listAuditLog(
       )[0]?.n ?? 0,
     { page: query.page, pageSize: query.pageSize },
   );
-  const rows = result.rows.map((r) => ({
-    ...r,
-    category: (r.category as AuditCategory) ?? auditCategory(r.action),
-    actionLabel: auditActionLabel(r.action),
-    summary: summarizeDetail(r.detail),
-  })) as AuditRow[];
+  const rows = result.rows.map(({ hidden, ...r }) => {
+    const detail = hidden ? withoutName(r.detail) : r.detail;
+    return {
+      ...r,
+      detail,
+      category: (r.category as AuditCategory) ?? auditCategory(r.action),
+      actionLabel: auditActionLabel(r.action),
+      summary: summarizeDetail(detail),
+    };
+  }) as AuditRow[];
   return { rows, total: result.total };
 }
 
