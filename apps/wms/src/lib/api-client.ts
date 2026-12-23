@@ -1,12 +1,16 @@
 /**
  * Browser API client (BUILD_PLAN F4.1). Talks to `defineRoute` handlers:
  *   success: { success: true, data, meta? }
- *   failure: { success: false, error, code, fieldErrors?, requestId? }
+ *   failure: { success: false, error: { code, message, fields? }, code, fieldErrors?, requestId? }
+ * read through `readApiError`, the reader every KitStak client shares, which also accepts the
+ * older body with the message as a string in `error`.
  *
  * CSRF: the double-submit token is retired (blueprint §1.4) — cookies are SameSite=Lax
  * and `defineRoute` enforces a same-origin check on every mutation, so requests carry no
  * `x-csrf-token` header any more. A confirmed session expiry sends the browser to `/login?next=<current path>`.
  */
+
+import { readApiError } from '@kitstak/contracts/api-error';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -152,11 +156,13 @@ function toFieldErrors(value: unknown): FieldErrors | undefined {
 
 function errorFromBody(status: number, body: unknown): ApiError {
   if (isRecord(body) && body.success === false) {
+    const read = body.error ? readApiError(status, body) : null;
     return new ApiError({
-      code: typeof body.code === 'string' ? body.code : 'INTERNAL',
-      message: typeof body.error === 'string' && body.error ? body.error : UNEXPECTED_ERROR_MESSAGE,
+      code: read?.code ?? (typeof body.code === 'string' ? body.code : 'INTERNAL'),
+      message: read?.message ?? UNEXPECTED_ERROR_MESSAGE,
       status,
-      fieldErrors: toFieldErrors(body.fieldErrors),
+      // Every message of a field when the server sent the lists, else the one in `error.fields`.
+      fieldErrors: toFieldErrors(body.fieldErrors) ?? toFieldErrors(read?.fields),
       requestId: typeof body.requestId === 'string' ? body.requestId : undefined,
       planUrl: typeof body.planUrl === 'string' ? body.planUrl : undefined,
     });

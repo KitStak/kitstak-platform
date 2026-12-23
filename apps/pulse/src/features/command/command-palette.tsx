@@ -32,6 +32,7 @@ import {
   TextSearch,
   Tv,
   Upload,
+  type LucideIcon,
 } from 'lucide-react';
 import { withThemeParam } from '@kitstak/ui/theme-handoff';
 import { DARK_QUERY, persistTheme } from '@kitstak/ui/theme';
@@ -44,6 +45,7 @@ import { RECORD_KINDS, hitMatches } from '@/features/search/record-kinds';
 import { navFor, shellNavRole, subPagesFor } from '@/lib/nav';
 import { REPORTS } from '@/lib/reports';
 import { routes } from '@/lib/routes';
+import { paletteActionsFor, type PaletteActionId } from './palette-actions';
 import { NAV_ICONS } from '@/features/shell/nav-icons';
 import { useShell } from '@/features/shell/shell-context';
 import { orgInitials } from '@/features/shell/org-switcher';
@@ -89,6 +91,18 @@ function paletteFilter(value: string, search: string, keywords?: string[]): numb
   // cmdk keeps anything above 0; drop the loose fuzzy hits so only real matches stay.
   return score < (search.trim().length >= 3 ? 0.3 : 0.05) ? 0 : score;
 }
+
+const ACTION_ICONS: Readonly<Record<PaletteActionId, LucideIcon>> = {
+  'log-work': ClipboardPen,
+  'new-job': PackagePlus,
+  'log-bulk': CalendarRange,
+  'review-day': ClipboardCheck,
+  import: Upload,
+  export: Download,
+  wall: Tv,
+  'close-month': CalendarCheck2,
+  'getting-started': Rocket,
+};
 
 function Item({
   value,
@@ -275,6 +289,7 @@ export function CommandPalette() {
   const navRole = shellNavRole(pulseRole, can('pulse:read'));
   const pages = navFor(navRole, seesMoney, { programs });
   const hasAccess = navRole !== 'none';
+  const actions = paletteActionsFor(can);
   const lookup = useDebouncedValue(typed, RECORD_DEBOUNCE_MS);
   const recordsOn = open && hasAccess && typed.length >= RECORD_MIN_CHARS;
   const records = useSearch(lookup, { enabled: recordsOn && lookup.length >= RECORD_MIN_CHARS });
@@ -333,101 +348,25 @@ export function CommandPalette() {
 
         {recordHits.length > 0 ? <RecordGroup hits={recordHits} typed={typed} onGo={go} /> : null}
 
-        {hasAccess ? (
+        {actions.length > 0 ? (
           <Command.Group heading="Do something" className={groupClass}>
-            {can('production:log') ? (
-              <Item
-                value="action-log-work"
-                keywords={['log work', 'production', 'daily entry', 'units', 'hours', 'today']}
-                onSelect={() => go(routes.log())}
-                icon={<ClipboardPen aria-hidden className="size-4" />}
-                hint={<Kbd>L</Kbd>}
-                testId="palette-log-work"
-              >
-                Log work
-              </Item>
-            ) : null}
-            {can('job:manage') ? (
-              <Item
-                value="action-new-job"
-                keywords={['new job', 'create', 'add', 'quote']}
-                onSelect={() => go(routes.newJob())}
-                icon={<PackagePlus aria-hidden className="size-4" />}
-                hint={<Kbd>N</Kbd>}
-                testId="palette-new-job"
-              >
-                New job
-              </Item>
-            ) : null}
-            {can('production:log') ? (
-              <Item
-                value="action-log-bulk"
-                keywords={['log many days', 'bulk', 'catch up', 'paste days']}
-                onSelect={() => go(routes.logBulk())}
-                icon={<CalendarRange aria-hidden className="size-4" />}
-                meta="One sheet for a run of days"
-              >
-                Log many days
-              </Item>
-            ) : null}
-            {can('day:review') ? (
-              <Item
-                value="action-review-day"
-                keywords={['review the day', 'approve', 'send back', 'check entries']}
-                onSelect={() => go(routes.logReview())}
-                icon={<ClipboardCheck aria-hidden className="size-4" />}
-                meta="Check the day, then approve it"
-              >
-                Review the day
-              </Item>
-            ) : null}
-            {can('production:log') ? (
-              <Item
-                value="action-import"
-                keywords={['import', 'upload', 'csv', 'spreadsheet', 'excel']}
-                onSelect={() => go(routes.newImport())}
-                icon={<Upload aria-hidden className="size-4" />}
-                meta="Bring in a spreadsheet"
-              >
-                Import a file
-              </Item>
-            ) : null}
-            <Item
-              value="action-export"
-              keywords={['export', 'download', 'csv', 'backup']}
-              onSelect={() => go(routes.exportCenter())}
-              icon={<Download aria-hidden className="size-4" />}
-              meta="Download your data as CSV files"
-            >
-              Export data
-            </Item>
-            <Item
-              value="action-wall"
-              keywords={['wall', 'tv', 'display', 'floor', 'screen']}
-              onSelect={() => go(routes.wall())}
-              icon={<Tv aria-hidden className="size-4" />}
-              meta="Full screen goals and pace for the floor TV"
-            >
-              Open wall display
-            </Item>
-            {can('period:close') ? (
-              <Item
-                value="action-close-month"
-                keywords={['close month', 'month end', 'lock', 'period']}
-                onSelect={() => go(routes.settingsClose())}
-                icon={<CalendarCheck2 aria-hidden className="size-4" />}
-              >
-                Close a month
-              </Item>
-            ) : null}
-            <Item
-              value="action-getting-started"
-              keywords={['getting started', 'welcome', 'setup', 'checklist', 'sample data']}
-              onSelect={() => go(routes.welcome())}
-              icon={<Rocket aria-hidden className="size-4" />}
-            >
-              Getting started
-            </Item>
+            {actions.map((action) => {
+              const Icon = ACTION_ICONS[action.id];
+              return (
+                <Item
+                  key={action.id}
+                  value={`action-${action.id}`}
+                  keywords={action.keywords}
+                  onSelect={() => go(action.href)}
+                  icon={<Icon aria-hidden className="size-4" />}
+                  meta={action.meta}
+                  hint={action.key ? <Kbd>{action.key}</Kbd> : undefined}
+                  testId={action.testId}
+                >
+                  {action.label}
+                </Item>
+              );
+            })}
           </Command.Group>
         ) : null}
 
