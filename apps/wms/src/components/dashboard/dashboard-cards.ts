@@ -32,7 +32,6 @@ function hasRank(ranks: LiveDashboard['ranks'], id: 'channels' | 'clients' | 'co
   return isWorthRanking(ranks[id]);
 }
 
-/** Does this card have anything to show for the current selection? */
 /** True when the viewer's role includes what the card shows (DYN-14). The server sends no rows for the rest. */
 export function dashboardCardAllowed(
   id: DashboardCardId,
@@ -44,6 +43,7 @@ export function dashboardCardAllowed(
   return access.orders;
 }
 
+/** Does this card have anything to show for the current selection? */
 export function dashboardCardHasContent(id: DashboardCardId, data: LiveDashboard): boolean {
   if (!dashboardCardAllowed(id, data.access)) return false;
   switch (id) {
