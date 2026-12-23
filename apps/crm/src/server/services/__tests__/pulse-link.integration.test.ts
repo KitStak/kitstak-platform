@@ -7,6 +7,8 @@
  * `core.record_links`, and the tab and the chip then read the linked job like a job made from the
  * deal. A job of another client cannot be linked.
  *
+ * F-202: the tab names the deal's account only to people who can open that account.
+ *
  * The org, boards and Pulse rows are throwaway and removed afterwards. Skipped when the database,
  * the pulse schema or `core.record_links` is not up.
  */
@@ -69,16 +71,22 @@ describe.skipIf(!available)('linking a Pulse job to a deal (integration)', async
 
   let fixture: Awaited<ReturnType<typeof createTestOrgs>>;
   let org: TestOrg;
-  let owner: Ctx;
+  let owner: Ctx, rep: Ctx, onBoard: Ctx;
+  let accountsBoard: string;
+  let accountId: string;
   let dealId: string;
   let jobId: string;
   let otherJobId: string;
 
   beforeAll(async () => {
     vi.stubEnv('ENTITLEMENTS_DEV_ALLOW_ALL', '1');
-    fixture = await createTestOrgs([{ key: 'pulselink', users: { owner: 'owner' } }]);
+    fixture = await createTestOrgs([
+      { key: 'pulselink', users: { owner: 'owner', rep: 'member', onBoard: 'member' } },
+    ]);
     org = fixture.orgs.pulselink as TestOrg;
     owner = await ctxFor(org, 'owner');
+    rep = await ctxFor(org, 'rep');
+    onBoard = await ctxFor(org, 'onBoard');
     const workspace = await createWorkspace(owner, { name: 'Sales', color: 'blue', kind: 'open' });
     const accounts = await createBoard(owner, {
       workspaceId: workspace.id,
@@ -94,7 +102,8 @@ describe.skipIf(!available)('linking a Pulse job to a deal (integration)', async
       privacy: 'main',
       withSampleData: false,
     });
-    const accountId = (await createItem(owner, accounts.id, { name: 'The Glow Co.' })).id;
+    accountsBoard = accounts.id;
+    accountId = (await createItem(owner, accounts.id, { name: 'The Glow Co.' })).id;
     dealId = (await createItem(owner, deals.id, { name: 'Glow Co. fulfillment' })).id;
     await db.execute(
       sql`update crm.items set values = jsonb_set(coalesce(values, '{}'::jsonb), '{account}', ${JSON.stringify({ itemIds: [accountId] })}::jsonb) where id = ${dealId}`,
@@ -135,6 +144,9 @@ describe.skipIf(!available)('linking a Pulse job to a deal (integration)', async
       await db.execute(sql`delete from pulse.jobs where org_id = ${org.orgId}`).catch(() => undefined);
       await db.execute(sql`delete from pulse.clients where org_id = ${org.orgId}`).catch(() => undefined);
       await db.execute(sql`delete from pulse.job_types where org_id = ${org.orgId}`).catch(() => undefined);
+      await db
+        .execute(sql`delete from pulse.member_roles where org_id = ${org.orgId}`)
+        .catch(() => undefined);
       await db.execute(sql`delete from pulse.sites where org_id = ${org.orgId}`).catch(() => undefined);
     }
     await fixture?.cleanup();
@@ -162,5 +174,33 @@ describe.skipIf(!available)('linking a Pulse job to a deal (integration)', async
     await expect(linkDealPulseJob(owner, dealId, jobId)).rejects.toThrow(
       'That job is already linked to this deal.',
     );
+  });
+
+  it('names the account only for people who can open it (F-202)', async () => {
+    const ACCOUNT = 'The Glow Co.';
+    await db.execute(sql`update crm.boards set privacy = 'private' where id = ${accountsBoard}`);
+    await db.execute(
+      sql`insert into crm.board_members (org_id, board_id, user_id) values (${org.orgId}, ${accountsBoard}, ${onBoard.userId})`,
+    );
+    for (const { userId } of [rep, onBoard])
+      await db.execute(
+        sql`insert into pulse.member_roles (org_id, user_id, role) values (${org.orgId}, ${userId}, 'manager')`,
+      );
+    const names = async (ctx: Ctx) => {
+      const tab = await getItemPulse(ctx, dealId);
+      return [tab.deal?.accountName, ...tab.jobs.map((job) => job.clientName)];
+    };
+    expect(await names(owner)).toEqual([ACCOUNT, ACCOUNT]);
+    expect(await names(onBoard)).toEqual([ACCOUNT, ACCOUNT]);
+    const seen = await getItemPulse(rep, dealId);
+    expect(seen.jobs.map((job) => job.number)).toEqual(['J-1003']);
+    expect(JSON.stringify(seen)).not.toContain(ACCOUNT);
+    // A job that is not linked yet says no more, and an archived account stays hidden.
+    await db.execute(sql`delete from core.record_links where org_id = ${org.orgId}`);
+    const unlinked = await getItemPulse(rep, dealId);
+    expect(unlinked.linkableJobs.map((job) => job.number)).toEqual(['J-1003']);
+    expect(JSON.stringify(unlinked)).not.toContain(ACCOUNT);
+    await db.execute(sql`update crm.items set archived_at = now() where id = ${accountId}`);
+    expect(JSON.stringify(await getItemPulse(rep, dealId))).not.toContain(ACCOUNT);
   });
 });

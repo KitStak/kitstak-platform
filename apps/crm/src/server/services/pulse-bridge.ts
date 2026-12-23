@@ -40,6 +40,7 @@ import { linkableDealJobs } from '@/lib/pulse-links';
 
 import { requireItem } from './access';
 import type { ServiceContext } from './context';
+import { hiddenAccounts } from './programs-bridge';
 
 export type ItemPulseReason = 'not_licensed' | 'not_installed' | 'no_access' | 'not_applicable';
 
@@ -200,6 +201,9 @@ export async function getItemPulse(ctx: ServiceContext, itemId: string): Promise
     const linkable = canManageJobs
       ? linkableDealJobs(await clientJobsOfDeal(ctx, who, facts), result.jobs)
       : [];
+    // The account is named only to people who can open it, here and as the client of a job (F-202).
+    const named = (await hiddenAccounts(ctx, item.values)).length === 0;
+    const forReader = (job: PulseJobSummary) => withUrls(named ? job : { ...job, clientName: null });
     return {
       available: true,
       reason: null,
@@ -213,10 +217,10 @@ export async function getItemPulse(ctx: ServiceContext, itemId: string): Promise
         valueCents: facts.valueCents,
         currency: facts.currency,
         won: facts.won,
-        accountName: facts.accountName,
+        accountName: named ? facts.accountName : null,
       },
       client: null,
-      jobs: result.jobs.map(withUrls),
+      jobs: result.jobs.map(forReader),
       totals: result.totals,
       createJobUrl: canManageJobs
         ? urls.newJobFromDeal({
@@ -227,7 +231,7 @@ export async function getItemPulse(ctx: ServiceContext, itemId: string): Promise
             coreCustomerId: facts.coreCustomerId,
           })
         : null,
-      linkableJobs: linkable.map(withUrls),
+      linkableJobs: linkable.map(forReader),
     };
   }
 

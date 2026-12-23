@@ -165,11 +165,11 @@ async function readableAccounts(
 }
 
 /**
- * The shared customers of the accounts a deal lists that this person cannot open: naming one would
- * say who the deal is for. Read from the deal itself, since `dealFacts` leaves out an archived deal,
- * an archived account and a deal with two accounts.
+ * The accounts a deal lists that this person cannot open: naming one would say who the deal is for.
+ * Read from the deal itself, since `dealFacts` leaves out an archived deal, an archived account and a
+ * deal with two accounts.
  */
-async function hiddenCustomers(ctx: ServiceContext, values: unknown): Promise<ReadonlySet<string>> {
+export async function hiddenAccounts(ctx: ServiceContext, values: unknown): Promise<string[]> {
   const account = (values as { account?: { itemIds?: unknown } | null } | null | undefined)?.account;
   const ids = Array.isArray(account?.itemIds) ? (account.itemIds as unknown[]) : [];
   const hidden: string[] = [];
@@ -182,6 +182,12 @@ async function hiddenCustomers(ctx: ServiceContext, values: unknown): Promise<Re
       hidden.push(id);
     }
   }
+  return hidden;
+}
+
+/** The shared customers of those accounts. */
+async function hiddenCustomers(ctx: ServiceContext, values: unknown): Promise<ReadonlySet<string>> {
+  const hidden = await hiddenAccounts(ctx, values);
   if (hidden.length === 0) return new Set();
   const rows = await ctx.db
     .select({ id: customerLinks.coreCustomerId })
