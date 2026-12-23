@@ -1028,7 +1028,7 @@ describe.skipIf(!ready)('QuickBooks Online sync on the database', () => {
         (await closeMonthView(w.owner, M)).steps.find((step) => step.key === 'sync_clear'),
       ).toMatchObject({ status: 'blocked' });
       const [note] = await w.org.query<{ kind: string }>(
-        `select kind from ledger.notifications where org_id = $1 and kind = 'sync.parked'`,
+        `select kind from core.notification_items where app = 'ledger' and org_id = $1 and kind = 'sync.parked'`,
         [w.org.orgId],
       );
       expect(note).toBeDefined();
