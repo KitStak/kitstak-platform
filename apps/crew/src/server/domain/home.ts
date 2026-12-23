@@ -6,6 +6,7 @@
  * with Phase 6; the labor plan gap for the next 3 days with Phase 7.
  */
 import 'server-only';
+import { crewAllows } from '@kitstak/crew-bridge/authorize';
 import { and, eq, gte, inArray, lt } from 'drizzle-orm';
 import { crewSetupSignals } from '@/server/integrations/setup';
 import { db } from '@/server/db';
@@ -23,7 +24,6 @@ import { readAttendance } from './attendance';
 import { countTimeOffWaiting } from './time-off-reads';
 import { countCertsEnding } from './skills-reads';
 import { readHomePlan, type HomePlanDay } from './plan';
-import { canCrew } from '@/lib/permissions';
 
 export interface HomeSite {
   readonly board: TodaySite;
@@ -72,7 +72,7 @@ export const readHome = scoped(async function readHome(ctx: DomainContext): Prom
     readWeeksToApprove(ctx),
     countTimeOffWaiting(ctx),
   ]);
-  const attendanceWeek = canCrew(access, 'attendance:read')
+  const attendanceWeek = crewAllows(ctx, access, 'attendance:read')
     ? await readAttendance(ctx, {})
         .then((dto) => ({
           late: dto.totals.late,

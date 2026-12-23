@@ -1,0 +1,142 @@
+[
+  {
+    "file": "apps/crew/src/server/domain/access.ts",
+    "compares": "role === 'none'",
+    "count": 1,
+    "kind": "screen",
+    "why": "Picks the wording of the refusal. The refusal itself is already decided by crewAllows."
+  },
+  {
+    "file": "apps/crew/src/server/domain/approvals.ts",
+    "compares": ".role === 'lead'",
+    "count": 4,
+    "kind": "rows",
+    "why": "A lead sees the time cards of their own crew only, with no time off reason and no pay code, read only. Approve, reopen, fix and export each ask crewAllows."
+  },
+  {
+    "file": "apps/crew/src/server/domain/approvals.ts",
+    "compares": ".role !== 'lead'",
+    "count": 2,
+    "kind": "rows",
+    "why": "The same crew rule: which people a lead gets, and a lead with no site yet gets an empty page instead of a refusal."
+  },
+  {
+    "file": "apps/crew/src/server/domain/deciders.ts",
+    "compares": ".role === 'supervisor'",
+    "count": 1,
+    "kind": "recipient",
+    "why": "Picks who is told about a time off request: the supervisors of the site first. Deciding it asks crewAllows."
+  },
+  {
+    "file": "apps/crew/src/server/domain/deciders.ts",
+    "compares": ".role !== 'supervisor'",
+    "count": 1,
+    "kind": "recipient",
+    "why": "Picks who is told when the site has no supervisor. Deciding the request asks crewAllows."
+  },
+  {
+    "file": "apps/crew/src/server/domain/home.ts",
+    "compares": ".role === 'lead'",
+    "count": 2,
+    "kind": "rows",
+    "why": "A lead gets the totals of their own crew, and the page is told so it can say whose numbers they are."
+  },
+  {
+    "file": "apps/crew/src/server/domain/home.ts",
+    "compares": ".role !== 'viewer'",
+    "count": 1,
+    "kind": "screen",
+    "why": "Hides the time card link from a viewer. The time card reads check again on the server."
+  },
+  {
+    "file": "apps/crew/src/server/domain/people.ts",
+    "compares": ".role !== 'lead'",
+    "count": 1,
+    "kind": "rows",
+    "why": "A lead gets the people of their own crew. Every change to a person asks crewAllows."
+  },
+  {
+    "file": "apps/crew/src/server/domain/roles.ts",
+    "compares": ".role === 'owner'",
+    "count": 4,
+    "kind": "member",
+    "why": "Facts about the member being changed: is there an owner, is this one, is it the last one. The right to change roles asks crewAllows."
+  },
+  {
+    "file": "apps/crew/src/server/domain/roles.ts",
+    "compares": ".role !== 'owner'",
+    "count": 1,
+    "kind": "member",
+    "why": "The new role of the member being changed, so the last owner cannot be moved to another role."
+  },
+  {
+    "file": "apps/crew/src/server/domain/roles.ts",
+    "compares": "orgRole === 'owner'",
+    "count": 1,
+    "kind": "member",
+    "why": "Whether the workspace has an owner or admin, for the first claim of Crew, when nobody holds a Crew role yet."
+  },
+  {
+    "file": "apps/crew/src/server/domain/roles.ts",
+    "compares": "orgRole === 'admin'",
+    "count": 2,
+    "kind": "member",
+    "why": "The same first claim rule: with no Crew role given yet there is no grant to check, so the workspace role decides."
+  },
+  {
+    "file": "apps/crew/src/server/domain/roles.ts",
+    "compares": "orgRole === 'member'",
+    "count": 1,
+    "kind": "member",
+    "why": "The same first claim rule, for a workspace with no owner or admin at all."
+  },
+  {
+    "file": "apps/crew/src/server/domain/roles.ts",
+    "compares": ".role === 'supervisor'",
+    "count": 1,
+    "kind": "member",
+    "why": "The new role of the member being changed: only a supervisor or a lead is tied to sites."
+  },
+  {
+    "file": "apps/crew/src/server/domain/roles.ts",
+    "compares": ".role === 'lead'",
+    "count": 1,
+    "kind": "member",
+    "why": "The new role of the member being changed: only a supervisor or a lead is tied to sites."
+  },
+  {
+    "file": "apps/crew/src/server/domain/schedule-dto.ts",
+    "compares": ".role === 'lead'",
+    "count": 1,
+    "kind": "rows",
+    "why": "A lead sees the published shifts of their own crew. Drafting asks crewAllows before this runs."
+  },
+  {
+    "file": "apps/crew/src/server/domain/time-card-view.ts",
+    "compares": ".role === 'lead'",
+    "count": 1,
+    "kind": "rows",
+    "why": "A lead opens the time card of a person on their own crew only. Everyone else is asked through crewAllows."
+  },
+  {
+    "file": "apps/crew/src/server/domain/today-board.ts",
+    "compares": ".role === 'lead'",
+    "count": 3,
+    "kind": "rows",
+    "why": "A lead sees their own crew on the board and in the list of cards to fix."
+  },
+  {
+    "file": "apps/crew/src/server/domain/today-board.ts",
+    "compares": ".role === 'viewer'",
+    "count": 2,
+    "kind": "rows",
+    "why": "A viewer gets no rows in the list of cards to fix. Fixing one asks crewAllows."
+  },
+  {
+    "file": "apps/crew/src/server/domain/today-board.ts",
+    "compares": ".role === 'none'",
+    "count": 2,
+    "kind": "rows",
+    "why": "A person with no Crew role at a site gets no rows from it in the list of cards to fix."
+  }
+]

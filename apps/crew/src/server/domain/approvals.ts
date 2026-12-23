@@ -11,6 +11,7 @@
  * only; viewers no time cards. No pay field is ever here.
  */
 import 'server-only';
+import { crewAllows } from '@kitstak/crew-bridge/authorize';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { vendors } from '@kitstak/db/schema';
 import { crewAtSite, crewForAction, seesSite } from '@kitstak/crew-bridge';
@@ -26,7 +27,6 @@ import {
 } from '@/server/db/schema';
 import { conflict, forbidden, invalid, notFound } from '@/server/errors';
 import { addDays, formatDate, isRealDate } from '@/lib/dates';
-import { canCrew } from '@/lib/permissions';
 import { EXCEPTION_LABELS, isBlocking, type TimeException } from '@/lib/time/card';
 import { dayHours, hours100Text, sumDayHours100 } from '@/lib/time/hours';
 import { weekDates, weekStartOf } from '@/lib/time/zone';
@@ -252,7 +252,11 @@ export const readTimesheet = scoped(async function readTimesheet(
   const reader = await requireCrew(ctx, 'crew:read');
   const siteList = (await sheetSites(ctx, reader)).filter((site) => {
     const atSite = crewAtSite(reader, site.id);
-    return atSite.role === 'lead' || canCrew(atSite, 'hours:approve') || canCrew(atSite, 'punch:edit');
+    return (
+      atSite.role === 'lead' ||
+      crewAllows(ctx, atSite, 'hours:approve') ||
+      crewAllows(ctx, atSite, 'punch:edit')
+    );
   });
   if (!siteList.length && reader.role !== 'lead')
     throw forbidden(
@@ -267,10 +271,10 @@ export const readTimesheet = scoped(async function readTimesheet(
     .where(and(eq(vendors.orgId, ctx.orgId), sql`'temp_agency' = any(${vendors.kinds})`))
     .orderBy(asc(vendors.name));
   const can = {
-    approve: canCrew(access, 'hours:approve') && Boolean(chosen && seesSite(access, chosen.id)),
-    reopen: canCrew(access, 'week:reopen'),
-    fix: canCrew(access, 'punch:edit') && Boolean(chosen && seesSite(access, chosen.id)),
-    export: canCrew(access, 'export:payroll'),
+    approve: crewAllows(ctx, access, 'hours:approve') && Boolean(chosen && seesSite(access, chosen.id)),
+    reopen: crewAllows(ctx, access, 'week:reopen'),
+    fix: crewAllows(ctx, access, 'punch:edit') && Boolean(chosen && seesSite(access, chosen.id)),
+    export: crewAllows(ctx, access, 'export:payroll'),
   };
   if (!chosen) {
     const today = todayInZone('UTC');
@@ -726,7 +730,7 @@ export const readWeeksToApprove = scoped(async function readWeeksToApprove(ctx: 
   }[]
 > {
   const access = crewForAction(await crewAccessFor(ctx), 'hours:approve');
-  if (!canCrew(access, 'hours:approve')) return [];
+  if (!crewAllows(ctx, access, 'hours:approve')) return [];
   const siteList = await sheetSites(ctx, access);
   const out: {
     siteId: string;

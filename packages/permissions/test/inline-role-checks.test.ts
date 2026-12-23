@@ -2,8 +2,9 @@
 // compares a role name, or calls an app's old role function, next to the central check: owner-only rules,
 // rules on one record, and flags a screen reads. This test freezes that set per file, so a new permission
 // check cannot be written against a role name: it has to go through the app's `*Allows` function and a
-// registry id. A file's count only goes down. Run `UPDATE_INLINE_ROLE_CHECKS=1 pnpm test` after removing one.
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+// registry id. A file's count only goes down. An app that is done has its own
+// list in `role-names/` instead, with a reason for each comparison. Run `UPDATE_INLINE_ROLE_CHECKS=1 pnpm test` after removing one.
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 
@@ -59,9 +60,51 @@ const read = (file: string): string => {
   return source.get(file)!;
 };
 
+/**
+ * An app that has moved its permission checks (AZ-21) writes down what is left in `role-names/<app>.json`: each
+ * comparison with its count and why it is not a permission check. Its old role functions are gone from server
+ * code, so they cannot be on the list.
+ */
+interface RoleName {
+  readonly file: string;
+  readonly compares: string;
+  readonly count: number;
+  readonly kind: string;
+  readonly why: string;
+}
+/** What a comparison that stays is for. None of them decides whether a person may do an action. */
+const KINDS = ['rows', 'screen', 'member', 'recipient', 'data', 'seed', 'mapping'];
+const lists = fileURLToPath(new URL('./role-names/', import.meta.url));
+const moved = new Map(
+  APPS.filter((app) => existsSync(lists + app + '.json')).map((app) => [
+    app as string,
+    JSON.parse(readFileSync(lists + app + '.json', 'utf8')) as RoleName[],
+  ]),
+);
+
+it.each([...moved.keys()])('%s compares a role name only where its list says why (AZ-21)', (app) => {
+  const found = new Map<string, number>();
+  for (const file of serverFiles(app))
+    for (const [text] of read(file).matchAll(ROLE_CHECK)) {
+      const key = file + ' | ' + text.replace(/\s+/g, ' ');
+      found.set(key, (found.get(key) ?? 0) + 1);
+    }
+  const list = moved.get(app)!;
+  // Exact equality: a new comparison fails, and so does an entry left behind after one is removed.
+  expect(Object.fromEntries(found)).toEqual(
+    Object.fromEntries(list.map((entry) => [entry.file + ' | ' + entry.compares, entry.count])),
+  );
+  for (const entry of list) {
+    const name = entry.file + ' | ' + entry.compares;
+    expect(entry.compares, name + ' calls a role function').not.toMatch(/\($/);
+    expect(KINDS, name).toContain(entry.kind);
+    expect(entry.why.length, name + ' needs a reason').toBeGreaterThan(20);
+  }
+});
+
 it('writes no new permission check against a role name outside the central check', () => {
   const found: Record<string, number> = {};
-  for (const app of APPS)
+  for (const app of APPS.filter((name) => !moved.has(name)))
     for (const file of serverFiles(app)) {
       const count = read(file).match(ROLE_CHECK)?.length ?? 0;
       if (count) found[file] = count;

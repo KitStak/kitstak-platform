@@ -10,6 +10,7 @@
  * Every write logs one activity row (on the person for their cards and skills) in the same transaction.
  */
 import 'server-only';
+import { crewAllows } from '@kitstak/crew-bridge/authorize';
 import { crewForAction } from '@kitstak/crew-bridge';
 import { and, asc, eq, inArray, isNull, ne } from 'drizzle-orm';
 import { db, type Executor, type Transaction } from '@/server/db';
@@ -38,7 +39,6 @@ import {
   type SkillKind,
 } from '@/lib/certs';
 import { isRealDate } from '@/lib/dates';
-import { canCrew } from '@/lib/permissions';
 import { crewAccessFor, requireCrew, type CrewAccess } from './access';
 import { logActivity } from './activity';
 import { siteInScope } from './people';
@@ -701,7 +701,7 @@ export const readCard = scoped(async function readCard(
     );
   if (!found || !found.file.data) throw notFound('That file');
   const own = access.linkedPersonId !== null && access.linkedPersonId === found.personId;
-  const manages = canCrew(access, 'skills:manage') && siteInScope(access, found.homeSiteId);
+  const manages = crewAllows(ctx, access, 'skills:manage') && siteInScope(access, found.homeSiteId);
   if (!own && !manages) throw notFound('That file');
   return {
     name: found.file.name,
