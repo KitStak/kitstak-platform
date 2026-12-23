@@ -45,6 +45,7 @@
     "./primitives/use-mod-key": "./src/primitives/use-mod-key.ts",
     "./primitives/icon-button": "./src/primitives/icon-button.tsx",
     "./primitives/button": "./src/primitives/button.tsx",
+    "./primitives/toast": "./src/primitives/toast.tsx",
     "./primitives/tooltip": "./src/primitives/tooltip.tsx",
     "./primitives/toggle-group": "./src/primitives/toggle-group.tsx",
     "./primitives/tabs": "./src/primitives/tabs.tsx",
@@ -80,6 +81,7 @@
     "cmdk": "^1.1.1",
     "lucide-react": "^1.89.0",
     "radix-ui": "1.8.4",
+    "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3"
   },
   "peerDependencies": {
