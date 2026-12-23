@@ -15,6 +15,7 @@ import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { LOCAL_ONLY_PROXY } from '@kitstak/config/playwright/local-hosts';
 import { ACTION_HELP, parseAction, runActions, type PageAction } from '../e2e/support/actions';
 import { ensureAdminStorageState } from '../e2e/support/auth';
 import { chromiumLaunchOptions } from '../e2e/support/browser';
@@ -370,7 +371,11 @@ async function main(): Promise<void> {
       throw new Error(`Cannot sign in as demo admin: ${auth.reason}\n  (use --no-auth for public pages)`);
   }
 
-  const browser = await chromium.launch({ headless: true, ...chromiumLaunchOptions() });
+  const browser = await chromium.launch({
+    headless: true,
+    proxy: LOCAL_ONLY_PROXY,
+    ...chromiumLaunchOptions(),
+  });
   try {
     let lastError: unknown;
     for (let run = 0; run <= options.retries; run += 1) {
