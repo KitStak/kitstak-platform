@@ -10,6 +10,7 @@ import {
   DocumentInputError,
   DocumentRefusedError,
   MAX_DOCUMENT_BYTES,
+  UNKNOWN_TYPE,
   attachDocument,
   detectContentType,
   downloadHeaders,
@@ -86,6 +87,20 @@ describe('the document contract', () => {
     expect(detectContentType(text('{"a":1}'), 'application/json')).toBe('application/json');
     for (const active of ['text/html', 'image/svg+xml', 'application/javascript', 'application/xhtml+xml'])
       expect(detectContentType(text('<svg onload="x()"></svg>'), active)).toBe('text/plain');
+    // Pictures, video and sound people attach to work.
+    const box = (brand: string) => new Uint8Array([0, 0, 0, 24, ...text(`ftyp${brand}`), 0, 0, 0, 0]);
+    expect(detectContentType(box('avif'))).toBe('image/avif');
+    expect(detectContentType(box('isom'), 'text/html')).toBe('video/mp4');
+    expect(detectContentType(box('qt  '))).toBe('video/quicktime');
+    expect(detectContentType(box('M4A '))).toBe('audio/mp4');
+    expect(detectContentType(box('nope'), 'video/mp4')).toBeNull();
+    const ebml = [0x1a, 0x45, 0xdf, 0xa3, 0, 0, 0x42, 0x82, 0x84];
+    expect(detectContentType(new Uint8Array([...ebml, ...text('webm'), 0]))).toBe('video/webm');
+    expect(detectContentType(new Uint8Array([...ebml, ...text('matroska'), 0]))).toBeNull();
+    expect(detectContentType(new Uint8Array([...text('RIFF'), 0, 0, 0, 0, ...text('WAVE')]))).toBe(
+      'audio/wav',
+    );
+    expect(detectContentType(new Uint8Array([...text('ID3'), 4, 0]))).toBe('audio/mpeg');
     // Unknown bytes are nothing, whatever they are called.
     expect(detectContentType(new Uint8Array([0, 1, 2, 3, 0xff]), 'image/png')).toBeNull();
     expect(detectContentType(new Uint8Array([0x4d, 0x5a, 0x90, 0x00]), 'application/pdf')).toBeNull();
@@ -103,6 +118,8 @@ describe('the document contract', () => {
     expect(safeFileName('photo\u202egpj.exe')).toBe('photogpj.exe');
     expect(safeFileName('  résumé.pdf  ')).toBe('résumé.pdf');
     expect(safeFileName('x'.repeat(400))).toHaveLength(200);
+    // Never half an emoji where a long name is cut (F-174).
+    expect(safeFileName(`${'x'.repeat(199)}\u{1F600}.pdf`)).toBe('x'.repeat(199));
     for (const empty of ['', '   ', '...', '/', '\u0000\u0007']) expect(safeFileName(empty)).toBeNull();
   });
 
@@ -124,7 +141,14 @@ describe('the document contract', () => {
     expect(inline['Content-Disposition']).toMatch(/^inline; /);
     expect(inline['Content-Security-Policy']).toBe("default-src 'none'; sandbox");
     // Asking to show a type a browser could run does not make it shown.
-    for (const contentType of ['text/plain', 'text/csv', 'application/zip', 'image/heic', DOCX]) {
+    for (const contentType of [
+      'text/plain',
+      'text/csv',
+      'application/zip',
+      'image/heic',
+      DOCX,
+      UNKNOWN_TYPE,
+    ]) {
       const headers = downloadHeaders({ name: 'x', contentType, sizeBytes: 1 }, { inline: true });
       expect(headers['Content-Type']).toBe('application/octet-stream');
       expect(headers['Content-Disposition']).toMatch(/^attachment; /);
@@ -234,6 +258,27 @@ describe.skipIf(!withDb)('core.document_files', () => {
         )
       ).rows[0]!.n,
     );
+
+  it('keeps bytes it does not know only for a policy that says so, as a download', () =>
+    world(async (tx, { orgA, ann }) => {
+      const projects = { orgId: orgA, app: 'projects' as const };
+      const task = { ownerType: 'task', ownerId: randomUUID() };
+      const bytes = new Uint8Array([0, 1, 2, 3, 0xff]);
+      const drawing = { purpose: 'attachment', record: task, name: 'part.dwg', bytes, uploadedBy: ann };
+      const stored = await storeDocument(tx, projects, {
+        ...drawing,
+        declaredType: 'text/html',
+        policy: { maxBytes: 100, types: [UNKNOWN_TYPE] },
+      });
+      expect(stored.contentType).toBe(UNKNOWN_TYPE);
+      expect(downloadHeaders(stored, { inline: true })['Content-Disposition']).toMatch(/^attachment; /);
+      expect(Buffer.from((await readDocument(tx, projects, stored.id, task))!.bytes)).toEqual(
+        Buffer.from(bytes),
+      );
+      await expect(
+        storeDocument(tx, projects, { ...drawing, policy: { maxBytes: 100, types: ['image/png'] } }),
+      ).rejects.toMatchObject({ reason: 'type_unknown' });
+    }));
 
   it('stores a file with what its bytes are, a safe name and a checksum, and reads the same bytes back', () =>
     world(async (tx, { orgA, ann }) => {

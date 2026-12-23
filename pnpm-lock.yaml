@@ -864,6 +864,9 @@ importers:
       '@kitstak/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@kitstak/documents':
+        specifier: workspace:*
+        version: link:../../packages/platform/documents
       '@kitstak/entitlements':
         specifier: workspace:*
         version: link:../../packages/entitlements
@@ -957,9 +960,6 @@ importers:
       '@tiptap/suggestion':
         specifier: ^3.35.2
         version: 3.35.2(@floating-ui/dom@1.8.0)(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)
-      '@vercel/blob':
-        specifier: ^2.9.0
-        version: 2.9.0
       better-auth:
         specifier: ^1.7.30
         version: 1.7.30(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@electric-sql/pglite@0.5.17)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)(postgres@3.4.9(patch_hash=fe75950e7983e2c23638bc301bfa5b3a20bb5a4ce050da5adf504b0e75114ee0)))(next@16.5.1(@playwright/test@1.65.2)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2)
@@ -1948,6 +1948,9 @@ importers:
 
   packages/platform/documents:
     dependencies:
+      '@kitstak/contracts':
+        specifier: workspace:*
+        version: link:../../contracts
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@electric-sql/pglite@0.5.17)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)(postgres@3.4.9(patch_hash=fe75950e7983e2c23638bc301bfa5b3a20bb5a4ce050da5adf504b0e75114ee0))

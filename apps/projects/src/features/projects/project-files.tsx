@@ -44,8 +44,12 @@ function size(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+/** Older office files have no type of their own in storage, so their name says what they are. */
+const OFFICE_NAME = /\.(docx?|xlsx?|pptx?|rtf|od[tsp]|pages|numbers|key)$/i;
+
 function kindOf(file: AttachmentDTO): Exclude<Kind, 'all'> {
   if (file.contentType.startsWith('image/')) return 'images';
+  if (OFFICE_NAME.test(file.name)) return 'documents';
   if (/pdf|word|document|text|sheet|excel|csv|presentation|powerpoint/.test(file.contentType))
     return 'documents';
   return 'other';
