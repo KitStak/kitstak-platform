@@ -9,6 +9,16 @@ import 'server-only';
 import { sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import type { DomainContext } from './_shared';
+import { storeNotifications } from './notification-store';
+
+type DueRow = {
+  readonly kind: 'due_soon' | 'overdue';
+  readonly project_id: string;
+  readonly task_id: string;
+  readonly title: string;
+  readonly body: string;
+  readonly url: string;
+};
 
 const THROTTLE_MS = 10 * 60_000;
 const lastRun = new Map<string, number>();
@@ -24,7 +34,7 @@ export async function ensureDueReminders(
   lastRun.set(key, now);
   if (lastRun.size > 5000) lastRun.clear();
   try {
-    const result = await db.execute(sql`
+    const due = await db.execute<DueRow>(sql`
       with prefs as (
         select coalesce(p.prefs -> 'notifications', '{}'::jsonb) as toggles
         from (select 1) one
@@ -44,15 +54,14 @@ export async function ensureDueReminders(
           and t.due_date is not null
           and t.due_date between current_date - 30 and current_date + 1
       )
-      insert into pm.notifications (org_id, user_id, kind, project_id, task_id, title, body, url)
-      select ${ctx.orgId}, ${ctx.userId}, c.kind, c.project_id, c.task_id,
+      select c.kind, c.project_id, c.task_id,
         case
           when c.kind = 'overdue' then c.project_key || '-' || c.number || ' is overdue'
           when c.due_date = current_date then c.project_key || '-' || c.number || ' is due today'
           else c.project_key || '-' || c.number || ' is due tomorrow'
-        end,
-        left(c.title, 300),
-        case when c.project_kind = 'program' then '/programs/' else '/p/' end || c.project_key || '/' || c.number
+        end as title,
+        left(c.title, 300) as body,
+        case when c.project_kind = 'program' then '/programs/' else '/p/' end || c.project_key || '/' || c.number as url
       from candidates c, prefs
       where coalesce((prefs.toggles ->> c.kind)::boolean, true)
         and not exists (
@@ -61,7 +70,20 @@ export async function ensureDueReminders(
             and n.created_at >= (c.due_date - case when c.kind = 'overdue' then 0 else 1 end)::timestamptz
         )
     `);
-    return result.rowCount ?? 0;
+    await storeNotifications(
+      db,
+      ctx.orgId,
+      due.rows.map((row) => ({
+        userId: ctx.userId,
+        kind: row.kind,
+        projectId: row.project_id,
+        taskId: row.task_id,
+        title: row.title,
+        body: row.body,
+        url: row.url,
+      })),
+    );
+    return due.rows.length;
   } catch {
     // Reminders are a convenience; never break the inbox over them.
     return 0;

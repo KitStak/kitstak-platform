@@ -1,5 +1,8 @@
 /** The Projects inbox: what a person sees, counts, reads, puts away and gets back (CORE-17). */
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { hasReadNotifications, settledNotifications } from '@kitstak/notifications';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestOrg, databaseReady, type TestOrg } from '@/test/db';
@@ -150,5 +153,112 @@ describe.skipIf(!ready)('the Projects inbox', () => {
     expect((await listNotifications(reader, { filter: 'assigned' })).items).toMatchObject([
       { id, title: 'From the CRM', body: 'From CRM: Deal', url: '/p/INB/1', actorId: owner.userId },
     ]);
+  });
+
+  const items = async (reader: DomainContext) =>
+    (
+      await db.execute<{ id: string; app: string; read: boolean; away: boolean }>(sql`
+        select id, app, read_at is not null as read, archived_at is not null as away
+          from core.notification_items where user_id = ${reader.userId}::uuid order by created_at`)
+    ).rows;
+
+  it('keeps one row in the service for each notice, and drops it with the task', async () => {
+    const reader = await org.member('member');
+    const task = await createTask(owner, { projectId: project.id, title: 'Shared' });
+    await tell(reader, 'In the service', { taskId: task.id });
+    const [item, ...more] = await items(reader);
+    expect(more).toEqual([]);
+    expect(item).toMatchObject({ app: 'projects', read: false, away: false });
+    await db.execute(sql`delete from pm.tasks where id = ${task.id}::uuid`);
+    expect(await items(reader)).toEqual([]);
+  });
+
+  it('tells the email job what was read or put away in the inbox', async () => {
+    const reader = await org.member('member');
+    for (const title of ['Read', 'Away', 'New']) await tell(reader, title);
+    const byTitle = new Map((await listNotifications(reader)).items.map((item) => [item.title, item.id]));
+    const scope = { orgId: org.orgId, app: 'projects', userId: reader.userId } as const;
+    await archiveNotifications(reader, [byTitle.get('Away')!]);
+    expect(await hasReadNotifications(db, scope)).toBe(false);
+    await markNotificationsRead(reader, [byTitle.get('Read')!]);
+    expect(await hasReadNotifications(db, scope)).toBe(true);
+    expect(await settledNotifications(db, scope, [...byTitle.values()])).toEqual(
+      new Set([byTitle.get('Read'), byTitle.get('Away')]),
+    );
+  });
+
+  it('carries forward what the earlier release reads, and never undoes the new inbox', async () => {
+    const reader = await org.member('member');
+    await tell(reader, 'Old tab');
+    await tell(reader, 'New tab');
+    const [oldTab, newTab] = await items(reader);
+    await db.execute(sql`update pm.notifications set read_at = now() where id = ${oldTab!.id}::uuid`);
+    await markNotificationsRead(reader, [newTab!.id]);
+    await db.execute(sql`update pm.notifications set read_at = null where id = ${newTab!.id}::uuid`);
+    expect((await items(reader)).map((item) => item.read)).toEqual([true, true]);
+  });
+
+  it('copies the rows that exist once, with their ids', async () => {
+    const reader = await org.member('member');
+    await tell(reader, 'Before the move');
+    const [before] = await items(reader);
+    const { Client } = await import('pg');
+    const client = new Client({ connectionString: process.env.DATABASE_URL });
+    await client.connect();
+    try {
+      await client.query('begin');
+      await client.query('delete from core.notification_items where user_id = $1', [reader.userId]);
+      const backfill = readFileSync(resolve(process.cwd(), 'drizzle/0021_core_notifications.sql'), 'utf8')
+        .split('--> statement-breakpoint')
+        .at(-1)!;
+      await client.query(backfill);
+      await client.query(backfill);
+      const found = await client.query('select id, params from core.notification_items where user_id = $1', [
+        reader.userId,
+      ]);
+      expect(found.rows).toMatchObject([
+        { id: before!.id, params: { title: 'Before the move', projectId: project.id, taskId: null } },
+      ]);
+    } finally {
+      await client.query('rollback');
+      await client.end();
+    }
+  });
+
+  it('gives the guard role only the Projects rows of its own organization', async () => {
+    const reader = await org.member('member');
+    await tell(reader, 'Guarded');
+    const [item] = await items(reader);
+    const { Client } = await import('pg');
+    const client = new Client({ connectionString: process.env.DATABASE_URL });
+    await client.connect();
+    try {
+      await client.query('begin');
+      // The guard scripts make this role after the migrations. Everything here is rolled back.
+      await client.query(
+        "do $$ begin if not exists (select from pg_roles where rolname = 'pm_app') then create role pm_app nologin nosuperuser nobypassrls noinherit; end if; end $$",
+      );
+      const migration = readFileSync(resolve(process.cwd(), 'drizzle/0021_core_notifications.sql'), 'utf8');
+      await client.query(migration.split('--> statement-breakpoint')[0]!);
+      await client.query('grant usage on schema core to pm_app');
+      await client.query('set local role pm_app');
+      const seen = async (orgId: string) => {
+        await client.query("select set_config('pm.org_id', $1, true)", [orgId]);
+        return (await client.query('select id from core.notification_items where id = $1', [item!.id]))
+          .rowCount;
+      };
+      expect(await seen(randomUUID())).toBe(0);
+      expect(await seen('')).toBe(0);
+      expect(await seen(org.orgId)).toBe(1);
+      await expect(
+        client.query(
+          "insert into core.notification_items(org_id,user_id,app,kind) values($1,$2,'ledger','x')",
+          [org.orgId, reader.userId],
+        ),
+      ).rejects.toThrow(/row-level security/);
+    } finally {
+      await client.query('rollback');
+      await client.end();
+    }
   });
 });

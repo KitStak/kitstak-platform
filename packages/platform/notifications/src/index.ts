@@ -10,7 +10,7 @@
  * a reader's list also names the reader. The caller passes its own database handle (the bridge
  * rule), so a guarded app runs these statements under its own role and row level security.
  */
-import { sql, type SQL } from 'drizzle-orm';
+import { sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 
 /** The apps that own notification kinds: the licensable apps (`MODULES` in `@kitstak/entitlements`). */
 export const NOTIFICATION_APPS = ['crm', 'wms', 'projects', 'pulse', 'crew', 'ledger'] as const;
@@ -33,6 +33,8 @@ export interface NotificationReader extends NotificationOwner {
 }
 
 export interface NotificationInput {
+  /** The row's id, for an app that keeps a record of its own under the same id. Default: a new one. */
+  readonly id?: string;
   readonly userId: string;
   readonly kind: string;
   readonly params?: Record<string, unknown>;
@@ -64,6 +66,26 @@ export interface ListOptions {
   readonly unreadOnly?: boolean;
   /** Only these kinds. An empty list finds nothing. */
   readonly kinds?: readonly string[];
+  readonly within?: NotificationsWithin;
+  /** The ones put away instead of the listed ones. */
+  readonly archived?: boolean;
+  /** Only older than this: the `createdAt` a page ended with. */
+  readonly before?: Date;
+}
+
+/**
+ * A subquery of notification ids over the app's own tables, for an app that shows a reader only what
+ * they may still open. It only ever narrows: the organization, the app and the reader still apply.
+ */
+export type NotificationsWithin = SQLWrapper;
+
+export interface KindCount {
+  readonly kind: string;
+  /** Listed, not put away. */
+  readonly listed: number;
+  /** Listed and not read. */
+  readonly unread: number;
+  readonly archived: number;
 }
 
 /** A caller passed something this service never stores. Always a bug in the caller, never user input to echo. */
@@ -128,6 +150,7 @@ function idList(ids: readonly string[]): string[] {
 }
 
 const uuidArray = (ids: readonly string[]): SQL => sql`${JSON.stringify(ids)}::jsonb`;
+const only = (within: NotificationsWithin | undefined): SQL => (within ? sql`and id in ${within}` : sql``);
 const inIds = (ids: readonly string[]): SQL =>
   sql`id in (select value::uuid from jsonb_array_elements_text(${uuidArray(ids)}))`;
 
@@ -162,6 +185,7 @@ export async function addNotifications(
     if (subject !== null && (subject.length < 1 || subject.length > 300))
       throw new NotificationInputError('subject must be 1 to 300 characters');
     return {
+      id: input.id === undefined ? null : uuid(input.id, 'id'),
       user_id: uuid(input.userId, 'userId'),
       kind,
       params,
@@ -205,22 +229,22 @@ export async function addNotifications(
     const made = await tx.execute(sql`
     with input as (
       select * from jsonb_to_recordset(${body}::jsonb)
-        as x(user_id uuid, kind text, params jsonb, url text, subject text, actor_id uuid)
+        as x(id uuid, user_id uuid, kind text, params jsonb, url text, subject text, actor_id uuid)
     ), put_away as (
       update core.notification_items n set archived_at = now(), updated_at = now()
         from (select distinct user_id, subject from input where subject is not null) s
        where n.org_id = ${orgId}::uuid and n.app = ${app} and n.user_id = s.user_id
          and n.subject = s.subject and n.archived_at is null
     )
-    insert into core.notification_items(org_id, user_id, app, kind, params, url, subject, actor_id)
-    select ${orgId}::uuid, user_id, ${app}, kind, params, url, subject, actor_id from input
+    insert into core.notification_items(id, org_id, user_id, app, kind, params, url, subject, actor_id)
+    select coalesce(id, gen_random_uuid()), ${orgId}::uuid, user_id, ${app}, kind, params, url, subject, actor_id from input
     returning id`);
     added += rows(made).length;
   }
   return added;
 }
 
-/** The reader's listed (not put away) notifications from one app, newest first. */
+/** The reader's listed notifications from one app, newest first, or with `archived` the ones put away. */
 export async function listNotifications(
   db: NotificationExecutor,
   scope: NotificationReader,
@@ -236,7 +260,9 @@ export async function listNotifications(
     select id, kind, params, url, subject, actor_id, read_at, archived_at, created_at
       from core.notification_items
      where org_id = ${orgId}::uuid and user_id = ${userId}::uuid and app = ${app}
-       and archived_at is null ${options.unreadOnly ? sql`and read_at is null` : sql``} ${kinds}
+       and ${options.archived ? sql`archived_at is not null` : sql`archived_at is null`}
+       ${options.unreadOnly ? sql`and read_at is null` : sql``} ${kinds} ${only(options.within)}
+       ${options.before ? sql`and created_at < ${options.before.toISOString()}::timestamptz` : sql``}
      order by created_at desc, id desc
      limit ${limit}`);
   return rows(found).map((row) => ({
@@ -256,15 +282,67 @@ export async function listNotifications(
 export async function countUnreadNotifications(
   db: NotificationExecutor,
   scope: NotificationReader,
+  options: { readonly within?: NotificationsWithin } = {},
 ): Promise<number> {
   const { orgId, app, userId } = reader(scope);
   const [row] = rows(
     await db.execute(sql`
       select count(*)::int as n from core.notification_items
        where org_id = ${orgId}::uuid and user_id = ${userId}::uuid and app = ${app}
-         and read_at is null and archived_at is null`),
+         and read_at is null and archived_at is null ${only(options.within)}`),
   );
   return Number(row?.n ?? 0);
+}
+
+/** How many notifications of each kind the reader has from one app. A kind with none is left out. */
+export async function countNotificationsByKind(
+  db: NotificationExecutor,
+  scope: NotificationReader,
+  options: { readonly within?: NotificationsWithin } = {},
+): Promise<KindCount[]> {
+  const { orgId, app, userId } = reader(scope);
+  const found = await db.execute(sql`
+    select kind, count(*) filter (where archived_at is null)::int as listed,
+           count(*) filter (where archived_at is null and read_at is null)::int as unread,
+           count(*) filter (where archived_at is not null)::int as archived
+      from core.notification_items
+     where org_id = ${orgId}::uuid and user_id = ${userId}::uuid and app = ${app} ${only(options.within)}
+     group by kind order by kind`);
+  return rows(found).map((row) => ({
+    kind: String(row.kind),
+    listed: Number(row.listed),
+    unread: Number(row.unread),
+    archived: Number(row.archived),
+  }));
+}
+
+/** Which of the reader's own notifications among `ids` they have read or put away. */
+export async function settledNotifications(
+  db: NotificationExecutor,
+  scope: NotificationReader,
+  ids: readonly string[],
+): Promise<Set<string>> {
+  const { orgId, app, userId } = reader(scope);
+  const list = idList(ids);
+  if (list.length === 0) return new Set();
+  const found = await db.execute(sql`
+    select id from core.notification_items
+     where org_id = ${orgId}::uuid and user_id = ${userId}::uuid and app = ${app}
+       and (read_at is not null or archived_at is not null) and ${inIds(list)}`);
+  return new Set(rows(found).map((row) => String(row.id)));
+}
+
+/** Whether the reader ever read one of an app's notifications in this organization. */
+export async function hasReadNotifications(
+  db: NotificationExecutor,
+  scope: NotificationReader,
+): Promise<boolean> {
+  const { orgId, app, userId } = reader(scope);
+  const found = await db.execute(sql`
+    select id from core.notification_items
+     where org_id = ${orgId}::uuid and user_id = ${userId}::uuid and app = ${app} and read_at is not null
+     limit 1`);
+  return rows(found).length > 0;
 }
 
 /** Marks the reader's own notifications read: the ids given, or all of them. Returns how many changed. */
@@ -272,6 +350,7 @@ export async function markNotificationsRead(
   db: NotificationExecutor,
   scope: NotificationReader,
   ids?: readonly string[],
+  options: { readonly within?: NotificationsWithin; readonly listedOnly?: boolean } = {},
 ): Promise<number> {
   const { orgId, app, userId } = reader(scope);
   const list = ids ? idList(ids) : null;
@@ -280,24 +359,66 @@ export async function markNotificationsRead(
     update core.notification_items set read_at = now(), updated_at = now()
      where org_id = ${orgId}::uuid and user_id = ${userId}::uuid and app = ${app}
        and read_at is null ${list ? sql`and ${inIds(list)}` : sql``}
+       ${options.listedOnly ? sql`and archived_at is null` : sql``} ${only(options.within)}
     returning id`);
   return rows(changed).length;
 }
 
-/** Puts the reader's own notifications away (kept for the record, never listed again) and marks them read. */
+/** Marks the reader's own notifications unread again. Returns how many changed. */
+export async function markNotificationsUnread(
+  db: NotificationExecutor,
+  scope: NotificationReader,
+  ids: readonly string[],
+  options: { readonly within?: NotificationsWithin } = {},
+): Promise<number> {
+  const { orgId, app, userId } = reader(scope);
+  const list = idList(ids);
+  if (list.length === 0) return 0;
+  const changed = await db.execute(sql`
+    update core.notification_items set read_at = null, updated_at = now()
+     where org_id = ${orgId}::uuid and user_id = ${userId}::uuid and app = ${app}
+       and read_at is not null and ${inIds(list)} ${only(options.within)}
+    returning id`);
+  return rows(changed).length;
+}
+
+/**
+ * Puts the reader's own notifications away (kept for the record, not listed) and marks them read.
+ * With `keepUnread` the read state stays, for an app that can bring them back.
+ */
 export async function archiveNotifications(
   db: NotificationExecutor,
   scope: NotificationReader,
   ids: readonly string[],
+  options: { readonly within?: NotificationsWithin; readonly keepUnread?: boolean } = {},
 ): Promise<number> {
   const { orgId, app, userId } = reader(scope);
   const list = idList(ids);
   if (list.length === 0) return 0;
   const changed = await db.execute(sql`
     update core.notification_items
-       set archived_at = now(), read_at = coalesce(read_at, now()), updated_at = now()
+       set archived_at = now(), read_at = ${options.keepUnread ? sql`read_at` : sql`coalesce(read_at, now())`},
+           updated_at = now()
      where org_id = ${orgId}::uuid and user_id = ${userId}::uuid and app = ${app}
-       and archived_at is null and ${inIds(list)}
+       and archived_at is null and ${inIds(list)} ${only(options.within)}
+    returning id`);
+  return rows(changed).length;
+}
+
+/** Lists the reader's own notifications again after they were put away. Returns how many changed. */
+export async function restoreNotifications(
+  db: NotificationExecutor,
+  scope: NotificationReader,
+  ids: readonly string[],
+  options: { readonly within?: NotificationsWithin } = {},
+): Promise<number> {
+  const { orgId, app, userId } = reader(scope);
+  const list = idList(ids);
+  if (list.length === 0) return 0;
+  const changed = await db.execute(sql`
+    update core.notification_items set archived_at = null, updated_at = now()
+     where org_id = ${orgId}::uuid and user_id = ${userId}::uuid and app = ${app}
+       and archived_at is not null and ${inIds(list)} ${only(options.within)}
     returning id`);
   return rows(changed).length;
 }
