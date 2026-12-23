@@ -37,7 +37,8 @@ describe.skipIf(!available)('files (integration)', async () => {
     await import('../files');
   const { exportEverything } = await import('../export-everything');
   const { purgeExpiredTrash } = await import('../admin-trash');
-  const { hasPermission } = await import('@/server/rbac/permissions');
+  const { changeItemLifecycle } = await import('../items');
+  const { permissionsFor } = await import('@/server/rbac/permissions');
   const { NotFoundError, ValidationError } = await import('@/server/http/errors');
 
   let fixture: Awaited<ReturnType<typeof createTestOrgs>>;
@@ -159,7 +160,7 @@ describe.skipIf(!available)('files (integration)', async () => {
     await expect(uploadFile(stranger, { itemId, file: note('x') })).rejects.toBeInstanceOf(NotFoundError);
     expect(await listItemFiles(stranger, otherItemId)).toEqual([]);
     // The route asks for `file:write` before it calls the service.
-    expect(hasPermission('viewer', 'file:write')).toBe(false);
+    expect(permissionsFor(['viewer'])).not.toContain('file:write');
   });
 
   it('no longer lists or opens a removed file', async () => {
@@ -195,6 +196,21 @@ describe.skipIf(!available)('files (integration)', async () => {
     expect(Buffer.from((await readFileForDownload(ctx, file.id, false)).body).toString()).toBe('new home');
     await deleteFile(ctx, file.id);
     expect(await documents(file.id)).toMatchObject([{ gone: true }]);
+  });
+
+  it('leaves a removed file removed when its item comes back from the trash', async () => {
+    const ctx = await ctxFor(org, 'owner');
+    const kept = await uploadFile(ctx, { itemId, file: note('kept') });
+    const removed = await uploadFile(ctx, { itemId, file: note('removed') });
+    await deleteFile(ctx, removed.id);
+    await changeItemLifecycle(ctx, itemId, 'delete');
+    await changeItemLifecycle(ctx, itemId, 'restore');
+    const listed = (await listItemFiles(ctx, itemId)).map((row) => row.id);
+    expect(listed).toContain(kept.id);
+    expect(listed).not.toContain(removed.id);
+    expect(Buffer.from((await readFileForDownload(ctx, kept.id, false)).body).toString()).toBe('kept');
+    await expect(readFileForDownload(ctx, removed.id, false)).rejects.toBeInstanceOf(NotFoundError);
+    expect(await documents(removed.id)).toMatchObject([{ gone: true }]);
   });
 
   it('keeps an old Office file under its own kind, as a download', async () => {
