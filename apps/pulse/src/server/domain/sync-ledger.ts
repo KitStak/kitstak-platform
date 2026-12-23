@@ -354,15 +354,17 @@ async function syncCollections(
   feed: readonly PulseCollectionRow[],
   from: string,
 ): Promise<void> {
+  const gone = feed.filter((row) => !row.live).map((row) => row.invoiceId);
   await db.execute(
     sql`WITH feed AS (
-          SELECT * FROM jsonb_to_recordset(${JSON.stringify(feed)}::jsonb)
+          SELECT * FROM jsonb_to_recordset(${JSON.stringify(feed.filter((row) => row.live))}::jsonb)
             AS f("invoiceId" uuid, "customerId" uuid, "number" text, "issueDate" date, "currency" text,
                  "totalCents" bigint, "collectedCents" bigint, "balanceCents" bigint)
         ), gone AS (
           DELETE FROM pulse.invoice_collections c
-           WHERE c.org_id = ${ctx.orgId} AND c.issue_date >= ${from}::date
-             AND NOT EXISTS (SELECT 1 FROM feed f WHERE f."invoiceId" = c.invoice_id)
+           WHERE c.org_id = ${ctx.orgId}
+             AND (c.invoice_id IN (SELECT value::uuid FROM jsonb_array_elements_text(${JSON.stringify(gone)}::jsonb))
+                  OR (c.issue_date >= ${from}::date AND NOT EXISTS (SELECT 1 FROM feed f WHERE f."invoiceId" = c.invoice_id)))
         )
         INSERT INTO pulse.invoice_collections AS c
                (org_id, invoice_id, core_customer_id, invoice_number, issue_date, currency, total_cents, collected_cents, balance_cents)

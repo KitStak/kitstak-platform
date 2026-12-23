@@ -122,8 +122,8 @@ export async function feedForPulse(
 }
 
 /**
- * Sent invoices issued since `from`, and older ones that changed since then (an old invoice paid
- * today), with what each collected. Null when Ledger cannot be read. Never throws.
+ * Invoices issued since `from`, and older ones that changed since then (an old invoice paid or voided
+ * today), with what each collected. Drafts are left out. Null when Ledger cannot be read. Never throws.
  */
 export async function collectionsForPulse(
   db: BridgeExecutor,
@@ -140,16 +140,17 @@ export async function collectionsForPulse(
       number: string | null;
       issue_date: string;
       currency: string;
+      live: boolean;
       total: string;
       collected: string;
       balance: string;
     }>(
       db,
       sql`select id::text, customer_id::text, number, issue_date::text, currency, total_cents::text as total,
-                 applied_cents::text as collected, balance_cents::text as balance
+                 applied_cents::text as collected, balance_cents::text as balance,
+                 (status in ('sent', 'partially_paid', 'paid') and deleted_at is null) as live
             from ledger.invoices
-           where org_id = ${orgId}::uuid and kind = 'invoice' and status in ('sent', 'partially_paid', 'paid')
-             and deleted_at is null and not is_sample
+           where org_id = ${orgId}::uuid and kind = 'invoice' and status <> 'draft' and not is_sample
              and (issue_date >= ${range.from}::date or updated_at >= ${range.from}::date)
            order by id`,
     );
@@ -159,6 +160,7 @@ export async function collectionsForPulse(
       number: row.number,
       issueDate: row.issue_date,
       currency: row.currency,
+      live: row.live,
       totalCents: row.total,
       collectedCents: row.collected,
       balanceCents: row.balance,

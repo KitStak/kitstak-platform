@@ -207,6 +207,13 @@ describe.skipIf(!ready)('invoice.paid.v1 reaches Pulse', () => {
     );
     expect((await runLedgerSync(owner, 'cron')).status).toBe('ok');
     expect(await collected()).toEqual({ [kept]: ['0', '10000'], [old]: ['7000', '3000'] });
+    // The old one too, although it was issued before the window.
+    await pool.query(
+      `update ledger.invoices set applied_cents = 0, balance_cents = 10000, status = 'void', void_reason = 'Wrong customer', updated_at = now() where id = $1`,
+      [old],
+    );
+    expect((await runLedgerSync(owner, 'cron')).status).toBe('ok');
+    expect(await collected()).toEqual({ [kept]: ['0', '10000'] });
   });
 
   it('another workspace keeps its own event and its own rows', async () => {

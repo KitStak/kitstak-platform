@@ -280,6 +280,8 @@ export interface PulseCollectionRow {
   readonly issueDate: string;
   readonly currency: string;
   readonly totalCents: string;
+  /** False once the invoice was voided or deleted: it no longer counts anywhere. */
+  readonly live: boolean;
   /** Payments applied. Credits and write offs lower the balance and are not in here. */
   readonly collectedCents: string;
   readonly balanceCents: string;
