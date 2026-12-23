@@ -5,6 +5,7 @@ import { formatWhen } from '@/lib/dates';
 const VERBS: Readonly<Record<string, string>> = {
   'person.created': 'Added the person',
   'person.updated': 'Changed details',
+  'person.department_changed': 'Changed the department',
   'person.removed': 'Removed the person',
   'person.pin_reset': 'Made a new kiosk PIN',
   'person.badge_set': 'Set a badge',
@@ -37,6 +38,11 @@ const FIELD_WORDS: Readonly<Record<string, string>> = {
 
 /** Which fields an update changed, in words. Only fields the reader may see are in the row (the server redacted it). */
 function changed(entry: ActivityDto): string | null {
+  if (entry.verb === 'person.department_changed') {
+    const code = (side: Record<string, unknown> | null) =>
+      typeof side?.departmentCode === 'string' ? side.departmentCode : 'none';
+    return `${code(entry.before)} to ${code(entry.after)}`;
+  }
   if (entry.verb !== 'person.updated' || !entry.before || !entry.after) return null;
   const words = Object.keys(entry.after)
     .filter(
