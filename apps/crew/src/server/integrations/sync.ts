@@ -24,6 +24,7 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { jobMayRun } from '@kitstak/entitlements';
 import { db, type Executor } from '@/server/db';
 import { scoped } from '@/server/db/scope';
+import { runUnitOfWork } from '@/server/db/unit-of-work';
 import { laborClasses, people, planInputs, planSignals, settings, sites } from '@/server/db/schema';
 import { addDays } from '@/lib/dates';
 import { inTx, rows, todayInZone, type DomainContext } from '@/server/domain/_shared';
@@ -670,6 +671,11 @@ export const syncNow = scoped(async function syncNow(
  * was waiting before it began.
  */
 async function drainWorkflows(ctx: DomainContext, wmsHere: boolean, trigger: 'page' | 'cron') {
+  // The state reader never throws and reads a failed check as "not here". The warehouse published
+  // the event, so it exists: only a workspace whose plan does not let Crew use the warehouse closes
+  // it. Anything else was a failed read and is tried again. Read before the delivery holds a
+  // connection, so a pool of one connection is enough.
+  const wmsOff = !wmsHere && (await orgSiblingLevels(ctx.orgId, ['wms'], 'write')).wms === 'off';
   for (let i = 0; i < 10; i += 1) {
     const result = await deliverWorkflow(
       db as unknown as EventExecutor,
@@ -677,18 +683,21 @@ async function drainWorkflows(ctx: DomainContext, wmsHere: boolean, trigger: 'pa
       'work_order.released.v1',
       'crew',
       async () => (await orgCrewAccess({ id: ctx.orgId, slug: ctx.orgSlug })) === 'full',
-      async (_tx, event) => {
-        if (event.tenantId !== ctx.orgId) throw new Error('Wrong workspace');
-        if (!wmsHere) {
-          // The state reader never throws and reads a failed check as "not here". The warehouse
-          // published this, so it exists: only a workspace whose plan does not let Crew use the
-          // warehouse closes the event. Anything else was a failed read and is tried again.
-          if ((await orgSiblingLevels(ctx.orgId, ['wms'], 'write')).wms === 'off') return;
-          throw new Error('Source availability unknown');
-        }
-        if ((await runAppSync(ctx, 'wms', trigger)).status !== 'ok')
-          throw new Error('Source refresh incomplete');
-      },
+      // The pull writes on the delivery's own connection, so its rows and the receipt commit together.
+      (tx, event) =>
+        runUnitOfWork(
+          tx as unknown as Parameters<typeof runUnitOfWork>[0],
+          async () => {
+            if (event.tenantId !== ctx.orgId) throw new Error('Wrong workspace');
+            if (!wmsHere) {
+              if (wmsOff) return;
+              throw new Error('Source availability unknown');
+            }
+            if ((await runAppSync(ctx, 'wms', trigger)).status !== 'ok')
+              throw new Error('Source refresh incomplete');
+          },
+          { dryRun: false, beforeCommit: async () => undefined },
+        ),
       { fold: true },
     );
     if (result !== 'delivered') break;
