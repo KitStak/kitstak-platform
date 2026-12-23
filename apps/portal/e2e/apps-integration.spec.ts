@@ -317,7 +317,7 @@ test.describe('one suite: the same banner and lock screen in every app', () => {
     }
     expect(consoleErrors, 'no console error on the view only WMS dashboard').toEqual([]);
     await openViewOnly(`${APP_URLS.wms}/clients`);
-    const createClient = page.getByRole('button', { name: 'Create client' }).first();
+    const createClient = page.getByRole('button', { name: 'New client' }).first();
     await expect(createClient).toHaveAttribute('data-plan-write', '', { timeout: 30_000 });
     await expect(createClient).toHaveCSS('opacity', '0.55');
     await expectDialog(() => createClient.click());
@@ -349,7 +349,7 @@ test.describe('one suite: the same banner and lock screen in every app', () => {
       await expect(page).toHaveURL(new RegExp(`^${APP_URLS.pulse}/$`));
     }
     await openViewOnly(`${APP_URLS.pulse}/labor?tab=rates`);
-    const addClass = page.getByRole('button', { name: /Add a labor class/ }).first();
+    const addClass = page.getByRole('button', { name: 'New labor class' }).first();
     await expect(addClass).toHaveAttribute('data-plan-write', '', { timeout: 30_000 });
     await expectDialog(() => addClass.click());
     for (const path of ['/welcome', '/jobs/new']) {

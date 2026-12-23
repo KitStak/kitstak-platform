@@ -265,7 +265,7 @@ test.describe("round 5: an account made in the WMS is nobody's proof of a mailbo
         data: {},
       });
       expect(reset.status()).toBe(409);
-      expect(((await reset.json()) as { error?: string }).error).toContain(
+      expect(((await reset.json()) as { error?: { message?: string } }).error?.message).toContain(
         'only they can change their password',
       );
       expect(
