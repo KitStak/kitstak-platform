@@ -14,12 +14,12 @@
  *
  * Read per call (not cached at import) so tests can toggle the switch.
  */
+import { createSiblingLevelReader } from '@kitstak/entitlements/app-readers';
 import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import 'server-only';
 import {
   getModuleAccess,
   isDevAllowAll,
-  siblingLevel,
   type EntitlementsDb,
   type Module,
   type ModuleAccess,
@@ -67,6 +67,9 @@ export type OrgModuleAccess = Readonly<Record<keyof OrgModuleFlags, ModuleAccess
 /**
  * Every KitStak module's access level for the org (the shell: app switcher and sibling panels).
  * Fails closed per module on read errors (`locked`), so a billing hiccup only hides integrations.
+ * Stays local (T-13): the other apps read one row of flags and fail whole (`createModuleFlagsReader`
+ * in `@kitstak/entitlements/app-readers`); the CRM reads an access level per module and fails per
+ * module, and no other app does.
  */
 export async function orgModuleAccess(orgId: string): Promise<OrgModuleAccess> {
   if (offlineEntitlements())
@@ -110,14 +113,11 @@ export async function orgSiblingLevel(
   use: SiblingUse,
   capability?: string,
 ): Promise<SiblingLevel> {
-  if (offlineEntitlements()) return 'full';
-  try {
-    // getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
-    return siblingLevel(
-      await getModuleAccess(db as unknown as EntitlementsDb, orgId, module, capability),
-      use,
-    );
-  } catch {
-    return 'off';
-  }
+  return readSiblingLevel(orgId, module, use, capability);
 }
+// getModuleAccess reads a cached answer below full again, so a payment shows on the next request.
+const readSiblingLevel = createSiblingLevelReader({
+  onReadFailure: 'off',
+  access: (orgId, module, capability) =>
+    getModuleAccess(db as unknown as EntitlementsDb, orgId, module, capability),
+});

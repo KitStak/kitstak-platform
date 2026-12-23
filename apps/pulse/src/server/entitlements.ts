@@ -7,6 +7,7 @@ import { disabledFeatures } from '@kitstak/entitlements/read';
  *   pnpm --filter @kitstak/entitlements grant grant <org-slug> pulse
  * Also exposes sibling-module flags for the app switcher and integration feature detection.
  */
+import { createModuleFlagsReader, createSiblingLevelReader } from '@kitstak/entitlements/app-readers';
 import { offlineEntitlements } from '@kitstak/entitlements/dev';
 import 'server-only';
 import {
@@ -67,14 +68,19 @@ export type ModuleFlags = Readonly<Record<Module, boolean>>;
 
 /** Every module's entitlement for the org (app switcher + integration UI gating). */
 export async function orgModuleFlags(orgId: string): Promise<ModuleFlags> {
-  if (offlineEntitlements())
-    return { crm: true, wms: true, projects: true, pulse: true, crew: true, ledger: true };
-  return await asSystem(
-    'entitlement check (core.entitlements)',
-    () => moduleFlags(entitlementsDb(), orgId),
-    orgId,
-  );
+  return readModuleFlags(orgId);
 }
+// A failed read throws here (Crew and Ledger answer locked instead): kept as it was.
+const readModuleFlags = createModuleFlagsReader({
+  onReadFailure: 'throw',
+  read: (orgId) =>
+    asSystem('entitlement check (core.entitlements)', () => moduleFlags(entitlementsDb(), orgId), orgId),
+});
+// orgModuleAccess reads a cached answer below full again, so a payment shows on the next request.
+const readSiblingLevel = createSiblingLevelReader({
+  onReadFailure: 'throw',
+  access: (orgId, module, capability) => orgModuleAccess(orgId, module, capability),
+});
 
 /**
  * What Pulse may do with a sibling app's data (CR-4, F-127): `read` shows it at full access and
@@ -88,9 +94,7 @@ export async function orgSiblingLevel(
   use: SiblingUse,
   capability?: string,
 ): Promise<SiblingLevel> {
-  if (offlineEntitlements()) return 'full';
-  // orgModuleAccess reads a cached answer below full again, so a payment shows on the next request.
-  return siblingLevel(await orgModuleAccess(orgId, module, capability), use);
+  return readSiblingLevel(orgId, module, use, capability);
 }
 
 export type SiblingLevels<M extends Module> = Readonly<Record<M, SiblingLevel>>;
