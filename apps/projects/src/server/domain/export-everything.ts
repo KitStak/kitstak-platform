@@ -45,9 +45,10 @@ type Row = Record<string, unknown>;
 function isWorkspaceAdmin(ctx: DomainContext): boolean {
   return (
     ctx.actorKind === 'user' &&
-    (ctx.orgRole === 'owner' || ctx.orgRole === 'admin') &&
+    // Owners and admins hold this one; no other template does.
     orgAllows(ctx, ctx.orgRole, 'workspace:manage') &&
-    // The same test that shows a person every private space and private project.
+    // The same test that shows a person every private space and private project: it asks for an
+    // owner or admin template that reaches every project.
     implicitProjectReach(ctx.assignments, ctx.orgRole, 'private') === 'all'
   );
 }
