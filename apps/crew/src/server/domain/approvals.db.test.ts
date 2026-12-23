@@ -313,7 +313,7 @@ describe.skipIf(!ready)('Crew Phase 4: approve hours and export', { timeout: 120
       { code: 'CONFLICT' },
     );
     const [notice] = await org.query<{ kind: string }>(
-      "select kind from crew.notifications where org_id = $1 and user_id = $2 and kind = 'week_approved'",
+      "select kind from core.notification_items where app = 'crew' and org_id = $1 and user_id = $2 and kind = 'week_approved'",
       [org.orgId, payroll.userId],
     );
     expect(notice?.kind).toBe('week_approved');
@@ -559,7 +559,7 @@ describe.skipIf(!ready)('Crew Phase 4: approve hours and export', { timeout: 120
     expect(logged?.after.reason).toBe('Ben worked Friday too');
     expect(
       await org.query(
-        "select 1 from crew.notifications where org_id = $1 and user_id = $2 and kind = 'week_reopened'",
+        "select 1 from core.notification_items where app = 'crew' and org_id = $1 and user_id = $2 and kind = 'week_reopened'",
         [org.orgId, supervisor.userId],
       ),
     ).toHaveLength(1);

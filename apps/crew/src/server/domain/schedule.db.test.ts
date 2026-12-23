@@ -403,10 +403,10 @@ describe.skipIf(!ready)('Crew Phase 2: schedule', { timeout: 30_000 }, () => {
       ]);
       expect(both.map((result) => result.notices).sort()).toEqual([0, 1]);
       expect((await listMyNotices(coworker)).items).toHaveLength(1);
-      await org.query('delete from crew.notifications where org_id = $1 and user_id = $2', [
-        org.orgId,
-        coworker.userId,
-      ]);
+      await org.query(
+        "delete from core.notification_items where app = 'crew' and org_id = $1 and user_id = $2",
+        [org.orgId, coworker.userId],
+      );
     });
 
     it('keeps email in the local outbox when no mail key is set, and never sends it twice', async () => {
@@ -655,7 +655,7 @@ describe.skipIf(!ready)('Crew Phase 2: schedule', { timeout: 30_000 }, () => {
              select 'shifts', count(*)::int from crew.shifts where org_id = $1 union all
              select 'assignments', count(*)::int from crew.shift_assignments where org_id = $1 union all
              select 'requests', count(*)::int from crew.shift_requests where org_id = $1 union all
-             select 'notices', count(*)::int from crew.notifications where org_id = $1 union all
+             select 'notices', count(*)::int from core.notification_items where app = 'crew' and org_id = $1 union all
              select 'outbox', count(*)::int from crew.outbox_email where org_id = $1) x order by t`,
           [org.orgId],
         )

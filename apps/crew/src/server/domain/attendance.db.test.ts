@@ -392,7 +392,7 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
       requestTimeOff(worker, { typeId: pto, startDate: addDays(start, 1), endDate: addDays(start, 1) }),
     ).rejects.toThrow(/already asked/);
     const notice = await org.query<{ kind: string }>(
-      "select kind from crew.notifications where org_id = $1 and user_id = $2 and kind = 'time_off_asked'",
+      "select kind from core.notification_items where app = 'crew' and org_id = $1 and user_id = $2 and kind = 'time_off_asked'",
       [org.orgId, supervisor.userId],
     );
     expect(notice).toHaveLength(1);
@@ -405,7 +405,7 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
       -480, -480,
     ]);
     const approvedNotice = await org.query<{ kind: string }>(
-      "select kind from crew.notifications where org_id = $1 and user_id = $2 and kind = 'time_off_approved'",
+      "select kind from core.notification_items where app = 'crew' and org_id = $1 and user_id = $2 and kind = 'time_off_approved'",
       [org.orgId, worker.userId],
     );
     expect(approvedNotice).toHaveLength(1);
@@ -443,7 +443,7 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
       note: 'Inventory count that day, please pick another',
     });
     const rows = await org.query<{ kind: string }>(
-      "select kind from crew.notifications where org_id = $1 and user_id = $2 and kind = 'time_off_declined'",
+      "select kind from core.notification_items where app = 'crew' and org_id = $1 and user_id = $2 and kind = 'time_off_declined'",
       [org.orgId, worker.userId],
     );
     expect(rows).toHaveLength(1);
@@ -566,7 +566,7 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
     await publishWeek(owner, { siteId: site, weekStart: next, email: false });
     await reportMissedShift(worker, { shiftId: shift, note: 'Dentist' });
     const rows = await org.query<{ kind: string; params: { name: string } }>(
-      "select kind, params from crew.notifications where org_id = $1 and user_id = $2 and kind = 'called_out'",
+      "select kind, params from core.notification_items where app = 'crew' and org_id = $1 and user_id = $2 and kind = 'called_out'",
       [org.orgId, supervisor.userId],
     );
     expect(rows).toHaveLength(1);
