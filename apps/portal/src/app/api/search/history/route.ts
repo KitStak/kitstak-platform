@@ -4,6 +4,7 @@
  * (`core.search_pick`), their search log lines and their questions. Nothing about a teammate.
  */
 import { enforceRateLimit } from '@kitstak/billing/server';
+import { portalErrorResponse, type PortalErrorStatus } from '@/server/api-error';
 import { db } from '@/server/db';
 import { errorTag } from '@/server/search/context';
 import { clearHistory } from '@/server/search/picks';
@@ -14,7 +15,10 @@ export const dynamic = 'force-dynamic';
 
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 
+function answer(ok: true, status: 200): Response;
+function answer(ok: false, status: PortalErrorStatus): Response;
 function answer(ok: boolean, status: number): Response {
+  if (!ok) return portalErrorResponse(status as PortalErrorStatus);
   return Response.json({ ok }, { status, headers: NO_STORE });
 }
 

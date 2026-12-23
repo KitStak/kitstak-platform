@@ -29,7 +29,7 @@ it('leaves the queue untouched when the link owner migration is missing', async 
     new Request('https://example.invalid', { headers: { authorization: 'Bearer test-only' } }),
   );
   expect(result.status).toBe(503);
-  expect(await result.json()).toEqual({ ok: false, error: 'link_graph_unavailable' });
+  expect(await result.json()).toMatchObject({ ok: false, error: { code: 'link_graph_unavailable' } });
   expect(m.query).toHaveBeenCalledOnce();
   expect(m.connect).not.toHaveBeenCalled();
 });
@@ -126,7 +126,7 @@ it('rejects a misdirected Preview scheduler before connecting', async () => {
       new Request('https://example.invalid', { headers: { authorization: 'Bearer test-only' } }),
     );
     expect(r.status).toBe(503);
-    expect(await r.json()).toEqual({ ok: false, error: 'preview_target_mismatch' });
+    expect(await r.json()).toMatchObject({ ok: false, error: { code: 'preview_target_mismatch' } });
     expect(m.query).not.toHaveBeenCalled();
     m.env.DATABASE_URL =
       'postgresql://kitstak_portal.umnaggtdhbchktjuqwef@aws-1-us-west-1.pooler.supabase.com:6543/postgres';

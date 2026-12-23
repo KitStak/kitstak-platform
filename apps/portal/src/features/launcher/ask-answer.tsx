@@ -283,7 +283,7 @@ function body({ state, onAsk }: AskAnswerProps): ReactNode {
   const { response } = state;
   const question = state.question ?? '';
   if (response === null) return <p className="text-md text-fg-secondary">Working it out…</p>;
-  if (!response.ok) return <Message title={response.error} />;
+  if (!response.ok) return <Message title={response.error.message} />;
   switch (response.status) {
     case 'answer':
       return response.answer.intent === 'overhead' ? (
@@ -337,7 +337,7 @@ function body({ state, onAsk }: AskAnswerProps): ReactNode {
 function announcement(state: AskState): string {
   const { response } = state;
   if (state.status === 'loading' || response === null) return 'Working it out.';
-  if (!response.ok) return response.error;
+  if (!response.ok) return response.error.message;
   switch (response.status) {
     case 'answer':
       return response.answer.sentence;
