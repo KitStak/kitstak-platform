@@ -37,11 +37,18 @@ import {
   Tooltip,
   useModKey,
 } from '@/components/ui';
-import { useUnreadCount } from '@/lib/hooks/use-data';
+import { useProjects, useUnreadCount } from '@/lib/hooks/use-data';
+import { usePrograms } from '@/lib/hooks/use-programs';
 import { routes } from '@/lib/routes';
 import { Logo, ProjectsMark } from './logo';
 import { OrgSwitcher } from './org-switcher';
-import { createMenuFor, type CreateItemId, type CreateTarget } from './create-menu';
+import {
+  createMenuFor,
+  hasBuildPlace,
+  hasTaskPlace,
+  type CreateItemId,
+  type CreateTarget,
+} from './create-menu';
 import { useShell } from './shell-context';
 import { useOnboardingStore } from '@/features/onboarding/store';
 import { RunningTimerPill } from '@/features/task/running-timer-pill';
@@ -124,12 +131,20 @@ export function TopBar() {
   const setMobileNavOpen = useShellStore((state) => state.setMobileNavOpen);
   const unread = useUnreadCount();
   const count = unread.data?.count ?? 0;
-  // What this person can create: by right, feature and plan (create-menu.ts).
+  const projects = useProjects();
+  // The same cache entry as the sidebar and the build form of quick add.
+  const programs = usePrograms({}, { staleTime: 60_000 });
+  // What this person can create: by right, feature, plan and whether quick add has a place to offer
+  // them (create-menu.ts).
   const createItems = createMenuFor({
     can,
     readOnly: plan?.access === 'read_only',
     automationsEnabled,
+    canAddTask: hasTaskPlace(projects.data),
+    canAddBuild: hasBuildPlace(projects.data, programs.data),
   });
+  // The button beside the menu is the New task entry, so it goes when that entry does.
+  const offersTask = createItems.some((item) => item.id === 'task');
   const runCreate = (target: CreateTarget) => {
     if (target.kind === 'quick-add') openQuickAdd(target.mode ? { mode: target.mode } : undefined);
     else if (target.kind === 'page') router.push(target.href);
@@ -190,62 +205,70 @@ export function TopBar() {
             </span>
           </button>
         </Tooltip>
-        <div role="group" aria-label="Create" className="inline-flex items-stretch">
-          <Tooltip
-            content={
-              <span className="flex items-center gap-1.5">
-                New task <Kbd>C</Kbd>
-              </span>
-            }
-          >
-            <Button
-              size="sm"
-              // App chrome is never the crimson button: the page keeps its one primary (UI-NOISE.md rule 3).
-              variant="secondary"
-              leadingIcon={<Plus aria-hidden />}
-              onClick={() => openQuickAdd()}
-              data-testid="topbar-quick-add"
-              aria-keyshortcuts="C"
-              className="h-8 sm:rounded-r-none"
-            >
-              <span className="hidden sm:inline">New task</span>
-              <span className="sr-only sm:hidden">New task</span>
-            </Button>
-          </Tooltip>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                size="sm"
-                variant="secondary"
-                aria-label="More ways to create"
-                className="-ml-px hidden h-8 rounded-l-none px-1.5 sm:inline-flex"
-                data-testid="topbar-create-menu"
+        {createItems.length > 0 ? (
+          <div role="group" aria-label="Create" className="inline-flex items-stretch">
+            {offersTask ? (
+              <Tooltip
+                content={
+                  <span className="flex items-center gap-1.5">
+                    New task <Kbd>C</Kbd>
+                  </span>
+                }
               >
-                <ChevronDown aria-hidden />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-72">
-              {createItems.map((item, index) => {
-                const Icon = CREATE_ICONS[item.id];
-                const previous = createItems[index - 1];
-                return (
-                  <Fragment key={item.id}>
-                    {previous && previous.group !== item.group ? <DropdownMenuSeparator /> : null}
-                    <DropdownMenuItem
-                      icon={<Icon aria-hidden />}
-                      shortcut={item.shortcut}
-                      description={item.description}
-                      onSelect={() => runCreate(item.target)}
-                      data-testid={item.testId}
-                    >
-                      {item.label}
-                    </DropdownMenuItem>
-                  </Fragment>
-                );
-              })}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+                <Button
+                  size="sm"
+                  // App chrome is never the crimson button: the page keeps its one primary (UI-NOISE.md rule 3).
+                  variant="secondary"
+                  leadingIcon={<Plus aria-hidden />}
+                  onClick={() => openQuickAdd()}
+                  data-testid="topbar-quick-add"
+                  aria-keyshortcuts="C"
+                  className="h-8 sm:rounded-r-none"
+                >
+                  <span className="hidden sm:inline">New task</span>
+                  <span className="sr-only sm:hidden">New task</span>
+                </Button>
+              </Tooltip>
+            ) : null}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  aria-label="More ways to create"
+                  className={
+                    offersTask
+                      ? '-ml-px hidden h-8 rounded-l-none px-1.5 sm:inline-flex'
+                      : 'hidden h-8 px-1.5 sm:inline-flex'
+                  }
+                  data-testid="topbar-create-menu"
+                >
+                  <ChevronDown aria-hidden />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-72">
+                {createItems.map((item, index) => {
+                  const Icon = CREATE_ICONS[item.id];
+                  const previous = createItems[index - 1];
+                  return (
+                    <Fragment key={item.id}>
+                      {previous && previous.group !== item.group ? <DropdownMenuSeparator /> : null}
+                      <DropdownMenuItem
+                        icon={<Icon aria-hidden />}
+                        shortcut={item.shortcut}
+                        description={item.description}
+                        onSelect={() => runCreate(item.target)}
+                        data-testid={item.testId}
+                      >
+                        {item.label}
+                      </DropdownMenuItem>
+                    </Fragment>
+                  );
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        ) : null}
         <nav aria-label="Quick actions" className="flex shrink-0 items-center gap-0.5">
           {/* The sidebar's Inbox link carries the unread count; the bell shows only where the sidebar is a drawer. */}
           <Link

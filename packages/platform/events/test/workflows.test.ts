@@ -159,7 +159,10 @@ for (const [type, source, payload] of cases) {
   it(type + ' checks the source and workspace before publishing', async () => {
     const org = randomUUID();
     const input = envelope(org);
-    const execute = vi.fn().mockResolvedValue({ rows: live.map((consumer) => ({ consumer })) });
+    const execute = vi
+      .fn()
+      .mockResolvedValueOnce({ rows: live.map((module) => ({ module })) })
+      .mockResolvedValue({ rows: [{ id: input.eventId }] });
     await expect(publishWorkflow({ execute }, org, 'portal', input)).rejects.toThrow();
     await expect(publishWorkflow({ execute }, randomUUID(), source, input)).rejects.toThrow();
     expect(execute).not.toHaveBeenCalled();
