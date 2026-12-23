@@ -583,20 +583,24 @@ The fixes named below are on `main`: PR #450 (`af489e9`), #457 (`fcca7c3`), #461
 | Projects        | Agent and API writes use `runUnitOfWork`                                                                                                             | Linked task create, Triage accept and build form answers. PR #467. Automations set off by these writes now run in a savepoint per action    |
 | Crew            | Time approval, pay period lock and kiosk punches each run in one transaction                                                                         | None                                                                                                                                        |
 
+WMS routes that call a carrier (`transaction: false`) are not wrapped by `defineRoute`; they open their own transaction.
+
 Left as they are, on purpose:
 
 - `retryPayment` (`packages/billing/src/server/payment.ts`): the gateway call comes first and the webhook brings
   the database in line.
 - Pulse `sync-ledger.ts`: a converging sync. A failed run is repeated and ends in the same state.
-- A gateway or carrier call is never inside the same transaction as the rows that record it. If the transaction
-  fails after the call, the charge or the label exists with no row. For labels only Stamps sends an idempotency
-  key, and the call log row rolls back with the transaction. A call log written outside the transaction would
-  close this.
+- A gateway or carrier call is not inside the same transaction as the rows that record it (the two gateway
+  exceptions are below). If the transaction fails after a carrier call, the label exists with no row. The carrier
+  call log is written on its own before the rows, so it names that label (`label-writes.test.ts`).
+- Two shipping labels bought for one order in the same moment are both recorded, and either can be voided.
+  Refusing the second would leave a paid label with no row.
+
+WMS `completePacking` checks and writes the order in one transaction. `voidLabel` and `createReturnLabel` read the
+labels and the order again after the carrier answered. A void of a label that was voided meanwhile is refused.
 
 Not settled by this audit:
 
-- Stale reads in WMS `completePacking` and `voidLabel`: the row is read before the carrier call and not read
-  again inside the transaction.
 - `requireSeat` (`auth-hooks.ts`) reads the seat count and then writes, with no lock. Two invites at the same
   moment can pass a limit of one.
 - `rejectSecondSubscription` and `checkout.ts` each make one gateway call inside a transaction.
