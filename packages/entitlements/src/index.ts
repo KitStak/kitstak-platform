@@ -29,3 +29,18 @@ export { siblingLevel, siblingShows, siblingsLevel, type SiblingLevel, type Sibl
 export { jobAccess, jobMayRun, type JobAccess, type JobLog, type JobMayRunInput } from './jobs';
 export { grantModule, releaseModule, revokeModule } from './grant';
 export { setEntitlement, type EntitlementWrite } from './write';
+export {
+  PLAN_READ_ONLY_CODE,
+  PLAN_READ_ONLY_MESSAGE,
+  createPlanGate,
+  planLockedMessage,
+  type PlanGate,
+  type PlanGateOptions,
+} from './plan-gate';
+export {
+  createModuleFlagsReader,
+  createSiblingLevelReader,
+  type ModuleFlags,
+  type ModuleFlagsReaderOptions,
+  type SiblingLevelReaderOptions,
+} from './app-readers';

@@ -11,7 +11,9 @@
     "./jobs": "./src/jobs.ts",
     "./sibling": "./src/sibling.ts",
     "./write": "./src/write.ts",
-    "./dev": "./src/dev.ts"
+    "./dev": "./src/dev.ts",
+    "./plan-gate": "./src/plan-gate.ts",
+    "./app-readers": "./src/app-readers.ts"
   },
   "scripts": {
     "lint": "eslint .",
