@@ -853,6 +853,10 @@ or be listed with its reason in `test/sensitive-paths.json`. A new grant path fa
    default role setter refuses them; the role editor does so only with Core roles.
 10. The Pulse and Crew settings screens still offer `manager` and `supervisor` as a default. The server refuses with
     a plain sentence.
+11. With Core roles, a Projects automation that makes a project for a set owner other than the person the automation
+    runs as is refused (`recipe-actor.ts` runs as `automation`; the won deal trigger passes `config.ownerId`,
+    `record-triggers.ts:611`). Owner decision before `projects` joins `KITSTAK_CORE_ROLE_APPS`: keep the refusal, or
+    check the owner once when a person saves the trigger.
 
 ## 6. Role regression test plan
 
