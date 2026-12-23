@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { sql } from 'drizzle-orm';
-import { loadAssignments } from '@kitstak/db/member-roles';
+import { loadAssignments, usesCoreRoles } from '@kitstak/db/member-roles';
 import {
   effectivePermissions,
   getPermission,
@@ -13,6 +13,7 @@ import {
   templatesOf,
 } from '@kitstak/permissions';
 import { changeRole, editorContext, rolePath } from '@/server/role-editor';
+import { ForbiddenPage } from '@/features/access/forbidden-page';
 import { db } from '@/server/db';
 
 async function save(form: FormData) {
@@ -33,7 +34,8 @@ export default async function Roles({
   searchParams: Promise<{ app?: string; saved?: string; error?: string }>;
 }) {
   const ctx = await editorContext();
-  if (!ctx) notFound();
+  // With Core roles off the page does not exist. With them on, it is the person's role that lacks it.
+  if (!ctx) return usesCoreRoles('core') ? <ForbiddenPage /> : notFound();
   const { orgId, userId } = ctx;
   const params = await searchParams;
   const app = ctx.apps.find((name) => name === params.app) ?? 'core';

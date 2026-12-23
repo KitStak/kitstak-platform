@@ -48,6 +48,7 @@ const records: Record<MatrixApp, Record<string, string>> = {
     missingImportBatchId: uuid(14),
     missingCustomerId: uuid(15),
     missingEstimateId: uuid(16),
+    missingVendorId: uuid(23),
   },
   portal: {},
   crew: {
@@ -57,6 +58,7 @@ const records: Record<MatrixApp, Record<string, string>> = {
     missingFileId: uuid(17),
     missingPayrollId: uuid(18),
     missingBatchId: uuid(19),
+    missingAgencyId: uuid(23),
   },
   wms: { warehouseId: uuid(8), hiddenWarehouseId: uuid(9), missingRecordId: uuid(22) },
 };
@@ -492,11 +494,11 @@ function mockServers(
 it.each([
   ['wms', 1206, 6],
   ['portal', 16, 8],
-  ['crm', 593, 8],
-  ['projects', 776, 8],
+  ['crm', 601, 8],
+  ['projects', 784, 8],
   ['pulse', 684, 6],
-  ['crew', 177, 11],
-  ['ledger', 128, 8],
+  ['crew', 200, 11],
+  ['ledger', 144, 8],
 ] as const)('uses isolated demo sessions for %s', async (app, pairs, count) => {
   const roles = mockServers(app);
   const report = await run(app);
@@ -653,9 +655,12 @@ it('keeps known denial codes when the server answers for the wrong plan', async 
   mockServers('ledger', { state: 'L' });
   const full = await run('ledger');
   expect(full.failed).toBe(full.pairs);
-  expect(
-    full.results.every((r) => r.baseline.code === 'NOT_ENTITLED' && r.candidate.code === 'NOT_ENTITLED'),
-  ).toBe(true);
+  // The baseline has no handler for the panels, so its answer there is the missing page, with no code.
+  for (const r of full.results)
+    expect([r.baseline.code, r.candidate.code], r.id).toEqual([
+      'baselineRouteAbsent' in r ? null : 'NOT_ENTITLED',
+      'NOT_ENTITLED',
+    ]);
 });
 
 it('fails unexpected denial codes without copying them into the report', async () => {
@@ -664,7 +669,10 @@ it('fails unexpected denial codes without copying them into the report', async (
   expect(report.failed).toBeGreaterThan(0);
   expect(report.failed).toBe(report.results.filter((r) => r.expected >= 400).length);
   for (const row of report.results.filter((r) => !r.pass)) {
-    expect([row.baseline.code, row.candidate.code]).toEqual(['OTHER', 'OTHER']);
+    expect([row.baseline.code, row.candidate.code], row.id).toEqual([
+      'baselineRouteAbsent' in row ? null : 'OTHER',
+      'OTHER',
+    ]);
   }
   expect(JSON.stringify(report)).not.toContain('secretResponse');
 });
@@ -856,30 +864,38 @@ it.each([
   expect(JSON.stringify(report)).not.toMatch(/private|@/);
 });
 
+const kitstakCrew = ['supervisor', 'viewer', 'payroll'];
+const crewRoles = [
+  ...kitstakCrew,
+  'owner',
+  'northwind-supervisor',
+  'lead',
+  'member1',
+  'member2',
+  'synthetic-admin',
+  'org-viewer',
+  'none',
+];
+
 it.each([
   ['baseline', undefined],
   ['baseline', 'V'],
   ['baseline', 'L'],
   ['candidate', undefined],
   ['candidate', 'L'],
-] as const)('fails Crew archive drift %s on %s', async (archiveFault, state) => {
+] as const)('fails drift %s on %s for the Crew routes added since', async (archiveFault, state) => {
   mockServers('crew', { archiveFault, state });
   const report = await run('crew', undefined, state);
   const failed = report.results.filter((r) => !r.pass);
   expect(failed.map((r) => r.id.replace(/^[vl]\./, '')).sort()).toEqual(
     [
-      'lead',
-      'member1',
-      'member2',
-      'none',
-      'northwind-supervisor',
-      'org-viewer',
-      'owner',
-      'payroll',
-      'supervisor',
-      'synthetic-admin',
-      'viewer',
-    ].map((role) => 'crew.everything.' + role),
+      ...crewRoles.flatMap((role) => [
+        'crew.everything.' + role,
+        'crew.agency-panel.' + role + '.missingagencyid',
+        'crew.person-panel.' + role + (kitstakCrew.includes(role) ? '.visiblepersonid' : '.personid'),
+      ]),
+      'crew.person-panel.supervisor.hiddenpersonid',
+    ].sort(),
   );
 });
 
@@ -891,6 +907,7 @@ const newProjectReads = [
   'projects.program-plan',
   'projects.export-zip',
   'projects.customer-panel',
+  'projects.project-panel',
 ];
 
 it.each([
@@ -899,19 +916,19 @@ it.each([
   ['baseline', 'L'],
   ['candidate', undefined],
   ['candidate', 'L'],
-] as const)('fails drift %s on %s for the six Projects routes added since', async (archiveFault, state) => {
+] as const)('fails drift %s on %s for the seven Projects routes added since', async (archiveFault, state) => {
   mockServers('projects', { archiveFault, state });
   const report = await run('projects', undefined, state);
   const failed = report.results.filter((r) => !r.pass).map((r) => r.id.replace(/^[vl]\./, ''));
   expect(new Set(failed.map((id) => id.split('.').slice(0, 2).join('.')))).toEqual(new Set(newProjectReads));
-  expect(failed).toHaveLength(48);
+  expect(failed).toHaveLength(56);
 });
 
-it('marks the six new Projects routes as absent on the pinned baseline and holds the candidate to each role', async () => {
+it('marks the seven new Projects routes as absent on the pinned baseline and holds the candidate to each role', async () => {
   mockServers('projects');
   const report = await run('projects');
   const added = report.results.filter((r) => newProjectReads.some((read) => r.id.startsWith(read + '.')));
-  expect(added).toHaveLength(48);
+  expect(added).toHaveLength(56);
   for (const r of added)
     expect(r).toMatchObject({
       pass: true,
@@ -924,9 +941,16 @@ it('marks the six new Projects routes as absent on the pinned baseline and holds
   expect(archive.map((r) => [r.role, r.expected])).toEqual(
     projectRoles.map((role) => [role, role === 'owner' || role === 'admin' ? 200 : 403]),
   );
-  expect(added.filter((r) => !archive.includes(r)).every((r) => r.expected === 404)).toBe(true);
-  // The production dashboard and these six, eight accounts each.
-  expect(report.results.filter((r) => 'baselineRouteAbsent' in r)).toHaveLength(56);
+  const panel = added.filter((r) => r.id.startsWith('projects.project-panel.'));
+  // The project panel follows the project's visibility: a guest outside the project does not find it.
+  expect(panel.map((r) => [r.role, r.expected])).toEqual(
+    projectRoles.map((role) => [role, role === 'guest' ? 404 : 200]),
+  );
+  expect(
+    added.filter((r) => !archive.includes(r) && !panel.includes(r)).every((r) => r.expected === 404),
+  ).toBe(true);
+  // The production dashboard and these seven, eight accounts each.
+  expect(report.results.filter((r) => 'baselineRouteAbsent' in r)).toHaveLength(64);
 });
 
 it('marks the Crew archive as absent on the pinned baseline and holds the candidate to each role', async () => {
@@ -945,7 +969,39 @@ it('marks the Crew archive as absent on the pinned baseline and holds the candid
   expect(archive.map((r) => r.expected).sort()).toEqual([
     200, 200, 403, 403, 403, 404, 404, 404, 404, 404, 404,
   ]);
-  expect(report.results.filter((r) => 'baselineRouteAbsent' in r)).toHaveLength(11);
+  // The archive and the two panels for eleven accounts, and the person outside the supervisor's sites.
+  expect(report.results.filter((r) => 'baselineRouteAbsent' in r)).toHaveLength(34);
+});
+
+it.each([
+  ['baseline', undefined],
+  ['baseline', 'V'],
+  ['baseline', 'L'],
+  ['candidate', undefined],
+  ['candidate', 'L'],
+] as const)('fails drift %s on %s for the Ledger panels', async (archiveFault, state) => {
+  mockServers('ledger', { archiveFault, state });
+  const report = await run('ledger', undefined, state);
+  const failed = report.results.filter((r) => !r.pass);
+  expect(failed).toHaveLength(16);
+  expect(new Set(failed.map((r) => r.route))).toEqual(
+    new Set(['/api/v1/customers/:id/panel', '/api/v1/vendors/:id/panel']),
+  );
+});
+
+it('marks the Ledger panels as absent on the pinned baseline and holds the candidate to each role', async () => {
+  mockServers('ledger');
+  const report = await run('ledger');
+  const panels = report.results.filter((r) => r.route.endsWith('/panel'));
+  expect(panels).toHaveLength(16);
+  for (const r of panels)
+    expect(r).toMatchObject({
+      pass: true,
+      baselineRouteAbsent: true,
+      baseline: { status: 404, code: null },
+      candidate: { status: r.expected, code: r.expectedCode },
+    });
+  expect(report.results.filter((r) => 'baselineRouteAbsent' in r)).toHaveLength(16);
 });
 
 it.each([

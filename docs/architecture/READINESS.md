@@ -602,8 +602,9 @@ Not settled by this audit:
 - `rejectSecondSubscription` and `checkout.ts` each make one gateway call inside a transaction.
 - Projects `closeMonth` and Ledger `draftPeriod` write many rows in a loop. Each is repeatable, so a failed run
   can be run again.
-- The three mapping and external id pairs in Ledger `sync-worker.ts` are now one transaction each (PR #465), with
-  no failure test.
+
+The three mapping and external id pairs in Ledger `sync-worker.ts` are one transaction each (PR #465).
+`sync-pair.db.test.ts` fails the second write of each pair and finds neither half saved.
 
 ### 9.2 Concurrent edits in CRM (DB-08)
 
@@ -621,17 +622,34 @@ fields of one item both land (PR #461). What remains:
   Postgres ends one with `40P01`, and the outermost CRM transaction now runs again, up to three times.
 - `item-concurrency.integration.test.ts` holds each case, with a second connection that changes the same item.
 
+Outside CRM, two saves from the same version are tested for Ledger bills and vendors (`two-writers.db.test.ts`):
+one lands whole and the other is refused. Portal role changes add or remove a row and never edit one, so nothing can
+be overwritten (`role-editor.db.test.ts`).
+
 ### 9.3 Snapshots on issued documents (DB-09)
+
+An approved WMS bill keeps the client's name as it was at approval (tenant migration 0026). A bill moved back to
+Draft follows the client again. Bills approved before 0026 hold the name as it was when 0026 ran. The database does
+not refuse a change to the name.
 
 An issued Ledger invoice keeps its own customer header, and the database refuses a change to it (Ledger 0032,
 `KL011`, PR #450). Invoices issued before Ledger 0018 hold the customer as it was when 0018 ran, not as it
-was at issue. The earlier values cannot be recovered, and later customer edits no longer change them. What
-still reads live data:
+was at issue. The earlier values cannot be recovered, and later customer edits no longer change them.
+
+An approved Ledger bill or vendor credit keeps the vendor's name the same way, and the database refuses a
+change of its vendor or of that name (Ledger 0037, `KL012`). Bills approved before 0037 hold the name as it
+was when 0037 ran. The pay run, payables aging, the 1099 report, the bill CSV exports (read back in by the
+vendor's name) and a Pulse cost line with no description use the name of today on purpose.
+
+An approved CRM quote keeps the customer's name, and the database refuses any later change of the quote (CRM
+0012, `KR001`). A wrong quote is corrected on a new deal. Quotes approved before 0012 hold the name as it was
+when 0012 ran.
+
+Crew approved time stores hours, not the wage. The database refuses to add, change or remove a wage that covers
+a day on an approved week (Crew 0025, `KC006`), so the wage behind approved hours stays as it was. The way to
+correct one is a later start date, or to reopen the week. What still reads live data:
 
 - Ledger estimates, statements, aging and the CSV exports read the customer as it is today.
-- Ledger bills show the vendor name as it is today.
-- The WMS billing report header reads the client as it is today.
 - CRM quotes store the total only, not the lines' item names and prices at the time.
-- Crew approved time stores hours, not the wage at approval.
 
 Each of these needs a decision on whether the document is a record (store the values) or a view (read live).

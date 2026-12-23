@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { LOCAL_ONLY_PROXY } from '@kitstak/config/playwright/local-hosts';
 import { chromiumLaunchOptions } from './e2e/support/browser';
 import { ADMIN_STORAGE_STATE, baseUrl } from './e2e/support/paths';
 
@@ -20,12 +21,15 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: isCI,
   retries: isCI ? 2 : 1,
-  workers: isCI ? 2 : undefined,
+  // Every spec shares one workspace and one person's inbox, so a second worker changes lists under the first.
+  workers: isCI ? 1 : undefined,
   timeout: 60_000,
   expect: { timeout: 15_000 },
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
   use: {
     baseURL: baseUrl(),
+    // Only this machine: a redirect or a link to any other host fails (F-147).
+    proxy: LOCAL_ONLY_PROXY,
     storageState: ADMIN_STORAGE_STATE,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',

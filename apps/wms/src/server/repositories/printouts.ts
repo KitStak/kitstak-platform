@@ -4,13 +4,17 @@
  * (the default template is protected), the print-modal template list and the live preview.
  */
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import type { z } from 'zod';
+import { modifiedMessage } from '@/lib/change-log-text';
 import { asc } from '@/server/db/order';
 import type { AppDb } from '@/server/api/db';
 import { withWriteTx } from '@/server/db/sql';
-import { AppError, notFoundError } from '@/server/api/errors';
+import { AppError, forbiddenError, notFoundError } from '@/server/api/errors';
 import type { AuthContext } from '@/server/auth/context';
+import { hasClient, scopedWhere, type Scope } from '@/server/auth/scope';
 import * as s from '@/server/db/schema';
 import { runBulk } from '@/server/domain/bulk';
+import { messageSide } from '@/server/domain/change-log';
 import type { BulkResult } from '@/server/domain/types';
 import { fileStore } from '@/server/files';
 import { PRINT_TYPES, getPrintType } from '@/server/print/catalog';
@@ -61,6 +65,7 @@ async function branded(
 import {
   assertFound,
   assertVersion,
+  changeLogResult,
   compileGrid,
   domainCtxOf,
   duplicateError,
@@ -69,11 +74,15 @@ import {
   logUpdate,
   qc,
   type Actor,
+  type changeLogPageSchema,
   type GridBinding,
 } from './users-shared';
 
 const p = s.printoutTemplates;
 export const PRINTOUT_ENTITY = 'printout_template';
+/** The change log field that lists the customers a template is open to, by name. */
+const CLIENT_ACCESS_FIELD = 'clientAccess';
+const ALL_CLIENTS = 'All clients';
 
 const statusSql = sql<string>`CASE WHEN ${qc(p.isActive)} = true THEN 'Active' ELSE 'Passive' END`;
 const createdByNameSql = sql<string | null>`(SELECT u.name FROM users u WHERE u.id = ${qc(p.createdBy)})`;
@@ -118,12 +127,37 @@ export interface PrintoutRow {
   readonly isDefault: boolean;
   readonly allClients: boolean;
   readonly clientCount: number;
+  /** The reader works for every client this template is open to, so may change, copy or delete it. */
+  readonly editable: boolean;
   readonly baseTemplate: string;
   readonly createdAt: string;
   readonly createdByName: string | null;
   readonly updatedAt: string;
   readonly version: number;
 }
+
+/** The scope of code that already checked the person, such as the change log snapshot. */
+const EVERY_CLIENT: Scope = { warehouseIds: [], clientIds: 'all' };
+
+/** The access rows of the outer template row that are open, narrowed by `more`. */
+const openToSql = (more: SQL): SQL => {
+  const c = s.printoutTemplateClients;
+  return sql`EXISTS (SELECT 1 FROM ${c} WHERE ${c.templateId} = ${qc(p.id)} AND ${c.hasAccess} = true AND ${more})`;
+};
+const ownClientSql = (ids: readonly string[]): SQL =>
+  ids.length ? inArray(s.printoutTemplateClients.clientId, [...ids]) : sql`false`;
+
+/** Template rows open to every client or to one in the scope. No filter for every client. */
+const visibleSql = ({ clientIds }: Scope): SQL | undefined =>
+  clientIds === 'all'
+    ? undefined
+    : sql`(${qc(p.allClients)} = true OR ${openToSql(ownClientSql(clientIds))})`;
+
+/** True when every client the template is open to is in the scope, so the person may change it (F-172). */
+const editableSql = ({ clientIds }: Scope): SQL<boolean> =>
+  clientIds === 'all'
+    ? sql<boolean>`true`
+    : sql<boolean>`(${qc(p.allClients)} = false AND ${openToSql(ownClientSql(clientIds))} AND NOT ${openToSql(sql`NOT ${ownClientSql(clientIds)}`)})`;
 
 const COLUMNS = {
   id: p.id,
@@ -145,12 +179,15 @@ const COLUMNS = {
   clientCount: clientCountSql,
 };
 
+const columnsIn = (scope: Scope) => ({ ...COLUMNS, editable: editableSql(scope) });
+
 const toRow = (r: Record<string, unknown>): PrintoutRow => ({
   ...(r as unknown as PrintoutRow),
   typeName: typeTitle(String(r.typeKey)),
   isActive: Boolean(r.isActive),
   isDefault: Boolean(r.isDefault),
   allClients: Boolean(r.allClients),
+  editable: Boolean(r.editable),
 });
 
 /**
@@ -195,7 +232,11 @@ export async function ensureDefaultPrintouts(db: AppDb): Promise<number> {
   });
 }
 
-export async function printoutTypes(db: AppDb): Promise<
+/** The print types, each with the number of templates this person may see. */
+export async function printoutTypes(
+  db: AppDb,
+  scope: Scope,
+): Promise<
   {
     key: string;
     name: string;
@@ -212,6 +253,7 @@ export async function printoutTypes(db: AppDb): Promise<
       await db
         .select({ k: p.typeKey, n: sql<number>`count(*)` })
         .from(p)
+        .where(visibleSql(scope))
         .groupBy(p.typeKey)
     ).map((r) => [r.k, r.n]),
   );
@@ -226,16 +268,18 @@ export async function printoutTypes(db: AppDb): Promise<
   }));
 }
 
+/** The template grid: only templates open to one of the person's clients (F-172). */
 export async function listPrintouts(
   db: AppDb,
+  scope: Scope,
   query: GridQuery,
   typeKey?: string,
 ): Promise<{ rows: PrintoutRow[]; total: number }> {
   await ensureDefaultPrintouts(db);
-  const grid = compileGrid(BINDING, query, [typeKey ? eq(p.typeKey, typeKey) : undefined]);
+  const grid = compileGrid(BINDING, query, [typeKey ? eq(p.typeKey, typeKey) : undefined, visibleSql(scope)]);
   const result = await paginate(
     db
-      .select(COLUMNS)
+      .select(columnsIn(scope))
       .from(p)
       .where(grid.where)
       .orderBy(...grid.orderBy)
@@ -267,13 +311,14 @@ export async function loadPrintout(db: AppDb, id: string): Promise<typeof p.$inf
   return assertFound((await db.select().from(p).where(eq(p.id, id)).limit(1))[0], 'Printout');
 }
 
-export async function getPrintout(db: AppDb, id: string): Promise<PrintoutDetail> {
+/** One template, 404 unless it is open to one of the person's clients. `clientIds` holds only theirs. */
+export async function getPrintout(db: AppDb, scope: Scope, id: string): Promise<PrintoutDetail> {
   const row = assertFound(
     (
       await db
-        .select({ ...COLUMNS, layout: p.layout, options: p.options })
+        .select({ ...columnsIn(scope), layout: p.layout, options: p.options })
         .from(p)
-        .where(eq(p.id, id))
+        .where(and(eq(p.id, id), visibleSql(scope)))
         .limit(1)
     )[0],
     'Printout',
@@ -283,7 +328,9 @@ export async function getPrintout(db: AppDb, id: string): Promise<PrintoutDetail
       .select({ id: s.printoutTemplateClients.clientId })
       .from(s.printoutTemplateClients)
       .where(and(eq(s.printoutTemplateClients.templateId, id), eq(s.printoutTemplateClients.hasAccess, true)))
-  ).map((r) => r.id);
+  )
+    .map((r) => r.id)
+    .filter((clientId) => hasClient(scope, clientId));
   const opts = printoutOptionsSchema.safeParse(row.options ?? {});
   return {
     ...toRow(row as Record<string, unknown>),
@@ -305,20 +352,34 @@ async function assertNameFree(db: AppDb, typeKey: string, name: string, exceptId
     throw duplicateError('name', `A ${typeTitle(typeKey)} printout named ${name.trim()} already exists`);
 }
 
+/** 404 for a template the person may not see, 403 for one that is also open to clients they don't have. */
+async function assertEditable(db: AppDb, scope: Scope, id: string): Promise<void> {
+  if (!(await getPrintout(db, scope, id)).editable)
+    throw forbiddenError(
+      'This template is also open to clients outside your current view. If you picked one client in the header, switch to All clients',
+    );
+}
+
 async function writeClients(
   tx: AppDb,
+  scope: Scope,
   id: string,
   allClients: boolean,
   clientIds: readonly string[],
 ): Promise<void> {
+  if (allClients && scope.clientIds !== 'all')
+    throw new AppError('VALIDATION', 'Pick the clients that can use this template', {
+      fieldErrors: { allClients: ['Only a person who works with every client can open a template to all'] },
+    });
   await tx.delete(s.printoutTemplateClients).where(eq(s.printoutTemplateClients.templateId, id));
   if (allClients) return;
   const unique = [...new Set(clientIds)];
+  // A client outside the scope gets the same answer as one that does not exist.
   const valid = unique.length
     ? new Set(
-        (await tx.select({ id: s.clients.id }).from(s.clients).where(inArray(s.clients.id, unique))).map(
-          (r) => r.id,
-        ),
+        (await tx.select({ id: s.clients.id }).from(s.clients).where(inArray(s.clients.id, unique)))
+          .map((r) => r.id)
+          .filter((clientId) => hasClient(scope, clientId)),
       )
     : new Set<string>();
   if (valid.size !== unique.length)
@@ -332,7 +393,7 @@ async function writeClients(
 }
 
 async function snapshot(db: AppDb, id: string): Promise<Record<string, unknown>> {
-  const d = await getPrintout(db, id);
+  const d = await getPrintout(db, EVERY_CLIENT, id);
   const names = d.clientIds.length
     ? (
         await db
@@ -371,7 +432,7 @@ async function snapshot(db: AppDb, id: string): Promise<Record<string, unknown>>
       .map((x) => x.key)
       .join(', '),
     retailerPackingList: d.options.useRetailerPackingList,
-    clientAccess: d.allClients ? 'All clients' : names,
+    [CLIENT_ACCESS_FIELD]: d.allClients ? ALL_CLIENTS : names,
   };
 }
 
@@ -407,7 +468,7 @@ export async function createPrintout(
       })
       .returning({ id: p.id, name: p.name })
   )[0];
-  await writeClients(tx, row.id, input.allClients, input.clientIds);
+  await writeClients(tx, auth.scope, row.id, input.allClients, input.clientIds);
   await logCreate(tx, domainCtxOf(actor, auth), {
     entityType: PRINTOUT_ENTITY,
     entityId: row.id,
@@ -423,6 +484,7 @@ export async function updatePrintout(
   id: string,
   input: PrintoutSave,
 ): Promise<{ id: string; version: number }> {
+  await assertEditable(tx, auth.scope, id);
   const before = await loadPrintout(tx, id);
   assertVersion(before.version, input.version);
   if (input.typeKey !== before.typeKey)
@@ -451,7 +513,7 @@ export async function updatePrintout(
       .where(eq(p.id, id))
       .returning({ version: p.version, name: p.name })
   )[0];
-  await writeClients(tx, id, input.allClients, input.clientIds);
+  await writeClients(tx, auth.scope, id, input.allClients, input.clientIds);
   await logUpdate(
     tx,
     domainCtxOf(actor, auth),
@@ -468,6 +530,7 @@ export async function duplicatePrintout(
   actor: Actor,
   id: string,
 ): Promise<{ id: string; name: string }> {
+  await assertEditable(tx, auth.scope, id);
   const src = await loadPrintout(tx, id);
   let name = `${src.name.replace(/ \(Default\)$/, '')} (copy)`;
   for (
@@ -527,6 +590,7 @@ export async function deletePrintouts(
 ): Promise<BulkResult> {
   const ctx = domainCtxOf(actor, auth);
   return await runBulk(tx, ids, async (inner, id) => {
+    await assertEditable(inner, auth.scope, id);
     const row = await loadPrintout(inner, id);
     if (row.isDefault)
       throw new AppError('INVALID_STATE', `${row.name} is the default template and can't be deleted`);
@@ -535,8 +599,39 @@ export async function deletePrintouts(
   });
 }
 
-/** Templates for the print modal: active ones of the given types the client may use. */
-export async function printTemplatesFor(db: AppDb, typeKeys: readonly string[], clientId: string | null) {
+/**
+ * The customers of the caller's scope each limited template is open to. A template that is missing
+ * from the map is open to none of them, so it stays hidden from this person.
+ */
+async function templateClientsInScope(
+  db: AppDb,
+  scope: Scope,
+  templateIds: readonly string[],
+): Promise<ReadonlyMap<string, readonly string[]>> {
+  const c = s.printoutTemplateClients;
+  const rows = templateIds.length
+    ? await db
+        .select({ templateId: c.templateId, clientId: c.clientId })
+        .from(c)
+        .where(and(inArray(c.templateId, [...templateIds]), eq(c.hasAccess, true), scopedWhere(c, scope)))
+    : [];
+  const open = new Map<string, string[]>();
+  for (const row of rows) open.set(row.templateId, [...(open.get(row.templateId) ?? []), row.clientId]);
+  return open;
+}
+
+/**
+ * Templates for the print modal: active ones of the given types the client may use. A client the
+ * caller is not assigned to answers 404, and a template limited to clients outside the caller's
+ * scope is left out, so its name never shows (F-162). `clientIds` holds the caller's clients only.
+ */
+export async function printTemplatesFor(
+  db: AppDb,
+  scope: Scope,
+  typeKeys: readonly string[],
+  clientId: string | null,
+) {
+  if (clientId && !hasClient(scope, clientId)) throw notFoundError('Client');
   if (typeKeys.length === 0) return [];
   const rows = await db
     .select({
@@ -551,28 +646,94 @@ export async function printTemplatesFor(db: AppDb, typeKeys: readonly string[], 
     .from(p)
     .where(and(inArray(p.typeKey, [...typeKeys]), eq(p.isActive, true)))
     .orderBy(asc(p.typeKey), sql`${p.isDefault} DESC`, asc(p.name));
-  const access = rows.length
-    ? await db
-        .select()
-        .from(s.printoutTemplateClients)
-        .where(
-          and(
-            inArray(
-              s.printoutTemplateClients.templateId,
-              rows.map((r) => r.id),
-            ),
-            eq(s.printoutTemplateClients.hasAccess, true),
-          ),
-        )
-    : [];
+  const open = await templateClientsInScope(
+    db,
+    scope,
+    rows.map((r) => r.id),
+  );
   return rows
     .map((r) => ({
       ...r,
       isDefault: Boolean(r.isDefault),
       allClients: Boolean(r.allClients),
-      clientIds: access.filter((a) => a.templateId === r.id).map((a) => a.clientId),
+      clientIds: open.get(r.id) ?? [],
     }))
-    .filter((r) => r.allClients || !clientId || r.clientIds.includes(clientId));
+    .filter((r) => {
+      if (r.allClients) return true;
+      if (clientId) return r.clientIds.includes(clientId);
+      return scope.clientIds === 'all' || r.clientIds.length > 0;
+    });
+}
+
+/**
+ * 404 unless the template is open to every client or to one the caller is assigned to (F-162).
+ * For routes that take a template id. It holds for template designers too (F-172).
+ */
+export async function assertTemplateInScope(db: AppDb, scope: Scope, id: string): Promise<void> {
+  const [row] = await db.select({ allClients: p.allClients }).from(p).where(eq(p.id, id)).limit(1);
+  if (!row) throw notFoundError('Printout');
+  if (row.allClients || scope.clientIds === 'all') return;
+  if (!(await templateClientsInScope(db, scope, [id])).has(id)) throw notFoundError('Printout');
+}
+
+/**
+ * True for a template row `id` this person may see by name: every template for a person with every
+ * customer, else one open to a customer in their scope. False for a deleted template.
+ */
+export function templateNamedTo(auth: AuthContext, id: SQL): SQL {
+  if (auth.scope.clientIds === 'all') return sql`true`;
+  const c = s.printoutTemplateClients;
+  const mine = auth.scope.clientIds.length ? inArray(c.clientId, [...auth.scope.clientIds]) : sql`false`;
+  return sql`(EXISTS (SELECT 1 FROM ${p} WHERE ${p.id} = ${id} AND ${p.allClients} = true)
+    OR EXISTS (SELECT 1 FROM ${c} WHERE ${c.templateId} = ${id} AND ${c.hasAccess} = true AND ${mine}))`;
+}
+
+/** A logged list of customer names, with every name that is not in `own` told as "other clients". */
+function ownClientsOnly(value: string | null, own: readonly string[]): string | null {
+  if (!value || value === ALL_CLIENTS) return value;
+  // Whole names between separators: a name may hold a comma, so the text is not split.
+  const seen = own.filter((name) => `, ${value}, `.includes(`, ${name}, `)).sort();
+  return seen.join(', ') === value ? value : [...seen, 'other clients'].join(', ');
+}
+
+/**
+ * Change log of one template. A person reads it only for a template open to one of their customers,
+ * and a template they share with other customers does not name those (F-169, F-172).
+ */
+export async function printoutChangeLog(
+  db: AppDb,
+  auth: AuthContext,
+  id: string,
+  query: z.output<typeof changeLogPageSchema>,
+) {
+  const { scope } = auth;
+  if (scope.clientIds === 'all') {
+    await loadPrintout(db, id);
+    return await changeLogResult(db, PRINTOUT_ENTITY, id, query);
+  }
+  await assertTemplateInScope(db, scope, id);
+  const result = await changeLogResult(db, PRINTOUT_ENTITY, id, query);
+  const own = scope.clientIds.length
+    ? await db
+        .select({ name: s.clients.name })
+        .from(s.clients)
+        .where(inArray(s.clients.id, [...scope.clientIds]))
+    : [];
+  const names = own.map((c) => c.name);
+  return {
+    ...result,
+    data: result.data.map((row) => {
+      if (row.field !== CLIENT_ACCESS_FIELD) return row;
+      const fromValue = ownClientsOnly(row.fromValue, names);
+      const toValue = ownClientsOnly(row.toValue, names);
+      const message = modifiedMessage(
+        row.fieldLabel ?? CLIENT_ACCESS_FIELD,
+        messageSide(fromValue ?? ''),
+        messageSide(toValue ?? ''),
+      );
+      return { ...row, fromValue, toValue, message };
+    }),
+  };
 }
 
 /** Bindable fields for the designer: built-in record fields plus active custom fields of the type's entity. */

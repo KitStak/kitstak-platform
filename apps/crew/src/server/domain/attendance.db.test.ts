@@ -701,6 +701,19 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
     expect(again).toMatchObject({ ok: 0, unchanged: 3, errors: 0 });
   });
 
+  it('saves a balance file whose long name is cut at an emoji (F-174)', async () => {
+    const { rows } = readBalanceFile(
+      `employee_number,time_off_code,balance_hours,as_of\n5004,SICK,12,${addDays(W, -7)}`,
+    );
+    const saved = await commitBalanceImport(payroll, { rows, fileName: `${'a'.repeat(119)}\u{1F600}.csv` });
+    expect(saved).toMatchObject({ saved: 1 });
+    const logged = await org.query<{ file: string }>(
+      `select after->>'file' as file from crew.activity where org_id = $1 and entity_id::text = $2`,
+      [org.orgId, saved.importRef],
+    );
+    expect(logged).toEqual([{ file: 'a'.repeat(119) }]);
+  });
+
   it('T-08 keeps a supervisor from approving their own leave or editing their own punches despite higher roles elsewhere', async () => {
     const other = await createSite(owner, { code: 'OTHER', name: 'Other', timezone: TZ, weekStart: 0 });
     const date = addDays(FUTURE, 36);
@@ -812,6 +825,43 @@ describe.skipIf(!ready)('Crew Phase 5: attendance and time off', { timeout: 180_
         userId,
       ]);
       await org.query('delete from core.roles where org_id=$1 and id=$2', [orgId, role!.id]);
+    }
+  });
+
+  it('AZ-21 shows the attendance fixes on the site where the person may make them, and not on another', async () => {
+    const other = await createSite(owner, { code: 'NEAR', name: 'Nearby', timezone: TZ, weekStart: 0 });
+    const { orgId, userId } = worker;
+    const roles: string[] = [];
+    vi.stubEnv('KITSTAK_CORE_ROLE_APPS', 'crew');
+    try {
+      for (const [permissions, siteIds] of [
+        [['crew.attendance.read'], [site, other.id]],
+        [['crew.attendance.read', 'crew.attendance.edit'], [site]],
+      ] as const) {
+        const [role] = await org.query<{ id: string }>(
+          "insert into core.roles(org_id,app,label) values ($1,'crew',$2) returning id",
+          [orgId, `Attendance ${roles.length}`],
+        );
+        roles.push(role!.id);
+        for (const permission of permissions)
+          await org.query('insert into core.role_permissions(role_id,permission) values ($1,$2)', [
+            role!.id,
+            permission,
+          ]);
+        await org.query(
+          "insert into core.member_roles(org_id,user_id,app,role_id,scopes) values ($1,$2,'crew',$3,$4)",
+          [orgId, userId, role!.id, { site: siteIds }],
+        );
+      }
+      expect((await readAttendance(worker, { siteId: site })).canEdit).toBe(true);
+      expect((await readAttendance(worker, { siteId: other.id })).canEdit).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+      await org.query("delete from core.member_roles where org_id=$1 and user_id=$2 and app='crew'", [
+        orgId,
+        userId,
+      ]);
+      await org.query('delete from core.roles where org_id=$1 and id = any($2::uuid[])', [orgId, roles]);
     }
   });
 });

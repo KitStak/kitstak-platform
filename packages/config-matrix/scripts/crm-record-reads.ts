@@ -51,6 +51,7 @@ export const crmRecordReads = {
   'crm.widget-data': get('widgets/:id/data', 'dashboard:read', 'missingRecordId'),
   'crm.update-readers': get('item-panel/updates/:id/readers', 'update:read', 'missingRecordId'),
   'crm.account': missingItem('crm/accounts/:id'),
+  'crm.account-panel': missingItem('crm/accounts/:id/panel'),
   'crm.contact': missingItem('crm/contacts/:id'),
   'crm.activity-options': missingItem('crm/activity-options/:id'),
   'crm.lead-conversion': missingItem('crm/leads/:id/conversion'),

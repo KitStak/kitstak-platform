@@ -107,13 +107,14 @@ test('names every job a change leaves out, so each still reports on the pull req
   assert.ok(!skippedJobs(one).includes('packages'));
 });
 
-test('runs the MCP server job for the server, the Projects schemas it reads and shared code', () => {
+test('runs the MCP server job for the server, the Projects schemas, the migrations it reads and shared code', () => {
   for (const path of [
     'tools/kitstak-mcp/src/index.ts',
     'tools/kitstak-mcp/test/access.test.ts',
     'tools/kitstak-mcp/package-lock.json',
     'tools\\kitstak-mcp\\src\\index.ts',
     'apps/projects/src/lib/program-types.ts',
+    'apps/wms/drizzle/0001_new.sql',
     'packages/entitlements/src/read.ts',
     'packages/contracts/src/api-error.ts',
     '.github/workflows/ci.yml',
@@ -129,6 +130,7 @@ test('leaves the MCP server job out for docs and for other app code', () => {
     'tools/kitstak-mcp/README.md',
     'apps/crm/src/a.ts',
     'apps/projects/src/app/page.tsx',
+    'apps/pulse/drizzle/0001_new.sql',
     'packages/db/src/feed-delivery.db.test.ts',
     'docs/DEPLOYMENT.md',
     '',

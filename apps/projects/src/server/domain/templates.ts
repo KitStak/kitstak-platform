@@ -40,6 +40,8 @@ function templateCounts(payload: TemplatePayload): { taskCount: number; subtaskC
 }
 
 function orgTemplateDTO(row: Template): TemplateDTO {
+  // A program template holds prices, and only `listProgramTemplates` knows who may see them (F-193).
+  const payload: TemplatePayload = row.kind === 'program' ? { statuses: [] } : row.payload;
   return {
     id: row.id,
     builtIn: false,
@@ -48,9 +50,9 @@ function orgTemplateDTO(row: Template): TemplateDTO {
     category: row.category,
     icon: row.icon,
     color: row.color,
-    payload: row.payload,
+    payload,
     useCount: row.useCount,
-    ...templateCounts(row.payload),
+    ...templateCounts(payload),
   };
 }
 
@@ -298,6 +300,15 @@ export async function updateTemplate(
     throw invalid(
       'Built-in templates can’t be changed. Use it to make a project, then save that as your own template.',
     );
+  if (patch.payload !== undefined) {
+    // The setup of a program template carries its prices and money role (F-193, F-194).
+    const [current] = await db
+      .select({ kind: templates.kind })
+      .from(templates)
+      .where(and(eq(templates.id, id), eq(templates.orgId, ctx.orgId), isNull(templates.deletedAt)));
+    if (current?.kind === 'program')
+      throw invalid('Save the program as a template again to change its setup.');
+  }
   const set: Partial<typeof templates.$inferInsert> = { updatedAt: new Date() };
   if (patch.name !== undefined) {
     const name = cleanText(patch.name);

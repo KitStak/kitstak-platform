@@ -9,7 +9,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { extractThemeHandoff, THEME_COOKIE, THEME_COOKIE_MAX_AGE_SECONDS } from '@kitstak/ui/theme';
 import { hasKitstakSessionCookie } from '@kitstak/auth/session-cookie';
-import { documentStatusFor, isDocumentRequest } from '@/server/http/status-gates';
+import { documentStatusFor, isDocumentRequest, STATUS_PAGES } from '@/server/http/status-gates';
 import { landingRedirectFor } from '@/server/http/landing-gate';
 import { frontDoorRedirectFor, isFrontDoorPath } from '@/server/http/front-door';
 
@@ -84,9 +84,13 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     }
   }
   if (hasSession && isDocumentRequest(request.method, request.headers)) {
-    // Real 403/404 statuses for document loads; the page still renders its in-shell view.
+    // Real 403/404 statuses for document loads: a page built with that status, at the same address.
     const status = await documentStatusFor(pathname, undefined, request.headers);
-    if (status) return NextResponse.next({ status });
+    if (status) {
+      const target = request.nextUrl.clone();
+      target.pathname = STATUS_PAGES[status];
+      return NextResponse.rewrite(target);
+    }
   }
   if (isPublicPath(pathname) || hasSession) {
     return NextResponse.next();

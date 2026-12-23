@@ -37,7 +37,6 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
-  EmptyState,
   Field,
   IconButton,
   Input,
@@ -831,15 +830,8 @@ export function RecordRecipes() {
   const triggers = useRecordTriggers(any);
   const [draft, setDraft] = useState<Draft | null>(null);
 
-  if (!any) {
-    return (
-      <EmptyState
-        illustration="workspace"
-        title="Connect your other KitStak apps"
-        description="Add KitStak CRM or WMS to this workspace to use these recipes."
-      />
-    );
-  }
+  // The tab is offered only where one of them is in the workspace (offers.ts).
+  if (!any) return null;
   return (
     <div className="flex flex-col gap-6" data-testid="cross-app-recipes">
       <section aria-labelledby="cross-app-active-title">

@@ -2,6 +2,7 @@
  * Raw spreadsheet string → CellValue conversion per target column type, plus status/dropdown
  * label planning (new labels with semantic auto colors).
  */
+import { cutText } from '@kitstak/contracts/cut-text';
 import { LABEL_COLORS, type LabelColor } from '@/server/db/schema/column-types';
 import {
   cellValueSchemaFor,
@@ -102,7 +103,7 @@ export function planLabels(
   const makeId = options.idFactory ?? (() => newLabelId());
   let position = existing.reduce((top, label) => Math.max(top, label.position + 1), 0);
   for (const raw of values) {
-    const name = raw.trim().slice(0, 100);
+    const name = cutText(raw.trim(), 100);
     if (!name || byName.has(name.toLowerCase())) continue;
     if (existing.filter((label) => !label.isDefault).length + added.length >= max) break;
     const semantic = SEMANTIC.find(([pattern]) => pattern.test(name));
@@ -180,9 +181,9 @@ function convertRaw(raw: string, column: TargetColumn, ctx: ConvertContext): Con
   const value = raw.trim();
   switch (column.type) {
     case 'text':
-      return ok(value.slice(0, 2_000));
+      return ok(cutText(value, 2_000));
     case 'long_text':
-      return ok(raw.slice(0, 50_000));
+      return ok(cutText(raw, 50_000));
     case 'status': {
       const label = findLabel(column, value);
       return label ? ok({ labelId: label.id }) : fail(`"${value}" isn't a label on this column`);
@@ -250,7 +251,7 @@ function convertRaw(raw: string, column: TargetColumn, ctx: ConvertContext): Con
       return url ? ok({ url }) : fail(`"${value}" isn't a web address`);
     }
     case 'tags': {
-      const tags = [...new Set(splitList(value).map((tag) => tag.replace(/^#/, '').slice(0, 64)))].slice(
+      const tags = [...new Set(splitList(value).map((tag) => cutText(tag.replace(/^#/, ''), 64)))].slice(
         0,
         100,
       );
@@ -266,7 +267,7 @@ function convertRaw(raw: string, column: TargetColumn, ctx: ConvertContext): Con
       return code ? ok({ code }) : fail(`"${value}" isn't a country we recognize`);
     }
     case 'location':
-      return ok({ address: value.slice(0, 500) });
+      return ok({ address: cutText(value, 500) });
     case 'connect_boards':
       return { ok: true, value: null, links: [...new Set(splitList(value))].slice(0, 50) };
     default:

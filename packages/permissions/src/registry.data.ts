@@ -288,7 +288,6 @@ export const PERMISSIONS: readonly Omit<PermissionDef, 'token' | 'tokenActions'>
     id: 'crm.updates.moderate',
     risk: 'M',
     capability: 'crm.app',
-    unchecked: true,
     today: ['crm update:moderate'],
     description: "Change or remove anyone's comments",
   },

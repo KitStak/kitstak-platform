@@ -147,8 +147,9 @@ export interface StaticShortcut {
   readonly group: string;
 }
 
-export const STATIC_SHORTCUTS: readonly StaticShortcut[] = [
-  ...GOTO_SHORTCUTS.map((s) => ({
+/** The sheet's fixed rows, with the go to keys this person has (`gotoShortcutsFor`). */
+export const staticShortcutsFor = (goto: readonly GotoShortcut[]): readonly StaticShortcut[] => [
+  ...goto.map((s) => ({
     description: s.description,
     keys: [['G', s.key.toUpperCase()]],
     group: 'Navigation',

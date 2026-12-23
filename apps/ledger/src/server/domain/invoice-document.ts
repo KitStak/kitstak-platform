@@ -12,6 +12,7 @@ import { scoped } from '@/server/db/scope';
 import { notFound } from '@/server/errors';
 import { quantityTimesPriceMatches, taxByRate } from '@/lib/calc/invoice-math';
 import type { InvoiceKind, InvoiceStatus } from '@/lib/ledger-enums';
+import { readLogo } from './attachments';
 import { isUuid, type DomainContext } from './_shared';
 import type { PostalAddress } from './customers';
 
@@ -163,8 +164,7 @@ type HeadRow = {
   company_address: PostalAddress | null;
   remit_text: string | null;
   pdf_footer_enabled: boolean;
-  logo_type: string | null;
-  logo_data: Buffer | null;
+  logo_id: string | null;
 };
 
 type LineRow = {
@@ -208,7 +208,7 @@ export const readInvoiceDocument = scoped(async function readInvoiceDocument(
                case when i.bill_to_name is null then null else coalesce(i.bill_to_emails, '{}'::text[]) end as sent_to,
                c.name as current_name, p.billing_contact_name as current_contact,
                s.company_name, o.name as org_name, s.company_address, s.remit_text, s.pdf_footer_enabled,
-               a.content_type as logo_type, case when a.storage = 'db' then a.data end as logo_data
+               s.logo_attachment_id as logo_id
           from ledger.invoices i
           join core.customers c on c.id = i.customer_id
           join core.organization o on o.id = i.org_id
@@ -216,11 +216,11 @@ export const readInvoiceDocument = scoped(async function readInvoiceDocument(
           left join ledger.terms t on t.org_id = i.org_id and t.id = i.terms_id
           left join ledger.invoices f on f.org_id = i.org_id and f.id = i.credit_for_invoice_id
           left join ledger.settings s on s.org_id = i.org_id
-          left join ledger.attachments a on a.org_id = i.org_id and a.id = s.logo_attachment_id
          where i.org_id = ${ctx.orgId}::uuid and i.id = ${id}::uuid and i.deleted_at is null`,
   );
   const row = head.rows[0];
   if (!row) throw notFound('That invoice');
+  const logo = await readLogo(executor, ctx.orgId, row.logo_id);
   const lineResult = await executor.execute<LineRow>(
     sql`select l.id, l.position, l.item_id, it.code as item_code, l.description, l.quantity::text, l.unit_price::text, l.amount_cents::text, l.account_id,
                (a.number || ' ' || a.name) as account_label, l.tax_rate_id, r.name as tax_rate_name, l.rate_millionths, l.tax_cents::text, l.service_date::text, l.source_ref,
@@ -319,10 +319,7 @@ export const readInvoiceDocument = scoped(async function readInvoiceDocument(
       address: row.company_address,
       remitText: row.remit_text,
       footer: row.pdf_footer_enabled,
-      logo:
-        row.logo_data && row.logo_type && LOGO_TYPES.has(row.logo_type)
-          ? { contentType: row.logo_type, data: new Uint8Array(row.logo_data) }
-          : null,
+      logo: logo && LOGO_TYPES.has(logo.contentType) ? logo : null,
     },
     lines,
     discount,
