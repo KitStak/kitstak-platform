@@ -311,3 +311,17 @@ export async function purgeReadNotifications(
     returning id`);
   return rows(gone).length;
 }
+
+/**
+ * Deletes every notification of one app in one organization, read or not: for an app that removes
+ * all of its data for an organization. Another app's notifications stay. Returns how many were deleted.
+ */
+export async function removeAppNotifications(
+  db: NotificationExecutor,
+  scope: NotificationOwner,
+): Promise<number> {
+  const { orgId, app } = owner(scope);
+  const gone = await db.execute(sql`
+    delete from core.notification_items where org_id = ${orgId}::uuid and app = ${app} returning id`);
+  return rows(gone).length;
+}

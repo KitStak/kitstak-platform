@@ -801,12 +801,14 @@ What the copies cannot do, and one table can:
 - `subject` names what the notification is about. A newer one for the same reader, app and subject puts the older
   one away in the same statement (Crew's rule, made general).
 - Functions: `addNotifications`, `listNotifications`, `countUnreadNotifications`, `markNotificationsRead`,
-  `archiveNotifications`, `purgeReadNotifications`. Every statement names the organization and the app; every read or
+  `archiveNotifications`, `purgeReadNotifications`, `removeAppNotifications`. Every statement names the organization and the app; every read or
   change of a list also names the reader. Ids, the link and the batch size are checked before a statement runs.
 - **Tenancy.** The table has row level security on, nothing granted to PUBLIC and no policy of its own. A guarded
   app (Pulse, Crew, Ledger, Projects) gets its rows in its own runner: `GRANT` to its role and one policy,
   `app = '<app>' AND org_id = current_setting('<app>.org_id')`. So an app role can never read or write another
-  app's or another organization's rows, even with a bug in the calling code.
+  app's or another organization's rows, even with a bug in the calling code. The restricted service logins of T-06
+  get nothing more: `deploy/tenant-guards/runtime.sql` registers the table and gives it no shared grant or policy,
+  so a service login reaches it only through its guard role.
 - Email stays where it is (`crew.outbox_email`, CRM and Projects notification email): delivery is a separate concern
   and `@kitstak/mail` already owns sending.
 

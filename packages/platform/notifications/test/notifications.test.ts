@@ -15,6 +15,7 @@ import {
   listNotifications,
   markNotificationsRead,
   purgeReadNotifications,
+  removeAppNotifications,
   type NotificationExecutor,
 } from '../src';
 
@@ -317,6 +318,26 @@ describe.skipIf(!withDb)('core.notification_items', () => {
       expect((await listNotifications(tx, me)).map((row) => row.kind).sort()).toEqual([
         'old_unread',
         'read_today',
+      ]);
+    }));
+
+  it('removes every notification of one app in one organization and nothing else', () =>
+    world(async (tx, { orgA, orgB, ann, bob }) => {
+      await addNotifications(tx, { orgId: orgA, app: 'ledger' }, [
+        { userId: ann, kind: 'unread' },
+        { userId: ann, kind: 'read' },
+      ]);
+      await markNotificationsRead(tx, { orgId: orgA, userId: ann, app: 'ledger' });
+      await addNotifications(tx, { orgId: orgA, app: 'ledger' }, [{ userId: ann, kind: 'unread' }]);
+      await addNotifications(tx, { orgId: orgA, app: 'crew' }, [{ userId: ann, kind: 'k' }]);
+      await addNotifications(tx, { orgId: orgB, app: 'ledger' }, [{ userId: bob, kind: 'k' }]);
+      expect(await removeAppNotifications(tx, { orgId: orgA, app: 'ledger' })).toBe(3);
+      const left = await tx.execute(
+        sql`select org_id, app from core.notification_items where org_id in (${orgA}, ${orgB}) order by app`,
+      );
+      expect(left.rows).toEqual([
+        { org_id: orgA, app: 'crew' },
+        { org_id: orgB, app: 'ledger' },
       ]);
     }));
 
