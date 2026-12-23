@@ -1,10 +1,12 @@
 /**
  * Bearer authentication for personal API tokens (`Authorization: Bearer ks_live_…`).
  *
- * Looks the SHA-256 hash up in `api_tokens` (not revoked, not expired), loads the owner, and
- * returns a session-shaped principal plus the token's org and scopes. `withApi` then requires
- * the request's org to be the token's org and the route permission to be covered by both the
- * owner's role and the token's scopes. `last_used_at` is written at most once a minute.
+ * Looks the SHA-256 hash up in `api_tokens` (not revoked, not expired, owner not switched off:
+ * no row in `core.sign_in_blocks`, the same rule as platform tokens in @kitstak/db api-tokens.ts),
+ * loads the owner, and returns a session-shaped principal plus the token's org and scopes.
+ * `withApi` then requires the request's org to be the token's org and the route permission to be
+ * covered by both the owner's role and the token's scopes. `last_used_at` is written at most once
+ * a minute.
  */
 import 'server-only';
 import { restrictedLogin, runForOrg } from '@kitstak/db/request-pool';
@@ -89,12 +91,23 @@ export async function authenticateApiToken(headers: Headers): Promise<TokenPrinc
     );
     const orgId = result.rows[0]?.org_id;
     if (!orgId) throw new UnauthenticatedError('Invalid, revoked or expired API token');
-    return runForOrg(orgId, () => authenticateInWorkspace(headers, digest));
+    const principal = await runForOrg(orgId, () => authenticateInWorkspace(headers, digest, false));
+    // The workspace role cannot read `core.sign_in_blocks`. The sign in role this request still
+    // runs as (no organization bound yet) can, so the block is checked here, before any use.
+    const blocked = await db.execute(
+      sql`SELECT 1 FROM core.sign_in_blocks b WHERE b.user_id = ${principal.session.user.id} LIMIT 1`,
+    );
+    if (blocked.rows.length > 0) throw new UnauthenticatedError('Invalid, revoked or expired API token');
+    return principal;
   }
-  return authenticateInWorkspace(headers, digest);
+  return authenticateInWorkspace(headers, digest, true);
 }
 
-async function authenticateInWorkspace(headers: Headers, digest: string): Promise<TokenPrincipal> {
+async function authenticateInWorkspace(
+  headers: Headers,
+  digest: string,
+  checkBlock: boolean,
+): Promise<TokenPrincipal> {
   const now = new Date();
   const [row] = await db
     .select({ token: apiTokens, owner: user })
@@ -105,6 +118,10 @@ async function authenticateInWorkspace(headers: Headers, digest: string): Promis
         eq(apiTokens.tokenHash, digest),
         isNull(apiTokens.revokedAt),
         or(isNull(apiTokens.expiresAt), gt(apiTokens.expiresAt, now)),
+        // A switched off owner has no working token, in the same query as the token lookup.
+        checkBlock
+          ? sql`NOT EXISTS (SELECT 1 FROM core.sign_in_blocks b WHERE b.user_id = ${apiTokens.userId})`
+          : undefined,
       ),
     )
     .limit(1);
