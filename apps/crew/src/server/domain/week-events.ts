@@ -7,6 +7,7 @@
  *   are left out, and time off is not labor.
  * - `jobId` is the Pulse job when the whole paid day was clocked on one job, else null. A day split
  *   across jobs cannot be told in one entry; consumers read the split from the bridge.
+ * - Entries go by day, then person, whatever order the database read them in (F-205).
  * - No pay rates and no names.
  * - A week that does not fit the contract publishes nothing and the approval still commits; the
  *   Pulse pull stays as the net. Only the outbox insert fails closed (decision D6).
@@ -21,6 +22,8 @@ import { dayHours } from '@/lib/time/hours';
 import type { Transaction } from '@/server/db';
 import type { DomainContext } from './_shared';
 import type { SiteWeekDay } from './week-hours';
+
+const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 export async function publishWeekApproved(
   tx: Transaction,
@@ -83,7 +86,8 @@ export async function publishWeekApproved(
         overtime: hours.overtime,
         doubleTime: hours.doubleTime,
       };
-    });
+    })
+    .sort((a, b) => compare(a.workDate, b.workDate) || compare(a.personId, b.personId));
   const result = await publishFact(tx as unknown as EventExecutor, ctx.orgId, 'time_entry.approved.v1', {
     actorId: ctx.actorKind === 'user' ? ctx.userId : null,
     entityId: `${week.siteId}:${week.weekStart}`,
