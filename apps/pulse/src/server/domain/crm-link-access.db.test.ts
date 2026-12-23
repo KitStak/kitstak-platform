@@ -145,6 +145,15 @@ describe.skipIf(!ready)('F-173: CRM links follow the CRM board rule', () => {
     expect(titles(await listLinkedJobs(owner))).toEqual(['Open deal', 'Quiet Harbor merger']);
   });
 
+  it('fills the list of linked jobs past the links a person may not see', async () => {
+    await org.query(
+      "update pulse.job_links set created_at = now() + interval '1 minute' where org_id = $1 and target_id = $2",
+      [org.orgId, hiddenDeal],
+    );
+    expect(titles(await listLinkedJobs(owner, { limit: 1 }))).toEqual(['Quiet Harbor merger']);
+    expect(titles(await listLinkedJobs(manager, { limit: 1 }))).toEqual(['Open deal']);
+  });
+
   it('keeps hidden records out of live records, the link dialog and the new job page', async () => {
     const targets = [
       { type: 'crm_deal' as const, id: hiddenDeal },

@@ -50,7 +50,7 @@ export const linkableCrmRecords = scoped(async function linkableCrmRecords(
   type: 'crm_deal' | 'crm_account',
   ids: readonly string[],
 ): Promise<Set<string>> {
-  if (ids.length === 0) return new Set();
+  if (ids.length === 0 || !(await tableExists('crm.items'))) return new Set();
   return visibleCrmRecords(reader, await crmViewer(ctx), ids, type === 'crm_deal' ? 'deal' : 'account');
 });
 
