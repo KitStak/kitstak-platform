@@ -321,16 +321,13 @@ publicTest.describe('wizards', () => {
         // Keep editing returns focus into the wizard, not <body>.
         await confirm.getByRole('button', { name: 'Keep editing' }).click();
         await expect(confirm).toBeHidden();
-        const focusInDialog = await page.evaluate(() =>
-          Boolean(document.activeElement?.closest('[role="dialog"]')),
-        );
-        expect(focusInDialog).toBe(true);
+        await expect(page.getByRole('dialog').locator(':focus')).toHaveCount(1);
 
         await page.keyboard.press('Escape');
         await page.getByTestId('discard-confirm-button').click();
         await expect(setup).toBeHidden();
-        const focusTag = await page.evaluate(() => document.activeElement?.tagName ?? 'BODY');
-        expect(focusTag).not.toBe('BODY');
+        // A link opened the wizard, so no button gets focus back: the page content does, a frame later.
+        await expect(page.locator('#main-content')).toBeFocused();
       }
     });
 
