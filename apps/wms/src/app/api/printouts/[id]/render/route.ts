@@ -11,7 +11,6 @@ import {
   getPrintout,
   isTemplateDesigner,
   previewPdf,
-  TEMPLATE_DESIGNER_PERMISSIONS,
 } from '@/server/repositories/printouts';
 
 export const POST = defineRoute({
@@ -19,7 +18,9 @@ export const POST = defineRoute({
   // scoped to the caller's warehouses and clients in `orderRecord` (out-of-scope ids are dropped).
   // Anyone but a designer may use only a template open to one of their customers (F-162).
   permission: [
-    ...TEMPLATE_DESIGNER_PERMISSIONS,
+    'settings.printouts_labels.view',
+    'settings.printouts_labels.create',
+    'settings.printouts_labels.edit',
     'fulfillment.shipment_orders.print_packing_slip',
     'fulfillment.shipment_orders.print_picking_list',
     'fulfillment.shipment_orders.batch_picking_list',

@@ -622,7 +622,7 @@ export async function assertTemplateInScope(db: AppDb, scope: Scope, id: string)
 }
 
 /** A person who holds one of these works on every template, whatever customers it is limited to. */
-export const TEMPLATE_DESIGNER_PERMISSIONS = [
+const TEMPLATE_DESIGNER_PERMISSIONS = [
   'settings.printouts_labels.view',
   'settings.printouts_labels.create',
   'settings.printouts_labels.edit',
