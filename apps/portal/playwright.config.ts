@@ -1,6 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { chromium, defineConfig, devices } from '@playwright/test';
+import { LOCAL_ONLY_PROXY, localUrl } from '@kitstak/config/playwright/local-hosts';
 
 /**
  * Browser tests for signup and billing (docs/billing/SPEC.md section 14.3, docs/billing/TESTING.md).
@@ -58,7 +59,9 @@ export default defineConfig({
   reporter: [['list']],
   globalSetup: './e2e/global-setup.ts',
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:3300',
+    baseURL: localUrl(process.env.E2E_BASE_URL ?? 'http://localhost:3300', 'E2E_BASE_URL'),
+    // Only this machine: a redirect or a link to any other host fails (F-147).
+    proxy: LOCAL_ONLY_PROXY,
     navigationTimeout: 90_000,
     actionTimeout: 30_000,
     trace: 'retain-on-failure',

@@ -29,7 +29,7 @@ import { sql } from 'drizzle-orm';
 import { db, type Executor, type Transaction } from '@/server/db';
 import { scoped } from '@/server/db/scope';
 import { conflict, invalid, notFound } from '@/server/errors';
-import { ledgerAccessFor, requireRight } from './access';
+import { mayLedger, ledgerAccessFor, requireRight } from './access';
 import { logActivity } from './activity';
 import type { ExpenseStatus } from '@/lib/ledger-enums';
 import { canSeeExpense, expenseReach } from './expense-core';
@@ -315,8 +315,8 @@ export const readLogo = scoped(async function readLogo(
 /** May this reader see a bill's files? `ap:read`, or the bill is in their own approval queue. */
 async function canReadBill(ctx: DomainContext, billId: string | null): Promise<boolean> {
   const access = await ledgerAccessFor(ctx);
-  if (access.rights.includes('ap:read')) return true;
-  if (!billId || !access.rights.includes('ap:queue')) return false;
+  if (mayLedger(ctx, access, 'ap:read')) return true;
+  if (!billId || !mayLedger(ctx, access, 'ap:queue')) return false;
   const found = await db.execute(
     sql`select 1 from ledger.bills where org_id = ${ctx.orgId}::uuid and id = ${billId}::uuid and approver_id = ${ctx.userId}::uuid`,
   );
@@ -392,7 +392,7 @@ export const readAttachment = scoped(async function readAttachment(
     record === null
       ? mine
       : file.purpose === LOGO_FILE || file.purpose === 'invoice' || file.purpose === 'estimate'
-        ? (await ledgerAccessFor(ctx)).rights.includes('money:read')
+        ? mayLedger(ctx, await ledgerAccessFor(ctx), 'money:read')
         : file.purpose === 'bill'
           ? await canReadBill(ctx, record.ownerId)
           : await canReadExpense(ctx, record.ownerId);
@@ -666,7 +666,7 @@ async function listDocumentFiles(
   kind: DocumentKind,
   invoiceId: string,
 ): Promise<readonly InvoiceFileRow[]> {
-  if (!isUuid(invoiceId) || !(await ledgerAccessFor(ctx)).rights.includes('money:read')) return [];
+  if (!isUuid(invoiceId) || !mayLedger(ctx, await ledgerAccessFor(ctx), 'money:read')) return [];
   return (await rowsOf(ctx, kind, invoiceId)).map(({ file, row }) => ({
     ...row,
     sendWithEmail: sendsWithEmail(file),

@@ -134,3 +134,8 @@ default privileges of 0000). `src/server/domain/rls.db.test.ts` fails otherwise.
   it deletes, until the new code is live. The old table is no longer read or written by the code and is dropped in a
   later release: drop the table, never empty it row by row, because the trigger deletes the Core copy of a deleted
   row. Run the core runner first.
+- **0025_wage_week_lock** (DB-09). `crew.wage_lock_guard()` refuses (KC006) adding, changing or removing a wage in
+  `crew.person_wages` that applies to a day the person has on an approved week. A later start date, or reopening the
+  week, stays open. The note and the "sent to Pulse" stamp still change; the purge and deleting a person or an
+  organization pass. A wage save and an approval take the organization's wage lock (`crew.week_approval_wage_lock()`),
+  so the second one waits for the first. No rows and no tables change. Safe to run again.

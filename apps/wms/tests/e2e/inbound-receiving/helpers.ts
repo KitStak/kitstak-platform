@@ -12,6 +12,7 @@ import {
   type APIResponse,
   type BrowserContext,
 } from '@playwright/test';
+import { LOCAL_ONLY_PROXY } from '@kitstak/config/playwright/local-hosts';
 import { expect } from '../fixtures/auth';
 import { e2eBaseUrl, storageStatePath } from '../fixtures/roles';
 
@@ -22,6 +23,7 @@ export interface Api {
 
 export async function api(): Promise<Api> {
   const c = await pwRequest.newContext({
+    proxy: LOCAL_ONLY_PROXY,
     baseURL: e2eBaseUrl(),
     storageState: storageStatePath('admin'),
     timeout: 30_000,
