@@ -40,6 +40,11 @@ const PROJECT_ROLE_RANK: Readonly<Record<ProjectRole, number>> = {
   viewer: 1,
 };
 
+/** The role among these that fewest people hold. */
+export function strictestRole(roles: readonly [ProjectRole, ...ProjectRole[]]): ProjectRole {
+  return roles.reduce((a, b) => (PROJECT_ROLE_RANK[b] > PROJECT_ROLE_RANK[a] ? b : a));
+}
+
 /** Better Auth stores roles as a comma list ("admin,member"); CRM prefixes deactivated members. */
 export function parseOrgRole(raw: string | null | undefined): OrgRole | null {
   if (!raw || isSuspendedMembership(raw)) return null;

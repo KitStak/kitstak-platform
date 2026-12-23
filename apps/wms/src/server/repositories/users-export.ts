@@ -62,7 +62,7 @@ export const auditExport: ExportProvider = {
     { key: 'userAgent', label: 'Device' },
   ],
   async fetchPage(ctx, page, pageSize) {
-    const { rows, total } = await listAuditLog(ctx.db, { ...ctx.query, page, pageSize });
+    const { rows, total } = await listAuditLog(ctx.db, ctx.auth, { ...ctx.query, page, pageSize });
     return { rows: rows.map((r) => ({ ...r })), total };
   },
 };

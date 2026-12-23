@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ApiClientError } from '@/lib/api';
+import { shouldRetryQuery } from '@kitstak/contracts/api-client';
 import { ThemeHandoff } from '@kitstak/ui/theme-handoff';
 import { appOriginsFromEnv } from '@kitstak/ui/app-urls';
 import { DashboardLinkProvider, type DashLinkProps } from '@kitstak/ui/dashboard';
@@ -20,24 +20,13 @@ const SIBLING_APP_URLS = [
   ORIGINS.ledger,
 ];
 
-const MAX_RETRIES = 2;
-
-/** Retry network/5xx failures only; 4xx responses are deterministic. */
-function shouldRetry(failureCount: number, error: unknown): boolean {
-  if (failureCount >= MAX_RETRIES) return false;
-  if (error instanceof ApiClientError) {
-    return error.code === 'NETWORK_ERROR' || error.status >= 500 || error.status === 429;
-  }
-  return true;
-}
-
 function createQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: {
         staleTime: 20_000,
         gcTime: 5 * 60_000,
-        retry: shouldRetry,
+        retry: shouldRetryQuery,
         retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 8000),
         refetchOnWindowFocus: true,
       },

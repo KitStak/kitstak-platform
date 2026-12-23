@@ -17,6 +17,7 @@ import {
   entitlementsAllowAll,
   getEntitlements,
   getModuleAccess,
+  MODULES,
   moduleFlags,
   moduleAccess,
   siblingLevel,
@@ -123,4 +124,27 @@ export async function orgSiblingLevels<M extends Module>(
   );
   for (const app of modules) levels[app] = siblingLevel(moduleAccess(snapshot[app]), use);
   return levels;
+}
+
+/**
+ * Every app's plan level for the entity panel resolver (UX-09, T-25), read for this request. Offline
+ * entitlements (a local database with no billing rows) read as full, as in the other panel hosts.
+ */
+export async function orgPanelAccess(orgId: string): Promise<Readonly<Record<Module, ModuleAccess>>> {
+  const levels = await Promise.all(
+    MODULES.map(
+      async (app) =>
+        [
+          app,
+          offlineEntitlements()
+            ? 'full'
+            : await asSystem(
+                'entitlement check (core.entitlements)',
+                () => getModuleAccess(entitlementsDb(), orgId, app),
+                orgId,
+              ),
+        ] as const,
+    ),
+  );
+  return Object.fromEntries(levels) as Record<Module, ModuleAccess>;
 }
