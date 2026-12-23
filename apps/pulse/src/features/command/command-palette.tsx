@@ -41,7 +41,7 @@ import { useSearch } from '@/lib/hooks/use-data';
 import { useDebouncedValue } from '@/lib/hooks/use-debounced-value';
 import type { SearchHitDTO } from '@/lib/types';
 import { RECORD_KINDS, hitMatches } from '@/features/search/record-kinds';
-import { navFor, subPagesFor } from '@/lib/nav';
+import { navFor, shellNavRole, subPagesFor } from '@/lib/nav';
 import { REPORTS } from '@/lib/reports';
 import { routes } from '@/lib/routes';
 import { NAV_ICONS } from '@/features/shell/nav-icons';
@@ -271,8 +271,10 @@ export function CommandPalette() {
 
   const typed = query.trim();
   const typing = typed.length > 0;
-  const pages = navFor(pulseRole, seesMoney, { programs });
-  const hasAccess = pulseRole !== 'none';
+  // The same role the top bar and the mobile menu draw for (nav-model.ts).
+  const navRole = shellNavRole(pulseRole, can('pulse:read'));
+  const pages = navFor(navRole, seesMoney, { programs });
+  const hasAccess = navRole !== 'none';
   const lookup = useDebouncedValue(typed, RECORD_DEBOUNCE_MS);
   const recordsOn = open && hasAccess && typed.length >= RECORD_MIN_CHARS;
   const records = useSearch(lookup, { enabled: recordsOn && lookup.length >= RECORD_MIN_CHARS });
@@ -293,9 +295,7 @@ export function CommandPalette() {
     if (strong || selected === '' || selected.startsWith(ALWAYS)) setSelected(top);
   }
   // Pages that already have a row under "Do something" are not listed twice.
-  const subPages = subPagesFor(pulseRole, seesMoney, { programs }).filter(
-    (page) => !ACTION_PAGES.has(page.id),
-  );
+  const subPages = subPagesFor(navRole, seesMoney, { programs }).filter((page) => !ACTION_PAGES.has(page.id));
   // A page with its own row wins over the section it sits under, so the section drops that keyword.
   const subLabels = new Set(subPages.map((page) => page.label.toLowerCase()));
   const seesReports = pages.some((entry) => entry.id === 'reports');

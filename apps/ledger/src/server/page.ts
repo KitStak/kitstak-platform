@@ -9,13 +9,15 @@
  * The plan gate is checked here too (SPEC 3.1): Next renders a page in parallel with its layout,
  * so a page runs even when the (app) layout shows the lock screen. A workspace without Ledger in
  * its plan reads nothing and gets no page content: every page returns null when `page.locked`
- * (page-gate.test.tsx). View only opens every page; the server refuses each change.
+ * (page-gate.test.tsx). View only opens every page; the server refuses each change. An org with
+ * Ledger in its plan gets its defaults here on the first read, as in the shell.
  */
 import 'server-only';
 import { NO_ACCESS } from '@kitstak/ledger-bridge';
 import { ledgerAllows } from '@kitstak/ledger-bridge/authorize';
 import type { LedgerAccess } from '@kitstak/ledger-bridge/types';
 import { ledgerAccessFor } from '@/server/domain/access';
+import { ensureLedgerSetup } from '@/server/domain/setup';
 import { toDomainContext, type DomainContext } from '@/server/domain/_shared';
 import { orgLedgerAccess } from '@/server/entitlements';
 import { requirePageContext, type LedgerContext } from '@/server/session';
@@ -38,6 +40,8 @@ export async function ledgerPage(returnTo: string, nav?: NavId): Promise<LedgerP
   const ctx = toDomainContext(context);
   const locked = (await orgLedgerAccess(context.org)) === 'locked';
   if (locked) return { ctx, context, access: NO_ACCESS, locked, blocked: true, can: () => false };
+  // The page renders in parallel with the shell, so it makes the org's defaults itself (SPEC 4).
+  await ensureLedgerSetup(context.org.id);
   const access = await ledgerAccessFor(ctx);
   const entry = nav ? NAV.find((item) => item.id === nav) : undefined;
   const blocked = access.rights.length === 0 || Boolean(entry && !canSee(entry, access.rights));

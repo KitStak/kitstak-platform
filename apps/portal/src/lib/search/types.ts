@@ -1,3 +1,4 @@
+import type { ApiError } from '@kitstak/contracts/api-error';
 import type { Module } from '@kitstak/entitlements';
 
 /** Where a result lives: one of the apps, or the Portal itself (billing, settings). */
@@ -48,8 +49,8 @@ export interface SearchResponse {
   readonly results: readonly SearchResult[];
   /** Apps that could not be searched this time. Their rows are missing, so "nothing" may not be true. */
   readonly failed?: readonly SearchApp[];
-  /** Set when `ok` is false: one plain sentence for the person. */
-  readonly error?: string;
+  /** Set when `ok` is false: the API error, with one plain sentence for the person in `message`. */
+  readonly error?: ApiError;
   /** What the box may complete the typed text to, from past searches. Starts with the typed text. */
   readonly completion?: string;
 }

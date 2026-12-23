@@ -23,8 +23,8 @@ function where({ auth, q }: Pick<SearchContext, 'auth' | 'q'>): SQL {
 
 export const provider: SearchProvider = {
   key: 'pos',
-  label: 'Purchase Orders',
-  singular: 'Purchase Order',
+  label: 'Purchase orders',
+  singular: 'Purchase order',
   owner: 'M05',
   configured: true,
   permission: 'inventory.purchase_orders.view',

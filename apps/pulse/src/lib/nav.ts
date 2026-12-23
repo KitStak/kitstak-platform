@@ -236,6 +236,15 @@ export function navFor(role: PulseRole, seesMoney = true, features: NavFeatures 
   );
 }
 
+/**
+ * The role the shell draws navigation for. A person with no Pulse role who was granted
+ * `pulse:read` sees what a viewer sees. The top bar, the mobile menu, the command palette and the
+ * go to shortcuts all use this, so they offer the same pages.
+ */
+export function shellNavRole(role: PulseRole, canRead: boolean): PulseRole {
+  return role === 'none' && canRead ? 'viewer' : role;
+}
+
 /** Where a role lands after sign in: supervisors go straight to the log. */
 export function landingPath(role: PulseRole): string {
   return role === 'supervisor' ? routes.log() : routes.home();

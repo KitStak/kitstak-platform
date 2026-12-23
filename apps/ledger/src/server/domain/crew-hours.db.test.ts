@@ -1,7 +1,7 @@
 /**
  * The temp agency hours check against Crew (docs/ledger/SPEC.md 4.7.3) on the real database, with the
  * Crew bridge answers mocked: with Crew the agency bill shows billed hours against Crew's approved
- * hours; without Crew there is no comparison row, only the Connect Crew note.
+ * hours; without Crew there is no comparison row, only the billed hours.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 

@@ -23,8 +23,8 @@ function where({ auth, q }: Pick<SearchContext, 'auth' | 'q'>): SQL {
 
 export const provider: SearchProvider = {
   key: 'lps',
-  label: 'License Plates',
-  singular: 'License Plate',
+  label: 'License plates',
+  singular: 'License plate',
   owner: 'foundation',
   configured: true,
   permission: 'settings.lp_numbers.view',

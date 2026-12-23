@@ -8,8 +8,8 @@
  *     belong to), sized like the crew Crew schedules (about four temps, 150 to 172 hours a week; a
  *     week Crew approved bills exactly Crew's hours); the last one, for last week, waits for approval.
  *     With Crew it bills 16.00 hours more than Crew approved for the Crew week that holds last Monday
- *     (the 4.7.3 story, 412 against 396 at a bigger shop); without Crew it bills 176.00 and the check
- *     reads "Connect Crew";
+ *     (the 4.7.3 story, 412 against 396 at a bigger shop); without Crew it bills 176.00 and the bill
+ *     only states its hours;
  *   monthly rent (Maple Industrial) and power (City Power and Light); freight each week (Bluewater);
  *   monthly packaging (Ridgeway), one bill matched to a WMS purchase order line and over by 40 units
  *     (the receipt match flags it) when the warehouse has the order;

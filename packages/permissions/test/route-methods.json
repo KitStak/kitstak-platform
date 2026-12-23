@@ -2,6 +2,7 @@
   "crew": [
     "GET /api/v1/export/attendance.csv direct csvRoute 'export:run' => crew.exports.run",
     "GET /api/v1/export/certifications.csv direct csvRoute 'export:run' => crew.exports.run",
+    "GET /api/v1/export/everything.zip direct apiFileRoute 'export:run' => crew.exports.run",
     "GET /api/v1/export/hours.csv direct csvRoute 'export:run' => crew.exports.run",
     "GET /api/v1/export/people.csv direct csvRoute 'export:run' => crew.exports.run",
     "GET /api/v1/export/plan_inputs.csv direct csvRoute 'export:run' => crew.exports.run",
@@ -229,6 +230,7 @@
     "POST /api/v1/public-forms/[token] direct withApi 'public' => -",
     "POST /api/v1/recents direct withApi 'org:read' => core.org.read",
     "POST /api/v1/setup-guide direct withApi 'org:update' => core.org.update",
+    "POST /api/v1/setup-guide/workspace direct withApi 'workspace:write' => crm.workspaces.write",
     "POST /api/v1/shell/folders/[folderId]/archive direct withApi 'workspace:write' => crm.workspaces.write",
     "POST /api/v1/shell/folders/[folderId]/move direct withApi 'workspace:write' => crm.workspaces.write",
     "POST /api/v1/shell/folders/restore direct withApi 'workspace:write' => crm.workspaces.write",
