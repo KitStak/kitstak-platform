@@ -8,6 +8,7 @@ import { pageFor } from '@/server/page';
 import { routes } from '@/lib/routes';
 import { AgenciesView } from './agencies-view';
 import { AgencyView } from './agency-view';
+import { RecordPanelButton } from '@/features/entity-panel/record-panel';
 import { agencySubtitle } from './subtitle';
 
 /** `/people/agencies` (docs/crew/SPEC.md 6.1): the temp agencies, each one shared vendor. */
@@ -50,6 +51,7 @@ export async function AgencyPage({ vendorId }: { readonly vendorId: string }) {
         { label: detail.agency.name },
       ]}
       icon={<Building2 aria-hidden className="size-6 text-icon" />}
+      actions={<RecordPanelButton type="vendor" id={detail.agency.id} name={detail.agency.name} />}
       subtitle={agencySubtitle(detail)}
     >
       <AgencyView detail={detail} />
