@@ -2,8 +2,8 @@
 
 /**
  * Right sheet (BUILD_PLAN F4.2) at 35 / 45 / 60 % width with a sticky footer.
- * When `dirty`, every close path — X, Esc, overlay click, in-app navigation and
- * reload — asks "You have unsaved changes!… No / Leave" first.
+ * When `dirty`, every close path — X, Esc, overlay click, `useDrawerClose` (a form's Cancel),
+ * in-app navigation and reload — asks "You have unsaved changes!… No / Leave" first.
  * On open, focus lands on the first form field in the body (`[data-autofocus]` wins) so
  * the user can type immediately; with no field it falls back to Radix's default.
  */
@@ -75,6 +75,18 @@ export function escapeBelongsToInnerControl(event: Pick<KeyboardEvent, 'target' 
   const target = event.target;
   if (typeof Element === 'undefined' || !(target instanceof Element)) return false;
   return target.closest(OPEN_POPUP_OWNER) !== null;
+}
+
+const DrawerCloseContext = React.createContext<(() => void) | null>(null);
+
+/**
+ * Closes the drawer around this component the way its × does: with unsaved changes it asks first.
+ * For the Cancel button of a form inside a `dirty` drawer.
+ */
+export function useDrawerClose(): () => void {
+  const close = React.useContext(DrawerCloseContext);
+  if (!close) throw new Error('useDrawerClose needs a Drawer around it');
+  return close;
 }
 
 export function Drawer({
@@ -170,7 +182,9 @@ export function Drawer({
                 bodyClassName,
               )}
             >
-              {children}
+              <DrawerCloseContext.Provider value={() => requestOpenChange(false)}>
+                {children}
+              </DrawerCloseContext.Provider>
             </div>
             {footer ? (
               <div className="sticky bottom-0 flex shrink-0 items-center justify-end gap-2 border-t border-border bg-surface px-5 py-3 shadow-[0_-1px_2px_rgba(16,24,40,0.04)]">
