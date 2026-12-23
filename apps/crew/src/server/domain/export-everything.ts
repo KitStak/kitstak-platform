@@ -15,7 +15,7 @@
  */
 import 'server-only';
 import { seesEverySite } from '@kitstak/crew-bridge';
-import { usesCoreRoles } from '@kitstak/db/member-roles';
+import { assignmentsByMember, usesCoreRoles } from '@kitstak/db/member-roles';
 import { member, user, vendors } from '@kitstak/db/schema';
 import { and, asc, eq, gt, inArray, isNull, not, or, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
@@ -1170,8 +1170,10 @@ async function buildFile(
  * so the file lists the role each member holds now, as Crew resolves it for them.
  */
 async function coreRolesFile(ctx: DomainContext): Promise<BuiltFile> {
+  // Only the members who hold a Crew role in Core.
+  const held = await assignmentsByMember(db, ctx.orgId, 'crew');
   const lines: CsvCell[][] = (await listMemberAccess(ctx))
-    .filter((entry) => entry.access.role !== 'none')
+    .filter((entry) => (held.get(entry.userId)?.length ?? 0) > 0)
     .map((entry) => [
       entry.userId,
       entry.name,
