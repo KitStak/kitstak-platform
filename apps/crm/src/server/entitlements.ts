@@ -26,6 +26,8 @@ import {
   type SiblingLevel,
   type SiblingUse,
 } from '@kitstak/entitlements';
+import { and, eq } from 'drizzle-orm';
+import { entitlements } from '@kitstak/db/schema';
 import { db } from '@/server/db';
 
 /** True when billing is bypassed: only when the flag is `1` or `true`, never by default. */
@@ -45,6 +47,24 @@ export async function orgHasCrmModule(orgId: string): Promise<boolean> {
  */
 export async function orgCrmAccess(orgId: string): Promise<ModuleAccess> {
   return orgAppAccess(orgId, 'crm');
+}
+
+/**
+ * The org's CRM access together with when its plan row last changed (a purchase, a renewal, a
+ * removal, a grant). The trash asks this before it empties anything (`trashHoldUntil`, SL-5).
+ * Offline allow-all answers full with no date. Throws when the read fails; the caller holds.
+ */
+export async function crmPlanClock(
+  orgId: string,
+): Promise<{ readonly access: ModuleAccess; readonly planChangedAt: Date | null }> {
+  if (offlineEntitlements()) return { access: 'full', planChangedAt: null };
+  const access = await orgCrmAccess(orgId);
+  const [row] = await db
+    .select({ updatedAt: entitlements.updatedAt })
+    .from(entitlements)
+    .where(and(eq(entitlements.orgId, orgId), eq(entitlements.module, 'crm')))
+    .limit(1);
+  return { access, planChangedAt: row?.updatedAt ?? null };
 }
 
 /** Explicit API requests must distinguish a locked app from a failed billing read. */
