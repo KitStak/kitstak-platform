@@ -1,5 +1,5 @@
--- Crew consumes work_order.released.v1 from the warehouse (EVT-06). Read only: crew_receipts of 0019
--- already limits crew_app to its own receipts in the workspace of crew.org_id.
+-- Crew consumes work_order.released.v1 from the warehouse (EVT-06). Read only: the receipt policies of 0021
+-- already limit crew_app to its own receipts in the workspace of crew.org_id.
 DO $$
 BEGIN
  IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='crew_app') THEN RETURN; END IF;

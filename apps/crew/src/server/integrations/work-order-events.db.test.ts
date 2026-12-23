@@ -17,6 +17,10 @@ import { ensureSetup } from '@/server/domain/settings';
 
 const TZ = 'America/New_York';
 const WAREHOUSE = 'wh-event-test';
+// One connection: the pull has to write on the delivery's own connection, not wait for a second one.
+vi.hoisted(() => {
+  vi.stubEnv('DB_POOL_MAX', '1');
+});
 const fake = vi.hoisted(() => ({
   level: 'full' as 'full' | 'read_only' | 'locked',
   wms: true,
