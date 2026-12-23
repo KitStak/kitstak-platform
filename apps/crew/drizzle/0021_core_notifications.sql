@@ -35,7 +35,11 @@ BEGIN
     NEW.read_at, NEW.archived_at, NEW.created_at, NEW.updated_at
   )
   ON CONFLICT (id) DO UPDATE SET
-    read_at = EXCLUDED.read_at, archived_at = EXCLUDED.archived_at, updated_at = EXCLUDED.updated_at;
+    -- Read and put away only ever go on: the earlier release never undoes what the new code did.
+    read_at = coalesce(core.notification_items.read_at, EXCLUDED.read_at),
+    archived_at = coalesce(core.notification_items.archived_at, EXCLUDED.archived_at),
+    updated_at = greatest(core.notification_items.updated_at, EXCLUDED.updated_at)
+  WHERE core.notification_items.app = 'crew' AND core.notification_items.org_id = EXCLUDED.org_id;
   RETURN NULL;
 END $$;
 --> statement-breakpoint
