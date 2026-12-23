@@ -71,12 +71,17 @@ function firstMessages(fieldErrors: FieldErrors | undefined): Record<string, str
 export function failure(
   code: ErrorCode | PlatformFailureCode,
   message: string,
-  extra: { readonly fieldErrors?: FieldErrors; readonly requestId?: string } = {},
+  extra: {
+    readonly fieldErrors?: FieldErrors;
+    readonly requestId?: string;
+    /** The app a missing entitlement is for (`error.module`). */
+    readonly module?: string;
+  } = {},
 ): ApiFailure {
-  const { fieldErrors, requestId } = extra;
+  const { fieldErrors, requestId, module } = extra;
   return {
     success: false,
-    error: apiError({ code, message, fields: firstMessages(fieldErrors), requestId }),
+    error: apiError({ code, message, fields: firstMessages(fieldErrors), requestId, module }),
     code,
     ...(fieldErrors ? { fieldErrors } : {}),
     ...(requestId ? { requestId } : {}),
@@ -86,7 +91,15 @@ export function failure(
 export function failureBody(error: AppError, requestId?: string): ApiFailure {
   const { code, message } = publicError(error);
   return {
-    ...failure(code, message, { fieldErrors: error.fieldErrors, requestId }),
+    ...failure(code, message, {
+      fieldErrors: error.fieldErrors,
+      requestId,
+      // As in CRM, only a missing entitlement names its app: WMS itself, or the sibling a picker reads.
+      module:
+        error.code === 'ENTITLEMENT_MISSING' && typeof error.details?.module === 'string'
+          ? error.details.module
+          : undefined,
+    }),
     ...((error.code === 'PLAN_WAREHOUSE_LIMIT' || error.code === 'PLAN_SEAT_LIMIT') &&
     typeof error.details?.planUrl === 'string'
       ? { planUrl: error.details.planUrl }
