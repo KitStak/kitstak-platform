@@ -10,6 +10,8 @@
  * - No pay rates and no names.
  * - A week that does not fit the contract publishes nothing and the approval still commits; the
  *   Pulse pull stays as the net. Only the outbox insert fails closed (decision D6).
+ * - Before Crew migration 0021 has run the Crew login may not publish. The approval must not wait
+ *   for that, so nothing is published until the grant is there.
  * - Reopening a week publishes nothing here. Pulse learns of it through its Crew pull, as before.
  */
 import 'server-only';
@@ -25,6 +27,14 @@ export async function publishWeekApproved(
   ctx: DomainContext,
   week: { siteId: string; weekStart: string; version: number; days: readonly SiteWeekDay[] },
 ): Promise<void> {
+  const [may] = (
+    await tx.execute(
+      sql`SELECT to_regclass('core.event_outbox') IS NOT NULL
+                 AND has_column_privilege('core.event_outbox', 'kind', 'INSERT')
+                 AND has_column_privilege('core.entitlements', 'module', 'SELECT') AS ok`,
+    )
+  ).rows as { ok: boolean }[];
+  if (!may?.ok) return;
   const worked = week.days.filter((day) => day.workedMinutes > 0);
   const people = [...new Set(worked.map((day) => day.personId))];
   const known = people.length
