@@ -20,12 +20,14 @@ const WAREHOUSE = 'wh-event-test';
 const fake = vi.hoisted(() => ({
   level: 'full' as 'full' | 'read_only' | 'locked',
   wms: true,
+  wmsOnPlan: true,
   reads: 0,
   work: [] as unknown[],
 }));
 vi.mock('@/server/entitlements', async (original) => ({
   ...(await original<typeof import('@/server/entitlements')>()),
   orgCrewAccess: async () => fake.level,
+  orgSiblingLevels: async () => ({ wms: fake.wmsOnPlan ? 'full' : 'off' }),
 }));
 vi.mock('./sibling', async (original) => {
   const real = await original<typeof import('./sibling')>();
@@ -82,6 +84,7 @@ describe.skipIf(!ready)('work_order.released.v1 reaches Crew', { timeout: 60_000
   beforeEach(async () => {
     fake.level = 'full';
     fake.wms = true;
+    fake.wmsOnPlan = true;
     fake.work = [];
     await pool.query('delete from core.event_outbox where org_id = $1', [org.orgId]);
     await pool.query('update crew.sync_state set locked_until = null where org_id = $1', [org.orgId]);
@@ -157,13 +160,26 @@ describe.skipIf(!ready)('work_order.released.v1 reaches Crew', { timeout: 60_000
     expect(await inputs(workOrder)).toBe(1);
   });
 
-  it('closes the event without a pull when the workspace has no warehouse here', async () => {
+  it('closes the event without a pull when the plan does not let Crew use the warehouse', async () => {
     fake.wms = false;
+    fake.wmsOnPlan = false;
     const reads = fake.reads;
     await release(randomUUID(), 1);
     await syncIfStale(owner, 'cron');
     expect(await receipts()).toEqual([{ closed: true, attempts: 0, reason: null }]);
     expect(fake.reads).toBe(reads);
+  });
+
+  it('keeps the event when the warehouse check failed, and pulls once it answers', async () => {
+    // The state reader reports "not here" for a failed check; the plan still has the warehouse.
+    fake.wms = false;
+    await release(randomUUID(), 1);
+    await syncIfStale(owner, 'cron');
+    expect(await receipts()).toEqual([{ closed: false, attempts: 1, reason: 'handler_failed' }]);
+    fake.wms = true;
+    await pool.query(`update core.event_deliveries set available_at=now() where org_id=$1`, [org.orgId]);
+    await syncIfStale(owner, 'cron');
+    expect((await receipts())[0]).toMatchObject({ closed: true, reason: null });
   });
 
   it('waits while Crew is view only and runs once access is back (D5)', async () => {
