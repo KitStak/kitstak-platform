@@ -18,6 +18,7 @@ import { recordMock } from './record-mock';
 import { crmRecordReads } from '../scripts/crm-record-reads';
 import { mockProjectsRecord, projectsRecordReads } from '../scripts/projects-record-reads';
 import { crewMock } from './crew-mock';
+import { absentAtBaseline } from '../scripts/approved-http';
 import { wmsMock } from './wms-mock';
 import { pulseMock } from './pulse-mock';
 import { ledgerMock } from './ledger-mock';
@@ -162,6 +163,11 @@ it.each([
   expect(httpDiagnostic(new Error(sensitive))).toBe('');
 });
 
+const absentPaths = absentAtBaseline.map((r) => ({
+  app: r.app,
+  path: new RegExp('^' + r.path.split('?')[0]!.replaceAll(':id', '[^/]+') + '$'),
+}));
+
 function mockServers(
   app: MatrixApp,
   options: {
@@ -261,10 +267,10 @@ function mockServers(
     const unprovisioned = app === 'wms' && email.startsWith('maya@');
     if (app === 'projects' && options.state === 'V' && /^\/api\/v1\/programs\/[^/]+\/report$/.test(pathname))
       return Response.json({ error: { code: 'NOT_ENTITLED' } }, { status: 402 });
-    // The pinned baseline has no Crew archive route. Its answer is the Next missing page.
+    // The pinned baseline has none of the routes added since. Its answer is the Next missing page.
     if (
-      app === 'crew' &&
-      pathname === '/api/v1/export/everything.zip' &&
+      absentPaths.some((r) => r.app === app && r.path.test(pathname)) &&
+      !(app === 'projects' && pathname === '/api/v1/programs/DUDE/production') &&
       (port === '3741' ? options.archiveFault !== 'baseline' : options.archiveFault === 'candidate')
     )
       return new Response('Not Found', { status: 404, headers: { 'content-type': 'text/html' } });
@@ -875,6 +881,52 @@ it.each([
       'viewer',
     ].map((role) => 'crew.everything.' + role),
   );
+});
+
+const projectRoles = ['owner', 'admin', 'member1', 'member2', 'member3', 'member4', 'viewer', 'guest'];
+const newProjectReads = [
+  'projects.program-work-orders',
+  'projects.program-work-order',
+  'projects.program-lines',
+  'projects.program-plan',
+  'projects.export-zip',
+  'projects.customer-panel',
+];
+
+it.each([
+  ['baseline', undefined],
+  ['baseline', 'V'],
+  ['baseline', 'L'],
+  ['candidate', undefined],
+  ['candidate', 'L'],
+] as const)('fails drift %s on %s for the six Projects routes added since', async (archiveFault, state) => {
+  mockServers('projects', { archiveFault, state });
+  const report = await run('projects', undefined, state);
+  const failed = report.results.filter((r) => !r.pass).map((r) => r.id.replace(/^[vl]\./, ''));
+  expect(new Set(failed.map((id) => id.split('.').slice(0, 2).join('.')))).toEqual(new Set(newProjectReads));
+  expect(failed).toHaveLength(48);
+});
+
+it('marks the six new Projects routes as absent on the pinned baseline and holds the candidate to each role', async () => {
+  mockServers('projects');
+  const report = await run('projects');
+  const added = report.results.filter((r) => newProjectReads.some((read) => r.id.startsWith(read + '.')));
+  expect(added).toHaveLength(48);
+  for (const r of added)
+    expect(r).toMatchObject({
+      pass: true,
+      baselineRouteAbsent: true,
+      baselineExpected: 404,
+      baseline: { status: 404, code: null },
+      candidate: { status: r.expected, code: r.expectedCode ?? null },
+    });
+  const archive = added.filter((r) => r.id.startsWith('projects.export-zip.'));
+  expect(archive.map((r) => [r.role, r.expected])).toEqual(
+    projectRoles.map((role) => [role, role === 'owner' || role === 'admin' ? 200 : 403]),
+  );
+  expect(added.filter((r) => !archive.includes(r)).every((r) => r.expected === 404)).toBe(true);
+  // The production dashboard and these six, eight accounts each.
+  expect(report.results.filter((r) => 'baselineRouteAbsent' in r)).toHaveLength(56);
 });
 
 it('marks the Crew archive as absent on the pinned baseline and holds the candidate to each role', async () => {
