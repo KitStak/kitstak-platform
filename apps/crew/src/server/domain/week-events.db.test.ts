@@ -179,9 +179,11 @@ describe.skipIf(!ready)('Crew publishes time_entry.approved.v1', { timeout: 120_
         ),
       );
     await expect(deliver(org, 'ledger')).rejects.toThrow();
+    // Its own receipts are read and update only: it cannot address a delivery to itself.
+    await expect(deliver(org, 'crew')).rejects.toThrow();
     await expect(deliver(alone.org.orgId, 'pulse')).rejects.toThrow();
-    // The five refusals above are the point of this test; any other one still fails the file.
-    expect(dbGuardRefusals(true)).toHaveLength(5);
+    // The six refusals above are the point of this test; any other one still fails the file.
+    expect(dbGuardRefusals(true)).toHaveLength(6);
     // It sees whether its own workspace has Pulse and nothing else about subscriptions.
     const seen = await withOrg(org, () =>
       db.execute(sql`select org_id::text, module from core.entitlements`),

@@ -113,4 +113,6 @@ default privileges of 0000). `src/server/domain/rls.db.test.ts` fails otherwise.
   `crew.org_id`: column grants to insert into `core.event_outbox` and `core.event_deliveries` and to read
   `org_id, module, revoked_at` of `core.entitlements`, with policies `crew_workflow_add` and `crew_workflow_read` (that
   kind from Crew only), `crew_workflow_delivery` (a delivery of its own event to Pulse only) and
-  `crew_workflow_subscription` (whether its workspace has Pulse). Skipped when the role is missing. Safe to run again.
+  `crew_workflow_subscription` (whether its workspace has Pulse). The `crew_receipts` policy of 0019 covered every
+  command, so it is replaced by `crew_receipts_read` and `crew_receipts_update`: the new insert grant cannot add a
+  delivery addressed to Crew. Skipped when the role is missing. Safe to run again.

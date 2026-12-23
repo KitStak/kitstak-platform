@@ -18,6 +18,16 @@ BEGIN
  CREATE POLICY crew_workflow_add ON core.event_outbox FOR INSERT TO crew_app
  WITH CHECK(org_id=nullif(current_setting('crew.org_id',true),'')::uuid
  AND source='crew' AND kind='time_entry.approved.v1');
+ -- 0019 gave crew_app one FOR ALL policy on its own receipts. With the INSERT grant above that
+ -- policy would also let it add a delivery addressed to Crew, so it becomes read and update only.
+ DROP POLICY IF EXISTS crew_receipts ON core.event_deliveries;
+ DROP POLICY IF EXISTS crew_receipts_read ON core.event_deliveries;
+ CREATE POLICY crew_receipts_read ON core.event_deliveries FOR SELECT TO crew_app
+ USING(org_id=nullif(current_setting('crew.org_id',true),'')::uuid AND consumer='crew');
+ DROP POLICY IF EXISTS crew_receipts_update ON core.event_deliveries;
+ CREATE POLICY crew_receipts_update ON core.event_deliveries FOR UPDATE TO crew_app
+ USING(org_id=nullif(current_setting('crew.org_id',true),'')::uuid AND consumer='crew')
+ WITH CHECK(org_id=nullif(current_setting('crew.org_id',true),'')::uuid AND consumer='crew');
  DROP POLICY IF EXISTS crew_workflow_delivery ON core.event_deliveries;
  CREATE POLICY crew_workflow_delivery ON core.event_deliveries FOR INSERT TO crew_app
  WITH CHECK(org_id=nullif(current_setting('crew.org_id',true),'')::uuid AND consumer='pulse'
