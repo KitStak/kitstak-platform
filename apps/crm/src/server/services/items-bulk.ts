@@ -1,8 +1,8 @@
 /** Bulk item operations (multi-select action bar, imports). All-or-nothing per request. */
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { items } from '@/server/db/schema';
 import { BadRequestError, NotFoundError } from '@/server/http/errors';
-import { requireBoard, type BoardRow, type ItemRow } from './access';
+import { ITEM_WRITE_LOCK, requireBoard, type BoardRow, type ItemRow } from './access';
 import { validateValues } from './cell-validation';
 import { inTransaction, type ServiceContext } from './context';
 import type { ItemDto } from './contracts/dto';
@@ -59,7 +59,10 @@ async function loadBulkTargets(
         inArray(items.id, [...new Set(itemIds)]),
         ...(includeDeleted ? [] : [isNull(items.deletedAt)]),
       ),
-    );
+    )
+    // Locked, in id order: a bulk edit writes each item's whole `values` from these rows.
+    .orderBy(asc(items.id))
+    .for(ITEM_WRITE_LOCK);
   if (rows.length !== new Set(itemIds).size)
     throw new NotFoundError('Item', 'One or more items were not found');
   const boardIds = new Set(rows.map((row) => row.boardId));
